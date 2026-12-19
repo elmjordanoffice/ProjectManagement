@@ -67,7 +67,7 @@ export function ExportPanel() {
                         items: archivePhrase(t.locale, 'items', e.items ?? 0),
                         until: formatDate(t.locale, e.until, 'medium'),
                       })
-                    : `${w.languages[e.language]} · ${w.states[e.state]}`}
+                    : `${w.languages[e.language]} · ${e.tooLarge ? w.tooLarge : w.states[e.state]}`}
                 </Text>
                 {e.download ? (
                   <Button label={w.download} icon={DownloadSimpleIcon} size="small" onPress={() => void openFileLink(e.download!).catch(() => toast.error(t.m.documents.downloadFailed))} />

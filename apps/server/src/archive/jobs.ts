@@ -11,10 +11,10 @@
 import { sql, withContext, type Db } from '@almodeer/db';
 import { parseDocument } from '@almodeer/documents';
 import type { FileStore } from '../files';
-import type { PdfRenderer } from '../exports/render';
 import type { ClaimedJob, JobOutcome } from '../pipeline';
+import type { ArchiveTools } from '../worker';
 import { log } from '../logger';
-import { buildArchiveExport, type ExportFetch } from './export';
+import { buildArchiveExport, ExportTooLarge } from './export';
 import { MAX_PREVIEW_PAGES, PreviewError, type PreviewDrawer } from './preview';
 
 const DONE: JobOutcome = { outcome: 'done' };
@@ -83,17 +83,11 @@ export async function runThumbnail(db: Db, files: FileStore, preview: PreviewDra
   return DONE;
 }
 
-export async function runArchiveExport(
-  db: Db,
-  files: FileStore,
-  pdf: PdfRenderer,
-  fetchExport: ExportFetch,
-  signingSecret: string,
-  job: ClaimedJob,
-  pinned: string | undefined,
-): Promise<JobOutcome> {
+export async function runArchiveExport(db: Db, files: FileStore, tools: ArchiveTools, job: ClaimedJob, pinned: string | undefined): Promise<JobOutcome> {
+  const fail = (error: string) =>
+    withContext(db, asJob(job), (tx) => tx.execute(sql`select app.finish_archive_export(${job.subject_id}, null, null, null, null, ${error})`));
   try {
-    const built = await buildArchiveExport(db, files, pdf, fetchExport, signingSecret, job, pinned);
+    const built = await buildArchiveExport(db, files, tools.pdf, tools.fetch, tools.secret, job, pinned, tools.maxExportBytes);
     if (!built) return DONE;
     const stored = await files.put(job.org_id, built.zip);
     await withContext(db, asJob(job), (tx) =>
@@ -101,9 +95,14 @@ export async function runArchiveExport(
     );
     return DONE;
   } catch (error) {
+    // Too large is said as it is, once: trying again would build the same.
+    if (error instanceof ExportTooLarge) {
+      await fail('tooLarge');
+      return { outcome: 'failed', error: 'export.too_large' };
+    }
     log('warn', 'archive.export_failed', { job: job.id, attempts: job.attempts, error: error instanceof Error ? error.name : 'unknown' });
     if (job.attempts < 3) return { outcome: 'retry', error: 'export.failed', delaySeconds: 30 };
-    await withContext(db, asJob(job), (tx) => tx.execute(sql`select app.finish_archive_export(${job.subject_id}, null, null, null, null, ${error instanceof Error ? error.name.slice(0, 120) : 'internal'})`));
+    await fail(error instanceof Error ? error.name.slice(0, 120) : 'internal');
     return { outcome: 'failed', error: 'export.failed' };
   }
 }

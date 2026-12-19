@@ -578,8 +578,8 @@ export const archiveRouter = router({
       const manages = (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${input.projectId}) as ok`)).rows[0]?.ok;
       if (!manages) return { allowed: false, exports: [] };
       const rows = (
-        await tx.execute<{ id: string; language: 'en' | 'ar' | 'both'; state: string; item_count: number | null; made_on: string | null; until: string | null; expired: boolean }>(
-          sql`select x.id, x.language::text as language, x.state::text as state, x.item_count, (x.made_at at time zone p.time_zone)::date::text as made_on,
+        await tx.execute<{ id: string; language: 'en' | 'ar' | 'both'; state: string; item_count: number | null; made_on: string | null; until: string | null; expired: boolean; error: string | null }>(
+          sql`select x.id, x.language::text as language, x.state::text as state, x.item_count, x.error, (x.made_at at time zone p.time_zone)::date::text as made_on,
                      (x.expires_at at time zone p.time_zone)::date::text as until, coalesce(x.expires_at <= now(), false) as expired
               from archive_export x join project p on p.id = x.project_id where x.project_id = ${input.projectId} order by x.created_at desc limit 10`,
         )
@@ -592,6 +592,8 @@ export const archiveRouter = router({
           language: r.language,
           state: (r.state === 'ready' && r.expired ? 'expired' : r.state) as 'queued' | 'ready' | 'failed' | 'expired',
           items: r.item_count,
+          // Refused for its size (archive/export.ts MAX_EXPORT_BYTES), which the list says as it is.
+          tooLarge: r.state === 'failed' && r.error === 'tooLarge',
           madeOn: r.made_on,
           until: r.until,
           download: r.state === 'ready' && !r.expired ? signArchiveLink(ctx.config, archivePaths.export(r.id), grant) : null,

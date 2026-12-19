@@ -334,6 +334,7 @@ export const archiveAr: typeof archiveEn = {
     ready: '{language}، أُعدّ في {date}: {items}، محفوظ حتى {until}.',
     download: 'تنزيل',
     failed: 'لم يُعدّ التصدير. أعدّه مرة أخرى.',
+    tooLarge: 'لم يُعدّ: ملفاته تتجاوز 1 غيغابايت، وهو أقصى ما يحمله تصدير واحد.',
     internal: 'داخلي: للمديرين فقط',
     indexTitle: 'فهرس الأرشيف: {project}',
     indexMeta: '{organisation} · {project} · صُدّر في {date}',

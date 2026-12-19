@@ -57,7 +57,37 @@ const MEDIA_FORMAT: Record<string, ArchiveFormat> = {
 };
 
 /** A name safe in every ZIP reader: no folder separators or characters Windows refuses. */
-const safe = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'file';
+const UNSAFE = /[\\/:*?"<>|\u0000-\u001f]+/g;
+const safe = (name: string) => name.replace(UNSAFE, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'file';
+
+/**
+ * The largest export built, counting the files it packs: it is built in memory, so a larger one is refused
+ * with `tooLarge`, and the manager is told to export less or ask for help.
+ */
+export const MAX_EXPORT_BYTES = 1024 * 1024 * 1024;
+
+export class ExportTooLarge extends Error {
+  constructor() {
+    super('tooLarge');
+    this.name = 'ExportTooLarge';
+  }
+}
+
+/**
+ * A file's path in the ZIP, in its folder, its name and its extension each cleaned, numbered when the
+ * name is taken. `used` holds the paths already given.
+ */
+export function zipPath(folder: string, file: string, used: Set<string>): string {
+  const dot = file.lastIndexOf('.');
+  const base = dot > 0 ? file.slice(0, dot) : file;
+  // Cleaned of the same characters as the name, and of spaces and dots: an extension is one short word.
+  const cleaned = dot > 0 ? file.slice(dot + 1).replace(UNSAFE, '').replace(/[\s.]+/g, '').slice(0, 16) : '';
+  const ext = cleaned ? `.${cleaned}` : '';
+  let path = `${folder}/${safe(base)}${ext}`;
+  for (let n = 2; used.has(path); n++) path = `${folder}/${safe(base)} (${n})${ext}`;
+  used.add(path);
+  return path;
+}
 
 export async function buildArchiveExport(
   db: Db,
@@ -67,6 +97,7 @@ export async function buildArchiveExport(
   secret: string,
   job: ClaimedJob,
   pinned: string | undefined,
+  maxBytes = MAX_EXPORT_BYTES,
 ): Promise<{ zip: Uint8Array; items: number } | null> {
   const grant = { userId: job.requested_by, orgId: job.org_id };
   const loaded = await withContext(db, grant, async (tx) => {
@@ -83,9 +114,9 @@ export async function buildArchiveExport(
                                             from app.archive_items(${ex.project_id}) order by created_at, id`)).rows;
     const stored = new Map(
       (
-        await tx.execute<{ id: string; file_key: string; content_type: string | null; file_name: string | null }>(
-          sql`select id, file_key, content_type, file_name from source_document where project_id = ${ex.project_id} and file_key is not null
-              union all select id, file_key, null, file_name from task_attachment where project_id = ${ex.project_id}`,
+        await tx.execute<{ id: string; file_key: string; content_type: string | null; file_name: string | null; file_size: string | number | null }>(
+          sql`select id, file_key, content_type, file_name, file_size from source_document where project_id = ${ex.project_id} and file_key is not null
+              union all select id, file_key, null, file_name, file_size from task_attachment where project_id = ${ex.project_id}`,
         )
       ).rows.map((r) => [r.id, r] as const),
     );
@@ -105,13 +136,14 @@ export async function buildArchiveExport(
 
   const zip: Record<string, Uint8Array> = {};
   const used = new Set<string>();
+  let total = 0;
+  const count = (bytes: Uint8Array) => {
+    total += bytes.byteLength;
+    if (total > maxBytes) throw new ExportTooLarge();
+  };
   const place = (folder: string, file: string, bytes: Uint8Array): string => {
-    const dot = file.lastIndexOf('.');
-    const base = dot > 0 ? file.slice(0, dot) : file;
-    const ext = dot > 0 ? file.slice(dot) : '';
-    let path = `${folder}/${safe(base)}${ext}`;
-    for (let n = 2; used.has(path); n++) path = `${folder}/${safe(base)} (${n})${ext}`;
-    used.add(path);
+    count(bytes);
+    const path = zipPath(folder, file, used);
     zip[path] = bytes;
     return path;
   };
@@ -136,6 +168,8 @@ export async function buildArchiveExport(
     if (r.item_type === 'source' || r.item_type === 'file' || r.item_type === 'task_file') {
       const s = stored.get(r.id);
       if (!s) continue;
+      // Refused before reading a file that would take it past the limit.
+      if (total + Number(s.file_size ?? 0) > maxBytes) throw new ExportTooLarge();
       bytes = await files.get(s.file_key);
       const format = s.content_type ? MEDIA_FORMAT[s.content_type] : undefined;
       file = s.file_name ?? `${r.title ?? 'file'}${format ? `.${ARCHIVE_EXTENSIONS[format]}` : ''}`;
@@ -186,10 +220,12 @@ export async function buildArchiveExport(
   const table = index.map((i) => [String(i.n), i.title, i.kind, i.stage, i.lifecycle, i.date, i.version, i.by, i.sha, i.path]);
   const title = interpolate(m.export.indexTitle, { project: project.name });
   const meta = interpolate(m.export.indexMeta, { organisation: project.org, project: `${project.name} (${project.code})`, date: formatDate(lang, today, 'long') });
-  zip['Index.xlsx'] = writeXlsx(
+  const indexXlsx = writeXlsx(
     [{ name: m.export.index, rows: [[m.export.internal], [meta], [], header, ...index.map((i) => [i.n, i.title, i.kind, i.stage, i.lifecycle, i.date, i.version, i.by, i.sha, i.path])], rtl: lang === 'ar' }],
     { title, creator: 'Almodeer' },
   );
+  count(indexXlsx);
+  zip['Index.xlsx'] = indexXlsx;
   const doc: ExportDoc = {
     language: lang,
     title,
@@ -198,6 +234,8 @@ export async function buildArchiveExport(
     footer: m.export.internal,
     landscape: true,
   };
-  zip['Index.pdf'] = new Uint8Array(await pdf.render(renderHtml(doc)));
+  const indexPdf = new Uint8Array(await pdf.render(renderHtml(doc)));
+  count(indexPdf);
+  zip['Index.pdf'] = indexPdf;
   return { zip: zipSync(zip, { level: 6 }), items: index.length };
 }

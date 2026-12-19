@@ -311,6 +311,7 @@ export const archiveEn = {
     ready: '{language}, made on {date}: {items}, kept until {until}.',
     download: 'Download',
     failed: 'The export wasn’t made. Make it again.',
+    tooLarge: 'Not made: its files come to more than 1 GB, the most one export holds.',
     internal: 'Internal: managers only',
     indexTitle: 'Archive index: {project}',
     indexMeta: '{organisation} · {project} · exported on {date}',
