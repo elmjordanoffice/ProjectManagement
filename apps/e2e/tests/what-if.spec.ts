@@ -18,6 +18,7 @@ import { confirmRegisters, DEMO, expectAccessible, presetLook, setUpContract, si
  * - "Move Build secure messaging to after go-live" offers "Draft a change request", which drafts one and sends nothing.
  * - Compare: a fourth is refused; three side by side with the plan as it is, and the sentence names facts.
  * - Applying "Start the build while the design is reviewed", undo, and the apply refused after Hana changes Build appointment booking.
+ * - An applied scenario removed from the list from its own page, its change kept in the Schedule.
  * - On a 390-wide phone, the slider moves Client review of the design from 10 to 15 working days and the
  *   pinned first sentence changes before it is let go; once it rests, the server's figures replace the
  *   app's and read the same; Compare is one card per scenario, swiped.
@@ -156,7 +157,8 @@ test('F4c: moving work after go-live drafts a change request and applies nothing
   await expect(page.getByText('Change request drafted. Nothing is sent.')).toBeVisible();
   await expect(page).toHaveURL(/\/plan\/scope\/changes\//);
   await expect(page.getByText(/Move Build secure messaging to after go-live: .*Build secure messaging.* moves after go-live\./).first()).toBeVisible();
-  const refused = await trpcRefusal(page.request, 'whatIf.applyToSchedule', { projectId: DEMO.project, id: ids.messaging }, 'mutation');
+  const messaging = await trpc<{ scenario: { version: number } }>(page.request, 'whatIf.get', { projectId: DEMO.project, id: ids.messaging }, 'query');
+  const refused = await trpcRefusal(page.request, 'whatIf.applyToSchedule', { projectId: DEMO.project, id: ids.messaging, version: messaging.scenario.version }, 'mutation');
   expect(refused).toEqual({ status: 400, message: 'nothingToApply' });
   await page.context().close();
 });
@@ -248,4 +250,29 @@ test('F4f: on a 390-wide phone the slider moves the pinned sentence before it is
   await expect(cards.nth(2)).toContainText(day('2027-08-31'));
   await expectAccessible(phone);
   await phone.context().close();
+});
+
+test('F4g: an applied scenario is removed from the list from its page, and what it applied stays in the Schedule', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/plan/what-if');
+  const task = (await planOf(page.request)).tasks.find((t) => t.name === 'Write the operations handbook')!;
+  const made = await trpc<{ id: string; version: number }>(
+    page.request,
+    'whatIf.save',
+    { projectId: DEMO.project, id: null, version: null, name: 'A longer handbook', changes: [{ kind: 'duration', taskId: task.id, days: 12 }], base: 'plan' },
+    'mutation',
+  );
+  expect(await trpc(page.request, 'whatIf.applyToSchedule', { projectId: DEMO.project, id: made.id, version: made.version }, 'mutation')).toEqual({ ok: true, tasks: 1 });
+  await page.goto(`/plan/what-if/${made.id}`);
+  await page.getByRole('button', { name: 'Remove from the list' }).click();
+  await page.getByRole('menuitem', { name: 'Remove from the list' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('What it applied stays in the Schedule and the project’s history; it can no longer be undone from the time machine.');
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Remove from the list', exact: true }).click();
+  await expect(page.getByText('Scenario removed.')).toBeVisible();
+  await expect(page).toHaveURL(/\/plan\/what-if$/);
+  await expect(page.getByRole('link', { name: 'A longer handbook' })).toHaveCount(0);
+  const after = (await planOf(page.request)).tasks.find((t) => t.id === task.id)!;
+  expect(after.version).toBeGreaterThan(task.version);
+  await page.context().close();
 });

@@ -51,7 +51,7 @@ const ROUTES = (id: string): [string, unknown, 'query' | 'mutation'][] => [
   ['whatIf.save', { projectId: DEMO.project, id: null, version: null, name: 'Mine', changes: [], base: 'plan' }, 'mutation'],
   ['whatIf.save', { projectId: DEMO.project, id, version: 1, name: 'Changed', changes: [], base: 'plan' }, 'mutation'],
   ['whatIf.compare', { projectId: DEMO.project, ids: [id] }, 'query'],
-  ['whatIf.applyToSchedule', { projectId: DEMO.project, id }, 'mutation'],
+  ['whatIf.applyToSchedule', { projectId: DEMO.project, id, version: 1 }, 'mutation'],
   ['whatIf.undo', { projectId: DEMO.project, id }, 'mutation'],
   ['whatIf.remove', { projectId: DEMO.project, id }, 'mutation'],
   ['whatIf.setPenaltyAnchor', { projectId: DEMO.project, penaltyId: id, taskId: id }, 'mutation'],
