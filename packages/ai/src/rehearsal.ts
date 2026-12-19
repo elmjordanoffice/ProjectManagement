@@ -210,6 +210,8 @@ function checkWay(raw: RehearsalOutput['ways'][number], input: RehearseFailuresI
   if (!title || !how) return { ok: false, why: 'too_long' };
   if (title.split(/\s+/).length > MAX_TITLE_WORDS || title.length > 200 || sentenceCount(how) > 2 || how.length > 800) return { ok: false, why: 'too_long' };
   if (raw.changes.length < 2 || raw.changes.length > 3) return { ok: false, why: 'changes' };
+  const written = [title, how, ...raw.changes.flatMap((c) => [c.text, c.moves])].join('\n');
+  if (CHANCE.some((r) => r.test(written))) return { ok: false, why: 'chance' };
 
   const wordsOf = (r: string) => signs.get(r)?.words ?? options.get(r)?.words ?? '';
   const factsOf = (r: string) => {
@@ -243,12 +245,11 @@ function checkWay(raw: RehearsalOutput['ways'][number], input: RehearseFailuresI
   const everything = [title, how, ...changes.flatMap((c) => [c.text, c.moves])].join('\n');
   const pool = poolOf([...allRefs]);
   if (wayValuesMissing(`${title}\n${how}`, wayPool).length > 0) return { ok: false, why: 'unsupported_value' };
-  if (CHANCE.some((r) => r.test(everything))) return { ok: false, why: 'chance' };
   if (ratesPeople(everything) || BLAME.some((r) => r.test(everything)) || namesSomeoneElse(everything, pool, input.people)) return { ok: false, why: 'person' };
   return { ok: true, value: { title, how, signs: cited, changes } };
 }
 
-/** The checks of section 13.1, then code's order. A way that fails is dropped and counted; the rest are kept, at most five. */
+/** The checks of section 13.1, then code's order. A way that fails is dropped and counted; of the rest the closest five are kept. */
 export function checkRehearsal(output: RehearsalOutput, input: RehearseFailuresInput): CheckedRehearsal {
   const ways: CheckedWay[] = [];
   const drops: WayDrop[] = [];
@@ -257,10 +258,11 @@ export function checkRehearsal(output: RehearsalOutput, input: RehearseFailuresI
     if (checked.ok) ways.push(checked.value);
     else drops.push(checked.why);
   }
-  const kept = ways.slice(0, MAX_WAYS);
-  const dropped = drops.length + Math.max(0, ways.length - MAX_WAYS);
+  // Code's order first, so the five kept are the closest five.
   const bySign = new Map(input.signs.map((s) => [s.ref.toUpperCase(), s.sign]));
-  return { ways: orderWays(kept, bySign), kept: kept.length, dropped, drops };
+  const kept = orderWays(ways, bySign).slice(0, MAX_WAYS);
+  const dropped = drops.length + Math.max(0, ways.length - MAX_WAYS);
+  return { ways: kept, kept: kept.length, dropped, drops };
 }
 
 export interface RehearsalResult {
