@@ -133,8 +133,10 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const people = useQuery(trpc.projects.people.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
   // Typing the name of a kind of result ("risks", "briefs") lists all of that kind.
   const browse = (['brief', 'risk'] as const).filter((kind) => searchTerm.length >= 3 && textMatches(searchTerm, groupLabel(t.m, kind === 'brief' ? 'briefs' : 'risks')));
-  // "This project" while a project is open; "All my projects" otherwise (decision E79).
-  const [scope, setScope] = useState<'project' | 'all'>(project ? 'project' : 'all');
+  // "This project" while a project is open; "All my projects" otherwise (decision E79). Until the person chooses, it follows
+  // the project, so a palette opened while the projects are still loading turns to "This project" once the open one is known.
+  const [chosenScope, setScope] = useState<'project' | 'all' | null>(null);
+  const scope = chosenScope ?? (project ? 'project' : 'all');
   const everywhere = scope === 'all';
   const searchable = !everywhere && !!project && (searchTerm.length >= 2 || rowNumberIn(searchTerm) !== null);
   const found = useQuery(trpc.search.find.queryOptions({ projectId: project?.id ?? '', query: searchTerm, browse }, { enabled: searchable }));
