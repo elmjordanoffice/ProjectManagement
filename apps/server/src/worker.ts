@@ -17,6 +17,7 @@ import { SWEEP_MS, sweepReports } from './reports/sweep';
 import { failApproachJob, queueSuggestion, runApproachJob } from './approach/suggest';
 import { expireQuestions, failAskJob, runAskJob } from './ask/jobs';
 import { failRehearsalJob, runRehearsalJob } from './rehearsal/jobs';
+import { failHabitJob, runHabitJob } from './foresight/habitJobs';
 import { runArchiveExport, runArchiveText, runThumbnail } from './archive/jobs';
 import { deleteDueProjects, expireExports } from './archive/retention';
 import type { ExportFetch } from './archive/export';
@@ -149,6 +150,8 @@ export class Worker {
         return runAskJob(this.db, this.ai(), job);
       case 'rehearse_failures':
         return runRehearsalJob(this.db, this.ai(), job);
+      case 'suggest_habit':
+        return runHabitJob(this.db, this.ai(), job);
       case 'read_archive_text':
         return runArchiveText(this.db, this.files, job);
       case 'make_thumbnail':
@@ -192,6 +195,8 @@ export class Worker {
         return failAskJob(this.db, job, 'internal');
       case 'rehearse_failures':
         return failRehearsalJob(this.db, job, 'internal');
+      case 'suggest_habit':
+        return failHabitJob(this.db, job, 'internal');
     }
   }
 
