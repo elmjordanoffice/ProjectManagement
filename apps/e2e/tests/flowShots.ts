@@ -69,7 +69,8 @@ const EARLY_ITEMS = ['Send a reminder the day before', 'Let patients confirm by 
  * Jabal Sahr pharmacy, in continuous flow from 24 January 2027, with six weeks of moves: eleven items
  * finished in five of the last six weeks, so the forecast by the week draws and Item age draws its line
  * for 85 of every 100 finished items; one item in progress since 3 February, past that line; two more in
- * progress; two to do. Every item is in Release 1. Fictional, written by us.
+ * progress; two to do. Every item is in Release 1, which delivers the milestone "Reservations live".
+ * Fictional, written by us.
  */
 const HISTORY: readonly { name: string; moves: readonly [string, 'In progress' | 'Done'][] }[] = [
   { name: 'Load the pharmacy list', moves: [['2027-02-07', 'In progress'], ['2027-02-08', 'Done']] },
@@ -109,7 +110,9 @@ async function historyProject(request: APIRequestContext): Promise<string> {
     'mutation',
   );
   await moveDay(request, '2027-02-01');
-  const release = await trpc<{ id: string }>(request, 'releases.create', { projectId, name: null, milestoneId: null, plannedOn: '2027-04-29' }, 'mutation');
+  // Release 1 delivers the milestone "Reservations live", which the forecast by the week is read against.
+  const live = await trpc<{ id: string }>(request, 'plan.addTask', { projectId, name: 'Reservations live', milestone: true, start: '2027-04-29', deadline: '2027-04-29' }, 'mutation');
+  const release = await trpc<{ id: string }>(request, 'releases.create', { projectId, name: null, milestoneId: live.id, plannedOn: '2027-04-29' }, 'mutation');
   for (const item of HISTORY) {
     const added = await trpc<{ id: string; version: number }>(request, 'backlog.add', { projectId, kind: 'task', name: item.name, parentId: null, criteria: [] }, 'mutation');
     await trpc(request, 'backlog.setRelease', { projectId, taskId: added.id, version: added.version, releaseId: release.id }, 'mutation');
@@ -210,7 +213,10 @@ export function flowShots(): FlowShot[] {
         const sheet = p.getByRole('dialog');
         await sheet.getByRole('radio', { name: isAr ? /^مختلط/ : /^Mixed/ }).check();
         await sheet.getByRole('switch').nth(2).click();
-        await expect(sheet.getByTestId('convert-preview')).toBeVisible();
+        // The preview itself, from its answer to the first phase's rows.
+        const preview = sheet.getByTestId('convert-preview');
+        await expect(preview).toBeVisible();
+        await preview.evaluate((el) => el.scrollIntoView({ block: 'start' }));
       },
     },
   ];

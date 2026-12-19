@@ -13,6 +13,8 @@ const all = (locale: Locale) => (locale === 'ar' ? ar : en);
 const words = (locale: Locale) => all(locale).flow;
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
+/** A date kept on one line, where a line of parts may wrap between them but never inside one. */
+const wholeDate = (locale: Locale, date: string) => longDate(locale, date).replace(/ /g, '\u00A0');
 const number = (locale: Locale, n: number) => formatNumber(locale, n);
 
 /** A count, with the message's own sentence when it is nought (Intl's English rules never pick `zero`). */
@@ -267,14 +269,14 @@ export function conversionLine(
     c.sprintsEnded ? pluralise(locale, h.ended, c.sprintsEnded) : null,
   ].filter((x): x is string => x !== null);
   return {
-    line: interpolate(h.line, { from: name(c.from), to: name(c.to), date: longDate(locale, c.on), name: own(locale, c.by.replace(/ +/g, locale === 'ar' ? '\u00A0' : ' ')) }),
+    line: interpolate(h.line, { from: name(c.from), to: name(c.to), date: wholeDate(locale, c.on), name: own(locale, c.by.replace(/ +/g, locale === 'ar' ? '\u00A0' : ' ')) }),
     rows: counts.join(' · '),
   };
 }
 
 /** How the work runs, when a conversion made it so: "Converted on 10 March 2027 by Layla Haddad". */
 export function convertedLine(locale: Locale, c: { on: string; by: string }): string {
-  return interpolate(words(locale).convert.history.converted, { date: longDate(locale, c.on), name: own(locale, c.by.replace(/ +/g, locale === 'ar' ? '\u00A0' : ' ')) });
+  return interpolate(words(locale).convert.history.converted, { date: wholeDate(locale, c.on), name: own(locale, c.by.replace(/ +/g, locale === 'ar' ? '\u00A0' : ' ')) });
 }
 
 // ---------------------------------------------------------------------------------------------

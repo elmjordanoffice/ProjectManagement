@@ -213,8 +213,8 @@ describe('converting (section 15)', () => {
 
   it('records each conversion with who made it and how many rows changed, the name after a noun', () => {
     expect(both((l) => conversionLine(l, { from: 'step_by_step', to: 'mixed', on: '2027-03-10', by: 'Layla Haddad', rows: 1 }).line)).toEqual([
-      'From Step by step to Mixed, on 10 March 2027 by Layla Haddad',
-      `من «${iso('خطوة بخطوة')}» إلى «${iso('مختلط')}» · 10 مارس 2027 · ${iso('Layla\u00A0Haddad')}`,
+      'From Step by step to Mixed, on 10\u00A0March\u00A02027 by Layla Haddad',
+      `من «${iso('خطوة بخطوة')}» إلى «${iso('مختلط')}» · 10\u00A0مارس\u00A02027 · ${iso('Layla\u00A0Haddad')}`,
     ]);
     expect(both((l) => conversionLine(l, { from: 'mixed', to: 'step_by_step', on: '2027-03-10', by: 'Layla', rows: 2 }).rows)).toEqual(['2 rows changed', 'تغيّر صفان']);
     // What it changed, with no count of nought.
@@ -223,7 +223,7 @@ describe('converting (section 15)', () => {
       'تغيّر صف واحد · أُضيفت 3 دورات',
     ]);
     // How the work runs, when a conversion made it so, says the conversion's day.
-    expect(both((l) => convertedLine(l, { on: '2027-03-10', by: 'Layla Haddad' }))).toEqual(['Converted on 10 March 2027 by Layla Haddad', `حُوِّل · 10 مارس 2027 · ${iso('Layla\u00A0Haddad')}`]);
+    expect(both((l) => convertedLine(l, { on: '2027-03-10', by: 'Layla Haddad' }))).toEqual(['Converted on 10\u00A0March\u00A02027 by Layla Haddad', `حُوِّل · 10\u00A0مارس\u00A02027 · ${iso('Layla\u00A0Haddad')}`]);
   });
 
   it('keeps the sprint records read-only under their own heading', () => {
