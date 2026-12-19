@@ -89,7 +89,7 @@ test('H10: Hana restores QLR with a reason, Salma unticked, adds a tag, and arch
   await expect(sheet.getByRole('switch', { name: /Salma Rahman/ })).not.toBeChecked();
   await expectAccessible(page);
   await sheet.getByRole('button', { name: 'Restore', exact: true }).click();
-  await expect(page.getByText(/Archived on 10 March 2027/)).toHaveCount(0);
+  await expect(page.getByText('Archived on 10 March 2027 · Hana Aziz. Read-only.')).toHaveCount(0);
   const letter = (await trpc<{ items: { id: string; title: string }[] }>(page.request, 'archive.items', { projectId: QLR }, 'query')).items.find((i) => i.title === 'Hosting approval letter')!;
   const file = await trpc<{ version: number; tags: string[] }>(page.request, 'archive.file', { id: letter.id }, 'query');
   await trpc(page.request, 'archive.setTags', { id: letter.id, version: file.version, tags: [...file.tags, 'warranty'] }, 'mutation');

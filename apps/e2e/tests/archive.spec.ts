@@ -169,7 +169,7 @@ test('H6: Hana tags the hosting letter, filters by the tag, and keeps a task’s
   await expect(page.getByText('hosting · approvals')).toBeVisible();
   await page.goto('/plan/documents');
   await page.getByRole('button', { name: /^Tag/ }).click();
-  await page.getByRole('menuitem', { name: 'hosting' }).click();
+  await page.getByRole('menuitemradio', { name: 'hosting' }).click();
   await expect(page.getByRole('list', { name: 'Files' }).getByRole('link')).toHaveCount(1);
   await page.getByRole('button', { name: 'Clear the filters' }).click();
   await page.getByRole('button', { name: 'Show all' }).click();
