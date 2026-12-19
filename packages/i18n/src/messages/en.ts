@@ -1162,6 +1162,8 @@ export const en = {
     expandSidebar: 'Expand sidebar',
     darkAppearance: 'Dark appearance',
     projects: 'Projects',
+    /** Under Projects in the sidebar, for someone on none yet who may start one. */
+    noProject: 'No project yet',
     switcher: 'Organisations and projects',
     moreProjects: plural({ one: 'Show 1 more project', other: 'Show {count} more projects' }),
   },
