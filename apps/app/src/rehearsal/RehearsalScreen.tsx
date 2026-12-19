@@ -82,7 +82,7 @@ function Answers({ item, readOnly }: { item: Item; readOnly: boolean }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
           <Tag label={r.answered[a.answer]} />
           <Text variant="footnote" tone="muted">
-            {interpolate(r.answeredBy, { name: isolate(a.by ?? ''), date: formatDate(t.locale, a.at, 'long') })}
+            {interpolate(r.answeredBy, { name: isolate(a.by ?? ''), date: formatDate(t.locale, a.on, 'long') })}
           </Text>
         </View>
         {a.reason ? (

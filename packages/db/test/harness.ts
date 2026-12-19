@@ -582,7 +582,7 @@ async function insertKnowledge(c: pg.Client): Promise<void> {
     [OTHER.rehearsalWay, OTHER.org, OTHER.project, OTHER.rehearsal],
   );
   await c.query(
-    `insert into rehearsal_answer (id, org_id, project_id, rehearsal_id, way_id, answer, reason, answered_by) values ($1, $2, $3, $4, $5, 'not_likely', 'Other reason.', $6)`,
+    `insert into rehearsal_answer (id, org_id, project_id, rehearsal_id, way_id, answer, reason, answered_by, answered_on) values ($1, $2, $3, $4, $5, 'not_likely', 'Other reason.', $6, '2027-03-10')`,
     [OTHER.rehearsalAnswer, OTHER.org, OTHER.project, OTHER.rehearsal, OTHER.rehearsalWay, by],
   );
   await c.query(`insert into rehearsal_dismissal (id, org_id, project_id, stage, dismissed_by) values ($1, $2, $3, 'planning', $4)`, [

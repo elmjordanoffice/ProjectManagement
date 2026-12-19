@@ -102,6 +102,8 @@ create table rehearsal_answer (
   -- The time machine's scenario "Try it" opened (migration 0102's `scenario`, built in step 4a), when one was saved.
   scenario_id uuid,
   answered_by uuid not null references app_user(id),
+  -- The project's day it was answered on, which the room shows, and the moment.
+  answered_on date not null,
   answered_at timestamptz not null default now(),
   foreign key (org_id, project_id) references project(org_id, id) on delete cascade,
   foreign key (project_id, rehearsal_id) references rehearsal(project_id, id) on delete cascade,
@@ -225,10 +227,10 @@ begin
   end if;
   delete from public.rehearsal_answer a where a.way_id = p_item or a.sign_id = p_item;
   v_id := app.uuidv7();
-  insert into public.rehearsal_answer (id, org_id, project_id, rehearsal_id, way_id, sign_id, answer, reason, risk_id, scenario_id, answered_by)
+  insert into public.rehearsal_answer (id, org_id, project_id, rehearsal_id, way_id, sign_id, answer, reason, risk_id, scenario_id, answered_by, answered_on)
   values (v_id, app.org_id(), v_project, v_rehearsal, case when v_way then p_item end, case when not v_way then p_item end, p_answer,
           case when p_answer in ('covered', 'not_likely') then nullif(btrim(p_reason), '') end,
-          case when p_answer = 'risk' then v_risk end, case when p_answer = 'tried' then p_scenario end, app.user_id());
+          case when p_answer = 'risk' then v_risk end, case when p_answer = 'tried' then p_scenario end, app.user_id(), p_today);
   return v_id;
 end $$;
 

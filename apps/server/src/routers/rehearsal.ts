@@ -34,7 +34,7 @@ type RehearsalRow = {
 };
 type SignRow = { id: string; ref: string; key: SignKey; facts: RehearsalSign['facts']; sources: RehearsalSign['sources'] };
 type WayRow = { id: string; position: number; title: string; how: string; changes: { text: string; moves: string; refs: string[]; tryChange: TryChange | null }[]; signs: string[] };
-type AnswerRow = { way_id: string | null; sign_id: string | null; answer: Answer; reason: string | null; risk_id: string | null; scenario_id: string | null; name: string | null; answered_at: string };
+type AnswerRow = { way_id: string | null; sign_id: string | null; answer: Answer; reason: string | null; risk_id: string | null; scenario_id: string | null; name: string | null; answered_on: string };
 
 /** Whether the caller manages the project; everyone else is refused the room. */
 async function manages(tx: Tx, projectId: string): Promise<boolean> {
@@ -47,11 +47,11 @@ const identity = (s: Pick<RehearsalSign, 'key' | 'facts' | 'sources'>) => `${s.k
 async function answersOf(tx: Tx, rehearsalId: string) {
   const rows = (
     await tx.execute<AnswerRow>(
-      sql`select a.way_id, a.sign_id, a.answer, a.reason, a.risk_id, a.scenario_id, u.name, a.answered_at::text
+      sql`select a.way_id, a.sign_id, a.answer, a.reason, a.risk_id, a.scenario_id, u.name, a.answered_on::text
           from rehearsal_answer a left join app_user u on u.id = a.answered_by where a.rehearsal_id = ${rehearsalId}`,
     )
   ).rows;
-  const view = (a: AnswerRow) => ({ answer: a.answer, reason: a.reason, riskId: a.risk_id, scenarioId: a.scenario_id, by: a.name, at: a.answered_at });
+  const view = (a: AnswerRow) => ({ answer: a.answer, reason: a.reason, riskId: a.risk_id, scenarioId: a.scenario_id, by: a.name, on: a.answered_on });
   return {
     byWay: new Map(rows.filter((a) => a.way_id).map((a) => [a.way_id!, view(a)])),
     bySign: new Map(rows.filter((a) => a.sign_id).map((a) => [a.sign_id!, view(a)])),
