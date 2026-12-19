@@ -299,7 +299,7 @@ describe('change requests', () => {
       expect(await document('change_request', FIXTURE.change, FIXTURE.requestDecision)).toEqual([{ sequence: 1 }]);
       await expect(document('change_request', FIXTURE.change, FIXTURE.requestDecision)).rejects.toThrow(/duplicate key/);
       await expect(document('change_request', null, null)).rejects.toThrow(/outgoing_change_request/);
-      await expect(document('minutes', null, null)).rejects.toThrow(/outgoing_kind_3c/);
+      await expect(document('minutes', null, null)).rejects.toThrow(/outgoing_kind_4b/);
     });
   });
 });

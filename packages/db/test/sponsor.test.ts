@@ -176,6 +176,9 @@ const WRITES = new Set([
   'cancel_project_deletion', 'delete_project',
   // Step 3h after its review: the worker's own checks and sweeps, which refuse anyone signed in.
   'job_on_archived_project', 'expire_archive_exports',
+  // Phase 4b: answering Not heard yet and asking for word (each refuses all but the managers), and the private review's
+  // own saving and deleting, which touch only the caller's own reviews.
+  'answer_not_heard', 'ask_for_word', 'save_private_review', 'delete_private_review',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -335,6 +338,10 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     others_question: one('select app.others_question($1) as r', [project]),
     fold_tag: one("select app.fold_tag('الموافقات') as r"),
     valid_tags: one("select app.valid_tags(array['hosting']) as r"),
+    // Phase 4b: Not heard yet's facts are the managers' alone; the sponsor's own asks for word, none; working days on the calendar.
+    not_heard: one('select * from app.not_heard($1)', [project]),
+    my_word_requests: one('select * from app.my_word_requests($1)', [project]),
+    add_working_days: one("select app.add_working_days($1, '2027-03-10', 10) as r", [project]),
   };
 }
 

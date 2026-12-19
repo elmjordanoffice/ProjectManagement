@@ -29,9 +29,10 @@ alter table outgoing
   add constraint outgoing_kind_4b check (kind::text in ('payment_request', 'change_request', 'report', 'word_request')),
   add constraint outgoing_word_request check (kind::text <> 'word_request' or (to_party_id is not null and outcome is null));
 
--- Working days on the project's own calendar: its working weekdays and the holidays it holds.
+-- Working days on the project's own calendar: its working weekdays and the holidays it holds. Read as the
+-- caller, so it counts only on a project the caller sees.
 create function app.add_working_days(p_project uuid, p_from date, p_days integer) returns date
-language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+language plpgsql stable security invoker set search_path = pg_catalog, public, pg_temp as $$
 declare
   pr public.project;
   v_on date := p_from;
@@ -245,7 +246,6 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   order by n.answered_at
 $$;
 
-revoke execute on function app.add_working_days(uuid, date, integer) from public;
 grant execute on function app.add_working_days(uuid, date, integer), app.not_heard(uuid), app.answer_not_heard(uuid, text, text, text, date),
   app.ask_for_word(uuid, text, uuid[], uuid, text, locale, jsonb), app.my_word_requests(uuid) to almodeer_app;
 
