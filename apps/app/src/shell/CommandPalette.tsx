@@ -440,7 +440,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         ) : null}
         {/* With nothing found the list holds only its sentence, so it is not a listbox then: a listbox holds options. */}
         <View nativeID="palette-list" {...domProps({ id: 'palette-list', role: items.length > 0 ? 'listbox' : undefined })} aria-label={items.length > 0 ? t.m.palette.label : undefined}>
-          {items.length === 0 ? (
+          {items.length === 0 && answer ? null : items.length === 0 ? (
             <Text variant="body" style={{ padding: space[4] }}>
               {t.m.palette.noResults.replace('{query}', q)}
             </Text>

@@ -128,8 +128,9 @@ export function AskAnswer({ id, results, scope, onOpen, onRemoved }: { id: strin
               </Text>
               {s.quotes.map((x, j) => (
                 <View key={j} style={{ gap: space[1], borderStartWidth: 3, borderStartColor: t.c.line, paddingStart: space[3] }}>
+                  {/* The quote's own words in its own direction; the bar beside it marks it as quoted, so no quote marks turn about in Arabic. */}
                   <Text variant="footnote" autoDirection selectable>
-                    “{x.quote}”
+                    {x.quote}
                   </Text>
                   <Press
                     role="link"

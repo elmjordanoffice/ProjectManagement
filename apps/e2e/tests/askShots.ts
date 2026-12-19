@@ -39,6 +39,8 @@ async function ask(page: Page, ar: boolean, words: string, all: boolean, shows: 
   await page.getByRole('button', { name: new RegExp(ar ? '^طرح السؤال على النائب' : '^Ask Deputy') }).click();
   const answer = page.getByRole('region', { name: ar ? 'إجابة النائب' : 'Deputy’s answer' });
   await expect(answer.getByText(shows)).toBeVisible({ timeout: 20_000 });
+  // The pointer leaves "Ask", so the shot shows it at rest rather than hovered.
+  await page.mouse.move(0, 0);
 }
 
 const project = () => ensureAskProject();

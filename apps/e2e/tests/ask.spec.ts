@@ -66,8 +66,8 @@ test('H17: Hana asks across all her projects and reads each sentence over its qu
   const answer = await ask(page, Q1, 'All my projects');
   await expect(answer.getByText('Clause 4.1 of the Qamar lab results app agreement gives Qamar ten working days to approve the hosting environment.')).toBeVisible();
   await expect(answer.getByText('The lesson recorded on that project says the approval came seven weeks after the request.')).toBeVisible();
-  await expect(answer.getByText('“approve the hosting environment within ten working days”')).toBeVisible();
-  await expect(answer.getByText('“approved the hosting environment seven weeks after our request”')).toBeVisible();
+  await expect(answer.getByText('approve the hosting environment within ten working days', { exact: true })).toBeVisible();
+  await expect(answer.getByText('approved the hosting environment seven weeks after our request', { exact: true })).toBeVisible();
   await expect(answer.getByText(/^From \d+ sources you can read\. Check the quotes: Deputy can be wrong\.$/)).toBeVisible();
   await expect(answer.getByText('Hand-written test answer')).toBeVisible();
   await expectAccessible(page);
@@ -79,7 +79,7 @@ test('H17: Hana asks across all her projects and reads each sentence over its qu
   // In Arabic, the answer is in Arabic, citing the English clause.
   const again = await ask(page, Q3, 'All my projects');
   await expect(again.getByText('تمنح المادة 6.2 قمر عشرة أيام عمل من كل تسليم لإعادة شهادة القبول الموقَّعة.')).toBeVisible();
-  await expect(again.getByText('“return the signed acceptance certificate within ten working days of each delivery”')).toBeVisible();
+  await expect(again.getByText('return the signed acceptance certificate within ten working days of each delivery', { exact: true })).toBeVisible();
   await page.context().close();
 });
 
