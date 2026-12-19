@@ -23,6 +23,18 @@ const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) :
 
 type Note = RetroView['lists'][RetroList][number];
 
+/**
+ * What the lists of notes read: a sprint's retrospective, or one of continuous flow (section 14.1),
+ * whose notes become lessons and never a task, as no sprint holds one.
+ */
+export interface RetroLists {
+  lists: Record<RetroList, readonly Note[]>;
+  can: { add: boolean; convert: boolean };
+  retrospective: { id: string } | null;
+  next?: RetroView['next'];
+  people?: RetroView['people'];
+}
+
 /** "Held on", the record's own field: saving it first records the retrospective, so notes can be added. */
 function HeldOn({ view }: { view: RetroView }) {
   const t = useTheme();
@@ -58,7 +70,7 @@ function HeldOn({ view }: { view: RetroView }) {
 }
 
 /** "Make it a task in Sprint {n}", with who will do it chosen. */
-function TaskSheet({ note, view, onClose }: { note: Note; view: RetroView; onClose: () => void }) {
+function TaskSheet({ note, view, onClose }: { note: Note; view: RetroLists; onClose: () => void }) {
   const t = useTheme();
   const client = useTRPCClient();
   const projectId = useProjectId();
@@ -85,12 +97,12 @@ function TaskSheet({ note, view, onClose }: { note: Note; view: RetroView; onClo
       description={note.text}
       footer={<Button label={interpolate(r.taskTitle, { sprint })} variant="primary" loading={make.isPending} onPress={() => make.mutate()} />}
     >
-      <RadioGroup label={r.owner} value={owner} options={[{ value: 'none', label: r.noOwner }, ...view.people.map((p) => ({ value: p.id, label: own(t.locale, p.name) }))]} onChange={setOwner} />
+      <RadioGroup label={r.owner} value={owner} options={[{ value: 'none', label: r.noOwner }, ...(view.people ?? []).map((p) => ({ value: p.id, label: own(t.locale, p.name) }))]} onChange={setOwner} />
     </Sheet>
   );
 }
 
-function NoteRow({ note, view }: { note: Note; view: RetroView }) {
+function NoteRow({ note, view }: { note: Note; view: RetroLists }) {
   const t = useTheme();
   const client = useTRPCClient();
   const projectId = useProjectId();
@@ -163,7 +175,7 @@ function NoteRow({ note, view }: { note: Note; view: RetroView }) {
 }
 
 /** One of the three lists, with its own add field at its foot. */
-function NoteList({ list, view }: { list: RetroList; view: RetroView }) {
+export function NoteList({ list, view }: { list: RetroList; view: RetroLists }) {
   const t = useTheme();
   const client = useTRPCClient();
   const projectId = useProjectId();

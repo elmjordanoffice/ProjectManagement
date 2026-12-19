@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { budgetWords, forecastMethod, forecastSentence, forecastTitle, interpolate, moneyText, type ForecastReader } from '@almodeer/i18n';
+import { budgetWords, flowReleaseForecastLines, forecastMethod, forecastSentence, forecastTitle, interpolate, moneyText, releaseForecastLines, type FlowReleaseForWords, type ForecastReader } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { VisualCard } from '../overview/TodayVisuals';
 import { useTheme } from '../theme/ThemeProvider';
@@ -16,35 +16,50 @@ import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
 import { BudgetBars, FinishForecast } from '../visuals';
 import type { BudgetSummary, ForecastView } from './data';
 
-/** How the forecast is worked out, one tap away under the card, with the basis it rests on. */
+/**
+ * How the forecast is worked out, one tap away under the card, with the basis it rests on. On agile
+ * work, one line per release comes first: at the points per sprint, or in continuous flow at the
+ * items finished per week (docs/delivery-and-agile.md sections 14.4 and 17.3).
+ */
 export function ForecastMethod({ forecast, open: startOpen = false }: { forecast: ForecastView; open?: boolean }) {
   const t = useTheme();
   const [open, setOpen] = useState(startOpen);
   const method = forecastMethod(t.locale, forecast, forecast.calendar);
-  if (!method) return null;
+  const agile = forecast.agile;
+  const releases = !agile ? [] : agile.method === 'flow' ? flowReleaseForecastLines(t.locale, agile.releases.filter((r): r is typeof r & FlowReleaseForWords => 'flow' in r)) : releaseForecastLines(t.locale, agile.releases);
+  if (!method && releases.length === 0) return null;
   return (
     <View style={{ gap: space[2] }}>
       <View style={{ alignItems: 'flex-start' }}>
-        <Button label={method.title} variant="quiet" size="small" icon={open ? CaretUpIcon : CaretDownIcon} iconEnd aria-expanded={open} onPress={() => setOpen(!open)} />
+        <Button label={t.m.reporting.forecast.method.title} variant="quiet" size="small" icon={open ? CaretUpIcon : CaretDownIcon} iconEnd aria-expanded={open} onPress={() => setOpen(!open)} />
       </View>
       {open ? (
         <View style={{ gap: space[2] }} testID="forecast-method">
-          <Text variant="body">
-            <Text variant="body" weight="600">
-              {method.earliest}
-            </Text>{' '}
-            {method.earliestBody}
-          </Text>
-          <Text variant="body">
-            <Text variant="body" weight="600">
-              {method.likely}
-            </Text>{' '}
-            {method.likelyBody}
-          </Text>
-          <Text variant="body">{method.closing}</Text>
-          <Text variant="footnote" tone="muted">
-            {method.basis}
-          </Text>
+          {releases.map((line) => (
+            <Text key={line} variant="body">
+              {line}
+            </Text>
+          ))}
+          {method ? (
+            <>
+              <Text variant="body">
+                <Text variant="body" weight="600">
+                  {method.earliest}
+                </Text>{' '}
+                {method.earliestBody}
+              </Text>
+              <Text variant="body">
+                <Text variant="body" weight="600">
+                  {method.likely}
+                </Text>{' '}
+                {method.likelyBody}
+              </Text>
+              <Text variant="body">{method.closing}</Text>
+              <Text variant="footnote" tone="muted">
+                {method.basis}
+              </Text>
+            </>
+          ) : null}
         </View>
       ) : null}
     </View>

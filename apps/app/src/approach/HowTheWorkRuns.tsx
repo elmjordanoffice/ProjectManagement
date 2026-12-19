@@ -19,6 +19,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, Divider, IconButton, RadioGroup, Segmented, Sheet, Tag, Text, TextField, useToast } from '../ui';
 import { PlusIcon, TrashIcon } from '../ui/icons';
 import { ChooseCard } from './ChooseCard';
+import { Conversions, ConvertSheet } from './Convert';
 import { useApproach, useRefreshApproach, type ApproachView } from './data';
 
 type Setup = NonNullable<ApproachView['setup']>;
@@ -86,6 +87,7 @@ function Approach({ data }: { data: ApproachView }) {
   const t = useTheme();
   const w = t.m.projects.settings;
   const [changing, setChanging] = useState(false);
+  const [converting, setConverting] = useState(false);
   const chosen = data.chosen && data.chosenOn ? interpolate(w.chosenBy, { name: data.chosenBy ?? '', date: formatDate(t.locale, data.chosenOn, 'long') }) : w.notChosen;
   return (
     <View style={{ gap: space[3] }}>
@@ -95,6 +97,14 @@ function Approach({ data }: { data: ApproachView }) {
           <View style={{ alignItems: 'flex-start' }}>
             <Button label={w.change} aria-label={`${w.change}: ${w.approach}`} onPress={() => setChanging(true)} />
           </View>
+        ) : data.can.convert && data.conversions.length > 0 ? (
+          // Once work runs one way, moving it to another is a conversion (section 15), the project manager's alone.
+          <View style={{ gap: space[2], alignItems: 'flex-start' }}>
+            <Text variant="footnote" tone="muted">
+              {w.conversion}
+            </Text>
+            <Button label={t.m.flow.convert.action} aria-label={`${t.m.flow.convert.action}: ${w.approach}`} onPress={() => setConverting(true)} testID="convert-open" />
+          </View>
         ) : (
           <Text variant="footnote" tone="muted">
             {w.conversion}
@@ -102,6 +112,8 @@ function Approach({ data }: { data: ApproachView }) {
         )
       ) : null}
       {changing ? <ChangeApproach data={data} onClose={() => setChanging(false)} /> : null}
+      {converting ? <ConvertSheet data={data} onClose={() => setConverting(false)} /> : null}
+      <Conversions history={data.history} />
     </View>
   );
 }
@@ -156,17 +168,20 @@ function SetupForm({ data, setup }: { data: ApproachView; setup: Setup }) {
   });
   return (
     <View style={{ gap: space[4] }} testID="agile-setup">
-      <View style={{ gap: space[2] }}>
-        <Text variant="footnote" weight="600">
-          {a.sprintLength}
-        </Text>
-        <Segmented<string>
-          label={a.sprintLength}
-          value={String(form.sprintWeeks)}
-          onChange={(v) => set({ sprintWeeks: Number(v) as Setup['sprintWeeks'] })}
-          segments={WEEKS.map((n) => ({ value: String(n), label: pluralise(t.locale, w.weeks, n) }))}
-        />
-      </View>
+      {/* Continuous flow has no sprints, so no sprint length (section 14.1). */}
+      {setup.cadence === 'sprints' ? (
+        <View style={{ gap: space[2] }}>
+          <Text variant="footnote" weight="600">
+            {a.sprintLength}
+          </Text>
+          <Segmented<string>
+            label={a.sprintLength}
+            value={String(form.sprintWeeks)}
+            onChange={(v) => set({ sprintWeeks: Number(v) as Setup['sprintWeeks'] })}
+            segments={WEEKS.map((n) => ({ value: String(n), label: pluralise(t.locale, w.weeks, n) }))}
+          />
+        </View>
+      ) : null}
       <View style={{ gap: space[2] }}>
         <Text variant="footnote" weight="600">
           {a.estimates}
@@ -221,7 +236,7 @@ function SetupRead({ setup }: { setup: Setup }) {
   const w = t.m.projects.settings;
   return (
     <View style={{ gap: space[3] }}>
-      <Fact label={a.sprintLength} value={pluralise(t.locale, w.weeks, setup.sprintWeeks)} />
+      {setup.cadence === 'sprints' ? <Fact label={a.sprintLength} value={pluralise(t.locale, w.weeks, setup.sprintWeeks)} /> : null}
       <Fact label={a.estimates} value={setup.estimates === 'points' ? a.estimatesPoints : a.estimatesItems} />
       <Fact label={a.client} value={setup.clientPart === 'with_client' ? a.clientTakesPart : a.ourSideOnly} />
       <Fact label={a.productOwner} value={setup.productOwner?.name ?? w.none} help={a.productOwnerLine} />

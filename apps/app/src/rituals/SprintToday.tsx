@@ -17,6 +17,7 @@ import { Button, Card, Group, GroupRow, Sheet, Text, TextField, useToast } from 
 import { ritualsErrorText, useProjectId, useRefreshRituals } from './data';
 import { StandupCard } from './Standup';
 import { sprintCardAction } from './words';
+import { FlowRetroDue } from '../flow/FlowToday';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 
@@ -88,9 +89,17 @@ export function SprintToday() {
   const { comingUp } = moments.data;
   // The person's own stand-up stays on Today all day, so an answer can be changed until the day ends; it counts in the ring only until answered.
   const cards = moments.data.cards.filter((card) => card.kind !== 'standup');
-  if (cards.length === 0 && comingUp.length === 0) return <StandupCard />;
+  if (cards.length === 0 && comingUp.length === 0) {
+    return (
+      <View style={{ gap: space[4] }}>
+        <FlowRetroDue />
+        <StandupCard />
+      </View>
+    );
+  }
   return (
     <View style={{ gap: space[4] }} testID="sprint-today">
+      <FlowRetroDue />
       <StandupCard />
       {cards.map((card) => (
         <Card key={`${card.kind}-${'number' in card ? card.number : ''}`}>

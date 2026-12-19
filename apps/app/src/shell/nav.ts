@@ -59,6 +59,7 @@ export const PAGES: Record<Section, PageItem> = {
   // Work in sprints (docs/delivery-and-agile.md section 3): offered only where the project's approach gives them to the person.
   backlog: { key: 'backlog', href: PAGE_HREF.backlog, label: (m) => m.agile.pages.backlog, icon: ListNumbersIcon, line: (m) => m.agile.backlog.question },
   sprint: { key: 'sprint', href: PAGE_HREF.sprint, label: (m) => m.agile.pages.sprint, icon: ArrowsClockwiseIcon, line: (m) => m.agile.sprint.question },
+  flow: { key: 'flow', href: PAGE_HREF.flow, label: (m) => m.agile.pages.flow, icon: KanbanIcon, line: (m) => m.flow.question },
   contract: { key: 'contract', href: PAGE_HREF.contract, label: (m) => m.nav.contract, icon: SignatureIcon, line: (m) => m.nav.pageLines.contract },
   scope: { key: 'scope', href: PAGE_HREF.scope, label: (m) => m.registerPages.pages.scope, icon: SealCheckIcon, line: (m) => m.registerPages.pageLines.scope },
   risks: { key: 'risks', href: PAGE_HREF.risks, label: (m) => m.registerPages.pages.risks, icon: RisksIcon, line: (m) => m.registerPages.pageLines.risks },
@@ -129,7 +130,7 @@ export function useAgileNav(): AgileNav | null {
 function useNavFacts(): NavFacts {
   const { projectRole } = useSession();
   const offers = useAgileNav();
-  const agile = useMemo(() => (offers ? { backlog: offers.backlog, sprint: offers.sprint } : null), [offers]);
+  const agile = useMemo(() => (offers ? { backlog: offers.backlog, sprint: offers.sprint, flow: offers.flow } : null), [offers]);
   const documents = useDocuments();
   const reach = useRegisterReach();
   const decisions = useDecisionLog(projectRole === 'team' || projectRole === 'sponsor');
