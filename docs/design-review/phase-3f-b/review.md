@@ -106,7 +106,7 @@ Each shot was looked at in its twelve versions after both reviews' fixes. What e
 13. **How the work runs with Convert** (`after/how-the-work-runs-convert`). The approach and the day the conversion made it so, Convert, and each conversion with only its counts that are not nought.
 14. **The Convert preview** (`after/convert-preview`) and **to Mixed** (`after/convert-preview-mixed`). The answer first under the title (rows changed, nothing deleted, the sprint laid out from today with its short dates, what stays in the backlog, how the status is set), then the rows; to Mixed, grouped by the phases chosen.
 15. **The sprints kept read-only** (`after/kept-sprints`) and **one opened** (`after/kept-sprint-record`). "From when the project worked in sprints", each "Not started: the work changed to Step by step on 10 March 2027."; opened, its goal, items, review and retrospective, read-only said once.
-16. **Since you last looked** (`after/since-rule-changed`). "How the status is set changed on 10 March 2027: version 2 of the rule." among the day's lines on Jabal Sahr's Today.
+16. **Since you last looked** (`after/since-rule-changed`). "How the status is set changed on 10 March 2027: version 2 of the rule.", once for each of the day's three conversions (to Mixed, back to Step by step, to continuous flow), among the status's own lines on Jabal Sahr's Today.
 
 In Arabic every screen reads right to left: the board's columns, the bars of Item age and of Flow over time run from the right, Jira's keys, statuses and sprint names keep their own direction, and the Arabic plural forms follow their counts («24 بندًا»، «يوما عمل»). In dark appearance the charts' parts and the chosen choice keep their contrast.
 
