@@ -439,15 +439,22 @@ describe('beyond 200 lines (E29)', () => {
         [DEMO.org, P, snapshot, USER.layla],
       );
     });
+    // Three hundred rows at once, as no team writes them: the planner learns of them now, as autovacuum would in a minute, rather
+    // than read the comments row by row against each other until it does (seconds a look, and the test's time with them).
+    await owner.query('analyze task_comment, comment');
     const shown = await look('hana');
     expect([shown.lines.length, shown.earlier >= 100]).toEqual([200, true]);
     const ids = shown.lines.map((l) => l.id);
-    for (const [i, line] of shown.lines.entries()) {
-      const opened = await api('hana').since.open.mutate({ projectId: P, space: 'today', lineId: line.id, newest: shown.newest! });
-      expect([i, opened.cleared]).toEqual([i, i === ids.length - 1]);
-      // Opening a line never lets an earlier one into the list.
-      if (i % 50 === 0) expect((await look('hana')).lines.map((l) => l.id)).toEqual(ids.slice(i + 1));
+    const open = (lineId: string) => api('hana').since.open.mutate({ projectId: P, space: 'today', lineId, newest: shown.newest! });
+    // Every line but the last, ten at a time, as fast hands would: each open locks Hana's own row, so they add up in whatever
+    // order they land. None clears the list, and opening a line never lets an earlier one into it.
+    for (let i = 0; i < ids.length - 1; i += 10) {
+      const batch = ids.slice(i, Math.min(i + 10, ids.length - 1));
+      expect((await Promise.all(batch.map(open))).map((o) => o.cleared)).toEqual(batch.map(() => false));
+      if (i % 50 === 0) expect((await look('hana')).lines.map((l) => l.id)).toEqual(ids.slice(i + batch.length));
     }
+    // The last line shown clears the list.
+    expect((await open(ids.at(-1)!)).cleared).toBe(true);
     // The earlier lines the list left out clear with the rest.
     expect(await look('hana')).toMatchObject({ lines: [], earlier: 0 });
     await owner.query("delete from task_comment where project_id = $1 and body like 'Task note %'", [P]);
