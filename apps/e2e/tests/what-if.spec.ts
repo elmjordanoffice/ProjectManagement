@@ -25,6 +25,8 @@ import { confirmRegisters, DEMO, expectAccessible, presetLook, setUpContract, si
 test.describe.configure({ mode: 'serial' });
 
 const day = (iso: string) => formatDate('en', `${iso}T00:00:00Z`, 'medium');
+/** A date as a sentence holds it: never broken across two lines. */
+const held = (iso: string) => day(iso).replace(/ /g, '\u00a0');
 const ids: Partial<Record<keyof typeof WHAT_IF_NAMES, string>> = {};
 
 async function open(browser: Browser, who: keyof typeof USERS, at: string, viewport = { width: 1440, height: 900 }): Promise<Page> {
@@ -109,7 +111,7 @@ test('F4a: the time machine changes nothing until applied: "Hosting approved sev
   await addChange(page, 'A dependency arrives on a date');
   await typeDate(page, 'Arrives on', '2027-05-03');
   const sentence = await rested(page);
-  expect(sentence).toContain(`${GO_LIVE}\u2069 on ${day('2027-09-26')}, the same day as the plan as it is; 24 commitments land after their due dates.`);
+  expect(sentence).toContain(`${GO_LIVE}\u2069 on ${held('2027-09-26')}, the same day as the plan as it is; 24 commitments land after their due dates.`);
   // The key date drawn against the contract date: the plan as it is and the scenario.
   await expect(page.getByTestId('key-date-row')).toHaveCount(2);
   // The result, answer first: the key date, each contract milestone against its date and clause, the commitments, the money and what else moves.
@@ -133,7 +135,7 @@ test('F4b: two more options, and the penalty read both ways once its date is nam
   await addChange(page, 'Run two tasks side by side');
   await pick(page, 'Link', 'Solution design accepted → Build appointment booking');
   await pick(page, 'Start when', 'UX design and clickable prototype');
-  expect(await rested(page)).toContain(`on ${day('2027-08-31')}, 18 working days earlier than the plan as it is; 21 commitments land after their due dates.`);
+  expect(await rested(page)).toContain(`on ${held('2027-08-31')}, 18 working days earlier than the plan as it is; 21 commitments land after their due dates.`);
   await expect(page.getByTestId('payment')).toHaveCount(2);
   await expect(page.getByTestId('payment').last()).toContainText('Go-live (Clause 8.2): SAR 1,440,000.00');
   await expect(page.getByTestId('payment').last()).toContainText(`Invoiced when \u2068${GO_LIVE}\u2069 is done: ${day('2027-08-31')} · due by ${day('2027-10-15')}`);
@@ -145,7 +147,7 @@ test('F4b: two more options, and the penalty read both ways once its date is nam
   await addChange(page, 'Days off');
   await typeDate(page, 'From', '2027-05-16');
   await typeDate(page, 'To', '2027-05-20');
-  expect(await rested(page)).toContain(`on ${day('2027-10-03')}, 5 working days later than the plan as it is`);
+  expect(await rested(page)).toContain(`on ${held('2027-10-03')}, 5 working days later than the plan as it is`);
   // Go-live moves, so the question is asked, once.
   const question = page.getByTestId('penalty-question');
   await expect(question).toContainText('Which date does the delay penalty count from?');

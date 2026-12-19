@@ -273,7 +273,7 @@ export const whatIfEn = {
       keyNoName: 'The plan’s end',
       milestonesLate: 'Contract milestones after their dates',
       commitmentsLate: 'Commitments late',
-      payments: 'Instalments that move',
+      payments: 'Payments that move',
       costs: 'Extra costs',
       penaltyFull: 'Delay penalty, full weeks only',
       penaltyPart: 'Delay penalty, part weeks counted',
