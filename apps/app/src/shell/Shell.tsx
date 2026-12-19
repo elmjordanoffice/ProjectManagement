@@ -11,7 +11,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
 import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
-import { BarActionsContext, Canvas, OfflineBanner, PageTitleContext, Press, Text, domProps, isWeb, useDocumentTitle, type BarAction } from '../ui';
+import { BarActionsContext, Canvas, OfflineBanner, PageSkeleton, PageTitleContext, Press, Text, domProps, isWeb, useDocumentTitle, type BarAction } from '../ui';
 import { AboutSheet } from './About';
 import { CommandPalette } from './CommandPalette';
 import { DeputyPanel, DeputySheet } from './Deputy';
@@ -230,9 +230,11 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [deputyOpen, deputyOver, toggleDeputy]);
 
   // Pages hand their heading up for the document title (usePageTitle), and on a phone their buttons, which the navigation bar shows.
+  // A page waits for the person's projects: until then their role on the open project is unknown, and a page that
+  // offers itself by role would send them elsewhere before it is known (a deep link to a register opened Plan's home).
   const page = (
     <PageTitleContext.Provider value={setPageName}>
-      <BarActionsContext.Provider value={phone ? putInBar : null}>{children}</BarActionsContext.Provider>
+      <BarActionsContext.Provider value={phone ? putInBar : null}>{session.projectsLoading ? <PageSkeleton rows={3} /> : children}</BarActionsContext.Provider>
     </PageTitleContext.Provider>
   );
   const tabBarTop = insets.bottom + space[2] + TAB_BAR_HEIGHT;
