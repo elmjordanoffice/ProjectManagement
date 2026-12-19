@@ -95,7 +95,7 @@ test('the reading fills the New project sheet’s details from the contract, eac
 
   // Changed by the person, a detail is theirs: it no longer reads "From the contract".
   await sheet.getByRole('textbox', { name: 'Client' }).fill('Wadi Ghaim Pharmacies Co.');
-  await expect(sheet.getByText(/^From the contract, clause 1\.1: “Wadi Ghaim Pharmacies/)).toHaveCount(0);
+  await expect(sheet.getByText(/^From the contract, clause 1\.1:\s“Wadi Ghaim Pharmacies/)).toHaveCount(0);
   await expect(sheet.getByText('From the contract, clause 1.1: “for the Wadi Ghaim refill app”')).toBeVisible();
   await sheet.getByRole('button', { name: 'Next' }).click();
   await expect(sheet.getByText('Step 3 of 3', { exact: true })).toBeVisible();
@@ -109,8 +109,8 @@ test('the reading fills the New project sheet’s details from the contract, eac
   // In Arabic and dark, the same details and marks pass axe.
   const ar = await open(browser, 'layla', '/today', { look: ['ar', 'dark'] });
   const arSheet = await toDetails(ar, true);
-  // The quote keeps its own direction inside the Arabic line.
-  await expect(arSheet.getByText(/^من العقد، البند 2\.1: «.?The Agreement starts on 3 January 2027.?»$/)).toBeVisible({ timeout: 30_000 });
+  // The quote keeps its own direction, on its own line under the Arabic words.
+  await expect(arSheet.getByText(/^من العقد، البند 2\.1:\s«.?The Agreement starts on 3 January 2027.?»$/)).toBeVisible({ timeout: 30_000 });
   await expectAccessible(ar);
   await ar.context().close();
 });
