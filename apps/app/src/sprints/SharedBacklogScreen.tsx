@@ -22,6 +22,7 @@ import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Sheet, 
 import { ListNumbersIcon, PaperPlaneTiltIcon } from '../ui/icons';
 import { GroupTitle } from './BacklogScreen';
 import { useAgileNav } from '../shell/nav';
+import { FootAction } from '../shell/FootAction';
 import { sprintsErrorText, useRefreshSprints, useSharedBacklog, type SharedBacklog, type SharedItem } from './data';
 import { ItemRow, OrderedRows } from './ItemRow';
 import { goalLine, releaseLabel, sprintLabel } from './words';
@@ -66,13 +67,17 @@ export function SharedBacklogScreen() {
     release: item.release,
   });
   const selected = p.items.find((i) => i.id === params.item) ?? null;
+  // Asking is the product owner's main action: in the header on a wider screen, a labelled button at the foot of a phone's
+  // screen, and the empty state's own button while nothing is shared yet.
+  const ask = p.can.ask ? { label: w.ask.open, icon: PaperPlaneTiltIcon, onPress: () => setAsking(true) } : null;
+  const empty = p.items.length === 0;
   return (
     <View style={{ gap: space[4] }}>
       <PageHeader
         compact
         title={t.m.agile.pages.backlog}
         fact={interpolate(w.line, { party })}
-        main={p.can.ask ? { label: w.ask.open, icon: PaperPlaneTiltIcon, onPress: () => setAsking(true) } : undefined}
+        main={ask && !empty && t.layout !== 'phone' ? ask : undefined}
         // The items shared with their party, without what they may not read (section 6.2).
         action={p.items.length > 0 ? <ExportBacklog /> : undefined}
       />
@@ -80,7 +85,7 @@ export function SharedBacklogScreen() {
         <SharedReleases page={p} />
       </VisualCard>
       {p.items.length === 0 ? (
-        <EmptyState icon={ListNumbersIcon} title={t.m.agile.pages.backlog} body={interpolate(w.nothingShared, { party })} />
+        <EmptyState icon={ListNumbersIcon} title={t.m.agile.pages.backlog} body={interpolate(w.nothingShared, { party })} action={ask ?? undefined} />
       ) : (
         <>
           <Card padding={space[2]}>
@@ -138,6 +143,7 @@ export function SharedBacklogScreen() {
           </Card>
         </View>
       ) : null}
+      <FootAction main={empty ? null : ask} />
       <AskSheet open={asking} onClose={() => setAsking(false)} />
       <SharedItemSheet page={p} item={selected} onClose={() => router.setParams({ item: undefined })} />
     </View>

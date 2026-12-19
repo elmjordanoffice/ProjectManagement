@@ -96,6 +96,7 @@ export const ritualsAr: typeof ritualsEn = {
     madeLesson: 'الدرس مسودة إلى أن يؤكده أحد المديرين.',
     noTries: 'لم تتضمن وقفة التحسين الماضية أي تجربة.',
     record: 'حفظ وقفة التحسين',
+    savedAsYouGo: 'يُحفظ اليوم، كما تُحفظ كل ملاحظة، فور اختياره.',
     saved: 'حُفظت وقفة التحسين.',
     noRetroForSponsor: 'وقفة التحسين شأن الفريق، فلا تُعرض هنا.',
   },

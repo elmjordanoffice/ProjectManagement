@@ -8,6 +8,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Divider, Dot, Icon, MenuItem, MenuSection, Popover, Press, Text, type PressRef } from '../ui';
 import { CaretDownIcon, GearSixIcon, PlusIcon } from '../ui/icons';
 import { useCreateAccess } from '../newProject/data';
+import { useInOrganisation } from './nav';
 import { useShell } from './ShellContext';
 
 /**
@@ -34,8 +35,9 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
   const access = useCreateAccess();
   // A phone has no sidebar, so its "New project" is in the project switcher.
   const creates = !crumb && access.data?.canCreate === true;
-  // Above the page, only a project is named: with none, the page's own title says where you are.
-  if (crumb && !s.project) return <View style={{ flex: 1 }} />;
+  const inOrganisation = useInOrganisation();
+  // Above the page, only a project is named: with none, or in the Organisation area, which is outside any project, the page's own title says where you are.
+  if (crumb && (!s.project || inOrganisation)) return <View style={{ flex: 1 }} />;
   const title = s.project?.name ?? orgName(s.org);
   const face = (
     <>

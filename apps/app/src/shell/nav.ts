@@ -7,6 +7,7 @@ import { useDocuments } from '../screens/hooks';
 import { useDecisionLog } from '../money/data';
 import { useReportsReach } from '../reports/data';
 import { useProject } from '../screens/hooks';
+import { ORGANISATION_HOME } from '../organisation/pages';
 import { useSession } from '../state/session';
 import type { IconComponent } from '../ui/Icon';
 import {
@@ -156,6 +157,17 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
     }));
     return { spaces, pages: spaces.flatMap((s) => (s.pages.length ? s.pages : [s.href === PAGE_HREF.sponsorHome ? PAGES.sponsorHome : PAGES.today])) };
   }, [projectRole, readsDocuments, registers, readsDecisions, readsReports, agile]);
+}
+
+/**
+ * Whether the Organisation area is open (docs/delivery-and-agile.md section 4.7). It is outside any
+ * project, so while it is open the navigation shows Organisation as the current place and leaves out the
+ * project's spaces and Deputy: an owner or admin without a project role is never offered the last
+ * project's pages from it.
+ */
+export function useInOrganisation(): boolean {
+  const pathname = usePathname();
+  return pathname === ORGANISATION_HOME || pathname.startsWith(`${ORGANISATION_HOME}/`);
 }
 
 /** Where the person is: the open path, the page it belongs to and that page's space, or the space whose home is open. */

@@ -14,7 +14,7 @@ import { radius, space } from '@almodeer/tokens';
 import { VisualCard } from '../overview/TodayVisuals';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useTheme } from '../theme/ThemeProvider';
-import { ChartSkeleton, ReleaseCards } from '../rituals/Charts';
+import { CHART_HEIGHT, ChartSkeleton, ReleaseCards } from '../rituals/Charts';
 import { useReleases } from '../rituals/data';
 import { Button, Card, ErrorState, PageHeader, PageSkeleton, Press, Text } from '../ui';
 import { HealthRings } from '../visuals';
@@ -167,8 +167,15 @@ export function RingsCard({ rings, money, reasons = true, initial = null }: { ri
 
 /** On a project that runs in sprints, each release against its milestone and done per sprint, which the forecast rests on (docs/delivery-and-agile.md section 12). */
 function HealthReleases() {
+  const t = useTheme();
   const releases = useReleases();
-  if (releases.isPending) return <ChartSkeleton height={160} />;
+  if (releases.isPending)
+    return (
+      <View style={{ gap: space[3] }}>
+        <ChartSkeleton kind="line" height={CHART_HEIGHT.release[t.layout]} />
+        <ChartSkeleton kind="bars" height={CHART_HEIGHT.velocity[t.layout]} />
+      </View>
+    );
   if (!releases.data) return null;
   return <ReleaseCards releases={releases.data} />;
 }

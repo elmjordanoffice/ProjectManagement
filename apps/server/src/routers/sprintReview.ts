@@ -50,7 +50,7 @@ export const sprintReviewRouter = router({
    */
   get: orgProcedure.input(projectInput.extend({ number: z.number().int().min(1).max(999) })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      const { today } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const { today, calendar } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const me = await caller(tx, input.projectId);
       if (!me.seesPlan) throw notAllowed();
       const sprint = await sprintByNumber(tx, input.projectId, input.number);
@@ -83,6 +83,8 @@ export const sprintReviewRouter = router({
       const itemOf = new Map(records.items.map((i) => [i.id, i]));
       return {
         today,
+        /** The first day of the project's working week, for the calendar that picks "Held on": 0 for Sunday, 1 for Monday. */
+        weekStart: calendar.workingWeekdays.includes(0) ? 0 : 1,
         sprint: { ...sprint, offered: offered(sprint, today) },
         unit: b.unit,
         figures,

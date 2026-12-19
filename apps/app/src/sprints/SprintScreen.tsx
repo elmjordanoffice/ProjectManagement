@@ -23,6 +23,7 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { VisualCard } from '../overview/TodayVisuals';
 import { Button, Card, EmptyState, ErrorState, Group, GroupRow, PageHeader, PageSkeleton, RadioGroup, Segmented, Sheet, Text, TextField, useToast } from '../ui';
+import { SprintSkeleton } from './Skeletons';
 import { ArrowsClockwiseIcon } from '../ui/icons';
 import { BurndownCard, VelocityCard } from '../rituals/Charts';
 import { StandupView } from '../rituals/Standup';
@@ -46,7 +47,7 @@ export default function SprintScreen() {
   const views = offer?.sprint?.views ?? [];
   const view: SprintViewKey = views.includes(params.view as SprintViewKey) ? (params.view as SprintViewKey) : 'sprint';
   const open = (id: string | null) => router.setParams({ item: id ?? undefined });
-  if (!offer || (offer.sprint && page.isPending)) return <PageSkeleton rows={5} />;
+  if (!offer || (offer.sprint && page.isPending)) return <SprintSkeleton />;
   if (!offer.sprint) return <EmptyState icon={ArrowsClockwiseIcon} title={t.m.common.notFound} body={t.m.common.notAllowed} />;
   if (!page.data) return <ErrorState onRetry={() => void page.refetch()} detail={page.error?.message} />;
   const p = page.data;

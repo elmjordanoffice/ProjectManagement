@@ -25,6 +25,7 @@ export { ArrowLeftIcon } from 'phosphor-react-native/src/icons/ArrowLeft';
 export { ArrowRightIcon } from 'phosphor-react-native/src/icons/ArrowRight';
 export { XIcon } from 'phosphor-react-native/src/icons/X';
 export { CalendarBlankIcon } from 'phosphor-react-native/src/icons/CalendarBlank';
+export { CalendarPlusIcon } from 'phosphor-react-native/src/icons/CalendarPlus';
 export { FlagIcon } from 'phosphor-react-native/src/icons/Flag';
 export { EyeSlashIcon } from 'phosphor-react-native/src/icons/EyeSlash';
 export { DesktopIcon } from 'phosphor-react-native/src/icons/Desktop';

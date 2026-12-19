@@ -41,6 +41,7 @@ export const sprintsAr: typeof sprintsEn = {
       hide: 'إخفاء البنود المنجزة',
     },
     nothingInGroup: 'لا شيء هنا بعد.',
+    emptyBody: 'تنتظر هنا كل قصة وعطل ومهمة سينجزها الفريق، بالترتيب الذي ستُنجَز به.',
     bars: { label: 'الإصدارات', due: 'الاستحقاق {date}', likely: 'المتوقَّع {date}', tooEarly: 'من السابق لأوانه التوقّع' },
     epics: { mostlyIn: 'معظمه في {release}', noItems: 'لا بند بعد.', none: 'لا محور بعد. المحور عمل كبير يُقسَّم إلى قصص.' },
     releases: {
@@ -183,6 +184,9 @@ export const sprintsAr: typeof sprintsEn = {
     holds: plural({ one: '{name}: بند واحد', two: '{name}: بندان', few: '{name}: {count} بنود', many: '{name}: {count} بندًا', other: '{name}: {count} بند' }),
     noOwner: plural({ one: 'بلا مسؤول بعد: بند واحد', two: 'بلا مسؤول بعد: بندان', few: 'بلا مسؤول بعد: {count} بنود', many: 'بلا مسؤول بعد: {count} بندًا', other: 'بلا مسؤول بعد: {count} بند' }),
     startsOnce: 'يمكن بدء الدورة {next} بعد إغلاق الدورة {number}.',
+    summary: 'المختار: {chosen} · المتوسط {average}',
+    summaryNoAverage: 'المختار: {chosen}',
+    summaryLabel: 'ما اختير حتى الآن',
     started: 'بدأت الدورة {number}.',
     none: 'لا دورة مخطَّط لها بعد.',
   },
@@ -218,6 +222,13 @@ export const sprintsAr: typeof sprintsEn = {
     deliveredToast: 'سُجّل تسليم «{release}».',
     deliveryLine: 'تسليم «{milestone}» إلى {party}، ثم يقبله {party} أو يردّ بقائمة عيوب.',
     noParty: 'لا طرف يُستحق له هذا المعلَم، فلا يُطلب من أحد قبوله.',
+    notDone: plural({
+      one: 'بنود لم تُنجَز بعد فيه: بند واحد.',
+      two: 'بنود لم تُنجَز بعد فيه: بندان.',
+      few: 'بنود لم تُنجَز بعد فيه: {count} بنود.',
+      many: 'بنود لم تُنجَز بعد فيه: {count} بندًا.',
+      other: 'بنود لم تُنجَز بعد فيه: {count} بند.',
+    }),
   },
 
   client: {

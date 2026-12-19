@@ -52,7 +52,7 @@ export const retrospectiveRouter = router({
    */
   get: orgProcedure.input(projectInput.extend({ number: z.number().int().min(1).max(999) })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      const { today } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const { today, calendar } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const me = await caller(tx, input.projectId);
       if (!me.readsTeamRecords) throw notAllowed();
       const sprint = await sprintByNumber(tx, input.projectId, input.number);
@@ -100,6 +100,8 @@ export const retrospectiveRouter = router({
       });
       return {
         today,
+        /** The first day of the project's working week, for the calendar that picks "Held on": 0 for Sunday, 1 for Monday. */
+        weekStart: calendar.workingWeekdays.includes(0) ? 0 : 1,
         sprint: { ...sprint, offered: offered(sprint, today) },
         retrospective: retro ? { id: retro.id, heldOn: retro.held_on, recordedBy: retro.recorded_by, version: retro.version } : null,
         lists: Object.fromEntries(RETRO_LISTS.map((l) => [l, view.lists[l].map(withTask)])) as Record<RetroList, ReturnType<typeof withTask>[]>,

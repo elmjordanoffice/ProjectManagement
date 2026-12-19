@@ -1545,6 +1545,8 @@ export const en = {
     saved: 'Saved.',
     save: 'Save',
     wbs: 'Task {wbs}',
+    /** Under a task's name in its sheet: its row in the Schedule's grid, so the two read the same number. */
+    row: 'Row {row}',
     addBefore: 'Add a task it waits for',
     addAfter: 'Add a task that follows it',
     findTask: 'Find a task',

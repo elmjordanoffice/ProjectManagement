@@ -278,7 +278,8 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
       placement="end"
       width={480}
       title={task.name}
-      description={[interpolate(t.m.task.wbs, { wbs: task.wbs }), kind].filter(Boolean).join(' · ')}
+      // Its row, as the Schedule's grid numbers it, so the sheet and the row it opened from read the same number.
+      description={[interpolate(t.m.task.row, { row: String(task.row) }), kind].filter(Boolean).join(' · ')}
       detent="full"
       pinned={t.layout === 'phone' ? <Composer snapshot={snapshot} task={task} compact onSent={() => setActivityOpen(true)} /> : undefined}
     >

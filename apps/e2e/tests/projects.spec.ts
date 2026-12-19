@@ -254,6 +254,12 @@ test('F4: Faris reaches the Organisation area from the account menu; Noura is of
   await expect(faris).toHaveURL(/\/organisation\/members$/);
   await expect(heading(faris, 'Organisation')).toBeVisible();
   await expect(faris.getByTestId('organisation-sentence')).toHaveText('8 members, 3 guests.');
+  // Outside any project, the area is the current place: no project's Today, Plan or Report, no Deputy, and no project named above the page.
+  const main = faris.getByRole('navigation', { name: 'Main navigation' });
+  await expect(main.getByRole('link', { name: 'Organisation' })).toHaveAttribute('aria-current', 'true');
+  for (const space of ['Today', 'Plan', 'Report']) await expect(main.getByRole('link', { name: space, exact: true })).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Deputy' })).toHaveCount(0);
+  await expect(faris.getByRole('button', { name: /^Qamar patient portal, / })).toHaveCount(0);
   const pages = faris.getByRole('navigation', { name: 'Organisation' });
   await expect(pages.getByRole('link')).toHaveText(['Members', 'Projects', 'Templates', 'Settings']);
   await pages.getByRole('link', { name: 'Projects' }).click();
@@ -267,6 +273,15 @@ test('F4: Faris reaches the Organisation area from the account menu; Noura is of
   await pages.getByRole('link', { name: 'Settings' }).click();
   await expect(faris.getByRole('heading', { name: 'Organisation logo' })).toBeVisible();
   await faris.context().close();
+
+  // On a phone, Maha, an admin with no project role, has the area as her one tab, and no project's space beside it.
+  const maha = await open(browser, 'maha', '/organisation/members', { phone: true });
+  await expect(heading(maha, 'Members')).toBeVisible();
+  const tabs = maha.getByRole('navigation', { name: 'Main navigation' });
+  await expect(tabs.getByRole('link')).toHaveText(['Organisation']);
+  await expect(tabs.getByRole('link', { name: 'Organisation' })).toHaveAttribute('aria-current', 'true');
+  await expect(maha.getByRole('button', { name: 'Deputy' })).toHaveCount(0);
+  await maha.context().close();
 
   const noura = await open(browser, 'noura', '/today');
   await noura.getByRole('button', { name: /^Noura Al-Faisal/ }).click();

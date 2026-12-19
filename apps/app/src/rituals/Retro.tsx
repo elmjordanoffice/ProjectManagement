@@ -14,7 +14,8 @@ import { formatDate, formatNumber, interpolate, isolate, retroSentenceText, spri
 import { space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, DateField, ErrorState, MoreActions, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Tag, Text, TextField, useToast, type MoreAction } from '../ui';
+import { Button, Card, ErrorState, MoreActions, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Tag, Text, TextField, useToast, type MoreAction } from '../ui';
+import { DateField } from '../plan/DatePicker';
 import { ritualsErrorText, useProjectId, useRefreshRituals, type RetroView } from './data';
 import { sprintLabel } from '../sprints/words';
 import { useSprintNumber } from './Review';
@@ -24,7 +25,11 @@ const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) :
 
 type Note = RetroView['lists'][RetroList][number];
 
-/** "Held on", the record's own field: saving it first records the retrospective, so notes can be added. */
+/**
+ * "Held on", the record's own field. Recording it first starts the retrospective, so notes can be added;
+ * from then the day, like each note, is saved as soon as it is chosen, with no Save button that would
+ * seem to hold back the rest of the page (section 10.3).
+ */
 function HeldOn({ view }: { view: RetroView }) {
   const t = useTheme();
   const client = useTRPCClient();
@@ -33,26 +38,36 @@ function HeldOn({ view }: { view: RetroView }) {
   const refresh = useRefreshRituals();
   const [heldOn, setHeldOn] = useState(view.retrospective?.heldOn ?? view.sprint.endsOn);
   const save = useMutation({
-    mutationFn: () => client.retrospective.save.mutate({ projectId, sprintId: view.sprint.id, heldOn, version: view.retrospective?.version ?? null }),
+    mutationFn: (day: string) => client.retrospective.save.mutate({ projectId, sprintId: view.sprint.id, heldOn: day, version: view.retrospective?.version ?? null }),
     onSuccess: async () => {
       await refresh();
       toast.success(t.m.rituals.retro.saved);
     },
     onError: (e) => toast.error(ritualsErrorText(t.m, e)),
   });
+  const recorded = !!view.retrospective;
+  const field = (
+    <DateField
+      label={t.m.agile.review.heldOn}
+      value={heldOn}
+      onChange={(iso) => {
+        const day = iso ?? view.sprint.endsOn;
+        setHeldOn(day);
+        if (recorded && day !== view.retrospective?.heldOn) save.mutate(day);
+      }}
+      days={{ today: view.today, weekStart: view.weekStart }}
+      help={recorded ? t.m.rituals.retro.savedAsYouGo : undefined}
+    />
+  );
   return (
     <Card>
-      <View style={{ gap: space[3] }}>
-        <DateField label={t.m.agile.review.heldOn} value={heldOn} onChangeText={setHeldOn} />
-        <View style={{ alignItems: t.layout === 'phone' ? 'stretch' : 'flex-start' }}>
-          <Button
-            label={t.m.rituals.retro.record}
-            variant={view.retrospective ? 'secondary' : 'primary'}
-            block={t.layout === 'phone'}
-            loading={save.isPending}
-            onPress={() => save.mutate()}
-          />
-        </View>
+      <View style={{ gap: space[3] }} testID="retro-held-on">
+        {field}
+        {recorded ? null : (
+          <View style={{ alignItems: t.layout === 'phone' ? 'stretch' : 'flex-start' }}>
+            <Button label={t.m.rituals.records.recordRetrospective} variant="primary" block={t.layout === 'phone'} loading={save.isPending} onPress={() => save.mutate(heldOn)} />
+          </View>
+        )}
       </View>
     </Card>
   );
@@ -229,6 +244,19 @@ export function RetroScreen() {
   const r = t.m.rituals.retro;
   const w = t.m.agile.retro;
   const sprint = sprintLabel(t.locale, v.sprint);
+  const record = !v.sprint.offered && !v.retrospective ? (
+    <Text variant="body" tone="muted">
+      {interpolate(r.notYet, { date: formatDate(t.locale, v.sprint.endsOn, 'long') })}
+    </Text>
+  ) : v.can.record ? (
+    <HeldOn key={v.retrospective?.version ?? 'new'} view={v} />
+  ) : v.retrospective ? (
+    <Text variant="footnote" tone="muted">
+      {`${t.m.agile.review.heldOn}: ${formatDate(t.locale, v.retrospective.heldOn, 'long')} · ${interpolate(t.m.rituals.review.readOnly, { name: own(t.locale, v.retrospective.recordedBy) })}`}
+    </Text>
+  ) : null;
+  // On a phone, once the retrospective is recorded, its lists come first and the day it was held after them.
+  const recordLast = t.layout === 'phone' && !!v.retrospective;
   return (
     <View style={{ gap: space[5] }}>
       {back}
@@ -239,17 +267,7 @@ export function RetroScreen() {
           {retroSentenceText(t.locale, v.counts)}
         </Text>
       ) : null}
-      {!v.sprint.offered && !v.retrospective ? (
-        <Text variant="body" tone="muted">
-          {interpolate(r.notYet, { date: formatDate(t.locale, v.sprint.endsOn, 'long') })}
-        </Text>
-      ) : v.can.record ? (
-        <HeldOn key={v.retrospective?.version ?? 'new'} view={v} />
-      ) : v.retrospective ? (
-        <Text variant="footnote" tone="muted">
-          {`${t.m.agile.review.heldOn}: ${formatDate(t.locale, v.retrospective.heldOn, 'long')} · ${interpolate(t.m.rituals.review.readOnly, { name: own(t.locale, v.retrospective.recordedBy) })}`}
-        </Text>
-      ) : null}
+      {recordLast ? null : record}
       <View style={{ gap: space[2] }}>
         <Text variant="headline" level={2}>
           {w.lastTries}
@@ -285,6 +303,7 @@ export function RetroScreen() {
           ))}
         </>
       ) : null}
+      {recordLast ? record : null}
     </View>
   );
 }

@@ -39,6 +39,8 @@ export const sprintsEn = {
     },
     doneToggle: { show: plural({ one: 'Show the done item', other: 'Show the {count} done items' }), hide: 'Hide the done items' },
     nothingInGroup: 'Nothing here yet.',
+    /** Under "The backlog is empty." in its empty state: what belongs here. */
+    emptyBody: 'Every story, bug and task the team will do waits here, in the order it will be done.',
     bars: { label: 'Releases', due: 'Due {date}', likely: 'Likely {date}', tooEarly: 'Too early to forecast' },
     epics: { mostlyIn: 'Mostly in {release}', noItems: 'No item yet.', none: 'No epic yet. An epic is a large piece of work split into stories.' },
     releases: {
@@ -178,6 +180,10 @@ export const sprintsEn = {
     holds: plural({ one: '{name}: 1 item', other: '{name}: {count} items' }),
     noOwner: plural({ one: 'No owner yet: 1 item', other: 'No owner yet: {count} items' }),
     startsOnce: 'Sprint {next} can start once Sprint {number} is closed.',
+    /** The summary kept in view at the top of planning: "21 points chosen · average 16". */
+    summary: '{chosen} chosen · average {average}',
+    summaryNoAverage: '{chosen} chosen',
+    summaryLabel: 'What is chosen so far',
     started: 'Sprint {number} has started.',
     none: 'No sprint is planned yet.',
   },
@@ -213,6 +219,7 @@ export const sprintsEn = {
     deliveredToast: '{release} is marked delivered.',
     deliveryLine: 'The delivery of {milestone} to {party}, which {party} then accepts or answers with defects.',
     noParty: 'No party is owed this milestone, so no one is asked to accept it.',
+    notDone: plural({ one: '1 item in it is not done yet.', other: '{count} items in it are not done yet.' }),
   },
 
   client: {

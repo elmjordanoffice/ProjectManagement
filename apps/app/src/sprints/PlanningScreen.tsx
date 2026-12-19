@@ -1,23 +1,27 @@
 /**
  * Planning the next sprint (docs/delivery-and-agile.md section 7.2), in the Scrum Guide's three parts:
  * why, its goal; what, the backlog in order beside what is chosen, with the last three sprints as a
- * guide ("The last three sprints finished 13, 18 and 17 points: 16 on average.") and, past the best of
- * them, "More than any of the last three sprints finished." in words and no colour; and how, who holds
- * what. Velocity guides and never limits: starting is never refused for it. A sprint starts once the
- * one before it is closed.
+ * guide ("The last three sprints finished 13, 18 and 17 points: 16 on average."); and how, who holds
+ * what. A summary stays in view at the top while the page scrolls, on every size: "21 points chosen ·
+ * average 16", and, past the best of the last three, "More than any of the last three sprints
+ * finished." in words and no colour. On a desktop the backlog, the sprint and done per sprint sit side
+ * by side. Velocity guides and never limits: starting is never refused for it. A sprint starts once the
+ * one before it is closed, which the summary says while it is not.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { amountPhrase, countedInItemsText, formatDate, interpolate, isolate, pluralise } from '@almodeer/i18n';
-import { space } from '@almodeer/tokens';
+import { amountPhrase, countedInItemsText, formatDate, formatNumber, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { cardShadow, radius, space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { VelocityCard } from '../rituals/Charts';
-import { Button, Card, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleton, Text, TextField, useToast } from '../ui';
-import { ArrowsClockwiseIcon } from '../ui/icons';
+import { FootAction } from '../shell/FootAction';
+import { NAV_BAR_HEIGHT } from '../shell/NavBar';
+import { Button, Card, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleton, Text, TextField, useToast, web } from '../ui';
+import { ArrowsClockwiseIcon, CalendarPlusIcon } from '../ui/icons';
 import { GroupTitle } from './BacklogScreen';
 import { sprintsErrorText, usePlanning, useRefreshSprints, type PlanningPage } from './data';
 import { ItemRow } from './ItemRow';
@@ -38,11 +42,62 @@ export default function PlanningScreen() {
     return (
       <View style={{ gap: space[4] }}>
         <PageBack label={t.m.agile.pages.sprint} onPress={() => router.push('/run/sprint' as Href)} />
-        <EmptyState icon={ArrowsClockwiseIcon} title={t.m.agile.pages.sprint} body={t.m.sprints.planning.none} action={p.addSprints ? { label: t.m.agilePlan.addSprints.open, onPress: () => setAdding(true) } : undefined} />
+        <EmptyState icon={CalendarPlusIcon} title={t.m.agile.pages.sprint} body={t.m.sprints.planning.none} action={p.addSprints ? { label: t.m.agilePlan.addSprints.open, onPress: () => setAdding(true) } : undefined} />
         {adding && p.addSprints ? <AddSprintsSheet weeks={p.addSprints.weeks} lastEndsOn={p.addSprints.lastEndsOn} today={p.today} weekStart={p.addSprints.weekStart} onClose={() => setAdding(false)} /> : null}
       </View>
     );
   return <Planning key={p.sprint.id} page={p} />;
+}
+
+/**
+ * The summary kept in view at the top of planning on every size (section 7.2): what is chosen against
+ * the last three sprints' average, the plan past the best of them in words and no colour, and, while
+ * the sprint before is still running, that starting waits for its close. It is a polite live region, so
+ * what an item adds is heard as it is moved in.
+ */
+function PlanningSummary({ page }: { page: PlanningPage }) {
+  const t = useTheme();
+  const w = t.m.sprints.planning;
+  const phone = t.layout === 'phone';
+  const g = page.guide;
+  const chosen = amountPhrase(t.locale, g.unit, g.chosen);
+  const line = g.average !== null ? interpolate(w.summary, { chosen, average: formatNumber(t.locale, g.average) }) : interpolate(w.summaryNoAverage, { chosen });
+  const notes = [
+    g.moreThanBest ? t.m.agile.sprint.moreThanBest : null,
+    g.unit === 'items' && g.unestimated > 0 && page.estimates === 'points' ? countedInItemsText(t.locale, g.unestimated) : null,
+    page.active && page.can.plan ? interpolate(w.startsOnce, { next: String(page.sprint?.number ?? page.active.number + 1), number: String(page.active.number) }) : null,
+  ].filter((x): x is string => !!x);
+  return (
+    <View
+      role="region"
+      aria-label={w.summaryLabel}
+      testID="planning-summary"
+      style={[
+        {
+          zIndex: 3,
+          gap: 2,
+          paddingHorizontal: space[4],
+          paddingVertical: space[3],
+          borderRadius: radius.l,
+          backgroundColor: t.c.card,
+          borderWidth: 1,
+          borderColor: t.c.cardEdge,
+          boxShadow: cardShadow(t.appearance),
+        },
+        // It stays at the top while the backlog scrolls under it; on a phone, under the navigation bar.
+        web({ position: 'sticky', top: phone ? NAV_BAR_HEIGHT + space[2] : space[2] }),
+      ]}
+    >
+      <Text variant="headline" tabular role="status" aria-live="polite">
+        {line}
+      </Text>
+      {notes.map((n) => (
+        <Text key={n} variant="footnote" tone={n === t.m.agile.sprint.moreThanBest ? 'primary' : 'muted'} weight={n === t.m.agile.sprint.moreThanBest ? '600' : '400'}>
+          {n}
+        </Text>
+      ))}
+    </View>
+  );
 }
 
 function Planning({ page }: { page: PlanningPage }) {
@@ -81,14 +136,74 @@ function Planning({ page }: { page: PlanningPage }) {
     },
     onError: fail,
   });
-  const g = page.guide;
-  const guideLines = [
-    // Nothing chosen says so beside the sprint's column; a count of nought would read as a figure.
-    g.chosen > 0 ? interpolate(t.m.agile.sprint.chosen, { points: amountPhrase(t.locale, g.unit, g.chosen) }) : null,
-    g.unit === 'items' && g.unestimated > 0 && page.estimates === 'points' ? countedInItemsText(t.locale, g.unestimated) : null,
-    g.moreThanBest ? t.m.agile.sprint.moreThanBest : null,
-  ].filter((x): x is string => !!x);
   const editable = page.can.plan;
+  const desktop = t.layout === 'desktop';
+  const phone = t.layout === 'phone';
+  const startAction = editable && page.startOffered ? { label: t.m.agile.sprint.start, icon: ArrowsClockwiseIcon, onPress: () => start.mutate() } : undefined;
+  const backlogColumn = (
+    <View style={{ flex: 1, minWidth: 0, alignSelf: 'stretch', gap: space[2] }}>
+      <GroupTitle title={w.backlog} count={page.backlog.length} />
+      <Card padding={space[2]}>
+        <View role="list" aria-label={w.backlog}>
+          {page.backlog.map((item) => (
+            <ItemRow
+              key={item.id}
+              item={item}
+              moves={[]}
+              onMove={() => undefined}
+              action={
+                editable ? (
+                  <Button
+                    label={interpolate(w.addTo, { number: String(s.number) })}
+                    aria-label={`${interpolate(w.addTo, { number: String(s.number) })}: ${item.name}`}
+                    size="small"
+                    disabled={plan.isPending}
+                    onPress={() => plan.mutate({ id: item.id, version: item.version, into: true })}
+                  />
+                ) : undefined
+              }
+            />
+          ))}
+        </View>
+      </Card>
+    </View>
+  );
+  const sprintColumn = (
+    <View style={{ flex: 1, minWidth: 0, alignSelf: 'stretch', gap: space[2] }}>
+      <GroupTitle title={interpolate(w.chosen, { number: String(s.number) })} count={page.chosen.length} />
+      <Card padding={space[2]}>
+        {page.chosen.length === 0 ? (
+          <Text variant="footnote" tone="muted" style={{ padding: space[3] }}>
+            {w.nothingChosen}
+          </Text>
+        ) : (
+          <View role="list" aria-label={name}>
+            {page.chosen.map((item) => (
+              <ItemRow
+                key={item.id}
+                item={item}
+                moves={[]}
+                onMove={() => undefined}
+                action={
+                  editable ? (
+                    <Button
+                      label={interpolate(w.takeOut, { number: String(s.number) })}
+                      aria-label={`${interpolate(w.takeOut, { number: String(s.number) })}: ${item.name}`}
+                      size="small"
+                      variant="quiet"
+                      disabled={plan.isPending}
+                      onPress={() => plan.mutate({ id: item.id, version: item.version, into: false })}
+                    />
+                  ) : undefined
+                }
+              />
+            ))}
+          </View>
+        )}
+      </Card>
+    </View>
+  );
+  const velocity = <VelocityCard figures={page.velocity} chart={page.velocityChart} testID="planning-guide" />;
   return (
     <View style={{ gap: space[4] }}>
       <PageBack label={t.m.agile.pages.sprint} onPress={() => router.push('/run/sprint' as Href)} />
@@ -96,19 +211,15 @@ function Planning({ page }: { page: PlanningPage }) {
         compact
         title={interpolate(t.m.agile.sprint.plan, { number: String(s.number) })}
         fact={interpolate(w.dates, { start: date(s.startsOn), end: date(s.endsOn) })}
-        main={editable && page.startOffered ? { label: t.m.agile.sprint.start, icon: ArrowsClockwiseIcon, onPress: () => start.mutate() } : undefined}
+        main={phone ? undefined : startAction}
       />
-      {page.active && editable ? (
-        <Text variant="footnote" tone="muted" role="status">
-          {interpolate(w.startsOnce, { next: String(s.number), number: String(page.active.number) })}
-        </Text>
-      ) : null}
+      <PlanningSummary page={page} />
       {page.addSprints ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[3] }}>
           <Text variant="footnote" tone="muted">
             {nextSprintLine(t.m.agilePlan.addSprints, page.addSprints.lastEndsOn, page.today, date)}
           </Text>
-          <Button label={t.m.agilePlan.addSprints.open} size="small" onPress={() => setAdding(true)} />
+          <Button label={t.m.agilePlan.addSprints.open} icon={CalendarPlusIcon} size="small" onPress={() => setAdding(true)} />
         </View>
       ) : null}
       {adding && page.addSprints ? <AddSprintsSheet weeks={page.addSprints.weeks} lastEndsOn={page.addSprints.lastEndsOn} today={page.today} weekStart={page.addSprints.weekStart} onClose={() => setAdding(false)} /> : null}
@@ -128,68 +239,23 @@ function Planning({ page }: { page: PlanningPage }) {
       </Card>
 
       <GroupTitle title={w.what} />
-      <VelocityCard figures={page.velocity} chart={page.velocityChart} note={guideLines.length > 0 ? guideLines.join(' ') : undefined} testID="planning-guide" />
-      <View style={{ flexDirection: t.layout === 'desktop' ? 'row' : 'column', gap: space[4], alignItems: 'flex-start' }}>
-        <View style={{ flex: 1, alignSelf: 'stretch', gap: space[2] }}>
-          <GroupTitle title={w.backlog} count={page.backlog.length} />
-          <Card padding={space[2]}>
-            <View role="list" aria-label={w.backlog}>
-              {page.backlog.map((item) => (
-                <ItemRow
-                  key={item.id}
-                  item={item}
-                  moves={[]}
-                  onMove={() => undefined}
-                  action={
-                    editable ? (
-                      <Button
-                        label={interpolate(w.addTo, { number: String(s.number) })}
-                        aria-label={`${interpolate(w.addTo, { number: String(s.number) })}: ${item.name}`}
-                        size="small"
-                        disabled={plan.isPending}
-                        onPress={() => plan.mutate({ id: item.id, version: item.version, into: true })}
-                      />
-                    ) : undefined
-                  }
-                />
-              ))}
-            </View>
-          </Card>
+      {desktop ? (
+        // Section 7.2: the backlog on the left, the sprint on the right, and done per sprint beside them as a guide.
+        <View style={{ flexDirection: 'row', gap: space[4], alignItems: 'flex-start' }}>
+          {backlogColumn}
+          {sprintColumn}
+          <View style={{ width: 360, gap: space[2] }}>
+            <GroupTitle title={t.m.sprints.backlog.releases.velocity} />
+            {velocity}
+          </View>
         </View>
-        <View style={{ flex: 1, alignSelf: 'stretch', gap: space[2] }}>
-          <GroupTitle title={interpolate(w.chosen, { number: String(s.number) })} count={page.chosen.length} />
-          <Card padding={space[2]}>
-            {page.chosen.length === 0 ? (
-              <Text variant="footnote" tone="muted" style={{ padding: space[3] }}>
-                {w.nothingChosen}
-              </Text>
-            ) : (
-              <View role="list" aria-label={name}>
-                {page.chosen.map((item) => (
-                  <ItemRow
-                    key={item.id}
-                    item={item}
-                    moves={[]}
-                    onMove={() => undefined}
-                    action={
-                      editable ? (
-                        <Button
-                          label={interpolate(w.takeOut, { number: String(s.number) })}
-                          aria-label={`${interpolate(w.takeOut, { number: String(s.number) })}: ${item.name}`}
-                          size="small"
-                          variant="quiet"
-                          disabled={plan.isPending}
-                          onPress={() => plan.mutate({ id: item.id, version: item.version, into: false })}
-                        />
-                      ) : undefined
-                    }
-                  />
-                ))}
-              </View>
-            )}
-          </Card>
+      ) : (
+        <View style={{ gap: space[4] }}>
+          {velocity}
+          {backlogColumn}
+          {sprintColumn}
         </View>
-      </View>
+      )}
 
       <GroupTitle title={w.who} />
       <Card padding={space[4]}>
@@ -211,6 +277,7 @@ function Planning({ page }: { page: PlanningPage }) {
           </Text>
         ) : null}
       </Card>
+      <FootAction main={startAction ? { ...startAction, loading: start.isPending } : null} />
     </View>
   );
 }

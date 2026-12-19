@@ -13,7 +13,8 @@ import { amountPhrase, formatDate, interpolate, isolate, reviewSentenceText, spr
 import { space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, DateField, ErrorState, Group, GroupRow, MoreActions, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Switch, Text, TextField, useToast, type MoreAction } from '../ui';
+import { Button, Card, ErrorState, Group, GroupRow, MoreActions, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Switch, Text, TextField, useToast, type MoreAction } from '../ui';
+import { DateField } from '../plan/DatePicker';
 import { ritualsErrorText, useProjectId, useRefreshRituals, type ReviewView } from './data';
 import { sprintLabel } from '../sprints/words';
 import { usePlanLive } from '../plan/data';
@@ -53,7 +54,8 @@ function RecordForm({ view }: { view: ReviewView }) {
   return (
     <Card>
       <View style={{ gap: space[4] }}>
-        <DateField label={w.heldOn} value={heldOn} onChangeText={setHeldOn} />
+        {/* The app's one date field: on a touch screen a button that opens the calendar, elsewhere a typed day with the calendar beside it. */}
+        <DateField label={w.heldOn} value={heldOn} onChange={(iso) => setHeldOn(iso ?? view.sprint.endsOn)} days={{ today: view.today, weekStart: view.weekStart }} />
         <View style={{ gap: space[2] }}>
           <Text variant="footnote" weight="600">
             {w.tookPart}
@@ -65,7 +67,7 @@ function RecordForm({ view }: { view: ReviewView }) {
             <Button label={r.choosePeople} variant="quiet" size="small" onPress={() => setChoosing(true)} />
           </View>
         </View>
-        <TextField label={w.next} placeholder={r.nextPlaceholder} value={next} onChangeText={setNext} maxLength={280} />
+        <TextField label={w.next} placeholder={r.nextPlaceholder} value={next} onChangeText={setNext} maxLength={280} multiline />
         <View style={{ alignItems: t.layout === 'phone' ? 'stretch' : 'flex-start' }}>
           <Button label={r.record} variant="primary" block={t.layout === 'phone'} loading={save.isPending} onPress={() => save.mutate()} />
         </View>
@@ -329,6 +331,18 @@ export function ReviewScreen() {
   const r = t.m.rituals.review;
   const sprint = sprintLabel(t.locale, v.sprint);
   const writes = v.can.record;
+  const record =
+    !v.sprint.offered && !v.review ? (
+      <Text variant="body" tone="muted">
+        {interpolate(r.notYet, { date: formatDate(t.locale, v.sprint.endsOn, 'long') })}
+      </Text>
+    ) : writes ? (
+      <RecordForm key={v.review?.version ?? 'new'} view={v} />
+    ) : (
+      <RecordRead view={v} />
+    );
+  // On a phone, what was done and the feedback come first, in one column, and the record's own fields after them (section 10.2).
+  const phone = t.layout === 'phone';
   return (
     <View style={{ gap: space[5] }}>
       {back}
@@ -338,15 +352,7 @@ export function ReviewScreen() {
           {reviewSentenceText(t.locale, { ...v.figures, unit: v.unit })}
         </Text>
       </Card>
-      {!v.sprint.offered && !v.review ? (
-        <Text variant="body" tone="muted">
-          {interpolate(r.notYet, { date: formatDate(t.locale, v.sprint.endsOn, 'long') })}
-        </Text>
-      ) : writes ? (
-        <RecordForm key={v.review?.version ?? 'new'} view={v} />
-      ) : (
-        <RecordRead view={v} />
-      )}
+      {phone ? null : record}
       <View style={{ gap: space[2] }}>
         <Text variant="headline" level={2}>
           {w.whatWasDone}
@@ -388,6 +394,7 @@ export function ReviewScreen() {
           </Card>
         </View>
       ) : null}
+      {phone ? record : null}
     </View>
   );
 }

@@ -27,10 +27,10 @@ let project = '';
 const TABLET = { width: 1024, height: 768 };
 
 /** A new browser on a phone, a tablet or a desktop, signed in as someone, on Wadi Ghaim refill app, opened at a path. */
-async function open(browser: Browser, who: keyof typeof USERS, at: string, opts: { phone?: boolean; tablet?: boolean; look?: ['en' | 'ar', 'light' | 'dark'] } = {}): Promise<Page> {
+async function open(browser: Browser, who: keyof typeof USERS, at: string, opts: { phone?: boolean; tablet?: boolean; touch?: boolean; look?: ['en' | 'ar', 'light' | 'dark'] } = {}): Promise<Page> {
   const look = opts.look ?? ['en', 'light'];
   const viewport = opts.phone ? PHONE : opts.tablet ? TABLET : { width: 1440, height: 900 };
-  const ctx = await browser.newContext({ viewport, hasTouch: !!opts.phone, colorScheme: look[1], reducedMotion: 'reduce' });
+  const ctx = await browser.newContext({ viewport, hasTouch: !!opts.phone || !!opts.touch, colorScheme: look[1], reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   await presetLook(page, look[0], look[1]);
   await onProject(page, project);
@@ -194,6 +194,33 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and the command palet
   await phone.context().close();
 });
 
+test('on a touch screen, the small controls of work in sprints take a fingertip: 44 by 44 on a phone and on a touch tablet', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const fits = async (control: Locator) => {
+    await control.scrollIntoViewIfNeeded();
+    const box = (await control.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  };
+  for (const device of [{ phone: true }, { tablet: true, touch: true }]) {
+    // A backlog row's "⋯", the only way to reorder on a phone, and the estimate chips in its sheet.
+    const backlog = await open(browser, 'yousef', '/plan/backlog', device);
+    await fits(backlog.getByRole('button', { name: `Moves for ${BRANCH}` }));
+    await backlog.getByRole('button', { name: named(BRANCH) }).first().click();
+    const sheet = backlog.getByRole('dialog', { name: BRANCH });
+    for (const chip of ['1 point', '3 points', '20 points', 'No estimate']) await fits(sheet.getByRole('button', { name: chip, exact: true }));
+    await backlog.context().close();
+    // The small text buttons: Board settings, the Done column's definition of done, and the review's "Choose who took part".
+    const board = await open(browser, 'yousef', '/run/sprint?view=board', device);
+    await fits(board.getByRole('button', { name: 'Board settings', exact: true }));
+    if (!device.phone) await fits(board.getByRole('button', { name: 'Open the definition of done', exact: true }));
+    await board.context().close();
+    const review = await open(browser, 'yousef', '/run/sprint/3/review', device);
+    await fits(review.getByRole('button', { name: 'Choose who took part', exact: true }));
+    await review.context().close();
+  }
+});
+
 test('F7: Yousef Karim adds, estimates and orders the backlog; Lina Farouk adds a bug and is offered no ordering', async ({ browser }) => {
   const page = await open(browser, 'yousef', '/today');
   await openFromSidebar(page, 'Plan', 'Backlog');
@@ -347,8 +374,18 @@ test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 
   await expect(page.getByRole('dialog').getByText('Done per sprint: 16 points.')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Refill ordering' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Mark Release 1 delivered', exact: true })).toBeVisible();
+  // With work left in it, delivering is a secondary button, and its sheet says what is not done or not accepted yet.
+  await page.getByRole('button', { name: 'Mark Release 1 delivered', exact: true }).click();
+  const deliver = page.getByRole('dialog', { name: 'Mark Release 1 delivered' });
+  await expect(deliver.getByText(/^\d+ items in it are not done yet\.$/)).toBeVisible();
+  await expect(deliver.getByText(/^\d+ items are not accepted by the product owner yet\.$/)).toBeVisible();
+  await deliver.getByRole('button', { name: 'Close', exact: true }).click();
   await page.context().close();
+  // On a phone it is a labelled button on the page, never an icon alone in the navigation bar.
+  const phone = await open(browser, 'layla', '/plan/backlog/releases/1', { phone: true });
+  await expect(phone.getByRole('button', { name: 'Mark Release 1 delivered', exact: true })).toHaveText('Mark Release 1 delivered');
+  await expect(phone.getByRole('banner').getByRole('button', { name: 'Mark Release 1 delivered' })).toHaveCount(0);
+  await phone.context().close();
 });
 
 test('F9: the board’s limits warn and never refuse', async ({ browser }) => {

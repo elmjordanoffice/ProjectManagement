@@ -202,6 +202,7 @@ export const projectsAr: typeof projectsEn = {
       copied: 'نُسخ الرابط.',
       waiting: 'مدعو، بانتظار القبول',
       mayCreate: 'يُنشئ مشاريع',
+      columns: { name: 'الاسم', projects: 'المشاريع', noProject: 'لا مشاريع بعد', more: 'الإجراءات' },
       onProjects: 'في {projects}',
       noProjects: 'لا مشاريع بعد',
       you: 'أنت',

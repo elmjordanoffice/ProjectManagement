@@ -59,6 +59,7 @@ export function Table<R>({
   rowKey,
   onOpen,
   highlighted,
+  rowTestID,
 }: {
   label: string;
   columns: TableColumn<R>[];
@@ -68,6 +69,8 @@ export function Table<R>({
   onOpen?: (row: R) => void;
   /** Rows drawn as chosen. */
   highlighted?: (row: R) => boolean;
+  /** A test id for each row, for checks that find a row by what it holds. */
+  rowTestID?: (row: R) => string | undefined;
 }) {
   const t = useTheme();
   const [sort, setSort] = useState<TableSort | null>(null);
@@ -144,6 +147,7 @@ export function Table<R>({
             <Press
               key={rowKey(row)}
               role="row"
+              testID={rowTestID?.(row)}
               focusable={false}
               onPress={onOpen ? () => onOpen(row) : undefined}
               style={({ hovered }) => [
