@@ -146,7 +146,7 @@ async function candidates(tx: Tx, projectId: string): Promise<Candidate[]> {
 const asMatch = (c: Candidate): MatchLesson => ({ id: c.id, title: c.title, tags: c.tags, clients: c.clients, confirmedOn: c.recorded_on });
 
 /** Each lesson offered to a project, scored now, with the answer kept for those answered. */
-async function offersOf(tx: Tx, projectId: string) {
+export async function offersOf(tx: Tx, projectId: string) {
   const all = await candidates(tx, projectId);
   const project = await matchProject(tx, projectId);
   const kept = new Map(
