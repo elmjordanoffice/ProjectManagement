@@ -121,4 +121,59 @@ select t.org_id, t.project_id, t.id, t.percent_complete, (now() at time zone p.t
 from plan_task t join project p on p.id = t.project_id
 where t.percent_complete > 0 or exists (select 1 from task_progress_event e where e.task_id = t.id);
 
+-- Undoing a Jira import (migration 0055) looks for any row of another table that points at what it
+-- brought in. The progress history is a task's own history, as item_state is: the import's own events
+-- (the percent an item came in with) go with the rows it made, and a later change shows in their version.
+create or replace function app.undo_jira_import(p_import uuid) returns integer
+language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  i public.jira_import;
+  v_ids uuid[];
+  v_found boolean;
+  fk record;
+begin
+  select * into i from public.jira_import where id = p_import and org_id = app.org_id();
+  if i.id is null or not app.can_see_project(i.project_id) then raise exception 'import not found' using errcode = 'P0002'; end if;
+  if not coalesce(app.manages_project(i.project_id), false) then
+    raise exception 'notAllowed' using errcode = '42501', detail = 'Only the project''s managers undo an import.';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(i.project_id::text || 'jira_import', 0));
+  select * into i from public.jira_import where id = p_import for update;
+  if i.undone_at is not null then raise exception 'alreadyUndone' using errcode = '22023'; end if;
+  v_ids := array(select k::uuid from jsonb_object_keys(i.tasks) k);
+  -- Held until the undo ends: a row pointing at one of them waits, then finds it gone.
+  perform 1 from public.plan_task t where t.id = any(v_ids) for update;
+  perform 1 from public.release r where r.id = any(i.releases) for update;
+  v_found := exists (select 1 from jsonb_each(i.tasks) e
+                     where not exists (select 1 from public.plan_task t where t.id = e.key::uuid and t.version = (e.value->>'version')::integer)
+                        or coalesce((select jsonb_agg(a.person_id order by a.person_id) from public.task_assignment a where a.task_id = e.key::uuid), '[]')
+                           <> coalesce(e.value->'people', '[]'))
+     or exists (select 1 from public.plan_task t where t.parent_id = any(v_ids) and not (t.id = any(v_ids)))
+     or exists (select 1 from public.task_link l where (l.predecessor_id = any(v_ids) or l.successor_id = any(v_ids)) and not (l.id = any(i.links)))
+     or exists (select 1 from public.release r where r.id = any(i.releases) and (r.version <> 1 or r.milestone_id is not null
+                or exists (select 1 from public.plan_task t where t.release_id = r.id and not (t.id = any(v_ids)))));
+  -- Every other table that points at a row of the plan. Its own history (item_state, and from Phase 4a
+  -- task_progress_event) changes with its version, which is checked above, as are its people, its links
+  -- and the rows under it.
+  for fk in
+    select c.conrelid::regclass as tbl, a.attname as col
+    from pg_catalog.pg_constraint c
+    join pg_catalog.pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[array_position(c.confkey,
+      (select f.attnum from pg_catalog.pg_attribute f where f.attrelid = c.confrelid and f.attname = 'id'))]
+    where c.contype = 'f' and c.confrelid = 'public.plan_task'::regclass
+      and c.conrelid not in ('public.plan_task'::regclass, 'public.task_link'::regclass, 'public.task_assignment'::regclass, 'public.item_state'::regclass,
+                             'public.task_progress_event'::regclass)
+  loop
+    exit when v_found;
+    execute format('select exists (select 1 from %s where %I = any($1))', fk.tbl, fk.col) into v_found using v_ids;
+  end loop;
+  if v_found then
+    raise exception 'changedElsewhere' using errcode = '40001', detail = 'Someone has worked on what the import brought in since.';
+  end if;
+  delete from public.plan_task where id = any(v_ids) and project_id = i.project_id;
+  delete from public.release where id = any(i.releases) and project_id = i.project_id;
+  update public.jira_import set undone_at = now(), undone_by = app.user_id() where id = i.id;
+  return cardinality(v_ids);
+end $$;
+
 select app.install_archive_guards();
