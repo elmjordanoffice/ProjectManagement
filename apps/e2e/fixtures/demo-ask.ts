@@ -1,9 +1,9 @@
 /**
  * HAND-WRITTEN TEST ANSWERS for Deputy's answer_question task (docs/knowledge-and-archive.md
- * section 21.2, the Ask fixtures Q1 to Q8): the search terms of its first call (`ask_terms`) and the
+ * section 21.2, the Ask fixtures Q1 to Q8, with Q9 to Q11 for the screen review): the search terms of its first call (`ask_terms`) and the
  * answers of its second (`ask_answer`). A person wrote them for the end-to-end tests and the
  * screenshot matrix; they are not model output and must never be presented as Deputy's work. Runs they
- * answer record the model as "hand-written-e2e-fixture", and the app labels them as hand-written.
+ * answer are recorded as the fixtures', and the app labels each such answer as written by hand.
  *
  * Each answer finds the items it cites by phrases in what the server sends (S1…), so it stays valid
  * whatever numbers the asker's search gives them. An answer whose item is not among those sent, because
@@ -25,14 +25,14 @@ function itemWith(documents: string, phrase: string): string | null {
 
 type Source = { phrase: string; quote: string };
 type Sentence = { text: string; sources: Source[] };
-type Answer = { sentences: Sentence[] } | { refused: 'person' | 'not_a_question' | 'outside_records' } | 'not_found';
+type Answer = { sentences: Sentence[] } | { refused: 'person' | 'not_a_question' | 'outside_records'; place?: 'forecast' } | 'not_found' | 'unusable';
 
 interface AskFixture {
   terms: string[];
   answer: Answer;
 }
 
-/** Q1 to Q8, by the words asked. */
+/** Q1 to Q11, by the words asked. */
 export const ASK_FIXTURES: Record<string, AskFixture> = {
   // Q1, Hana, All my projects: clause 4.1 and the lesson. Q2, Layla, the same words: she reads the organisation's copy of the lesson only.
   'How long did Qamar take to approve hosting?': {
@@ -62,6 +62,27 @@ export const ASK_FIXTURES: Record<string, AskFixture> = {
       ],
     },
   },
+  // Q9, Hana, in Arabic across all her projects: Q1's two sources, clause 4.1's English words and the lesson's, in an Arabic answer.
+  // The client keeps its own name, Qamar, as it does everywhere in the app.
+  'كم استغرق اعتماد Qamar لبيئة الاستضافة؟': {
+    terms: ['hosting approval', 'approve the hosting environment', 'working days', 'seven weeks', 'اعتماد الاستضافة', 'بيئة الاستضافة'],
+    answer: {
+      sentences: [
+        {
+          text: 'تمنح المادة 4.1 من الاتفاقية Qamar عشرة أيام عمل لاعتماد بيئة الاستضافة.',
+          sources: [{ phrase: 'The Customer shall approve the hosting environment', quote: 'approve the hosting environment within ten working days' }],
+        },
+        {
+          text: 'ويذكر الدرس المسجَّل في ذلك المشروع أن الاعتماد جاء بعد سبعة أسابيع من الطلب.',
+          sources: [{ phrase: 'Hosting approval took seven weeks', quote: 'approved the hosting environment seven weeks after our request' }],
+        },
+      ],
+    },
+  },
+  // Q10, Hana: a forecast is not in the records; code names the page that holds it.
+  'When will the app most likely finish?': { terms: ['finish', 'forecast', 'موعد الانتهاء'], answer: { refused: 'outside_records', place: 'forecast' } },
+  // Q11, Hana: an answer that is not one at all, as a broken reply would be, so the screen review shows Deputy failing.
+  'Which clause covers the warranty?': { terms: ['warranty', 'الضمان'], answer: 'unusable' },
   // Q4, Hana: the agreement holds no penalty clause.
   'What penalty applies if the app is late?': { terms: ['penalty', 'late delivery', 'delay penalty', 'غرامة التأخير'], answer: 'not_found' },
   // Q5, Hana: the second sentence's quote is not in clause 4.3, so code drops it: "Kept 1, dropped 1".
@@ -92,7 +113,9 @@ const empty = { outcome: 'not_found', refusal: null, place: 'none', sentences: [
 function answer(request: AiRequest<unknown>): unknown {
   const fixture = ASK_FIXTURES[questionOf(request.instruction)];
   if (!fixture || fixture.answer === 'not_found') return empty;
-  if ('refused' in fixture.answer) return { outcome: 'refused', refusal: fixture.answer.refused, place: 'none', sentences: [] };
+  // Not the answer's shape: the provider refuses it, and the job fails as it would on a broken reply.
+  if (fixture.answer === 'unusable') return { outcome: 'unusable' };
+  if ('refused' in fixture.answer) return { outcome: 'refused', refusal: fixture.answer.refused, place: fixture.answer.place ?? 'none', sentences: [] };
   const sentences = fixture.answer.sentences
     .map((s) => ({ text: s.text, sources: s.sources.map((x) => ({ item: itemWith(request.documents, x.phrase), quote: x.quote })) }))
     // A sentence whose item the asker's search did not return is not written.

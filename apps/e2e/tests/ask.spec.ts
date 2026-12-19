@@ -70,8 +70,9 @@ test('H17: Hana asks across all her projects and reads each sentence over its qu
   await expect(answer.getByText('The lesson recorded on that project says the approval came seven weeks after the request.')).toBeVisible();
   await expect(answer.getByText('approve the hosting environment within ten working days', { exact: true })).toBeVisible();
   await expect(answer.getByText('approved the hosting environment seven weeks after our request', { exact: true })).toBeVisible();
-  await expect(answer.getByText(/^From \d+ sources you can read\. Check the quotes: Deputy can be wrong\.$/)).toBeVisible();
-  await expect(answer.getByText('Hand-written test answer')).toBeVisible();
+  // The count is of the sources the quotes come from, not of all Deputy read.
+  await expect(answer.getByText('From 2 sources you can read. Check the quotes: Deputy can be wrong.')).toBeVisible();
+  await expect(answer.getByText('Demo answer, written by hand until Deputy is connected.')).toBeVisible();
   await expectAccessible(page);
   // The clause's chip opens the agreement at clause 4.1, the quoted words marked.
   await answer.getByRole('link', { name: /^Quoted from Clause 4\.1/ }).click();

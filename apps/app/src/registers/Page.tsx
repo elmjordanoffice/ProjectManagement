@@ -46,7 +46,8 @@ export function RegisterShell({
   const t = useTheme();
   return (
     <View style={{ gap: space[4] }}>
-      <PageHeader compact title={title} fact={register} main={main} action={action} />
+      {/* The register's name sits under the title, unless the views already show it as the one chosen. */}
+      <PageHeader compact title={title} fact={views.length > 1 && views.find((v) => v.value === view)?.label === register ? undefined : register} main={main} action={action} />
       {views.length > 1 || (filters && filters.offered.length > 0) ? (
         <View style={{ gap: space[2], marginTop: -space[4] }}>
           {views.length > 1 ? <Segmented label={t.m.registerPages.viewsLabel} value={view} segments={views} onChange={onView} views /> : null}
@@ -147,6 +148,8 @@ export interface ListRow {
   subtitle: string | null;
   /** Words at the row's end, such as "Past its date"; read after the title too. */
   flag?: string | null;
+  /** How many lines the secondary line may take, for one that holds a line of its own (a lesson's note of how its cost was worked out). */
+  subtitleLines?: number;
 }
 
 /** The plain list: each row in words, opening its sheet. With no row it is not drawn: the answer card says what will appear and how. */
@@ -155,7 +158,7 @@ export function RowsGroup({ title, label, rows, onOpen }: { title?: string; labe
   return (
     <Group title={title} label={label}>
       {rows.map((r) => (
-        <GroupRow key={r.id} title={r.title} subtitle={r.subtitle} trailing={r.flag ? <Tag label={r.flag} /> : undefined} description={r.flag ?? undefined} onPress={() => onOpen(r.id)} />
+        <GroupRow key={r.id} title={r.title} subtitle={r.subtitle} subtitleLines={r.subtitleLines} trailing={r.flag ? <Tag label={r.flag} /> : undefined} description={r.flag ?? undefined} onPress={() => onOpen(r.id)} />
       ))}
     </Group>
   );

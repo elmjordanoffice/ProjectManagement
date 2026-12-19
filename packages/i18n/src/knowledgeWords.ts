@@ -10,7 +10,8 @@ import { ar } from './messages/ar';
 import { en } from './messages/en';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).knowledge;
-const stages = (locale: Locale) => (locale === 'ar' ? ar : en).stages;
+// The stages' own words, as the archive names them: «التنفيذ» for Delivering, the word of the Run space.
+const stages = (locale: Locale) => (locale === 'ar' ? ar : en).archive.stages;
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
 
@@ -22,11 +23,11 @@ export function knowledgePhrase(locale: Locale, kind: keyof ReturnType<typeof wo
   return pluralise(locale, words(locale).phrases[kind], n);
 }
 
-/** Knowledge → Lessons' answer: "3 lessons from 1 project; 0 added in the last 30 days.", or the sentence for none. */
+/** Knowledge → Lessons' answer: "3 lessons from 1 project; none added in the last 30 days.", or the sentence for none. */
 export function orgLessonsSentence(locale: Locale, f: { lessons: number; projects: number; recent: number }): string {
   const w = words(locale).lessons;
   if (f.lessons === 0) return w.none;
-  return interpolate(w.sentence, {
+  return interpolate(f.recent === 0 ? w.sentenceNoneRecent : w.sentence, {
     lessons: knowledgePhrase(locale, 'lessons', f.lessons),
     projects: knowledgePhrase(locale, 'projects', f.projects),
     recent: formatNumber(locale, f.recent),
@@ -61,9 +62,17 @@ export function recordedLine(locale: Locale, on: string, stage: KnowledgeStage |
 
 /** A lesson's cost or saving: "Cost: SAR 64,000.00, four weeks of the test environment and the team on standby". */
 export function costOrSavingLine(locale: Locale, c: { kind: 'cost' | 'saving'; amountMinor: number; currency: string; how: string | null }, digits: number): string {
-  const w = words(locale).costOrSaving;
-  const line = interpolate(w.line[c.kind], { amount: budgetAmount(locale, String(c.amountMinor), digits, c.currency) });
-  return c.how ? interpolate(w.withHow, { line, how: c.how }) : line;
+  const line = costOrSavingAmount(locale, c, digits);
+  return c.how ? interpolate(words(locale).costOrSaving.withHow, { line, how: c.how }) : line;
+}
+
+/**
+ * The cost or saving without how it was worked out: "Saving: SAR 18,000.00". Where the note may be in
+ * another language than the page, it goes on a line of its own, in its own direction, rather than
+ * after a comma in the middle of a line.
+ */
+export function costOrSavingAmount(locale: Locale, c: { kind: 'cost' | 'saving'; amountMinor: number; currency: string }, digits: number): string {
+  return interpolate(words(locale).costOrSaving.line[c.kind], { amount: budgetAmount(locale, String(c.amountMinor), digits, c.currency) });
 }
 
 /** What matched, kept as keys by the server, in the reader's language. */
@@ -78,7 +87,9 @@ export function fitReasonLine(locale: Locale, r: FitReasonWords): string {
     case 'client':
       return interpolate(w.client, { client: own(locale, r.client) });
     case 'term':
-      return interpolate(w.term[r.record.kind], { term: own(locale, r.term), title: r.record.title });
+      // The record's title is quoted inside a sentence, so its own closing stop goes; it is set apart, so an English title keeps
+      // its own direction and the closing » and the sentence's stop stay outside it.
+      return interpolate(w.term[r.record.kind], { term: own(locale, r.term), title: own(locale, r.record.title.trim().replace(/[.!?؟]+$/, '')) });
     case 'approach':
       return interpolate(w.approach, { approach: r.approachName });
   }
@@ -102,7 +113,7 @@ export function librarySentence(locale: Locale, c: { guide: number; term: number
     files: knowledgePhrase(locale, 'templateFiles', c.template_file),
     due: formatNumber(locale, c.due),
   };
-  return interpolate(c.due === 0 ? w.noneDue : w.sentence, params);
+  return interpolate(c.due === 0 ? w.noneDue : c.due === 1 ? w.sentenceOneDue : w.sentence, params);
 }
 
 const sentenceEnd = (text: string) => {

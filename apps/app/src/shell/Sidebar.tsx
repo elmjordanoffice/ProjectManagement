@@ -735,6 +735,12 @@ function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate
           {creates ? <NewProjectButton rail={false} onNavigate={onNavigate} /> : null}
         </View>
       )}
+      {/* Someone on no project yet who may start one sees that there is none, not an empty heading. */}
+      {!rail && s.projects.length === 0 ? (
+        <Text variant="footnote" tone="muted" style={{ paddingHorizontal: space[3], paddingVertical: space[1] }}>
+          {t.m.shell.noProject}
+        </Text>
+      ) : null}
       {[...shown, ...(!rail && showArchived ? archived : [])].map((p) => {
         const selected = p.id === currentId;
         return (

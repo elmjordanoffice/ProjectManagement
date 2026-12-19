@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FSI, PDI, pluralise, type Locale } from './format';
 import {
   closeNotesLine,
+  costOrSavingAmount,
   costOrSavingLine,
   fitReasonLine,
   knowledgePhrase,
@@ -26,16 +27,16 @@ describe('the plural forms of section 2', () => {
     expect(forms('ar', 'guides')).toEqual(['دليل واحد', 'دليلان', '3 أدلة', '12 دليلًا', '100 دليل']);
     expect(forms('ar', 'terms')).toEqual(['مصطلح واحد', 'مصطلحان', '3 مصطلحات', '12 مصطلحًا', '100 مصطلح']);
     expect(forms('ar', 'contacts')).toEqual(['جهة اتصال واحدة', 'جهتا اتصال', '3 جهات اتصال', '12 جهة اتصال', '100 جهة اتصال']);
-    expect(forms('ar', 'questions')).toEqual(['سؤال متكرر واحد', 'سؤالان متكرران', '3 أسئلة متكررة', '12 سؤالًا متكررًا', '100 سؤال متكرر']);
+    expect(forms('ar', 'questions')).toEqual(['سؤال واحد من العملاء', 'سؤالان من العملاء', '3 أسئلة من العملاء', '12 سؤالًا من العملاء', '100 سؤال من العملاء']);
     expect(forms('en', 'templateFiles')).toEqual(['1 template file', '2 template files', '3 template files', '12 template files', '100 template files']);
   });
 });
 
 describe('Knowledge → Lessons (section 3.2)', () => {
-  it('answers with the lessons, their projects and those added in the last 30 days', () => {
+  it('answers with the lessons, their projects and those added in the last 30 days, in words when none was', () => {
     expect(both((l) => orgLessonsSentence(l, { lessons: 3, projects: 1, recent: 0 }))).toEqual([
-      '3 lessons from 1 project; 0 added in the last 30 days.',
-      '3 دروس من مشروع واحد، أُضيف منها 0 في آخر 30 يومًا.',
+      '3 lessons from 1 project; none added in the last 30 days.',
+      '3 دروس من مشروع واحد، ولم يُضَف أيٌّ منها في آخر 30 يومًا.',
     ]);
     expect(orgLessonsSentence('ar', { lessons: 12, projects: 2, recent: 1 })).toBe('12 درسًا من مشروعين، أُضيف منها 1 في آخر 30 يومًا.');
     expect(both((l) => orgLessonsSentence(l, { lessons: 0, projects: 0, recent: 0 }))).toEqual(['No lesson shared with the organisation yet.', 'لم يُشارَك أي درس مع المؤسسة بعد.']);
@@ -43,7 +44,7 @@ describe('Knowledge → Lessons (section 3.2)', () => {
 
   it('titles the four bars by the stage with the most, and says so when they are even', () => {
     const counts = { initiating: 0, planning: 0, executing: 3, closing: 0 };
-    expect(both((l) => stageBarsTitle(l, counts))).toEqual(['Most were recorded while Delivering.', 'سُجّل أكثرها في مرحلة التسليم.']);
+    expect(both((l) => stageBarsTitle(l, counts))).toEqual(['Most were recorded while Delivering.', 'سُجّل أكثرها في مرحلة التنفيذ.']);
     expect(stageBarsTitle('en', { initiating: 1, planning: 1, executing: 0, closing: 0 })).toBe('Recorded across the stages.');
     expect(stageBarsText('en', counts)).toBe('Lessons by the stage they were recorded in: Starting up: 0; Planning: 0; Delivering: 3; Closing: 0.');
     expect(recordedLine('en', '2026-11-23', 'executing')).toBe('Recorded on 23 November 2026, while Delivering');
@@ -54,6 +55,8 @@ describe('Knowledge → Lessons (section 3.2)', () => {
       'Cost: SAR 64,000.00, four weeks of the test environment and the team on standby',
     );
     expect(costOrSavingLine('en', { kind: 'saving', amountMinor: 1_800_000, currency: 'SAR', how: null }, 2)).toBe('Saving: SAR 18,000.00');
+    // Without its note, which stands on a line of its own where it may be in the other language.
+    expect(costOrSavingAmount('en', { kind: 'cost', amountMinor: 6_400_000, currency: 'SAR' }, 2)).toBe('Cost: SAR 64,000.00');
     expect(costOrSavingLine('ar', { kind: 'saving', amountMinor: 1_800_000, currency: 'SAR', how: null }, 2)).toMatch(/^الوفر: /);
   });
 });
@@ -65,8 +68,11 @@ describe('lessons offered, and why (section 14)', () => {
       `العميل نفسه: ${iso('Qamar Health Cluster')}.`,
     ]);
     const title = 'The production environment is late because hosting is not approved.';
-    expect(fitReasonLine('en', { kind: 'term', term: 'hosting', record: { kind: 'risk', title } })).toBe(`Mentions hosting, as the risk “${title}” does.`);
+    // A title quoted inside the sentence leaves its own stop to the sentence's.
+    expect(fitReasonLine('en', { kind: 'term', term: 'hosting', record: { kind: 'risk', title } })).toBe('Mentions hosting, like the risk “The production environment is late because hosting is not approved”.');
     expect(fitReasonLine('ar', { kind: 'term', term: 'hosting', record: { kind: 'task', title: 'إعداد الاستضافة' } })).toBe(`يذكر ${iso('hosting')}، كما تذكره المهمة «${iso('إعداد الاستضافة')}».`);
+    // An English title in an Arabic line is set apart whole, the closing mark and the stop outside it.
+    expect(fitReasonLine('ar', { kind: 'term', term: 'hosting', record: { kind: 'risk', title } })).toBe(`يذكر ${iso('hosting')}، كما يذكره الخطر «${iso(title.slice(0, -1))}».`);
     expect(fitReasonLine('en', { kind: 'approach', approachName: 'Sprints' })).toBe('Ran the same way: Sprints.');
   });
 
@@ -82,8 +88,10 @@ describe('the Library (section 15)', () => {
     const c = { guide: 1, term: 2, contact: 1, client_question: 1, template_file: 1, due: 1 };
     expect(both((l) => librarySentence(l, c))).toEqual([
       '1 guide, 2 terms, 1 contact, 1 client question and 1 template file; 1 due for a check.',
-      'دليل واحد، ومصطلحان، وجهة اتصال واحدة، وسؤال متكرر واحد، وملف قالب واحد؛ وحان موعد التحقق من 1 منها.',
+      'دليل واحد، ومصطلحان، وجهة اتصال واحدة، وسؤال واحد من العملاء، وملف قالب واحد؛ وحان موعد التحقق من واحد منها.',
     ]);
+    expect(librarySentence('en', { ...c, due: 2 })).toBe('1 guide, 2 terms, 1 contact, 1 client question and 1 template file; 2 due for a check.');
+    expect(pluralise('ar', ar.knowledge.library.tileDue, 1)).toBe('واحد حان موعد التحقق منه');
     expect(librarySentence('en', { ...c, due: 0 })).toBe('1 guide, 2 terms, 1 contact, 1 client question and 1 template file; none due for a check.');
     expect(both((l) => librarySentence(l, { guide: 0, term: 0, contact: 0, client_question: 0, template_file: 0, due: 0 }))).toEqual(['Nothing in the Library yet.', 'لا شيء في المكتبة بعد.']);
   });

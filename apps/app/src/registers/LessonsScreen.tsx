@@ -9,7 +9,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { dateWindow } from '@almodeer/charts';
 import { detailLine, formatDate, interpolate, lessonsSentence } from '@almodeer/i18n';
 import type { CostOrSaving } from '@almodeer/domain';
-import { costLine } from '../knowledge/words';
+import { costLine, costLines, own } from '../knowledge/words';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { ErrorState, PageSkeleton } from '../ui';
@@ -94,7 +94,11 @@ export function LessonsScreen({ offered }: { offered: readonly RegisterView[] })
           id: e.id,
           title: e.title,
           // Who may learn from it and what it cost or saved, beside the register's own line (docs/knowledge-and-archive.md section 13).
-          subtitle: detailLine(t.locale, [entryLine(w, e), t.m.knowledge.scope[e.scope === 'organisation' ? 'shared' : 'kept'], costLine(t.locale, (e.fields as { costOrSaving?: CostOrSaving | null }).costOrSaving)]),
+          // How a cost was worked out is the manager's own words, often in the other language: a line of its own, set apart.
+          ...((cost) => ({
+            subtitle: [detailLine(t.locale, [entryLine(w, e), t.m.knowledge.scope[e.scope === 'organisation' ? 'shared' : 'kept'], cost?.amount ?? null]), cost?.how ? own(t.locale, cost.how) : null].filter(Boolean).join('\n'),
+            subtitleLines: cost?.how ? 4 : 2,
+          }))(costLines(t.locale, (e.fields as { costOrSaving?: CostOrSaving | null }).costOrSaving)),
         }))}
         onOpen={open}
       />

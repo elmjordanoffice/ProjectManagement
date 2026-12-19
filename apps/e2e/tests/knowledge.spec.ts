@@ -71,21 +71,24 @@ test('H12: Hana adds a lesson with a cost, tags and "This project only", and QLR
   for (const title of [L1, L2, 'Training clinic staff in groups of eight worked.']) await expect(row(title)).toContainText('Shared with the organisation');
   for (const title of ['We priced the results screen too low.', 'Ask for history screens before the design is approved.']) await expect(row(title)).toContainText('This project only');
   await expect(row('Ask for history screens before the design is approved.')).toContainText('Cost: SAR 22,000.00');
-  await expect(row(L1)).toContainText('Cost: SAR 64,000.00, four weeks of the test environment and the team on standby');
+  // How the cost was worked out stands on its own line under the amount.
+  await expect(row(L1)).toContainText(/Cost: SAR 64,000\.00\s+four weeks of the test environment and the team on standby/);
   await page.context().close();
 });
 
 test('H13: Lina reads the organisation’s lessons, their four bars and L1 with its source closed; Salma is offered no Knowledge', async ({ browser }) => {
   const page = await open(browser, 'lina', '/');
   await page.getByRole('link', { name: 'Knowledge' }).click();
-  await expect(page.getByTestId('knowledge-sentence')).toHaveText('3 lessons from 1 project; 0 added in the last 30 days.');
+  await expect(page.getByTestId('knowledge-sentence')).toHaveText('3 lessons from 1 project; none added in the last 30 days.');
   await expect(page.getByRole('img', { name: /Most were recorded while|Recorded across the stages/ }).or(page.getByRole('group', { name: /Most were recorded while|Recorded across the stages/ }))).toBeVisible();
   await expect(page.getByRole('button', { name: /^We priced the results screen too low/ })).toHaveCount(0);
   await expectAccessible(page);
   await page.getByRole('button', { name: new RegExp(`^${L1}`) }).click();
   await expect(page.getByRole('heading', { level: 1, name: L1 })).toBeVisible();
   await expect(page.getByTestId('lesson-source-closed')).toHaveText('You are not on this project');
-  await expect(page.getByText('Cost: SAR 64,000.00, four weeks of the test environment and the team on standby')).toBeVisible();
+  // The amount, then how it was worked out on a line of its own.
+  await expect(page.getByText('Cost: SAR 64,000.00', { exact: true })).toBeVisible();
+  await expect(page.getByText('four weeks of the test environment and the team on standby', { exact: true })).toBeVisible();
   await expect(page.getByText('Hana Aziz')).toHaveCount(0);
   await expectAccessible(page);
   await page.context().close();
@@ -105,7 +108,7 @@ test('H14: Layla’s Today offers L1 with why; "Make it a risk" makes a draft ri
   await expect(card).toContainText(L1);
   const why = card.getByTestId('offer-why');
   await expect(why).toContainText('Same client, Qamar Health Cluster.');
-  await expect(why).toContainText('Mentions hosting, as the risk “The production environment is late because hosting is not approved.” does.');
+  await expect(why).toContainText('Mentions hosting, like the risk “The production environment is late because hosting is not approved”.');
   await expectAccessible(page);
   await card.getByRole('button', { name: 'Make it a risk' }).click();
   await expect(page.getByText('A draft risk was made from the lesson. Confirm it in Risks and issues.')).toBeVisible();
@@ -123,7 +126,7 @@ test('H14: Layla’s Today offers L1 with why; "Make it a risk" makes a draft ri
   await offers.filter({ hasText: L1 }).getByRole('button', { name: 'Open the risk' }).click();
   const risk = page.getByRole('dialog');
   await expect(risk.getByTestId('risk-origin')).toContainText(L1);
-  await risk.getByTestId('risk-origin').getByRole('button').click();
+  await risk.getByTestId('risk-origin').getByRole('link').click();
   await expect(page.getByTestId('lesson-source-closed')).toHaveText('You are not on this project');
   await page.context().close();
 

@@ -25,13 +25,15 @@ describe('Ask’s words', () => {
     expect(pluralise('en', en.ask.fromSources, 1)).toBe('From 1 source you can read. Check the quotes: Deputy can be wrong.');
     expect(pluralise('en', en.ask.reading, 24)).toBe('Reading 24 sources…');
     expect(pluralise('ar', ar.ask.reading, 24)).toBe('جارٍ قراءة 24 مصدرًا…');
+    // Nothing counted yet: what it reads, not "0 sources".
+    expect([en.ask.reading.zero, pluralise('ar', ar.ask.reading, 0)]).toEqual(['Reading the records you can read…', 'جارٍ قراءة السجلات التي يمكنك قراءتها…']);
   });
 
   it('words the refusals and nothing found as section 18 gives them', () => {
     expect(en.ask.notFound).toBe('Nothing in the records you can read supports an answer.');
     expect(en.ask.refusals.person).toBe('Almodeer does not compare or rate people.');
     expect(en.ask.refusals.not_a_question).toBe('Ask answers questions about the records. Drafts are made where they are sent from.');
-    expect(ar.ask.refusals.person).toBe('لا يقارن المدير بين الناس ولا يقيّمهم.');
+    expect(ar.ask.refusals.person).toBe('لا يقارن تطبيق «المدير» بين الأشخاص ولا يقيّمهم.');
     expect(ar.ask.ask).toBe('طرح السؤال');
     expect(ar.ask.archived).toBe('مؤرشف');
   });

@@ -13,12 +13,11 @@ import { space } from '@almodeer/tokens';
 import { API_URL } from '../lib/config';
 import { pickDocument } from '../lib/files';
 import { errorCode, orgHeaders, useTRPC } from '../lib/trpc';
-import { parseDay } from '../lib/dates';
-import { day } from '../plan/format';
 import { Chip } from '../plan/TaskSheet';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, DateField, Text, TextField, useToast } from '../ui';
-import { useRefreshKnowledge, type ItemDetail } from './data';
+import { Button, Text, TextField, useToast } from '../ui';
+import { DateField } from '../plan/DatePicker';
+import { useLibrary, useRefreshKnowledge, type ItemDetail } from './data';
 import { tagsFrom } from './words';
 
 type Stored = { fileKey: string; sha256: string; fileName: string; contentType: string; sizeBytes: number };
@@ -59,7 +58,8 @@ export function LibraryForm({ kind, item, onDone, onCancel }: { kind: KnowledgeK
   const [askAbout, setAskAbout] = useState(s('askAbout'));
   const [client, setClient] = useState(s('client'));
   const [tags, setTags] = useState((existing?.tags ?? []).join(t.locale === 'ar' ? '، ' : ', '));
-  const [reviewOn, setReviewOn] = useState(existing?.reviewOn ? day(t.locale, existing.reviewOn) : '');
+  const [reviewOn, setReviewOn] = useState<string | null>(existing?.reviewOn ?? null);
+  const today = useLibrary().data?.today ?? null;
   const [links, setLinks] = useState<KnowledgeLink[]>(() => (item?.links ?? []).filter((l) => l.reads && l.targetId).map((l) => ({ type: l.type, id: l.targetId! })));
   const [file, setFile] = useState<Stored | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -75,7 +75,6 @@ export function LibraryForm({ kind, item, onDone, onCancel }: { kind: KnowledgeK
     }),
   );
   const reviewed = REVIEWED_KINDS.includes(kind);
-  const reviewIso = reviewOn.trim() ? parseDay(reviewOn) : null;
   const name = kind === 'term' ? english.trim() || arabic.trim() : title.trim();
   const missing = (v: string) => (tried && !v.trim() ? k.saveError : null);
   const fields = (): Record<string, unknown> => {
@@ -94,12 +93,12 @@ export function LibraryForm({ kind, item, onDone, onCancel }: { kind: KnowledgeK
   };
   const submit = () => {
     setTried(true);
-    if (!name || (reviewOn.trim() && !reviewIso)) return;
+    if (!name) return;
     if (kind === 'template_file' && !file && !existing) return;
     save.mutate({
       id: existing?.id ?? null,
       version: existing?.version ?? null,
-      item: { kind, title: name, body: kind === 'contact' ? '' : body, fields: fields(), tags: tagsFrom(tags), reviewOn: reviewed ? reviewIso : null, links: kind === 'guide' || kind === 'client_question' ? links : [] },
+      item: { kind, title: name, body: kind === 'contact' ? '' : body, fields: fields(), tags: tagsFrom(tags), reviewOn: reviewed ? reviewOn : null, links: kind === 'guide' || kind === 'client_question' ? links : [] },
     });
   };
   const choose = async () => {
@@ -176,7 +175,8 @@ export function LibraryForm({ kind, item, onDone, onCancel }: { kind: KnowledgeK
         </>
       ) : null}
       <TextField label={t.m.knowledge.tags.label} help={t.m.knowledge.tags.hint} value={tags} onChangeText={setTags} maxLength={440} />
-      {reviewed ? <DateField label={fl.reviewOn} value={reviewOn} onChangeText={setReviewOn} /> : null}
+      {/* The review date is chosen on the calendar, as every date in a form is; left empty, the server sets it a year on. */}
+      {reviewed && today ? <DateField label={fl.reviewOn} value={reviewOn} onChange={setReviewOn} days={{ today, weekStart: 0 }} /> : null}
       {(kind === 'guide' || kind === 'client_question') && linkable.data ? (
         <View style={{ gap: space[1] }}>
           <Text variant="footnote" weight="600">

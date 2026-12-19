@@ -34,7 +34,7 @@ import { agilePlanShots } from './agilePlanShots';
 import { agileStateShots } from './agileStateShots';
 import { jiraShots } from './jiraShots';
 import { flowShots } from './flowShots';
-import { knowledgeShots } from './knowledgeShots';
+import { answeredOfferShots, knowledgeShots } from './knowledgeShots';
 import { askShots } from './askShots';
 import { archiveShots } from './archiveShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
@@ -92,6 +92,8 @@ type Shot = {
   /** On the page, before the app opens: such as holding back a route's answer, so its loading state shows. */
   before?: (page: Page) => Promise<void>;
   ready: (page: Page, ar: boolean) => Promise<void>;
+  /** The tablet is shot as a touch screen too, as a tablet held in the hand is: for screens whose keyboard hints a touch screen hides. */
+  touch?: boolean;
 };
 
 const h1 = (page: Page, en: string, ar: string, isAr: boolean) => expect(page.getByRole('heading', { level: 1, name: isAr ? ar : en })).toBeVisible();
@@ -1173,6 +1175,8 @@ const SHOTS: Shot[] = [
   ...knowledgeShots(),
   // One search everywhere and Ask (step 3h-b) last, on Qamar lab results app as Knowledge's shots leave it.
   ...askShots(),
+  // Then the lessons offered to the Qamar patient portal answered, one of them made a risk that Ask's search would find.
+  ...answeredOfferShots(),
   // The archive (step 3h-a) last of all: its fixture adds Qamar lab results app, which no shot before shows, and its last shots archive it.
   ...archiveShots(),
 ];
@@ -1191,7 +1195,7 @@ for (const shot of SHOTS.filter((s) => !ONLY || ONLY.has(s.name))) {
     for (const locale of ['en', 'ar'] as const) {
       for (const appearance of ['light', 'dark'] as const) {
         test(`${shot.name} ${size} ${locale} ${appearance}`, async ({ browser }) => {
-          const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: appearance, hasTouch: size === 'phone', reducedMotion: 'reduce' });
+          const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: appearance, hasTouch: size === 'phone' || (size === 'tablet' && !!shot.touch), reducedMotion: 'reduce' });
           const page = await ctx.newPage();
           await presetLook(page, locale, appearance);
           if (shot.prepare) {

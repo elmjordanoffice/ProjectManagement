@@ -1575,6 +1575,7 @@ export const ar: Messages = {
     expandSidebar: 'توسيع الشريط الجانبي',
     darkAppearance: 'المظهر الداكن',
     projects: 'المشاريع',
+    noProject: 'لا مشروع بعد',
     switcher: 'المؤسسات والمشاريع',
     moreProjects: {
       zero: 'عرض كل المشاريع',

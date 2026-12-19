@@ -14,18 +14,24 @@ import { Button, Card, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleto
 import { BookOpenTextIcon } from '../ui/icons';
 import { useOrgLesson, useReadsKnowledge } from './data';
 import { KNOWLEDGE_HOME } from './place';
-import { costLine, own } from './words';
+import { costLines, own } from './words';
 
-function Part({ label, text }: { label: string; text: string | null }) {
+/** One part of the lesson: its label, then the person's own words, starting at their own side. A second line (how a cost was worked out) stands apart. */
+function Part({ label, text, more }: { label: string; text: string | null; more?: string | null }) {
   if (!text) return null;
   return (
     <View style={{ gap: space[1] }}>
       <Text variant="footnote" weight="600" tone="muted">
         {label}
       </Text>
-      <Text variant="body" autoDirection>
+      <Text variant="body" autoDirection align="own">
         {text}
       </Text>
+      {more ? (
+        <Text variant="body" tone="muted" autoDirection align="own">
+          {more}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -43,7 +49,7 @@ export function LessonPage() {
   if (lesson.isPending) return <PageSkeleton rows={4} />;
   if (!lesson.data) return <ErrorState message={k.loadError} onRetry={() => void lesson.refetch()} />;
   const { lesson: l, readsInProject } = lesson.data;
-  const cost = costLine(t.locale, l.costOrSaving);
+  const cost = costLines(t.locale, l.costOrSaving);
   const openInProject = () => {
     session.setProject(l.projectId);
     router.push(`/plan/decisions?view=lessons&entry=${l.id}` as Href);
@@ -60,7 +66,7 @@ export function LessonPage() {
           <Part label={f.whatHappened} text={l.whatHappened} />
           <Part label={f.learned} text={l.learned} />
           <Part label={f.nextTime} text={l.nextTime} />
-          <Part label={k.costOrSaving.label} text={cost} />
+          <Part label={k.costOrSaving.label} text={cost?.amount ?? null} more={cost?.how} />
           {l.tags.length > 0 ? (
             <View style={{ gap: space[1] }}>
               <Text variant="footnote" weight="600" tone="muted">

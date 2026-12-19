@@ -30,7 +30,7 @@ import { ReasonSheet } from './Page';
 import { personWord, ratingWord, statusWord, writtenTitle, type Words } from './words';
 import { CommentThread } from '../status/Comments';
 import { LessonScopeSheet } from '../knowledge/LessonExtras';
-import { costLine } from '../knowledge/words';
+import { costLines, own } from '../knowledge/words';
 import { RiskOrigin } from '../knowledge/RiskOrigin';
 import type { CostOrSaving } from '@almodeer/domain';
 
@@ -75,7 +75,8 @@ function Field({ label, value }: { label: string; value: string | null }) {
       <Text variant="footnote" weight="600" tone="muted">
         {label}
       </Text>
-      <Text variant="body" autoDirection>
+      {/* People's words start at their own side: an English paragraph in an Arabic sheet reads from the left. */}
+      <Text variant="body" autoDirection align="own">
         {value}
       </Text>
     </View>
@@ -132,7 +133,8 @@ function Fields({ detail, w, people }: { detail: EntryDetail; w: Words; people: 
         [p.fields.whatHappened, text('whatHappened')],
         [p.fields.learned, text('learned')],
         [p.fields.nextTime, text('nextTime')],
-        [w.m.knowledge.costOrSaving.label, costLine(w.locale, f.costOrSaving as CostOrSaving | null | undefined)],
+        // How the cost was worked out on its own line, set apart, under the amount.
+        [w.m.knowledge.costOrSaving.label, ((c) => (c ? [c.amount, c.how ? own(w.locale, c.how) : null].filter(Boolean).join('\n') : null))(costLines(w.locale, f.costOrSaving as CostOrSaving | null | undefined))],
         [w.m.knowledge.tags.label, e.tags.join(w.locale === 'ar' ? '، ' : ', ') || null],
         [w.m.knowledge.scope.question, e.state === 'confirmed' ? w.m.knowledge.scope[e.scope === 'organisation' ? 'shared' : 'kept'] : null],
       );
