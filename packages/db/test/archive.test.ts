@@ -252,3 +252,22 @@ describe('keeping and deleting', () => {
     await app.as(U.layla.id, ORG, async (q) => expect(await q('select code from project_tombstone')).toEqual([]));
   });
 });
+
+describe('the queue after step 3h’s tracks joined (migration 0095)', () => {
+  /** Every kind JobKind in src/schema.ts names, each with its runner in apps/server/src/worker.ts. */
+  const KINDS = [
+    'parse_document', 'read_documents', 'draft_plan', 'challenge_plan', 'draft_kickoff', 'draft_progress', 'brief_topic', 'draft_registers',
+    'check_request', 'decision_options', 'prepare_report', 'draft_report', 'custom_report_query', 'suggest_approach', 'answer_question',
+    'read_archive_text', 'make_thumbnail', 'export_archive',
+  ];
+
+  it('admits every job kind of both tracks, the archive’s and Ask’s, and no other', async () => {
+    await owner.as(null, null, async (q) => {
+      const [{ d }] = (await q("select pg_get_constraintdef(oid) as d from pg_constraint where conname = 'job_kind_check'")) as [{ d: string }];
+      expect([...d.matchAll(/'([a-z_]+)'::text/g)].map((m) => m[1]).sort()).toEqual([...KINDS].sort());
+      for (const kind of ['answer_question', 'read_archive_text', 'make_thumbnail', 'export_archive']) {
+        expect([kind, await attempt(q, 'insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), $1, $2, $3, $4)', [ORG, kind, P, U.layla.id])]).toEqual([kind, null]);
+      }
+    });
+  });
+});

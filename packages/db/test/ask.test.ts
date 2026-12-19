@@ -39,6 +39,24 @@ const WORDS = ['hosting', 'payment', 'acceptance', 'Bayan', 'portal'];
 
 const key = (r: Record<string, unknown>) => `${r.kind}:${r.id}`;
 
+/**
+ * Runs `fn` with the demo project archived, then takes the archive off again: archived as the table's
+ * owner, and put back under the archive's own write grant, since an archived project refuses every
+ * other write (migration 0083).
+ */
+async function whileArchived(fn: () => Promise<unknown>): Promise<void> {
+  await owner.query("update project set archived_at = now(), archived_on = '2027-03-10', archived_by = $2 where id = $1", [DEMO.project, U.layla.id]);
+  try {
+    await fn();
+  } finally {
+    await owner.query('begin');
+    await owner.query('insert into archive_write_grant (txid) values (txid_current())');
+    await owner.query('update project set archived_at = null, archived_on = null, archived_by = null where id = $1', [DEMO.project]);
+    await owner.query('delete from archive_write_grant where txid = txid_current()');
+    await owner.query('commit');
+  }
+}
+
 describe('app.search_everywhere', () => {
   it('finds for each person on the project exactly what project memory finds them there, marked with the project', async () => {
     for (const who of [U.layla, U.hana, U.yousef, U.omar, U.salma, U.rami, OBS]) {
@@ -94,15 +112,12 @@ describe('app.search_everywhere', () => {
   });
 
   it('marks an archived project’s results', async () => {
-    await owner.query('update project set archived_at = now() where id = $1', [DEMO.project]);
-    try {
-      await app.as(U.layla.id, DEMO.org, async (q) => {
+    await whileArchived(() =>
+      app.as(U.layla.id, DEMO.org, async (q) => {
         const rows = await q('select distinct archived from app.search_everywhere($1)', ['payment']);
         expect(rows).toEqual([{ archived: true }]);
-      });
-    } finally {
-      await owner.query('update project set archived_at = null where id = $1', [DEMO.project]);
-    }
+      }),
+    );
   });
 });
 
@@ -290,5 +305,69 @@ describe('What Deputy did for a question', () => {
         ),
       ).rejects.toThrow(/check/),
     );
+  });
+});
+
+describe('files in the archive in search across all projects (migration 0095; gate item 9)', () => {
+  const words = (extra: Record<string, unknown>) =>
+    JSON.stringify({
+      fileKey: `${DEMO.org}/${'c'.repeat(64)}`,
+      sha256: 'c'.repeat(64),
+      fileName: 'handover.pdf',
+      size: 10,
+      contentType: 'application/pdf',
+      textState: 'scan',
+      kind: 'approval',
+      title: 'Handover note',
+      description: 'The clinic manager countersigned the handover.',
+      lifecycle: 'signed',
+      tags: ['الموافقات', 'warranty'],
+      roles: ['team'],
+      parties: [],
+      ...extra,
+    });
+  let file = '';
+  beforeAll(async () => {
+    file = await app.commitAs(U.hana.id, DEMO.org, async (q) => ((await q('select app.add_archive_file($1, $2::jsonb) as id', [DEMO.project, words({})])) as [{ id: string }])[0].id);
+  });
+
+  const found = (q: Query, typed: string) => q("select project_id, archived, kind, id, title, body, state, sub from app.search_everywhere($1) where kind = 'archive_file'", [typed]);
+
+  it('finds a file by its title, description, tags folded and kind for those who read it, marked with its project', async () => {
+    for (const who of [U.layla, U.hana, U.yousef]) {
+      for (const typed of ['handover', 'countersigned', 'موافقات', 'warranty', 'approval']) {
+        await app.as(who.id, DEMO.org, async (q) =>
+          expect([who.id, typed, await found(q, typed)]).toEqual([
+            who.id,
+            typed,
+            [{ project_id: DEMO.project, archived: false, kind: 'archive_file', id: file, title: 'Handover note', body: 'The clinic manager countersigned the handover.', state: 'signed', sub: 'approval' }],
+          ]),
+        );
+      }
+    }
+  });
+
+  it('finds nothing of it for those it is not shared with; the organisation’s leaders without a role find its title only', async () => {
+    for (const who of [U.omar, U.salma, U.rami, U.lina, OBS]) {
+      await app.as(who.id, DEMO.org, async (q) => expect([who.id, await found(q, 'countersigned')]).toEqual([who.id, []]));
+    }
+    for (const who of [U.faris, U.maha, U.noura]) {
+      await app.as(who.id, DEMO.org, async (q) => {
+        expect([who.id, await found(q, 'handover')]).toEqual([who.id, []]);
+        expect([who.id, await q("select kind, title, body from app.search_everywhere($1) where id = $2", ['handover', file])]).toEqual([
+          who.id,
+          [{ kind: 'document_title', title: 'Handover note', body: null }],
+        ]);
+        expect([who.id, await q('select id from app.search_everywhere($1) where id = $2', ['countersigned', file])]).toEqual([who.id, []]);
+      });
+    }
+  });
+
+  it('finds the current version only, and marks an archived project’s files', async () => {
+    const v2 = await app.commitAs(U.hana.id, DEMO.org, async (q) =>
+      ((await q('select app.add_archive_file($1, $2::jsonb) as id', [DEMO.project, words({ supersedes: file, sha256: 'd'.repeat(64), fileKey: `${DEMO.org}/${'d'.repeat(64)}` })])) as [{ id: string }])[0].id,
+    );
+    await app.as(U.yousef.id, DEMO.org, async (q) => expect((await found(q, 'countersigned')).map((r) => r.id)).toEqual([v2]));
+    await whileArchived(() => app.as(U.yousef.id, DEMO.org, async (q) => expect(await found(q, 'countersigned')).toMatchObject([{ id: v2, archived: true }])));
   });
 });
