@@ -458,7 +458,7 @@ The design is `docs/meetings-and-minutes.md`, with the speech evaluation in `doc
 
 | Table | Key fields |
 |---|---|
-| `private_review` | project, milestone, owning PM, content. **Readable by the owning PM only** (Phase 4) |
+| `private_review` | Designed for Phase 4 in section 3.16. **Readable by the owning PM only** |
 
 ### 3.13 Migrations by step
 
@@ -473,6 +473,8 @@ Each step adds one migration, named for its step. Its number is fixed when it is
 | 3f-b | `0055_3f_jira.sql` for the Jira import; continuous flow and converting in a migration of their own (section 3.14.2) | Section 3.14: continuous flow admitted, `plan_task.external_key` and `original_duration`, `approach_change`, `jira_import` |
 | 3h-a | `0081_3h_archive.sql` (tables and columns), `0082_3h_archive_functions.sql` (functions and rules) and `0083_3h_archive_guards.sql` (the read-only guard and its installer) | Section 3.15: `source_document`'s archive columns, `stored`, the archive's project, member and organisation columns, `project_archive_event`, `archive_export`, `project_tombstone`, the archive checks' keys, `app.refuse_when_archived()` on every table holding project data, and `app.search_everywhere` |
 | 3h-b | `…_3h_knowledge.sql` | Section 3.15: lessons' tags, scope and cost or saving, `register_origin` widened, `knowledge_item`, `knowledge_link`, `lesson_offer`, `ask_question`, `assistant_action_3h` |
+| 4a | `0100_4a_progress.sql`, `0101_4a_forecast.sql`, `0102_4a_what_if.sql` (numbers fixed when built) | Section 3.16: the progress history and actual dates, the forecast's replay in status snapshots and the outside view, scenarios and penalty anchors |
+| 4b | `0103_4b_rehearsal.sql`, `0104_4b_not_heard.sql`, `0105_4b_private_review.sql` | Section 3.16: the rehearsal room's tables and readiness key, `assistant_action_4b`, "Not heard yet" and the `parties_quiet` ring check, `private_review` with its membership trigger and its exemption from the read-only guard |
 | 3d | `…_3d_meetings.sql` | Section 3.10, with `app.invitee_availability` |
 | 3e | `…_3e_minutes.sql` | Section 3.11, with the step 3e columns of `meeting_proposal`, `meeting`, `meeting_attendee`, `decision`, `organisation` and `outgoing`, and the minutes' sharing rules in `app.mark_outgoing_sent`, `app.shared_outgoing` and `app.approve_outgoing` |
 
@@ -676,6 +678,30 @@ Built in `0081_3h_archive.sql` to `0083_3h_archive_guards.sql`, `apps/server/src
 - **The moments** are drafted by `apps/server/src/knowledge/moments.ts`: a slip in `decisions.decide`'s transaction, a change request in `changes.outcome`'s, and every moment, contract dates included (a milestone owed to a party accepted after its contract date or not at all, and our side's duty whose date passed unmarked), when a manager opens the project (`drafting.prepare`, once the registers have started). Deputy's run since last time may add lessons (`RegistersUpdateOutput.lessons`, prompt `registers-update-2026-12-19`), which have no field for a cost or saving and are dropped, as every draft is, when their words hold a figure no source holds.
 
 **Routes planned.** In the app: `/plan/documents` (`?view=files`, `reading`, `outgoing`), `/plan/documents/all`, `/plan/documents/[id]`, `/plan/documents/add`; `/report/stages/archive`; `/organisation/projects?view=archived`; `/knowledge` (`?view=lessons`, `library`), `/knowledge/lessons/[id]`, `/knowledge/library/[id]`, `/knowledge/library/new`; `/plan/decisions?view=from-others`; the search sheet's scope and "Ask". On the server: the routers `archive` (items, add, version, lifecycle, tags, sharing, keep task file, signed copy, checks, archive, restore, export), `retention` (keeping period, deletion request and cancel), `knowledge` (Library items, links), `lessons` (scope, organisation lessons, offers, answers), `search.everywhere` and `ask` (ask, mine, remove, feedback).
+
+### 3.16 Foresight (Phase 4)
+
+The design is `docs/foresight.md`. Phase 4 is built in two parts (decision E87): 4a, what could happen; 4b, what we might miss. Nothing in 4a calls Deputy.
+
+| Table or change | Part | Key fields |
+|---|---|---|
+| `task_progress_event` | 4a | task, percent (0 to 100), on (the project's day), at, by, source (`edit`, `checkin`, `import`, `convert`, `backfill`). Written only by the trigger `app.record_progress()` on `plan_task`; **append-only** for every role; read as `plan_task` |
+| `plan_task` gains `actual_start_on`, `actual_finish_on` | 4a | Set by the same trigger when the percent first rises above 0 and when it reaches 100 (cleared if it drops back) |
+| `status_snapshot` gains `replay`, `replay_managers` | 4a | `replay`: the four-week stretches (dates, work done, work planned, pace, date given), k, m, the slowest date, the critical path's pace, and for sprints and flow the periods replayed per release; read as the snapshot. `replay_managers`: the outside view's counts and range, returned only through `app.status_evidence` to the managers |
+| `scenario` | 4a | project, name, changes (jsonb, validated against the fixed set of `docs/foresight.md` section 6.2, at most 20), base (`plan`, `pace`), plan fingerprint, worked out at, state (`draft`, `applied`, `undone`), applied by and at, the plan change it wrote, made by. Managers only; at most 10 per project |
+| `penalty_anchor` | 4a | project, penalty (a confirmed `contract_item` of kind penalty), task (a milestone owed to a party), set by and at. Managers only |
+| `rehearsal`, `rehearsal_sign`, `rehearsal_way`, `rehearsal_answer` | 4b | A rehearsal and its stage; code's signs (key, facts, sources); Deputy's ways (order, title, how, changes, cited signs); the managers' answers (`risk`, `tried`, `covered`, `not_likely`, a reason required for the last two, the risk or scenario made). Managers only |
+| `not_heard_answer` | 4b | project, line key (kind and record id), answer (`asked`, `heard`, `not_needed`), note, quiet until, the outgoing draft prepared, by, at. Managers only |
+| `private_review` | 4b | org, project, milestone task, owner user, prepared on, period, facts (jsonb, frozen, naming no person but its owner), habits offered, habit chosen, own words (at most 4,000 characters), Deputy's suggestion, read at. **Readable and writable only where `owner_user_id = app.user_id()`**, with no exception for co-managers, owners, admins or portfolio leads (section 4) |
+| Readiness key `rehearsal_held`; health ring check `parties_quiet` | 4b | Starting up's readiness; the stakeholders ring (managers only, E30) |
+| `assistant_action_4b` | 4b | Replaces the check in force; admits `rehearse_failures` and `suggest_habit`. A `suggest_habit` row is read only by the user who asked, as E86 sets for `answer_question` |
+
+- **Functions (4a):** `app.record_progress()`, `app.progress_at(task, day)`, `app.forecast_inputs(project, day)` (`SECURITY INVOKER`, for the status pipeline running as a manager, section 3.9.2), `app.outside_view(project)` (definer, managers only, null below three finished projects, never an id), `app.save_scenario`, `app.apply_scenario(scenario, fingerprint)` and `app.undo_scenario(scenario)` (definer, managers; refused whole when a touched task or the calendar changed since), `app.set_penalty_anchor`.
+- **Functions (4b):** `app.start_rehearsal(project)` and `app.answer_rehearsal` (managers); `app.not_heard(project)` (`SECURITY INVOKER`, managers), `app.answer_not_heard`, `app.ask_for_word` (an inbox note to an owner on our side, or an outgoing draft for a party, which still needs the project manager's approval); `app.prepare_private_reviews(project)` (`SECURITY INVOKER`, run in the project manager's own transaction when they open Today, as people prompts are made), `app.save_private_review`, `app.delete_private_review`, and a trigger that deletes a user's reviews when their organisation membership ends.
+- **Code:** the replay and the what-if engine are `packages/domain/src/replay.ts` and `whatIf.ts`, over `@almodeer/schedule`, so the app works out a scenario while a control moves and the server works out the result it stores and shows once the control rests; a test holds the two equal. The status pipeline stores the replay in `status_snapshot.replay`; the status rule does not read it (E91).
+- **Routes:** `forecast.replay`; `whatIf.list`, `get`, `save`, `workOut`, `compare`, `apply`, `undo`, `remove`, `setPenaltyAnchor`; `rehearsal.start`, `get`, `list`, `answer`; `notHeard.list`, `answer`, `askForWord`; `privateReview.list`, `get`, `save`, `remove`, `suggestHabit`. Jobs: `rehearse_failures` and `suggest_habit`.
+- **Pages:** `/projects/:id/plan/what-if` and `…/what-if/:scenario`, `…/what-if/compare`; `/projects/:id/plan/rehearsal`; `/projects/:id/run/not-heard`; `/projects/:id/review` and `…/review/:review`, reached only from Today and the milestone's sheet by its holder; the forecast card on Report → Health and Report's home.
+- **Privacy rules, proved in `packages/db/test/foresight.test.ts`:** every new table for every role; `app.not_heard`'s dependencies, read from the catalogue, include no `last_seen`, session, inbox read mark, `ask_question`, `assistant_action` or audit table, and its result holds no count by person (E100); no role but the owner reads or writes a `private_review` row, by direct SQL as the app role; `private_review` is exempt from `app.refuse_when_archived()` so its owner can delete it on an archived project; it is in no search, Ask, export, archive index or "Since you last looked".
 
 ## 4. Tenant isolation and privacy in the database
 
