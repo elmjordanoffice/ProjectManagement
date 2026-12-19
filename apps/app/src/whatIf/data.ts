@@ -75,8 +75,14 @@ export function useRefreshWhatIf() {
   };
 }
 
-export function whatIfErrorText(t: ReturnType<typeof useTheme>, error: unknown): string {
+/**
+ * What went wrong, in words: the server's refusal when it named one ("Compare up to three at a time."),
+ * else what the page could not do (`fallback`, such as "This scenario could not be loaded."), else a
+ * plain "Something went wrong".
+ */
+export function whatIfErrorText(t: ReturnType<typeof useTheme>, error: unknown, fallback?: string): string {
   const code = errorCode(error);
   const e = t.m.whatIf.errors;
-  return code && code in e ? e[code as keyof typeof e] : e.generic;
+  if (code === 'notFound') return t.m.whatIf.page.notFound;
+  return code && code in e ? e[code as keyof typeof e] : (fallback ?? e.generic);
 }

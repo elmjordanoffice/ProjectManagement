@@ -854,7 +854,14 @@ export function Sidebar({
   const edgeHit = t.touch ? 44 : 28;
   // The middle fades out at an end that still hides rows, so a heading the foot cuts reads as more below.
   const fade = useScrollFade({ horizontal: false });
-  // Deputy sits in the navigation below the spaces, as it sits among the tabs on a phone.
+  // Deputy sits in the navigation below the spaces, as it sits among the tabs on a phone. In the full
+  // sidebar it is held under the scrolling spaces, so Plan's many sub-pages never push it under the
+  // fade at the foot: the spaces scroll above it, and it is always whole.
+  const deputy = (
+    <View style={{ marginTop: rail ? space[2] : 0 }}>
+      <DeputyRow rail={rail} />
+    </View>
+  );
   const links = (
     <View role="navigation" aria-label={t.m.nav.mainNavigation} style={{ gap: 2 }} onLayout={rail ? marker.onTrackLayout : undefined}>
       {inOrganisation ? (
@@ -870,9 +877,7 @@ export function Sidebar({
               <SpaceGroup key={item.key} item={item} open={open.isOpen(item.key)} onToggle={() => open.toggle(item.key)} badges={badges} onNavigate={onNavigate} />
             ),
           )}
-          <View style={{ marginTop: rail ? space[2] : space[3] }}>
-            <DeputyRow rail={rail} />
-          </View>
+          {rail ? deputy : null}
         </>
       )}
       {inOrganisation ? null : (
@@ -920,10 +925,13 @@ export function Sidebar({
           // The spaces with their sub-pages, Deputy and the projects scroll as one, so an open space with
           // many sub-pages never squeezes the projects to a cut heading; the appearance switch and the
           // account stay in place at the foot.
-          <ScrollView style={[{ flex: 1, minHeight: 0 }, fade.style]} contentContainerStyle={{ gap: space[4] }} showsVerticalScrollIndicator={false} {...fade.props}>
-            {links}
-            <ProjectRows rail={false} onNavigate={onNavigate} />
-          </ScrollView>
+          <>
+            <ScrollView style={[{ flex: 1, minHeight: 0 }, fade.style]} contentContainerStyle={{ gap: space[4] }} showsVerticalScrollIndicator={false} {...fade.props}>
+              {links}
+              <ProjectRows rail={false} onNavigate={onNavigate} />
+            </ScrollView>
+            {inOrganisation || inKnowledge ? null : deputy}
+          </>
         )}
         <Switch
           label={t.m.shell.darkAppearance}

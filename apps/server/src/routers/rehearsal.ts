@@ -212,7 +212,7 @@ export const rehearsalRouter = router({
         ).rows[0];
         if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         await requireManager(tx, item.project_id);
-        const title = item.title ?? signSentence(input.language as Locale, { key: item.key!, facts: item.facts! }).replace(/[\u2066-\u2069]/g, '').slice(0, 300);
+        const title = item.title ?? signSentence(input.language as Locale, { key: item.key!, facts: item.facts! }, { forReader: true }).replace(/[\u2066-\u2069]/g, '').slice(0, 300);
         const today = await projectToday(tx, item.project_id, ctx.config.ALMODEER_TODAY);
         try {
           await tx.execute(

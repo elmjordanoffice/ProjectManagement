@@ -67,6 +67,13 @@ describe('the plan as it is, and the four fixture scenarios (section 14.4)', () 
     expect(result.key).toMatchObject({ name: 'Go-live', contract: '2027-08-31', source: 'Clause 4.4', dates: { earliest: '2027-09-26', likely: '2027-12-08' } });
   });
 
+  it('names the Schedule’s own Go-live beside it: 22 August 2027, the plan’s dates before its unfinished work moves to start from today', async () => {
+    const list = await layla().whatIf.list.query({ projectId: P });
+    expect([list.planAsIs.key.dates.earliest, list.planAsIs.scheduled]).toEqual(['2027-09-26', '2027-08-22']);
+    const schedule = (await layla().plan.get.query({ projectId: P })).tasks.find((t) => t.name === 'Go-live')!;
+    expect(schedule.finish).toBe('2027-08-22');
+  });
+
   it('changes nothing in the plan while scenarios are kept and worked out (gate item 8)', async () => {
     const before = await fingerprint();
     for (const key of Object.keys(scenarios) as WhatIfKey[]) {
@@ -166,7 +173,17 @@ describe('applying, and undo (gate item 11)', () => {
     expect(await layla().whatIf.applyToSchedule.mutate({ projectId: P, id: ids.overlap, version: await versionOf(ids.overlap) })).toEqual({ ok: true, tasks: 0 });
     const link = (await l.owner.query('select p.name as p, l.type, l.lag, l.lag_unit from task_link l join plan_task p on p.id = l.predecessor_id where l.successor_id = $1', [planId('booking')])).rows;
     expect(link).toEqual([{ p: 'UX design and clickable prototype', type: 'SS', lag: 50, lag_unit: '%' }]);
+    // Applied, it reads as it was applied: the result worked out on the plan just before, never again against the plan it changed.
+    const applied = await layla().whatIf.get.query({ projectId: P, id: ids.overlap });
+    expect(applied.applied?.result.headline).toEqual({ date: '2027-08-31', asIs: '2027-09-26', workingDays: -18 });
+    expect(applied.result.headline?.workingDays).toBe(0);
+    expect(applied.applied?.names.schedule.links).toEqual([{ id: (scenarios.overlap.changes[0] as { linkId: string }).linkId, predecessorId: planId('m2'), successorId: planId('booking') }]);
+    expect(applied.applied?.names.schedule.tasks.map((t) => t.name).sort()).toEqual(['Build appointment booking', 'Solution design accepted', 'UX design and clickable prototype']);
+    expect((await layla().whatIf.list.query({ projectId: P })).scenarios.find((x) => x.id === ids.overlap)?.headline?.workingDays).toBe(-18);
+    expect(await refused(() => layla().whatIf.compare.query({ projectId: P, ids: [ids.overlap] }))).toBeNull();
+    expect((await layla().whatIf.compare.query({ projectId: P, ids: [ids.overlap] })).scenarios[0]!.result.headline?.workingDays).toBe(-18);
     expect(await layla().whatIf.undo.mutate({ projectId: P, id: ids.overlap })).toEqual({ ok: true });
+    expect((await layla().whatIf.get.query({ projectId: P, id: ids.overlap })).applied).toBeNull();
     const back = (await l.owner.query('select p.name as p, l.type from task_link l join plan_task p on p.id = l.predecessor_id where l.successor_id = $1', [planId('booking')])).rows;
     expect(back).toEqual([{ p: 'Solution design accepted', type: 'FS' }]);
     // The versions moved, so the fingerprint is a new one; every scheduling field is as it was.

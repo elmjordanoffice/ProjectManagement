@@ -98,8 +98,10 @@ test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest f
   await expect(page.getByRole('heading', { level: 1, name: 'New scenario' })).toBeVisible();
   await expect(page.getByLabel('Name')).toHaveValue('Hosting approval takes weeks, not days');
   await expect(page.getByRole('button', { name: `Dependency: ${DEPENDENCY}` })).toBeVisible();
-  await expect(page.getByLabel('Arrives on')).toHaveValue('2027-05-03');
-  await expect(page.getByText('Worked out on the server.').first()).toBeVisible();
+  // The app's date picker shows the date in words: the approval seven weeks after it is needed, as the lesson says.
+  await expect(page.getByRole('textbox', { name: 'Arrives on', exact: true })).toHaveValue('3 May 2027');
+  // The server's figures have replaced the app's: the answer is no longer busy.
+  await expect(page.getByTestId('scenario-answer').first()).toHaveAttribute('aria-busy', 'false');
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
   expect((await trpc<{ scenarios: unknown[] }>(page.request, 'whatIf.list', { projectId: DEMO.project }, 'query')).scenarios).toHaveLength(0);
   await expectAccessible(page);

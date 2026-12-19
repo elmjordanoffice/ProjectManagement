@@ -119,7 +119,8 @@ export function rehearsalShots(): RehearsalShot[] {
         // The approval arrives seven weeks after it is needed, as the earlier project's lesson says it did.
         await expect(page).toHaveURL(/\/plan\/what-if\/new\?.*&on=2027-05-03&/);
         await expect(page.getByTestId('scenario-sentence').first()).toBeVisible();
-        await page.waitForLoadState('networkidle');
+        // The server's figures have replaced the app's: the answer is no longer busy.
+        await expect(page.getByTestId('scenario-answer').first()).toHaveAttribute('aria-busy', 'false');
       },
     },
     {

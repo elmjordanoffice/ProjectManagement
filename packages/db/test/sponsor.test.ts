@@ -176,8 +176,8 @@ const WRITES = new Set([
   'cancel_project_deletion', 'delete_project',
   // Step 3h after its review: the worker's own checks and sweeps, which refuse anyone signed in.
   'job_on_archived_project', 'expire_archive_exports',
-  // Phase 4a: keeping, applying and undoing a scenario, and naming a penalty's milestone (each refuses the sponsor).
-  'save_scenario', 'apply_scenario', 'undo_scenario', 'set_penalty_anchor',
+  // Phase 4a: keeping, applying and undoing a scenario, keeping what it showed when applied, and naming a penalty's milestone (each refuses the sponsor).
+  'save_scenario', 'apply_scenario', 'undo_scenario', 'keep_applied_scenario', 'set_penalty_anchor',
   // Phase 4b: keeping a rehearsal and answering it, and keeping the scenario tried on its answer, the managers' alone (each
   // refuses the sponsor).
   'start_rehearsal', 'answer_rehearsal', 'rehearsal_scenario',

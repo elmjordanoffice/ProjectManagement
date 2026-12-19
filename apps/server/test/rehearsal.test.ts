@@ -196,9 +196,9 @@ describe('with Deputy off (gate item 18)', () => {
     await layla().rehearsal.answer.mutate({ itemId: b!.id, answer: 'covered', reason: 'يغطيه الخطر R3.', language: 'ar' });
     await layla().rehearsal.answer.mutate({ itemId: c!.id, answer: 'not_likely', reason: 'لا ينطبق هنا.', language: 'ar' });
     const risk = await layla().rehearsal.answer.mutate({ itemId: d!.id, answer: 'risk', language: 'ar' });
-    // The draft risk reads as code's words in the language asked, with no direction marks.
+    // The draft risk reads as code's words in the language asked, its contract references as a reader reads them, with no direction marks.
     const title = (await s.owner.query('select title from register_entry where id = $1', [risk.riskId])).rows[0]!.title as string;
-    expect(title).toBe(signSentence('ar', d!).replace(/[\u2066-\u2069]/g, ''));
+    expect(title).toBe(signSentence('ar', d!, { forReader: true }).replace(/[\u2066-\u2069]/g, ''));
     expect((await room()).signs.slice(0, 4).map((x) => x.answer?.answer)).toEqual(['tried', 'covered', 'not_likely', 'risk']);
     s.deputy(true);
   });

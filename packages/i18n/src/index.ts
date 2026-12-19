@@ -1,4 +1,6 @@
 export * from './format';
+export * from './clauseLabel';
+export * from './arabicJoin';
 export * from './registerWords';
 export { en, type Messages } from './messages/en';
 export { ar } from './messages/ar';

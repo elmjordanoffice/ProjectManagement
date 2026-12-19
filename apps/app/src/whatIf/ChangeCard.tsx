@@ -1,19 +1,21 @@
 /**
  * One change of a scenario, as a card with its controls (docs/foresight.md sections 6.2 and 6.5): a
- * slider and stepper for working days, a typed date, a toggle per weekday, a stepper for a share
- * done, an amount and its line. Each control reports every step, so the result follows the finger,
- * and says when it rests, so the server works the result out. Records are picked from a list of
- * their own names in a sheet, on every device.
+ * slider and stepper for working days, the app's date picker for a date (UX-54: on a touch screen a
+ * button showing "3 May 2027" that opens the calendar, with a pointer a field that also takes a typed
+ * date), a toggle per weekday, a stepper for a share done, an amount and its line. Each control
+ * reports every step, so the result follows the finger, and says when it rests, so the server works
+ * the result out. Records are picked from a list of their own names in a sheet, on every device.
  */
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import type { WhatIfChange, WhatIfPlan } from '@almodeer/domain';
+import { createCalendar } from '@almodeer/schedule';
 import { radius, space } from '@almodeer/tokens';
-import { parseDay } from '../lib/dates';
+import { DateField, weekStartOf, type PickerDays } from '../plan/DatePicker';
 import { weekdayName } from '../plan/format';
 import { useTheme } from '../theme/ThemeProvider';
-import { Card, DateField, IconButton, MenuItem, NumberInput, Press, Segmented, Sheet, Switch, Text, TextField } from '../ui';
+import { Card, IconButton, MenuItem, NumberInput, Press, Segmented, Sheet, Switch, Text, TextField } from '../ui';
 import { XIcon } from '../ui/icons';
 import { Slider } from './Slider';
 
@@ -68,21 +70,13 @@ function Pick({ label, value, options, onChange }: { label: string; value: strin
   );
 }
 
-/** A date typed as text; reports the day once it reads as one. */
-function TypedDay({ label, value, onChange }: { label: string; value: string; onChange: (iso: string) => void }) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
-  return (
-    <DateField
-      label={label}
-      value={text}
-      onChangeText={(s) => {
-        setText(s);
-        const d = parseDay(s);
-        if (d) onChange(d);
-      }}
-    />
-  );
+/** The calendar's days for the plan: its today, the first day of its working week and its days off. */
+const PlanDays = createContext<PickerDays | null>(null);
+
+/** A date of a change, with the app's date picker; it reports the day once one is chosen or typed. */
+function PickDay({ label, value, onChange }: { label: string; value: string; onChange: (iso: string) => void }) {
+  const days = useContext(PlanDays)!;
+  return <DateField label={label} value={value} days={days} onChange={(iso) => (iso ? onChange(iso) : undefined)} />;
 }
 
 /** Working days, as a slider and a stepper side by side; the slider reports every step. */
@@ -133,18 +127,25 @@ export function ChangeCard({
   const tasks = leaf(plan);
   const work = tasks.filter((x) => x.duration > 0 && x.status !== 'done');
   const named = (id: string) => plan.schedule.tasks.find((x) => x.id === id)?.name ?? '';
+  const calendar = plan.schedule.calendar;
+  const days = useMemo<PickerDays>(() => {
+    const cal = createCalendar({ workingWeekdays: calendar.workingWeekdays, holidays: calendar.holidays });
+    return { today: plan.today, weekStart: weekStartOf(calendar.workingWeekdays), workday: (iso) => cal.isWorkday(iso) };
+  }, [plan.today, calendar]);
   return (
-    <Card padding={space[4]}>
-      <View style={{ gap: space[3] }} testID={`change-${index}`}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-          <Text variant="headline" level={3} style={{ flex: 1 }}>
-            {m.kinds[change.kind]}
-          </Text>
-          <IconButton icon={XIcon} label={m.page.removeChange} onPress={onRemove} />
+    <PlanDays.Provider value={days}>
+      <Card padding={space[4]}>
+        <View style={{ gap: space[3] }} testID={`change-${index}`}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            <Text variant="headline" level={3} style={{ flex: 1 }}>
+              {m.kinds[change.kind]}
+            </Text>
+            <IconButton icon={XIcon} label={m.page.removeChange} onPress={onRemove} />
+          </View>
+          <Controls change={change} plan={plan} c={c} work={work} tasks={tasks} named={named} set={onChange} index={index} />
         </View>
-        <Controls change={change} plan={plan} c={c} work={work} tasks={tasks} named={named} set={onChange} index={index} />
-      </View>
-    </Card>
+      </Card>
+    </PlanDays.Provider>
   );
 }
 
@@ -190,7 +191,7 @@ function Controls({
       return (
         <>
           <Pick label={c.task} value={change.taskId} options={options(tasks)} onChange={(taskId) => set({ ...change, taskId })} />
-          <TypedDay label={c.startsOn} value={change.on} onChange={(on) => set({ ...change, on })} />
+          <PickDay label={c.startsOn} value={change.on} onChange={(on) => set({ ...change, on })} />
         </>
       );
     case 'dependency': {
@@ -198,7 +199,7 @@ function Controls({
       return (
         <>
           <Pick label={c.dependency} value={change.entryId} options={list} onChange={(entryId) => set({ ...change, entryId })} />
-          <TypedDay label={c.arrivesOn} value={change.on} onChange={(on) => set({ ...change, on })} />
+          <PickDay label={c.arrivesOn} value={change.on} onChange={(on) => set({ ...change, on })} />
         </>
       );
     }
@@ -217,7 +218,7 @@ function Controls({
         <>
           <Pick label={c.duty} value={change.itemId} options={plan.clientDuties.map((d) => ({ id: d.id, name: d.label }))} onChange={(itemId) => set({ ...change, itemId })} />
           <Pick label={c.waits} value={change.taskId} options={options(tasks)} onChange={(taskId) => set({ ...change, taskId })} />
-          <TypedDay label={c.arrivesOn} value={change.on} onChange={(on) => set({ ...change, on })} />
+          <PickDay label={c.arrivesOn} value={change.on} onChange={(on) => set({ ...change, on })} />
         </>
       );
     case 'overlap': {
@@ -251,10 +252,10 @@ function Controls({
       return (
         <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: space[3] }}>
           <View style={{ flex: 1 }}>
-            <TypedDay label={c.from} value={change.from} onChange={(from) => set({ ...change, from, to: change.to < from ? from : change.to })} />
+            <PickDay label={c.from} value={change.from} onChange={(from) => set({ ...change, from, to: change.to < from ? from : change.to })} />
           </View>
           <View style={{ flex: 1 }}>
-            <TypedDay label={c.to} value={change.to} onChange={(to) => set({ ...change, to, from: change.from > to ? to : change.from })} />
+            <PickDay label={c.to} value={change.to} onChange={(to) => set({ ...change, to, from: change.from > to ? to : change.from })} />
           </View>
         </View>
       );

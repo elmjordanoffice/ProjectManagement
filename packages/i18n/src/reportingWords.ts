@@ -25,7 +25,8 @@ const CLAUSE_SOURCE = [/^clause\s+(\S+)$/i, /^البند\s+(\S+)$/];
 /**
  * Where the contract sets a date, in the reader's own words: a clause as the reader's language names
  * it ("Clause 4.4", «البند 4.4»), and any other source as the contract has it ("Annex B, M2"), set
- * apart from an Arabic sentence.
+ * apart from an Arabic sentence. A report keeps an annex's reference as the contract writes it; the
+ * screens of Phase 4 name it in the reader's language with clauseLabel.
  */
 export function contractSource(locale: Locale, source: string): string {
   for (const pattern of CLAUSE_SOURCE) {

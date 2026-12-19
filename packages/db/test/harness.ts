@@ -564,6 +564,8 @@ async function insertWhatIf(c: pg.Client): Promise<void> {
   await c.query('insert into penalty_anchor (id, org_id, project_id, penalty_id, task_id, set_by) values ($1, $2, $3, $4, $5, $6)', [
     OTHER.penaltyAnchor, OTHER.org, OTHER.project, OTHER.item, OTHER.taskB, by,
   ]);
+  // What an applied scenario showed (migration 0107), written as the table's owner: only app.keep_applied_scenario writes it in the app.
+  await c.query("insert into scenario_applied (scenario_id, org_id, project_id, applied_at, record) values ($1, $2, $3, now(), '{}')", [OTHER.scenario, OTHER.org, OTHER.project]);
 }
 
 /**
@@ -782,6 +784,7 @@ export const TENANT_TABLES = [
   // Phase 4a: the time machine.
   'scenario',
   'penalty_anchor',
+  'scenario_applied',
   // Phase 4b: the rehearsal room.
   'rehearsal',
   'rehearsal_sign',

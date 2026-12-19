@@ -1,36 +1,46 @@
 /**
  * A scenario, /plan/what-if/[scenario] ("new" for one not kept yet) (docs/foresight.md sections 6.1 to
- * 6.7): its changes, each with its controls, and its results with the plan as it is beside them. While
- * a control moves the app works the result out from the plan it holds, so the first sentence follows
- * the finger; once the control rests for 400 ms the server's result replaces it. On a desktop the
- * changes sit on the start side and the results on the other; a tablet upright stacks them; on a phone
- * the first sentence is pinned under the header, one card per change, and the full result opens as a
- * sheet. Nothing changes in the plan until a manager applies it; applying writes the Schedule and the
- * calendar as one change, with undo on the scenario and in the Schedule's own undo. The forecast's
- * chances replay the Schedule once for each stretch's pace, so the app does not work them out while a
- * control moves: they come with the server's result once it rests. A kept scenario, applied or not, can
- * be removed from the list; what it applied stays in the Schedule.
+ * 6.7): its changes, each with its controls, and its results with the plan as it is beside them, the
+ * key date drawn against the contract date under the first sentence. While a control moves the app
+ * works the result out from the plan it holds, so the first sentence follows the finger; once the
+ * control rests for 400 ms the server's result replaces it, and the sentence is read out then. On a
+ * desktop the changes sit on the start side and the results on the other; a tablet upright stacks them;
+ * on a phone the first sentence is pinned under the header in a card, one card per change, and the full
+ * result opens as a sheet. With no change yet, nothing is worked out: the page asks for one.
+ *
+ * Nothing changes in the plan until a manager applies it. A scenario worked out before the plan
+ * changed shows its figures dimmed, marked as worked out again and not kept, and offers no Apply until
+ * it is worked out again. Applied, the scenario is a record of what was applied, frozen then: a banner
+ * at the top says when and by whom, with Undo; its changes read as lines, and its result is the one
+ * worked out when it was applied, never worked out again.
+ *
+ * The forecast's chances replay the Schedule once for each stretch's pace, so the app does not work
+ * them out while a control moves: they come with the server's result once it rests. A kept scenario,
+ * applied or not, can be removed from the list; what it applied stays in the Schedule.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { interpolate, pluralise } from '@almodeer/i18n';
-import { APPLIES_TO_SCHEDULE, WHAT_IF_CHANGE_KINDS, WHAT_IF_LIMITS, workOutPlanAsIs, workOutScenario, type WhatIfBase, type WhatIfChange } from '@almodeer/domain';
-import { space } from '@almodeer/tokens';
+import { clauseLabel, interpolate, pluralise } from '@almodeer/i18n';
+import { APPLIES_TO_SCHEDULE, WHAT_IF_CHANGE_KINDS, WHAT_IF_LIMITS, workOutPlanAsIs, workOutScenario, type WhatIfApplied, type WhatIfBase, type WhatIfChange, type WhatIfResult } from '@almodeer/domain';
+import { radius, space } from '@almodeer/tokens';
 import { DetailLine } from '../commitments/DetailLine';
+import { NAV_BAR_HEIGHT } from '../shell/NavBar';
 import { useTRPCClient } from '../lib/trpc';
 import { useManagesProject } from '../money/data';
 import { usePlanActions } from '../plan/actions';
 import { day } from '../plan/format';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ConfirmDialog, Divider, ErrorState, MenuItem, PageBack, PageHeader, PageSkeleton, Sheet, Text, TextField, useToast, web } from '../ui';
+import { Button, Card, ConfirmDialog, Divider, ErrorState, MenuItem, PageBack, PageHeader, Sheet, Text, TextField, useToast, web } from '../ui';
 import { TrashIcon } from '../ui/icons';
 import { MoreActions } from '../ui/MoreActions';
+import { KeyDates } from '../visuals/KeyDates';
 import { BaseToggle, ChangeCard, missingFor, newChange } from './ChangeCard';
 import { useRefreshWhatIf, useScenario, useServerResult, whatIfErrorText, type ScenarioPage } from './data';
-import { Results } from './Results';
+import { Results, type ResultsPlan } from './Results';
+import { ScenarioSkeleton } from './Skeletons';
 import { stateLine } from './WhatIfScreen';
 import { presetFrom, type Preset } from './preset';
 import { changeLine, changeRequestText, refusal, resultSentence } from './words';
@@ -44,19 +54,265 @@ export default function ScenarioScreen() {
   const page = useScenario(id);
   if (!manages) return <Redirect href={'/plan' as Href} />;
   const back = <PageBack label={t.m.whatIf.back} onPress={() => router.push('/plan/what-if' as Href)} style={{ marginBottom: space[3] }} />;
-  if (page.isPending) return <PageSkeleton rows={5} />;
+  if (page.isPending) return <ScenarioSkeleton />;
   if (!page.data) {
     return (
-      <View>
+      <View testID="what-if-error">
         {back}
-        <ErrorState message={whatIfErrorText(t, page.error)} onRetry={() => void page.refetch()} />
+        <PageHeader title={t.m.whatIf.page.question} />
+        <ErrorState message={whatIfErrorText(t, page.error, t.m.whatIf.errors.scenario)} onRetry={() => void page.refetch()} />
       </View>
     );
   }
   // A new page for each scenario, so what was typed for one never shows on another.
+  if (page.data.scenario?.state === 'applied') return <Applied key={page.data.scenario.id} page={page.data} back={back} />;
   // A new scenario may start with one change set from its address, as the rehearsal room's "Try it in the time machine" opens it.
   const preset = page.data.scenario ? null : presetFrom(params, page.data.plan);
   return <Scenario key={page.data.scenario?.id ?? 'new'} page={page.data} back={back} preset={preset} />;
+}
+
+/** The first sentence, the line under it and the key date drawn against the contract date (section 6.3). */
+function Answer({ result, plan, caption, busy, testID }: { result: WhatIfResult; plan: { today: string }; caption: string | null; busy: boolean; testID?: string }) {
+  const t = useTheme();
+  const m = t.m.whatIf;
+  const phone = t.layout === 'phone';
+  const sentence = resultSentence(m, t.locale, result);
+  return (
+    // Busy while the app's own figures show, so a screen reader hears the sentence once the server's replace them.
+    <View style={{ gap: space[1] }} aria-live="polite" aria-busy={busy} testID={testID}>
+      <Text variant={phone ? 'headline' : 'title2'} level={2} testID="scenario-sentence" autoDirection>
+        {sentence}
+      </Text>
+      {caption ? (
+        <Text variant="caption" tone="muted">
+          {caption}
+        </Text>
+      ) : null}
+      {result.skipped.length > 0 ? (
+        <Text variant="caption" tone="muted">
+          {pluralise(t.locale, m.page.skipped, result.skipped.length)}
+        </Text>
+      ) : null}
+      {phone ? null : <KeyDateVisual result={result} today={plan.today} summary={sentence} />}
+    </View>
+  );
+}
+
+/** The key date of the plan as it is and of the scenario, on one axis with today and the contract date. */
+function KeyDateVisual({ result, today, summary }: { result: WhatIfResult; today: string; summary: string }) {
+  const t = useTheme();
+  const m = t.m.whatIf;
+  const r = m.results;
+  const k = result.key;
+  return (
+    <View style={{ marginTop: space[3] }}>
+      <KeyDates
+        rows={[
+          { id: 'asIs', name: m.visual.asIs, earliest: k.asIs.earliest, likely: k.asIs.likely },
+          { id: 'scenario', name: m.visual.scenario, earliest: k.dates.earliest, likely: k.dates.likely },
+        ]}
+        today={today}
+        contract={k.contract ? { date: k.contract, source: k.source } : null}
+        words={{ earliest: (date) => interpolate(r.earliest, { date }), likely: (date) => interpolate(r.likely, { date }), noLikely: r.noLikely, miss: m.visual.miss }}
+        title={interpolate(m.visual.title, { key: k.name ?? r.key })}
+        summary={summary}
+      />
+    </View>
+  );
+}
+
+/** A note in a card at the top of the page: what state the scenario is in, and what can be done about it. */
+function Banner({ text, children, testID }: { text: string; children?: React.ReactNode; testID?: string }) {
+  return (
+    <Card tone="plain" padding={space[4]}>
+      <View style={{ gap: space[3] }} testID={testID}>
+        <Text variant="footnote" weight="600">
+          {text}
+        </Text>
+        {children}
+      </View>
+    </Card>
+  );
+}
+
+function Refused({ text }: { text: string }) {
+  return (
+    <Text variant="footnote" tone="danger" role="alert" testID="apply-refused">
+      {text}
+    </Text>
+  );
+}
+
+/** On a phone, the pinned strip under the header, padded and edged like a card, so the first sentence reads as a card of its own. */
+function Pinned({ children }: { children: React.ReactNode }) {
+  const t = useTheme();
+  return (
+    // Held under the phone's navigation bar, which the page scrolls beneath; only the card itself is opaque, so the
+    // strip shows no edge of its own against the canvas.
+    <View style={[{ top: NAV_BAR_HEIGHT, zIndex: 2, paddingTop: space[2], paddingBottom: space[3] }, web({ position: 'sticky' })]}>
+      <View style={{ backgroundColor: t.c.card, borderRadius: radius.l, borderWidth: 1, borderColor: t.c.cardEdge, padding: space[4], gap: space[2] }}>{children}</View>
+    </View>
+  );
+}
+
+/** "Remove from the list" in a kept scenario's header, applied or not: what it applied stays in the Schedule (section 6.7). */
+function RemoveAction({ onPress }: { onPress: () => void }) {
+  const m = useTheme().m.whatIf;
+  return <MoreActions label={m.page.removeFromList} actions={[{ key: 'remove', label: m.page.removeFromList, icon: TrashIcon, destructive: true, onPress }]} />;
+}
+
+/** Removing a kept scenario from the list, with its confirmation: its page then goes back to the list. */
+function useRemoval(kept: { id: string; name: string; state: string } | null) {
+  const t = useTheme();
+  const m = t.m.whatIf;
+  const client = useTRPCClient();
+  const toast = useToast();
+  const refresh = useRefreshWhatIf();
+  const { project } = useSession();
+  const router = useRouter();
+  const [removing, setRemoving] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => client.whatIf.remove.mutate({ projectId: project!.id, id: kept!.id }),
+    onSuccess: async () => {
+      toast.success(m.list.removed);
+      setRemoving(false);
+      await refresh();
+      router.replace('/plan/what-if' as Href);
+    },
+    onError: (e) => toast.error(whatIfErrorText(t, e)),
+  });
+  const dialog = kept ? (
+    <ConfirmDialog
+      open={removing}
+      title={interpolate(m.page.removeTitle, { name: kept.name })}
+      body={kept.state === 'applied' ? m.page.removeApplied : m.page.removeDraft}
+      confirmLabel={m.page.removeFromList}
+      destructive
+      busy={remove.isPending}
+      onConfirm={() => remove.mutate()}
+      onCancel={() => setRemoving(false)}
+    />
+  ) : null;
+  return { ask: () => setRemoving(true), dialog };
+}
+
+/** An applied scenario: the record of what was applied, frozen then, with Undo at the top (section 6.7). */
+function Applied({ page, back }: { page: ScenarioPage; back: React.ReactNode }) {
+  const t = useTheme();
+  const m = t.m.whatIf;
+  const phone = t.layout === 'phone';
+  const wide = t.layout === 'desktop' || (t.layout === 'tablet' && t.width > t.height);
+  const client = useTRPCClient();
+  const toast = useToast();
+  const refresh = useRefreshWhatIf();
+  const { project } = useSession();
+  const kept = page.scenario!;
+  const frozen: WhatIfApplied | null = page.applied;
+  const [refused, setRefused] = useState<string | null>(null);
+  const [showResult, setShowResult] = useState(false);
+  const undo = useMutation({
+    mutationFn: () => client.whatIf.undo.mutate({ projectId: project!.id, id: kept.id }),
+    onSuccess: async (r) => {
+      if (r.ok) {
+        toast.success(m.apply.undone);
+        setRefused(null);
+      } else setRefused(refusal(m, t.locale, r.changed, page.plan, 'undo'));
+      await refresh();
+    },
+    onError: (e) => toast.error(whatIfErrorText(t, e)),
+  });
+  const names = frozen ? { ...frozen.names, money: frozen.money } : { ...page.plan, money: page.plan.money };
+  const when = kept.applied ? day(t.locale, kept.applied.on, 'medium') : '';
+  const banner = (
+    <Banner text={interpolate(m.page.appliedBanner, { date: when, name: kept.applied?.by ?? '' })} testID="applied-banner">
+      <View style={{ flexDirection: 'row' }}>
+        <Button label={m.apply.undo} variant="secondary" loading={undo.isPending} onPress={() => undo.mutate()} />
+      </View>
+      {refused ? <Refused text={refused} /> : null}
+    </Banner>
+  );
+  const changes = (
+    <View style={{ gap: space[3] }}>
+      <Text variant="headline" level={2}>
+        {m.page.appliedChanges}
+      </Text>
+      <View role="list" style={{ gap: space[2] }}>
+        {kept.changes.map((c, i) => (
+          <Card key={i} padding={space[4]}>
+            <View role="listitem" style={{ gap: space[1] }} testID="applied-change">
+              <Text variant="caption" weight="600" tone="muted">
+                {m.kinds[c.kind]}
+              </Text>
+              <Text variant="footnote" autoDirection>
+                {changeLine(m, t.locale, c, names)}
+              </Text>
+            </View>
+          </Card>
+        ))}
+      </View>
+      <DetailLine parts={[`${m.page.base}: ${m.page.bases[kept.base]}`]} />
+      <Text variant="caption" tone="muted">
+        {m.own.baseline}
+      </Text>
+    </View>
+  );
+  const plan: ResultsPlan | null = frozen ? { money: frozen.money, payPeriod: frozen.payPeriod } : null;
+  const answer = frozen ? <Answer result={frozen.result} plan={page.plan} caption={m.page.appliedResult} busy={false} /> : <Text variant="footnote">{m.page.appliedNotKept}</Text>;
+  const removal = useRemoval(kept);
+  const header = <PageHeader fact={stateLine(t, kept)} title={kept.name} action={<RemoveAction onPress={removal.ask} />} />;
+  if (phone) {
+    return (
+      <View>
+        {back}
+        {header}
+        <View style={{ gap: space[5] }}>
+          {banner}
+          {frozen ? (
+            <Pinned>
+              {answer}
+              <View style={{ flexDirection: 'row' }}>
+                <Button label={m.page.showResult} variant="quiet" size="small" onPress={() => setShowResult(true)} />
+              </View>
+            </Pinned>
+          ) : (
+            answer
+          )}
+          {changes}
+        </View>
+        {frozen && plan ? (
+          <Sheet open={showResult} onClose={() => setShowResult(false)} title={m.page.result} detent="full">
+            <View style={{ gap: space[4] }}>
+              <KeyDateVisual result={frozen.result} today={page.plan.today} summary={resultSentence(m, t.locale, frozen.result)} />
+              <Results plan={plan} result={frozen.result} readOnly />
+            </View>
+          </Sheet>
+        ) : null}
+        {removal.dialog}
+      </View>
+    );
+  }
+  return (
+    <View>
+      {back}
+      {header}
+      <View style={{ gap: space[6] }}>
+        {banner}
+        <View style={{ flexDirection: wide ? 'row' : 'column', gap: space[8], alignItems: 'flex-start' }}>
+          <View style={{ width: wide ? 400 : '100%', gap: space[5] }}>{changes}</View>
+          <View style={{ flex: wide ? 1 : undefined, width: wide ? undefined : '100%', gap: space[5] }}>
+            {answer}
+            {frozen && plan ? (
+              <>
+                <Divider />
+                <Results plan={plan} result={frozen.result} readOnly />
+              </>
+            ) : null}
+          </View>
+        </View>
+      </View>
+      {removal.dialog}
+    </View>
+  );
 }
 
 function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.ReactNode; preset: Preset | null }) {
@@ -79,7 +335,7 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
   const [applying, setApplying] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
-  const [removing, setRemoving] = useState(false);
+  const removal = useRemoval(kept);
   // Keep the page's figures in step with what was kept, once it has been saved again elsewhere on the page.
   useEffect(() => {
     if (kept) {
@@ -97,13 +353,14 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
   const server = useServerResult(changes, base, true);
   const opened = JSON.stringify([kept?.changes ?? [], kept?.base ?? 'plan']) === JSON.stringify([changes, base]);
   const result = server.fresh && server.data ? server.data : { ...local, chances: opened ? page.result.chances : null };
-  const sentence = resultSentence(m, t.locale, result);
 
   const dirty = !kept || kept.name !== name.trim() || JSON.stringify(kept.changes) !== JSON.stringify(changes) || kept.base !== base;
-  const applied = kept?.state === 'applied';
   const applies = changes.some((c) => APPLIES_TO_SCHEDULE.has(c.kind));
   const scope = changes.some((c) => c.kind === 'defer');
   const cost = changes.some((c) => c.kind === 'cost');
+  // Worked out before the plan changed, or undone: applying waits until it is worked out again on the plan as it is now.
+  const stale = !!kept && (kept.stale || kept.state === 'undone');
+  const empty = changes.length === 0;
 
   const save = useMutation({
     mutationFn: () =>
@@ -137,29 +394,6 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
     await refresh();
   };
 
-  const remove = useMutation({
-    mutationFn: () => client.whatIf.remove.mutate({ projectId: project!.id, id: kept!.id }),
-    onSuccess: async () => {
-      toast.success(m.list.removed);
-      setRemoving(false);
-      await refresh();
-      router.replace('/plan/what-if' as Href);
-    },
-    onError: (e) => toast.error(whatIfErrorText(t, e)),
-  });
-
-  const undo = useMutation({
-    mutationFn: () => client.whatIf.undo.mutate({ projectId: project!.id, id: kept!.id }),
-    onSuccess: async (r) => {
-      if (r.ok) {
-        toast.success(m.apply.undone);
-        setRefused(null);
-      } else setRefused(refusal(m, t.locale, r.changed, plan, 'undo'));
-      await refresh();
-    },
-    onError: (e) => toast.error(whatIfErrorText(t, e)),
-  });
-
   const draftChange = useMutation({
     mutationFn: () =>
       client.changes.record.mutate({
@@ -185,12 +419,23 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
 
   const changeCards = (
     <View style={{ gap: space[4] }}>
-      <TextField label={m.page.name} value={name} onChangeText={setName} placeholder={m.page.namePlaceholder} maxLength={WHAT_IF_LIMITS.nameLength} />
+      {/* The name wraps rather than being cut short, and says what it needs before the scenario can be kept. */}
+      <TextField
+        label={m.page.name}
+        value={name}
+        // A name is one line of words: a new line typed in it becomes a space.
+        onChangeText={(text) => setName(text.replace(/\s*\n\s*/g, ' '))}
+        placeholder={m.page.namePlaceholder}
+        maxLength={WHAT_IF_LIMITS.nameLength}
+        multiline
+        numberOfLines={phone ? 2 : 1}
+        help={!name.trim() && !empty ? m.page.nameNeeded : undefined}
+      />
       <BaseToggle value={base} pace={!!plan.pace} onChange={setBase} />
       <Text variant="headline" level={2}>
         {m.page.changes}
       </Text>
-      {changes.length === 0 ? (
+      {empty ? (
         <Text variant="footnote" tone="muted">
           {m.page.noChange}
         </Text>
@@ -206,7 +451,7 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
         />
       ))}
       <View style={{ flexDirection: 'row' }}>
-        <Button label={m.page.addChange} variant="secondary" disabled={changes.length >= WHAT_IF_LIMITS.changes} onPress={() => setAdding(true)} />
+        <Button label={m.page.addChange} variant={empty ? 'primary' : 'secondary'} disabled={changes.length >= WHAT_IF_LIMITS.changes} onPress={() => setAdding(true)} />
       </View>
       {changes.length >= WHAT_IF_LIMITS.changes ? (
         <Text variant="caption" tone="muted">
@@ -221,9 +466,10 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
       {scope ? (
         <Card tone="plain" padding={space[4]}>
           <View style={{ gap: space[2] }}>
-            <Text variant="footnote">{m.own.scope}</Text>
+            <Text variant="footnote">{interpolate(m.own.scope, { clause: clauseLabel(t.locale, '10') })}</Text>
             <View style={{ flexDirection: 'row' }}>
-              <Button label={m.own.draftChange} variant="secondary" loading={draftChange.isPending} onPress={() => draftChange.mutate()} />
+              {/* Once the scenario is kept, drafting the change request is the page's one next step. */}
+              <Button label={m.own.draftChange} variant={dirty ? 'secondary' : 'primary'} loading={draftChange.isPending} onPress={() => draftChange.mutate()} />
             </View>
           </View>
         </Card>
@@ -244,43 +490,37 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
     </View>
   );
 
-  const actionsRow = (
+  const actionsRow = empty ? null : (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-      {applied ? (
-        <Button label={m.apply.undo} variant="secondary" loading={undo.isPending} onPress={() => undo.mutate()} />
-      ) : (
-        <>
-          <Button label={m.page.save} variant={dirty ? 'primary' : 'secondary'} disabled={!dirty || !name.trim()} loading={save.isPending} onPress={() => save.mutate()} />
-          {kept?.state === 'draft' && applies && !dirty ? <Button label={m.apply.action} variant="secondary" onPress={() => setApplying(true)} /> : null}
-        </>
-      )}
+      <Button label={m.page.save} variant={dirty ? 'primary' : 'secondary'} disabled={!dirty || !name.trim()} loading={save.isPending} onPress={() => save.mutate()} />
+      {kept?.state === 'draft' && applies && !dirty && !stale ? <Button label={m.apply.action} variant="secondary" onPress={() => setApplying(true)} /> : null}
     </View>
   );
 
-  // Its state is the header's line; here, what can be done about it. Undone, a scenario is applied again
-  // only once worked out again, on the plan as the undo left it.
+  // Worked out before the plan changed, undone, or its apply refused: what happened and what can be done about it, at the top.
   const status =
-    kept && (kept.stale || kept.state === 'undone') && !applied ? (
-      <View style={{ flexDirection: 'row' }}>
-        <Button label={m.states.workAgain} variant="secondary" size="small" disabled={!name.trim()} onPress={() => save.mutate()} />
-      </View>
+    stale || refused ? (
+      <Banner
+        text={kept?.state === 'undone' ? stateLine(t, kept) : interpolate(m.states.stale, { date: day(t.locale, kept?.workedOutOn ?? plan.today, 'medium') })}
+        testID="stale-banner"
+      >
+        {refused ? <Refused text={refused} /> : null}
+        <View style={{ flexDirection: 'row' }}>
+          <Button label={m.states.workAgain} variant="primary" size="small" disabled={!name.trim()} loading={save.isPending} onPress={() => save.mutate()} />
+        </View>
+      </Banner>
     ) : null;
 
-  const answer = (
-    <View style={{ gap: space[1] }} aria-live="polite">
-      <Text variant={phone ? 'headline' : 'title2'} level={2} testID="scenario-sentence" autoDirection>
-        {sentence}
-      </Text>
-      <Text variant="caption" tone="muted">
-        {server.fresh ? m.page.fromServer : m.page.nothingChanges}
-      </Text>
-      {result.skipped.length > 0 ? (
-        <Text variant="caption" tone="muted">
-          {pluralise(t.locale, m.page.skipped, result.skipped.length)}
-        </Text>
-      ) : null}
-    </View>
+  const answer = empty ? (
+    <Text variant={phone ? 'headline' : 'title2'} level={2} tone="muted" testID="scenario-empty">
+      {m.page.addFirst}
+    </Text>
+  ) : (
+    <Answer result={result} plan={plan} caption={stale ? m.page.staleResult : m.page.nothingChanges} busy={!server.fresh} testID="scenario-answer" />
   );
+  // Worked out before the plan changed, the figures are set apart in a dashed frame, as not kept yet: they are the
+  // plan's now, not the ones kept. Not faded: every word in them keeps its contrast (WCAG 1.4.3).
+  const dim = stale ? { borderWidth: 1.5, borderStyle: 'dashed' as const, borderColor: t.c.controlLine, borderRadius: radius.l, padding: space[4] } : null;
 
   const preview = (
     <Sheet
@@ -320,50 +560,39 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
     </Sheet>
   );
 
+  // Worked out before the plan changed, or undone: the banner says so, so the header says only that it is not applied.
   const header = (
     <PageHeader
-      fact={kept ? stateLine(t, kept) : m.page.question}
+      fact={kept ? (stale ? m.states.draft : stateLine(t, kept)) : m.page.question}
       title={kept?.name ?? m.page.newTitle}
-      action={
-        kept ? <MoreActions label={m.page.removeFromList} actions={[{ key: 'remove', label: m.page.removeFromList, icon: TrashIcon, destructive: true, onPress: () => setRemoving(true) }]} /> : undefined
-      }
+      action={kept ? <RemoveAction onPress={removal.ask} /> : undefined}
     />
   );
-  const removeDialog = kept ? (
-    <ConfirmDialog
-      open={removing}
-      title={interpolate(m.page.removeTitle, { name: kept.name })}
-      body={applied ? m.page.removeApplied : m.page.removeDraft}
-      confirmLabel={m.page.removeFromList}
-      destructive
-      busy={remove.isPending}
-      onConfirm={() => remove.mutate()}
-      onCancel={() => setRemoving(false)}
-    />
-  ) : null;
+  const removeDialog = kept ? removal.dialog : null;
 
   if (phone) {
     return (
       <View>
         {back}
         {header}
-        {/* The first sentence stays under the header while the person drags (section 3.4). */}
-        <View style={[{ top: 0, zIndex: 2, backgroundColor: t.c.canvas, paddingVertical: space[2], marginBottom: space[3], gap: space[2] }, web({ position: 'sticky' })]}>
-          {answer}
-          <View style={{ flexDirection: 'row' }}>
-            <Button label={m.page.showResult} variant="quiet" size="small" onPress={() => setShowResult(true)} />
-          </View>
-        </View>
         <View style={{ gap: space[5] }}>
           {status}
-          {refused ? <Refused text={refused} /> : null}
+          {/* The first sentence stays under the header while the person drags (section 3.4). */}
+          <Pinned>
+            <View style={dim}>{answer}</View>
+            {empty ? null : (
+              <View style={{ flexDirection: 'row' }}>
+                <Button label={m.page.showResult} variant="quiet" size="small" onPress={() => setShowResult(true)} />
+              </View>
+            )}
+          </Pinned>
           {changeCards}
           {ownRoutes}
           {actionsRow}
         </View>
         <Sheet open={showResult} onClose={() => setShowResult(false)} title={m.page.result} detent="full">
-          <View style={{ gap: space[4] }}>
-            {answer}
+          <View style={[{ gap: space[4] }, dim]}>
+            <KeyDateVisual result={result} today={plan.today} summary={resultSentence(m, t.locale, result)} />
             <Results plan={plan} result={result} />
           </View>
         </Sheet>
@@ -378,34 +607,29 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
     <View>
       {back}
       {header}
-      <View style={{ flexDirection: wide ? 'row' : 'column', gap: space[8], alignItems: 'flex-start' }}>
-        <View style={{ width: wide ? 400 : '100%', gap: space[5] }}>
-          {status}
-          {changeCards}
-          {ownRoutes}
-          {actionsRow}
-          {refused ? <Refused text={refused} /> : null}
-        </View>
-        <View style={{ flex: wide ? 1 : undefined, width: wide ? undefined : '100%', gap: space[5] }}>
-          {answer}
-          <Divider />
-          <Results plan={plan} result={result} />
+      <View style={{ gap: space[6] }}>
+        {status}
+        <View style={{ flexDirection: wide ? 'row' : 'column', gap: space[8], alignItems: 'flex-start' }}>
+          <View style={{ width: wide ? 400 : '100%', gap: space[5] }}>
+            {changeCards}
+            {ownRoutes}
+            {actionsRow}
+          </View>
+          <View style={[{ flex: wide ? 1 : undefined, width: wide ? undefined : '100%', gap: space[5] }, dim]}>
+            {answer}
+            {empty ? null : (
+              <>
+                <Divider />
+                <Results plan={plan} result={result} />
+              </>
+            )}
+          </View>
         </View>
       </View>
       {preview}
       {addSheet}
       {removeDialog}
     </View>
-  );
-}
-
-function Refused({ text }: { text: string }) {
-  return (
-    <Card tone="plain" padding={space[4]}>
-      <Text variant="footnote" role="alert" testID="apply-refused">
-        {text}
-      </Text>
-    </Card>
   );
 }
 

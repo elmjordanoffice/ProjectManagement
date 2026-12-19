@@ -13,7 +13,7 @@ import { View } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { tryHref, type TryChange } from '@almodeer/domain';
-import { formatDate, formatNumber, interpolate, isolate, optionWords, pluralise, rehearsalSentence, signSentence } from '@almodeer/i18n';
+import { clauseLabel, formatDate, formatNumber, interpolate, isolate, optionWords, pluralise, rehearsalSentence, signSentence } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -28,7 +28,8 @@ const strip = (text: string) => text.replace(/[\u2066-\u2069]/g, '');
 /** A sign in Almodeer's words, as the reader reads it. */
 function useSignWords() {
   const t = useTheme();
-  return (sign: Pick<Sign, 'key' | 'facts'>) => shownWords(t.locale, signSentence(t.locale, sign));
+  // People read labels in the glossary's form; Deputy is given the sentence as it always was (shownWords only changes what is shown).
+  return (sign: Pick<Sign, 'key' | 'facts'>) => shownWords(t.locale, signSentence(t.locale, sign, { forReader: true }));
 }
 
 type Item = { id: string; title: string; tryChange: TryChange | null; answer: Answer | null };
@@ -205,7 +206,7 @@ function SignCard({ sign, rehearsal }: { sign: Sign; rehearsal: Rehearsal }) {
         {sign.sources.some((x) => x.label) ? (
           <Text variant="footnote" tone="muted" autoDirection>
             {sign.sources
-              .map((x) => (x.kind === 'forecast' ? r.sources.forecast : x.kind === 'outside_view' ? r.sources.outside_view : x.label))
+              .map((x) => (x.kind === 'forecast' ? r.sources.forecast : x.kind === 'outside_view' ? r.sources.outside_view : x.kind === 'fact' || x.kind === 'passage' ? clauseLabel(t.locale, x.label) : x.label))
               .filter(Boolean)
               .join(' · ')}
           </Text>

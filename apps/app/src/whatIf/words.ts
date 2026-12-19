@@ -3,24 +3,53 @@
  * the list's answer, a scenario's first sentence, each change in a line, the refusals, the comparison's
  * sentence and the money. Apart from React so they can be checked on their own.
  */
-import { formatMoneyMinor, interpolate, isolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import type { WhatIfChange, WhatIfPlan, WhatIfResult } from '@almodeer/domain';
+import { budgetAmount, detachWaw, interpolate, isolate, noBreak, pluralise, quoteMarksInside, wholeName, type Locale, type Messages } from '@almodeer/i18n';
+import type { WhatIfChange, WhatIfNames, WhatIfPlan, WhatIfResult } from '@almodeer/domain';
 import { day, weekdayName } from '../plan/format';
 
 type M = Messages['whatIf'];
 
-/** An amount of the project's money, or the bare figure when the project has none confirmed. */
-export function amount(locale: Locale, plan: Pick<WhatIfPlan, 'money'>, minor: string): string {
-  const money = plan.money;
-  return money ? formatMoneyMinor(locale, minor, money.digits, money.currency) : minor;
+/**
+ * A sentence filled in, with «و» kept apart from Latin text and digits in Arabic (design-system
+ * section 11): «و 24 التزامًا», never «و24 التزامًا»; and a long quoted name keeping «…» at its own
+ * ends if it wraps.
+ */
+export function say(locale: Locale, template: string, params: Record<string, string | number> = {}): string {
+  return arabic(locale, interpolate(template, params));
 }
 
-/** "{n} scenarios; the plan as it is finishes Go-live on 26 September 2027." */
-export function listSentence(m: M, locale: Locale, count: number, planAsIs: Pick<WhatIfResult, 'key' | 'headline'>): string {
-  const date = day(locale, planAsIs.key.dates.earliest, 'medium');
-  const scenarios = pluralise(locale, m.phrases.scenarios, count);
-  if (planAsIs.key.name) return interpolate(count === 0 ? m.list.sentenceNone : m.list.sentence, { scenarios, key: isolate(planAsIs.key.name), date });
-  return interpolate(count === 0 ? m.list.sentenceNoneNoKey : m.list.sentenceNoKey, { scenarios, date });
+const arabic = (locale: Locale, text: string): string => (locale === 'ar' ? quoteMarksInside(detachWaw(text)) : text);
+
+/** A date inside a sentence, never broken across two lines: "26 Sep 2027". */
+export const dateIn = (locale: Locale, iso: string): string => noBreak(day(locale, iso, 'medium'));
+
+/** A record's name inside a sentence: set apart in its own direction, and kept on one line when short (`wholeName`). */
+export const nameIn = (text: string): string => isolate(wholeName(text));
+
+/**
+ * An amount of the project's money as the budget writes it, the one form every phase uses: "SAR
+ * 24,000.00", «24,000.00 ريال»; the bare figure when the project has no money confirmed.
+ */
+export function amount(locale: Locale, plan: Pick<WhatIfPlan, 'money'>, minor: string): string {
+  const money = plan.money;
+  return money ? budgetAmount(locale, minor, money.digits, money.currency) : minor;
+}
+
+/**
+ * The list's answer, in two sentences: how many scenarios are kept, then the plan as it is with its
+ * basis named, beside the Schedule's own key date when the two differ, so the two never seem to
+ * disagree: "4 scenarios kept. The plan as it is, with unfinished work moved to start from today,
+ * finishes Go-live on 26 Sep 2027; the Schedule shows 22 Aug 2027."
+ */
+export function listSentence(m: M, locale: Locale, count: number, planAsIs: Pick<WhatIfResult, 'key'> & { scheduled: string }): string {
+  const kept = count === 0 ? m.list.countNone : say(locale, m.list.count, { scenarios: pluralise(locale, m.phrases.scenarios, count) });
+  const date = dateIn(locale, planAsIs.key.dates.earliest);
+  const same = planAsIs.scheduled === planAsIs.key.dates.earliest;
+  const scheduled = dateIn(locale, planAsIs.scheduled);
+  const asIs = planAsIs.key.name
+    ? say(locale, same ? m.list.asIsSame : m.list.asIs, { key: nameIn(planAsIs.key.name), date, scheduled })
+    : say(locale, same ? m.list.asIsNoKeySame : m.list.asIsNoKey, { date, scheduled });
+  return `${kept} ${asIs}`;
 }
 
 /**
@@ -30,21 +59,28 @@ export function listSentence(m: M, locale: Locale, count: number, planAsIs: Pick
 export function firstSentence(m: M, locale: Locale, result: Pick<WhatIfResult, 'key' | 'headline'> & { late: number }): string {
   const h = result.headline;
   if (!h) return m.sentence.noPace;
-  const date = day(locale, h.date, 'medium');
-  if (!result.key.name) return interpolate(m.sentence.noKey, { date });
+  const date = dateIn(locale, h.date);
+  if (!result.key.name) return say(locale, m.sentence.noKey, { date });
   const late = result.late === 0 ? m.sentence.noneLate : pluralise(locale, m.phrases.commitmentsLate, result.late);
   const days = pluralise(locale, m.phrases.workingDays, Math.abs(h.workingDays));
   const template = h.workingDays > 0 ? m.sentence.later : h.workingDays < 0 ? m.sentence.earlier : m.sentence.same;
-  return interpolate(template, { key: isolate(result.key.name), date, days, late });
+  return say(locale, template, { key: nameIn(result.key.name), date, days, late });
 }
 
 /** A result's first sentence, from the result itself. */
 export const resultSentence = (m: M, locale: Locale, result: WhatIfResult): string => firstSentence(m, locale, { key: result.key, headline: result.headline, late: result.commitments.late.length });
 
-/** Each change in a line, naming the records it changes by their own names. */
-export function changeLine(m: M, locale: Locale, change: WhatIfChange, plan: WhatIfPlan): string {
+/**
+ * Each change in a line, naming the records it changes by their own names: from the plan the page
+ * holds, or, for an applied scenario, from the names kept when it was applied.
+ */
+export function changeLine(m: M, locale: Locale, change: WhatIfChange, plan: WhatIfNames & Pick<WhatIfPlan, 'money'>): string {
+  return arabic(locale, changeWords(m, locale, change, plan));
+}
+
+function changeWords(m: M, locale: Locale, change: WhatIfChange, plan: WhatIfNames & Pick<WhatIfPlan, 'money'>): string {
   const task = (id: string) => plan.schedule.tasks.find((t) => t.id === id)?.name;
-  const named = (text: string | undefined) => (text ? isolate(text) : null);
+  const named = (text: string | undefined) => (text ? nameIn(text) : null);
   const d = (iso: string) => day(locale, iso, 'medium');
   const s = m.says;
   switch (change.kind) {
@@ -58,17 +94,17 @@ export function changeLine(m: M, locale: Locale, change: WhatIfChange, plan: Wha
     }
     case 'dependency': {
       const e = plan.dependencies.find((x) => x.id === change.entryId);
-      return e ? interpolate(s.dependency, { entry: isolate(e.title), date: d(change.on) }) : s.unknown;
+      return e ? interpolate(s.dependency, { entry: nameIn(e.title), date: d(change.on) }) : s.unknown;
     }
     case 'assumption': {
       const e = plan.assumptions.find((x) => x.id === change.entryId);
       const t = named(e?.taskId ? task(e.taskId) : undefined);
-      return e && t ? interpolate(s.assumption, { entry: isolate(e.title), task: t, days: pluralise(locale, m.phrases.workingDays, change.days) }) : s.unknown;
+      return e && t ? interpolate(s.assumption, { entry: nameIn(e.title), task: t, days: pluralise(locale, m.phrases.workingDays, change.days) }) : s.unknown;
     }
     case 'duty': {
       const duty = plan.clientDuties.find((x) => x.id === change.itemId);
       const t = named(task(change.taskId));
-      return duty && t ? interpolate(s.duty, { duty: isolate(duty.label), task: t, date: d(change.on) }) : s.unknown;
+      return duty && t ? interpolate(s.duty, { duty: nameIn(duty.label), task: t, date: d(change.on) }) : s.unknown;
     }
     case 'overlap': {
       const link = plan.schedule.links.find((l) => l.id === change.linkId);
@@ -86,7 +122,7 @@ export function changeLine(m: M, locale: Locale, change: WhatIfChange, plan: Wha
     }
     case 'cost': {
       const line = plan.lines.find((l) => l.id === change.lineId);
-      return line ? interpolate(s.cost, { amount: amount(locale, plan, change.amountMinor), line: isolate(line.name) }) : s.unknown;
+      return line ? interpolate(s.cost, { amount: amount(locale, plan, change.amountMinor), line: nameIn(line.name) }) : s.unknown;
     }
   }
 }
@@ -136,30 +172,38 @@ export function refusal(m: M, locale: Locale, changed: readonly Changed[], plan:
   const words = kind === 'apply' ? { named: a.refused, unnamed: a.refusedNoName, calendar: a.refusedCalendar } : { named: a.undoRefused, unnamed: a.undoRefusedNoName, calendar: a.undoRefusedCalendar };
   const tasks = changed.filter((c) => c.taskId && !c.calendar);
   if (tasks.length === 0) return words.calendar;
-  const names = [...new Set(tasks.map(nameOf))].filter(Boolean).map(isolate);
+  const names = [...new Set(tasks.map(nameOf))].filter(Boolean).map(nameIn);
   const list = names.join(locale === 'ar' ? '، ' : ', ');
   const people = new Set(tasks.map((c) => c.by));
   const by = people.size === 1 ? tasks[0]!.by : null;
-  return by ? interpolate(words.named, { name: by, task: list }) : interpolate(words.unnamed, { task: list });
+  return by ? say(locale, words.named, { name: by, task: list }) : say(locale, words.unnamed, { task: list });
 }
 
-/** The comparison's sentence: which finishes first and which keeps the most commitments, in facts, never a pick (section 6.6). */
-export function compareSentence(
-  m: M,
-  locale: Locale,
-  key: string | null,
-  facts: { first: { id: string; date: string } | null; keepsMost: { id: string; late: number } | null },
-  names: ReadonlyMap<string, string>,
-): string | null {
-  if (!facts.first || !facts.keepsMost || !key) return null;
-  const first = isolate(names.get(facts.first.id) ?? '');
-  const date = day(locale, facts.first.date, 'medium');
-  if (facts.first.id === facts.keepsMost.id) return interpolate(m.compare.sentenceSame, { first, key: isolate(key), date });
-  return interpolate(m.compare.sentence, { first, key: isolate(key), date, keeps: isolate(names.get(facts.keepsMost.id) ?? '') });
+/**
+ * The comparison's sentence: which finishes first and which keeps the most commitments, in facts,
+ * never a pick (section 6.6), both read if the rest goes to plan, as the rows under that heading are:
+ * the earliest key date, then the fewest commitments late. Ties name the first in the order given.
+ */
+export function compareSentence(m: M, locale: Locale, key: string | null, scenarios: readonly { name: string; result: Pick<WhatIfResult, 'key' | 'commitments'> }[]): string | null {
+  if (!key || scenarios.length === 0) return null;
+  const first = scenarios.reduce((a, b) => (b.result.key.dates.earliest < a.result.key.dates.earliest ? b : a));
+  const keeps = scenarios.reduce((a, b) => (b.result.commitments.late.length < a.result.commitments.late.length ? b : a));
+  const date = dateIn(locale, first.result.key.dates.earliest);
+  if (first === keeps) return say(locale, m.compare.sentenceSame, { first: nameIn(first.name), key: nameIn(key), date });
+  return say(locale, m.compare.sentence, { first: nameIn(first.name), key: nameIn(key), date, keeps: nameIn(keeps.name) });
+}
+
+/** "26 days after its date": how far past its contract date a date falls, in words beside it. */
+export function lateBy(m: M, locale: Locale, deadline: string, date: string): string {
+  const days = Math.round((Date.parse(date) - Date.parse(deadline)) / 86_400_000);
+  // The count and its word stay together on one line: "26 days", «26 يومًا».
+  return say(locale, m.results.lateBy, { days: noBreak(pluralise(locale, m.results.calendarDays, days)) });
 }
 
 /** A change request's words for a scenario that moves work after go-live: the change, and its effect worked out (section 6.7). */
 export function changeRequestText(m: M, locale: Locale, name: string, changes: readonly WhatIfChange[], plan: WhatIfPlan, result: WhatIfResult, today: string): string {
   const lines = changes.map((c) => changeLine(m, locale, c, plan)).join(locale === 'ar' ? '؛ ' : '; ');
-  return interpolate(m.own.changeText, { name, changes: lines, date: day(locale, today, 'medium'), result: resultSentence(m, locale, result) }).slice(0, 4000);
+  const text = interpolate(m.own.changeText, { name, changes: lines, date: day(locale, today, 'medium'), result: resultSentence(m, locale, result) });
+  // Kept as the request's words on Scope → Changes: names and dates hold no marks for keeping them on one line there.
+  return text.replace(/\u00a0/g, ' ').replace(/\u2060/g, '').slice(0, 4000);
 }
