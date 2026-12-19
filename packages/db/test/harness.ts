@@ -633,6 +633,7 @@ export const TENANT_TABLES = [
   'extraction_rejection',
   'job',
   'plan_task',
+  'task_progress_event',
   'task_link',
   'task_assignment',
   'task_comment',

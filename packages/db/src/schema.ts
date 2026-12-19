@@ -212,6 +212,8 @@ export const project = pgTable('project', {
   archivedAt: ts('archived_at'),
   archivedOn: date('archived_on', { mode: 'string' }),
   archivedBy: uuid('archived_by'),
+  /** The first day the progress history covers (0100): the day the project was made, or the day the history began. */
+  progressKeptFrom: date('progress_kept_from', { mode: 'string' }).notNull(),
   ...versioned,
 });
 
@@ -518,9 +520,25 @@ export const planTask = pgTable('plan_task', {
   criteria: jsonb('criteria').notNull().default(sql`'[]'`).$type<string[]>(),
   /** The Jira issue key an item was imported from (step 3f-b), unique in the project. */
   externalKey: text('external_key'),
+  /** Phase 4a (0100): the day the percent first rose above 0 and the day it reached 100, set by app.record_progress() only. */
+  actualStartOn: date('actual_start_on', { mode: 'string' }),
+  actualFinishOn: date('actual_finish_on', { mode: 'string' }),
   /** Its duration before a conversion made it a backlog item or a phase that runs in sprints (0060). */
   originalDuration: integer('original_duration'),
   ...versioned,
+});
+
+/** Phase 4a (0100): each change to a task's percent, dated with the project's day; written only by app.record_progress(), never changed. */
+export const taskProgressEvent = pgTable('task_progress_event', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  taskId: uuid('task_id').notNull(),
+  percent: smallint('percent').notNull(),
+  onDay: date('on_day', { mode: 'string' }).notNull(),
+  at: ts('at').notNull(),
+  byUser: uuid('by_user'),
+  source: text('source').notNull(),
 });
 
 export const taskLink = pgTable('task_link', {
