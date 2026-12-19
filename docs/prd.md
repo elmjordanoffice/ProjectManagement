@@ -123,6 +123,34 @@ On 6 December 2026 the owner sent six additions to the brief. Engineering replie
 | E61 | The forecast in continuous flow | **Items finished per week, averaged over the last six weeks;** none before four of those weeks hold a finished item |
 | E62 | Who saves a project's outline as a template | **The project's managers,** its project manager or co-manager, from Project settings → "Save as a template"; owners and admins keep managing the saved templates in Organisation → Templates, where they read and retire them. Decided by the product lead on 13 December 2026, after the review of step 3f-a, replacing E44's "saved by an owner or admin". The reason: an owner or admin with no role on a project reads its row and status only (`docs/architecture.md` section 4.1), so letting them copy its outline gave its content to people with no role on it, and to everyone who later creates a project from the copy; whether a project's outline is offered across the organisation is for the people who run it to decide (`docs/delivery-and-agile.md` section 4.3) |
 
+**Decided for step 3h under the same delegation (19 December 2026).** Settled by engineering while designing step 3h (`docs/knowledge-and-archive.md`, section 24.3), under the owner's delegation of 6 December, like the decisions above. E63 splits the step; E64 to E68 shape the archive; E69 to E73 settle archiving, reading, restoring, keeping and exporting; E74 to E77 shape lessons across the organisation and the Library; E78 and E79 place knowledge and search; E80 to E85 settle "Ask" (owner decision 5 of section 2.4). The numbers in E72, E76, E83 and E84 are first versions that can be changed with a dated note.
+
+| # | Question | Decision |
+|---|---|---|
+| E63 | How step 3h is built | **In two parts, each with its own gate:** 3h-a, the archive (Documents as one index, files, lifecycle, tags, preview, the archive check, archiving read-only, restoring, the export, keeping and deleting); 3h-b, knowledge and Ask (lessons across the organisation, lessons offered to projects, the Library, search everywhere, "Ask" and its evaluation). The archive needs no AI and touches every table through its read-only state; Ask is judged by an evaluation as well as tests |
+| E64 | What the archive is | **Plan → Documents becomes the archive:** one index over sources, files added to the archive, plan versions, outgoing documents and task files (minutes from step 3e, conversation files from step 3g), read under each record's own rules and never copied, so the archive adds no reader to any record |
+| E65 | A document's lifecycle | **Received, Draft, Approved, Sent, Signed, Replaced,** read from each record that has a state and stored only for files people add, set by the managers. Received is added to the owner's five because a document that came in is none of them; "superseded" is said as Replaced, as the plans say it |
+| E66 | Files in the archive, and scans | **Documents of purpose `archive`:** their text read for search and Ask only, never for facts; scans and images stored and previewed with a required description, never read (owner decision 2); a scanned contract refused as a source can be kept in the archive instead |
+| E67 | Folders or tags | **Tags, not folders:** automatic groups by kind, stage and month, and up to 10 tags per file; the export lays files out in standard folders. A file in one folder is hidden from the others |
+| E68 | Preview | **PDFs, scans and images page by page; Word as its text, labelled; Excel and PowerPoint by download only.** No document-rendering engine is in the stack (E16) |
+| E69 | Archiving a project | **The project manager archives, from Closing, after the archive check's ten checks;** a gap does not block archiving but needs a reason, kept. Archived means read-only at the database for every role, by a trigger on every table holding project data, proved table by table; the status, sweeps, reminders and jobs stop |
+| E70 | Who reads an archived project | **People on our side keep the read they had; guests' access ends,** recorded, and returns only if ticked on restoring. What a client received was sent to them; Phase 5's closure pack is how the project's records reach a client |
+| E71 | Restoring | **The project manager restores, with a reason;** an owner or admin may restore by naming a project manager, without joining it, as when creating (E43) |
+| E72 | How long archived projects are kept | **Until deleted.** Owners and admins may set a keeping period of 1 to 30 years after archiving; past it, owners and admins are told; nothing is deleted automatically. Only an owner requests a deletion, which waits 30 days, any owner can cancel, and leaves a tombstone. Legal periods are the customer's lawyer's to set |
+| E73 | The archive export | **For the managers, internal:** a ZIP with standard folders by stage and kind, the approved documents as frozen copies, the registers' exports and an index with SHA-256 fingerprints. A client's closure pack is Phase 5's, approved as an outgoing document |
+| E74 | Lessons for the organisation | **Lessons gain a cost or saving, typed by a manager and never drafted, and tags.** Confirming asks who may learn from it, the whole organisation by default, or this project only for a confidential one; lessons confirmed before step 3h stay in their project until shared. The organisation reads the same row through `app.org_lessons`, which returns no owner, person named, source content or link |
+| E75 | When a lesson is drafted | **Also when a contract date is missed, a slip is decided or a change request is signed,** and offered from a closed sprint's unconverted "held us back" notes, beside step 3b's moments; lessons from minutes wait for step 3e |
+| E76 | Which lessons a project is offered | **Chosen by code, not Deputy:** 2 points for the same client, 1 for each tag or pair of title words found in the project's records (up to 3), 1 for a matching approach; offered from 2 points, highest first, with why in words; to the managers only, on Today, in Decisions and lessons → From other projects and on a new risk's sheet; never again once answered "Not for this project" |
+| E77 | The Library | **Guides, terms, contacts, client questions and template files,** read and added by every member, never by a guest; a keeper and a review date keep each true; contacts hold facts only; project and report templates stay in Organisation → Templates |
+| E78 | Where knowledge lives | **Outside projects, at `/knowledge`,** from the sidebar, the rail and the project switcher; not a fifth space, because the four spaces answer questions about one project |
+| E79 | Search | **One search with two scopes, "This project" and "All my projects",** running as the person searching, archived projects included and marked |
+| E80 | How "Ask" works (owner decision 5) | **One question from the search sheet, answered once,** in at most four sentences, each citing items with quotes code finds word for word; "Nothing in the records you can read supports an answer." when nothing does; it refuses to compare or rate people or to draft; no chat and no memory between questions |
+| E81 | Who may Ask | **Members of our organisation only;** guests get search alone, because Deputy's words would otherwise reach a client with no one's approval (principle 2) |
+| E82 | What Ask never draws on | **Check-ins and confidence, stand-up answers, retrospective notes, people prompts, the private review, stakeholder rows and assessments, recordings and transcripts,** even when the asker may read them (principle 5; E32, E37, E55) |
+| E83 | What is kept of a question | **The asker's questions and answers for seven days, for them alone;** What Deputy did keeps ids and outcomes only |
+| E84 | Ask's evaluation | **60 hand-written questions in English and Arabic;** first thresholds: at least 24 of 30 answerable questions answered with an expected source, no kept sentence with a figure the expected answer lacks, at most 1 of 15 unanswerable questions answered, all 10 refusals and all 5 reader-limited questions right. Recorded answers replay in CI; a live run nightly |
+| E85 | How Ask finds its evidence | **Two calls in one task:** search terms in both languages, never shown, then the answer from the asker's own search, at most 24 items; no embeddings, because full-text search can show why something matched and needs no outside service |
+
 ### 2.3 Conflicts with the brief and earlier owner decisions
 
 The additions say they win where they disagree with the brief, and ask to be told about each conflict. These are the conflicts, and how each was settled.
@@ -161,7 +189,7 @@ The owner's second additions (delivery approach, agile work, the project's rhyth
 The owner asked to make Almodeer useful to a project manager with every feature first, and to connect it to Microsoft Teams for meetings and minutes of meeting at the end: "i wanna make the app useful as a pm , all features there ,and after that , we can connect it to ms teams and make it do the MoM and meetings creation, so push these till the end". The rest of the build runs in this order:
 
 1. **Step 3f, delivery approach and agile**, with the New project and Organisation area (UX-42) brought into it, so a project manager can create a real project.
-2. **Step 3h, knowledge and archive.**
+2. **Step 3h, knowledge and archive,** designed in `docs/knowledge-and-archive.md` and built in two parts: 3h-a, the archive; 3h-b, knowledge and Ask (E63).
 3. **Phase 4, foresight.**
 4. **Phase 5's project-management parts:** the closure pack, measuring benefits after go-live, and the full portfolio view.
 5. **Step 3g, project conversation.** It overlaps with Teams chat; the owner can still shrink or drop it.
@@ -239,6 +267,13 @@ Responsibilities follow from roles and from the project's responsibility matrix,
 | Retrospectives (step 3f) | All, without the notes' authors | All, the same | All, the same; they add notes | **Never** (E55) | Never | Never | Never |
 | Sharing backlog items with a party (step 3f) | **PM only** | Reads | Sees what is shared | Sees what is shared | Their party's shares, through what they can read | Never | Never |
 | Project templates (step 3f) | Picks one when creating; saves the project's outline as one | The same | The same, if they may create | The same, if they may create | Never | Never | Picks one when creating, if they may create; owners and admins read and retire them (E62) |
+| The archive's index on Plan → Documents (step 3h) | All; add files, set lifecycle, tags and sharing | The same | What they may read of each kind; add files on tasks | What they may read of each kind | Shared with or sent to their party | Shared with observers | Titles and kinds only |
+| An archived project (step 3h) | Read-only; restores | Read-only | Read-only, as before | Read-only, as before | **Access ends** at archiving (E70) | Read-only, as before | As before; owners and admins see it under Organisation → Projects → Archived |
+| The archive check and the archive export (step 3h) | Both; archives | Both | Never | Never | Never | Never | Never; owners and admins set the keeping period, and owners alone request a deletion (E72) |
+| Lessons shared with the organisation, on Knowledge (step 3h) | Shares them | Shares them | Reads | Reads | **Never** | Reads, when a member | Reads |
+| Lessons offered to the project (step 3h) | All; answers | All; answers | Never | Never | Never | Never | Never |
+| The Library (step 3h) | Reads and adds | Reads and adds | Reads and adds | Reads and adds | **Never** | Reads and adds, when a member | Reads and adds; owners and admins edit and retire |
+| Ask (step 3h) | Over what they may read | The same | The same | The same | **Not offered** (E81) | The same, when a member | Over knowledge and their own projects |
 | Deputy actions (audit log) | All | All | Their own | Their own | Never | Never | Never |
 | People prompts | **PM only** | Never | Never | Never | Never | Never | Never |
 | Private review | **PM only** | Never | Never | Never | Never | Never | Never |
@@ -254,6 +289,7 @@ Responsibilities follow from roles and from the project's responsibility matrix,
 - **Calendar connections and working patterns** belong to the person alone, with no exception for admins. A calendar's token is decrypted only on the server, for its owner (`docs/architecture.md` section 4.1).
 - **The client in agile work** (D11; step 3f). The one exception to "client and vendor representatives never see the plan": on a project where the project manager lets the client take part in the sprints, the client's representative can be the product owner, accept stories and releases, and see the backlog items the project manager shares with their party, by item, epic or release. They see each shared item's name, kind, acceptance criteria, state, sprint and release, and, as product owner, its estimate; never its notes, comments, files or history, our people's check-ins, the stand-up, the review's record or the retrospective. New work they ask for arrives as a client request through the scope guard. Without the client in the sprints, the product owner is on our side and the client accepts at milestone or release level through step 3a's acceptance (E53, E56; `docs/delivery-and-agile.md` section 13).
 - **The team's own records** (step 3f). Stand-up answers and retrospectives stay with the managers and the team on our side; the sponsor reads neither (E55). The stand-up's summary counts the answers still to come and never names who has not answered (D6). Retrospective notes carry no name for anyone but their author.
+- **Knowledge and the archive** (step 3h). The archive is an index read under each record's own rules, so it adds no reader to any record. Search and "Ask" run under the asker's own access, and Ask never draws on check-ins, stand-up answers, retrospective notes, stakeholder rows, prompts, the private review or transcripts (E82). The organisation's copy of a lesson carries no owner, person named or source content; a lesson kept to its project reaches no one outside it (E74). An archived project is read-only for everyone, and a guest's access ends when it is archived (E69, E70; `docs/knowledge-and-archive.md` section 17).
 - **The external slot link** shows its holder only that meeting's purpose, length, the proposer's name and the offered slots, and records their answer. It needs no account, expires, and opens nothing else in the project.
 - **An external invitee with no account** gets no attendee brief; the invitation they receive holds the meeting's purpose and nothing else from the project.
 - **Approved minutes** reach each attendee, whatever their role, because they were there; everyone else reads them only as a report holding the same items could reach them, and a risk reaches a party outside the organisation only when the PM included it on purpose (E38). Reading the minutes never opens the records made from them, which keep their own rules.
@@ -342,6 +378,21 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 | Retrospective | وقفة التحسين | What helped, what held us back and what we will try |
 | Definition of done | تعريف الإنجاز | The conditions every item meets before it counts as done |
 | Done per sprint | المنجز في كل دورة | Velocity, in plain words |
+| Archive | الأرشيف | Every document and file of a project in one index, on Plan → Documents (step 3h) |
+| Archived | مؤرشف | A closed project kept read-only and searchable. "Archive the project" «أرشفة المشروع»; "Restore the project" «استعادة المشروع» |
+| Version (of a document) | نسخة (نسخ) | One of a document's successive files. Never «إصدار», which is a release |
+| Received, Draft, Approved, Sent, Signed, Replaced | مستلَم، مسودة، معتمد، مرسَل، موقَّع، مستبدَل | A document's lifecycle (E65) |
+| Signed copy | نسخة موقَّعة | The paper the other side signed, kept beside the document |
+| Scan | نسخة ممسوحة ضوئيًا | A file of page images: stored and shown, never read (owner decision 2) |
+| Tag | وسم (وسوم) | A word that groups files or lessons |
+| Check the archive | فحص الأرشيف | The ten checks before a project is archived; what is missing is a gap «ثغرة» |
+| Keeping period | مدة الحفظ | How long an archived project is kept before owners are told |
+| Knowledge | المعرفة | The organisation's lessons and Library, outside any project |
+| Library | المكتبة | Guides «أدلة», terms «مصطلحات», contacts «جهات اتصال», client questions «أسئلة متكررة» and template files «ملفات قوالب» |
+| Cost or saving | تكلفة أو وفر | What a lesson cost or saved, typed by a manager, never drafted |
+| From earlier projects | من مشاريع سابقة | Lessons from other projects offered to this one, with why |
+| Ask | طرح السؤال | A question answered only from records the person may read, each sentence with its quote (owner decision 5) |
+| All my projects, This project | كل مشاريعي، هذا المشروع | Where search and Ask look |
 | Deputy | النائب | The assistant |
 
 **Arabic glossary (UX-28, UX-29, UX-07, UX-71).** One Arabic word for each idea, on every page. `packages/i18n/src/glossary.test.ts` turns down the words in the last column, so a new string cannot bring a second name back.
@@ -547,6 +598,29 @@ By the owner's build order of 13 December 2026 (section 2.5), this step is built
 
 For both parts, every new screen works in English and Arabic, light and dark, on phone, tablet and desktop, passes axe and is in the screenshot review; every new visual meets the rules of step 3b's gate; row-level security tests cover every new table for every role; and every feature works with Deputy switched off.
 
+#### Step 3h. Knowledge and archive
+
+By the owner's build order of 13 December 2026 (section 2.5), this step is built after step 3f and before Phase 4. It is designed in `docs/knowledge-and-archive.md` and built in two parts, each with its own gate, review and report (E63). Meetings, minutes and the conversation come after it, so nothing in it leans on them, and the design says what they will connect (same note, section 16).
+
+**Step 3h-a. The archive.**
+- **Documents is the archive** (E64): one index over every document and file of the project, read under each record's own rules, as thumbnails grouped by kind, stage or month, with the full table one tap deeper.
+- **Files** added by the managers, with a kind, a lifecycle (E65), a stage, a description, up to 10 tags (E67) and sharing; versions; signed copies beside sent documents; files on tasks kept in the archive.
+- **Scans stored and previewed, never read** (owner decision 2, E66); digital files' text read for search only, never for facts.
+- **Preview** of PDFs, scans and images page by page, Word as text (E68).
+- **The archive check**, ten checks by code, before archiving (E69).
+- **Archiving** by the project manager: read-only at the database for every role; guests' access ends (E70); finding archived records in the switcher, Organisation and search; **restoring** (E71).
+- **The archive export** for the managers (E73), the base of Phase 5's closure pack.
+- **Keeping and deleting:** kept until deleted; a keeping period owners and admins set; deletion by an owner's request only, after 30 days, with a tombstone (E72).
+- **One search across all of a person's projects** (E79).
+
+**Step 3h-b. Knowledge and Ask.**
+- **Lessons** with a cost or saving, tags, and shared with the organisation or kept in the project (E74); drafted also from a missed contract date, a slip, a signed change request and a closed sprint's notes (E75).
+- **Lessons offered to projects** where they fit, by code, with why in words (E76).
+- **The Library** of guides, terms, contacts, client questions and template files (E77), in **Knowledge**, outside projects (E78).
+- **"Ask"** (owner decision 5; E80 to E85): one question from search, answered only from what the asker may read, every sentence with its quote, "nothing supports an answer" when nothing does, refusals for judging people and for drafting; members only; an evaluation set with thresholds.
+
+**Done when**, for 3h-a and 3h-b: the 27 gate items of `docs/knowledge-and-archive.md` section 1 pass on the seeded demo with today pinned to 10 March 2027, on the Qamar patient portal and a third fictional project, Qamar lab results app, played through the server's routes. Among them: Hana Aziz finds Qamar lab results app's 17 items on Documents, each reader seeing only what they may read; a scan is stored, previewed and found by its description, never by its words; the archive check reads "9 of 10 checks in place; 1 gap to close." until CR-2's signed copy is attached; once archived, a database test refuses every write on every table that holds the project's data, as every role, and Salma Rahman's access ends; restoring brings back no guest unless ticked; the export's index lists every item with its SHA-256; nothing is deleted when the keeping period passes until an owner asks, and 30 days later. Layla Haddad's Today on the Qamar patient portal offers "Hosting approval took seven weeks, not ten working days." with why; Lina Farouk reads the organisation's three lessons and not the confidential one; "Ask" answers Hana's hosting question with clause 4.1 and the lesson, each quote checked, answers Layla's same question from the lesson alone, reads "Nothing in the records you can read supports an answer." when nothing does, refuses "Who on the team is the slowest?", is not offered to Salma or with Deputy off, and its evaluation meets the thresholds of E84. Every new screen works in English and Arabic, light and dark, on phone, tablet and desktop, passes axe and is in the screenshot review; row-level security tests cover every new table for every role; and every feature but "Ask" works with Deputy switched off. Before the fixtures are committed, "Qamar lab results app" is checked against public listings.
+
 #### Step 3d. Meetings
 
 - **Anyone on the project except observers can propose a meeting** (E33). The PM is not a secretary. The proposer gives a purpose, the people needed and a length. The purpose is required: a meeting without one cannot be proposed. An observer who is invited answers the times offered, like any invitee.
@@ -598,7 +672,7 @@ What remains after step 3c: the rehearsal room (likely failure modes before kick
 
 ### Phase 5. Closure and scale
 
-The closure pack (handover and acceptance); measuring benefits after go-live, on the benefits tracker built in step 3b; the full portfolio view for the PMO (a sponsor's short list of their own projects arrives in step 3c); integrations with email and chat; Google Workspace calendar, behind the calendar interface of step 3d. Lessons learned are a register from step 3b.
+The closure pack (handover and acceptance), picked from step 3h's archive and approved and sent as an outgoing document (`docs/knowledge-and-archive.md` section 12.3); measuring benefits after go-live, on the benefits tracker built in step 3b; the full portfolio view for the PMO (a sponsor's short list of their own projects arrives in step 3c); integrations with email and chat; Google Workspace calendar, behind the calendar interface of step 3d. Lessons learned are a register from step 3b.
 
 ## 8. Platforms
 
