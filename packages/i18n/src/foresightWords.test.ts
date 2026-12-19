@@ -120,7 +120,7 @@ describe('a task\'s actual dates (section 4)', () => {
     const ar = actualLines('ar', { actualStartOn: '2027-01-24', actualFinishOn: '2027-02-04', percentComplete: 100, keptFrom: '2026-12-01' });
     expect(unbroken(ar)).toEqual(['البدء 24 يناير 2027', 'الانتهاء 4 فبراير 2027']);
     expect(ar.join(' · ')).not.toContain('الفعلي');
-    // A date is kept on one line: no plain space inside it.
-    expect(actualLines('en', { actualStartOn: '2027-01-24', actualFinishOn: null, percentComplete: 40, keptFrom: '2026-12-01' })[0]).toBe('Started 24\u00a0January\u00a02027');
+    // A part is kept on one line, its word with its date: no plain space inside it.
+    expect(actualLines('en', { actualStartOn: '2027-01-24', actualFinishOn: null, percentComplete: 40, keptFrom: '2026-12-01' })[0]).toBe('Started\u00a024\u00a0January\u00a02027');
   });
 });

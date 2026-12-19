@@ -79,7 +79,7 @@ test('F1: the task sheet shows Requirements workshops\' actual dates, kept from 
   const panel = yousef.getByRole('dialog', { name: 'Requirements workshops' });
   await expect(panel.getByTestId('task-actual')).toContainText('Actual');
   // In the sheet's own date style, each date kept on one line.
-  await expect(panel.getByTestId('task-actual')).toContainText(/Started 24\sJan\s2027 · Finished 4\sFeb\s2027/);
+  await expect(panel.getByTestId('task-actual')).toContainText(/Started\s24\sJan\s2027 · Finished\s4\sFeb\s2027/);
   await yousef.context().close();
 });
 

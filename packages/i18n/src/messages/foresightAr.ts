@@ -90,7 +90,7 @@ export const foresightAr: typeof foresightEn = {
     slowest: 'الأبطأ · {date}',
     row: 'من {from} إلى {to}: {share}؛ والموعد الناتج {date}.',
     rowTooEarly: 'من {from} إلى {to}: {share}.',
-    share: 'أُنجز {done} من أصل {planned} كانت مستحقة، أي {per100} من كل 100',
+    share: 'أُنجز {done} من أصل {planned} كانت مستحقة، أي {per100} من كل\u00a0100',
     dates: 'من {from} إلى {to}',
     beyond: 'بعد {date}',
     more: 'و {n} غيرها',

@@ -202,7 +202,7 @@ export function outsideLine(locale: Locale, o: OutsideView): string {
 
 /**
  * A task's actual dates on its sheet (section 4): started and finished, or why the Schedule's dates
- * stand. `style` is the sheet's own date style, so its dates read one way. A date never breaks across
+ * stand. `style` is the sheet's own date style, so its dates read one way. A part never breaks across
  * lines: its spaces are kept together, and a row wraps only between its parts.
  */
 export function actualLines(
@@ -211,10 +211,12 @@ export function actualLines(
   style: 'medium' | 'long' = 'long',
 ): string[] {
   const w = words(locale).actual;
-  const date = (d: string) => formatDate(locale, d, style).replace(/ /g, '\u00a0');
+  const whole = (text: string) => text.replace(/ /g, '\u00a0');
+  const date = (d: string) => whole(formatDate(locale, d, style));
   if (t.percentComplete > 0 && t.actualStartOn === null) return [interpolate(w.keptFrom, { date: date(t.keptFrom) })];
   if (t.actualStartOn === null) return [w.notStarted];
-  const lines = [interpolate(w.started, { date: date(t.actualStartOn) })];
-  if (t.actualFinishOn) lines.push(interpolate(w.finished, { date: date(t.actualFinishOn) }));
+  // "Started 24 Jan 2027" is kept whole, its word with its date, so a row breaks only between its parts.
+  const lines = [whole(interpolate(w.started, { date: date(t.actualStartOn) }))];
+  if (t.actualFinishOn) lines.push(whole(interpolate(w.finished, { date: date(t.actualFinishOn) })));
   return lines;
 }
