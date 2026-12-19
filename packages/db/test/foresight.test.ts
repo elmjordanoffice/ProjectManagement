@@ -193,6 +193,19 @@ describe('readiness and the offer', () => {
       expect(await held()).toEqual({ held: true });
     });
   });
+
+  it('tells whether work started or a rehearsal is held only to someone who sees the project, never the other organisation', async () => {
+    await app.as(U.layla.id, ORG, async (q) => {
+      await q("select app.answer_rehearsal($1, 'tried', null, null, null, '2027-03-10')", [way]);
+      const read = async () => (await q('select app.work_started($1) as started, app.rehearsal_held($1) as held', [P]))[0];
+      expect(await read()).toEqual({ started: true, held: true });
+      // The other organisation's project manager, in their own organisation and pointing at the demo's.
+      for (const org of [OTHER.org, ORG]) {
+        await q("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [OTHER.pm.id, org]);
+        expect([org, await read()]).toEqual([org, { started: false, held: false }]);
+      }
+    });
+  });
 });
 
 describe('What Deputy did for suggest_habit', () => {

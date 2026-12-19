@@ -339,6 +339,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     scenario_changes_ok: one("select app.scenario_changes_ok('[]') as r"),
     plan_fingerprint: one('select app.plan_fingerprint($1) as r', [project]),
     scenario_basis: one('select app.scenario_basis($1) as r', [project]),
+    scenario_records: one('select app.scenario_records($1) as r', [project]),
     // Step 3h-a: the archive's index under the sponsor's own rules, and what it reads about archiving.
     archive_items: one('select * from app.archive_items($1)', [project]),
     project_archived: one('select app.project_archived($1) as r', [project]),
