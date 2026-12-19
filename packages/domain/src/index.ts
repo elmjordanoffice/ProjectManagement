@@ -28,6 +28,7 @@ export * from './registerDrafts';
 export * from './budget';
 export * from './decisions';
 export * from './forecast';
+export * from './replay';
 export * from './budgetForecast';
 export * from './confidenceTrend';
 export * from './status';
