@@ -47,7 +47,7 @@ export async function queueReading(tx: Tx, orgId: string, projectId: string): Pr
   if (busy) return { refused: 'readingInProgress' };
   const docs = (
     await tx.execute<{ id: string }>(
-      sql`select id from source_document where project_id = ${projectId} and status = 'parsed'
+      sql`select id from source_document where project_id = ${projectId} and status = 'parsed' and purpose = 'source'
           order by array_position(array['contract','annex','rfp','proposal','minutes','message','other','answer']::document_kind[], kind), created_at`,
     )
   ).rows.map((r) => r.id);

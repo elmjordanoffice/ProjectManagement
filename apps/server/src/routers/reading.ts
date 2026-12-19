@@ -60,7 +60,7 @@ export const readingRouter = router({
       const docs = (
         await tx.execute<{ parsed: number; pending: number }>(
           sql`select count(*) filter (where status = 'parsed')::int as parsed, count(*) filter (where status in ('uploaded', 'parsing'))::int as pending
-              from source_document where project_id = ${input.projectId}`,
+              from source_document where project_id = ${input.projectId} and purpose = 'source'`,
         )
       ).rows[0]!;
       const run = (

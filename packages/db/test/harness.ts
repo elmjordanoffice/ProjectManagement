@@ -77,6 +77,10 @@ export const OTHER = {
   knowledgeItem: '01a2309f-0000-7000-8000-0000000000e2',
   knowledgeLink: '01a2309f-0000-7000-8000-0000000000e3',
   lessonOffer: '01a2309f-0000-7000-8000-0000000000e4',
+  archiveEvent: '01a2309f-0000-7000-8000-0000000000d6',
+  archiveExport: '01a2309f-0000-7000-8000-0000000000d7',
+  tombstone: '01a2309f-0000-7000-8000-0000000000d8',
+  deletedProject: '01a2309f-0000-7000-8000-0000000000d9',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -511,6 +515,17 @@ async function insertAgile(c: pg.Client): Promise<void> {
      values ($1, $2, $3, $4, repeat('b', 64), 'other-jira.csv', 'csv', '{}', 1, 1, 0, '{}', $5, $6)`,
     [OTHER.jiraImport, ...base, `${OTHER.org}/${'b'.repeat(64)}`, JSON.stringify({ [OTHER.story]: { key: 'OTH-1', version: 1, sprints: ['Other sprint'] } }), by],
   );
+  // Step 3h-a: an export of its archive, the restoring of its project, and the tombstone of a project it deleted.
+  await c.query("insert into archive_export (id, org_id, project_id, requested_by, language) values ($1, $2, $3, $4, 'en')", [OTHER.archiveExport, ...base, by]);
+  await c.query(
+    "insert into project_archive_event (id, org_id, project_id, event, by_user, on_day, note) values ($1, $2, $3, 'restored', $4, '2027-01-04', 'Other reason.')",
+    [OTHER.archiveEvent, ...base, by],
+  );
+  await c.query("insert into project_tombstone (id, org_id, project_id, name, code, files, records) values ($1, $2, $3, 'Other old project', 'OLD', 0, 1)", [
+    OTHER.tombstone,
+    OTHER.org,
+    OTHER.deletedProject,
+  ]);
   await c.query("select set_config('app.user_id', '', true), set_config('app.org_id', '', true)");
 }
 
@@ -677,6 +692,10 @@ export const TENANT_TABLES = [
   'knowledge_item',
   'knowledge_link',
   'lesson_offer',
+  // Step 3h-a: the archive.
+  'project_archive_event',
+  'archive_export',
+  'project_tombstone',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

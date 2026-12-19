@@ -215,7 +215,7 @@ export const organisationRouter = router({
           }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.approach_chosen_at as chosen_at, p.finishes_on::text, app.work_cadence(p.id) as cadence,
                         (select pa.name from party pa where pa.project_id = p.id and pa.kind = 'client' order by pa.created_at limit 1) as client,
                         exists (select 1 from project_member pm where pm.project_id = p.id and pm.role = 'manager') as managed
-                 from project p where p.org_id = app.org_id() order by p.name, p.id`)
+                 from project p where p.org_id = app.org_id() and p.archived_at is null order by p.name, p.id`)
         ).rows,
     );
     // Each project's status, a few at a time rather than one after another: the rule runs for each, as

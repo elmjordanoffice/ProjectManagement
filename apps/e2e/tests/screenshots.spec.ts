@@ -35,6 +35,7 @@ import { jiraShots } from './jiraShots';
 import { flowShots } from './flowShots';
 import { knowledgeShots } from './knowledgeShots';
 import { askShots } from './askShots';
+import { archiveShots } from './archiveShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -1166,6 +1167,8 @@ const SHOTS: Shot[] = [
   ...knowledgeShots(),
   // One search everywhere and Ask (step 3h-b) last, on Qamar lab results app as Knowledge's shots leave it.
   ...askShots(),
+  // The archive (step 3h-a) last of all: its fixture adds Qamar lab results app, which no shot before shows, and its last shots archive it.
+  ...archiveShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.

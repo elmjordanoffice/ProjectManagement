@@ -14,6 +14,7 @@ import { jiraAr } from './jiraAr';
 import { askAr } from './askAr';
 import { flowAr } from './flowAr';
 import { knowledgeAr } from './knowledgeAr';
+import { archiveAr } from './archiveAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
 
@@ -4547,4 +4548,5 @@ export const ar: Messages = {
   ask: askAr,
   flow: flowAr,
   knowledge: knowledgeAr,
+  archive: archiveAr,
 };

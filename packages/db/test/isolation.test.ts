@@ -116,6 +116,22 @@ describe('tenant isolation', () => {
     });
   });
 
+  it('the other organisation reads its own rows of step 3h-a (so the archive checks above are not vacuous)', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      for (const table of ['project_archive_event', 'archive_export', 'project_tombstone']) {
+        expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, 1]);
+      }
+      expect(await q('select * from app.archived_projects()')).toEqual([]);
+    });
+    // The demo organisation's people find none of them, whatever their role.
+    for (const who of ['layla', 'faris', 'maha', 'noura', 'salma'] as const) {
+      await app.as(U[who].id, DEMO.org, async (q) => {
+        for (const table of ['project_archive_event', 'archive_export', 'project_tombstone']) expect([who, table, await count(q, `select count(*) as n from ${table}`)]).toEqual([who, table, 0]);
+        expect([who, await q('select * from app.archive_items($1)', [OTHER.project])]).toEqual([who, []]);
+      });
+    }
+  });
+
   it('people of another organisation are invisible', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       expect(await count(q, 'select count(*) as n from app_user where id = $1', [OTHER.pm.id])).toBe(0);

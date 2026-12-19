@@ -170,6 +170,10 @@ const WRITES = new Set([
   'set_lesson_scope', 'answer_lesson_offer', 'lesson_to_risk', 'check_lesson_offer',
   // Step 3h-b: the sweep deleting Ask's questions past their seven days (it refuses anyone signed in).
   'expire_questions',
+  // Step 3h-a: the archive's files, its export, archiving, restoring, keeping and deleting, and the read-only guard's own grant.
+  'add_archive_file', 'set_lifecycle', 'set_file_tags', 'set_file_sharing', 'set_file_details', 'set_file_thumbnail', 'keep_refused_source',
+  'request_archive_export', 'finish_archive_export', 'archive_project', 'restore_project', 'set_keep_archived', 'request_project_deletion',
+  'cancel_project_deletion', 'delete_project',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -317,6 +321,17 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
       ['select * from app.my_party_commitments($1)', [WG.project]],
       ...wgTasks.map((id) => ['select * from app.task_history($1)', [id]] as [string, unknown[]]),
     ],
+    // Step 3h-a: the archive's index under the sponsor's own rules, and what it reads about archiving.
+    archive_items: one('select * from app.archive_items($1)', [project]),
+    project_archived: one('select app.project_archived($1) as r', [project]),
+    stage_at: one('select app.stage_at($1, now()) as r', [project]),
+    file_versions: each('select * from app.file_versions($1)', docs),
+    archived_guests: one('select * from app.archived_guests($1)', [project]),
+    archived_projects: one('select * from app.archived_projects()'),
+    projects_to_delete: one('select * from app.projects_to_delete(null)'),
+    job_on_archived_project: one("select app.job_on_archived_project('parse_document', $1) as r", [DEMO.docContract]),
+    fold_tag: one("select app.fold_tag('الموافقات') as r"),
+    valid_tags: one("select app.valid_tags(array['hosting']) as r"),
   };
 }
 

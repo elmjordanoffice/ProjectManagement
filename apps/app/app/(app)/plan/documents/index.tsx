@@ -9,6 +9,7 @@ import { ShowAsList, useShowAsList } from '../../../../src/ui/ShowAsList';
 import { ThumbnailGrid } from '../../../../src/visuals';
 import { OutgoingList } from '../../../../src/living/OutgoingList';
 import { useDocuments, useReadingState } from '../../../../src/screens/hooks';
+import { FilesView } from '../../../../src/archive/FilesView';
 import { DocumentState } from '../../../../src/screens/reading/DocumentState';
 import { tileState } from '../../../../src/screens/reading/tileState';
 import { ReadingPanel } from '../../../../src/screens/reading/ReadingPanel';
@@ -20,7 +21,7 @@ import { FileTextIcon, FilesIcon, LockSimpleIcon, UploadSimpleIcon } from '../..
 
 type DocumentItem = AppRouterOutputs['projects']['documents'][number];
 
-type DocumentsView = 'sources' | 'outgoing' | 'sent';
+type DocumentsView = 'files' | 'reading' | 'outgoing' | 'sent';
 
 /** What a document is: its kind, its pages, and its passages, or that its text is not shared with the reader. */
 function kindLine(t: ReturnType<typeof useTheme>, doc: DocumentItem): string[] {
@@ -79,6 +80,10 @@ function DocumentRow({ doc }: { doc: DocumentItem }) {
 }
 
 /**
+ * Plan → Documents, the archive (docs/knowledge-and-archive.md sections 3 and 4): Files, the default,
+ * with every document and file of the project in one index; the contract reading, as before; and the
+ * outgoing documents. Each view has its own `?view=`.
+ *
  * The documents the project is built on, including ones the person can see exist but cannot read:
  * first as a grid of thumbnails, the contract's carrying where Deputy's reading stands, and one tap
  * deeper as a list with each file's pages, passages and facts (docs/redesign.md section 3). The
@@ -86,7 +91,7 @@ function DocumentRow({ doc }: { doc: DocumentItem }) {
  * documents that leave the project, all of them for the managers and those sent and shared with
  * them for everyone else.
  */
-export default function Sources() {
+export default function Documents() {
   const t = useTheme();
   const router = useRouter();
   const { project } = useSession();
@@ -98,7 +103,7 @@ export default function Sources() {
   const manages = useManages();
   // The managers see every outgoing document; everyone else the ones sent and shared with them.
   const other: DocumentsView = manages ? 'outgoing' : 'sent';
-  const view: DocumentsView = params.view === other ? other : 'sources';
+  const view: DocumentsView = params.view === other ? other : params.view === 'reading' ? 'reading' : 'files';
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
@@ -111,15 +116,16 @@ export default function Sources() {
   const views = (
     <View style={{ marginTop: -space[4], marginBottom: space[6] }}>
       <Segmented
-        label={t.m.outgoing.viewsLabel}
+        label={t.m.archive.viewsLabel}
         value={view}
-        segments={(['sources', other] as const).map((v) => ({ value: v, label: t.m.outgoing.views[v] }))}
-        onChange={(v) => router.setParams({ view: v === 'sources' ? undefined : v })}
+        segments={(['files', 'reading', other] as const).map((v) => ({ value: v, label: t.m.archive.views[v] }))}
+        onChange={(v) => router.setParams({ view: v === 'files' ? undefined : v })}
         views
       />
     </View>
   );
-  if (view !== 'sources') {
+  if (view === 'files') return <FilesView views={views} />;
+  if (view !== 'reading') {
     return (
       <View>
         <PageHeader title={t.m.documents.title} subtitle={t.m.outgoing.intros[view]} />

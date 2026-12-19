@@ -706,18 +706,23 @@ function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate
   const inKnowledge = useInKnowledge();
   const access = useCreateAccess();
   const creates = access.data?.canCreate === true;
+  const [showArchived, setShowArchived] = useState(false);
   if (s.projects.length === 0 && !creates) return null;
+  // In the Organisation area and in Knowledge no project is the current place, so none is marked as one.
+  const currentId = inOrganisation || inKnowledge ? null : s.project?.id;
+  // Archived projects sit under their own row, folded until opened (docs/knowledge-and-archive.md section
+  // 10.4); the open one stays in place, so the person always sees where they are.
+  const listed = s.projects.filter((p) => !p.archivedOn || p.id === currentId);
+  const archived = s.projects.filter((p) => p.archivedOn && p.id !== currentId);
   // The rail keeps its tooltips inside the sidebar, so it cannot scroll: it shows the first few
   // projects, always including the current one, and a button that opens the full list.
-  let shown = s.projects;
+  let shown = rail ? s.projects : listed;
   if (rail && s.projects.length > RAIL_PROJECTS) {
     shown = s.projects.slice(0, RAIL_PROJECTS);
     const current = s.projects.find((p) => p.id === s.project?.id);
     if (current && !shown.includes(current)) shown = [...shown.slice(0, RAIL_PROJECTS - 1), current];
   }
-  const hidden = s.projects.length - shown.length;
-  // In the Organisation area and in Knowledge no project is the current place, so none is marked as one.
-  const currentId = inOrganisation || inKnowledge ? null : s.project?.id;
+  const hidden = rail ? s.projects.length - shown.length : 0;
   return (
     <View style={{ gap: 2 }}>
       {rail ? (
@@ -730,7 +735,7 @@ function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate
           {creates ? <NewProjectButton rail={false} onNavigate={onNavigate} /> : null}
         </View>
       )}
-      {shown.map((p) => {
+      {[...shown, ...(!rail && showArchived ? archived : [])].map((p) => {
         const selected = p.id === currentId;
         return (
           <Press
@@ -773,6 +778,22 @@ function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate
           </Press>
         );
       })}
+      {!rail && archived.length > 0 ? (
+        <Press
+          role="button"
+          aria-expanded={showArchived}
+          onPress={() => setShowArchived((v) => !v)}
+          ring="inner"
+          style={(state) => [rowLook(t, false, rail)(state), { height: 34 }]}
+        >
+          <View style={{ width: 20, alignItems: 'center' }}>
+            <Icon icon={showArchived ? CaretDownIcon : CaretRightIcon} size={12} color={t.c.inkMuted} />
+          </View>
+          <Text variant="footnote" tone="muted" style={{ flex: 1 }}>
+            {`${t.m.archive.switcher.archived} (${formatNumber(t.locale, archived.length)})`}
+          </Text>
+        </Press>
+      ) : null}
       {creates && rail ? <NewProjectButton rail onNavigate={onNavigate} /> : null}
       {hidden > 0 && onExpand ? (
         <Press

@@ -11,12 +11,13 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
+import { ArchivedBanner } from '../archive/ArchivedBanner';
 import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
-import { BarActionsContext, Canvas, OfflineBanner, PageSkeleton, PageTitleContext, Press, Text, domProps, isWeb, useDocumentTitle, type BarAction } from '../ui';
+import { BarActionsContext, Canvas, OfflineBanner, PageSkeleton, PageTitleContext, Press, ReadOnlyContext, Text, domProps, isWeb, useDocumentTitle, type BarAction } from '../ui';
 import { AboutSheet } from './About';
 import { CommandPalette } from './CommandPalette';
 import { DeputyPanel, DeputySheet } from './Deputy';
-import { isLanding, PAGE_HREF, PAGES, SPACE_LOOK, sectionFor } from './nav';
+import { isLanding, PAGE_HREF, PAGES, SPACE_LOOK, sectionFor, useInOrganisation } from './nav';
 import { spaceHomeOf } from './navOrder';
 import { NAV_BAR_HEIGHT, NavBar } from './NavBar';
 import { ShellContext, type ShellControls } from './ShellContext';
@@ -86,6 +87,7 @@ const LARGE_TITLE_GONE = 40;
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTheme();
   const session = useSession();
+  const inOrganisation = useInOrganisation();
   const insets = useSafeAreaInsets();
   const online = useOnline();
   const pathname = usePathname();
@@ -251,6 +253,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {...domProps({ id: 'main', tabIndex: -1 })}
       style={{ flex: 1, minWidth: 0, minHeight: 0, paddingHorizontal: inset, paddingBottom: space[3] }}
     >
+      <ArchivedBanner />
       {page}
     </View>
   ) : (
@@ -277,7 +280,10 @@ export function Shell({ children }: { children: ReactNode }) {
             and over Organisation → Projects where an owner or admin with no project lands in Today's place (docs/delivery-and-agile.md section 4.7).
           */}
           {phone && (isLanding(pathname) || (!session.projectsLoading && !session.project && pathname === ORG_PAGE_HREF.projects)) ? <ContextSwitcher variant="line" /> : null}
-          <View style={{ width: '100%', maxWidth: pageWidth, alignSelf: 'flex-start' }}>{page}</View>
+          <View style={{ width: '100%', maxWidth: pageWidth, alignSelf: 'flex-start' }}>
+            <ArchivedBanner />
+            {page}
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -303,6 +309,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <ShellContext.Provider value={controls}>
+      <ReadOnlyContext.Provider value={!!session.project?.archivedOn && !inOrganisation}>
       <PlanActionsProvider>
         <PersonSheetProvider>
           <TaskSheetProvider>
@@ -382,6 +389,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </TaskSheetProvider>
         </PersonSheetProvider>
       </PlanActionsProvider>
+      </ReadOnlyContext.Provider>
     </ShellContext.Provider>
   );
 }

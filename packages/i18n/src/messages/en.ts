@@ -16,6 +16,7 @@ import { jiraEn } from './jiraEn';
 import { askEn } from './askEn';
 import { flowEn } from './flowEn';
 import { knowledgeEn } from './knowledgeEn';
+import { archiveEn } from './archiveEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -3750,6 +3751,7 @@ export const en = {
   ask: askEn,
   flow: flowEn,
   knowledge: knowledgeEn,
+  archive: archiveEn,
 };
 
 export type Messages = typeof en;

@@ -8,6 +8,8 @@ import { openFileLink } from '../../../../src/lib/files';
 import { errorCode, useTRPC } from '../../../../src/lib/trpc';
 import { markContractOpened } from '../../../../src/overview/contractOpened';
 import { DocumentState } from '../../../../src/screens/reading/DocumentState';
+import { FilePage } from '../../../../src/archive/FilePage';
+import { KeepScanInstead } from '../../../../src/archive/KeepScanInstead';
 import { useSession } from '../../../../src/state/session';
 import { useTheme } from '../../../../src/theme/ThemeProvider';
 import { Button, Card, EmptyState, ErrorState, Icon, PageBack, PageHeader, PageSkeleton, Tag, Text, TextField, domProps, useToast } from '../../../../src/ui';
@@ -95,6 +97,9 @@ export default function DocumentScreen() {
   }
 
   const d = doc.data;
+  // A file kept in the archive, a scan or a picture among them, has a page of its own: its preview, versions and details.
+  if (d.purpose === 'archive' || d.status === 'stored') return <FilePage id={d.id} />;
+  const state = { ...d, status: d.status as Exclude<typeof d.status, 'stored'> };
   const lang = d.language;
   const wide = t.layout !== 'phone';
   return (
@@ -119,10 +124,16 @@ export default function DocumentScreen() {
         <EmptyState icon={LockSimpleIcon} title={t.m.documents.notShared} body={t.m.documents.metadataOnly} />
       ) : d.status !== 'parsed' ? (
         <Card>
-          <DocumentState doc={d} />
+          <DocumentState doc={state} />
+          {d.status === 'refused' && d.refusalReason === 'scanned' ? <KeepScanInstead id={d.id} version={d.version} /> : null}
         </Card>
       ) : (
         <View style={{ gap: space[4] }}>
+          {d.word ? (
+            <Text variant="footnote" tone="muted">
+              {t.m.archive.file.textOnly}
+            </Text>
+          ) : null}
           <View style={{ maxWidth: 420 }}>
             <TextField
               label={t.m.documents.filter}

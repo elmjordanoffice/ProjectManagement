@@ -14,6 +14,7 @@ import type { Env } from './env';
 import { LocalEncryptedStore, type FileStore } from './files';
 import { appRouter } from './router';
 import { fileRoutes } from './uploads';
+import { archiveRoutes } from './archive/routes';
 import { Worker } from './worker';
 import { holdOpen, PlanEvents } from './live';
 import { PdfRenderer } from './exports/render';
@@ -112,6 +113,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     });
   }
   app.route('/', fileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
+  app.route('/', archiveRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
   app.route('/', exportRoutes({ env, db, pdf }));
   app.route('/', outgoingRoutes({ env, db, pdf }));
   app.route('/', transferRoutes({ env, db, pdf, session, orgHeader: ORG_HEADER }));
@@ -174,5 +176,8 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     app.get('*', async (c) => c.html(await readFile(path.join(root, 'index.html'), 'utf8')));
   }
 
+  // The archive's jobs draw previews in the same browser as the exports, and its export fetches the
+  // server's own export routes in process through the signed links a person's download uses.
+  worker.useArchive({ pdf, fetch: async (path) => app.fetch(new Request(`http://localhost${path}`)), secret: env.FILE_SIGNING_SECRET });
   return { app, auth, worker, events, pdf };
 }

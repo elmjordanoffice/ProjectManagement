@@ -121,7 +121,15 @@ export { PaperPlaneTiltIcon } from 'phosphor-react-native/src/icons/PaperPlaneTi
 export { BookOpenTextIcon } from 'phosphor-react-native/src/icons/BookOpenText';
 // One search everywhere and Ask (docs/knowledge-and-archive.md sections 11 and 18).
 export { BooksIcon } from 'phosphor-react-native/src/icons/Books';
-export { ArchiveIcon } from 'phosphor-react-native/src/icons/Archive';
 export { ThumbsUpIcon } from 'phosphor-react-native/src/icons/ThumbsUp';
 export { ThumbsDownIcon } from 'phosphor-react-native/src/icons/ThumbsDown';
 export { ChatCircleTextIcon } from 'phosphor-react-native/src/icons/ChatCircleText';
+// The archive (docs/knowledge-and-archive.md): a file's kind on its card, the archive's acts, tags.
+export { ArchiveIcon } from 'phosphor-react-native/src/icons/Archive';
+export { FileDocIcon } from 'phosphor-react-native/src/icons/FileDoc';
+export { FilePdfIcon } from 'phosphor-react-native/src/icons/FilePdf';
+export { FilePptIcon } from 'phosphor-react-native/src/icons/FilePpt';
+export { FileXlsIcon } from 'phosphor-react-native/src/icons/FileXls';
+export { ImageIcon } from 'phosphor-react-native/src/icons/Image';
+export { TagIcon } from 'phosphor-react-native/src/icons/Tag';
+export { TableIcon } from 'phosphor-react-native/src/icons/Table';

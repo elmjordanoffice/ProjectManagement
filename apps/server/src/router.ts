@@ -55,6 +55,8 @@ import { jiraRouter } from './routers/jira';
 import { lessonsRouter } from './routers/lessons';
 import { knowledgeRouter } from './routers/knowledge';
 import { askRouter } from './routers/ask';
+import { archiveRouter } from './routers/archive';
+import { retentionRouter } from './routers/retention';
 
 export const appRouter = router({
   me: meRouter,
@@ -113,6 +115,8 @@ export const appRouter = router({
   jira: jiraRouter,
   lessons: lessonsRouter,
   knowledge: knowledgeRouter,
+  archive: archiveRouter,
+  retention: retentionRouter,
 });
 
 export type AppRouter = typeof appRouter;

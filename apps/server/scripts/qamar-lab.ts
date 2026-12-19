@@ -18,8 +18,9 @@
  *   delivered and accepted by Qamar in the app; Payment requests 1 and 2 are sent; two files sit on
  *   tasks; the lessons L1 to L4 are confirmed; the milestone and closure report is sent; the stage moves
  *   to Closing.
- * - The archive's own files (the user guide, the acceptance certificate, the hosting letter, the go-live
- *   photo and CR-1's signed copy) are added through the archive's routes (`playArchiveFiles`).
+ * - The archive's own files (the hosting letter, CR-1's signed copy, the acceptance certificate, the user
+ *   guide and the go-live photo) are added through the archive's route on the days they came, each shared
+ *   as section 17 reads: the team, the sponsor and Qamar Health Cluster as each file says.
  *
  * Deputy is on only while the agreement is read; everything else plays with Deputy off, as a project
  * manager works without it.
@@ -117,6 +118,8 @@ export interface QamarLabIds {
   acceptance: string;
   lessons: Record<(typeof QLR_LESSONS)[number]['key'], string>;
   attachments: Record<'testReport' | 'resultsScreen', string>;
+  /** The files added to the archive (section 21.2). */
+  files: Record<'hosting' | 'cr1Signed' | 'certificate' | 'userGuide' | 'photo', string>;
 }
 
 export interface QamarLabOptions {
@@ -137,6 +140,20 @@ async function upload(app: App, cookie: string, origin: string, url: string, byt
   const res = await app.fetch(new Request(`http://localhost${url}`, { method: 'POST', headers: { cookie, [ORG_HEADER]: DEMO.org, origin }, body: form }));
   if (res.status !== 201) throw new Error(`Adding ${name} failed: ${res.status} ${await res.text()}`);
   return (await res.json()) as { id: string };
+}
+
+/**
+ * Runs this process's queued jobs until `done` holds, for at most two minutes: a job another worker took
+ * is waited for, since its outcome lands in the same database.
+ */
+async function settle(o: QamarLabOptions, done: () => Promise<boolean>): Promise<void> {
+  const until = Date.now() + 120_000;
+  for (;;) {
+    await o.drain();
+    if (await done()) return;
+    if (Date.now() > until) throw new Error('A job of the Qamar lab results app fixture did not finish within two minutes.');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
 }
 
 /** Plays Qamar lab results app's history from 1 March to 30 November 2026 through the server's routes. */
@@ -180,11 +197,16 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
 
   // The agreement, added and read with Deputy on, every fact confirmed.
   const hanaCookie = cookies.get('hana')!;
-  const contract = (await upload(o.app, hanaCookie, o.env.APP_ORIGIN, `/api/projects/${project}/documents`, qlrFile('contracts/qamar-lab-contract.docx'), 'qamar-lab-contract.docx', { kind: 'contract' })).id;
-  await o.drain();
+  const contract = (await upload(o.app, hanaCookie, o.env.APP_ORIGIN, `/api/projects/${project}/documents`, qlrFile('contracts/qamar-lab-contract.docx'), 'qamar-lab-contract.docx', { kind: 'contract', title: 'Qamar lab results app agreement' })).id;
+  // A worker of a server running beside the play (an end-to-end server's) may take a job first, so each
+  // step waits for its outcome, whoever runs it, draining this process's own worker as it waits.
+  await settle(o, async () => (await hana.projects.documents.query({ projectId: project })).every((d) => d.status !== 'uploaded' && d.status !== 'parsing'));
   o.deputy(true);
   await hana.reading.start.mutate({ projectId: project });
-  await o.drain();
+  await settle(o, async () => {
+    const run = (await hana.reading.state.query({ projectId: project })).run;
+    return run?.status === 'succeeded' || run?.status === 'failed';
+  });
   o.deputy(false);
   for (const item of await hana.reading.items.query({ projectId: project })) {
     if (item.reviewStatus === 'proposed') await hana.reading.review.mutate({ action: 'confirm', itemId: item.id, version: item.version });
@@ -240,12 +262,19 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
     await hana.plans.approve.mutate({ versionId: d.id, rowVersion: d.rowVersion, withoutReview: true });
     return d.id;
   };
+  // The project moves through its stages as the work does, so the archive files each record under the stage it was in.
+  const stage = async (to: 'planning' | 'executing' | 'closing') => {
+    const readiness = await hana.readiness.get.query({ projectId: project });
+    await hana.readiness.moveStage.mutate({ projectId: project, stage: to, rowVersion: readiness.rowVersion! });
+  };
   const charter = await approve('charter');
+  await stage('planning');
   const scope = await approve('scope');
   const schedule1 = await approve('schedule');
 
-  // Payment request 1: 30% on signing, sent on 15 March.
+  // Payment request 1: 30% on signing, sent on 15 March, as the work starts.
   on('2026-03-15');
+  await stage('executing');
   const sendPayment = async (made: { ok: true; id: string } | { ok: false; problem: string }, sentOn: string) => {
     if (!made.ok) throw new Error(`Payment request refused: ${made.problem}`);
     const doc = await hana.outgoing.get.query({ projectId: project, id: made.id });
@@ -262,6 +291,19 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
   };
   await done(design, '2026-04-30');
   await done(hosting, '2026-05-24');
+  // Files are added to the archive through its own route, each with what it is, its lifecycle and who reads it.
+  const archive = (file: string, name: string, f: { kind?: string; lifecycle?: string; description?: string; roles?: string[]; parties?: string[]; signedCopyOf?: string }) =>
+    upload(o.app, hanaCookie, o.env.APP_ORIGIN, `/api/projects/${project}/archive`, qlrFile(file), name, {
+      ...(f.kind ? { kind: f.kind } : {}),
+      ...(f.lifecycle ? { lifecycle: f.lifecycle } : {}),
+      ...(f.description ? { description: f.description } : {}),
+      ...(f.signedCopyOf ? { signedCopyOf: f.signedCopyOf } : {}),
+      roles: JSON.stringify(f.roles ?? []),
+      parties: JSON.stringify(f.parties ?? []),
+    });
+  const hostingLetter = (
+    await archive('archive/qlr-hosting-approval.pdf', 'Hosting approval letter.pdf', { kind: 'correspondence', lifecycle: 'received', roles: ['team'] })
+  ).id;
 
   // CR-1, "Show results in Arabic first": received from Salma on 1 June, treated as a change, sent on 2 June, signed on 9 June.
   const changeRequest = async (request: string, receivedOn: string, sentOn: string, signedOn: string) => {
@@ -295,6 +337,15 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
     return { change: recorded.id, document: doc.id };
   };
   const cr1 = await changeRequest('Show results in Arabic first.', '2026-06-01', '2026-06-02', '2026-06-09');
+  // Its signed copy, a scan, kept beside its frozen copy.
+  const cr1Signed = (
+    await archive('archive/qlr-cr1-signed-scan.pdf', 'CR-1 signed.pdf', {
+      signedCopyOf: cr1.document,
+      description: 'CR-1, Show results in Arabic first, signed by both parties.',
+      roles: ['sponsor'],
+      parties: [parties.client],
+    })
+  ).id;
 
   // The Schedule's second version, Go-live planned for 28 October: approved on 14 September, the first replaced.
   on('2026-09-14');
@@ -329,11 +380,37 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
   on('2026-11-03');
   await salma.acceptance.answer.mutate({ projectId: project, id: delivered.id, version: shared.version, accept: true, note: null });
   await done(goLive, '2026-11-03');
+  // The acceptance certificate (a scan), the user guide (a digital PDF of six pages) and the go-live photo.
+  const certificate = (
+    await archive('archive/qlr-acceptance-certificate-scan.pdf', 'Acceptance certificate.pdf', {
+      kind: 'approval',
+      lifecycle: 'signed',
+      description: "Qamar's signed acceptance certificate for the go-live delivery.",
+      roles: ['sponsor'],
+      parties: [parties.client],
+    })
+  ).id;
+  const userGuide = (
+    await archive('archive/qlr-user-guide.pdf', 'User guide.pdf', { kind: 'deliverable', lifecycle: 'approved', roles: ['team', 'sponsor'], parties: [parties.client] })
+  ).id;
+  const photo = (
+    await archive('archive/qlr-go-live.jpg', 'Go-live day.jpg', {
+      kind: 'photo',
+      lifecycle: 'received',
+      description: 'The results screen at the first clinic on go-live day.',
+      roles: ['team', 'sponsor'],
+    })
+  ).id;
 
   // Task files: the test report on "Test with clinic staff", the results screen on "Design the results screen".
-  const attach = async (task: string, file: string, name: string) => (await upload(o.app, hanaCookie, o.env.APP_ORIGIN, `/api/tasks/${task}/attachments`, qlrFile(file), name)).id;
-  const testReport = await attach(test, 'archive/qlr-test-report.xlsx', 'Test report.xlsx');
-  const resultsScreen = await attach(design, 'archive/qlr-results-screen.png', 'Results screen.png');
+  // Each is posted with a comment, so whoever reads the task reads its file.
+  const attach = async (task: string, file: string, name: string, body: string) => {
+    const id = (await upload(o.app, hanaCookie, o.env.APP_ORIGIN, `/api/tasks/${task}/attachments`, qlrFile(file), name)).id;
+    await hana.tasks.addComment.mutate({ taskId: task, body, files: [id] });
+    return id;
+  };
+  const testReport = await attach(test, 'archive/qlr-test-report.xlsx', 'Test report.xlsx', 'The clinic staff test report.');
+  const resultsScreen = await attach(design, 'archive/qlr-results-screen.png', 'Results screen.png', 'The results screen as designed.');
 
   // Payment request 2: 70% on acceptance of the delivery under clause 4.3, sent on 10 November.
   on('2026-11-10');
@@ -368,8 +445,12 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
 
   // 30 November: the stage moves to Closing.
   on(QLR_CLOSING);
-  const readiness = await hana.readiness.get.query({ projectId: project });
-  await hana.readiness.moveStage.mutate({ projectId: project, stage: 'closing', rowVersion: readiness.rowVersion! });
+  await stage('closing');
+  // The files' text read for search, and their pages drawn for the preview, whoever's worker runs them.
+  await settle(o, async () => {
+    const files = await Promise.all(Object.values({ hostingLetter, cr1Signed, certificate, userGuide, photo }).map((id) => hana.archive.file.query({ id })));
+    return files.every((f) => f.status !== 'uploaded' && (f.contentType === 'application/pdf' ? (f.links?.pages.length ?? 0) > 0 : true));
+  });
 
   return {
     project,
@@ -386,5 +467,6 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
     acceptance: delivered.id,
     lessons,
     attachments: { testReport, resultsScreen },
+    files: { hosting: hostingLetter, cr1Signed, certificate, userGuide, photo },
   };
 }

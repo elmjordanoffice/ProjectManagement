@@ -4,15 +4,16 @@
  * 11.4 and 11.6). A sponsor of two or more projects opens on a short list, worst first; a row opens
  * that project's home. A sponsor of one project opens on its home directly.
  */
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { formatDate, interpolate, pluralise, projectStatusWord, sinceLine, updatedLine } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, pluralise, projectStatusWord, sinceLine, updatedLine } from '@almodeer/i18n';
 import { identityFor, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { landingFor, PAGE_HREF } from '../shell/nav';
-import { Card, Dot, ErrorState, Group, GroupRow, PageHeader, PageSkeleton, Status, Text } from '../ui';
+import { Button, Card, Dot, ErrorState, Group, GroupRow, PageHeader, PageSkeleton, Status, Text } from '../ui';
+import { CaretDownIcon, CaretRightIcon } from '../ui/icons';
 import { useSponsorHome, useSponsorProjects, type SponsorProject } from './data';
 import { SponsorHomeView } from './SponsorHome';
 import { statusTone } from './words';
@@ -49,6 +50,7 @@ export function SponsorScreen() {
   const sponsor = projectRole === 'sponsor';
   const projects = useSponsorProjects(sponsor);
   const list = projects.data ?? [];
+  const [showArchived, setShowArchived] = useState(false);
   const chosen = params.project && list.some((p) => p.id === params.project) ? params.project : list.length === 1 ? list[0]!.id : null;
   // The project opened becomes the current one, so Plan, Run and Report show it too; this page stays open.
   useEffect(() => {
@@ -67,16 +69,34 @@ export function SponsorScreen() {
             <Text variant="body">{s.none}</Text>
           </Card>
         ) : (
-          <View testID="sponsor-projects">
+          <View testID="sponsor-projects" style={{ gap: space[4] }}>
             <Group title={s.title}>
-              {list.map((p) => (
-                <ProjectRow
-                  key={p.id}
-                  p={p}
-                  onOpen={() => router.push(`${PAGE_HREF.sponsorHome}?project=${p.id}` as Href)}
-                />
-              ))}
+              {list
+                .filter((p) => !p.archivedOn)
+                .map((p) => (
+                  <ProjectRow key={p.id} p={p} onOpen={() => router.push(`${PAGE_HREF.sponsorHome}?project=${p.id}` as Href)} />
+                ))}
             </Group>
+            {/* Archived projects leave the worst-first list and sit under their own row, folded until opened (docs/knowledge-and-archive.md section 3.1). */}
+            {list.some((p) => p.archivedOn) ? (
+              <View>
+                <Button
+                  label={`${t.m.archive.switcher.archived} (${formatNumber(t.locale, list.filter((p) => p.archivedOn).length)})`}
+                  icon={showArchived ? CaretDownIcon : CaretRightIcon}
+                  variant="quiet"
+                  onPress={() => setShowArchived((v) => !v)}
+                />
+                {showArchived ? (
+                  <Group title={t.m.archive.switcher.archived}>
+                    {list
+                      .filter((p) => p.archivedOn)
+                      .map((p) => (
+                        <ProjectRow key={p.id} p={p} onOpen={() => router.push(`${PAGE_HREF.sponsorHome}?project=${p.id}` as Href)} />
+                      ))}
+                  </Group>
+                ) : null}
+              </View>
+            ) : null}
           </View>
         )}
       </View>

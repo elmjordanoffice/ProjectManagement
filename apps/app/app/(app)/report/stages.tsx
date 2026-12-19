@@ -9,7 +9,9 @@ import { useTheme } from '../../../src/theme/ThemeProvider';
 import { usePlanLive } from '../../../src/plan/data';
 import { useReadiness } from '../../../src/plans/data';
 import { ReadinessPanel } from '../../../src/plans/Readiness';
-import { Card, ErrorState, PageHeader, PageSkeleton, Reveal, Text } from '../../../src/ui';
+import { Button, Card, ErrorState, PageHeader, PageSkeleton, Reveal, Text } from '../../../src/ui';
+import { ArchiveIcon } from '../../../src/ui/icons';
+import { useRouter } from 'expo-router';
 import { LifecycleTrack } from '../../../src/visuals';
 import { lifecycleTitle } from '../../../src/visuals/names';
 
@@ -38,6 +40,7 @@ export default function PathScreen() {
   // Readiness reads the plan, the plan set and, from step 3b, the live registers: a change anyone makes shows here at once.
   usePlanLive();
   const [shown, setShown] = useState<Shown | null>(null);
+  const router = useRouter();
   // The rule the database applies (app.sees_readiness), known before the list loads, so a guest never
   // sees stage buttons that later stop working.
   const stripOnly = orgRole === 'guest' || projectRole === 'client_rep' || projectRole === 'vendor_rep' || readiness.data?.visible === false;
@@ -101,6 +104,24 @@ export default function PathScreen() {
             </Card>
           </Reveal>
         )}
+        {/* Closure work's seventh item, for the managers: the archive checked (docs/knowledge-and-archive.md section 3.1). */}
+        {selected === 'closing' && project.data.can.manage ? (
+          <Reveal order={2}>
+            <Card padding={wide ? space[6] : space[5]}>
+              <View style={{ flexDirection: wide ? 'row' : 'column', gap: space[3], alignItems: wide ? 'center' : 'stretch' }}>
+                <View style={{ flex: 1, gap: space[1] }}>
+                  <Text variant="headline" level={2}>
+                    {t.m.archive.check.closureItem}
+                  </Text>
+                  <Text variant="body" tone="muted">
+                    {t.m.archive.check.question}
+                  </Text>
+                </View>
+                <Button label={t.m.archive.check.title} icon={ArchiveIcon} onPress={() => router.push('/report/stages/archive')} />
+              </View>
+            </Card>
+          </Reveal>
+        ) : null}
       </View>
     </View>
   );

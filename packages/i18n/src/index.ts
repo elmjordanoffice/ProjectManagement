@@ -18,3 +18,4 @@ export * from './jiraWords';
 export * from './flowWords';
 export * from './knowledgeWords';
 export * from './askWords';
+export * from './archiveWords';
