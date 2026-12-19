@@ -52,6 +52,11 @@ export const Button = forwardRef<PressRef, ButtonProps>(function Button(
       fg: t.c.button,
     },
   }[variant];
+  // Faded to 40% (Press), orange or red over a dark page turns a brown that reads as a live button. So in
+  // dark appearance a disabled primary or destructive button takes the secondary's see-through grey,
+  // and only its fading says it waits; in light appearance the faded orange already reads as waiting.
+  const off = disabled && !loading && t.appearance === 'dark' && (variant === 'primary' || variant === 'destructive');
+  const fill = off ? { bg: 'rgba(118,118,128,0.24)', bgHover: 'rgba(118,118,128,0.24)', fg: t.c.ink } : colours;
   return (
     <Press
       ref={ref}
@@ -72,7 +77,7 @@ export const Button = forwardRef<PressRef, ButtonProps>(function Button(
           justifyContent: 'center',
           gap: space[2],
           alignSelf: block ? 'stretch' : 'flex-start',
-          backgroundColor: hovered || pressed ? colours.bgHover : colours.bg,
+          backgroundColor: hovered || pressed ? fill.bgHover : fill.bg,
         },
       ]}
     >
@@ -84,16 +89,16 @@ export const Button = forwardRef<PressRef, ButtonProps>(function Button(
           opacity: loading ? 0 : 1,
         }}
       >
-        {icon && !iconEnd ? <Icon icon={icon} size={size === 'small' ? 16 : 18} color={colours.fg} directional={iconDirectional} /> : null}
+        {icon && !iconEnd ? <Icon icon={icon} size={size === 'small' ? 16 : 18} color={fill.fg} directional={iconDirectional} /> : null}
         <Text
           variant={size === 'small' ? 'footnote' : size === 'large' ? 'headline' : 'body'}
           weight="600"
-          style={{ color: colours.fg }}
+          style={{ color: fill.fg }}
           numberOfLines={1}
         >
           {label}
         </Text>
-        {icon && iconEnd ? <Icon icon={icon} size={18} color={colours.fg} directional={iconDirectional} /> : null}
+        {icon && iconEnd ? <Icon icon={icon} size={18} color={fill.fg} directional={iconDirectional} /> : null}
       </View>
       {loading ? (
         <View
@@ -104,7 +109,7 @@ export const Button = forwardRef<PressRef, ButtonProps>(function Button(
             justifyContent: 'center',
           }}
         >
-          <Spinner color={colours.fg} />
+          <Spinner color={fill.fg} />
         </View>
       ) : null}
     </Press>
