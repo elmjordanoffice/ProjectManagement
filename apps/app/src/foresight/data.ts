@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatDate, interpolate, type Locale, type Messages } from '@almodeer/i18n';
+import { formatDate, interpolate, isolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { freshen } from '../lib/freshen';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -99,7 +99,8 @@ const clauseName = (m: Messages, clause: string) => (/^[0-9A-Z]{1,3}(\.[0-9]+)*$
  */
 export function lineWords(m: Messages, locale: Locale, l: NotHeardLine, under: boolean, today: string): { title: string | null; sentence: string; overdue: boolean } {
   const w = m.notHeard.lines;
-  const party = l.party?.name ?? m.notHeard.theParty;
+  // A party's name in another script keeps its own direction inside the sentence (UX-49).
+  const party = l.party ? (locale === 'ar' ? isolate(l.party.name) : l.party.name) : m.notHeard.theParty;
   const overdue = l.neededOn < today;
   const named = (sentence: string, title: string = inSentence(l.name)) => ({ title, sentence, overdue });
   switch (l.kind) {
