@@ -221,6 +221,18 @@ export function approachesList(locale: Locale, approaches: readonly ApproachWord
   );
 }
 
+const APPROACHES: readonly ApproachWord[] = ['step_by_step', 'sprints', 'mixed', 'flow'];
+
+/**
+ * A sprint's reason for ending, in the reader's words when a conversion wrote it: the reason is stored in
+ * the converting person's language, and a reader of the other one reads the same reason in theirs. A
+ * reason a person typed is shown as they typed it.
+ */
+function inReadersWords(locale: Locale, reason: string): string {
+  const to = APPROACHES.find((a) => (['en', 'ar'] as const).some((l) => endedReason(l, a) === reason));
+  return to ? endedReason(locale, to) : reason;
+}
+
 /** The reason a sprint the conversion ends carries, in the converting person's language. */
 export function endedReason(locale: Locale, to: ApproachWord): string {
   return interpolate(words(locale).convert.endedReason, { approach: all(locale).projects.approaches[to] });
@@ -252,7 +264,7 @@ export function recordSprintFacts(
 ): string[] {
   const w = words(locale).records;
   const out: string[] = [];
-  if (s.state === 'cancelled') out.push(interpolate(w.cancelled, { reason: own(locale, s.cancelReason ?? '') }));
+  if (s.state === 'cancelled') out.push(interpolate(w.cancelled, { reason: own(locale, inReadersWords(locale, s.cancelReason ?? '')) }));
   else if (s.state === 'planned') out.push(w.notStarted);
   if (s.done !== null) {
     out.push(

@@ -216,13 +216,18 @@ describe('converting (section 15)', () => {
     ]);
     expect(recordSprintFacts('en', { state: 'closed', unit: 'points', planned: 20, done: 17, cancelReason: null, accepted: 3, returned: 1 })).toEqual(['Done: 17 of 20 points', '3 accepted, 1 returned']);
     expect(recordSprintFacts('ar', { state: 'cancelled', unit: 'items', planned: null, done: null, cancelReason: 'The work changed to Step by step.', accepted: 0, returned: 0 })).toEqual([
-      `انتهت: ${iso('The work changed to Step by step.')}`,
+      `انتهت: ${iso(endedReason('ar', 'step_by_step'))}`,
     ]);
     expect(endedReason('ar', 'step_by_step')).toBe(`تغيّرت طريقة العمل إلى «${FSI}خطوة بخطوة${PDI}».`);
+    // Written by a conversion in one language, it reads in the reader's; a reason a person typed stays as typed.
+    const ended = (reason: string) => ({ state: 'cancelled' as const, unit: 'items' as const, planned: null, done: null, cancelReason: reason, accepted: 0, returned: 0 });
+    expect(recordSprintFacts('ar', ended(endedReason('en', 'flow')))).toEqual([`انتهت: ${iso(endedReason('ar', 'flow'))}`]);
+    expect(recordSprintFacts('en', ended(endedReason('ar', 'mixed')))).toEqual(['Ended: The work changed to Mixed.']);
+    expect(recordSprintFacts('ar', ended('The client paused the work.'))).toEqual([`انتهت: ${iso('The client paused the work.')}`]);
     // A sprint a conversion ended says why once: "Ended: The work changed to Step by step."
-    expect(both((l) => recordSprintFacts(l, { state: 'cancelled', unit: 'items', planned: null, done: null, cancelReason: endedReason(l, 'step_by_step'), accepted: 0, returned: 0 }))).toEqual([
-      ['Ended: The work changed to Step by step.'],
-      [`انتهت: ${iso(endedReason('ar', 'step_by_step'))}`],
+    expect(both((l) => recordSprintFacts(l, ended(endedReason(l, 'step_by_step'))).join(' · '))).toEqual([
+      'Ended: The work changed to Step by step.',
+      `انتهت: ${iso(endedReason('ar', 'step_by_step'))}`,
     ]);
   });
 });
