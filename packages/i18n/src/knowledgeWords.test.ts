@@ -68,10 +68,11 @@ describe('lessons offered, and why (section 14)', () => {
       `العميل نفسه: ${iso('Qamar Health Cluster')}.`,
     ]);
     const title = 'The production environment is late because hosting is not approved.';
-    expect(fitReasonLine('en', { kind: 'term', term: 'hosting', record: { kind: 'risk', title } })).toBe(`Mentions hosting, like the risk “${title}”.`);
+    // A title quoted inside the sentence leaves its own stop to the sentence's.
+    expect(fitReasonLine('en', { kind: 'term', term: 'hosting', record: { kind: 'risk', title } })).toBe('Mentions hosting, like the risk “The production environment is late because hosting is not approved”.');
     expect(fitReasonLine('ar', { kind: 'term', term: 'hosting', record: { kind: 'task', title: 'إعداد الاستضافة' } })).toBe(`يذكر ${iso('hosting')}، كما تذكره المهمة «${iso('إعداد الاستضافة')}».`);
     // An English title in an Arabic line is set apart whole, the closing mark and the stop outside it.
-    expect(fitReasonLine('ar', { kind: 'term', term: 'hosting', record: { kind: 'risk', title } })).toBe(`يذكر ${iso('hosting')}، كما يذكره الخطر «${iso(title)}».`);
+    expect(fitReasonLine('ar', { kind: 'term', term: 'hosting', record: { kind: 'risk', title } })).toBe(`يذكر ${iso('hosting')}، كما يذكره الخطر «${iso(title.slice(0, -1))}».`);
     expect(fitReasonLine('en', { kind: 'approach', approachName: 'Sprints' })).toBe('Ran the same way: Sprints.');
   });
 

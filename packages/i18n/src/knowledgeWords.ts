@@ -87,8 +87,9 @@ export function fitReasonLine(locale: Locale, r: FitReasonWords): string {
     case 'client':
       return interpolate(w.client, { client: own(locale, r.client) });
     case 'term':
-      // The record's title is set apart, so an English title keeps its own direction and the closing » and stop stay outside it.
-      return interpolate(w.term[r.record.kind], { term: own(locale, r.term), title: own(locale, r.record.title) });
+      // The record's title is quoted inside a sentence, so its own closing stop goes; it is set apart, so an English title keeps
+      // its own direction and the closing » and the sentence's stop stay outside it.
+      return interpolate(w.term[r.record.kind], { term: own(locale, r.term), title: own(locale, r.record.title.trim().replace(/[.!?؟]+$/, '')) });
     case 'approach':
       return interpolate(w.approach, { approach: r.approachName });
   }

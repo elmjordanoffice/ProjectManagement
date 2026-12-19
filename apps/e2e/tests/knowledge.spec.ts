@@ -108,7 +108,7 @@ test('H14: Layla’s Today offers L1 with why; "Make it a risk" makes a draft ri
   await expect(card).toContainText(L1);
   const why = card.getByTestId('offer-why');
   await expect(why).toContainText('Same client, Qamar Health Cluster.');
-  await expect(why).toContainText('Mentions hosting, like the risk “The production environment is late because hosting is not approved.”.');
+  await expect(why).toContainText('Mentions hosting, like the risk “The production environment is late because hosting is not approved”.');
   await expectAccessible(page);
   await card.getByRole('button', { name: 'Make it a risk' }).click();
   await expect(page.getByText('A draft risk was made from the lesson. Confirm it in Risks and issues.')).toBeVisible();
@@ -126,7 +126,7 @@ test('H14: Layla’s Today offers L1 with why; "Make it a risk" makes a draft ri
   await offers.filter({ hasText: L1 }).getByRole('button', { name: 'Open the risk' }).click();
   const risk = page.getByRole('dialog');
   await expect(risk.getByTestId('risk-origin')).toContainText(L1);
-  await risk.getByTestId('risk-origin').getByRole('button').click();
+  await risk.getByTestId('risk-origin').getByRole('link').click();
   await expect(page.getByTestId('lesson-source-closed')).toHaveText('You are not on this project');
   await page.context().close();
 

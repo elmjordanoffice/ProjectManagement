@@ -188,7 +188,7 @@ describe('lessons offered to the Qamar patient portal (section 14)', () => {
       { kind: 'term', term: 'approvals', record: { kind: 'dependency', title: APPROVAL_DEPENDENCY } },
     ]);
     expect(l1.why.map((w) => (w.kind === 'approach' ? '' : fitReasonLine('en', w))).join(' ')).toBe(
-      `Same client, Qamar Health Cluster. Mentions hosting, like the risk “${HOSTING_RISK}”. Mentions approvals, like the dependency “${APPROVAL_DEPENDENCY}”.`,
+      `Same client, Qamar Health Cluster. Mentions hosting, like the risk “${HOSTING_RISK.replace(/\.$/, '')}”. Mentions approvals, like the dependency “${APPROVAL_DEPENDENCY.replace(/\.$/, '')}”.`,
     );
   });
 
