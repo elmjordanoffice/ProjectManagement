@@ -54,8 +54,8 @@ export function useNavMarker(place: string | null, axis: 'x' | 'y' = 'x'): NavMa
   return { onTrackLayout, report, carried: moved.current && !t.prefs.reduceMotion, axis, rect, track, style };
 }
 
-/** The marker itself: put it first inside the track, before the items it slides beneath. */
-export function NavMarkerFill({ marker, radius }: { marker: NavMarker; radius: number }) {
+/** The marker itself: put it first inside the track, before the items it slides beneath. `colour` is the accent unless the row marks its current item more quietly. */
+export function NavMarkerFill({ marker, radius, colour }: { marker: NavMarker; radius: number; colour?: string }) {
   const t = useTheme();
   const { rect, axis, track } = marker;
   if (!rect || !marker.carried) return null;
@@ -68,7 +68,7 @@ export function NavMarkerFill({ marker, radius }: { marker: NavMarker; radius: n
   return (
     <Animated.View
       aria-hidden
-      style={[{ position: 'absolute', ...across, borderRadius: radius, ...corner, backgroundColor: t.c.accent, pointerEvents: 'none' }, marker.style]}
+      style={[{ position: 'absolute', ...across, borderRadius: radius, ...corner, backgroundColor: colour ?? t.c.accent, pointerEvents: 'none' }, marker.style]}
     />
   );
 }
