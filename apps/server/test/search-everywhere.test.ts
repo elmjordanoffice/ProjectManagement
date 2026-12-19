@@ -61,17 +61,47 @@ describe('search across all my projects', () => {
     expect((await find('rami', 'acceptance')).every((h) => h.project?.id === DEMO.project)).toBe(true);
   });
 
-  it('marks an archived project’s results and puts them after the active ones, at most 50 in all', async () => {
-    await s.owner.query('update project set archived_at = now() where id = $1', [s.qlr.project]);
-    try {
+  it('finds the files in Qamar lab results app’s archive: the user guide by a word inside it, the certificate by its description, for those who read them', async () => {
+    const guide = (await find('yousef', 'released')).filter((h) => h.project?.id === s.qlr.project && words(h).includes('User guide'));
+    expect(guide.length).toBeGreaterThan(0);
+    expect(guide.map((h) => h.project?.archived)).toEqual(guide.map(() => false));
+    expect(guide.map(words).join(' ')).toContain('Results are released after the doctor reviews them.');
+    const certificate = (h: EverywhereHit) => h.hit.kind === 'archiveFile' && h.project?.id === s.qlr.project && h.hit.title === 'Acceptance certificate';
+    for (const who of ['hana', 'omar', 'salma'] as const) {
+      const hits = await find(who, 'signed acceptance certificate');
+      expect([who, hits.filter(certificate).map((h) => h.hit)]).toEqual([
+        who,
+        [expect.objectContaining({ fileKind: 'approval', lifecycle: 'signed', snippet: expect.stringContaining('signed acceptance certificate') })],
+      ]);
+    }
+    // Yousef reads the files shared with the team, and the certificate is not; the leaders without a role find its title only.
+    expect((await find('yousef', 'signed acceptance certificate')).some(certificate)).toBe(false);
+    for (const who of ['faris', 'noura'] as const) {
+      const hits = await find(who, 'acceptance certificate');
+      expect([who, hits.some(certificate), hits.some((h) => h.hit.kind === 'title' && h.hit.title === 'Acceptance certificate')]).toEqual([who, false, true]);
+    }
+  });
+
+  describe('once Hana archives Qamar lab results app', () => {
+    beforeAll(async () => {
+      await s.api('hana').archive.archive.mutate({ projectId: s.qlr.project, note: 'Closed; CR-2’s signed copy is on its way.' });
+    });
+
+    it('marks an archived project’s results and puts them after the active ones, at most 50 in all', async () => {
       const hits = await find('hana', 'hosting');
       const archived = hits.map((h) => h.project?.archived ?? false);
       expect(archived).toContain(true);
       expect(archived.indexOf(true)).toBeGreaterThan(archived.lastIndexOf(false));
       for (const h of hits) if (h.project?.id === s.qlr.project && h.hit.kind !== 'orgLesson') expect(h.project.archived).toBe(true);
       expect((await find('hana', 'the')).length).toBeLessThanOrEqual(EVERYWHERE_LIMIT);
-    } finally {
-      await s.owner.query('update project set archived_at = null where id = $1', [s.qlr.project]);
-    }
+    });
+
+    it('gives Yousef the user guide under Qamar lab results app, marked Archived, by "released" (gate item 9)', async () => {
+      const guide = (await find('yousef', 'released')).filter((h) => h.project?.id === s.qlr.project && words(h).includes('User guide'));
+      expect(guide.length).toBeGreaterThan(0);
+      expect(guide.map((h) => h.project?.archived)).toEqual(guide.map(() => true));
+      // Salma's access ended at archiving: she finds nothing of it.
+      expect((await find('salma', 'signed acceptance certificate')).some((h) => h.project?.id === s.qlr.project)).toBe(false);
+    });
   });
 });

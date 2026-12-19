@@ -339,7 +339,9 @@ export type EverywhereResult =
   | { kind: 'title'; id: string; title: string; documentKind: string }
   /** The organisation's copy of another project's lesson, with no owner and no person named. */
   | { kind: 'orgLesson'; id: string; title: string; snippet: string; recordedOn: string | null }
-  | { kind: 'library'; id: string; title: string; libraryKind: string; snippet: string };
+  | { kind: 'library'; id: string; title: string; libraryKind: string; snippet: string }
+  /** A file in the archive, found by its title, description, kind or tags (its text is passages); its current version only. */
+  | { kind: 'archiveFile'; id: string; title: string; fileKind: string; lifecycle: string | null; snippet: string };
 
 export interface EverywhereHit {
   /** Null for the Library, which belongs to no project. */
@@ -348,7 +350,7 @@ export interface EverywhereHit {
 }
 
 type EverywhereRow = Omit<MemoryRow, 'kind'> & {
-  kind: MemoryRow['kind'] | 'project' | 'document_title' | 'org_lesson' | 'library';
+  kind: MemoryRow['kind'] | 'project' | 'document_title' | 'org_lesson' | 'library' | 'archive_file';
   project_id: string | null;
   project_name: string | null;
   project_code: string | null;
@@ -365,12 +367,14 @@ function otherHit(r: EverywhereRow, query: string): EverywhereResult {
       return { kind: 'orgLesson', id: r.id, title: r.title, snippet: snippetAround(r.body ?? '', query), recordedOn: r.sub };
     case 'library':
       return { kind: 'library', id: r.id, title: r.title, libraryKind: r.sub ?? 'guide', snippet: snippetAround(r.body ?? '', query) };
+    case 'archive_file':
+      return { kind: 'archiveFile', id: r.id, title: r.title, fileKind: r.sub ?? 'other', lifecycle: r.state, snippet: snippetAround(r.body ?? '', query) };
     default:
       return { kind: 'title', id: r.id, title: r.title, documentKind: r.sub ?? 'other' };
   }
 }
 
-const OTHER_KINDS: readonly string[] = ['project', 'document_title', 'org_lesson', 'library'];
+const OTHER_KINDS: readonly string[] = ['project', 'document_title', 'org_lesson', 'library', 'archive_file'];
 
 /** In the order the palette shows them. Tasks come before commitments, which leave out the tasks already found. */
 const PROVIDERS: readonly Provider[] = [tasks, commitments, briefs, risks, entries, decisions, stakeholders, requests, issues, comments, documents, passages];

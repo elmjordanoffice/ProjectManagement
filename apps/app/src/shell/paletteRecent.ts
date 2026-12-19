@@ -25,6 +25,7 @@ export const GROUPS = [
   'documents',
   'titles',
   'passages',
+  'files',
   'lessons',
   'library',
   'projects',
@@ -84,9 +85,9 @@ export function keptFrom(text: string | null): Kept[] {
 /**
  * Memory's groups, and the risks and passages it adds to, show five results until the person asks for
  * more; so do the groups that search across all their projects adds (docs/knowledge-and-archive.md
- * section 11): documents' titles, the organisation's lessons and the Library.
+ * section 11): documents' titles, files in the archive, the organisation's lessons and the Library.
  */
-export const MEMORY_GROUPS: readonly Group[] = ['risks', 'entries', 'decisions', 'stakeholders', 'requests', 'issues', 'comments', 'sent', 'passages', 'titles', 'lessons', 'library'];
+export const MEMORY_GROUPS: readonly Group[] = ['risks', 'entries', 'decisions', 'stakeholders', 'requests', 'issues', 'comments', 'sent', 'passages', 'titles', 'files', 'lessons', 'library'];
 export const PER_GROUP = 5;
 
 /**

@@ -13,6 +13,7 @@ import { decisionQuestion, interpolate, type Locale, type Messages } from '@almo
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { IconComponent } from '../ui';
 import {
+  ArchiveIcon,
   ArrowsClockwiseIcon,
   BooksIcon,
   BuildingsIcon,
@@ -84,6 +85,8 @@ export function groupLabel(m: Messages, group: Group): string {
       return m.palette.passages;
     case 'titles':
       return m.ask.groups.titles;
+    case 'files':
+      return m.archive.kinds.files;
     case 'lessons':
       return m.ask.groups.lessons;
     case 'library':
@@ -127,6 +130,7 @@ export const GROUP_ICONS: Partial<Record<Group, IconComponent>> = {
   documents: FileTextIcon,
   titles: FileTextIcon,
   passages: FileTextIcon,
+  files: ArchiveIcon,
   lessons: ListChecksIcon,
   library: BooksIcon,
 };
@@ -274,6 +278,18 @@ export function everywhereRow(h: EverywhereHit, w: HitWords): { row: Row; projec
       return { row: { id: `all-project-${hit.id}`, group: 'projects', label: hit.name, detail: join(hit.code, h.project?.archived && m.ask.archived), icon: StackIcon, target: { kind: 'href', href: '/' } }, projectId: hit.id };
     case 'title':
       return { row: { id: `all-title-${hit.id}`, group: 'titles', label: hit.title, detail: join(m.documentKinds[hit.documentKind as keyof Messages['documentKinds']], project), icon: FileTextIcon, target: { kind: 'href', href: `/plan/documents/${hit.id}` } }, projectId: h.project?.id ?? null };
+    case 'archiveFile':
+      return {
+        row: {
+          id: `all-file-${hit.id}`,
+          group: 'files',
+          label: hit.title,
+          detail: join(m.archive.fileKinds[hit.fileKind as keyof Messages['archive']['fileKinds']], project, hit.snippet && isolate(locale, hit.snippet)),
+          icon: ArchiveIcon,
+          target: { kind: 'href', href: `/plan/documents/${hit.id}` },
+        },
+        projectId: h.project?.id ?? null,
+      };
     case 'orgLesson':
       return {
         row: { id: `all-lesson-${hit.id}`, group: 'lessons', label: hit.title, detail: join(interpolate(m.ask.fromProject, { project: h.project?.name ?? '' }), hit.snippet !== hit.title && isolate(locale, hit.snippet)), icon: ListChecksIcon, target: { kind: 'href', href: `/knowledge/lessons/${hit.id}` } },
