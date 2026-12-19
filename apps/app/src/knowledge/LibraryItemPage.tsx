@@ -32,7 +32,7 @@ function Line({ label, value }: { label: string; value: string | null | undefine
       <Text variant="footnote" weight="600" tone="muted">
         {label}
       </Text>
-      <Text variant="body" autoDirection>
+      <Text variant="body" autoDirection align="own">
         {value}
       </Text>
     </View>
@@ -53,13 +53,16 @@ function GuideText({ body }: { body: string }) {
         if (!text) return null;
         if (text.startsWith('#'))
           return (
-            <Text key={i} variant="headline" level={3} autoDirection>
+            <Text key={i} variant="headline" level={3} autoDirection align="own">
               {text.replace(/^#+\s*/, '')}
             </Text>
           );
-        if (text.startsWith('-')) return <Text key={i} variant="body" autoDirection>{`• ${text.replace(/^-\s*/, '')}`}</Text>;
+        if (text.startsWith('-'))
+          return (
+            <Text key={i} variant="body" autoDirection align="own">{`• ${text.replace(/^-\s*/, '')}`}</Text>
+          );
         return (
-          <Text key={i} variant="body" autoDirection>
+          <Text key={i} variant="body" autoDirection align="own">
             {text}
           </Text>
         );
@@ -162,7 +165,7 @@ export function LibraryItemPage() {
         {i.status === 'retired' ? <Tag label={l.retired} outline /> : null}
       </View>
       {/* The answer first, as each kind gives it. */}
-      <Text variant={phone ? 'body' : 'headline'} weight="400" autoDirection testID="item-answer">
+      <Text variant={phone ? 'body' : 'headline'} weight="400" autoDirection align="own" testID="item-answer">
         {i.answer}
       </Text>
       {i.kind === 'template_file' ? (

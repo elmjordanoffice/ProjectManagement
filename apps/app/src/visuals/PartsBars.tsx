@@ -23,7 +23,7 @@ export interface PartsBar {
   note?: { text: string; tone?: 'muted' | 'danger' }[];
 }
 
-function Drawn({ bars, width, drawing, dir, onPartPress }: { bars: readonly PartsBar[]; width: number; drawing: Drawing; dir: Dir; onPartPress?: (bar: string, part: string) => void }) {
+function Drawn({ bars, width, drawing, dir, onPartPress, tracks }: { bars: readonly PartsBar[]; width: number; drawing: Drawing; dir: Dir; onPartPress?: (bar: string, part: string) => void; tracks?: boolean }) {
   const t = useTheme();
   const clip = `parts${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   // Bars in a list are 8 thick on a phone and 12 elsewhere (section 14.2).
@@ -52,7 +52,11 @@ function Drawn({ bars, width, drawing, dir, onPartPress }: { bars: readonly Part
             </ClipPath>
           ))}
         </Defs>
-        {/* A kind with nothing in it draws no bar: its words say "0", and a full track would read as a full bar. */}
+        {/* With `tracks`, every bar runs on a light empty track the width of the scale, so a bar of 0 still shows as an empty one beside the others. */}
+        {tracks
+          ? layout.bars.map((bar) => <Rect key={`${bar.key}-track`} x={0} y={bar.y + layout.barOffset} width={width} height={thickness} rx={thickness / 2} fill={t.c.fill} />)
+          : null}
+        {/* A kind with nothing in it draws no bar: its words say "0", and a filled track would read as a full bar. */}
         {layout.bars.map((bar, i) =>
           bar.total === 0 ? null : (
             <G key={bar.key} clipPath={`url(#${clip}${i})`}>
@@ -95,6 +99,19 @@ function Drawn({ bars, width, drawing, dir, onPartPress }: { bars: readonly Part
   );
 }
 
-export function PartsBars({ bars, title, summary, onPartPress }: { bars: readonly PartsBar[]; title: string; summary: string; onPartPress?: (bar: string, part: string) => void }) {
-  return <Frame name={`${title} ${summary}`} group={!!onPartPress}>{(f) => <Drawn bars={bars} width={f.width} drawing={f.drawing} dir={f.dir} onPartPress={onPartPress} />}</Frame>;
+export function PartsBars({
+  bars,
+  title,
+  summary,
+  onPartPress,
+  tracks,
+}: {
+  bars: readonly PartsBar[];
+  title: string;
+  summary: string;
+  onPartPress?: (bar: string, part: string) => void;
+  /** Draws each bar on a light empty track, where a bar of 0 is a fact worth seeing, as Knowledge's lessons by stage are. */
+  tracks?: boolean;
+}) {
+  return <Frame name={`${title} ${summary}`} group={!!onPartPress}>{(f) => <Drawn bars={bars} width={f.width} drawing={f.drawing} dir={f.dir} onPartPress={onPartPress} tracks={tracks} />}</Frame>;
 }

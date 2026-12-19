@@ -29,7 +29,12 @@ export interface TextProps extends Omit<RNTextProps, 'style'> {
    */
   autoDirection?: boolean;
   tabular?: boolean;
-  align?: 'auto' | 'center';
+  /**
+   * 'own': a block of people's own words (a paragraph, a list item) starts at its own start side, so
+   * an English paragraph in an Arabic page reads from the left with its bullets on one edge. Needs
+   * `autoDirection`; 'auto' keeps the interface's alignment, as a name inside a line does.
+   */
+  align?: 'auto' | 'center' | 'own';
   style?: StyleProp<RNTextStyle>;
   /** Heading level for screen readers (1 to 4). */
   level?: 1 | 2 | 3 | 4;
@@ -93,7 +98,12 @@ export function Text({
           color,
           // Auto-direction text keeps the interface's alignment: an English name in an Arabic page still sits at the start.
           // On the web, dir="auto" would otherwise align it by its own direction, so the interface's start side is named outright.
-          textAlign: autoDirection && align === 'auto' && Platform.OS === 'web' ? (t.dir === 'rtl' ? 'right' : 'left') : align,
+          textAlign:
+            autoDirection && align !== 'center' && Platform.OS === 'web'
+              ? ((align === 'own' ? (own ?? t.dir) : t.dir) === 'rtl' ? 'right' : 'left')
+              : align === 'own'
+                ? 'auto'
+                : align,
           fontVariant: tabular ? ['tabular-nums'] : undefined,
           writingDirection: own ?? undefined,
         },

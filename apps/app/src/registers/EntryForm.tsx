@@ -22,7 +22,7 @@ import { Button, DateField, RadioGroup, Segmented, Sheet, TextField, useToast } 
 import { useRefreshRegisters, type Entry } from './data';
 import { CostFields, costDraftOf, costFromDraft, ScopeChoice, useProjectCurrency, type CostDraft } from '../knowledge/LessonExtras';
 import { useRefreshKnowledge } from '../knowledge/data';
-import { costLine, tagsFrom } from '../knowledge/words';
+import { costLines, tagsFrom } from '../knowledge/words';
 import { DEFAULT_LESSON_SCOPE, type CostOrSaving, type LessonScope } from '@almodeer/domain';
 import { statusWord } from './words';
 
@@ -244,7 +244,7 @@ export function EntryForm({
             onChange={setScope}
             preview={{
               title: title.trim(),
-              lines: [texts.whatHappened?.trim() || null, texts.learned?.trim() || null, texts.nextTime?.trim() || null, costLine(t.locale, costFromDraft(cost, currency))],
+              lines: [texts.whatHappened?.trim() || null, texts.learned?.trim() || null, texts.nextTime?.trim() || null, ...Object.values(costLines(t.locale, costFromDraft(cost, currency)) ?? {})],
               tags: tagsFrom(tags),
             }}
           />

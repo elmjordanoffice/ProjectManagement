@@ -7,7 +7,7 @@
 import { View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { DOT, layoutDateDots, STROKE, type DateMark, type Dir } from '@almodeer/charts';
-import { formatDate } from '@almodeer/i18n';
+import { formatDate, formatNumber } from '@almodeer/i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../ui';
 import { Frame, LTR, ltrStyle, Place } from './Frame';
@@ -25,6 +25,14 @@ function Drawn({ dots, from, to, today, width, dir, onDotPress }: { dots: readon
   const names = new Map(dots.map((d) => [d.id, d.name]));
   // Month names are dropped where two would touch, so none overlaps another.
   const ticks = layout.ticks.filter((tick, i, all) => i === 0 || Math.abs(tick.x - all[i - 1]!.x) >= 44);
+  // Dots stacked on one date say how many they are, beside the top one, so a stack is read as a count, not a shape.
+  const byX = new Map<number, { x: number; top: number; count: number }>();
+  for (const d of layout.dots) {
+    const at = byX.get(Math.round(d.cx));
+    if (at) byX.set(Math.round(d.cx), { ...at, top: Math.min(at.top, d.cy), count: at.count + 1 });
+    else byX.set(Math.round(d.cx), { x: d.cx, top: d.cy, count: 1 });
+  }
+  const stacks = [...byX.values()].filter((s) => s.count > 1);
   return (
     <View {...LTR} style={[ltrStyle, { width, height: layout.height }]}>
       <Svg width={width} height={layout.height} style={{ position: 'absolute' }}>
@@ -48,6 +56,13 @@ function Drawn({ dots, from, to, today, width, dir, onDotPress }: { dots: readon
           </Text>
         </Place>
       ) : null}
+      {stacks.map((s) => (
+        <Place key={s.x} style={{ top: s.top - label / 2, start: s.x + DOT / 2 + 4, width: 40 }}>
+          <Text variant="caption" weight="600" tabular>
+            {formatNumber(t.locale, s.count)}
+          </Text>
+        </Place>
+      ))}
       {ticks.map((tick) => (
         <Place key={tick.day} style={{ top: layout.axisY + DOT / 2 + 4, start: tick.x - 30, width: 60 }}>
           <Text variant="caption" weight="500" tone="muted" align="center">

@@ -33,7 +33,7 @@ import { Chip } from '../plan/TaskSheet';
 import { PartsBars, type PartsBarsRow } from '../visuals';
 import { useLibrary, useOrgLessons, useReadsKnowledge, type Library, type LessonFilters } from './data';
 import { KNOWLEDGE_HOME } from './place';
-import { costLine, own } from './words';
+import { costLines, own } from './words';
 
 const VIEWS = ['lessons', 'library'] as const;
 type KnowledgeView = (typeof VIEWS)[number];
@@ -127,7 +127,7 @@ function LessonsView() {
           <Text variant="headline" level={2}>
             {barsTitle}
           </Text>
-          <PartsBars bars={bars} title={barsTitle} summary={stageBarsText(t.locale, d.stages)} onPartPress={(bar) => setStage((now) => (now === bar ? null : (bar as KnowledgeStage)))} />
+          <PartsBars tracks bars={bars} title={barsTitle} summary={stageBarsText(t.locale, d.stages)} onPartPress={(bar) => setStage((now) => (now === bar ? null : (bar as KnowledgeStage)))} />
         </View>
       </Card>
       <View style={{ gap: space[3] }}>
@@ -160,7 +160,14 @@ function LessonsView() {
             <GroupRow
               key={l.id}
               title={l.title}
-              subtitle={detailLine(t.locale, [interpolate(k.lessons.from, { project: own(t.locale, l.projectName) }), recordedLine(t.locale, l.recordedOn, l.stage), costLine(t.locale, l.costOrSaving)])}
+              // How a cost was worked out is someone's own words: a line of its own, in its own direction.
+              subtitle={[
+                detailLine(t.locale, [interpolate(k.lessons.from, { project: own(t.locale, l.projectName) }), recordedLine(t.locale, l.recordedOn, l.stage), costLines(t.locale, l.costOrSaving)?.amount ?? null]),
+                l.costOrSaving?.how ? own(t.locale, l.costOrSaving.how) : null,
+              ]
+                .filter(Boolean)
+                .join('\n')}
+              subtitleLines={l.costOrSaving?.how ? 4 : 2}
               onPress={() => router.push(`${KNOWLEDGE_HOME}/lessons/${l.id}` as Href)}
             />
           ))}
@@ -192,12 +199,13 @@ function LibraryView({ data, kind, onKind }: { data: Library; kind: KnowledgeKin
           {k.emptyHow}
         </Text>
       ) : null}
-      <View role="list" aria-label={t.m.knowledge.views.library} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>
+      {/* Two to a row on a phone; one row of five on a tablet and a desktop (section 3.4). */}
+      <View role="list" aria-label={t.m.knowledge.views.library} style={{ flexDirection: 'row', flexWrap: phone ? 'wrap' : 'nowrap', gap: space[3] }}>
         {TILE_KINDS.map((x) => {
           const due = dueOf(x);
           const here = kind === x;
           return (
-            <View key={x} role="listitem" style={{ width: phone ? '47%' : t.layout === 'tablet' ? '18%' : undefined, flexGrow: phone ? 0 : 1, flexBasis: phone ? undefined : 0, minWidth: phone ? undefined : 150 }}>
+            <View key={x} role="listitem" style={{ width: phone ? '47%' : undefined, flexGrow: phone ? 0 : 1, flexBasis: phone ? undefined : 0, minWidth: phone ? undefined : 0 }}>
               <Tile padding={space[4]} onPress={() => onKind(here ? null : x)} aria-pressed={here} style={here ? { borderWidth: 2, borderColor: t.c.ink } : undefined}>
                 <View style={{ gap: space[1] }}>
                   <Text variant="footnote" weight="600" tone="muted">
@@ -206,7 +214,7 @@ function LibraryView({ data, kind, onKind }: { data: Library; kind: KnowledgeKin
                   <Text variant="title2" weight="600" tabular>
                     {formatNumber(t.locale, data.counts[x])}
                   </Text>
-                  {due > 0 ? <Text variant="caption">{interpolate(k.tileDue, { count: formatNumber(t.locale, due) })}</Text> : null}
+                  {due > 0 ? <Text variant="caption">{pluralise(t.locale, k.tileDue, due)}</Text> : null}
                 </View>
               </Tile>
             </View>

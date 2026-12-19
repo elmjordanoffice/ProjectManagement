@@ -15,7 +15,7 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, RadioGroup, Segmented, Sheet, Tag, Text, TextField, useToast } from '../ui';
 import { useRefreshKnowledge } from './data';
-import { costLine } from './words';
+import { costLines } from './words';
 
 type CostChoice = CostKind | 'none';
 
@@ -90,11 +90,11 @@ export function ScopeChoice({ value, onChange, preview }: { value: LessonScope; 
           </Text>
           <Card padding={space[4]}>
             <View style={{ gap: space[2] }} testID="scope-preview">
-              <Text variant="headline" level={3} autoDirection>
+              <Text variant="headline" level={3} autoDirection align="own">
                 {preview.title}
               </Text>
               {preview.lines.filter((l): l is string => !!l).map((l) => (
-                <Text key={l} variant="footnote" autoDirection>
+                <Text key={l} variant="footnote" autoDirection align="own">
                   {l}
                 </Text>
               ))}
@@ -141,7 +141,7 @@ export function LessonScopeSheet({ entry, onClose }: { entry: Entry; onClose: ()
   const change = useMutation(trpc.lessons.setScope.mutationOptions({ onSuccess: () => done(p.form.saved), onError: failed }));
   const f = entry.fields as Record<string, unknown>;
   const text = (k: string) => (typeof f[k] === 'string' ? (f[k] as string) : null);
-  const cost = costLine(t.locale, f.costOrSaving as CostOrSaving | null | undefined);
+  const cost = costLines(t.locale, f.costOrSaving as CostOrSaving | null | undefined);
   const save = () => {
     if (drafting) confirm.mutate({ table: 'register_entry', id: entry.id, version: entry.version, scope });
     else change.mutate({ entryId: entry.id, version: entry.version, scope });
@@ -162,7 +162,7 @@ export function LessonScopeSheet({ entry, onClose }: { entry: Entry; onClose: ()
       <ScopeChoice
         value={scope}
         onChange={setScope}
-        preview={{ title: entry.title, lines: [text('whatHappened'), text('learned'), text('nextTime'), cost], tags: entry.tags }}
+        preview={{ title: entry.title, lines: [text('whatHappened'), text('learned'), text('nextTime'), cost?.amount ?? null, cost?.how ?? null], tags: entry.tags }}
       />
     </Sheet>
   );
