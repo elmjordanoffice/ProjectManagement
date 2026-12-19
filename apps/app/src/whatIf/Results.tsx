@@ -21,7 +21,7 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, Divider, RadioGroup, Text, useToast } from '../ui';
 import { useRefreshWhatIf, whatIfErrorText } from './data';
-import { amount, lateBy, nameIn, say } from './words';
+import { amount, dateIn, lateBy, nameIn, say } from './words';
 
 /** How many lines a list shows before "Show all". */
 const SHOWN = 5;
@@ -146,7 +146,7 @@ function PenaltyTable({ plan, p }: { plan: ResultsPlan; p: Penalty }) {
   const t = useTheme();
   const r = t.m.whatIf.results;
   const phone = t.layout === 'phone';
-  const d = (iso: string) => day(t.locale, iso, 'medium');
+  const d = (iso: string) => dateIn(t.locale, iso);
   const money = (minor: string) => amount(t.locale, plan, minor);
   const deadline = p.anchor!.deadline;
   const rows: { key: string; label: string; date: string | null; reading: PenaltyReading | null; asIs: boolean }[] = [
@@ -300,7 +300,8 @@ function PenaltyQuestion({ plan, p, change }: { plan: WhatIfPlan; p: Penalty; ch
 function Payment({ plan, p }: { plan: ResultsPlan; p: WhatIfResult['money']['payments'][number] }) {
   const t = useTheme();
   const r = t.m.whatIf.results;
-  const d = (iso: string) => day(t.locale, iso, 'medium');
+  // Each date held on one line, so "due by 17 Nov 2027" never breaks between its parts.
+  const d = (iso: string) => dateIn(t.locale, iso);
   const terms = plan.payPeriod;
   const days = terms ? pluralise(t.locale, r.calendarDays, terms.days) : '';
   const money = amount(t.locale, plan, p.amountMinor);
