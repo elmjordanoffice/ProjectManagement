@@ -145,9 +145,12 @@ export const rehearsalRouter = router({
       const at = input.rehearsalId ? all.findIndex((r) => r.id === input.rehearsalId) : 0;
       if (input.rehearsalId && at < 0) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const shown = all[at] ?? null;
+      const underWay = (await tx.execute<{ yes: boolean }>(sql`select app.work_started(${input.projectId}) as yes`)).rows[0]!.yes;
       return {
         deputyOn: ctx.ai().available,
         stage,
+        /** Past kickoff: the room is about the rest of the project. */
+        underWay,
         rehearsal: shown ? await rehearsalView(tx, input.projectId, shown, all[at + 1] ?? null, at === 0) : null,
         earlier: all.slice(1).map((r) => ({ id: r.id, heldOn: r.held_on, heldBy: r.held_by })),
       };

@@ -42,7 +42,6 @@ export const rehearsalEn = {
   toChange: 'What could be changed',
   moves: 'Moves: {moves}',
   /** A sign. */
-  signLabel: 'Sign',
   signsHeading: 'Signs in the records',
   signsCount: plural({ one: '1 sign', other: '{count} signs' }),
   showSigns: 'Show the signs',
@@ -62,7 +61,7 @@ export const rehearsalEn = {
     covered: 'Covered',
     not_likely: 'Not likely here',
   },
-  answeredBy: '{answer} · {name}, {date}',
+  answeredBy: '{name}, {date}',
   openRisk: 'Open the draft risk',
   reasonLabel: 'Why',
   reasonCovered: 'What covers it',
@@ -75,14 +74,10 @@ export const rehearsalEn = {
   /** Earlier rehearsals, read-only. */
   earlier: 'Earlier rehearsals',
   earlierNote: 'Read-only, with how each was answered.',
-  earlierOne: '{date} · {summary}',
   readOnly: 'An earlier rehearsal: read-only.',
   latest: 'Open the latest rehearsal',
   loadError: 'The rehearsal room couldn’t load. Try again.',
-  /** Readiness and Today (section 7.5). */
-  readiness: 'Rehearse how the project could fail',
-  readinessHeld: 'A rehearsal is held, and each of its ways or signs answered.',
-  readinessMissing: 'Not held yet: rehearse the project and answer each way or sign.',
+  /** Today's offer (section 7.5). */
   offer: 'Rehearse how the project could fail',
   offerWhy: 'Before kickoff, imagine the project has failed and ask why. Code finds the signs in the records; the answers are yours.',
   offerOpen: 'Open the rehearsal room',
