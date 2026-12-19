@@ -6,12 +6,15 @@
  * Recordings are replayed in CI, keyed by the prompt version, the input and the model, so a change to
  * the prompt or the schema finds no recording and fails until the recordings are made again. The
  * model they were made with is in recordings/recorded-with.json, with whether they are the
- * hand-written stand-ins or a live run's.
+ * hand-written stand-ins or a live run's, and the fingerprint of the prompt and the schema a live run
+ * last recorded them for. Only a live run moves the fingerprint: the hand-written stand-ins answer any
+ * prompt, so re-recording them after a change keeps the old one, and CI fails until a live run.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AiError, askAnswer, askTerms, NO_USAGE, unsupportedValues, type AiProvider, type AiRequest, type AiResponse, type CheckedAnswer, type Effort } from '@almodeer/ai';
+import { AiError, askAnswer, askTerms, NO_USAGE, recordingKey, unsupportedValues, type AiProvider, type AiRequest, type AiResponse, type CheckedAnswer, type Effort } from '@almodeer/ai';
 import { ASK_CASES, type AskCase } from './cases';
 import { evidenceFor, reads } from './corpus';
 
@@ -24,10 +27,42 @@ export const HAND_WRITTEN = 'hand-written-ask-eval';
 export interface RecordedWith {
   model: string;
   handWritten: boolean;
+  /** The prompt and schema a live run last recorded for (askFingerprint); null before any live run. */
+  fingerprint: string | null;
 }
 
 export function recordedWith(): RecordedWith | null {
   return existsSync(RECORDED_WITH) ? (JSON.parse(readFileSync(RECORDED_WITH, 'utf8')) as RecordedWith) : null;
+}
+
+/**
+ * What recorded-with.json says after a recording run: a live run takes the current fingerprint; the
+ * hand-written stand-ins keep the one before, so they never vouch for a prompt no live run has seen.
+ */
+export function nextRecordedWith(previous: RecordedWith | null, run: { label: string; handWritten: boolean; fingerprint: string }): RecordedWith {
+  return { model: run.label, handWritten: run.handWritten, fingerprint: run.handWritten ? (previous?.fingerprint ?? null) : run.fingerprint };
+}
+
+/**
+ * The fingerprint of Ask's two prompts and their schemas: every request both calls make for one case,
+ * hashed as a recording's key is, with no model. Any change to a system prompt, an instruction, the way
+ * the question or the items are laid out, a prompt version or a schema changes it.
+ */
+export async function askFingerprint(): Promise<string> {
+  const keys: string[] = [];
+  const capture: AiProvider = {
+    name: 'fingerprint',
+    model: 'fingerprint',
+    complete<T>(request: AiRequest<T>): Promise<AiResponse<T>> {
+      keys.push(recordingKey('fingerprint', request as AiRequest<unknown>));
+      return Promise.reject(new AiError('recording_missing', request.task));
+    },
+  };
+  const c = ASK_CASES.find((x) => x.group === 'answered')!;
+  const { items } = evidenceFor(c.corpus, c.reader, c.question, c.terms);
+  await askTerms(capture, c.question, { effort: 'high' }).catch(() => undefined);
+  for (const language of ['en', 'ar'] as const) await askAnswer(capture, c.question, items, language, { effort: 'high' }).catch(() => undefined);
+  return createHash('sha256').update(keys.join('\n')).digest('hex');
 }
 
 /** The question a request was made for, as the prompt fences it. */

@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { ReplayProvider } from '@almodeer/ai';
 import { ASK_CASES } from '../ask/cases';
 import { CORPORA } from '../ask/corpus';
-import { ASK_RECORDINGS, askShortfalls, HandWrittenProvider, recordedWith, runCase, scoreAsk, type AskThresholds, type CaseResult } from '../ask/run';
+import { ASK_RECORDINGS, askFingerprint, askShortfalls, HandWrittenProvider, nextRecordedWith, recordedWith, runCase, scoreAsk, type AskThresholds, type CaseResult } from '../ask/run';
 import { ROOT } from './run';
 
 const thresholds = (JSON.parse(readFileSync(path.join(ROOT, 'thresholds.json'), 'utf8')) as { ask: AskThresholds }).ask;
@@ -40,6 +40,19 @@ describe('Ask’s evaluation set', () => {
       const written = c.answer !== 'not_found' && 'say' in c.answer ? c.answer.say.length : 0;
       expect([c.id, r.answer.dropped, r.answer.outcome === 'answer' ? r.answer.kept : 0]).toEqual([c.id, 0, written]);
     }
+  });
+
+  it('replays its recordings only for the prompt and schema a live run last recorded them for', async () => {
+    const recorded = recordedWith();
+    // A change to the prompt or the schema fails here until a live run records again (README).
+    expect(recorded?.fingerprint).toBe(await askFingerprint());
+  });
+
+  it('lets only a live run move the fingerprint: re-recording the hand-written stand-ins keeps the old one', () => {
+    const before = { model: 'a-model', handWritten: false, fingerprint: 'old' };
+    expect(nextRecordedWith(before, { label: 'hand-written-ask-eval', handWritten: true, fingerprint: 'new' })).toEqual({ model: 'hand-written-ask-eval', handWritten: true, fingerprint: 'old' });
+    expect(nextRecordedWith(null, { label: 'hand-written-ask-eval', handWritten: true, fingerprint: 'new' })).toEqual({ model: 'hand-written-ask-eval', handWritten: true, fingerprint: null });
+    expect(nextRecordedWith(before, { label: 'b-model', handWritten: false, fingerprint: 'new' })).toEqual({ model: 'b-model', handWritten: false, fingerprint: 'new' });
   });
 
   it('replays its recordings and meets the thresholds', async () => {

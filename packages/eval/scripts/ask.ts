@@ -10,13 +10,28 @@
  *                                                   hand-written; refused once a live run's recordings are there
  *
  * A change to the prompt or the schema changes every recording's key, so the replay finds none and
- * fails until the recordings are made again.
+ * fails until the recordings are made again. recorded-with.json keeps the fingerprint of the prompt and
+ * the schema a live run last recorded; only a live run moves it, so re-recording the hand-written
+ * stand-ins after a change still fails here and in CI until a live run (ask/README.md).
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { AiError, AnthropicProvider, EFFORTS, RecordingProvider, ReplayProvider, type AiProvider, type Effort } from '@almodeer/ai';
 import { ASK_CASES } from '../ask/cases';
-import { ASK_RECORDINGS, askShortfalls, HAND_WRITTEN, HandWrittenProvider, RECORDED_WITH, recordedWith, runCase, scoreAsk, type AskThresholds, type CaseResult } from '../ask/run';
+import {
+  ASK_RECORDINGS,
+  askFingerprint,
+  askShortfalls,
+  HAND_WRITTEN,
+  HandWrittenProvider,
+  nextRecordedWith,
+  RECORDED_WITH,
+  recordedWith,
+  runCase,
+  scoreAsk,
+  type AskThresholds,
+  type CaseResult,
+} from '../ask/run';
 import { ROOT } from '../src/run';
 
 const args = process.argv.slice(2);
@@ -52,6 +67,11 @@ if (record || live) {
   }
   label = recorded.handWritten ? `${recorded.model} (hand-written stand-ins, not a model)` : recorded.model;
   provider = new ReplayProvider(recorded.model, ASK_RECORDINGS);
+  if (recorded.fingerprint !== (await askFingerprint())) {
+    out('The prompt or the schema changed since a live run last recorded Ask. Hand-written stand-ins do not stand for it:');
+    out('set ANTHROPIC_API_KEY and AI_MODEL and run `pnpm --filter @almodeer/eval ask:record`.');
+    process.exit(1);
+  }
 }
 
 if (record || handWritten) {
@@ -94,4 +114,7 @@ if (short.length) {
   for (const s of short) out(`Below threshold: ${s}`);
   process.exit(1);
 }
-if (record || handWritten) writeFileSync(RECORDED_WITH, `${JSON.stringify({ model: label, handWritten }, null, 2)}\n`);
+if (record || handWritten) {
+  const next = nextRecordedWith(recordedWith(), { label, handWritten, fingerprint: await askFingerprint() });
+  writeFileSync(RECORDED_WITH, `${JSON.stringify(next, null, 2)}\n`);
+}
