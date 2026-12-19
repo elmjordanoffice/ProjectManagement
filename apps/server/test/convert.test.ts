@@ -267,6 +267,9 @@ describe('every conversion of section 15, on the Qamar patient portal (this test
     await expect(api('layla').approach.conversion.query({ projectId: Q, to: 'step_by_step' })).rejects.toSatisfy((e) => message(e) === 'conversionNotOffered');
     const preview = await api('layla').approach.conversion.query({ projectId: Q, to: 'flow' });
     await expect(api('layla').approach.convert.mutate({ projectId: Q, to: 'flow', version: preview.projectVersion, mark: '0'.repeat(64), language: 'en' })).rejects.toSatisfy((e) => message(e) === 'changedElsewhere');
-    await expect(api('layla').approach.conversion.query({ projectId: Q, to: 'mixed', phases: [] })).rejects.toSatisfy((e) => message(e) === 'noPhase');
+    // Converting to Mixed, the preview lists the rows that may run in sprints before one is chosen, and converting waits for one.
+    const choosing = await api('layla').approach.conversion.query({ projectId: Q, to: 'mixed', phases: [] });
+    expect([choosing.groups, choosing.rowsChanged, choosing.candidates.map((c) => c.name)]).toEqual([[], 0, ['Start-up', 'Design', 'Build and integrate', 'Testing', 'Training and go-live', 'Warranty and handover']]);
+    await expect(api('layla').approach.convert.mutate({ projectId: Q, to: 'mixed', phases: [], version: choosing.projectVersion, mark: choosing.mark, language: 'en' })).rejects.toSatisfy((e) => message(e) === 'noPhase');
   });
 });

@@ -218,6 +218,15 @@ export function finishedPerWeek(finished: Iterable<string>, today: string, calen
   return { weeks, nextWeek: addDays(thisWeek, 7) };
 }
 
+/** The last six whole weeks of the calendar, as the periods a release's progress is drawn by in continuous flow, which has no sprints. */
+export function lastWholeWeeks(today: string, calendar: Calendar): { number: number; startsOn: string; endsOn: string; state: 'closed' }[] {
+  const thisWeek = weekStartOnOrBefore(today, calendar);
+  return Array.from({ length: FLOW.forecastWeeks }, (_, i) => {
+    const startsOn = addDays(thisWeek, -7 * (FLOW.forecastWeeks - i));
+    return { number: i + 1, startsOn, endsOn: calendar.previousWorkday(addDays(startsOn, 7)), state: 'closed' as const };
+  });
+}
+
 /** A release's forecast in continuous flow, with what it rests on. */
 export interface FlowReleaseForecast extends ReleaseForecast {
   flow: {

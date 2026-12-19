@@ -115,7 +115,11 @@ export async function workOut(tx: Tx, asked: ConversionAsked, userId: string, pi
   ).rows.map((s): ConvertSprint => ({ id: s.id, number: s.number, startsOn: s.starts_on, endsOn: s.ends_on, state: s.state, phaseId: s.phase_id }));
   const candidates = mixedCandidates(rows).map((r) => ({ id: r.id, name: r.name, start: r.start, finish: r.finish }));
   let plan: ConversionPlan;
-  try {
+  // Converting to Mixed, the preview first lists the rows that may run in sprints; it shows changes once one is chosen.
+  if (asked.to === 'mixed' && !asked.phases?.length) {
+    const top = rows.filter((r) => r.parentId === null && r.kind === 'task' && r.duration === 0).length;
+    plan = { from: p.from, to: 'mixed', groups: [], sprintsAdded: [], sprintsEnded: [], milestonesStay: top, unscheduled: false, rowsChanged: 0, decisions: { phases: [], sprints: [], placement: {} } };
+  } else try {
     plan = planConversion({
       from: p.from,
       to: asked.to,
@@ -154,6 +158,7 @@ function wordsFor(locale: Locale, to: ApproachChoice) {
 
 /** Converts the project as the preview showed it; refused when the plan moved since (`changedElsewhere`). Returns the conversion's record. */
 export async function convert(tx: Tx, asked: ConversionAsked & { version: number; mark: string; language: Locale }, userId: string, pinned: string | undefined): Promise<{ changeId: string; rowsChanged: number }> {
+  if (asked.to === 'mixed' && !asked.phases?.length) throw new TRPCError({ code: 'BAD_REQUEST', message: 'noPhase' });
   const worked = await workOut(tx, asked, userId, pinned);
   if (worked.mark !== asked.mark || worked.projectVersion !== asked.version) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
   const plan = { ...worked.plan.decisions, words: wordsFor(asked.language, asked.to) };

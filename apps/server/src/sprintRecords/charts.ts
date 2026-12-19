@@ -4,7 +4,7 @@
  * forecast with its progress sprint by sprint. The app draws them and a report's files draw them from
  * the same figures, through the same layouts of packages/charts.
  */
-import { burndown, finishedOn, flowReleaseForecasts, releaseForecasts, releaseProgress, velocity, type Burndown, type ReleaseForecast, type ReleaseProgressPoint, type Velocity } from '@almodeer/domain';
+import { burndown, finishedOn, flowReleaseForecasts, lastWholeWeeks, releaseForecasts, releaseProgress, velocity, type Burndown, type ReleaseForecast, type ReleaseProgressPoint, type Velocity } from '@almodeer/domain';
 import type { AgileRecords, ReleaseRecord, SprintRecord } from './load';
 
 /** A sprint's burndown on the project's day, from the items' history. */
@@ -50,6 +50,8 @@ export function releaseCharts(records: AgileRecords): ReleaseChart[] {
   const forecasts = forecastsOf(records);
   return records.releases.map((release) => {
     const forecast = forecasts.find((f) => f.releaseId === release.id)!;
-    return { release, forecast, progress: releaseProgress(release.id, records.rows, records.sprints, records.today, forecast.unit, records.calendar) };
+    // In continuous flow there are no sprints to draw by: the last six whole weeks instead (section 14.4).
+    const periods = records.cadence === 'flow' ? lastWholeWeeks(records.today, records.calendar) : records.sprints;
+    return { release, forecast, progress: releaseProgress(release.id, records.rows, periods, records.today, forecast.unit, records.calendar) };
   });
 }

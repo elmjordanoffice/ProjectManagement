@@ -69,8 +69,11 @@ export interface StatusView {
   owedNames: { task: string; owners: string[] }[];
   forecast: ForecastView | null;
   money: { currency: string; digits: number };
-  /** "How this status is set": the key date, the rule's version and the day it came into use. */
-  rule: { key: { name: string; due: string; source: string | null } | null; version: number; since: string };
+  /**
+   * "How this status is set": the key date, the rule's version and the day it came into use, and the
+   * form of version 2's paragraph: work in sprints, or in continuous flow (docs/delivery-and-agile.md section 17.3).
+   */
+  rule: { key: { name: string; due: string; source: string | null } | null; version: number; since: string; agile: 'sprints' | 'flow' | null };
   note: NoteView | null;
   /** The project's sponsor, whom the managers' sentences name; null when the project has none. */
   sponsorName: string | null;
@@ -199,7 +202,7 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
   const base = { projectId, reader, status: row.status, since: row.since_on, updated: { on, at }, timeZone, money: { currency, digits: currencyDigits(currency) } };
   // "How this status is set": version 2 on a project whose work runs in sprints, version 1 otherwise (docs/delivery-and-agile.md section 17.3).
   const used = run ? statusRuleFor(run.read.evidence) : STATUS_RULE;
-  const rule = { key: null, version: used.version, since: used.since };
+  const rule: StatusView['rule'] = { key: null, version: used.version, since: used.since, agile: run?.read.evidence.agile ? (run.read.evidence.agile.cadence === 'flow' ? 'flow' : 'sprints') : null };
   if (reader === 'leader' || !run) {
     return { ...base, snapshotId: null, reasons: [], building: [], owedNames: [], forecast: null, rule, note: null, sponsorName: null };
   }

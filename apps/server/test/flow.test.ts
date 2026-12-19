@@ -11,6 +11,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
+import type { FlowReleaseForecast } from '@almodeer/domain';
 import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -164,7 +165,7 @@ describe('Jabal Sahr clinics booking in continuous flow (gate item 25)', () => {
     }
     // Sunday 11 April 2027: the last six whole weeks hold four weeks with a finished item, 4 items in all.
     day('2027-04-11');
-    const f = (await charts()).releases[0]!.forecast as { case: string; likely: string; flow: { perWeek: number; weeks: number[]; weeksNeeded: number }; leftWithBefore: number };
+    const f = (await charts()).releases[0]!.forecast as FlowReleaseForecast;
     expect([f.case, f.flow.weeks, f.flow.perWeek, f.leftWithBefore, f.flow.weeksNeeded, f.likely]).toEqual(['forecast', [0, 0, 1, 1, 1, 1], 0.7, 3, 5, '2027-05-20']);
   });
 
@@ -205,7 +206,7 @@ describe('Jabal Sahr clinics booking in continuous flow (gate item 25)', () => {
   it('sets the status by the rule’s version 2, its forecast from the items finished per week', async () => {
     day('2027-04-11');
     const v = await api('layla').status.read.query({ projectId: J });
-    expect(v.rule.version).toBe(2);
+    expect([v.rule.version, v.rule.agile]).toEqual([2, 'flow']);
     expect(v.forecast?.agile?.method).toBe('flow');
     expect((await api('omar').status.read.query({ projectId: J })).status).toBe(v.status);
   });

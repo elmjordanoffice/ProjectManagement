@@ -14,8 +14,6 @@ import {
   flowPart,
   flowPhrase,
   flowReleaseForecastLines,
-  flowReleaseMethod,
-  flowReleaseTitle,
   flowRetrospectiveDueText,
   flowRetrospectiveName,
   flowRuleParagraph,
@@ -34,7 +32,7 @@ import {
 } from './flowWords';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { approachLine, approachName, templateWords } from './agileWords';
+import { approachLine, approachName, releaseMethod, releaseTitle, templateWords } from './agileWords';
 
 const both = (f: (l: Locale) => string | null) => [f('en'), f('ar')];
 /** An English name set apart in an Arabic line. */
@@ -135,23 +133,23 @@ describe('the forecast in continuous flow (section 14.4)', () => {
   };
 
   it('is too early until four weeks hold a finished item, then gives the release’s likely date', () => {
-    expect(both((l) => flowReleaseTitle(l, { ...r, case: 'too_early', likely: null }, '2027-04-29'))).toEqual([
+    expect(both((l) => releaseTitle(l, { ...r, case: 'too_early', likely: null }, '2027-04-29'))).toEqual([
       'Too early to forecast: items finished per week are measured once four weeks have finished items.',
       'من السابق لأوانه التوقّع: يُقاس ما يُنجز أسبوعيًا بعد أربعة أسابيع فيها بنود منجزة.',
     ]);
-    expect(flowReleaseTitle('en', r, '2027-04-29')).toBe('Release 1 is likely done by 6 May 2027, after its due date, 29 April 2027.');
+    expect(releaseTitle('en', r, '2027-04-29')).toBe('Release 1 is likely done by 6 May 2027, after its due date, 29 April 2027.');
     expect(both((l) => flowWeeksSoFar(l, [1, 0, 1, 0, 1, 0]))).toEqual(['So far, 3 of the last six weeks hold a finished item.', 'الأسابيع التي فيها بنود منجزة من آخر ستة حتى الآن: 3 أسابيع.']);
   });
 
   it('explains its method in plain words, and gives the status’s line and the rule’s paragraph in its flow form', () => {
-    const m = flowReleaseMethod('en', r)!;
+    const m = releaseMethod('en', r)!;
     expect(m.lines.map((x) => `${x.lead} ${x.body}`)).toEqual([
       'Finished per week: 0.7 items. The average of the items finished in each of the last six weeks, 1, 1, 1, 1, 0 and 0.',
       'Left: 5 items. The items not done in Release 1 and in the releases before it.',
       'At that pace, the 5 items take 8 weeks from the start of next week, so the release is likely done by 6 May 2027. It was planned for 29 April 2027.',
     ]);
-    expect(flowReleaseMethod('ar', r)!.lines[2]!.body).toBe('تحتاج البنود المتبقية، 5 بنود، إلى 8 أسابيع من بداية الأسبوع القادم، فيُتوقَّع إنجاز الإصدار بحلول 6 مايو 2027. وكان موعده المخطَّط 29 أبريل 2027.');
-    expect(flowReleaseMethod('en', { ...r, case: 'too_early' })).toBeNull();
+    expect(releaseMethod('ar', r)!.lines[2]!.body).toBe('تحتاج البنود المتبقية، 5 بنود، إلى 8 أسابيع من بداية الأسبوع القادم، فيُتوقَّع إنجاز الإصدار بحلول 6 مايو 2027. وكان موعده المخطَّط 29 أبريل 2027.');
+    expect(releaseMethod('en', { ...r, case: 'too_early' })).toBeNull();
     expect(flowReleaseForecastLines('en', [r])).toEqual(['Releases: Release 1 is likely done by 6 May 2027 at the items finished per week over the last six weeks, 0.7 items.']);
     expect(both((l) => flowRuleParagraph(l).heading)).toEqual(['Work in continuous flow.', 'العمل في تدفّق مستمر.']);
     expect(flowRuleParagraph('ar').body).toContain('بمتوسط ما أُنجز أسبوعيًا في آخر ستة أسابيع');

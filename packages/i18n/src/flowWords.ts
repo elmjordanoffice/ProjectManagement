@@ -4,7 +4,7 @@
  * A count that can be nought has a sentence of its own. Names written in English keep their own
  * direction in an Arabic line, and no line guesses anyone's gender.
  */
-import { amountPhrase, countPhrase, releaseTitle, type ApproachWord, type ReleaseForWords } from './agileWords';
+import { amountPhrase, countPhrase, type ApproachWord, type ReleaseForWords } from './agileWords';
 import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -107,37 +107,9 @@ export interface FlowReleaseForWords extends ReleaseForWords {
   flow: { perWeek: number | null; weeks: readonly number[]; weeksNeeded: number | null };
 }
 
-/** A release's title in continuous flow: as in sprints, with the forecast's own reason when it is too early (section 14.4). */
-export function flowReleaseTitle(locale: Locale, r: ReleaseForWords, due: string | null): string {
-  if (r.case === 'too_early') return words(locale).forecast.tooEarly;
-  return releaseTitle(locale, r, due);
-}
-
 /** Under a too-early title: how many of the last six weeks hold a finished item so far. */
 export function flowWeeksSoFar(locale: Locale, weeks: readonly number[]): string {
   return countOrNone(locale, words(locale).forecast.weeksSoFar, weeks.filter((w) => w > 0).length);
-}
-
-function list(locale: Locale, items: readonly string[]): string {
-  const m = all(locale).agile.release.method;
-  if (items.length <= 1) return items.join('');
-  return `${items.slice(0, -1).join(m.listJoin)}${m.listLast}${items.at(-1)}`;
-}
-
-/** "How this forecast is worked out" for a release of continuous flow with a likely date; null otherwise. */
-export function flowReleaseMethod(locale: Locale, r: FlowReleaseForWords): { title: string; lines: { lead: string; body: string }[]; closing: string } | null {
-  if (r.case !== 'forecast' || r.flow.perWeek === null) return null;
-  const m = words(locale).forecast.method;
-  const left = amountPhrase(locale, 'items', r.leftWithBefore);
-  return {
-    title: all(locale).agile.release.method.title,
-    lines: [
-      { lead: interpolate(m.perWeek, { average: amountPhrase(locale, 'items', r.flow.perWeek) }), body: interpolate(m.perWeekBody, { list: list(locale, r.flow.weeks.map((n) => number(locale, n))) }) },
-      { lead: interpolate(m.left, { left }), body: interpolate(m.leftBody, { release: own(locale, r.name) }) },
-      { lead: m.atPace, body: interpolate(m.atPaceBody, { left, weeks: flowPhrase(locale, 'weeksOf', r.flow.weeksNeeded ?? 0), likely: longDate(locale, r.likely!), planned: r.plannedOn ? longDate(locale, r.plannedOn) : '' }) },
-    ],
-    closing: m.closing,
-  };
 }
 
 /** One line per release before step 3c's method text, in continuous flow. */
@@ -233,6 +205,12 @@ export function conversionSummary(locale: Locale, rows: number): string {
 /** Milestones at the top that stay where they are; null with none. */
 export function milestonesStayText(locale: Locale, n: number): string | null {
   return n === 0 ? null : pluralise(locale, words(locale).convert.milestonesStay, n);
+}
+
+function list(locale: Locale, items: readonly string[]): string {
+  const m = all(locale).agile.release.method;
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(m.listJoin)}${m.listLast}${items.at(-1)}`;
 }
 
 /** The approaches the project converts to from where it is, listed: "Mixed, Sprints and Continuous flow". */

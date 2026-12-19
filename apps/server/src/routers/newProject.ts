@@ -141,7 +141,7 @@ export const newProjectRouter = router({
         await tx.execute<{ id: string }>(
           sql`select app.create_project(${input.name}, ${input.code}, ${input.client}, ${input.ourParty}, ${input.startsOn}::date, ${input.finishesOn}::date,
                                         ${stored?.approach ?? null}::delivery_approach, ${input.template}, ${input.managerId}::uuid,
-                                        ${lines ? JSON.stringify(lines) : null}::jsonb, ${stored?.cadence ?? null}) as id`,
+                                        ${lines ? JSON.stringify(lines) : null}::jsonb, ${builtIn ? (stored?.cadence ?? null) : null}) as id`,
         )
       ).rows[0]!.id;
       const parties = (
