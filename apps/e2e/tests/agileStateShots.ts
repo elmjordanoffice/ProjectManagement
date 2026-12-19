@@ -483,11 +483,13 @@ export function agileStateShots(): AgileStateShot[] {
       path: '/run/sprint?view=board',
       project: pastLimit,
       ready: async (p, ar) => {
-        const over = ar ? /4 من 3/ : 'Over its limit: 4 of 3';
+        // The board has come once its sentence says In review is past its limit.
+        await expect(p.getByText(ar ? /فوق الحد: 4 من 3/ : /In review is over its limit: 4 of 3/).first()).toBeVisible();
         // A phone and a tablet show one column at a time, from the board's switch.
         const column = p.getByRole('radio', { name: ar ? /^قيد المراجعة/ : /^In review/ });
         if (await column.count()) await column.click();
-        await expect(p.getByText(over).first()).toBeVisible();
+        // The column's own line, under its name, with its amber edge.
+        await expect(p.getByText(ar ? /^فوق الحد: 4 من 3$/ : /^Over its limit: 4 of 3$/).first()).toBeVisible();
       },
     },
     // Sprint 3's retrospective with a try made a task in Sprint 4 and a hold-up made a draft lesson.
