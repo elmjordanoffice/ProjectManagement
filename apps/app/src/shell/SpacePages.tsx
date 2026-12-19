@@ -6,7 +6,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Badge, Description, PressLink, Text, domProps, isWeb, type PressRef } from '../ui';
 import { useScrollFade } from '../ui/scrollFade';
 import { useNavBadges, type NavBadge } from './badges';
-import { currentness } from './navOrder';
+import { currentness, SPACE_HOME } from './navOrder';
 import { useCurrentPlace, useNav, type PageItem, type SpaceItem } from './nav';
 import { NavMarkerFill, useNavMarker, type NavMarker } from './NavMarker';
 
@@ -111,7 +111,9 @@ export function SpacePages(props: RowProps) {
   const place = useCurrentPlace();
   const { spaces } = useNav();
   const current = spaces.find((s) => s.key === place.space);
-  if (!current || current.pages.length < 2 || !current.pages.some((p) => p.key === place.section)) return null;
+  // Shown on a sub-page, and on a page of the space with no row of its own (the rehearsal room), where no pill is current.
+  const inside = place.section === null && place.pathname !== current?.href && place.pathname !== SPACE_HOME[current?.key ?? 'today'];
+  if (!current || current.pages.length < 2 || !(current.pages.some((p) => p.key === place.section) || inside)) return null;
   // A new space starts its own row, so the marker never slides from a pill of the space before.
   return <Row key={current.key} current={current} {...props} />;
 }

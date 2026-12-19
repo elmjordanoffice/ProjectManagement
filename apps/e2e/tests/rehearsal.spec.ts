@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, expectAccessible, presetLook, signInAs, trpc, trpcStatus, USERS } from './helpers';
+import { DEMO, expectAccessible, mainNav, presetLook, signInAs, trpc, trpcStatus, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { DEPENDENCY, ensureRehearsalRecords } from './rehearsal-fixture';
 
@@ -36,38 +36,44 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-test('F6: Layla rehearses QPP: code’s signs, four ways the closest first with one dropped, and every answer', async ({ browser }) => {
+test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest first with one dropped, and every answer', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan');
   await page.getByRole('link', { name: /^Rehearsal room/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Rehearsal room' })).toBeVisible();
+  // Plan is the current place: the room has no row of its own in Plan's list, so Plan carries the mark.
+  await expect(mainNav(page).getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'true');
   // QPP is under way, so the room asks about the rest of the project.
   await expect(page.getByText('How could the rest of the project fail, and what would we change?')).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Rehearse the project' }).first().click();
   await expect(page.getByTestId('rehearsal-sentence')).toHaveText('4 ways the rest of the project could fail, the closest first.', { timeout: 30_000 });
-  await expect(page.getByTestId('rehearsal-kept')).toContainText('Kept 4, dropped 1.');
-  await expect(page.getByTestId('rehearsal-hand-written')).toHaveText('Demo ways, written by hand until Deputy is connected.');
+  // One muted line: how many ways were kept, and that the demo's are written by hand; the rules one tap away.
+  await expect(page.getByTestId('rehearsal-kept')).toHaveText('Kept 4 of 5 · Demo ways, written by hand until Deputy is connected.');
+  await page.getByRole('button', { name: 'How the ways are chosen' }).click();
+  await expect(page.getByTestId('rehearsal-rules')).toContainText('Almodeer orders the ways by how close each is');
+  // While a way is still to answer, answering is the next step: "Rehearse again" waits beside it, not as the main action.
+  await expect(page.getByTestId('rehearse-again')).toBeVisible();
   await expect(page.getByTestId('rehearsal-way').locator('h3')).toHaveText([
     'Design acceptance slips and takes the build with it.',
     'Hosting approval takes weeks, not days.',
     'Testing starts on the wrong one of its two dates.',
     'Public holidays shorten the build without anyone noticing.',
   ]);
-  // No way says "six weeks": no sign holds it, so code dropped that way.
+  // No way says "six weeks": no sign holds it, so Almodeer dropped that way.
   await expect(page.getByText(/six weeks/)).toHaveCount(0);
-  // Each way names the signs it rests on, in code's words.
+  // Each way names the signs it rests on, in Almodeer's words.
   await expect(way(page, 'Design acceptance slips')).toContainText('Client review of the design, owed by Qamar Health Cluster, is on the critical path.');
   await expect(way(page, 'Hosting approval takes weeks')).toContainText('A lesson from Qamar lab results app: “Hosting approval took seven weeks, not ten working days.”');
   await expect(way(page, 'Public holidays')).toContainText('Clause 1.3 leaves public holidays out of working days');
   await expectAccessible(page);
 
-  // The signs, in code's words, behind "Show the signs".
-  await page.getByRole('button', { name: /^Show the signs/ }).click();
+  // The signs, in Almodeer's words, behind "Show the 20 signs".
+  await page.getByRole('button', { name: /^Show the \d+ signs$/ }).click();
   const signs = page.getByTestId('rehearsal-sign');
   await expect(signs.filter({ hasText: 'D1 “The client’s written approval of the hosting company.” is needed by 15 March 2027, 3 working days from today' })).toHaveCount(1);
   await expect(signs.filter({ hasText: 'was to be verified by 1 March 2027, is still open, and rests on Integrate with the hospital information system, on the critical path.' })).toHaveCount(1);
   await expect(signs.filter({ hasText: 'Go-live finishes on 26 September 2027 if the rest goes to plan, 18 working days after its date of 31 August 2027 (Clause 4.4).' })).toHaveCount(1);
-  await page.getByRole('button', { name: /^Hide the signs/ }).click();
+  await page.getByRole('button', { name: /^Hide the \d+ signs$/ }).click();
 
   // Make it a risk: a draft risk, its title from the way.
   await way(page, 'Design acceptance slips').getByRole('button', { name: 'Make it a risk' }).click();
@@ -86,19 +92,18 @@ test('F6: Layla rehearses QPP: code’s signs, four ways the closest first with 
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(way(page, 'Public holidays').getByTestId('rehearsal-answer')).toContainText('Not likely here');
   // Try it in the time machine: the answer is kept, and the time machine opens a new scenario with the way's name and the
-  // hosting hold set, worked out and not yet kept.
+  // hosting approval arriving as late as the earlier project's lesson says it did, seven weeks after it is needed, worked out and not yet kept.
   await way(page, 'Hosting approval takes weeks').getByRole('button', { name: 'Try it in the time machine' }).click();
-  await expect(page).toHaveURL(/\/plan\/what-if\/new\?name=Hosting\+approval\+takes\+weeks%2C\+not\+days&change=dependency&task=[0-9a-f-]+&entry=[0-9a-f-]+&on=2027-03-15&rehearsal=[0-9a-f-]+$/);
+  await expect(page).toHaveURL(/\/plan\/what-if\/new\?name=Hosting\+approval\+takes\+weeks%2C\+not\+days&change=dependency&task=[0-9a-f-]+&entry=[0-9a-f-]+&on=2027-05-03&rehearsal=[0-9a-f-]+$/);
   await expect(page.getByRole('heading', { level: 1, name: 'New scenario' })).toBeVisible();
   await expect(page.getByLabel('Name')).toHaveValue('Hosting approval takes weeks, not days');
   await expect(page.getByRole('button', { name: `Dependency: ${DEPENDENCY}` })).toBeVisible();
-  await expect(page.getByLabel('Arrives on')).toHaveValue('2027-03-15');
+  await expect(page.getByLabel('Arrives on')).toHaveValue('2027-05-03');
   await expect(page.getByText('Worked out on the server.').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
   expect((await trpc<{ scenarios: unknown[] }>(page.request, 'whatIf.list', { projectId: DEMO.project }, 'query')).scenarios).toHaveLength(0);
   await expectAccessible(page);
   // Kept with the approval seven weeks after it is needed, the scenario is the one the answer opened.
-  await page.getByLabel('Arrives on').fill('2027-05-03');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Scenario saved.')).toBeVisible();
   await expect(page).toHaveURL(/\/plan\/what-if\/[0-9a-f-]{36}$/);
@@ -165,6 +170,8 @@ test('F6: a new project in Starting up lists the rehearsal in its readiness and 
   await offer.getByRole('button', { name: 'Open the rehearsal room' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Rehearsal room' })).toBeVisible();
   await expect(page.getByText('How could this project fail, and what would we change?')).toBeVisible();
+  // Never rehearsed: the empty state says what a rehearsal reads and what this project lacks for it, and holds the one next step.
+  await expect(page.getByText(/This project has no contract/)).toBeVisible();
   await page.getByRole('button', { name: 'Rehearse the project' }).first().click();
   // A blank project holds no sign; the rehearsal is held all the same.
   await expect(page.getByTestId('rehearsal-sentence')).toHaveText(/^No sign in the records points to a way this project could fail\./);

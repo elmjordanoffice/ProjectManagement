@@ -39,7 +39,7 @@ import {
   WalletIcon,
 } from '../ui/icons';
 import type { NavBadge } from './badges';
-import { PAGE_HREF, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
+import { PAGE_HREF, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
 
 export { isLanding, landingFor, LANDING, PAGE_HREF, PLAN_ROLES, sectionFor, type Section, type Space } from './navOrder';
 
@@ -185,11 +185,14 @@ export function useInKnowledge(): boolean {
   return inKnowledge(usePathname());
 }
 
-/** Where the person is: the open path, the page it belongs to and that page's space, or the space whose home is open. */
+/**
+ * Where the person is: the open path, the page it belongs to and that page's space, the space whose
+ * home is open, or the space of a page with no row of its own (the rehearsal room is Plan's).
+ */
 export function useCurrentPlace(): { pathname: string; section: Section | null; space: Space | null } {
   const pathname = usePathname();
   const section = sectionFor(pathname);
-  return { pathname, section, space: section ? spaceOf(section) : spaceHomeOf(pathname) };
+  return { pathname, section, space: section ? spaceOf(section) : (spaceHomeOf(pathname) ?? rowlessPlace(pathname)?.space ?? null) };
 }
 
 /**

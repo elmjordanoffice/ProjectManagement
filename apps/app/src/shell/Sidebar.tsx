@@ -226,7 +226,9 @@ function SpaceGroup({
   // that sub-page while its list is open, so one place is orange; the space keeps its bold name and
   // filled icon.
   const homeIsPage = item.pages.some((p) => p.href === item.href);
-  const marked = holds && (!listed || !open || (place.pathname === item.href && !homeIsPage));
+  // A page of the space with no row of its own (the rehearsal room) leaves no sub-page to carry the accent, so the space does.
+  const rowless = place.section === null && place.pathname !== item.href;
+  const marked = holds && (!listed || !open || (place.pathname === item.href && !homeIsPage) || rowless);
   const signal = spaceSignal(item, badges);
   const label = item.label(t.m);
   const pagesLabel = interpolate(t.m.nav.pagesIn, { space: label });

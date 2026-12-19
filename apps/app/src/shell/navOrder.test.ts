@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agileNav, type ApproachChoice, type ProjectRole } from '@almodeer/domain';
-import { isLanding, LANDING, landingFor, PAGE_HREF, currentness, pagesFor, phoneParent, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type NavRole, type Section, type Space } from './navOrder';
+import { isLanding, LANDING, landingFor, PAGE_HREF, currentness, pagesFor, phoneParent, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type NavRole, type Section, type Space } from './navOrder';
 
 const reads = { readsDocuments: true };
 const readsNone = { readsDocuments: false };
@@ -238,6 +238,11 @@ describe('on a phone', () => {
     expect(phoneParent('/plan/contract', manager)).toEqual({ kind: 'space', space: 'plan', href: '/plan' });
     expect(phoneParent('/run/commitments', manager)).toEqual({ kind: 'space', space: 'run', href: '/run' });
     expect(phoneParent('/plan/documents/abc', manager)).toEqual({ kind: 'page', section: 'documents', href: '/plan/documents' });
+    // The rehearsal room has no row in Plan's list, only on Plan's home: it goes back there, and an earlier rehearsal to the room.
+    expect(phoneParent('/plan/rehearsal', manager)).toEqual({ kind: 'space', space: 'plan', href: '/plan' });
+    expect(phoneParent('/plan/rehearsal/abc', manager)).toEqual({ kind: 'rowless', name: 'rehearsal', href: '/plan/rehearsal' });
+    expect(rowlessPlace('/plan/rehearsal/abc')).toMatchObject({ space: 'plan' });
+    expect(rowlessPlace('/plan/rehearsals')).toBeNull();
     // An outgoing document goes back to the view that lists it, not to the sources.
     expect(phoneParent('/plan/documents/outgoing/abc', manager, true)).toEqual({ kind: 'page', section: 'documents', href: '/plan/documents?view=outgoing' });
     expect(phoneParent('/plan/documents/outgoing/abc', spacesFor('client_rep', reads), false)).toEqual({ kind: 'page', section: 'documents', href: '/plan/documents?view=sent' });
