@@ -61,12 +61,13 @@ export function estimateLabel(locale: Locale, m: Messages, estimate: number | nu
 
 /**
  * An estimate chip's name, which says the number the chip shows: "3 points", «3 نقاط». Arabic says one
- * and two points without their number, «نقطة واحدة» and «نقطتان», so the chip's own "1" or "2" follows
- * in brackets, and a screen reader's user hears the words while a voice-control user says what they see.
+ * and two points without their number, «نقطة واحدة» and «نقطتان», so the chip's own "1" or "2" comes
+ * first, as the chip shows it: a screen reader's user hears the words, and a voice-control user says what
+ * they see. Not in brackets: a checker such as axe reads words in brackets as an aside, not as the name.
  */
 export function estimateChipName(locale: Locale, estimate: number): string {
   const phrase = countPhrase(locale, 'points', estimate);
-  return phrase.includes(String(estimate)) ? phrase : `${phrase} (${estimate})`;
+  return phrase.includes(String(estimate)) ? phrase : `${estimate} · ${phrase}`;
 }
 
 export interface ItemAnswer {

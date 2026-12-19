@@ -51,8 +51,8 @@ describe('an item’s words', () => {
     // A chip's name holds the number it shows, in both languages.
     expect(estimateChipName('en', 1)).toBe('1 point');
     expect(estimateChipName('en', 8)).toBe('8 points');
-    expect(estimateChipName('ar', 1)).toBe('نقطة واحدة (1)');
-    expect(estimateChipName('ar', 2)).toBe('نقطتان (2)');
+    expect(estimateChipName('ar', 1)).toBe('1 · نقطة واحدة');
+    expect(estimateChipName('ar', 2)).toBe('2 · نقطتان');
     expect(estimateChipName('ar', 5)).toBe('5 نقاط');
   });
 
