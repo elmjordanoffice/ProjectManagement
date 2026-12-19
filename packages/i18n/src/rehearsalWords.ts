@@ -4,6 +4,7 @@
  * so every date and count Deputy repeats can be checked against them. Names and titles written in
  * another language keep their own direction.
  */
+import { clauseLabel } from './clauseLabel';
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -46,7 +47,9 @@ export function signSentence(locale: Locale, sign: SignWordsInput): string {
   const f = sign.facts;
   const t = (text: string | undefined) => own(locale, text ?? '');
   const d = (date: string | undefined) => (date ? longDate(locale, date) : '');
-  const base = { task: t(f.task), party: t(f.party), date: d(f.date), source: t(f.source), finish: d(f.finish), title: t(f.title), number: t(f.number) };
+  // A contract reference reads as every screen writes it: «البند 4.4»، «الملحق ب، M2».
+  const ref = (text: string | undefined) => (text ? clauseLabel(locale, text) : '');
+  const base = { task: t(f.task), party: t(f.party), date: d(f.date), source: ref(f.source), finish: d(f.finish), title: t(f.title), number: t(f.number) };
   switch (sign.key) {
     case 'party_task_on_critical_path':
       return (f.workingDays ?? 0) > 0 ? pluralise(locale, w.party_task_near_critical_path, f.workingDays!, base) : interpolate(w.party_task_on_critical_path, base);
@@ -60,9 +63,9 @@ export function signSentence(locale: Locale, sign: SignWordsInput): string {
     case 'dependency_soon':
       return f.past ? interpolate(w.dependency_past, base) : pluralise(locale, w.dependency_soon, f.workingDays ?? 0, base);
     case 'two_dates':
-      return interpolate(w.two_dates, { ...base, altSource: t(f.altSource), altDate: d(f.altDate) });
+      return interpolate(w.two_dates, { ...base, altSource: ref(f.altSource), altDate: d(f.altDate) });
     case 'holidays_missing':
-      return interpolate(w.holidays_missing, { source: t(f.source), keyDate: d(f.keyDate) });
+      return interpolate(w.holidays_missing, { source: ref(f.source), keyDate: d(f.keyDate) });
     case 'acceptance_without_silence_rule':
       return f.days ? pluralise(locale, w.acceptance_without_silence_rule, f.days, base) : interpolate(w.acceptance_no_days, base);
     case 'one_person_many_critical':

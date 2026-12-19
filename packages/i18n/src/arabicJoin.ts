@@ -1,0 +1,48 @@
+/**
+ * Two small rules of written Arabic that a filled-in template can break (docs/design-system.md
+ * section 11), kept apart from the templates so a sentence's words stay whole sentences.
+ */
+import { ISOLATE_END, ISOLATE_START } from './format';
+
+const STARTS_LATIN_OR_DIGIT = /[A-Za-z0-9\u00C0-\u024F]/;
+/** What may come before the word "and" when it stands as a word of its own. */
+const BEFORE_AND = /[\s(«،؛:\u2068\u2069]/;
+
+/**
+ * "And" «و» joins the next word, but stands apart before Latin letters or digits, as `joinList` writes
+ * it: «و24 التزامًا» reads «و 24 التزامًا», «وAnnex» «و Annex», «وSAR» «و SAR». A filled-in Arabic
+ * template writes «و{value}» whatever the value starts with, so the space is put in here. Only the
+ * sentence's own words change: text set apart in it (a quoted name, isolated) is left as written.
+ */
+export function detachWaw(text: string): string {
+  let out = '';
+  let depth = 0;
+  const chars = [...text];
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i]!;
+    out += ch;
+    if (ch === ISOLATE_START) depth++;
+    else if (ch === ISOLATE_END) depth = Math.max(0, depth - 1);
+    if (depth > 0 || ch !== 'و') continue;
+    const before = i === 0 ? ' ' : chars[i - 1]!;
+    let next = chars[i + 1] ?? '';
+    if (next === ISOLATE_START) next = chars[i + 2] ?? '';
+    if (BEFORE_AND.test(before) && STARTS_LATIN_OR_DIGIT.test(next)) out += ' ';
+  }
+  return out;
+}
+
+const WORD_JOINER = '\u2060';
+const NO_BREAK_SPACE = '\u00A0';
+/** Longer than this, a name could not fit a phone's line whole, so it may wrap at its spaces. */
+const WHOLE_UP_TO = 32;
+
+/**
+ * A short name kept on one line inside a sentence: «Go-live» never breaks at its hyphen into «-Go» and
+ * «live», and a name of a few words never leaves one of them on the next line, where in Arabic it
+ * would be read apart from the marks «…» around it. A name too long for a phone's line is left to wrap.
+ */
+export function wholeName(name: string): string {
+  if ([...name].length > WHOLE_UP_TO) return name;
+  return name.replace(/-/g, `-${WORD_JOINER}`).replace(/ /g, NO_BREAK_SPACE);
+}

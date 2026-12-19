@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { tryHref, type TryChange } from '@almodeer/domain';
-import { formatDate, interpolate, isolate, optionWords, pluralise, rehearsalKeptDropped, rehearsalSentence, signSentence } from '@almodeer/i18n';
+import { clauseLabel, formatDate, interpolate, isolate, optionWords, pluralise, rehearsalKeptDropped, rehearsalSentence, signSentence } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -183,7 +183,7 @@ function SignCard({ sign, rehearsal }: { sign: Sign; rehearsal: Rehearsal }) {
         {sign.sources.some((x) => x.label) ? (
           <Text variant="footnote" tone="muted" autoDirection>
             {sign.sources
-              .map((x) => (x.kind === 'forecast' ? r.sources.forecast : x.kind === 'outside_view' ? r.sources.outside_view : x.label))
+              .map((x) => (x.kind === 'forecast' ? r.sources.forecast : x.kind === 'outside_view' ? r.sources.outside_view : x.kind === 'fact' || x.kind === 'passage' ? clauseLabel(t.locale, x.label) : x.label))
               .filter(Boolean)
               .join(' · ')}
           </Text>
