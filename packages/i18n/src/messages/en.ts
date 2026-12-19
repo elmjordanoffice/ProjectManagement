@@ -308,6 +308,8 @@ export const en = {
   todayScreen: {
     /** The open items of the Today ring; with none, the Overview's own "Nothing needs you today." */
     sentence: plural({ one: '1 thing needs you today.', other: '{count} things need you today.' }),
+    /** With nothing open but things offered to set up (the next step's button, the rehearsal offer): counted, so the cards below do not contradict it. */
+    setUp: plural({ one: 'Nothing is late; 1 thing to set up.', other: 'Nothing is late; {count} things to set up.' }),
     /** Each "Waiting for your decision" card's one button, by the row it shows. */
     cardActions: {
       facts: 'Review the facts',

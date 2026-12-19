@@ -541,7 +541,7 @@ test('a sponsor with nothing assigned opens Tasks on the Board’s cards, and an
 /** Today's sentence's count, which the Today badge repeats: "4 things need you today." gives 4, "Nothing needs you today." 0. */
 async function todayCount(page: Page): Promise<number> {
   const sentence = page.getByTestId('today-sentence');
-  await expect(sentence).toHaveText(/^(\d+ things? needs? you today|Nothing needs you today)\.$/);
+  await expect(sentence).toHaveText(/^(\d+ things? needs? you today|Nothing needs you today|Nothing is late; \d+ things? to set up)\.$/);
   return Number(/^(\d+)/.exec((await sentence.textContent()) ?? '')?.[1] ?? 0);
 }
 
