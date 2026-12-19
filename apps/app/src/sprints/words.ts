@@ -59,6 +59,16 @@ export function estimateLabel(locale: Locale, m: Messages, estimate: number | nu
   return estimate === null ? m.sprints.backlog.row.noEstimate : countPhrase(locale, 'points', estimate);
 }
 
+/**
+ * An estimate chip's name, which says the number the chip shows: "3 points", «3 نقاط». Arabic says one
+ * and two points without their number, «نقطة واحدة» and «نقطتان», so the chip's own "1" or "2" follows
+ * in brackets, and a screen reader's user hears the words while a voice-control user says what they see.
+ */
+export function estimateChipName(locale: Locale, estimate: number): string {
+  const phrase = countPhrase(locale, 'points', estimate);
+  return phrase.includes(String(estimate)) ? phrase : `${phrase} (${estimate})`;
+}
+
 export interface ItemAnswer {
   outcome: 'accepted' | 'returned';
   reason: string | null;

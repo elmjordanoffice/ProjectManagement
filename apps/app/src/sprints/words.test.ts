@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
-import { answerText, cardFlags, clauseLabel, columnLabel, criteriaLines, estimateLabel, goalLine, movesAt, parseEstimate, releaseLabel, sprintLabel, switchLabel } from './words';
+import { answerText, cardFlags, clauseLabel, columnLabel, criteriaLines, estimateChipName, estimateLabel, goalLine, movesAt, parseEstimate, releaseLabel, sprintLabel, switchLabel } from './words';
 
 const plain = { stuck: false, answer: null, addedAfterStart: false, carriedFrom: null, status: 'in_progress' as const };
 
@@ -48,6 +48,12 @@ describe('an item’s words', () => {
     expect(estimateLabel('en', en, 1)).toBe('1 point');
     expect(estimateLabel('ar', ar, 3)).toBe('3 نقاط');
     expect(estimateLabel('en', en, null)).toBe('No estimate');
+    // A chip's name holds the number it shows, in both languages.
+    expect(estimateChipName('en', 1)).toBe('1 point');
+    expect(estimateChipName('en', 8)).toBe('8 points');
+    expect(estimateChipName('ar', 1)).toBe('نقطة واحدة (1)');
+    expect(estimateChipName('ar', 2)).toBe('نقطتان (2)');
+    expect(estimateChipName('ar', 5)).toBe('5 نقاط');
   });
 
   it('names the product owner after a noun, and the recorder too', () => {
