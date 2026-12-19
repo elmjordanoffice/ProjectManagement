@@ -45,3 +45,4 @@ export * from './lessons';
 export * from './knowledge';
 export * from './archive';
 export * from './archiveGaps';
+export * from './whatIf';
