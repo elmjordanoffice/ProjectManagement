@@ -359,7 +359,7 @@ export function RehearsalScreen({ rehearsalId }: { rehearsalId: string | null })
       )}
       {data.earlier.length > 0 ? (
         <View style={{ marginTop: space[6] }}>
-          <Group label={r.earlier}>
+          <Group title={r.earlier}>
             {data.earlier.map((e) => (
               <GroupRow
                 key={e.id}
