@@ -62,7 +62,7 @@ describe('what an applied scenario showed (migration 0107)', () => {
       const scenario = await save(q, 'Longer booking');
       // Not applied yet: nothing to keep.
       expect(await refusal(q, 'select app.keep_applied_scenario($1, $2::jsonb)', [scenario, RECORD])).toBe('22023');
-      await q('select app.apply_scenario($1, $2::jsonb)', [scenario, EDITS]);
+      await q('select app.apply_scenario($1, 1, $2::jsonb)', [scenario, EDITS]);
       await q('select app.keep_applied_scenario($1, $2::jsonb)', [scenario, RECORD]);
       expect(await q('select record from scenario_applied where scenario_id = $1', [scenario])).toEqual([{ record: JSON.parse(RECORD) }]);
       // Kept again in the same apply, it is replaced, never added to.
@@ -77,7 +77,7 @@ describe('what an applied scenario showed (migration 0107)', () => {
     let scenario = '';
     await app.commitAs(U.layla.id, DEMO.org, async (q) => {
       scenario = await save(q, 'Applied by Layla');
-      await q('select app.apply_scenario($1, $2::jsonb)', [scenario, EDITS]);
+      await q('select app.apply_scenario($1, 1, $2::jsonb)', [scenario, EDITS]);
       await q('select app.keep_applied_scenario($1, $2::jsonb)', [scenario, RECORD]);
     });
     await app.as(U.layla.id, DEMO.org, async (q) => {
@@ -102,7 +102,7 @@ describe('what an applied scenario showed (migration 0107)', () => {
     let scenario = '';
     await app.commitAs(U.layla.id, DEMO.org, async (q) => {
       scenario = await save(q, `Applied for ${id.slice(-4)}`);
-      await q('select app.apply_scenario($1, $2::jsonb)', [scenario, EDITS]);
+      await q('select app.apply_scenario($1, 1, $2::jsonb)', [scenario, EDITS]);
       await q('select app.keep_applied_scenario($1, $2::jsonb)', [scenario, RECORD]);
     });
     await app.as(id, DEMO.org, async (q) => {
@@ -120,7 +120,7 @@ describe('what an applied scenario showed (migration 0107)', () => {
     let scenario = '';
     await app.commitAs(U.layla.id, DEMO.org, async (q) => {
       scenario = await save(q, 'Applied, for isolation');
-      await q('select app.apply_scenario($1, $2::jsonb)', [scenario, EDITS]);
+      await q('select app.apply_scenario($1, 1, $2::jsonb)', [scenario, EDITS]);
       await q('select app.keep_applied_scenario($1, $2::jsonb)', [scenario, RECORD]);
     });
     await app.as(OTHER.pm.id, OTHER.org, async (q) => {
