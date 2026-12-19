@@ -5,8 +5,11 @@
  * on it; templates applied; and the contract's milestones added to the Schedule from confirmed facts
  * only, with one undo.
  */
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
+import { TEST_DB } from '../../../packages/db/test/harness';
+import { roleUrl } from '../../../packages/db/scripts/env';
 import { DEPUTY_OFF, deputyOn, refusal, startHarness, WADI_CONTRACT, WADI_GHAIM, type Harness, type Who } from './new-project-setup';
 
 let h: Harness;
@@ -140,9 +143,16 @@ describe('creating a project', () => {
 describe('templates', () => {
   let templateId: string;
 
-  it('an admin saves the Qamar patient portal as a template; it holds its outline, durations and links, and no person, date, deadline, progress, note or entry', async () => {
-    expect((await refusal(h.api('layla').organisation.saveTemplate.mutate({ projectId: DEMO.project, name: 'Mine', line: null }))).code).toBe('FORBIDDEN');
-    templateId = (await h.api('maha').organisation.saveTemplate.mutate({ projectId: DEMO.project, name: 'Contract delivery, phases', line: 'For a contract delivered phase by phase.' })).id;
+  it('the project manager saves the Qamar patient portal as a template; it holds its outline, durations and links, and no person, date, deadline, progress, note or entry', async () => {
+    // Maha Qasim, an admin with no role on it, and Yousef Karim, on its team, may not; Layla Haddad, its project manager, may.
+    for (const who of ['maha', 'faris', 'yousef'] as const) {
+      expect((await refusal(h.api(who).projects.saveAsTemplate.mutate({ projectId: DEMO.project, name: 'Mine', line: null }))).code, who).toBe('FORBIDDEN');
+    }
+    templateId = (await h.api('layla').projects.saveAsTemplate.mutate({ projectId: DEMO.project, name: 'Contract delivery, phases', line: 'For a contract delivered phase by phase.' })).id;
+    // Maha finds it under Organisation → Templates.
+    expect((await h.api('maha').organisation.projectTemplates.query()).templates).toEqual([
+      expect.objectContaining({ id: templateId, name: 'Contract delivery, phases', madeBy: 'Layla Haddad', madeFrom: 'Qamar patient portal', active: true }),
+    ]);
     const row = (await h.owner.query('select outline, links, setup, approach from project_template where id = $1', [templateId])).rows[0];
     expect(row.approach).toBe('predictive');
     expect(row.setup).toBeNull();
@@ -218,7 +228,26 @@ describe('the contract’s milestones', () => {
     expect((await refusal(h.api('layla').newProject.addContractMilestones.mutate({ projectId: p, factIds: [offer.offered[0]!.factId] }))).code).toBe('CONFLICT');
     await h.api('layla').transfer.undoImport.mutate({ projectId: p, tasks: added.tasks });
     expect((await h.owner.query('select count(*)::int as n from plan_task where project_id = $1', [p])).rows[0].n).toBe(0);
-    await h.api('layla').newProject.addContractMilestones.mutate({ projectId: p, factIds: offer.offered.map((m) => m.factId) });
+    // Pressed twice, as a double submit does: while the first adds them, the second waits, then finds them added and is refused as out of date.
+    const first = new pg.Client({ connectionString: roleUrl('app', TEST_DB) });
+    await first.connect();
+    try {
+      await first.query('begin');
+      await first.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+      await first.query('select 1 from project where id = $1 for no key update', [p]);
+      for (const [i, m] of offer.offered.entries()) {
+        await first.query('insert into plan_task (id, org_id, project_id, position, name, duration, deadline, created_by) values (app.uuidv7(), $1, $2, $3, $4, 0, $5, $6)', [
+          DEMO.org, p, i * 1024, m.name, m.date, DEMO.users.layla.id,
+        ]);
+      }
+      const second = h.api('layla').newProject.addContractMilestones.mutate({ projectId: p, factIds: offer.offered.map((m) => m.factId) });
+      const waited = await Promise.race([second.then(() => 'done', () => 'done'), new Promise((r) => setTimeout(() => r('waiting'), 300))]);
+      await first.query('commit');
+      expect(waited).toBe('waiting');
+      expect((await refusal(second)).code).toBe('CONFLICT');
+    } finally {
+      await first.end();
+    }
     expect((await h.owner.query('select count(*)::int as n from plan_task where project_id = $1', [p])).rows[0].n).toBe(3);
   });
 });

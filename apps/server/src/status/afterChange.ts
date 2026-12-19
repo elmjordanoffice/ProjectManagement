@@ -36,6 +36,8 @@ const QUIET_ROUTES = new Set([
   'plans.respond',
   'plans.respondAll',
   'plans.export',
+  // A project's outline saved as a template copies it and changes nothing of the project.
+  'projects.saveAsTemplate',
   'reports.create',
   'reports.composeAgain',
   'reports.editFigure',

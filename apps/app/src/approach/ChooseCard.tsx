@@ -136,10 +136,12 @@ function Choices({ data }: { data: ApproachView }) {
       await refresh();
       toast.success(interpolate(w.choose.chosen, { approach: approachName(t.locale, choice) }));
     },
-    onError: async (e) => {
+    onError: async (e, choice) => {
       await refresh();
       const code = errorCode(e);
-      toast.error(code === 'changedElsewhere' ? w.settings.changedElsewhere : code === 'conversionNeeded' ? w.settings.refused.conversionNeeded : code === 'notAllowed' ? w.settings.pmOnly : t.m.common.errorBody);
+      // While the choice waits the project reads as Step by step, so a refusal to convert is about the Schedule's tasks.
+      const conversion = choice === 'sprints' ? w.settings.refused.scheduleNeedsConversion : w.settings.refused.conversionNeeded;
+      toast.error(code === 'changedElsewhere' ? w.settings.changedElsewhere : code === 'conversionNeeded' ? conversion : code === 'notAllowed' ? w.settings.pmOnly : t.m.common.errorBody);
     },
   });
   return (

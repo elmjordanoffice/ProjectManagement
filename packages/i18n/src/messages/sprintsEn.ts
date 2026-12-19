@@ -257,6 +257,8 @@ export const sprintsEn = {
     boardShape: 'A board has 2 to 8 columns: the first for work not started, the last for work done, and one for work in progress.',
     columnHoldsItems: 'This column holds items. Choose a column of the same kind for them first.',
     changedElsewhere: 'Someone changed this meanwhile. It now shows as it is.',
+    decisionOpen: 'A decision on this request is already open.',
+    noSprints: 'Sprints and releases belong to a project whose work runs in sprints.',
     generic: 'That didn’t work. Try again.',
   },
 };

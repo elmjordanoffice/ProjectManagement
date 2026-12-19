@@ -65,6 +65,23 @@ describe('reading the contract for the sheet’s details (section 4.2)', () => {
     h.setAi(deputyOn());
   });
 
+  it('reads each file as the kind given with it, even when an empty file before it is left out', async () => {
+    const seen: string[] = [];
+    const inner = deputyOn();
+    if (!inner.available) throw new Error('Deputy is on in these tests');
+    h.setAi({ ...inner, provider: { name: inner.provider.name, model: inner.provider.model, complete: (request) => (seen.push(request.documents), inner.provider.complete(request)) } });
+    try {
+      const res = await read('layla', [
+        { bytes: Buffer.alloc(0), name: 'empty.docx', kind: 'contract' },
+        { bytes: WADI_CONTRACT, name: 'wadi-ghaim-annex.docx', kind: 'annex' },
+      ]);
+      expect(res.status).toBe(200);
+      expect(seen[0]).toMatch(/^Document D1: "[^"]*" \(annex, /m);
+    } finally {
+      h.setAi(deputyOn());
+    }
+  });
+
   it('fills nothing the reading does not hold word for word: a name or date missing from its quotes stays empty', async () => {
     const res = await read('layla');
     expect(res.status).toBe(200);

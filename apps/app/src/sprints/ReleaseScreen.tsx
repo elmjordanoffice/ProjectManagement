@@ -23,8 +23,10 @@ import { ItemRow } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
 import { ReleaseSheet } from './ReleaseSheet';
 import { releaseLabel } from './words';
+import { usePlanLive } from '../plan/data';
 
 export default function ReleaseScreen() {
+  usePlanLive();
   const t = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ number?: string; item?: string }>();

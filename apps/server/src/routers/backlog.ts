@@ -89,13 +89,20 @@ async function productOwnerIsClient(tx: Tx, data: AgileData): Promise<boolean> {
   return row?.client ?? false;
 }
 
-/** The items listed in the same group as an item: its sprint (or none), not done, in the backlog's order. */
+/**
+ * The items listed in the same group as an item, as Plan → Backlog shows them, in the backlog's order:
+ * the current sprint, the next one, "Not in a sprint" (which also lists the items of a sprint planned
+ * further ahead), or Done. A move follows what is shown, so Move up and Move down never skip a row that
+ * sits next to the item on screen.
+ */
 function groupOf(data: AgileData, itemId: string): string[] {
-  const items = backlogItems(data);
-  const item = items.find((i) => i.id === itemId);
-  if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-  const done = item.status === 'done';
-  return items.filter((i) => (done ? i.status === 'done' : i.status !== 'done' && i.sprintId === item.sprintId)).map((i) => i.id);
+  const groups = backlogGroups(
+    backlogItems(data).map((i) => ({ id: i.id, rank: i.rank!, kind: i.kind as Exclude<ItemKind, 'epic'>, sprintId: i.sprintId, category: i.status })),
+    { current: currentSprint(data)?.id ?? null, next: comingSprint(data)?.id ?? null },
+  );
+  const group = [groups.current, groups.next, groups.notInSprint, groups.done].find((g) => g.some((i) => i.id === itemId));
+  if (!group) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+  return group.map((i) => i.id);
 }
 
 /** A release's display parts. */

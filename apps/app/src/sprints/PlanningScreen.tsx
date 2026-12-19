@@ -23,8 +23,10 @@ import { sprintsErrorText, usePlanning, useRefreshSprints, type PlanningPage } f
 import { ItemRow } from './ItemRow';
 import { goalLine, sprintLabel } from './words';
 import { AddSprintsSheet, nextSprintLine } from '../plan/SprintLane';
+import { usePlanLive } from '../plan/data';
 
 export default function PlanningScreen() {
+  usePlanLive();
   const t = useTheme();
   const router = useRouter();
   const page = usePlanning();

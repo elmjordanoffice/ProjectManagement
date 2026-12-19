@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { roleUrl } from '../scripts/env';
 import { Conn, DEMO, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
 import { OBSERVER, addObserver } from './registers-fixture';
-import { DEFINITION_OF_DONE, TEAM_WORDS, WG, insertAgileFixture } from './agile-fixture';
+import { DEFINITION_OF_DONE, TEAM_WORDS, WG, agileId, insertAgileFixture } from './agile-fixture';
 
 let app: Conn;
 let owner: pg.Client;
@@ -198,10 +198,36 @@ describe('the organisation’s members and settings (section 4.7)', () => {
 });
 
 describe('project templates hold structure, never facts (section 4.3, decision E44)', () => {
-  it('an owner or admin saves the Qamar patient portal as a template: names, levels, kinds, durations and links, and no person, date, progress, note, entry or contract text', async () => {
+  it('a project’s managers save its outline as a template; an owner or admin with no role on it, and a team member, may not', async () => {
+    const save = (q: Query, project: string) => q("select app.save_project_template($1, 'Outline', null) as id", [project]);
     await app.as(U.maha.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
+      // Maha Qasim, an admin, and Faris Nasser, the owner, hold no role on either project.
+      await expect(save(q, DEMO.project)).rejects.toThrow(/only the project’s managers save its outline/);
+      await actAs(q, U.faris.id);
+      await expect(save(q, WG.project)).rejects.toThrow(/only the project’s managers save its outline/);
+      // Lina Farouk is on Wadi Ghaim's team; Omar Saleh is its sponsor.
+      await actAs(q, U.lina.id);
+      await expect(save(q, WG.project)).rejects.toThrow(/only the project’s managers save its outline/);
+      await actAs(q, U.omar.id);
+      await expect(save(q, WG.project)).rejects.toThrow(/only the project’s managers save its outline/);
+      // Layla Haddad manages both; Hana Aziz is Wadi Ghaim's co-manager.
+      await actAs(q, U.layla.id);
+      expect((await save(q, DEMO.project))[0]!.id).toBeTruthy();
+      await actAs(q, U.hana.id);
+      expect((await save(q, WG.project))[0]!.id).toBeTruthy();
+      // Maha then reads both under Organisation → Templates.
+      await actAs(q, U.maha.id);
+      expect(await count(q, 'select count(*) as n from project_template')).toBe(2);
+    });
+  });
+
+  it('the project manager saves the Qamar patient portal as a template: names, levels, kinds, durations and links, and no person, date, progress, note, entry or contract text', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
       const id = (await q("select app.save_project_template($1, 'Contract delivery, phases', 'For a plan-driven contract.') as id", [DEMO.project]))[0]!.id as string;
+      // Maha Qasim, an admin, reads what was saved under Organisation → Templates.
+      await actAs(q, U.maha.id);
       const [t] = await q('select approach, setup, outline, links from project_template where id = $1', [id]);
       expect(t!.approach).toBe('predictive');
       expect(t!.setup).toBeNull();
@@ -228,8 +254,9 @@ describe('project templates hold structure, never facts (section 4.3, decision E
   });
 
   it('a template of Wadi Ghaim refill app keeps how its work runs, its phases in sprints and its epics, and no story, bug or other item', async () => {
-    await app.as(U.faris.id, DEMO.org, async (q) => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
       const id = (await q("select app.save_project_template($1, 'Releases in sprints', null) as id", [WG.project]))[0]!.id as string;
+      await actAs(q, U.faris.id);
       const [t] = await q('select approach, setup, outline from project_template where id = $1', [id]);
       expect(t!.approach).toBe('hybrid');
       expect(t!.setup).toEqual({
@@ -248,14 +275,15 @@ describe('project templates hold structure, never facts (section 4.3, decision E
     });
   });
 
-  it('those who may create list the active templates by name and line; only owners and admins read them whole, save and retire them; a template never changes', async () => {
-    await app.as(U.maha.id, DEMO.org, async (raw) => {
+  it('those who may create list the active templates by name and line; only owners and admins read them whole and retire them; a template never changes', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       const id = (await q("select app.save_project_template($1, 'Releases in sprints', 'Mixed.') as id", [WG.project]))[0]!.id as string;
-      await actAs(q, U.layla.id);
+      await actAs(q, U.hana.id);
       expect(await q('select id, name, line, approach from app.project_templates()')).toEqual([{ id, name: 'Releases in sprints', line: 'Mixed.', approach: 'hybrid' }]);
       expect(await count(q, 'select count(*) as n from project_template')).toBe(0);
-      await expect(q("select app.save_project_template($1, 'Mine', null)", [WG.project])).rejects.toThrow(/owners and admins save/);
+      await actAs(q, U.layla.id);
+      expect(await count(q, 'select count(*) as n from project_template')).toBe(0);
       await expect(q('select app.retire_project_template($1)', [id])).rejects.toThrow(/owners and admins retire/);
       await actAs(q, U.reem.id);
       expect(await q('select id from app.project_templates()')).toEqual([]);
@@ -268,7 +296,7 @@ describe('project templates hold structure, never facts (section 4.3, decision E
     });
     await owner.query('begin');
     try {
-      await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.maha.id, DEMO.org]);
+      await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
       const id = (await owner.query("select app.save_project_template($1, 'Kept', null) as id", [DEMO.project])).rows[0].id;
       await expect(owner.query("update project_template set outline = '[]' where id = $1", [id])).rejects.toThrow(/stays as it was saved/);
     } finally {
@@ -277,7 +305,7 @@ describe('project templates hold structure, never facts (section 4.3, decision E
   });
 
   it('a project made from a template opens with its outline under its own start, its links and how its work runs, with no deadline, and each row’s history names the template', async () => {
-    await app.as(U.maha.id, DEMO.org, async (raw) => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       const template = (await q("select app.save_project_template($1, 'Releases in sprints', null) as id", [WG.project]))[0]!.id as string;
       await actAs(q, U.hana.id);
@@ -320,9 +348,68 @@ describe('how the work runs (sections 4.4 and 5)', () => {
           WG.project, await version(q, 'project', WG.project),
         ]),
       ).rejects.toThrow(/conversionNeeded/);
-      // Continuous flow waits for 3f-b.
-      await expect(q("select app.choose_approach($1, 'agile', 'flow', $2)", [DEMO.project, await version(q, 'project', DEMO.project)])).rejects.toThrow(/agile_setup_cadence_3fa/);
+      // Continuous flow waits for 3f-b, and over the Qamar patient portal's Schedule it would be a conversion too.
+      await expect(q("select app.choose_approach($1, 'agile', 'flow', $2)", [DEMO.project, await version(q, 'project', DEMO.project)])).rejects.toThrow(/conversionNeeded/);
+      const empty = (await q("select app.create_project('Flow later', 'FLW', 'Some client', null, '2027-01-03', null, null, 'blank', null) as id"))[0]!.id as string;
+      await expect(q("select app.choose_approach($1, 'agile', 'flow', $2)", [empty, await version(q, 'project', empty)])).rejects.toThrow(/agile_setup_cadence_3fa/);
     });
+  });
+
+  it('Sprints is refused while the Schedule holds step-by-step work at its top, which converting moves (section 15); Mixed keeps it as it is', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const p = (await q("select app.create_project('Choose later', 'CLT', 'Some client', null, '2027-01-03', null, null, 'blank', null) as id"))[0]!.id as string;
+      // Work added to the Schedule while the approach waits (section 4.4): a phase with a task in it, and a task at the top.
+      const [phase, inPhase, top] = [agileId('choose-later:phase'), agileId('choose-later:in-phase'), agileId('choose-later:top')];
+      await q('insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, created_by) values ($1, $2, $3, null, 0, $4, 1, $5)', [phase, DEMO.org, p, 'Phase A', U.layla.id]);
+      await q('insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, created_by) values ($1, $2, $3, $4, 0, $5, 5, $6)', [inPhase, DEMO.org, p, phase, 'Task in phase', U.layla.id]);
+      await q('insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, created_by) values ($1, $2, $3, null, 1024, $4, 5, $5)', [top, DEMO.org, p, 'Top task', U.layla.id]);
+      await expect(q("select app.choose_approach($1, 'agile', 'sprints', $2)", [p, await version(q, 'project', p)])).rejects.toThrow(/conversionNeeded/);
+      await expect(
+        q("select app.update_project_details($1, 'Choose later', 'Some client', '2027-01-03', null, 'agile', $2)", [p, await version(q, 'project', p)]),
+      ).rejects.toThrow(/conversionNeeded/);
+      expect((await q('select approach from project where id = $1', [p]))[0]!.approach).toBe('predictive');
+      // Mixed keeps the Schedule's rows as they are: no row becomes an item, before or after an edit.
+      await q("select app.choose_approach($1, 'hybrid', null, $2)", [p, await version(q, 'project', p)]);
+      await q('update plan_task set duration = duration + 1 where project_id = $1 and parent_id is null', [p]);
+      expect(await q('select name, kind, backlog_rank from plan_task where project_id = $1 order by position, name', [p])).toEqual([
+        { name: 'Phase A', kind: 'task', backlog_rank: null },
+        { name: 'Task in phase', kind: 'task', backlog_rank: null },
+        { name: 'Top task', kind: 'task', backlog_rank: null },
+      ]);
+      // With only milestones at the top, Sprints may be chosen.
+      const q2 = (await q("select app.create_project('Milestones only', 'MLO', 'Some client', null, '2027-01-03', null, null, 'blank', null) as id"))[0]!.id as string;
+      await q("insert into plan_task (id, org_id, project_id, position, name, duration, created_by) values (app.uuidv7(), $1, $2, 0, 'Handover', 0, $3)", [DEMO.org, q2, U.layla.id]);
+      await q("select app.choose_approach($1, 'agile', 'sprints', $2)", [q2, await version(q, 'project', q2)]);
+      expect((await q('select approach from project where id = $1', [q2]))[0]!.approach).toBe('agile');
+    });
+  });
+
+  it('a row with rows under it is never made a backlog item by an edit, even on a project switched to Sprints before this rule', async () => {
+    await owner.query('begin');
+    try {
+      await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
+      const p = (await owner.query("select app.create_project('Switched early', 'SWE', 'Some client', null, '2027-01-03', null, null, 'blank', null) as id")).rows[0].id as string;
+      const [phase, top] = [agileId('switched:phase'), agileId('switched:top')];
+      await owner.query("insert into plan_task (id, org_id, project_id, position, name, duration, created_by) values ($1, $2, $3, 0, 'Phase A', 1, $4)", [phase, DEMO.org, p, U.layla.id]);
+      await owner.query("insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, created_by) values (app.uuidv7(), $1, $2, $3, 0, 'Task in phase', 5, $4)", [DEMO.org, p, phase, U.layla.id]);
+      await owner.query("insert into plan_task (id, org_id, project_id, position, name, duration, created_by) values ($1, $2, $3, 1024, 'Top task', 5, $4)", [top, DEMO.org, p, U.layla.id]);
+      // As an earlier version let Sprints be chosen over them.
+      await owner.query("insert into agile_setup (project_id, org_id, cadence) values ($1, $2, 'sprints')", [p, DEMO.org]);
+      await owner.query(
+        `insert into board_column (id, org_id, project_id, position, preset, category) values
+           (app.uuidv7(), $1, $2, 0, 'to_do', 'not_started'), (app.uuidv7(), $1, $2, 1, 'in_progress', 'in_progress'), (app.uuidv7(), $1, $2, 2, 'done', 'done')`,
+        [DEMO.org, p],
+      );
+      await owner.query("update project set approach = 'agile' where id = $1", [p]);
+      await owner.query('update plan_task set duration = duration + 1 where project_id = $1 and parent_id is null', [p]);
+      expect((await owner.query('select id, backlog_rank is not null as item from plan_task where project_id = $1 and parent_id is null order by position', [p])).rows).toEqual([
+        { id: phase, item: false },
+        { id: top, item: true },
+      ]);
+    } finally {
+      await owner.query('rollback');
+    }
   });
 
   it('a Mixed project whose every phase runs in sprints switches to Sprints, changing nothing else', async () => {
@@ -661,6 +748,63 @@ describe('sprints and the board (sections 7 and 9)', () => {
       expect(await q('select cause, sprint_id, on_day from item_state where task_id = $1 order by at desc limit 1', [I.branch])).toEqual([{ cause: 'close', sprint_id: S.s5, on_day: date('2027-03-11') }]);
       await expect(q('select app.plan_item($1, $2, null)', [I.pay, await version(q, 'plan_task', I.pay)])).rejects.toThrow(/sprintNotOpen/);
     });
+  });
+
+  it('an item returned after its sprint closed leaves that sprint for the backlog in the same change, marked as returned in its history; the sprint keeps what its close recorded', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      // An item returned while its sprint runs stays in it, back in progress.
+      await actAs(q, U.reem.id);
+      await q("select app.accept_item($1, 'returned', 'Still slow on the old phones.', '2027-03-10')", [I.ready]);
+      await actAs(q, U.yousef.id);
+      expect((await q('select sprint_id, status from plan_task where id = $1', [I.ready]))[0]).toEqual({ sprint_id: S.s4, status: 'in_progress' });
+      await q("select app.close_sprint($1, $2, $3, '2027-03-11')", [
+        S.s4, await version(q, 'sprint', S.s4), choices({ [I.branch]: 'next', [I.approve]: 'next', [I.hours]: 'next', [I.ready]: 'next' }),
+      ]);
+      const recorded = (await q('select state, done_items, done_points from sprint where id = $1', [S.s4]))[0];
+      // Reem Khatib returns the payment, done in Sprint 4, after the close: the review and the close sheet invite it.
+      await actAs(q, U.reem.id);
+      await q("select app.accept_item($1, 'returned', 'Does not show the dose.', '2027-03-11')", [I.pay]);
+      await actAs(q, U.yousef.id);
+      expect((await q('select sprint_id, status, backlog_rank is not null as in_backlog, c.preset from plan_task t join board_column c on c.id = t.board_column_id where t.id = $1', [I.pay]))[0]).toEqual({
+        sprint_id: null, status: 'in_progress', in_backlog: true, preset: 'in_progress',
+      });
+      // One change of its history: out of the sprint and back in progress together, with its own cause.
+      expect(await q('select cause, sprint_id, status, on_day from item_state where task_id = $1 order by at desc, id desc limit 2', [I.pay])).toEqual([
+        { cause: 'return', sprint_id: null, status: 'in_progress', on_day: date('2027-03-11') },
+        { cause: 'change', sprint_id: S.s4, status: 'done', on_day: date('2027-03-08') },
+      ]);
+      expect((await q('select state, done_items, done_points from sprint where id = $1', [S.s4]))[0]).toEqual(recorded);
+      // The team lead plans it into Sprint 5 like any item of the backlog.
+      await q('select app.plan_item($1, $2, $3)', [I.pay, await version(q, 'plan_task', I.pay), S.s5]);
+      expect((await q('select sprint_id from plan_task where id = $1', [I.pay]))[0]!.sprint_id).toBe(S.s5);
+    });
+  });
+
+  it('an item moved out of Done in a closed sprint leaves it for the backlog, and the team lead plans an unfinished item out of a closed sprint', async () => {
+    await app.as(U.yousef.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const col = async (preset: string) => (await q('select id from board_column where project_id = $1 and preset = $2', [WG.project, preset]))[0]!.id as string;
+      // The search, done in closed Sprint 3, is moved back to In progress.
+      await q('select * from app.move_item($1, $2, $3)', [I.search, await col('in_progress'), await version(q, 'plan_task', I.search)]);
+      expect((await q('select sprint_id, status from plan_task where id = $1', [I.search]))[0]).toEqual({ sprint_id: null, status: 'in_progress' });
+      expect((await q('select done_items from sprint where id = $1', [S.s3]))[0]!.done_items).toBe(1);
+    });
+    // An unfinished item left in a closed sprint before this rule (written here with the item's trigger
+    // set aside) is planned out of it by the team lead; a done item of a closed sprint is not.
+    await owner.query('begin');
+    try {
+      await owner.query('alter table plan_task disable trigger plan_task_backlog');
+      await owner.query("update plan_task set status = 'in_progress', percent_complete = 50, board_column_id = (select id from board_column where project_id = $2 and preset = 'in_progress') where id = $1", [I.search, WG.project]);
+      await owner.query('alter table plan_task enable trigger plan_task_backlog');
+      await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true), set_config('app.today', '2027-03-10', true)", [U.yousef.id, DEMO.org]);
+      const v = async (id: string) => Number((await owner.query('select version from plan_task where id = $1', [id])).rows[0].version);
+      expect((await owner.query('select sprint_id from plan_task where id = $1', [I.search])).rows[0].sprint_id).toBe(S.s3);
+      await owner.query('select app.plan_item($1, $2, $3)', [I.search, await v(I.search), S.s5]);
+      expect((await owner.query('select sprint_id from plan_task where id = $1', [I.search])).rows[0].sprint_id).toBe(S.s5);
+    } finally {
+      await owner.query('rollback');
+    }
   });
 
   it('a sprint with nothing after it sends its unfinished items back to the backlog only', async () => {
@@ -1177,5 +1321,66 @@ describe('how agile work joins the rest (section 17)', () => {
       await actAs(q, U.reem.id);
       expect((await q('select name from app.shared_backlog($1)', [WG.project])).map((r) => r.name)).toContain('Search the prescription history');
     });
+  });
+});
+
+describe('writes that meet (sections 6.2 and 7.3)', () => {
+  it('planning takes the sprint before checking it, so a sprint cancelled at the same moment is never planned into', async () => {
+    const s6 = agileId('sprint:6-cancelled-while-planned');
+    await app.commitAs(U.yousef.id, DEMO.org, (q) =>
+      q("insert into sprint (id, org_id, project_id, starts_on, ends_on, phase_id) values ($1, $2, $3, '2027-03-28', '2027-04-08', $4)", [s6, DEMO.org, WG.project, WG.tasks.build]),
+    );
+    const other = await Conn.open('app');
+    try {
+      let release!: () => void;
+      const held = new Promise<void>((r) => (release = r));
+      let cancelled!: () => void;
+      const didCancel = new Promise<void>((r) => (cancelled = r));
+      // Layla Haddad cancels Sprint 6 and has not finished yet...
+      const first = other.commitAs(U.layla.id, DEMO.org, async (q) => {
+        await q("select app.cancel_sprint($1, $2, 'Release 2 moved.', $3)", [s6, await version(q, 'sprint', s6), TODAY]);
+        cancelled();
+        await held;
+      });
+      await didCancel;
+      // ...while Yousef Karim plans an item into it: the plan waits for the cancelling and is then refused.
+      const second = app.as(U.yousef.id, DEMO.org, async (q) => q('select app.plan_item($1, $2, $3)', [I.hours, await version(q, 'plan_task', I.hours), s6]));
+      const waited = await Promise.race([second.then(() => 'done', () => 'done'), new Promise((r) => setTimeout(() => r('waiting'), 300))]);
+      release();
+      await first;
+      expect(waited).toBe('waiting');
+      await expect(second).rejects.toThrow(/sprintNotOpen/);
+      expect((await owner.query('select count(*)::int as n from plan_task where sprint_id = $1', [s6])).rows[0].n).toBe(0);
+    } finally {
+      await other.close();
+      await owner.query('delete from sprint where id = $1', [s6]);
+    }
+  });
+
+  it('adding the same person twice at the same moment, as a double submit does, adds them once', async () => {
+    const other = await Conn.open('app');
+    const email = 'nadia.karam@wadi-ghaim.example';
+    try {
+      let release!: () => void;
+      const held = new Promise<void>((r) => (release = r));
+      let added!: () => void;
+      const didAdd = new Promise<void>((r) => (added = r));
+      const add = (q: Query) => q("select app.add_person($1, $2, 'Nadia Karam', null, $3) as id", [WG.project, WG.partyClient, email]);
+      const first = other.commitAs(U.layla.id, DEMO.org, async (q) => {
+        await add(q);
+        added();
+        await held;
+      });
+      await didAdd;
+      const second = app.commitAs(U.layla.id, DEMO.org, add);
+      await new Promise((r) => setTimeout(r, 300));
+      release();
+      await first;
+      await expect(second).rejects.toThrow(/duplicate person/);
+      expect((await owner.query('select count(*)::int as n from person where project_id = $1 and email = $2', [WG.project, email])).rows[0].n).toBe(1);
+    } finally {
+      await other.close();
+      await owner.query('delete from person where project_id = $1 and email = $2', [WG.project, email]);
+    }
   });
 });

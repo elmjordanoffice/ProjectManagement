@@ -192,6 +192,8 @@ export const newProjectRouter = router({
   addContractMilestones: orgProcedure.input(z.object({ projectId: z.uuid(), factIds: z.array(z.uuid()).min(1).max(200) })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
+      // Two presses at once, as a double submit makes, take turns: the second reads what the first added and is refused as out of date.
+      await tx.execute(sql`select 1 from project where id = ${input.projectId} for no key update`);
       const { client, offered } = await contractMilestones(tx, input.projectId);
       const chosen = offered.filter((m) => input.factIds.includes(m.factId) && !m.added);
       if (chosen.length !== new Set(input.factIds).size) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });

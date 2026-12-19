@@ -152,7 +152,18 @@ export const ritualsEn = {
   errors: {
     answeredByThem: 'Their own answer for today is in, so it stays as they gave it.',
     notYet: 'This is recorded from the sprint’s last day.',
+    heldOnOutside: 'Choose a day from the sprint’s last day to today.',
     reasonRequired: 'Say why it is returned.',
+    sprintNotActive: 'The stand-up runs while the sprint is running.',
+    notASprintDay: 'A stand-up is answered on a day of the sprint.',
+    notInSprint: 'Only someone who holds an item in this sprint answers its stand-up.',
+    stuckNotTheirs: 'An item said to be stuck is one of the person’s own items in this sprint.',
+    notStuck: 'That item is not stuck in this answer.',
+    sprintNotHeld: 'A review or a retrospective is kept for a sprint that is running or closed.',
+    alreadyBecame: 'This was already made into something. It shows what.',
+    notATry: 'Only a “What we will try” note becomes a task.',
+    notALesson: 'Only a “What held us back” or “What we will try” note becomes a lesson.',
+    changedElsewhere: 'Someone changed this meanwhile. It now shows as it is.',
     failed: 'This didn’t save. Try again.',
   },
 

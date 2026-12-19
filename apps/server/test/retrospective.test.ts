@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
 import { retroSentenceText } from '@almodeer/i18n';
 import { CEREMONY_WORDS } from '../scripts/wadi-ghaim-ceremonies';
-import { code } from './helpers';
+import { code, message } from './helpers';
 import type { WadiGhaimIds } from '../scripts/wadi-ghaim';
 import { playedWadiGhaim, type Played, type Who } from './wadi-ghaim-setup';
 
@@ -40,8 +40,15 @@ describe('Sprint 4’s retrospective, on 11 March 2027', () => {
     const page = await api('yousef').retrospective.get.query({ ...P(), number: 4 });
     expect(page.retrospective).toBeNull();
     expect(page.lastTries).toEqual([{ noteId: expect.any(String), text: CEREMONY_WORDS.notes[3][2].text, state: 'not_made' }]);
-    retrospectiveId = (await api('yousef').retrospective.save.mutate({ ...P(), sprintId: page.sprint.id, heldOn: '2027-03-11', version: null })).id;
-    await expect(api('lina').retrospective.save.mutate({ ...P(), sprintId: page.sprint.id, heldOn: '2027-03-11', version: 1 })).rejects.toThrow();
+    for (const heldOn of ['2027-02-28', '2027-03-10', '2027-03-12']) {
+      await expect(api('yousef').retrospective.save.mutate({ ...P(), sprintId: page.sprint.id, heldOn, version: null })).rejects.toSatisfy((e) => message(e) === 'heldOnOutside');
+    }
+    const saved = await api('yousef').retrospective.save.mutate({ ...P(), sprintId: page.sprint.id, heldOn: '2027-03-11', version: null });
+    retrospectiveId = saved.id;
+    // Lina, a team member, adds notes and does not keep the record: refused as not allowed, never as changed elsewhere.
+    await expect(api('lina').retrospective.save.mutate({ ...P(), sprintId: page.sprint.id, heldOn: '2027-03-11', version: saved.version })).rejects.toSatisfy(
+      (e) => code(e) === 'FORBIDDEN' && message(e) === 'notAllowed',
+    );
   });
 
   it('holds three notes, Lina seeing “Yours” on Lina’s own and no name on any', async () => {

@@ -14,7 +14,7 @@
  * A limit never refuses a move (decision E51): the answer says how many the column now holds.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { closeSheet, columnsProblems, columnsToMoveTo, limitState, planningGuide, closedSprints, type CloseChoice, type ColumnCategory } from '@almodeer/domain';
+import { closeSheet, columnsProblems, columnsToMoveTo, inSprint, limitState, planningGuide, closedSprints, statesBefore, type CloseChoice, type ColumnCategory } from '@almodeer/domain';
 import { laySprints, sprintWorkingDays, weekStartOnOrAfter } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -131,8 +131,12 @@ export const sprintsRouter = router({
       const sprint = data.sprints.find((s) => s.number === input.number);
       if (!sprint) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const present = presenter(data, new Set());
-      // A closed sprint lists what it held at its close, from the items' history: its done items stay in it, and those it moved on are named.
-      const held = new Set(data.rows.filter((r) => r.sprintId === sprint.id).map((r) => r.itemId));
+      // A closed sprint lists what it held at its close, from the items' history, as the review reads it: what was done then, and
+      // what it moved on unfinished. An item taken out before the close is not among them, and one done at the close and returned
+      // since, which has left the sprint for the backlog, is still among what was done, with its answer.
+      const atClose = sprint.state === 'closed' && sprint.closedAt ? inSprint(statesBefore(data.rows, sprint.closedAt), sprint.id) : [];
+      const held = new Set(atClose.map((s) => s.itemId));
+      const doneAtClose = new Set(atClose.filter((s) => s.category === 'done').map((s) => s.itemId));
       const items = backlogItems(data).filter((i) => (sprint.state === 'closed' ? held.has(i.id) : i.sprintId === sprint.id)).map(present);
       const burndown = sprint.state === 'planned' || sprint.state === 'cancelled' ? null : burndownOf(data, sprint);
       const records = await recordsOf(tx, input.projectId);
@@ -142,9 +146,9 @@ export const sprintsRouter = router({
         sprint: { ...sprintOut(sprint), recorded: records.get(sprint.id) ?? { review: false, retrospective: false } },
         burndown,
         burndownChart: burndown ? burndownChartOf(data, burndown) : null,
-        done: items.filter((i) => i.sprint?.id === sprint.id && i.status === 'done'),
-        movedOn: items.filter((i) => i.sprint?.id !== sprint.id),
-        items: items.filter((i) => i.sprint?.id === sprint.id && i.status !== 'done'),
+        done: items.filter((i) => doneAtClose.has(i.id) || (i.sprint?.id === sprint.id && i.status === 'done')),
+        movedOn: items.filter((i) => !doneAtClose.has(i.id) && i.sprint?.id !== sprint.id),
+        items: items.filter((i) => !doneAtClose.has(i.id) && i.sprint?.id === sprint.id && i.status !== 'done'),
       };
     }),
   ),
@@ -346,7 +350,8 @@ export const sprintsRouter = router({
       const items = backlogItems(data).filter((i) => i.sprintId === sprint.id);
       const sheet = closeSheet(
         sprint,
-        items.map((i) => ({ id: i.id, estimateTenths: i.estimateTenths, category: i.status, answered: data.answers.has(i.id) })),
+        // Answered by the latest answer, as the Sprint view's waiting items are: a done item returned and finished again waits for an answer again.
+        items.map((i) => ({ id: i.id, estimateTenths: i.estimateTenths, category: i.status, answered: data.answers.get(i.id)?.outcome === 'accepted' })),
         next,
         data.today,
       );

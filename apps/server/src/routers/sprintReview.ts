@@ -20,7 +20,7 @@ import { z } from 'zod';
 import { sql, type Tx } from '@almodeer/db';
 import { REVIEW_LIMITS, inSprint, latestAnswers, reviewFigures, statesBefore } from '@almodeer/domain';
 import { orgProcedure, router } from '../trpc';
-import { caller, notAllowed, projectDay, sprintByNumber, type SprintRow } from '../ceremonies/shared';
+import { caller, heldOnFits, notAllowed, projectDay, sprintByNumber, type SprintRow } from '../ceremonies/shared';
 import { readAgile } from '../sprintRecords/load';
 import { burndownOf } from '../sprintRecords/charts';
 
@@ -123,6 +123,9 @@ export const sprintReviewRouter = router({
         const sprint = (await tx.execute<SprintRow>(sql`select id, number, name, goal, starts_on::text as "startsOn", ends_on::text as "endsOn", state from sprint where id = ${input.sprintId} and project_id = ${input.projectId}`)).rows[0];
         if (!sprint) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         if (!offered(sprint, today)) throw bad('notYet');
+        // The team lead and the managers keep the record: anyone else is refused as such, before row-level security hides the row.
+        if (!(await caller(tx, input.projectId)).runsSprints) throw notAllowed();
+        if (!heldOnFits(sprint, input.heldOn, today)) throw bad('heldOnOutside');
         const existing = await reviewOf(tx, sprint.id);
         if (existing) {
           const updated = await tx.execute<{ version: number }>(

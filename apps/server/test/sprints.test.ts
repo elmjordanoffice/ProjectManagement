@@ -24,6 +24,8 @@ afterAll(async () => {
 });
 
 const current = (who: Parameters<Played['api']>[0] = 'yousef') => t.api(who).sprints.current.query({ projectId: t.wg.project });
+/** The name of an item planned into Sprint 4 and taken out again before its close. */
+let passingThrough = '';
 
 describe('the Sprint view', () => {
   it('reads the same sentence for the team, the managers and the sponsor, and offers the sponsor nothing to change', async () => {
@@ -97,6 +99,28 @@ describe('closing Sprint 4 (journey F11, section 7.3)', () => {
     }
   });
 
+  it('lists a done item the product owner returned and the team finished again among those waiting for an answer', async () => {
+    const pay = (await current('yousef')).items.find((i) => i.name === 'Pay on pick-up or online')!.id;
+    await t.api('reem').backlog.accept.mutate({ projectId: t.wg.project, taskId: pay, outcome: 'returned', reason: 'The receipt does not show the pharmacy.' });
+    const board = await t.api('yousef').sprints.board.query({ projectId: t.wg.project });
+    const done = board.columns.find((c) => c.category === 'done')!;
+    const item = board.columns.flatMap((c) => c.items).find((i) => i.id === pay)!;
+    expect(item.status).toBe('in_progress');
+    await t.api('yousef').sprints.moveItem.mutate({ projectId: t.wg.project, taskId: pay, version: item.version, columnId: done.id });
+    const sheet = await t.api('yousef').sprints.closeSheet.query({ projectId: t.wg.project });
+    expect(sheet.waiting.map((i) => i.name)).toContain('Pay on pick-up or online');
+    expect(sheet.waiting).toEqual((await current('yousef')).waiting.map((w) => expect.objectContaining({ id: w.id })));
+    // An item planned into the running sprint and taken out again before its close is not one it moved on.
+    const page = await t.api('layla').backlog.page.query({ projectId: t.wg.project });
+    const extra = page.groups.notInSprint.find((i) => i.name === 'Pay with a saved card') ?? page.groups.notInSprint[0]!;
+    const sprint = (await current('yousef')).sprint!;
+    let v = (await t.api('layla').backlog.item.query({ projectId: t.wg.project, taskId: extra.id })).item.version;
+    await t.api('yousef').backlog.plan.mutate({ projectId: t.wg.project, taskId: extra.id, version: v, sprintId: sprint.id });
+    v = (await t.api('layla').backlog.item.query({ projectId: t.wg.project, taskId: extra.id })).item.version;
+    await t.api('yousef').backlog.plan.mutate({ projectId: t.wg.project, taskId: extra.id, version: v, sprintId: extra.sprint?.id ?? null });
+    passingThrough = extra.name;
+  });
+
   it('prepares each unfinished item for Sprint 5, lists the done items waiting for an answer, and closes with one change on 11 March', async () => {
     t.day('2027-03-11');
     const sheet = await t.api('yousef').sprints.closeSheet.query({ projectId: t.wg.project });
@@ -127,6 +151,30 @@ describe('closing Sprint 4 (journey F11, section 7.3)', () => {
     // History: the close moved the unfinished items on the day of the close, marked as the close's.
     const rows = await t.owner.query("select count(*)::int as n from item_state where project_id = $1 and cause = 'close' and on_day = '2027-03-11'", [t.wg.project]);
     expect(rows.rows[0].n).toBe(3);
+  });
+
+  it('shows closed Sprint 4 as it stood at its close: its done items, and the items it moved on, never one taken out before', async () => {
+    const closed = await t.api('lina').sprints.one.query({ projectId: t.wg.project, number: 4 });
+    expect(closed.done.map((i) => i.name).sort()).toEqual(
+      ['Pay on pick-up or online', 'Reorder a refill from the prescription history', 'See when a refill is ready', 'The refill list shows expired prescriptions'].sort(),
+    );
+    expect(closed.movedOn.map((i) => i.name).sort()).toEqual(['Choose a branch for pick-up', 'Pharmacist approves or queries a refill', 'Show each branch’s opening hours'].sort());
+    expect(JSON.stringify(closed)).not.toContain(passingThrough);
+  });
+
+  it('takes an item Reem returns after the close out of Sprint 4 into the backlog, and Sprint 4 keeps what its close recorded', async () => {
+    const before = await t.api('lina').sprints.one.query({ projectId: t.wg.project, number: 4 });
+    const ready = before.done.find((i) => i.name === 'See when a refill is ready')!;
+    await t.api('reem').backlog.accept.mutate({ projectId: t.wg.project, taskId: ready.id, outcome: 'returned', reason: 'The ready message does not name the branch.' });
+    const page = await t.api('layla').backlog.page.query({ projectId: t.wg.project });
+    expect(page.groups.notInSprint.find((i) => i.id === ready.id)).toMatchObject({ sprint: null, status: 'in_progress', answer: { outcome: 'returned' } });
+    const after = await t.api('lina').sprints.one.query({ projectId: t.wg.project, number: 4 });
+    expect(burndownTitle('en', after.burndown!, after.sprint.endsOn)).toBe('Sprint 4 closed with 12 of 21 points done.');
+    expect(after.done.map((i) => i.name).sort()).toEqual(before.done.map((i) => i.name).sort());
+    expect(after.done.find((i) => i.id === ready.id)).toMatchObject({ answer: { outcome: 'returned' } });
+    expect((await t.api('layla').backlog.page.query({ projectId: t.wg.project })).velocity.sprints.at(-1)).toMatchObject({ number: 4, done: 12 });
+    // The planning page offers it with the backlog, to plan again.
+    expect((await t.api('yousef').sprints.planning.query({ projectId: t.wg.project })).backlog.map((i) => i.id)).toContain(ready.id);
   });
 
   it('starts Sprint 5 once Sprint 4 is closed, recording what was chosen', async () => {

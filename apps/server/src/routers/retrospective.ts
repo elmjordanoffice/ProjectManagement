@@ -19,7 +19,7 @@ import { z } from 'zod';
 import { sql, type Tx } from '@almodeer/db';
 import { RETRO_LIMITS, RETRO_LISTS, lastTries, noteBecomes, retroView, type ColumnCategory, type RetroList, type RetroNote } from '@almodeer/domain';
 import { orgProcedure, router } from '../trpc';
-import { caller, notAllowed, projectDay, sprintByNumber, type SprintRow } from '../ceremonies/shared';
+import { caller, heldOnFits, notAllowed, projectDay, sprintByNumber, type SprintRow } from '../ceremonies/shared';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -119,6 +119,9 @@ export const retrospectiveRouter = router({
       const sprint = (await tx.execute<SprintRow>(sql`select id, number, name, goal, starts_on::text as "startsOn", ends_on::text as "endsOn", state from sprint where id = ${input.sprintId} and project_id = ${input.projectId}`)).rows[0];
       if (!sprint) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       if (!offered(sprint, today)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'notYet' });
+      // The team lead and the managers keep the record: anyone else is refused as such, before row-level security hides the row.
+      if (!(await caller(tx, input.projectId)).runsSprints) throw notAllowed();
+      if (!heldOnFits(sprint, input.heldOn, today)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'heldOnOutside' });
       const existing = await retrospectiveOf(tx, sprint.id);
       if (existing) {
         const updated = await tx.execute<{ version: number }>(sql`update retrospective set held_on = ${input.heldOn}::date, updated_at = now() where id = ${existing.id} and version = ${input.version ?? -1} returning version`);

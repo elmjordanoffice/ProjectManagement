@@ -1,11 +1,12 @@
 /**
  * The Organisation area (docs/delivery-and-agile.md section 4.7; UX-42): the organisation's own pages,
  * outside any project. Owners and admins read and change all of it: its members and their roles, who
- * may create projects, its project templates, and, from step 3c (docs/reports-and-sponsor.md sections
+ * may create projects, its project templates (read whole and retired here; a project's managers save
+ * them from the project, projects.saveAsTemplate), and, from step 3c (docs/reports-and-sponsor.md sections
  * 3 and 12.6), its report templates and logo. Portfolio leads read its projects alone, each with its
  * status word. Members and guests have none of it. The database enforces each change
  * (app.set_organisation_settings, app.set_member_role, app.remove_member, app.set_may_create,
- * app.save_project_template, app.retire_project_template); these routes refuse first, in words.
+ * app.retire_project_template); these routes refuse first, in words.
  *
  * Report templates and the logo are uploaded through plain HTTP routes (delivery/routes.ts), checked
  * by their content; here they are listed, a template is removed (retired, so files made with it are
@@ -33,6 +34,16 @@ async function requireOwnerOrAdmin(tx: Tx): Promise<void> {
 
 /** The roles a member is given from Members: every role but a guest's, who is invited to a project for a party. Only an owner gives the owner's. */
 const MEMBER_ROLES = ORG_ROLES.filter((r): r is Exclude<OrgRole, 'guest'> => r !== 'guest');
+
+/** How many projects' statuses Organisation → Projects works out at once. */
+const STATUS_BATCH = 4;
+
+/** Runs `fn` over the list a batch at a time, keeping the list's order in the answer. */
+async function inBatches<T, R>(list: readonly T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < list.length; i += size) out.push(...(await Promise.all(list.slice(i, i + size).map(fn))));
+  return out;
+}
 
 /** Worst first, as the sponsor's list is (docs/reports-and-sponsor.md section 11.4); a project with no status yet last. */
 const WORST: Record<ProjectStatus, number> = { off_track: 0, at_risk: 1, on_track: 2 };
@@ -207,11 +218,12 @@ export const organisationRouter = router({
                  from project p where p.org_id = app.org_id() order by p.name, p.id`)
         ).rows,
     );
-    const rows = [];
-    for (const p of projects) {
+    // Each project's status, a few at a time rather than one after another: the rule runs for each, as
+    // on every status read, so the word is the day's, and the page waits for the slowest batch only.
+    const rows = await inBatches(projects, STATUS_BATCH, async (p) => {
       const run = p.managed ? await refreshStatus(ctx.db, ctx.orgId, ctx.userId, p.id, ctx.config.ALMODEER_TODAY) : null;
       const status = run ? await withContext(ctx.db, { userId: ctx.userId, orgId: ctx.orgId }, (tx) => composeStatus(tx, p.id, run)) : null;
-      rows.push({
+      return {
         id: p.id,
         name: p.name,
         code: p.code,
@@ -221,8 +233,8 @@ export const organisationRouter = router({
         contractDate: p.finishes_on,
         status: status?.status ?? null,
         needsManager: !p.managed,
-      });
-    }
+      };
+    });
     return rows.sort(
       (a, b) =>
         (a.status ? WORST[a.status] : 3) - (b.status ? WORST[b.status] : 3) ||
@@ -233,7 +245,7 @@ export const organisationRouter = router({
 
   /**
    * Organisation → Templates → Projects, for owners and admins: the organisation's project templates,
-   * active and retired, with who made each and from which project, and the projects one can be saved from.
+   * active and retired, with who made each and from which project. They are saved from the project.
    */
   projectTemplates: orgProcedure.query(({ ctx }) =>
     ctx.run(async (tx) => {
@@ -246,7 +258,6 @@ export const organisationRouter = router({
                from project_template t left join app_user u on u.id = t.made_by left join project p on p.id = t.made_from
                where t.org_id = app.org_id() order by t.status, t.name, t.id`)
       ).rows;
-      const projects = (await tx.execute<{ id: string; name: string; code: string }>(sql`select id, name, code from project where org_id = app.org_id() order by name, id`)).rows;
       const realToday = todayIn('UTC');
       const today = todayIn('UTC', ctx.config.ALMODEER_TODAY);
       return {
@@ -261,21 +272,9 @@ export const organisationRouter = router({
           madeOn: dayOnCalendar(new Date(t.made_at).toISOString().slice(0, 10), realToday, today),
           rows: t.rows,
         })),
-        projects,
       };
     }),
   ),
-
-  /** Saves a project's structure as one of the organisation's templates: a frozen copy holding no person, date, deadline, progress, note or entry. */
-  saveTemplate: orgProcedure
-    .input(z.object({ projectId: z.uuid(), name: z.string().trim().min(1).max(80), line: z.string().trim().max(300).nullable() }))
-    .mutation(({ ctx, input }) =>
-      ctx.run(async (tx) => {
-        await requireOwnerOrAdmin(tx);
-        const id = (await tx.execute<{ id: string }>(sql`select app.save_project_template(${input.projectId}, ${input.name}, ${input.line}) as id`)).rows[0]!.id;
-        return { id };
-      }),
-    ),
 
   /** Retires a project template: it is not offered again, and the projects made from it keep what it gave them. */
   retireTemplate: orgProcedure.input(z.object({ id: z.uuid() })).mutation(({ ctx, input }) =>

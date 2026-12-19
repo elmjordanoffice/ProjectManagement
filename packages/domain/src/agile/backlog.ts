@@ -7,38 +7,45 @@
  */
 import type { ColumnCategory, ItemKind } from './model';
 
-/** The digits of a rank, in the byte order collation C sorts them in. */
-const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+/** The digits of a rank, in the byte order collation C sorts them in: those `plan_task.backlog_rank` admits. */
+const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz';
 const ZERO = DIGITS[0]!;
 
-/** Whether a text is a rank Almodeer writes: base-62 digits, not ending in the lowest digit. */
+/** Whether a text is a rank Almodeer writes: the digits 0 to 9 and a to z, not ending in 0, as the database checks. */
 export function isRank(key: string): boolean {
-  return key.length > 0 && [...key].every((c) => DIGITS.includes(c)) && !key.endsWith(ZERO);
-}
-
-/** A key strictly between a and b, a before b ('' is the start, null the end), as short as it can be. */
-function midpoint(a: string, b: string | null): string {
-  if (b !== null) {
-    let n = 0;
-    while ((a[n] ?? ZERO) === b[n]) n++;
-    if (n > 0) return b.slice(0, n) + midpoint(a.slice(n), b.slice(n));
-  }
-  const low = a ? DIGITS.indexOf(a[0]!) : 0;
-  const high = b !== null ? DIGITS.indexOf(b[0]!) : DIGITS.length;
-  if (high - low > 1) return DIGITS[Math.round((low + high) / 2)]!;
-  if (b !== null && b.length > 1) return b.slice(0, 1);
-  return DIGITS[low]! + midpoint(a.slice(1), null);
+  return key.length > 0 && key.length <= 1000 && [...key].every((c) => DIGITS.includes(c)) && !key.endsWith(ZERO);
 }
 
 /**
- * A rank that sorts after `before` and before `after`; null for either end. Throws when the two are
- * not in order, which would mean the backlog's order was read wrong.
+ * A rank that sorts after `before` and before `after`; null for either end, as `app.rank_between`
+ * makes it, so the two agree: taken next to the open side, just after `before` when nothing bounds it
+ * above and just below `after` otherwise, because items are added again and again at the same place.
+ * Throws when the two are not in order, which would mean the backlog's order was read wrong.
  */
 export function rankBetween(before: string | null, after: string | null): string {
   if (before !== null && !isRank(before)) throw new RangeError(`Not a rank: ${before}`);
   if (after !== null && !isRank(after)) throw new RangeError(`Not a rank: ${after}`);
   if (before !== null && after !== null && before >= after) throw new RangeError(`Ranks out of order: ${before}, ${after}`);
-  return midpoint(before ?? '', after);
+  const bounded = after !== null;
+  let lo = before ?? '';
+  let hi = after;
+  let prefix = '';
+  if (hi !== null) {
+    let n = 0;
+    while (n < hi.length && (lo[n] ?? ZERO) === hi[n]) n++;
+    prefix = hi.slice(0, n);
+    lo = lo.slice(n);
+    hi = hi.slice(n);
+  }
+  for (;;) {
+    const low = lo === '' ? 0 : DIGITS.indexOf(lo[0]!);
+    const high = hi === null ? DIGITS.length : DIGITS.indexOf(hi[0]!);
+    if (high - low > 1) return prefix + DIGITS[bounded ? high - 1 : low + 1]!;
+    if (hi !== null && hi.length > 1) return prefix + hi[0]!;
+    prefix += DIGITS[low]!;
+    lo = lo.slice(1);
+    hi = null;
+  }
 }
 
 /** Ranks for `count` items in order, as an import or a template lays them out. */

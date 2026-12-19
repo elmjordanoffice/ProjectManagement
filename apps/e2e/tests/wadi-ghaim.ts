@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { APIRequestContext } from '@playwright/test';
 import { E2E_DB } from '../server-env';
-import { trpc } from './helpers';
+import { trpc, USERS } from './helpers';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -36,8 +36,17 @@ export async function ensureWadiGhaim(request: APIRequestContext): Promise<strin
   return (await wadiGhaimId(request))!;
 }
 
-/** Moves the server's pinned day, as the database's clock moves for a journey: development and tests only. */
+/**
+ * Moves the server's pinned day, as the database's clock moves for a journey: the end-to-end server
+ * alone offers it (ALMODEER_DEV_CLOCK), to someone signed in. A request context nobody is signed in on
+ * signs in as Layla Haddad first.
+ */
 export async function moveDay(request: APIRequestContext, day: string): Promise<void> {
-  const res = await request.post('/api/dev/today', { data: { day } });
+  let res = await request.post('/api/dev/today', { data: { day } });
+  if (res.status() === 401) {
+    const signedIn = await request.post('/api/auth/dev/sign-in', { data: { email: USERS.layla.email } });
+    if (!signedIn.ok()) throw new Error(`Could not sign in to move the pinned day: ${signedIn.status()}`);
+    res = await request.post('/api/dev/today', { data: { day } });
+  }
   if (!res.ok()) throw new Error(`Could not move the pinned day: ${res.status()}`);
 }

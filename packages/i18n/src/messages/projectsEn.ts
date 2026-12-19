@@ -154,6 +154,8 @@ export const projectsEn = {
       productOwner: 'That person cannot be the product owner: they need an account and a role on the team, or to represent the client while the client takes part.',
       teamLead: 'That person cannot lead the team: they need an account on our side and a role of team member, co-manager or project manager.',
       conversionNeeded: 'Work already runs this way, so another approach needs a conversion.',
+      scheduleNeedsConversion:
+        'The Schedule already holds tasks. In Sprints they would move into the backlog, which is a conversion that is not available yet. Choose Mixed to keep them in the Schedule and run new phases in sprints.',
       badLines: 'Each line holds 1 to 200 characters, and there are at most 12.',
     },
   },
@@ -226,10 +228,7 @@ export const projectsEn = {
     },
     templateList: {
       views: { projects: 'Projects', reports: 'Reports' },
-      save: 'Save a project as a template',
-      saveTitle: 'Save a project as a template',
       saveBody: 'A template keeps the project’s outline, its durations and links, and how its work runs. Never its people, dates, deadlines, progress, notes or entries.',
-      project: 'Project',
       name: 'Name',
       line: 'When to use it',
       saved: '{name} is saved as a template.',
@@ -243,7 +242,7 @@ export const projectsEn = {
       retired: '{name} is retired.',
       retiredTag: 'Retired',
       noneTitle: 'No project templates yet',
-      none: 'Save a project’s outline as a template, and it is offered when a project is created.',
+      none: 'A project’s managers save its outline as a template from its Project settings, and it is offered when a project is created.',
     },
     settingsForm: {
       title: 'Name and who creates projects',

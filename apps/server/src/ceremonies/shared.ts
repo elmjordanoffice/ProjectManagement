@@ -34,6 +34,15 @@ export interface Caller {
   role: string | null;
 }
 
+/**
+ * Whether a review's or retrospective's "Held on" is a day it could have been held on: from the
+ * sprint's last day, from which the record is offered and which it takes by default, to today
+ * (docs/delivery-and-agile.md sections 10.2 and 10.3).
+ */
+export function heldOnFits(sprint: Pick<SprintRow, 'endsOn'>, heldOn: string, today: string): boolean {
+  return heldOn >= sprint.endsOn && heldOn <= today;
+}
+
 export async function caller(tx: Tx, projectId: string): Promise<Caller> {
   const row = (
     await tx.execute<{ person: string | null; manages: boolean; pm: boolean; runs: boolean; team: boolean; plan: boolean; po: boolean; role: string | null }>(

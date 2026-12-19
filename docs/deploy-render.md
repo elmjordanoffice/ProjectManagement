@@ -57,7 +57,7 @@ For whoever looks after it:
 
 A real copy, for a real customer, is a different setup from this demo:
 
-- **No demo settings.** `NODE_ENV` unset, and none of `ALMODEER_DEV_SIGNIN`, `ALMODEER_DEMO_SEED`, `AI_FIXTURES` or `ALMODEER_TODAY`. With `NODE_ENV` unset, which counts as production, the server refuses to start with any of them, and `AI_PROVIDER=fixture` leaves Deputy switched off.
+- **No demo settings.** `NODE_ENV` unset, and none of `ALMODEER_DEV_SIGNIN`, `ALMODEER_DEMO_SEED`, `AI_FIXTURES`, `ALMODEER_TODAY` or `ALMODEER_DEV_CLOCK`. With `NODE_ENV` unset, which counts as production, the server refuses to start with any of them, and `AI_PROVIDER=fixture` leaves Deputy switched off.
 - **Sign-in with Google** (or Microsoft). Create an OAuth client for a web application in Google Cloud, whose redirect address is the copy's address followed by `/api/auth/callback/google` (for a copy at `https://pm.example.com`, that is `https://pm.example.com/api/auth/callback/google`), and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. For Microsoft, the redirect address ends in `/api/auth/callback/microsoft` and the settings are `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` and `MICROSOFT_TENANT_ID`.
 - **Deputy with a live model.** `AI_PROVIDER=anthropic`, `AI_MODEL` set to the model id from the provider's current list, and `ANTHROPIC_API_KEY`.
 - **The New project screen** (UX-42), which is still to be built. Until it exists, a real copy starts empty and no one can create a project in it.

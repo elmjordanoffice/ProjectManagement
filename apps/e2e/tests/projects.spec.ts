@@ -20,6 +20,8 @@ import { choose, confirmMilestones, makeProject, onProject, suggested, WADI_CONT
  *   Layla and holds no role on it.
  * - F4: the Organisation area for Faris and Maha, Projects alone for Noura, nothing for Layla.
  * - F5: the contract's milestones into the Schedule, with one undo.
+ * - F6: Layla, the Qamar patient portal's project manager, saves its outline as a template from Project
+ *   settings; Maha finds it under Organisation → Templates; Hana makes a project from it.
  * - Navigation follows the approach: on the Qamar patient portal no role is offered Backlog or Sprint.
  * - The accessibility of the New project sheet, the suggestion card, How the work runs and the
  *   Organisation area, in English and Arabic, light and dark.
@@ -282,16 +284,26 @@ test('F4: Faris reaches the Organisation area from the account menu; Noura is of
   await layla.context().close();
 });
 
-test('F6: Maha saves the Qamar patient portal as a template, which Hana is offered and makes a project from, with its outline and no fact of the Qamar patient portal', async ({ browser }) => {
-  const maha = await open(browser, 'maha', '/organisation/templates');
-  await maha.getByRole('button', { name: 'Save a project as a template' }).click();
-  const sheet = maha.getByRole('dialog', { name: 'Save a project as a template' });
-  await sheet.getByRole('radio', { name: /^Qamar patient portal\./ }).click();
+test('F6: Layla, the Qamar patient portal’s project manager, saves its outline as a template, which Maha finds under Organisation → Templates and Hana is offered and makes a project from, with its outline and no fact of the Qamar patient portal', async ({ browser }) => {
+  // Yousef Karim, on Qamar's team, is offered no "Save as a template".
+  const yousef = await open(browser, 'yousef', '/settings/project', { project: DEMO.project });
+  await expect(yousef.getByRole('heading', { name: 'Project settings' })).toBeVisible();
+  await expect(yousef.getByRole('button', { name: 'Save as a template' })).toHaveCount(0);
+  await yousef.context().close();
+  const layla = await open(browser, 'layla', '/settings/project', { project: DEMO.project });
+  await layla.getByTestId('settings-template').getByRole('button', { name: 'Save as a template' }).click();
+  const sheet = layla.getByRole('dialog', { name: 'Save as a template' });
+  await expect(sheet.getByText('A template keeps the project’s outline, its durations and links, and how its work runs. Never its people, dates, deadlines, progress, notes or entries.')).toBeVisible();
   await sheet.getByRole('textbox', { name: 'Name' }).fill('Contract delivery, phases');
   await sheet.getByRole('textbox', { name: 'When to use it' }).fill('For a contract delivered phase by phase.');
-  await sheet.getByRole('button', { name: 'Save a project as a template' }).click();
-  await expect(maha.getByText('Contract delivery, phases is saved as a template.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save as a template' }).click();
+  await expect(layla.getByText('Contract delivery, phases is saved as a template. Owners and admins find it under Organisation → Templates.')).toBeVisible();
+  await layla.context().close();
+  // Maha Qasim, an admin with no role on Qamar, finds it under Organisation → Templates, which lists the saved templates only.
+  const maha = await open(browser, 'maha', '/organisation/templates');
   await expect(maha.getByRole('list', { name: 'Projects' }).getByRole('heading', { name: 'Contract delivery, phases' })).toBeVisible();
+  await expect(maha.getByText(/^From Qamar patient portal, saved by Layla Haddad on /)).toBeVisible();
+  await expect(maha.getByRole('button', { name: /Save a project as a template/ })).toHaveCount(0);
   await maha.context().close();
   const hana = await open(browser, 'hana', null);
   const offered = await trpc<{ templates: { id: string; name: string; approach: string }[] }>(hana.request, 'newProject.setup', undefined, 'query');

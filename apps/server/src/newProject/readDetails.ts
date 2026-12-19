@@ -103,8 +103,11 @@ export function readDetailsRoutes({ env, db, ai, session, orgHeader }: Deps) {
       if (!setup.available) return refuse(c, 409, 'deputy_off');
 
       const body = await c.req.parseBody({ all: true });
-      const files = ([] as unknown[]).concat(body.file ?? []).filter((f): f is File => f instanceof File && f.size > 0);
+      // Each file keeps the kind sent beside it, before an empty one is left out.
       const kinds = ([] as unknown[]).concat(body.kind ?? []).map(String);
+      const sent = ([] as unknown[]).concat(body.file ?? []).map((file, i) => ({ file, kind: kinds[i] }));
+      const given = sent.filter((s): s is { file: File; kind: string | undefined } => s.file instanceof File && s.file.size > 0);
+      const files = given.map((s) => s.file);
       if (files.length === 0) return refuse(c, 400, 'no_file');
       if (files.length > MAX_FILES || files.some((f) => f.size > MAX_BYTES)) return refuse(c, 413, 'too_large');
 
@@ -121,7 +124,7 @@ export function readDetailsRoutes({ env, db, ai, session, orgHeader }: Deps) {
         documents.push({
           id: randomUUID(),
           title: titleFromFileName(name),
-          kind: kinds[i] === 'annex' ? 'annex' : 'contract',
+          kind: given[i]!.kind === 'annex' ? 'annex' : 'contract',
           language: parsed.language,
           passages: parsed.passages.map((p) => ({ id: randomUUID(), clauseRef: p.clauseRef, heading: p.heading, pageStart: p.pageStart, text: p.text })),
         });

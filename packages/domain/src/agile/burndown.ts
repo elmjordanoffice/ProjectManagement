@@ -6,7 +6,8 @@
  * not a plan anyone made, so a line above it is never called behind. A closed sprint is kept as it
  * stood at its close, before its unfinished items moved on.
  *
- * Counted in points only when every item it counts has an estimate; otherwise in items (E48).
+ * Counted in points only when every item it counts has an estimate, at the start, at the end of each
+ * day drawn and now or at the close; otherwise in items (E48).
  */
 import type { Calendar } from '@almodeer/schedule';
 import { inOrder, inSprint, statesAt, statesAtEndOf, statesBefore, statesNow, type ItemStateRow } from './history';
@@ -71,11 +72,20 @@ export function sprintDays(sprint: Pick<SprintRow, 'startsOn' | 'endsOn'>, calen
 /** The burndown of a sprint on a day, from the items' history (`item_state`). */
 export function burndown(sprint: BurndownSprint, rows: readonly ItemStateRow[], today: string, mode: EstimateMode, calendar: Calendar): Burndown {
   const days = sprintDays(sprint, calendar);
-  const ever = rows.filter((r) => r.sprintId === sprint.id);
-  const touched = new Set(ever.map((r) => r.itemId));
-  // The unit covers every item it counts: each one ever in the sprint, as it stood then and as it stands now.
-  const counted = [...statesNow(rows.filter((r) => touched.has(r.itemId))).values()];
-  const lacking = new Set([...ever, ...counted].filter((s) => s.estimateTenths === null).map((s) => s.itemId));
+  const touched = new Set(rows.filter((r) => r.sprintId === sprint.id).map((r) => r.itemId));
+  // The unit covers the states it counts, and only those: the sprint at its start, at the end of each
+  // day drawn, and now, or at its close once closed. So an item unestimated only while the sprint was
+  // planned, or only after its close, leaves it in points, as app.start_sprint and app.close_sprint
+  // record it (recordedTotals); one unestimated on a day it draws turns it to items.
+  const started = sprint.startedAt !== null && sprint.state !== 'planned' && sprint.state !== 'cancelled';
+  const closedAt = sprint.state === 'closed' ? sprint.closedAt : null;
+  const lastDay = closedAt ? (sprint.closedOn ?? sprint.endsOn) : today;
+  const counted = [
+    ...(started ? inSprint(statesAt(rows, sprint.startedAt!), sprint.id) : []),
+    ...(started ? days.filter((d) => d < lastDay).flatMap((day) => inSprint(statesAtEndOf(rows, day), sprint.id)) : []),
+    ...inSprint(closedAt ? statesBefore(rows, closedAt) : statesNow(rows), sprint.id),
+  ];
+  const lacking = new Set(counted.filter((s) => s.estimateTenths === null).map((s) => s.itemId));
   const unit = countUnit(lacking.size > 0 ? [{ estimateTenths: null }] : [], mode);
   const size = (s: ItemStateRow) => (unit === 'items' ? 1 : (s.estimateTenths ?? 0));
   const leftIn = (states: ReadonlyMap<string, ItemStateRow>) => inSprint(states, sprint.id).filter((s) => s.category !== 'done').reduce((a, s) => a + size(s), 0);

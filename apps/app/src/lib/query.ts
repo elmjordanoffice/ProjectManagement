@@ -1,4 +1,4 @@
-import { QueryClient, onlineManager, type Query } from '@tanstack/react-query';
+import { MutationCache, QueryClient, onlineManager, type Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import type { PersistedClient, Persister } from '@tanstack/react-query-persist-client';
 import { useSyncExternalStore } from 'react';
@@ -6,9 +6,12 @@ import superjson from 'superjson';
 import { forgetKept } from './kept';
 import { kv } from './kv';
 import { local } from './local';
+import { rereadAfterConflict } from './conflict';
 import { httpStatus, setRequestOrg } from './trpc';
 
-export const queryClient = new QueryClient({
+export const queryClient: QueryClient = new QueryClient({
+  // A change refused because someone changed the record meanwhile reads the pages on screen again.
+  mutationCache: new MutationCache({ onError: (error) => void rereadAfterConflict(queryClient, error) }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,

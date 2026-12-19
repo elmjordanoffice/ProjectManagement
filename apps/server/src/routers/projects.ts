@@ -56,7 +56,7 @@ export const projectsRouter = router({
                       exists (select 1 from plan_task t where t.project_id = p.id and t.parent_id is null and t.in_sprints) as phase_in_sprints,
                       exists (select 1 from agile_setup s join person pe on pe.id = s.team_lead_id where s.project_id = p.id and pe.user_id = app.user_id()) as team_lead,
                       app.is_product_owner(p.id) as product_owner,
-                      app.project_role(p.id) in ('client_rep', 'vendor_rep') and exists (select 1 from app.shared_backlog(p.id)) as shared,
+                      case when app.project_role(p.id) in ('client_rep', 'vendor_rep') then exists (select 1 from app.shared_backlog(p.id)) else false end as shared,
                       app.project_role(p.id) as my_role, app.runs_project(p.id) as runs, app.manages_project(p.id) as manages,
                       app.is_project_manager(p.id) as is_pm,
                       (select pa.name from party pa where pa.project_id = p.id and pa.kind = 'client' order by pa.created_at limit 1) as client_name,
@@ -110,6 +110,22 @@ export const projectsRouter = router({
           )
         ).rows[0]!.version;
         return { version };
+      }),
+    ),
+
+  /**
+   * Saves the project's outline as one of the organisation's templates (docs/delivery-and-agile.md
+   * section 4.3): a frozen copy holding no person, date, deadline, progress, note or entry. The
+   * project's managers decide, because sharing its outline across the organisation is theirs to
+   * decide; the database refuses anyone else, an owner or admin with no role on it included. Owners
+   * and admins then read and retire it in Organisation → Templates.
+   */
+  saveAsTemplate: orgProcedure
+    .input(projectInput.extend({ name: z.string().trim().min(1).max(80), line: z.string().trim().max(300).nullable() }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const id = (await tx.execute<{ id: string }>(sql`select app.save_project_template(${input.projectId}, ${input.name}, ${input.line || null}) as id`)).rows[0]!.id;
+        return { id };
       }),
     ),
 
