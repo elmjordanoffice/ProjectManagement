@@ -18,7 +18,8 @@ import { useTheme } from '../theme/ThemeProvider';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Sheet, Status, Tag, Text, TextField, useToast } from '../ui';
 import { CheckCircleIcon } from '../ui/icons';
-import { askedText, lineText, lineWords, useNotHeard, useNotHeardActions, type NotHeardLine } from './data';
+import { useNotHeard, useNotHeardActions, type NotHeardLine } from './data';
+import { askedText, lineText, lineWords } from './lines';
 import { MessageSheet } from './MessageSheet';
 
 type Answering = { line: NotHeardLine; answer: 'heard' | 'not_needed' };

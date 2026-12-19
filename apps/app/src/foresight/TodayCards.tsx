@@ -15,7 +15,8 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, Icon, Status, Text } from '../ui';
 import { ArrowUpRightIcon, LockSimpleIcon } from '../ui/icons';
-import { lineWords, useMyWordRequests, useNotHeard, usePrivateReviews } from './data';
+import { useMyWordRequests, useNotHeard, usePrivateReviews } from './data';
+import { lineWords } from './lines';
 
 /** The managers' three soonest lines, and the way to the rest. */
 export function NotHeardTodayCard() {
