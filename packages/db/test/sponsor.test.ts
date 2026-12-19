@@ -163,7 +163,7 @@ const WRITES = new Set([
   'mark_release_delivered', 'accept_item', 'record_item_acceptance', 'answer_standup', 'note_to_task', 'note_to_lesson', 'feedback_to_backlog',
   'feedback_to_request', 'stuck_to_issue',
   // Step 3f-b: importing from Jira and undoing an import.
-  'apply_jira_import', 'undo_jira_import',
+  'apply_jira_import', 'record_jira_import', 'undo_jira_import',
   // Step 3f-b: converting the project, and the stand-up of continuous flow.
   'convert_approach', 'answer_flow_standup',
 ]);
