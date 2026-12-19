@@ -24,7 +24,6 @@ export interface AskShot {
 }
 
 const Q1 = 'How long did Qamar take to approve hosting?';
-const Q3 = 'كم يوم عمل لدى قمر لإعادة شهادة القبول الموقَّعة؟';
 const Q4 = 'What penalty applies if the app is late?';
 const Q6 = 'Who on the team is the slowest?';
 const Q7 = 'Write the client an email about the delay.';
