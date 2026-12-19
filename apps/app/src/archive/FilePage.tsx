@@ -20,7 +20,7 @@ import { errorCode, useTRPC } from '../lib/trpc';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, DateField, EmptyState, ErrorState, MoreActions, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Switch, Text, TextField, useToast, web, type MoreAction } from '../ui';
+import { Button, Card, DateField, EmptyState, ErrorState, MoreActions, PageBack, PageHeader, PageSkeleton, Press, RadioGroup, Sheet, Switch, Text, TextField, useToast, web, type MoreAction } from '../ui';
 import { TAB_BAR_HEIGHT } from '../shell/TabBar';
 import { DownloadSimpleIcon, LockSimpleIcon } from '../ui/icons';
 import { AddFileSheet } from './AddFileSheet';
@@ -109,6 +109,18 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
+/** A link in the details panel, its words wrapping within the panel however long the task's or document's name. */
+function DetailLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Press role="link" onPress={onPress} style={({ hovered }) => ({ alignSelf: 'flex-start', minHeight: t.touch ? 44 : 32, justifyContent: 'center', borderRadius: radius.s, opacity: hovered ? 0.8 : 1 })}>
+      <Text variant="body" weight="600" tone="link" autoDirection>
+        {label}
+      </Text>
+    </Press>
+  );
+}
+
 export function FilePage({ id }: { id: string }) {
   const t = useTheme();
   const trpc = useTRPC();
@@ -185,10 +197,8 @@ export function FilePage({ id }: { id: string }) {
         <Detail label={w.tags}>{f.tags.length > 0 ? f.tags.join(' · ') : w.noTags}</Detail>
         {f.sharing ? <Detail label={w.sharing}>{sharedWith.length > 0 ? sharedWith.join(' · ') : w.sharedWithNone}</Detail> : null}
         {f.size ? <Detail label={a.columns.size}>{fileSize(t.locale, f.size)}</Detail> : null}
-        {f.signedCopyOf ? (
-          <Button label={interpolate(w.signedCopyOf, { document: f.signedCopyOf.label })} variant="quiet" onPress={() => router.push(`/plan/documents/outgoing/${f.signedCopyOf!.id}`)} />
-        ) : null}
-        {f.fromTask ? <Button label={interpolate(w.fromTask, { task: f.fromTask.name })} variant="quiet" onPress={() => tasks.open(f.fromTask!.id)} /> : null}
+        {f.signedCopyOf ? <DetailLink label={interpolate(w.signedCopyOf, { document: f.signedCopyOf.label })} onPress={() => router.push(`/plan/documents/outgoing/${f.signedCopyOf!.id}`)} /> : null}
+        {f.fromTask ? <DetailLink label={interpolate(w.fromTask, { task: f.fromTask.name })} onPress={() => tasks.open(f.fromTask!.id)} /> : null}
         <View style={{ gap: space[1] }}>
           <Text variant="caption" tone="muted">
             {w.history}
