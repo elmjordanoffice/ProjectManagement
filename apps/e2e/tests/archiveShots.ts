@@ -48,6 +48,21 @@ async function archived(request: APIRequestContext): Promise<string> {
   return qlr;
 }
 
+/**
+ * QLR with Layla Haddad as its co-manager, once: Hana invites her and she accepts, as the People page's
+ * invitation does. QLR's own fixture has no co-manager; this adds one so her view of the check is pictured.
+ */
+async function coManaged(request: APIRequestContext): Promise<string> {
+  const qlr = await project(request);
+  const people = await trpc<{ parties: { people: { name: string }[] }[] }>(request, 'projects.people', { projectId: qlr }, 'query');
+  if (!people.parties.some((pa) => pa.people.some((pe) => pe.name === USERS.layla.name))) {
+    const { id } = await trpc<{ id: string }>(request, 'invitations.create', { email: USERS.layla.email, orgRole: 'member', projectId: qlr, projectRole: 'co_manager' }, 'mutation');
+    await request.post('/api/auth/dev/sign-in', { data: { email: USERS.layla.email } });
+    await trpc(request, 'invitations.accept', { id }, 'mutation');
+  }
+  return qlr;
+}
+
 /** The gap CR-2's signed copy leaves, answered with a reason, once. */
 async function answered(request: APIRequestContext): Promise<string> {
   const qlr = await project(request);
@@ -214,6 +229,18 @@ export function archiveShots(): ArchiveShot[] {
     // A table on a tablet and a computer; a phone stacks each item in a list.
     { name: 'archive-table', signedIn: true, as: 'hana', path: '/plan/documents/all', project, ready: (p, ar) => expect(p.getByRole('table').or(p.getByRole('list', { name: ar ? 'كل ما في الأرشيف' : 'Every item in the archive' })).first()).toBeVisible() },
     { name: 'archive-check', signedIn: true, as: 'hana', path: '/report/stages/archive', project, ready: sentence },
+    // The co-manager's view: the same check, with no Archive button and the reason why.
+    {
+      name: 'archive-check-co-manager',
+      signedIn: true,
+      as: 'layla',
+      path: '/report/stages/archive',
+      project: coManaged,
+      ready: async (p, ar) => {
+        await expect(p.getByText(ar ? 'مدير المشروع وحده يؤرشف المشروع.' : 'Only the project manager archives the project.')).toBeVisible();
+        await expect(p.getByRole('button', { name: ar ? 'أرشفة المشروع' : 'Archive the project' })).toHaveCount(0);
+      },
+    },
     {
       name: 'archive-sheet',
       signedIn: true,

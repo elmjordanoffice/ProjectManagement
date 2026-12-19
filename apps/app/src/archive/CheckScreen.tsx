@@ -118,6 +118,12 @@ export function CheckScreen() {
                 {t.m.archive.archiving.notClosing}
               </Text>
             ) : null}
+            {/* The co-manager checks and exports, and is told why there is no Archive button (docs/knowledge-and-archive.md section 3.4). */}
+            {c.stage === 'closing' && !c.archived && !c.canArchive && !isPm ? (
+              <Text variant="body" tone="muted" testID="archive-only-pm">
+                {t.m.archive.archiving.onlyPm}
+              </Text>
+            ) : null}
           </View>
         </View>
       </Card>
