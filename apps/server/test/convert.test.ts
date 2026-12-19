@@ -90,6 +90,15 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
   let before: Awaited<ReturnType<typeof entered>>;
   let status: { layla: Awaited<ReturnType<ReturnType<typeof api>['status']['read']['query']>>; omar: Awaited<ReturnType<ReturnType<typeof api>['status']['read']['query']>> };
 
+  it('offers Layla Convert while Jabal Sahr reads as Step by step with no approach chosen, and nobody else', async () => {
+    const view = await api('layla').approach.get.query({ projectId: J });
+    expect([view.chosen, view.choice]).toEqual([false, 'step_by_step']);
+    expect(view.can.convert).toBe(true);
+    expect(view.conversions).toEqual(['mixed', 'sprints', 'flow']);
+    const omar = await api('omar').approach.get.query({ projectId: J });
+    expect([omar.can.convert, omar.conversions]).toEqual([false, []]);
+  });
+
   it('previews the task "Open booking to patients" as a phase that runs in sprints, three sprints over its dates, and converts it as the preview said', async () => {
     const booking = await taskId(J, 'Open booking to patients');
     await api('layla').tasks.addComment.mutate({ taskId: booking, body: 'The clinics want evening slots first.' });

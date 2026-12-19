@@ -216,15 +216,18 @@ export const approachRouter = router({
         // With no suggestion kept, code lists the passages that bear on how the work runs, and suggests nothing.
         passages: choosing && !kept ? await wordPassages(tx, input.projectId) : [],
         candidates: p.is_pm && setup ? await candidates(tx, input.projectId) : null,
-        /** The ways the project converts to from how it runs now, for the project manager (section 15). */
-        conversions: p.is_pm && chosen ? CONVERSIONS[choice] : [],
+        /**
+         * The ways the project converts to from how it runs now, for the project manager (section 15): while
+         * no approach is chosen the project reads as Step by step, and Convert shows what would move (section 4.4).
+         */
+        conversions: p.is_pm ? CONVERSIONS[choice] : [],
         /** The conversions made, newest first, for the managers. */
         history: p.manages ? await conversionsOf(tx, input.projectId) : [],
         can: {
           choose: p.is_pm,
           // Once work runs in one approach, moving it to another is a conversion (section 15).
           change: p.is_pm && !(chosen && (await workExists(tx, input.projectId))),
-          convert: p.is_pm && chosen,
+          convert: p.is_pm,
           setup: p.is_pm && !!setup,
           definitionOfDone: p.runs && !!setup,
         },
