@@ -64,7 +64,8 @@ test('F8: Suggest a habit asks Deputy once, shows its hand-written habit with th
   await expect(offer.getByText('Deputy suggests', { exact: true })).toBeVisible({ timeout: 30_000 });
   const habit = 'Ask the client for word a week before each of their reviews ends.';
   await expect(offer.getByText(habit)).toBeVisible();
-  await expect(offer).toContainText('From this review: Client review of the design · Solution design accepted');
+  // The records' names keep their own direction, so they are isolated in the sentence.
+  await expect(offer).toContainText(/From this review: \u2068?Client review of the design\u2069? · \u2068?Solution design accepted/);
   await expect(offer.getByText('A demo suggestion, written by hand until Deputy is connected.')).toBeVisible();
   await page.getByRole('radio', { name: new RegExp(`^${habit.replace(/[.?]/g, '\\$&')} Suggested by Deputy`) }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();

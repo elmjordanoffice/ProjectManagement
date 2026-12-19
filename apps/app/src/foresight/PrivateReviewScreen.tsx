@@ -20,7 +20,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HABIT_KEYS, habitRecords, OWN_HABIT_MAX, OWN_WORDS_MAX, type HabitKey, type ReviewFact } from '@almodeer/domain';
-import { formatDate, formatNumber, interpolate, pluralise, reviewDecisionLine, reviewFactSentence, type Locale } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, isolate, pluralise, reviewDecisionLine, reviewFactSentence, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
@@ -254,7 +254,7 @@ function HabitSuggestion({ review, onAsk, asking, askFailed }: { review: Private
           </Text>
           {s.facts.length > 0 ? (
             <Text variant="footnote" tone="muted" autoDirection>
-              {interpolate(w.from, { facts: s.facts.map((f) => f.name).join(' · ') })}
+              {interpolate(w.from, { facts: s.facts.map((f) => isolate(f.name)).join(' · ') })}
             </Text>
           ) : null}
           {s.handWritten ? (
@@ -352,7 +352,7 @@ function ReviewBody({ review }: { review: PrivateReview }) {
               onChange={setHabit}
               options={[
                 // Each habit offered names the records of this review it is drawn from.
-                ...offered.map((k) => ({ value: k, label: w.habits[k], hint: interpolate(w.habitFrom, { records: habitRecords(review.facts, k).join(' · ') }) })),
+                ...offered.map((k) => ({ value: k, label: w.habits[k], hint: interpolate(w.habitFrom, { records: habitRecords(review.facts, k).map(isolate).join(' · ') }) })),
                 ...(suggestion ? [{ value: 'suggested' as const, label: suggestion, hint: w.suggest.option }] : []),
                 { value: 'own' as const, label: w.habitOwn },
               ]}
