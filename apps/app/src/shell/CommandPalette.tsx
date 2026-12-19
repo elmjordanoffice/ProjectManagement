@@ -81,14 +81,16 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} {...domProps({ 'aria-label': t.m.palette.label })}>
       <Pressable aria-hidden tabIndex={-1} focusable={false} onPress={onClose} style={{ position: 'absolute', inset: 0, backgroundColor: t.c.scrim }} />
+      {/* On a phone the sheet opens at full height, with Ask at its foot (docs/knowledge-and-archive.md section 3.4). */}
       <View
         style={{
           position: 'absolute',
-          top: t.layout === 'phone' ? space[4] : Math.round(win.height * 0.14),
+          top: t.layout === 'phone' ? space[3] : Math.round(win.height * 0.14),
+          bottom: t.layout === 'phone' ? space[3] : undefined,
           start: 0,
           end: 0,
           alignItems: 'center',
-          paddingHorizontal: space[4],
+          paddingHorizontal: t.layout === 'phone' ? space[3] : space[4],
         }}
       >
         {open ? <PaletteBody onClose={onClose} /> : null}
@@ -99,7 +101,6 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
 function PaletteBody({ onClose }: { onClose: () => void }) {
   const t = useTheme();
-  const win = useWindowDimensions();
   const trpc = useTRPC();
   const router = useRouter();
   const session = useSession();
@@ -111,6 +112,9 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const project = session.project;
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  // On a touch screen the first result is not marked as chosen until the arrow keys move to it: nothing there is pressed by Enter.
+  const [keyed, setKeyed] = useState(false);
+  const phone = t.layout === 'phone';
   const q = query.trim();
   const searchTerm = useDebounced(q, 200);
   const nav = useNav();
@@ -251,7 +255,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         list.push({ id: 'organisation', group: 'goTo', label: o.title, detail: session.org.name, icon: BuildingsIcon, target: go(ORGANISATION_HOME) });
       }
     }
-    const keys = isWeb && t.layout !== 'phone';
+    // The keys are named only where there is a keyboard to press them: not on a touch screen.
+    const keys = isWeb && !t.touch;
     const settingsDetail = keys ? m.settings.paletteDetail : m.settings.paletteDetailPhone;
     if (matches(m.settings.title, settingsDetail, m.account.language, m.account.appearance, m.account.dark, m.account.light, 'English', 'العربية')) {
       list.push({ id: 'settings', group: 'goTo', label: m.settings.title, detail: settingsDetail, icon: GearSixIcon, target: go('/settings') });
@@ -294,7 +299,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       ...(project && (manages || session.orgRole === 'owner' || session.orgRole === 'admin')
         ? [{ id: 'action-invite', group: 'actions' as const, label: m.team.invite, icon: UserPlusIcon, target: go(`${PAGE_HREF.team}?invite=1`) }]
         : []),
-      ...(isWeb && t.layout !== 'phone' ? [{ id: 'action-shortcuts', group: 'actions' as const, label: m.find.shortcuts.title, icon: KeyboardIcon, target: doing(shell.openShortcuts) }] : []),
+      ...(keys ? [{ id: 'action-shortcuts', group: 'actions' as const, label: m.find.shortcuts.title, icon: KeyboardIcon, target: doing(shell.openShortcuts) }] : []),
     ];
     list.push(...actions.filter((a) => matches(a.label)));
 
@@ -384,7 +389,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const body = t.text('body');
   let lastGroup = '';
   return (
-    <Material level={4} borderRadius={radius.l} style={{ width: '100%', maxWidth: 640 }}>
+    // At full height on a phone the sheet is solid, so nothing of the page beneath shows through it.
+    <Material level={4} borderRadius={radius.l} style={[{ width: '100%', maxWidth: 640 }, phone ? { flex: 1, backgroundColor: t.c.raised } : null]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], height: 56, borderBottomWidth: 1, borderBottomColor: t.c.line }}>
         <Icon icon={MagnifyingGlassIcon} size={20} />
         <TextInput
@@ -404,6 +410,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             if (key === 'Escape') onClose();
             if (key === 'ArrowDown' || key === 'ArrowUp') {
               (e as unknown as { preventDefault: () => void }).preventDefault?.();
+              setKeyed(true);
               setActive((a) => {
                 const n = items.length;
                 if (n === 0) return 0;
@@ -413,11 +420,13 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           }}
           onSubmitEditing={() => current && run(current)}
           style={[
-            { flex: 1, fontSize: body.fontSize + 2, lineHeight: body.lineHeight + 2, color: t.c.ink, fontFamily: familyFor(t.locale, '400'), textAlign: t.isRTL ? 'right' : 'left' },
+            // Typed words start at their own side (dir="auto"), so an English question in an Arabic sheet keeps its first letter in view.
+            { flex: 1, fontSize: body.fontSize + 2, lineHeight: body.lineHeight + 2, color: t.c.ink, fontFamily: familyFor(t.locale, '400'), textAlign: query ? undefined : t.isRTL ? 'right' : 'left' },
             web({ outlineStyle: 'none' }),
           ]}
         />
       </View>
+      {project || (offered && q && !phone) ? (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[2], borderBottomWidth: 1, borderBottomColor: t.c.line }}>
         {project ? (
           <Segmented
@@ -433,13 +442,14 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             }}
           />
         ) : null}
-        {offered && q ? (
+        {offered && q && !phone ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], marginStart: 'auto' }}>
             <Button size="small" variant="primary" icon={ChatCircleTextIcon} label={t.m.ask.ask} aria-label={interpolate(t.m.ask.askAbout, { question: q })} loading={askNow.isPending} onPress={ask} />
           </View>
         ) : null}
       </View>
-      <ScrollView style={{ maxHeight: t.layout === 'phone' ? win.height - 220 : 480 }} contentContainerStyle={{ padding: 6, gap: space[2] }} keyboardShouldPersistTaps="handled">
+      ) : null}
+      <ScrollView style={phone ? { flex: 1 } : { maxHeight: 480 }} contentContainerStyle={{ padding: 6, gap: space[2] }} keyboardShouldPersistTaps="handled">
         {answer ? <AskAnswer id={answer.id} results={results} scope={answer.scope} onOpen={(target) => openSource(target)} onRemoved={() => setAsked(null)} /> : null}
         {offered && q && !answer && t.layout !== 'phone' ? (
           <Text variant="caption" tone="muted" style={{ paddingHorizontal: space[3], paddingTop: space[1] }}>
@@ -457,6 +467,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
               const header = item.group !== lastGroup ? groupLabel(t.m, item.group) : null;
               lastGroup = item.group;
               const selected = current?.id === item.id;
+              // The chosen row's ink fill shows where Enter goes; on a touch screen it shows only once the arrow keys are used.
+              const marked = selected && (!t.touch || keyed);
               return (
                 <View key={item.id}>
                   {header ? (
@@ -479,16 +491,16 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                       paddingHorizontal: space[3],
                       paddingVertical: space[1],
                       borderRadius: radius.l - 6,
-                      backgroundColor: selected ? t.c.button : 'transparent',
+                      backgroundColor: marked ? t.c.button : 'transparent',
                     }}
                   >
-                    <Icon icon={item.icon} size={18} color={selected ? t.c.onButton : t.c.ink} directional={false} />
+                    <Icon icon={item.icon} size={18} color={marked ? t.c.onButton : t.c.ink} directional={false} />
                     <View style={{ flex: 1 }}>
-                      <Text variant="body" lang={item.lang} autoDirection={!item.lang} numberOfLines={2} style={{ color: selected ? t.c.onButton : t.c.ink }}>
+                      <Text variant="body" lang={item.lang} autoDirection={!item.lang} numberOfLines={2} style={{ color: marked ? t.c.onButton : t.c.ink }}>
                         {item.label}
                       </Text>
                       {item.detail ? (
-                        <Text variant="footnote" numberOfLines={1} autoDirection style={{ color: selected ? t.c.onButton : t.c.ink, opacity: 0.8 }}>
+                        <Text variant="footnote" numberOfLines={1} autoDirection style={{ color: marked ? t.c.onButton : t.c.ink, opacity: 0.8 }}>
                           {item.detail}
                         </Text>
                       ) : null}
@@ -500,7 +512,13 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           )}
         </View>
       </ScrollView>
-      {t.layout !== 'phone' ? (
+      {/* Ask at the foot on a phone, within thumb reach; the keys' hint only where there is a keyboard. */}
+      {phone && offered && q ? (
+        <View style={{ paddingHorizontal: space[4], paddingVertical: space[3], borderTopWidth: 1, borderTopColor: t.c.line }}>
+          <Button block variant="primary" icon={ChatCircleTextIcon} label={t.m.ask.ask} aria-label={interpolate(t.m.ask.askAbout, { question: q })} loading={askNow.isPending} onPress={ask} />
+        </View>
+      ) : null}
+      {!t.touch ? (
         <View style={{ paddingHorizontal: space[4], paddingVertical: space[2], borderTopWidth: 1, borderTopColor: t.c.line }}>
           <Text variant="caption" aria-hidden lang={t.locale}>
             {t.m.palette.hint}

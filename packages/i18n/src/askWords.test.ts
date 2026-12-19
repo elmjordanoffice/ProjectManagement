@@ -31,7 +31,7 @@ describe('Ask’s words', () => {
     expect(en.ask.notFound).toBe('Nothing in the records you can read supports an answer.');
     expect(en.ask.refusals.person).toBe('Almodeer does not compare or rate people.');
     expect(en.ask.refusals.not_a_question).toBe('Ask answers questions about the records. Drafts are made where they are sent from.');
-    expect(ar.ask.refusals.person).toBe('لا يقارن المدير بين الناس ولا يقيّمهم.');
+    expect(ar.ask.refusals.person).toBe('لا يقارن تطبيق «المدير» بين الأشخاص ولا يقيّمهم.');
     expect(ar.ask.ask).toBe('طرح السؤال');
     expect(ar.ask.archived).toBe('مؤرشف');
   });

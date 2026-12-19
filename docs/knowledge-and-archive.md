@@ -545,7 +545,7 @@ A sentence that fails is dropped, and the sheet says how many ("Kept 1, dropped 
 ### 18.5 Refusals
 
 Worded by code, by kind:
-- **`person`:** "Almodeer does not compare or rate people." «لا يقارن المدير بين الناس ولا يقيّمهم.»
+- **`person`:** "Almodeer does not compare or rate people." «لا يقارن تطبيق «المدير» بين الأشخاص ولا يقيّمهم.»
 - **`not_a_question`:** "Ask answers questions about the records. Drafts are made where they are sent from." «طرح السؤال للإجابة من السجلات فقط. أما المسودات فتُعدّ حيث تُرسل.»
 - **`outside_records`:** "Ask answers from the records only. {Where}" «الإجابة من السجلات فقط. {where}», where code names the page that holds such an answer when there is one, such as "The likely finish is on Report → Health." for a forecast.
 

@@ -1,19 +1,22 @@
 /**
  * Deputy's answer to one question, in the search sheet (docs/knowledge-and-archive.md sections 18.1,
- * 18.4 and 18.5): each sentence, then the words it rests on, each quote in a quiet block with its
- * source chip; how many of the asker's own records Deputy read, "Kept 1, dropped 1" when code dropped
- * a sentence, and "Helpful" and "Something is wrong". Nothing found and the refusals are worded by
- * code. While the job works it says how many sources it is reading.
+ * 18.4 and 18.5): on a lightly tinted panel under Deputy's mark, so it never reads as a record, each
+ * sentence, then the words it rests on, each quote in a quiet block with its source chip (folded under
+ * its sentence on a phone, opened with one tap); how many sources the quotes come from, "Kept 1,
+ * dropped 1" when code dropped a sentence, and "Helpful" and "Something is wrong". Nothing found and
+ * the refusals are worded by code. While the job works it says how many sources it is reading. An
+ * answer the hand-written fixtures gave says so, quietly; one Deputy gave never does.
  */
+import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { radius, space } from '@almodeer/tokens';
+import { canvasLight, radius, space } from '@almodeer/tokens';
 import { askKeptDropped, interpolate, pluralise } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTRPC } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Icon, Press, Spinner, Text, domProps, type IconComponent } from '../ui';
-import { BooksIcon, FileTextIcon, FlagIcon, ArrowsClockwiseIcon, EnvelopeSimpleIcon, ListChecksIcon, ThumbsDownIcon, ThumbsUpIcon, TrashIcon } from '../ui/icons';
+import { Button, DeputyStone, Icon, Press, Spinner, Text, domProps, type IconComponent } from '../ui';
+import { BooksIcon, CaretDownIcon, CaretUpIcon, FileTextIcon, FlagIcon, ArrowsClockwiseIcon, EnvelopeSimpleIcon, InfoIcon, ListChecksIcon, ThumbsDownIcon, ThumbsUpIcon, TrashIcon } from '../ui/icons';
 import { day } from '../plan/format';
 import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
 import type { RegisterKind } from '@almodeer/domain';
@@ -77,6 +80,11 @@ export function AskAnswer({ id, results, scope, onOpen, onRemoved }: { id: strin
   const q = question.data;
   const waiting = !q || q.state === 'waiting';
   const a = q?.answer ?? null;
+  const phone = t.layout === 'phone';
+  // On a phone the quotes are folded under their sentence until opened (section 3.4).
+  const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
+  // The sources the quotes come from, each counted once: what "From 2 sources you can read" counts.
+  const cited = a ? new Set(a.sentences.flatMap((s) => s.quotes.map((x) => `${x.source.kind}:${x.source.id}`))).size : 0;
 
   const chip = (source: Source) => {
     const what =
@@ -97,11 +105,16 @@ export function AskAnswer({ id, results, scope, onOpen, onRemoved }: { id: strin
       role="region"
       aria-label={m.ask.answerLabel}
       {...domProps({ 'aria-live': 'polite', 'aria-busy': waiting || undefined })}
+      // Deputy's words on a light wash of its orange, the pool the canvas measures every text colour against.
       style={{ gap: space[3], padding: space[4], borderRadius: radius.l - 6, backgroundColor: t.c.surface }}
     >
-      <Text variant="caption" weight="600" tone="muted">
-        {m.ask.answerLabel}
-      </Text>
+      <View aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: radius.l - 6, backgroundColor: canvasLight[t.appearance].deputy }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        <DeputyStone size={12} />
+        <Text variant="footnote" weight="600" tone="deputy">
+          {m.ask.answerLabel}
+        </Text>
+      </View>
       {waiting ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
           <Spinner />
@@ -121,44 +134,58 @@ export function AskAnswer({ id, results, scope, onOpen, onRemoved }: { id: strin
         </Text>
       ) : (
         <View style={{ gap: space[4] }}>
-          {a.sentences.map((s, i) => (
-            <View key={i} style={{ gap: space[2] }}>
-              <Text variant="body" weight="500" lang={q.language}>
-                {s.text}
-              </Text>
-              {s.quotes.map((x, j) => (
-                <View key={j} style={{ gap: space[1], borderStartWidth: 3, borderStartColor: t.c.line, paddingStart: space[3] }}>
-                  {/* The quote's own words in its own direction; the bar beside it marks it as quoted, so no quote marks turn about in Arabic. */}
-                  <Text variant="footnote" autoDirection selectable>
-                    {x.quote}
-                  </Text>
+          {a.sentences.map((s, i) => {
+            const folded = phone && !opened.has(i);
+            return (
+              <View key={i} style={{ gap: space[2] }}>
+                <Text variant="body" weight="500" lang={q.language}>
+                  {s.text}
+                </Text>
+                {phone && s.quotes.length > 0 ? (
                   <Press
-                    role="link"
-                    aria-label={interpolate(m.ask.quotedFrom, { source: chip(x.source) })}
-                    onPress={() => onOpen(sourceTarget(x.source, x.quote))}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], alignSelf: 'flex-start', minHeight: 32 }}
+                    role="button"
+                    aria-expanded={!folded}
+                    onPress={() => setOpened((o) => (o.has(i) ? new Set([...o].filter((x) => x !== i)) : new Set([...o, i])))}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], alignSelf: 'flex-start', minHeight: 44 }}
                   >
-                    <Icon icon={SOURCE_ICONS[x.source.kind]} size={14} color={t.c.link} directional={false} />
-                    <Text variant="caption" tone="link" numberOfLines={1} autoDirection>
-                      {chip(x.source)}
+                    <Icon icon={folded ? CaretDownIcon : CaretUpIcon} size={14} color={t.c.link} directional={false} />
+                    <Text variant="footnote" tone="link">
+                      {pluralise(t.locale, folded ? m.ask.showQuotes : m.ask.hideQuotes, s.quotes.length)}
                     </Text>
                   </Press>
-                </View>
-              ))}
-            </View>
-          ))}
+                ) : null}
+                {folded
+                  ? null
+                  : s.quotes.map((x, j) => (
+                      <View key={j} style={{ gap: space[1], borderStartWidth: 3, borderStartColor: t.c.line, paddingStart: space[3] }}>
+                        {/* The quote's own words in its own direction; the bar beside it marks it as quoted, so no quote marks turn about in Arabic. */}
+                        <Text variant="footnote" autoDirection align="own" selectable>
+                          {x.quote}
+                        </Text>
+                        <Press
+                          role="link"
+                          aria-label={interpolate(m.ask.quotedFrom, { source: chip(x.source) })}
+                          onPress={() => onOpen(sourceTarget(x.source, x.quote))}
+                          // The chip keeps to the panel's width; a long title ends in its ellipsis.
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], alignSelf: 'flex-start', maxWidth: '100%', minHeight: 32 }}
+                        >
+                          <Icon icon={SOURCE_ICONS[x.source.kind]} size={14} color={t.c.link} directional={false} />
+                          <Text variant="caption" tone="link" numberOfLines={1} autoDirection style={{ flexShrink: 1 }}>
+                            {chip(x.source)}
+                          </Text>
+                        </Press>
+                      </View>
+                    ))}
+              </View>
+            );
+          })}
         </View>
       )}
       {!waiting && a ? (
         <View style={{ gap: space[2] }}>
           {a.outcome === 'answer' ? (
             <Text variant="footnote" tone="muted">
-              {[pluralise(t.locale, m.ask.fromSources, a.read), askKeptDropped(t.locale, a.kept, a.dropped)].filter(Boolean).join(' ')}
-            </Text>
-          ) : null}
-          {q.handWritten ? (
-            <Text variant="caption" tone="muted">
-              {m.ask.handWritten}
+              {[pluralise(t.locale, m.ask.fromSources, cited), askKeptDropped(t.locale, a.kept, a.dropped)].filter(Boolean).join(' ')}
             </Text>
           ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
@@ -171,6 +198,15 @@ export function AskAnswer({ id, results, scope, onOpen, onRemoved }: { id: strin
               </Text>
             ) : null}
           </View>
+          {/* Only an answer the hand-written fixtures gave carries this, in tests and the demo: fixture output is never presented as Deputy's. */}
+          {q.handWritten ? (
+            <View testID="ask-demo-notice" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[1], paddingTop: space[2], borderTopWidth: 1, borderTopColor: t.c.line }}>
+              <Icon icon={InfoIcon} size={14} color={t.c.inkMuted} directional={false} />
+              <Text variant="caption" tone="muted" style={{ flexShrink: 1 }}>
+                {m.ask.handWritten}
+              </Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>

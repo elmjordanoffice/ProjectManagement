@@ -20,7 +20,7 @@ export const askEn = {
   reading: plural({ one: 'Reading 1 source…', other: 'Reading {count} sources…' }),
   answerLabel: 'Deputy’s answer',
   quotedFrom: 'Quoted from {source}',
-  /** Beneath an answer: how many items Deputy read, all of them the asker's own. */
+  /** Beneath an answer: how many sources its quotes come from, all of them the asker's own to read. */
   fromSources: plural({
     one: 'From 1 source you can read. Check the quotes: Deputy can be wrong.',
     other: 'From {count} sources you can read. Check the quotes: Deputy can be wrong.',
@@ -41,11 +41,15 @@ export const askEn = {
   /** For a refusal outside the records, the page that holds such an answer. */
   where: { forecast: 'The likely finish is on {page}.' },
   failed: 'Deputy couldn’t answer this time. Ask again in a moment.',
-  handWritten: 'Hand-written test answer',
+  /** Beneath an answer the hand-written fixtures gave, in tests and the demo: never shown when Deputy answers. */
+  handWritten: 'Demo answer, written by hand until Deputy is connected.',
+  /** On a phone each quote is folded under its sentence and opened with one tap. */
+  showQuotes: plural({ one: 'Show the quote', other: 'Show the {count} quotes' }),
+  hideQuotes: plural({ one: 'Hide the quote', other: 'Hide the quotes' }),
   /** The asker's own questions of the last seven days. */
   recent: 'Your recent questions',
   recentNote: 'Kept for seven days, for you alone.',
-  removeShort: 'Remove',
+  removeShort: 'Remove this question',
   remove: 'Remove “{question}”',
   removed: 'The question is removed.',
   open: 'Show the answer to “{question}”',
