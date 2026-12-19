@@ -352,6 +352,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     projects_to_delete: one('select * from app.projects_to_delete(null)'),
     // Whether an action is someone else's question: a yes or no, never the row.
     others_question: one('select app.others_question($1) as r', [project]),
+    // Phase 4b: whether an action is someone else's suggested habit, the same.
+    others_habit: one('select app.others_habit($1) as r', [project]),
     fold_tag: one("select app.fold_tag('الموافقات') as r"),
     valid_tags: one("select app.valid_tags(array['hosting']) as r"),
     // Phase 4b: Not heard yet's facts are the managers' alone; the sponsor's own asks for word, none; working days on the calendar.
