@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fiveToAGroup, PER_GROUP, type Group } from './paletteRecent';
+import { fiveToAGroup, inGroupOrder, PER_GROUP, type Group } from './paletteRecent';
 
 type R = { id: string; group: Group };
 const row = (group: Group, id: string): R => ({ id, group });
@@ -16,5 +16,12 @@ describe('project memory in the command palette', () => {
     // Asked for in full, a group shows every result.
     expect(fiveToAGroup(rows, new Set<Group>(['entries']), more).filter((r) => r.group === 'entries')).toHaveLength(7);
     expect(PER_GROUP).toBe(5);
+  });
+
+  it('cuts the groups that searching all a person’s projects adds to five too, in their place after the passages', () => {
+    const rows = (['library', 'lessons', 'titles', 'passages'] as const).flatMap((g) => Array.from({ length: 6 }, (_, i) => row(g, `${g}${i}`)));
+    const out = fiveToAGroup(inGroupOrder(rows), new Set(), more);
+    expect([...new Set(out.map((r) => r.group))]).toEqual(['titles', 'passages', 'lessons', 'library']);
+    for (const g of ['titles', 'passages', 'lessons', 'library'] as const) expect(out.filter((r) => r.group === g).map((r) => r.id).at(-1)).toBe(`more-${g}-1`);
   });
 });
