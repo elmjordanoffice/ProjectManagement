@@ -154,6 +154,8 @@ export const whatIfEn = {
     asIsBoth: 'As it is: {earliest}; {likely} at the pace so far',
     /** The plan as it is beside a scenario's chances (docs/foresight.md section 6.3). */
     chancesAsIs: 'As it is: {m} of {k} by the contract date',
+    chancesAsIsNone: 'As it is: none of {k} by the contract date',
+    chancesAsIsAll: 'As it is: all {k} by the contract date',
     chancesAsIsLine: 'As it is: {line}',
     afterContract: 'After its date',
     onTime: 'By its date',

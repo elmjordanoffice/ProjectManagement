@@ -167,6 +167,8 @@ export const whatIfAr: typeof whatIfEn = {
     asIs: 'كما هي: {date}',
     asIsBoth: 'كما هي: {earliest}؛ و{likely} بالوتيرة حتى الآن',
     chancesAsIs: 'كما هي: {m} من أصل {k} بحلول موعد العقد',
+    chancesAsIsNone: 'كما هي: ولا واحدة من {k} بحلول موعد العقد',
+    chancesAsIsAll: 'كما هي: جميع الفترات ({k}) بحلول موعد العقد',
     chancesAsIsLine: 'كما هي: {line}',
     afterContract: 'بعد موعده',
     onTime: 'في موعده',

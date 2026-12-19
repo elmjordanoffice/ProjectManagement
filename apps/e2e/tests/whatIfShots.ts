@@ -188,6 +188,8 @@ export function whatIfChancesShot(): WhatIfShot {
     signedIn: true,
     path: async (r) => {
       const ids = await anchored(r);
+      // On the Schedule as seeded: a scenario the shots before applied is undone first.
+      await undoApplied(r);
       await playedTo28March(r);
       return `/plan/what-if/${ids.holidays}`;
     },

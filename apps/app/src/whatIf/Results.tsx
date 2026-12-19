@@ -77,7 +77,7 @@ function Chances({ chances }: { chances: NonNullable<WhatIfResult['chances']> })
     chances.now.case !== 'chances'
       ? null
       : was.m !== null && was.contract !== null
-        ? interpolate(r.chancesAsIs, { m: formatNumber(t.locale, was.m), k: formatNumber(t.locale, was.k) })
+        ? interpolate(was.m === 0 ? r.chancesAsIsNone : was.m === was.k ? r.chancesAsIsAll : r.chancesAsIs, { m: formatNumber(t.locale, was.m), k: formatNumber(t.locale, was.k) })
         : interpolate(r.chancesAsIsLine, { line: chancesLine(t.locale, was) ?? '' });
   return (
     <View style={{ gap: 2, marginTop: space[1] }} testID="scenario-chances">
