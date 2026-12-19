@@ -243,6 +243,8 @@ test('F4e: applying as one change, undo, and the apply refused once Hana changed
   await expect(page.getByRole('button', { name: 'Apply to the Schedule' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Work it out again' }).click();
   await expect(page.getByText('Scenario saved.')).toBeVisible();
+  // Worked out again on the plan as it is now, it offers Apply once more.
+  await expect(page.getByRole('button', { name: 'Apply to the Schedule' })).toBeVisible();
   const hana = await browser.newContext();
   const hanaPage = await hana.newPage();
   await signInAs(hanaPage, USERS.hana.email, null);
