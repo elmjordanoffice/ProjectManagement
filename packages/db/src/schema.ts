@@ -1321,6 +1321,9 @@ export const statusSnapshot = pgTable('status_snapshot', {
   ruleVersion: smallint('rule_version').notNull(),
   evidenceKey: char('evidence_key', { length: 64 }).notNull(),
   computedAt: ts('computed_at').notNull().defaultNow(),
+  /** Phase 4a (0101): the finish forecast's chances for the day it was computed for, and the outside view kept apart for the managers. */
+  replay: jsonb('replay'),
+  replayManagers: jsonb('replay_managers'),
 });
 
 /** The project manager's note beside the status. Append-only. */

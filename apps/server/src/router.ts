@@ -36,6 +36,7 @@ import { reportDeliveryRouter } from './routers/reportDelivery';
 import { organisationRouter } from './routers/organisation';
 import { liveLinkRouter } from './routers/liveLink';
 import { statusRouter } from './routers/status';
+import { forecastRouter } from './routers/forecast';
 import { sponsorRouter } from './routers/sponsor';
 import { commentsRouter } from './routers/comments';
 import { reportsRouter } from './routers/reports';
@@ -97,6 +98,7 @@ export const appRouter = router({
   organisation: organisationRouter,
   liveLink: liveLinkRouter,
   status: statusRouter,
+  forecast: forecastRouter,
   sponsor: sponsorRouter,
   comments: commentsRouter,
   reports: reportsRouter,

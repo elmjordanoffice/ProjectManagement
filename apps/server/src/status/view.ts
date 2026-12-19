@@ -8,7 +8,7 @@
  * it was updated. Guests read no status. The reasons' words are composed in the app from these parts
  * by packages/i18n, the same for every reader of the same kind.
  */
-import { countsForConfidence, currencyDigits, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type FinishForecast, type ProjectStatus, type StatusResult, type StatusReason } from '@almodeer/domain';
+import { countsForConfidence, currencyDigits, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type FinishChances, type FinishForecast, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason } from '@almodeer/domain';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { dayIn } from './evidence';
 import { refreshStatus, type StatusRun } from './pipeline';
@@ -39,6 +39,13 @@ export type ReasonView = { since: string; counting: boolean; countsFrom: string 
 export type ForecastView = Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'latest' | 'pace' | 'remaining' | 'needed' | 'baselineSavedOn' | 'against' | 'oneDate'> & {
   calendar: { workingWeekdays: number[]; holidays: string[] };
   agile: Pick<AgileFinishForecast['agile'], 'method' | 'releases' | 'tooEarly' | 'stepPace'> | null;
+  /**
+   * The chances (docs/foresight.md section 5): the same for every reader of the forecast, the sponsor
+   * included, with the stretches they rest on one tap away. Null on work in sprints or flow, whose
+   * releases carry theirs.
+   */
+  chances: FinishChances | null;
+  releaseChances: ReleaseChances[] | null;
 };
 
 export interface NoteView {
@@ -121,6 +128,8 @@ export function forecastView(run: StatusRun): ForecastView {
     oneDate: f.oneDate,
     calendar: { workingWeekdays: [...cal.workingWeekdays], holidays: [...cal.holidays] },
     agile: 'agile' in f ? { method: (f as AgileFinishForecast).agile.method, releases: (f as AgileFinishForecast).agile.releases, tooEarly: (f as AgileFinishForecast).agile.tooEarly, stepPace: (f as AgileFinishForecast).agile.stepPace } : null,
+    chances: run.replay.finish,
+    releaseChances: run.replay.releases,
   };
 }
 
