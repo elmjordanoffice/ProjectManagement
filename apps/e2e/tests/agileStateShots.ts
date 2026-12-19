@@ -415,7 +415,7 @@ export function agileStateShots(): AgileStateShot[] {
       project: wadi,
       before: hold('agileCharts.releases'),
       ready: async (p, ar) => {
-        const skeleton = p.getByRole('progressbar', { name: ar ? /الرسم/ : 'Drawing the chart' }).first();
+        const skeleton = p.getByRole('progressbar', { name: ar ? 'جارٍ رسم المخطط' : 'Drawing the chart' }).first();
         await expect(skeleton).toBeVisible();
         await skeleton.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       },
