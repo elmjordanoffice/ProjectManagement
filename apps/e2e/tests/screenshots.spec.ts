@@ -31,6 +31,7 @@ import { onProject } from './new-projects';
 import { projectShots } from './projectShots';
 import { ritualShots } from './ritualShots';
 import { agilePlanShots } from './agilePlanShots';
+import { agileStateShots } from './agileStateShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -83,6 +84,8 @@ type Shot = {
   prepare?: (request: APIRequestContext) => Promise<void>;
   /** The project the app opens on, found or made as the project manager before it opens; the demo's own by default. */
   project?: (request: APIRequestContext) => Promise<string>;
+  /** On the page, before the app opens: such as holding back a route's answer, so its loading state shows. */
+  before?: (page: Page) => Promise<void>;
   ready: (page: Page, ar: boolean) => Promise<void>;
 };
 
@@ -1154,6 +1157,8 @@ const SHOTS: Shot[] = [
   ...sprintShots(),
   ...ritualShots(),
   ...agilePlanShots(),
+  // The states of work in sprints that the project does not show on its day; the last of them change Wadi Ghaim, so they come last.
+  ...agileStateShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.
@@ -1186,6 +1191,7 @@ for (const shot of SHOTS.filter((s) => !ONLY || ONLY.has(s.name))) {
             await signInAs(page, USERS.layla.email, null);
             target = await shot.path(page.request, locale === 'ar');
           }
+          if (shot.before) await shot.before(page);
           if (shot.signedIn) await signInAs(page, USERS[shot.as ?? 'layla'].email, target);
           else await page.goto(target!);
           await shot.ready(page, locale === 'ar');

@@ -1,0 +1,506 @@
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { trpc, USERS } from './helpers';
+import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
+
+/**
+ * The screenshot matrix's shots of the states of work in sprints that Wadi Ghaim refill app on 10 March
+ * 2027 does not show (docs/delivery-and-agile.md sections 6.2, 8, 9, 10 and 12): the agile charts and
+ * the backlog empty, loading and with too little data, the stand-up card with items to answer, the
+ * summary with answers, the board past a column's limit, the product owner's Accept and Return (and
+ * Return asking why), and a
+ * retrospective's notes turned into a task and a lesson.
+ *
+ * The charts' early states are on projects of their own in Sprints, made by Layla Haddad through the
+ * app's routes, each once for the run, fictional and written by us: Kiosk app, before its first sprint
+ * (empty); Kiosk app, first sprint (a sprint started with no item, the next one planned, items with no
+ * release); Kiosk app, two sprints closed (done per sprint with two sprints closed, a release too early
+ * to forecast and one delivered); and Kiosk app, nothing done (three sprints closed with nothing done).
+ * Laying out and closing their sprints moves the server's pinned day, which each shot sets again before
+ * the app opens.
+ *
+ * The rest are on Wadi Ghaim refill app and change it, through the same routes, in the order the shots
+ * are listed: the product owner's answers are shown first, then Reem Khatib returns Lina Farouk's bug,
+ * whose stand-up card then asks about it; the team's answers are recorded; three cards move into review;
+ * and two of Sprint 3's retrospective notes become a task and a lesson. So these shots come last in the
+ * matrix, after every other shot of the project.
+ */
+export interface AgileStateShot {
+  name: string;
+  signedIn: boolean;
+  path: string;
+  as: keyof typeof USERS;
+  /** Before the app opens, as the project manager: the project the app opens on, set up as the shot needs it. */
+  project: (request: APIRequestContext) => Promise<string>;
+  /** Before the app opens, on the page itself: such as holding back an answer, so its loading state shows. */
+  before?: (page: Page) => Promise<void>;
+  ready: (page: Page, ar: boolean) => Promise<void>;
+}
+
+type Item = { id: string; name: string; version: number; status: string };
+type BacklogPage = { groups: { current: { items: Item[] } | null; next: { items: Item[] } | null; notInSprint: Item[]; done: Item[] } };
+type Sprint = { id: string; number: number; version: number; state: string; startsOn: string; endsOn: string };
+
+/** Signs the request context in as someone, as the development sign-in does. */
+async function signIn(request: APIRequestContext, who: keyof typeof USERS): Promise<void> {
+  expect((await request.post('/api/auth/dev/sign-in', { data: { email: USERS[who].email } })).ok()).toBe(true);
+}
+
+async function projectId(request: APIRequestContext, code: string): Promise<string | null> {
+  return (await trpc<{ id: string; code: string }[]>(request, 'projects.list', undefined, 'query')).find((p) => p.code === code)?.id ?? null;
+}
+
+/** A project in Sprints, made by Layla Haddad unless it is there already; `made` is whether it was made now. */
+async function kiosk(request: APIRequestContext, code: string, name: string): Promise<{ id: string; made: boolean }> {
+  const known = await projectId(request, code);
+  if (known) return { id: known, made: false };
+  const made = await trpc<{ projectId: string }>(
+    request,
+    'newProject.create',
+    { name, code, client: 'Wadi Ghaim Pharmacies', ourParty: null, startsOn: '2027-03-14', finishesOn: '2027-07-29', template: 'sprints', approach: 'sprints', managerId: null, clientPart: 'our_side', people: [], language: 'en' },
+    'mutation',
+  );
+  return { id: made.projectId, made: true };
+}
+
+const items = async (request: APIRequestContext, id: string): Promise<Item[]> => {
+  const g = (await trpc<BacklogPage>(request, 'backlog.page', { projectId: id }, 'query')).groups;
+  return [...(g.current?.items ?? []), ...(g.next?.items ?? []), ...g.notInSprint, ...g.done];
+};
+const item = async (request: APIRequestContext, id: string, name: string): Promise<Item> => (await items(request, id)).find((i) => i.name === name)!;
+
+/** Adds a story with its estimate, and its release when given, at the top of "Not in a sprint". */
+async function story(request: APIRequestContext, id: string, name: string, points: number, releaseId?: string): Promise<void> {
+  const added = await trpc<{ id: string; version: number }>(request, 'backlog.add', { projectId: id, kind: 'story', name, parentId: null, criteria: [] }, 'mutation');
+  const estimated = await trpc<{ version: number }>(request, 'backlog.estimate', { projectId: id, taskId: added.id, version: added.version, estimate: points }, 'mutation');
+  if (releaseId) await trpc(request, 'backlog.setRelease', { projectId: id, taskId: added.id, version: estimated.version, releaseId }, 'mutation');
+}
+
+const sprint = (request: APIRequestContext, id: string, number: number) => trpc<{ sprint: Sprint }>(request, 'sprints.one', { projectId: id, number }, 'query').then((r) => r.sprint);
+
+async function plan(request: APIRequestContext, id: string, name: string, number: number): Promise<void> {
+  const it = await item(request, id, name);
+  await trpc(request, 'backlog.plan', { projectId: id, taskId: it.id, version: it.version, sprintId: (await sprint(request, id, number)).id }, 'mutation');
+}
+
+async function start(request: APIRequestContext, id: string, number: number): Promise<void> {
+  const s = await sprint(request, id, number);
+  await trpc(request, 'sprints.start', { projectId: id, sprintId: s.id, version: s.version }, 'mutation');
+}
+
+/** Moves a story to the board's Done column. */
+async function done(request: APIRequestContext, id: string, name: string): Promise<void> {
+  const board = await trpc<{ columns: { id: string; category: string; items: { id: string; name: string; version: number }[] }[] }>(request, 'sprints.board', { projectId: id }, 'query');
+  const card = board.columns.flatMap((c) => c.items).find((i) => i.name === name)!;
+  await trpc(request, 'sprints.moveItem', { projectId: id, taskId: card.id, version: card.version, columnId: board.columns.find((c) => c.category === 'done')!.id }, 'mutation');
+}
+
+/** Moves the server's day to a sprint's last day, so what is finished then is finished within it. */
+async function lastDayOf(request: APIRequestContext, id: string, number: number): Promise<void> {
+  await moveDay(request, (await sprint(request, id, number)).endsOn);
+}
+
+/** Closes the running sprint on its last day, each unfinished item going on to the next sprint. */
+async function close(request: APIRequestContext, id: string, number: number): Promise<void> {
+  const s = await sprint(request, id, number);
+  await moveDay(request, s.endsOn);
+  const sheet = await trpc<{ unfinished: { item: { id: string } }[] }>(request, 'sprints.closeSheet', { projectId: id }, 'query');
+  const choices = Object.fromEntries(sheet.unfinished.map((u) => [u.item.id, 'next']));
+  await trpc(request, 'sprints.close', { projectId: id, sprintId: s.id, version: s.version, choices }, 'mutation');
+}
+
+async function release(request: APIRequestContext, id: string, plannedOn: string | null): Promise<string> {
+  return (await trpc<{ id: string }>(request, 'releases.create', { projectId: id, name: null, milestoneId: null, plannedOn }, 'mutation')).id;
+}
+
+/** Kiosk app, before its first sprint: no sprint, no item and no release. */
+let empty: Promise<string> | null = null;
+const emptyProject = (request: APIRequestContext) => (empty ??= kiosk(request, 'PKE', 'Kiosk app, before its first sprint').then((p) => p.id));
+
+/** Kiosk app, first sprint: Sprint 1 started with no item, Sprint 2 planned, and three stories in no sprint and no release. */
+let first: Promise<string> | null = null;
+const firstSprint = (request: APIRequestContext) =>
+  (first ??= (async () => {
+    const { id, made } = await kiosk(request, 'PKN', 'Kiosk app, first sprint');
+    if (!made) return id;
+    await moveDay(request, '2027-03-10');
+    await trpc(request, 'sprints.addUntil', { projectId: id, until: '2027-04-30' }, 'mutation');
+    await start(request, id, 1);
+    for (const [name, points] of [
+      ['Find the nearest kiosk', 5],
+      ['Pay at the kiosk', 3],
+      ['Print the receipt', 2],
+    ] as const)
+      await story(request, id, name, points);
+    return id;
+  })());
+
+/**
+ * Kiosk app, two sprints closed, on Thursday 8 April 2027: Sprint 1 planned 8 points and finished 5,
+ * Sprint 2 finished the 3 carried into it and 2 more; Release 1 waits for a third sprint before it is
+ * forecast, and Release 2 was delivered on 8 April.
+ */
+let two: Promise<string> | null = null;
+const twoClosed = (request: APIRequestContext) =>
+  (two ??= (async () => {
+    const { id, made } = await kiosk(request, 'PKV', 'Kiosk app, two sprints closed');
+    if (!made) return id;
+    await moveDay(request, '2027-03-10');
+    await trpc(request, 'sprints.addUntil', { projectId: id, until: '2027-05-31' }, 'mutation');
+    const r1 = await release(request, id, '2027-05-06');
+    const r2 = await release(request, id, '2027-04-08');
+    for (const [name, points, r] of [
+      ['Kiosk staff restock the paper', 8, r1],
+      ['Print the receipt', 3, r1],
+      ['Choose the language at the kiosk', 2, r2],
+      ['Pay at the kiosk', 3, r1],
+      ['Find the nearest kiosk', 5, r1],
+    ] as const)
+      await story(request, id, name, points, r);
+    await plan(request, id, 'Find the nearest kiosk', 1);
+    await plan(request, id, 'Pay at the kiosk', 1);
+    await start(request, id, 1);
+    await lastDayOf(request, id, 1);
+    await done(request, id, 'Find the nearest kiosk');
+    await close(request, id, 1);
+    await plan(request, id, 'Choose the language at the kiosk', 2);
+    await start(request, id, 2);
+    await lastDayOf(request, id, 2);
+    await done(request, id, 'Pay at the kiosk');
+    await done(request, id, 'Choose the language at the kiosk');
+    await close(request, id, 2);
+    const r = await trpc<{ release: { id: string; version: number } }>(request, 'releases.get', { projectId: id, number: 2 }, 'query');
+    await trpc(request, 'releases.deliver', { projectId: id, releaseId: r.release.id, version: r.release.version, deliveredOn: '2027-04-08', reviewRuleId: null }, 'mutation');
+    await moveDay(request, '2027-03-10');
+    return id;
+  })());
+
+/** Kiosk app, nothing done, on Thursday 22 April 2027: three sprints closed with nothing finished, and Release 1 not forecast. */
+let none: Promise<string> | null = null;
+const nothingDone = (request: APIRequestContext) =>
+  (none ??= (async () => {
+    const { id, made } = await kiosk(request, 'PKZ', 'Kiosk app, nothing done');
+    if (!made) return id;
+    await moveDay(request, '2027-03-10');
+    await trpc(request, 'sprints.addUntil', { projectId: id, until: '2027-05-31' }, 'mutation');
+    const r1 = await release(request, id, '2027-05-20');
+    await story(request, id, 'Pay at the kiosk', 3, r1);
+    await story(request, id, 'Find the nearest kiosk', 5, r1);
+    for (const n of [1, 2, 3]) {
+      await start(request, id, n);
+      await close(request, id, n);
+    }
+    await moveDay(request, '2027-03-10');
+    return id;
+  })());
+
+/** A project on the day its shot reads it, which the server's pinned day gives. */
+const on = (day: string, project: (request: APIRequestContext) => Promise<string>) => async (request: APIRequestContext) => {
+  const id = await project(request);
+  await moveDay(request, day);
+  return id;
+};
+
+/** Wadi Ghaim refill app on 10 March 2027, as the fixture leaves it until these shots change it. */
+const wadi = on('2027-03-10', (request) => ensureWadiGhaim(request));
+
+/** Reem Khatib, the client's product owner, returns Lina Farouk's bug, which goes back into progress. */
+let returned: Promise<void> | null = null;
+const BUG = 'The refill list shows expired prescriptions';
+async function bugReturned(request: APIRequestContext): Promise<string> {
+  const id = await wadi(request);
+  returned ??= (async () => {
+    const bug = await item(request, id, BUG);
+    if (bug.status !== 'done') return;
+    await signIn(request, 'reem');
+    await trpc(request, 'backlog.accept', { projectId: id, taskId: bug.id, outcome: 'returned', reason: 'Expired prescriptions still show on older phones.' }, 'mutation');
+    await signIn(request, 'layla');
+  })();
+  await returned;
+  return id;
+}
+
+type Team = { sprint: { id: string } | null; people: { id: string; name: string; items: { id: string; done: boolean }[] }[] };
+type Mine = { sprint: { id: string }; personId: string; items: { id: string; done: boolean }[]; answer: unknown } | null;
+
+/**
+ * The stand-up of 10 March, answered: Lina Farouk says her returned bug is stuck; Yousef Karim records the
+ * answers Tariq Habib and Sami Odeh gave him in the room. Dana Yassin's is still to come.
+ */
+let answered: Promise<void> | null = null;
+async function standupAnswered(request: APIRequestContext): Promise<string> {
+  const id = await bugReturned(request);
+  answered ??= (async () => {
+    await signIn(request, 'lina');
+    const mine = await trpc<Mine>(request, 'standup.mine', { projectId: id }, 'query');
+    if (mine && !mine.answer) {
+      const bug = mine.items.find((i) => !i.done)!;
+      await trpc(request, 'commitments.checkIn', { projectId: id, taskId: bug.id, personId: mine.personId, confidence: 'at_risk' }, 'mutation');
+      await trpc(request, 'standup.answer', { projectId: id, sprintId: mine.sprint.id, personId: null, todayLine: 'Testing the fix on an older phone.', stuck: [{ taskId: bug.id, line: 'Waiting for an older test phone from the client.' }] }, 'mutation');
+    }
+    await signIn(request, 'yousef');
+    const team = await trpc<Team>(request, 'standup.team', { projectId: id }, 'query');
+    for (const [name, line] of [
+      ['Tariq Habib', 'Finishing the branch choice on the map.'],
+      ['Sami Odeh', 'Showing the branches’ hours on the map.'],
+    ] as const) {
+      const p = team.people.find((x) => x.name === name)!;
+      for (const it of p.items.filter((i) => !i.done)) await trpc(request, 'commitments.checkIn', { projectId: id, taskId: it.id, personId: p.id, confidence: 'likely' }, 'mutation');
+      await trpc(request, 'standup.answer', { projectId: id, sprintId: team.sprint!.id, personId: p.id, todayLine: line, stuck: [] }, 'mutation');
+    }
+    await signIn(request, 'layla');
+  })();
+  await answered;
+  return id;
+}
+
+/** Three of Sprint 4's cards move into review, past its limit of three: two from In progress, one back from Done. */
+let moved: Promise<void> | null = null;
+async function pastLimit(request: APIRequestContext): Promise<string> {
+  const id = await standupAnswered(request);
+  moved ??= (async () => {
+    type Board = { columns: { id: string; preset: string | null; count: number; items: { id: string; name: string; version: number }[] }[] };
+    const review = (b: Board) => b.columns.find((c) => c.preset === 'in_review')!;
+    for (const name of ['Choose a branch for pick-up', 'Show each branch’s opening hours', 'Reorder a refill from the prescription history']) {
+      const board = await trpc<Board>(request, 'sprints.board', { projectId: id }, 'query');
+      if (review(board).count >= 4) break;
+      const card = board.columns.flatMap((c) => c.items).find((i) => i.name === name)!;
+      if (review(board).items.some((i) => i.id === card.id)) continue;
+      await trpc(request, 'sprints.moveItem', { projectId: id, taskId: card.id, version: card.version, columnId: review(board).id }, 'mutation');
+    }
+  })();
+  await moved;
+  return id;
+}
+
+/** Two of Sprint 3's retrospective notes become what they can: the try a task in Sprint 4 for Lina Farouk, the hold-up a draft lesson. */
+let converted: Promise<void> | null = null;
+async function notesConverted(request: APIRequestContext): Promise<string> {
+  const id = await pastLimit(request);
+  converted ??= (async () => {
+    type Note = { id: string; text: string; became: unknown };
+    type Retro = { lists: Record<'helped' | 'held_back' | 'try', Note[]>; next: { id: string } | null; people: { id: string; name: string }[] };
+    await signIn(request, 'yousef');
+    const retro = await trpc<Retro>(request, 'retrospective.get', { projectId: id, number: 3 }, 'query');
+    const tryNote = retro.lists.try[0]!;
+    if (!tryNote.became) await trpc(request, 'retrospective.toTask', { projectId: id, noteId: tryNote.id, sprintId: retro.next!.id, ownerId: retro.people.find((p) => p.name === 'Lina Farouk')?.id ?? null }, 'mutation');
+    const heldBack = retro.lists.held_back[0]!;
+    if (!heldBack.became) await trpc(request, 'retrospective.toLesson', { projectId: id, noteId: heldBack.id }, 'mutation');
+    await signIn(request, 'layla');
+  })();
+  await converted;
+  return id;
+}
+
+const phoneSized = (page: Page) => (page.viewportSize()?.width ?? 0) < 600;
+
+/** Brings a part of the page to the middle of the screen, clear of a phone's navigation bar. */
+async function toMiddle(page: Page, testId: string) {
+  const target = page.getByTestId(testId).first();
+  await expect(target).toBeVisible();
+  await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+}
+
+/** Holds back every answer of a route, so the page stays loading for its shot. */
+const hold = (procedure: string) => async (page: Page) => {
+  await page.route(new RegExp(`/trpc/[^?]*\\b${procedure.replace('.', '\\.')}\\b`), () => undefined);
+};
+
+export function agileStateShots(): AgileStateShot[] {
+  return [
+    // The backlog with nothing in it: the empty state teaches what belongs there, with adding as its one button.
+    {
+      name: 'backlog-empty',
+      signedIn: true,
+      as: 'layla',
+      path: '/plan/backlog',
+      project: on('2027-03-10', emptyProject),
+      ready: (p, ar) => expect(p.getByRole('button', { name: ar ? 'إضافة بند' : 'Add an item' }).first()).toBeVisible(),
+    },
+    // Done per sprint with no sprint closed, and no release yet.
+    {
+      name: 'velocity-none',
+      signedIn: true,
+      as: 'layla',
+      path: '/plan/backlog?view=releases',
+      project: on('2027-03-10', emptyProject),
+      ready: (p) => toMiddle(p, 'velocity-sentence'),
+    },
+    // A sprint started with no item in it: the burndown says so and draws nothing.
+    {
+      name: 'burndown-no-items',
+      signedIn: true,
+      as: 'layla',
+      path: '/run/sprint',
+      project: on('2027-03-10', firstSprint),
+      ready: (p) => expect(p.getByTestId('burndown-title')).toBeVisible(),
+    },
+    // A planned sprint: its burndown starts when it starts.
+    {
+      name: 'burndown-not-started',
+      signedIn: true,
+      as: 'layla',
+      path: '/run/sprint/2',
+      project: on('2027-03-10', firstSprint),
+      ready: (p) => expect(p.getByTestId('past-sprint-sentence')).toBeVisible(),
+    },
+    // Items in no release: the backlog's sentence, and in the release bars' place, what a release is for.
+    {
+      name: 'backlog-no-release',
+      signedIn: true,
+      as: 'layla',
+      path: '/plan/backlog',
+      project: on('2027-03-10', firstSprint),
+      ready: (p) => expect(p.getByTestId('backlog-sentence')).toBeVisible(),
+    },
+    // Done per sprint with two sprints closed: the average waits for a third, and the bars are drawn.
+    {
+      name: 'velocity-few',
+      signedIn: true,
+      as: 'layla',
+      path: '/plan/backlog?view=releases',
+      project: on('2027-04-08', twoClosed),
+      ready: (p) => toMiddle(p, 'velocity-sentence'),
+    },
+    // A release too early to forecast: its progress is drawn, with no likely date.
+    {
+      name: 'release-too-early',
+      signedIn: true,
+      as: 'layla',
+      path: '/plan/backlog/releases/1',
+      project: on('2027-04-08', twoClosed),
+      ready: (p) => expect(p.getByTestId('release-1-title')).toBeVisible(),
+    },
+    // A release delivered: its title says when, and nothing is left to forecast.
+    {
+      name: 'release-delivered',
+      signedIn: true,
+      as: 'layla',
+      path: '/plan/backlog/releases/2',
+      project: on('2027-04-08', twoClosed),
+      ready: (p) => expect(p.getByTestId('release-2-title')).toBeVisible(),
+    },
+    // Three sprints closed with nothing finished: no date is given.
+    {
+      name: 'release-nothing-done',
+      signedIn: true,
+      as: 'layla',
+      path: '/plan/backlog/releases/1',
+      project: on('2027-04-22', nothingDone),
+      ready: (p) => expect(p.getByTestId('release-1-title')).toBeVisible(),
+    },
+    // Loading, each shaped like what it stands in for and still under reduced motion: the sprint with its burndown, the backlog, and the releases with done per sprint.
+    {
+      name: 'burndown-loading',
+      signedIn: true,
+      as: 'yousef',
+      path: '/run/sprint',
+      project: wadi,
+      before: hold('sprints.current'),
+      ready: (p) => expect(p.getByTestId('sprint-skeleton')).toBeVisible(),
+    },
+    {
+      name: 'backlog-loading',
+      signedIn: true,
+      as: 'layla',
+      path: '/plan/backlog',
+      project: wadi,
+      before: hold('backlog.page'),
+      ready: (p) => expect(p.getByTestId('backlog-skeleton')).toBeVisible(),
+    },
+    {
+      name: 'charts-loading',
+      signedIn: true,
+      as: 'layla',
+      path: '/report/health',
+      project: wadi,
+      before: hold('agileCharts.releases'),
+      ready: async (p, ar) => {
+        const skeleton = p.getByRole('progressbar', { name: ar ? /الرسم/ : 'Drawing the chart' }).first();
+        await expect(skeleton).toBeVisible();
+        await skeleton.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      },
+    },
+    // The product owner's answers: each done item with Accept and Return.
+    {
+      name: 'po-answers',
+      signedIn: true,
+      as: 'reem',
+      path: '/today',
+      project: wadi,
+      ready: async (p, ar) => {
+        await p.getByRole('button', { name: ar ? 'القبول أو الإعادة' : 'Accept or return' }).first().click();
+        const sheet = p.getByRole('dialog', { name: ar ? 'بانتظار قبولك' : 'Waiting for your acceptance' });
+        await expect(sheet.getByRole('listitem').first()).toBeVisible();
+        await expect(sheet.getByRole('button', { name: ar ? 'إعادة' : 'Return', exact: true }).first()).toBeVisible();
+      },
+    },
+    // Return asks why, before the item goes back into progress.
+    {
+      name: 'po-return',
+      signedIn: true,
+      as: 'reem',
+      path: '/today',
+      project: wadi,
+      ready: async (p, ar) => {
+        await p.getByRole('button', { name: ar ? 'القبول أو الإعادة' : 'Accept or return' }).first().click();
+        const sheet = p.getByRole('dialog', { name: ar ? 'بانتظار قبولك' : 'Waiting for your acceptance' });
+        await expect(sheet.getByRole('listitem').first()).toBeVisible();
+        await sheet.getByRole('listitem').last().getByRole('button', { name: ar ? 'إعادة' : 'Return', exact: true }).click();
+        await expect(sheet.getByRole('textbox').first()).toBeVisible();
+      },
+    },
+    // Lina Farouk's stand-up card with her returned bug to answer: the four confidence buttons and the Stuck switch, turned on.
+    {
+      name: 'standup-card-items',
+      signedIn: true,
+      as: 'lina',
+      path: '/today',
+      project: bugReturned,
+      ready: async (p, ar) => {
+        const card = p.getByTestId('standup-card');
+        await expect(card).toBeVisible();
+        await card.getByRole('switch').first().click();
+        await expect(card.getByRole('textbox').first()).toBeVisible();
+        await card.evaluate((el) => {
+          (el as HTMLElement).style.scrollMarginTop = '96px';
+          el.scrollIntoView({ block: 'start' });
+        });
+        if (ar) await expect(card.getByRole('switch').first()).toHaveAttribute('aria-checked', 'true');
+      },
+    },
+    // The summary with answers in: the stuck one first, two recorded "as told to" the team lead, and one still to come.
+    {
+      name: 'standup-summary-answers',
+      signedIn: true,
+      as: 'yousef',
+      path: '/run/sprint?view=standup',
+      project: standupAnswered,
+      ready: (p) => expect(p.getByTestId('standup-summary')).toBeVisible(),
+    },
+    // The board past a column's limit: In review holds 4 of 3, with its amber edge; a phone shows that column from its switch.
+    {
+      name: 'board-over-limit',
+      signedIn: true,
+      as: 'yousef',
+      path: '/run/sprint?view=board',
+      project: pastLimit,
+      ready: async (p, ar) => {
+        const over = ar ? /4 من 3/ : 'Over its limit: 4 of 3';
+        if (phoneSized(p)) await p.getByRole('radio', { name: ar ? /^قيد المراجعة/ : /^In review/ }).click();
+        await expect(p.getByText(over).first()).toBeVisible();
+      },
+    },
+    // Sprint 3's retrospective with a try made a task in Sprint 4 and a hold-up made a draft lesson.
+    {
+      name: 'retro-became',
+      signedIn: true,
+      as: 'yousef',
+      path: '/run/sprint/3/retrospective',
+      project: notesConverted,
+      ready: async (p) => {
+        await expect(p.getByTestId('retro-try')).toBeVisible();
+        await toMiddle(p, 'retro-held_back');
+      },
+    },
+  ];
+}
