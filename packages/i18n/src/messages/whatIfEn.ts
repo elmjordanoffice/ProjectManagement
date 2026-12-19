@@ -32,6 +32,7 @@ export const whatIfEn = {
     emptyTitle: 'No scenario yet',
     emptyBody: 'Change one thing, such as an approval that arrives late, days off or two tasks run side by side, and see the dates, the money and every commitment move. Nothing changes in the plan until it is applied.',
     choose: 'Choose to compare',
+    chooseNamed: 'Choose {name} to compare',
     compare: 'Compare',
     compareChosen: 'Compare {count}',
     compareLimit: 'Compare up to three at a time.',
@@ -141,6 +142,7 @@ export const whatIfEn = {
   },
 
   results: {
+    clause: 'clause {clause}',
     dates: 'Dates',
     key: 'Key date',
     contract: 'Due {date} ({source})',

@@ -133,3 +133,4 @@ export { FileXlsIcon } from 'phosphor-react-native/src/icons/FileXls';
 export { ImageIcon } from 'phosphor-react-native/src/icons/Image';
 export { TagIcon } from 'phosphor-react-native/src/icons/Tag';
 export { TableIcon } from 'phosphor-react-native/src/icons/Table';
+export { ArrowsSplitIcon } from 'phosphor-react-native/src/icons/ArrowsSplit';

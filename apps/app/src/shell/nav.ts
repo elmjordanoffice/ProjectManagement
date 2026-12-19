@@ -13,6 +13,7 @@ import { useSession } from '../state/session';
 import type { IconComponent } from '../ui/Icon';
 import {
   AddressBookIcon,
+  ArrowsSplitIcon,
   ArrowsClockwiseIcon,
   ChartBarHorizontalIcon,
   CheckSquareOffsetIcon,
@@ -58,6 +59,7 @@ export interface PageItem {
 export const PAGES: Record<Section, PageItem> = {
   today: { key: 'today', href: PAGE_HREF.today, label: (m) => m.nav.overview, icon: SunHorizonIcon },
   schedule: { key: 'schedule', href: PAGE_HREF.schedule, label: (m) => m.nav.plan, icon: ChartBarHorizontalIcon, line: (m) => m.plan.tagline },
+  whatIf: { key: 'whatIf', href: PAGE_HREF.whatIf, label: (m) => m.whatIf.title, icon: ArrowsSplitIcon, line: (m) => m.whatIf.line },
   // Work in sprints (docs/delivery-and-agile.md section 3): offered only where the project's approach gives them to the person.
   backlog: { key: 'backlog', href: PAGE_HREF.backlog, label: (m) => m.agile.pages.backlog, icon: ListNumbersIcon, line: (m) => m.agile.backlog.question },
   sprint: { key: 'sprint', href: PAGE_HREF.sprint, label: (m) => m.agile.pages.sprint, icon: ArrowsClockwiseIcon, line: (m) => m.agile.sprint.question },

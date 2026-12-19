@@ -201,6 +201,7 @@ export const whatIfRouter = router({
       const scenarios = ordered.map((r) => ({ scenario: viewOf(r, fingerprint), result: workOutScenario(plan, r.changes, r.base, asIs) }));
       return {
         today: plan.today,
+        money: plan.money,
         planAsIs: workOutScenario(plan, [], 'plan', asIs),
         scenarios,
         facts: compareFacts(scenarios.map((s) => ({ id: s.scenario.id, result: s.result }))),

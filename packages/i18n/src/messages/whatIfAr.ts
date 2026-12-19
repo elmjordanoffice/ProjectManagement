@@ -40,6 +40,7 @@ export const whatIfAr: typeof whatIfEn = {
     emptyTitle: 'لا سيناريو بعد',
     emptyBody: 'يكفي تغيير أمر واحد، كموافقة تتأخر أو أيام عطلة أو مهمتين تسيران معًا، لرؤية حركة المواعيد والأموال وكل التزام. لا يتغيّر شيء في الخطة قبل التطبيق.',
     choose: 'اختيار للمقارنة',
+    chooseNamed: 'اختيار «{name}» للمقارنة',
     compare: 'مقارنة',
     compareChosen: 'مقارنة ({count})',
     compareLimit: 'تجوز مقارنة ثلاثة سيناريوهات في المرة الواحدة على الأكثر.',
@@ -155,6 +156,7 @@ export const whatIfAr: typeof whatIfEn = {
   },
 
   results: {
+    clause: 'البند {clause}',
     dates: 'المواعيد',
     key: 'الموعد الرئيسي',
     contract: 'الاستحقاق {date} ({source})',
