@@ -144,7 +144,9 @@ export const privateReviewEn = {
     decide_slips_early: 'Decide a slip at least two weeks before its date.',
     record_outcomes: 'Record each decision’s outcome at its look-back date.',
   },
-  habitIntro: 'Drawn from what this review holds, below. Choose one, or write your own; choosing is optional.',
+  habitIntro: 'Drawn from what this review holds, below. Choosing is optional.',
+  /** The habits' list, named for a screen reader as for the eye. */
+  habitChoose: 'Choose one, or write your own',
   /** Beside each habit offered: the records it is drawn from. */
   habitFrom: 'From: {records}',
   habitNoneOffered: 'Nothing in this review calls for one of the usual habits. You can write one of your own, if you like.',
@@ -161,8 +163,8 @@ export const privateReviewEn = {
   deleted: 'Your review is deleted.',
   closing: 'The project’s close',
   archivedNote: 'The project is archived. Your review stays yours to read or delete.',
-  loadError: 'Your private review couldn’t load. Try again.',
-  listLoadError: 'Your private reviews couldn’t load. Try again.',
+  loadError: 'Your private review couldn’t load.',
+  listLoadError: 'Your private reviews couldn’t load.',
   milestoneSheet: 'Your private review',
   /** "Suggest a habit" (section 9.3): offered with Deputy on, when the review has something caught late or a decision. */
   suggest: {

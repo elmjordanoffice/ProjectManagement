@@ -135,7 +135,7 @@ export function foresightBShots(): ForesightShot[] {
           await expect(page.getByTestId('review-position')).toHaveText(ar ? 'القسم 3 من 5' : 'Section 3 of 5');
         }
         await expect(late).toBeVisible();
-        await late.evaluate((el) => el.scrollIntoView({ block: phone(page) ? 'end' : 'start' }));
+        await late.evaluate((el, block) => el.scrollIntoView({ block }), phone(page) ? ('end' as const) : ('start' as const));
       },
     },
     {
@@ -205,7 +205,7 @@ export function foresightBShots(): ForesightShot[] {
       path: designReview,
       before: (page) => failAnswer(page, 'privateReview.get'),
       ready: async (page, ar) => {
-        await expect(page.getByRole('alert').getByText(ar ? 'تعذّر تحميل مراجعتك الخاصة. يمكن المحاولة مرة أخرى.' : 'Your private review couldn’t load. Try again.')).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole('alert').getByText(ar ? 'تعذّر تحميل مراجعتك الخاصة.' : 'Your private review couldn’t load.')).toBeVisible({ timeout: 20_000 });
       },
     },
     {
@@ -235,7 +235,7 @@ export function foresightBShots(): ForesightShot[] {
       },
       before: (page) => failAnswer(page, 'privateReview.list'),
       ready: async (page, ar) => {
-        await expect(page.getByRole('alert').getByText(ar ? 'تعذّر تحميل مراجعاتك الخاصة. يمكن المحاولة مرة أخرى.' : 'Your private reviews couldn’t load. Try again.')).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole('alert').getByText(ar ? 'تعذّر تحميل مراجعاتك الخاصة.' : 'Your private reviews couldn’t load.')).toBeVisible({ timeout: 20_000 });
       },
     },
   ];

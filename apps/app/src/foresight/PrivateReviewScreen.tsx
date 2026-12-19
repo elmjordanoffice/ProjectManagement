@@ -347,7 +347,7 @@ function ReviewBody({ review }: { review: PrivateReview }) {
         ) : (
           <>
             <RadioGroup<HabitKey | 'own' | 'suggested'>
-              label={w.sections.habit}
+              label={w.habitChoose}
               value={habit}
               onChange={setHabit}
               options={[
