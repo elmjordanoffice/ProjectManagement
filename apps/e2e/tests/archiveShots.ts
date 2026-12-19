@@ -43,6 +43,15 @@ async function archived(request: APIRequestContext): Promise<string> {
 }
 
 const sentence = (p: Page) => expect(p.getByRole('status').first()).toBeVisible();
+/** A file's page once its first page's picture has loaded. */
+const firstPage = async (p: Page, ar: boolean) => {
+  const page = p.getByRole('img', { name: ar ? 'الصفحة 1' : 'Page 1' });
+  await expect(page).toBeVisible();
+  await page.evaluate(async (el) => {
+    const img = el.querySelector('img');
+    if (img && !img.complete) await new Promise((r) => img.addEventListener('load', r, { once: true }));
+  });
+};
 
 export function archiveShots(): ArchiveShot[] {
   return [
@@ -51,9 +60,16 @@ export function archiveShots(): ArchiveShot[] {
       await p.getByRole('radio', { name: ar ? 'حسب المرحلة' : 'By stage' }).click();
       await sentence(p);
     } },
-    { name: 'archive-file-scan', signedIn: true, as: 'hana', path: async (r) => `/plan/documents/${await itemWith(r, 'Acceptance certificate')}`, project, ready: (p) => expect(p.getByRole('img').first()).toBeVisible() },
-    { name: 'archive-file-guide', signedIn: true, as: 'hana', path: async (r) => `/plan/documents/${await itemWith(r, 'User guide')}`, project, ready: (p) => expect(p.getByRole('img').first()).toBeVisible() },
-    { name: 'archive-file-photo', signedIn: true, as: 'yousef', path: async (r) => `/plan/documents/${await itemWith(r, 'Go-live day')}`, project, ready: (p) => expect(p.getByRole('img').first()).toBeVisible() },
+    { name: 'archive-file-scan', signedIn: true, as: 'hana', path: async (r) => `/plan/documents/${await itemWith(r, 'Acceptance certificate')}`, project, ready: firstPage },
+    { name: 'archive-file-guide', signedIn: true, as: 'hana', path: async (r) => `/plan/documents/${await itemWith(r, 'User guide')}`, project, ready: firstPage },
+    {
+      name: 'archive-file-photo',
+      signedIn: true,
+      as: 'yousef',
+      path: async (r) => `/plan/documents/${await itemWith(r, 'Go-live day')}`,
+      project,
+      ready: (p) => expect(p.getByRole('img', { name: 'The results screen at the first clinic on go-live day.' })).toBeVisible(),
+    },
     {
       name: 'archive-add-sheet',
       signedIn: true,

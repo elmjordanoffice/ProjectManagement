@@ -68,7 +68,8 @@ export function CheckScreen() {
       <Card padding={space[5]}>
         <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: space[5], alignItems: t.layout === 'phone' ? 'flex-start' : 'center' }}>
           <View role="img" aria-label={interpolate(w.ringLabel, { met: c.summary.met, total: c.summary.total })}>
-            <SegmentRing total={c.summary.total} current={c.summary.met} size={96} />
+            {/* The checks in place in ink, the gaps neutral: the ring's current segment is the last one in place. */}
+            <SegmentRing total={c.summary.total} current={Math.max(0, c.summary.met - 1)} size={96} />
           </View>
           <View style={{ flex: 1, gap: space[2] }}>
             <Text variant="title2" role="status">

@@ -141,6 +141,8 @@ test('H4: the archive check reads 9 of 10, and all 10 once CR-2’s signed copy 
 test('H5: each file previews as section 7 sets it, on a phone, a tablet and a computer', async ({ browser }) => {
   for (const size of ['phone', 'tablet', 'desktop'] as const) {
     const page = await open(browser, 'hana', '/plan/documents', size);
+    // A phone folds the filters under one button.
+    if (size === 'phone') await page.getByRole('button', { name: 'Filter the files' }).click();
     await page.getByRole('searchbox', { name: 'Words' }).fill('certificate');
     await page.getByRole('list', { name: 'Files' }).getByRole('link', { name: /^Acceptance certificate/ }).click();
     await expect(page.getByText('A scan: stored and shown, never read.')).toBeVisible();

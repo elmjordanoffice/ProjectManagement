@@ -63,9 +63,10 @@ export async function runThumbnail(db: Db, files: FileStore, pdf: PdfRenderer, j
   if (doc.content_type === 'application/pdf') {
     const drawn = await pdf.pdfPages(bytes, MAX_PREVIEW_PAGES, 1.6);
     for (const page of drawn.pages) pages.push((await files.put(doc.org_id, page)).key);
-    const first = (await pdf.pdfPages(bytes, 1, 0.5)).pages[0];
+    const first = (await pdf.pdfPages(bytes, 1, 0.8)).pages[0];
     if (!first) return { outcome: 'failed', error: 'document.no_pages' };
-    thumbnail = first;
+    // The top of the first page, where a document's title is.
+    thumbnail = await pdf.thumbnail(first, 'image/png', 320, 240, 'top');
   } else if (doc.content_type === 'image/png' || doc.content_type === 'image/jpeg') {
     thumbnail = await pdf.thumbnail(bytes, doc.content_type, 320, 240);
   } else {

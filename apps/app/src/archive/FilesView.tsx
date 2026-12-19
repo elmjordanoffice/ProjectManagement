@@ -15,7 +15,7 @@ import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, EmptyState, ErrorState, Icon, PageHeader, PageSkeleton, Segmented, Text, TextField } from '../ui';
-import { ArchiveIcon, FilesIcon, TableIcon, UploadSimpleIcon } from '../ui/icons';
+import { ArchiveIcon, FilesIcon, FunnelIcon, TableIcon, UploadSimpleIcon } from '../ui/icons';
 import { AddFileSheet } from './AddFileSheet';
 import { ArchiveGrid } from './ArchiveGrid';
 import { useArchiveItems, useThumbnails, type ArchiveItem } from './data';
@@ -41,6 +41,7 @@ export function FilesView({ views }: { views: React.ReactNode }) {
   const [all, setAll] = useState(false);
   const [adding, setAdding] = useState(false);
   const [keeping, setKeeping] = useState<ArchiveItem | null>(null);
+  const [filtering, setFiltering] = useState(false);
   const a = t.m.archive;
 
   const data = index.data;
@@ -100,6 +101,12 @@ export function FilesView({ views }: { views: React.ReactNode }) {
             <View style={{ flex: 1 }} />
             <Button label={a.fullTable} icon={TableIcon} variant="quiet" onPress={() => router.push('/plan/documents/all')} />
           </View>
+          {/* On a phone the filters fold under one button, so the files come first. */}
+          {t.layout === 'phone' && !filtering && !filtered ? (
+            <View style={{ flexDirection: 'row' }}>
+              <Button label={a.filters.label} icon={FunnelIcon} variant="quiet" onPress={() => setFiltering(true)} />
+            </View>
+          ) : (
           <Card padding={space[4]}>
             <View role="group" aria-label={a.filters.label} style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: space[3], flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <FilterSelect label={a.filters.tag} any={a.filters.anyTag} value={tag} options={projectTags.map((x) => ({ value: x, label: x }))} onChange={setTag} />
@@ -122,6 +129,7 @@ export function FilesView({ views }: { views: React.ReactNode }) {
               ) : null}
             </View>
           </Card>
+          )}
           {shown.length === 0 ? (
             <Text variant="body" tone="muted" role="status">
               {a.filters.noMatch}
