@@ -25,6 +25,7 @@ import {
   velocityTitle,
   type Locale,
 } from '@almodeer/i18n';
+import type { BurnupInput } from '@almodeer/charts';
 import type { ReportChart } from '../exports/reportCharts';
 import type { FigureSource, ReleasesBlock, SprintsBlock, VelocityBlock } from './content';
 
@@ -136,10 +137,19 @@ export function releasesLines(locale: Locale, block: ReleasesBlock, shown: Shown
       planned: f.chart.planned,
       due: f.chart.due,
       sprints: (f.chart.sprints ?? []).map((x) => ({ ...x })),
-      words: burnupMarkWords(locale, forWords, due ? { date: due, source: r.source ?? null } : null, (f.chart.sprints ?? []).map((x) => x.number)),
+      words: periodWords(locale, block, f.chart, burnupMarkWords(locale, forWords, due ? { date: due, source: r.source ?? null } : null, (f.chart.sprints ?? []).map((x) => x.number))),
     });
   }
   return { lines, charts };
+}
+
+/**
+ * The release chart's marks as a report draws them. In continuous flow, which has no sprints, each period is
+ * a week named by the day it ends, as the app names it (section 14.4), never "Sprint {n}".
+ */
+function periodWords<W extends { sprints: readonly { number: number; name: string }[] }>(locale: Locale, block: ReleasesBlock, chart: BurnupInput, words: W): W {
+  if (!block.flow) return words;
+  return { ...words, sprints: (chart.sprints ?? []).map((s) => ({ number: s.number, name: formatDate(locale, s.endsOn, 'short') })) };
 }
 
 /** Done per sprint's line and its chart, the team's and never a person's. */

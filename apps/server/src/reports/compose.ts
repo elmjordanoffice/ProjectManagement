@@ -749,6 +749,7 @@ function releasesBlock(s: ReportSources, req: ComposeRequest, f: Figures): Relea
   if (rows.length === 0) return null;
   return {
     key: 'releases',
+    ...(a.cadence === 'flow' ? { flow: true } : {}),
     rows,
     ...(withForecast
       ? {
