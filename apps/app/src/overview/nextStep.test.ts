@@ -91,6 +91,14 @@ describe('the next step for the other roles', () => {
     expect(step.why).not.toMatch(/[٠-٩]/);
     expect(nextStep(ar, 'ar', { role: 'team', today }).why).not.toMatch(/[A-Za-z]/);
   });
+
+  it('quotes a team member’s next commitment in Arabic with the marks inside the name’s own direction', () => {
+    const next = commitment('t1', { name: 'Load the clinic list' } as Partial<Commitment>);
+    const mine = { mine: { next: 't1' } } as unknown as Partial<CommitmentsData>;
+    expect(nextStep(ar, 'ar', { role: 'team', today, commitments: data([next], mine) }).why).toBe('التزامك التالي \u2068«Load the clinic list»\u2069، وموعده 20 مارس 2027.');
+    const late = commitment('t1', { name: 'Load the clinic list', overdue: true, lateBy: 2 } as Partial<Commitment>);
+    expect(nextStep(ar, 'ar', { role: 'team', today, commitments: data([late], mine) }).why).toBe('فات موعد التزامك التالي \u2068«Load the clinic list»\u2069 منذ يومين.');
+  });
 });
 
 describe('the setup step on the plan set', () => {

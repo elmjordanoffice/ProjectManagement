@@ -177,6 +177,15 @@ export function taskName(locale: Locale, name: string): string {
   return locale === 'ar' ? `«${FSI}${name}${PDI}»` : name;
 }
 
+/**
+ * An item's name quoted in an Arabic line where it may wrap, such as Today's next commitment: the marks
+ * «…» sit inside the name's own direction, so an English name that runs onto a second line keeps them at
+ * its ends, as the stand-up's question does. The template leaves the marks to it. In English, the name as it is.
+ */
+export function quotedName(locale: Locale, name: string): string {
+  return locale === 'ar' ? `${FSI}«${name}»${PDI}` : name;
+}
+
 /** Task names in a sentence: «A» و«B» in Arabic, "A and B" in English; `or` for a choice between them. */
 export function taskNames(locale: Locale, list: string[], kind: 'and' | 'or' = 'and'): string {
   return joinList(locale, list.map((name) => taskName(locale, name)), kind);

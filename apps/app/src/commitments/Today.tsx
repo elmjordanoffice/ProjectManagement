@@ -23,7 +23,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Avatar, Button, Card, DeputyStone, ErrorState, Icon, ListRow, Sheet, Skeleton, Text, TextField, domProps, useToast } from '../ui';
 import { ArrowRightIcon, CalendarBlankIcon, LockSimpleIcon, PlusIcon } from '../ui/icons';
 import { ActionStack, type ActionCard } from '../visuals';
-import { countOf, day, days, taskNames } from '../plan/format';
+import { countOf, day, days, quotedName, taskNames } from '../plan/format';
 import { Chip, useTaskSheet } from '../plan/TaskSheet';
 import { useCalendar, usePlan } from '../plan/data';
 import { DateField, weekStartOf } from '../plan/DatePicker';
@@ -256,7 +256,7 @@ function YourCommitments({ data }: { data: CommitmentsData }) {
   const subtitle = [
     pluralise(t.locale, t.m.today.yourOpen, open.length),
     late > 0 ? countOf(t.locale, { of: t.m.today.yourPast, ofTwo: t.m.today.yourPastOfTwo }, late, open.length) : null,
-    next ? interpolate(t.m.today.yourNext, { name: next.name, date: day(t.locale, next.due, 'short') }) : null,
+    next ? interpolate(t.m.today.yourNext, { name: quotedName(t.locale, next.name), date: day(t.locale, next.due, 'short') }) : null,
   ]
     .filter(Boolean)
     .join(' · ');

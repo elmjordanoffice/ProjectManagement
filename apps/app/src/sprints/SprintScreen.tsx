@@ -15,8 +15,9 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { SprintView as SprintViewKey } from '@almodeer/domain';
-import { amountPhrase, formatDate, interpolate, isolate } from '@almodeer/i18n';
+import { amountPhrase, formatDate, interpolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
+import { quotedName } from '../plan/format';
 import { useTRPCClient } from '../lib/trpc';
 import { useAgileNav } from '../shell/nav';
 import { useSession } from '../state/session';
@@ -310,7 +311,7 @@ function CloseSprintSheet({ open, onClose }: { open: boolean; onClose: () => voi
                 {data.unfinished.map((u) => (
                   <RadioGroup<'next' | 'backlog'>
                     key={u.item.id}
-                    label={interpolate(w.choiceLabel, { name: t.locale === 'ar' ? isolate(u.item.name) : u.item.name })}
+                    label={interpolate(w.choiceLabel, { name: quotedName(t.locale, u.item.name) })}
                     value={choiceOf(u.item.id, u.choice)}
                     onChange={(v) => setChoices({ ...choices, [u.item.id]: v })}
                     options={[

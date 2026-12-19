@@ -195,7 +195,8 @@ export const sprintsAr: typeof sprintsEn = {
     unfinished: 'لم يكتمل',
     unfinishedNext: 'ينتقل كل بند إلى الدورة {number}، إلا ما تعيده إلى قائمة العمل.',
     unfinishedNoNext: 'لا دورة مخطَّط لها بعد هذه، فيعود كل بند إلى قائمة العمل.',
-    choiceLabel: 'إلى أين ينتقل «{name}»',
+    // {name} comes with its marks, «…», set apart with the item's name in its own direction (design system section 11).
+    choiceLabel: 'إلى أين ينتقل {name}',
     waiting: 'منجز، ولم يُجب عنه مالك المنتج بعد',
     waitingHelp: 'تبقى منجزة.',
     records: 'يُسجَّل عند الإغلاق: أُنجز {done} من {scope}.',
