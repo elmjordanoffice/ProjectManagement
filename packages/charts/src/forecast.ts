@@ -66,8 +66,8 @@ export function likelyRadius(thickness: number): number {
   return Math.round(thickness / 2 + 3);
 }
 
-/** Room at either end of the axis, so a dot or line there is whole. */
-const INSET = 8;
+/** Room at either end of the axis, so a dot or line there is whole: the likely date's dot, on the widest band, is 11 across its middle. */
+const INSET = 12;
 
 /** A physical span between two x positions. */
 function span(a: number, b: number): { x: number; width: number } {

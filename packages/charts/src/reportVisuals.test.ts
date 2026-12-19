@@ -17,11 +17,12 @@ describe('the finish forecast', () => {
   it('draws the band from 26 September to 8 December 2027, all past 31 August, red because the likely date is past it', () => {
     const l = layoutFinishForecast({ ...demo, width: 600 });
     expect(l.state).toBe('after');
-    expect(l.today.x).toBe(8);
-    expect(l.likely!.x).toBe(592);
-    expect(l.band).toEqual({ x: 435.84, width: 156.16 });
-    expect(l.earliest.x).toBe(435.84);
-    expect(l.past).toEqual({ x: 435.84, width: 156.16, red: true });
+    // 12 in from each end, so the likely date's dot is whole there.
+    expect(l.today.x).toBe(12);
+    expect(l.likely!.x).toBe(588);
+    expect(l.band).toEqual({ x: 433.98, width: 154.02 });
+    expect(l.earliest.x).toBe(433.98);
+    expect(l.past).toEqual({ x: 433.98, width: 154.02, red: true });
     expect(l.contract!.x).toBeLessThan(l.earliest.x);
   });
 

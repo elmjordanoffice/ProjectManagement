@@ -120,9 +120,11 @@ type FlowBoard = { columns: { id: string; preset: string | null; items: { id: st
  */
 async function jabalSahrEightStretches(request: APIRequestContext): Promise<string> {
   const id = await ensureJabalFlow(request);
-  const extra = ['Book for a family member', 'Rate a visit'];
-  const plan = async () => trpc<{ tasks: { id: string; name: string; version: number }[] }>(request, 'plan.get', { projectId: id }, 'query');
-  for (const name of extra) if (!(await plan()).tasks.some((t) => t.name === name)) await trpc(request, 'backlog.add', { projectId: id, kind: 'task', name, parentId: null, criteria: [] }, 'mutation');
+  const board = () => trpc<FlowBoard>(request, 'flow.board', { projectId: id }, 'query');
+  const onBoard = async (name: string) => (await board()).columns.flatMap((c) => c.items).find((i) => i.name === name);
+  for (const name of ['Book for a family member', 'Rate a visit']) {
+    if (!(await onBoard(name))) await trpc(request, 'backlog.add', { projectId: id, kind: 'task', name, parentId: null, criteria: [] }, 'mutation');
+  }
   // "Show each clinic's hours" was finished on 17 March; then one a week.
   const weekly: [string, string][] = [
     ['List the doctors', '2027-03-23'],
@@ -134,12 +136,11 @@ async function jabalSahrEightStretches(request: APIRequestContext): Promise<stri
     ['Rate a visit', '2027-05-04'],
   ];
   for (const [name, day] of weekly) {
-    const board = await trpc<FlowBoard>(request, 'flow.board', { projectId: id }, 'query');
-    const done = board.columns.find((c) => c.preset === 'done')!;
+    const done = (await board()).columns.find((c) => c.preset === 'done')!;
     if (done.items.some((i) => i.name === name)) continue;
     await moveDay(request, day);
-    const task = (await plan()).tasks.find((t) => t.name === name)!;
-    await trpc(request, 'sprints.moveItem', { projectId: id, taskId: task.id, version: task.version, columnId: done.id }, 'mutation');
+    const item = (await onBoard(name))!;
+    await trpc(request, 'sprints.moveItem', { projectId: id, taskId: item.id, version: item.version, columnId: done.id }, 'mutation');
   }
   await moveDay(request, '2027-05-09');
   return id;

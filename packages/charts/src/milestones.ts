@@ -185,14 +185,23 @@ export function monthGridlines({
   const yearOf = (day: number) => new Date(day * 86_400_000).getUTCFullYear();
   const crosses = years && yearOf(from) !== yearOf(to);
   const room = (day: number, withYear: boolean) => (monthWidth ? labelRoom(monthWidth(day, withYear)) : 0);
-  const widest = Math.max(0, ...monthStarts(from, to).map((day) => room(day, crosses)));
   const place = (day: number, withYear: boolean) => {
     const x = scale(day);
     const w = room(day, withYear);
     const start = dir === 'rtl' ? x - MARK.labelGap - w : x + MARK.labelGap;
     return start >= 0 && start + w <= width ? { x: round(start), width: w } : null;
   };
-  const days = monthTicks(from, to, scale, Math.max(minGap, widest + MARK.labelLine * 2), crosses);
+  // Thinned for the names as they will read: with their years at each January and near the ends, without elsewhere, so a
+  // narrow axis keeps a gridline every six months rather than one a year.
+  const gapFor = (days: number[]) => {
+    const nearEnd = new Set([...days.slice(0, 2), ...days.slice(-2)]);
+    return Math.max(minGap, ...days.map((day) => room(day, crosses && (nearEnd.has(day) || new Date(day * 86_400_000).getUTCMonth() === 0)) + MARK.labelLine * 2));
+  };
+  const perMonth = Math.abs(scale(from + 30.44) - scale(from));
+  const steps = [1, 2, 3, 6, 12].map((step) => ({ step, days: monthTicks(from, to, scale, perMonth * step, crosses) }));
+  const days = crosses
+    ? (steps.find((s) => perMonth * s.step >= gapFor(s.days)) ?? steps.at(-1)!).days
+    : monthTicks(from, to, scale, Math.max(minGap, Math.max(0, ...monthStarts(from, to).map((day) => room(day, false))) + MARK.labelLine * 2));
   if (!monthWidth) return days.map((day) => ({ day, x: scale(day), label: null }));
   if (!crosses) return days.map((day) => ({ day, x: scale(day), label: place(day, false) }));
   // The ends are the first and last names that fit; each carries its year, as each January does.
