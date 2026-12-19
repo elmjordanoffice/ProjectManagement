@@ -113,11 +113,18 @@ async function mustEdit(tx: Tx, id: string, me: { userId: string; orgRole: strin
   return row;
 }
 
-/** A template file the person uploaded: a key of this organisation's, named by its fingerprint. */
-function checkFileKey(orgId: string, fields: Record<string, unknown>): void {
+/**
+ * A template file the person uploaded: a key of this organisation's, named by its fingerprint, that this
+ * person's own upload recorded (knowledge/routes.ts), or the one the item already keeps. A key and a
+ * SHA-256 known some other way (the archive export's index lists them) open nothing.
+ */
+async function checkFileKey(tx: Tx, orgId: string, fields: Record<string, unknown>, current: Record<string, unknown> | null): Promise<void> {
   const key = String(fields.fileKey ?? '');
   const sha = String(fields.sha256 ?? '');
   if (!key.startsWith(`${orgId}/`) || !key.endsWith(`/${sha}`)) throw bad('invalid');
+  if (current && current.fileKey === key) return;
+  const mine = (await tx.execute<{ ok: boolean }>(sql`select exists (select 1 from knowledge_upload where file_key = ${key} and uploaded_by = app.user_id()) as ok`)).rows[0]?.ok;
+  if (!mine) throw bad('invalid');
 }
 
 export const knowledgeRouter = router({
@@ -201,7 +208,12 @@ export const knowledgeRouter = router({
       const i = input.item;
       const checked = checkKnowledge(i.kind, i.body, i.fields);
       if (!checked) throw bad('invalid');
-      if (i.kind === 'template_file') checkFileKey(ctx.orgId, checked.fields as Record<string, unknown>);
+      if (i.kind === 'template_file') {
+        // The file the item keeps now passes as it is; any other key must be one the saver uploaded.
+        const current =
+          input.id === null ? null : ((await tx.execute<{ fields: Record<string, unknown> }>(sql`select fields from knowledge_item where id = ${input.id} and kind = 'template_file'`)).rows[0]?.fields ?? null);
+        await checkFileKey(tx, ctx.orgId, checked.fields as Record<string, unknown>, current);
+      }
       const reviewOn = i.reviewOn ?? defaultReviewOn(i.kind, today);
       if (reviewOn !== null && i.kind !== 'guide' && i.kind !== 'contact' && i.kind !== 'client_question') throw bad('invalid');
       let id: string;

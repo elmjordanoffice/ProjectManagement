@@ -1,8 +1,8 @@
 /**
  * The Library's template files as plain HTTP routes, because files do not travel well through tRPC
  * (docs/knowledge-and-archive.md section 15): any member of the organisation uploads one, never a
- * guest, and a member downloads one from a link signed for them a moment ago, read again here as that
- * person. Almodeer never fills a template file, so it is only ever downloaded. Logs hold ids and
+ * guest, and the upload is recorded for them, so only its uploader saves it in an item; a member
+ * downloads one from a link signed for them a moment ago, read again here as that person. Almodeer never fills a template file, so it is only ever downloaded. Logs hold ids and
  * sizes, never a file's name.
  */
 import { Hono, type Context as HonoContext } from 'hono';
@@ -54,6 +54,10 @@ export function knowledgeRoutes({ env, db, files, session, orgHeader }: Deps) {
       if (file.size > MAX_TEMPLATE_FILE_BYTES) return refuse(c, 413, 'too_large');
       const bytes = new Uint8Array(await file.arrayBuffer());
       const stored = await files.put(orgId, bytes);
+      // Recorded for this person: saving a template checks its saver uploaded it (routers/knowledge.ts).
+      await withContext(db, { userId: who.userId, orgId }, (tx) =>
+        tx.execute(sql`insert into knowledge_upload (id, org_id, file_key, uploaded_by) values (app.uuidv7(), app.org_id(), ${stored.key}, app.user_id()) on conflict do nothing`),
+      );
       log('info', 'knowledge.file_upload', { bytes: bytes.byteLength });
       return c.json(
         {

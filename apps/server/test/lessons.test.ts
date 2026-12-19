@@ -274,4 +274,30 @@ describe('the Library (section 15)', () => {
     expect(res.headers.get('content-disposition')).toContain('Handover%20certificate.docx');
     await expect(api('salma').knowledge.fileLink.mutate({ id: k.library.template })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
   });
+
+  it('refuses to save a template file the saver did not upload, so knowing a stored file’s SHA-256 opens nothing', async () => {
+    // A file of the project Yousef never uploaded to the Library: its key is the organisation's and its hash.
+    const { rows } = await owner.query('select file_key, sha256, file_name, file_size from source_document where project_id = $1 and file_key is not null limit 1', [qlr.project]);
+    const other = rows[0] as { file_key: string; sha256: string; file_name: string; file_size: string };
+    const forged = { fileKey: other.file_key, sha256: other.sha256, fileName: 'Anything.pdf', contentType: 'application/pdf', sizeBytes: Number(other.file_size) };
+    const save = (who: Who, fields: typeof forged) =>
+      api(who).knowledge.save.mutate({ id: null, version: null, item: { kind: 'template_file', title: 'A form', body: 'A form to fill.', fields, tags: [], reviewOn: null, links: [] } });
+    await expect(save('yousef', forged)).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    // Hana's own upload saves; the same key saved by Yousef, who did not upload it, does not.
+    const form = new FormData();
+    form.set('file', new Blob([new TextEncoder().encode('A blank handover form.')]), 'Form.txt');
+    const res = await built.app.fetch(new Request('http://localhost/api/knowledge/files', { method: 'POST', headers: { cookie: cookies.get('hana')!, 'x-almodeer-org': DEMO.org, origin: env.APP_ORIGIN }, body: form }));
+    expect(res.status).toBe(201);
+    const uploaded = (await res.json()) as typeof forged;
+    await expect(save('yousef', uploaded)).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    const saved = await save('hana', uploaded);
+    expect(saved.id).toBeTruthy();
+    // Editing an item keeps its own file without uploading it again.
+    const edited = await api('hana').knowledge.save.mutate({
+      id: saved.id,
+      version: saved.version,
+      item: { kind: 'template_file', title: 'A form, renamed', body: 'A form to fill.', fields: uploaded, tags: [], reviewOn: null, links: [] },
+    });
+    expect(edited.version).toBeGreaterThan(saved.version);
+  });
 });
