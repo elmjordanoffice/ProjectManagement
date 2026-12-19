@@ -362,7 +362,7 @@ export const archiveEn = {
     deleteNote: 'Deleting cannot be undone. The request waits 30 days, and any owner can cancel it. Then the project and everything in it is deleted, and a record keeps its name, code, dates and who asked.',
     exportFirst: 'Export its archive first, from the project’s Documents.',
     typeCode: 'Type the project’s code, {code}, to confirm',
-    reason: 'Why delete it',
+    reason: 'Why delete it?',
     confirmDelete: 'Ask for the deletion',
     requested: 'Deletion asked for on {date}; it happens on {after}.',
     requestedToast: 'Deletion asked for. It happens in 30 days unless an owner cancels it.',
