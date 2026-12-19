@@ -14,7 +14,7 @@
  */
 import { View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
-import { forecastChartWords, formatDate } from '@almodeer/i18n';
+import { forecastChartWords, formatDate, intlTag } from '@almodeer/i18n';
 import { isoOfDay, layoutFinishForecast, MARK, SIZES, STROKE, trackX, type Dir, type Drawing, type PlacedLabel } from '@almodeer/charts';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../ui';
@@ -54,6 +54,14 @@ function Drawn({ marks, spread, width, drawing, dir, onLikely, onContract }: { m
   const cap = t.text('caption').lineHeight;
   const room = (s: string | null) => (s ? labelWidth(s, 'caption') + MARK.labelGap : undefined);
   // ISO dates compare as text. Past the contract date the likely date's label carries the warning beneath it, so it needs the wider of the two.
+  // With the stretches, the axis can run past a year: each January is then named with its year, so a month never reads twice.
+  const years = new Set([marks.today, marks.earliest, marks.latest ?? marks.today].map((d) => d.slice(0, 4))).size > 1;
+  const yearOf = new Intl.NumberFormat(intlTag(t.locale), { useGrouping: false });
+  const monthName = (day: number) => {
+    const iso = isoOfDay(day);
+    const name = formatDate(t.locale, iso, 'month');
+    return years && iso.slice(5, 7) === '01' ? `${name} ${yearOf.format(Number(iso.slice(0, 4)))}` : name;
+  };
   const missWidth = marks.likely && marks.contract && marks.likely > marks.contract.date ? labelWidth(words.miss, 'caption') : 0;
   const layout = layoutFinishForecast({
     today: marks.today,
@@ -69,7 +77,7 @@ function Drawn({ marks, spread, width, drawing, dir, onLikely, onContract }: { m
       likely: words.likely ? Math.max(room(words.likely)!, missWidth + MARK.labelGap) : undefined,
       earliest: room(words.earliest),
     },
-    monthWidth: (day) => labelWidth(formatDate(t.locale, isoOfDay(day), 'month'), 'caption'),
+    monthWidth: (day) => labelWidth(monthName(day), 'caption'),
   });
   const missing = layout.state === 'after';
   // The stretches' dots, under the band: those drawn, stacked where their dates meet.
@@ -100,7 +108,7 @@ function Drawn({ marks, spread, width, drawing, dir, onLikely, onContract }: { m
   const lineEnd = axisY + thickness / 2 + MARK.labelGap;
   const dot = MARK.labelGap + 1;
   // Each month's name beside its gridline, on the side time runs toward, in the box the layout gave it.
-  const months = layout.ticks.flatMap((tick) => (tick.label ? [{ day: tick.day, name: formatDate(t.locale, isoOfDay(tick.day), 'month'), ...tick.label }] : []));
+  const months = layout.ticks.flatMap((tick) => (tick.label ? [{ day: tick.day, name: monthName(tick.day), ...tick.label }] : []));
   return (
     <View {...LTR} style={[ltrStyle, { width, height }]}>
       <Svg width={width} height={height} style={{ position: 'absolute', top: 0, start: 0 }}>
