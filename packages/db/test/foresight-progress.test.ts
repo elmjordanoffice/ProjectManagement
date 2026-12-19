@@ -145,6 +145,23 @@ describe('no role writes the history or the actual dates directly', () => {
       expect(await events(q, id)).toEqual([]);
     });
   });
+
+  it('a task made already under way, or done, has no actual dates the history did not see', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await pin(q);
+      for (const [percent, status] of [[40, 'in_progress'], [100, 'done']] as const) {
+        const id = (await q('select app.uuidv7() as id'))[0]!.id as string;
+        await q(
+          `insert into plan_task (id, org_id, project_id, position, name, duration, percent_complete, status, created_by)
+           values ($1, $2, $3, 999998, 'Made under way', 3, $4::smallint, $5::task_status, $6)`,
+          [id, DEMO.org, DEMO.project, percent, status, U.layla.id],
+        );
+        expect((await q('select actual_start_on, actual_finish_on from plan_task where id = $1', [id]))[0]).toEqual({ actual_start_on: null, actual_finish_on: null });
+        // Its history begins with the percent it was made with.
+        expect((await events(q, id)).map((e) => e.percent)).toEqual([percent]);
+      }
+    });
+  });
 });
 
 describe('a task deleted and put back keeps its history', () => {

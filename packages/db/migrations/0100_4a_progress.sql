@@ -6,8 +6,11 @@
 --   that changes progress (the task panel, a check-in with its percent, the board, an import, a
 --   conversion) records it. No role may update or delete one; the app role may only read it, as it reads
 --   the Schedule (`app.sees_plan`). A task's events go with the task when it is deleted.
--- - `plan_task.actual_start_on` and `actual_finish_on`: set by the same trigger when the percent first
---   rises above 0, and when it reaches 100 (cleared if it drops back). The app role cannot write them.
+-- - `plan_task.actual_start_on` and `actual_finish_on`: set by the same trigger when the percent rises
+--   from 0, and when it reaches 100 (cleared if it drops back). The app role cannot write them. A task
+--   already under way when its history begins (at this migration, or made with its percent by an import)
+--   has no start the history saw: it stays unknown, and the task sheet says the actual dates are kept
+--   from the history's first day, as for a task finished before it.
 -- - `project.progress_kept_from`: the first day the history covers. A project made from now on keeps it
 --   from the day it is made; a project that exists now, from today. The forecast's four-week stretches
 --   are measured only over days the history covers (section 5.4).
@@ -81,13 +84,17 @@ begin
     return case when tg_when = 'BEFORE' then new else null end;
   end if;
   if tg_when = 'BEFORE' then
+    -- A task made with its percent (an import, a conversion) was under way before its history began:
+    -- neither its start nor its finish is one the history saw.
     if tg_op = 'INSERT' then
       new.actual_start_on := null;
       new.actual_finish_on := null;
+      return new;
     end if;
     if not v_changed then return new; end if;
     v_day := app.project_day(new.project_id);
-    if new.percent_complete > 0 and new.actual_start_on is null then new.actual_start_on := v_day; end if;
+    -- Only a move up from 0 is a start the history saw; a task already under way keeps its start unknown.
+    if old.percent_complete = 0 and new.percent_complete > 0 and new.actual_start_on is null then new.actual_start_on := v_day; end if;
     if new.percent_complete = 100 then
       new.actual_finish_on := coalesce(new.actual_finish_on, greatest(v_day, new.actual_start_on));
     else
@@ -117,7 +124,10 @@ grant execute on function app.progress_at(uuid, date) to almodeer_app;
 
 -- The backfill. Each project keeps its history from today; check-ins that carried a percent before
 -- today are kept as events too, on their own days, so a task's history reads them, but the stretches
--- begin after today (section 4, "Before this phase").
+-- begin after today (section 4, "Before this phase"). An archived project is read-only (migration 0083):
+-- its history is written under the grant archiving itself opens, for this transaction only, so the
+-- upgrade passes over it as over any other.
+select app.open_archive_writes();
 update project set progress_kept_from = (now() at time zone time_zone)::date where progress_kept_from is null;
 alter table project alter column progress_kept_from set not null;
 
@@ -130,6 +140,7 @@ insert into task_progress_event (org_id, project_id, task_id, percent, on_day, b
 select t.org_id, t.project_id, t.id, t.percent_complete, (now() at time zone p.time_zone)::date, null, 'backfill'
 from plan_task t join project p on p.id = t.project_id
 where t.percent_complete > 0 or exists (select 1 from task_progress_event e where e.task_id = t.id);
+select app.close_archive_writes();
 
 -- Undoing a Jira import (migration 0055) looks for any row of another table that points at what it
 -- brought in. The progress history is a task's own history, as item_state is: the import's own events
