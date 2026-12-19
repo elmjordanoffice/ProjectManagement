@@ -11,7 +11,6 @@ import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { nameList } from './registerWords';
 import { agileCheckReason, type AgileCheckForWords } from './agileWords';
-import { clauseLabel } from './clauseLabel';
 
 const all = (locale: Locale) => (locale === 'ar' ? ar : en);
 const words = (locale: Locale) => all(locale).reporting;
@@ -20,12 +19,21 @@ const words = (locale: Locale) => all(locale).reporting;
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
 
+/** A deadline's source that names a clause, in either language: "Clause 4.4", «البند 4.4». */
+const CLAUSE_SOURCE = [/^clause\s+(\S+)$/i, /^البند\s+(\S+)$/];
+
 /**
- * Where the contract sets a date, in the reader's own words, as every screen writes a contract
- * reference (clauseLabel): "Clause 4.4" «البند 4.4», "Annex B, M2" «الملحق ب، M2».
+ * Where the contract sets a date, in the reader's own words: a clause as the reader's language names
+ * it ("Clause 4.4", «البند 4.4»), and any other source as the contract has it ("Annex B, M2"), set
+ * apart from an Arabic sentence. A report keeps an annex's reference as the contract writes it; the
+ * screens of Phase 4 name it in the reader's language with clauseLabel.
  */
 export function contractSource(locale: Locale, source: string): string {
-  return clauseLabel(locale, source);
+  for (const pattern of CLAUSE_SOURCE) {
+    const clause = pattern.exec(source.trim())?.[1];
+    if (clause) return interpolate(all(locale).plans.labels.clause, { ref: clause });
+  }
+  return own(locale, source);
 }
 
 /**

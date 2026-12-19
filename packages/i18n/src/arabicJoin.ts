@@ -46,3 +46,13 @@ export function wholeName(name: string): string {
   if ([...name].length > WHOLE_UP_TO) return name;
   return name.replace(/-/g, `-${WORD_JOINER}`).replace(/ /g, NO_BREAK_SPACE);
 }
+
+/**
+ * A long name quoted in an Arabic sentence, «⁨name⁩», with its marks moved inside its own direction,
+ * ⁨«name»⁩, as `quotedName` writes a name that may wrap: an English name that runs onto a second line
+ * then keeps «…» at its own two ends, rather than leaving one stranded in the middle of the Arabic
+ * around it. A short name, kept on one line (`wholeName`), is left as it is.
+ */
+export function quoteMarksInside(text: string): string {
+  return text.replace(/«\u2068([^\u2068\u2069]+)\u2069»/g, (match, name: string) => ([...name].length > WHOLE_UP_TO ? `\u2068«${name}»\u2069` : match));
+}

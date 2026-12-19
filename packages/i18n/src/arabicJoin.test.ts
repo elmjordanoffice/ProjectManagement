@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detachWaw, wholeName } from './arabicJoin';
+import { detachWaw, quoteMarksInside, wholeName } from './arabicJoin';
 import { FSI, PDI } from './format';
 
 describe('«و» before Latin letters and digits', () => {
@@ -24,5 +24,13 @@ describe('a short name kept whole on its line', () => {
 
   it('leaves a name too long for a phone’s line to wrap', () => {
     expect(wholeName('Start the build while the design is reviewed')).toBe('Start the build while the design is reviewed');
+  });
+});
+
+describe('a long name quoted in an Arabic sentence', () => {
+  it('keeps «…» at its own ends when it wraps, and leaves a short name as it is', () => {
+    const long = 'Start the build while the design is reviewed';
+    expect(quoteMarksInside(`الأسرع هو «${FSI}${long}${PDI}» في 31 أغسطس`)).toBe(`الأسرع هو ${FSI}«${long}»${PDI} في 31 أغسطس`);
+    expect(quoteMarksInside(`«${FSI}Go-live${PDI}» في 31 أغسطس`)).toBe(`«${FSI}Go-live${PDI}» في 31 أغسطس`);
   });
 });

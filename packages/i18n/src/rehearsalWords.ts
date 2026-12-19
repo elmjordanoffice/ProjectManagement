@@ -41,14 +41,17 @@ export interface SignWordsInput {
   };
 }
 
-/** One sign in code's own words. */
-export function signSentence(locale: Locale, sign: SignWordsInput): string {
+/**
+ * One sign in code's own words. For a reader (`forReader`), a contract reference reads as every screen
+ * writes it, «البند 4.4»، «الملحق ب، M2» (clauseLabel); Deputy is given the contract's own reference
+ * ("Clause 4.4"), the words its recorded evaluation was run on, and every date and count is the same in both.
+ */
+export function signSentence(locale: Locale, sign: SignWordsInput, { forReader = false }: { forReader?: boolean } = {}): string {
   const w = words(locale).sign;
   const f = sign.facts;
   const t = (text: string | undefined) => own(locale, text ?? '');
   const d = (date: string | undefined) => (date ? longDate(locale, date) : '');
-  // A contract reference reads as every screen writes it: «البند 4.4»، «الملحق ب، M2».
-  const ref = (text: string | undefined) => (text ? clauseLabel(locale, text) : '');
+  const ref = (text: string | undefined) => (forReader && text ? clauseLabel(locale, text) : t(text));
   const base = { task: t(f.task), party: t(f.party), date: d(f.date), source: ref(f.source), finish: d(f.finish), title: t(f.title), number: t(f.number) };
   switch (sign.key) {
     case 'party_task_on_critical_path':

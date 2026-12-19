@@ -101,7 +101,7 @@ describe('the seeded patient portal on 10 March 2027', () => {
     const seed = await seedProject();
     const r = projectStatus({ day: '2027-03-10', evidence: seedEvidence(seed), previous: null });
     expect(reasonLines('en', r.reasons[0]!, 'sponsor', { money: SAR })).toEqual(['Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.']);
-    expect(plain(reasonLines('ar', r.reasons[0]!, 'sponsor', { money: SAR })[0]!)).toBe('كان موعد Solution design accepted في 7 مارس 2027 (الملحق ب، M2)، ولم يُنجَز ولم يُقبَل بعد.');
+    expect(plain(reasonLines('ar', r.reasons[0]!, 'sponsor', { money: SAR })[0]!)).toBe('كان موعد Solution design accepted في 7 مارس 2027 (Annex B, M2)، ولم يُنجَز ولم يُقبَل بعد.');
     expect(r.building.flatMap((b) => reasonLines('en', b, 'manager', { money: SAR }))).toEqual([
       'The likely finish, 8 December 2027, has been after the contract date, 31 August 2027, since 10 March 2027.',
       'At the rate so far the work would cost SAR 3,908,653.85, above the budget of SAR 3,600,000.00, since 10 March 2027.',
@@ -243,7 +243,7 @@ describe('the rings’ words (section 5)', () => {
   it('say what each check counts, then the items it names', () => {
     const check = { key: 'dates_missed' as const, state: 'late' as const, count: 1, items: [{ name: 'Solution design accepted', date: '2027-03-07', source: 'Annex B, M2' }] };
     expect(checkReason('en', check, SAR)!.line).toBe('1 contract date missed: Solution design accepted, due 7 March 2027 (Annex B, M2).');
-    expect(plain(checkReason('ar', check, SAR)!.line)).toBe('مواعيد يحددها العقد وقد فاتت: موعد واحد. «Solution design accepted»، الاستحقاق 7 مارس 2027 (الملحق ب، M2).');
+    expect(plain(checkReason('ar', check, SAR)!.line)).toBe('مواعيد يحددها العقد وقد فاتت: موعد واحد. «Solution design accepted»، الاستحقاق 7 مارس 2027 (Annex B, M2).');
     const critical = { key: 'critical_at_risk' as const, state: 'attention' as const, count: 1, items: [{ name: 'UX design and clickable prototype', owners: [{ name: 'Dana Yassin', confidence: 'at_risk' as const, on: '2027-03-04' }] }] };
     expect(checkReason('en', critical, SAR)!.line).toBe('1 piece of critical-path work at risk: UX design and clickable prototype, which Dana Yassin said was at risk on 4 March 2027.');
     expect(checkReason('en', { key: 'finish_after_contract', state: 'late', count: 1, items: [{ name: 'Go-live', date: '2027-08-31', expected: '2027-12-08' }] }, SAR)!.line).toBe(
@@ -253,12 +253,12 @@ describe('the rings’ words (section 5)', () => {
     expect(checkReason('en', { key: 'dates_missed', state: 'fine', count: 0, items: [] }, SAR)).toBeNull();
   });
 
-  it('names where the contract sets a date in the reader’s words: a clause and an annex as their language says them (clauseLabel)', () => {
+  it('names where the contract sets a date in the reader’s words: a clause as their language says it, any other source as the contract has it', () => {
     expect(contractSource('en', 'Clause 4.4')).toBe('Clause 4.4');
     expect(contractSource('ar', 'Clause 4.4')).toBe('البند 4.4');
     expect(contractSource('en', 'البند 2.1')).toBe('Clause 2.1');
     expect(contractSource('en', 'Annex B, M2')).toBe('Annex B, M2');
-    expect(contractSource('ar', 'Annex B, M2')).toBe(`الملحق ب، ${ISOLATE_START}M2${ISOLATE_END}`);
+    expect(contractSource('ar', 'Annex B, M2')).toBe(`${ISOLATE_START}Annex B, M2${ISOLATE_END}`);
     // On a visual a date or a clause is one unit, never split across lines.
     expect(noBreak('31 Aug 2027')).toBe('31\u00a0Aug\u00a02027');
   });

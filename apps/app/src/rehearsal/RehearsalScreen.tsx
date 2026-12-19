@@ -25,7 +25,7 @@ const strip = (text: string) => text.replace(/[\u2066-\u2069]/g, '');
 /** A sign in code's words, as the reader reads it. */
 function useSignWords() {
   const t = useTheme();
-  return (sign: Pick<Sign, 'key' | 'facts'>) => signSentence(t.locale, sign);
+  return (sign: Pick<Sign, 'key' | 'facts'>) => signSentence(t.locale, sign, { forReader: true });
 }
 
 type Item = { id: string; title: string; tryChange: TryChange | null; answer: Answer | null };
