@@ -205,8 +205,9 @@ function LibraryView({ data, kind, onKind }: { data: Library; kind: KnowledgeKin
           const due = dueOf(x);
           const here = kind === x;
           return (
-            <View key={x} role="listitem" style={{ width: phone ? '47%' : undefined, flexGrow: phone ? 0 : 1, flexBasis: phone ? undefined : 0, minWidth: phone ? undefined : 0 }}>
-              <Tile padding={space[4]} onPress={() => onKind(here ? null : x)} aria-pressed={here} style={here ? { borderWidth: 2, borderColor: t.c.ink } : undefined}>
+            <View key={x} role="listitem" style={{ width: phone ? '47%' : undefined, flexGrow: phone ? 0 : 1, flexBasis: phone ? undefined : 0, minWidth: phone ? undefined : 0, alignSelf: 'stretch' }}>
+              {/* Every tile of the row the height of the tallest, so one with "due for a check" does not stand out by its size. */}
+              <Tile padding={space[4]} onPress={() => onKind(here ? null : x)} aria-pressed={here} style={[{ flexGrow: 1 }, here ? { borderWidth: 2, borderColor: t.c.ink } : null]}>
                 <View style={{ gap: space[1] }}>
                   <Text variant="footnote" weight="600" tone="muted">
                     {k.kinds[x]}

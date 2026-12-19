@@ -18,11 +18,12 @@ import { day } from '../plan/format';
 import { usePeople } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, DateField, RadioGroup, Segmented, Sheet, TextField, useToast } from '../ui';
+import { Button, DateField, Icon, Press, RadioGroup, Segmented, Sheet, Text, TextField, useToast } from '../ui';
+import { BookOpenTextIcon } from '../ui/icons';
 import { useRefreshRegisters, type Entry } from './data';
 import { CostFields, costDraftOf, costFromDraft, ScopeChoice, useProjectCurrency, type CostDraft } from '../knowledge/LessonExtras';
 import { useRefreshKnowledge } from '../knowledge/data';
-import { costLines, tagsFrom } from '../knowledge/words';
+import { costLines, own, tagsFrom } from '../knowledge/words';
 import { DEFAULT_LESSON_SCOPE, type CostOrSaving, type LessonScope } from '@almodeer/domain';
 import { statusWord } from './words';
 
@@ -65,14 +66,19 @@ function EarlierLessons({ title }: { title: string }) {
   if (lessons.length === 0) return null;
   return (
     <View style={{ gap: space[1] }} testID="earlier-lessons">
+      {/* A link that wraps within the sheet: a lesson's title can be a long sentence. */}
       {lessons.map((l) => (
-        <Button
+        <Press
           key={l.lessonId}
-          label={interpolate(t.m.knowledge.offers.earlierLearned, { title: l.title })}
-          variant="quiet"
-          size="small"
+          role="link"
           onPress={() => router.push(`/knowledge/lessons/${l.lessonId}` as Href)}
-        />
+          style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[1], minHeight: 32, paddingVertical: space[1] }}
+        >
+          <Icon icon={BookOpenTextIcon} size={16} color={t.c.link} directional={false} />
+          <Text variant="footnote" weight="600" tone="link" style={{ flexShrink: 1 }}>
+            {interpolate(t.m.knowledge.offers.earlierLearned, { title: own(t.locale, l.title) })}
+          </Text>
+        </Press>
       ))}
     </View>
   );

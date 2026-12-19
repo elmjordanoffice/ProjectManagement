@@ -71,7 +71,8 @@ test('H12: Hana adds a lesson with a cost, tags and "This project only", and QLR
   for (const title of [L1, L2, 'Training clinic staff in groups of eight worked.']) await expect(row(title)).toContainText('Shared with the organisation');
   for (const title of ['We priced the results screen too low.', 'Ask for history screens before the design is approved.']) await expect(row(title)).toContainText('This project only');
   await expect(row('Ask for history screens before the design is approved.')).toContainText('Cost: SAR 22,000.00');
-  await expect(row(L1)).toContainText('Cost: SAR 64,000.00, four weeks of the test environment and the team on standby');
+  // How the cost was worked out stands on its own line under the amount.
+  await expect(row(L1)).toContainText(/Cost: SAR 64,000\.00\s+four weeks of the test environment and the team on standby/);
   await page.context().close();
 });
 
@@ -85,7 +86,9 @@ test('H13: Lina reads the organisation’s lessons, their four bars and L1 with 
   await page.getByRole('button', { name: new RegExp(`^${L1}`) }).click();
   await expect(page.getByRole('heading', { level: 1, name: L1 })).toBeVisible();
   await expect(page.getByTestId('lesson-source-closed')).toHaveText('You are not on this project');
-  await expect(page.getByText('Cost: SAR 64,000.00, four weeks of the test environment and the team on standby')).toBeVisible();
+  // The amount, then how it was worked out on a line of its own.
+  await expect(page.getByText('Cost: SAR 64,000.00', { exact: true })).toBeVisible();
+  await expect(page.getByText('four weeks of the test environment and the team on standby', { exact: true })).toBeVisible();
   await expect(page.getByText('Hana Aziz')).toHaveCount(0);
   await expectAccessible(page);
   await page.context().close();

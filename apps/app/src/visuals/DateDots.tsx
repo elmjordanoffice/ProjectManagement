@@ -26,13 +26,14 @@ function Drawn({ dots, from, to, today, width, dir, onDotPress }: { dots: readon
   // Month names are dropped where two would touch, so none overlaps another.
   const ticks = layout.ticks.filter((tick, i, all) => i === 0 || Math.abs(tick.x - all[i - 1]!.x) >= 44);
   // Dots stacked on one date say how many they are, beside the top one, so a stack is read as a count, not a shape.
-  const byX = new Map<number, { x: number; top: number; count: number }>();
-  for (const d of layout.dots) {
-    const at = byX.get(Math.round(d.cx));
-    if (at) byX.set(Math.round(d.cx), { ...at, top: Math.min(at.top, d.cy), count: at.count + 1 });
-    else byX.set(Math.round(d.cx), { x: d.cx, top: d.cy, count: 1 });
+  // A stack is the dots that touch along the axis, as the layout stacked them: each within a dot and its gap of the one before.
+  const piles: { x: number; top: number; count: number }[] = [];
+  for (const d of [...layout.dots].sort((a, b) => a.cx - b.cx)) {
+    const last = piles.at(-1);
+    if (last && Math.abs(d.cx - last.x) < DOT + 4) piles[piles.length - 1] = { x: Math.max(last.x, d.cx), top: Math.min(last.top, d.cy), count: last.count + 1 };
+    else piles.push({ x: d.cx, top: d.cy, count: 1 });
   }
-  const stacks = [...byX.values()].filter((s) => s.count > 1);
+  const stacks = piles.filter((s) => s.count > 1);
   return (
     <View {...LTR} style={[ltrStyle, { width, height: layout.height }]}>
       <Svg width={width} height={layout.height} style={{ position: 'absolute' }}>
@@ -57,8 +58,9 @@ function Drawn({ dots, from, to, today, width, dir, onDotPress }: { dots: readon
         </Place>
       ) : null}
       {stacks.map((s) => (
-        <Place key={s.x} style={{ top: s.top - label / 2, start: s.x + DOT / 2 + 4, width: 40 }}>
-          <Text variant="caption" weight="600" tabular>
+        // Beside the top dot, after it, or before it where the line ends too close.
+        <Place key={s.x} style={{ top: s.top - label / 2, start: s.x + DOT / 2 + 28 > width ? s.x - DOT / 2 - 28 : s.x + DOT / 2 + 4, width: 24 }}>
+          <Text variant="caption" weight="600" tabular style={{ textAlign: s.x + DOT / 2 + 28 > width ? 'right' : 'left' }}>
             {formatNumber(t.locale, s.count)}
           </Text>
         </Place>
