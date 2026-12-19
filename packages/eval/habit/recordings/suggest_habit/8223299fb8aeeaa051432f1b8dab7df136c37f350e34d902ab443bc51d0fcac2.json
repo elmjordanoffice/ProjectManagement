@@ -1,0 +1,22 @@
+{
+  "key": "8223299fb8aeeaa051432f1b8dab7df136c37f350e34d902ab443bc51d0fcac2",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.206Z",
+  "output": {
+    "habit": "Ask the client for word a week before each of their reviews ends.",
+    "reasoning": "The client’s review of the network design passed its date of 28 March 2027 with nothing asked before it, and the milestone after it missed its contract date.",
+    "facts": [
+      "F1",
+      "F2"
+    ],
+    "from": "H2"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "key": "972487f8751aa7b632989792d0c61d2fe178986f839878be352587a463e2e03f",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.251Z",
+  "output": {
+    "habit": "تسجيل التزام العميل خطرًا في يوم نشوئه.",
+    "reasoning": "كان مستخرج بيانات الاختبار من العميل مستحقًا في 14 يونيو 2027 وفات موعده دون أن يُسجَّل شيء قبله، بينما رُصد عملنا مبكرًا.",
+    "facts": [
+      "F2",
+      "F1"
+    ],
+    "from": "H1"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

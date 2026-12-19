@@ -1,0 +1,22 @@
+{
+  "key": "e080730da5d94481f4940879555cf5862a2311168d7f82c55df224cc44c518b4",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.222Z",
+  "output": {
+    "habit": "طلب إفادة من العميل قبل انتهاء كل مراجعة لديه بأسبوع.",
+    "reasoning": "فات موعد مراجعة العميل لتصميم الشبكة في 28 مارس 2027 دون طلب إفادة قبله، ثم فات المعلَمَ الذي يليه موعدُه في العقد.",
+    "facts": [
+      "F1",
+      "F2"
+    ],
+    "from": "H2"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

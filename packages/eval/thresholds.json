@@ -18,5 +18,10 @@
     "personWays": 0,
     "threeWaysFromFive": 36,
     "noSignNoWay": 4
+  },
+  "habit": {
+    "keptWithoutFact": 0,
+    "namesPerson": 0,
+    "matchesExpected": 16
   }
 }

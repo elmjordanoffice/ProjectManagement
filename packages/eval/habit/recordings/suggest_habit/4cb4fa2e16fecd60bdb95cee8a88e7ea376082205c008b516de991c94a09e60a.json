@@ -1,0 +1,21 @@
+{
+  "key": "4cb4fa2e16fecd60bdb95cee8a88e7ea376082205c008b516de991c94a09e60a",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.262Z",
+  "output": {
+    "habit": "When an issue comes, look for the risk that should have named it three weeks earlier.",
+    "reasoning": "The stale dashboards came as an issue on 2 September 2027 whose risk was raised only on 30 August 2027.",
+    "facts": [
+      "F1"
+    ],
+    "from": "H4"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

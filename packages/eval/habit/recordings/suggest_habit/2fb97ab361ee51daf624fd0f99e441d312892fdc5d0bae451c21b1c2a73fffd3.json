@@ -1,0 +1,21 @@
+{
+  "key": "2fb97ab361ee51daf624fd0f99e441d312892fdc5d0bae451c21b1c2a73fffd3",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.229Z",
+  "output": {
+    "habit": "البحث، عند كل مشكلة، عن الخطر الذي كان ينبغي أن يسمّيها، وتسجيله الآن.",
+    "reasoning": "جاء انقطاع بوابة الدفع مشكلةً دون خطر سُجّل قبلها.",
+    "facts": [
+      "F1"
+    ],
+    "from": "H4"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -89,3 +89,13 @@ jobs:
       # with ANTHROPIC_API_KEY and AI_MODEL). A change to its prompt or schema fails here until then.
       - name: Ask evaluation (recorded responses)
         run: pnpm --filter @almodeer/eval ask
+
+      # The rehearsal's and "Suggest a habit"'s evaluation sets (docs/foresight.md section 13.3) replay
+      # their recordings against their thresholds, as packages/eval/src/rehearsal.test.ts and habit.test.ts
+      # also do. Hand-written stand-ins until a live run records the model's (rehearsal:record, habit:record,
+      # with ANTHROPIC_API_KEY and AI_MODEL). A change to either prompt or schema fails here until then.
+      - name: Rehearsal evaluation (recorded responses)
+        run: pnpm --filter @almodeer/eval rehearsal
+
+      - name: Suggest a habit evaluation (recorded responses)
+        run: pnpm --filter @almodeer/eval habit

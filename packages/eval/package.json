@@ -19,7 +19,10 @@
     "ask:hand-written": "tsx scripts/ask.ts --hand-written",
     "rehearsal": "tsx scripts/rehearsal.ts",
     "rehearsal:record": "tsx scripts/rehearsal.ts --record",
-    "rehearsal:hand-written": "tsx scripts/rehearsal.ts --hand-written"
+    "rehearsal:hand-written": "tsx scripts/rehearsal.ts --hand-written",
+    "habit": "tsx scripts/habit.ts",
+    "habit:record": "tsx scripts/habit.ts --record",
+    "habit:hand-written": "tsx scripts/habit.ts --hand-written"
   },
   "dependencies": {
     "@almodeer/ai": "workspace:*",

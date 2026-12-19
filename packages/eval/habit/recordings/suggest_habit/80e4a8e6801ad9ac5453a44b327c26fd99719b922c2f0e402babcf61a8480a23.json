@@ -1,0 +1,21 @@
+{
+  "key": "80e4a8e6801ad9ac5453a44b327c26fd99719b922c2f0e402babcf61a8480a23",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.231Z",
+  "output": {
+    "habit": "Decide a slip at least two weeks before its date.",
+    "reasoning": "The pilot’s start was moved within 10 working days of its date of 15 April 2027.",
+    "facts": [
+      "F1"
+    ],
+    "from": "H5"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

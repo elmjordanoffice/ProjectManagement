@@ -1,0 +1,21 @@
+{
+  "key": "cabbeb106f6938881a4c9a0d71f646a272cb7fd7f4b199959e8e5db609d12663",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.234Z",
+  "output": {
+    "habit": "البتّ في كل تأجيل قبل موعده بأسبوعين على الأقل.",
+    "reasoning": "تقرّر تأجيل بدء التجربة قبل أقل من عشرة أيام عمل من موعده في 15 أبريل 2027.",
+    "facts": [
+      "F1"
+    ],
+    "from": "H5"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

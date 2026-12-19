@@ -1,0 +1,21 @@
+{
+  "key": "1adf7c18ffa1ee4fb995c59ff626e3fe00b1fc713737686fa6da737a5332ee9c",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.265Z",
+  "output": {
+    "habit": "البحث، عند كل مشكلة، عن الخطر الذي كان ينبغي أن يسمّيها قبلها بوقت كافٍ.",
+    "reasoning": "جاءت لوحات المعلومات المتأخرة مشكلةً في 2 سبتمبر 2027، ولم يُسجَّل خطرها إلا في 30 أغسطس 2027.",
+    "facts": [
+      "F1"
+    ],
+    "from": "H4"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

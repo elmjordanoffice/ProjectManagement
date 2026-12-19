@@ -1,0 +1,22 @@
+{
+  "key": "3007c06d388a0fdb82961650ca927ddfff3433de0711ca53b85428173a7a1e60",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.240Z",
+  "output": {
+    "habit": "Record each decision’s outcome on its look-back date.",
+    "reasoning": "Both decisions of this period reached their look-back dates, 1 March 2027 and 15 March 2027, with no outcome recorded yet.",
+    "facts": [
+      "F1",
+      "F2"
+    ],
+    "from": "H6"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}
