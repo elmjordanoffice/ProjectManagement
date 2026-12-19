@@ -23,11 +23,11 @@ export interface ForecastShot {
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
 
-/** Brings a part of the page to the top of the screen, so the shot shows it whole where it fits. */
-async function toTop(page: Page, id: string) {
+/** Brings a part of the page to the top, or the middle, of the screen, so the shot shows it whole where it fits. */
+async function toTop(page: Page, id: string, block: 'start' | 'center' = 'start') {
   const target = page.getByTestId(id);
   await expect(target).toBeVisible();
-  await target.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await target.evaluate((el, b) => el.scrollIntoView({ block: b }), block);
 }
 
 /** Opens "How this forecast is worked out" on a card, then the stretches. */
@@ -92,10 +92,13 @@ export function forecastShots(): ForecastShot[] {
       signedIn: true,
       path: '/plan/schedule',
       as: 'yousef',
-      ready: async (page) => {
+      ready: async (page, ar) => {
         // The row's button opens the task: "Open: {name}" on the Schedule's grid, the row itself in a phone's outline.
         await page.getByRole('button', { name: /^([^:]+: )?Requirements workshops( |$)/ }).first().click();
-        await toTop(page, 'task-actual');
+        // On a phone the sheet's sections start folded: "When" opens to show the dates, the actual ones among them.
+        const when = page.getByRole('dialog', { name: 'Requirements workshops' }).getByRole('button', { name: new RegExp(`^${ar ? 'الموعد' : 'When'} `) });
+        if (await when.isVisible()) await when.click();
+        await toTop(page, 'task-actual', 'center');
       },
     },
     {

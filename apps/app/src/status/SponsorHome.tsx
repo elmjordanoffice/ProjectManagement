@@ -285,9 +285,9 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
           <>
             {/* The forecast's chances, the same line every reader of the forecast reads, with its basis one tap away (docs/foresight.md section 5.2). */}
             {h.status.forecast?.chances && chancesLine(t.locale, h.status.forecast.chances) ? (
-              // `beneath` is drawn out to the quiet buttons' edge; the line keeps the status's own.
-              <View style={{ gap: space[1], marginStart: space[3] }}>
-                <Text variant="body" testID="sponsor-chances">
+              // `beneath` is drawn out to the quiet buttons' edge: the line keeps the status's own, the button the buttons'.
+              <View style={{ gap: space[1] }}>
+                <Text variant="body" testID="sponsor-chances" style={{ marginStart: space[3] }}>
                   {chancesLine(t.locale, h.status.forecast.chances)}
                 </Text>
                 <ForecastMethod forecast={h.status.forecast} />
