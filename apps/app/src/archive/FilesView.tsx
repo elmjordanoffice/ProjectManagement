@@ -121,7 +121,7 @@ export function FilesView({ views }: { views: React.ReactNode }) {
           )}
           {phone && !filtering && !filtered ? null : (
           <Card padding={space[4]}>
-            <View role="group" aria-label={a.filters.label} style={{ flexDirection: phone ? 'column' : 'row', gap: space[3], flexWrap: 'wrap', alignItems: phone ? 'stretch' : 'flex-end' }}>
+            <View role="group" aria-label={a.filters.label} style={{ flexDirection: phone ? 'column' : 'row', gap: space[3], flexWrap: phone ? 'nowrap' : 'wrap', alignItems: phone ? 'stretch' : 'flex-end' }}>
               <FilterSelect label={a.filters.tag} any={a.filters.anyTag} value={tag} options={projectTags.map((x) => ({ value: x, label: x }))} onChange={setTag} />
               <FilterSelect label={a.filters.lifecycle} any={a.filters.anyLifecycle} value={lifecycle} options={lifecycles.map((l) => ({ value: l, label: a.lifecycle[l] }))} onChange={(v) => setLifecycle(v as FileLifecycle | null)} />
               <FilterSelect label={a.filters.addedBy} any={a.filters.anyone} value={addedBy} options={people.map((p) => ({ value: p, label: p }))} onChange={setAddedBy} />

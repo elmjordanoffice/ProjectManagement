@@ -96,10 +96,10 @@ export function FullTable() {
   const columns: TableColumn<Row>[] = [
     { key: 'n', label: c.number, width: tablet ? 44 : 52, compare: (x, y) => x.n - y.n, cell: (r) => text(formatNumber(t.locale, r.n)) },
     title,
-    { key: 'kind', label: c.kind, width: tablet ? 116 : 150, compare: (x, y) => x.kindWord.localeCompare(y.kindWord), cell: (r) => text(r.kindWord) },
-    { key: 'stage', label: c.stage, width: tablet ? 92 : 104, compare: (x, y) => STAGE_ORDER.indexOf(x.stage) - STAGE_ORDER.indexOf(y.stage), cell: (r) => text(a.stages[r.stage]) },
+    { key: 'kind', label: c.kind, width: tablet ? 128 : 150, compare: (x, y) => x.kindWord.localeCompare(y.kindWord), cell: (r) => text(r.kindWord) },
+    { key: 'stage', label: c.stage, width: tablet ? 88 : 104, compare: (x, y) => STAGE_ORDER.indexOf(x.stage) - STAGE_ORDER.indexOf(y.stage), cell: (r) => text(a.stages[r.stage]) },
     { key: 'lifecycle', label: c.lifecycle, width: tablet ? 108 : 116, compare: (x, y) => x.lifecycle.localeCompare(y.lifecycle), cell: (r) => <LifecycleChip lifecycle={r.lifecycle} /> },
-    { key: 'date', label: c.date, width: tablet ? 100 : 116, compare: (x, y) => x.datedOn.localeCompare(y.datedOn), cell: (r) => text(formatDate(t.locale, r.datedOn, 'medium')) },
+    { key: 'date', label: c.date, width: tablet ? 96 : 116, compare: (x, y) => x.datedOn.localeCompare(y.datedOn), cell: (r) => text(formatDate(t.locale, r.datedOn, 'medium')) },
     ...(tablet
       ? []
       : [
