@@ -821,7 +821,7 @@ Continuous flow is agile work with no sprints: items are pulled through the boar
 
 - **The approach:** `agile` with cadence `flow`, named Continuous flow «تدفّق مستمر» (section 5.1). The check `agile_setup_cadence_3fa`, which holds cadence to `sprints` in 3f-a, is replaced by `agile_setup_cadence_3fb`.
 - **No sprints.** The backlog is the same; there is no sprint, no planning and no review. The stand-up runs each working day for everyone with an item in a column of category `in_progress`. The retrospective is offered every four weeks from the project's start, or when the team lead starts one.
-- **Run → Flow** «التدفّق»: views Board «اللوحة», Flow over time «التدفّق عبر الزمن», Item age «عمر البنود».
+- **Run → Flow** «التدفّق»: views Board «اللوحة», Flow over time «التدفّق عبر الزمن», Item age «عمر البنود». Today's stand-up and the retrospectives sit under the Board, for the team, as built: a fourth segment does not fit a 390-wide phone in Arabic (section 3.5).
 - **The board** is section 9's, the same columns and limits, showing every item not done, and the done items of the last two weeks.
 - **Commitments.** An item in continuous flow has no sprint and so no planned date. It is a commitment once it has an owner and is in a column of category `in_progress`, or has a deadline; it is due on its deadline, and with none it reads "In progress since {date}" «قيد التنفيذ منذ {date}» and is never overdue.
 - **Releases** keep their milestones and planned dates. Their forecast is section 14.4.
