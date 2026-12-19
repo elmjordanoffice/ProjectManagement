@@ -8,7 +8,7 @@
 import { sql, type Tx } from '@almodeer/db';
 import { calendarView, notHeardLines, type NotHeardInput, type NotHeardResult, type OwnerFact } from '@almodeer/domain';
 import { requireManager } from '../access';
-import { loadCommitments } from '../commitments/load';
+import { loadCommitments, myPerson } from '../commitments/load';
 import { loadDue } from '../living/load';
 
 type Row = { kind: string; record_id: string; party_id: string | null; facts: Record<string, unknown> };
@@ -18,7 +18,8 @@ export interface NotHeardData {
   result: NotHeardResult;
   /** For an ask on our side: each commitment's owners, kept on the server, never returned in a line. */
   owners: Map<string, readonly OwnerFact[]>;
-  managerPersonId: string | null;
+  /** The reader's own person on the project: an ask never goes to them. */
+  readerPersonId: string | null;
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
@@ -62,10 +63,11 @@ export async function loadNotHeard(tx: Tx, projectId: string, userId: string, pi
     }
   }
 
+  const readerPersonId = await myPerson(tx, projectId);
   const input: NotHeardInput = {
     today,
     calendar,
-    managerPersonId: snapshot.managerPersonId,
+    readerPersonId,
     commitments,
     parties,
     reviews: of('review').map((r) => ({
@@ -114,5 +116,5 @@ export async function loadNotHeard(tx: Tx, projectId: string, userId: string, pi
         sentOn: str(r.facts.sentOn),
       })),
   };
-  return { today, result: notHeardLines(input), owners, managerPersonId: snapshot.managerPersonId };
+  return { today, result: notHeardLines(input), owners, readerPersonId };
 }

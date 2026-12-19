@@ -86,7 +86,8 @@ export default function WhatIfScreen() {
     );
   }
   const data = list.data;
-  const full = data.scenarios.length >= data.limit;
+  // An applied scenario does not count toward the limit; it can be removed from its own page.
+  const full = data.kept >= data.limit;
   const oldest = data.scenarios.find((s) => s.state !== 'applied');
   const over = chosen.length > 3;
   const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));

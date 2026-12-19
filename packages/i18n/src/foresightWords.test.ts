@@ -64,6 +64,14 @@ describe('a release\'s chances (section 5.5)', () => {
       'If every sprint from now went like each of the last 5, Release 2 would be done by its due date, 1 July 2027, in 2 of them, and at the slowest by 12 August 2027.',
     );
   });
+
+  it('says a nearly empty sprint takes more than five times their average, with no far-off date', () => {
+    const beyond = { case: 'chances' as const, cadence: 'sprints' as const, k: 5, m: 4, due: '2027-07-01', slowest: '2028-02-24', slowestBeyond: true, nothing: 0 };
+    expect(releaseChancesLine('en', beyond, 'Release 2')).toBe(
+      'If every sprint from now went like each of the last 5, Release 2 would be done by its due date, 1 July 2027, in 4 of them, and at the slowest would take more than five times as many sprints as their average.',
+    );
+    expect(releaseChancesLine('ar', beyond, 'الإصدار 2')).toContain('أكثر من خمسة أضعاف عدد الدورات');
+  });
 });
 
 describe('the outside view (section 5.6)', () => {

@@ -7,8 +7,9 @@
 --   figures, kept apart for the managers. Both go in with the snapshot as `app.record_status` adds it;
 --   the status rule never reads them (E91).
 -- - `app.forecast_inputs(project, day)`, `SECURITY INVOKER`: what the replay needs beyond the status
---   evidence, read with the caller's own rights: the first day the progress history covers, and each
---   task's percent on each day it changed up to the day (the last change of a day only). The status
+--   evidence, read with the caller's own rights: the first day the progress history covers, whether it
+--   began at the upgrade to Phase 4 (migration 0100's backfill, whose first day is no work done), and
+--   each task's percent on each day it changed up to the day (the last change of a day only). The status
 --   pipeline runs it as a manager.
 -- - `app.outside_view(project)`, definer, the managers only: how the organisation's finished projects of
 --   the same approach went against their first baseline, as counts and a range, null below three, never
@@ -21,6 +22,7 @@ create function app.forecast_inputs(p uuid, d date) returns jsonb
 language sql stable security invoker set search_path = pg_catalog, public, pg_temp as $$
   select case when pr.id is null then null else jsonb_build_object(
     'keptFrom', pr.progress_kept_from,
+    'backfilled', exists (select 1 from public.task_progress_event b where b.project_id = p and b.source = 'backfill'),
     'events', coalesce((
       select jsonb_agg(jsonb_build_object('taskId', e.task_id, 'on', e.on_day, 'percent', e.percent) order by e.on_day, e.task_id)
       from (

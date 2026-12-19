@@ -108,6 +108,20 @@ describe('the changes (section 6.2)', () => {
   it('skips a change naming a record the plan no longer holds', () => {
     expect(scheduleEdits(plan(), [{ kind: 'start', taskId: ID(99), on: '2027-02-01' }]).skipped).toEqual([0]);
   });
+
+  it('says why each change that writes to the Schedule can no longer be applied, so applying is refused whole', () => {
+    const p = plan();
+    const under = plan({ schedule: { ...p.schedule, tasks: [...p.schedule.tasks, task(ID(40), 'Build, part one', 5, { parentId: T.build, position: 6 })] } });
+    const unlinked = plan({ dependencies: [{ id: T.approval, title: 'Written approval', taskId: null, neededBy: '2027-02-01' }] });
+    const edits = (pl: WhatIfPlan, changes: WhatIfChange[]) => scheduleEdits(pl, changes).unappliable;
+    expect(edits(p, [{ kind: 'duration', taskId: T.design, days: 12 }, { kind: 'duration', taskId: ID(99), days: 3 }])).toEqual([{ index: 1, reason: 'gone', taskId: ID(99), entryId: null }]);
+    expect(edits(under, [{ kind: 'start', taskId: T.build, on: '2027-02-01' }])).toEqual([{ index: 0, reason: 'summary', taskId: T.build, entryId: null }]);
+    expect(edits(p, [{ kind: 'duration', taskId: T.golive, days: 3 }])).toEqual([{ index: 0, reason: 'kind', taskId: T.golive, entryId: null }]);
+    expect(edits(p, [{ kind: 'overlap', linkId: ID(98), fromTaskId: T.design, percent: 50 }])).toEqual([{ index: 0, reason: 'link', taskId: null, entryId: null }]);
+    expect(edits(unlinked, [{ kind: 'dependency', entryId: T.approval, on: '2027-02-15' }])).toEqual([{ index: 0, reason: 'entry', taskId: null, entryId: T.approval }]);
+    // Moving work after go-live never writes to the Schedule: a task gone from it refuses nothing.
+    expect(edits(p, [{ kind: 'defer', taskId: ID(99) }])).toEqual([]);
+  });
 });
 
 describe('working out a scenario (section 6.3)', () => {
@@ -248,6 +262,15 @@ describe('a scenario’s chances (section 6.3)', () => {
     const r = workOutScenario(early, [{ kind: 'duration', taskId: B.build, days: 150 }], 'plan').chances!;
     expect(r.now).toEqual(early.chances);
     expect(workOutScenario(plan(), [], 'plan').chances).toBeNull();
+  });
+
+  it('leaves the chances out where they are not shown, and is otherwise the same result', () => {
+    const p = on('2027-04-08', 14);
+    const changes: WhatIfChange[] = [{ kind: 'duration', taskId: B.build, days: 150 }];
+    const full = workOutScenario(p, changes, 'plan');
+    const quick = workOutScenario(p, changes, 'plan', workOutPlanAsIs(p), { chances: false });
+    expect(quick.chances).toBeNull();
+    expect({ ...quick, chances: full.chances }).toEqual(full);
   });
 });
 

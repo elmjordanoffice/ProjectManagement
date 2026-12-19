@@ -221,6 +221,20 @@ export interface WhatIfResult {
   skipped: number[];
 }
 
+/**
+ * Why a change that writes to the Schedule can no longer be applied, on the plan as it is now: the task
+ * it names has gone, or has tasks under it now, or turned from a milestone into a task or back; the link
+ * it runs side by side has gone or is no longer finish to start (or would loop); the register entry it
+ * holds is no longer open and confirmed, or is linked to no task.
+ */
+export interface Unappliable {
+  /** The change's place in the scenario. */
+  index: number;
+  reason: 'gone' | 'summary' | 'kind' | 'link' | 'entry';
+  taskId: string | null;
+  entryId: string | null;
+}
+
 /** The edits a scenario makes to the Schedule's own fields, as applying writes them (section 6.7). */
 export interface ScheduleEdits {
   tasks: { taskId: string; duration?: number; constraint?: { type: 'SNET'; date: string }; manualStart?: string }[];
@@ -252,17 +266,25 @@ export function scenarioCalendar(plan: Pick<WhatIfPlan, 'schedule'>, changes: re
  * scenario's; a manual task's start moves instead. Work moved after go-live and typed costs write
  * nothing here: they go through a change request and the budget form.
  */
-export function scheduleEdits(plan: Pick<WhatIfPlan, 'schedule' | 'dependencies' | 'assumptions'>, changes: readonly WhatIfChange[]): ScheduleEdits & { skipped: number[] } {
+export function scheduleEdits(plan: Pick<WhatIfPlan, 'schedule' | 'dependencies' | 'assumptions'>, changes: readonly WhatIfChange[]): ScheduleEdits & { skipped: number[]; unappliable: Unappliable[] } {
   const tasks = new Map(plan.schedule.tasks.map((t) => [t.id, t]));
   const parents = new Set(plan.schedule.tasks.map((t) => t.parentId).filter((p): p is string => p !== null));
   const links = new Map(plan.schedule.links.map((l) => [l.id, l]));
   const edits = new Map<string, ScheduleEdits['tasks'][number]>();
   const linkEdits = new Map<string, ScheduleEdits['links'][number]>();
   const skipped: number[] = [];
+  const unappliable: Unappliable[] = [];
   const leaf = (taskId: string | null): ScheduleTaskEvidence | null => {
     const t = taskId ? tasks.get(taskId) : undefined;
     return t && !parents.has(t.id) ? t : null;
   };
+  /** Skips a change, and says why when it is one that writes to the Schedule. */
+  const skip = (index: number, reason: Unappliable['reason'], taskId: string | null, entryId: string | null = null) => {
+    skipped.push(index);
+    if (APPLIES_TO_SCHEDULE.has(changes[index]!.kind)) unappliable.push({ index, reason, taskId, entryId });
+  };
+  /** Why a task cannot take a change: gone, or with tasks under it now. */
+  const missing = (taskId: string | null): 'gone' | 'summary' => (taskId && tasks.has(taskId) ? 'summary' : 'gone');
   const edit = (t: ScheduleTaskEvidence) => {
     const e = edits.get(t.id) ?? { taskId: t.id };
     edits.set(t.id, e);
@@ -282,46 +304,52 @@ export function scheduleEdits(plan: Pick<WhatIfPlan, 'schedule' | 'dependencies'
     switch (c.kind) {
       case 'duration': {
         const t = leaf(c.taskId);
-        if (!t || (t.duration === 0) !== (c.days === 0)) return void skipped.push(i);
+        if (!t) return skip(i, missing(c.taskId), c.taskId);
+        if ((t.duration === 0) !== (c.days === 0)) return skip(i, 'kind', c.taskId);
         edit(t).duration = c.days;
         return;
       }
       case 'start': {
         const t = leaf(c.taskId);
-        if (!t) return void skipped.push(i);
+        if (!t) return skip(i, missing(c.taskId), c.taskId);
         if (t.mode === 'manual') edit(t).manualStart = c.on;
         else edit(t).constraint = { type: 'SNET', date: c.on };
         return;
       }
       case 'dependency': {
         const d = plan.dependencies.find((x) => x.id === c.entryId);
-        const t = leaf(d?.taskId ?? null);
-        if (!t) return void skipped.push(i);
+        if (!d?.taskId) return skip(i, 'entry', null, c.entryId);
+        const t = leaf(d.taskId);
+        if (!t) return skip(i, missing(d.taskId), d.taskId, c.entryId);
         hold(t, c.on);
         return;
       }
       case 'duty': {
         const t = leaf(c.taskId);
-        if (!t) return void skipped.push(i);
+        if (!t) return skip(i, missing(c.taskId), c.taskId);
         hold(t, c.on);
         return;
       }
       case 'assumption': {
         const a = plan.assumptions.find((x) => x.id === c.entryId);
-        const t = leaf(a?.taskId ?? null);
-        if (!t || t.duration === 0) return void skipped.push(i);
+        if (!a?.taskId) return skip(i, 'entry', null, c.entryId);
+        const t = leaf(a.taskId);
+        if (!t) return skip(i, missing(a.taskId), a.taskId, c.entryId);
+        if (t.duration === 0) return skip(i, 'kind', a.taskId, c.entryId);
         const e = edit(t);
         e.duration = (e.duration ?? t.duration) + c.days;
         return;
       }
       case 'overlap': {
         const l = links.get(c.linkId);
+        if (!l || l.type !== 'FS') return skip(i, 'link', l?.successorId ?? null);
         const from = leaf(c.fromTaskId);
-        if (!l || l.type !== 'FS' || !from || from.duration === 0) return void skipped.push(i);
+        if (!from) return skip(i, missing(c.fromTaskId), c.fromTaskId);
+        if (from.duration === 0) return skip(i, 'kind', c.fromTaskId);
         // The task named must come before the link's successor, never after it, or the plan would loop.
         const others = plan.schedule.links.filter((x) => x.id !== l.id);
         if (c.fromTaskId !== l.predecessorId && (others.some((x) => x.predecessorId === c.fromTaskId && x.successorId === l.successorId) || wouldCreateCycle(others, c.fromTaskId, l.successorId, plan.schedule.tasks)))
-          return void skipped.push(i);
+          return skip(i, 'link', l.successorId);
         linkEdits.set(l.id, { linkId: l.id, predecessorId: c.fromTaskId, type: 'SS', lag: c.percent, lagUnit: '%' });
         return;
       }
@@ -334,7 +362,7 @@ export function scheduleEdits(plan: Pick<WhatIfPlan, 'schedule' | 'dependencies'
     }
   });
   const touchesCalendar = changes.some((c) => c.kind === 'daysOff' || c.kind === 'weekdays');
-  return { tasks: [...edits.values()], links: [...linkEdits.values()], calendar: touchesCalendar ? scenarioCalendar(plan, changes) : null, skipped };
+  return { tasks: [...edits.values()], links: [...linkEdits.values()], calendar: touchesCalendar ? scenarioCalendar(plan, changes) : null, skipped, unappliable };
 }
 
 /** The working days the remaining work takes at the pace so far, rounded up, worked in whole numbers (as step 3c). */
@@ -443,9 +471,17 @@ export function workOutPlanAsIs(plan: WhatIfPlan): WhatIfBaseline {
 
 /**
  * A scenario's result. `asIs` may be passed when the caller has already worked out the plan as it is;
- * the app does, so a drag works out one Schedule, not two.
+ * the app does, so a drag works out one Schedule, not two. The chances replay the scenario's Schedule
+ * once for each of the project's stretch paces: `chances: false` leaves them out (null) where they are
+ * not shown, as the time machine's list does and the app while a control moves.
  */
-export function workOutScenario(plan: WhatIfPlan, changes: readonly WhatIfChange[], base: WhatIfBase, asIs: WhatIfBaseline = workOutPlanAsIs(plan)): WhatIfResult {
+export function workOutScenario(
+  plan: WhatIfPlan,
+  changes: readonly WhatIfChange[],
+  base: WhatIfBase,
+  asIs: WhatIfBaseline = workOutPlanAsIs(plan),
+  options: { chances?: boolean } = {},
+): WhatIfResult {
   const now = workSchedule(plan, changes);
   const { today } = plan;
   const names = new Map(plan.schedule.tasks.map((t) => [t.id, t.name]));
@@ -468,7 +504,7 @@ export function workOutScenario(plan: WhatIfPlan, changes: readonly WhatIfChange
 
   // The chances: the project's own stretches, the past a scenario does not change, each replayed on the scenario's Schedule.
   const chances =
-    plan.chances && plan.chances.case !== 'none'
+    options.chances !== false && plan.chances && plan.chances.case !== 'none'
       ? { now: chancesReplayed(plan.chances, now.keyEarliest, (pace) => replayFinish(now.moved, now.input, now.keyId, pace)), asIs: plan.chances }
       : null;
 

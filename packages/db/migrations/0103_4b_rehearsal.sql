@@ -133,9 +133,10 @@ create table rehearsal_dismissal (
 );
 
 -- Whether any task of the project's Schedule has started: past kickoff, the rehearsal is about the rest of the project.
+-- Told only to someone who sees the project, in their own organisation; anyone else reads no.
 create function app.work_started(p_project uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select exists (select 1 from public.plan_task t where t.project_id = p_project and t.status <> 'not_started')
+  select app.can_see_project(p_project) and exists (select 1 from public.plan_task t where t.project_id = p_project and t.status <> 'not_started')
 $$;
 
 -- Keeps a rehearsal and the signs code found, as the caller, a manager of the project. `p_signs` is an
@@ -260,9 +261,10 @@ end $$;
 
 -- Whether a rehearsal of the project is held (section 7.5): every way of one rehearsal answered, or every
 -- sign when Deputy gave it no way (off, failed, or no way kept). One waiting for Deputy is not held yet.
+-- Told only to someone who sees the project, in their own organisation; anyone else reads no.
 create function app.rehearsal_held(p_project uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select exists (
+  select app.can_see_project(p_project) and exists (
     select 1 from public.rehearsal r
     where r.project_id = p_project and r.ways_state <> 'waiting'
       and case when exists (select 1 from public.rehearsal_way w where w.rehearsal_id = r.id)

@@ -35,6 +35,8 @@ export const foresightEn = {
   releases: {
     sprints: 'If every sprint from now went like each of {last}, {release} would be done by its due date, {due}, in {m} of them, and at the slowest by {slowest}.',
     sprintsNoDue: 'If every sprint from now went like each of {last}, {release} would be done at the slowest by {slowest}.',
+    sprintsBeyond: 'If every sprint from now went like each of {last}, {release} would be done by its due date, {due}, in {m} of them, and at the slowest would take more than five times as many sprints as their average.',
+    sprintsNoDueBeyond: 'If every sprint from now went like each of {last}, {release} would at the slowest take more than five times as many sprints as their average.',
     flow: 'If every week from now went like each of the {stretches} of finished items so far, {release} would be done by its due date, {due}, in {m} of them, and at the slowest by {slowest}.',
     flowNoDue: 'If every week from now went like each of the {stretches} of finished items so far, {release} would be done at the slowest by {slowest}.',
     nothing: plural({ one: 'In 1 of them nothing was finished, so it would never be done.', other: 'In {count} of them nothing was finished, so they would never be done.' }),

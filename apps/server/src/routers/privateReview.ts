@@ -49,6 +49,7 @@ type ReviewRow = {
   archived: boolean;
   suggestion: HabitSuggestion | null;
   manages: boolean;
+  on_project: boolean;
 };
 
 /** The suggestion as its holder reads it: its state, and once done its habit, reasoning and the facts it cites by name. */
@@ -108,15 +109,20 @@ export const privateReviewRouter = router({
     }),
   ),
 
-  /** One review of the caller's, marked read when first opened. */
+  /**
+   * One review of the caller's, marked read when first opened, whatever their role on its project now: a
+   * holder who is no longer its manager, or no longer on it at all, keeps their reviews (section 9.5), so
+   * the project is read only where they still see it, never to find the review.
+   */
   get: orgProcedure.input(z.object({ id: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const r = (
         await tx.execute<ReviewRow>(
           sql`select r.id, r.project_id, r.milestone_task_id, r.occasion, r.prepared_on::text, r.milestone_on::text, r.period_from::text, r.period_to::text,
-                     r.facts, r.habits_offered, r.habit_key, r.habit_own, r.own_words, r.read_at, p.archived_at is not null as archived,
-                     r.suggestion, app.is_project_manager(r.project_id) as manages
-              from private_review r join project p on p.id = r.project_id where r.id = ${input.id}`,
+                     r.facts, r.habits_offered, r.habit_key, r.habit_own, r.own_words, r.read_at,
+                     coalesce(p.archived_at is not null, false) as archived, p.id is not null as on_project,
+                     r.suggestion, coalesce(p.id is not null and app.is_project_manager(r.project_id), false) as manages
+              from private_review r left join project p on p.id = r.project_id where r.id = ${input.id}`,
         )
       ).rows[0];
       if (!r) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
@@ -135,6 +141,8 @@ export const privateReviewRouter = router({
         /** "Suggest a habit": offered only with Deputy on, to the project's manager, on a project not archived, when the facts call for one. */
         suggestOffered: ctx.ai().available && r.manages && !r.archived && suggestionOffered(r.facts),
         suggestion: suggestionView(r.suggestion, r.facts),
+        /** Whether its holder still sees the project, so its decisions open; not, once they have left it. */
+        onProject: r.on_project,
       };
     }),
   ),

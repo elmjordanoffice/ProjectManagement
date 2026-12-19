@@ -18,7 +18,8 @@ export interface ReviewFactForWords {
   signOn: string | null;
   confidence?: 'at_risk' | 'will_miss';
   eventOn: string;
-  followedBy?: { name: string; on: string } | null;
+  /** The decision that followed; its name is null where its question would have named someone (docs/foresight.md section 9.2). */
+  followedBy?: { name: string | null; on: string } | null;
 }
 
 /** A decision as its words read it (packages/domain `ReviewDecision`). */
@@ -40,7 +41,9 @@ export function reviewFactSentence(locale: Locale, f: ReviewFactForWords, late: 
     case 'low_checkin': {
       const level = f.confidence === 'will_miss' ? (late ? w.will_miss_late : w.will_miss) : late ? w.at_risk_late : w.at_risk;
       const first = interpolate(level, { sign, event });
-      return f.followedBy ? `${first} ${interpolate(w.followed, { on: long(locale, f.followedBy.on), decision: f.followedBy.name })}` : first;
+      if (!f.followedBy) return first;
+      const on = long(locale, f.followedBy.on);
+      return `${first} ${interpolate(w.followed, { on, decision: reviewDecisionName(locale, f.followedBy) })}`;
     }
     case 'asked_before':
       return interpolate(w.asked_before, { sign, event });
@@ -55,16 +58,44 @@ export function reviewFactSentence(locale: Locale, f: ReviewFactForWords, late: 
   }
 }
 
+/** How a decision turned out: as recorded, recorded in words the review cannot hold, or not yet. */
+export function reviewOutcomeLine(locale: Locale, d: Pick<ReviewDecisionForWords, 'outcome' | 'outcomeOn'>): string {
+  const w = words(locale);
+  if (!d.outcomeOn) return w.noOutcome;
+  return d.outcome ? interpolate(w.outcome, { date: long(locale, d.outcomeOn), outcome: d.outcome }) : interpolate(w.outcomeUnnamed, { date: long(locale, d.outcomeOn) });
+}
+
 /** A decision of the period: when it was taken, how it turned out or that nothing is recorded yet, and its look-back date. */
 export function reviewDecisionLine(locale: Locale, d: ReviewDecisionForWords): string {
   const w = words(locale);
   return [
     interpolate(w.decision, { date: long(locale, d.decidedOn) }),
-    d.outcome && d.outcomeOn ? interpolate(w.outcome, { date: long(locale, d.outcomeOn), outcome: d.outcome }) : w.noOutcome,
-    d.lookBackOn && !d.outcome ? interpolate(w.lookBack, { date: long(locale, d.lookBackOn) }) : null,
+    reviewOutcomeLine(locale, d),
+    d.lookBackOn && !d.outcomeOn ? interpolate(w.lookBack, { date: long(locale, d.lookBackOn) }) : null,
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+/**
+ * A record of the review by its name, or, where its own name would have named someone and the review
+ * keeps none (section 9.2), by its kind and date: a risk by the day it was raised, a decision by the
+ * day it was taken, a commitment by its due date, an issue by the day it was raised.
+ */
+export function reviewRecordName(locale: Locale, f: Pick<ReviewFactForWords, 'signOn' | 'eventOn'> & { record: { kind: ReviewFactForWords['record']['kind']; name: string | null } }): string {
+  if (f.record.name !== null) return f.record.name;
+  const on = f.record.kind === 'risk' || f.record.kind === 'decision' ? (f.signOn ?? f.eventOn) : f.eventOn;
+  return interpolate(words(locale).unnamed[f.record.kind], { date: long(locale, on) });
+}
+
+/** A decision: its question, or the day it was taken. */
+export function reviewDecisionName(locale: Locale, d: { name: string | null; on: string }): string {
+  return d.name ?? interpolate(words(locale).unnamed.decision, { date: long(locale, d.on) });
+}
+
+/** The milestone a review is about: its name, or its date. */
+export function reviewMilestoneName(locale: Locale, milestone: { name: string | null; on: string }): string {
+  return milestone.name ?? interpolate(words(locale).unnamed.milestone, { date: long(locale, milestone.on) });
 }
 
 /** A habit of the fixed list, in our own words. */

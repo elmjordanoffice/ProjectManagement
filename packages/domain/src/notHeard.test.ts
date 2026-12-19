@@ -13,7 +13,7 @@ const QAMAR = 'party-qamar';
 const base = (over: Partial<NotHeardInput> = {}): NotHeardInput => ({
   today: TODAY,
   calendar: cal,
-  managerPersonId: 'p-layla',
+  readerPersonId: 'p-layla',
   commitments: [],
   parties: [],
   reviews: [],
@@ -46,7 +46,7 @@ const qpp = (today = TODAY): NotHeardInput =>
   });
 
 describe('the lines', () => {
-  it('on QPP on 10 March 2027: the client’s line with its records beneath, and nothing for the project manager’s own milestone', () => {
+  it('on QPP on 10 March 2027: the client’s line with its records beneath, and nothing yet for the milestone that fell due on 7 March', () => {
     const { lines } = notHeardLines(qpp());
     expect(lines.map((l) => [l.key, l.parentKey, l.lastWordOn])).toEqual([
       // The party's line is needed by the soonest work it owes, and its records follow it, the soonest first.
@@ -55,7 +55,7 @@ describe('the lines', () => {
       ['commitment:review', `party:${QAMAR}`, '2027-02-17'],
       ['dependency:dep', `party:${QAMAR}`, '2027-02-24'],
     ]);
-    // Yousef checked in on 2 March: six working days, not more than ten.
+    // Yousef checked in on 2 March: six working days, fewer than ten.
     expect(lines.some((l) => l.recordId === 'sdd')).toBe(false);
     expect(lines.find((l) => l.kind === 'duty')).toMatchObject({ clause: '5.2', party: { id: QAMAR, name: 'Qamar Health Cluster' }, ask: 'party' });
   });
@@ -63,6 +63,8 @@ describe('the lines', () => {
   it('on 24 March 2027, the 2 March check-in is more than 10 working days old, and the line asks the owner on our side', () => {
     const { lines } = notHeardLines(qpp('2027-03-24'));
     expect(lines.find((l) => l.recordId === 'sdd')).toMatchObject({ kind: 'commitment', lastWordOn: '2027-03-02', due: '2027-03-14', ask: 'owner', parentKey: null });
+    // The project manager's own milestone, with no check-in since it fell due on 7 March, shows too; she reads it, so nobody is asked.
+    expect(lines.find((l) => l.recordId === 'm2')).toMatchObject({ kind: 'commitment', lastWordOn: null, due: '2027-03-07', ask: null });
   });
 
   it('a party with word in the last 15 working days, or owing nothing soon, has no line', () => {
@@ -92,9 +94,45 @@ describe('the lines', () => {
         ],
       }),
     );
-    // Within 3 working days of 10 March is 15 March; ten working days after 24 February is 10 March; five back is 3 March.
-    expect(lines.map((l) => l.key).sort()).toEqual(['reply:cr', 'reply:pay', 'review:acc1', 'risk:r1'].sort());
+    // Within 3 working days of 10 March is 15 March; ten working days after 24 February is 10 March; five back is 3 March,
+    // and a review date five working days past or more shows, as every threshold counts.
+    expect(lines.map((l) => l.key).sort()).toEqual(['reply:cr', 'reply:pay', 'review:acc1', 'risk:r1', 'risk:r2'].sort());
     expect(lines.find((l) => l.key === 'review:acc1')).toMatchObject({ silenceAccepts: true, clause: 'Clause 7.3' });
+  });
+
+  it('counts every threshold the same way: a silence of N working days or more shows, one day less does not', () => {
+    // Ten working days before Wednesday 10 March 2027 is Wednesday 24 February; fifteen is Wednesday 17 February.
+    const commitment = (lastCheckin: string) => ({ taskId: `c-${lastCheckin}`, name: lastCheckin, due: '2027-03-14', start: '2027-01-26', partyId: null, owners: [yousef], lastCheckin });
+    const { lines } = notHeardLines(
+      base({
+        commitments: [commitment('2027-02-24'), commitment('2027-02-25')],
+        dependencies: [
+          { id: 'd15', title: 'Fifteen', neededBy: '2027-03-15', raisedOn: '2027-01-10', lastReviewedOn: '2027-02-17', ownerPartyId: null },
+          { id: 'd14', title: 'Fourteen', neededBy: '2027-03-15', raisedOn: '2027-01-10', lastReviewedOn: '2027-02-18', ownerPartyId: null },
+        ],
+      }),
+    );
+    expect(lines.map((l) => l.key).sort()).toEqual(['commitment:c-2027-02-24', 'dependency:d15']);
+  });
+
+  it('shows the project manager’s own commitments as anyone’s, and asks only someone other than the reader', () => {
+    const layla = { personId: 'p-layla', ourSide: true, hasAccount: true };
+    const own = { taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', start: '2027-02-21', partyId: null, owners: [layla], lastCheckin: null };
+    const read = (reader: string) => notHeardLines(base({ readerPersonId: reader, commitments: [own] })).lines;
+    expect(read('p-layla').map((l) => [l.key, l.ask])).toEqual([['commitment:m2', null]]);
+    // The co-manager reading may ask the project manager for word.
+    expect(read('p-hana').map((l) => [l.key, l.ask])).toEqual([['commitment:m2', 'owner']]);
+  });
+
+  it('offers a party’s word only for a client or vendor with a name: a sponsor’s or partner’s work asks its owner on our side, or no one', () => {
+    const sponsorParty = 'party-sponsor';
+    const sponsorPerson = { personId: 'p-sponsor', ourSide: false, hasAccount: true };
+    const work = (taskId: string, owners: (typeof yousef)[]) => ({ taskId, name: taskId, due: '2027-03-14', start: '2027-01-26', partyId: sponsorParty, owners, lastCheckin: '2027-02-01' });
+    const { lines } = notHeardLines(base({ commitments: [work('alone', [sponsorPerson]), work('shared', [sponsorPerson, yousef])] }));
+    expect(lines.map((l) => [l.key, l.party, l.ask])).toEqual([
+      ['commitment:alone', null, null],
+      ['commitment:shared', null, 'owner'],
+    ]);
   });
 
   it('carries no person: no line holds an owner’s id, and Today shows the three soonest standing alone', () => {

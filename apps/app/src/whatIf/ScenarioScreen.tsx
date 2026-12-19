@@ -6,7 +6,10 @@
  * changes sit on the start side and the results on the other; a tablet upright stacks them; on a phone
  * the first sentence is pinned under the header, one card per change, and the full result opens as a
  * sheet. Nothing changes in the plan until a manager applies it; applying writes the Schedule and the
- * calendar as one change, with undo on the scenario and in the Schedule's own undo.
+ * calendar as one change, with undo on the scenario and in the Schedule's own undo. The forecast's
+ * chances replay the Schedule once for each stretch's pace, so the app does not work them out while a
+ * control moves: they come with the server's result once it rests. A kept scenario, applied or not, can
+ * be removed from the list; what it applied stays in the Schedule.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -22,7 +25,9 @@ import { usePlanActions } from '../plan/actions';
 import { day } from '../plan/format';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Divider, ErrorState, MenuItem, PageBack, PageHeader, PageSkeleton, Sheet, Text, TextField, useToast, web } from '../ui';
+import { Button, Card, ConfirmDialog, Divider, ErrorState, MenuItem, PageBack, PageHeader, PageSkeleton, Sheet, Text, TextField, useToast, web } from '../ui';
+import { TrashIcon } from '../ui/icons';
+import { MoreActions } from '../ui/MoreActions';
 import { BaseToggle, ChangeCard, missingFor, newChange } from './ChangeCard';
 import { useRefreshWhatIf, useScenario, useServerResult, whatIfErrorText, type ScenarioPage } from './data';
 import { Results } from './Results';
@@ -74,6 +79,7 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
   const [applying, setApplying] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
   // Keep the page's figures in step with what was kept, once it has been saved again elsewhere on the page.
   useEffect(() => {
     if (kept) {
@@ -83,11 +89,14 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
     }
   }, [kept?.version]);
 
-  // The plan as it is, worked out once; each move of a control works out one Schedule more, in the app.
+  // The plan as it is, worked out once; each move of a control works out one Schedule more, in the app,
+  // without the chances, which the server's result brings once the control rests. Until then the page's
+  // own result gives them while the changes are still those it was opened with.
   const asIs = useMemo(() => workOutPlanAsIs(plan), [plan]);
-  const local = useMemo(() => workOutScenario(plan, changes, base, asIs), [plan, changes, base, asIs]);
+  const local = useMemo(() => workOutScenario(plan, changes, base, asIs, { chances: false }), [plan, changes, base, asIs]);
   const server = useServerResult(changes, base, true);
-  const result = server.fresh && server.data ? server.data : local;
+  const opened = JSON.stringify([kept?.changes ?? [], kept?.base ?? 'plan']) === JSON.stringify([changes, base]);
+  const result = server.fresh && server.data ? server.data : { ...local, chances: opened ? page.result.chances : null };
   const sentence = resultSentence(m, t.locale, result);
 
   const dirty = !kept || kept.name !== name.trim() || JSON.stringify(kept.changes) !== JSON.stringify(changes) || kept.base !== base;
@@ -111,9 +120,13 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
 
   const apply = async () => {
     if (!kept) return;
-    const done = await actions.applyScenario(kept.id);
+    const done = await actions.applyScenario(kept.id, kept.version);
     setApplying(false);
-    if (!done) return;
+    if (!done) {
+      // Refused before it was tried, as saved over since: the page reads the scenario again.
+      await refresh();
+      return;
+    }
     if (!done.ok) {
       setRefused(refusal(m, t.locale, done.changed, plan, 'apply'));
       await refresh();
@@ -123,6 +136,17 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
     toast.success(m.apply.done, { label: m.apply.undo, run: done.saved.undo });
     await refresh();
   };
+
+  const remove = useMutation({
+    mutationFn: () => client.whatIf.remove.mutate({ projectId: project!.id, id: kept!.id }),
+    onSuccess: async () => {
+      toast.success(m.list.removed);
+      setRemoving(false);
+      await refresh();
+      router.replace('/plan/what-if' as Href);
+    },
+    onError: (e) => toast.error(whatIfErrorText(t, e)),
+  });
 
   const undo = useMutation({
     mutationFn: () => client.whatIf.undo.mutate({ projectId: project!.id, id: kept!.id }),
@@ -296,7 +320,27 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
     </Sheet>
   );
 
-  const header = <PageHeader fact={kept ? stateLine(t, kept) : m.page.question} title={kept?.name ?? m.page.newTitle} />;
+  const header = (
+    <PageHeader
+      fact={kept ? stateLine(t, kept) : m.page.question}
+      title={kept?.name ?? m.page.newTitle}
+      action={
+        kept ? <MoreActions label={m.page.removeFromList} actions={[{ key: 'remove', label: m.page.removeFromList, icon: TrashIcon, destructive: true, onPress: () => setRemoving(true) }]} /> : undefined
+      }
+    />
+  );
+  const removeDialog = kept ? (
+    <ConfirmDialog
+      open={removing}
+      title={interpolate(m.page.removeTitle, { name: kept.name })}
+      body={applied ? m.page.removeApplied : m.page.removeDraft}
+      confirmLabel={m.page.removeFromList}
+      destructive
+      busy={remove.isPending}
+      onConfirm={() => remove.mutate()}
+      onCancel={() => setRemoving(false)}
+    />
+  ) : null;
 
   if (phone) {
     return (
@@ -325,6 +369,7 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
         </Sheet>
         {preview}
         {addSheet}
+        {removeDialog}
       </View>
     );
   }
@@ -349,6 +394,7 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
       </View>
       {preview}
       {addSheet}
+      {removeDialog}
     </View>
   );
 }

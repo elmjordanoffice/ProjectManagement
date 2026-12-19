@@ -70,7 +70,7 @@ describe('caught early and caught late', () => {
     ]);
     expect(habitsFor(facts)).toEqual(['raise_duty_as_risk', 'ask_before_review_ends', 'risk_behind_issue']);
     // Each habit offered is shown with the records it is drawn from.
-    expect(habitsFor(facts).map((k) => habitRecords(facts, k))).toEqual([['Client review of the design'], ['Solution design accepted'], ['Interface specification missing']]);
+    expect(habitsFor(facts).map((k) => habitRecords(facts, k).map((f) => f.name))).toEqual([['Client review of the design'], ['Solution design accepted'], ['Interface specification missing']]);
     expect(suggestionOffered(facts)).toBe(true);
     // A suggestion cites them as numbered here: caught early and late by their own numbers, the decisions after.
     expect(numberedFacts(facts).map((f) => [f.ref, f.section])).toEqual([
@@ -97,6 +97,27 @@ describe('caught early and caught late', () => {
     );
     expect(facts.lastHabit).toEqual({ key: 'raise_duty_as_risk', own: null, bearing: ['F1'] });
     expect(suggestionOffered(composeReview(input()))).toBe(false);
+  });
+
+  it('keeps a record whose name would name someone with no name, by its kind and dates, and in the same order', () => {
+    const facts = composeReview(
+      input({
+        commitments: [
+          { taskId: 'a', name: null, due: '2027-02-20', done: false, party: false, contractDate: false },
+          { taskId: 'b', name: 'Write the solution design document', due: '2027-02-14', done: false, party: false, contractDate: false },
+        ],
+        issues: [{ id: 'i1', title: null, raisedOn: '2027-02-20', riskRaisedOn: null }],
+        decisions: [{ id: 'd1', question: null, kind: 'general', taskId: null, decidedOn: '2027-02-24', lookBackOn: '2027-03-01', outcome: null, outcomeOn: '2027-03-02' }],
+      }),
+    );
+    expect(facts.late.map((f) => [f.record.kind, f.record.name, f.eventOn])).toEqual([
+      ['task', 'Write the solution design document', '2027-02-14'],
+      ['issue', null, '2027-02-20'],
+      ['task', null, '2027-02-20'],
+    ]);
+    // An outcome recorded, in words the review cannot hold, is still an outcome: no habit asks to record it.
+    expect(facts.decisions).toEqual([{ id: 'd1', question: null, decidedOn: '2027-02-24', lookBackOn: '2027-03-01', outcome: null, outcomeOn: '2027-03-02' }]);
+    expect(habitsFor(facts)).not.toContain('record_outcomes');
   });
 });
 

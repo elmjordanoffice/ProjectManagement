@@ -19,7 +19,7 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HABIT_KEYS, habitRecords, OWN_HABIT_MAX, OWN_WORDS_MAX, type HabitKey, type ReviewFact } from '@almodeer/domain';
+import { HABIT_KEYS, habitRecords, numberedFacts, OWN_HABIT_MAX, OWN_WORDS_MAX, type HabitKey, type ReviewFact } from '@almodeer/domain';
 import { formatDate, formatNumber, interpolate, isolate, pluralise, reviewDecisionLine, reviewFactSentence, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
@@ -28,6 +28,7 @@ import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Icon, ListRow, Pag
 import { ArrowLeftIcon, ArrowRightIcon, CaretRightIcon, DotsThreeIcon, LockSimpleIcon, TrashIcon } from '../ui/icons';
 import { MoreActions } from '../ui/MoreActions';
 import { usePrivateReviews, type PrivateReview } from './data';
+import { decisionName, milestoneName, numberedName, recordName } from './reviewNames';
 
 const long = (locale: Locale, on: string) => formatDate(locale, on, 'long');
 /** While Deputy works on a suggestion, the review is read again this often. */
@@ -78,7 +79,7 @@ function FactList({ facts, late, none }: { facts: readonly ReviewFact[]; late: b
       {facts.map((f) => (
         <View key={f.id} role="listitem" style={{ gap: 2 }}>
           <Text variant="body" weight="600" autoDirection>
-            {f.record.name}
+            {recordName(t.locale, f)}
           </Text>
           <Text variant="body" tone="muted">
             {reviewFactSentence(t.locale, f, late)}
@@ -115,7 +116,7 @@ export function PrivateReviewsScreen() {
               <View key={r.id} role="listitem">
                 <ListRow
                   leading={<Icon icon={LockSimpleIcon} size={18} color={t.c.inkMuted} />}
-                  title={r.milestone}
+                  title={milestoneName(t.locale, { name: r.milestone, on: r.milestoneOn })}
                   subtitle={interpolate(r.occasion === 'done' ? w.listDone : w.listPassed, { date: long(t.locale, r.milestoneOn) })}
                   trailing={<Icon icon={CaretRightIcon} size={16} color={t.c.inkMuted} directional />}
                   href={`/today/review/${r.id}`}
@@ -194,6 +195,8 @@ function HabitSuggestion({ review, onAsk, asking, askFailed }: { review: Private
   const s: Suggestion | null = review.suggestion;
   const offered = review.suggestOffered;
   if (!s && !offered) return null;
+  // The facts it cites, named as the review names them: by kind and date where a name would name someone.
+  const cited = new Map(numberedFacts(review.facts).map((f) => [f.ref, f]));
   // Asking itself failed (the server did not take it): said here, with the way to ask again.
   if (askFailed && s?.state !== 'waiting') {
     return (
@@ -254,7 +257,7 @@ function HabitSuggestion({ review, onAsk, asking, askFailed }: { review: Private
           </Text>
           {s.facts.length > 0 ? (
             <Text variant="footnote" tone="muted" autoDirection>
-              {interpolate(w.from, { facts: s.facts.map((f) => isolate(f.name)).join(' · ') })}
+              {interpolate(w.from, { facts: s.facts.flatMap((f) => (cited.has(f.ref) ? [isolate(numberedName(t.locale, cited.get(f.ref)!))] : [])).join(' · ') })}
             </Text>
           ) : null}
           {s.handWritten ? (
@@ -328,7 +331,7 @@ function ReviewBody({ review }: { review: PrivateReview }) {
   const last = f.from === f.milestone.on ? w.projectStart : long(t.locale, f.from);
   const sentence = interpolate(f.milestone.occasion === 'done' ? w.sentenceDone : f.milestone.occasion === 'passed' ? w.sentencePassed : w.sentenceClosing, {
     last,
-    milestone: f.milestone.name,
+    milestone: milestoneName(t.locale, f.milestone),
     date: long(t.locale, f.milestone.on),
   });
   const lastHabit = f.lastHabit ? (f.lastHabit.key ? w.habits[f.lastHabit.key] : f.lastHabit.own) : null;
@@ -352,7 +355,7 @@ function ReviewBody({ review }: { review: PrivateReview }) {
               onChange={setHabit}
               options={[
                 // Each habit offered names the records of this review it is drawn from.
-                ...offered.map((k) => ({ value: k, label: w.habits[k], hint: interpolate(w.habitFrom, { records: habitRecords(review.facts, k).map(isolate).join(' · ') }) })),
+                ...offered.map((k) => ({ value: k, label: w.habits[k], hint: interpolate(w.habitFrom, { records: habitRecords(review.facts, k).map((f) => isolate(numberedName(t.locale, f))).join(' · ') }) })),
                 ...(suggestion ? [{ value: 'suggested' as const, label: suggestion, hint: w.suggest.option }] : []),
                 { value: 'own' as const, label: w.habitOwn },
               ]}
@@ -424,12 +427,13 @@ function ReviewBody({ review }: { review: PrivateReview }) {
               {f.decisions.map((d) => (
                 <View key={d.id} role="listitem" style={{ gap: 2 }}>
                   <Text variant="body" weight="600" autoDirection>
-                    {d.question}
+                    {decisionName(t.locale, { name: d.question, on: d.decidedOn })}
                   </Text>
                   <Text variant="body" tone="muted">
                     {reviewDecisionLine(t.locale, d)}
                   </Text>
-                  {!d.outcome && !review.archived ? (
+                  {/* Its decisions open only while its holder still sees the project. */}
+                  {!d.outcomeOn && !review.archived && review.onProject ? (
                     <View style={{ alignItems: 'flex-start' }}>
                       <Button size="small" variant="quiet" label={w.recordOutcome} onPress={() => router.push(`/run/decisions/${d.id}` as Href)} />
                     </View>
@@ -458,7 +462,7 @@ function ReviewBody({ review }: { review: PrivateReview }) {
       <PageHeader
         compact
         title={w.title}
-        fact={f.milestone.name}
+        fact={milestoneName(t.locale, f.milestone)}
         main={{ label: w.save, disabled: !changed || !valid, onPress: () => changed && valid && save.mutate() }}
         action={moreInBar ? undefined : <MoreActions label={w.delete} actions={[{ key: 'delete', label: w.delete, icon: TrashIcon, destructive: true, onPress: () => setDeleting(true) }]} />}
       />
@@ -483,7 +487,7 @@ function ReviewBody({ review }: { review: PrivateReview }) {
       <ConfirmDialog
         open={deleting}
         title={w.delete}
-        body={interpolate(w.deleteConfirm, { milestone: f.milestone.name })}
+        body={interpolate(w.deleteConfirm, { milestone: milestoneName(t.locale, f.milestone) })}
         confirmLabel={w.delete}
         destructive
         busy={remove.isPending}

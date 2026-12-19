@@ -91,25 +91,55 @@ export function changeLine(m: M, locale: Locale, change: WhatIfChange, plan: Wha
   }
 }
 
-/** What the server answered when applying or undoing was refused: each task, and who changed it. */
+/**
+ * What the server answered when applying or undoing was refused: each task and who changed it, a link,
+ * the calendar, a dependency or assumption now linked elsewhere (`entry`), or a change that can no
+ * longer be applied at all (`reason`).
+ */
 export interface Changed {
   taskId: string | null;
   name: string | null;
   by: string | null;
   link?: boolean;
   calendar?: boolean;
+  entry?: boolean;
+  entryId?: string;
+  reason?: 'gone' | 'summary' | 'kind' | 'link' | 'entry';
 }
 
-/** "Since this was worked out, Hana Aziz changed Build appointment booking. Work it out again before applying." */
+/**
+ * "Since this was worked out, Hana Aziz changed Build appointment booking. Work it out again before
+ * applying." A change that can no longer be applied, or an entry linked elsewhere, is said first, as what
+ * changed. A person is named only when every task changed names the same one; otherwise the sentence says
+ * the history does not say who.
+ */
 export function refusal(m: M, locale: Locale, changed: readonly Changed[], plan: Pick<WhatIfPlan, 'schedule'>, kind: 'apply' | 'undo'): string {
   const a = m.apply;
+  const nameOf = (c: Changed) => c.name ?? plan.schedule.tasks.find((t) => t.id === c.taskId)?.name ?? '';
+  const gone = changed.find((c) => c.reason);
+  if (gone && kind === 'apply') {
+    switch (gone.reason!) {
+      case 'gone':
+        return a.refusedGone;
+      case 'summary':
+        return interpolate(a.refusedSummary, { task: isolate(nameOf(gone)) });
+      case 'kind':
+        return interpolate(a.refusedKind, { task: isolate(nameOf(gone)) });
+      case 'link':
+        return nameOf(gone) ? interpolate(a.refusedLink, { task: isolate(nameOf(gone)) }) : a.refusedLinkGone;
+      case 'entry':
+        return interpolate(a.refusedEntry, { entry: isolate(gone.name ?? '') });
+    }
+  }
+  const entry = changed.find((c) => c.entry);
+  if (entry && kind === 'apply') return interpolate(a.refusedEntry, { entry: isolate(entry.name ?? '') });
   const words = kind === 'apply' ? { named: a.refused, unnamed: a.refusedNoName, calendar: a.refusedCalendar } : { named: a.undoRefused, unnamed: a.undoRefusedNoName, calendar: a.undoRefusedCalendar };
-  const task = changed.find((c) => c.taskId && !c.calendar);
-  if (!task) return words.calendar;
-  const name = task.name ?? plan.schedule.tasks.find((t) => t.id === task.taskId)?.name ?? '';
-  const by = changed.find((c) => c.by)?.by ?? null;
-  const tasks = [...new Set(changed.filter((c) => c.taskId).map((c) => c.name ?? plan.schedule.tasks.find((t) => t.id === c.taskId)?.name ?? ''))].filter(Boolean).map(isolate);
-  const list = tasks.length > 1 ? tasks.join(locale === 'ar' ? '، ' : ', ') : isolate(name);
+  const tasks = changed.filter((c) => c.taskId && !c.calendar);
+  if (tasks.length === 0) return words.calendar;
+  const names = [...new Set(tasks.map(nameOf))].filter(Boolean).map(isolate);
+  const list = names.join(locale === 'ar' ? '، ' : ', ');
+  const people = new Set(tasks.map((c) => c.by));
+  const by = people.size === 1 ? tasks[0]!.by : null;
   return by ? interpolate(words.named, { name: by, task: list }) : interpolate(words.unnamed, { task: list });
 }
 

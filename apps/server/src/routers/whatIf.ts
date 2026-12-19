@@ -17,6 +17,7 @@ import {
   workOutScenario,
   type WhatIfBase,
   type WhatIfChange,
+  type Unappliable,
   type WhatIfPlan,
   type WhatIfResult,
 } from '@almodeer/domain';
@@ -104,10 +105,11 @@ interface Context {
   fingerprint: string;
 }
 
-async function contextOf(tx: Tx, projectId: string, userId: string, pinned: string | undefined): Promise<Context> {
+/** The plan and its fingerprint; `chances: false` where no result's chances are shown, so none is replayed. */
+async function contextOf(tx: Tx, projectId: string, userId: string, pinned: string | undefined, options: { chances: boolean } = { chances: true }): Promise<Context> {
   await requireManager(tx, projectId);
   const today = await projectToday(tx, projectId, pinned);
-  const plan = await readWhatIfPlan(tx, projectId, userId, today, pinned);
+  const plan = await readWhatIfPlan(tx, projectId, userId, today, pinned, options);
   const fingerprint = (await tx.execute<{ f: string }>(sql`select app.plan_fingerprint(${projectId}) as f`)).rows[0]!.f.trim();
   return { plan, fingerprint };
 }
@@ -121,23 +123,41 @@ function parseChanges(changes: unknown): WhatIfChange[] {
 
 const changesInput = z.array(z.unknown()).max(WHAT_IF_LIMITS.changes);
 
-/** The names of who changed what since, as the refusal words them. */
-type Changed = { taskId: string | null; name: string | null; by: string | null; link?: boolean; calendar?: boolean };
+/**
+ * What changed since, as the refusal words it: a task and who changed it, a link, the calendar, a
+ * dependency or assumption linked to another task (`entry`), or a change that can no longer be applied
+ * at all (`reason`: the task gone, made a summary or turned into a milestone or back; the link gone).
+ */
+type Changed = {
+  taskId: string | null;
+  name: string | null;
+  by: string | null;
+  link?: boolean;
+  calendar?: boolean;
+  entry?: boolean;
+  entryId?: string;
+  reason?: Unappliable['reason'];
+};
+
+/** How many scenarios count toward the 10: those not applied (an applied one stays in the Schedule's history). */
+const counted = (rows: readonly Pick<ScenarioRow, 'state'>[]) => rows.filter((r) => r.state !== 'applied').length;
 
 export const whatIfRouter = router({
   /** The scenarios kept on the project, each with its key date, and the plan as it is. */
   list: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      const { plan, fingerprint } = await contextOf(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
+      // The list shows each scenario's first sentence, never its chances: none is replayed here.
+      const { plan, fingerprint } = await contextOf(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, { chances: false });
       const asIs = workOutPlanAsIs(plan);
-      const planAsIs = workOutScenario(plan, [], 'plan', asIs);
+      const planAsIs = workOutScenario(plan, [], 'plan', asIs, { chances: false });
       const rows = await readScenarios(tx, input.projectId);
       return {
         today: plan.today,
         planAsIs: { key: planAsIs.key, headline: planAsIs.headline },
         limit: WHAT_IF_LIMITS.kept,
+        kept: counted(rows),
         scenarios: rows.map((r) => {
-          const result = workOutScenario(plan, r.changes, r.base, asIs);
+          const result = workOutScenario(plan, r.changes, r.base, asIs, { chances: false });
           return { ...viewOf(r, fingerprint), headline: result.headline, key: result.key, late: result.commitments.late.length };
         }),
       };
@@ -154,7 +174,7 @@ export const whatIfRouter = router({
       const row = input.id ? (await readScenarios(tx, input.projectId, input.id))[0] : undefined;
       if (input.id && !row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const scenario = row ? viewOf(row, fingerprint) : null;
-      const kept = (await tx.execute<{ n: number }>(sql`select count(*)::int as n from scenario where project_id = ${input.projectId}`)).rows[0]!.n;
+      const kept = (await tx.execute<{ n: number }>(sql`select count(*)::int as n from scenario where project_id = ${input.projectId} and state <> 'applied'`)).rows[0]!.n;
       return { plan, scenario, result: workOutScenario(plan, row?.changes ?? [], row?.base ?? 'plan'), kept, limit: WHAT_IF_LIMITS.kept };
     }),
   ),
@@ -168,9 +188,10 @@ export const whatIfRouter = router({
   ),
 
   /**
-   * Keeps a scenario as worked out now: new without an id, or changed at the version read. At most 10 are
-   * kept. A new one opened by the rehearsal room's "Try it in the time machine" names the way or sign it
-   * was tried from, and is kept on that answer (docs/foresight.md section 7.4).
+   * Keeps a scenario as worked out now: new without an id, or changed at the version read. At most 10 not
+   * applied are kept: the database counts them under the project's lock and refuses an eleventh
+   * ('tooMany'). A new one opened by the rehearsal room's "Try it in the time machine" names the way or
+   * sign it was tried from, and is kept on that answer (docs/foresight.md section 7.4).
    */
   save: orgProcedure
     .input(
@@ -188,10 +209,6 @@ export const whatIfRouter = router({
         await requireManager(tx, input.projectId);
         const changes = parseChanges(input.changes);
         const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
-        if (!input.id) {
-          const kept = (await tx.execute<{ n: number }>(sql`select count(*)::int as n from scenario where project_id = ${input.projectId}`)).rows[0]!.n;
-          if (kept >= WHAT_IF_LIMITS.kept) throw new TRPCError({ code: 'BAD_REQUEST', message: 'tooMany' });
-        }
         const row = (
           await tx.execute<{ id: string; version: number }>(
             sql`select id, version from app.save_scenario(${input.projectId}, ${input.id}, ${input.version}, ${input.name}, ${JSON.stringify(changes)}::jsonb, ${input.base}, ${today}::date)`,
@@ -235,15 +252,38 @@ export const whatIfRouter = router({
 
   /**
    * Applies a scenario's Schedule changes as one change (section 6.7): durations, starts, links and
-   * lags, days off and working weekdays, and the holds dependencies and client duties add. Refused
-   * whole, naming each task and who changed it, when any task it touches changed since it was worked out.
+   * lags, days off and working weekdays, and the holds dependencies and client duties add. `version` is
+   * the scenario's version the manager previewed: one saved since refuses it ('changedElsewhere'), and
+   * the row is held until the apply ends. Refused whole when any change can no longer be applied (its
+   * task gone or made a summary, its link gone), naming what changed; and, in the database, when any task
+   * it touches, the task a dependency or assumption it holds is linked to, or the calendar changed since
+   * it was worked out, naming each task and who changed it.
    */
-  applyToSchedule: orgProcedure.input(projectInput.extend({ id: z.uuid() })).mutation(({ ctx, input }) =>
+  applyToSchedule: orgProcedure.input(projectInput.extend({ id: z.uuid(), version: z.number().int() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx): Promise<{ ok: true; tasks: number } | { ok: false; changed: Changed[] }> => {
-      const { plan } = await contextOf(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
-      const row = (await readScenarios(tx, input.projectId, input.id))[0];
-      if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      const { plan } = await contextOf(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, { chances: false });
+      // The scenario as previewed, held until the apply ends: a save meanwhile waits, then finds it applied.
+      const held = (
+        await tx.execute<{ version: number }>(sql`select version from scenario where id = ${input.id} and project_id = ${input.projectId} for update`)
+      ).rows[0];
+      if (!held) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      if (held.version !== input.version) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+      const row = (await readScenarios(tx, input.projectId, input.id))[0]!;
       const edits = scheduleEdits(plan, row.changes);
+      if (edits.unappliable.length > 0) {
+        const names = new Map(plan.schedule.tasks.map((t) => [t.id, t.name]));
+        const entries = new Map([...plan.dependencies, ...plan.assumptions].map((e) => [e.id, e.title]));
+        return {
+          ok: false,
+          changed: edits.unappliable.map((u) => ({
+            taskId: u.taskId,
+            name: u.reason === 'entry' ? (u.entryId ? (entries.get(u.entryId) ?? null) : null) : u.taskId ? (names.get(u.taskId) ?? null) : null,
+            by: null,
+            reason: u.reason,
+            ...(u.entryId ? { entryId: u.entryId } : {}),
+          })),
+        };
+      }
       if (edits.tasks.length === 0 && edits.links.length === 0 && !edits.calendar) throw new TRPCError({ code: 'BAD_REQUEST', message: 'nothingToApply' });
       const payload = {
         tasks: edits.tasks.map((e) => ({
@@ -255,7 +295,9 @@ export const whatIfRouter = router({
         links: edits.links,
         calendar: edits.calendar,
       };
-      const result = (await tx.execute<{ r: { ok: boolean; tasks?: number; changed?: Changed[] } }>(sql`select app.apply_scenario(${input.id}, ${JSON.stringify(payload)}::jsonb) as r`)).rows[0]!.r;
+      const result = (
+        await tx.execute<{ r: { ok: boolean; tasks?: number; changed?: Changed[] } }>(sql`select app.apply_scenario(${input.id}, ${input.version}, ${JSON.stringify(payload)}::jsonb) as r`)
+      ).rows[0]!.r;
       return result.ok ? { ok: true, tasks: result.tasks ?? 0 } : { ok: false, changed: result.changed ?? [] };
     }),
   ),
@@ -269,12 +311,15 @@ export const whatIfRouter = router({
     }),
   ),
 
-  /** Removes a scenario not applied now: a draft, or one whose apply was undone. */
+  /**
+   * Removes a scenario from the list: a draft, one undone, or one applied, whose change stays in the
+   * Schedule and its history; its undo goes with it.
+   */
   remove: orgProcedure.input(projectInput.extend({ id: z.uuid() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
-      const rows = (await tx.execute(sql`delete from scenario where id = ${input.id} and project_id = ${input.projectId} and state <> 'applied' returning id`)).rows;
-      if (rows.length === 0) throw new TRPCError({ code: 'BAD_REQUEST', message: 'applied' });
+      const rows = (await tx.execute(sql`delete from scenario where id = ${input.id} and project_id = ${input.projectId} returning id`)).rows;
+      if (rows.length === 0) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       return { ok: true as const };
     }),
   ),

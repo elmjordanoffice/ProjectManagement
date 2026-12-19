@@ -4,6 +4,7 @@ import { PROGRESS, PROGRESS_KEPT_FROM } from '../../db/seed/plan';
 import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { chancesPercent, chancesSentence, finishChances, flowChances, progressReader, sprintChances, stretchWindows, type ProgressHistory } from './replay';
 import type { ReleaseForecast } from './agile/releaseForecast';
+import { sprintsAhead } from './agile/sprints';
 import { planId, seedProject } from './test/seedProject';
 
 const saudi = createCalendar({ workingWeekdays: SAUDI_WEEK });
@@ -79,6 +80,12 @@ describe('the four-week stretches', () => {
     expect(windows[0]).toEqual({ from: '2027-01-10', to: '2027-02-04' });
     // A project upgraded mid-way waits for its stretches like a new one.
     expect(stretchWindows('2027-01-10', '2027-02-01', '2027-03-10', saudi).map((w) => w.from)).toEqual(['2027-02-07']);
+  });
+
+  it('may start on the history’s first day for a project made since, but not for one upgraded, whose first day holds the percents written then', () => {
+    // A stretch from Sunday 7 February 2027 to Thursday 4 March 2027.
+    expect(stretchWindows('2027-01-10', '2027-02-07', '2027-03-04', saudi)).toEqual([{ from: '2027-02-07', to: '2027-03-04' }]);
+    expect(stretchWindows('2027-01-10', '2027-02-07', '2027-03-04', saudi, true)).toEqual([]);
   });
 });
 
@@ -216,6 +223,17 @@ describe('the chances of a release, in sprints', () => {
     const [c] = sprintChances({ today: '2027-03-15', forecasts: [release()], dueOf: () => '2027-07-01', sprints, sprintWeeks: 2, calendar: saudi });
     expect(c!.nothing).toBe(1);
     expect(c!.periods.find((p) => p.number === 3)).toMatchObject({ finish: null, byDue: false });
+  });
+
+  it('replays a nearly empty sprint at a fifth of the average, beyond, never thousands of sprints ahead', () => {
+    // 0.1 of a point against 40 left would be 400 sprints; a fifth of the average (8.02 points) is 25.
+    const sprints = [10, 10, 0.1, 10, 10].map((p, i) => sprint(i + 1, p));
+    const [c] = sprintChances({ today: '2027-03-15', forecasts: [release()], dueOf: () => '2027-07-01', sprints, sprintWeeks: 2, calendar: saudi });
+    const slow = c!.periods.find((p) => p.number === 3)!;
+    expect(slow).toMatchObject({ beyond: true, byDue: false });
+    expect(slow.finish).toBe(sprintsAhead(sprints, 25, 2, '2027-03-15', saudi).at(-1)!.endsOn);
+    expect([c!.slowest, c!.slowestBeyond, c!.nothing]).toEqual([slow.finish, true, 0]);
+    expect(c!.periods.filter((p) => p.number !== 3).every((p) => !p.beyond)).toBe(true);
   });
 });
 

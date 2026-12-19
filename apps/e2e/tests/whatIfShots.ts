@@ -73,7 +73,7 @@ async function anchored(request: APIRequestContext): Promise<Record<WhatIfKey, s
 async function applied(request: APIRequestContext): Promise<string> {
   const ids = await anchored(request);
   const kept = (await trpc<Listed>(request, 'whatIf.list', { projectId: DEMO.project }, 'query')).scenarios.find((s) => s.id === ids.overlap)!;
-  if (kept.state !== 'applied') await trpc(request, 'whatIf.applyToSchedule', { projectId: DEMO.project, id: ids.overlap }, 'mutation');
+  if (kept.state !== 'applied') await trpc(request, 'whatIf.applyToSchedule', { projectId: DEMO.project, id: ids.overlap, version: kept.version }, 'mutation');
   return `/plan/what-if/${ids.overlap}`;
 }
 

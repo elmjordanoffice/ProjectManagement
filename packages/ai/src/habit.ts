@@ -15,7 +15,7 @@
  */
 import { z } from 'zod';
 import { HABIT_KEYS, numberedFacts, type HabitKey, type ReviewFacts } from '@almodeer/domain';
-import { habitWords, reviewDecisionLine, reviewFactSentence, type Locale } from '@almodeer/i18n';
+import { habitWords, reviewDecisionLine, reviewDecisionName, reviewFactSentence, reviewRecordName, type Locale } from '@almodeer/i18n';
 import { sentenceCount } from './decisions';
 import { blamesOrRates, wayValuesMissing } from './rehearsal';
 import type { AiProvider, Effort, Usage } from './provider';
@@ -72,7 +72,8 @@ export function habitRequest(language: Locale, facts: ReviewFacts, people: reado
     facts: numberedFacts(facts).map((f) => ({
       ref: f.ref,
       section: f.section,
-      name: f.name,
+      // A record whose own name would name someone is read by its kind and date, as the review shows it.
+      name: f.section === 'decision' ? reviewDecisionName(language, { name: f.decision.question, on: f.decision.decidedOn }) : reviewRecordName(language, f.fact),
       words: f.section === 'decision' ? reviewDecisionLine(language, f.decision) : reviewFactSentence(language, f.fact, f.section === 'late'),
     })),
     habits: HABIT_KEYS.map((key, i) => ({ ref: `H${i + 1}`, key, words: habitWords(language, key) })),

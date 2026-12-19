@@ -115,10 +115,10 @@ export interface PlanActions {
   moveUnfinished: (expected: { taskId: string; version: number }[]) => Promise<{ saved: Saved; moved: number } | null>;
   /**
    * Applies a time machine scenario's Schedule changes as one change (docs/foresight.md section 6.7),
-   * kept in the Schedule's own undo as well as on the scenario. Answers what the server answered: the
-   * refusal names the tasks changed since, and who changed them.
+   * kept in the Schedule's own undo as well as on the scenario, at the scenario's version the preview
+   * showed. Answers what the server answered: the refusal names what changed since, and who changed it.
    */
-  applyScenario: (scenarioId: string) => Promise<{ ok: true; saved: Saved } | { ok: false; changed: ScenarioChanged[] } | null>;
+  applyScenario: (scenarioId: string, version: number) => Promise<{ ok: true; saved: Saved } | { ok: false; changed: ScenarioChanged[] } | null>;
   /**
    * Adds a plan read from a Microsoft Project or Excel file after the plan's last task, as its
    * preview showed it, in one change that one undo takes back out (UX-41). Rows pasted from a
@@ -146,13 +146,16 @@ const KNOWN = new Set([
   'cannotMoveUp', 'cannotMoveDown', 'duplicate', 'notAllowed', 'paymentRequested',
 ]);
 
-/** A task a scenario touches that changed since it was worked out, and who changed it (app.apply_scenario). */
+/** What a scenario touches that changed since it was worked out, and who changed it (app.apply_scenario; whatIf.applyToSchedule). */
 export interface ScenarioChanged {
   taskId: string | null;
   name: string | null;
   by: string | null;
   link?: boolean;
   calendar?: boolean;
+  entry?: boolean;
+  entryId?: string;
+  reason?: 'gone' | 'summary' | 'kind' | 'link' | 'entry';
 }
 
 /** An undo (or redo) the server refused, or that found the plan no longer as the change left it. */
@@ -691,8 +694,8 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         return { saved: saved(id), moved: result.moved };
       },
 
-      applyScenario: async (scenarioId) => {
-        const result = await attempt(() => client.whatIf.applyToSchedule.mutate({ projectId, id: scenarioId }));
+      applyScenario: async (scenarioId, version) => {
+        const result = await attempt(() => client.whatIf.applyToSchedule.mutate({ projectId, id: scenarioId, version }));
         if (!result) return null;
         if (!result.ok) return result;
         // Undo puts every task back while nobody has changed one since. It has no redo: applying again

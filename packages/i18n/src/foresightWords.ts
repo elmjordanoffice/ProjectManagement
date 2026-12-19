@@ -127,6 +127,8 @@ export interface ReleaseChancesForWords {
   m: number | null;
   due: string | null;
   slowest: string | null;
+  /** The slowest sprint finished less than a fifth of their average: said as more than five times as many sprints, with no date. */
+  slowestBeyond?: boolean;
   nothing: number;
 }
 
@@ -141,10 +143,11 @@ export function releaseChancesLine(locale: Locale, c: ReleaseChancesForWords, re
   const slowest = c.slowest ? longDate(locale, c.slowest) : '';
   const name = own(locale, release);
   const params = { release: name, slowest, m: formatNumber(locale, c.m ?? 0), due: c.due ? longDate(locale, c.due) : '' };
+  const sprintWords = c.slowestBeyond ? (c.due ? w.sprintsBeyond : w.sprintsNoDueBeyond) : c.due ? w.sprints : w.sprintsNoDue;
   const line =
     c.cadence === 'flow'
       ? interpolate(c.due ? w.flow : w.flowNoDue, { ...params, stretches: pluralise(locale, words(locale).phrases.stretches, c.k) })
-      : interpolate(c.due ? w.sprints : w.sprintsNoDue, { ...params, last: pluralise(locale, words(locale).phrases.lastSprints, c.k) });
+      : interpolate(sprintWords, { ...params, last: pluralise(locale, words(locale).phrases.lastSprints, c.k) });
   return c.nothing > 0 ? `${line} ${pluralise(locale, w.nothing, c.nothing)}` : line;
 }
 

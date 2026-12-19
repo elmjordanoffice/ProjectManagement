@@ -57,6 +57,8 @@ beforeAll(async () => {
 afterAll(() => stopLiving(l));
 
 const layla = () => l.api('layla');
+/** The scenario's version, as its page holds it when the manager presses Apply. */
+const versionOf = async (id: string) => (await layla().whatIf.get.query({ projectId: P, id })).scenario!.version;
 const d = (r: WhatIfResult) => ({ earliest: r.key.dates.earliest, likely: r.key.dates.likely });
 
 describe('the plan as it is, and the four fixture scenarios (section 14.4)', () => {
@@ -161,7 +163,7 @@ describe('penalties, read both ways (gate item 12)', () => {
 describe('applying, and undo (gate item 11)', () => {
   it('applies the overlap as one change, and undo puts every task back', async () => {
     const before = await fingerprint();
-    expect(await layla().whatIf.applyToSchedule.mutate({ projectId: P, id: ids.overlap })).toEqual({ ok: true, tasks: 0 });
+    expect(await layla().whatIf.applyToSchedule.mutate({ projectId: P, id: ids.overlap, version: await versionOf(ids.overlap) })).toEqual({ ok: true, tasks: 0 });
     const link = (await l.owner.query('select p.name as p, l.type, l.lag, l.lag_unit from task_link l join plan_task p on p.id = l.predecessor_id where l.successor_id = $1', [planId('booking')])).rows;
     expect(link).toEqual([{ p: 'UX design and clickable prototype', type: 'SS', lag: 50, lag_unit: '%' }]);
     expect(await layla().whatIf.undo.mutate({ projectId: P, id: ids.overlap })).toEqual({ ok: true });
@@ -175,11 +177,65 @@ describe('applying, and undo (gate item 11)', () => {
     const id = (await layla().whatIf.save.mutate({ projectId: P, id: ids.overlap, version: (await layla().whatIf.get.query({ projectId: P, id: ids.overlap })).scenario!.version, name: WHAT_IF_NAMES.overlap, changes: scenarios.overlap.changes, base: 'plan' })).id;
     const booking = (await l.api('hana').plan.get.query({ projectId: P })).tasks.find((t) => t.name === 'Build appointment booking')!;
     await l.api('hana').plan.updateTask.mutate({ taskId: booking.id, version: booking.version, duration: 32 });
-    expect(await layla().whatIf.applyToSchedule.mutate({ projectId: P, id })).toEqual({ ok: false, changed: [{ taskId: booking.id, name: 'Build appointment booking', by: 'Hana Aziz' }] });
+    expect(await layla().whatIf.applyToSchedule.mutate({ projectId: P, id, version: await versionOf(id) })).toEqual({
+      ok: false,
+      changed: [{ taskId: booking.id, name: 'Build appointment booking', by: 'Hana Aziz' }],
+    });
   });
 
   it('never applies a change of scope: moving work after go-live has nothing for the Schedule', async () => {
-    expect(await refused(() => layla().whatIf.applyToSchedule.mutate({ projectId: P, id: ids.messaging }))).toBe('nothingToApply');
+    expect(await refused(async () => layla().whatIf.applyToSchedule.mutate({ projectId: P, id: ids.messaging, version: await versionOf(ids.messaging) }))).toBe('nothingToApply');
+  });
+
+  it('is refused whole, naming what changed, when a change can no longer be applied: a task it lengthens is deleted', async () => {
+    const tasks = (await l.api('layla').plan.get.query({ projectId: P })).tasks;
+    const handbook = tasks.find((t) => t.name === 'Write the operations handbook')!;
+    const envs = tasks.find((t) => t.name === 'Set up development and test environments')!;
+    const changes: WhatIfChange[] = [
+      { kind: 'duration', taskId: envs.id, days: 25 },
+      { kind: 'duration', taskId: handbook.id, days: 12 },
+    ];
+    const made = await layla().whatIf.save.mutate({ projectId: P, id: null, version: null, name: 'Two tasks longer', changes, base: 'plan' });
+    await l.api('hana').plan.deleteTasks.mutate({ projectId: P, tasks: [{ taskId: handbook.id, version: handbook.version }] });
+    const before = (await l.owner.query<{ duration: number }>('select duration from plan_task where id = $1', [envs.id])).rows[0]!.duration;
+    expect(await layla().whatIf.applyToSchedule.mutate({ projectId: P, id: made.id, version: made.version })).toEqual({
+      ok: false,
+      changed: [{ taskId: handbook.id, name: null, by: null, reason: 'gone' }],
+    });
+    // Nothing was written: the task that is still there keeps its duration.
+    expect((await l.owner.query<{ duration: number }>('select duration from plan_task where id = $1', [envs.id])).rows[0]!.duration).toBe(before);
+    await layla().whatIf.remove.mutate({ projectId: P, id: made.id });
+  });
+
+  it('applies only the version the manager previewed: a save since refuses it', async () => {
+    const made = await layla().whatIf.save.mutate({ projectId: P, id: null, version: null, name: 'Saved over', changes: scenarios.hosting.changes, base: 'plan' });
+    const again = await layla().whatIf.save.mutate({ projectId: P, id: made.id, version: made.version, name: 'Saved over', changes: scenarios.overlap.changes, base: 'plan' });
+    expect(await refused(() => layla().whatIf.applyToSchedule.mutate({ projectId: P, id: made.id, version: made.version }))).toBe('changedElsewhere');
+    expect(again.version).toBe(made.version + 1);
+    await layla().whatIf.remove.mutate({ projectId: P, id: made.id });
+  });
+});
+
+describe('at most 10 scenarios not applied (section 6.1)', () => {
+  it('counts no applied scenario, refuses an eleventh, and removes an applied one with its change kept in the Schedule', async () => {
+    const tasks = (await l.api('layla').plan.get.query({ projectId: P })).tasks;
+    const envs = tasks.find((t) => t.name === 'Set up development and test environments')!;
+    const listed = async () => (await layla().whatIf.list.query({ projectId: P })).scenarios.filter((s) => s.state !== 'applied').length;
+    const made: string[] = [];
+    while ((await listed()) < 10) made.push((await layla().whatIf.save.mutate({ projectId: P, id: null, version: null, name: `Option ${made.length + 1}`, changes: [], base: 'plan' })).id);
+    expect(await refused(() => layla().whatIf.save.mutate({ projectId: P, id: null, version: null, name: 'Eleventh', changes: [], base: 'plan' }))).toBe('tooMany');
+    // Applying one makes room: an applied scenario does not count.
+    const longer = (await layla().whatIf.list.query({ projectId: P })).scenarios.find((s) => s.state === 'draft' && s.name.startsWith('Option'))!;
+    await layla().whatIf.save.mutate({ projectId: P, id: longer.id, version: longer.version, name: 'Longer environments', changes: [{ kind: 'duration', taskId: envs.id, days: envs.duration + 2 }], base: 'plan' });
+    expect(await layla().whatIf.applyToSchedule.mutate({ projectId: P, id: longer.id, version: longer.version + 1 })).toEqual({ ok: true, tasks: 1 });
+    const list = await layla().whatIf.list.query({ projectId: P });
+    expect([list.kept, list.limit]).toEqual([9, 10]);
+    const eleventh = await layla().whatIf.save.mutate({ projectId: P, id: null, version: null, name: 'Eleventh', changes: [], base: 'plan' });
+    // The applied one is removed from the list; what it wrote stays in the Schedule.
+    await layla().whatIf.remove.mutate({ projectId: P, id: longer.id });
+    expect((await layla().whatIf.list.query({ projectId: P })).scenarios.some((s) => s.id === longer.id)).toBe(false);
+    expect((await l.owner.query<{ duration: number }>('select duration from plan_task where id = $1', [envs.id])).rows[0]!.duration).toBe(envs.duration + 2);
+    for (const id of [...made.filter((x) => x !== longer.id), eleventh.id]) await layla().whatIf.remove.mutate({ projectId: P, id });
   });
 });
 
@@ -195,7 +251,7 @@ describe('who may use it (gate item 13)', () => {
       () => api.whatIf.workOut.query({ projectId: P, changes: [], base: 'plan' }),
       () => api.whatIf.save.mutate({ projectId: P, id: null, version: null, name: 'Mine', changes: [], base: 'plan' }),
       () => api.whatIf.compare.query({ projectId: P, ids: [id] }),
-      () => api.whatIf.applyToSchedule.mutate({ projectId: P, id }),
+      () => api.whatIf.applyToSchedule.mutate({ projectId: P, id, version: 1 }),
       () => api.whatIf.undo.mutate({ projectId: P, id }),
       () => api.whatIf.remove.mutate({ projectId: P, id }),
       () => api.whatIf.setPenaltyAnchor.mutate({ projectId: P, penaltyId: id, taskId: planId('m6') }),
