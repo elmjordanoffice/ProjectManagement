@@ -203,3 +203,23 @@ export function releaseProgress(releaseId: string, rows: readonly ItemStateRow[]
   out.push({ day: today, ...figures(statesNow(rows)), today: true });
   return out;
 }
+
+/**
+ * The release progress chart's axis (section 12.3): the last day of each sprint, those held and
+ * planned, then those the forecast lays out after them to its likely date, numbered on from the last.
+ * The chart names them under the axis: on a phone only the first, today's and the likely one.
+ */
+export function releaseAxis(
+  sprints: readonly Pick<SprintRow, 'state' | 'startsOn' | 'endsOn' | 'number'>[],
+  forecast: Pick<ReleaseForecast, 'case' | 'sprintsNeeded'>,
+  weeks: number,
+  today: string,
+  calendar: Calendar,
+): { number: number; endsOn: string }[] {
+  const held = [...sprints].filter((s) => s.state !== 'cancelled').sort((a, b) => a.startsOn.localeCompare(b.startsOn) || a.number - b.number);
+  const out = held.map((s) => ({ number: s.number, endsOn: s.endsOn }));
+  if (forecast.case !== 'forecast' || !forecast.sprintsNeeded) return out;
+  let next = Math.max(0, ...sprints.map((s) => s.number)) + 1;
+  for (const s of sprintsAhead(sprints, forecast.sprintsNeeded, weeks, today, calendar)) if (!out.some((o) => o.endsOn === s.endsOn)) out.push({ number: next++, endsOn: s.endsOn });
+  return out;
+}

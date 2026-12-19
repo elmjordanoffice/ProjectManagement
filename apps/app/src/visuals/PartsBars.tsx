@@ -19,6 +19,8 @@ export interface PartsBar {
   /** The words above the bar: its subject and count, with each coloured part named. */
   label: string;
   parts: { key: string; count: number; role: Role; name: string }[];
+  /** Lines of words under the bar, on its own row, such as a release's due and likely dates; red where they say something is late. */
+  note?: { text: string; tone?: 'muted' | 'danger' }[];
 }
 
 function Drawn({ bars, width, drawing, dir, onPartPress }: { bars: readonly PartsBar[]; width: number; drawing: Drawing; dir: Dir; onPartPress?: (bar: string, part: string) => void }) {
@@ -27,7 +29,8 @@ function Drawn({ bars, width, drawing, dir, onPartPress }: { bars: readonly Part
   // Bars in a list are 8 thick on a phone and 12 elsewhere (section 14.2).
   const thickness = drawing === 'phone' ? 8 : 12;
   const label = t.text('footnote').lineHeight;
-  const layout = layoutPartsBars({ bars, width, thickness, label, dir });
+  const note = t.text('caption').lineHeight;
+  const layout = layoutPartsBars({ bars: bars.map((b) => ({ ...b, notes: b.note?.length ?? 0 })), width, thickness, label, note, dir });
   const marks = layout.bars.flatMap((bar, i) =>
     bar.parts.map((p) => ({
       key: `${bar.key}-${p.key}`,
@@ -76,6 +79,17 @@ function Drawn({ bars, width, drawing, dir, onPartPress }: { bars: readonly Part
           </Text>
         </Place>
       ))}
+      {layout.bars.map((bar, i) =>
+        bar.noteY === null
+          ? null
+          : bars[i]!.note!.map((line, k) => (
+              <Place key={`${bar.key}-note${k}`} style={{ top: bar.noteY! + k * note, start: 0, width }}>
+                <Text variant="caption" tone={line.tone ?? 'muted'} tabular numberOfLines={1} style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
+                  {line.text}
+                </Text>
+              </Place>
+            )),
+      )}
       {onPartPress ? <MarkTargets marks={marks} /> : null}
     </View>
   );

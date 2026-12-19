@@ -137,7 +137,7 @@ export function ReleaseCard({ card, children }: { card: ReleaseCardProps; childr
   const due = card.milestone?.due ?? null;
   const title = releaseTitle(t.locale, named, due);
   const how = releaseMethod(t.locale, named);
-  const words = burnupMarkWords(t.locale, named, due ? { date: due, source: card.milestone?.source ?? null } : null);
+  const words = burnupMarkWords(t.locale, named, due ? { date: due, source: card.milestone?.source ?? null } : null, (card.chart.sprints ?? []).map((s) => s.number));
   return (
     <VisualCard title={title} note={f.plannedOn ? releaseUnderLine(t.locale, named) : undefined} testID={`release-${card.number}`} titleTestID={`release-${card.number}-title`}>
       {f.case !== 'delivered' ? (

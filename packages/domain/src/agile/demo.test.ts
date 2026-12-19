@@ -7,7 +7,7 @@ import { projectStatus, foreseeStatus, snapshotChanged, STATUS_RULE_V2, type Sta
 import { burndown } from './burndown';
 import { standupAsked, standupSummary, type StandupAnswer } from './ceremonies';
 import { likelySchedule, type AgileFinishForecast } from './likelySchedule';
-import { releaseForecasts } from './releaseForecast';
+import { releaseAxis, releaseForecasts } from './releaseForecast';
 import { velocity } from './velocity';
 import { ITEMS, ownersIn, RELEASES, SPRINT_DATES, wadiGhaim, wgCalendar, WG_TODAY } from '../test/wadiGhaim';
 
@@ -82,6 +82,15 @@ describe('the releases on 10 March 2027', () => {
 
   it('Release 2: 96 left with Release 1’s, 6 sprints, likely 3 June 2027, its planned date', () => {
     expect(r2).toMatchObject({ case: 'forecast', scope: 60, done: 0, leftWithBefore: 96, sprintsNeeded: 6, likely: '2027-06-03', plannedOn: '2027-06-03' });
+  });
+
+  it('lay their charts’ axes on the sprints’ last days, to Sprint 10 on 3 June 2027, numbered on past the sprints planned', () => {
+    const sprints = demo.sprintsOn(WG_TODAY);
+    const axis = releaseAxis(sprints, r2!, 2, WG_TODAY, wgCalendar);
+    expect(axis.map((s) => s.endsOn)).toEqual(SPRINT_DATES.slice(0, 10).map((d) => d.endsOn));
+    expect(axis.map((s) => s.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(releaseAxis(sprints, r1!, 2, WG_TODAY, wgCalendar).at(-1)!.endsOn >= '2027-04-22').toBe(true);
+    expect(releaseAxis(sprints, { case: 'too_early', sprintsNeeded: null }, 2, WG_TODAY, wgCalendar)).toEqual(sprints.filter((s) => s.state !== 'cancelled').map((s) => ({ number: s.number, endsOn: s.endsOn })));
   });
 
   it('hold 96 and 60 points, with one task in no release', () => {

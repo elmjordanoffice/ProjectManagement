@@ -11,6 +11,7 @@ import {
   activeSprint,
   burndown,
   nextSprint,
+  releaseAxis,
   releaseForecasts,
   releaseProgress,
   totalsOf,
@@ -434,7 +435,7 @@ export function velocityChartOf(figures: Velocity): VelocityInput {
 export function releaseChartOf(data: AgileData, forecast: ReleaseForecast): BurnupInput {
   const release = data.releases.find((r) => r.id === forecast.releaseId)!;
   const progress = releaseProgress(release.id, data.rows, data.sprints, data.today, forecast.unit, data.calendar);
-  return burnupInput(forecast, progress, release.milestone?.due ?? null);
+  return burnupInput(forecast, progress, release.milestone?.due ?? null, releaseAxis(data.sprints, forecast, data.setup.sprintWeeks, data.today, data.calendar));
 }
 
 /** Whether each sprint's review and retrospective are recorded, as the reader may read them: a sponsor reads no retrospective, so finds none. */

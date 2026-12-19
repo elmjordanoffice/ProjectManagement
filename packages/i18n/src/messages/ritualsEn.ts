@@ -120,6 +120,10 @@ export const ritualsEn = {
     due: '{date} · {source}',
     dueOnly: '{date}',
     sprintDates: '{from} to {to}',
+    /** Over the first sprint's bars of done per sprint, naming each bar, and under them on a phone. */
+    plannedValue: 'Planned {value}',
+    doneValue: 'Done {value}',
+    plannedDone: 'Planned · Done',
     releases: 'Releases',
     releasesLine: plural({ one: '1 release is tied to a contract milestone.', other: '{count} releases are tied to contract milestones.' }),
     noRelease: 'No release is tied to a milestone yet.',

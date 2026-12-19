@@ -23,7 +23,7 @@ export const fixtures: FixtureSet = {
   extract_contract: (r) => reading(r.documents).extract_contract(r.documents),
   find_issues: (r) => reading(r.documents).find_issues(r.documents),
   ask_questions: (r) => reading(r.documents).ask_questions(r.documents),
-  suggest_approach: (r) => wadiGhaimApproach(r.documents, r.instruction),
+  suggest_approach: (r) => wadiGhaimApproach(r.documents),
   ...DEMO_PLANS,
   ...DEMO_DAILY,
   ...DEMO_REGISTERS,

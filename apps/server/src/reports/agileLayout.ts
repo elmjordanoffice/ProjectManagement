@@ -135,7 +135,8 @@ export function releasesLines(locale: Locale, block: ReleasesBlock, shown: Shown
       likely,
       planned: f.chart.planned,
       due: f.chart.due,
-      words: burnupMarkWords(locale, forWords, due ? { date: due, source: r.source ?? null } : null),
+      sprints: (f.chart.sprints ?? []).map((x) => ({ ...x })),
+      words: burnupMarkWords(locale, forWords, due ? { date: due, source: r.source ?? null } : null, (f.chart.sprints ?? []).map((x) => x.number)),
     });
   }
   return { lines, charts };

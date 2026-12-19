@@ -16,6 +16,8 @@ export interface PartInput {
 export interface BarInput {
   key: string;
   parts: readonly PartInput[];
+  /** Lines of words under the bar, on its own row, such as a release's due and likely dates; none by default. */
+  notes?: number;
 }
 
 export interface PlacedPart extends PartInput {
@@ -31,13 +33,15 @@ export interface PlacedBar {
   total: number;
   outline: { x: number; width: number; radius: number };
   parts: PlacedPart[];
+  /** The top of the words under the bar, 4 under it; null for a bar with none. */
+  noteY: number | null;
 }
 
 export interface PartsBarsLayout {
   width: number;
   height: number;
   thickness: number;
-  /** Height of a row: its label line, then its bar. */
+  /** Height of a row: its label line, then its bar (a bar with words under it takes more). */
   row: number;
   /** Where the bar sits inside its row, below the label. */
   barOffset: number;
@@ -46,13 +50,15 @@ export interface PartsBarsLayout {
 
 /**
  * Lays out one bar per subject on a shared scale. `label` is the height of the line of words above
- * each bar; `min` keeps a part holding one item visible beside a long one.
+ * each bar, and `note` of each line of words under a bar that has them; `min` keeps a part holding one
+ * item visible beside a long one.
  */
 export function layoutPartsBars({
   bars,
   width,
   thickness,
   label,
+  note = label,
   gap = MARK.gap,
   rowGap = MARK.labelLine,
   min = 6,
@@ -62,6 +68,7 @@ export function layoutPartsBars({
   width: number;
   thickness: number;
   label: number;
+  note?: number;
   gap?: number;
   rowGap?: number;
   min?: number;
@@ -71,7 +78,11 @@ export function layoutPartsBars({
   const most = Math.max(1, ...totals);
   const barOffset = label + MARK.labelGap;
   const row = barOffset + thickness;
+  const heightOf = (bar: BarInput) => row + ((bar.notes ?? 0) > 0 ? MARK.labelGap + (bar.notes ?? 0) * note : 0);
+  let top = 0;
   const placed = bars.map((bar, i) => {
+    const y = top;
+    top += heightOf(bar) + rowGap;
     const total = totals[i]!;
     const live = bar.parts.filter((p) => p.count > 0);
     const length = total === 0 ? 0 : Math.max(min * live.length + gap * (live.length - 1), (width * total) / most);
@@ -91,12 +102,13 @@ export function layoutPartsBars({
     const outlineX = dir === 'rtl' ? width - length : 0;
     return {
       key: bar.key,
-      y: round(i * (row + rowGap)),
+      y: round(y),
       total,
       outline: { x: round(outlineX), width: round(length), radius: barRadius(thickness) },
       parts,
+      noteY: (bar.notes ?? 0) > 0 ? round(y + row + MARK.labelGap) : null,
     };
   });
-  const height = bars.length === 0 ? 0 : bars.length * row + (bars.length - 1) * rowGap;
+  const height = bars.length === 0 ? 0 : top - rowGap;
   return { width, height: round(height), thickness, row, barOffset, bars: placed };
 }

@@ -21,7 +21,10 @@ export function velocityInput(v: Velocity): VelocityInput {
   return { sprints: v.sprints.map((s) => ({ number: s.number, planned: s.planned, done: s.done })), average: v.average };
 }
 
-/** A release's progress as drawn: its scope and what was done, sprint by sprint, its likely and planned dates and its milestone's due date. */
-export function burnupInput(forecast: ReleaseForecast, progress: readonly ReleaseProgressPoint[], due: string | null): BurnupInput {
-  return { points: progress.map((p) => ({ ...p })), likely: forecast.case === 'forecast' ? forecast.likely : null, planned: forecast.plannedOn, due };
+/**
+ * A release's progress as drawn: its scope and what was done, sprint by sprint, its likely and planned
+ * dates, its milestone's due date, and the sprints' last days on its axis.
+ */
+export function burnupInput(forecast: ReleaseForecast, progress: readonly ReleaseProgressPoint[], due: string | null, sprints: readonly { number: number; endsOn: string }[]): BurnupInput {
+  return { points: progress.map((p) => ({ ...p })), likely: forecast.case === 'forecast' ? forecast.likely : null, planned: forecast.plannedOn, due, sprints: sprints.map((s) => ({ ...s })) };
 }

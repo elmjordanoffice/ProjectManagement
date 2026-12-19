@@ -4,7 +4,7 @@
  * forecast with its progress sprint by sprint. The app draws them and a report's files draw them from
  * the same figures, through the same layouts of packages/charts.
  */
-import { burndown, releaseForecasts, releaseProgress, velocity, type Burndown, type ReleaseForecast, type ReleaseProgressPoint, type Velocity } from '@almodeer/domain';
+import { burndown, releaseAxis, releaseForecasts, releaseProgress, velocity, type Burndown, type ReleaseForecast, type ReleaseProgressPoint, type Velocity } from '@almodeer/domain';
 import type { AgileRecords, ReleaseRecord, SprintRecord } from './load';
 
 /** A sprint's burndown on the project's day, from the items' history. */
@@ -41,12 +41,19 @@ export interface ReleaseChart {
   release: ReleaseRecord;
   forecast: ReleaseForecast;
   progress: ReleaseProgressPoint[];
+  /** The sprints' last days on its chart's axis. */
+  axis: { number: number; endsOn: string }[];
 }
 
 export function releaseCharts(records: AgileRecords): ReleaseChart[] {
   const forecasts = forecastsOf(records);
   return records.releases.map((release) => {
     const forecast = forecasts.find((f) => f.releaseId === release.id)!;
-    return { release, forecast, progress: releaseProgress(release.id, records.rows, records.sprints, records.today, forecast.unit, records.calendar) };
+    return {
+      release,
+      forecast,
+      progress: releaseProgress(release.id, records.rows, records.sprints, records.today, forecast.unit, records.calendar),
+      axis: releaseAxis(records.sprints, forecast, records.setup.sprintWeeks, records.today, records.calendar),
+    };
   });
 }

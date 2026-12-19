@@ -38,6 +38,6 @@ export function releaseCards(records: AgileRecords): ReleaseCard[] {
     name: c.release.name,
     milestone: c.release.milestone ? { name: c.release.milestone.name, due: c.release.milestone.due, source: c.release.milestone.source } : null,
     forecast: c.forecast,
-    chart: burnupInput(c.forecast, c.progress, c.release.milestone?.due ?? null),
+    chart: burnupInput(c.forecast, c.progress, c.release.milestone?.due ?? null, c.axis),
   }));
 }

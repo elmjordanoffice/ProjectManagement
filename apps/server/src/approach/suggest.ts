@@ -38,10 +38,14 @@ export interface StoredQuote {
   end: number;
 }
 
-/** The checked answer as What Deputy did keeps it, and the card shows it. */
+/**
+ * The checked answer as What Deputy did keeps it, and the card shows it: each sentence in the language
+ * the job ran in, and in both, so each manager reads it in their own. A suggestion made before both
+ * were asked for has the first alone.
+ */
 export interface ApproachProposal {
   approach: 'predictive' | 'agile' | 'hybrid';
-  sentences: { text: string; quotes: StoredQuote[] }[];
+  sentences: { text: string; texts?: { en: string; ar: string }; quotes: StoredQuote[] }[];
   kept: number;
   dropped: number;
 }
@@ -177,7 +181,7 @@ export async function runApproachJob(db: Db, ai: AiSetup, job: ClaimedJob): Prom
       const v = out.result.value;
       const proposal: ApproachProposal = {
         approach: v.approach,
-        sentences: v.sentences.map((s) => ({ text: s.text, quotes: s.quotes.map((q) => ({ passageId: q.passageId, start: q.start, end: q.end })) })),
+        sentences: v.sentences.map((s) => ({ text: s.text, texts: s.texts, quotes: s.quotes.map((q) => ({ passageId: q.passageId, start: q.start, end: q.end })) })),
         kept: v.kept,
         dropped: v.dropped,
       };

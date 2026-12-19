@@ -11,7 +11,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { BacklogMove } from '@almodeer/domain';
-import { backlogSentenceText, countedInItemsText, doneOfText, formatDate, interpolate, isolate, pluralise, releaseTitle } from '@almodeer/i18n';
+import { backlogSentenceText, countedInItemsText, doneOfText, epicsSentenceText, formatDate, interpolate, isolate, pluralise, releasesSentenceText, releaseTitle } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -19,7 +19,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { VisualCard } from '../overview/TodayVisuals';
 import { VelocityCard } from '../rituals/Charts';
 import { PartsBars } from '../visuals/PartsBars';
-import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Status, Text, useToast } from '../ui';
+import { Button, Card, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Text, useToast } from '../ui';
 import { ListNumbersIcon, PlusIcon } from '../ui/icons';
 import { useAgileNav } from '../shell/nav';
 import { AddEpicSheet, AddItemSheet } from './AddItemSheet';
@@ -29,7 +29,7 @@ import { ItemRow, OrderedRows } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
 import { ReleaseSheet } from './ReleaseSheet';
 import { SharedBacklogScreen } from './SharedBacklogScreen';
-import { releaseLabel, sprintLabel } from './words';
+import { clauseLabel, releaseLabel, sprintLabel } from './words';
 import { usePlanLive } from '../plan/data';
 
 type View_ = 'backlog' | 'epics' | 'releases';
@@ -101,12 +101,12 @@ function TeamBacklog() {
   );
 }
 
-/** The release bars (section 6.2): one per release not yet delivered, done of all on one scale, with its due and likely dates in words. */
+/** The release bars (section 6.2): one per release not yet delivered, done of all on one scale, with its due and likely dates in words on its own row. */
 function ReleaseBars({ page }: { page: BacklogPage }) {
   const t = useTheme();
   const router = useRouter();
   const w = t.m.sprints.backlog.bars;
-  const date = (d: string) => formatDate(t.locale, d, 'long');
+  const date = (d: string) => formatDate(t.locale, d, 'medium');
   if (page.bars.length === 0)
     return (
       <Text variant="footnote" tone="muted">
@@ -115,9 +115,12 @@ function ReleaseBars({ page }: { page: BacklogPage }) {
     );
   const bars = page.bars.map((b) => {
     const name = releaseLabel(t.locale, b.release);
+    const dates = [b.due ? interpolate(w.due, { date: date(b.due) }) : null, b.likely ? interpolate(w.likely, { date: date(b.likely) }) : w.tooEarly].filter((x): x is string => !!x).join(' · ');
     return {
       key: b.releaseId,
       label: `${name}: ${doneOfText(t.locale, b.unit, b.done, b.scope)}`,
+      // Its due and likely dates on its own row, under its bar; "Likely after its due date" in red under them when it is.
+      note: [{ text: dates }, ...(b.afterDue ? [{ text: t.m.agile.backlog.afterDue, tone: 'danger' as const }] : [])],
       parts: [
         { key: 'done', count: b.done, role: 'ink' as const, name: `${name}: ${doneOfText(t.locale, b.unit, b.done, b.scope)}` },
         { key: 'left', count: Math.max(0, b.scope - b.done), role: 'inkMuted' as const, name },
@@ -125,21 +128,12 @@ function ReleaseBars({ page }: { page: BacklogPage }) {
     };
   });
   return (
-    <View style={{ gap: space[3] }}>
-      <PartsBars bars={bars} title={w.label} summary={bars.map((b) => b.label).join('. ')} onPartPress={(key) => router.push(`/plan/backlog/releases/${page.bars.find((b) => b.releaseId === key)!.release.number}` as Href)} />
-      <View role="list" aria-label={w.label} style={{ gap: space[2] }}>
-        {page.bars.map((b) => (
-          <View key={b.releaseId} role="listitem" style={{ gap: 4 }}>
-            <Text variant="footnote" tabular>
-              {[releaseLabel(t.locale, b.release), b.due ? interpolate(w.due, { date: date(b.due) }) : null, b.likely ? interpolate(w.likely, { date: date(b.likely) }) : w.tooEarly]
-                .filter(Boolean)
-                .join(' · ')}
-            </Text>
-            {b.afterDue ? <Status tone="red" label={t.m.agile.backlog.afterDue} /> : null}
-          </View>
-        ))}
-      </View>
-    </View>
+    <PartsBars
+      bars={bars}
+      title={w.label}
+      summary={bars.map((b) => [b.label, ...b.note.map((n) => n.text)].join(' · ')).join('. ')}
+      onPartPress={(key) => router.push(`/plan/backlog/releases/${page.bars.find((b) => b.releaseId === key)!.release.number}` as Href)}
+    />
   );
 }
 
@@ -216,6 +210,35 @@ function BacklogView({ page, onOpen }: { page: BacklogPage; onOpen: (id: string)
   );
 }
 
+/**
+ * The Epics view's answer and its visual (section 6.2): how many epics are done, over one bar per epic
+ * of its own done of all, each labelled "{epic}: {done} of {total} points", so an epic counted in
+ * items is never measured against one counted in points. Tapping a bar opens the epic's stories.
+ */
+function EpicBars({ page, onOpen }: { page: BacklogPage; onOpen: (id: string) => void }) {
+  const t = useTheme();
+  const shown = page.epics.filter((e) => e.scope > 0);
+  const done = page.epics.filter((e) => e.scope > 0 && e.done >= e.scope).length;
+  const bars = shown.map((e) => {
+    const label = `${t.locale === 'ar' ? isolate(e.name) : e.name}: ${doneOfText(t.locale, e.unit, e.done, e.scope)}`;
+    // Each bar is its own epic's whole, done of all.
+    const part = (n: number) => Math.round((1000 * n) / e.scope);
+    return {
+      key: e.id,
+      label,
+      parts: [
+        { key: 'done', count: part(e.done), role: 'ink' as const, name: label },
+        { key: 'left', count: part(Math.max(0, e.scope - e.done)), role: 'inkMuted' as const, name: label },
+      ],
+    };
+  });
+  return (
+    <VisualCard title={epicsSentenceText(t.locale, { total: page.epics.length, done })} testID="epics-sentence">
+      {bars.length > 0 ? <PartsBars bars={bars} title={t.m.agile.backlogViews.epics} summary={bars.map((b) => b.label).join('. ')} onPartPress={(key) => onOpen(key)} /> : null}
+    </VisualCard>
+  );
+}
+
 function EpicsView({ page, onOpen }: { page: BacklogPage; onOpen: (id: string) => void }) {
   const t = useTheme();
   const w = t.m.sprints.backlog.epics;
@@ -223,6 +246,7 @@ function EpicsView({ page, onOpen }: { page: BacklogPage; onOpen: (id: string) =
   const [adding, setAdding] = useState(false);
   return (
     <View style={{ gap: space[3] }}>
+      {page.epics.length > 0 ? <EpicBars page={page} onOpen={setOpen} /> : null}
       {page.can.addEpic ? (
         <View style={{ alignItems: 'flex-start' }}>
           <Button label={t.m.agile.backlog.addEpic} icon={PlusIcon} variant="quiet" onPress={() => setAdding(true)} />
@@ -278,9 +302,18 @@ function ReleasesView({ page }: { page: BacklogPage }) {
   const w = t.m.sprints.backlog.releases;
   const [adding, setAdding] = useState(false);
   const date = (d: string) => formatDate(t.locale, d, 'long');
+  // The view's answer first: when each release is likely done (section 8.4); done per sprint, which each forecast rests on, after the releases.
+  const sentence = releasesSentenceText(
+    t.locale,
+    page.releases.map((r) => ({ name: releaseLabel(t.locale, r), case: r.forecast.case, likely: r.forecast.likely, due: r.milestone?.due ?? null })),
+  );
   return (
     <View style={{ gap: space[4] }}>
-      <VelocityCard figures={page.velocity} chart={page.velocityChart} testID="velocity-sentence" />
+      {page.releases.length > 0 ? (
+        <Text variant="title2" level={2} testID="releases-sentence">
+          {sentence}
+        </Text>
+      ) : null}
       {page.can.setRelease ? (
         <View style={{ alignItems: 'flex-start' }}>
           <Button label={t.m.agile.backlog.addRelease} icon={PlusIcon} variant="quiet" onPress={() => setAdding(true)} />
@@ -316,7 +349,7 @@ function ReleasesView({ page }: { page: BacklogPage }) {
                   <Text variant="body">{releaseTitle(t.locale, forecast, r.milestone?.due ?? null)}</Text>
                   <Text variant="footnote" tone="muted" tabular>
                     {[
-                      r.milestone ? `${t.locale === 'ar' ? isolate(r.milestone.name) : r.milestone.name} · ${r.milestone.due ? (r.milestone.source ? interpolate(w.due, { date: date(r.milestone.due), clause: t.locale === 'ar' ? isolate(r.milestone.source) : r.milestone.source }) : interpolate(w.dueNoClause, { date: date(r.milestone.due) })) : ''}` : w.noMilestone,
+                      r.milestone ? `${t.locale === 'ar' ? isolate(r.milestone.name) : r.milestone.name} · ${r.milestone.due ? (r.milestone.source ? interpolate(w.due, { date: date(r.milestone.due), clause: clauseLabel(t.locale, r.milestone.source) }) : interpolate(w.dueNoClause, { date: date(r.milestone.due) })) : ''}` : w.noMilestone,
                       r.plannedOn ? interpolate(t.m.agile.release.plannedOn, { date: date(r.plannedOn) }) : w.notPlanned,
                     ].join(' · ')}
                   </Text>
@@ -335,6 +368,7 @@ function ReleasesView({ page }: { page: BacklogPage }) {
           })}
         </View>
       )}
+      <VelocityCard figures={page.velocity} chart={page.velocityChart} testID="velocity-sentence" />
       <ReleaseSheet open={adding} onClose={() => setAdding(false)} milestones={page.milestones} release={null} nextNumber={(page.releases.at(-1)?.number ?? 0) + 1} />
     </View>
   );

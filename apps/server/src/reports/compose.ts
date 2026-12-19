@@ -759,7 +759,7 @@ function releasesBlock(s: ReportSources, req: ComposeRequest, f: Figures): Relea
             lastThree: c.forecast.lastThree,
             leftWithBefore: c.forecast.leftWithBefore,
             sprintsNeeded: c.forecast.sprintsNeeded,
-            chart: burnupInput(c.forecast, c.progress, c.release.milestone?.due ?? null),
+            chart: burnupInput(c.forecast, c.progress, c.release.milestone?.due ?? null, c.axis),
           })),
         }
       : {}),

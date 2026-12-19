@@ -5,14 +5,25 @@
  * Names a person typed are set apart from an Arabic sentence.
  */
 import { estimateTenths, type BacklogMove, type ColumnCategory } from '@almodeer/domain';
-import { countPhrase, defaultColumnName, interpolate, isolate, releaseName, sprintName, type Locale, type Messages } from '@almodeer/i18n';
+import { contractSource, countPhrase, defaultColumnName, interpolate, isolate, noBreak, releaseName, sprintName, type Locale, type Messages } from '@almodeer/i18n';
 import type { StoneTone } from '../ui';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 
-/** "Sprint 4" in the reader's language, or the team's own name for it, set apart in an Arabic line. */
+/**
+ * "Sprint 4" in the reader's language, or the team's own name for it, set apart in an Arabic line. The
+ * word and its number never part across two lines ("الدورة 4", "Sprint 4").
+ */
 export function sprintLabel(locale: Locale, s: { number: number; name: string | null }): string {
-  return s.name ? own(locale, s.name) : sprintName(locale, s.number);
+  return s.name ? own(locale, s.name) : noBreak(sprintName(locale, s.number));
+}
+
+/**
+ * Where the contract sets a milestone's date, in the reader's language: "Clause 3.2", «البند 3.2», its
+ * word and number kept on one line; any other source as the contract has it, set apart in an Arabic line.
+ */
+export function clauseLabel(locale: Locale, source: string): string {
+  return noBreak(contractSource(locale, source));
 }
 
 /** "Goal: {goal}", the team's own words set apart in an Arabic line, so they keep their own direction and stops. */
@@ -20,9 +31,9 @@ export function goalLine(locale: Locale, m: Messages, goal: string): string {
   return interpolate(m.agile.sprint.goal, { goal: own(locale, goal) });
 }
 
-/** "Release 1" in the reader's language, or the team's own name for it, set apart in an Arabic line. */
+/** "Release 1" in the reader's language, its word and number on one line, or the team's own name for it, set apart in an Arabic line. */
 export function releaseLabel(locale: Locale, r: { number: number; name: string | null }): string {
-  return r.name ? own(locale, r.name) : releaseName(locale, r.number);
+  return r.name ? own(locale, r.name) : noBreak(releaseName(locale, r.number));
 }
 
 /** A column's name: the team's, set apart in an Arabic line, or its preset's in the reader's language. */
@@ -31,14 +42,16 @@ export function columnLabel(locale: Locale, c: { name: string | null; preset: 't
   return c.preset ? defaultColumnName(locale, c.preset) : '';
 }
 
-/** The words on a column's switch on a phone: "In review 3/3", or "To do 0" with no limit. */
+/** The words on a column's switch on a phone: "In review 3/3", «قيد المراجعة · 1 من 3», or "To do 0" with no limit. */
 export function switchLabel(
   locale: Locale,
   m: Messages,
   c: { name: string | null; preset: 'to_do' | 'in_progress' | 'in_review' | 'done' | null; count: number; limit: number | null },
 ): string {
   const name = columnLabel(locale, c);
-  return c.limit === null ? `${name} ${c.count}` : interpolate(m.agile.board.switch, { column: name, count: String(c.count), limit: String(c.limit) });
+  if (c.limit === null) return `${name} ${c.count}`;
+  const against = c.count > c.limit ? 'over' : c.count === c.limit ? 'at' : 'under';
+  return interpolate(m.agile.board.switch[against], { column: name, count: String(c.count), limit: String(c.limit) });
 }
 
 /** An item's estimate as the team's: "5 points", or "No estimate". */

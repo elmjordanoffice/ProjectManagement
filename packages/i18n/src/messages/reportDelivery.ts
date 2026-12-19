@@ -195,7 +195,8 @@ export const reportDeliveryAr: typeof reportDeliveryEn = {
     adminsOnly: 'لا يغيّر إعدادات المؤسسة إلا مالكوها ومشرفوها.',
     templates: {
       title: 'قوالب التقارير',
-      body: 'ملفات Word بامتداد .docx وPowerPoint بامتداد .pptx أو .potx، فيها حقول مسمّاة بين قوسين معقوفين مزدوجين، مثل {{project.name}}. ويختار مديرو المشاريع أحدها عند تصدير تقرير.',
+      // Each file extension and field name is set apart left to right, so ".docx" never reads "docx." in an Arabic line.
+      body: 'ملفات Word بامتداد \u2066.docx\u2069 و PowerPoint بامتداد \u2066.pptx\u2069 أو \u2066.potx\u2069، فيها حقول مسمّاة بين قوسين معقوفين مزدوجين، مثل \u2066{{project.name}}\u2069. ويختار مديرو المشاريع أحدها عند تصدير تقرير.',
       none: 'لا قالب بعد. تُطبع التقارير بتنسيق التطبيق، مع شعار مؤسستك بعد رفعه.',
       upload: 'رفع قالب',
       checking: 'يجري فحص الملف',

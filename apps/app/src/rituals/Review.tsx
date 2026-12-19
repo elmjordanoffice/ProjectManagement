@@ -17,6 +17,7 @@ import { Button, Card, DateField, ErrorState, Group, GroupRow, MoreActions, Page
 import { ritualsErrorText, useProjectId, useRefreshRituals, type ReviewView } from './data';
 import { sprintLabel } from '../sprints/words';
 import { usePlanLive } from '../plan/data';
+import { tookPartText } from './words';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 
@@ -58,7 +59,7 @@ function RecordForm({ view }: { view: ReviewView }) {
             {w.tookPart}
           </Text>
           <Text variant="body" tone={chosen.length === 0 ? 'muted' : 'primary'}>
-            {chosen.length === 0 ? r.noPeople : chosen.map((p) => own(t.locale, p.name)).join(t.locale === 'ar' ? '، ' : ', ')}
+            {chosen.length === 0 ? r.noPeople : tookPartText(t.locale, chosen.map((p) => p.name))}
           </Text>
           <View style={{ alignItems: 'flex-start' }}>
             <Button label={r.choosePeople} variant="quiet" size="small" onPress={() => setChoosing(true)} />
@@ -100,11 +101,11 @@ function RecordRead({ view }: { view: ReviewView }) {
       </Card>
     );
   }
-  const names = view.people.filter((p) => view.review!.people.includes(p.id)).map((p) => own(t.locale, p.name));
+  const names = view.people.filter((p) => view.review!.people.includes(p.id)).map((p) => p.name);
   return (
     <Group>
       <GroupRow title={w.heldOn} subtitle={formatDate(t.locale, view.review.heldOn, 'long')} />
-      <GroupRow title={w.tookPart} subtitle={names.length === 0 ? r.noPeople : names.join(t.locale === 'ar' ? '، ' : ', ')} />
+      <GroupRow title={w.tookPart} subtitle={names.length === 0 ? r.noPeople : tookPartText(t.locale, names)} />
       {view.review.nextLine ? <GroupRow title={w.next} subtitle={view.review.nextLine} subtitleAuto /> : null}
       <GroupRow title={interpolate(r.readOnly, { name: own(t.locale, view.review.recordedBy) })} />
     </Group>

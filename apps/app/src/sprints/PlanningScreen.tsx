@@ -100,7 +100,7 @@ function Planning({ page }: { page: PlanningPage }) {
       />
       {page.active && editable ? (
         <Text variant="footnote" tone="muted" role="status">
-          {interpolate(w.startsOnce, { number: String(page.active.number) })}
+          {interpolate(w.startsOnce, { next: String(s.number), number: String(page.active.number) })}
         </Text>
       ) : null}
       {page.addSprints ? (

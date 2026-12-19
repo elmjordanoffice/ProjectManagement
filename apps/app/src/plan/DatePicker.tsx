@@ -273,7 +273,7 @@ export function DateField({
   value: string | null;
   onChange: (iso: string | null) => void;
   days: PickerDays;
-  help?: string;
+  help?: ReactNode;
   error?: string | null;
   placeholder?: string;
   effect?: (iso: string) => string | null;
@@ -329,7 +329,7 @@ function TypedDate({
   label: string;
   value: string | null;
   onChange: (iso: string | null) => void;
-  help?: string;
+  help?: ReactNode;
   error?: string | null;
   placeholder?: string;
   onCalendar: () => void;
@@ -390,7 +390,7 @@ export function DateButton({
   label: string;
   value: string | null;
   placeholder?: string;
-  help?: string;
+  help?: ReactNode;
   error?: string | null;
   disabled?: boolean;
   onPress: () => void;

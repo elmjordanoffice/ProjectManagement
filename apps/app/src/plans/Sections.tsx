@@ -21,6 +21,7 @@ import { DeputyStone, IconButton, Status, Text } from '../ui';
 import { PencilSimpleIcon } from '../ui/icons';
 import { EntryMeta, EntryNotes, OriginKey, OriginMark, RefChips } from './Bits';
 import { LEVEL_TONE } from '../ui/statusColours';
+import { releaseCell } from './releaseCells';
 
 export interface SectionWords {
   title: string;
@@ -105,7 +106,20 @@ const flexOf = (c: ColumnDef) => (c.type === 'longText' ? 2 : c.type === 'level'
  * A table: on a desktop, columns side by side; on narrower screens, each row as a small card with
  * its column names, so nothing has to scroll sideways.
  */
-function TableBlock({ value, columns: all, words, composed = false }: { value: TableSection; columns: readonly ColumnDef[]; words: SectionWords; composed?: boolean }) {
+function TableBlock({
+  value,
+  columns: all,
+  words,
+  composed = false,
+  read = (_column, text) => text,
+}: {
+  value: TableSection;
+  columns: readonly ColumnDef[];
+  words: SectionWords;
+  composed?: boolean;
+  /** A cell's words as the reader reads them: the plan set's releases say "Release 1" again in the reader's language. */
+  read?: (column: string, text: string) => string;
+}) {
   const t = useTheme();
   const name = (c: ColumnDef) => words.columns?.[c.key] ?? c.key;
   // A copy composed from a register leaves some columns out on purpose (the stakeholder register's
@@ -120,7 +134,7 @@ function TableBlock({ value, columns: all, words, composed = false }: { value: T
             <View key={row.id} nativeID={entryId(row.id)} role="listitem" style={{ gap: space[3], padding: space[4], borderRadius: radius.m, backgroundColor: t.c.surface }}>
               {first ? (
                 <Text variant="headline" autoDirection>
-                  {row.cells[first.key] ?? ''}
+                  {read(first.key, row.cells[first.key] ?? '')}
                 </Text>
               ) : null}
               {rest
@@ -130,7 +144,7 @@ function TableBlock({ value, columns: all, words, composed = false }: { value: T
                     <Text variant="footnote" tone="muted">
                       {name(c)}
                     </Text>
-                    <Cell column={c} value={row.cells[c.key] ?? ''} />
+                    <Cell column={c} value={read(c.key, row.cells[c.key] ?? '')} />
                   </View>
                 ))}
               <EntryMeta origin={row.origin} refs={row.refs} why={row.why} check={row.check} />
@@ -155,7 +169,7 @@ function TableBlock({ value, columns: all, words, composed = false }: { value: T
         <View key={row.id} nativeID={entryId(row.id)} role="row" style={{ flexDirection: 'row', borderTopWidth: i === 0 ? 0 : 1, borderTopColor: t.c.cardEdge }}>
           {columns.map((c, j) => (
             <View key={c.key} role="cell" style={{ flex: flexOf(c), paddingVertical: space[3], paddingHorizontal: space[3], gap: space[2] }}>
-              <Cell column={c} value={row.cells[c.key] ?? ''} />
+              <Cell column={c} value={read(c.key, row.cells[c.key] ?? '')} />
               {/* Where the entry came from sits with its first cell, so it is read with the entry. */}
               {j === 0 ? <EntryMeta origin={row.origin} refs={row.refs} why={row.why} check={row.check} /> : null}
             </View>
@@ -311,7 +325,15 @@ function Block({ def, value, words, composed }: { def: SectionDef; value: Sectio
     case 'list':
       return <ListBlock value={value} />;
     case 'table':
-      return <TableBlock value={value} columns={def.block === 'table' ? def.columns : []} words={words} composed={composed} />;
+      return (
+        <TableBlock
+          value={value}
+          columns={def.block === 'table' ? def.columns : []}
+          words={words}
+          composed={composed}
+          read={def.key === 'releases' ? (column, text) => releaseCell(t.locale, column, text) : undefined}
+        />
+      );
     case 'matrix':
       return <MatrixBlock value={value} title={words.title} />;
   }

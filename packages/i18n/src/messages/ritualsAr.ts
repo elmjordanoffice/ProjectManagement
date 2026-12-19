@@ -79,7 +79,7 @@ export const ritualsAr: typeof ritualsEn = {
   retro: {
     title: 'وقفة التحسين في {sprint}',
     notYet: 'تُسجَّل وقفة التحسين ابتداءً من آخر أيام الدورة، {date}.',
-    noName: 'لا تحمل الملاحظات أسماء، ولا تظهر علامة «ملاحظتك» إلا لصاحبها.',
+    noName: 'لا تحمل الملاحظات أسماء، ولا تظهر علامة «ملاحظتك» إلا لمن كتبها.',
     addNote: 'إضافة ملاحظة',
     addTo: 'إضافة إلى «{list}»',
     save: 'حفظ',
@@ -122,6 +122,9 @@ export const ritualsAr: typeof ritualsEn = {
     due: '{date} · {source}',
     dueOnly: '{date}',
     sprintDates: 'من {from} إلى {to}',
+    plannedValue: 'المخطَّط {value}',
+    doneValue: 'المنجز {value}',
+    plannedDone: 'المخطَّط · المنجز',
     releases: 'الإصدارات',
     releasesLine: plural({
       one: 'إصدار واحد مرتبط بمعلَم في العقد.',

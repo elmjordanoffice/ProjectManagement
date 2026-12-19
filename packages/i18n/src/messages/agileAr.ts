@@ -23,6 +23,7 @@ export const agileAr: typeof agileEn = {
     pointsOf: plural({ one: 'نقطة واحدة', two: 'نقطتين', few: '{count} نقاط', many: '{count} نقطة', other: '{count} نقطة' }),
     sprintsOf: plural({ one: 'دورة واحدة', two: 'دورتين', few: '{count} دورات', many: '{count} دورة', other: '{count} دورة' }),
     answersOf: plural({ one: 'إجابة واحدة', two: 'إجابتين', few: '{count} إجابات', many: '{count} إجابة', other: '{count} إجابة' }),
+    epicsOf: plural({ one: 'محور واحد', two: 'محورين', few: '{count} محاور', many: '{count} محورًا', other: '{count} محور' }),
     workingDays: plural({ one: 'يوم عمل واحد', two: 'يوما عمل', few: '{count} أيام عمل', many: '{count} يوم عمل', other: '{count} يوم عمل' }),
     weeks: plural({ one: 'أسبوع واحد', two: 'أسبوعان', few: '{count} أسابيع', many: '{count} أسبوعًا', other: '{count} أسبوع' }),
   },
@@ -32,6 +33,7 @@ export const agileAr: typeof agileEn = {
   sprintViews: { sprint: 'الدورة', board: 'اللوحة', standup: 'الوقفة اليومية' },
 
   backlog: {
+    epicsDone: 'أُنجز {done} من أصل {total}.',
     question: 'ما التالي، وكم تبقّى؟',
     open: '{open} من أصل {total} لم تُنجَز بعد.',
     openWithRelease: '{open} من أصل {total} لم تُنجَز بعد. ويُتوقَّع إنجاز «{release}» بحلول {likely}.',
@@ -154,6 +156,17 @@ export const agileAr: typeof agileEn = {
       nothingDone: 'لم تُنجز آخر ثلاث دورات شيئًا، لذا لا يُعطى موعد.',
       delivered: 'سُلِّم «{release}» في {date}.',
     },
+    together: {
+      before: 'يُتوقَّع إنجاز «{release}» بحلول {likely}، قبل موعده',
+      on: 'يُتوقَّع إنجاز «{release}» بحلول {likely}، وهو موعده',
+      after: 'يُتوقَّع إنجاز «{release}» بحلول {likely}، بعد موعده',
+      noMilestone: 'يُتوقَّع إنجاز «{release}» بحلول {likely}',
+      next: 'و«{release}» بحلول {likely}',
+      nextAfter: 'و«{release}» بحلول {likely}، بعد موعده',
+      join: '؛ ',
+      end: '.',
+      allDelivered: 'سُلِّمت الإصدارات كلها.',
+    },
     under: 'أُنجز {done} من {scope}. وكان موعده المخطَّط {planned}.',
     likelyOn: 'المتوقَّع {date}',
     plannedOn: 'المخطَّط {date}',
@@ -193,7 +206,8 @@ export const agileAr: typeof agileEn = {
   board: {
     columns: { to_do: 'المطلوب', in_progress: 'قيد التنفيذ', in_review: 'قيد المراجعة', done: 'المنجز' },
     limit: { over: 'فوق الحد: {count} من {limit}', at: 'عند الحد: {count} من {limit}', under: '{count} من {limit}' },
-    switch: '{column} {count}/{limit}',
+    // A count against a limit reads as a count, never «1/3», which reads as a third (design system section 11.1).
+    switch: { under: '{column} · {count} من {limit}', at: '{column} · عند الحد: {count} من {limit}', over: '{column} · فوق الحد: {count} من {limit}' },
     ask: 'يضم «{column}» {limit}، وهو حدّه الأقصى. هل تنقله رغم ذلك؟',
     moveIt: 'نقل',
     notNow: 'ليس الآن',
@@ -206,6 +220,8 @@ export const agileAr: typeof agileEn = {
     doneAccepted: 'منجز · قُبل · {name}',
     recordedAcceptance: 'قُبل · {name}، بتسجيل {recorder}',
     waitsFor: 'بانتظار «{item}»',
+    doneOf: 'أُنجز {done} من أصل {total}.',
+    overLimit: '{column} فوق الحد: {count} من {limit}.',
   },
 
   standup: {
@@ -223,7 +239,13 @@ export const agileAr: typeof agileEn = {
     makeIssue: 'تحويله إلى مشكلة',
     issueTitle: '«{item}» متعثّر',
     summary: {
-      noneIn: 'لم تصل أي إجابة بعد.',
+      noneIn: plural({
+        one: 'لم تصل الإجابة بعد.',
+        two: 'لم تصل بعد أي إجابة من أصل إجابتين.',
+        few: 'لم تصل بعد أي إجابة من أصل {count} إجابات.',
+        many: 'لم تصل بعد أي إجابة من أصل {count} إجابة.',
+        other: 'لم تصل بعد أي إجابة من أصل {count} إجابة.',
+      }),
       someIn: 'وصلت {answered} من أصل {asked}.',
       toCome: plural({
         one: 'لم تصل بعد: إجابة واحدة.',
@@ -271,7 +293,7 @@ export const agileAr: typeof agileEn = {
     makeTask: 'تحويلها إلى مهمة في الدورة {number}',
     makeLesson: 'تحويلها إلى درس',
     lastTries: 'تجارب المرة الماضية',
-    tryStates: { done: 'منجز', not_done: 'لم يُنجز بعد', not_made: 'لم تصبح مهمة' },
+    tryStates: { done: 'منجز', not_done: 'لم يُنجز بعد', not_made: 'لم تُحوَّل إلى مهمة بعد' },
     sentence: 'ما ساعدنا: {helped}، وما أعاقنا: {heldBack}، وما سنجرّبه: {try}.',
   },
 

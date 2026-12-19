@@ -445,10 +445,10 @@ test('F11: closing Sprint 4 on Thursday 11 March 2027: the close sheet comes pre
     await expect(sheet.getByText('Closing records 7 of 21 points done.')).toBeVisible();
     await expect(sheet.getByText('Each goes to Sprint 5 unless you send it back.')).toBeVisible();
     for (const name of [BRANCH, HOURS, REORDER, 'Pharmacist approves or queries a refill']) {
-      await expect(sheet.getByRole('radiogroup', { name: `Where ${name} goes` }).getByRole('radio', { name: 'Next sprint: Sprint 5' })).toHaveAttribute('aria-checked', 'true');
+      await expect(sheet.getByRole('radiogroup', { name: `“${name}” goes to` }).getByRole('radio', { name: 'Next sprint: Sprint 5' })).toHaveAttribute('aria-checked', 'true');
     }
     // Yousef sends the opening hours back to the backlog, to wait for the branches' hours from Wadi Ghaim.
-    await sheet.getByRole('radiogroup', { name: `Where ${HOURS} goes` }).getByRole('radio', { name: 'Back to the backlog' }).click();
+    await sheet.getByRole('radiogroup', { name: `“${HOURS}” goes to` }).getByRole('radio', { name: 'Back to the backlog' }).click();
     await expect(sheet.getByText('Done, not answered by the product owner yet')).toBeVisible();
     await sheet.getByRole('button', { name: 'Close Sprint 4', exact: true }).click();
     await expect(page.getByText('Sprint 4 is closed.')).toBeVisible();

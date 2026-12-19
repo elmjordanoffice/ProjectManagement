@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
-import { answerText, cardFlags, columnLabel, criteriaLines, estimateLabel, goalLine, movesAt, parseEstimate, releaseLabel, sprintLabel, switchLabel } from './words';
+import { answerText, cardFlags, clauseLabel, columnLabel, criteriaLines, estimateLabel, goalLine, movesAt, parseEstimate, releaseLabel, sprintLabel, switchLabel } from './words';
 
 const plain = { stuck: false, answer: null, addedAfterStart: false, carriedFrom: null, status: 'in_progress' as const };
 
 describe('names the team left to the reader’s language', () => {
   it('says "Sprint 4" and "Release 1" unless the team named them', () => {
-    expect(sprintLabel('en', { number: 4, name: null })).toBe('Sprint 4');
-    expect(sprintLabel('ar', { number: 4, name: null })).toBe('الدورة 4');
+    // The word and its number never part across two lines.
+    expect(sprintLabel('en', { number: 4, name: null })).toBe('Sprint\u00a04');
+    expect(sprintLabel('ar', { number: 4, name: null })).toBe('الدورة\u00a04');
     expect(sprintLabel('en', { number: 4, name: 'Payments' })).toBe('Payments');
     // The team's own name is set apart in an Arabic line, as typed names are.
     expect(sprintLabel('ar', { number: 4, name: 'Pick-up' })).toBe(`${FSI}Pick-up${PDI}`);
@@ -15,8 +16,13 @@ describe('names the team left to the reader’s language', () => {
     // A goal typed in English keeps its own direction and its full stop inside an Arabic line.
     expect(goalLine('en', en, 'Reorder in one tap.')).toBe('Goal: Reorder in one tap.');
     expect(goalLine('ar', ar, 'Reorder in one tap.')).toContain(`${FSI}Reorder in one tap.${PDI}`);
-    expect(releaseLabel('en', { number: 1, name: null })).toBe('Release 1');
-    expect(releaseLabel('ar', { number: 1, name: null })).toBe('الإصدار 1');
+    expect(releaseLabel('en', { number: 1, name: null })).toBe('Release\u00a01');
+    expect(releaseLabel('ar', { number: 1, name: null })).toBe('الإصدار\u00a01');
+  });
+
+  it('names a milestone’s clause in the reader’s language, on one line', () => {
+    expect(clauseLabel('en', 'Clause 3.2')).toBe('Clause\u00a03.2');
+    expect(clauseLabel('ar', 'Clause 3.2')).toBe('البند\u00a03.2');
   });
 
   it('gives a preset column its name in each language until the team renames it', () => {
@@ -29,6 +35,10 @@ describe('names the team left to the reader’s language', () => {
     expect(switchLabel('en', en, { name: null, preset: 'in_review', count: 3, limit: 3 })).toBe('In review 3/3');
     expect(switchLabel('en', en, { name: null, preset: 'in_review', count: 4, limit: 3 })).toBe('In review 4/3');
     expect(switchLabel('en', en, { name: null, preset: 'to_do', count: 0, limit: null })).toBe('To do 0');
+    // In Arabic a count against its limit reads as a count, never «1/3», which reads as a third.
+    expect(switchLabel('ar', ar, { name: null, preset: 'in_review', count: 1, limit: 3 })).toBe('قيد المراجعة · 1 من 3');
+    expect(switchLabel('ar', ar, { name: null, preset: 'in_review', count: 3, limit: 3 })).toBe('قيد المراجعة · عند الحد: 3 من 3');
+    expect(switchLabel('ar', ar, { name: null, preset: 'in_review', count: 4, limit: 3 })).toBe('قيد المراجعة · فوق الحد: 4 من 3');
   });
 });
 

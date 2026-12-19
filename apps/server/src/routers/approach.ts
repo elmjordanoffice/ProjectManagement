@@ -101,6 +101,7 @@ async function suggestionFor(tx: Tx, projectId: string) {
   const passages = await passagesById(tx, [...new Set(p.sentences.flatMap((s) => s.quotes.map((q) => q.passageId)))]);
   const sentences = p.sentences.map((s) => ({
     text: s.text,
+    texts: s.texts ?? null,
     quotes: s.quotes.flatMap((q) => {
       const passage = passages.get(q.passageId);
       return passage ? [{ ...passage, quote: passage.passageText.slice(q.start, q.end), start: q.start, end: q.end }] : [];
