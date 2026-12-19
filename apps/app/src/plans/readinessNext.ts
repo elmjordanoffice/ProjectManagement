@@ -21,6 +21,8 @@ export function clearLink(m: Messages, item: ReadinessItem): { href: Href; label
       return { href: '/plan/documents/review?tab=issues', label: words.issues };
     case 'sponsor_missing':
       return { href: '/plan/team', label: words.team };
+    case 'rehearsal_not_held':
+      return { href: '/plan/rehearsal', label: words.rehearsal };
     default:
       return null;
   }

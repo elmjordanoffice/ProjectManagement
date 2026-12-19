@@ -14,6 +14,7 @@ import { projectsEn } from './projectsEn';
 import { sprintsEn } from './sprintsEn';
 import { jiraEn } from './jiraEn';
 import { askEn } from './askEn';
+import { rehearsalEn } from './rehearsalEn';
 import { flowEn } from './flowEn';
 import { knowledgeEn } from './knowledgeEn';
 import { archiveEn } from './archiveEn';
@@ -136,6 +137,7 @@ export const en = {
     contractUnderstood: 'The contract read and understood',
     objectiveStated: 'The client’s real objective in one sentence',
     sponsorNamed: 'The sponsor named',
+    rehearsalHeld: 'Rehearse how the project could fail',
     partiesKnown: 'The parties and decision-makers known',
     gapsRaised: 'Gaps in the contract raised with the client',
     acceptanceCriteria: 'Acceptance criteria for every deliverable',
@@ -430,7 +432,7 @@ export const en = {
     readyCountFor: '{stage}: {ready} of {total} ready',
     listLabel: 'What should be ready for {stage}',
     /** Each item not yet ready links to the page that clears it. */
-    clear: { plan: 'Open {plan}', facts: 'Review the facts', issues: 'Settle the issues', team: 'Name the sponsor', documents: 'Open the documents' },
+    clear: { plan: 'Open {plan}', facts: 'Review the facts', issues: 'Settle the issues', team: 'Name the sponsor', documents: 'Open the documents', rehearsal: 'Open the rehearsal room' },
   },
   commitments: {
     title: 'Commitments',
@@ -2183,6 +2185,8 @@ export const en = {
     redraftBody: 'Deputy’s new draft replaces this one, with any changes you made. The current text isn’t kept.',
   },
   readinessReasons: {
+    rehearsal_held: 'A rehearsal is held, and each of its ways or signs answered.',
+    rehearsal_not_held: 'Not held yet: rehearse the project and answer each way or sign.',
     reading_not_done: 'The documents haven’t been read yet.',
     facts_waiting: plural({ one: '1 fact is waiting for your review.', other: '{count} facts are waiting for your review.' }),
     facts_reviewed: plural({ one: '1 fact reviewed.', other: '{count} facts reviewed.' }),
@@ -2780,6 +2784,7 @@ export const en = {
       custom_report_query: 'Turned a question into a custom report',
       suggest_approach: 'Suggested how the work will run',
       answer_question: 'Answered a question',
+      rehearse_failures: 'Joined the rehearsal’s signs into ways to fail',
     },
     keptDropped: 'Kept {kept}, dropped {dropped}',
     askedBy: 'Asked by {name}',
@@ -3751,6 +3756,7 @@ export const en = {
   sprints: sprintsEn,
   jira: jiraEn,
   ask: askEn,
+  rehearsal: rehearsalEn,
   flow: flowEn,
   knowledge: knowledgeEn,
   archive: archiveEn,

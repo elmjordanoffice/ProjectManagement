@@ -12,6 +12,7 @@ import { agilePlanAr } from './agilePlanAr';
 import { sprintsAr } from './sprintsAr';
 import { jiraAr } from './jiraAr';
 import { askAr } from './askAr';
+import { rehearsalAr } from './rehearsalAr';
 import { flowAr } from './flowAr';
 import { knowledgeAr } from './knowledgeAr';
 import { archiveAr } from './archiveAr';
@@ -149,6 +150,7 @@ export const ar: Messages = {
     contractUnderstood: 'قراءة العقد وفهمه',
     objectiveStated: 'هدف العميل الحقيقي في جملة واحدة',
     sponsorNamed: 'تسمية الراعي',
+    rehearsalHeld: 'التمرين على ما قد يُخفق المشروع',
     partiesKnown: 'معرفة الأطراف وأصحاب القرار',
     gapsRaised: 'عرض ثغرات العقد على العميل',
     acceptanceCriteria: 'معايير قبول لكل مُخرَج',
@@ -632,7 +634,7 @@ export const ar: Messages = {
     stageReadyOther: 'مرحلة {stage} جاهزة، ومدير المشروع هو من ينقل المشروع إلى المرحلة التالية.',
     readyCountFor: '{stage}: {ready} من {total} جاهزة',
     listLabel: 'ما ينبغي أن يكون جاهزًا لمرحلة {stage}',
-    clear: { plan: 'فتح {plan}', facts: 'مراجعة المعلومات', issues: 'حسم المسائل', team: 'تحديد الراعي', documents: 'فتح المستندات' },
+    clear: { plan: 'فتح {plan}', facts: 'مراجعة المعلومات', issues: 'حسم المسائل', team: 'تحديد الراعي', documents: 'فتح المستندات', rehearsal: 'فتح غرفة التمرين' },
   },
   commitments: {
     title: 'الالتزامات',
@@ -2713,6 +2715,8 @@ export const ar: Messages = {
     redraftBody: 'تحلّ صياغة النائب الجديدة محل هذه المسودة، بما فيها أي تعديلات أجريتها، ولا يُحتفظ بالنص الحالي.',
   },
   readinessReasons: {
+    rehearsal_held: 'جرى تمرين، وأُجيب عن كل طريقة فيه أو كل مؤشر.',
+    rehearsal_not_held: 'لم يُجرَ بعد: التمرين على المشروع والإجابة عن كل طريقة أو مؤشر.',
     reading_not_done: 'لم تُقرأ المستندات بعد.',
     facts_waiting: {
       zero: 'لا معلومات بانتظار مراجعتك.',
@@ -3417,6 +3421,7 @@ export const ar: Messages = {
       custom_report_query: 'حوّل سؤالًا إلى تقرير مخصّص',
       suggest_approach: 'اقترح طريقة العمل',
       answer_question: 'أجاب عن سؤال',
+      rehearse_failures: 'جمع مؤشرات التمرين في طرق قد يُخفق بها المشروع',
     },
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
     askedBy: 'بطلب من {name}',
@@ -4549,6 +4554,7 @@ export const ar: Messages = {
   sprints: sprintsAr,
   jira: jiraAr,
   ask: askAr,
+  rehearsal: rehearsalAr,
   flow: flowAr,
   knowledge: knowledgeAr,
   archive: archiveAr,

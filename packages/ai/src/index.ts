@@ -15,3 +15,4 @@ export * from './reports';
 export * from './approach';
 export * from './ask';
 export { addressesReader, ratesPeople } from './askWords';
+export * from './rehearsal';
