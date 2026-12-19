@@ -21,6 +21,7 @@ import { signExportLink } from '../plans/export';
 import { REGISTER_EXPORTS, registerExportPath } from '../registers/exportNames';
 import { signLink } from '../transfer/links';
 import type { ClaimedJob } from '../pipeline';
+import { todayIn } from '../plan/snapshot';
 
 /** Fetches one of the server's own routes in process, as a person's signed link does. */
 export type ExportFetch = (path: string) => Promise<Response>;
@@ -65,6 +66,7 @@ export async function buildArchiveExport(
   fetchExport: ExportFetch,
   secret: string,
   job: ClaimedJob,
+  pinned: string | undefined,
 ): Promise<{ zip: Uint8Array; items: number } | null> {
   const grant = { userId: job.requested_by, orgId: job.org_id };
   const loaded = await withContext(db, grant, async (tx) => {
@@ -73,8 +75,8 @@ export async function buildArchiveExport(
     ).rows[0];
     if (!ex || ex.state !== 'queued') return null;
     const project = (
-      await tx.execute<{ name: string; code: string; org: string; today: string }>(
-        sql`select p.name, p.code, o.name as org, app.project_day(p.id)::text as today from project p join organisation o on o.id = p.org_id where p.id = ${ex.project_id}`,
+      await tx.execute<{ name: string; code: string; org: string; time_zone: string }>(
+        sql`select p.name, p.code, o.name as org, p.time_zone from project p join organisation o on o.id = p.org_id where p.id = ${ex.project_id}`,
       )
     ).rows[0]!;
     const rows = (await tx.execute<Row>(sql`select item_type, id, title, sub_kind, label, stage, lifecycle, dated_on::text, version_number, added_by_name, access, file_name
@@ -91,6 +93,8 @@ export async function buildArchiveExport(
   });
   if (!loaded) return null;
   const { ex, project, rows, stored } = loaded;
+  // The export's date, in the project's own day.
+  const today = todayIn(project.time_zone, pinned);
   const lang: Locale = ex.language === 'ar' ? 'ar' : 'en';
   const both = ex.language === 'both';
   const m = messages(lang).archive;
@@ -181,7 +185,7 @@ export async function buildArchiveExport(
   const header = [c.number, c.title, c.kind, c.stage, c.lifecycle, c.date, c.version, c.addedBy, c.sha256, c.path];
   const table = index.map((i) => [String(i.n), i.title, i.kind, i.stage, i.lifecycle, i.date, i.version, i.by, i.sha, i.path]);
   const title = interpolate(m.export.indexTitle, { project: project.name });
-  const meta = interpolate(m.export.indexMeta, { organisation: project.org, project: `${project.name} (${project.code})`, date: formatDate(lang, project.today, 'long') });
+  const meta = interpolate(m.export.indexMeta, { organisation: project.org, project: `${project.name} (${project.code})`, date: formatDate(lang, today, 'long') });
   zip['Index.xlsx'] = writeXlsx(
     [{ name: m.export.index, rows: [[m.export.internal], [meta], [], header, ...index.map((i) => [i.n, i.title, i.kind, i.stage, i.lifecycle, i.date, i.version, i.by, i.sha, i.path])], rtl: lang === 'ar' }],
     { title, creator: 'Almodeer' },

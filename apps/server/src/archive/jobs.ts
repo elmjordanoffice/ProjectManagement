@@ -11,6 +11,7 @@ import { parseDocument } from '@almodeer/documents';
 import type { FileStore } from '../files';
 import type { PdfRenderer } from '../exports/render';
 import type { ClaimedJob, JobOutcome } from '../pipeline';
+import { log } from '../logger';
 import { buildArchiveExport, type ExportFetch } from './export';
 
 const DONE: JobOutcome = { outcome: 'done' };
@@ -75,9 +76,17 @@ export async function runThumbnail(db: Db, files: FileStore, pdf: PdfRenderer, j
   return DONE;
 }
 
-export async function runArchiveExport(db: Db, files: FileStore, pdf: PdfRenderer, fetchExport: ExportFetch, signingSecret: string, job: ClaimedJob): Promise<JobOutcome> {
+export async function runArchiveExport(
+  db: Db,
+  files: FileStore,
+  pdf: PdfRenderer,
+  fetchExport: ExportFetch,
+  signingSecret: string,
+  job: ClaimedJob,
+  pinned: string | undefined,
+): Promise<JobOutcome> {
   try {
-    const built = await buildArchiveExport(db, files, pdf, fetchExport, signingSecret, job);
+    const built = await buildArchiveExport(db, files, pdf, fetchExport, signingSecret, job, pinned);
     if (!built) return DONE;
     const stored = await files.put(job.org_id, built.zip);
     await withContext(db, asJob(job), (tx) =>
@@ -85,6 +94,7 @@ export async function runArchiveExport(db: Db, files: FileStore, pdf: PdfRendere
     );
     return DONE;
   } catch (error) {
+    log('warn', 'archive.export_failed', { job: job.id, attempts: job.attempts, error: error instanceof Error ? error.name : 'unknown' });
     if (job.attempts < 3) return { outcome: 'retry', error: 'export.failed', delaySeconds: 30 };
     await withContext(db, asJob(job), (tx) => tx.execute(sql`select app.finish_archive_export(${job.subject_id}, null, null, null, null, ${error instanceof Error ? error.name.slice(0, 120) : 'internal'})`));
     return { outcome: 'failed', error: 'export.failed' };

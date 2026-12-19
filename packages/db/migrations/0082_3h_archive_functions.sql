@@ -151,7 +151,7 @@ language sql stable security invoker set search_path = pg_catalog, public, pg_te
     case when o.outcome = 'signed' then 'signed' when o.status = 'sent' then 'sent' else o.status::text end,
     coalesce(case when o.outcome = 'signed' then o.outcome_on end, o.sent_on, o.approved_at::date, o.created_at::date),
     null, null, '{}'::text[], (select u.name from public.app_user u where u.id = coalesce(o.sent_by, o.approved_by, o.created_by)), o.created_at::date,
-    'content', 'text', null, null, null::uuid, null, null, false, null, null, o.created_at
+    'content', 'text', null, null, null::uuid, null, o.change_request_id, false, null, null, o.created_at
   from public.outgoing o, me
   where o.project_id = p and me.manages
   union all

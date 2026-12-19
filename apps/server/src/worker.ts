@@ -132,7 +132,7 @@ export class Worker {
         return runThumbnail(this.db, this.files, this.archive.pdf, job);
       case 'export_archive':
         if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
-        return runArchiveExport(this.db, this.files, this.archive.pdf, this.archive.fetch, this.archive.secret, job);
+        return runArchiveExport(this.db, this.files, this.archive.pdf, this.archive.fetch, this.archive.secret, job, this.today);
       default:
         log('warn', 'job.unknown_kind', { kind: job.kind, job: job.id });
         return { outcome: 'failed', error: UNKNOWN_KIND };
