@@ -140,9 +140,13 @@ describe('QPP played forward to Sunday 28 March 2027 (item 3)', () => {
     expect(chances.m).toBe(chances.stretches.filter((s) => s.byContract).length);
     expect(chances.m!).toBeLessThanOrEqual(8);
     expect(chances.stretches.map((s) => s.to)).toEqual(['2027-03-25', '2027-03-18', '2027-03-11', '2027-03-04', '2027-02-25', '2027-02-18', '2027-02-11', '2027-02-04']);
-    const line = chancesLine('en', chances)!;
-    expect(line.startsWith('If the rest went like each of the 8 four-week stretches so far,')).toBe(true);
-    expect(line).toContain('31 August 2027');
+    // Figures worked out again with the code that ships (docs/foresight.md section 14.4): no stretch finishes by the contract date.
+    expect([chances.m, chances.fastest, chances.slowest, chances.slowestBeyond]).toEqual([0, '2028-02-01', '2029-02-08', false]);
+    expect(chances.paces).toEqual({ lowest: 0.26, highest: 0.59, last: 0.4 });
+    expect(chances.critical).toEqual({ doneDays: 27, plannedDays: 45, value: 0.6 });
+    expect(chancesLine('en', chances)).toBe(
+      'If the rest went like each of the 8 four-week stretches so far, none would finish by the contract date, 31 August 2027; the slowest would finish on 8 February 2029.',
+    );
   });
 
   it('gives every reader the same figures', async () => {
