@@ -49,4 +49,5 @@ export * from './knowledge';
 export * from './archive';
 export * from './archiveGaps';
 export * from './whatIf';
+export * from './whatIfApplied';
 export * from './rehearsal';

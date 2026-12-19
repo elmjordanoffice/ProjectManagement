@@ -9,6 +9,7 @@ import { sql, type Tx } from '@almodeer/db';
 import {
   APPLIES_TO_SCHEDULE,
   compareFacts,
+  planAsIsWithSchedule,
   scheduleEdits,
   WHAT_IF_BASES,
   WHAT_IF_LIMITS,
@@ -26,6 +27,7 @@ import { requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { todayIn } from '../plan/snapshot';
 import { readWhatIfPlan } from '../whatIf/load';
+import { keepApplied, readApplied } from '../whatIf/applied';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const base = z.enum(WHAT_IF_BASES);
@@ -129,15 +131,17 @@ export const whatIfRouter = router({
   list: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const { plan, fingerprint } = await contextOf(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
-      const asIs = workOutPlanAsIs(plan);
-      const planAsIs = workOutScenario(plan, [], 'plan', asIs);
+      // The plan as it is plans the rest from today; the Schedule's own key date is named beside it.
+      const { asIs, result: planAsIs, scheduled } = planAsIsWithSchedule(plan);
       const rows = await readScenarios(tx, input.projectId);
+      // An applied scenario reads as it was applied, never worked out again.
+      const applied = await readApplied(tx, input.projectId);
       return {
         today: plan.today,
-        planAsIs: { key: planAsIs.key, headline: planAsIs.headline },
+        planAsIs: { key: planAsIs.key, headline: planAsIs.headline, scheduled },
         limit: WHAT_IF_LIMITS.kept,
         scenarios: rows.map((r) => {
-          const result = workOutScenario(plan, r.changes, r.base, asIs);
+          const result = applied.get(r.id)?.result ?? workOutScenario(plan, r.changes, r.base, asIs);
           return { ...viewOf(r, fingerprint), headline: result.headline, key: result.key, late: result.commitments.late.length };
         }),
       };
@@ -155,7 +159,9 @@ export const whatIfRouter = router({
       if (input.id && !row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const scenario = row ? viewOf(row, fingerprint) : null;
       const kept = (await tx.execute<{ n: number }>(sql`select count(*)::int as n from scenario where project_id = ${input.projectId}`)).rows[0]!.n;
-      return { plan, scenario, result: workOutScenario(plan, row?.changes ?? [], row?.base ?? 'plan'), kept, limit: WHAT_IF_LIMITS.kept };
+      // Applied, it is the record of what was applied, frozen when it was applied.
+      const applied = row?.state === 'applied' ? ((await readApplied(tx, input.projectId)).get(row.id) ?? null) : null;
+      return { plan, scenario, result: workOutScenario(plan, row?.changes ?? [], row?.base ?? 'plan'), kept, limit: WHAT_IF_LIMITS.kept, applied };
     }),
   ),
 
@@ -222,10 +228,13 @@ export const whatIfRouter = router({
       const rows = (await readScenarios(tx, input.projectId)).filter((r) => input.ids.includes(r.id));
       if (rows.length !== new Set(input.ids).size) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const ordered = [...new Set(input.ids)].map((id) => rows.find((r) => r.id === id)!);
-      const scenarios = ordered.map((r) => ({ scenario: viewOf(r, fingerprint), result: workOutScenario(plan, r.changes, r.base, asIs) }));
+      const applied = await readApplied(tx, input.projectId);
+      const scenarios = ordered.map((r) => ({ scenario: viewOf(r, fingerprint), result: applied.get(r.id)?.result ?? workOutScenario(plan, r.changes, r.base, asIs) }));
       return {
         today: plan.today,
         money: plan.money,
+        // The working days each date moves are counted on the project's calendar, as a scenario's first sentence counts them.
+        calendar: plan.schedule.calendar,
         planAsIs: workOutScenario(plan, [], 'plan', asIs),
         scenarios,
         facts: compareFacts(scenarios.map((s) => ({ id: s.scenario.id, result: s.result }))),
@@ -256,6 +265,8 @@ export const whatIfRouter = router({
         calendar: edits.calendar,
       };
       const result = (await tx.execute<{ r: { ok: boolean; tasks?: number; changed?: Changed[] } }>(sql`select app.apply_scenario(${input.id}, ${JSON.stringify(payload)}::jsonb) as r`)).rows[0]!.r;
+      // What it showed when applied, on the plan just before: the scenario reads as this from now on.
+      if (result.ok) await keepApplied(tx, input.id, plan, row.changes, row.base);
       return result.ok ? { ok: true, tasks: result.tasks ?? 0 } : { ok: false, changed: result.changed ?? [] };
     }),
   ),
