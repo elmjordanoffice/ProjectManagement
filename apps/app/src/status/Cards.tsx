@@ -136,7 +136,7 @@ function ChancesMethod({ chances, words, stretchesOpen }: { chances: NonNullable
               <Text variant="footnote" tabular>
                 {`${w.columns.done}: ${row.done} · ${w.columns.planned}: ${row.planned} · ${w.columns.pace}: ${row.pace}`}
               </Text>
-              <Text variant="footnote" tone={chances.stretches[i]!.byContract === false ? 'danger' : 'muted'} tabular>
+              <Text variant="footnote" tone="muted" tabular>
                 {`${w.columns.date}: ${row.date}`}
               </Text>
             </View>

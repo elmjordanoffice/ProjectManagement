@@ -198,9 +198,11 @@ export function HealthScreen() {
         <RingsCard rings={h.rings} money={h.money} initial={initial} />
         <ForecastCard forecast={h.forecast} reader="manager" testID="health-forecast" onContract={() => router.push('/plan/schedule' as Href)} />
         {h.outside ? (
-          <Card>
+          <Card padding={t.layout === 'phone' ? space[5] : space[6]}>
             <View style={{ gap: space[2] }} testID="health-outside">
-              <Text variant="headline">{t.m.foresight.outside.title}</Text>
+              <Text variant="headline" level={2}>
+                {t.m.foresight.outside.title}
+              </Text>
               <Text variant="body">{outsideLine(t.locale, h.outside)}</Text>
             </View>
           </Card>
