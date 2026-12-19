@@ -3,7 +3,8 @@ import { DEMO } from '../../../packages/db/seed/demo';
 import { planId } from '../../../packages/db/seed/plan';
 import { playProgress } from '../fixtures/foresight-progress';
 import { trpc, USERS } from './helpers';
-import { moveDay } from './wadi-ghaim';
+import { ensureJabalFlow, JABAL_SAHR } from './jabal-sahr';
+import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of Phase 4a's finish forecast chances and progress history
@@ -45,6 +46,116 @@ export async function playedTo28March(request: APIRequestContext) {
     await playProgress((procedure, input, kind) => trpc(request, procedure, input, kind), (day) => moveDay(request, day), '2027-03-10', '2027-03-28');
   }
   await moveDay(request, '2027-03-28');
+}
+
+type Sprint = { id: string; number: number; version: number; state: string; startsOn: string; endsOn: string };
+type Item = { id: string; name: string; version: number; status: string };
+type BacklogPage = { groups: { current: { items: Item[] } | null; next: { items: Item[] } | null; notInSprint: Item[]; done: Item[] } };
+
+const sprintOf = async (request: APIRequestContext, id: string, number: number) => (await trpc<{ sprint: Sprint }>(request, 'sprints.one', { projectId: id, number }, 'query')).sprint;
+const backlogItems = async (request: APIRequestContext, id: string): Promise<Item[]> => {
+  const g = (await trpc<BacklogPage>(request, 'backlog.page', { projectId: id }, 'query')).groups;
+  return [...(g.current?.items ?? []), ...(g.next?.items ?? []), ...g.notInSprint, ...g.done];
+};
+
+/** Closes a running sprint on its last day, each unfinished item going on to the next. */
+async function closeOnLastDay(request: APIRequestContext, id: string, s: Sprint): Promise<void> {
+  await moveDay(request, s.endsOn);
+  const sheet = await trpc<{ unfinished: { item: { id: string } }[] }>(request, 'sprints.closeSheet', { projectId: id }, 'query');
+  await trpc(request, 'sprints.close', { projectId: id, sprintId: s.id, version: s.version, choices: Object.fromEntries(sheet.unfinished.map((u) => [u.item.id, 'next'])) }, 'mutation');
+}
+
+/** Moves a story to the board's Done column on a day. */
+async function doneOn(request: APIRequestContext, id: string, name: string, day: string): Promise<void> {
+  await moveDay(request, day);
+  const board = await trpc<{ columns: { id: string; category: string; items: { id: string; name: string; version: number }[] }[] }>(request, 'sprints.board', { projectId: id }, 'query');
+  const card = board.columns.flatMap((c) => c.items).find((i) => i.name === name)!;
+  await trpc(request, 'sprints.moveItem', { projectId: id, taskId: card.id, version: card.version, columnId: board.columns.find((c) => c.category === 'done')!.id }, 'mutation');
+}
+
+/**
+ * Wadi Ghaim refill app after Sprint 5, as journey F3 plays it (apps/server/test/replay-agile.test.ts):
+ * Sprint 4 closed on its last day, then Sprint 5 with what Sprint 4 carried and Release 2's first three
+ * stories, four of them finished, closed on its last day, so the last five closed sprints give Release
+ * 2's chances. Hand-written fixture data, played once; the day is left on Sprint 5's last day.
+ */
+async function wadiGhaimAfterSprint5(request: APIRequestContext): Promise<string> {
+  const id = await ensureWadiGhaim(request);
+  const four = await sprintOf(request, id, 4);
+  if (four.state === 'active') await closeOnLastDay(request, id, four);
+  let five = await sprintOf(request, id, 5);
+  if (five.state === 'planned') {
+    await moveDay(request, five.startsOn);
+    for (const name of ['Branch stock of each medicine', 'Branch staff see the day’s pick-ups', 'Mark a refill as collected']) {
+      const item = (await backlogItems(request, id)).find((i) => i.name === name)!;
+      await trpc(request, 'backlog.plan', { projectId: id, taskId: item.id, version: item.version, sprintId: five.id }, 'mutation');
+    }
+    five = await sprintOf(request, id, 5);
+    await trpc(request, 'sprints.start', { projectId: id, sprintId: five.id, version: five.version }, 'mutation');
+    for (const [name, day] of [
+      ['Pharmacist approves or queries a refill', '2027-03-16'],
+      ['Show each branch’s opening hours', '2027-03-17'],
+      ['Mark a refill as collected', '2027-03-22'],
+      ['Branch stock of each medicine', '2027-03-24'],
+    ] as const) {
+      await doneOn(request, id, name, day);
+    }
+    five = await sprintOf(request, id, 5);
+  }
+  if (five.state === 'active') await closeOnLastDay(request, id, five);
+  await moveDay(request, (await sprintOf(request, id, 5)).endsOn);
+  return id;
+}
+
+type FlowBoard = { columns: { id: string; preset: string | null; items: { id: string; name: string; version: number }[] }[] };
+
+/**
+ * Jabal Sahr clinics booking in continuous flow, as journey F3 plays it: with the shots' items, one
+ * finished in each week from the week of 14 March 2027 (two more items added, hand-written fixture
+ * data, so eight weeks hold one each), read on Sunday 9 May 2027, when eight four-week stretches hold
+ * a finished item and Release 1 has its chances. Played once.
+ */
+async function jabalSahrEightStretches(request: APIRequestContext): Promise<string> {
+  const id = await ensureJabalFlow(request);
+  const extra = ['Book for a family member', 'Rate a visit'];
+  const plan = async () => trpc<{ tasks: { id: string; name: string; version: number }[] }>(request, 'plan.get', { projectId: id }, 'query');
+  for (const name of extra) if (!(await plan()).tasks.some((t) => t.name === name)) await trpc(request, 'backlog.add', { projectId: id, kind: 'task', name, parentId: null, criteria: [] }, 'mutation');
+  // "Show each clinic's hours" was finished on 17 March; then one a week.
+  const weekly: [string, string][] = [
+    ['List the doctors', '2027-03-23'],
+    ['Book a slot', '2027-03-30'],
+    ['Cancel a slot', '2027-04-06'],
+    ['Remind by text message', '2027-04-13'],
+    ['Keep a waiting list', '2027-04-20'],
+    ['Book for a family member', '2027-04-27'],
+    ['Rate a visit', '2027-05-04'],
+  ];
+  for (const [name, day] of weekly) {
+    const board = await trpc<FlowBoard>(request, 'flow.board', { projectId: id }, 'query');
+    const done = board.columns.find((c) => c.preset === 'done')!;
+    if (done.items.some((i) => i.name === name)) continue;
+    await moveDay(request, day);
+    const task = (await plan()).tasks.find((t) => t.name === name)!;
+    await trpc(request, 'sprints.moveItem', { projectId: id, taskId: task.id, version: task.version, columnId: done.id }, 'mutation');
+  }
+  await moveDay(request, '2027-05-09');
+  return id;
+}
+
+/**
+ * The release chances of work in sprints and in continuous flow (docs/foresight.md section 5.5), on
+ * Report → Health's forecast card. They change Wadi Ghaim refill app and Jabal Sahr clinics booking and
+ * move the day, so they come after every other shot.
+ */
+export function releaseChancesShots(): (ForecastShot & { project: (request: APIRequestContext) => Promise<string> })[] {
+  const ready = async (page: Page) => {
+    await expect(page.locator('[data-testid^="forecast-release-chances-"]').first()).toBeVisible();
+    await toTop(page, 'health-forecast');
+  };
+  return [
+    { name: 'release-chances-sprints', signedIn: true, path: '/report/health', as: 'layla', project: wadiGhaimAfterSprint5, ready },
+    { name: 'release-chances-flow', signedIn: true, path: '/report/health', as: 'layla', project: () => Promise.resolve(JABAL_SAHR.project), prepare: async (r) => void (await jabalSahrEightStretches(r)), ready },
+  ];
 }
 
 export function forecastShots(): ForecastShot[] {
@@ -101,7 +212,9 @@ export function forecastShots(): ForecastShot[] {
         await expect(sheet.getByRole('heading', { name: title })).toBeVisible();
         const when = sheet.getByRole('button', { name: title });
         if (await when.isVisible()) await when.click();
-        await toTop(page, 'task-actual', 'center');
+        await expect(page.getByTestId('task-actual')).toBeVisible();
+        // "When" at the top of the sheet's body, its dates whole under the sheet's own title.
+        await sheet.getByRole('heading', { name: title }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
       },
     },
     {

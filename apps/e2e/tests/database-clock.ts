@@ -68,3 +68,15 @@ export function linkMadeDaysAgo(token: string, days: number): Promise<void> {
     if (moved.rowCount !== 1) throw new Error('No live link holds that token');
   });
 }
+
+/**
+ * Raises a project's register entry on an earlier day, as if it had been entered then, while nothing
+ * has been reviewed on it since: the demo's dependency on the client's written approval of the hosting
+ * company was raised on 24 February 2027 (docs/foresight.md section 14.4), and the matrix drafts the
+ * registers on the demo's day for the registers' own shots.
+ */
+export function dependencyRaisedOn(title: string, day: string, projectId: string = DEMO.project): Promise<void> {
+  return run(async (q) => {
+    await q(`update register_entry set raised_on = $3 where project_id = $1 and kind = 'dependency' and title = $2 and last_reviewed_on is null and raised_on > $3`, [projectId, title, day]);
+  });
+}
