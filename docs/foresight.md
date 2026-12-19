@@ -590,7 +590,7 @@ All hand-written, and labelled as such.
 | F1 | Progress history and actual dates; chances too early on QPP; the stretches list | `apps/e2e/tests/forecast-chances.spec.ts` | `foresight` |
 | F2 | Server test: QPP to 28 March 2027, chances shown; check-ins lowered change nothing | `apps/server/test/replay.test.ts` | (server) |
 | F3 | WGR sprints and JSB flow chances | `apps/server/test/replay-agile.test.ts` | (server) |
-| F4 | The time machine: scenario, live slider on a phone, compare three, apply, undo, refused apply, change request drafted, penalty anchor | `apps/e2e/tests/what-if.spec.ts` | `foresight` (desktop and 390-wide phone) |
+| F4 | The time machine: scenario, live slider on a phone, compare three, apply, undo, refused apply, change request drafted, penalty anchor; after the screen review, the new scenario that works nothing out until it has a change, the applied scenario read as a frozen record, the undone one offering no Apply until worked out again, and Compare's Previous and Next on a phone | `apps/e2e/tests/what-if.spec.ts` | `foresight` (desktop and 390-wide phone) |
 | F5 | Roles: no time machine, rehearsal or Not heard yet for team, sponsor, client, vendor; direct calls refused | `apps/e2e/tests/foresight-roles.spec.ts` | `foresight` |
 | F6 | The rehearsal room, with Deputy and off; answers; rehearse again; readiness on a new project | `apps/e2e/tests/rehearsal.spec.ts` | `foresight-b` |
 | F7 | Not heard yet: lines, ask for word internally and to a party, heard, not needed; the ring check | `apps/e2e/tests/not-heard.spec.ts` | `foresight-b` |
