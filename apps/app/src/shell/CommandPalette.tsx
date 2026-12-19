@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { radius, space } from '@almodeer/tokens';
 import { PLAN_SECTIONS, rowNumberIn, runsProject, textMatches, type PlanKind } from '@almodeer/domain';
@@ -19,10 +19,11 @@ import { useProject } from '../screens/hooks';
 import { offersProjectSettings } from '../settings/projectDetails';
 import { useSession } from '../state/session';
 import { familyFor, useTheme } from '../theme/ThemeProvider';
-import { Icon, Material, Press, Text, domProps, isWeb, web } from '../ui';
+import { Button, Icon, Material, Press, Segmented, Text, domProps, isWeb, web } from '../ui';
 import {
   BuildingsIcon,
   CalendarCheckIcon,
+  ChatCircleTextIcon,
   CaretDownIcon,
   ChartBarHorizontalIcon,
   CheckSquareOffsetIcon,
@@ -42,7 +43,8 @@ import {
   WarningCircleIcon,
 } from '../ui/icons';
 import { PAGE_HREF, useNav } from './nav';
-import { fiveToAGroup, GROUP_ICONS, groupLabel, hitRow, inGroupOrder, keptFrom, remembered, type Group, type Kept, type Row, type Target } from './paletteGroups';
+import { everywhereRow, fiveToAGroup, GROUP_ICONS, groupLabel, hitRow, inGroupOrder, keptFrom, remembered, type Group, type Kept, type Row, type Target } from './paletteGroups';
+import { AskAnswer, type SourceTarget } from './AskAnswer';
 import { useShell } from './ShellContext';
 import { useCreateAccess } from '../newProject/data';
 import { ORGANISATION_HOME, organisationPages } from '../organisation/pages';
@@ -66,6 +68,12 @@ const SECTIONED = (Object.keys(PLAN_SECTIONS) as PlanKind[]).filter((kind) => PL
  * is read under the person's own access, so nothing appears that they could not open. With nothing
  * typed it shows what they opened recently, then the pages and actions. Opens with ⌘K or Ctrl+K and
  * drops from the top centre.
+ *
+ * Step 3h-b (docs/knowledge-and-archive.md sections 11 and 18): the search has a scope, "This
+ * project" or "All my projects" (decision E79), which finds across every project the person has a
+ * role on, archived ones after the active ones and marked, the organisation's lessons and the
+ * Library, five to a group. Below the field, members of the organisation are offered "Ask" while
+ * Deputy is on: one question, answered once above the results, from what this same search finds.
  */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTheme();
@@ -91,6 +99,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
 function PaletteBody({ onClose }: { onClose: () => void }) {
   const t = useTheme();
+  const win = useWindowDimensions();
   const trpc = useTRPC();
   const router = useRouter();
   const session = useSession();
@@ -120,8 +129,24 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const people = useQuery(trpc.projects.people.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
   // Typing the name of a kind of result ("risks", "briefs") lists all of that kind.
   const browse = (['brief', 'risk'] as const).filter((kind) => searchTerm.length >= 3 && textMatches(searchTerm, groupLabel(t.m, kind === 'brief' ? 'briefs' : 'risks')));
-  const searchable = !!project && (searchTerm.length >= 2 || rowNumberIn(searchTerm) !== null);
+  // "This project" while a project is open; "All my projects" otherwise (decision E79).
+  const [scope, setScope] = useState<'project' | 'all'>(project ? 'project' : 'all');
+  const everywhere = scope === 'all';
+  const searchable = !everywhere && !!project && (searchTerm.length >= 2 || rowNumberIn(searchTerm) !== null);
   const found = useQuery(trpc.search.find.queryOptions({ projectId: project?.id ?? '', query: searchTerm, browse }, { enabled: searchable }));
+  const across = useQuery(trpc.search.everywhere.queryOptions({ query: searchTerm }, { enabled: everywhere && searchTerm.length >= 2 }));
+  // Ask: offered to members while Deputy is on, never to a guest (decision E81). One question, one answer.
+  const offered = useQuery(trpc.ask.offered.queryOptions()).data?.offered === true;
+  const mine = useQuery(trpc.ask.mine.queryOptions(undefined, { enabled: offered && !q }));
+  const [asked, setAsked] = useState<{ id: string; question: string; scope: 'project' | 'all' } | null>(null);
+  const askNow = useMutation(trpc.ask.ask.mutationOptions({ onSuccess: (r, v) => setAsked({ id: r.id, question: v.question, scope: v.projectId ? 'project' : 'all' }) }));
+  const ask = () => {
+    if (!q || askNow.isPending) return;
+    askNow.mutate({ question: q, projectId: everywhere ? null : (project?.id ?? null) });
+  };
+  // A new question is a new search: the answer shows while its words stay in the field.
+  const answer = asked && asked.question === q ? asked : null;
+  const results = everywhere ? (across.data?.hits.length ?? 0) : (found.data?.hits.length ?? 0);
 
   const open = useCallback(
     (target: Target) => {
@@ -132,6 +157,15 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     },
     [onClose, tasks, person, router],
   );
+  /** Opens what lives in another of the person's projects there, switching to it first. */
+  const openIn = useCallback(
+    (projectId: string | null, target: Target) => {
+      if (projectId && projectId !== project?.id) session.setProject(projectId, { stay: true });
+      open(target);
+    },
+    [open, project?.id, session],
+  );
+  const openSource = useCallback((s: SourceTarget) => openIn(s.projectId, { kind: 'href', href: s.href }), [openIn]);
   const run = useCallback(
     (row: Row) => {
       if (row.target.kind === 'more') {
@@ -166,6 +200,22 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     if (!q) {
       for (const k of recent) {
         list.push({ id: `recent-${k.id}`, group: 'recent', label: k.label, detail: k.detail, lang: k.lang, icon: GROUP_ICONS[k.group] ?? FileTextIcon, target: k.target });
+      }
+      // The person's own questions of the last seven days: one opens its answer again.
+      for (const mq of mine.data?.questions ?? []) {
+        list.push({
+          id: `question-${mq.id}`,
+          group: 'questions',
+          label: mq.question,
+          detail: m.ask.scopes[mq.scope],
+          lang: mq.language,
+          icon: ChatCircleTextIcon,
+          target: doing(() => {
+            setQuery(mq.question);
+            setScope(mq.scope);
+            setAsked({ id: mq.id, question: mq.question, scope: mq.scope });
+          }),
+        });
       }
     }
     // Go to starts with the person's spaces, then each sub-page with its space beside it ("Documents ·
@@ -241,7 +291,16 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     ];
     list.push(...actions.filter((a) => matches(a.label)));
 
-    if (q) {
+    if (q && everywhere) {
+      // Across all the person's projects, the organisation's lessons and the Library, as the server found them for this person.
+      if (across.data) {
+        for (const hit of across.data.hits) {
+          const { row, projectId } = everywhereRow(hit, { m, locale: t.locale });
+          const target = row.target;
+          list.push(hit.hit.kind === 'project' ? { ...row, target: doing(() => session.setProject(hit.hit.id)) } : target.kind === 'href' || target.kind === 'task' || target.kind === 'person' ? { ...row, target: doing(() => openIn(projectId, target)) } : row);
+        }
+      }
+    } else if (q) {
       // Tasks, commitments, briefs, risks and passages, as the server found them for this person.
       if (found.data && searchable) for (const hit of found.data.hits) list.push(hitRow(hit, { m, locale: t.locale }));
 
@@ -279,7 +338,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       }
     }
 
-    for (const d of documents.data ?? []) {
+    for (const d of everywhere ? [] : (documents.data ?? [])) {
       if (matches(d.title)) {
         list.push({ id: `doc-${d.id}`, group: 'documents', label: d.title, detail: m.documentKinds[d.kind], icon: FileTextIcon, lang: d.language, target: go(`${PAGE_HREF.documents}/${d.id}`) });
       }
@@ -304,7 +363,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       icon: CaretDownIcon,
       target: { kind: 'more', group },
     }));
-  }, [expanded, q, t, nav.pages, nav.spaces, project, session, recent, sees, plan, commitments, projectFacts, plans.data, documents.data, people.data, found.data, searchable, router, planActions, planView.view, tasks, shell, createAccess.data]);
+  }, [expanded, q, t, nav.pages, nav.spaces, project, session, recent, sees, plan, commitments, projectFacts, plans.data, documents.data, people.data, found.data, searchable, router, planActions, planView.view, tasks, shell, createAccess.data, everywhere, across.data, mine.data, openIn]);
 
   useEffect(() => setActive(0), [q]);
   const current = items[Math.min(active, items.length - 1)];
@@ -350,7 +409,34 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           ]}
         />
       </View>
-      <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ padding: 6 }} keyboardShouldPersistTaps="handled">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingVertical: space[2], borderBottomWidth: 1, borderBottomColor: t.c.line }}>
+        {project ? (
+          <Segmented
+            label={t.m.ask.scopeLabel}
+            value={scope}
+            segments={[
+              { value: 'project', label: t.m.ask.scopes.project },
+              { value: 'all', label: t.m.ask.scopes.all },
+            ]}
+            onChange={(next) => {
+              setScope(next);
+              setExpanded(new Set());
+            }}
+          />
+        ) : null}
+        {offered && q ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], marginStart: 'auto' }}>
+            <Button size="small" variant="primary" icon={ChatCircleTextIcon} label={t.m.ask.ask} aria-label={interpolate(t.m.ask.askAbout, { question: q })} loading={askNow.isPending} onPress={ask} />
+          </View>
+        ) : null}
+      </View>
+      <ScrollView style={{ maxHeight: t.layout === 'phone' ? win.height - 220 : 480 }} contentContainerStyle={{ padding: 6, gap: space[2] }} keyboardShouldPersistTaps="handled">
+        {answer ? <AskAnswer id={answer.id} results={results} scope={answer.scope} onOpen={(target) => openSource(target)} onRemoved={() => setAsked(null)} /> : null}
+        {offered && q && !answer && t.layout !== 'phone' ? (
+          <Text variant="caption" tone="muted" style={{ paddingHorizontal: space[3], paddingTop: space[1] }}>
+            {t.m.ask.askHint}
+          </Text>
+        ) : null}
         <View nativeID="palette-list" {...domProps({ id: 'palette-list', role: 'listbox' })} aria-label={t.m.palette.label}>
           {items.length === 0 ? (
             <Text variant="body" style={{ padding: space[4] }}>

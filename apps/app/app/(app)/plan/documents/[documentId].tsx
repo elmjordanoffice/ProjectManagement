@@ -34,9 +34,11 @@ export default function DocumentScreen() {
   const t = useTheme();
   const trpc = useTRPC();
   const router = useRouter();
-  const { documentId, passage } = useLocalSearchParams<{
+  const { documentId, passage, quote } = useLocalSearchParams<{
     documentId: string;
     passage?: string;
+    /** The words an answer quoted from the passage, marked in it (docs/knowledge-and-archive.md section 18.4). */
+    quote?: string;
   }>();
   const toast = useToast();
   const { me } = useSession();
@@ -192,7 +194,7 @@ export default function DocumentScreen() {
                           </Text>
                         ) : null}
                         <Text variant="body" lang={lang} selectable style={{ lineHeight: lang === 'ar' ? 30 : 25 }}>
-                          {split(p.text, q).map((part, j) =>
+                          {split(p.text, q || (target ? (quote ?? '') : '')).map((part, j) =>
                             part.match ? (
                               <Text
                                 key={j}

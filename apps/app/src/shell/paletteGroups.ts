@@ -14,6 +14,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { IconComponent } from '../ui';
 import {
   ArrowsClockwiseIcon,
+  BooksIcon,
   BuildingsIcon,
   ChatCircleIcon,
   CheckSquareOffsetIcon,
@@ -27,6 +28,7 @@ import {
   QuestionIcon,
   ScrollIcon,
   ShieldWarningIcon,
+  StackIcon,
   UserCircleIcon,
 } from '../ui/icons';
 import { day, isolate, names } from '../plan/format';
@@ -42,6 +44,8 @@ export function groupLabel(m: Messages, group: Group): string {
   switch (group) {
     case 'recent':
       return m.find.palette.recent;
+    case 'questions':
+      return m.ask.recent;
     case 'goTo':
       return m.palette.goTo;
     case 'actions':
@@ -78,6 +82,12 @@ export function groupLabel(m: Messages, group: Group): string {
       return m.palette.documents;
     case 'passages':
       return m.palette.passages;
+    case 'titles':
+      return m.ask.groups.titles;
+    case 'lessons':
+      return m.ask.groups.lessons;
+    case 'library':
+      return m.ask.groups.library;
     case 'projects':
       return m.palette.projects;
     case 'organisations':
@@ -115,7 +125,10 @@ export const GROUP_ICONS: Partial<Record<Group, IconComponent>> = {
   people: UserCircleIcon,
   parties: BuildingsIcon,
   documents: FileTextIcon,
+  titles: FileTextIcon,
   passages: FileTextIcon,
+  lessons: ListChecksIcon,
+  library: BooksIcon,
 };
 
 const join = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(' · ');
@@ -243,5 +256,38 @@ export const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
 
 export function hitRow(hit: SearchHit, w: HitWords): Row {
   return (HIT_ROWS[hit.kind] as HitRow<HitKind>)(hit as never, w);
+}
+
+export type EverywhereHit = AppRouterOutputs['search']['everywhere']['hits'][number];
+
+/**
+ * A result of "All my projects" (docs/knowledge-and-archive.md section 11) as a row, with the project
+ * it opens in: project memory reads as in the project's own search, labelled with its project and
+ * "Archived"; the organisation's lessons and the Library open in Knowledge, outside any project.
+ */
+export function everywhereRow(h: EverywhereHit, w: HitWords): { row: Row; projectId: string | null } {
+  const { m, locale } = w;
+  const project = h.project ? join(h.project.name, h.project.archived && m.ask.archived) : null;
+  const hit = h.hit;
+  switch (hit.kind) {
+    case 'project':
+      return { row: { id: `all-project-${hit.id}`, group: 'projects', label: hit.name, detail: join(hit.code, h.project?.archived && m.ask.archived), icon: StackIcon, target: { kind: 'href', href: '/' } }, projectId: hit.id };
+    case 'title':
+      return { row: { id: `all-title-${hit.id}`, group: 'titles', label: hit.title, detail: join(m.documentKinds[hit.documentKind as keyof Messages['documentKinds']], project), icon: FileTextIcon, target: { kind: 'href', href: `/plan/documents/${hit.id}` } }, projectId: h.project?.id ?? null };
+    case 'orgLesson':
+      return {
+        row: { id: `all-lesson-${hit.id}`, group: 'lessons', label: hit.title, detail: join(interpolate(m.ask.fromProject, { project: h.project?.name ?? '' }), hit.snippet !== hit.title && isolate(locale, hit.snippet)), icon: ListChecksIcon, target: { kind: 'href', href: `/knowledge/lessons/${hit.id}` } },
+        projectId: null,
+      };
+    case 'library':
+      return {
+        row: { id: `all-library-${hit.id}`, group: 'library', label: hit.title, detail: join(m.ask.libraryKinds[hit.libraryKind as keyof Messages['ask']['libraryKinds']], hit.snippet && isolate(locale, hit.snippet)), icon: BooksIcon, target: { kind: 'href', href: `/knowledge/library/${hit.id}` } },
+        projectId: null,
+      };
+    default: {
+      const row = hitRow(hit, w);
+      return { row: { ...row, id: `all-${row.id}`, detail: join(project, row.detail) }, projectId: h.project?.id ?? null };
+    }
+  }
 }
 

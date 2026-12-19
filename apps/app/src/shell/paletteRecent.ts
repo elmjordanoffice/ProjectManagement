@@ -5,6 +5,7 @@
  */
 export const GROUPS = [
   'recent',
+  'questions',
   'goTo',
   'actions',
   'tasks',
@@ -22,7 +23,10 @@ export const GROUPS = [
   'people',
   'parties',
   'documents',
+  'titles',
   'passages',
+  'lessons',
+  'library',
   'projects',
   'organisations',
 ] as const;
@@ -77,8 +81,12 @@ export function keptFrom(text: string | null): Kept[] {
   }
 }
 
-/** Memory's groups, and the risks and passages it adds to, show five results until the person asks for more. */
-export const MEMORY_GROUPS: readonly Group[] = ['risks', 'entries', 'decisions', 'stakeholders', 'requests', 'issues', 'comments', 'sent', 'passages'];
+/**
+ * Memory's groups, and the risks and passages it adds to, show five results until the person asks for
+ * more; so do the groups that search across all their projects adds (docs/knowledge-and-archive.md
+ * section 11): documents' titles, the organisation's lessons and the Library.
+ */
+export const MEMORY_GROUPS: readonly Group[] = ['risks', 'entries', 'decisions', 'stakeholders', 'requests', 'issues', 'comments', 'sent', 'passages', 'titles', 'lessons', 'library'];
 export const PER_GROUP = 5;
 
 /**

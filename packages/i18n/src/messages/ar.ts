@@ -11,6 +11,7 @@ import { agileAr } from './agileAr';
 import { agilePlanAr } from './agilePlanAr';
 import { sprintsAr } from './sprintsAr';
 import { jiraAr } from './jiraAr';
+import { askAr } from './askAr';
 import { flowAr } from './flowAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
@@ -3410,6 +3411,7 @@ export const ar: Messages = {
       draft_report: 'صاغ نص تقرير',
       custom_report_query: 'حوّل سؤالًا إلى تقرير مخصّص',
       suggest_approach: 'اقترح طريقة العمل',
+      answer_question: 'أجاب عن سؤال',
     },
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
     askedBy: 'بطلب من {name}',
@@ -4540,5 +4542,6 @@ export const ar: Messages = {
   projects: projectsAr,
   sprints: sprintsAr,
   jira: jiraAr,
+  ask: askAr,
   flow: flowAr,
 };

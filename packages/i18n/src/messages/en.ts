@@ -13,6 +13,7 @@ import { ritualsEn } from './ritualsEn';
 import { projectsEn } from './projectsEn';
 import { sprintsEn } from './sprintsEn';
 import { jiraEn } from './jiraEn';
+import { askEn } from './askEn';
 import { flowEn } from './flowEn';
 
 const plural = (p: Plural): Plural => p;
@@ -2774,6 +2775,7 @@ export const en = {
       draft_report: 'Drafted the words of a report',
       custom_report_query: 'Turned a question into a custom report',
       suggest_approach: 'Suggested how the work will run',
+      answer_question: 'Answered a question',
     },
     keptDropped: 'Kept {kept}, dropped {dropped}',
     askedBy: 'Asked by {name}',
@@ -3743,6 +3745,7 @@ export const en = {
   projects: projectsEn,
   sprints: sprintsEn,
   jira: jiraEn,
+  ask: askEn,
   flow: flowEn,
 };
 

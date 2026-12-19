@@ -1,0 +1,177 @@
+/**
+ * Deputy's answer to one question, in the search sheet (docs/knowledge-and-archive.md sections 18.1,
+ * 18.4 and 18.5): each sentence, then the words it rests on, each quote in a quiet block with its
+ * source chip; how many of the asker's own records Deputy read, "Kept 1, dropped 1" when code dropped
+ * a sentence, and "Helpful" and "Something is wrong". Nothing found and the refusals are worded by
+ * code. While the job works it says how many sources it is reading.
+ */
+import { View } from 'react-native';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { radius, space } from '@almodeer/tokens';
+import { askKeptDropped, interpolate, pluralise } from '@almodeer/i18n';
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import { useTRPC } from '../lib/trpc';
+import { useTheme } from '../theme/ThemeProvider';
+import { Button, Icon, Press, Spinner, Text, domProps, type IconComponent } from '../ui';
+import { BooksIcon, FileTextIcon, FlagIcon, ArrowsClockwiseIcon, EnvelopeSimpleIcon, ListChecksIcon, ThumbsDownIcon, ThumbsUpIcon, TrashIcon } from '../ui/icons';
+import { day } from '../plan/format';
+import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
+import type { RegisterKind } from '@almodeer/domain';
+
+type Question = AppRouterOutputs['ask']['question'];
+type Source = NonNullable<Question['answer']>['sentences'][number]['quotes'][number]['source'];
+
+/** Where a source chip goes, and in which project. */
+export interface SourceTarget {
+  projectId: string | null;
+  href: string;
+}
+
+export function sourceTarget(source: Source, quote: string): SourceTarget {
+  const at = (href: string) => ({ projectId: source.projectId, href });
+  switch (source.kind) {
+    case 'passage':
+      // The passage opens with the quoted words marked.
+      return at(`/plan/documents/${source.refId}?passage=${source.id}&quote=${encodeURIComponent(quote)}`);
+    case 'entry':
+      return at(registerHref(ENTRY_PLACE[(source.sub ?? 'lesson') as RegisterKind], source.id));
+    case 'decision':
+      return at(`/plan/decisions/${source.id}`);
+    case 'change_request':
+      return at(`/plan/scope/changes/${source.id}`);
+    case 'outgoing':
+      return at(source.sub === 'report' ? `/report/reports/${source.id}` : `/plan/documents/outgoing/${source.id}`);
+    case 'org_lesson':
+      return { projectId: null, href: `/knowledge/lessons/${source.id}` };
+    case 'library':
+      return { projectId: null, href: `/knowledge/library/${source.id}` };
+  }
+}
+
+const SOURCE_ICONS: Record<Source['kind'], IconComponent> = {
+  passage: FileTextIcon,
+  entry: ListChecksIcon,
+  decision: FlagIcon,
+  change_request: ArrowsClockwiseIcon,
+  outgoing: EnvelopeSimpleIcon,
+  org_lesson: ListChecksIcon,
+  library: BooksIcon,
+};
+
+export function AskAnswer({ id, results, scope, onOpen, onRemoved }: { id: string; results: number; scope: 'project' | 'all'; onOpen: (target: SourceTarget) => void; onRemoved: () => void }) {
+  const t = useTheme();
+  const m = t.m;
+  const trpc = useTRPC();
+  const queries = useQueryClient();
+  const question = useQuery(trpc.ask.question.queryOptions({ id }, { refetchInterval: (q) => (q.state.data?.state === 'waiting' ? 1000 : false) }));
+  const refresh = () => queries.invalidateQueries({ queryKey: trpc.ask.question.queryKey({ id }) });
+  const feedback = useMutation(trpc.ask.feedback.mutationOptions({ onSuccess: refresh }));
+  const remove = useMutation(
+    trpc.ask.remove.mutationOptions({
+      onSuccess: () => {
+        void queries.invalidateQueries({ queryKey: trpc.ask.mine.queryKey() });
+        onRemoved();
+      },
+    }),
+  );
+  const q = question.data;
+  const waiting = !q || q.state === 'waiting';
+  const a = q?.answer ?? null;
+
+  const chip = (source: Source) => {
+    const what =
+      source.kind === 'passage'
+        ? source.label
+          ? interpolate(m.ask.sourceKinds.passage, { ref: source.label })
+          : m.ask.sourceKinds.passageNoRef
+        : source.kind === 'entry'
+          ? m.memory.entryKinds[(source.sub ?? 'lesson') as RegisterKind]
+          : m.ask.sourceKinds[source.kind];
+    return [what, source.title, source.kind !== 'passage' && source.date ? day(t.locale, source.date, 'short') : null, scope === 'all' ? source.projectName : null, source.archived ? m.ask.archived : null]
+      .filter(Boolean)
+      .join(' · ');
+  };
+
+  return (
+    <View
+      role="region"
+      aria-label={m.ask.answerLabel}
+      {...domProps({ 'aria-live': 'polite', 'aria-busy': waiting || undefined })}
+      style={{ gap: space[3], padding: space[4], borderRadius: radius.l - 6, backgroundColor: t.c.surface }}
+    >
+      <Text variant="caption" weight="600" tone="muted">
+        {m.ask.answerLabel}
+      </Text>
+      {waiting ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <Spinner />
+          <Text variant="body">{pluralise(t.locale, m.ask.reading, Math.min(results, 24))}</Text>
+        </View>
+      ) : q.state === 'failed' ? (
+        <Text variant="body">{m.ask.failed}</Text>
+      ) : !a || a.outcome === 'not_found' ? (
+        <Text variant="body" weight="500">
+          {m.ask.notFound}
+        </Text>
+      ) : a.outcome === 'refused' ? (
+        <Text variant="body" weight="500">
+          {a.refusal === 'outside_records' && a.place === 'forecast'
+            ? `${m.ask.refusals.outside_records} ${interpolate(m.ask.where.forecast, { page: `${m.nav.spaces.report} ${t.isRTL ? '←' : '→'} ${m.sponsor.report.pages.health}` })}`
+            : m.ask.refusals[a.refusal ?? 'outside_records']}
+        </Text>
+      ) : (
+        <View style={{ gap: space[4] }}>
+          {a.sentences.map((s, i) => (
+            <View key={i} style={{ gap: space[2] }}>
+              <Text variant="body" weight="500" lang={q.language}>
+                {s.text}
+              </Text>
+              {s.quotes.map((x, j) => (
+                <View key={j} style={{ gap: space[1], borderStartWidth: 3, borderStartColor: t.c.line, paddingStart: space[3] }}>
+                  <Text variant="footnote" autoDirection selectable>
+                    “{x.quote}”
+                  </Text>
+                  <Press
+                    role="link"
+                    aria-label={interpolate(m.ask.quotedFrom, { source: chip(x.source) })}
+                    onPress={() => onOpen(sourceTarget(x.source, x.quote))}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], alignSelf: 'flex-start', minHeight: 32 }}
+                  >
+                    <Icon icon={SOURCE_ICONS[x.source.kind]} size={14} color={t.c.link} directional={false} />
+                    <Text variant="caption" tone="link" numberOfLines={1} autoDirection>
+                      {chip(x.source)}
+                    </Text>
+                  </Press>
+                </View>
+              ))}
+            </View>
+          ))}
+        </View>
+      )}
+      {!waiting && a ? (
+        <View style={{ gap: space[2] }}>
+          {a.outcome === 'answer' ? (
+            <Text variant="footnote" tone="muted">
+              {[pluralise(t.locale, m.ask.fromSources, a.read), askKeptDropped(t.locale, a.kept, a.dropped)].filter(Boolean).join(' ')}
+            </Text>
+          ) : null}
+          {q.handWritten ? (
+            <Text variant="caption" tone="muted">
+              {m.ask.handWritten}
+            </Text>
+          ) : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
+            <Button size="small" variant="secondary" icon={ThumbsUpIcon} label={m.ask.helpful} aria-pressed={q.feedback === 'helpful'} onPress={() => feedback.mutate({ id, event: 'helpful' })} />
+            <Button size="small" variant="secondary" icon={ThumbsDownIcon} label={m.ask.wrong} aria-pressed={q.feedback === 'wrong'} onPress={() => feedback.mutate({ id, event: 'wrong' })} />
+            <Button size="small" variant="quiet" icon={TrashIcon} label={m.ask.removeShort} aria-label={interpolate(m.ask.remove, { question: q.question })} onPress={() => remove.mutate({ id })} />
+            {q.feedback ? (
+              <Text variant="caption" tone="muted">
+                {m.ask.feedbackKept}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
