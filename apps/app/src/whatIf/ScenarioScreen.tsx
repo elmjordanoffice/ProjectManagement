@@ -27,13 +27,14 @@ import { BaseToggle, ChangeCard, missingFor, newChange } from './ChangeCard';
 import { useRefreshWhatIf, useScenario, useServerResult, whatIfErrorText, type ScenarioPage } from './data';
 import { Results } from './Results';
 import { stateLine } from './WhatIfScreen';
+import { presetFrom } from './preset';
 import { changeLine, changeRequestText, refusal, resultSentence } from './words';
 
 export default function ScenarioScreen() {
   const t = useTheme();
   const router = useRouter();
   const manages = useManagesProject();
-  const { scenario } = useLocalSearchParams<{ scenario: string }>();
+  const { scenario, ...params } = useLocalSearchParams<{ scenario: string; name?: string; change?: string; task?: string; entry?: string; on?: string }>();
   const id = scenario && scenario !== 'new' ? scenario : null;
   const page = useScenario(id);
   if (!manages) return <Redirect href={'/plan' as Href} />;
@@ -48,10 +49,12 @@ export default function ScenarioScreen() {
     );
   }
   // A new page for each scenario, so what was typed for one never shows on another.
-  return <Scenario key={page.data.scenario?.id ?? 'new'} page={page.data} back={back} />;
+  // A new scenario may start with one change set from its address, as the rehearsal room's "Try it in the time machine" opens it.
+  const preset = page.data.scenario ? null : presetFrom(params, page.data.plan);
+  return <Scenario key={page.data.scenario?.id ?? 'new'} page={page.data} back={back} preset={preset} />;
 }
 
-function Scenario({ page, back }: { page: ScenarioPage; back: React.ReactNode }) {
+function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.ReactNode; preset: { name: string; changes: WhatIfChange[] } | null }) {
   const t = useTheme();
   const m = t.m.whatIf;
   const phone = t.layout === 'phone';
@@ -64,8 +67,8 @@ function Scenario({ page, back }: { page: ScenarioPage; back: React.ReactNode })
   const { project } = useSession();
   const plan = page.plan;
   const kept = page.scenario;
-  const [name, setName] = useState(kept?.name ?? '');
-  const [changes, setChanges] = useState<WhatIfChange[]>(kept?.changes ?? []);
+  const [name, setName] = useState(kept?.name ?? preset?.name ?? '');
+  const [changes, setChanges] = useState<WhatIfChange[]>(kept?.changes ?? preset?.changes ?? []);
   const [base, setBase] = useState<WhatIfBase>(kept?.base ?? 'plan');
   const [adding, setAdding] = useState(false);
   const [applying, setApplying] = useState(false);
