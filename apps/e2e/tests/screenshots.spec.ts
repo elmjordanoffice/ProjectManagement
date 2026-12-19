@@ -31,6 +31,7 @@ import { onProject } from './new-projects';
 import { projectShots } from './projectShots';
 import { ritualShots } from './ritualShots';
 import { agilePlanShots } from './agilePlanShots';
+import { flowShots } from './flowShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -1154,6 +1155,8 @@ const SHOTS: Shot[] = [
   ...sprintShots(),
   ...ritualShots(),
   ...agilePlanShots(),
+  // Continuous flow and converting come after: their fixture adds Jabal Sahr clinics booking, which no shot before them shows.
+  ...flowShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.

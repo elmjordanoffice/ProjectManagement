@@ -77,6 +77,10 @@ export default defineConfig({
     // the backlog's export, a client report's flagged parts and the plan set's releases. The file makes the database afresh and
     // plays the fixture before it starts, so it runs third under the same name, after the close of Sprint 4.
     { name: 'sprints', testMatch: /\/agile-plan\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // Step 3f-b's continuous flow and converting (docs/delivery-and-agile.md section 22.3), on Jabal Sahr clinics booking, step 3c's
+    // fixture project: F16 and F17 (flow.spec.ts) and F18 (convert.spec.ts). Each file makes the database afresh and the project
+    // before it starts, so they read Jabal Sahr as made, whatever ran before them: `playwright test --project=flow`.
+    { name: 'flow', testMatch: /\/(flow|convert)\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting
