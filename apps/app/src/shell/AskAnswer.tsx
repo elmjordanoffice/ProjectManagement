@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { canvasLight, radius, space } from '@almodeer/tokens';
+import { radius, space } from '@almodeer/tokens';
 import { askKeptDropped, interpolate, pluralise } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTRPC } from '../lib/trpc';
@@ -50,6 +50,9 @@ export function sourceTarget(source: Source, quote: string): SourceTarget {
       return { projectId: null, href: `/knowledge/library/${source.id}` };
   }
 }
+
+/** A light wash of Deputy's orange behind its answer: half the strength of the canvas's own pool, so every colour on it keeps its contrast. */
+const DEPUTY_WASH = { light: 'rgba(255,95,26,0.05)', dark: 'rgba(255,95,26,0.09)' } as const;
 
 const SOURCE_ICONS: Record<Source['kind'], IconComponent> = {
   passage: FileTextIcon,
@@ -105,20 +108,20 @@ export function AskAnswer({ id, results, scope, onOpen, onRemoved }: { id: strin
       role="region"
       aria-label={m.ask.answerLabel}
       {...domProps({ 'aria-live': 'polite', 'aria-busy': waiting || undefined })}
-      // Deputy's words on a light wash of its orange, the pool the canvas measures every text colour against.
+      // Deputy's words on a light wash of its orange, so they never read as a record.
       style={{ gap: space[3], padding: space[4], borderRadius: radius.l - 6, backgroundColor: t.c.surface }}
     >
-      <View aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: radius.l - 6, backgroundColor: canvasLight[t.appearance].deputy }} />
+      <View aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: radius.l - 6, backgroundColor: DEPUTY_WASH[t.appearance] }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
         <DeputyStone size={12} />
-        <Text variant="footnote" weight="600" tone="deputy">
+        <Text variant="footnote" weight="600">
           {m.ask.answerLabel}
         </Text>
       </View>
       {waiting ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
           <Spinner />
-          <Text variant="body">{pluralise(t.locale, m.ask.reading, Math.min(results, 24))}</Text>
+          <Text variant="body">{results === 0 && m.ask.reading.zero ? m.ask.reading.zero : pluralise(t.locale, m.ask.reading, Math.min(results, 24))}</Text>
         </View>
       ) : q.state === 'failed' ? (
         <Text variant="body">{m.ask.failed}</Text>
@@ -159,7 +162,7 @@ export function AskAnswer({ id, results, scope, onOpen, onRemoved }: { id: strin
                   : s.quotes.map((x, j) => (
                       <View key={j} style={{ gap: space[1], borderStartWidth: 3, borderStartColor: t.c.line, paddingStart: space[3] }}>
                         {/* The quote's own words in its own direction; the bar beside it marks it as quoted, so no quote marks turn about in Arabic. */}
-                        <Text variant="footnote" autoDirection align="own" selectable>
+                        <Text variant="footnote" autoDirection selectable>
                           {x.quote}
                         </Text>
                         <Press

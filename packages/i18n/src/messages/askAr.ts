@@ -16,7 +16,7 @@ export const askAr: typeof askEn = {
   askHint: 'يجيب النائب عن الكلمات المكتوبة مرة واحدة، من السجلات التي يمكنك قراءتها.',
   askAbout: 'طرح السؤال على النائب: {question}',
   reading: plural({
-    zero: 'جارٍ القراءة…',
+    zero: 'جارٍ قراءة السجلات التي يمكنك قراءتها…',
     one: 'جارٍ قراءة مصدر واحد…',
     two: 'جارٍ قراءة مصدرين…',
     few: 'جارٍ قراءة {count} مصادر…',
@@ -53,7 +53,7 @@ export const askAr: typeof askEn = {
   recent: 'أسئلتك الأخيرة',
   recentNote: 'تُحفظ سبعة أيام، ولا يراها غيرك.',
   removeShort: 'إزالة هذا السؤال',
-  remove: 'إزالة «{question}»',
+  remove: 'إزالة هذا السؤال، «{question}»',
   removed: 'أُزيل السؤال.',
   open: 'عرض الإجابة عن «{question}»',
   archived: 'مؤرشف',

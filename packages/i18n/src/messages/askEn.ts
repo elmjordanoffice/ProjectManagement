@@ -17,7 +17,8 @@ export const askEn = {
   askHint: 'Deputy answers the words typed, once, from the records you can read.',
   askAbout: 'Ask Deputy: {question}',
   /** While the job works, with the number of results the search found. */
-  reading: plural({ one: 'Reading 1 source…', other: 'Reading {count} sources…' }),
+  /** With no result counted yet (a whole question typed often finds none by its own words), it says what it reads. */
+  reading: plural({ zero: 'Reading the records you can read…', one: 'Reading 1 source…', other: 'Reading {count} sources…' }),
   answerLabel: 'Deputy’s answer',
   quotedFrom: 'Quoted from {source}',
   /** Beneath an answer: how many sources its quotes come from, all of them the asker's own to read. */
@@ -50,7 +51,8 @@ export const askEn = {
   recent: 'Your recent questions',
   recentNote: 'Kept for seven days, for you alone.',
   removeShort: 'Remove this question',
-  remove: 'Remove “{question}”',
+  /** Its name starts with the words it shows, then says which question. */
+  remove: 'Remove this question, “{question}”',
   removed: 'The question is removed.',
   open: 'Show the answer to “{question}”',
   /** Results across all a person's projects. */
