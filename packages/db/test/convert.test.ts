@@ -67,20 +67,6 @@ describe('epics become phases where they stand (section 15)', () => {
   });
 });
 
-describe('a board kept from sprints comes back to continuous flow with its limit (section 14.1)', () => {
-  it('Wadi Ghaim refill app, from Mixed to Step by step and on to continuous flow, gets back its columns with a limit of 3 on In progress', async () => {
-    await app.as(U.layla.id, DEMO.org, async (q) => {
-      const kept = await q('select id, name, preset, item_limit from board_column where project_id = $1 order by position', [WG.project]);
-      expect(kept.find((c) => c.preset === 'in_progress')!.item_limit).toBeNull();
-      await q("select app.convert_approach($1, $2, 'step_by_step', $3, $4)", [WG.project, await projectVersion(), JSON.stringify({ words: WORDS }), TODAY]);
-      const version = Number((await q('select version from project where id = $1', [WG.project]))[0]!.version);
-      await q("select app.convert_approach($1, $2, 'flow', '{}', $3)", [WG.project, version, TODAY]);
-      const back = await q('select id, name, preset, item_limit from board_column where project_id = $1 order by position', [WG.project]);
-      expect(back.map((c) => [c.id, c.preset, c.item_limit])).toEqual(kept.map((c) => [c.id, c.preset, c.preset === 'in_progress' ? 3 : c.item_limit]));
-    });
-  });
-});
-
 describe('how the work runs, asked about directly (the review of step 3f-b)', () => {
   it('app.records_open says how a project’s work runs only to those who can see the project', async () => {
     for (const [who, id, org] of EVERYONE) {

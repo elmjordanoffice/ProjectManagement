@@ -742,10 +742,7 @@ begin
       coalesce(v_kept->'setup'->'definitionOfDone', '[]'));
     if jsonb_typeof(v_kept->'columns') = 'array' then
       insert into public.board_column (id, org_id, project_id, position, name, preset, category, item_limit)
-      select (cl->>'id')::uuid, pr.org_id, pr.id, (cl->>'position')::smallint, cl->>'name', cl->>'preset', (cl->>'category')::task_status,
-        -- A board kept from sprints comes back to continuous flow with its limit on In progress, as a flow board starts (section 14.1).
-        coalesce((cl->>'limit')::smallint, case when v_to_cadence = 'flow' and v_kept->'setup'->>'cadence' is distinct from 'flow' and cl->>'preset' = 'in_progress'
-          then (select (d->>'limit')::smallint from jsonb_array_elements(app.default_columns('flow')) d where d->>'preset' = 'in_progress') end)
+      select (cl->>'id')::uuid, pr.org_id, pr.id, (cl->>'position')::smallint, cl->>'name', cl->>'preset', (cl->>'category')::task_status, (cl->>'limit')::smallint
       from jsonb_array_elements(v_kept->'columns') cl;
     else
       insert into public.board_column (id, org_id, project_id, position, name, preset, category, item_limit)
