@@ -108,17 +108,20 @@ test('on a phone, the project’s line over Today switches organisation, by poin
   const personal = menu.getByRole('menuitemradio', { name: 'Personal' });
   await expect(company).toHaveAttribute('aria-checked', 'true');
   await expect(company).toBeFocused();
-  // The arrow keys, Home and End move between the menu's items: the organisations, then "New project", which a phone
-  // offers here as it has no sidebar (docs/delivery-and-agile.md section 4.1).
+  // The arrow keys, Home and End move between the menu's items: the organisations, then "New project" and Knowledge, which a
+  // phone offers here as it has no sidebar (docs/delivery-and-agile.md section 4.1; docs/knowledge-and-archive.md section 3.4).
   const newProject = menu.getByRole('menuitem', { name: 'New project' });
+  const knowledge = menu.getByRole('menuitem', { name: 'Knowledge' });
   await page.keyboard.press('ArrowDown');
   await expect(personal).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(newProject).toBeFocused();
   await page.keyboard.press('ArrowDown');
+  await expect(knowledge).toBeFocused();
+  await page.keyboard.press('ArrowDown');
   await expect(company).toBeFocused();
   await page.keyboard.press('End');
-  await expect(newProject).toBeFocused();
+  await expect(knowledge).toBeFocused();
   // Typing a letter moves to the item that starts with it; with Alt, Ctrl or Cmd it is a shortcut.
   await page.keyboard.press('s');
   await expect(company).toBeFocused();
