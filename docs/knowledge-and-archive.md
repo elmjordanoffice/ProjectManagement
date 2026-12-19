@@ -729,6 +729,24 @@ The figures in this note are worked out by hand from the fixture as designed. Be
 
 **Checked before the fixture was committed (19 December 2026, gate item 14).** Web searches for "Qamar lab results" with app, for "Qamar Health Cluster" and "Sarab Systems" with lab results and the app stores, and in Arabic for «تطبيق نتائج المختبر قمر» found no app, company or listing of those names on Apple's App Store, Google Play or the web; they found unrelated lab results apps (QLabs by Asterian, Lab Reports, BioLab, LabKeep, LabSimplify), none named like the fixture. The names stand. The agreement's fixture holds the clauses this note lists and, so that Word numbers them as written, clauses 1.1 (the parties), 4.2 (training clinic staff), 5.1 (changes), 6.1 (the acceptance certificate), 7.1 (the closure report) and 8.2 (thirty days to pay each invoice); none of them is a penalty.
 
+### 21.5 3h-a as built: figures worked out again, and where the build differs
+
+**Figures computed again with the code that ships** (gate item 13; `apps/server/test/archive.test.ts`, `archiving.test.ts` and `packages/db/test/archive.test.ts` hold each):
+- QLR's payment requests: SAR 360,000.00 and SAR 840,000.00, 30% and 70% of clause 8.1's fee. As designed.
+- The index for Hana: 17 items, 1 source, 4 plan versions, 5 outgoing, 5 files and 2 task files, with the lifecycles of gate item 1; "17 files in the archive; 1 waits for you.", CR-2 first. As designed.
+- What each reader is given: Yousef 11 items (the hosting letter, the user guide and the go-live photo; CR-1 and CR-2, sent and shared with the team; the four plan versions; the two task files), Omar 15, Salma 8 (CR-1's signed copy, the acceptance certificate and the user guide, shared with Qamar Health Cluster, and the five documents sent to it), and Noura and Maha the five files' and the contract's titles and kinds. Gate item 2 names no counts; these are what the fixture's sharing gives.
+- The archive check: 9 of 10, `signed_copy_missing` alone; 10 of 10 once CR-2's signed copy is attached. As designed.
+- The export: 19 items in its index once version 2 of the user guide and CR-2's signed copy are added, each with its SHA-256 matching its file in the package, the four plan versions as PDFs, every register in Excel. As designed.
+- The keeping period: 7 years from 10 March 2027 ends on 10 March 2034, so on 11 March 2034 QLR reads "Past the keeping period"; a deletion asked for on 11 March 2034 runs on 10 April 2034. As designed.
+
+**Where the build differs, and why** (`docs/architecture.md` section 3.15.1 has the data model's side):
+- A PDF's pages are drawn once by the worker with pdf.js in headless Chromium and shown as pictures, rather than drawn in the app: every platform previews them without pdf.js in the app. A HEIC picture is stored and downloaded but has no preview, since no decoder is in the stack; its page says so.
+- The closure work's seventh item is a card under Closing on Report → Stages that opens the archive check, for the managers, rather than a readiness key with evidence of its own.
+- An owner or admin restoring a project names its project manager from the people on our side of it; nobody is added to the project by restoring.
+- The fixture's agreement holds clauses 1.1, 4.2, 5.1, 6.1, 7.1 and 8.2 beside those of section 21.2 (section 21.4's note), and QLR moves through its stages on the days it plays (Starting up on 1 March, Planning once the charter is approved, Delivering on 15 March, Closing on 30 November), so each item records the stage it came in. The five archive files are shared as section 17 reads them: the hosting letter with the team; CR-1's signed copy and the acceptance certificate with the sponsor and Qamar Health Cluster; the user guide with the team, the sponsor and Qamar Health Cluster; the go-live photo with the team and the sponsor. The task files are posted with a comment on their tasks, so whoever reads the task reads them.
+- QLR's lessons L1 to L4 are confirmed register entries; their cost or saving, tags and who may learn from them, and the Library, are step 3h-b's fixture modules.
+- Search across every project ("All my projects", section 11) is built with Ask in step 3h's search track; journey H7 here finds the user guide by "released" within QLR, and the cross-project part of gate item 9 is checked after the merge.
+
 ## 22. What is left out, and why
 
 | Left out | Why |
