@@ -9,7 +9,7 @@
  * out. On a phone the sheet is a full page, each choice opens as an action sheet, and the main action
  * sits at the foot. Deputy has no part in it.
  */
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -28,7 +28,7 @@ import {
 import { radius, space } from '@almodeer/tokens';
 import { DetailLine } from '../commitments/DetailLine';
 import { pickDocument } from '../lib/files';
-import { kv } from '../lib/kv';
+import { kept, keptKey } from '../lib/kept';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -610,7 +610,8 @@ export function JiraImportSheet({ open, onClose }: { open: boolean; onClose: () 
   );
 }
 
-const dismissedKey = (importId: string) => `almodeer.jiraBanner.dismissed:${importId}`;
+/** Kept for the person on this device, under the project, and forgotten at sign-out with the rest of what is kept. */
+const dismissedKey = (userId: string, projectId: string, importId: string) => keptKey(userId, projectId, `jiraBanner.dismissed.${importId}`);
 
 /**
  * On Plan → Backlog, for the managers, after an import: "24 items imported from Jira." with Undo, until it
@@ -627,11 +628,10 @@ export function JiraBanner({ projectId }: { projectId: string }) {
   const refresh = useRefreshSprints();
   const latest = useQuery(trpc.jira.latest.queryOptions({ projectId }));
   const importId = latest.data?.importId ?? null;
+  const { me } = useSession();
+  // Kept at once where it is written, so a reload straight after dismissing finds it, as an asynchronous store would not.
   const [dismissed, setDismissed] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    if (!importId || !kv.available) return;
-    void kv.getItem(dismissedKey(importId)).then((v) => (v ? setDismissed((d) => ({ ...d, [importId]: true })) : undefined));
-  }, [importId]);
+  const gone = !!importId && (dismissed[importId] === true || kept.get(dismissedKey(me.user.id, projectId, importId)) === '1');
   const undo = useMutation({
     mutationFn: () => client.jira.undo.mutate({ projectId, importId: importId! }),
     onSuccess: async () => {
@@ -643,10 +643,10 @@ export function JiraBanner({ projectId }: { projectId: string }) {
       toast.error(jiraUndoRefusal(t.m, errorCode(e)));
     },
   });
-  if (!latest.data || !importId || dismissed[importId]) return null;
+  if (!latest.data || !importId || gone) return null;
   const dismiss = () => {
+    kept.set(dismissedKey(me.user.id, projectId, importId), '1');
     setDismissed((d) => ({ ...d, [importId]: true }));
-    if (kv.available) void kv.setItem(dismissedKey(importId), '1');
   };
   return (
     <Card padding={space[3]}>
