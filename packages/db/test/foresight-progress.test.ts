@@ -147,6 +147,26 @@ describe('no role writes the history or the actual dates directly', () => {
   });
 });
 
+describe('a task deleted and put back keeps its history', () => {
+  it('saves its events and actual dates with it, and puts them back with no new event', async () => {
+    const workshops = planId('workshops');
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await pin(q);
+      const before = await events(q, workshops);
+      const version = (await q('select version from plan_task where id = $1', [workshops]))[0]!.version;
+      const trash = (await q('select app.delete_tasks($1, $2) as t', [DEMO.project, JSON.stringify([{ id: workshops, version }])]))[0]!.t;
+      expect(await events(q, workshops)).toEqual([]);
+      await q('select * from app.restore_tasks($1)', [trash]);
+      expect(await events(q, workshops)).toEqual(before);
+      expect((await q('select actual_start_on::text as s, actual_finish_on::text as f from plan_task where id = $1', [workshops]))[0]).toEqual({ s: '2027-01-24', f: '2027-02-04' });
+    });
+  });
+
+  it('refuses the restore grant to the app role', async () => {
+    await expect(app.as(U.layla.id, DEMO.org, (q) => q('insert into progress_restore_grant (txid) values (txid_current())'))).rejects.toThrow(/permission denied/);
+  });
+});
+
 describe('the history is read as the Schedule is (section 10)', () => {
   const count = (user: string, org: string) => app.as(user, org, async (q) => Number((await q('select count(*) as n from task_progress_event where project_id = $1', [DEMO.project]))[0]!.n));
 

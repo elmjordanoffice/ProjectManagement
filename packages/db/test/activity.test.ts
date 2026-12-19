@@ -286,6 +286,8 @@ describe('deleting tasks in one change', () => {
         'raci_assignment', 'quality_check', 'record_link', 'register_proposal',
         // Step 3f: a backlog item's history, the product owner's answers on it and the shares of it.
         'item_state', 'item_acceptance', 'backlog_share',
+        // Phase 4a: a task's progress history.
+        'task_progress_event',
       ]);
       // A rule stays when the task it counts from goes, so only which task it counted from is saved and put back. So do a budget line, a
       // decision and an issue: which task, check-in or delivery they pointed at is saved and put back. From step 3f so do a release, a
