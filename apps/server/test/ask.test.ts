@@ -75,7 +75,17 @@ describe('Ask with its sources', () => {
 
   it('says when nothing supports an answer, and drops a sentence whose quote is not in its source', async () => {
     const q4 = await ask('hana', Q4);
-    expect(q4).toMatchObject({ state: 'not_found', answer: { outcome: 'not_found', sentences: [] } });
+    expect(q4).toMatchObject({ state: 'not_found', answer: { outcome: 'not_found', sentences: [], terms: ['penalty', 'late delivery', 'delay penalty', 'غرامة التأخير'] } });
+    // Beneath it, the results of the search Ask ran (the question's words and Deputy's terms), not of the words typed alone.
+    const key = (h: { hit: { kind: string; id: string } }) => `${h.hit.kind}:${h.hit.id}`;
+    const beneath = (await s.api('hana').ask.results.query({ id: q4.id })).hits.map(key);
+    const ran = new Set<string>();
+    for (const words of [Q4, ...q4.answer!.terms!]) for (const h of (await s.api('hana').search.everywhere.query({ query: words })).hits) ran.add(key(h));
+    expect(new Set(beneath)).toEqual(ran);
+    const typed = new Set((await s.api('hana').search.everywhere.query({ query: Q4 })).hits.map(key));
+    expect(beneath.some((k) => !typed.has(k))).toBe(true);
+    // Nobody else reads them.
+    await expect(s.api('layla').ask.results.query({ id: q4.id })).rejects.toThrow(/notFound/);
     const q5 = await ask('hana', Q5);
     expect(q5).toMatchObject({ state: 'answered', answer: { outcome: 'answer', kept: 1, dropped: 1 } });
     expect(q5.answer!.sentences.map((x) => x.text)).toEqual(['Clause 4.3 has the Supplier deliver the lab results app to Qamar’s patients by 30 September 2026.']);
@@ -136,6 +146,10 @@ describe('never more than the asker', () => {
     const yousef = await ask('yousef', Q8, DEMO.project);
     expect(yousef).toMatchObject({ state: 'not_found', scope: 'project', projectId: DEMO.project });
     expect(evidence()).not.toContain(TITLES.annexA);
+    // The search beneath is his own, in the project, read as the project's own search shows it.
+    const beneath = (await s.api('yousef').ask.results.query({ id: yousef.id })).hits;
+    expect(beneath.every((h) => h.project === null)).toBe(true);
+    expect(JSON.stringify(beneath)).not.toContain(TITLES.annexA);
     // Layla, who reads the risk, is given it: the check is not vacuous.
     const layla = await ask('layla', Q8, DEMO.project);
     expect(evidence()).toContain(TITLES.annexA);

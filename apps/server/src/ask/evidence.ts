@@ -37,9 +37,15 @@ export interface AskSource {
   date: string | null;
 }
 
+export type AskFound = Found & {
+  /** The words of the search that found it first: the question's, or one of Deputy's terms. */
+  words: string;
+};
+
 type Found = {
   project_id: string | null;
   project_name: string | null;
+  project_code: string | null;
   archived: boolean;
   kind: string;
   id: string;
@@ -107,32 +113,48 @@ export interface Evidence {
 }
 
 /**
+ * The search Ask runs, as the asker: the question's words and each of Deputy's terms, through
+ * app.search_everywhere in the question's scope, the rows `keep` admits merged by their places (see
+ * buildEvidence). Ask's "nothing found" shows these beneath it (gate item 22), every row found, so the
+ * asker sees what was searched for them rather than what their own words alone find.
+ */
+export async function searchAsAsked(
+  tx: Tx,
+  scope: { projectId: string | null },
+  question: string,
+  terms: readonly string[],
+  keep: (f: Found) => boolean = () => true,
+): Promise<AskFound[]> {
+  const found = new Map<string, { row: AskFound; score: number }>();
+  for (const words of [question, ...terms]) {
+    const rows = (
+      await tx.execute<Found>(
+        sql`select project_id, project_name, project_code, archived, kind, id, ref_id, title, body, label, state, sub, rank
+            from app.search_everywhere(${words}, ${scope.projectId}::uuid)`,
+      )
+    ).rows
+      .filter(keep)
+      .sort((a, b) => b.rank - a.rank || a.id.localeCompare(b.id));
+    rows.forEach((row, place) => {
+      const key = `${row.kind}:${row.id}`;
+      const seen = found.get(key);
+      if (seen) seen.score += 1 / (place + 1);
+      else found.set(key, { row: { ...row, words }, score: 1 / (place + 1) });
+    });
+  }
+  return [...found.values()]
+    .sort((a, b) => b.score - a.score || Number(a.row.archived) - Number(b.row.archived) || a.row.id.localeCompare(b.row.id))
+    .map((f) => f.row);
+}
+
+/**
  * Searches as the asker with the question's words and each term, and keeps the best items. One
  * search's ranks cannot be compared with another's, so each item scores by its place in each search
  * that found it (1 for the first, 1/2 for the second…), summed: the best of every term comes before
  * the many items a broad term finds, and an item several searches find rises.
  */
 export async function buildEvidence(tx: Tx, scope: { projectId: string | null }, question: string, terms: readonly string[]): Promise<Evidence> {
-  const found = new Map<string, { row: Found; score: number }>();
-  for (const words of [question, ...terms]) {
-    const rows = (
-      await tx.execute<Found>(
-        sql`select project_id, project_name, archived, kind, id, ref_id, title, body, label, state, sub, rank
-            from app.search_everywhere(${words}, ${scope.projectId}::uuid)`,
-      )
-    ).rows
-      .filter(drawable)
-      .sort((a, b) => b.rank - a.rank || a.id.localeCompare(b.id));
-    rows.forEach((row, place) => {
-      const key = `${row.kind}:${row.id}`;
-      const seen = found.get(key);
-      if (seen) seen.score += 1 / (place + 1);
-      else found.set(key, { row, score: 1 / (place + 1) });
-    });
-  }
-  const ordered = [...found.values()]
-    .sort((a, b) => b.score - a.score || Number(a.row.archived) - Number(b.row.archived) || a.row.id.localeCompare(b.row.id))
-    .map((f) => f.row);
+  const ordered = await searchAsAsked(tx, scope, question, terms, drawable);
   const dates = await datesOf(tx, ordered);
   const candidates = ordered.map((f) => ({
     id: f.id,

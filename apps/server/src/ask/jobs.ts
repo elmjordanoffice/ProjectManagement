@@ -26,6 +26,8 @@ export interface StoredAnswer {
   dropped: number;
   /** How many items of the asker's own records Deputy read. */
   read: number;
+  /** Deputy's search terms, which the search beneath "nothing found" runs again (older answers have none). */
+  terms?: string[];
   sentences: { text: string; quotes: { quote: string; source: AskSource }[] }[];
 }
 
@@ -120,6 +122,7 @@ export async function runAskJob(db: Db, ai: AiSetup, job: ClaimedJob): Promise<J
       kept: checked.kept,
       dropped: checked.dropped,
       read: evidence.items.length,
+      terms: [...terms.terms],
       sentences: checked.outcome === 'answer' ? checked.sentences.map((s) => ({ text: s.text, quotes: s.quotes.map((x) => ({ quote: x.quote, source: evidence.sources.get(x.ref)! })) })) : [],
     };
     // What Deputy did keeps the outcome and the sources as ids: never the question or the answer's words.

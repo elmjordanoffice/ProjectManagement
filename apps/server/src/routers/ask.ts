@@ -11,6 +11,8 @@ import { ASK_QUESTION_LIMIT, FIXTURE_MODEL } from '@almodeer/ai';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { askQuestion, type StoredAnswer } from '../ask/jobs';
+import { searchAsAsked } from '../ask/evidence';
+import { everywhereHits, type EverywhereHit, type EverywhereRow } from './search';
 
 const scopeInput = z.object({ projectId: z.uuid().nullable() });
 
@@ -75,6 +77,24 @@ export const askRouter = router({
       const row = (await tx.execute<QuestionRow>(sql`select ${columns} from ask_question q left join assistant_action a on a.id = q.action_id where q.id = ${input.id}`)).rows[0];
       if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       return view(row);
+    }),
+  ),
+
+  /**
+   * The search Ask ran for one of the asker's questions, its question's words and Deputy's terms, run
+   * again as the asker: what "Nothing in the records you can read supports an answer." shows beneath it
+   * (docs/knowledge-and-archive.md section 18.4; gate item 22). For "This project" the results carry no
+   * project, as the project's own search shows them.
+   */
+  results: orgProcedure.input(z.object({ id: z.uuid() })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = (await tx.execute<QuestionRow>(sql`select ${columns} from ask_question q left join assistant_action a on a.id = q.action_id where q.id = ${input.id}`)).rows[0];
+      if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      if (row.state === 'waiting' || row.state === 'failed') return { hits: [] as EverywhereHit[] };
+      const found = await searchAsAsked(tx, { projectId: row.project_id }, row.question, row.answer?.terms ?? []);
+      const words = new Map(found.map((f) => [`${f.kind}:${f.id}`, f.words]));
+      const hits = everywhereHits(found as EverywhereRow[], (r) => words.get(`${r.kind}:${r.id}`) ?? row.question);
+      return { hits: row.scope === 'project' ? hits.map((h) => ({ ...h, project: null })) : hits };
     }),
   ),
 

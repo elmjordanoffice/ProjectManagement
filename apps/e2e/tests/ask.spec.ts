@@ -85,10 +85,12 @@ test('H17: Hana asks across all her projects and reads each sentence over its qu
   await page.context().close();
 });
 
-test('H18: nothing found reads plainly, and a sentence whose quote is not in its clause is dropped: "Kept 1, dropped 1"', async ({ browser }) => {
+test('H18: nothing found reads plainly over the results of the search Ask ran, and a sentence whose quote is not in its clause is dropped: "Kept 1, dropped 1"', async ({ browser }) => {
   const page = await open(browser, 'hana', qlr);
   const nothing = await ask(page, Q4, 'All my projects');
   await expect(nothing.getByText('Nothing in the records you can read supports an answer.')).toBeVisible();
+  // Beneath it, the results of the search Ask ran with Deputy's terms ("penalty", "late delivery"…), which the question's own words do not find.
+  await expect(page.getByRole('option').filter({ hasText: 'Penalties under this clause shall not exceed 10% of the total fee.' })).toBeVisible();
   await expectAccessible(page);
   await page.keyboard.press('Escape');
   const dropped = await ask(page, Q5, 'All my projects');

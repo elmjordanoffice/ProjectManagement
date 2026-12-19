@@ -349,7 +349,7 @@ export interface EverywhereHit {
   hit: EverywhereResult;
 }
 
-type EverywhereRow = Omit<MemoryRow, 'kind'> & {
+export type EverywhereRow = Omit<MemoryRow, 'kind'> & {
   kind: MemoryRow['kind'] | 'project' | 'document_title' | 'org_lesson' | 'library' | 'archive_file';
   project_id: string | null;
   project_name: string | null;
@@ -375,6 +375,21 @@ function otherHit(r: EverywhereRow, query: string): EverywhereResult {
 }
 
 const OTHER_KINDS: readonly string[] = ['project', 'document_title', 'org_lesson', 'library', 'archive_file'];
+
+/**
+ * Rows of app.search_everywhere as results, in the order given, at most 50: a report not yet sent left
+ * out, each labelled with its project. `query` gives the words that found each row, for its snippet.
+ */
+export function everywhereHits(rows: readonly EverywhereRow[], query: (r: EverywhereRow) => string): EverywhereHit[] {
+  const memory = (r: EverywhereRow): r is EverywhereRow & MemoryRow => !OTHER_KINDS.includes(r.kind);
+  return rows
+    .filter((r) => !memory(r) || sentOrNotReport(r))
+    .slice(0, EVERYWHERE_LIMIT)
+    .map((r) => ({
+      project: r.project_id ? { id: r.project_id, name: r.project_name ?? '', code: r.project_code ?? '', archived: r.archived } : null,
+      hit: memory(r) ? FROM_MEMORY[r.kind](r, query(r)) : otherHit(r, query(r)),
+    }));
+}
 
 /** In the order the palette shows them. Tasks come before commitments, which leave out the tasks already found. */
 const PROVIDERS: readonly Provider[] = [tasks, commitments, briefs, risks, entries, decisions, stakeholders, requests, issues, comments, documents, passages];
@@ -433,15 +448,10 @@ export const searchRouter = router({
               from app.search_everywhere(${input.query})`,
         )
       ).rows;
-      const memory = (r: EverywhereRow): r is EverywhereRow & MemoryRow => !OTHER_KINDS.includes(r.kind);
-      const hits: EverywhereHit[] = rows
-        .filter((r) => !memory(r) || sentOrNotReport(r))
-        .sort((a, b) => Number(a.archived) - Number(b.archived) || b.rank - a.rank || (a.project_name ?? '').localeCompare(b.project_name ?? '') || a.id.localeCompare(b.id))
-        .slice(0, EVERYWHERE_LIMIT)
-        .map((r) => ({
-          project: r.project_id ? { id: r.project_id, name: r.project_name ?? '', code: r.project_code ?? '', archived: r.archived } : null,
-          hit: memory(r) ? FROM_MEMORY[r.kind](r, input.query) : otherHit(r, input.query),
-        }));
+      const hits = everywhereHits(
+        rows.sort((a, b) => Number(a.archived) - Number(b.archived) || b.rank - a.rank || (a.project_name ?? '').localeCompare(b.project_name ?? '') || a.id.localeCompare(b.id)),
+        () => input.query,
+      );
       return { hits };
     }),
   ),

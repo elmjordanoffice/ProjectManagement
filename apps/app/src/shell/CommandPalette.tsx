@@ -147,6 +147,12 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   // A new question is a new search: the answer shows while its words stay in the field.
   const answer = asked && asked.question === q ? asked : null;
   const results = everywhere ? (across.data?.hits.length ?? 0) : (found.data?.hits.length ?? 0);
+  // "Nothing in the records you can read supports an answer." comes with the results of the search Ask
+  // ran, its question's words and Deputy's terms, beneath it, rather than what the words typed find
+  // (docs/knowledge-and-archive.md section 18.4). The answer itself refreshes the question while it waits.
+  const answered = useQuery(trpc.ask.question.queryOptions({ id: answer?.id ?? '' }, { enabled: !!answer }));
+  const nothingFound = !!answer && answered.data?.id === answer.id && answered.data.state === 'not_found';
+  const searched = useQuery(trpc.ask.results.queryOptions({ id: answer?.id ?? '' }, { enabled: nothingFound }));
 
   const open = useCallback(
     (target: Target) => {
@@ -292,10 +298,12 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     ];
     list.push(...actions.filter((a) => matches(a.label)));
 
-    if (q && everywhere) {
-      // Across all the person's projects, the organisation's lessons and the Library, as the server found them for this person.
-      if (across.data) {
-        for (const hit of across.data.hits) {
+    if (q && (everywhere || nothingFound)) {
+      // Across all the person's projects, the organisation's lessons and the Library, as the server found them for this person;
+      // beneath "nothing found", what Ask's own search found, in the question's scope.
+      const hits = nothingFound ? searched.data?.hits : across.data?.hits;
+      if (hits) {
+        for (const hit of hits) {
           const { row, projectId } = everywhereRow(hit, { m, locale: t.locale });
           const target = row.target;
           list.push(hit.hit.kind === 'project' ? { ...row, target: doing(() => session.setProject(hit.hit.id)) } : target.kind === 'href' || target.kind === 'task' || target.kind === 'person' ? { ...row, target: doing(() => openIn(projectId, target)) } : row);
@@ -364,7 +372,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       icon: CaretDownIcon,
       target: { kind: 'more', group },
     }));
-  }, [expanded, q, t, nav.pages, nav.spaces, project, session, recent, sees, plan, commitments, projectFacts, plans.data, documents.data, people.data, found.data, searchable, router, planActions, planView.view, tasks, shell, createAccess.data, everywhere, across.data, mine.data, openIn]);
+  }, [expanded, q, t, nav.pages, nav.spaces, project, session, recent, sees, plan, commitments, projectFacts, plans.data, documents.data, people.data, found.data, searchable, router, planActions, planView.view, tasks, shell, createAccess.data, everywhere, across.data, mine.data, openIn, nothingFound, searched.data]);
 
   useEffect(() => setActive(0), [q]);
   const current = items[Math.min(active, items.length - 1)];
