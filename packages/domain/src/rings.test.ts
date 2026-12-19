@@ -113,12 +113,26 @@ describe('the health rings', () => {
       owedToClient: [{ taskId: 't1', name: 'Solution design accepted', reasons: ['overdue'] }, { taskId: 't2', name: 'Integration complete', reasons: [] }],
       communication: { items: 2, unreached: [{ id: 'v', name: 'Bayan Hosting' }] },
       engagement: { set: 2, gaps: 1 },
+      partiesQuiet: [{ id: 'q', name: 'Qamar Health Cluster', since: '2027-02-17' }],
       overCapacity: 2,
       tasks: { count: 3, unassigned: [{ id: 't3', name: 'Write the handbook' }] },
       accountability: { rows: 4, gaps: [{ id: 'row1', name: 'Training materials', gap: 'two' }] },
     });
-    expect(states(ring(r, 'stakeholders'))).toEqual({ reports_late: 'late', owed_to_client_at_risk: 'attention', parties_unreached: 'attention', engagement_gaps: 'attention' });
+    expect(states(ring(r, 'stakeholders'))).toEqual({
+      reports_late: 'late',
+      owed_to_client_at_risk: 'attention',
+      parties_unreached: 'attention',
+      engagement_gaps: 'attention',
+      parties_quiet: 'attention',
+    });
     expect(ring(r, 'stakeholders').checks[3]).toEqual({ key: 'engagement_gaps', state: 'attention', count: 1, items: [] });
+    // Parties gone quiet names each party and opens its Not heard yet line (docs/foresight.md section 8.5).
+    expect(ring(r, 'stakeholders').checks[4]).toEqual({
+      key: 'parties_quiet',
+      state: 'attention',
+      count: 1,
+      items: [{ kind: 'party', id: 'q', name: 'Qamar Health Cluster', date: '2027-02-17' }],
+    });
     expect(states(ring(r, 'resources'))).toEqual({ over_capacity: 'late', unassigned: 'attention', accountability: 'attention' });
     expect(ring(r, 'resources').checks[0]).toEqual({ key: 'over_capacity', state: 'late', count: 2, items: [] });
   });
@@ -213,7 +227,8 @@ describe('the seeded patient portal on 10 March 2027 (section 5.4)', () => {
 
   it('stakeholders: Solution design accepted, owed to Qamar Health Cluster and overdue; the rest without data', async () => {
     const st = ring(healthRings(seedRecords(await seedProject())), 'stakeholders');
-    expect(states(st)).toEqual({ reports_late: 'no_data', owed_to_client_at_risk: 'attention', parties_unreached: 'no_data', engagement_gaps: 'no_data' });
+    // Parties gone quiet is read by the server from Not heard yet; the records alone hold none of it.
+    expect(states(st)).toEqual({ reports_late: 'no_data', owed_to_client_at_risk: 'attention', parties_unreached: 'no_data', engagement_gaps: 'no_data', parties_quiet: 'no_data' });
     // Overdue, and held up by the design work it waits for, as Run → Commitments says.
     expect(st.checks[1]!.items.map((i) => [i.name, i.reasons])).toEqual([['Solution design accepted', ['overdue', 'held_up']]]);
   });

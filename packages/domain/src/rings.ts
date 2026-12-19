@@ -26,7 +26,7 @@ export const RING_CHECKS = {
   scope: ['no_criteria', 'checks_not_passed', 'requests_late'],
   schedule: ['dates_missed', 'dates_expected_missed', 'critical_at_risk', 'finish_after_contract', 'dependencies_late', 'duties_late'],
   finance: ['lines_over', 'forecast_over', 'acceptances_unbilled', 'payments_overdue'],
-  stakeholders: ['reports_late', 'owed_to_client_at_risk', 'parties_unreached', 'engagement_gaps'],
+  stakeholders: ['reports_late', 'owed_to_client_at_risk', 'parties_unreached', 'engagement_gaps', 'parties_quiet'],
   resources: ['over_capacity', 'unassigned', 'accountability'],
   risk: ['risks_incomplete', 'risks_past_review', 'assumptions_unverified', 'issues'],
 } as const satisfies Record<RingDomain, readonly string[]>;
@@ -173,6 +173,12 @@ export interface RingRecords {
   owedToClient: readonly { taskId: string; name: string; reasons: readonly RiskReason[] }[];
   /** Communication items confirmed, and the parties none of them reaches. */
   communication: { items: number; unreached: readonly { id: string; name: string }[] };
+  /**
+   * Parties gone quiet (docs/foresight.md section 8.5): the parties outside our organisation with a
+   * Not heard yet line, owing work soon with nothing recorded from them, each with the date of the last
+   * word. Null when the project has no party outside our organisation; left out where it is not read.
+   */
+  partiesQuiet?: readonly { id: string; name: string; since: string | null }[] | null;
   /** People to manage closely: how many have engagement set, and how many are less engaged than wanted. Counts only. */
   engagement: { set: number; gaps: number };
   /** People over capacity this week or next, counted; null when no one is assigned. */
@@ -285,6 +291,7 @@ export function stakeholderChecks(r: RingRecords): RingCheck[] {
     check('owed_to_client_at_risk', r.owedToClient.length === 0 ? null : owed, 'attention'),
     check('parties_unreached', r.communication.items === 0 ? null : unreached, 'attention'),
     countCheck('engagement_gaps', r.engagement.set === 0 ? null : r.engagement.gaps, 'attention'),
+    check('parties_quiet', r.partiesQuiet ? r.partiesQuiet.map((p): RingItem => ({ kind: 'party', id: p.id, name: p.name, date: p.since })) : null, 'attention'),
   ];
 }
 

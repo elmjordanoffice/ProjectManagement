@@ -565,6 +565,8 @@ function checkItem(locale: Locale, key: ListedCheck, i: CheckItem, money: { curr
       return i.date ? interpolate(c.assumptions_unverified.item, { name, date }) : interpolate(c.assumptions_unverified.none, { name });
     case 'issues':
       return i.issue === 'past_review' ? interpolate(c.issues.pastReview, { name, date }) : interpolate(c.issues.noOwner, { name });
+    case 'parties_quiet':
+      return i.date ? interpolate(c.parties_quiet.item, { name, date }) : interpolate(c.parties_quiet.never, { name });
     case 'changes_unsent':
     case 'no_criteria':
     case 'checks_not_passed':

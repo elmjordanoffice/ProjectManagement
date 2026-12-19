@@ -25,6 +25,10 @@ export interface Context {
  * refusal of that kind reads as "no longer valid".
  */
 const NAMED_REFUSALS = new Set([
+  'alreadyAsked',
+  'noteRequired',
+  'notOurSide',
+  'notAParty',
   'notDraft',
   'notApproved',
   'approvalStale',

@@ -11,6 +11,8 @@ export * from './readiness';
 export * from './commitments';
 export * from './meetingBrief';
 export * from './peopleSignals';
+export * from './notHeard';
+export * from './privateReview';
 export * from './workCalendar';
 export * from './factLink';
 export * from './timing';

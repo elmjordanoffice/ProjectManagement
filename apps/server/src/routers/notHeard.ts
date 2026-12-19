@@ -1,0 +1,164 @@
+/**
+ * Not heard yet (docs/foresight.md section 8; decisions E100 to E103): for the project's manager and
+ * co-manager only, the records we expected word on by now, and their answers. Every route runs as the
+ * person asking; anyone else is refused. Lines name records, never people: no response carries a
+ * person's id or name, or a count by person.
+ */
+import { sql, type Tx } from '@almodeer/db';
+import { messages, interpolate, type Locale } from '@almodeer/i18n';
+import { notHeardMessageRecords } from '@almodeer/domain';
+import { TRPCError } from '@trpc/server';
+import { z } from 'zod';
+import { orgProcedure, router } from '../trpc';
+import { requireManager, requireProjectManager } from '../access';
+import { loadNotHeard } from '../foresight/notHeard';
+import { myPerson } from '../commitments/load';
+
+const projectInput = z.object({ projectId: z.uuid() });
+const messageInput = z.object({ id: z.uuid(), version: z.number().int() });
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const keyInput = projectInput.extend({ key: z.string().regex(/^(commitment|party|review|reply|dependency|duty|risk):[0-9a-f-]{36}(:\d{4}-\d{2}-\d{2})?$/) });
+
+export const notHeardRouter = router({
+  /** The lines, the soonest needed first, a party's own beneath it. */
+  list: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const data = await loadNotHeard(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
+      return { today: data.today, lines: data.result.lines };
+    }),
+  ),
+
+  /** "We heard; nothing to record", with a short note, or "Not needed", with a reason. */
+  answer: orgProcedure
+    .input(keyInput.extend({ answer: z.enum(['heard', 'not_needed']), note: z.string().trim().min(1).max(500) }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const data = await loadNotHeard(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
+        const line = data.result.lines.find((l) => l.key === input.key);
+        if (!line) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        await tx.execute(sql`select app.answer_not_heard(${input.projectId}, ${input.key}, ${input.answer}, ${input.note}, ${input.answer === 'not_needed' ? line.neededOn : null}::date)`);
+        return { ok: true as const };
+      }),
+    ),
+
+  /**
+   * "Ask for word": a note to the owners on our side, or, for another party, a draft message naming
+   * the records and their dates in the contract's language, which reaches no one until the project
+   * manager approves it and marks it sent. Gives the draft's id when one was prepared.
+   */
+  askForWord: orgProcedure.input(keyInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const data = await loadNotHeard(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
+      const line = data.result.lines.find((l) => l.key === input.key);
+      if (!line || !line.ask) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      if (line.ask === 'owner') {
+        const people = (data.owners.get(line.recordId) ?? []).filter((o) => o.ourSide && o.hasAccount && o.personId !== data.managerPersonId).map((o) => o.personId);
+        await tx.execute(sql`select app.ask_for_word(${input.projectId}, ${input.key}, ${sql.param(people)}::uuid[], null, null, null, null)`);
+        return { outgoingId: null };
+      }
+      const party = line.party;
+      if (!party) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      const language = ((await tx.execute<{ language: Locale }>(
+        sql`select language from source_document where project_id = ${input.projectId} and kind = 'contract' and language in ('en', 'ar') order by created_at, id limit 1`,
+      )).rows[0]?.language ?? 'en') as Locale;
+      const records = notHeardMessageRecords(data.result, input.key).map((l) => ({ kind: l.kind, id: l.recordId, name: l.name, on: l.neededOn, lastWordOn: l.lastWordOn, clause: l.clause }));
+      const title = interpolate(messages(language).notHeard.messageTitle, { party: party.name }).slice(0, 300);
+      const content = { party, records };
+      const answer = (
+        await tx.execute<{ id: string }>(
+          sql`select app.ask_for_word(${input.projectId}, ${input.key}, null, ${party.id}, ${title}, ${language}::locale, ${JSON.stringify(content)}::jsonb) as id`,
+        )
+      ).rows[0]!.id;
+      const id = (await tx.execute<{ id: string }>(sql`select outgoing_id as id from not_heard_answer where id = ${answer}`)).rows[0]?.id;
+      return { outgoingId: id ?? null };
+    }),
+  ),
+
+  /** The asks for word on the caller's own commitments, while they stand: their note, read once beside the commitment. */
+  mine: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      if (!(await myPerson(tx, input.projectId))) return [];
+      const rows = (
+        await tx.execute<{ answer_id: string; task_id: string; asked_by: string; asked_on: string }>(
+          sql`select answer_id, task_id, asked_by, asked_on::text from app.my_word_requests(${input.projectId})`,
+        )
+      ).rows;
+      return rows.map((r) => ({ id: r.answer_id, taskId: r.task_id, askedBy: r.asked_by, askedOn: r.asked_on }));
+    }),
+  ),
+
+  /** A message asking a party for word, as prepared: what it says is composed in its language by the app from the records it names. */
+  message: orgProcedure.input(z.object({ id: z.uuid() })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = (
+        await tx.execute<{
+          id: string;
+          project_id: string;
+          title: string;
+          language: Locale;
+          status: 'draft' | 'approved' | 'sent' | 'cancelled';
+          content: { party: { id: string; name: string }; records: { kind: string; id: string; name: string; on: string; lastWordOn: string | null; clause: string | null }[] };
+          sent_on: string | null;
+          version: number;
+          matches: boolean;
+        }>(
+          sql`select o.id, o.project_id, o.title, o.language, o.status, o.content, o.sent_on::text, o.version,
+                     coalesce((select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) = o.content_hash, false) as matches
+              from outgoing o where o.id = ${input.id} and o.kind::text = 'word_request'`,
+        )
+      ).rows[0];
+      if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await requireManager(tx, row.project_id);
+      const pm = (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${row.project_id}) as ok`)).rows[0]?.ok === true;
+      return {
+        id: row.id,
+        projectId: row.project_id,
+        title: row.title,
+        language: row.language,
+        status: row.status,
+        party: row.content.party,
+        records: row.content.records,
+        sentOn: row.sent_on,
+        version: row.version,
+        canApprove: pm && row.status === 'draft',
+        canMarkSent: pm && row.status === 'approved' && row.matches,
+        canCancel: pm && (row.status === 'draft' || row.status === 'approved'),
+      };
+    }),
+  ),
+
+  /** The project manager approves the message, as every outgoing document. */
+  approveMessage: orgProcedure.input(messageInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const project = await messageProject(tx, input.id);
+      await requireProjectManager(tx, project);
+      return { version: (await tx.execute<{ v: number }>(sql`select app.approve_outgoing(${input.id}, ${input.version}) as v`)).rows[0]!.v };
+    }),
+  ),
+
+  /** The project manager sent it from their own mail. The product sends nothing. */
+  markMessageSent: orgProcedure.input(messageInput.extend({ sentOn: isoDate })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const project = await messageProject(tx, input.id);
+      await requireProjectManager(tx, project);
+      return {
+        version: (await tx.execute<{ v: number }>(sql`select app.mark_outgoing_sent(${input.id}, ${input.version}, ${input.sentOn}::date, '{}'::project_role[], null, null) as v`)).rows[0]!.v,
+      };
+    }),
+  ),
+
+  /** Not sent after all: the line is no longer asked about. */
+  cancelMessage: orgProcedure.input(messageInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const project = await messageProject(tx, input.id);
+      await requireProjectManager(tx, project);
+      return { version: (await tx.execute<{ v: number }>(sql`select app.cancel_outgoing(${input.id}, ${input.version}) as v`)).rows[0]!.v };
+    }),
+  ),
+});
+
+async function messageProject(tx: Tx, id: string): Promise<string> {
+  const row = (await tx.execute<{ project_id: string }>(sql`select project_id from outgoing where id = ${id} and kind::text = 'word_request'`)).rows[0];
+  if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+  return row.project_id;
+}

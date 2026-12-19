@@ -24,6 +24,7 @@ import {
   type RiskRating,
 } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
+import { loadNotHeard } from '../foresight/notHeard';
 import { sql, type Tx } from '@almodeer/db';
 import { loadCommitments } from '../commitments/load';
 import { changeItem, readChangeDocs, readChanges } from '../decisions/changes';
@@ -164,6 +165,7 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
     owedToClient: commitments.filter((c) => c.owedToPartyId !== null && clients.has(c.owedToPartyId)).map((c) => ({ taskId: c.taskId, name: c.name, reasons: c.reasons })),
     communication: { items: communicationItems, unreached: gaps.parties.filter((p) => !p.ourSide && !gaps.reached.has(p.id)).map((p) => ({ id: p.id, name: p.name })) },
     engagement: { set: stakeholders.length, gaps: stakeholders.filter((s) => LEVEL[s.now!] < LEVEL[s.wanted!]).length },
+    partiesQuiet: await partiesQuiet(tx, projectId, userId, pinned),
     overCapacity,
     tasks,
     accountability: {
@@ -238,4 +240,15 @@ export function agileRingRecords(records: AgileRecords): AgileRingRecords {
             .filter((c) => c.count > c.limit),
     unrecorded: closed.filter((s) => !records.reviews.has(s.id) || !records.retrospectives.has(s.id)).map((s) => ({ id: s.id, number: s.number, review: records.reviews.has(s.id), retrospective: records.retrospectives.has(s.id) })),
   };
+}
+
+/**
+ * Parties gone quiet (docs/foresight.md section 8.5): the parties with a Not heard yet line, read as the
+ * managers read the radar. Null when the project has no party outside our organisation.
+ */
+async function partiesQuiet(tx: Tx, projectId: string, userId: string, pinned: string | undefined): Promise<RingRecords['partiesQuiet']> {
+  const outside = (await tx.execute<{ n: number }>(sql`select count(*)::int as n from party where project_id = ${projectId} and kind in ('client', 'vendor')`)).rows[0]?.n ?? 0;
+  if (outside === 0) return null;
+  const radar = await loadNotHeard(tx, projectId, userId, pinned);
+  return radar.result.lines.filter((l) => l.kind === 'party').map((l) => ({ id: l.recordId, name: l.name, since: l.lastWordOn }));
 }

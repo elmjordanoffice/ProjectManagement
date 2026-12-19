@@ -1,0 +1,155 @@
+/**
+ * Not heard yet's lines (docs/foresight.md section 8.2; E101): each kind's threshold on a Sunday-to-
+ * Thursday week, a party's lines beneath its own, the answers, and that no line carries a person.
+ */
+import { describe, expect, it } from 'vitest';
+import { notHeardLines, notHeardMessageRecords, notHeardOnToday, type NotHeardInput } from './notHeard';
+import { saudiCalendar } from './test/saudiCalendar';
+
+const cal = saudiCalendar();
+const TODAY = '2027-03-10';
+const QAMAR = 'party-qamar';
+
+const base = (over: Partial<NotHeardInput> = {}): NotHeardInput => ({
+  today: TODAY,
+  calendar: cal,
+  managerPersonId: 'p-layla',
+  commitments: [],
+  parties: [],
+  reviews: [],
+  replies: [],
+  dependencies: [],
+  duties: [],
+  risks: [],
+  answers: [],
+  ...over,
+});
+
+const yousef = { personId: 'p-yousef', ourSide: true, hasAccount: true };
+const salma = { personId: 'p-salma', ourSide: false, hasAccount: true };
+
+/** QPP on 10 March 2027, as section 1.2 item 21 reads it. */
+const qpp = (today = TODAY): NotHeardInput =>
+  base({
+    today,
+    commitments: [
+      { taskId: 'review', name: 'Client review of the design', due: '2027-03-07', start: '2027-02-21', partyId: QAMAR, owners: [salma], lastCheckin: '2027-02-17' },
+      { taskId: 'sdd', name: 'Write the solution design document', due: '2027-03-14', start: '2027-01-26', partyId: null, owners: [yousef], lastCheckin: '2027-03-02' },
+      { taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', start: '2027-03-07', partyId: null, owners: [{ personId: 'p-layla', ourSide: true, hasAccount: true }], lastCheckin: null },
+    ],
+    parties: [
+      { id: QAMAR, name: 'Qamar Health Cluster', lastWord: '2027-02-17' },
+      { id: 'party-bayan', name: 'Bayan Hosting', lastWord: '2027-03-03' },
+    ],
+    dependencies: [{ id: 'dep', title: 'The client’s written approval of the hosting company.', neededBy: '2027-03-15', raisedOn: '2027-02-24', lastReviewedOn: null, ownerPartyId: QAMAR }],
+    duties: [{ ruleId: 'rule-52', label: 'Give access to test environments', on: '2027-02-07', clause: '5.2', partyId: QAMAR }],
+  });
+
+describe('the lines', () => {
+  it('on QPP on 10 March 2027: the client’s line with its records beneath, and nothing for the project manager’s own milestone', () => {
+    const { lines } = notHeardLines(qpp());
+    expect(lines.map((l) => [l.key, l.parentKey, l.lastWordOn])).toEqual([
+      // The party's line is needed by the soonest work it owes, and its records follow it, the soonest first.
+      [`party:${QAMAR}`, null, '2027-02-17'],
+      ['duty:rule-52:2027-02-07', `party:${QAMAR}`, null],
+      ['commitment:review', `party:${QAMAR}`, '2027-02-17'],
+      ['dependency:dep', `party:${QAMAR}`, '2027-02-24'],
+    ]);
+    // Yousef checked in on 2 March: six working days, not more than ten.
+    expect(lines.some((l) => l.recordId === 'sdd')).toBe(false);
+    expect(lines.find((l) => l.kind === 'duty')).toMatchObject({ clause: '5.2', party: { id: QAMAR, name: 'Qamar Health Cluster' }, ask: 'party' });
+  });
+
+  it('on 24 March 2027, the 2 March check-in is more than 10 working days old, and the line asks the owner on our side', () => {
+    const { lines } = notHeardLines(qpp('2027-03-24'));
+    expect(lines.find((l) => l.recordId === 'sdd')).toMatchObject({ kind: 'commitment', lastWordOn: '2027-03-02', due: '2027-03-14', ask: 'owner', parentKey: null });
+  });
+
+  it('a party with word in the last 15 working days, or owing nothing soon, has no line', () => {
+    const input = qpp();
+    const recent = notHeardLines({ ...input, parties: [{ id: QAMAR, name: 'Qamar Health Cluster', lastWord: '2027-02-18' }] }).lines;
+    expect(recent.some((l) => l.kind === 'party')).toBe(false);
+    const owesLater = notHeardLines({ ...input, commitments: input.commitments.map((c) => ({ ...c, due: '2027-06-01' })) }).lines;
+    expect(owesLater.some((l) => l.kind === 'party')).toBe(false);
+  });
+
+  it('review periods, replies and risks follow their thresholds', () => {
+    const { lines } = notHeardLines(
+      base({
+        reviews: [
+          { id: 'acc1', taskId: 't', taskName: 'Solution design', partyId: QAMAR, partyName: 'Qamar Health Cluster', reviewDue: '2027-03-15', silenceAccepts: true, silenceClause: 'Clause 7.3' },
+          { id: 'acc2', taskId: 't2', taskName: 'Release', partyId: QAMAR, partyName: 'Qamar Health Cluster', reviewDue: '2027-03-16', silenceAccepts: false, silenceClause: null },
+        ],
+        replies: [
+          { id: 'cr', documentKind: 'change_request', title: 'CR-1', sequence: 1, partyId: QAMAR, sentOn: '2027-02-24', dueOn: null },
+          { id: 'cr2', documentKind: 'change_request', title: 'CR-2', sequence: 2, partyId: QAMAR, sentOn: '2027-02-25', dueOn: null },
+          { id: 'pay', documentKind: 'payment_request', title: 'Payment request 1', sequence: 1, partyId: QAMAR, sentOn: '2027-03-08', dueOn: '2027-03-09' },
+        ],
+        risks: [
+          { id: 'r1', title: 'Late hosting approval', reviewOn: '2027-03-02', lastReviewedOn: null },
+          { id: 'r2', title: 'Clinicians unavailable', reviewOn: '2027-03-03', lastReviewedOn: null },
+          { id: 'r3', title: 'Reviewed', reviewOn: '2027-02-01', lastReviewedOn: '2027-02-01' },
+        ],
+      }),
+    );
+    // Within 3 working days of 10 March is 15 March; ten working days after 24 February is 10 March; five back is 3 March.
+    expect(lines.map((l) => l.key).sort()).toEqual(['reply:cr', 'reply:pay', 'review:acc1', 'risk:r1'].sort());
+    expect(lines.find((l) => l.key === 'review:acc1')).toMatchObject({ silenceAccepts: true, clause: 'Clause 7.3' });
+  });
+
+  it('carries no person: no line holds an owner’s id, and Today shows the three soonest standing alone', () => {
+    const result = notHeardLines(qpp('2027-03-24'));
+    expect(JSON.stringify(result)).not.toMatch(/p-yousef|p-salma|p-layla/);
+    expect(notHeardOnToday(result).every((l) => l.parentKey === null)).toBe(true);
+    expect(notHeardOnToday(result).length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('answers', () => {
+  const answer = (over: Partial<NotHeardInput['answers'][number]>): NotHeardInput['answers'][number] => ({
+    lineKey: 'commitment:sdd',
+    answer: 'heard',
+    note: 'Told in the corridor.',
+    answeredOn: '2027-03-24',
+    quietUntil: '2027-04-07',
+    recordOn: null,
+    outgoingId: null,
+    outgoingStatus: null,
+    sentOn: null,
+    ...over,
+  });
+
+  it('"We heard" quiets a line for 10 working days, then it returns', () => {
+    const input = { ...qpp('2027-03-24'), answers: [answer({})] };
+    expect(notHeardLines(input).lines.some((l) => l.key === 'commitment:sdd')).toBe(false);
+    expect(notHeardLines({ ...input, today: '2027-04-08' }).lines.some((l) => l.key === 'commitment:sdd')).toBe(true);
+  });
+
+  it('"Not needed" closes a line until the record’s date changes', () => {
+    const input = { ...qpp('2027-03-24'), answers: [answer({ answer: 'not_needed', quietUntil: null, recordOn: '2027-03-14' })] };
+    expect(notHeardLines(input).lines.some((l) => l.key === 'commitment:sdd')).toBe(false);
+    const moved = { ...input, commitments: input.commitments.map((c) => (c.taskId === 'sdd' ? { ...c, due: '2027-03-21' } : c)) };
+    expect(notHeardLines(moved).lines.some((l) => l.key === 'commitment:sdd')).toBe(true);
+  });
+
+  it('an ask reads "Asked on" for 10 working days; a message reads as prepared until sent, and a cancelled one asked nothing', () => {
+    const owner = notHeardLines({ ...qpp('2027-03-24'), answers: [answer({ answer: 'asked', note: null })] });
+    expect(owner.lines.find((l) => l.key === 'commitment:sdd')!.asked).toEqual({ on: '2027-03-24' });
+    const key = `party:${QAMAR}`;
+    const draft = notHeardLines({ ...qpp('2027-03-24'), answers: [answer({ lineKey: key, answer: 'asked', note: null, outgoingId: 'o1', outgoingStatus: 'draft' })] });
+    expect(draft.lines.find((l) => l.key === key)!.asked).toEqual({ prepared: '2027-03-24' });
+    const sent = notHeardLines({ ...qpp('2027-03-24'), answers: [answer({ lineKey: key, answer: 'asked', note: null, outgoingId: 'o1', outgoingStatus: 'sent', sentOn: '2027-03-25' })] });
+    expect(sent.lines.find((l) => l.key === key)!.asked).toEqual({ on: '2027-03-25' });
+    const cancelled = notHeardLines({ ...qpp('2027-03-24'), answers: [answer({ lineKey: key, answer: 'asked', note: null, outgoingId: 'o1', outgoingStatus: 'cancelled' })] });
+    expect(cancelled.lines.find((l) => l.key === key)!.asked).toBeNull();
+  });
+
+  it('a message to a party names the records beneath its line', () => {
+    const result = notHeardLines(qpp());
+    expect(notHeardMessageRecords(result, `party:${QAMAR}`).map((l) => l.name)).toEqual([
+      'Give access to test environments',
+      'Client review of the design',
+      'The client’s written approval of the hosting company.',
+    ]);
+  });
+});
