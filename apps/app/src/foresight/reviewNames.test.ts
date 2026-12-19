@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ar, en, reviewFactSentence, reviewOutcomeLine } from '@almodeer/i18n';
+import { reviewFactSentence, reviewOutcomeLine } from '@almodeer/i18n';
 import type { ReviewFact } from '@almodeer/domain';
 import { decisionName, milestoneName, recordName } from './reviewNames';
 
