@@ -21,6 +21,8 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await expect(page.getByTestId('next-step')).toHaveText('Solution design accepted is yours and is 3 days past its due date.');
   await openFromSidebar(page, 'Plan', 'Documents');
   await expect(heading(page, 'Documents')).toBeVisible();
+  // Documents opens on the archive's Files (step 3h-a); the reading is its Contract reading.
+  await page.getByRole('radio', { name: 'Contract reading' }).click();
 
   await page.getByRole('button', { name: 'Read the documents' }).click();
   // Deputy's card says what the reading found in every file; each thumbnail counts the facts read from its own file.
@@ -85,7 +87,7 @@ test('the project manager asks Deputy to read the documents and reviews what it 
 
   // Each document is one compact row of the list, one tap deeper than the thumbnails: its pages and
   // passages, the facts confirmed from it, and when it was read (UX-65).
-  await page.goto('/plan/documents');
+  await page.goto('/plan/documents?view=reading');
   await page.getByRole('button', { name: 'Show as a list' }).click();
   const rows = page.getByRole('list', { name: 'Documents' }).getByRole('listitem');
   await expect(rows.first().getByText(/^Contract · \d+ pages · \d+ passages · [1-9]\d* of \d+ facts confirmed · Read on /)).toBeVisible();
@@ -137,7 +139,7 @@ test('when the facts or issues do not load, the review says so and tries again, 
 });
 
 test('the project manager adds a Word file, which is processed into passages, and downloads the original', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan/documents');
+  await signInAs(page, USERS.layla.email, '/plan/documents?view=reading');
   await page.getByRole('button', { name: 'Add a document' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose a file' }).click();
@@ -156,7 +158,7 @@ test('the project manager adds a Word file, which is processed into passages, an
   expect((await download).suggestedFilename()).toBe('en-04-marketing-1.docx');
 
   // The same file again is recognised.
-  await page.goto('/plan/documents');
+  await page.goto('/plan/documents?view=reading');
   await page.getByRole('button', { name: 'Add a document' }).click();
   const again = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose a file' }).click();
@@ -166,7 +168,7 @@ test('the project manager adds a Word file, which is processed into passages, an
 });
 
 test('a scanned PDF is refused, and says why', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan/documents');
+  await signInAs(page, USERS.layla.email, '/plan/documents?view=reading');
   await page.getByRole('button', { name: 'Add a document' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose a file' }).click();
@@ -184,7 +186,7 @@ test('only the project manager and co-manager see Deputy’s reading', async ({ 
   // Yousef, a team member, reads in Arabic.
   await signInAs(page, USERS.yousef.email);
   await setLanguage(page.request, 'ar');
-  await page.goto('/plan/documents');
+  await page.goto('/plan/documents?view=reading');
   await expect(heading(page, 'المستندات')).toBeVisible();
   await expect(page.getByRole('button', { name: 'إضافة مستند' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'قراءة المستندات' })).toHaveCount(0);
@@ -201,7 +203,7 @@ test('only the project manager and co-manager see Deputy’s reading', async ({ 
 test('when the original can’t be downloaded, the document stays open and says so', async ({ page }) => {
   // The signed link is refused, as when it has expired.
   await page.route('**/api/files/**', (route) => route.fulfill({ status: 403, json: { error: 'link_expired' } }));
-  await signInAs(page, USERS.layla.email, '/plan/documents');
+  await signInAs(page, USERS.layla.email, '/plan/documents?view=reading');
   await page.getByRole('listitem').filter({ hasText: 'Marketing services agreement' }).getByRole('link').click();
   await expect(heading(page, 'Marketing services agreement')).toBeVisible();
   const at = page.url();

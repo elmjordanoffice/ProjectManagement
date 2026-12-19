@@ -226,7 +226,7 @@ test('invites a client representative whose view is limited to what the client i
   await expect(g.getByRole('button', { name: 'Invite someone' })).toHaveCount(0);
 
   // The contract is shared with the client, so they can read it.
-  await g.goto('/plan/documents');
+  await g.goto('/plan/documents?view=reading');
   await expect(g.getByText('Contract · 4 pages · 38 passages')).toBeVisible();
   await ctx.close();
 });
@@ -258,7 +258,7 @@ test('an organisation owner without a project role sees the project and that the
   await expect(mainNav(page).getByRole('link', { name: 'Team and roles', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Documents/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /^Commitments/ })).toHaveCount(0);
-  await page.goto('/plan/documents');
+  await page.goto('/plan/documents?view=reading');
   await expect(page.getByText('Contract · 4 pages · Text not shared with you')).toBeVisible();
   await page.getByRole('link', { name: /Services agreement/ }).click();
   await expect(page.getByText('You can see that this document exists, but not its text.')).toBeVisible();
@@ -356,6 +356,12 @@ const HOMES: Record<Who, SpaceName[]> = {
 
 const WHO = Object.keys(SPACES) as Who[];
 
+/**
+ * Knowledge, the organisation's, follows the spaces in the sidebar and the rail for every member of the organisation and
+ * for no guest (docs/knowledge-and-archive.md section 3.4; decision E78).
+ */
+const knowledge = (who: Who): string[] => (who === 'salma' || who === 'rami' ? [] : ['Knowledge']);
+
 /** What a space opens on: its own home, titled by the space, or its one page. */
 const opensOn = (who: Who, space: SpaceName) => (space === 'Today' || HOMES[who].includes(space) ? space : SPACES[who][space]![0]!);
 
@@ -387,13 +393,13 @@ test('everyone lands on Today, and the sidebar, each space’s home and the comm
     // The sponsor's Today is their own home (docs/reports-and-sponsor.md section 3).
     await expect(page).toHaveURL(who === 'omar' ? /\/sponsor$/ : /\/today$/);
     const names = Object.keys(spaces) as SpaceName[];
-    expect(await navNames(page), who).toEqual(names);
+    expect(await navNames(page), who).toEqual([...names, ...knowledge(who)]);
     for (const space of names) {
       const pages = spaces[space]!;
       // A space's name opens its home, or its one page, and the sidebar lists the space's pages under it.
       await openSpace(page, space);
       await expect(heading(page, opensOn(who, space)), `${who}: ${space}`).toBeVisible();
-      const listed = names.flatMap((n) => (n === space ? [n, ...pages] : [n]));
+      const listed = [...names.flatMap((n) => (n === space ? [n, ...pages] : [n])), ...knowledge(who)];
       expect(await navNames(page), `${who}: ${space}`).toEqual(listed);
       if (HOMES[who].includes(space)) {
         // The home lists the same sub-pages, in the same order.
@@ -429,7 +435,7 @@ test('on a tablet, the rail offers each role its spaces and the row under the to
     await signInFresh(page, who);
     await expect(heading(page, 'Today'), who).toBeVisible();
     const names = Object.keys(spaces) as SpaceName[];
-    expect(await navNames(page), who).toEqual(names);
+    expect(await navNames(page), who).toEqual([...names, ...knowledge(who)]);
     for (const space of names) {
       const pages = spaces[space]!;
       await openSpace(page, space);
@@ -607,15 +613,16 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await pages('Plan').getByRole('link', { name: 'Documents', exact: true }).click();
   await expect(heading(page, 'Documents')).toBeVisible();
   await expect(bar.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'true');
-  // The page's main action is a button in the navigation bar over the title, not a button floating over the page.
-  const add = await box(page.getByRole('button', { name: 'Add a document', exact: true }));
+  // The page's main action is a button in the navigation bar over the title, not a button floating over the page: on
+  // Documents, which opens on the archive's Files (step 3h-a), Add a file.
+  const add = await box(page.getByRole('button', { name: 'Add a file', exact: true }));
   expect(add.y + add.height).toBeLessThanOrEqual((await box(heading(page, 'Documents'))).y + 1);
   // The navigation bar is the screen's banner and comes before the page in the document, so its back button and main
   // action are reached before the page by screen readers and by the keyboard (after the skip link).
   const banner = page.getByRole('banner');
   const beforeMain = (l: Locator) => l.evaluate((el) => !!(el.compareDocumentPosition(document.getElementById('main')!) & Node.DOCUMENT_POSITION_FOLLOWING));
   expect(await beforeMain(banner.getByRole('link', { name: 'Back to Plan', exact: true }))).toBe(true);
-  expect(await beforeMain(banner.getByRole('button', { name: 'Add a document', exact: true }))).toBe(true);
+  expect(await beforeMain(banner.getByRole('button', { name: 'Add a file', exact: true }))).toBe(true);
   await page.getByRole('link', { name: 'Back to Plan', exact: true }).click();
   await expect(heading(page, 'Plan')).toBeVisible();
   await bar.getByRole('link', { name: 'Run', exact: true }).click();

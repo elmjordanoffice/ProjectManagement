@@ -70,6 +70,7 @@ const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
   { path: '/plan/stakeholders?view=communication', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/decisions?view=lessons', title: { en: 'Decisions and lessons', ar: 'القرارات والدروس' } },
   { path: '/plan/documents', title: { en: 'Documents', ar: 'المستندات' } },
+  { path: '/plan/documents?view=reading', title: { en: 'Documents', ar: 'المستندات' } },
   { path: '/plan/documents?view=outgoing', title: { en: 'Documents', ar: 'المستندات' } },
   { path: '/plan/documents?view=sent', title: { en: 'Documents', ar: 'المستندات' } },
   { path: '/plan/documents/review', title: { en: 'Review', ar: 'المراجعة' } },
@@ -644,7 +645,8 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(page.getByRole('list', { name: pagesInPlan })).toBeVisible();
         await check(page);
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.goto('/plan/documents');
+        // Documents opens on the archive's Files, whose main action is Add a file; the contract reading's is Add a document.
+        await page.goto('/plan/documents?view=reading');
         await expect(heading(page, en ? 'Documents' : 'المستندات')).toBeVisible();
         await expect(page.getByRole('button', { name: m.documents.add, exact: true })).toBeVisible();
         await check(page);
