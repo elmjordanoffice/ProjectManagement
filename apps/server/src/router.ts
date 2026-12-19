@@ -57,6 +57,7 @@ import { knowledgeRouter } from './routers/knowledge';
 import { askRouter } from './routers/ask';
 import { archiveRouter } from './routers/archive';
 import { retentionRouter } from './routers/retention';
+import { whatIfRouter } from './routers/whatIf';
 
 export const appRouter = router({
   me: meRouter,
@@ -117,6 +118,7 @@ export const appRouter = router({
   knowledge: knowledgeRouter,
   archive: archiveRouter,
   retention: retentionRouter,
+  whatIf: whatIfRouter,
 });
 
 export type AppRouter = typeof appRouter;

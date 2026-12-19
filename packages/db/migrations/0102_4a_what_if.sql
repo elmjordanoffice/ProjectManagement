@@ -125,7 +125,7 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
 $$;
 
 -- Saves a scenario as worked out now: made new when p_id is null, or changed at the version the
--- manager read. At most 10 are kept per project; an eleventh is refused ('tooMany') so the app can
+-- manager read, while it is not applied. At most 10 are kept per project; an eleventh is refused ('tooMany') so the app can
 -- offer the oldest unapplied one for removal. Returns its id and version, or null when it changed elsewhere.
 create function app.save_scenario(p_project uuid, p_id uuid, p_version integer, p_name text, p_changes jsonb, p_base text, p_on date)
 returns table (id uuid, version integer)
@@ -148,9 +148,11 @@ begin
       returning s.id, s.version;
   else
     return query
+      -- Worked out again, a scenario whose apply was undone is a draft once more; the history keeps both.
       update public.scenario s set name = btrim(p_name), changes = p_changes, base = p_base, fingerprint = app.plan_fingerprint(p_project),
-             basis = app.scenario_basis(p_project), worked_out_at = now(), worked_out_on = p_on, updated_at = now(), version = s.version + 1
-      where s.id = p_id and s.project_id = p_project and s.version = p_version and s.state = 'draft'
+             basis = app.scenario_basis(p_project), worked_out_at = now(), worked_out_on = p_on, state = 'draft', applied_by = null, applied_at = null,
+             applied = null, undone_by = null, undone_at = null, updated_at = now(), version = s.version + 1
+      where s.id = p_id and s.project_id = p_project and s.version = p_version and s.state <> 'applied'
       returning s.id, s.version;
   end if;
 end $$;
@@ -166,7 +168,8 @@ $$;
 
 -- Applies a scenario's Schedule changes as one change (section 6.7). `p_edits` holds what the server
 -- worked out from the scenario on the plan as it is now: each task's new duration, start-no-earlier-than
--- date or manual start, each link's new type and lag, and the calendar's working weekdays and holidays.
+-- date or manual start, each link's new predecessor, type and lag (two tasks run side by side), and
+-- the calendar's working weekdays and holidays.
 -- Refused whole, with each task named and who changed it, when any task it touches (a task it edits,
 -- or the task after a link it edits) or the calendar changed since the scenario was worked out.
 -- Returns {ok, changed} or {ok, tasks}.
@@ -237,11 +240,15 @@ begin
   end loop;
   for e in select * from jsonb_array_elements(p_edits->'links') loop
     select * into l from public.task_link where id = (e->>'linkId')::uuid;
-    update public.task_link set type = (e->>'type')::link_type, lag = (e->>'lag')::integer, lag_unit = (e->>'lagUnit')::lag_unit, version = version + 1, updated_at = now()
+    if not exists (select 1 from public.plan_task p where p.id = (e->>'predecessorId')::uuid and p.project_id = s.project_id) then
+      raise exception 'invalid' using errcode = '22023';
+    end if;
+    update public.task_link set predecessor_id = (e->>'predecessorId')::uuid, type = (e->>'type')::link_type, lag = (e->>'lag')::integer,
+           lag_unit = (e->>'lagUnit')::lag_unit, version = version + 1, updated_at = now()
     where id = l.id returning version into v_version;
     v_links := v_links || jsonb_build_object('linkId', l.id, 'version', v_version,
-      'before', jsonb_build_object('type', l.type, 'lag', l.lag, 'lagUnit', l.lag_unit),
-      'after', jsonb_build_object('type', e->>'type', 'lag', (e->>'lag')::integer, 'lagUnit', e->>'lagUnit'));
+      'before', jsonb_build_object('predecessorId', l.predecessor_id, 'type', l.type, 'lag', l.lag, 'lagUnit', l.lag_unit),
+      'after', jsonb_build_object('predecessorId', e->>'predecessorId', 'type', e->>'type', 'lag', (e->>'lag')::integer, 'lagUnit', e->>'lagUnit'));
   end loop;
   if p_edits->'calendar' is not null and jsonb_typeof(p_edits->'calendar') = 'object' then
     v_calendar := jsonb_build_object(
@@ -310,8 +317,8 @@ begin
     where id = (e->>'taskId')::uuid;
   end loop;
   for e in select * from jsonb_array_elements(s.applied->'links') loop
-    update public.task_link set type = (e->'before'->>'type')::link_type, lag = (e->'before'->>'lag')::integer, lag_unit = (e->'before'->>'lagUnit')::lag_unit,
-           version = version + 1, updated_at = now()
+    update public.task_link set predecessor_id = (e->'before'->>'predecessorId')::uuid, type = (e->'before'->>'type')::link_type,
+           lag = (e->'before'->>'lag')::integer, lag_unit = (e->'before'->>'lagUnit')::lag_unit, version = version + 1, updated_at = now()
     where id = (e->>'linkId')::uuid;
   end loop;
   if s.applied->'calendar' is not null and jsonb_typeof(s.applied->'calendar') = 'object' then

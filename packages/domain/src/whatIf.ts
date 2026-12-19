@@ -21,7 +21,7 @@
  * The plan as it is is worked out by the same function with no change, so every figure reads as a change.
  */
 import { z } from 'zod';
-import { createCalendar, moveUnfinishedWork, type Calendar, type MoveTaskInput } from '@almodeer/schedule';
+import { createCalendar, moveUnfinishedWork, wouldCreateCycle, type Calendar, type MoveTaskInput } from '@almodeer/schedule';
 import { keyTaskOf, moveInputOf, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { addCalendarDays } from './workCalendar';
 
@@ -47,8 +47,11 @@ export const WhatIfChange = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('assumption'), entryId: id, days: workingDays.min(1).max(365) }),
   /** A client duty from the contract arrives late: the task that waits on it waits until the date. */
   z.object({ kind: z.literal('duty'), itemId: id, taskId: id, on: isoDate }),
-  /** Run two tasks side by side: a finish-to-start link becomes start-to-start, starting when the first is this share done. */
-  z.object({ kind: z.literal('overlap'), linkId: id, percent: z.number().int().min(0).max(100) }),
+  /**
+   * Run two tasks side by side: a finish-to-start link into a task becomes start-to-start from the
+   * task named (the link's own predecessor, or work before it), starting when that one is this share done.
+   */
+  z.object({ kind: z.literal('overlap'), linkId: id, fromTaskId: id, percent: z.number().int().min(0).max(100) }),
   /** Days off, as typed: every date from one to the other. */
   z.object({ kind: z.literal('daysOff'), from: isoDate, to: isoDate }).refine((c) => c.from <= c.to && Date.parse(c.to) - Date.parse(c.from) <= 366 * 86_400_000, { message: 'daysOff' }),
   /** A working day more or less in the week: the working weekdays, 0 = Sunday. */
@@ -206,7 +209,7 @@ export interface WhatIfResult {
 /** The edits a scenario makes to the Schedule's own fields, as applying writes them (section 6.7). */
 export interface ScheduleEdits {
   tasks: { taskId: string; duration?: number; constraint?: { type: 'SNET'; date: string }; manualStart?: string }[];
-  links: { linkId: string; type: 'SS'; lag: number; lagUnit: '%' }[];
+  links: { linkId: string; predecessorId: string; type: 'SS'; lag: number; lagUnit: '%' }[];
   calendar: { workingWeekdays: number[]; holidays: string[] } | null;
 }
 
@@ -298,8 +301,13 @@ export function scheduleEdits(plan: Pick<WhatIfPlan, 'schedule' | 'dependencies'
       }
       case 'overlap': {
         const l = links.get(c.linkId);
-        if (!l || l.type !== 'FS') return void skipped.push(i);
-        linkEdits.set(l.id, { linkId: l.id, type: 'SS', lag: c.percent, lagUnit: '%' });
+        const from = leaf(c.fromTaskId);
+        if (!l || l.type !== 'FS' || !from || from.duration === 0) return void skipped.push(i);
+        // The task named must come before the link's successor, never after it, or the plan would loop.
+        const others = plan.schedule.links.filter((x) => x.id !== l.id);
+        if (c.fromTaskId !== l.predecessorId && (others.some((x) => x.predecessorId === c.fromTaskId && x.successorId === l.successorId) || wouldCreateCycle(others, c.fromTaskId, l.successorId, plan.schedule.tasks)))
+          return void skipped.push(i);
+        linkEdits.set(l.id, { linkId: l.id, predecessorId: c.fromTaskId, type: 'SS', lag: c.percent, lagUnit: '%' });
         return;
       }
       case 'defer': {
@@ -390,7 +398,7 @@ function workSchedule(plan: WhatIfPlan, changes: readonly WhatIfChange[]): Worke
     .filter((l) => !removed.has(l.predecessorId) && !removed.has(l.successorId))
     .map((l) => {
       const e = byLink.get(l.id);
-      return e ? { ...l, type: e.type, lag: { value: e.lag, unit: e.lagUnit } } : l;
+      return e ? { ...l, predecessorId: e.predecessorId, type: e.type, lag: { value: e.lag, unit: e.lagUnit } } : l;
     });
   const moved = moveUnfinishedWork({ ...input, calendar, tasks, links });
   const key = keyTaskOf({ tasks: plan.schedule.tasks.filter((t) => !removed.has(t.id)), finishesOn: plan.schedule.finishesOn }, moved);

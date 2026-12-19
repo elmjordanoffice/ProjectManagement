@@ -133,8 +133,13 @@ describe('working out a scenario (section 6.3)', () => {
     const p = plan();
     const held = workOutScenario(p, [{ kind: 'dependency', entryId: T.approval, on: '2027-03-01' }], 'plan');
     expect(held.tasks.find((t) => t.taskId === T.build)!.start).toBe('2027-03-01');
-    const side = workOutScenario(p, [{ kind: 'overlap', linkId: L.reviewBuild, percent: 50 }], 'plan');
+    const side = workOutScenario(p, [{ kind: 'overlap', linkId: L.reviewBuild, fromTaskId: T.review, percent: 50 }], 'plan');
     expect(side.headline!.workingDays).toBe(-5);
+    // From work before the link: the build starts when the design is half done, not waiting for the review.
+    const early = workOutScenario(p, [{ kind: 'overlap', linkId: L.reviewBuild, fromTaskId: T.design, percent: 50 }], 'plan');
+    expect(early.headline!.workingDays).toBe(-15);
+    // Never from work after the task: that would loop.
+    expect(scheduleEdits(p, [{ kind: 'overlap', linkId: L.designReview, fromTaskId: T.build, percent: 50 }]).skipped).toEqual([0]);
   });
 
   it('adds days off to the calendar copy, and moves work after go-live out of the network', () => {
@@ -178,7 +183,7 @@ describe('comparing (section 6.6)', () => {
   it('names the first to finish and the one keeping most commitments, in facts', () => {
     const p = plan();
     const longer = workOutScenario(p, [{ kind: 'duration', taskId: T.review, days: 15 }], 'plan');
-    const side = workOutScenario(p, [{ kind: 'overlap', linkId: L.reviewBuild, percent: 50 }], 'plan');
+    const side = workOutScenario(p, [{ kind: 'overlap', linkId: L.reviewBuild, fromTaskId: T.review, percent: 50 }], 'plan');
     expect(compareFacts([{ id: 'a', result: longer }, { id: 'b', result: side }])).toEqual({ first: { id: 'b', date: side.headline!.date }, keepsMost: { id: 'b', late: side.commitments.late.length } });
   });
 });

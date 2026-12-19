@@ -1,0 +1,209 @@
+/**
+ * The time machine on the Qamar patient portal through the routes (docs/foresight.md sections 1, 6
+ * and 14.4; gate items 8 to 13): the demo contract read with the hand-written answers and "About the
+ * contract" confirmed, and the dependency on the client's written approval of the hosting company
+ * confirmed in the dependency log, linked to Production environment ready. Every figure of the four
+ * fixture scenarios of apps/e2e/fixtures/what-if.ts is worked out here with the code that ships; the
+ * app's engine gives the same result as the server's on each; and no role but the managers reaches a route.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEMO } from '@almodeer/db';
+import { workOutScenario, type WhatIfChange, type WhatIfResult } from '@almodeer/domain';
+import { planId } from '../../../packages/db/seed/plan';
+import { whatIfScenarios, WHAT_IF_NAMES, type WhatIfKey } from '../../e2e/fixtures/what-if';
+import { confirmContract, P, readAndConfirm, startLiving, stopLiving, WHO, type Living, type Who } from './living-setup';
+import { message } from './helpers';
+
+let l: Living;
+const HOSTING_DEPENDENCY = '01a230c2-0000-7000-8000-000000000001';
+const ids = {} as Record<WhatIfKey, string>;
+let scenarios: ReturnType<typeof whatIfScenarios>;
+
+/** The words a refused call was refused with, or null when it was not refused. */
+async function refused(call: () => Promise<unknown>): Promise<string | null> {
+  try {
+    await call();
+    return null;
+  } catch (e) {
+    return message(e) ?? 'error';
+  }
+}
+
+const fingerprint = async () => (await l.owner.query<{ f: string }>('select app.plan_fingerprint($1) as f', [P])).rows[0]!.f;
+
+beforeAll(async () => {
+  l = await startLiving();
+  await readAndConfirm(l);
+  await confirmContract(l);
+  // The dependency of the client's written approval of the hosting company, as journey R3 confirms it from step 3b's drafts.
+  await l.owner.query(
+    `insert into register_entry (id, org_id, project_id, kind, number, title, status, raised_on, fields, state, origin, confirmed_by, confirmed_at, created_by)
+     values ($1, $2, $3, 'dependency', 1, 'The client’s written approval of the hosting company.', 'open', '2027-02-01', $4, 'confirmed', 'manager', $5, now(), $5)`,
+    [HOSTING_DEPENDENCY, DEMO.org, P, { onPartyId: DEMO.partyClient, onPersonId: null, needed: 'The client’s written approval of the hosting company.', neededBy: '2027-03-15', direction: 'we_wait' }, DEMO.users.layla.id],
+  );
+  await l.owner.query(
+    `insert into record_link (id, org_id, project_id, from_type, from_id, to_type, to_id, relation, created_by) values (app.uuidv7(), $1, $2, 'register_entry', $3, 'plan_task', $4, 'affects', $5)`,
+    [DEMO.org, P, HOSTING_DEPENDENCY, planId('hosting'), DEMO.users.layla.id],
+  );
+  const links = (await l.owner.query<{ id: string; p: string; s: string }>('select l.id, p.name as p, s.name as s from task_link l join plan_task p on p.id = l.predecessor_id join plan_task s on s.id = l.successor_id where l.project_id = $1', [P])).rows;
+  const tasks = (await l.owner.query<{ id: string; name: string }>('select id, name from plan_task where project_id = $1', [P])).rows;
+  scenarios = whatIfScenarios({
+    task: (name) => tasks.find((t) => t.name === name)!.id,
+    link: (from, to) => links.find((x) => x.p === from && x.s === to)!.id,
+    dependency: () => HOSTING_DEPENDENCY,
+  });
+}, 180_000);
+
+afterAll(() => stopLiving(l));
+
+const layla = () => l.api('layla');
+const d = (r: WhatIfResult) => ({ earliest: r.key.dates.earliest, likely: r.key.dates.likely });
+
+describe('the plan as it is, and the four fixture scenarios (section 14.4)', () => {
+  it('reads Go-live as step 3c does: 26 September 2027 if the rest goes to plan, 8 December 2027 at the pace so far', async () => {
+    const { result } = await layla().whatIf.get.query({ projectId: P, id: null });
+    expect(result.key).toMatchObject({ name: 'Go-live', contract: '2027-08-31', source: 'Clause 4.4', dates: { earliest: '2027-09-26', likely: '2027-12-08' } });
+  });
+
+  it('changes nothing in the plan while scenarios are kept and worked out (gate item 8)', async () => {
+    const before = await fingerprint();
+    for (const key of Object.keys(scenarios) as WhatIfKey[]) {
+      const s = scenarios[key];
+      ids[key] = (await layla().whatIf.save.mutate({ projectId: P, id: null, version: null, name: s.name, changes: s.changes, base: 'plan' })).id;
+      await layla().whatIf.get.query({ projectId: P, id: ids[key] });
+    }
+    await layla().whatIf.compare.query({ projectId: P, ids: [ids.hosting, ids.overlap, ids.holidays] });
+    expect(await fingerprint()).toBe(before);
+    expect((await layla().whatIf.list.query({ projectId: P })).scenarios.map((s) => [s.name, s.stale])).toEqual(Object.values(WHAT_IF_NAMES).map((n) => [n, false]));
+  });
+
+  it('works out "Hosting approved seven weeks late": Production environment ready waits for the approval, and Go-live does not move', async () => {
+    const { result: r } = await layla().whatIf.get.query({ projectId: P, id: ids.hosting });
+    expect(d(r)).toEqual({ earliest: '2027-09-26', likely: '2027-12-08' });
+    expect(r.headline).toEqual({ date: '2027-09-26', asIs: '2027-09-26', workingDays: 0 });
+    expect(r.milestones.map((m) => [m.name, m.deadline, m.source, m.dates.earliest, m.dates.likely])).toEqual([
+      ['Solution design accepted', '2027-03-07', 'Annex B, M2', '2027-04-04', '2027-04-13'],
+      ['Integration complete', '2027-04-30', 'Annex B, M3', '2027-05-30', '2027-06-29'],
+      ['Release for user acceptance testing', '2027-06-15', 'Clause 4.3', '2027-07-11', '2027-08-25'],
+      ['User acceptance testing complete', '2027-08-03', 'Annex B, M5', '2027-08-29', '2027-11-01'],
+      ['Go-live', '2027-08-31', 'Clause 4.4', '2027-09-26', '2027-12-08'],
+    ]);
+    const production = r.tasks.find((t) => t.name === 'Production environment ready')!;
+    expect([production.start, production.asIsStart]).toEqual(['2027-05-03', '2027-04-19']);
+    expect(r.moves.registers.map((x) => [x.title, x.start, x.asIsStart])).toEqual([['The client’s written approval of the hosting company.', '2027-05-03', '2027-04-19']]);
+    expect(r.money.payments).toEqual([]);
+    expect([r.commitments.late.length, r.commitments.asIsLate]).toEqual([24, 24]);
+  });
+
+  it('works out "Start the build while the design is reviewed": Go-live on the contract date, and two instalments earlier', async () => {
+    const { result: r } = await layla().whatIf.get.query({ projectId: P, id: ids.overlap });
+    expect(d(r)).toEqual({ earliest: '2027-08-31', likely: '2027-11-03' });
+    expect(r.headline).toEqual({ date: '2027-08-31', asIs: '2027-09-26', workingDays: -18 });
+    expect(r.commitments.backOnDates.map((c) => c.name)).toEqual(['Release for user acceptance testing', 'User acceptance testing complete', 'Go-live']);
+    // Clause 8.3: within 45 days of the invoice's receipt.
+    expect(r.money.payments.map((p) => [p.label, p.amountMinor, p.clause, p.on.earliest, p.dueOn!.earliest, p.asIs.earliest])).toEqual([
+      ['Acceptance of the release for user acceptance testing', '144000000', '8.2', '2027-06-15', '2027-07-30', '2027-07-11'],
+      ['Go-live', '144000000', '8.2', '2027-08-31', '2027-10-15', '2027-09-26'],
+    ]);
+  });
+
+  it('works out "Holidays from 16 to 20 May 2027" and "Move Build secure messaging to after go-live"', async () => {
+    const holidays = (await layla().whatIf.get.query({ projectId: P, id: ids.holidays })).result;
+    expect(d(holidays)).toEqual({ earliest: '2027-10-03', likely: '2027-12-15' });
+    expect(holidays.headline?.workingDays).toBe(5);
+    expect(holidays.money.payments.map((p) => [p.milestone, p.on.earliest, p.dueOn!.earliest])).toEqual([
+      ['Release for user acceptance testing', '2027-07-18', '2027-09-01'],
+      ['Go-live', '2027-10-03', '2027-11-17'],
+    ]);
+    const messaging = (await layla().whatIf.get.query({ projectId: P, id: ids.messaging })).result;
+    expect(d(messaging)).toEqual({ earliest: '2027-09-26', likely: '2027-12-08' });
+    expect(messaging.tasks.find((t) => t.name === 'Production environment ready')!.finish).toBe('2027-05-30');
+  });
+
+  it('gives the same result in the app as on the server for each, and for the live slider (section 6.5)', async () => {
+    const { plan } = await layla().whatIf.get.query({ projectId: P, id: null });
+    const slider: WhatIfChange[] = [{ kind: 'duration', taskId: planId('review'), days: 15 }];
+    for (const changes of [...Object.values(scenarios).map((s) => s.changes as WhatIfChange[]), slider]) {
+      for (const base of ['plan', 'pace'] as const) {
+        expect(workOutScenario(plan, changes, base)).toEqual(await layla().whatIf.workOut.query({ projectId: P, changes, base }));
+      }
+    }
+  });
+
+  it('compares up to three, naming the first to finish and the one keeping most commitments; a fourth is refused', async () => {
+    const c = await layla().whatIf.compare.query({ projectId: P, ids: [ids.hosting, ids.overlap, ids.holidays] });
+    expect(c.scenarios.map((s) => s.scenario.name)).toEqual([WHAT_IF_NAMES.hosting, WHAT_IF_NAMES.overlap, WHAT_IF_NAMES.holidays]);
+    expect(c.facts.first?.id).toBe(ids.overlap);
+    expect(await refused(() => layla().whatIf.compare.query({ projectId: P, ids: [ids.hosting, ids.overlap, ids.holidays, ids.messaging] }))).toBe('compareThree');
+  });
+});
+
+describe('penalties, read both ways (gate item 12)', () => {
+  it('asks once which date the penalty counts from, then reads both figures at the likely and earliest dates', async () => {
+    // Holding the approval moves no milestone owed to Qamar Health Cluster, so nothing is asked; the days off move Go-live.
+    expect((await layla().whatIf.get.query({ projectId: P, id: ids.hosting })).result.money.penalties[0]!.ask).toBe(false);
+    const { result } = await layla().whatIf.get.query({ projectId: P, id: ids.holidays });
+    const [penalty] = result.money.penalties;
+    expect(penalty).toMatchObject({ ask: true, anchor: null, rateMinor: '2400000', capMinor: '48000000', rateClause: '9.1', capClause: '9.2' });
+    await layla().whatIf.setPenaltyAnchor.mutate({ projectId: P, penaltyId: penalty!.penaltyId, taskId: planId('m6') });
+    const { result: plan } = await layla().whatIf.get.query({ projectId: P, id: null });
+    expect(plan.money.penalties[0]).toMatchObject({
+      ask: false,
+      anchor: { name: 'Go-live', deadline: '2027-08-31' },
+      readings: {
+        likely: { at: '2027-12-08', daysLate: 99, fullWeeks: 14, fullMinor: '33600000', partMinor: '36000000' },
+        earliest: { at: '2027-09-26', daysLate: 26, fullMinor: '7200000', partMinor: '9600000' },
+      },
+    });
+  });
+});
+
+describe('applying, and undo (gate item 11)', () => {
+  it('applies the overlap as one change, and undo puts every task back', async () => {
+    const before = await fingerprint();
+    expect(await layla().whatIf.applyToSchedule.mutate({ projectId: P, id: ids.overlap })).toEqual({ ok: true, tasks: 0 });
+    const link = (await l.owner.query('select p.name as p, l.type, l.lag, l.lag_unit from task_link l join plan_task p on p.id = l.predecessor_id where l.successor_id = $1', [planId('booking')])).rows;
+    expect(link).toEqual([{ p: 'UX design and clickable prototype', type: 'SS', lag: 50, lag_unit: '%' }]);
+    expect(await layla().whatIf.undo.mutate({ projectId: P, id: ids.overlap })).toEqual({ ok: true });
+    const back = (await l.owner.query('select p.name as p, l.type from task_link l join plan_task p on p.id = l.predecessor_id where l.successor_id = $1', [planId('booking')])).rows;
+    expect(back).toEqual([{ p: 'Solution design accepted', type: 'FS' }]);
+    // The versions moved, so the fingerprint is a new one; every scheduling field is as it was.
+    expect(await fingerprint()).toBe(before);
+  });
+
+  it('is refused whole when Hana Aziz changed Build appointment booking since it was worked out', async () => {
+    const id = (await layla().whatIf.save.mutate({ projectId: P, id: ids.overlap, version: (await layla().whatIf.get.query({ projectId: P, id: ids.overlap })).scenario!.version, name: WHAT_IF_NAMES.overlap, changes: scenarios.overlap.changes, base: 'plan' })).id;
+    const booking = (await l.api('hana').plan.get.query({ projectId: P })).tasks.find((t) => t.name === 'Build appointment booking')!;
+    await l.api('hana').plan.updateTask.mutate({ taskId: booking.id, version: booking.version, duration: 32 });
+    expect(await layla().whatIf.applyToSchedule.mutate({ projectId: P, id })).toEqual({ ok: false, changed: [{ taskId: booking.id, name: 'Build appointment booking', by: 'Hana Aziz' }] });
+  });
+
+  it('never applies a change of scope: moving work after go-live has nothing for the Schedule', async () => {
+    expect(await refused(() => layla().whatIf.applyToSchedule.mutate({ projectId: P, id: ids.messaging }))).toBe('nothingToApply');
+  });
+});
+
+describe('who may use it (gate item 13)', () => {
+  const others = WHO.filter((w): w is Exclude<Who, 'layla' | 'hana'> => w !== 'layla' && w !== 'hana');
+  it.each(others)('%s is refused every route', async (who) => {
+    const api = l.api(who);
+    const id = ids.hosting;
+    const calls: (() => Promise<unknown>)[] = [
+      () => api.whatIf.list.query({ projectId: P }),
+      () => api.whatIf.get.query({ projectId: P, id: null }),
+      () => api.whatIf.get.query({ projectId: P, id }),
+      () => api.whatIf.workOut.query({ projectId: P, changes: [], base: 'plan' }),
+      () => api.whatIf.save.mutate({ projectId: P, id: null, version: null, name: 'Mine', changes: [], base: 'plan' }),
+      () => api.whatIf.compare.query({ projectId: P, ids: [id] }),
+      () => api.whatIf.applyToSchedule.mutate({ projectId: P, id }),
+      () => api.whatIf.undo.mutate({ projectId: P, id }),
+      () => api.whatIf.remove.mutate({ projectId: P, id }),
+      () => api.whatIf.setPenaltyAnchor.mutate({ projectId: P, penaltyId: id, taskId: planId('m6') }),
+    ];
+    for (const call of calls) expect(await refused(call)).toBe('notAllowed');
+  });
+
+  it('Hana Aziz, the co-manager, reads and works out scenarios as Layla does', async () => {
+    expect((await l.api('hana').whatIf.list.query({ projectId: P })).scenarios).toHaveLength(4);
+  });
+});
