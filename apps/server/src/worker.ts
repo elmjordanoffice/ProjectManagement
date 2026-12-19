@@ -15,6 +15,10 @@ import { failCustomReportJob, runCustomReportJob } from './customReports/jobs';
 import { failDraftReport, runDraftReport, runPrepareReport } from './reports/jobs';
 import { SWEEP_MS, sweepReports } from './reports/sweep';
 import { failApproachJob, queueSuggestion, runApproachJob } from './approach/suggest';
+import { runArchiveExport, runArchiveText, runThumbnail } from './archive/jobs';
+import { deleteDueProjects } from './archive/retention';
+import type { ExportFetch } from './archive/export';
+import type { PdfRenderer } from './exports/render';
 
 /**
  * How long a job stays with a worker that has stopped renewing its lease. A running job renews its
@@ -32,6 +36,8 @@ export class Worker {
   private timer: NodeJS.Timeout | null = null;
   private sweepTimer: NodeJS.Timeout | null = null;
   private sweeping: Promise<unknown> = Promise.resolve();
+  /** What the archive's jobs draw and export with (docs/knowledge-and-archive.md sections 7 and 12), set once the app is built. */
+  private archive: { pdf: PdfRenderer; fetch: ExportFetch; secret: string } | null = null;
 
   constructor(
     private readonly db: Db,
@@ -45,6 +51,19 @@ export class Worker {
     /** Tests shorten the lease to see it renewed. */
     private readonly leaseSeconds = LEASE_SECONDS,
   ) {}
+
+  /** The browser that draws previews and the server's own export routes, which the archive export fetches in process. */
+  useArchive(archive: { pdf: PdfRenderer; fetch: ExportFetch; secret: string }): void {
+    this.archive = archive;
+  }
+
+  /**
+   * Deletes the archived projects whose deletion is due (docs/knowledge-and-archive.md section 10.6), and
+   * removes from storage every file no other row uses. The sweep does this every 15 minutes.
+   */
+  async sweepDeletions(): Promise<number> {
+    return deleteDueProjects(this.db, this.files, this.today);
+  }
 
   private get today(): string | undefined {
     return typeof this.pinned === 'function' ? this.pinned() : this.pinned;
@@ -71,6 +90,12 @@ export class Worker {
    * something else.
    */
   private async run(job: ClaimedJob): Promise<JobOutcome> {
+    // A job queued for a project before it was archived does nothing once it is (section 10.2), apart from the export.
+    const archived = (await this.db.execute<{ yes: boolean }>(sql`select app.job_on_archived_project(${job.kind}, ${job.subject_id}) as yes`)).rows[0]?.yes;
+    if (archived) {
+      log('info', 'job.archived_project', { kind: job.kind, job: job.id });
+      return { outcome: 'done' };
+    }
     switch (job.kind) {
       case 'parse_document':
         return runParse(this.db, this.files, job, this.ai());
@@ -100,6 +125,14 @@ export class Worker {
         return runDraftReport(this.db, this.ai(), job, this.today);
       case 'suggest_approach':
         return runApproachJob(this.db, this.ai(), job);
+      case 'read_archive_text':
+        return runArchiveText(this.db, this.files, job);
+      case 'make_thumbnail':
+        if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
+        return runThumbnail(this.db, this.files, this.archive.pdf, job);
+      case 'export_archive':
+        if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
+        return runArchiveExport(this.db, this.files, this.archive.pdf, this.archive.fetch, this.archive.secret, job);
       default:
         log('warn', 'job.unknown_kind', { kind: job.kind, job: job.id });
         return { outcome: 'failed', error: UNKNOWN_KIND };
@@ -172,7 +205,10 @@ export class Worker {
     if (this.running) return;
     this.running = true;
     const sweep = () => {
-      this.sweeping = this.sweepReports().catch((error: unknown) => log('warn', 'reports.sweep_failed', { error: error instanceof Error ? error.name : 'unknown' }));
+      this.sweeping = Promise.all([
+        this.sweepReports().catch((error: unknown) => log('warn', 'reports.sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+        this.sweepDeletions().catch((error: unknown) => log('warn', 'archive.deletion_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+      ]);
     };
     sweep();
     this.sweepTimer = setInterval(sweep, SWEEP_MS);

@@ -4,12 +4,14 @@
  * document that expire after five minutes (docs/architecture.md section 8).
  */
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export interface FileStore {
   put(orgId: string, bytes: Uint8Array): Promise<{ key: string; sha256: string }>;
   get(key: string): Promise<Uint8Array>;
+  /** Removes a stored file; one already gone is not an error. */
+  remove(key: string): Promise<void>;
 }
 
 const KEY_PATTERN = /^([0-9a-f-]{36})\/([0-9a-f]{64})$/;
@@ -68,6 +70,10 @@ export class LocalEncryptedStore implements FileStore {
     decipher.setAAD(Buffer.from(key));
     decipher.setAuthTag(data.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
     return new Uint8Array(Buffer.concat([decipher.update(data.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]));
+  }
+
+  async remove(key: string): Promise<void> {
+    await rm(this.location(key), { force: true });
   }
 }
 

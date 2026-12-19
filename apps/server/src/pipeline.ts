@@ -102,7 +102,7 @@ async function readWhenParsed(db: Db, job: ClaimedJob): Promise<void> {
     if (!asked) return;
     const doc = (await tx.execute<{ project_id: string }>(sql`select project_id from source_document where id = ${job.subject_id}`)).rows[0];
     if (!doc) return;
-    const waiting = (await tx.execute(sql`select 1 from source_document where project_id = ${doc.project_id} and status in ('uploaded', 'parsing')`)).rows.length > 0;
+    const waiting = (await tx.execute(sql`select 1 from source_document where project_id = ${doc.project_id} and purpose = 'source' and status in ('uploaded', 'parsing')`)).rows.length > 0;
     if (!waiting) await queueReading(tx, job.org_id, doc.project_id);
   });
 }

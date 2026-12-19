@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { approachOf, DELIVERY_APPROACHES, type DeliveryApproach, type DeputyAuthority, type DocumentKind, type PartyKind, type ProjectRole, type Stage } from '@almodeer/domain';
 import type { RefusalReason } from '@almodeer/documents';
 
-export type DocumentStatus = 'uploaded' | 'parsing' | 'parsed' | 'refused' | 'failed';
+export type DocumentStatus = 'uploaded' | 'parsing' | 'parsed' | 'refused' | 'failed' | 'stored';
 import { orgProcedure, router } from '../trpc';
 import { signFileLink } from '../files';
 import { todayIn } from '../plan/snapshot';
@@ -22,6 +22,8 @@ export interface ProjectSummary {
   currency: string;
   myRole: ProjectRole | null;
   clientName: string | null;
+  /** The project's day it was archived, or null while it is not (docs/knowledge-and-archive.md section 10). */
+  archivedOn: string | null;
 }
 
 export const projectsRouter = router({
@@ -29,15 +31,15 @@ export const projectsRouter = router({
     ctx.run(async (tx) => {
       const rows = await tx.execute<{
         id: string; name: string; code: string; phase: Stage; approach: DeliveryApproach;
-        starts_on: string | null; finishes_on: string | null; currency: string; my_role: ProjectRole | null; client_name: string | null;
+        starts_on: string | null; finishes_on: string | null; currency: string; my_role: ProjectRole | null; client_name: string | null; archived_on: string | null;
       }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.starts_on::text, p.finishes_on::text, p.currency,
-                    app.project_role(p.id) as my_role,
+                    app.project_role(p.id) as my_role, p.archived_on::text as archived_on,
                     (select pa.name from party pa where pa.project_id = p.id and pa.kind = 'client' order by pa.created_at limit 1) as client_name
              from project p order by p.created_at`);
       return rows.rows.map(
         (r): ProjectSummary => ({
           id: r.id, name: r.name, code: r.code, phase: r.phase, approach: r.approach, startsOn: r.starts_on,
-          finishesOn: r.finishes_on, currency: r.currency, myRole: r.my_role, clientName: r.client_name,
+          finishesOn: r.finishes_on, currency: r.currency, myRole: r.my_role, clientName: r.client_name, archivedOn: r.archived_on,
         }),
       );
     }),
@@ -51,8 +53,9 @@ export const projectsRouter = router({
           finishes_on: string | null; currency: string; time_zone: string; my_role: ProjectRole | null; runs: boolean; manages: boolean; client_name: string | null;
           documents: number; people: number; deputy_authority: DeputyAuthority; version: number; is_pm: boolean;
           chosen_at: Date | null; phase_in_sprints: boolean; team_lead: boolean; product_owner: boolean; shared: boolean; cadence: 'sprints' | 'flow' | null;
-          kept_sprints: boolean;
+          kept_sprints: boolean; archived_on: string | null; archived_by: string | null;
         }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.starts_on::text, p.finishes_on::text, p.currency, p.time_zone,
+                      p.archived_on::text as archived_on, (select u.name from app_user u where u.id = p.archived_by) as archived_by,
                       p.deputy_authority, p.version, p.approach_chosen_at as chosen_at, app.work_cadence(p.id) as cadence,
                       app.sees_plan(p.id) and exists (select 1 from sprint x where x.project_id = p.id) and app.work_cadence(p.id) is distinct from 'sprints' as kept_sprints,
                       exists (select 1 from plan_task t where t.project_id = p.id and t.parent_id is null and t.in_sprints) as phase_in_sprints,
@@ -71,6 +74,8 @@ export const projectsRouter = router({
         id: r.id, name: r.name, code: r.code, phase: r.phase, approach: r.approach, startsOn: r.starts_on,
         finishesOn: r.finishes_on, currency: r.currency, myRole: r.my_role, clientName: r.client_name,
         documentCount: r.documents, peopleCount: r.people,
+        // Archived: read-only in every space, with the day and who archived it (docs/knowledge-and-archive.md section 10.2).
+        archived: r.archived_on ? { on: r.archived_on, by: r.archived_by } : null,
         // What Deputy may do on this project (Project settings shows it; only 'suggest' is in use).
         deputyAuthority: r.deputy_authority,
         // The project row's version, which a change to its details is made against.
@@ -205,7 +210,7 @@ export const projectsRouter = router({
                     (select count(*)::int from cited where cited.document_id = d.id and cited.review_status in ('confirmed', 'corrected')) as facts_confirmed,
                     (select max(r.finished_at) from extraction_run r
                       where r.project_id = d.project_id and r.status = 'succeeded' and d.id = any(r.document_ids)) as read_at
-             from source_document d where d.project_id = ${input.projectId}
+             from source_document d where d.project_id = ${input.projectId} and d.purpose = 'source'
              order by array_position(array['contract','annex','rfp','proposal']::document_kind[], d.kind) nulls last, d.created_at`);
       return rows.rows.map((r) => ({
         id: r.id, kind: r.kind, title: r.title, language: r.language, pageCount: r.page_count,

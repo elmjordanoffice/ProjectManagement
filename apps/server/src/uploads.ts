@@ -11,6 +11,7 @@ import type { Env } from './env';
 import { verifyFileLink, type FileStore } from './files';
 import { log } from './logger';
 import { verifyLink } from './transfer/links';
+import { pinDay } from './archive/routes';
 
 /** What a person can upload; answers are written by the app when the PM answers a question. */
 export const UPLOAD_KINDS = DOCUMENT_KINDS.filter((k): k is Exclude<DocumentKind, 'answer'> => k !== 'answer');
@@ -63,7 +64,9 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
       const ctx = { userId: who.userId, orgId };
 
       // Check permission before reading the file, so nothing is stored for someone who may not upload.
-      const allowed = await withContext(db, ctx, async (tx) => (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${projectId}) as ok`)).rows[0]?.ok);
+      const allowed = await withContext(db, ctx, async (tx) =>
+        (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${projectId}) and not app.project_archived(${projectId}) as ok`)).rows[0]?.ok,
+      );
       if (!allowed) return refuse(c, 403, 'not_allowed');
 
       const body = await c.req.parseBody();
@@ -83,6 +86,7 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
       const stored = await files.put(orgId, bytes);
 
       const result = await withContext(db, ctx, async (tx) => {
+        await pinDay(tx, env);
         const same = (
           await tx.execute<{ id: string; status: string }>(
             sql`select id, status from source_document where project_id = ${projectId} and sha256 = ${stored.sha256} and kind <> 'answer' limit 1`,
@@ -130,7 +134,9 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
       if (!orgId || !UUID.test(orgId) || !UUID.test(taskId)) return refuse(c, 400, 'invalid');
       const ctx = { userId: who.userId, orgId };
       // Anyone who sees the task may comment on it with files; check before storing anything.
-      const projectId = await withContext(db, ctx, async (tx) => (await tx.execute<{ project_id: string }>(sql`select project_id from plan_task where id = ${taskId}`)).rows[0]?.project_id);
+      const projectId = await withContext(db, ctx, async (tx) =>
+        (await tx.execute<{ project_id: string }>(sql`select t.project_id from plan_task t where t.id = ${taskId} and not app.project_archived(t.project_id)`)).rows[0]?.project_id,
+      );
       if (!projectId) return refuse(c, 403, 'not_allowed');
       const body = await c.req.parseBody();
       const file = body.file;
@@ -140,6 +146,7 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
       const fileName = (file.name || 'file').split(/[\\/]/).pop()!.slice(0, 255) || 'file';
       const stored = await files.put(orgId, bytes);
       const id = await withContext(db, ctx, async (tx) => {
+        await pinDay(tx, env);
         const row = (
           await tx.execute<{ id: string }>(sql`insert into task_attachment (id, org_id, project_id, task_id, file_key, sha256, file_name, file_size, uploaded_by)
                                                values (app.uuidv7(), ${orgId}, ${projectId}, ${taskId}, ${stored.key}, ${stored.sha256}, ${fileName}, ${bytes.byteLength}, app.user_id())

@@ -1,0 +1,199 @@
+/**
+ * The archive export (docs/knowledge-and-archive.md section 12): one ZIP of everything the manager who
+ * asked may read, built as that manager, in the standard folders of a stage and a kind:
+ * - files as they are: sources, archive files and task files;
+ * - approved documents as approved: each plan version and each sent outgoing document as the PDF of its
+ *   frozen copy, made by the existing exports (fetched in process through their own signed links);
+ * - every register as its Excel export on the export's date, the managers' version;
+ * - Index.xlsx and Index.pdf, listing every item with its stage, kind, lifecycle, date, version, who
+ *   added or approved it, its SHA-256 and its path, headed "Internal".
+ */
+import { createHash } from 'node:crypto';
+import { zipSync } from 'fflate';
+import { sql, withContext, type Db } from '@almodeer/db';
+import { ARCHIVE_EXTENSIONS, writeXlsx, type ArchiveFormat } from '@almodeer/documents';
+import { groupKindOf, type ArchiveItemType, type Stage } from '@almodeer/domain';
+import { formatDate, interpolate, messages, type Locale } from '@almodeer/i18n';
+import type { FileStore } from '../files';
+import { renderHtml, type ExportDoc, type PdfRenderer } from '../exports/render';
+import { signLink as signExportScope, signReportLink } from '../exports/links';
+import { signExportLink } from '../plans/export';
+import { REGISTER_EXPORTS, registerExportPath } from '../registers/exportNames';
+import { signLink } from '../transfer/links';
+import type { ClaimedJob } from '../pipeline';
+
+/** Fetches one of the server's own routes in process, as a person's signed link does. */
+export type ExportFetch = (path: string) => Promise<Response>;
+
+type Language = 'en' | 'ar' | 'both';
+const STAGE_ORDER: Stage[] = ['initiating', 'planning', 'executing', 'closing'];
+/** The registers in the export: every register, each once (the RAID log repeats four of them). */
+const REGISTERS = REGISTER_EXPORTS.filter((r) => r !== 'raid');
+
+type Row = {
+  item_type: ArchiveItemType;
+  id: string;
+  title: string | null;
+  sub_kind: string | null;
+  label: string | null;
+  stage: Stage;
+  lifecycle: string;
+  dated_on: string;
+  version_number: number | null;
+  added_by_name: string | null;
+  access: string;
+  file_name: string | null;
+};
+
+const MEDIA_FORMAT: Record<string, ArchiveFormat> = {
+  'application/pdf': 'pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+  'image/png': 'png',
+  'image/jpeg': 'jpeg',
+  'image/heic': 'heic',
+};
+
+/** A name safe in every ZIP reader: no folder separators or characters Windows refuses. */
+const safe = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'file';
+
+export async function buildArchiveExport(
+  db: Db,
+  files: FileStore,
+  pdf: PdfRenderer,
+  fetchExport: ExportFetch,
+  secret: string,
+  job: ClaimedJob,
+): Promise<{ zip: Uint8Array; items: number } | null> {
+  const grant = { userId: job.requested_by, orgId: job.org_id };
+  const loaded = await withContext(db, grant, async (tx) => {
+    const ex = (
+      await tx.execute<{ project_id: string; language: Language; state: string }>(sql`select project_id, language, state from archive_export where id = ${job.subject_id}`)
+    ).rows[0];
+    if (!ex || ex.state !== 'queued') return null;
+    const project = (
+      await tx.execute<{ name: string; code: string; org: string; today: string }>(
+        sql`select p.name, p.code, o.name as org, app.project_day(p.id)::text as today from project p join organisation o on o.id = p.org_id where p.id = ${ex.project_id}`,
+      )
+    ).rows[0]!;
+    const rows = (await tx.execute<Row>(sql`select item_type, id, title, sub_kind, label, stage, lifecycle, dated_on::text, version_number, added_by_name, access, file_name
+                                            from app.archive_items(${ex.project_id}) order by created_at, id`)).rows;
+    const stored = new Map(
+      (
+        await tx.execute<{ id: string; file_key: string; content_type: string | null; file_name: string | null }>(
+          sql`select id, file_key, content_type, file_name from source_document where project_id = ${ex.project_id} and file_key is not null
+              union all select id, file_key, null, file_name from task_attachment where project_id = ${ex.project_id}`,
+        )
+      ).rows.map((r) => [r.id, r] as const),
+    );
+    return { ex, project, rows, stored };
+  });
+  if (!loaded) return null;
+  const { ex, project, rows, stored } = loaded;
+  const lang: Locale = ex.language === 'ar' ? 'ar' : 'en';
+  const both = ex.language === 'both';
+  const m = messages(lang).archive;
+  const mAr = messages('ar').archive;
+  const pair = (en: string, ar: string) => (both ? `${en} - ${ar}` : lang === 'ar' ? ar : en);
+  const name = (key: 'stages' | 'kinds', k: string) => pair((messages('en').archive[key] as Record<string, string>)[k]!, (mAr[key] as Record<string, string>)[k]!);
+  const stageFolder = (s: Stage) => `${STAGE_ORDER.indexOf(s) + 1} ${name('stages', s)}`;
+
+  const zip: Record<string, Uint8Array> = {};
+  const used = new Set<string>();
+  const place = (folder: string, file: string, bytes: Uint8Array): string => {
+    const dot = file.lastIndexOf('.');
+    const base = dot > 0 ? file.slice(0, dot) : file;
+    const ext = dot > 0 ? file.slice(dot) : '';
+    let path = `${folder}/${safe(base)}${ext}`;
+    for (let n = 2; used.has(path); n++) path = `${folder}/${safe(base)} (${n})${ext}`;
+    used.add(path);
+    zip[path] = bytes;
+    return path;
+  };
+  const fetched = async (path: string): Promise<Uint8Array | null> => {
+    const res = await fetchExport(path);
+    if (!res.ok) return null;
+    return new Uint8Array(await res.arrayBuffer());
+  };
+
+  const index: { n: number; title: string; kind: string; stage: string; lifecycle: string; date: string; version: string; by: string; sha: string; path: string }[] = [];
+  const planName = (k: string) => (m.planNames as Record<string, string>)[k] ?? k;
+  const outgoingName = (r: Row) => {
+    const label = interpolate((m.outgoingLabels as Record<string, string>)[r.sub_kind ?? ''] ?? '{n}', { n: r.label ?? '' });
+    return r.title ? `${label}: ${r.title}` : label;
+  };
+  for (const r of rows) {
+    if (r.access !== 'content') continue;
+    const folder = `${stageFolder(r.stage)}/${name('kinds', groupKindOf[r.item_type])}`;
+    let bytes: Uint8Array | null = null;
+    let file = '';
+    let title = r.title ?? '';
+    if (r.item_type === 'source' || r.item_type === 'file' || r.item_type === 'task_file') {
+      const s = stored.get(r.id);
+      if (!s) continue;
+      bytes = await files.get(s.file_key);
+      const format = s.content_type ? MEDIA_FORMAT[s.content_type] : undefined;
+      file = s.file_name ?? `${r.title ?? 'file'}${format ? `.${ARCHIVE_EXTENSIONS[format]}` : ''}`;
+    } else if (r.item_type === 'plan') {
+      if (r.lifecycle === 'draft') continue;
+      title = `${planName(r.sub_kind ?? '')}, ${interpolate(m.file.versionRow, { k: String(r.version_number ?? 1) })}`;
+      bytes = await fetched(signExportLink(secret, { versionId: r.id, format: 'pdf', language: lang, ...grant }));
+      file = `${title}.pdf`;
+    } else if (r.item_type === 'outgoing') {
+      if (r.lifecycle !== 'sent' && r.lifecycle !== 'signed') continue;
+      title = outgoingName(r);
+      bytes = await fetched(
+        r.sub_kind === 'report'
+          ? signReportLink(secret, { id: r.id, format: 'pdf', language: lang, template: null, ...grant })
+          : signExportScope(secret, 'outgoing', { id: r.id, format: 'pdf', language: lang, ...grant }),
+      );
+      file = `${title}.pdf`;
+    }
+    if (!bytes) continue;
+    const path = place(folder, file, bytes);
+    index.push({
+      n: index.length + 1,
+      title: title || file,
+      kind:
+        r.item_type === 'file'
+          ? pair(messages('en').archive.fileKinds[r.sub_kind as keyof typeof m.fileKinds] ?? '', mAr.fileKinds[r.sub_kind as keyof typeof m.fileKinds] ?? '')
+          : name('kinds', groupKindOf[r.item_type]),
+      stage: name('stages', r.stage),
+      lifecycle: pair(messages('en').archive.lifecycle[r.lifecycle as keyof typeof m.lifecycle] ?? r.lifecycle, mAr.lifecycle[r.lifecycle as keyof typeof m.lifecycle] ?? r.lifecycle),
+      date: r.dated_on,
+      version: r.version_number ? String(r.version_number) : '',
+      by: r.added_by_name ?? '',
+      sha: createHash('sha256').update(bytes).digest('hex'),
+      path,
+    });
+  }
+
+  // Every register as its Excel export, the managers' version, labelled internal by the export itself.
+  const registersFolder = pair(messages('en').archive.export.registers, mAr.export.registers);
+  for (const register of REGISTERS) {
+    const bytes = await fetched(signLink(secret, registerExportPath(ex.project_id, register), { f: 'xlsx', l: lang, x: '0' }, grant));
+    if (bytes) place(registersFolder, `${register}.xlsx`, bytes);
+  }
+
+  // The index, in Excel and in PDF.
+  const c = m.columns;
+  const header = [c.number, c.title, c.kind, c.stage, c.lifecycle, c.date, c.version, c.addedBy, c.sha256, c.path];
+  const table = index.map((i) => [String(i.n), i.title, i.kind, i.stage, i.lifecycle, i.date, i.version, i.by, i.sha, i.path]);
+  const title = interpolate(m.export.indexTitle, { project: project.name });
+  const meta = interpolate(m.export.indexMeta, { organisation: project.org, project: `${project.name} (${project.code})`, date: formatDate(lang, project.today, 'long') });
+  zip['Index.xlsx'] = writeXlsx(
+    [{ name: m.export.index, rows: [[m.export.internal], [meta], [], header, ...index.map((i) => [i.n, i.title, i.kind, i.stage, i.lifecycle, i.date, i.version, i.by, i.sha, i.path])], rtl: lang === 'ar' }],
+    { title, creator: 'Almodeer' },
+  );
+  const doc: ExportDoc = {
+    language: lang,
+    title,
+    meta: [m.export.internal, meta],
+    sections: [{ heading: '', blocks: [{ type: 'table', header, rows: table }] }],
+    footer: m.export.internal,
+    landscape: true,
+  };
+  zip['Index.pdf'] = new Uint8Array(await pdf.render(renderHtml(doc)));
+  return { zip: zipSync(zip, { level: 6 }), items: index.length };
+}

@@ -124,6 +124,28 @@ const NAMED_REFUSALS = new Set([
   'recordsReadOnly',
   'notInFlow',
   'nothingInProgress',
+  // The archive (migrations 0081 to 0083).
+  'projectArchived',
+  'alreadyArchived',
+  'notArchived',
+  'notClosing',
+  'reasonNeeded',
+  'descriptionNeeded',
+  'alreadyReplaced',
+  'replacedByVersion',
+  'notAFile',
+  'notAScan',
+  'badKind',
+  'badTags',
+  'badRoles',
+  'unknownParty',
+  'signedCopy',
+  'notSent',
+  'managerNeeded',
+  'managerNotOnProject',
+  'alreadyRequested',
+  'noRequest',
+  'notDue',
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */
