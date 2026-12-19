@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDate, interpolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { freshen } from '../lib/freshen';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 
@@ -37,7 +38,7 @@ export function useNotHeardActions() {
   const client = useTRPCClient();
   const qc = useQueryClient();
   const { project } = useSession();
-  const refresh = () => qc.invalidateQueries(trpc.notHeard.pathFilter());
+  const refresh = () => freshen(qc, [trpc.notHeard.pathFilter()]);
   return {
     answer: useMutation({
       mutationFn: (v: { key: string; answer: 'heard' | 'not_needed'; note: string }) => client.notHeard.answer.mutate({ projectId: project!.id, ...v }),
@@ -64,7 +65,8 @@ export function usePrivateReviews(prepare: boolean) {
     asked.current = project.id;
     client.privateReview.prepare
       .mutate({ projectId: project.id })
-      .then(() => qc.invalidateQueries(trpc.privateReview.list.pathFilter()))
+      // The list may already be on its way from "Your private reviews", read before the reviews were made.
+      .then(() => freshen(qc, [trpc.privateReview.list.pathFilter()]))
       .catch(() => undefined)
       .finally(() => setPreparedFor(project.id));
   }, [project, pm, prepare, client, qc, trpc]);

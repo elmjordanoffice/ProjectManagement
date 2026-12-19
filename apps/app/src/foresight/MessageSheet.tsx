@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDate, interpolate, messages } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
+import { freshen } from '../lib/freshen';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Sheet, Tag, Text, useToast } from '../ui';
@@ -20,7 +21,7 @@ export function MessageSheet({ id, today, onClose }: { id: string | null; today:
   const qc = useQueryClient();
   const toast = useToast();
   const message = useQuery(trpc.notHeard.message.queryOptions({ id: id ?? '' }, { enabled: !!id }));
-  const refresh = () => qc.invalidateQueries(trpc.notHeard.pathFilter());
+  const refresh = () => freshen(qc, [trpc.notHeard.pathFilter()]);
   const approve = useMutation({ mutationFn: (v: { id: string; version: number }) => client.notHeard.approveMessage.mutate(v), onSuccess: refresh });
   const sent = useMutation({ mutationFn: (v: { id: string; version: number; sentOn: string }) => client.notHeard.markMessageSent.mutate(v), onSuccess: refresh });
   const d = message.data;

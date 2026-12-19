@@ -37,6 +37,7 @@ import { flowShots } from './flowShots';
 import { answeredOfferShots, knowledgeShots } from './knowledgeShots';
 import { askShots } from './askShots';
 import { archiveShots } from './archiveShots';
+import { foresightBShots } from './foresightBShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -1179,6 +1180,8 @@ const SHOTS: Shot[] = [
   ...answeredOfferShots(),
   // The archive (step 3h-a) last of all: its fixture adds Qamar lab results app, which no shot before shows, and its last shots archive it.
   ...archiveShots(),
+  // Phase 4b's Not heard yet and the private review, on the Qamar patient portal (docs/foresight.md sections 8 and 9).
+  ...foresightBShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.
