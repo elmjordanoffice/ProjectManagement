@@ -230,6 +230,26 @@ describe('ask_question', () => {
     );
   });
 
+  it('keeps seven days from when it was asked, whatever the insert says', async () => {
+    await app.as(U.hana.id, DEMO.org, async (q) => {
+      const [row] = await q(
+        `insert into ask_question (id, org_id, project_id, asked_by, scope, question, language, created_at, expires_at)
+         values (app.uuidv7(), $1, null, $2, 'all', 'Kept long?', 'en', now() - interval '1 year', now() + interval '10 years')
+         returning created_at = now() as asked_now, expires_at - created_at as kept`,
+        [DEMO.org, U.hana.id],
+      );
+      expect(row).toEqual({ asked_now: true, kept: { days: 7 } });
+    });
+    // Not even the table's owner keeps a question longer.
+    await owner.query('begin');
+    try {
+      const { rows } = await owner.query("insert into ask_question (id, org_id, project_id, asked_by, scope, question, language) values (app.uuidv7(), $1, null, $2, 'all', 'Q?', 'en') returning id", [DEMO.org, U.hana.id]);
+      await expect(owner.query("update ask_question set expires_at = created_at + interval '30 days' where id = $1", [rows[0].id])).rejects.toThrow(/check/);
+    } finally {
+      await owner.query('rollback');
+    }
+  });
+
   it('is deleted by the sweep once seven days have passed, and only by the sweep', async () => {
     const id = await app.commitAs(U.hana.id, DEMO.org, async (q) => (await ask(q, U.hana.id, DEMO.project))[0]!.id as string);
     await app.as(U.hana.id, DEMO.org, async (q) => expect(q("select app.expire_questions(now() + interval '8 days')")).rejects.toThrow(/only the sweep/));
@@ -272,14 +292,23 @@ describe('What Deputy did for a question', () => {
     );
   });
 
-  it('keeps a project’s row, written by anyone on it but a guest, read by its asker and the project’s managers', async () => {
+  it('keeps a project’s row, written by anyone on it but a guest, read by its asker alone, the project’s managers included (docs/prd.md section 2.2)', async () => {
     const id = await app.commitAs(OBSERVER.id, DEMO.org, async (q) => (await record(q, OBSERVER.id, DEMO.project))[0]!.id as string);
-    for (const who of [U.layla, U.hana, OBS]) {
-      await app.as(who.id, DEMO.org, async (q) => expect([who.id, await q('select id from assistant_action where id = $1', [id])]).toEqual([who.id, [{ id }]]));
+    await app.as(OBS.id, DEMO.org, async (q) => expect(await q('select id from assistant_action where id = $1', [id])).toEqual([{ id }]));
+    // Every other role, the project manager and the co-manager included, reads nothing of it, not even that it exists.
+    for (const who of [U.layla, U.hana, U.yousef, U.omar, U.salma, U.rami, U.faris, U.maha, U.noura, U.lina]) {
+      await app.as(who.id, DEMO.org, async (q) => {
+        expect([who.id, await q('select id from assistant_action where id = $1', [id])]).toEqual([who.id, []]);
+        expect([who.id, await q("select count(*)::int as n from assistant_action where task = 'answer_question' and requested_by = $1", [OBSERVER.id])]).toEqual([who.id, [{ n: 0 }]]);
+      });
     }
-    for (const who of [U.yousef, U.omar, U.salma, U.rami, U.faris, U.maha, U.noura, U.lina]) {
-      await app.as(who.id, DEMO.org, async (q) => expect([who.id, await q('select id from assistant_action where id = $1', [id])]).toEqual([who.id, []]));
-    }
+    // A manager's own question stays theirs, and they mark nothing on someone else's.
+    const own = await app.commitAs(U.hana.id, DEMO.org, async (q) => (await record(q, U.hana.id, DEMO.project))[0]!.id as string);
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      expect(await q('select id from assistant_action where id = $1', [own])).toEqual([]);
+      await expect(q("insert into assistant_action_event (id, org_id, project_id, action_id, event, actor_user_id) values (app.uuidv7(), $1, $2, $3, 'wrong', $4)", [DEMO.org, DEMO.project, id, U.layla.id])).rejects.toThrow(/row-level security/);
+    });
+    await app.as(U.hana.id, DEMO.org, async (q) => expect(await q('select id from assistant_action where id = $1', [own])).toEqual([{ id: own }]));
     for (const who of [U.salma, U.rami]) {
       await app.as(who.id, DEMO.org, async (q) => expect(record(q, who.id, DEMO.project)).rejects.toThrow(/row-level security/));
     }
