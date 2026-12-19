@@ -209,7 +209,8 @@ export function NavBar({ collapsed, title, actions }: { collapsed: boolean; titl
       </View>
       {/* The page's title, small in the middle once its large title has scrolled away. The large title is the heading; this repeats it for the eye only. */}
       <View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, ...insets, alignItems: 'center', justifyContent: 'center', opacity: collapsed ? 1 : 0 }, web(fade)]}>
-        <Text variant="headline" numberOfLines={1} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+        {/* In its own direction, so an English title on an Arabic page loses its end to the ellipsis, never its start. */}
+        <Text variant="headline" numberOfLines={1} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} autoDirection>
           {wholeNumbers(title ?? '')}
         </Text>
       </View>
