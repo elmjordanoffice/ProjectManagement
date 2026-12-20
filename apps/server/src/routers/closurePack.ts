@@ -212,6 +212,7 @@ export const closurePackRouter = router({
         const items = await packItemRows(tx, shared.id);
         const party = (await tx.execute<{ party: string | null }>(sql`select app.guest_party(${input.projectId}) as party`)).rows[0]?.party ?? null;
         const isParty = party === shared.to_party_id;
+        const answer = (await tx.execute<{ via: 'app' | 'paper'; by_name: string | null; reason: string | null }>(sql`select via, by_name, reason from app.pack_answer(${shared.id})`)).rows[0] ?? null;
         return {
           view: 'shared' as const,
           id: shared.id,
@@ -219,10 +220,10 @@ export const closurePackRouter = router({
           party: shared.content.party.name,
           organisation: shared.content.organisation,
           language: shared.language,
-          state: shared.outcome === 'declined' ? ('returned' as const) : shared.outcome === 'signed' ? ('signed' as const) : ('sent' as const),
+          state: shared.outcome === 'declined' ? ('returned' as const) : shared.outcome === 'signed' ? (answer?.via === 'app' ? ('accepted' as const) : ('signed' as const)) : ('sent' as const),
           sentOn: shared.sent_on,
           answerBy: shared.content.answerBy,
-          outcome: shared.outcome ? { outcome: shared.outcome, on: shared.outcome_on } : null,
+          outcome: shared.outcome ? { outcome: shared.outcome, on: shared.outcome_on, by: answer?.by_name ?? null, reason: answer?.reason ?? null } : null,
           documents: languagesOf(shared.language).map((l) => layoutPack(shared.content, l, { outside: true, draft: false })),
           items: items.map((i) => ({ id: i.id, type: i.item_type, title: i.title, description: i.description, kind: i.kind, label: i.label, lifecycle: i.lifecycle, datedOn: i.dated_on, url: signPackItem(ctx.config, { id: shared.id, projectId: input.projectId, item: i.id }, grant) })),
           files: (shared.language === 'both' ? (['en', 'ar', 'both'] as const) : [shared.language]).map((l) => ({ language: l, url: signPackFile(ctx.config, { id: shared.id, projectId: input.projectId, format: 'pdf', language: l }, grant) })),

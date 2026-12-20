@@ -39,7 +39,6 @@ export const closureEn = {
     signed: 'Signed on {date}; the signed copy is in the archive.',
     signedNoCopy: 'Signed on {date}; attach the signed copy.',
     returned: 'Returned on {date} · {party}: {reason}',
-    returnedShort: 'Returned on {date} · {party}.',
     cancelled: 'Cancelled. Nothing in it reached {party}.',
   },
   states: { draft: 'Draft', approved: 'Approved', sent: 'Sent', accepted: 'Accepted', signed: 'Signed', returned: 'Returned', cancelled: 'Cancelled' },

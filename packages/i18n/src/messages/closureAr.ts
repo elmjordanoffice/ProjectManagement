@@ -38,7 +38,6 @@ export const closureAr: typeof closureEn = {
     signed: 'وُقِّع في {date}، والنسخة الموقَّعة في الأرشيف.',
     signedNoCopy: 'وُقِّع في {date}، ويلزم إرفاق النسخة الموقَّعة.',
     returned: 'أُعيد في {date} · {party}: {reason}',
-    returnedShort: 'أُعيد في {date} · {party}.',
     cancelled: 'أُلغي، ولم يصل شيء منه إلى {party}.',
   },
   states: { draft: 'مسودة', approved: 'معتمد', sent: 'مرسَل', accepted: 'مقبول', signed: 'موقَّع', returned: 'مُعاد', cancelled: 'ملغى' },

@@ -259,6 +259,10 @@ describe('the answer (gate item 9, first run)', () => {
     await p.api('salma').closurePack.answer.mutate({ projectId: p.qlr.project, id: pack, accept: true, reason: null });
     const v = await managerView();
     expect([v.state, v.answer]).toEqual(['accepted', { outcome: 'signed', on: '2027-03-15', by: 'Salma Rahman', via: 'app', reason: null }]);
+    // Salma's own page says what the managers' says: accepted in the app, and by whom.
+    const own = await get('salma');
+    if (own.view !== 'shared') throw new Error('Salma reads the sent pack');
+    expect([own.state, own.outcome]).toEqual(['accepted', { outcome: 'signed', on: '2027-03-15', by: 'Salma Rahman', reason: null }]);
     const readiness = await p.api('hana').readiness.get.query({ projectId: p.qlr.project });
     if (!readiness.visible) throw new Error('Hana reads readiness');
     const handover = readiness.lists.find((l) => l.stage === 'closing')!.items.find((i) => i.key === 'handover')!;

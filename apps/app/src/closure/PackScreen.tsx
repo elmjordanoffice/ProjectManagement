@@ -308,12 +308,15 @@ function SharedView({ pack }: { pack: SharedPack }) {
   const [language, setLanguage] = useState<'en' | 'ar'>(pack.documents.some((d) => d.language === t.locale) ? t.locale : (pack.documents[0]!.language as 'en' | 'ar'));
   const [answer, setAnswer] = useState<'accept' | 'return' | null>(null);
   const doc = pack.documents.find((d) => d.language === language) ?? pack.documents[0]!;
+  const on = pack.outcome?.on ?? '';
   const sentence =
     pack.state === 'sent'
       ? packSentence(t.locale, { state: 'sent', party: pack.party, sentOn: pack.sentOn, answerBy: pack.answerBy })
       : pack.state === 'returned'
-        ? interpolate(w.sentence.returnedShort, { date: formatDate(t.locale, pack.outcome?.on ?? '', 'long'), party: t.locale === 'ar' ? isolate(pack.party) : pack.party })
-        : interpolate(w.sentence.signed, { date: formatDate(t.locale, pack.outcome?.on ?? '', 'long') });
+        ? packSentence(t.locale, { state: 'returned', on, party: pack.party, reason: pack.outcome?.reason ?? '' })
+        : pack.state === 'accepted'
+          ? packSentence(t.locale, { state: 'accepted', on, name: pack.outcome?.by ?? '' })
+          : interpolate(w.sentence.signed, { date: formatDate(t.locale, on, 'long') });
   return (
     <>
       <PageHeader
