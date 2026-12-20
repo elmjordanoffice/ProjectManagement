@@ -82,10 +82,15 @@ function Commitments({ data }: { data: PortfolioProject }) {
   // Titled with its answer, as every visual is (Phase 5's screen review); the visual's name is its accessible name.
   return (
     <Block title={title} titleTestID="commitments-title" testID="portfolio-commitments">
-      {d.open + d.done > 0 ? <PartsBar parts={parts} title={`${w.name}. ${title}`} summary={commitmentsSummary(t.locale, d)} /> : null}
-      <Text variant="footnote" tone="muted">
-        {w.basis}
-      </Text>
+      {/* With no commitment yet, its title says so, with nothing to draw or count. */}
+      {d.open + d.done > 0 ? (
+        <>
+          <PartsBar parts={parts} title={`${w.name}. ${title}`} summary={commitmentsSummary(t.locale, d)} />
+          <Text variant="footnote" tone="muted">
+            {w.basis}
+          </Text>
+        </>
+      ) : null}
     </Block>
   );
 }

@@ -33,10 +33,12 @@ function ActivePortfolio({ views }: { views: ReactNode }) {
   // "New project" is the header's main action while the portfolio shows projects; with none it sits under the empty
   // state's sentence, and while the page could not load "Try again" is the one main action (Phase 5's screen review).
   const shows = !!list.data && list.data.total > 0;
+  // With filters that keep no project, the page says so in its own card, with no sentence counting none.
+  const sentence = shows && list.data!.rows.length > 0 ? portfolioSentenceOf(t.locale, list.data!) : null;
   return (
     <OrganisationPage
       page="projects"
-      sentence={shows ? portfolioSentenceOf(t.locale, list.data!) : null}
+      sentence={sentence}
       main={creates && shows ? { label: w.projectList.newProject, icon: PlusIcon, onPress: shell.openNewProject } : undefined}
     >
       {views}

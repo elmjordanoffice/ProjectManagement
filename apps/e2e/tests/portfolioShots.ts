@@ -176,7 +176,7 @@ export function portfolioShots(): PortfolioShot[] {
       path: '/organisation/projects',
       prepare: demo,
       before: (page) => failAnswer(page, 'portfolio.list'),
-      ready: (p, ar) => expect(p.getByText(ar ? 'تعذّر تحميل المحفظة.' : 'The portfolio couldn’t load.')).toBeVisible({ timeout: 30_000 }),
+      ready: (p, ar) => expect(p.getByText(ar ? 'تعذّر تحميل المشاريع.' : 'The projects couldn’t load.')).toBeVisible({ timeout: 30_000 }),
     },
     {
       name: 'portfolio-empty',
@@ -367,7 +367,7 @@ export function portfolioArchivedShots(): PortfolioShot[] {
       signedIn: true,
       as: 'noura',
       path: async (request) => `/organisation/projects/${await archivedQlr(request)}`,
-      ready: (p, ar) => expect(p.getByText(ar ? 'هذا المشروع ليس في المحفظة. ربما أُرشف.' : 'This project is not in the portfolio. It may have been archived.')).toBeVisible({ timeout: 30_000 }),
+      ready: (p, ar) => expect(p.getByText(ar ? 'هذا المشروع ليس من المشاريع الجارية. ربما أُرشف.' : 'This project is not among the projects in progress. It may have been archived.')).toBeVisible({ timeout: 30_000 }),
     },
   ];
 }

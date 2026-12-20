@@ -10,7 +10,6 @@ const plural = (p: Plural): Plural => p;
  * ولا يُسمّى شخص إلا مدير المشروع بعد نقطتين («مدير المشروع: {name}»). ولا كلمة «تقييم» في شيء منها.
  */
 export const portfolioAr: typeof portfolioEn = {
-  title: 'المحفظة',
   sentence: {
     flagsAndAfter: '{projects}: {flags}؛ ويُتوقَّع الانتهاء بعد موعد العقد في {after}.',
     flags: '{projects}: {flags}.',
@@ -80,12 +79,12 @@ export const portfolioAr: typeof portfolioEn = {
     title: 'لا مشاريع بعد',
     body: 'تظهر المشاريع هنا حين يُنشأ مشروع.',
   },
-  error: 'تعذّر تحميل المحفظة.',
+  error: 'تعذّر تحميل المشاريع.',
   leadersOnly: 'لا يفتح هذه الصفحة إلا مالكو المؤسسة ومسؤولوها وقادة المحافظ.',
   workedOut: 'حُسبت في {date}، الساعة {time}.',
   project: {
-    notFoundTitle: 'ليس في المحفظة',
-    notFound: 'هذا المشروع ليس في المحفظة. ربما أُرشف.',
+    notFoundTitle: 'ليس من المشاريع الجارية',
+    notFound: 'هذا المشروع ليس من المشاريع الجارية. ربما أُرشف.',
     error: 'تعذّر تحميل هذا المشروع.',
     sentence: {
       likely: '{status} منذ {since}. يُتوقَّع الانتهاء في {likely}، {side} موعد العقد {contract}.',

@@ -9,8 +9,6 @@ const plural = (p: Plural): Plural => p;
  * a project's own page, as who to ask.
  */
 export const portfolioEn = {
-  /** The eyebrow over Organisation → Projects, which is the portfolio. */
-  title: 'Portfolio',
   /** "3 projects: 1 at risk; 1 likely to finish after its contract date." A part with none is left out. */
   sentence: {
     flagsAndAfter: '{projects}: {flags}; {after}.',
@@ -68,14 +66,14 @@ export const portfolioEn = {
     title: 'No project yet',
     body: 'Projects show here once someone creates one.',
   },
-  error: 'The portfolio couldn’t load.',
+  error: 'The projects couldn’t load.',
   /** Said to anyone else who opens it, a project manager included: they read their own project in the project. */
   leadersOnly: 'Only the organisation’s owners, admins and portfolio leads open this page.',
   workedOut: 'Worked out on {date}, {time}.',
   /** A project's own page. */
   project: {
-    notFoundTitle: 'Not in the portfolio',
-    notFound: 'This project is not in the portfolio. It may have been archived.',
+    notFoundTitle: 'Not in progress',
+    notFound: 'This project is not among the projects in progress. It may have been archived.',
     error: 'This project couldn’t load.',
     sentence: {
       likely: '{status} since {since}. Likely to finish on {likely}, {side} its contract date, {contract}.',

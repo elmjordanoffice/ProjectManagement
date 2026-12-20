@@ -48,7 +48,9 @@ export function Filters({ filters, options, shown, total }: { filters: Portfolio
     approach: { title: f.approach, options: [any, ...options.approaches.map((a) => ({ value: a, label: approachName(t.locale, a as ApproachChoice) }))], label: (v) => approachName(t.locale, v as ApproachChoice) },
   };
   const inBar = useBarActions(t.layout === 'phone' ? [{ key: 'filters', label: f.label, icon: FunnelIcon, onPress: () => setSheet(true) }] : null);
-  const showing = count > 0 ? (
+  // With none shown, the page's own card says so and offers "Clear the filters"; the line and its button would say it twice.
+  const clearable = count > 0 && shown > 0;
+  const showing = clearable ? (
     <Text variant="footnote" tone="muted" role="status" aria-live="polite" tabular style={{ flexShrink: 1 }}>
       {filteredLine(t.locale, shown, total)}
     </Text>
@@ -56,7 +58,7 @@ export function Filters({ filters, options, shown, total }: { filters: Portfolio
   if (inBar) {
     return (
       <>
-        {count > 0 ? (
+        {clearable ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             <View style={{ flex: 1 }}>{showing}</View>
             <Button label={f.clear} variant="quiet" icon={XIcon} onPress={clear} />
@@ -115,7 +117,7 @@ export function Filters({ filters, options, shown, total }: { filters: Portfolio
             </Press>
           );
         })}
-        {count > 0 ? <Button label={f.clear} variant="quiet" size="small" icon={XIcon} onPress={clear} /> : null}
+        {clearable ? <Button label={f.clear} variant="quiet" size="small" icon={XIcon} onPress={clear} /> : null}
       </View>
       {showing}
       {FILTER_KEYS.map((key) => (
