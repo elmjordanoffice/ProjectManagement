@@ -91,12 +91,16 @@ function Drawn({ b, today, width, drawing, dir, onPoint }: { b: BenefitItem; tod
     ...[layout.today.x, ...(layout.start ? [layout.start.x] : [])].map((x) => ({ x: x - 1, y: top, width: 2, height: layout.plot.bottom + D - top })),
   ];
   const centred = (x: number, lw: number) => labelAt(x, lw, width);
+  // Over or under a mark, a label is centred on it, or else runs from it toward earlier time, away from today's line.
+  const earlier = (cx: number, lw: number) => (s > 0 ? Math.max(0, cx + D / 2 - lw) : Math.min(width - lw, cx - D / 2));
   const around = (cx: number, cy: number, lw: number, order: ('after' | 'above' | 'below' | 'before')[]) =>
-    order.map((where) => {
-      if (where === 'above') return { x: centred(cx, lw), y: cy - caption - D, width: lw, height: caption };
-      if (where === 'below') return { x: centred(cx, lw), y: cy + D, width: lw, height: caption };
+    order.flatMap((where) => {
+      if (where === 'above' || where === 'below') {
+        const y = where === 'above' ? cy - caption - D : cy + D;
+        return [centred(cx, lw), earlier(cx, lw)].map((x) => ({ x, y, width: lw, height: caption }));
+      }
       const later = (where === 'after') === (s > 0);
-      return { x: later ? cx + D : cx - D - lw, y: cy - caption / 2, width: lw, height: caption };
+      return [{ x: later ? cx + D : cx - D - lw, y: cy - caption / 2, width: lw, height: caption }];
     });
   const settle = (key: string, text: string, places: { x: number; y: number; width: number; height: number }[], tone: 'muted' | undefined, weight: '500' | '600') => {
     const p = placeLabel(places, taken, within);
