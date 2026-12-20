@@ -399,7 +399,8 @@ export function SendSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
   const ticks = options.data
     ? shareTicks(t.locale, options.data.refusals).map((tick) => {
         const unread = options.data.unread.find((u) => u.role === tick.role);
-        const items = unread ? unread.items.map((i) => own(t.locale, i)).join(t.locale === 'ar' ? '، ' : '; ') : null;
+        // Each item by its name, its own closing stop left out, in a list a semicolon divides, as names hold commas.
+        const items = unread ? unread.items.map((i) => own(t.locale, i.replace(/[.\s]+$/, ''))).join(t.locale === 'ar' ? '؛ ' : '; ') : null;
         return items && tick.role !== 'sponsor' ? { ...tick, reasons: [...tick.reasons, interpolate(w.unread[tick.role], { items })] } : tick;
       })
     : [];
