@@ -140,6 +140,16 @@ describe('the four spaces, for each role (docs/spaces-and-registers.md section 3
     expect(isLanding('/sponsor')).toBe(true);
     expect(isLanding('/report')).toBe(false);
   });
+
+  it('land the organisation’s owners, admins and portfolio leads with no role on the project on the portfolio (E125), and everyone else as their role does', () => {
+    for (const org of ['owner', 'admin', 'portfolio_lead'] as const) {
+      expect(landingFor(null, org), org).toBe('/organisation/projects');
+      // A leader who holds a role on the project lands as that role does.
+      expect(landingFor('manager', org), org).toBe('/today');
+      expect(landingFor('sponsor', org), org).toBe('/sponsor');
+    }
+    for (const org of ['member', 'guest'] as const) expect(landingFor(null, org), org).toBe('/today');
+  });
 });
 
 describe('the register pages of Plan (docs/spaces-and-registers.md sections 3.3 and 3.6)', () => {
@@ -471,6 +481,8 @@ describe('the Organisation area on a phone', () => {
     expect(phoneParent('/organisation', manager)).toEqual({ kind: 'space', space: 'today', href: LANDING });
     expect(phoneParent('/organisation/members', manager)).toEqual({ kind: 'organisation', href: '/organisation' });
     expect(phoneParent('/organisation/templates', manager)).toEqual({ kind: 'organisation', href: '/organisation' });
+    // A project in the portfolio goes back to the portfolio, named as its page.
+    expect(phoneParent('/organisation/projects/p1', manager)).toEqual({ kind: 'organisation', href: '/organisation/projects', page: 'projects' });
     expect(phoneParent('/knowledge', manager)).toEqual({ kind: 'space', space: 'today', href: '/today' });
     expect(phoneParent('/knowledge/lessons/l1', manager)).toEqual({ kind: 'knowledge', href: '/knowledge' });
     expect(phoneParent('/knowledge/library/new', manager)).toEqual({ kind: 'knowledge', href: '/knowledge' });

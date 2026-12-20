@@ -207,6 +207,8 @@ describe('the stored files a deletion removes', () => {
     // Phase 4b: a Not heard yet line's key (its kind and record), and the private review's habit from the fixed list.
     'not_heard_answer.line_key',
     'private_review.habit_key',
+    // Phase 5c: the fingerprint of what a project's portfolio figures were worked out from.
+    'portfolio_figures.evidence_key',
   ]);
 
   it('lists every column that holds a stored file’s key, found from the catalog by its name', async () => {

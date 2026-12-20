@@ -99,6 +99,8 @@ export const OTHER = {
   notHeardAnswer: '01a2309f-0000-7000-8000-0000000000f4',
   privateReview: '01a2309f-0000-7000-8000-0000000000f5',
   privateReviewMade: '01a2309f-0000-7000-8000-0000000000f6',
+  // Phase 5c: the portfolio (migration 0110).
+  portfolioFigures: '01a2309f-0000-7000-8000-0000000005c1',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -205,6 +207,7 @@ export async function prepareTestDatabase(): Promise<void> {
     await insertKnowledge(c);
     await insertWhatIf(c);
     await insertForesight(c);
+    await insertPortfolio(c);
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
     READING.quote = (p.rows[0].text as string).slice(0, 30);
@@ -641,6 +644,14 @@ async function insertForesight(c: pg.Client): Promise<void> {
   );
 }
 
+/** Phase 5c for the other organisation: its project's portfolio figures, so the portfolio's isolation checks have a row to miss. */
+async function insertPortfolio(c: pg.Client): Promise<void> {
+  await c.query(
+    `insert into portfolio_figures (id, org_id, project_id, computed_on, figures, evidence_key) values ($1, $2, $3, '2027-03-10', '{"commitmentsOpen": 7, "risksOpen": 2}', repeat('a', 64))`,
+    [OTHER.portfolioFigures, OTHER.org, OTHER.project],
+  );
+}
+
 export type Role = 'app' | 'auth' | 'owner';
 
 /** A connection as one of the database roles, with helpers to run statements in a request context. */
@@ -795,6 +806,8 @@ export const TENANT_TABLES = [
   'not_heard_answer',
   'private_review',
   'private_review_made',
+  // Phase 5c: the portfolio.
+  'portfolio_figures',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

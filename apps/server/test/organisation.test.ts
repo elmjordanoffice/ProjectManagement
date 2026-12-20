@@ -2,8 +2,8 @@
  * The Organisation area (docs/delivery-and-agile.md section 4.7; gate 3f-a item 4), route by route and
  * role by role: owners and admins read and change all of it; a portfolio lead reads Projects only;
  * members and guests none. An owner's role is changed only by another owner, the organisation keeps
- * an owner, and removing someone ends their project roles. Projects shows each project's status word
- * and nothing of its content.
+ * an owner, and removing someone ends their project roles. Projects is the portfolio (portfolio.test.ts),
+ * which says when a project needs a project manager.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
@@ -47,14 +47,13 @@ describe('who reads each page', () => {
     expect(members.members.find((m) => m.name === 'Maha Qasim')?.me).toBe(true);
   });
 
-  it('Projects: owners, admins and portfolio leads read each project’s status word, worst first; members and guests are refused', async () => {
+  it('Projects, now the portfolio: owners, admins and portfolio leads read each project worst first; members and guests are refused', async () => {
     for (const who of [...ADMINS, 'noura'] as Who[]) {
-      const projects = await h.api(who).organisation.projects.query();
-      expect(projects.map((p) => [p.code, p.approach.choice, p.needsManager])).toEqual([['QPP', 'step_by_step', false]]);
-      expect(Object.keys(projects[0]!).sort()).toEqual(['approach', 'client', 'code', 'contractDate', 'id', 'name', 'needsManager', 'stage', 'status']);
-      expect(projects[0]).toMatchObject({ client: 'Qamar Health Cluster', contractDate: '2027-08-31', stage: 'initiating' });
+      const { rows } = await h.api(who).portfolio.list.query();
+      expect(rows.map((p) => [p.code, p.approach, p.needsManager])).toEqual([['QPP', 'step_by_step', false]]);
+      expect(rows[0]).toMatchObject({ client: 'Qamar Health Cluster', contract: '2027-08-31', stage: 'initiating' });
     }
-    for (const who of ['layla', 'yousef', 'omar', 'salma'] as Who[]) expect((await refusal(h.api(who).organisation.projects.query())).code, who).toBe('FORBIDDEN');
+    for (const who of ['layla', 'yousef', 'omar', 'salma'] as Who[]) expect((await refusal(h.api(who).portfolio.list.query())).code, who).toBe('FORBIDDEN');
   });
 });
 
@@ -99,13 +98,13 @@ describe('changing the organisation', () => {
     expect((await refusal(h.api('noura').organisation.invite.mutate({ email: 'someone@sarab.example', role: 'member' }))).code).toBe('FORBIDDEN');
   });
 
-  it('removing a member ends their project roles and keeps what they wrote; Projects then says the project needs a project manager', async () => {
+  it('removing a member ends their project roles and keeps what they wrote; the portfolio then says the project needs a project manager', async () => {
     expect(await refusal(h.api('maha').organisation.removeMember.mutate({ userId: DEMO.users.maha.id }))).toEqual({ code: 'BAD_REQUEST', message: 'notYourself' });
     const before = (await h.owner.query<{ n: number }>('select count(*)::int as n from plan_task where created_by = $1', [DEMO.users.layla.id])).rows[0]!.n;
     await h.api('maha').organisation.removeMember.mutate({ userId: DEMO.users.layla.id });
     expect((await h.owner.query('select count(*)::int as n from project_member where user_id = $1', [DEMO.users.layla.id])).rows[0].n).toBe(0);
     expect((await h.owner.query<{ n: number }>('select count(*)::int as n from plan_task where created_by = $1', [DEMO.users.layla.id])).rows[0]!.n).toBe(before);
-    const projects = await h.api('faris').organisation.projects.query();
-    expect(projects.map((p) => [p.code, p.needsManager, p.status])).toEqual([['QPP', true, null]]);
+    const { rows } = await h.api('faris').portfolio.list.query();
+    expect(rows.map((p) => [p.code, p.needsManager, p.status, p.counts])).toEqual([['QPP', true, null, null]]);
   });
 });

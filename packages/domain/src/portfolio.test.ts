@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+import { buildCommitments, type CommitmentTaskInput } from './commitments';
+import {
+  datedCommitments,
+  datedPlace,
+  finishSide,
+  PORTFOLIO_FIGURE_KEYS,
+  portfolioCounts,
+  portfolioFigures,
+  validPortfolioFigures,
+  worstFirst,
+  type CountedEntry,
+} from './portfolio';
+
+const TODAY = '2027-03-10';
+
+function task(id: string, over: Partial<CommitmentTaskInput> = {}): CommitmentTaskInput {
+  return {
+    id,
+    name: id,
+    row: 1,
+    summary: false,
+    milestone: false,
+    start: '2027-03-01',
+    finish: '2027-03-20',
+    deadline: null,
+    baselineFinish: null,
+    percentComplete: 10,
+    status: 'in_progress',
+    progress: 'on_track',
+    critical: false,
+    totalSlack: 0,
+    assignees: ['p1'],
+    owedToPartyId: null,
+    notes: null,
+    ...over,
+  };
+}
+
+const entry = (kind: CountedEntry['kind'], over: Partial<CountedEntry> = {}): CountedEntry => ({ kind, open: true, pastItsDate: false, needsAttention: kind === 'risk' ? false : null, ...over });
+
+const base = { today: TODAY, commitments: [], entries: [], decisions: [], readiness: { ready: 0, total: 0 }, budget: null };
+
+describe('commitments counted by their dates', () => {
+  it('places each by its most serious dated reason: overdue, then landing late, then behind or held up', () => {
+    expect(datedPlace({ kept: true, reasons: [] })).toBe('done');
+    expect(datedPlace({ kept: false, reasons: ['overdue', 'behind'] })).toBe('overdue');
+    expect(datedPlace({ kept: false, reasons: ['lands_late', 'behind'] })).toBe('landsLate');
+    expect(datedPlace({ kept: false, reasons: ['held_up'] })).toBe('behind');
+    expect(datedPlace({ kept: false, reasons: ['behind'] })).toBe('behind');
+    expect(datedPlace({ kept: false, reasons: [] })).toBe('onTime');
+  });
+
+  it('built with no check-in, an owner’s word never reaches them: the same tasks count the same with or without will miss', () => {
+    const tasks = [
+      task('done', { status: 'done', percentComplete: 100 }),
+      task('overdue', { deadline: '2027-03-01', finish: '2027-03-20' }),
+      task('late', { deadline: '2027-03-15', finish: '2027-03-20' }),
+      task('behind', { progress: 'behind' }),
+      task('fine'),
+    ];
+    const without = buildCommitments({ today: TODAY, tasks, links: [], checkins: [], managerPersonId: null });
+    const figures = portfolioFigures({ ...base, commitments: without });
+    expect(figures).toMatchObject({ commitmentsOpen: 4, commitmentsDone: 1, commitmentsOverdue: 1, commitmentsLandLate: 1, commitmentsBehind: 1 });
+    expect(datedCommitments(figures)).toEqual({ done: 1, onTime: 1, behind: 1, late: 2, open: 4 });
+    // The same commitments read with owners saying will miss: their reasons gain the owners' words, and
+    // the server never gives them, which is why it builds them with no check-in at all.
+    const marked = buildCommitments({
+      today: TODAY,
+      tasks,
+      links: [],
+      checkins: [{ id: 'k', taskId: 'fine', personId: 'p1', confidence: 'will_miss', percent: null, note: null, noteSource: null, checkedOn: TODAY, createdAt: `${TODAY}T08:00:00Z`, recordedBy: null }],
+      managerPersonId: null,
+    });
+    expect(marked.find((c) => c.taskId === 'fine')!.reasons).toEqual(['will_miss']);
+  });
+});
+
+describe('a project’s figures', () => {
+  it('counts confirmed entries by kind, those open, needing attention and past their date', () => {
+    const figures = portfolioFigures({
+      ...base,
+      entries: [
+        entry('risk', { needsAttention: true, pastItsDate: true }),
+        entry('risk'),
+        entry('risk', { open: false, needsAttention: false }),
+        entry('issue', { pastItsDate: true }),
+        entry('assumption', { pastItsDate: true }),
+        entry('assumption'),
+        entry('dependency'),
+        entry('lesson', { open: false }),
+        entry('lesson'),
+      ],
+    });
+    expect(figures).toMatchObject({
+      risksOpen: 2,
+      risksNeedAttention: 1,
+      risksPastReview: 1,
+      issuesOpen: 1,
+      issuesPastReview: 1,
+      assumptionsOpen: 2,
+      assumptionsPastVerify: 1,
+      dependenciesOpen: 1,
+      dependenciesPastNeeded: 0,
+      lessonsConfirmed: 2,
+    });
+  });
+
+  it('counts open decisions and those past their decide-by date', () => {
+    const figures = portfolioFigures({
+      ...base,
+      decisions: [
+        { open: true, decideBy: '2027-03-15' },
+        { open: true, decideBy: '2027-03-24' },
+        { open: true, decideBy: '2027-03-09' },
+        { open: false, decideBy: '2027-03-01' },
+        { open: true, decideBy: null },
+      ],
+    });
+    expect([figures.decisionsOpen, figures.decisionsPastDecideBy]).toEqual([4, 1]);
+  });
+
+  it('keeps the budget’s totals in the smallest unit, the forecast only where one is given, and none with no budget', () => {
+    expect(portfolioFigures({ ...base, budget: { spentMinor: 2_400_000n, workDoneMinor: 3_000_000n, forecastMinor: 120_000_000n } })).toMatchObject({
+      budgetSpentMinor: 2_400_000,
+      budgetWorkDoneMinor: 3_000_000,
+      budgetForecastMinor: 120_000_000,
+    });
+    const early = portfolioFigures({ ...base, budget: { spentMinor: 10n, workDoneMinor: 0n, forecastMinor: null } });
+    expect('budgetForecastMinor' in early).toBe(false);
+    expect(Object.keys(portfolioFigures(base)).some((k) => k.startsWith('budget'))).toBe(false);
+  });
+
+  it('holds only the fixed keys, each a whole number of 0 or more, as the database admits', () => {
+    const figures = portfolioFigures({ ...base, readiness: { ready: 2, total: 5 }, budget: { spentMinor: 1n, workDoneMinor: 2n, forecastMinor: 3n } });
+    expect(validPortfolioFigures(figures)).toBe(true);
+    expect(Object.keys(figures).sort()).toEqual([...PORTFOLIO_FIGURE_KEYS].sort());
+    for (const bad of [{ risksOpen: -1 }, { risksOpen: 1.5 }, { risksOpen: '1' }, { owner: 1 }, { risksOpen: { n: 1 } }, [1], null, 'x']) {
+      expect(validPortfolioFigures(bad)).toBe(false);
+    }
+  });
+});
+
+describe('the list, worst first, and the finish against the contract date', () => {
+  it('orders off track, at risk, on track, no status; then the nearest contract date; then the name', () => {
+    const rows = [
+      { name: 'WGR', status: 'on_track' as const, contract: '2027-07-29' },
+      { name: 'New', status: null, contract: '2026-01-01' },
+      { name: 'QLR', status: 'on_track' as const, contract: '2026-09-30' },
+      { name: 'QPP', status: 'at_risk' as const, contract: '2027-08-31' },
+      { name: 'Bad', status: 'off_track' as const, contract: null },
+    ];
+    expect([...rows].sort(worstFirst).map((r) => r.name)).toEqual(['Bad', 'QPP', 'QLR', 'WGR', 'New']);
+  });
+
+  it('reads a done project by the day it was done, and an unfinished one by its likely finish', () => {
+    expect(finishSide({ contract: '2027-08-31', likely: '2027-12-08', doneOn: null })).toBe('after');
+    expect(finishSide({ contract: '2027-07-29', likely: '2027-07-15', doneOn: null })).toBe('before');
+    expect(finishSide({ contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-11-03' })).toBe('after');
+    expect(finishSide({ contract: '2027-07-29', likely: null, doneOn: null })).toBeNull();
+    expect(finishSide({ contract: null, likely: '2027-07-15', doneOn: null })).toBeNull();
+    expect(finishSide({ contract: '2027-07-29', likely: '2027-07-29', doneOn: null })).toBe('on');
+  });
+
+  it('counts the sentence’s parts: likely after among those not done, and likely or finished after among all', () => {
+    const counts = portfolioCounts([
+      { status: 'at_risk', contract: '2027-08-31', likely: '2027-12-08', doneOn: null },
+      { status: 'on_track', contract: '2027-07-29', likely: '2027-07-15', doneOn: null },
+      { status: 'on_track', contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-11-03' },
+    ]);
+    expect(counts).toEqual({ n: 3, off: 0, risk: 1, likelyAfter: 1, after: 2 });
+  });
+});

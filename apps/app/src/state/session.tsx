@@ -8,6 +8,7 @@ import { local } from '../lib/local';
 import { actIn, clearLocalData } from '../lib/query';
 import { setRequestOrg, useTRPC } from '../lib/trpc';
 import { Launch } from '../shell/Launch';
+import { landingFor } from '../shell/navOrder';
 import { useTheme } from '../theme/ThemeProvider';
 
 export type Me = NonNullable<Outputs['me']['get']>;
@@ -131,9 +132,10 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
     (id: string, opts?: { stay?: boolean }) => {
       local.set(`project:${org.id}`, id);
       setChosenProjects((chosen) => ({ ...chosen, [org.id]: id }));
-      if (!opts?.stay) router.replace('/');
+      // A project chosen opens on its Today, in the role held there; the organisation's leaders land on the portfolio only on signing in.
+      if (!opts?.stay) router.replace(landingFor(projects.find((p) => p.id === id)?.myRole ?? null));
     },
-    [org.id, router],
+    [org.id, router, projects],
   );
 
   const signOut = useCallback(async () => {

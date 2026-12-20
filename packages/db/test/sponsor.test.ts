@@ -185,6 +185,8 @@ const WRITES = new Set([
   // own saving and deleting, which touch only the caller's own reviews, and the names a review cannot hold, asked by
   // the project manager alone (it refuses the sponsor).
   'answer_not_heard', 'ask_for_word', 'save_private_review', 'delete_private_review', 'review_names_someone',
+  // Phase 5c: recording a project's portfolio figures, its managers' alone (it refuses the sponsor).
+  'record_portfolio_figures',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -362,6 +364,10 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     not_heard: one('select * from app.not_heard($1)', [project]),
     my_word_requests: one('select * from app.my_word_requests($1)', [project]),
     add_working_days: one("select app.add_working_days($1, '2027-03-10', 10) as r", [project]),
+    // Phase 5c: whether the caller leads the organisation, and the portfolio's fixed keys and their check: no row of anyone.
+    leads_organisation: one('select app.leads_organisation() as r'),
+    portfolio_figure_keys: one('select app.portfolio_figure_keys() as r'),
+    valid_portfolio_figures: one('select app.valid_portfolio_figures($1::jsonb) as r', ['{"risksOpen": 1}']),
   };
 }
 
