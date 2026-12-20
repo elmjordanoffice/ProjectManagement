@@ -494,18 +494,34 @@ async function deliveries(r: Reading): Promise<SinceLine[]> {
   }));
 }
 
+/** The reader's own `last_seen` row for a space, read without a visit; none when they never opened it. */
+async function lastSeen(tx: Tx, projectId: string, space: SinceSpace): Promise<{ seen_at: Date; opened: string[]; first_visit: boolean } | undefined> {
+  const row = (
+    await tx.execute<{ seen_at: Date; opened: string[] }>(
+      sql`select l.seen_at, l.opened::text[] as opened from last_seen l where l.user_id = app.user_id() and l.project_id = ${projectId} and l.space = ${space}`,
+    )
+  ).rows[0];
+  return row ? { ...row, first_visit: false } : undefined;
+}
+
 /**
  * The reader's list for a space. A visit reads the reader's `last_seen` row through
  * app.visit_seen, which creates it on the first visit and clears nothing.
+ *
+ * `readOnly` reads the row without a visit, for the mark on a project's row of All my projects
+ * (docs/one-today.md section 9.3): it starts no list, moves no `seen_at` and clears no line, and a
+ * reader with no row yet reads as on their first visit, with nothing listed.
  */
 export async function composeSince(
   tx: Tx,
-  input: { projectId: string; space: SinceSpace; userId: string; pinned: string | undefined; upTo?: string },
+  input: { projectId: string; space: SinceSpace; userId: string; pinned: string | undefined; upTo?: string; readOnly?: boolean },
 ): Promise<SinceView & { window: string[] }> {
   const { projectId, space } = input;
-  const visit = (
-    await tx.execute<{ seen_at: Date; opened: string[]; first_visit: boolean }>(sql`select seen_at, opened::text[] as opened, first_visit from app.visit_seen(${projectId}, ${space})`)
-  ).rows[0];
+  const visit = input.readOnly
+    ? ((await lastSeen(tx, projectId, space)) ?? { seen_at: new Date(), opened: [], first_visit: true })
+    : (
+        await tx.execute<{ seen_at: Date; opened: string[]; first_visit: boolean }>(sql`select seen_at, opened::text[] as opened, first_visit from app.visit_seen(${projectId}, ${space})`)
+      ).rows[0];
   const head = (
     await tx.execute<{ now: Date; time_zone: string; role: ProjectRole | null; status_reader: string | null }>(
       sql`select now() as now, p.time_zone, app.project_role(p.id)::text as role, app.status_reader(p.id) as status_reader from project p where p.id = ${projectId}`,

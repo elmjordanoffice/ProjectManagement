@@ -10,7 +10,7 @@
  * functions, on Report → What the sponsor sees: the status in the sponsor's words, and the questions
  * the sponsor has been asked. Nobody else reads it.
  */
-import { calendarFor, contractDates, moveInputOf, type DecisionOption, type ProjectStatus } from '@almodeer/domain';
+import { calendarFor, contractDates, moveInputOf, type ProjectStatus, type SponsorQuestion } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
@@ -22,6 +22,7 @@ import { todayOf } from '../living/load';
 import { refreshStatus, type StatusRun } from '../status/pipeline';
 import { composeStatus } from '../status/view';
 import { readBudgetSummary } from './status';
+import { dueToMe } from '../benefits/load';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const notAllowed = () => new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
@@ -80,20 +81,11 @@ export function milestonesOf(run: StatusRun): MilestoneView[] {
     .sort((a, b) => (a.doneOn ?? a.expected ?? '').localeCompare(b.doneOn ?? b.expected ?? '') || a.name.localeCompare(b.name));
 }
 
-/** A question the project manager asked the sponsor, as block 5 shows it. */
-export interface AskView {
-  id: string;
-  version: number;
-  asks: 'decide' | 'approve' | 'escalate';
-  question: string;
-  why: string | null;
-  decideBy: string | null;
-  /** Past its "decide by" date with the question still open. */
-  late: boolean;
-  options: DecisionOption[];
-}
+/** A question the project manager asked the sponsor, as block 5 shows it, and as the sponsor's lines across projects carry it. */
+export type AskView = SponsorQuestion;
 
-async function asksOf(tx: Tx, projectId: string, today: string): Promise<AskView[]> {
+/** The questions addressed to the project's sponsor and still open, the earliest "decide by" first. */
+export async function asksOf(tx: Tx, projectId: string, today: string): Promise<AskView[]> {
   const rows = (
     await tx.execute<{ id: string; version: number; asks: AskView['asks']; question: string; context: string | null; decide_by: string | null }>(
       sql`select d.id, d.version, d.asks, d.question, d.context, d.decide_by::text
@@ -137,7 +129,10 @@ export const sponsorRouter = router({
   /**
    * The sponsor's projects, worst first (section 11.4): off track, then at risk, then on track; then
    * the nearest contract finish date; then the name. Each with its status, its likely finish against
-   * the contract date, and how many questions wait for the sponsor.
+   * the contract date, and how many questions wait for the sponsor. For the short list's "Waiting for
+   * your decision" (docs/one-today.md section 5.6; decision E134), each also gives the questions
+   * themselves, which it reads to count them, and the values due on the benefits the sponsor owns,
+   * archived projects included (decision E142). No one's check-in is among them.
    */
   projects: orgProcedure.query(async ({ ctx }) => {
     const projects = await ctx.run(
@@ -156,7 +151,7 @@ export const sponsorRouter = router({
         const view = await composeStatus(tx, p.id, run);
         if (!view) return null;
         const today = await todayOf(tx, p.id, ctx.config.ALMODEER_TODAY);
-        const waiting = (await asksOf(tx, p.id, today)).length;
+        const asks = await asksOf(tx, p.id, today);
         return {
           id: p.id,
           name: p.name,
@@ -168,7 +163,9 @@ export const sponsorRouter = router({
           timeZone: view.timeZone,
           likely: view.forecast?.likely ?? view.forecast?.earliest ?? null,
           contract: view.forecast?.contract?.date ?? p.finishes_on,
-          waiting,
+          waiting: asks.length,
+          asks,
+          due: await dueToMe(tx, p.id, today),
           // An archived project leaves the worst-first list and sits under Archived (docs/knowledge-and-archive.md section 3.1).
           archivedOn: p.archived_on,
         };
