@@ -41,7 +41,7 @@ import { forecastShots, releaseChancesShots } from './forecastShots';
 import { undoApplied, whatIfChancesShot, whatIfShots } from './whatIfShots';
 import { rehearsalShots } from './rehearsalShots';
 import { foresightBShots } from './foresightBShots';
-import { portfolioShots } from './portfolioShots';
+import { portfolioArchivedShots, portfolioShots } from './portfolioShots';
 import { benefitEndShots, benefitShots } from './benefitShots';
 import { closureShots } from './closureShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
@@ -1193,6 +1193,8 @@ const SHOTS: Shot[] = [
   ...benefitShots(),
   // The archive (step 3h-a) last of all: its fixture adds Qamar lab results app, which no shot before shows, and its last shots archive it.
   ...archiveShots(),
+  // Phase 5's join: the Archived view with Qamar lab results app's benefits, once the archive's shots have archived it.
+  ...portfolioArchivedShots(),
   // Phase 4a's forecast chances on the Qamar patient portal as seeded on 10 March 2027.
   ...FORECAST.filter((s) => !s.prepare),
   // The rehearsal room (Phase 4b) after the archive: QPP with Qamar lab results app's lessons, its own fixture played once. Its

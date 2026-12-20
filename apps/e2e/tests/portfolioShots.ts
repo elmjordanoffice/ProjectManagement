@@ -1,18 +1,22 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { trpc, USERS } from './helpers';
-import { ensureKnowledge } from './knowledge-fixture';
+import { ensureBenefits } from './benefits-fixture';
 import { failAnswer, rewriteAnswer } from './shot-states';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of Phase 5c's portfolio (docs/closure-and-portfolio.md sections 3.5
  * and 6), as Noura Al-Faisal, the portfolio lead, on Wednesday 10 March 2027 with the Qamar patient
- * portal, Wadi Ghaim refill app and Qamar lab results app as `pnpm db:seed` leaves them: Organisation →
- * Projects with its sentence and finish against the contract date, filtered by stage, its filter menu
- * (the sheet on a phone), the export; a project's page, for the Qamar patient portal and for Qamar lab
- * results app, done after its contract date; and their designed states, reached on the page's way to
- * the server (shot-states.ts): loading, could not load, no project yet, a project whose figures wait for
- * a project manager, and one too early to forecast.
+ * portal, Wadi Ghaim refill app and Qamar lab results app as `pnpm db:seed` leaves them, its benefits
+ * included: Organisation → Projects with its sentence and finish against the contract date, filtered by
+ * stage, its filter menu (the sheet on a phone), the export; a project's page, for the Qamar patient
+ * portal and for Qamar lab results app, done after its contract date; and their designed states, reached
+ * on the page's way to the server (shot-states.ts): loading, could not load, no project yet, a project
+ * whose figures wait for a project manager, and one too early to forecast. Phase 5's join adds a
+ * project's Closure and Benefits blocks: Qamar lab results app's in Closing, with no pack sent and with
+ * one sent and awaiting its answer; the Qamar patient portal's with no benefit confirmed and with its
+ * benefits not measured yet; and, once Qamar lab results app is archived, its benefits in the Archived
+ * view (`portfolioArchivedShots`, taken after the archive's shots).
  */
 export interface PortfolioShot {
   name: string;
@@ -24,12 +28,12 @@ export interface PortfolioShot {
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
 
-/** The three projects of the demo, played once; the request is left signed in as Hana Aziz. */
+/** The three projects of the demo, Qamar lab results app with its benefits, played once; the request is left signed in as Hana Aziz. */
 async function demo(request: APIRequestContext): Promise<void> {
   const signedIn = await request.post('/api/auth/dev/sign-in', { data: { email: USERS.layla.email } });
   expect(signedIn.ok()).toBe(true);
   await ensureWadiGhaim(request);
-  await ensureKnowledge(request);
+  await ensureBenefits(request);
 }
 
 type Row = { id: string; code: string; name: string; status: string | null; since: string | null; likely: string | null; doneOn: string | null; needsManager: boolean; counts: unknown; workedOut: unknown; updated: unknown };
@@ -54,6 +58,19 @@ const waits = (row: Row): Row => ({ ...row, status: null, since: null, likely: n
 const tooEarly = (row: Row): Row => ({ ...row, likely: null });
 const changeRow = (code: string, change: (row: Row) => Row) => (page: Page) =>
   rewriteAnswer(page, 'portfolio.list', (data) => ({ ...(data as List), rows: (data as List).rows.map((r) => (r.code === code ? change(r) : r)) }));
+
+/** A project's page answered with other counts or benefits, for a state the demo does not hold on its day. */
+type ProjectAnswer = { row: Row & { counts: Record<string, number>; benefits: { key: string; count: number }[] } };
+const changeProject = (change: (row: ProjectAnswer['row']) => ProjectAnswer['row']) => (page: Page) =>
+  rewriteAnswer(page, 'portfolio.project', (data) => ({ ...(data as ProjectAnswer), row: change((data as ProjectAnswer).row) }));
+
+/** The project's page, scrolled to one of its blocks. */
+const block = (testId: string) => async (page: Page) => {
+  await expect(page.getByTestId('portfolio-project-sentence')).toBeVisible({ timeout: 30_000 });
+  const shown = page.getByTestId(testId);
+  await expect(shown).toBeVisible();
+  await shown.scrollIntoViewIfNeeded();
+};
 
 const sentence = (page: Page) => expect(page.getByTestId('organisation-sentence')).toBeVisible({ timeout: 30_000 });
 const rows = (page: Page) => expect(page.getByTestId('finish-row').first()).toBeVisible({ timeout: 30_000 });
@@ -197,6 +214,37 @@ export function portfolioShots(): PortfolioShot[] {
       before: hold('portfolio.project'),
       ready: (p, ar) => expect(p.getByRole('button', { name: ar ? 'المشاريع' : 'Projects' }).or(p.locator('[aria-busy="true"]')).first()).toBeVisible(),
     },
+    // Phase 5's join: a project's Closure and Benefits blocks.
+    {
+      name: 'portfolio-project-closure',
+      signedIn: true,
+      as: 'noura',
+      path: (request) => projectPath(request, 'QLR'),
+      ready: block('portfolio-closure'),
+    },
+    {
+      name: 'portfolio-project-pack-waiting',
+      signedIn: true,
+      as: 'noura',
+      path: (request) => projectPath(request, 'QLR'),
+      before: changeProject((row) => ({ ...row, counts: { ...row.counts, packsSent: 1, packsAnswered: 0, packsAccepted: 0 } })),
+      ready: block('portfolio-closure'),
+    },
+    {
+      name: 'portfolio-project-benefits-none',
+      signedIn: true,
+      as: 'noura',
+      path: (request) => projectPath(request, 'QPP'),
+      ready: block('portfolio-benefits'),
+    },
+    {
+      name: 'portfolio-project-benefits-not-started',
+      signedIn: true,
+      as: 'noura',
+      path: (request) => projectPath(request, 'QPP'),
+      before: changeProject((row) => ({ ...row, benefits: [{ key: 'not_started', count: 3 }] })),
+      ready: block('portfolio-benefits'),
+    },
     {
       name: 'portfolio-project-error',
       signedIn: true,
@@ -204,6 +252,30 @@ export function portfolioShots(): PortfolioShot[] {
       path: (request) => projectPath(request, 'QPP'),
       before: (page) => failAnswer(page, 'portfolio.project'),
       ready: (p, ar) => expect(p.getByText(ar ? 'تعذّر تحميل هذا المشروع.' : 'This project couldn’t load.')).toBeVisible({ timeout: 30_000 }),
+    },
+  ];
+}
+
+/**
+ * Taken after the archive's shots, which archive Qamar lab results app: the Archived view with its
+ * benefits counted by state (Phase 5's join; docs/closure-and-portfolio.md section 6.6).
+ */
+export function portfolioArchivedShots(): PortfolioShot[] {
+  return [
+    {
+      name: 'portfolio-archived-benefits',
+      signedIn: true,
+      as: 'noura',
+      path: '/organisation/projects?view=archived',
+      prepare: async (request) => {
+        const signedIn = await request.post('/api/auth/dev/sign-in', { data: { email: USERS.layla.email } });
+        expect(signedIn.ok()).toBe(true);
+        await ensureWadiGhaim(request);
+        const qlr = (await ensureBenefits(request)).project;
+        const project = await trpc<{ archived: unknown }>(request, 'projects.get', { projectId: qlr }, 'query');
+        if (!project.archived) await trpc(request, 'archive.archive', { projectId: qlr, note: 'CR-2’s signed copy is on its way from Qamar.' }, 'mutation');
+      },
+      ready: (p) => expect(p.getByTestId('archived-benefits').first()).toBeVisible({ timeout: 30_000 }),
     },
   ];
 }
