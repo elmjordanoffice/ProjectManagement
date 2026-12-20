@@ -654,7 +654,8 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
     const names = Object.keys(spaces) as SpaceName[];
     expect(await tabs(), who).toEqual(names);
     for (const space of names) {
-      for (const name of spaces[space]!) {
+      // The rehearsal room, a row of Plan's home alone for the managers, is two taps away as every sub-page is.
+      for (const name of homePages(who, space)) {
         // Back to Today first, which is not counted: the taps are counted from the tab bar.
         await bar.getByRole('link', { name: 'Today', exact: true }).click();
         await expect(heading(page, 'Today')).toBeVisible();
@@ -663,7 +664,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
         taps += 1;
         if (opensOn(who, space) !== name) {
           await expect(heading(page, space), `${who}: ${space}`).toBeVisible();
-          expect(await namesIn(pages(space), 'link'), `${who}: ${space}`).toEqual(spaces[space]);
+          expect(await namesIn(pages(space), 'link'), `${who}: ${space}`).toEqual(homePages(who, space));
           await pages(space).getByRole('link', { name, exact: true }).click();
           taps += 1;
         }
