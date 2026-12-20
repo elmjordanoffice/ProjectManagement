@@ -27,3 +27,4 @@ export * from './reviewWords';
 export * from './portfolioWords';
 export * from './benefitWords';
 export * from './closureWords';
+export * from './todayAllWords';

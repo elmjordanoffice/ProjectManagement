@@ -70,6 +70,8 @@ const RULES: Rule[] = [
   { idea: 'a benefit realised', use: 'تحققت', rejects: /إنجاز|أُنجز|منجز/, allowed: (key) => !key.startsWith('benefits.') },
   // A closure pack's package is «حزمة»: «حقيبة» reads as a bag (docs/closure-and-portfolio.md section 14.2).
   { idea: 'package', use: 'حزمة', rejects: /حقيب/ },
+  // All my projects has one name, the one search already uses for the same projects (docs/one-today.md section 13.2).
+  { idea: 'All my projects', use: 'كل مشاريعي', rejects: /(?:جميع|كافة) مشاريعي/ },
 ];
 
 /** Commands that open a button's label; buttons are verbal nouns ("إضافة مهمة", not "أضف مهمة") (UX-20). */
@@ -130,6 +132,8 @@ describe('the Arabic glossary', () => {
       ['privateReview.sections.ownWords', 'ملاحظاتك'],
       ['portfolio.project.question', 'تقييم المشروع'],
       ['closure.package.action', 'تنزيل الحقيبة'],
+      ['todayAll.allProjects', 'جميع مشاريعي'],
+      ['todayAll.allProjects', 'كافة مشاريعي'],
     ];
     for (const [key, value] of before) {
       expect(RULES.some((rule) => rule.rejects.test(value) && !(rule.allowed?.(key, value) ?? false)), value).toBe(true);

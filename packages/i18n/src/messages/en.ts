@@ -24,6 +24,7 @@ import { notHeardEn, privateReviewEn } from './foresightBEn';
 import { portfolioEn } from './portfolioEn';
 import { benefitsEn } from './benefitsEn';
 import { closureEn } from './closureEn';
+import { todayAllEn } from './todayAllEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -3779,6 +3780,7 @@ export const en = {
   portfolio: portfolioEn,
   benefits: benefitsEn,
   closure: closureEn,
+  todayAll: todayAllEn,
 };
 
 export type Messages = typeof en;

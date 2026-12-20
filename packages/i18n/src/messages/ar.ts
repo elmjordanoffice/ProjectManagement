@@ -22,6 +22,7 @@ import { notHeardAr, privateReviewAr } from './foresightBAr';
 import { portfolioAr } from './portfolioAr';
 import { benefitsAr } from './benefitsAr';
 import { closureAr } from './closureAr';
+import { todayAllAr } from './todayAllAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
 
@@ -4582,4 +4583,5 @@ export const ar: Messages = {
   portfolio: portfolioAr,
   benefits: benefitsAr,
   closure: closureAr,
+  todayAll: todayAllAr,
 };
