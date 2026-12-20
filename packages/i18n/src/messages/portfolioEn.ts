@@ -16,7 +16,7 @@ export const portfolioEn = {
     flagsAndAfter: '{projects}: {flags}; {after}.',
     flags: '{projects}: {flags}.',
     after: '{projects}: {after}.',
-    allOnTrack: '{projects}, all on track.',
+    allOnTrack: plural({ one: '{projects}, on track.', other: '{projects}, all on track.' }),
     noneFlagged: '{projects}: none off track or at risk.',
     projects: plural({ one: '1 project', other: '{count} projects' }),
     offTrack: plural({ one: '1 off track', other: '{count} off track' }),
@@ -66,7 +66,7 @@ export const portfolioEn = {
   },
   empty: {
     title: 'No project yet',
-    body: 'No project yet. Projects show here once someone creates one.',
+    body: 'Projects show here once someone creates one.',
   },
   error: 'The portfolio couldn’t load.',
   workedOut: 'Worked out on {date}, {time}.',

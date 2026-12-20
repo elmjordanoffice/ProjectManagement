@@ -15,7 +15,7 @@ export const portfolioAr: typeof portfolioEn = {
     flagsAndAfter: '{projects}: {flags}؛ ويُتوقَّع الانتهاء بعد موعد العقد في {after}.',
     flags: '{projects}: {flags}.',
     after: '{projects}، ويُتوقَّع الانتهاء بعد موعد العقد في {after} منها.',
-    allOnTrack: '{projects}، وكلها في المسار الصحيح.',
+    allOnTrack: plural({ one: '{projects}، في المسار الصحيح.', two: '{projects}، وكلاهما في المسار الصحيح.', other: '{projects}، وكلها في المسار الصحيح.' }),
     noneFlagged: '{projects}: لا مشروع خارج المسار ولا معرّض للخطر.',
     projects: plural({ one: 'مشروع واحد', two: 'مشروعان', few: '{count} مشاريع', many: '{count} مشروعًا', other: '{count} مشروع' }),
     offTrack: plural({ one: 'مشروع واحد خارج المسار', two: 'مشروعان خارج المسار', few: '{count} مشاريع خارج المسار', many: '{count} مشروعًا خارج المسار', other: '{count} مشروع خارج المسار' }),
@@ -78,7 +78,7 @@ export const portfolioAr: typeof portfolioEn = {
   },
   empty: {
     title: 'لا مشاريع بعد',
-    body: 'لا مشاريع بعد. تظهر المشاريع هنا حين يُنشأ مشروع.',
+    body: 'تظهر المشاريع هنا حين يُنشأ مشروع.',
   },
   error: 'تعذّر تحميل المحفظة.',
   workedOut: 'حُسبت في {date}، الساعة {time}.',

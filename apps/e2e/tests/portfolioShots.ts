@@ -138,7 +138,7 @@ export function portfolioShots(): PortfolioShot[] {
       path: '/organisation/projects',
       prepare: demo,
       before: (page) => rewriteAnswer(page, 'portfolio.list', (data) => ({ ...(data as List), rows: [], total: 0, options: { stages: [], clients: [], approaches: [] } })),
-      ready: (p, ar) => expect(p.getByText(ar ? 'لا مشاريع بعد. تظهر المشاريع هنا حين يُنشأ مشروع.' : 'No project yet. Projects show here once someone creates one.')).toBeVisible({ timeout: 30_000 }),
+      ready: (p, ar) => expect(p.getByText(ar ? 'تظهر المشاريع هنا حين يُنشأ مشروع.' : 'Projects show here once someone creates one.')).toBeVisible({ timeout: 30_000 }),
     },
     {
       name: 'portfolio-waits',

@@ -57,7 +57,7 @@ function Words({ row }: { row: PortfolioRow }) {
       {nb(w.contract)}
       {w.after ? (
         <Text variant="caption" tone="danger" weight="600">
-          {` · ${w.after}`}
+          {` · ${nb(w.after)}`}
         </Text>
       ) : null}
     </Text>

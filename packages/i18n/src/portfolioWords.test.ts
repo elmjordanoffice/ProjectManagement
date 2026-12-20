@@ -54,6 +54,8 @@ describe('the page’s sentence', () => {
     expect(portfolioSentence('en', { n: 2, off: 0, risk: 0, likelyAfter: 0, allOnTrack: true })).toBe('2 projects, all on track.');
     expect(portfolioSentence('en', { n: 2, off: 0, risk: 0, likelyAfter: 0, allOnTrack: false })).toBe('2 projects: none off track or at risk.');
     expect(portfolioSentence('ar', { n: 12, off: 0, risk: 0, likelyAfter: 0, allOnTrack: true })).toBe('12 مشروعًا، وكلها في المسار الصحيح.');
+    expect(portfolioSentence('en', { n: 1, off: 0, risk: 0, likelyAfter: 0, allOnTrack: true })).toBe('1 project, on track.');
+    expect(portfolioSentence('ar', { n: 1, off: 0, risk: 0, likelyAfter: 0, allOnTrack: true })).toBe('مشروع واحد، في المسار الصحيح.');
   });
 
   it('says how many a filter shows', () => {

@@ -29,7 +29,7 @@ export function portfolioSentence(locale: Locale, c: { n: number; off: number; r
   if (flags && after) return ar_(locale, interpolate(w.flagsAndAfter, { projects, flags, after }));
   if (flags) return ar_(locale, interpolate(w.flags, { projects, flags }));
   if (after) return ar_(locale, interpolate(w.after, { projects, after }));
-  return interpolate(c.allOnTrack ? w.allOnTrack : w.noneFlagged, { projects });
+  return c.allOnTrack ? pluralise(locale, w.allOnTrack, c.n, { projects }) : interpolate(w.noneFlagged, { projects });
 }
 
 /** "Showing 2 of 3 projects.", while a filter is set. */
