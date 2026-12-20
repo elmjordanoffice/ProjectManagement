@@ -56,7 +56,8 @@ export function usePackOffers(id: string, enabled: boolean) {
 
 export function usePackLinks(id: string, enabled: boolean) {
   const trpc = useTRPC();
-  return useQuery(trpc.closurePack.links.queryOptions({ id }, { enabled }));
+  // Opening the sheet reads the links again: their openings move whenever the party opens one.
+  return useQuery(trpc.closurePack.links.queryOptions({ id }, { enabled, refetchOnMount: 'always' }));
 }
 
 export function usePackPackages(id: string, enabled: boolean) {
