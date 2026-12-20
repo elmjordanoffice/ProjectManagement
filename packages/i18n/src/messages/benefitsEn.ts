@@ -307,6 +307,13 @@ export const benefitsEn = {
     archived: 'Archived: values and verdicts are still recorded here.',
   },
   /** The closure report's benefits block and any report holding the benefits (section 5.10). */
+  /** "Since you last looked": a benefit's verdict, for those who read the benefit (section 5.10). */
+  since: {
+    realised: 'Benefit realised: {benefit}',
+    not_realised: 'Benefit not realised: {benefit}',
+    stopped: 'Benefit no longer measured: {benefit}',
+    measuring: 'Benefit measured again: {benefit}',
+  },
   report: {
     line: '{name}: {state}',
   },

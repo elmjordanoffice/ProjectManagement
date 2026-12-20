@@ -378,6 +378,21 @@ As benefits are read (`docs/spaces-and-registers.md` section 16), since values a
 - **Ask** may cite a benefit as it already does; values are not given to Ask in this step (section 13).
 - **"Since you last looked"** gains a benefit's verdict, for those who read the benefit.
 
+### 5.11 As built (5b), and where it differs
+
+Built on 20 December 2026 (migration `0109_5b_benefits.sql`; `packages/domain/src/benefits.ts`; `apps/server/src/benefits/` and `routers/benefits.ts`; `apps/app/src/benefits/`). Where the build differs from sections 5.2 to 5.10 and 12.2, this is why:
+- **Who set each field.** Each field of how a benefit is measured keeps who set it and the project's day in the benefit's `fields.measureSet`, so the page reads "Set on 20 October 2026 · Hana Aziz" per field and a field changed later reads its own day and name. A trigger (`register_entry_benefit_measure`) keeps the measure as it was on every write but `app.set_benefit_measure`'s, and strips it from a row the app role adds, so a draft never carries one; `register_entry_benefit_measure_5b` holds each field to its shape.
+- **The first period measured** is the one measuring starts in. QLR's Go-live is done on 3 November 2026 in its progress history (its fixture marks it done the day Qamar accepted it; 28 October is the day it was delivered), so B1's and B2's first value is November's, as designed. A value for a period that ends before measuring starts is refused with section 5.3's words.
+- **A value needs how often the benefit is measured**, since the period it is for is read from it. So in the fixture Omar records B1's and B2's starting values on 21 October 2026, the day after Hana sets how they are measured, not on 5 October.
+- **QLR's benefits rest on no deliverable link.** QLR's reading holds the lab results app as its scope under clause 3.1, not as a deliverable fact, so there is no deliverable to link.
+- **When the target date has passed** with the target not met, the state is "Missed its target date" whatever the count of values: a date passed is a fact, where "too early to say" is about direction. "No value yet" is counted in the page's sentence after "too early to say".
+- **Values due are worked out by `packages/domain/src/benefits.ts`** from `app.benefit_states`, read as the caller, rather than by a separate SQL `app.benefits_due`, so one rule decides what is due everywhere; `benefits.due` serves Today, the sponsor's home and the archived Today.
+- **The import's preview** also says "Already recorded with this value" (so the same file imported again adds each value once, whether or not the first import was undone), "Before measuring started", "Not measured yet", "Not a month or a date", "More decimals than the benefit keeps" and "This period is already in the file" (the first row for a period counts).
+- **Recording a value** offers the periods that have ended as choices, newest first, so March 2027 is never offered on 10 March; a direct call for it is refused with section 5.3's words.
+- **Reports.** The benefits block's rule for a client audience is now "Safe only" (`docs/reports-and-sponsor.md` section 12.3), and a manager may add a benefit to a report as they add a risk or an issue, flagged. A row keeps its numbers and dates as figures with their sources, so a hand edit and the approval's fingerprint hold for them as for any figure.
+- **"Since you last looked"** gains a benefit's verdict as a line of its own kind, `benefit` ("Benefit realised: {benefit}"), for the managers, the sponsor and a team member who reads the benefit, never a guest, an observer or a leader: `app.changes_since` reads the verdict from the audit trail by the benefit's own rule, and the line opens the benefit's page.
+- **The sponsor's home on an archived project** keeps step 3h's blocks, with the values due in block 5; Today on an archived project shows the values due alone.
+
 ## 6. The portfolio (5c)
 
 ### 6.1 Who, and where
@@ -552,15 +567,15 @@ Recorded answers replay in CI; a change to the prompt or schema fails the build 
 
 All hand-written, and labelled as such.
 
-**QLR's benefits** (`apps/server/scripts/benefits.ts`), added and confirmed by Hana Aziz on 1 March 2026, each resting on the lab results app of clause 3.1:
+**QLR's benefits** (`apps/server/scripts/benefits.ts`), added and confirmed by Hana Aziz on 1 March 2026, each a benefit of the lab results app of clause 3.1 (QLR's reading holds it as scope, so no deliverable link is made; section 5.11):
 
 | Benefit | Measure | Owner | How it is measured (set by Hana on 20 October 2026, B3 on 1 February 2027) | Starting value |
 |---|---|---|---|---|
-| B1, "Fewer calls to clinics asking for results." | Calls to Qamar's clinics asking for lab results, a month. | Omar Saleh | "calls a month", lower is better, 0 decimals, target 1,500 by 30 April 2027, from Go-live done, each month, from "Qamar's monthly call centre report" | 4,200 for September 2026, recorded by Omar on 5 October 2026 |
-| B2, "Patients see their results sooner." | Median days from the test to the patient seeing the result. | Omar Saleh | "days", lower is better, 1 decimal, target 2.0 by 31 January 2027, from Go-live done, each month, from "the lab system's monthly report" | 4.0 for September 2026, recorded by Omar on 5 October 2026 |
+| B1, "Fewer calls to clinics asking for results." | Calls to Qamar's clinics asking for lab results, a month. | Omar Saleh | "calls a month", lower is better, 0 decimals, target 1,500 by 30 April 2027, from Go-live done, each month, from "Qamar's monthly call centre report" | 4,200 for September 2026, recorded by Omar on 21 October 2026 |
+| B2, "Patients see their results sooner." | Median days from the test to the patient seeing the result. | Omar Saleh | "days", lower is better, 1 decimal, target 2.0 by 31 January 2027, from Go-live done, each month, from "the lab system's monthly report" | 4.0 for September 2026, recorded by Omar on 21 October 2026 |
 | B3, "Clinic staff print fewer results." | Results printed at the clinics, a month. | Hana Aziz | "results printed a month", lower is better, 0 decimals, target 2,000 by 30 June 2027, from 1 February 2027, each month, from "the clinics' print counts" | 9,000 for January 2027, recorded by Hana on 3 February 2027 |
 
-Go-live is done on 28 October 2026, so B1's and B2's first value is due for November 2026.
+Go-live is done on 3 November 2026 in QLR's progress history (section 5.11), so B1's and B2's first value is due for November 2026.
 
 | Value | For | Recorded |
 |---|---|---|
@@ -614,7 +629,7 @@ Go-live is done on 28 October 2026, so B1's and B2's first value is due for Nove
 
 Worked out by hand from the fixtures as designed. Before each gate each is computed again with the code that ships, and this note, its journeys and fixtures corrected wherever one differs:
 - **5a:** the 8 items QLR's index shares with or has sent to Qamar Health Cluster (step 3h-a's as built: CR-1's signed copy, the acceptance certificate, the user guide, and Payment requests 1 and 2, CR-1, CR-2 and the milestone and closure report), and those offered unpicked; Go-live's due date, done day and acceptance; the payment requests' states (whether QLR's fixture records them paid); "Nothing is still open" (QLR's fixture closes every risk, issue, dependency and task, and its contract has no warranty clause); 24 March 2027 as 10 working days after 10 March 2027 on QLR's calendar; the link's expiry of 9 April 2027; the package's 9 items and their SHA-256; the closure work's count once Handover is met.
-- **5b:** B1's sentence on 10 March 2027 (four values since go-live, short of its target); B2's met date, 31 December 2026; B3's one value; the page's sentence "3 benefits: 1 realised, 1 short of its target, 1 too early to say."; the import's 4 rows and 2 kept; the due lines on 2 April 2027 (B1's and B3's March values).
+- **5b:** B1's sentence on 10 March 2027 (four values since go-live, short of its target); B2's met date, 31 December 2026; B3's one value; the page's sentence "3 benefits: 1 realised, 1 short of its target, 1 too early to say."; the import's 4 rows and 2 kept; the due lines on 2 April 2027 (B1's and B3's March values). *Worked out again on 20 December 2026 with the code that ships* (`apps/server/test/benefits.test.ts`, `benefits-archived.test.ts`, `packages/domain/src/benefits.test.ts`, journeys M1 to M5): B1 reads "Calls to Qamar’s clinics asking for lab results, a month: 4,200 before go-live, 2,350 for February 2027; the target is 1,500 by 30 April 2027." and "Down from 4,200 to 2,350 since go-live; the target is 1,500 by 30 April 2027."; B2 "Met its target on 31 December 2026: 2.0 days against 2.0.", realised on 8 February 2027 by Hana; B3 "Too early to say which way it is moving: 1 value since measuring started on 1 February 2027; 3 are needed."; the page's sentence as designed; the import 4 rows, 2 kept, B4 no benefit of QLR, April 2027 not ended; on 2 April 2027 Omar is due B1's March value and Hana B3's, each due since 1 April 2027; on the archived QLR Hana's Today reads "This project was archived on 2 April 2027. 1 benefit value is due." All hold. Two facts of the fixture differ from section 12.2 as first written and are corrected there: Go-live is done on 3 November 2026, and the starting values are recorded on 21 October 2026 (section 5.11).
 - **5c:** QPP's, WGR's and QLR's status words, likely finishes and contract dates on 10 March 2027 (step 3c and step 3f gave QPP At risk, likely 8 December 2027 against 31 August 2027, and WGR On track, likely 15 July 2027 against 29 July 2027; QLR's status word on that day is computed with the code that ships), their order on the list, and the sentence's counts; QPP's commitments by their dates (the managers' work bar reads 6 late and 2 at risk among 8 stuck with check-ins counted; by dates only the split differs and is worked out); QPP's open decisions (the two asked of the sponsor, due 15 and 24 March 2027, so none past its date); QPP's register counts once step 3b's journeys have confirmed its registers, and "No register entry confirmed yet." on the seed alone.
 
 ### 12.5 Names

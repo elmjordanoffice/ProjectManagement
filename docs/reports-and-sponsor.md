@@ -785,6 +785,7 @@ What each audience gets by default. "Yes": in by default. "Flagged": left out by
 | Coming up | Contract dates and the Schedule | Yes, for their own party's dates and ours owed to them | Yes | Yes |
 | What the project manager needs | Decisions addressed to the sponsor | Never | Yes | Never |
 | What changed | Status snapshots, the Schedule's history, sent documents | Never | Yes | Yes |
+| Benefits (closure) | Each benefit's latest value and what its values show (`docs/closure-and-portfolio.md` section 5.10) | Safe only | Yes | Never |
 
 - **Milestones for a client** show done, due and planned dates, as `docs/living-plans.md` section 9.2 set. A date the Schedule only expects, after moving unfinished work, is a forecast; given to the client beside a contract deadline, it would read as an admission of delay. So expected dates are a separate entry, flagged if added, and the milestone track drawn for a client shows due and planned dates only.
 - **Every figure opens its source.** A figure keeps its source: the measure and the records it counted (`docs/architecture.md` section 3.9). Tapping it opens those records where the reader may see them: the task, the snapshot and its reasons, the budget summary, the risk, the payment request.

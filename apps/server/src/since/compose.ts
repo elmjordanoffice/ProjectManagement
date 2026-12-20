@@ -23,6 +23,7 @@ import {
   SINCE_KINDS_FOR,
   SINCE_MAX_LINES,
   SINCE_TASK_FIELDS,
+  VERDICTS,
   sinceFloor,
   sinceList,
   sinceReader,
@@ -54,7 +55,9 @@ export type SinceTarget =
   | { sprint: number }
   | { backlog: 'backlog' | 'releases' }
   | { change: string }
-  | { standup: true };
+  | { standup: true }
+  /** Phase 5b: a benefit's page. */
+  | { benefit: string };
 
 /** A line as the app shows it: what changed (the words read it), who and when, and what it opens. */
 export type SinceLine = SinceLineForWords & {
@@ -254,6 +257,20 @@ async function auditLines(r: Reading, userId: string): Promise<SinceLine[]> {
       // The sponsor hears of a task's dates only where a contract deadline changed.
       const fields = SINCE_TASK_FIELDS.filter((f) => changed.includes(f) && (r.reader !== 'sponsor' || f === 'deadline'));
       if (fields.length > 0) out.push({ ...base, kind: 'task_changed', task: name, fields, id: lineId(`task_changed:${e.subject_id}:${e.action}:${iso(e.at)}:${fields.join(',')}`) });
+    } else if (e.subject_type === 'register_entry' && e.subject_id && e.action.startsWith('benefit_verdict.')) {
+      // A benefit's verdict (docs/closure-and-portfolio.md section 5.10); app.changes_since gives it only to the benefit's readers.
+      const entry = entries.get(e.subject_id);
+      const verdict = e.action.slice('benefit_verdict.'.length);
+      if (!r.kinds.has('benefit') || !entry || e.actor_id === userId || !(VERDICTS as readonly string[]).includes(verdict)) continue;
+      out.push({
+        kind: 'benefit',
+        benefit: entry.title,
+        verdict: verdict as (typeof VERDICTS)[number],
+        id: lineId(`benefit:${entry.id}:${e.action}:${iso(e.at)}`),
+        at: iso(e.at),
+        who: e.actor_name,
+        opens: { benefit: entry.id },
+      });
     } else if (e.subject_type === 'register_entry' && e.subject_id && r.kinds.has('risk')) {
       const entry = entries.get(e.subject_id);
       if (!entry || entry.kind !== 'risk' || entry.state !== 'confirmed') continue;
@@ -517,7 +534,7 @@ export async function composeSince(
   if (kinds.has('task_comment')) lines.push(...(await taskComments(r)));
   if (kinds.has('comment')) lines.push(...(await comments(r)));
   if (kinds.has('checkin')) lines.push(...(await checkins(r)));
-  if (kinds.has('task_changed') || kinds.has('milestone_done') || kinds.has('risk') || kinds.has('budget')) lines.push(...(await auditLines(r, input.userId)));
+  if (kinds.has('task_changed') || kinds.has('milestone_done') || kinds.has('risk') || kinds.has('budget') || kinds.has('benefit')) lines.push(...(await auditLines(r, input.userId)));
   if (kinds.has('overdue')) lines.push(...overdue(r));
   if (kinds.has('baseline')) lines.push(...(await baselines(r)));
   if (kinds.has('status') && head.status_reader) lines.push(...(await statusLines(r)));

@@ -15,6 +15,7 @@ import {
 } from './benefitWords';
 import { ar, en } from './index';
 import { pluralise } from './format';
+import { sinceLineText } from './sinceWords';
 
 const GO_LIVE = { kind: 'go_live' } as const;
 const B1 = { unit: 'calls a month', better: 'down', decimals: 0, targetValue: 1500, every: 'month' } as const;
@@ -137,5 +138,12 @@ describe('the plural forms', () => {
     expect(forms).toEqual(['منفعة واحدة تحققت', 'منفعتان تحققتا', '3 منافع تحققت', '12 منفعةً تحققت', '100 منفعة تحققت']);
     expect([1, 2, 3, 12, 100].map((n) => pluralise('ar', ar.benefits.import.kept, n))).toEqual(['قيمة واحدة', 'قيمتان', '3 قيم', '12 قيمةً', '100 قيمة']);
     expect(pluralise('en', en.benefits.import.apply, 2)).toBe('Import 2 values');
+  });
+});
+
+describe('"Since you last looked"', () => {
+  it('says a benefit’s verdict, its title kept in its own direction in Arabic', () => {
+    expect(sinceLineText('en', { kind: 'benefit', benefit: 'Patients see their results sooner.', verdict: 'realised' })).toBe('Benefit realised: Patients see their results sooner.');
+    expect(sinceLineText('ar', { kind: 'benefit', benefit: 'Patients see their results sooner.', verdict: 'stopped' })).toBe('منفعة أُوقف قياسها: \u2068Patients see their results sooner.\u2069');
   });
 });

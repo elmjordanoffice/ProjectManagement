@@ -373,6 +373,12 @@ export const benefitsAr = {
     loadError: 'تعذّر تحميل المنافع.',
     archived: 'مؤرشف: لا تزال القيم والأحكام تُسجَّل هنا.',
   },
+  since: {
+    realised: 'منفعة تحققت: {benefit}',
+    not_realised: 'منفعة لم تتحقق: {benefit}',
+    stopped: 'منفعة أُوقف قياسها: {benefit}',
+    measuring: 'منفعة استُؤنف قياسها: {benefit}',
+  },
   report: {
     line: '{name}: {state}',
   },

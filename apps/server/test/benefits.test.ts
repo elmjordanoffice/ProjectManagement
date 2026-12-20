@@ -231,3 +231,25 @@ describe('values due (gate item 19)', () => {
     }
   });
 });
+
+describe('"Since you last looked" (section 5.10)', () => {
+  it('gains a benefit’s verdict for those who read the benefit: the sponsor reads it, and Yousef, who reads no benefit, does not', async () => {
+    const look = (who: 'omar' | 'yousef' | 'hana') => p.api(who).since.list.query({ projectId: P(), space: 'today' });
+    // Each reader's list starts with their first visit, a day ago.
+    for (const who of ['omar', 'yousef']) {
+      await p.owner.query(
+        `insert into last_seen (org_id, project_id, user_id, space, seen_at) values ($1, $2, $3, 'today', now() - interval '1 day')
+         on conflict (user_id, project_id, space) do update set seen_at = now() - interval '1 day', opened = '{}'`,
+        [DEMO.org, P(), DEMO.users[who as 'omar'].id],
+      );
+    }
+    await p.api('hana').benefits.verdict.mutate({ id: ids.benefits.B3, verdict: 'stopped', reason: 'The clinics no longer count prints.' });
+    // The fixture's own verdict on B2 was recorded moments ago too, so it is listed beside the one on B3.
+    const omar = (await look('omar')).lines.filter((l) => l.kind === 'benefit');
+    expect(omar).toEqual([
+      expect.objectContaining({ kind: 'benefit', benefit: 'Clinic staff print fewer results.', verdict: 'stopped', who: 'Hana Aziz', opens: { benefit: ids.benefits.B3 } }),
+      expect.objectContaining({ kind: 'benefit', benefit: 'Patients see their results sooner.', verdict: 'realised', who: 'Hana Aziz', opens: { benefit: ids.benefits.B2 } }),
+    ]);
+    expect((await look('yousef')).lines.filter((l) => l.kind === 'benefit')).toEqual([]);
+  });
+});

@@ -466,6 +466,109 @@ create trigger benefit_value_audit after insert or update on benefit_value for e
 create trigger benefit_import_audit after insert or update on benefit_import for each row execute function app.audit_benefits();
 create trigger benefit_verdict_audit after insert on benefit_verdict for each row execute function app.audit_benefits();
 
+-- "Since you last looked" gains a benefit's verdict, for those who read the benefit (section 5.10): migration
+-- 0045's function with one more kind of line, read from the audit trail as the others are.
+create or replace function app.changes_since(p uuid, p_since timestamptz)
+returns table (at timestamptz, subject_type text, subject_id uuid, action text, fields text[], actor_id uuid, actor_name text, events integer, total integer)
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  with w as (
+    select greatest(coalesce(p_since, '-infinity'::timestamptz), now() - interval '30 days') as since,
+      app.manages_project(p) as manages, app.sees_plan(p) as plan, app.register_role(p) as reg, app.guest_party(p) as party,
+      app.runs_sprints(p) as lead, app.is_product_owner(p) as po, app.reading_party(p) as reading
+    where app.can_see_project(p)),
+  ev as (
+    select e.* from public.audit_event e, w where e.org_id = app.org_id() and e.project_id = p and e.at > w.since),
+  mine as (select c.task_id from app.my_party_commitments(p) c where c.relation = 'owes'),
+  shared as (select x as task_id from w, app.shared_task_ids(p, w.reading) x where w.reading is not null),
+  task_lines as (
+    select e.at, 'plan_task'::text as subject_type, t.id as subject_id, e.action,
+      case when e.subject_type = 'task_link' then array['links']
+           else coalesce((select array_agg(f) from jsonb_array_elements_text(e.details->'changed') f), '{}') end as fields,
+      case when w.plan then e.actor_user_id end as actor_id, case when w.plan then u.name end as actor_name, 1 as events
+    from ev e cross join w
+    join public.plan_task t on t.id = case when e.subject_type = 'task_link' then (e.details->>'task')::uuid else e.subject_id end
+    left join public.app_user u on u.id = e.actor_user_id
+    where e.subject_type in ('plan_task', 'task_link') and t.project_id = p
+      and (w.plan or (w.party is not null and t.id in (select task_id from mine) and e.action = 'plan_task.update'
+                      and (e.details->'changed') ?| array['dates', 'duration', 'constraint', 'deadline']))),
+  entry_lines as (
+    select e.at, 'register_entry'::text, x.id, e.action, null::text[], null::uuid, null::text, 1
+    from ev e cross join w
+    join public.register_entry x on x.id = e.subject_id and x.project_id = p
+    where e.subject_type = 'register_entry'
+      and (w.manages or (x.state = 'confirmed'
+        and e.details->>'state' = 'confirmed' and e.at >= x.confirmed_at
+        and (w.reg = 'sponsor' or (w.reg = 'team' and app.names_me(x.owner_person_id, x.named_person_ids)))
+        and e.action in ('register_entry.add', 'register_entry.confirm', 'register_entry.change', 'register_entry.status', 'register_entry.apply')))),
+  budget_lines as (
+    select max(e.at), 'budget'::text, null::uuid,
+      case when e.subject_type = 'budget_line' then 'budget.lines' else 'budget.costs' end, null::text[], null::uuid, null::text, count(*)::integer
+    from ev e cross join w
+    where e.subject_type in ('budget_line', 'cost_entry', 'cost_import') and w.reg in ('manager', 'sponsor')
+    group by case when e.subject_type = 'budget_line' then 'budget.lines' else 'budget.costs' end),
+  sprint_lines as (
+    select e.at, 'sprint'::text, e.subject_id, e.action, null::text[],
+      case when w.plan then e.actor_user_id end, case when w.plan then u.name end, 1
+    from ev e cross join w
+    left join public.app_user u on u.id = e.actor_user_id
+    where e.action in ('sprint.start', 'sprint.close') and (w.plan or w.po)),
+  answer_lines as (
+    select e.at, 'plan_task'::text, t.id, e.action, null::text[],
+      case when w.plan then e.actor_user_id end, case when w.plan then u.name end, 1
+    from ev e cross join w
+    join public.plan_task t on t.id = (e.details->>'task')::uuid and t.project_id = p
+    left join public.app_user u on u.id = e.actor_user_id
+    where e.action in ('item_acceptance.accepted', 'item_acceptance.returned')
+      and (w.manages or w.lead or w.po
+           or (w.plan and exists (select 1 from public.task_assignment a where a.task_id = t.id and app.is_me(a.person_id)))
+           or t.id in (select task_id from shared))),
+  release_lines as (
+    select e.at, 'release'::text, r.id, case when e.subject_type = 'release' then 'release.deliver' else 'release.accept' end, null::text[],
+      e.actor_user_id, u.name, 1
+    from ev e cross join w
+    join public.release r on r.project_id = p
+      and ((e.subject_type = 'release' and r.id = e.subject_id)
+           or (e.subject_type = 'acceptance' and r.milestone_id = (select a.task_id from public.acceptance a where a.id = e.subject_id)))
+    left join public.app_user u on u.id = e.actor_user_id
+    where (e.action = 'release.deliver' or e.action in ('acceptance.answer', 'acceptance.record', 'acceptance.deem'))
+      and w.reg in ('manager', 'sponsor')),
+  ask_lines as (
+    select e.at, case when e.action = 'backlog.order_shared' then 'backlog' else 'change_request' end, e.subject_id,
+      case when e.action = 'backlog.order_shared' then e.action else 'backlog.client_request' end, null::text[],
+      e.actor_user_id, u.name, coalesce((e.details->>'count')::integer, 1)
+    from ev e cross join w
+    left join public.app_user u on u.id = e.actor_user_id
+    where w.manages
+      and (e.action = 'backlog.order_shared'
+           or (e.action = 'change_request.record' and exists (
+                 select 1 from public.change_request c join public.membership m on m.org_id = c.org_id and m.user_id = c.created_by and m.role = 'guest'
+                 where c.id = e.subject_id and c.origin = 'client')))),
+  share_lines as (
+    select e.at, 'backlog_share'::text, coalesce((e.details->>'task')::uuid, (e.details->>'release')::uuid), e.action,
+      array[e.details->>'subject'], null::uuid, null::text, 1
+    from ev e cross join w
+    where e.action = 'backlog_share.share' and w.reading is not null and (e.details->>'party')::uuid = w.reading),
+  stuck_lines as (
+    select a.at, 'standup_answer'::text, a.id, 'standup_answer.stuck', null::text[], null::uuid, null::text, jsonb_array_length(a.stuck)
+    from public.standup_answer a cross join w
+    where a.project_id = p and a.at > w.since and jsonb_array_length(a.stuck) > 0 and w.lead),
+  -- Phase 5b: a benefit's verdict, to those who read the benefit, by the benefit's own rule (register_entry's policy).
+  verdict_lines as (
+    select e.at, 'register_entry'::text, x.id, e.action, null::text[], e.actor_user_id, u.name, 1
+    from ev e cross join w
+    join public.register_entry x on x.id = (e.details->>'benefit')::uuid and x.project_id = p and x.kind = 'benefit' and x.state = 'confirmed'
+    left join public.app_user u on u.id = e.actor_user_id
+    where e.subject_type = 'benefit_verdict'
+      and (w.manages or w.reg = 'sponsor' or (w.reg = 'team' and app.names_me(x.owner_person_id, x.named_person_ids)))),
+  lines as (
+    select * from task_lines union all select * from entry_lines union all select * from budget_lines union all select * from sprint_lines
+    union all select * from answer_lines union all select * from release_lines union all select * from ask_lines union all select * from share_lines
+    union all select * from stuck_lines union all select * from verdict_lines)
+  select l.*, (count(*) over ())::integer from lines l
+  order by l.at desc, l.subject_id
+  limit 200
+$$;
+
 revoke execute on function app.valid_benefit_measure(jsonb), app.benefit_measure_keys(), app.keep_benefit_measure(), app.benefit_for_writing(uuid),
   app.benefit_period_end(text, date), app.benefit_value_counting(uuid, text, date),
   app.write_benefit_value(public.register_entry, text, date, numeric, uuid, text, uuid, text, uuid, text), app.audit_benefits() from public;

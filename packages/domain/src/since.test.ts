@@ -47,6 +47,8 @@ describe('who gets which line (section 13)', () => {
     expect(readersOf('answer')).toEqual(['manager']);
     expect(readersOf('delivery')).toEqual(['client_rep']);
     expect(readersOf('baseline')).toEqual(['manager', 'sponsor']);
+    // A benefit's verdict, to those who read the benefit: never a guest, an observer or a leader.
+    expect(readersOf('benefit')).toEqual(['manager', 'team', 'sponsor']);
   });
 });
 
