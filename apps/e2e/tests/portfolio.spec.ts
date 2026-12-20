@@ -79,7 +79,7 @@ test('PF1: Layla, Yousef, Omar and Salma are offered no portfolio, and land on t
     const page = await open(browser, who, '/');
     await expect(page).toHaveURL(who === 'omar' ? /\/sponsor$/ : /\/today$/);
     await page.goto('/organisation/projects');
-    await expect(page.getByText('Only the organisation’s owners and admins open this page.')).toBeVisible();
+    await expect(page.getByText('Only the organisation’s owners, admins and portfolio leads open this page.')).toBeVisible();
     await expect(rows(page)).toHaveCount(0);
     await page.context().close();
   }
@@ -94,11 +94,15 @@ test('PF2: the Qamar patient portal’s page, in counts, with its project manage
     'At risk since 8 March 2027. Likely to finish on 8 December 2027, after its contract date, 31 August 2027.',
     { timeout: 30_000 },
   );
-  await expect(page.getByTestId('portfolio-status')).toContainText('Since 8 March 2027');
+  // Under the sentence, only when it was worked out; the commitments' card is titled with its answer.
+  await expect(page.getByTestId('portfolio-status')).toHaveText(/^Updated 10 March 2027, \d\d:\d\d$/);
   await expect(page.getByTestId('commitments-title')).toHaveText('6 of 24 open commitments are late by their dates; 2 behind.');
   await expect(page.getByTestId('portfolio-commitments')).toContainText('Counted from the commitments’ dates only, never from anyone’s check-in.');
   await expect(page.getByTestId('portfolio-registers')).toContainText('No register entry confirmed yet.');
   await expect(page.getByTestId('portfolio-decisions')).toContainText('2 open decisions, none past its decide-by date.');
+  // Three blocks under the visual; the budget, the stage and who to ask under "Show more".
+  await expect(page.getByTestId('portfolio-budget')).toHaveCount(0);
+  await page.getByTestId('portfolio-more').click();
   await expect(page.getByTestId('portfolio-budget')).toContainText('SAR 406,500.00');
   await expect(page.getByTestId('portfolio-budget')).toContainText('SAR 3,908,653.85');
   await expect(page.getByTestId('portfolio-stage')).toContainText('Starting up: 1 of 5 readiness items are ready.');
@@ -127,6 +131,9 @@ test('PF2: Qamar lab results app’s page, in Closing: closure work and its pack
   await expect(closure).toContainText('2 of 4 done');
   await expect(closure).toContainText('None sent yet');
   await expect(page.getByTestId('portfolio-benefits')).toContainText('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
+  // In Closing, closure, benefits and the register entries come first; who to ask is under "Show more".
+  await expect(page.getByTestId('portfolio-registers')).toContainText('Lessons');
+  await page.getByTestId('portfolio-more').click();
   // Counts only: no benefit's title, and no one but the project manager.
   for (const text of ['Fewer calls to clinics', 'Patients see their results sooner', 'Omar Saleh', 'Salma Rahman', 'Yousef Karim']) await expect(page.getByText(text)).toHaveCount(0);
   await expect(page.getByTestId('portfolio-ask')).toContainText('Project manager: Hana Aziz');
@@ -155,19 +162,19 @@ test('PF2: on a phone, one block per project with its dates in words, and the pr
 test('PF3: Noura exports the portfolio as Excel in English and as PDF in Arabic', async ({ browser }) => {
   const page = await open(browser, 'noura', '/organisation/projects');
   await expect(rows(page)).toHaveCount(3, { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Export the portfolio' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Export the portfolio' });
+  await page.getByRole('button', { name: 'Export the projects' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Export the projects' });
   await expect(sheet).toContainText('It holds no person’s name, no entry’s title and no amount of money.');
   await expectAccessible(page);
   const excel = page.waitForEvent('download');
   await sheet.getByRole('button', { name: 'Download' }).click();
-  expect((await excel).suggestedFilename()).toBe('Portfolio 2027-03-10 EN.xlsx');
-  await page.getByRole('button', { name: 'Export the portfolio' }).click();
+  expect((await excel).suggestedFilename()).toBe('Projects 2027-03-10 EN.xlsx');
+  await page.getByRole('button', { name: 'Export the projects' }).click();
   await sheet.getByRole('radio', { name: 'PDF' }).click();
   await sheet.getByRole('radio', { name: 'العربية' }).click();
   const pdf = page.waitForEvent('download');
   await sheet.getByRole('button', { name: 'Download' }).click();
-  expect((await pdf).suggestedFilename()).toBe('المحفظة 2027-03-10 AR.pdf');
+  expect((await pdf).suggestedFilename()).toBe('المشاريع 2027-03-10 AR.pdf');
   await page.context().close();
 });
 

@@ -113,7 +113,7 @@ describe('a project’s page', () => {
     expect(commitmentsTitle('en', { open: 8, late: 2, behind: 3, done: 1 })).toBe('2 of 8 open commitments are late by their dates; 3 behind.');
     expect(commitmentsTitle('en', { open: 8, late: 1, behind: 0, done: 1 })).toBe('1 of 8 open commitments is late by its dates; none behind.');
     expect(commitmentsTitle('en', { open: 4, late: 0, behind: 1, done: 0 })).toBe('None of the 4 open commitments is late by its dates; 1 behind.');
-    expect(strip(commitmentsTitle('ar', { open: 8, late: 2, behind: 3, done: 1 }))).toBe('التزامان من أصل 8 التزامات مفتوحة متأخران بحسب مواعيدهما؛ و 3 متأخرة عن الخطة.');
+    expect(strip(commitmentsTitle('ar', { open: 8, late: 2, behind: 3, done: 1 }))).toBe('التزامان من أصل 8 التزامات مفتوحة متأخران بحسب مواعيدهما؛ و 3 متأخرة عن وتيرتها.');
     expect(commitmentsTitle('en', { open: 0, late: 0, behind: 0, done: 3 })).toBe('No open commitment.');
     expect(commitmentsTitle('en', { open: 0, late: 0, behind: 0, done: 0 })).toBe('No commitment yet.');
     expect(commitmentsSummary('en', { done: 1, onTime: 3, behind: 2, late: 2 })).toBe('1 done, 3 on time, 2 behind and 2 late, counted by their dates only.');
@@ -122,7 +122,10 @@ describe('a project’s page', () => {
   it('counts open decisions with the agreeing Arabic form', () => {
     expect(decisionsLine('en', 2, 0)).toBe('2 open decisions, none past its decide-by date.');
     expect(decisionsLine('en', 3, 1)).toBe('3 open decisions, 1 past its decide-by date.');
-    expect(decisionsLine('ar', 2, 0)).toBe('قراران مفتوحان، ولم يفت موعد البتّ في أيٍّ منها.');
+    expect(decisionsLine('ar', 2, 0)).toBe('قراران مفتوحان، ولم يفت موعد البتّ في أيٍّ منهما.');
+    expect(strip(decisionsLine('ar', 3, 0))).toBe('3 قرارات مفتوحة، ولم يفت موعد البتّ في أيٍّ منها.');
+    expect(decisionsLine('ar', 1, 0)).toBe('قرار واحد مفتوح، ولم يفت موعد البتّ فيه.');
+    expect(decisionsLine('en', 1, 0)).toBe('1 open decision, not past its decide-by date.');
     expect(strip(decisionsLine('ar', 3, 1))).toBe('3 قرارات مفتوحة، وقرار واحد فات موعد البتّ فيه.');
     expect(decisionsLine('en', 0, 0)).toBe('No open decision.');
   });

@@ -16,6 +16,7 @@ import {
   approachOf,
   BENEFIT_STATES,
   currencyDigits,
+  PROJECT_STATUSES,
   PORTFOLIO_BUDGET_KEYS,
   STAGES,
   worstFirst,
@@ -190,8 +191,11 @@ async function rowOf(reader: Reader, p: ProjectRow, benefits: ReadonlyMap<string
 
 export interface PortfolioList {
   rows: PortfolioRow[];
-  /** What each filter can be set to, from every active project, so a filter never offers a choice that shows nothing. */
-  options: { stages: Stage[]; clients: string[]; approaches: ApproachChoice[] };
+  /**
+   * What each filter can be set to, from every active project, so a filter never offers a choice that shows
+   * nothing: the statuses from the projects the other filters keep, since a status is worked out per project.
+   */
+  options: { stages: Stage[]; clients: string[]; approaches: ApproachChoice[]; statuses: (ProjectStatus | 'none')[] };
   /** Projects before the filters. */
   total: number;
 }
@@ -209,7 +213,8 @@ export async function readPortfolio(reader: Reader, filters: PortfolioFilters = 
   const benefits = await withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, (tx) => benefitCounts(tx, reader.pinned));
   const rows = (await inBatches(chosen, BATCH, (p) => rowOf(reader, p, benefits))).map((r) => r.row);
   const kept = rows.filter((r) => !filters.status || (filters.status === 'none' ? r.status === null : r.status === filters.status));
-  return { rows: kept.sort((a, b) => worstFirst(a, b)), options, total: all.length };
+  const statuses = [...PROJECT_STATUSES.filter((s) => rows.some((r) => r.status === s)), ...(rows.some((r) => r.status === null) ? (['none'] as const) : [])];
+  return { rows: kept.sort((a, b) => worstFirst(a, b)), options: { ...options, statuses }, total: all.length };
 }
 
 export interface PortfolioProject {

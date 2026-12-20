@@ -29,14 +29,18 @@ function ActivePortfolio({ views }: { views: ReactNode }) {
   const filters = usePortfolioFilters();
   const list = usePortfolio(filters, organisationPages(session.orgRole).includes('projects'));
   const w = t.m.projects.organisation;
+  const creates = access.data?.canCreate === true;
+  // "New project" is the header's main action while the portfolio shows projects; with none it sits under the empty
+  // state's sentence, and while the page could not load "Try again" is the one main action (Phase 5's screen review).
+  const shows = !!list.data && list.data.total > 0;
   return (
     <OrganisationPage
       page="projects"
-      sentence={list.data && list.data.total > 0 ? portfolioSentenceOf(t.locale, list.data) : null}
-      main={access.data?.canCreate ? { label: w.projectList.newProject, icon: PlusIcon, onPress: shell.openNewProject } : undefined}
+      sentence={shows ? portfolioSentenceOf(t.locale, list.data!) : null}
+      main={creates && shows ? { label: w.projectList.newProject, icon: PlusIcon, onPress: shell.openNewProject } : undefined}
     >
       {views}
-      <Portfolio filters={filters} list={list} />
+      <Portfolio filters={filters} list={list} onNew={creates ? shell.openNewProject : undefined} />
     </OrganisationPage>
   );
 }

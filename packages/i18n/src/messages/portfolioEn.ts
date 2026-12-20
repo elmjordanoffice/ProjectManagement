@@ -69,6 +69,8 @@ export const portfolioEn = {
     body: 'Projects show here once someone creates one.',
   },
   error: 'The portfolio couldn’t load.',
+  /** Said to anyone else who opens it, a project manager included: they read their own project in the project. */
+  leadersOnly: 'Only the organisation’s owners, admins and portfolio leads open this page.',
   workedOut: 'Worked out on {date}, {time}.',
   /** A project's own page. */
   project: {
@@ -129,7 +131,7 @@ export const portfolioEn = {
       title: 'Decisions',
       open: plural({ one: '1 open decision', other: '{count} open decisions' }),
       past: plural({ one: '1 past its decide-by date', other: '{count} past their decide-by date' }),
-      pastNone: 'none past its decide-by date',
+      pastNone: plural({ one: 'not past its decide-by date', other: 'none past its decide-by date' }),
       line: '{open}, {past}.',
       none: 'No open decision.',
     },
@@ -139,7 +141,7 @@ export const portfolioEn = {
       workDone: 'Work done',
       forecast: 'Forecast to completion',
       tooEarly: 'Too early',
-      basis: 'The three totals the sponsor reads; never a line or a cost.',
+      basis: 'Totals only.',
       none: 'No budget entered yet.',
     },
     stage: {
@@ -167,6 +169,9 @@ export const portfolioEn = {
       notStarted: plural({ one: '1 benefit; measuring has not started yet.', other: '{count} benefits; measuring has not started yet.' }),
       basis: 'Counted by state; never a benefit’s title, value or owner.',
     },
+    /** The page shows three blocks under its visual, the rest under "Show more". */
+    more: 'Show more',
+    less: 'Show less',
     ask: {
       title: 'Who to ask',
       manager: 'Project manager: {name}',
@@ -175,8 +180,9 @@ export const portfolioEn = {
     },
   },
   export: {
-    action: 'Export the portfolio',
-    title: 'Export the portfolio',
+    // The page is "Projects" at every size (Phase 5's screen review), so its export is too.
+    action: 'Export the projects',
+    title: 'Export the projects',
     body: 'One row per project with its status, finish and counts, headed “Internal”. It holds no person’s name, no entry’s title and no amount of money.',
     format: 'Format',
     excel: 'Excel',
@@ -188,11 +194,11 @@ export const portfolioEn = {
     preparing: 'Preparing the file',
     failed: 'The file couldn’t be prepared. Try again.',
     /** The file. */
-    fileTitle: 'Portfolio',
+    fileTitle: 'Projects',
     internal: 'Internal',
     meta: '{organisation} · {date}',
     footer: 'Internal: counts only, for the organisation’s owners, admins and portfolio leads.',
-    sheet: 'Portfolio',
+    sheet: 'Projects',
     head: {
       project: 'Project',
       code: 'Code',

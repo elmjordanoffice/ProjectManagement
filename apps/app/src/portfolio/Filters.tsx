@@ -1,6 +1,7 @@
 /**
  * The portfolio's filters (docs/closure-and-portfolio.md section 6.2): stage, status, client and how
- * the work runs, each offering only what the organisation's projects hold. None by person (E129). The
+ * the work runs, each offering only what the organisation's projects hold (a status, what those the
+ * other filters keep hold). None by person (E129). The
  * filters live in the page's address. On a tablet and a desktop they are a row of menus; on a phone,
  * a sheet opened from the navigation bar (docs/redesign.md section 4, rule 3), with what they keep said
  * under the views and a way to clear them.
@@ -8,7 +9,7 @@
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { PROJECT_STATUSES, type ApproachChoice, type Stage } from '@almodeer/domain';
+import { PROJECT_STATUSES, type ApproachChoice, type ProjectStatus, type Stage } from '@almodeer/domain';
 import { approachName, filteredLine } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -34,7 +35,13 @@ export function Filters({ filters, options, shown, total }: { filters: Portfolio
     stage: { title: f.stage, options: [any, ...options.stages.map((s) => ({ value: s, label: t.m.stages[s as Stage] }))], label: (v) => t.m.stages[v as Stage] },
     status: {
       title: f.status,
-      options: [any, ...PROJECT_STATUSES.map((s) => ({ value: s, label: t.m.reporting.status.words[s] })), { value: 'none', label: f.noStatus }],
+      // Only the statuses the projects hold, and the one chosen, so no choice shows nothing.
+      options: [
+        any,
+        ...[...PROJECT_STATUSES, 'none' as const]
+          .filter((s) => options.statuses.includes(s) || filters.status === s)
+          .map((s: ProjectStatus | 'none') => ({ value: s, label: s === 'none' ? f.noStatus : t.m.reporting.status.words[s] })),
+      ],
       label: (v) => (v === 'none' ? f.noStatus : t.m.reporting.status.words[v as (typeof PROJECT_STATUSES)[number]]),
     },
     client: { title: f.client, options: [any, ...options.clients.map((c) => ({ value: c, label: c }))], label: (v) => v },

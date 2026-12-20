@@ -108,7 +108,7 @@ export function commitmentsSummary(locale: Locale, d: { done: number; onTime: nu
 export function decisionsLine(locale: Locale, open: number, past: number): string {
   const w = words(locale).project.decisions;
   if (open === 0) return w.none;
-  return ar_(locale, interpolate(w.line, { open: pluralise(locale, w.open, open), past: past > 0 ? pluralise(locale, w.past, past) : w.pastNone }));
+  return ar_(locale, interpolate(w.line, { open: pluralise(locale, w.open, open), past: past > 0 ? pluralise(locale, w.past, past) : pluralise(locale, w.pastNone, open) }));
 }
 
 /** The counts the register lines read. */

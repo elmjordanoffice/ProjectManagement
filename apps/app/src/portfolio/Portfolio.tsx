@@ -2,9 +2,9 @@
  * Organisation → Projects as the PMO's portfolio (docs/closure-and-portfolio.md section 6.2): "Which of
  * our projects need attention?" The page's sentence answers it first; then the filters, the export and
  * the one visual, finish against the contract date, with every active project worst first. Its states:
- * one skeleton row per project while it loads, "The portfolio couldn't load." with "Try again", "No
- * project yet…" with "New project" for those who may create one, and a row that waits for a project
- * manager or is too early to forecast saying so in its own words.
+ * one skeleton row per project while it loads, "The portfolio couldn't load." with "Try again" as its
+ * one main action, "No project yet…" with "New project" under it for those who may create one, and a
+ * row that waits for a project manager or is too early to forecast saying so in its own words.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -45,7 +45,7 @@ function Loading() {
   );
 }
 
-export function Portfolio({ filters, list }: { filters: PortfolioFilters; list: ReturnType<typeof usePortfolio> }) {
+export function Portfolio({ filters, list, onNew }: { filters: PortfolioFilters; list: ReturnType<typeof usePortfolio>; onNew?: () => void }) {
   const t = useTheme();
   const router = useRouter();
   const p = t.m.portfolio;
@@ -55,7 +55,8 @@ export function Portfolio({ filters, list }: { filters: PortfolioFilters; list: 
   const inBar = useBarActions(phone && data && data.total > 0 ? [{ key: 'export', label: p.export.action, icon: DownloadSimpleIcon, onPress: () => setExporting(true) }] : null);
   if (list.isPending) return <Loading />;
   if (!data) return <ErrorState message={p.error} onRetry={() => void list.refetch()} />;
-  if (data.total === 0) return <EmptyState icon={StackIcon} title={p.empty.title} body={p.empty.body} />;
+  // The way forward sits under the empty state's sentence, where the eye is.
+  if (data.total === 0) return <EmptyState icon={StackIcon} title={p.empty.title} body={p.empty.body} action={onNew ? { label: t.m.projects.organisation.projectList.newProject, onPress: onNew } : undefined} />;
   const counts = portfolioCounts(data.rows);
   const open = (id: string) => router.push(`/organisation/projects/${id}` as Href);
   const worked = data.rows.flatMap((r) => (r.workedOut ? [{ ...r.workedOut, timeZone: r.timeZone }] : [])).sort((a, b) => a.at.localeCompare(b.at))[0];

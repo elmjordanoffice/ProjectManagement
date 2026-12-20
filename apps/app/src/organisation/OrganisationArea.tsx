@@ -63,11 +63,15 @@ export function OrganisationPage({ page, sentence, main, children }: { page: Org
   const session = useSession();
   const w = t.m.projects.organisation;
   const pages = organisationPages(session.orgRole);
-  if (!pages.includes(page)) return <EmptyState icon={BuildingsIcon} title={w.title} body={w.adminsOnly} />;
+  // Projects, the portfolio, is its leaders' (portfolio leads among them), and says so to anyone else (Phase 5's screen review).
+  if (!pages.includes(page)) return <EmptyState icon={BuildingsIcon} title={w.title} body={page === 'projects' ? t.m.portfolio.leadersOnly : w.adminsOnly} />;
   const phone = t.layout === 'phone';
+  // With one page in the area (a portfolio lead's Projects), it is titled by its own name at every size, as on a phone;
+  // with more, the area's name heads them and the row of pages names the current one.
+  const own = phone || pages.length < 2;
   return (
     <View style={{ width: '100%' }}>
-      <PageHeader eyebrow={phone ? undefined : session.org.name} title={phone ? w.pages[page] : w.title} main={main} />
+      <PageHeader eyebrow={phone ? undefined : session.org.name} title={own ? w.pages[page] : w.title} main={main} />
       {phone ? null : <PageLinks pages={pages} current={page} />}
       <View style={{ gap: space[5] }}>
         {sentence ? (

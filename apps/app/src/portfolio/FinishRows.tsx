@@ -22,7 +22,8 @@ import { isoOfDay, layoutFinishBars, layoutFinishRows, MARK, STROKE, type Dir, t
 import { projectIdentity, space } from '@almodeer/tokens';
 import { statusTone } from '../status/words';
 import { useTheme } from '../theme/ThemeProvider';
-import { Card, Divider, Dot, Press, Status, Text } from '../ui';
+import { Card, Divider, Dot, Icon, Press, Status, Text } from '../ui';
+import { CaretRightIcon } from '../ui/icons';
 import { Anchored, Frame, LTR, ltrStyle, useLabelWidth } from '../visuals/Frame';
 import type { PortfolioRow } from './data';
 
@@ -64,22 +65,25 @@ function Words({ row }: { row: PortfolioRow }) {
   );
 }
 
-/** The project's name with its identity dot, and its status word with its stone. */
+/** The project's name with its identity dot, its status word with its stone, and the chevron that says the row opens. */
 function Heading({ row }: { row: PortfolioRow }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: space[2], rowGap: 2 }}>
-      <Dot color={projectIdentity(row.identity)} size={8} />
-      <Text variant="footnote" weight="600" autoDirection style={{ flexShrink: 1 }}>
-        {row.name}
-      </Text>
-      {row.status ? (
-        <Status tone={statusTone(row.status)} label={projectStatusWord(t.locale, row.status)} />
-      ) : (
-        <Text variant="caption" tone="muted">
-          {t.m.portfolio.finish.noStatus}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: space[2], rowGap: 2 }}>
+        <Dot color={projectIdentity(row.identity)} size={8} />
+        <Text variant="footnote" weight="600" autoDirection style={{ flexShrink: 1 }}>
+          {row.name}
         </Text>
-      )}
+        {row.status ? (
+          <Status tone={statusTone(row.status)} label={projectStatusWord(t.locale, row.status)} />
+        ) : (
+          <Text variant="caption" tone="muted">
+            {t.m.portfolio.finish.noStatus}
+          </Text>
+        )}
+      </View>
+      <Icon icon={CaretRightIcon} size={14} weight="bold" directional color={t.c.inkMuted} />
     </View>
   );
 }
@@ -101,7 +105,8 @@ function Wide({ rows, today, width, drawing, dir, onOpen }: { rows: readonly Por
   const months = layout.ticks.flatMap((tick) => (tick.label ? [{ day: tick.day, name: monthName(tick.day, !!tick.year), ...tick.label }] : []));
   const todayWidth = labelWidth(p.finish.today, 'caption');
   const todayBox = { x: Math.min(Math.max(0, layout.today - todayWidth / 2), trackWidth - todayWidth), width: todayWidth };
-  const n = (x: number | undefined) => (x === undefined ? '' : formatNumber(t.locale, x));
+  // Nought reads "None", as the column's heading counts what needs a look.
+  const n = (x: number | undefined) => (x === undefined ? '' : x === 0 ? p.columns.none : formatNumber(t.locale, x));
   const counts = (r: PortfolioRow) => (r.counts ? [r.counts.commitmentsOverdue + r.counts.commitmentsLandLate, r.counts.risksNeedAttention, r.counts.decisionsOpen] : null);
   return (
     <View style={{ gap: space[1] }}>
@@ -173,7 +178,7 @@ function Wide({ rows, today, width, drawing, dir, onOpen }: { rows: readonly Por
               {columns
                 ? [0, 1, 2].map((k) => (
                     <View key={k} role="group" aria-label={`${heads[k]}: ${c ? n(c[k]) : p.columns.none}`} style={{ width: COLUMN, alignItems: 'center' }} testID="finish-count">
-                      <Text variant="body" weight="600" tabular aria-hidden tone={c ? 'primary' : 'muted'}>
+                      <Text variant={c && c[k] === 0 ? 'footnote' : 'body'} weight={c && c[k] === 0 ? '500' : '600'} tabular aria-hidden tone={c && c[k] !== 0 ? 'primary' : 'muted'}>
                         {c ? n(c[k]) : '–'}
                       </Text>
                     </View>
