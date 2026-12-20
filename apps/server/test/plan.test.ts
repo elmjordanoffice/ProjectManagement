@@ -108,7 +108,7 @@ describe('one schedule story', () => {
   it('names the date the header leads with, where the plan ends, and a deadline passed with the work unfinished', async () => {
     const p = await plan(await as('layla'));
     // Go-live carries the contract's finish date; the plan's own end is the warranty handover.
-    expect(p.keyDate).toEqual({ taskId: planId('m6'), name: 'Go-live', deadline: '2027-08-31', source: 'Clause 4.4', planned: '2027-08-22', late: false });
+    expect(p.keyDate).toEqual({ taskId: planId('m6'), name: 'Go-live', deadline: '2027-08-31', source: 'Clause 4.4', planned: '2027-08-22', late: false, doneOn: null });
     expect(p.planEnd).toEqual({ finish: '2027-09-26', phase: 'Warranty and handover' });
     // The milestone is still planned for 28 February, but 7 March has passed and it has not happened.
     const m2 = p.tasks.find((t) => t.id === planId('m2'))!;

@@ -346,7 +346,8 @@ export interface PlanSnapshot {
    * The milestone that carries the contract's finish date (its deadline is the project's "finishes
    * on" date), such as Go-live: the date the header leads with. Null when no milestone carries it.
    */
-  keyDate: { taskId: string; name: string; deadline: string; source: string | null; planned: string; late: boolean } | null;
+  /** `doneOn`: once its milestone is done, the day it was done (its actual finish), never the planned day (E132). */
+  keyDate: { taskId: string; name: string; deadline: string; source: string | null; planned: string; late: boolean; doneOn: string | null } | null;
   /** Where the plan's own work ends, and the top-level phase that ends last there. */
   planEnd: { finish: string; phase: string | null };
   /** Waiting tasks are not counted as behind: what they wait for is (UX-13). */
@@ -712,7 +713,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     issues: result.issues,
     baseline: data.baseline ? { savedAt: new Date(data.baseline.saved_at), savedBy: data.baseline.saved_by } : null,
     keyDate: key
-      ? { taskId: key.id, name: key.name, deadline: key.deadline!, source: key.deadlineSource, planned: key.finish, late: key.finish > key.deadline! }
+      ? { taskId: key.id, name: key.name, deadline: key.deadline!, source: key.deadlineSource, planned: key.finish, late: key.finish > key.deadline!, doneOn: key.status === 'done' ? (key.actualFinishOn ?? null) : null }
       : null,
     planEnd: { finish: result.projectFinish, phase: lastPhase?.name ?? null },
     counts: {

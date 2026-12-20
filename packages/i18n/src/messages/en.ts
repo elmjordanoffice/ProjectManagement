@@ -275,6 +275,8 @@ export const en = {
     /** The status strip under the greeting (UX-12): each part opens the page it counts. */
     statusLabel: 'Project status',
     stripKey: '{name} due {due}, planned {planned}',
+    /** Once done: the day it was done, never the planned day (E132). */
+    stripKeyDone: '{name} due {due}, done {done}',
     stripContract: 'Contract date {date}',
     stripStage: 'Stage: {stage}',
     stripLate: plural({ one: '1 late task', other: '{count} late tasks' }),

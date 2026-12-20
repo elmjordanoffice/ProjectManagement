@@ -352,6 +352,7 @@ export const ar: Messages = {
     markAcceptedWhy: 'قُبلت «{task}». علّمها منجزة في الجدول الزمني.',
     statusLabel: 'حالة المشروع',
     stripKey: '«{name}»: الاستحقاق {due}، والمخطط {planned}',
+    stripKeyDone: '«{name}»: الاستحقاق {due}، والإنجاز {done}',
     stripContract: 'موعد العقد {date}',
     stripStage: 'المرحلة: {stage}',
     stripLate: { zero: 'لا مهام متأخرة', one: 'مهمة واحدة متأخرة', two: 'مهمتان متأخرتان', few: '{count} مهام متأخرة', many: '{count} مهمة متأخرة', other: '{count} مهمة متأخرة' },
