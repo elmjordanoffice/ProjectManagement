@@ -25,6 +25,14 @@ describe('benefit progress', () => {
     expect(phone.inked).toEqual({ x: phone.startX, width: phone.dot!.cx - phone.startX });
   });
 
+  it('draws the dot alone on an un-inked track while it is too early to say which way it is moving', () => {
+    // B3: 9,000 down to a target of 2,000, at 7,400 from one value.
+    const t = layoutBenefitTrack({ input: { from: 9000, latest: 7400, to: 2000, met: false, run: false }, width: 300, drawing: 'phone' });
+    expect(t.track).not.toBeNull();
+    expect(t.dot!.cx).toBeGreaterThan(t.startX);
+    expect(t.inked).toBeNull();
+  });
+
   it('draws no track without a starting value or a target, so nothing misleading is drawn', () => {
     const t = layoutBenefitTrack({ input: { from: null, latest: 7400, to: 2000, met: false }, width: 300, drawing: 'phone' });
     expect([t.track, t.dot, t.inked]).toEqual([null, null, null]);
@@ -67,6 +75,21 @@ describe('a benefit’s values over time', () => {
     const l = layoutBenefitValues({ input: { starting: { id: 's', on: '2027-01-31', value: 9000 }, values: [{ id: 'f', on: '2027-02-28', value: 7400 }], target: 2000, targetDate: '2027-06-30', startedOn: '2027-02-01', today: '2027-03-10' }, width: 360, drawing: 'phone' });
     expect([l.points.length, l.line, l.height]).toEqual([1, null, 120]);
     expect(l.target!.x2).toBe(l.plot.right);
+  });
+
+  it('names its months with their year at each January and at both ends, as the axis runs past a year', () => {
+    const named = (day: number, withYear: boolean) => (withYear ? 56 : 24);
+    const l = layoutBenefitValues({ input: B1, width: 1000, drawing: 'desktop', monthWidth: named });
+    const month = (day: number) => new Date(day * 86_400_000).toISOString().slice(0, 7);
+    const withYear = l.ticks.filter((t) => t.year).map((t) => month(t.day));
+    expect(withYear).toContain('2027-01');
+    expect(withYear[0]).toBe(month(l.ticks.find((t) => t.label)!.day));
+    expect(withYear.at(-1)).toBe(month(l.ticks.filter((t) => t.label).at(-1)!.day));
+    expect(l.ticks.filter((t) => t.label && !t.year).length).toBeGreaterThan(0);
+    // Every name sits inside the drawing, beside its gridline on the side time runs toward.
+    for (const t of l.ticks.filter((x) => x.label)) expect(t.label!.x).toBeGreaterThan(t.x);
+    const rtl = layoutBenefitValues({ input: B1, width: 1000, drawing: 'desktop', dir: 'rtl', monthWidth: named });
+    for (const t of rtl.ticks.filter((x) => x.label)) expect(t.label!.x + t.label!.width).toBeLessThan(t.x);
   });
 
   it('runs right to left in Arabic', () => {
