@@ -257,8 +257,7 @@ describe('who reads a pack, and who sends and answers it', () => {
   it('lets only the party answer in the app, and only the project manager record a paper answer', async () => {
     for (const who of EVERYONE.filter((w) => w !== 'client_rep')) {
       await app.as(ROLES[who], ORG, async (q) => {
-        const v = (await owner.as(null, null, (o) => o('select version from outgoing where id = $1', [pack])))[0]!.version as number;
-        expect([who, await attempt(q, 'select app.answer_closure_pack($1, $2, true, null)', [pack, v])]).toEqual([who, expect.stringMatching(/only the party|not found/)]);
+        expect([who, await attempt(q, 'select app.answer_closure_pack($1, true, null)', [pack])]).toEqual([who, expect.stringMatching(/only the party|not found/)]);
       });
     }
     for (const who of EVERYONE.filter((w) => w !== 'manager')) {
@@ -268,20 +267,16 @@ describe('who reads a pack, and who sends and answers it', () => {
       });
     }
     await app.as(U.salma.id, ORG, async (q) => {
-      const v = (await owner.as(null, null, (o) => o('select version from outgoing where id = $1', [pack])))[0]!.version as number;
       // Returning it needs a reason.
-      expect(await attempt(q, 'select app.answer_closure_pack($1, $2, false, null)', [pack, v])).toMatch(/reasonNeeded/);
-      await q('select app.answer_closure_pack($1, $2, false, $3)', [pack, v, 'The user guide has no Arabic edition.']);
+      expect(await attempt(q, 'select app.answer_closure_pack($1, false, null)', [pack])).toMatch(/reasonNeeded/);
+      await q('select app.answer_closure_pack($1, false, $2)', [pack, 'The user guide has no Arabic edition.']);
       // Read in Salma's own transaction, through what she reads: the outcome on the sent document.
       expect(await q('select outcome::text as outcome from app.shared_outgoing($1) where id = $2', [P, pack])).toEqual([{ outcome: 'declined' }]);
     });
   });
 
   it('gives readiness the party’s acceptance once a pack is accepted, and records an answer once', async () => {
-    await app.commitAs(U.salma.id, ORG, async (q) => {
-      const v = (await owner.as(null, null, (o) => o('select version from outgoing where id = $1', [pack])))[0]!.version as number;
-      await q('select app.answer_closure_pack($1, $2, true, null)', [pack, v]);
-    });
+    await app.commitAs(U.salma.id, ORG, (q) => q('select app.answer_closure_pack($1, true, null)', [pack]));
     const [row] = await owner.as(null, null, (o) => o('select o.outcome::text as outcome, o.outcome_by, c.answer_via, c.answer_reason, c.settled from outgoing o join closure_pack c on c.outgoing_id = o.id where o.id = $1', [pack]));
     expect(row).toEqual({ outcome: 'signed', outcome_by: U.salma.id, answer_via: 'app', answer_reason: null, settled: true });
     await app.as(U.layla.id, ORG, async (q) => {

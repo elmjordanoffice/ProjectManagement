@@ -19,6 +19,7 @@ import { expireQuestions, failAskJob, runAskJob } from './ask/jobs';
 import { failRehearsalJob, runRehearsalJob } from './rehearsal/jobs';
 import { failHabitJob, runHabitJob } from './foresight/habitJobs';
 import { runArchiveExport, runArchiveText, runThumbnail } from './archive/jobs';
+import { failHandoverLetter, runHandoverLetter, runPackExport } from './closure/jobs';
 import { deleteDueProjects, expireExports } from './archive/retention';
 import type { ExportFetch } from './archive/export';
 import type { PdfRenderer } from './exports/render';
@@ -160,6 +161,11 @@ export class Worker {
       case 'export_archive':
         if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
         return runArchiveExport(this.db, this.files, this.archive, job, this.today);
+      case 'draft_handover_letter':
+        return runHandoverLetter(this.db, this.ai(), job);
+      case 'export_closure_pack':
+        if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
+        return runPackExport(this.db, this.files, this.archive, job);
       default:
         log('warn', 'job.unknown_kind', { kind: job.kind, job: job.id });
         return { outcome: 'failed', error: UNKNOWN_KIND };
@@ -197,6 +203,8 @@ export class Worker {
         return failRehearsalJob(this.db, job, 'internal');
       case 'suggest_habit':
         return failHabitJob(this.db, job, 'internal');
+      case 'draft_handover_letter':
+        return failHandoverLetter(this.db, job, 'internal');
     }
   }
 

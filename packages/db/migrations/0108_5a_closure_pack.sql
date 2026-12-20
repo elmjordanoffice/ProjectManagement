@@ -593,7 +593,7 @@ end $$;
 -- The party's own answer in the app: a representative of the party the pack is addressed to accepts the
 -- handover or returns it with a reason, while the pack is sent with no answer and the project is not
 -- archived. Recorded as the outcome, with them as who recorded it, on the project's day.
-create function app.answer_closure_pack(p_pack uuid, p_version integer, p_accept boolean, p_reason text) returns integer
+create function app.answer_closure_pack(p_pack uuid, p_accept boolean, p_reason text) returns integer
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   o public.outgoing;
@@ -611,8 +611,8 @@ begin
   end if;
   if app.project_archived(o.project_id) then raise exception 'projectArchived' using errcode = '22023'; end if;
   if o.status <> 'sent' then raise exception 'notSent' using errcode = '22023'; end if;
+  -- The party reads no version of the document: an answer already recorded is the conflict that matters.
   if o.outcome is not null then raise exception 'alreadyAnswered' using errcode = '22023'; end if;
-  if o.version <> p_version then raise exception 'version_conflict' using errcode = '40001'; end if;
   if p_accept is null or (not p_accept and (v_reason is null or length(v_reason) > 1000)) or (p_accept and v_reason is not null) then
     raise exception 'reasonNeeded' using errcode = '22023';
   end if;
@@ -785,10 +785,10 @@ begin
   return query select o.org_id, o.project_id, o.id, i.item_type, i.item_id, i.title, f.file_key, f.file_name, f.content_type, o.approved_by;
 end $$;
 
--- The pack itself, for the link's page to print its PDF: the frozen content and its names, served while the
--- link is live, counting nothing more.
+-- The pack itself, for the link's page to print its PDF: the frozen content, its language and the names it is
+-- shown with, served while the link is live, counted as a download.
 create function app.pack_document_by_link(p_token text)
-returns table (org_id uuid, project_id uuid, pack_id uuid, approver uuid)
+returns table (org_id uuid, project_id uuid, pack_id uuid, language document_language, content jsonb, project_code text)
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   l public.closure_pack_link;
@@ -798,7 +798,7 @@ begin
   if l.id is null then return; end if;
   select * into o from public.outgoing x where x.id = l.pack_id;
   update public.closure_pack_link x set download_count = x.download_count + 1, last_downloaded_at = now() where x.id = l.id;
-  return query select o.org_id, o.project_id, o.id, o.approved_by;
+  return query select o.org_id, o.project_id, o.id, o.language, o.content, (select pr.code from public.project pr where pr.id = o.project_id);
 end $$;
 
 -- ---------------------------------------------------------------------------------------------
@@ -951,7 +951,7 @@ grant update (answer_by, letter_from, updated_at, version) on closure_pack to al
 revoke execute on function app.pack_party_owed(uuid, uuid), app.pack_item_facts(uuid, uuid, text, uuid), app.pack_changed_item(uuid),
   app.reads_pack(uuid), app.pack_items_hold(uuid), app.prepare_closure_pack(uuid, uuid, text, document_language, uuid),
   app.set_pack_items(uuid, integer, jsonb), app.freeze_pack_items(), app.freeze_pack(), app.settle_pack(), app.check_pack_row(), app.check_pack_approval(),
-  app.share_refusals(uuid), app.pack_items(uuid), app.pack_item_access(uuid, uuid), app.answer_closure_pack(uuid, integer, boolean, text),
+  app.share_refusals(uuid), app.pack_items(uuid), app.pack_item_access(uuid, uuid), app.answer_closure_pack(uuid, boolean, text),
   app.record_pack_answer(uuid, integer, boolean, date, text), app.make_pack_link(uuid, text, integer), app.revoke_pack_link(uuid),
   app.live_pack_link(text), app.pack_by_link(text), app.pack_item_by_link(text, uuid), app.pack_document_by_link(text),
   app.request_pack_export(uuid, archive_export_language), app.finish_pack_export(uuid, text, text, bigint, integer, text),
@@ -959,7 +959,7 @@ revoke execute on function app.pack_party_owed(uuid, uuid), app.pack_item_facts(
 -- The internal helpers (the facts of an item, the changed item, the live link) are called only by the functions above.
 grant execute on function app.pack_party_owed(uuid, uuid), app.reads_pack(uuid), app.pack_items_hold(uuid),
   app.prepare_closure_pack(uuid, uuid, text, document_language, uuid), app.set_pack_items(uuid, integer, jsonb), app.pack_items(uuid),
-  app.pack_item_access(uuid, uuid), app.answer_closure_pack(uuid, integer, boolean, text), app.record_pack_answer(uuid, integer, boolean, date, text),
+  app.pack_item_access(uuid, uuid), app.answer_closure_pack(uuid, boolean, text), app.record_pack_answer(uuid, integer, boolean, date, text),
   app.make_pack_link(uuid, text, integer), app.revoke_pack_link(uuid), app.pack_by_link(text), app.pack_item_by_link(text, uuid),
   app.pack_document_by_link(text), app.request_pack_export(uuid, archive_export_language), app.finish_pack_export(uuid, text, text, bigint, integer, text),
   app.readiness_evidence(uuid, date), app.expire_pack_exports(timestamptz) to almodeer_app;

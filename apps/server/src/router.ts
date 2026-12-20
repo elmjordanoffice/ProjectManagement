@@ -62,6 +62,7 @@ import { whatIfRouter } from './routers/whatIf';
 import { rehearsalRouter } from './routers/rehearsal';
 import { notHeardRouter } from './routers/notHeard';
 import { privateReviewRouter } from './routers/privateReview';
+import { closurePackRouter } from './routers/closurePack';
 
 export const appRouter = router({
   me: meRouter,
@@ -127,6 +128,7 @@ export const appRouter = router({
   rehearsal: rehearsalRouter,
   notHeard: notHeardRouter,
   privateReview: privateReviewRouter,
+  closurePack: closurePackRouter,
 });
 
 export type AppRouter = typeof appRouter;

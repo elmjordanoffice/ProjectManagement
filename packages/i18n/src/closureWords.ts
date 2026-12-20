@@ -3,7 +3,7 @@
  * packages/domain and the server worked out; nothing here computes a figure. A count that can be nought has a
  * sentence of its own, and in an Arabic line a name keeps its own direction.
  */
-import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale } from './format';
+import { formatDate, formatMoneyMinor, formatNumber, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 
@@ -86,4 +86,146 @@ export function handoverMetLine(locale: Locale, h: { on: string; party: string; 
 /** The title of a pack as lists show it: "Closure pack {k} to {party}". */
 export function packTitle(locale: Locale, p: { number: number; party: string }): string {
   return interpolate(words(locale).packTitle, { k: formatNumber(locale, p.number), party: own(locale, p.party) });
+}
+
+// ---------------------------------------------------------------------------------------------
+// The pack's lines, numbered H1… (section 4.3): the document shows them, and Deputy's letter cites them.
+
+const archiveWords = (locale: Locale) => (locale === 'ar' ? ar : en).archive;
+/** A word that opens a label, used inside an English line: in lower case there. */
+const inLine = (locale: Locale, s: string) => (locale === 'en' ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+/** A title's own full stop, dropped where the title is part of a line. */
+const bare = (s: string) => s.replace(/[.。]\s*$/, '');
+
+/** A picked item, as the pack holds it. */
+export interface PackItemWords {
+  type: 'source' | 'file' | 'plan' | 'outgoing' | 'task_file';
+  title: string;
+  description: string | null;
+  kind: string;
+  label: string | null;
+  version: number | null;
+  versions: number | null;
+  lifecycle: string;
+  datedOn: string;
+}
+
+/** An item's name: a plan version by its plan's name, a document by its number and title, a file by its title. */
+export function packItemName(locale: Locale, i: Pick<PackItemWords, 'type' | 'title' | 'kind' | 'label'>): string {
+  const a = archiveWords(locale);
+  if (i.type === 'plan') return (a.planNames as Record<string, string>)[i.kind] ?? i.title;
+  if (i.type === 'outgoing') {
+    const label = interpolate((a.outgoingLabels as Record<string, string>)[i.kind] ?? '{n}', { n: i.label ? formatNumber(locale, Number(i.label)) : '' }).trim();
+    return i.title && i.title !== label ? `${label}: ${own(locale, bare(i.title))}` : label;
+  }
+  return own(locale, bare(i.title));
+}
+
+/** An item's kind in words: a file's kind, or what the item is. */
+export function packItemKind(locale: Locale, i: Pick<PackItemWords, 'type' | 'kind'>): string {
+  const a = archiveWords(locale);
+  if (i.type === 'file' || i.type === 'task_file') return (a.fileKinds as Record<string, string>)[i.kind] ?? words(locale).kinds.task_file;
+  return words(locale).kinds[i.type];
+}
+
+/** An item's lifecycle word. */
+export const packLifecycle = (locale: Locale, lifecycle: string) => (archiveWords(locale).lifecycle as Record<string, string>)[lifecycle] ?? lifecycle;
+
+export interface PackLinesInput {
+  organisation: string;
+  party: { name: string };
+  agreement: string | null;
+  number: number;
+  preparedOn: string;
+  milestones: readonly {
+    name: string;
+    dueOn: string | null;
+    clause: string | null;
+    doneOn: string | null;
+    acceptance: { how: 'app' | 'deemed' | 'recorded' | 'delivered' | 'none'; on: string | null; by: string | null; clause: string | null };
+  }[];
+  items: readonly PackItemWords[];
+  payments: readonly { number: number; instalment: string; amountMinor: string; digits: number; currency: string; sentOn: string; paidOn: string | null }[];
+  open: readonly { type: 'commitment' | 'change' | 'duty' | 'entry'; text: string; on: string | null }[];
+}
+
+/** A milestone's acceptance as the pack words it (section 4.3). */
+export function packAcceptance(locale: Locale, a: PackLinesInput['milestones'][number]['acceptance']): string {
+  const w = words(locale).document.acceptance;
+  const date = a.on ? longDate(locale, a.on) : '';
+  switch (a.how) {
+    case 'app':
+      return interpolate(w.app, { date, name: own(locale, a.by ?? '') });
+    case 'recorded':
+      return interpolate(w.recorded, { date, name: own(locale, a.by ?? '') });
+    case 'deemed':
+      return interpolate(w.deemed, { date, clause: own(locale, a.clause ?? '') });
+    case 'delivered':
+      return interpolate(w.delivered, { date });
+    case 'none':
+      return w.none;
+  }
+}
+
+/** A milestone's line: its due date and clause, the day it was done, and its acceptance. */
+export function packMilestoneLine(locale: Locale, m: PackLinesInput['milestones'][number]): string {
+  const w = words(locale).document;
+  const parts = [
+    m.dueOn ? (m.clause ? interpolate(w.dueUnder, { date: longDate(locale, m.dueOn), clause: own(locale, m.clause) }) : interpolate(w.due, { date: longDate(locale, m.dueOn) })) : null,
+    m.doneOn ? interpolate(w.done, { date: longDate(locale, m.doneOn) }) : w.notDone.replace(/[.]$/, ''),
+    m.doneOn || m.acceptance.how !== 'none' ? packAcceptance(locale, m.acceptance).replace(/[.]$/, '') : null,
+  ]
+    .filter((x): x is string => Boolean(x))
+    // A part of the line, not a sentence of its own.
+    .map((x) => inLine(locale, x));
+  return `${own(locale, m.name)}: ${parts.join(locale === 'ar' ? '؛ ' : '; ')}.`;
+}
+
+/** An item's line: its name, kind, lifecycle and date, and its version when it has more than one. */
+export function packItemLine(locale: Locale, i: PackItemWords): string {
+  const w = words(locale).document;
+  const line = interpolate(w.itemLine, { name: packItemName(locale, i), kind: inLine(locale, packItemKind(locale, i)), lifecycle: inLine(locale, packLifecycle(locale, i.lifecycle)), date: longDate(locale, i.datedOn) });
+  const version = i.version && i.versions && i.versions > 1 ? `${locale === 'ar' ? '، ' : ', '}${inLine(locale, interpolate(w.itemVersion, { k: formatNumber(locale, i.version), n: formatNumber(locale, i.versions) }))}` : '';
+  return `${line}${version}.`;
+}
+
+/** A payment request's line: its number, instalment, amount, the day it was sent and whether it was paid. */
+export function packPaymentLine(locale: Locale, p: PackLinesInput['payments'][number]): string {
+  const w = words(locale).document;
+  const money = formatMoneyMinor(locale, p.amountMinor, p.digits, p.currency);
+  const head = interpolate(w.payment, { instalment: `${interpolate(w.paymentNumber, { n: formatNumber(locale, p.number) })}${p.instalment ? ` (${own(locale, p.instalment)})` : ''}`, amount: money, date: longDate(locale, p.sentOn) });
+  return `${head}${locale === 'ar' ? '؛ ' : '; '}${inLine(locale, p.paidOn ? `${interpolate(w.paid, { date: longDate(locale, p.paidOn) })}.` : w.notPaid)}`;
+}
+
+/** A line still open and handed on. */
+export function packOpenLine(locale: Locale, l: PackLinesInput['open'][number]): string {
+  const w = words(locale).document.openLine;
+  return interpolate(w[l.type], { text: own(locale, l.text), date: l.on ? longDate(locale, l.on) : '' });
+}
+
+/** The heading line: who hands over to whom, under what, and the pack's number and date. */
+export function packHeadingLine(locale: Locale, p: Pick<PackLinesInput, 'organisation' | 'party' | 'agreement' | 'number' | 'preparedOn'>): string {
+  const w = words(locale).document;
+  const from = inLine(locale, interpolate(w.from, { org: own(locale, p.organisation), party: own(locale, p.party.name) }));
+  const under = p.agreement ? ` ${inLine(locale, interpolate(w.agreement, { agreement: own(locale, p.agreement) }))}` : '';
+  return `${w.heading} ${from}${under}${locale === 'ar' ? '؛ ' : '; '}${inLine(locale, interpolate(w.numbered, { k: formatNumber(locale, p.number), date: longDate(locale, p.preparedOn) }))}.`;
+}
+
+export interface PackLine {
+  ref: string;
+  kind: 'heading' | 'milestone' | 'item' | 'payment' | 'open';
+  text: string;
+  /** A milestone whose line says it was accepted. */
+  accepted?: boolean;
+}
+
+/** The pack's lines H1…, in one language, as the document shows them and Deputy reads them. */
+export function packLetterLines(locale: Locale, p: PackLinesInput): PackLine[] {
+  const out: Omit<PackLine, 'ref'>[] = [{ kind: 'heading', text: packHeadingLine(locale, p) }];
+  for (const m of p.milestones) out.push({ kind: 'milestone', text: packMilestoneLine(locale, m), accepted: m.acceptance.how === 'app' || m.acceptance.how === 'recorded' || m.acceptance.how === 'deemed' });
+  for (const i of p.items) out.push({ kind: 'item', text: packItemLine(locale, i) });
+  for (const pay of p.payments) out.push({ kind: 'payment', text: packPaymentLine(locale, pay) });
+  if (p.open.length === 0) out.push({ kind: 'open', text: interpolate(words(locale).document.nothingOpen, { party: own(locale, p.party.name) }) });
+  else for (const l of p.open) out.push({ kind: 'open', text: packOpenLine(locale, l) });
+  return out.map((l, i) => ({ ref: `H${i + 1}`, ...l }));
 }

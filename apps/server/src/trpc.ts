@@ -152,6 +152,8 @@ const NAMED_REFUSALS = new Set([
   'notDue',
   // The time machine (migration 0102): an eleventh scenario not applied, counted under the project's lock.
   'tooMany',
+  // The closure pack (migration 0108).
+  'packLive', 'notOwed', 'notReturned', 'itemChanged', 'itemsChanged', 'alreadyAnswered', 'reasonNeeded', 'badRecipients', 'deputyOff', 'dateInPast',
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */

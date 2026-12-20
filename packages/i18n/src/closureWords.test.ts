@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packLinkLine, packSentence, packTitle } from './closureWords';
+import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packLetterLines, packLinkLine, packSentence, packTitle } from './closureWords';
 import { isolate } from './format';
 
 const Q = 'Qamar Health Cluster';
@@ -53,5 +53,42 @@ describe('the closure pack’s words', () => {
     expect(handoverMetLine('en', { on: '2027-03-15', party: Q, via: 'app' })).toBe('Closure pack accepted on 15 March 2027 · Qamar Health Cluster');
     expect(handoverMetLine('en', { on: '2027-03-15', party: Q, via: 'paper' })).toBe('Closure pack signed on 15 March 2027 · Qamar Health Cluster');
     expect(packTitle('ar', { number: 1, party: Q })).toBe(`ملف الإغلاق 1 إلى ${isolate(Q)}`);
+  });
+});
+
+describe('the pack’s lines, numbered for the letter', () => {
+  const pack = {
+    organisation: 'Sarab Systems',
+    party: { name: Q },
+    agreement: 'Qamar lab results app agreement',
+    number: 1,
+    preparedOn: '2027-03-10',
+    milestones: [{ name: 'Go-live', dueOn: '2026-09-30', clause: 'Clause 4.3', doneOn: '2026-11-03', acceptance: { how: 'app' as const, on: '2026-11-03', by: 'Salma Rahman', clause: null } }],
+    items: [
+      { type: 'file' as const, title: 'User guide', description: null, kind: 'deliverable', label: null, version: 1, versions: 1, lifecycle: 'approved', datedOn: '2026-11-03' },
+      { type: 'outgoing' as const, title: 'Change request 1', description: null, kind: 'change_request', label: '1', version: null, versions: null, lifecycle: 'signed', datedOn: '2026-06-09' },
+      { type: 'plan' as const, title: 'schedule', description: null, kind: 'schedule', label: null, version: 1, versions: 2, lifecycle: 'replaced', datedOn: '2026-09-14' },
+    ],
+    payments: [{ number: 2, instalment: 'Acceptance of the delivery under clause 4.3', amountMinor: '84000000', digits: 2, currency: 'SAR', sentOn: '2026-11-10', paidOn: null }],
+    open: [],
+  };
+
+  it('numbers the heading, each milestone, item, payment and what is still open, in English', () => {
+    expect(packLetterLines('en', pack)).toEqual([
+      { ref: 'H1', kind: 'heading', text: 'Handover and acceptance from Sarab Systems to Qamar Health Cluster under Qamar lab results app agreement; pack 1 · 10 March 2027.' },
+      { ref: 'H2', kind: 'milestone', text: 'Go-live: due 30 September 2026 (Clause 4.3); done on 3 November 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.', accepted: true },
+      { ref: 'H3', kind: 'item', text: 'User guide (deliverable), approved on 3 November 2026.' },
+      { ref: 'H4', kind: 'item', text: 'CR-1: Change request 1 (document sent), signed on 9 June 2026.' },
+      { ref: 'H5', kind: 'item', text: 'Schedule baseline (plan version), replaced on 14 September 2026, version 1 of 2.' },
+      { ref: 'H6', kind: 'payment', text: 'Payment request 2 (Acceptance of the delivery under clause 4.3): SAR\u00a0840,000.00, sent on 10 November 2026; no payment recorded.' },
+      { ref: 'H7', kind: 'open', text: 'Nothing is still open between Qamar Health Cluster and us.' },
+    ]);
+  });
+
+  it('writes the same lines in Arabic, each name in its own direction', () => {
+    const lines = packLetterLines('ar', pack);
+    expect(lines.map((l) => l.kind)).toEqual(['heading', 'milestone', 'item', 'item', 'item', 'payment', 'open']);
+    expect(lines[1]!.text).toBe(`${isolate('Go-live')}: الاستحقاق 30 سبتمبر 2026 (${isolate('Clause 4.3')})؛ أُنجز في 3 نوفمبر 2026؛ قُبل في التطبيق في 3 نوفمبر 2026 · ${isolate('Salma Rahman')}.`);
+    expect(lines[6]!.text).toBe(`لا شيء مفتوح بيننا وبين ${isolate(Q)}.`);
   });
 });
