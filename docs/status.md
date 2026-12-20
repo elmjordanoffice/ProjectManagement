@@ -29,6 +29,36 @@ Added to on 7 December 2026: the owner's six additions to the brief are designed
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
 
+## Phase 5a report: the closure pack (20 December 2026)
+
+Built on its own line of work (`s5-a`) beside 5b and 5c, to be joined with them; its gate is checked at the join.
+
+**What you can do now.**
+
+- **Prepare what a party receives at the end.** Report → Stages → Closing holds the card "Closure pack" for the project's managers. "Prepare the closure pack" opens Pack 1 for the party owed a milestone, with what that party already received picked (on QLR the 8 items shared with or sent to Qamar Health Cluster), everything else the managers read offered unpicked, and the task files asking to be kept in the archive first. An item picked that the party never had is flagged "Not shared with Qamar Health Cluster before." and goes only when included on purpose.
+- **A document composed from records.** What was delivered and accepted, with each milestone's due date, clause, done day and acceptance; the payment requests with the day each was sent and whether it was paid; what is still open and handed on; the files handed over; a certificate to sign; and the date to answer by, 10 working days on the project's calendar, which a manager can change while it is a draft. Each line opens its record for the managers. Deputy drafts a covering letter of up to four sentences, each checked by code, and the pack says "Kept 2, dropped 1"; with Deputy off it carries code's own letter. Side by side with "What goes in" on a computer, stacked on a tablet, and as two views on a phone.
+- **Approve, export, link, mark sent.** Approving binds every item's file or approved content; an item that changes afterwards stops export, the link, the package and "Mark as sent", naming the item. The pack exports as PDF or Word, in English, Arabic or both side by side; its package is a ZIP of the pack's PDF, its items in folders and an index "For Qamar Health Cluster", kept seven days; its link opens with no account, as a report's does, and outlives archiving. Almodeer sends nothing: the project manager sends it and marks it sent, within the same refusals as reports (the team never, while it holds payments).
+- **The party answers in the app.** Qamar's representative reads the pack from Reports → Sent, downloads its items through it (an item's own sharing does not change), and answers "Accept the handover" or "Return it with comments". The project manager records a paper answer with the signed copy. Accepted or signed, Closing's Handover is met from it; returned, "Prepare a new pack from this one" starts Pack 2 with the same picks.
+- **Archiving knows about packs.** The archive check lists each pack sent with no answer yet, and its links beside the report links; a pack accepted in the app asks for no signed copy.
+
+**What proves it works.**
+
+- 4,262 unit, database and server tests pass on fresh databases (310 files). Every type check and lint rule passes. Row-level security is tested for every role and both organisations on the four new tables and every new function; the archived project's guard covers the pack and its items, and its link and package are exempt with their reasons.
+- Server tests play QLR through gate items 1 to 10, with Deputy on and off; the package is unpacked and every file's SHA-256 matched against its index.
+- In the browser, the closure journeys C1 to C6 pass (6), with 12 accessibility checks of their screens, and 4 more in the accessibility project.
+- **The letter's evaluation** (24 hand-written cases, 12 in English and 12 in Arabic) replays and meets every threshold: no kept sentence with a figure or a state its lines lack, 22 of 24 cases keeping two sentences or more (at least 20), and no wrong claim that every milestone was accepted. **These answers are hand-written stand-ins, not the model's**; the live run must pass the same thresholds.
+- 300 screenshots (25 shots; three sizes, two languages, two appearances) were looked at: `design-review/phase-5a/review.md`.
+- The figures of the design's section 12.4 were worked out again with the code that ships; three differed and the design note is corrected: Go-live was marked done on 3 November 2026 (delivered on 28 October 2026), Pack 1 goes to Salma Rahman alone (the one person of Qamar on QLR), and the package holds 12 entries.
+
+**Decisions.** E109 to E117 as designed (`closure-and-portfolio.md` section 18). Where the build differs from the plan, and why, is in `architecture.md` section 3.17.1: the pack's own steps sit in its own router, the party's answer and the paper answer are functions of their own, and anyone who does not read a pack gets nothing of it rather than an error.
+
+**Honest limits.**
+
+- A pack proves what was handed over by the files' fingerprints, not that the party opened them; the link counts openings and downloads, nothing more.
+- A party's acceptance in the app is a tap by a person the project invited; whether it binds under the contract is for the contract and the parties to settle.
+- **The letter's Deputy sentences are hand-written until the Anthropic key and `AI_MODEL` are set**, and say so on screen.
+- Not built in 5a: a sent pack as an entry of project memory, and the party's answer in "Since you last looked". The pack is found from Reports → Sent, Report → Stages and Documents meanwhile.
+
 ## Step 3h-a report: the archive (19 December 2026)
 
 **What you can do now.**
