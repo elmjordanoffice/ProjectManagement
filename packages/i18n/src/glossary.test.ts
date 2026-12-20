@@ -64,6 +64,8 @@ const RULES: Rule[] = [
   { idea: 'the private review’s own words', use: 'تدوينك الخاص', rejects: /ملاحظات/, allowed: (key) => !key.startsWith('privateReview.') },
   { idea: 'our side of the contract', use: 'مزوّد الخدمة', rejects: /المورّد|المورد/, allowed: (key) => !key.startsWith('itemValues.owedBy.') },
   { idea: 'a plan, beside the Documents page', use: 'خطة، المستندات', rejects: /وثائق|وثيقة/ },
+  // A benefit realised «تحققت»: «إنجاز» is the word for done and for percent complete (docs/closure-and-portfolio.md section 14.2).
+  { idea: 'a benefit realised', use: 'تحققت', rejects: /إنجاز|أُنجز|منجز/, allowed: (key) => !key.startsWith('benefits.') },
 ];
 
 /** Commands that open a button's label; buttons are verbal nouns ("إضافة مهمة", not "أضف مهمة") (UX-20). */
