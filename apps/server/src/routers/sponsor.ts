@@ -143,8 +143,8 @@ export const sponsorRouter = router({
     const projects = await ctx.run(
       async (tx) =>
         (
-          await tx.execute<{ id: string; name: string; code: string; finishes_on: string | null; archived_on: string | null }>(
-            sql`select p.id, p.name, p.code, p.finishes_on::text, p.archived_on::text from project p join project_member m on m.project_id = p.id
+          await tx.execute<{ id: string; name: string; code: string; finishes_on: string | null; archived_on: string | null; identity: number }>(
+            sql`select p.id, p.name, p.code, p.finishes_on::text, p.archived_on::text, p.identity from project p join project_member m on m.project_id = p.id
                 where m.user_id = app.user_id() and m.role = 'sponsor' and p.org_id = app.org_id() order by p.name, p.id`,
           )
         ).rows,
@@ -161,6 +161,7 @@ export const sponsorRouter = router({
           id: p.id,
           name: p.name,
           code: p.code,
+          identity: p.identity,
           status: view.status,
           since: view.since,
           updated: view.updated,

@@ -132,7 +132,7 @@ When the system asks for more contrast (`prefers-contrast: more` on the web, Inc
 
 Six colours tell projects and parties apart: #0066CC, #6E4BD8, #0F766E, #B4235A, #5856D6 and #8944AB. Each carries white initials at 4.5:1 or more; none is orange or a status colour.
 - Parties use fixed colours by kind: our team blue, the client violet, a vendor teal, a sponsor indigo, a partner purple. The organisation tile in the sidebar uses our team's blue, so it matches its party on Team and roles.
-- Projects take a stable colour from their id: a dot beside the project's name everywhere it appears.
+- Projects take a stable colour from their id: a dot beside the project's name everywhere it appears. *As built at Phase 5's join:* a hash of the id gave two of the demo's three projects one colour, so a project now keeps its colour's place in the six (`project.identity`, migration 0111): each project made takes the colour fewest of its organisation's projects hold, the first on a tie, so the first six never share one, and it is the same for everyone wherever the project shows.
 - People take their party's colour where they are shown by party (Team and roles, and Today's people tile, which names each party beside its people rather than in a legend). Elsewhere, such as the account card and sign-in, their initials sit on the neutral fill, so a person never appears in two colours.
 
 ## 4. Type

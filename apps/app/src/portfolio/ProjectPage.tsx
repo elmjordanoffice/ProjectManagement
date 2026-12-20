@@ -31,7 +31,7 @@ import {
   whoToAsk,
   workedOutLine,
 } from '@almodeer/i18n';
-import { identityFor, space } from '@almodeer/tokens';
+import { projectIdentity, space } from '@almodeer/tokens';
 import { ORG_PAGE_HREF, organisationPages } from '../organisation/pages';
 import { useSession } from '../state/session';
 import { statusTone } from '../status/words';
@@ -299,7 +299,7 @@ export function PortfolioProjectPage({ projectId }: { projectId: string }) {
       {back}
       <PageHeader eyebrow={t.m.portfolio.title} title={row.name} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: -space[2], marginBottom: space[4], flexWrap: 'wrap' }}>
-        <Dot color={identityFor(row.id)} size={10} />
+        <Dot color={projectIdentity(row.identity)} size={10} />
         <Tag label={row.code} lang="en" />
         {row.client ? (
           <Text variant="footnote" tone="muted" autoDirection>

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { identityFor, radius, space } from '@almodeer/tokens';
+import { projectIdentity, radius, space } from '@almodeer/tokens';
 import { formatNumber } from '@almodeer/i18n';
 import { offersProjectSettings } from '../settings/projectDetails';
 import { useSession } from '../state/session';
@@ -48,7 +48,7 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
   const title = s.project?.name ?? orgName(s.org);
   const face = (
     <>
-      {s.project ? <Dot color={identityFor(s.project.id)} size={8} /> : null}
+      {s.project ? <Dot color={projectIdentity(s.project.identity)} size={8} /> : null}
       <Text
         variant="footnote"
         weight="600"

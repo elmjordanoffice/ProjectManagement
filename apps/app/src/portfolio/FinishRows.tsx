@@ -19,7 +19,7 @@ import { View } from 'react-native';
 import Svg, { Circle, Line, Polygon, Rect } from 'react-native-svg';
 import { finishRowWords, formatDate, formatNumber, intlTag, projectStatusWord } from '@almodeer/i18n';
 import { isoOfDay, layoutFinishBars, layoutFinishRows, MARK, STROKE, type Dir, type Drawing } from '@almodeer/charts';
-import { identityFor, space } from '@almodeer/tokens';
+import { projectIdentity, space } from '@almodeer/tokens';
 import { statusTone } from '../status/words';
 import { useTheme } from '../theme/ThemeProvider';
 import { Card, Divider, Dot, Press, Status, Text } from '../ui';
@@ -69,7 +69,7 @@ function Heading({ row }: { row: PortfolioRow }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: space[2], rowGap: 2 }}>
-      <Dot color={identityFor(row.id)} size={8} />
+      <Dot color={projectIdentity(row.identity)} size={8} />
       <Text variant="footnote" weight="600" autoDirection style={{ flexShrink: 1 }}>
         {row.name}
       </Text>

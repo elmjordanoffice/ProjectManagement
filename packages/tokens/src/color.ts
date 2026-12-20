@@ -209,6 +209,14 @@ export const partyColor = {
   partner: identity[5],
 } as const;
 
+/**
+ * A project's identity colour, by the place in the six it keeps (`project.identity`, migration 0111): the same
+ * wherever the project shows, and distinct within its organisation.
+ */
+export function projectIdentity(place: number): string {
+  return identity[((Math.trunc(place) % identity.length) + identity.length) % identity.length]!;
+}
+
 /** A stable identity colour for any id or name. */
 export function identityFor(key: string): string {
   let h = 0;

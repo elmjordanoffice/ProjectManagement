@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { CHROME_MAX_FONT_SCALE, identityFor, partyColor, radius, space } from '@almodeer/tokens';
+import { CHROME_MAX_FONT_SCALE, projectIdentity, partyColor, radius, space } from '@almodeer/tokens';
 import { formatNumber, interpolate, pluralise } from '@almodeer/i18n';
 import { kept, personKey } from '../lib/kept';
 import { useSession } from '../state/session';
@@ -761,7 +761,7 @@ function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate
             {({ hovered, focusVisible }) => (
               <>
                 <View style={{ width: 20, alignItems: 'center' }}>
-                  <Dot color={identityFor(p.id)} size={selected ? 10 : 8} />
+                  <Dot color={projectIdentity(p.identity)} size={selected ? 10 : 8} />
                 </View>
                 {rail ? null : (
                   <>

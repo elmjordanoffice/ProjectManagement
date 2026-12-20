@@ -26,6 +26,8 @@ export interface ProjectSummary {
   archivedOn: string | null;
   /** Who archived it. */
   archivedBy: string | null;
+  /** Its identity colour's place in the six, the same wherever it shows (docs/design-system.md section 3.5). */
+  identity: number;
 }
 
 export const projectsRouter = router({
@@ -34,7 +36,8 @@ export const projectsRouter = router({
       const rows = await tx.execute<{
         id: string; name: string; code: string; phase: Stage; approach: DeliveryApproach;
         starts_on: string | null; finishes_on: string | null; currency: string; my_role: ProjectRole | null; client_name: string | null; archived_on: string | null; archived_by: string | null;
-      }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.starts_on::text, p.finishes_on::text, p.currency,
+        identity: number;
+      }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.starts_on::text, p.finishes_on::text, p.currency, p.identity,
                     app.project_role(p.id) as my_role, p.archived_on::text as archived_on, (select u.name from app_user u where u.id = p.archived_by) as archived_by,
                     (select pa.name from party pa where pa.project_id = p.id and pa.kind = 'client' order by pa.created_at limit 1) as client_name
              from project p order by p.created_at`);
@@ -42,6 +45,7 @@ export const projectsRouter = router({
         (r): ProjectSummary => ({
           id: r.id, name: r.name, code: r.code, phase: r.phase, approach: r.approach, startsOn: r.starts_on,
           finishesOn: r.finishes_on, currency: r.currency, myRole: r.my_role, clientName: r.client_name, archivedOn: r.archived_on, archivedBy: r.archived_by,
+          identity: r.identity,
         }),
       );
     }),

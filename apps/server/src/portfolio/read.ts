@@ -76,6 +76,8 @@ export interface PortfolioRow {
   id: string;
   name: string;
   code: string;
+  /** Its identity colour's place in the six, the same wherever it shows. */
+  identity: number;
   /** The client party's name, a company, never a person. */
   client: string | null;
   approach: ApproachChoice;
@@ -109,6 +111,7 @@ type ProjectRow = {
   id: string;
   name: string;
   code: string;
+  identity: number;
   phase: Stage;
   approach: DeliveryApproach;
   chosen_at: Date | null;
@@ -123,7 +126,7 @@ type ProjectRow = {
 async function activeProjects(tx: Tx): Promise<ProjectRow[]> {
   return (
     await tx.execute<ProjectRow>(
-      sql`select p.id, p.name, p.code, p.phase, p.approach, p.approach_chosen_at as chosen_at, app.work_cadence(p.id) as cadence, p.finishes_on::text, p.time_zone,
+      sql`select p.id, p.name, p.code, p.identity, p.phase, p.approach, p.approach_chosen_at as chosen_at, app.work_cadence(p.id) as cadence, p.finishes_on::text, p.time_zone,
                  (select pa.name from party pa where pa.project_id = p.id and pa.kind = 'client' order by pa.created_at limit 1) as client,
                  exists (select 1 from project_member pm where pm.project_id = p.id and pm.role = 'manager') as managed
           from project p where p.org_id = app.org_id() and p.archived_at is null order by p.name, p.id`,
@@ -165,6 +168,7 @@ async function rowOf(reader: Reader, p: ProjectRow, benefits: ReadonlyMap<string
         id: p.id,
         name: p.name,
         code: p.code,
+        identity: p.identity,
         client: p.client,
         approach: choiceOf(p),
         stage: p.phase,

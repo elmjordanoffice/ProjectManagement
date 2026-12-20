@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canvasLight, colors, identity, type Appearance } from './color';
+import { canvasLight, colors, identity, projectIdentity, type Appearance } from './color';
 import { contrastRatio, over } from './contrast';
 import { floatingGlass, glass } from './elevation';
 
@@ -109,5 +109,10 @@ describe.each(appearances)('%s appearance', (a) => {
 describe('identity colours', () => {
   it('carry white initials at 4.5:1 or more', () => {
     for (const fill of identity) expect(contrastRatio('#FFFFFF', fill)).toBeGreaterThanOrEqual(AA);
+  });
+
+  it('give a project the colour at the place it keeps, six apart', () => {
+    expect([0, 1, 2, 3, 4, 5].map(projectIdentity)).toEqual([...identity]);
+    expect(projectIdentity(6)).toBe(identity[0]);
   });
 });

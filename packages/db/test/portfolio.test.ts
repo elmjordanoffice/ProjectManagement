@@ -187,6 +187,27 @@ describe('benefits across the organisation, for the leaders (E130; gate item 30)
   });
 });
 
+describe('a project’s identity colour (Phase 5’s screen review; docs/design-system.md section 3.5)', () => {
+  it('is kept with the project: each one made takes the colour fewest of its organisation’s projects hold, so the first six never share one', async () => {
+    await owner.as(null, null, async (q) => {
+      const org = '01a2309f-0000-7000-8000-00000000c010';
+      await q("insert into organisation (id, name, kind) values ($1, 'Colours Co', 'company')", [org]);
+      const made: number[] = [];
+      for (let i = 0; i < 7; i++) {
+        const id = (await q("insert into project (id, org_id, name, code) values (app.uuidv7(), $1, $2, $3) returning identity", [org, `Project ${i}`, `PC${'ABCDEFG'[i]}`]))[0]!;
+        made.push(id.identity as number);
+      }
+      expect(made).toEqual([0, 1, 2, 3, 4, 5, 0]);
+      // A colour freed by a deletion is the next one taken.
+      await q("delete from project where org_id = $1 and code = 'PCD'", [org]);
+      expect((await q("insert into project (id, org_id, name, code) values (app.uuidv7(), $1, 'Project 7', 'PCH') returning identity", [org]))[0]!.identity).toBe(3);
+      // The demo's projects hold distinct colours.
+      const demo = (await q('select identity from project where org_id = $1', [ORG])).map((r) => r.identity as number);
+      expect(new Set(demo).size).toBe(demo.length);
+    });
+  });
+});
+
 describe('the status, for the leaders: the likely finish and nothing more (E127)', () => {
   it('gives the owner, admin and portfolio lead the word, since, updated and likely finish; never the reasons, earliest or latest date, rule or note', async () => {
     await owner.commitAs(null, null, async (q) => {

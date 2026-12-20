@@ -15,6 +15,9 @@
 --   `app.benefit_start_milestone` and `app.benefit_started_on` call them for those who read the plan, as before.
 -- - "Since you last looked" gains the party's answer to a closure pack (section 4.8), for the managers and, when
 --   the pack was shared with them, the sponsor: `app.changes_since` reads it from the audit trail as the others.
+-- - A project's identity colour is kept with the project (docs/design-system.md section 3.5), so it is the same
+--   wherever the project shows and to everyone, and distinct within the organisation: Phase 5's screen review
+--   found two of the demo's three projects sharing one colour in the portfolio, where a hash of the id chose it.
 
 -- ---------------------------------------------------------------------------------------------
 -- The portfolio's figures: the closure keys.
@@ -251,3 +254,31 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   order by l.at desc, l.subject_id
   limit 200
 $$;
+
+-- ---------------------------------------------------------------------------------------------
+-- A project's identity colour (docs/design-system.md section 3.5): one of the six identity colours, by its
+-- place in that list, kept with the project. Each project made takes the colour fewest of the organisation's
+-- projects hold, the first of them on a tie, so an organisation's first six projects never share one and a
+-- project keeps its colour whatever is made, archived or deleted after it. It says nothing about the project
+-- but which dot to draw.
+alter table project add column identity smallint not null default 0 check (identity between 0 and 5);
+
+create function app.project_identity() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  new.identity := (
+    select c.n from generate_series(0, 5) c(n)
+    order by (select count(*) from public.project p where p.org_id = new.org_id and p.identity = c.n), c.n
+    limit 1);
+  return new;
+end $$;
+revoke execute on function app.project_identity() from public;
+create trigger project_identity before insert on project for each row execute function app.project_identity();
+
+-- The projects already made take their colours in the order they were made, an archived one too (the guard's
+-- grant lets this one write through, as archiving's own functions do).
+insert into archive_write_grant (txid) values (txid_current()) on conflict do nothing;
+update project p set identity = x.n
+from (select id, ((row_number() over (partition by org_id order by created_at, id)) - 1) % 6 as n from project) x
+where x.id = p.id and p.identity <> x.n;
+delete from archive_write_grant where txid = txid_current();

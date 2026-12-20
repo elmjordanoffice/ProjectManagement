@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { formatDate, formatNumber, interpolate, pluralise, projectStatusWord, sinceLine, updatedLine } from '@almodeer/i18n';
-import { identityFor, space } from '@almodeer/tokens';
+import { projectIdentity, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { landingFor, PAGE_HREF } from '../shell/nav';
@@ -33,7 +33,7 @@ function ProjectRow({ p, onOpen }: { p: SponsorProject; onOpen: () => void }) {
     <GroupRow
       title={p.name}
       subtitle={lines.join(' · ')}
-      leading={<Dot color={identityFor(p.id)} size={10} />}
+      leading={<Dot color={projectIdentity(p.identity)} size={10} />}
       // An archived project is marked so in words, in place of a status it no longer keeps up (docs/knowledge-and-archive.md section 3.1).
       trailing={p.archivedOn ? <Status tone="grey" label={t.m.archive.badge} /> : <Status tone={statusTone(p.status)} label={projectStatusWord(t.locale, p.status)} />}
       onPress={onOpen}

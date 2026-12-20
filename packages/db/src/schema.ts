@@ -214,6 +214,8 @@ export const project = pgTable('project', {
   archivedBy: uuid('archived_by'),
   /** The first day the progress history covers (0100): the day the project was made, or the day the history began. */
   progressKeptFrom: date('progress_kept_from', { mode: 'string' }).notNull(),
+  /** Its identity colour's place in the six (0111): the colour fewest of the organisation's projects held when it was made. */
+  identity: smallint('identity').notNull().default(0),
   ...versioned,
 });
 
