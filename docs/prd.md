@@ -248,6 +248,7 @@ The owner asked to make Almodeer useful to a project manager with every feature 
 2. **Step 3h, knowledge and archive,** designed in `docs/knowledge-and-archive.md` and built in two parts: 3h-a, the archive; 3h-b, knowledge and Ask (E63).
 3. **Phase 4, foresight.**
 4. **Phase 5's project-management parts:** the closure pack, measuring benefits after go-live, and the full portfolio view.
+   4a. **One Today across all of a person's projects** (the second additions, item 8; section 2.6, question 2).
 5. **Step 3g, project conversation.** It overlaps with Teams chat; the owner can still shrink or drop it.
 6. **Last, the Microsoft block:** step 3d (meetings), step 3e (minutes), the Teams and Outlook calendar integration (E3), the Teams channel link (D4), email and push, and Google Workspace calendar.
 
@@ -262,6 +263,11 @@ Designing the closure pack, measuring benefits and the portfolio (`docs/closure-
 | 1 | Should the portfolio show each project's budget? | **Yes, the three totals the sponsor reads** (spent, work done and the forecast to completion, from `app.budget_summary`), never lines or costs. A PMO cannot steer a portfolio without cost, and the totals hold no person | Not shown: section 3.2 keeps budget figures from everyone but the managers and the sponsor, and widening who reads money is the owner's call |
 | 2 | Should "one Today across all of a person's projects" come next? The second additions (item 8) asked for it; it was placed in step 3b and not built | **Yes, as a short step straight after Phase 5's project-management parts and before step 3g,** because it serves the project manager every day, which is the build order's aim | The order of section 2.5 stands |
 | 3 | May the sponsor record the values of a benefit they own? The additions say the sponsor "cannot edit the project" | **Yes, values and verdicts of their own benefits only,** as the sponsor already records their own check-ins on a commitment they own; a benefit's owner is usually the sponsor, and the values come from the business they run | The design follows the recommendation (E123) |
+
+**Taken on 20 December 2026, as recommended,** under the owner's standing instruction to follow engineering's recommendations ("you are the expert, do what you see fit"); the owner can reverse any of them:
+1. The portfolio shows each project's three budget totals as the sponsor reads them (spent, work done and the forecast to completion), never a line or a cost, to owners, admins and portfolio leads (built in part 5c).
+2. "One Today across all of a person's projects" is the next step after Phase 5's project-management parts, before step 3g (section 2.5, item 4a).
+3. The sponsor records values and verdicts of the benefits they own (E123).
 
 ## 3. Who uses it
 
