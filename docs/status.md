@@ -45,11 +45,11 @@ The owner can still redirect anything below, and the open decisions can be answe
 
 **What proves it works.**
 
-- 4,263 unit, database and server tests pass on fresh databases (310 files). Every type check and lint rule passes.
+- 4,265 unit, database and server tests pass on fresh databases (310 files). Every type check and lint rule passes.
 - Database tests (`packages/db/test/benefits.test.ts`) sign in as every role of the demo project: the managers set how a benefit is measured and no one else can, and any other write keeps it; values, imports and verdicts are read as the benefit is read (the managers and the sponsor all, a team member those they own, no guest, observer, owner, admin or portfolio lead) and written only through the definer functions, by the benefit's owner (the sponsor among them) and the managers; every rule of a value and a verdict; and on an archived project values, imports and verdicts are still written while the benefit and its measure refuse, `benefit_value`, `benefit_import` and `benefit_verdict` being the only exemptions this step adds. `isolation.test.ts` covers the three tables for both organisations, and `sponsor.test.ts` calls each new function.
 - Server tests on Qamar lab results app as its fixtures play it (`apps/server/test/benefits.test.ts`, `benefits-archived.test.ts`) prove gate items 13 to 22 through the routes, the figures of section 12.4 among them, and on the archived QLR every other table still refusing every write, the table owner's included.
-- In the browser, journeys M1 to M5 and an Arabic, dark check of the new screens (`apps/e2e/tests/benefits.spec.ts`, Playwright project `benefits`), each screen checked with axe.
-- The screenshots of every new screen and state, three sizes, two languages, two appearances, were looked at: `design-review/phase-5b/review.md`.
+- In the browser, 6 journeys pass: M1 to M5 and an Arabic, dark check of the new screens on a phone and a desktop (`apps/e2e/tests/benefits.spec.ts`, Playwright project `benefits`, in the e2e test script), with 16 axe checks of the new screens and sheets.
+- The 300 screenshots of 25 new screens and states, three sizes, two languages, two appearances (`apps/e2e/tests/benefitShots.ts`), were looked at and what they showed fixed: `design-review/phase-5b/review.md`.
 
 **Honest limits.**
 

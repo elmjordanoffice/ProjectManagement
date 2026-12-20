@@ -42,7 +42,8 @@ function Preview({ file, onAnother, onDone }: { file: StoredValuesFile; onAnothe
   const [correct, setCorrect] = useState(false);
   const [reason, setReason] = useState('');
   const input = { projectId: project?.id ?? '', file };
-  const preview = useQuery(trpc.benefits.importPreview.queryOptions(input, { enabled: !!project }));
+  // Read afresh each time a file is chosen, so the same file chosen after an import or an undo says what it would add now.
+  const preview = useQuery(trpc.benefits.importPreview.queryOptions(input, { enabled: !!project, staleTime: 0, gcTime: 0 }));
   const apply = useMutation({
     mutationFn: () => client.benefits.importApply.mutate({ ...input, correct, reason: correct ? reason.trim() : null }),
     onSuccess: async (r) => {

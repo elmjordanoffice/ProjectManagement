@@ -62,10 +62,11 @@ test('M1: how B1 is measured and who set it; Hana changes where its values come 
   const measure = page.getByTestId('benefit-measure');
   await expect(measure.getByText('Unit: calls a month')).toBeVisible();
   await expect(measure.getByText('Values come from: Qamar’s monthly call centre report')).toBeVisible();
-  await expect(measure.getByText('Set on 20 October 2026 · Hana Aziz')).toHaveCount(7);
+  // A row's second line is on screen once; the words a screen reader reads after the row are kept out of sight.
+  await expect(measure.getByText('Set on 20 October 2026 · Hana Aziz').filter({ visible: true })).toHaveCount(7);
   const history = page.getByTestId('benefit-history');
-  await expect(history.getByText('Recorded on 3 December 2026 · Omar Saleh')).toHaveCount(1);
-  await expect(history.getByText('Imported on 4 March 2027 · Hana Aziz')).toBeVisible();
+  await expect(history.getByText('Recorded on 3 December 2026 · Omar Saleh').filter({ visible: true })).toHaveCount(1);
+  await expect(history.getByText('Imported on 4 March 2027 · Hana Aziz').filter({ visible: true })).toBeVisible();
   await expectAccessible(page);
   // Hana changes where the values come from: the field then reads the day and her name.
   await measure.getByRole('button', { name: 'Change how it is measured' }).click();
@@ -74,8 +75,8 @@ test('M1: how B1 is measured and who set it; Hana changes where its values come 
   await expectAccessible(page);
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(measure.getByText('Values come from: Qamar’s call centre dashboard')).toBeVisible();
-  await expect(measure.getByText('Set on 10 March 2027 · Hana Aziz')).toBeVisible();
-  await expect(measure.getByText('Set on 20 October 2026 · Hana Aziz')).toHaveCount(6);
+  await expect(measure.getByText('Set on 10 March 2027 · Hana Aziz').filter({ visible: true })).toBeVisible();
+  await expect(measure.getByText('Set on 20 October 2026 · Hana Aziz').filter({ visible: true })).toHaveCount(6);
   // B1's values over time, drawn for the width it has.
   for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
     const at = await open(browser, 'hana', `/plan/scope/benefits/${ids.B1}`, { viewport });
@@ -173,19 +174,19 @@ test('M4: Hana undoes the import, imports the values file again with its preview
   await choose();
   const preview = page.getByTestId('import-preview');
   await expect(preview.getByTestId('import-summary')).toHaveText('4 rows read; 2 to keep.');
-  await expect(preview.getByText('No benefit of this project')).toBeVisible();
-  await expect(preview.getByText('A period that has not ended')).toBeVisible();
+  await expect(preview.getByText('No benefit of this project').filter({ visible: true })).toBeVisible();
+  await expect(preview.getByText('A period that has not ended').filter({ visible: true })).toBeVisible();
   await expectAccessible(page);
   await preview.getByRole('button', { name: 'Import 2 values' }).click();
   await expect(page.getByText('Imported 2 values.')).toBeVisible();
   await expect(imports.getByText(/Imported on 10 March 2027 · Hana Aziz · 2 values/)).toBeVisible();
   await choose();
   await expect(preview.getByTestId('import-summary')).toHaveText('4 rows read; 0 to keep.');
-  await expect(preview.getByText('Already recorded with this value')).toHaveCount(2);
+  await expect(preview.getByText('Already recorded with this value').filter({ visible: true })).toHaveCount(2);
   await expect(preview.getByText('Nothing in this file to add.')).toBeVisible();
   // B1 holds February's value once, imported again, and the withdrawn one in its history.
   await page.goto(`/plan/scope/benefits/${ids.B1}`);
-  await expect(page.getByTestId('benefit-history').getByText(/^Withdrawn on 10 March 2027 · Hana Aziz$/)).toBeVisible();
+  await expect(page.getByTestId('benefit-history').getByText(/^Withdrawn on 10 March 2027 · Hana Aziz$/).filter({ visible: true })).toBeVisible();
 });
 
 test('M5: on 2 April 2027 Omar’s home asks for B1’s March value and Hana’s Today for B3’s; recording clears each', async ({ browser }) => {
