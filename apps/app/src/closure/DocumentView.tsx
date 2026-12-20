@@ -16,7 +16,7 @@ import { Notice } from '../plans/Bits';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, DeputyStone, Icon, Press, Spinner, Text, useToast } from '../ui';
-import { FlagIcon, PencilSimpleIcon } from '../ui/icons';
+import { FlagIcon, PencilSimpleIcon, PlusIcon } from '../ui/icons';
 import { closureErrorText, useClosureRefresh, type ManagerPack, type PackDocument } from './data';
 
 type Line = PackDocument['sections'][number]['lines'][number];
@@ -57,6 +57,7 @@ export function DocumentView({
   onOpen,
   onEditLetter,
   onAnswerBy,
+  onAddEntry,
 }: {
   doc: PackDocument;
   /** The managers' pack: lines open, remove, and the letter is edited; null for a reader of the sent pack. */
@@ -64,6 +65,8 @@ export function DocumentView({
   onOpen?: (line: Line) => void;
   onEditLetter?: () => void;
   onAnswerBy?: () => void;
+  /** "Add an entry from the registers", to what is still open and handed on, while a draft. */
+  onAddEntry?: () => void;
 }) {
   const t = useTheme();
   const w = t.m.closure;
@@ -201,6 +204,11 @@ export function DocumentView({
               <Text variant="body" tone="muted" lang={lang} autoDirection>
                 {s.empty}
               </Text>
+            ) : null}
+            {s.key === 'open' && pack && draft && onAddEntry ? (
+              <View style={{ flexDirection: 'row' }}>
+                <Button label={w.document.includeEntry} icon={PlusIcon} size="small" onPress={onAddEntry} />
+              </View>
             ) : null}
             {s.key === 'certificate' ? (
               <View style={{ gap: space[3] }}>

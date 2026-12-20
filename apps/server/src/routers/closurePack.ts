@@ -28,6 +28,7 @@ import { layoutPack } from '../closure/layout';
 import { signLinkFile, signLinkItem, signPackage, signPackFile, signPackItem } from '../closure/routes';
 import {
   composeContent,
+  heldEntries,
   languagesOf,
   mustReadPack,
   packApprovalMatches,
@@ -44,6 +45,10 @@ import {
 } from '../closure/store';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
+
+/** Why a package is not offered: its approval ended, an item changed or could not be printed, it grew too large, or it failed. */
+const PACKAGE_PROBLEMS = ['approvalStale', 'itemChanged', 'itemUnprintable', 'tooLarge', 'failed'] as const;
+type PackageProblem = (typeof PACKAGE_PROBLEMS)[number];
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
 const projectInput = z.object({ projectId: z.uuid() });
 const rowInput = z.object({ id: z.uuid(), version: z.number().int() });
@@ -225,7 +230,19 @@ export const closurePackRouter = router({
           answerBy: shared.content.answerBy,
           outcome: shared.outcome ? { outcome: shared.outcome, on: shared.outcome_on, by: answer?.by_name ?? null, reason: answer?.reason ?? null } : null,
           documents: languagesOf(shared.language).map((l) => layoutPack(shared.content, l, { outside: true, draft: false })),
-          items: items.map((i) => ({ id: i.id, type: i.item_type, title: i.title, description: i.description, kind: i.kind, label: i.label, lifecycle: i.lifecycle, datedOn: i.dated_on, url: signPackItem(ctx.config, { id: shared.id, projectId: input.projectId, item: i.id }, grant) })),
+          items: items.map((i) => ({
+            id: i.id,
+            type: i.item_type,
+            title: i.title,
+            description: i.description,
+            kind: i.kind,
+            label: i.label,
+            lifecycle: i.lifecycle,
+            datedOn: i.dated_on,
+            // Changed or gone since approval: the page says so in place of a download.
+            state: i.state,
+            url: signPackItem(ctx.config, { id: shared.id, projectId: input.projectId, item: i.id }, grant),
+          })),
           files: (shared.language === 'both' ? (['en', 'ar', 'both'] as const) : [shared.language]).map((l) => ({ language: l, url: signPackFile(ctx.config, { id: shared.id, projectId: input.projectId, format: 'pdf', language: l }, grant) })),
           canAnswer: isParty && shared.outcome === null && !isArchived,
           isParty,
@@ -290,7 +307,8 @@ export const closurePackRouter = router({
           reopen: pm && pack.status === 'approved' && !isArchived,
           cancel: pm && (draft || pack.status === 'approved') && !isArchived,
           export: pm && matches,
-          link: pm && matches,
+          // A link already made outlives archiving; a new one is not made on an archived project (E112, E122).
+          link: pm && matches && !isArchived,
           markSent: pm && pack.status === 'approved' && matches && !isArchived,
           recordAnswer: pm && pack.status === 'sent' && pack.outcome === null && !isArchived,
           prepareFrom: state === 'returned' && !isArchived && !(await packsOf(tx, pack.project_id)).some((p) => p.partyId === pack.party_id && packLive(p.state)),
@@ -381,7 +399,8 @@ export const closurePackRouter = router({
       if (!section) throw bad('unknownItem');
       const me = (await tx.execute<{ name: string }>(sql`select name from app_user where id = app.user_id()`)).rows[0]!.name;
       const removed = input.restore ? c.removed.filter((r) => r.id !== input.lineId) : [...c.removed.filter((r) => r.id !== input.lineId), { section, id: input.lineId, by: me }];
-      return { version: await writeContent(tx, pack.id, input.version, { ...c, removed }) };
+      // A register entry removed is no longer held, so approval does not ask for it to be shared outside.
+      return { version: await writeContent(tx, pack.id, input.version, { ...c, removed, entries: heldEntries({ open: c.open, removed }) }) };
     }),
   ),
 
@@ -398,9 +417,14 @@ export const closurePackRouter = router({
         )
       ).rows[0];
       if (!entry) throw bad('unknownEntry');
-      if (pack.content.open.some((l) => l.id === entry.id)) return { version: pack.version };
+      const c = pack.content;
+      const there = c.open.some((l) => l.id === entry.id);
+      // Added again after it was removed, it is put back.
+      const removed = c.removed.filter((r) => r.id !== entry.id);
+      if (there && removed.length === c.removed.length) return { version: pack.version };
       const line = { type: 'entry' as const, id: entry.id, text: entry.title.slice(0, 500), on: entry.review_on, flagged: entry.sharing === 'internal' };
-      return { version: await writeContent(tx, pack.id, input.version, { ...pack.content, open: [...pack.content.open, line], entries: [...pack.content.entries, entry.id] }) };
+      const open = there ? c.open : [...c.open, line];
+      return { version: await writeContent(tx, pack.id, input.version, { ...c, open, removed, entries: heldEntries({ open, removed }) }) };
     }),
   ),
 
@@ -409,13 +433,14 @@ export const closurePackRouter = router({
     ctx.run(async (tx) => {
       const pack = await mustReadPack(tx, input.id);
       await requireManager(tx, pack.project_id);
+      const held = new Set(heldEntries(pack.content));
       return (
         await tx.execute<{ id: string; title: string; kind: string; sharing: string }>(
-          sql`select id, title, kind::text as kind, sharing::text as sharing from register_entry where project_id = ${pack.project_id} and state = 'confirmed' and kind <> 'stakeholder'
+          sql`select id, title, kind::text as kind, sharing::text as sharing from register_entry where project_id = ${pack.project_id} and state = 'confirmed'
               order by kind, title`,
         )
       ).rows
-        .filter((e) => !pack.content.entries.includes(e.id))
+        .filter((e) => !held.has(e.id))
         .map((e) => ({ id: e.id, title: e.title, kind: e.kind, flagged: e.sharing === 'internal' }));
     }),
   ),
@@ -540,21 +565,28 @@ export const closurePackRouter = router({
       await requireManager(tx, pack.project_id);
       const today = await todayOf(tx, pack.project_id, ctx.config.ALMODEER_TODAY);
       const rows = (
-        await tx.execute<{ id: string; language: 'en' | 'ar' | 'both'; state: string; item_count: number | null; until: string | null; expired: boolean; error: string | null }>(
+        await tx.execute<{ id: string; language: 'en' | 'ar' | 'both'; state: string; item_count: number | null; until: string | null; expired: boolean; error: string | null; problem: string | null }>(
           sql`select x.id, x.language::text as language, x.state::text as state, x.item_count, x.error, (x.expires_at at time zone p.time_zone)::date::text as until,
-                     coalesce(x.expires_at <= now(), false) as expired
+                     coalesce(x.expires_at <= now(), false) as expired, app.pack_export_problem(x.id) as problem
               from closure_pack_export x join project p on p.id = x.project_id where x.pack_id = ${pack.id} order by x.created_at desc limit 5`,
         )
       ).rows;
-      return rows.map((r) => ({
-        id: r.id,
-        language: r.language,
-        state: (r.state === 'ready' && r.expired ? 'expired' : r.state) as 'queued' | 'ready' | 'failed' | 'expired',
-        items: r.item_count,
-        tooLarge: r.state === 'failed' && r.error === 'tooLarge',
-        until: onCalendar(r.until, pack.time_zone, today),
-        download: r.state === 'ready' && !r.expired ? signPackage(ctx.config, r.id, { userId: ctx.userId, orgId: ctx.orgId }) : null,
-      }));
+      return rows.map((r) => {
+        // A package no longer serving the approval it was asked for, or holding an item changed since, is not offered (E111).
+        const expired = r.state === 'expired' || (r.state === 'ready' && r.expired);
+        const why = (r.state === 'failed' ? r.error : expired ? null : r.problem) as PackageProblem | null;
+        const stale = !expired && (r.state === 'failed' ? why === 'approvalStale' : why !== null);
+        const state = expired ? 'expired' : stale ? 'stale' : r.state;
+        return {
+          id: r.id,
+          language: r.language,
+          state: state as 'queued' | 'ready' | 'failed' | 'expired' | 'stale',
+          items: r.item_count,
+          problem: why === null ? null : PACKAGE_PROBLEMS.includes(why) ? why : ('failed' as const),
+          until: onCalendar(r.until, pack.time_zone, today),
+          download: state === 'ready' ? signPackage(ctx.config, r.id, { userId: ctx.userId, orgId: ctx.orgId }) : null,
+        };
+      });
     }),
   ),
 
@@ -622,9 +654,15 @@ export const closurePackRouter = router({
       const pack = await mustReadPack(tx, input.id);
       await requireManager(tx, pack.project_id);
       const today = await todayOf(tx, pack.project_id, ctx.config.ALMODEER_TODAY);
-      const refusals = (await tx.execute<RoleRefusal & Record<string, unknown>>(sql`select role::text as role, reason from app.report_share_refusals(${pack.id})`)).rows;
+      const all = (await tx.execute<{ role: RoleRefusal['role']; reason: string }>(sql`select role::text as role, reason from app.report_share_refusals(${pack.id})`)).rows;
+      // An item the role does not read on its own is named, item by item, rather than said in a reason's words.
+      const refusals: RoleRefusal[] = all.filter((r) => r.reason !== 'items').map((r) => ({ role: r.role, reason: r.reason as RoleRefusal['reason'] }));
+      const unreadRows = (await tx.execute<{ role: RoleRefusal['role']; title: string }>(sql`select role::text as role, title from app.pack_items_unread(${pack.id})`)).rows;
+      const unread = (['team', 'observer'] as const)
+        .map((role) => ({ role, items: unreadRows.filter((u) => u.role === role).map((u) => u.title) }))
+        .filter((u) => u.items.length > 0);
       const people = (await tx.execute<{ id: string; name: string }>(sql`select pe.id, pe.name from person pe where pe.project_id = ${pack.project_id} and pe.party_id = ${pack.party_id} order by pe.name`)).rows;
-      return { party: pack.party_name, version: pack.version, today, approvedOn: onCalendar(pack.approved_on, pack.time_zone, today), refusals, people };
+      return { party: pack.party_name, version: pack.version, today, approvedOn: onCalendar(pack.approved_on, pack.time_zone, today), refusals, unread, people };
     }),
   ),
 
@@ -708,18 +746,20 @@ export const closurePackRouter = router({
           approved_by_name: string | null;
           approved_on: string | null;
           expires_on: string | null;
+          time_zone: string | null;
         }>(
           sql`select available, org_name, project_name, party_name, language::text as language, content, items, approved_by_name,
-                     (approved_at at time zone 'UTC')::date::text as approved_on, (expires_at at time zone 'UTC')::date::text as expires_on
+                     (approved_at at time zone time_zone)::date::text as approved_on, (expires_at at time zone time_zone)::date::text as expires_on, time_zone
               from app.pack_by_link(${input.token})`,
         )
       ).rows[0];
     });
     if (!row) return unavailable(null);
-    if (!row.available || !row.language || !row.approved_on || !row.expires_on || !row.items) return unavailable(row.org_name);
+    if (!row.available || !row.language || !row.approved_on || !row.expires_on || !row.items || !row.time_zone) return unavailable(row.org_name);
     const content = ClosurePackContent.parse(row.content);
-    const realToday = todayIn('UTC');
-    const today = todayIn('UTC', ctx.config.ALMODEER_TODAY);
+    // The days on the project's calendar, as its managers' pages give them.
+    const realToday = todayIn(row.time_zone);
+    const today = todayIn(row.time_zone, ctx.config.ALMODEER_TODAY);
     const languages: PackLanguage[] = row.language === 'both' ? ['en', 'ar', 'both'] : [row.language];
     const itemLanguage: PackLanguage = row.language === 'ar' ? 'ar' : 'en';
     return {

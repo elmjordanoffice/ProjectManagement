@@ -21,15 +21,15 @@ import { useTRPCClient } from '../lib/trpc';
 import { Notice } from '../plans/Bits';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ConfirmDialog, ErrorState, PageBack, PageHeader, PageSkeleton, Segmented, Status, Text, useToast } from '../ui';
-import { CheckIcon, DownloadSimpleIcon, HandshakeIcon, LinkSimpleIcon, PackageIcon, PaperPlaneTiltIcon, SignatureIcon } from '../ui/icons';
+import { Button, Card, ConfirmDialog, ErrorState, Icon, PageBack, PageHeader, PageSkeleton, Segmented, Status, Text, useToast } from '../ui';
+import { CheckIcon, DownloadSimpleIcon, HandshakeIcon, LinkSimpleIcon, PackageIcon, PaperPlaneTiltIcon, SignatureIcon, WarningIcon } from '../ui/icons';
 import { closureErrorText, useClosureRefresh, usePack, type ManagerPack, type SharedPack } from './data';
 import { DocumentView, useOpenRecord } from './DocumentView';
 import { ItemsView } from './ItemsView';
-import { AnswerBySheet, ApproveSheet, ExportSheet, LetterSheet, LinkSheet, PackageSheet, PartyAnswerSheet, RecordAnswerSheet, SendSheet } from './PackSheets';
+import { AnswerBySheet, ApproveSheet, EntriesSheet, ExportSheet, LetterSheet, LinkSheet, PackageSheet, PartyAnswerSheet, RecordAnswerSheet, SendSheet } from './PackSheets';
 import { PACK_STATE_TONE } from './tones';
 
-type Dialog = 'approve' | 'answerBy' | 'letter' | 'export' | 'package' | 'link' | 'send' | 'record' | 'copy' | 'cancel' | null;
+type Dialog = 'approve' | 'answerBy' | 'letter' | 'entries' | 'export' | 'package' | 'link' | 'send' | 'record' | 'copy' | 'cancel' | null;
 
 /** The pack's answer first (section 3.2), for its managers. */
 function managerSentence(locale: 'en' | 'ar', p: ManagerPack): string {
@@ -139,7 +139,7 @@ function ManagerView({ pack }: { pack: ManagerPack }) {
   const documentPart = (
     <View style={{ gap: space[3] }}>
       {pack.documents.length > 1 ? <LanguageChoice value={language} onChange={setLanguage} /> : null}
-      <DocumentView doc={doc} pack={pack} onOpen={openRecord} onEditLetter={() => setDialog('letter')} onAnswerBy={() => setDialog('answerBy')} />
+      <DocumentView doc={doc} pack={pack} onOpen={openRecord} onEditLetter={() => setDialog('letter')} onAnswerBy={() => setDialog('answerBy')} onAddEntry={() => setDialog('entries')} />
     </View>
   );
   const itemsPart = <ItemsView pack={pack} />;
@@ -268,6 +268,7 @@ function ManagerView({ pack }: { pack: ManagerPack }) {
       {dialog === 'approve' ? <ApproveSheet pack={pack} onClose={() => setDialog(null)} /> : null}
       {dialog === 'answerBy' ? <AnswerBySheet pack={pack} onClose={() => setDialog(null)} /> : null}
       {dialog === 'letter' ? <LetterSheet pack={pack} language={language} onClose={() => setDialog(null)} /> : null}
+      {dialog === 'entries' ? <EntriesSheet pack={pack} onClose={() => setDialog(null)} /> : null}
       {dialog === 'export' ? <ExportSheet pack={pack} onClose={() => setDialog(null)} /> : null}
       {dialog === 'package' ? <PackageSheet pack={pack} onClose={() => setDialog(null)} /> : null}
       {dialog === 'link' ? <LinkSheet pack={pack} onClose={() => setDialog(null)} /> : null}
@@ -301,6 +302,15 @@ function ManagerView({ pack }: { pack: ManagerPack }) {
   );
 }
 
+/** Why an item did not download, as the route said it: changed, gone, or its copy could not be printed. */
+function itemDownloadError(w: ReturnType<typeof useTheme>['m']['closure'], error: unknown, org: string): string {
+  const status = Number(/status (\d+)/.exec(error instanceof Error ? error.message : '')?.[1] ?? 0);
+  if (status === 409) return interpolate(w.linkPage.itemChanged, { org });
+  if (status === 410) return interpolate(w.linkPage.itemGone, { org });
+  if (status === 422) return interpolate(w.linkPage.itemUnprintable, { org });
+  return w.errors.generic;
+}
+
 function SharedView({ pack }: { pack: SharedPack }) {
   const t = useTheme();
   const w = t.m.closure;
@@ -308,6 +318,7 @@ function SharedView({ pack }: { pack: SharedPack }) {
   const [language, setLanguage] = useState<'en' | 'ar'>(pack.documents.some((d) => d.language === t.locale) ? t.locale : (pack.documents[0]!.language as 'en' | 'ar'));
   const [answer, setAnswer] = useState<'accept' | 'return' | null>(null);
   const doc = pack.documents.find((d) => d.language === language) ?? pack.documents[0]!;
+  const org = t.locale === 'ar' ? isolate(pack.organisation) : pack.organisation;
   const on = pack.outcome?.on ?? '';
   const sentence =
     pack.state === 'sent'
@@ -334,7 +345,7 @@ function SharedView({ pack }: { pack: SharedPack }) {
                 {w.answer.question}
               </Text>
               <Text variant="body" tone="muted">
-                {interpolate(w.answer.explainer, { org: t.locale === 'ar' ? isolate(pack.organisation) : pack.organisation })}
+                {interpolate(w.answer.explainer, { org })}
               </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
                 <Button label={w.answer.accept} variant="primary" icon={CheckIcon} onPress={() => setAnswer('accept')} />
@@ -366,14 +377,24 @@ function SharedView({ pack }: { pack: SharedPack }) {
                       <Text variant="footnote" tone="muted">
                         {`${packItemKind(t.locale, { type: i.type, kind: i.kind })} · ${formatDate(t.locale, i.datedOn, 'medium')}`}
                       </Text>
+                      {i.state !== 'ready' ? (
+                        <View style={{ flexDirection: 'row', gap: space[1], alignItems: 'center' }} testID={`pack-item-${i.state}`}>
+                          <Icon icon={WarningIcon} size={14} color={t.c.amberEdge} />
+                          <Text variant="footnote" style={{ color: t.c.amberEdge, flexShrink: 1 }}>
+                            {interpolate(i.state === 'gone' ? w.linkPage.itemGone : w.linkPage.itemChanged, { org })}
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
-                    <Button
-                      label={w.linkPage.downloadShort}
-                      aria-label={interpolate(w.linkPage.download, { title: name })}
-                      icon={DownloadSimpleIcon}
-                      size="small"
-                      onPress={() => void openFileLink(i.url).catch(() => toast.error(w.errors.generic))}
-                    />
+                    {i.state === 'ready' ? (
+                      <Button
+                        label={w.linkPage.downloadShort}
+                        aria-label={interpolate(w.linkPage.download, { title: name })}
+                        icon={DownloadSimpleIcon}
+                        size="small"
+                        onPress={() => void openFileLink(i.url).catch((e: unknown) => toast.error(itemDownloadError(w, e, org)))}
+                      />
+                    ) : null}
                   </View>
                 );
               })}

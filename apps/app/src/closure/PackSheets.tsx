@@ -15,8 +15,8 @@ import { openFileLink } from '../lib/files';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, DateField, Divider, ErrorState, NumberInput, RadioGroup, Segmented, Sheet, Skeleton, Switch, Text, TextField, useToast } from '../ui';
-import { CopyIcon, DownloadSimpleIcon, LinkSimpleIcon, PackageIcon } from '../ui/icons';
+import { Button, DateField, Divider, ErrorState, Icon, NumberInput, RadioGroup, Segmented, Sheet, Skeleton, Switch, Text, TextField, useToast } from '../ui';
+import { CopyIcon, DownloadSimpleIcon, FlagIcon, LinkSimpleIcon, PackageIcon } from '../ui/icons';
 import { parseDay } from '../lib/dates';
 import { shareTicks } from '../reports/delivery/words';
 import { changedText, closureErrorText, useClosureRefresh, usePackLinks, usePackPackages, type ManagerPack } from './data';
@@ -202,6 +202,15 @@ export function ExportSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
   );
 }
 
+/** Where a package stands, in words: building, ready, expired, no longer offered and why, or why it failed. */
+function packageWords(w: ReturnType<typeof useTheme>['m']['closure']['package'], x: { state: string; problem: string | null; until: string | null }, locale: 'en' | 'ar'): string {
+  if (x.state === 'queued') return w.building;
+  if (x.state === 'ready') return interpolate(w.ready, { date: formatDate(locale, x.until ?? '', 'long') });
+  if (x.state === 'expired') return w.expired;
+  if (x.state === 'stale') return x.problem === 'itemChanged' ? w.itemChanged : w.stale;
+  return x.problem === 'tooLarge' ? w.tooLarge : x.problem === 'itemUnprintable' ? w.itemUnprintable : x.problem === 'itemChanged' ? w.itemChanged : w.failed;
+}
+
 /** The package: a ZIP of the pack's PDF, its items as approved and an index headed for the party. */
 export function PackageSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
   const t = useTheme();
@@ -236,10 +245,8 @@ export function PackageSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
         ) : null}
         {packages.data?.map((x) => (
           <View key={x.id} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
-            <Text variant="body" style={{ flex: 1 }}>
-              {`${t.m.closure.export.languages[x.language]} · ${
-                x.state === 'queued' ? w.building : x.state === 'ready' ? interpolate(w.ready, { date: formatDate(t.locale, x.until ?? '', 'long') }) : x.state === 'expired' ? w.expired : x.tooLarge ? w.tooLarge : w.failed
-              }`}
+            <Text variant="body" style={{ flex: 1 }} testID={`package-${x.state}`}>
+              {`${t.m.closure.export.languages[x.language]} · ${packageWords(w, x, t.locale)}`}
             </Text>
             {x.download ? <Button label={w.download} icon={DownloadSimpleIcon} size="small" onPress={() => void openFileLink(x.download!).catch(() => toast.error(w.failed))} /> : null}
           </View>
@@ -287,12 +294,17 @@ export function LinkSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
       footer={
         <>
           <Button label={t.m.common.close} onPress={onClose} />
-          {canManage && !made ? <Button label={w.make} icon={LinkSimpleIcon} variant="primary" loading={make.isPending} onPress={() => make.mutate()} /> : null}
+          {canManage && pack.actions.link && !made ? <Button label={w.make} icon={LinkSimpleIcon} variant="primary" loading={make.isPending} onPress={() => make.mutate()} /> : null}
         </>
       }
     >
       <View style={{ gap: space[4] }}>
-        {canManage && !made ? (
+        {canManage && pack.archived ? (
+          <Text variant="body" tone="muted" testID="pack-link-archived">
+            {w.archived}
+          </Text>
+        ) : null}
+        {canManage && pack.actions.link && !made ? (
           <View style={{ gap: space[1], alignItems: 'flex-start' }}>
             <Text variant="footnote" weight="600" aria-hidden>
               {w.days}
@@ -383,7 +395,14 @@ export function SendSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
     },
     onError: (e) => toast.error(closureErrorText(t, e, pack.party)),
   });
-  const ticks = options.data ? shareTicks(t.locale, options.data.refusals) : [];
+  // A role is refused, in words, for what the pack holds, and for each item it does not read on its own, named.
+  const ticks = options.data
+    ? shareTicks(t.locale, options.data.refusals).map((tick) => {
+        const unread = options.data.unread.find((u) => u.role === tick.role);
+        const items = unread ? unread.items.map((i) => own(t.locale, i)).join(t.locale === 'ar' ? '، ' : '; ') : null;
+        return items && tick.role !== 'sponsor' ? { ...tick, reasons: [...tick.reasons, interpolate(w.unread[tick.role], { items })] } : tick;
+      })
+    : [];
   return (
     <Sheet
       open
@@ -435,6 +454,66 @@ export function SendSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
               </View>
             ))}
           </View>
+        </View>
+      ) : null}
+    </Sheet>
+  );
+}
+
+/**
+ * A register entry added to what is still open and handed on (section 4.3): the confirmed entries not in the pack,
+ * each one not marked safe to share outside flagged, as it will be until included on purpose at approval. An entry
+ * added is taken out again with "Remove from the pack" on its line.
+ */
+export function EntriesSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
+  const t = useTheme();
+  const w = t.m.closure.document.entries;
+  const trpc = useTRPC();
+  const client = useTRPCClient();
+  const toast = useToast();
+  const refresh = useClosureRefresh();
+  const entries = useQuery(trpc.closurePack.entries.queryOptions({ id: pack.id }));
+  const add = useMutation({
+    mutationFn: (entryId: string) => client.closurePack.includeEntry.mutate({ id: pack.id, version: pack.version, entryId }),
+    onSuccess: async () => {
+      toast.success(w.added);
+      await refresh();
+      onClose();
+    },
+    onError: (e) => toast.error(closureErrorText(t, e, pack.party)),
+  });
+  return (
+    <Sheet open onClose={onClose} title={w.title} description={w.body} width={560} footer={<Button label={t.m.common.close} onPress={onClose} />}>
+      {entries.isPending ? <Skeleton height={80} /> : null}
+      {entries.isError ? <ErrorState onRetry={() => void entries.refetch()} /> : null}
+      {entries.data && entries.data.length === 0 ? (
+        <Text variant="body" tone="muted">
+          {w.none}
+        </Text>
+      ) : null}
+      {entries.data && entries.data.length > 0 ? (
+        <View role="list" style={{ gap: space[3] }} testID="pack-entries">
+          {entries.data.map((e) => (
+            <View key={e.id} role="listitem" style={{ flexDirection: 'row', gap: space[2], alignItems: 'center', minHeight: 44 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="body" autoDirection>
+                  {e.title}
+                </Text>
+                <Text variant="footnote" tone="muted">
+                  {t.m.registerPages.kinds[e.kind as keyof typeof t.m.registerPages.kinds] ?? e.kind}
+                </Text>
+                {e.flagged ? (
+                  <View style={{ flexDirection: 'row', gap: space[1], alignItems: 'center' }}>
+                    <Icon icon={FlagIcon} size={14} color={t.c.amberEdge} />
+                    <Text variant="caption" style={{ color: t.c.amberEdge }}>
+                      {t.m.closure.document.entryFlag}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Button label={w.add} aria-label={interpolate(w.addOne, { title: e.title })} size="small" loading={add.isPending && add.variables === e.id} onPress={() => add.mutate(e.id)} />
+            </View>
+          ))}
         </View>
       ) : null}
     </Sheet>

@@ -591,17 +591,23 @@ begin
   return v_version;
 end $$;
 
--- The items of a pack, for whoever reads it: its managers, and the readers of the sent pack (section 4.7).
+-- The items of a pack, for whoever reads it: its managers, and the readers of the sent pack (section 4.7), each
+-- with its state as `app.pack_item_access` would find it: `ready`, `changed` since it was picked, or `gone`
+-- (its record or its stored file no longer there), so a reader's page says so before anyone downloads it.
 create function app.pack_items(p_pack uuid)
 returns table (id uuid, item_type text, item_id uuid, place integer, title text, description text, kind text, label text,
-  version_number integer, version_count integer, lifecycle text, dated_on date, flagged boolean, file_name text, content_type text, identity text)
+  version_number integer, version_count integer, lifecycle text, dated_on date, flagged boolean, file_name text, content_type text, identity text, state text)
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
   if not app.reads_pack(p_pack) then return; end if;
   return query
   select i.id, i.item_type, i.item_id, i.place, i.title, i.description, i.kind, i.label, i.version_number, i.version_count, i.lifecycle, i.dated_on,
-    i.flagged, i.file_name, i.content_type, i.identity::text
-  from public.closure_pack_item i where i.pack_id = p_pack order by i.place, i.id;
+    i.flagged, i.file_name, i.content_type, i.identity::text,
+    case when f.identity is null or (i.item_type <> 'plan' and i.item_type <> 'outgoing' and f.file_key is null) then 'gone'
+         when f.identity is distinct from i.identity::text or not f.offered then 'changed' else 'ready' end
+  from public.closure_pack_item i join public.closure_pack c on c.outgoing_id = i.pack_id
+  left join lateral app.pack_item_facts(i.project_id, c.party_id, i.item_type, i.item_id) f on true
+  where i.pack_id = p_pack order by i.place, i.id;
 end $$;
 
 -- One item of a pack, for a reader of the pack, to download through it: for a stored file its key, name and
@@ -626,7 +632,9 @@ begin
   select * into i from public.closure_pack_item x where x.id = p_item and x.pack_id = p_pack;
   if i.id is null then raise exception 'item not found' using errcode = 'P0002'; end if;
   select * into f from app.pack_item_facts(i.project_id, o.to_party_id, i.item_type, i.item_id);
-  if f.identity is null then raise exception 'itemGone' using errcode = '22023', detail = coalesce(i.description, i.title); end if;
+  if f.identity is null or (i.item_type not in ('plan', 'outgoing') and f.file_key is null) then
+    raise exception 'itemGone' using errcode = '22023', detail = coalesce(i.description, i.title);
+  end if;
   if f.identity is distinct from i.identity::text or not f.offered then
     raise exception 'itemChanged' using errcode = '22023', detail = coalesce(i.description, i.title);
   end if;
