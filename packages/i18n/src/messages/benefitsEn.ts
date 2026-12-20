@@ -108,7 +108,6 @@ export const benefitsEn = {
     before: 'Before',
     target: 'Target',
     latest: '{value} · {period}',
-    mark: '{benefit}: {state}',
     due: 'Due',
     dueFor: 'Due: {period}',
     showList: 'Show as a list',

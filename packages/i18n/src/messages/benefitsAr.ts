@@ -158,7 +158,6 @@ export const benefitsAr = {
     before: 'قبل',
     target: 'المستهدف',
     latest: '{value} · {period}',
-    mark: '{benefit}: {state}',
     due: 'مستحقة',
     dueFor: 'مستحقة: {period}',
     showList: 'العرض قائمةً',

@@ -91,8 +91,8 @@ function Row({ b, width, drawing, dir, due, onOpen }: { b: BenefitItem; width: n
   const dueWord = due && b.due.length > 0 ? interpolate(p.dueFor, { period: periodOf(w, b, b.due[0]!) }) : null;
   return (
     <Press
+      // Named by its own words, the benefit, its state, a value due and what its values show; the track's labels are drawn for the eye.
       role="link"
-      aria-label={[interpolate(p.mark, { benefit: nameOf(b), state: word }), line, dueWord].filter(Boolean).join('. ')}
       onPress={() => onOpen(b.id)}
       testID="benefit-row"
       style={({ hovered }) => ({ gap: space[2], paddingVertical: space[2], borderRadius: 8, backgroundColor: hovered ? t.c.fill : 'transparent' })}
