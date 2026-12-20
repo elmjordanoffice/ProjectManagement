@@ -235,8 +235,19 @@ export async function packItemRows(tx: Tx, packId: string) {
       file_name: string | null;
       content_type: string | null;
       identity: string;
-    }>(sql`select id, item_type, item_id, title, description, kind, label, version_number, version_count, lifecycle, dated_on::text, flagged, file_name, content_type, identity from app.pack_items(${packId})`)
+      /** As app.pack_item_access would find it: ready, changed since it was picked, or gone. */
+      state: 'ready' | 'changed' | 'gone';
+    }>(
+      sql`select id, item_type, item_id, title, description, kind, label, version_number, version_count, lifecycle, dated_on::text, flagged, file_name, content_type, identity, state
+          from app.pack_items(${packId})`,
+    )
   ).rows;
+}
+
+/** The register entries a pack holds: its entry lines a manager did not remove, which the database checks for sharing outside. */
+export function heldEntries(c: Pick<ClosurePackContent, 'open' | 'removed'>): string[] {
+  const gone = new Set(c.removed.map((r) => r.id));
+  return c.open.filter((l) => l.type === 'entry' && !gone.has(l.id)).map((l) => l.id);
 }
 
 /** Picks a pack's items, as the database reads what each is. Returns the pack's new version. */
@@ -435,7 +446,7 @@ export async function composeContent(
     payments,
     open,
     removed: (keep?.removed ?? []).filter((r) => [...payments, ...open].some((l) => l.id === r.id)),
-    entries: kept.map((l) => l.id),
+    entries: heldEntries({ open: kept, removed: keep?.removed ?? [] }),
     includedOnPurpose: (keep?.includedOnPurpose ?? []).filter((id) => items.some((i) => i.id === id && i.flagged) || kept.some((l) => l.id === id && l.flagged)),
   };
   const letter = pack.letter_from === 'code' || !keep ? codeLetters(base, pack.language) : keep.letter;

@@ -215,10 +215,12 @@ describe('who reads a pack, and who sends and answers it', () => {
     });
   });
 
-  it('refuses ticking the team or observers for a pack holding payments, allows the sponsor, and needs recipients of the party', async () => {
+  it('refuses ticking the team or observers for a pack holding payments, or files shared with neither, allows the sponsor, and needs recipients of the party', async () => {
     await app.as(U.layla.id, ORG, async (q) => {
       expect(await q('select role::text as role, reason from app.report_share_refusals($1)', [pack])).toEqual([
+        { role: 'team', reason: 'items' },
         { role: 'team', reason: 'payments' },
+        { role: 'observer', reason: 'items' },
         { role: 'observer', reason: 'payments' },
       ]);
       expect(await attempt(q, 'select app.mark_outgoing_sent($1, $2, current_date, $3::project_role[], null, null, $4::jsonb)', [pack, await version(q, pack), ['team'], RECIPIENTS])).toMatch(/shareRefused/);

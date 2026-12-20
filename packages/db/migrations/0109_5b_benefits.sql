@@ -3,9 +3,11 @@
 --
 -- - How a benefit is measured: seven fields of the benefit's `fields` (unit, which way is better,
 --   decimals, the target value, when measuring starts, how often, where values come from), each with who
---   set it and on which day (`measureSet`). Typed by a manager through `app.set_benefit_measure` alone:
---   any other write keeps the measure as it was, and a row inserted by the app role carries none, so
---   Deputy's drafts never hold one. `register_entry_benefit_measure` holds each field to its shape.
+--   set it and on which day (`measureSet`). Typed by a manager through `app.set_benefit_measure` alone,
+--   which writes under a grant keyed by its transaction (`benefit_measure_grant`, which the app role can
+--   neither read nor write): any other write keeps the measure as it was, and a row inserted by the app
+--   role carries none, so Deputy's drafts never hold one. `register_entry_benefit_measure` holds each field
+--   to its shape.
 -- - `benefit_value`: each value a person recorded or imported, for a period that has ended, with who
 --   recorded it, on which of the project's days and where it came from. Append-only: a correction is a
 --   new row naming the one it replaces, with a reason; undoing an import withdraws its values, which stay.
@@ -52,16 +54,29 @@ language sql immutable set search_path = pg_catalog, public, pg_temp as $$
   select array['unit', 'better', 'decimals', 'targetValue', 'measureFrom', 'every', 'valuesFrom', 'measureSet']
 $$;
 
--- A benefit's measure changes only through app.set_benefit_measure, which opens `app.benefit_measure`
--- for its own write: any other update keeps the measure the row had, and a row the app role inserts
--- (a manager's new benefit, Deputy's draft) carries none. The database's own inserts keep what they set.
+-- The grant `app.set_benefit_measure` takes for its own write, keyed by its transaction, as
+-- `progress_restore_grant` (migration 0100) and `archive_write_grant` (migration 0081) are: the app role
+-- can neither read nor write it, so no connection opens the measure for itself.
+create table benefit_measure_grant (txid bigint primary key);
+revoke all on benefit_measure_grant from public;
+alter table benefit_measure_grant enable row level security;
+
+-- Whether this transaction holds the measure's grant: for the trigger below, which runs as whoever writes.
+create function app.benefit_measure_granted() returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select exists (select 1 from public.benefit_measure_grant g where g.txid = txid_current())
+$$;
+
+-- A benefit's measure changes only through app.set_benefit_measure, which holds the grant above for its
+-- own write: any other update keeps the measure the row had, and a row the app role inserts (a manager's
+-- new benefit, Deputy's draft) carries none. The database's own inserts keep what they set.
 create function app.keep_benefit_measure() returns trigger
 language plpgsql set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_owner boolean := current_user = (select pg_get_userbyid(c.relowner) from pg_catalog.pg_class c where c.oid = tg_relid);
   v_kept jsonb;
 begin
-  if new.kind <> 'benefit' or current_setting('app.benefit_measure', true) = 'on' then return new; end if;
+  if new.kind <> 'benefit' or app.benefit_measure_granted() then return new; end if;
   if tg_op = 'INSERT' then
     if not v_owner then new.fields := new.fields - app.benefit_measure_keys(); end if;
     return new;
@@ -82,15 +97,30 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   order by t.position desc, t.id desc limit 1
 $$;
 
--- The day measuring started, by the project's today: the milestone's done day once it is done (its
--- actual finish in the progress history), or the measure's own date once it has come; null before.
+-- The day a milestone was done, by recorded evidence alone: its actual finish in the progress history; for
+-- one done before that history began (Phase 4's backfill records no actual finish for a task already at
+-- 100%), the day its acceptance was recorded, or counted, else the day it was delivered. Null while none is
+-- recorded: a day is never made up, and a benefit measured from it, or the portfolio's "Done", says so.
+-- For whoever reads the Schedule; nothing for anyone else.
+create function app.milestone_done_on(p_task uuid) returns date
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(t.actual_finish_on,
+    case when t.status = 'done' then (
+      select coalesce(case when a.status in ('accepted', 'deemed') then coalesce(a.accepted_on, a.deemed_on) end, a.delivered_on)
+      from public.acceptance a where a.task_id = t.id) end)
+  from public.plan_task t where t.id = p_task and t.org_id = app.org_id() and app.sees_plan(t.project_id)
+$$;
+
+-- The day measuring started, by the project's today: the milestone's done day once it is done, by the
+-- evidence above, or the measure's own date once it has come; null before.
 create function app.benefit_started_on(p_project uuid, p_fields jsonb) returns date
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select case
     when p_fields->'measureFrom' ? 'date' then
       case when (p_fields->'measureFrom'->>'date')::date <= app.project_day(p_project) then (p_fields->'measureFrom'->>'date')::date end
-    else (select t.actual_finish_on from public.plan_task t
-          where t.project_id = p_project and t.actual_finish_on <= app.project_day(p_project)
+    else (select d.on_day from public.plan_task t
+          cross join lateral (select app.milestone_done_on(t.id) as on_day) d
+          where t.project_id = p_project and d.on_day <= app.project_day(p_project)
             and t.id = coalesce((p_fields->'measureFrom'->>'milestone')::uuid, app.benefit_start_milestone(p_project)))
   end
   where app.sees_plan(p_project)
@@ -133,9 +163,9 @@ begin
   end loop;
   v_fields := case when v_set = '{}' then v_fields - 'measureSet' else jsonb_set(v_fields, '{measureSet}', v_set) end;
   if not app.valid_benefit_measure(v_fields) then raise exception 'invalidMeasure' using errcode = '22023'; end if;
-  perform set_config('app.benefit_measure', 'on', true);
+  insert into public.benefit_measure_grant (txid) values (txid_current()) on conflict do nothing;
   update public.register_entry set fields = v_fields where id = e.id returning version into v_version;
-  perform set_config('app.benefit_measure', '', true);
+  delete from public.benefit_measure_grant where txid = txid_current();
   return v_version;
 end $$;
 
@@ -355,6 +385,10 @@ declare
   v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
 begin
   if not coalesce(app.manages_project(p_project), false) or app.org_role() is not distinct from 'guest' then raise exception 'notAllowed' using errcode = '42501'; end if;
+  -- The file is the organisation's own, stored under the SHA-256 of its bytes, as the file store keys it.
+  if coalesce(p_sha256, '') !~ '^[0-9a-f]{64}$' or p_file_key is distinct from app.org_id()::text || '/' || p_sha256 then
+    raise exception 'badFile' using errcode = '22023';
+  end if;
   if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) = 0 or jsonb_array_length(p_rows) > p_rows_read then
     raise exception 'nothingToImport' using errcode = '22023';
   end if;
@@ -429,17 +463,22 @@ end $$;
 -- Each confirmed benefit of the project the caller reads, with the day measuring started, its values and
 -- its newest verdict. Runs as the caller, so each row is read under its own policy; the states are
 -- worked out from it by packages/domain/src/benefits.ts.
-create function app.benefit_states(p_project uuid) returns table (benefit_id uuid, started_on date, start_milestone_id uuid, benefit_values jsonb, verdict jsonb)
+create function app.benefit_states(p_project uuid) returns table (benefit_id uuid, started_on date, start_milestone_id uuid, start_done boolean, benefit_values jsonb, verdict jsonb)
 language sql stable security invoker set search_path = pg_catalog, public, pg_temp as $$
+  with m as (
+    select e.id, coalesce((e.fields->'measureFrom'->>'milestone')::uuid, case when coalesce(e.fields->'measureFrom' ? 'date', false) then null else app.benefit_start_milestone(e.project_id) end) as milestone
+    from public.register_entry e where e.project_id = p_project and e.kind = 'benefit' and e.state = 'confirmed')
   select e.id,
     app.benefit_started_on(e.project_id, e.fields),
-    coalesce((e.fields->'measureFrom'->>'milestone')::uuid, case when coalesce(e.fields->'measureFrom' ? 'date', false) then null else app.benefit_start_milestone(e.project_id) end),
+    m.milestone,
+    -- The milestone is done, read as the caller reads the Schedule: with no day measuring started, it says the day is not recorded.
+    (select t.status = 'done' from public.plan_task t where t.id = m.milestone),
     coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'kind', v.kind, 'for', v.for_on, 'value', v.value::text, 'source', v.source,
         'importId', v.import_id, 'replacesId', v.replaces_id, 'withdrawn', v.withdrawn_at is not null) order by v.for_on, v.recorded_at)
       from public.benefit_value v where v.benefit_id = e.id), '[]'),
     (select jsonb_build_object('verdict', d.verdict, 'on', d.on_day, 'reason', d.reason) from public.benefit_verdict d
      where d.benefit_id = e.id order by d.at desc, d.id desc limit 1)
-  from public.register_entry e
+  from public.register_entry e join m on m.id = e.id
   where e.project_id = p_project and e.kind = 'benefit' and e.state = 'confirmed'
   order by e.number nulls last, e.created_at
 $$;
@@ -575,11 +614,12 @@ $$;
 revoke execute on function app.valid_benefit_measure(jsonb), app.benefit_measure_keys(), app.keep_benefit_measure(), app.benefit_for_writing(uuid),
   app.benefit_period_end(text, date), app.benefit_value_counting(uuid, text, date),
   app.write_benefit_value(public.register_entry, text, date, numeric, uuid, text, uuid, text, uuid, text), app.audit_benefits() from public;
-revoke execute on function app.benefit_start_milestone(uuid), app.benefit_started_on(uuid, jsonb), app.set_benefit_measure(uuid, integer, jsonb),
+revoke execute on function app.benefit_measure_granted(), app.milestone_done_on(uuid), app.benefit_start_milestone(uuid), app.benefit_started_on(uuid, jsonb), app.set_benefit_measure(uuid, integer, jsonb),
   app.record_benefit_value(uuid, text, date, numeric, text, uuid, text, uuid, text),
   app.apply_benefit_import(uuid, text, text, text, integer, jsonb, text), app.undo_benefit_import(uuid),
   app.record_benefit_verdict(uuid, text, text), app.benefit_states(uuid) from public;
-grant execute on function app.valid_benefit_measure(jsonb), app.benefit_measure_keys(), app.benefit_start_milestone(uuid), app.benefit_started_on(uuid, jsonb),
+-- Whether the measure's grant is held is asked by the trigger, as whoever writes: it says only that of their own transaction.
+grant execute on function app.valid_benefit_measure(jsonb), app.benefit_measure_keys(), app.benefit_measure_granted(), app.milestone_done_on(uuid), app.benefit_start_milestone(uuid), app.benefit_started_on(uuid, jsonb),
   app.set_benefit_measure(uuid, integer, jsonb), app.record_benefit_value(uuid, text, date, numeric, text, uuid, text, uuid, text),
   app.apply_benefit_import(uuid, text, text, text, integer, jsonb, text), app.undo_benefit_import(uuid),
   app.record_benefit_verdict(uuid, text, text), app.benefit_states(uuid) to almodeer_app;

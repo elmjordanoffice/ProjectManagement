@@ -46,6 +46,10 @@ describe('the closure pack letter’s evaluation set', () => {
       for (const why of r.letter.drops) dropped.push([c.case, why]);
     }
     expect(dropped).toEqual([
+      // "This pack hands over the clinic queue screens…" cites the heading alone, which licenses no state since the
+      // review of Phase 5 (finding 3): the stand-ins are unchanged, the checks drop it.
+      ['p01-en', 'state_word'],
+      ['p01-ar', 'state_word'],
       ['p03-en', 'unsupported_value'],
       ['p03-ar', 'unsupported_value'],
       ['p04-en', 'all_accepted'],

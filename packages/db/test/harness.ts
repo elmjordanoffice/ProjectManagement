@@ -685,7 +685,7 @@ async function insertClosure(c: pg.Client): Promise<void> {
      values ($1, $2, $3, $4, repeat('e', 64), repeat('f', 64), now() + interval '30 days', $5)`,
     [OTHER.closurePackLink, ...base, OTHER.closurePack, by],
   );
-  await c.query("insert into closure_pack_export (id, org_id, project_id, pack_id, requested_by, language) values ($1, $2, $3, $4, $5, 'en')", [
+  await c.query("insert into closure_pack_export (id, org_id, project_id, pack_id, requested_by, language, approval_hash) values ($1, $2, $3, $4, $5, 'en', repeat('f', 64))", [
     OTHER.closurePackExport, ...base, OTHER.closurePack, by,
   ]);
 }

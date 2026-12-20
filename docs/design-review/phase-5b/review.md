@@ -35,3 +35,11 @@ The screenshot matrix's shots of benefits after go-live (`apps/e2e/tests/benefit
 
 - **A unit typed in English reads in English in Arabic** ("2.0 days"): the unit is the project manager's own words, kept as typed and set apart so its direction holds.
 - **The import's preview is shot with the fixture's import in place**, so it shows each value already recorded. The preview of a first import, 4 rows and 2 to keep, is proved by journey M4 and the server's tests rather than pictured, since undoing the fixture's import would change what the shots after it show.
+
+## After the review of Phase 5
+
+Two shots retaken and one added into `after/`, each at the three sizes, in English and Arabic, light and dark:
+- **`benefit-no-done-day`** (new): B1 as it reads on a project whose go-live is done but whose done day the progress history never recorded, with no acceptance day to start from either (the answer rewritten in the browser for the shot, as the other states' shots do). The state line says "Go-live is done, but the day it was done is not recorded, so measuring has not started. A manager can set it to start on a date." («اكتمل التشغيل، لكن يوم اكتماله غير مسجَّل…», in the benefits' own word for done), with "Set measuring to start on a date" as a secondary button beside "Record a value", which stays the one orange action. No day is drawn or made up.
+- **`benefit-import-preview`** (retaken): a row the import refuses is named by the file's own row number, "Row 4: B4 · 2027-02 · 12" and "Row 5: B2 · April 2027 · 1.7", so it can be found in the spreadsheet; the rows that add nothing because they are already recorded keep their plain names.
+
+Looked at in every size, language and appearance: the new line wraps within its card on a phone, and the Arabic reads right to left with the benefit's English title kept in its own direction, as before.

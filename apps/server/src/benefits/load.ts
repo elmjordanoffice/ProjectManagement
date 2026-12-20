@@ -27,13 +27,17 @@ import {
 import { myPerson } from '../commitments/load';
 import { readEntries, registerRole, type RegisterRole } from '../registers/load';
 
-/** How measuring starts, as the words say it (packages/i18n `StartForWords`). */
-export type BenefitStart = { kind: 'go_live' } | { kind: 'milestone'; name: string } | { kind: 'date'; date: string };
+/**
+ * How measuring starts, as the words say it (packages/i18n `StartForWords`); `undated` when its milestone is done but
+ * no day it was done is recorded (a go-live before the progress history), which a manager settles with a date.
+ */
+export type BenefitStart = { kind: 'go_live'; undated?: boolean } | { kind: 'milestone'; name: string; undated?: boolean } | { kind: 'date'; date: string };
 
 type StateRow = {
   benefit_id: string;
   started_on: string | null;
   start_milestone_id: string | null;
+  start_done: boolean | null;
   benefit_values: (Omit<BenefitValue, 'value'> & { value: string })[];
   verdict: BenefitVerdict | null;
 };
@@ -85,7 +89,7 @@ export async function readBenefits(tx: Tx, projectId: string, today: string): Pr
   const states = new Map(
     (
       await tx.execute<StateRow>(
-        sql`select benefit_id, started_on::text, start_milestone_id, benefit_values, verdict from app.benefit_states(${projectId})`,
+        sql`select benefit_id, started_on::text, start_milestone_id, start_done, benefit_values, verdict from app.benefit_states(${projectId})`,
       )
     ).rows.map((r) => [r.benefit_id, r]),
   );
@@ -96,17 +100,19 @@ export async function readBenefits(tx: Tx, projectId: string, today: string): Pr
     const ready = measureReady(measure);
     const from = measure.measureFrom;
     const milestoneId = from && 'milestone' in from ? from.milestone : (s?.start_milestone_id ?? null);
+    const startedOn = s?.started_on ?? null;
+    // Done, but with no day recorded to start from: said so, and a manager sets a date; no day is made up.
+    const undated = startedOn === null && s?.start_done === true ? { undated: true } : {};
     const start: BenefitStart | null =
       from && 'date' in from
         ? { kind: 'date', date: from.date }
         : milestoneId === null
           ? null
           : milestoneId === ms.key
-            ? { kind: 'go_live' }
+            ? { kind: 'go_live', ...undated }
             : ms.names.has(milestoneId)
-              ? { kind: 'milestone', name: ms.names.get(milestoneId)! }
+              ? { kind: 'milestone', name: ms.names.get(milestoneId)!, ...undated }
               : null;
-    const startedOn = s?.started_on ?? null;
     const values: BenefitValue[] = (s?.benefit_values ?? []).map((v) => ({ ...v, value: v.value }));
     const verdict = s?.verdict ?? null;
     const facts: BenefitFacts = {

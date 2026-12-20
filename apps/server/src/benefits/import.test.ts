@@ -24,7 +24,14 @@ describe('the values file', () => {
 
   it('reads a CSV with a byte-order mark and Arabic headings, quoted cells and commas', () => {
     const read = readBenefitSheet(utf8('\uFEFFالمنفعة,عن,القيمة,المصدر\r\nB1,2027-02,"2,350","Qamar\'s report, February"\r\n'));
-    expect(read).toEqual({ ok: true, columns: { benefit: 0, for: 1, value: 2, from: 3, note: -1 }, rows: [['B1', '2027-02', '2,350', "Qamar's report, February"]] });
+    expect(read).toEqual({ ok: true, columns: { benefit: 0, for: 1, value: 2, from: 3, note: -1 }, firstRow: 2, rows: [['B1', '2027-02', '2,350', "Qamar's report, February"]] });
+  });
+
+  it('says on which of the sheet’s rows its data starts, so the preview names each row as the file numbers it (review finding 15)', () => {
+    const empty = writeXlsx([{ name: 'Values', rows: [[], ['Benefit', 'For', 'Value'], ['B1', '2027-02', 2350]] }]);
+    expect(readBenefitSheet(empty)).toMatchObject({ ok: true, firstRow: 3 });
+    const xlsx = readBenefitSheet(new Uint8Array(readFileSync(path.resolve(here, '../../../e2e/fixtures/qlr-benefit-values.xlsx'))));
+    expect(xlsx).toMatchObject({ ok: true, firstRow: 2 });
   });
 
   it('says why a file cannot be imported: not a spreadsheet, no rows, no Benefit, For and Value columns', () => {

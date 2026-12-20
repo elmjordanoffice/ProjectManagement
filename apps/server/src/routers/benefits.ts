@@ -146,12 +146,13 @@ async function previewOf(tx: Tx, files: Parameters<typeof storedBytes>[0], orgId
   const today = await todayOf(tx, projectId, pinned);
   const benefits = await readBenefits(tx, projectId, today);
   const rows = readImportRows(sheet.rows, sheet.columns, benefits.map((b) => ({ id: b.id, label: b.label, title: b.title, facts: b.facts })), today);
-  return { rows, read: rows.length, benefits };
+  return { rows, read: rows.length, benefits, firstRow: sheet.firstRow };
 }
 
-const rowView = (r: ImportRowReading, benefits: readonly BenefitReading[]) => {
+/** A row of the preview, named by the sheet's own number for it, so a refused value can be found in the file. */
+const rowView = (r: ImportRowReading, benefits: readonly BenefitReading[], firstRow: number) => {
   const b = benefits.find((x) => x.id === r.benefitId);
-  return { ...r, label: b?.label ?? null, title: b?.title ?? null, every: b?.measure.every ?? null, decimals: b?.measure.decimals ?? 0 };
+  return { ...r, row: firstRow + r.index, label: b?.label ?? null, title: b?.title ?? null, every: b?.measure.every ?? null, decimals: b?.measure.decimals ?? 0 };
 };
 
 export const benefitsRouter = router({
@@ -341,7 +342,7 @@ export const benefitsRouter = router({
         )
       ).rows[0];
       return {
-        rows: p.rows.map((r) => rowView(r, p.benefits)),
+        rows: p.rows.map((r) => rowView(r, p.benefits, p.firstRow)),
         read: p.read,
         keep: p.rows.filter((r) => r.outcome === 'keep').length,
         correct: p.rows.filter((r) => r.outcome === 'correct').length,

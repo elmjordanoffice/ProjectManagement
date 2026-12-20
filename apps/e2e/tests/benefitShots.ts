@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { DEMO, USERS, confirmFacts, confirmRegisters, ensureReading, startRegisters, trpc } from './helpers';
 import { ensureBenefits, VALUES_FILE } from './benefits-fixture';
+import { rewriteAnswer } from './shot-states';
 import { moveDay } from './wadi-ghaim';
 
 /**
@@ -69,6 +70,27 @@ export function benefitShots(): BenefitShot[] {
     { name: 'benefit-b1-history', signedIn: true, as: 'hana', path: benefit('B1'), project: qlr, ready: async (p) => (await page(p), await toTop(p, 'benefit-history')) },
     { name: 'benefit-b1-as-list', signedIn: true, as: 'omar', path: async (r) => `${await benefit('B1')(r)}?as=list`, project: qlr, ready: page },
     { name: 'benefit-b3-too-early', signedIn: true, as: 'hana', path: benefit('B3'), project: qlr, ready: page },
+    // Go-live done with no day recorded, as on a project that went live before the progress history (the review of Phase 5,
+    // finding 4): the benefit says so and offers a manager a date, never a day made up.
+    {
+      name: 'benefit-no-done-day',
+      signedIn: true,
+      as: 'hana',
+      path: benefit('B1'),
+      project: qlr,
+      before: (p) =>
+        rewriteAnswer(p, 'benefits.get', (data) => {
+          const d = data as { benefit: Record<string, unknown> };
+          return {
+            ...d,
+            benefit: { ...d.benefit, startedOn: null, state: 'not_started', reading: { key: 'not_started' }, start: { kind: 'go_live', undated: true }, measured: [], latest: null, due: [] },
+          };
+        }),
+      ready: async (p) => {
+        await page(p);
+        await expect(p.getByTestId('benefit-start-on-date')).toBeVisible();
+      },
+    },
     { name: 'benefit-b2-realised', signedIn: true, as: 'omar', path: benefit('B2'), project: qlr, ready: async (p) => (await page(p), await expect(p.getByTestId('benefit-verdict')).toBeVisible()) },
     {
       name: 'benefit-record',

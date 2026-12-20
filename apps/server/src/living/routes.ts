@@ -1,5 +1,5 @@
 /**
- * Downloading a payment request or a change request as Word or PDF. The link was signed for one person after a
+ * Downloading a payment request, a change request or a request for word as Word or PDF. The link was signed for one person after a
  * permission check; the row is read again here as that person, under row-level security, and the
  * file is made only while the latest approval matches the document exactly. Nothing is cached.
  */
@@ -13,6 +13,7 @@ import { layoutOutgoing } from './export';
 import { todayOf } from './load';
 import { approvalMatches, readOutgoing, sourceFor } from './outgoing';
 import { changeApprovalMatches, changeDocSource, layoutChangeRequest, readChangeDocs } from '../decisions/changes';
+import { layoutWordRequest, readWordRequest } from '../foresight/wordRequestExport';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -33,7 +34,13 @@ export function outgoingRoutes({ env, db, pdf }: { env: Env; db: Db; pdf: PdfRen
       }
       // A change request, approved and exported as payment requests are (docs/living-plans.md section 8.3).
       const change = (await readChangeDocs(tx, { id }))[0];
-      if (!change) return null;
+      if (!change) {
+        // A request for word to another party (docs/foresight.md section 8), so a closure pack can hand it over.
+        const word = await readWordRequest(tx, id);
+        if (!word) return null;
+        if (!word.matches || (word.status !== 'approved' && word.status !== 'sent')) return { stale: true as const };
+        return { stale: false as const, code: word.code, file: 'request-for-word', doc: layoutWordRequest(word, grant.language) };
+      }
       if (!changeApprovalMatches(change)) return { stale: true as const };
       const source = await changeDocSource(tx, change, await todayOf(tx, change.project_id, env.ALMODEER_TODAY));
       return { stale: false as const, code: source.project.code, file: `change-request-${change.content.request.number}`, doc: layoutChangeRequest(source, grant.language) };

@@ -216,6 +216,37 @@ describe('the import', () => {
     const rows = readImportRows([['clinic staff print fewer results.', '2027-02', 'many', null, null]], cols, benefits, TODAY);
     expect(rows[0]).toMatchObject({ benefitId: 'b3', outcome: 'notNumber' });
   });
+
+  it('reads a numeric cell as its exact decimal, never in exponent form, and holds it to the limit and the benefit’s decimals (review finding 15)', () => {
+    expect([importNumber(1e-7), importNumber(2.5e-3), importNumber(1e21), importNumber(-1.25e2), importNumber(0.1 + 0.2), importNumber(Number.NaN)]).toEqual([
+      '0.0000001',
+      '0.0025',
+      '1000000000000000000000',
+      '-125',
+      '0.30000000000000004',
+      null,
+    ]);
+    // B1 keeps no decimals; B2 keeps one.
+    const rows = readImportRows(
+      [
+        ['B1', '2027-02', 1e-7, null, null],
+        ['B1', '2027-02', 1234567890123, null, null],
+        ['B1', '2027-02', '1234567890123', null, null],
+        ['B2', '2027-02', 1.25, null, null],
+        ['B1', '2027-02', 2350, null, null],
+      ],
+      cols,
+      benefits,
+      TODAY,
+    );
+    expect(rows.map((r) => [r.value, r.outcome])).toEqual([
+      ['0.0000001', 'tooPrecise'],
+      ['1234567890123', 'tooLarge'],
+      ['1234567890123', 'tooLarge'],
+      ['1.25', 'tooPrecise'],
+      ['2350', 'keep'],
+    ]);
+  });
 });
 
 describe('the benefit’s fields', () => {

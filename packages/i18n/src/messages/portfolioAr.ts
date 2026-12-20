@@ -55,6 +55,7 @@ export const portfolioAr: typeof portfolioEn = {
     after: 'بعد موعد العقد',
     tooEarly: 'من السابق لأوانه التوقّع.',
     waits: 'الأرقام بانتظار مدير مشروع.',
+    failed: 'تعذّر حساب الأرقام. ويُعاد حسابها عند القراءة التالية.',
     noStatus: 'لا حالة بعد',
     today: 'اليوم',
   },
@@ -277,6 +278,7 @@ export const portfolioAr: typeof portfolioEn = {
       not_started: 'لم يبدأ قياسها',
     },
     noFigures: 'الأرقام بانتظار مدير مشروع.',
+    figuresFailed: 'تعذّر حساب الأرقام',
     none: 'لا مشاريع بعد.',
     parts: {
       status: 'الحالة والانتهاء',

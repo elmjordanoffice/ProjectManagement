@@ -13,7 +13,8 @@ export const MAX_BENEFIT_BYTES = 5 * 1024 * 1024;
 export const MAX_BENEFIT_ROWS = 2000;
 
 export type BenefitSheet =
-  | { ok: true; columns: Record<ImportColumn, number>; rows: ImportCellValue[][] }
+  /** `firstRow`: the sheet's own number for the first data row, from 1, so the preview names each row as the file numbers it. */
+  | { ok: true; columns: Record<ImportColumn, number>; firstRow: number; rows: ImportCellValue[][] }
   | { ok: false; error: 'unreadable' | 'noRows' | 'noColumns' | 'tooMany' };
 
 const blank = (row: readonly ImportCellValue[]) => row.every((c) => c === null || c === '' || (typeof c === 'string' && c.trim() === ''));
@@ -50,5 +51,5 @@ export function readBenefitSheet(bytes: Uint8Array): BenefitSheet {
   const data = rows.slice(start + 1);
   if (data.filter((r) => !blank(r)).length === 0) return { ok: false, error: 'noRows' };
   if (data.length > MAX_BENEFIT_ROWS) return { ok: false, error: 'tooMany' };
-  return { ok: true, columns, rows: data };
+  return { ok: true, columns, firstRow: start + 2, rows: data };
 }

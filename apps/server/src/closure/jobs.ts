@@ -33,10 +33,23 @@ const asJob = (job: ClaimedJob) => ({ userId: job.requested_by, orgId: job.org_i
 // ---------------------------------------------------------------------------------------------
 // draft_handover_letter
 
-/** Queues Deputy's letter for a draft pack as the manager asking, unless one is queued or running already. */
+/** The fingerprint of one language's letter as it stands, so the job can tell whether a manager changed it since it was asked for. */
+export function letterKey(letter: ClosurePackContent['letter'][Locale]): string {
+  return createHash('sha256').update(JSON.stringify(letter ?? null)).digest('hex');
+}
+
+/**
+ * Queues Deputy's letter for a draft pack as the manager asking, unless one is queued or running already. The job
+ * keeps each language's letter as it stood when asked for, so a letter a manager edits meanwhile is never replaced.
+ */
 export async function queueHandoverLetter(tx: Tx, packId: string): Promise<boolean> {
   if (await draftingLetter(tx, packId)) return false;
-  await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), app.org_id(), 'draft_handover_letter', ${packId}, app.user_id(), '{}'::jsonb)`);
+  const pack = await readPack(tx, packId);
+  if (!pack) return false;
+  const letters = Object.fromEntries(languagesOf(pack.language).map((l) => [l, letterKey(pack.content.letter[l])]));
+  await tx.execute(
+    sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), app.org_id(), 'draft_handover_letter', ${packId}, app.user_id(), ${JSON.stringify({ letters })}::jsonb)`,
+  );
   return true;
 }
 
@@ -118,15 +131,26 @@ export async function runHandoverLetter(db: Db, ai: AiSetup, job: ClaimedJob): P
     const kept = Object.values(drafted).reduce((a, d) => a + d.letter.kept, 0);
     const dropped = Object.values(drafted).reduce((a, d) => a + d.letter.dropped, 0);
     await withContext(db, asJob(job), async (tx) => {
+      // Read again under the document's lock, so a manager's edit either came before this and is seen, or waits for it.
+      await tx.execute(sql`select 1 from outgoing where id = ${job.subject_id} for update`);
       const now = await readPack(tx, job.subject_id);
       if (!now || now.status !== 'draft') {
         await logLetter(tx, job, { projectId: pack.project_id, model, input: sent.input, ok: false, error: 'not_draft', kept: 0, dropped: 0, usage });
         return;
       }
+      const asked = (await tx.execute<{ payload: { letters?: Partial<Record<Locale, string>> } | null }>(sql`select payload from job where id = ${job.id}`)).rows[0]?.payload?.letters ?? {};
       const letter: ClosurePackContent['letter'] = { ...now.content.letter };
+      const written: Locale[] = [];
+      const theirs: Locale[] = [];
       for (const [language, d] of Object.entries(drafted) as [Locale, { letter: HandoverLetter; key: string }][]) {
+        // A letter a manager changed after Deputy was asked is theirs: it is never replaced.
+        if (asked[language] !== letterKey(now.content.letter[language])) {
+          theirs.push(language);
+          continue;
+        }
         // A letter whose every sentence was dropped keeps the letter the pack had.
         if (d.letter.kept === 0) continue;
+        written.push(language);
         letter[language] = {
           sentences: d.letter.sentences.map((s) => ({ text: s.text, refs: s.refs, origin: 'deputy' as const, by: null })),
           kept: d.letter.kept,
@@ -135,8 +159,9 @@ export async function runHandoverLetter(db: Db, ai: AiSetup, job: ClaimedJob): P
           linesKey: d.key,
         };
       }
-      await writeContent(tx, now.id, now.version, { ...now.content, letter });
-      if (Object.values(drafted).some((d) => d.letter.kept > 0)) await tx.execute(sql`update closure_pack set letter_from = 'deputy', updated_at = now() where outgoing_id = ${now.id}`);
+      if (written.length > 0) await writeContent(tx, now.id, now.version, { ...now.content, letter });
+      // The letter is Deputy's only when no language of it is a manager's.
+      if (written.length > 0 && theirs.length === 0) await tx.execute(sql`update closure_pack set letter_from = 'deputy', updated_at = now() where outgoing_id = ${now.id}`);
       await logLetter(tx, job, {
         projectId: now.project_id,
         model,
@@ -146,8 +171,10 @@ export async function runHandoverLetter(db: Db, ai: AiSetup, job: ClaimedJob): P
         kept,
         dropped,
         usage,
-        // The checked letter as shown: each sentence's lines, never its words.
-        proposal: Object.fromEntries(Object.entries(drafted).map(([language, d]) => [language, { refs: d.letter.sentences.map((s) => s.refs), drops: d.letter.drops }])),
+        // The checked letter as shown: each sentence's lines, never its words, and whether it went into the pack.
+        proposal: Object.fromEntries(
+          Object.entries(drafted).map(([language, d]) => [language, { refs: d.letter.sentences.map((s) => s.refs), drops: d.letter.drops, written: written.includes(language as Locale) }]),
+        ),
       });
     });
     return DONE;
@@ -198,6 +225,7 @@ function folderOf(type: PackItem['type'], language: Language): string {
   return language === 'ar' ? ar : language === 'both' ? `${en} - ${ar}` : en;
 }
 
+/** An item gone or changed since approval: building again builds the same. */
 export class PackItemMissing extends Error {
   constructor() {
     super('itemMissing');
@@ -205,7 +233,27 @@ export class PackItemMissing extends Error {
   }
 }
 
-/** Builds the package of an approved pack, as the manager who asked (section 4.5). */
+/** The approval the package was asked for no longer stands: reopened, cancelled or approved again since. */
+export class PackApprovalStale extends Error {
+  constructor() {
+    super('approvalStale');
+    this.name = 'PackApprovalStale';
+  }
+}
+
+/** A plan version or a sent document whose frozen copy could not be printed: not a change to the item. */
+export class PackItemUnprintable extends Error {
+  constructor() {
+    super('itemUnprintable');
+    this.name = 'PackItemUnprintable';
+  }
+}
+
+/**
+ * Builds the package of an approved pack, as the manager who asked (section 4.5), from the content of the approval
+ * it was asked for: in the transaction that reads the content, it refuses unless the pack is approved or sent, its
+ * latest approval is both the package's and the content's, and every item holds (`app.pack_export_problem`).
+ */
 export async function buildPackPackage(
   db: Db,
   files: FileStore,
@@ -219,10 +267,12 @@ export async function buildPackPackage(
   const loaded = await withContext(db, grant, async (tx) => {
     const ex = (await tx.execute<{ pack_id: string; language: Language; state: string }>(sql`select pack_id, language::text as language, state::text as state from closure_pack_export where id = ${job.subject_id}`)).rows[0];
     if (!ex || ex.state !== 'queued') return null;
+    const problem = (await tx.execute<{ problem: string | null }>(sql`select app.pack_export_problem(${job.subject_id}) as problem`)).rows[0]?.problem ?? null;
+    if (problem === 'approvalStale') throw new PackApprovalStale();
+    if (problem === 'itemChanged') throw new PackItemMissing();
+    if (problem !== null) return null;
     const pack = await readPack(tx, ex.pack_id);
     if (!pack) return null;
-    const changed = (await tx.execute<{ changed: string | null }>(sql`select app.pack_items_hold(${pack.id}) as changed`)).rows[0]?.changed ?? null;
-    if (changed !== null) throw new PackItemMissing();
     const stored = new Map(
       (
         await tx.execute<{ id: string; file_key: string; file_size: string | number | null }>(
@@ -257,6 +307,7 @@ export async function buildPackPackage(
     let bytes: Uint8Array | null = null;
     if (item.type === 'plan' || item.type === 'outgoing') {
       bytes = await itemPdf(fetchExport, secret, item, locale, grant);
+      if (!bytes) throw new PackItemUnprintable();
     } else {
       const s = stored.get(item.id);
       if (s) {
@@ -326,10 +377,18 @@ export async function runPackExport(db: Db, files: FileStore, tools: ArchiveTool
       await fail('tooLarge');
       return { outcome: 'failed', error: 'export.too_large' };
     }
-    // An item gone or changed since approval: building again builds the same.
+    // An item gone or changed since approval, or the approval ended: building again builds the same.
     if (error instanceof PackItemMissing) {
       await fail('itemChanged');
       return { outcome: 'failed', error: 'export.item_changed' };
+    }
+    if (error instanceof PackApprovalStale) {
+      await fail('approvalStale');
+      return { outcome: 'failed', error: 'export.approval_stale' };
+    }
+    if (error instanceof PackItemUnprintable) {
+      await fail('itemUnprintable');
+      return { outcome: 'failed', error: 'export.item_unprintable' };
     }
     log('warn', 'closure.package_failed', { job: job.id, attempts: job.attempts, error: error instanceof Error ? error.name : 'unknown' });
     if (job.attempts < 3) return { outcome: 'retry', error: 'export.failed', delaySeconds: 30 };

@@ -372,6 +372,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     // Phase 5c: whether the caller leads the organisation, and the portfolio's fixed keys and their check: no row of anyone.
     leads_organisation: one('select app.leads_organisation() as r'),
     portfolio_figure_keys: one('select app.portfolio_figure_keys() as r'),
+    // A digest of what was recorded about a project, for its managers alone: nothing for the sponsor.
+    project_changes: one('select app.project_changes($1) as r', [project]),
     valid_portfolio_figures: one('select app.valid_portfolio_figures($1::jsonb) as r', ['{"risksOpen": 1}']),
     // Phase 5's join: benefits across the organisation, counts by state for the leaders alone; the sponsor gets no row.
     portfolio_benefits: one('select * from app.portfolio_benefits()'),
@@ -379,10 +381,17 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     benefit_states: one('select * from app.benefit_states($1)', [project]),
     benefit_start_milestone: one('select app.benefit_start_milestone($1) as r', [project]),
     benefit_started_on: one("select app.benefit_started_on($1, '{}'::jsonb) as r", [project]),
+    // The day a milestone was done, by recorded evidence: a date of the Schedule they read, never a person's.
+    milestone_done_on: one('select app.milestone_done_on($1) as r', [planId('sdd')]),
     valid_benefit_measure: one('select app.valid_benefit_measure(\'{"unit": "%"}\'::jsonb) as r'),
     benefit_measure_keys: one('select app.benefit_measure_keys() as r'),
-    // Phase 5a: a closure pack read through the pack, and through a link's token, which opens nothing else; whether a party is owed a milestone.
+    // Whether their own transaction holds the measure's grant: a yes or no about themselves.
+    benefit_measure_granted: one('select app.benefit_measure_granted() as r'),
+    // Phase 5a: a closure pack read through the pack, and through a link's token, which opens nothing else; what of it the team and observers
+    // do not read, and whether a package still serves, both the managers' alone.
     reads_pack: each('select app.reads_pack($1) as r', reports),
+    pack_items_unread: each('select * from app.pack_items_unread($1)', reports),
+    pack_export_problem: each('select app.pack_export_problem($1) as r', reports),
     pack_items_hold: each('select app.pack_items_hold($1) as r', reports),
     pack_items: each('select * from app.pack_items($1)', reports),
     pack_answer: each('select * from app.pack_answer($1)', reports),
@@ -390,7 +399,6 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     pack_by_link: one('select * from app.pack_by_link($1)', [REPORTS.token]),
     pack_item_by_link: one('select * from app.pack_item_by_link($1, $2)', [REPORTS.token, project]),
     pack_document_by_link: one('select * from app.pack_document_by_link($1)', [REPORTS.token]),
-    pack_party_owed: parties.map((party) => ['select app.pack_party_owed($1, $2) as r', [project, party]] as [string, unknown[]]),
     pack_offerable: docs.map((doc) => ["select app.pack_offerable($1, $2, 'source', $3) as r", [project, DEMO.partyClient, doc]] as [string, unknown[]]),
   };
 }

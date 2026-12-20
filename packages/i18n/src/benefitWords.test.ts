@@ -65,6 +65,16 @@ describe('what the values show (section 5.4)', () => {
       'يبدأ القياس بعد التشغيل.',
       'Measuring starts on 1 February 2027.',
     ]);
+    // Done with no day recorded, as a go-live before the progress history (review finding 4): said so, never a day made up.
+    expect([
+      notStartedLine('en', { kind: 'go_live', undated: true }),
+      notStartedLine('ar', { kind: 'go_live', undated: true }),
+      notStartedLine('en', { kind: 'milestone', name: 'Training done', undated: true }),
+    ]).toEqual([
+      'Go-live is done, but the day it was done is not recorded, so measuring has not started. A manager can set it to start on a date.',
+      'اكتمل التشغيل، لكن يوم اكتماله غير مسجَّل، فلم يبدأ القياس بعد. ويمكن لأحد المديرين تحديد تاريخ لبدئه.',
+      'Training done is done, but the day it was done is not recorded, so measuring has not started. A manager can set it to start on a date.',
+    ]);
     expect(benefitStateLine('en', { key: 'no_value', startedOn: '2026-11-03', firstFor: '2026-11-30' }, B1, GO_LIVE)).toBe(
       'No value recorded since measuring started on 3 November 2026. The first is due for November 2026.',
     );

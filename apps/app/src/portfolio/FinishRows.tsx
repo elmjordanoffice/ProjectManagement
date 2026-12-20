@@ -51,7 +51,7 @@ function Words({ row }: { row: PortfolioRow }) {
   }
   const w = finishRowWords(t.locale, row);
   const nb = (s: string) => s.replace(/ /g, '\u00a0');
-  return (
+  const finish = (
     <Text variant="caption" tone="muted" tabular>
       {nb(w.finish.replace(/\.$/, ''))}
       {' · '}
@@ -62,6 +62,16 @@ function Words({ row }: { row: PortfolioRow }) {
         </Text>
       ) : null}
     </Text>
+  );
+  if (!row.figuresFailed) return finish;
+  // Its figures could not be worked out this time: said in words, the rest of the row as it stands.
+  return (
+    <View style={{ gap: 2 }}>
+      {finish}
+      <Text variant="caption" tone="muted" testID={`portfolio-failed-${row.code}`}>
+        {p.failed}
+      </Text>
+    </View>
   );
 }
 

@@ -70,9 +70,16 @@ async function readSources(tx: Tx, projectId: string, managerId: string, day: st
       sql`select o.id, o.outcome::text as outcome from outgoing o join closure_pack c on c.outgoing_id = o.id where o.project_id = ${projectId} and o.status = 'sent' order by o.id`,
     )
   ).rows;
+  // The milestones' acceptances, so a key milestone's done day read from them is worked out again when one is recorded.
+  const acceptances = (
+    await tx.execute<{ task_id: string; status: string; accepted_on: string | null; deemed_on: string | null; delivered_on: string }>(
+      sql`select task_id, status::text as status, accepted_on::text, deemed_on::text, delivered_on::text from acceptance where project_id = ${projectId} order by task_id`,
+    )
+  ).rows;
   const read = {
     day,
     plan,
+    acceptances,
     entries: rows,
     people: [...people.values()],
     decisions,
@@ -119,9 +126,12 @@ export async function workOutFigures(db: Db, orgId: string, managerId: string, p
       closure: { done: sources.readiness.closure.ready, total: sources.readiness.closure.total },
       packs: sources.packs.map((p) => ({ answered: p.outcome !== null, accepted: p.outcome === 'signed' })),
     });
-    // The milestone that carries the contract date, done: the day the progress history saw it reach 100%.
+    // The milestone that carries the contract date, done: the day the progress history saw it reach 100%, else
+    // the day its acceptance was recorded or it was delivered (app.milestone_done_on); never its planned finish,
+    // and never a day after the figures' own. With none, the row says no day rather than make one up.
     const key = run.result.forecast.key ? snapshot.tasks.find((t) => t.id === run.result.forecast.key!.taskId) : undefined;
-    const keyDoneOn = key && key.status === 'done' ? (key.actualFinishOn ?? key.finish) : null;
+    const evidenced = key && key.status === 'done' ? ((await tx.execute<{ on: string | null }>(sql`select app.milestone_done_on(${key.id})::text as on`)).rows[0]?.on ?? null) : null;
+    const keyDoneOn = evidenced !== null && evidenced <= day ? evidenced : null;
     await tx.execute(
       sql`select app.record_portfolio_figures(${projectId}, ${day}::date, ${JSON.stringify(figures)}::jsonb, ${sources.fingerprint}, ${keyDoneOn}::date)`,
     );

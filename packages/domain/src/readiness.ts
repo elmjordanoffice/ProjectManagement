@@ -56,7 +56,12 @@ export interface ReadinessEvidence {
    * parties are owed a milestone, and for each that accepted or signed a pack, the day and how. Given by
    * the database from migration 0108; with no party owed a milestone, handover stays the manager's mark.
    */
-  handover?: { owed: number; answered: { party: string; on: string; via: 'app' | 'paper' }[] };
+  handover?: {
+    owed: number;
+    /** Of the parties owed, those a pack was ever prepared for; the project manager's own mark stands for the rest. */
+    prepared?: number;
+    answered: { party: string; on: string; via: 'app' | 'paper' }[];
+  };
 }
 
 /** What readiness reads from the registers: counts only, never an entry. */
@@ -328,13 +333,19 @@ export function assessReadiness(stage: Stage | 'monitoring', evidence: Readiness
     const auto = Boolean(check);
     if (mark?.status === 'not_applicable') return { key, status: 'not_applicable', auto, reason: 'marked_not_applicable', count: null, plan: null, note: mark.note };
     // Handover is met from evidence once every party owed a milestone accepted or signed a pack (E115);
-    // on a project with no party owed a milestone it stays the project manager's mark, below.
+    // on a project with no party owed a milestone it stays the project manager's mark, below. Their own
+    // "ready" still counts for a party no pack was ever prepared for, as one handed over on paper before
+    // packs existed, or on a project archived since; for a party a pack was prepared for, only its answer does.
     if (key === 'handover' && evidence.handover && evidence.handover.owed > 0) {
       const h = evidence.handover;
-      const waiting = h.owed - h.answered.length;
-      if (waiting > 0) return { key, status: 'missing', auto: true, reason: 'handover_waiting', count: waiting, plan: null, note: null };
-      const latest = h.answered[h.answered.length - 1]!;
-      return { key, status: 'ready', auto: true, reason: 'handover_met', count: null, plan: null, note: null, handover: { on: latest.on, party: latest.party, via: latest.via } };
+      const unprepared = Math.max(0, h.owed - (h.prepared ?? h.owed));
+      // While a party owed has had no pack, the item takes the project manager's mark, so it is not code's alone.
+      const auto = unprepared === 0;
+      const waiting = h.owed - h.answered.length - (mark?.status === 'ready' ? unprepared : 0);
+      if (waiting > 0) return { key, status: 'missing', auto, reason: 'handover_waiting', count: waiting, plan: null, note: null };
+      const latest = h.answered[h.answered.length - 1];
+      if (!latest) return { key, status: 'ready', auto, reason: 'marked_ready', count: null, plan: null, note: mark?.note ?? null };
+      return { key, status: 'ready', auto, reason: 'handover_met', count: null, plan: null, note: auto ? null : (mark?.note ?? null), handover: { on: latest.on, party: latest.party, via: latest.via } };
     }
     if (!check) {
       if (mark?.status === 'ready') return { key, status: 'ready', auto, reason: 'marked_ready', count: null, plan: null, note: mark.note };

@@ -9,9 +9,9 @@ import { moveDay } from './wadi-ghaim';
  * Qamar lab results app as its fixture and its knowledge play it, on Wednesday 10 March 2027, Deputy answering
  * from the hand-written fixtures: the closure card on Report → Stages before any pack, loading, in error and on
  * a project owing no one a milestone; Pack 1 as a draft with the go-live photo picked and flagged, "What goes
- * in" with nothing in the archive, the pack loading and in error, the approve and letter sheets; approved, with
- * its export, package, link and "Mark as sent" sheets; sent, as Hana and as Salma with her answer and the return
- * sheet, the archive check listing it, the packs' list and the pack link opened with no account; returned on
+ * in" with nothing in the archive, the pack loading and in error, the approve, register entries and letter
+ * sheets; approved, with its export, package, link and "Mark as sent" sheets; sent, as Hana and as Salma with
+ * her answer, an item changed and one gone, and the return sheet, the archive check listing it, the packs' list and the pack link opened with no account; returned on
  * 15 March 2027; and Pack 2 accepted in the app, with closing's handover met, and a stopped link. Each shot
  * brings the project to the state it needs, in this order, and leaves it for the next.
  */
@@ -209,6 +209,21 @@ export function closureShots(): ClosureShot[] {
     { name: 'pack-loading', signedIn: true, as: 'hana', path: pagePath('draft'), project: at('draft'), before: hold('closurePack.get'), ready: (p) => expect(p.getByRole('progressbar').first()).toBeVisible() },
     { name: 'pack-error', signedIn: true, as: 'hana', path: pagePath('draft'), project: at('draft'), before: failing('closurePack.get'), ready: retry },
     { name: 'pack-approve-sheet', signedIn: true, as: 'hana', path: pagePath('draft'), project: at('draft'), ready: sheet('Approve', 'اعتماد') },
+    // A register entry added to what is still open and handed on (the review of Phase 5, finding 8), from the document.
+    {
+      name: 'pack-entries-sheet',
+      signedIn: true,
+      as: 'hana',
+      path: pagePath('draft'),
+      project: at('draft'),
+      ready: async (p, ar) => {
+        const view = p.getByRole('radio', { name: ar ? 'المستند' : 'The document' });
+        await sentence(p);
+        if (await view.count()) await view.click();
+        await p.getByRole('button', { name: ar ? 'إضافة بند من السجلات' : 'Add an entry from the registers' }).first().click();
+        await expect(p.getByTestId('pack-entries')).toBeVisible();
+      },
+    },
     {
       name: 'pack-letter-sheet',
       signedIn: true,
@@ -232,6 +247,20 @@ export function closureShots(): ClosureShot[] {
     // Sent: as Hana, as Salma with her answer, the return sheet, the archive check, the list and the link with no account.
     { name: 'pack-sent', signedIn: true, as: 'hana', path: pagePath('sent'), project: at('sent'), ready: sentence },
     { name: 'pack-party', signedIn: true, as: 'salma', path: pagePath('sent'), project: at('sent'), ready: (p) => expect(p.getByTestId('pack-answer')).toBeVisible() },
+    // An item changed since approval and one gone, as Salma reads them, each said in place of its download (the review of Phase 5, finding 16).
+    {
+      name: 'pack-party-item-errors',
+      signedIn: true,
+      as: 'salma',
+      path: pagePath('sent'),
+      project: at('sent'),
+      before: (p) =>
+        rewriteAnswer(p, 'closurePack.get', (data) => {
+          const d = data as { items?: { state: string }[] };
+          return d.items ? { ...d, items: d.items.map((i, k) => (k === 1 ? { ...i, state: 'changed' } : k === 2 ? { ...i, state: 'gone' } : i)) } : d;
+        }),
+      ready: (p) => inView(p, p.getByTestId('pack-item-changed')),
+    },
     {
       name: 'pack-return-sheet',
       signedIn: true,

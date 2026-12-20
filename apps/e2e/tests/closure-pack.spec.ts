@@ -13,7 +13,7 @@ import { moveDay } from './wadi-ghaim';
  * - C1: the closure card on QLR for Hana and under QPP's Closing for Layla, none for Yousef; Pack 1 prepared
  *   for Qamar Health Cluster with what it already had ticked; the go-live photo picked and flagged; the
  *   document's sections and the date to answer by; on a 390-wide phone, the list of toggles.
- * - C2: Deputy's hand-written letter, kept 2 and dropped 1; a hand edit; approval refused until "Include these
+ * - C2: Deputy's hand-written letter, kept 1 and dropped 2; a hand edit; approval refused until "Include these
  *   on purpose", then given.
  * - C3: the PDF in both languages side by side and the Word file; the package; the pack link made, opened with
  *   no account, an item downloaded, then stopped.
@@ -91,16 +91,18 @@ test('C1: the closure card for the managers, Pack 1 prepared with what Qamar had
   await expectAccessible(phone);
 });
 
-test('C2: Deputy’s letter keeps two sentences and drops the third, a hand edit is marked, and approval waits for "Include these on purpose"', async ({ browser }) => {
+test('C2: Deputy’s letter keeps its sentence on Go-live and drops the two resting on the heading alone, a hand edit is marked, and approval waits for "Include these on purpose"', async ({ browser }) => {
   const page = await open(browser, 'hana', `/report/stages/closure/${PACK}`);
   const doc = page.getByTestId('pack-document-en');
-  await expect(doc.getByText('Kept 2, dropped 1')).toBeVisible({ timeout: 30_000 });
-  await expect(doc.getByText('This pack hands over the lab results app delivered to Qamar Health Cluster under the agreement.')).toBeVisible();
+  await expect(doc.getByText('Kept 1, dropped 2')).toBeVisible({ timeout: 30_000 });
+  await expect(doc.getByText('Go-live was accepted in Almodeer on 3 November 2026.')).toBeVisible();
   await expect(doc.getByText('A hand-written test answer, not from Deputy')).toBeVisible();
+  // The heading licenses no state since the review of Phase 5 (finding 3): neither "hands over" nor the figure is kept.
+  await expect(doc.getByText('This pack hands over the lab results app delivered to Qamar Health Cluster under the agreement.')).toHaveCount(0);
   await expect(doc.getByText('The app now serves 14 clinics.')).toHaveCount(0);
   await doc.getByRole('button', { name: 'Edit' }).click();
   const letter = page.getByRole('dialog');
-  await letter.getByRole('textbox', { name: 'Sentence 2' }).fill('Go-live was accepted in Almodeer on 3 November 2026 by Qamar Health Cluster.');
+  await letter.getByRole('textbox', { name: 'Sentence 1' }).fill('Go-live was accepted in Almodeer on 3 November 2026 by Qamar Health Cluster.');
   await letter.getByRole('button', { name: 'Save' }).click();
   await expect(doc.getByText('Edited by Hana Aziz')).toBeVisible();
   await page.getByRole('button', { name: 'Approve' }).first().click();

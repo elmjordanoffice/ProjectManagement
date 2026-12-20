@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { benefitPeriod, benefitValue, formatDate, interpolate, pluralise } from '@almodeer/i18n';
+import { benefitPeriod, benefitValue, formatDate, formatNumber, interpolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { pickDocument } from '../lib/files';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
@@ -28,7 +28,9 @@ function rowText(t: ReturnType<typeof useTheme>, r: ImportRow): { title: string;
   const value = r.value ? benefitValue(t.locale, r.value, r.decimals) : '–';
   const benefit = r.label ?? r.benefitText;
   const outcome = r.outcome === 'correct' ? interpolate(i.outcomes.correct, { value: r.replaces ? benefitValue(t.locale, r.replaces.value, r.decimals) : '–' }) : i.outcomes[r.outcome];
-  return { title: interpolate(i.row, { benefit, period, value }), outcome };
+  // A row that adds nothing is named by the file's own number for it, so it can be found and put right there.
+  const refused = r.outcome !== 'keep' && r.outcome !== 'correct' && r.outcome !== 'same';
+  return { title: refused ? interpolate(i.rowNumbered, { n: formatNumber(t.locale, r.row), benefit, period, value }) : interpolate(i.row, { benefit, period, value }), outcome };
 }
 
 function Preview({ file, onAnother, onDone }: { file: StoredValuesFile; onAnother: () => void; onDone: () => void }) {

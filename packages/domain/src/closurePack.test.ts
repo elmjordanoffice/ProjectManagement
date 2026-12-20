@@ -79,10 +79,10 @@ describe('closing’s handover (E115)', () => {
     assessReadiness('closing', e, marks as never).find((i) => i.key === 'handover')!;
 
   it('is met from evidence once every party owed a milestone accepted or signed a pack, with the latest answer', () => {
-    expect(handover(evidence({ owed: 1, answered: [] }))).toMatchObject({ status: 'missing', auto: true, reason: 'handover_waiting', count: 1 });
-    // A manager's earlier mark does not stand in for the party's acceptance.
-    expect(handover(evidence({ owed: 1, answered: [] }), [{ key: 'handover', status: 'ready', note: null }])).toMatchObject({ status: 'missing', reason: 'handover_waiting' });
-    expect(handover(evidence({ owed: 1, answered: [{ party: 'Qamar Health Cluster', on: '2027-03-15', via: 'app' }] }))).toMatchObject({
+    expect(handover(evidence({ owed: 1, prepared: 1, answered: [] }))).toMatchObject({ status: 'missing', auto: true, reason: 'handover_waiting', count: 1 });
+    // A manager's mark does not stand in for the answer of a party a pack was prepared for.
+    expect(handover(evidence({ owed: 1, prepared: 1, answered: [] }), [{ key: 'handover', status: 'ready', note: null }])).toMatchObject({ status: 'missing', reason: 'handover_waiting' });
+    expect(handover(evidence({ owed: 1, prepared: 1, answered: [{ party: 'Qamar Health Cluster', on: '2027-03-15', via: 'app' }] }))).toMatchObject({
       status: 'ready',
       auto: true,
       reason: 'handover_met',
@@ -90,8 +90,24 @@ describe('closing’s handover (E115)', () => {
     });
   });
 
+  it('keeps the project manager’s own mark for a party no pack was ever prepared for, such as one handed over on paper before packs (review finding 10)', () => {
+    const mark = [{ key: 'handover', status: 'ready' as const, note: 'Handed over at the meeting on 2 March 2027.' }];
+    // Handed over on paper before 5a and marked ready: no pack was prepared, so the mark stands.
+    expect(handover(evidence({ owed: 1, prepared: 0, answered: [] }), mark)).toMatchObject({ status: 'ready', auto: false, reason: 'marked_ready', note: 'Handed over at the meeting on 2 March 2027.' });
+    // Unmarked, it waits for that party as before, and offers the mark.
+    expect(handover(evidence({ owed: 1, prepared: 0, answered: [] }))).toMatchObject({ status: 'missing', auto: false, reason: 'handover_waiting', count: 1 });
+    // Two parties: one accepted a pack, the other never had one prepared and is covered by the mark.
+    expect(handover(evidence({ owed: 2, prepared: 1, answered: [{ party: 'Qamar Health Cluster', on: '2027-03-15', via: 'app' }] }), mark)).toMatchObject({
+      status: 'ready',
+      reason: 'handover_met',
+      handover: { party: 'Qamar Health Cluster' },
+    });
+    // Two parties, a pack prepared for both and one answered: the mark does not stand in for the other's answer.
+    expect(handover(evidence({ owed: 2, prepared: 2, answered: [{ party: 'Qamar Health Cluster', on: '2027-03-15', via: 'app' }] }), mark)).toMatchObject({ status: 'missing', count: 1 });
+  });
+
   it('stays the project manager’s mark on a project with no party owed a milestone', () => {
-    expect(handover(evidence({ owed: 0, answered: [] }))).toMatchObject({ status: 'missing', auto: false, reason: 'needs_your_mark' });
+    expect(handover(evidence({ owed: 0, prepared: 0, answered: [] }))).toMatchObject({ status: 'missing', auto: false, reason: 'needs_your_mark' });
     expect(handover(evidence(undefined), [{ key: 'handover', status: 'ready', note: 'Handed over at the meeting.' }])).toMatchObject({ status: 'ready', reason: 'marked_ready' });
   });
 });

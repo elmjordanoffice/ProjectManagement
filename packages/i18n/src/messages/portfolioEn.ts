@@ -41,6 +41,7 @@ export const portfolioEn = {
     after: 'After its contract date',
     tooEarly: 'Too early to forecast.',
     waits: 'Figures wait for a project manager.',
+    failed: 'Figures could not be worked out. They are worked out again at the next read.',
     noStatus: 'No status yet',
     today: 'Today',
   },
@@ -243,6 +244,7 @@ export const portfolioEn = {
       not_started: 'Not measured yet',
     },
     noFigures: 'Figures wait for a project manager.',
+    figuresFailed: 'Figures could not be worked out',
     none: 'No project yet.',
     /** The PDF's tables, each one row per project. */
     parts: {

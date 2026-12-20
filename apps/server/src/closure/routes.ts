@@ -6,9 +6,12 @@
  * - one of its items, for a reader of the pack through `app.pack_item_access`: a file as it is stored, a plan
  *   version or a sent document as the PDF of its frozen copy, printed as the project manager who approved the
  *   pack (the same file a manager's export gives), without the item's own sharing changing;
- * - its package, for the manager who asked, while kept;
+ * - its package, for the manager who asked, while kept and while the approval it was asked for stands and every
+ *   item holds (`app.pack_export_problem`);
  * - through a pack link, with no account: the pack's PDF and its items, while the link is live
  *   (`app.pack_document_by_link`, `app.pack_item_by_link`). A token never opens anything else.
+ * A reader is told why an item is not given, each apart: changed since approval (409 `item_changed`), gone (410
+ * `item_gone`), or its frozen copy could not be printed (422 `item_unprintable`).
  * Nothing is cached, and nothing logs a token, a name or a pack's words.
  */
 import { Hono, type Context as HonoContext } from 'hono';
@@ -57,6 +60,21 @@ export const signLinkItem = (env: Env, token: string, item: { id: string; kind: 
 
 const languagesFor = (own: PackLanguage): PackLanguage[] => (own === 'both' ? ['en', 'ar', 'both'] : [own]);
 
+/** The refusal a database function raised, by its message: `itemChanged`, `itemGone`, `notApproved`. */
+function refusalOf(error: unknown): string | null {
+  const found = error as { message?: string; cause?: { message?: string; code?: string }; code?: string } | undefined;
+  const pg = found?.code ? found : found?.cause;
+  return pg?.code === '22023' || pg?.code === 'P0002' ? (pg.message ?? null) : null;
+}
+
+/** Why an item is not given, as the reader's page and the routes say it. */
+const ITEM_REFUSALS: Record<string, { status: 404 | 409 | 410; error: string }> = {
+  itemChanged: { status: 409, error: 'item_changed' },
+  itemGone: { status: 410, error: 'item_gone' },
+  notApproved: { status: 409, error: 'approval_stale' },
+  'item not found': { status: 404, error: 'not_found' },
+};
+
 /** The pack's own file: PDF printed by headless Chromium, or Word, one language or both side by side. */
 export async function renderPack(pdf: PdfRenderer, content: ClosurePackContent, format: PackFormat, language: PackLanguage): Promise<Uint8Array> {
   if (format === 'docx') {
@@ -70,15 +88,22 @@ const attachment = (name: string) => `attachment; filename="file"; filename*=UTF
 
 export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db; files: FileStore; pdf: PdfRenderer; fetch: ExportFetch }) {
   const routes = new Hono();
-  const refuse = (c: HonoContext, status: 403 | 404 | 409 | 500, error: string, extra: Record<string, unknown> = {}) => c.json({ error, ...extra }, status);
+  const refuse = (c: HonoContext, status: 403 | 404 | 409 | 410 | 422 | 500, error: string, extra: Record<string, unknown> = {}) => c.json({ error, ...extra }, status);
   const send = (c: HonoContext, bytes: Uint8Array, type: string, name: string) =>
     c.body(Buffer.from(bytes), 200, { 'content-type': type, 'content-disposition': attachment(name), 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' });
 
   /** An item's bytes: a stored file as it is, or a plan version's or sent document's frozen copy as the approver prints it. */
   const itemBytes = async (found: { item_type: PackItem['type']; item_id: string; file_key: string | null; title: string }, kind: string, approver: string, org: string, locale: Locale) => {
-    if (found.item_type === 'plan' || found.item_type === 'outgoing') return itemPdf(fetch, env.FILE_SIGNING_SECRET, { type: found.item_type, id: found.item_id, kind }, locale, { userId: approver, orgId: org });
-    return found.file_key ? await files.get(found.file_key) : null;
+    if (found.item_type === 'plan' || found.item_type === 'outgoing') {
+      const printed = await itemPdf(fetch, env.FILE_SIGNING_SECRET, { type: found.item_type, id: found.item_id, kind }, locale, { userId: approver, orgId: org });
+      return printed ? { bytes: printed, refused: null } : { bytes: null, refused: 'unprintable' as const };
+    }
+    // A stored file the store no longer holds is gone.
+    const stored = found.file_key ? await files.get(found.file_key).catch(() => null) : null;
+    return stored ? { bytes: stored, refused: null } : { bytes: null, refused: 'gone' as const };
   };
+  /** An item's bytes refused: gone from the store, or a frozen copy that could not be printed. */
+  const itemRefused = (c: HonoContext, why: 'gone' | 'unprintable') => (why === 'gone' ? refuse(c, 410, 'item_gone') : refuse(c, 422, 'item_unprintable'));
 
   // The pack's own file, for its managers or a reader of the sent pack.
   routes.get('/api/closure/:id/file', async (c) => {
@@ -122,6 +147,7 @@ export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db
     if (!UUID.test(id) || !UUID.test(item)) return refuse(c, 404, 'not_found');
     const link = verifyLink(env.FILE_SIGNING_SECRET, closurePaths.item(id, item), c.req.query(), ['p']);
     if (!link) return refuse(c, 403, 'link_expired');
+    const refusal: { reason: string | null } = { reason: null };
     const found = await withContext(db, link.grant, async (tx) => {
       const rows = await tx.execute<{ item_type: PackItem['type']; item_id: string; title: string; file_key: string | null; file_name: string | null; content_type: string | null; approver: string | null }>(
         sql`select item_type, item_id, title, file_key, file_name, content_type, approver from app.pack_item_access(${id}, ${item})`,
@@ -129,12 +155,18 @@ export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db
       const kind = (await tx.execute<{ kind: string }>(sql`select kind from app.pack_items(${id}) where id = ${item}`)).rows[0]?.kind ?? '';
       const language = (await tx.execute<{ language: string }>(sql`select language::text as language from app.shared_outgoing(${link.params.p ?? id}) where id = ${id}`)).rows[0]?.language;
       return rows.rows[0] ? { ...rows.rows[0], kind, language } : null;
-    }).catch(() => null);
+    }).catch((error: unknown) => {
+      refusal.reason = refusalOf(error);
+      if (refusal.reason === null) throw error;
+      return null;
+    });
+    const named = refusal.reason ? ITEM_REFUSALS[refusal.reason] : undefined;
+    if (named) return refuse(c, named.status, named.error);
     if (!found?.approver) return refuse(c, 404, 'not_found');
-    const bytes = await itemBytes(found, found.kind, found.approver, link.grant.orgId, found.language === 'ar' ? 'ar' : 'en');
-    if (!bytes) return refuse(c, 404, 'not_found');
+    const got = await itemBytes(found, found.kind, found.approver, link.grant.orgId, found.language === 'ar' ? 'ar' : 'en');
+    if (got.refused !== null) return itemRefused(c, got.refused);
     log('info', 'closure.item_download', { pack: id, item });
-    return send(c, bytes, found.item_type === 'plan' || found.item_type === 'outgoing' ? 'application/pdf' : 'application/octet-stream', found.item_type === 'plan' || found.item_type === 'outgoing' ? `${found.title}.pdf` : (found.file_name ?? found.title));
+    return send(c, got.bytes, found.item_type === 'plan' || found.item_type === 'outgoing' ? 'application/pdf' : 'application/octet-stream', found.item_type === 'plan' || found.item_type === 'outgoing' ? `${found.title}.pdf` : (found.file_name ?? found.title));
   });
 
   // The package, for the manager who asked for it, while it is kept.
@@ -145,13 +177,18 @@ export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db
     if (!link) return refuse(c, 403, 'link_expired');
     const found = await withContext(db, link.grant, async (tx) =>
       (
-        await tx.execute<{ file_key: string; code: string; number: number; language: string }>(
-          sql`select x.file_key, p.code, cp.number, x.language::text as language from closure_pack_export x join project p on p.id = x.project_id
+        await tx.execute<{ file_key: string; code: string; number: number; language: string; problem: string | null }>(
+          sql`select x.file_key, p.code, cp.number, x.language::text as language, app.pack_export_problem(x.id) as problem
+              from closure_pack_export x join project p on p.id = x.project_id
               join closure_pack cp on cp.outgoing_id = x.pack_id where x.id = ${id} and x.state = 'ready' and x.expires_at > now()`,
         )
       ).rows[0],
     );
     if (!found) return refuse(c, 404, 'not_found');
+    // A package serves only the approval it was asked for, while every item holds (E111).
+    if (found.problem === 'approvalStale') return refuse(c, 409, 'approval_stale');
+    if (found.problem === 'itemChanged') return refuse(c, 409, 'item_changed');
+    if (found.problem !== null) return refuse(c, 404, 'not_found');
     return send(c, await files.get(found.file_key), 'application/zip', `${found.code} closure pack ${found.number} (${found.language}).zip`);
   });
 
@@ -190,10 +227,10 @@ export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db
       ).rows[0];
     });
     if (!found?.approver) return refuse(c, 404, 'not_found');
-    const bytes = await itemBytes(found, link.params.k ?? '', found.approver, found.org_id, link.params.l === 'ar' ? 'ar' : 'en');
-    if (!bytes) return refuse(c, 404, 'not_found');
+    const got = await itemBytes(found, link.params.k ?? '', found.approver, found.org_id, link.params.l === 'ar' ? 'ar' : 'en');
+    if (got.refused !== null) return itemRefused(c, got.refused);
     log('info', 'closure.link_item', { item });
-    return send(c, bytes, found.item_type === 'plan' || found.item_type === 'outgoing' ? 'application/pdf' : 'application/octet-stream', found.item_type === 'plan' || found.item_type === 'outgoing' ? `${found.title}.pdf` : (found.file_name ?? found.title));
+    return send(c, got.bytes, found.item_type === 'plan' || found.item_type === 'outgoing' ? 'application/pdf' : 'application/octet-stream', found.item_type === 'plan' || found.item_type === 'outgoing' ? `${found.title}.pdf` : (found.file_name ?? found.title));
   });
 
   return routes;

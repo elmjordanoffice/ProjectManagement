@@ -265,6 +265,12 @@ export default function BenefitScreen() {
             <Text variant="body" tone={b.state === 'missed' ? 'danger' : undefined} testID="benefit-state">
               {line}
             </Text>
+            {/* Go-live done with no day recorded: no day is made up, and a manager sets one (review finding 4). */}
+            {p.manages && p.archivedOn === null && b.startedOn === null && b.start && b.start.kind !== 'date' && b.start.undated ? (
+              <View style={{ alignItems: 'flex-start' }}>
+                <Button label={t.m.benefits.lines.startOnDate} variant="secondary" onPress={() => setMeasuring(true)} testID="benefit-start-on-date" />
+              </View>
+            ) : null}
             {/* A value is recorded once how often the benefit is measured is set, since the period it is for is read from it. */}
             {b.canRecord && b.measureReady ? (
               <View style={{ alignItems: 'flex-start' }}>

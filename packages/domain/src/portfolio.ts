@@ -57,10 +57,12 @@ type CountKey = Exclude<PortfolioFigureKey, (typeof PORTFOLIO_BUDGET_KEYS)[numbe
 /** A project's figures: every count, and the budget's totals where it has them. */
 export type PortfolioFigures = Record<CountKey, number> & Partial<Record<(typeof PORTFOLIO_BUDGET_KEYS)[number], number>>;
 
-/** Whether a value is a figures object the database admits: only the fixed keys, each a whole number of 0 or more. */
+/** Whether a value is a figures object the database admits: only the fixed keys, each count a whole number of 0 or more, each budget amount a whole number. */
 export function validPortfolioFigures(value: unknown): value is Partial<Record<PortfolioFigureKey, number>> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  return Object.entries(value).every(([k, v]) => (PORTFOLIO_FIGURE_KEYS as readonly string[]).includes(k) && typeof v === 'number' && Number.isSafeInteger(v) && v >= 0);
+  // The budget's three totals are amounts, signed, since credits may exceed costs; every other key is a count.
+  const signed = PORTFOLIO_BUDGET_KEYS as readonly string[];
+  return Object.entries(value).every(([k, v]) => (PORTFOLIO_FIGURE_KEYS as readonly string[]).includes(k) && typeof v === 'number' && Number.isSafeInteger(v) && (v >= 0 || signed.includes(k)));
 }
 
 /**
@@ -107,9 +109,10 @@ export interface PortfolioInput {
   packs: readonly { answered: boolean; accepted: boolean }[];
 }
 
+/** An amount in the currency's smallest unit, signed: credits may take a total below nought. */
 const minor = (amount: bigint): number => {
   const n = Number(amount);
-  if (!Number.isSafeInteger(n) || n < 0) throw new RangeError('amount');
+  if (!Number.isSafeInteger(n)) throw new RangeError('amount');
   return n;
 };
 

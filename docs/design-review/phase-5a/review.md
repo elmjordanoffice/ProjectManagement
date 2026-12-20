@@ -31,3 +31,14 @@ The test server pins the demo's today to Wednesday 10 March 2027, and to Monday 
 - **The approval day on a moved demo day.** Once the demo's day moves to 15 March 2027, an approval made on 10 March reads "Approved on 15 March 2027" in the history (`pack-returned`): on the demo every time is the real clock's, put on the pinned day, as for every earlier step's records. In real use the day is the day it happened.
 - **English names in Arabic lines.** Qamar Health Cluster, Sarab Systems, the agreement's title and the photo's description are the records' own words, kept in their direction within each Arabic line.
 - **The stopped link's page** is the report link's own (`pack-link-stopped`): one sentence naming whom to ask, and the language switch.
+
+## After the review of Phase 5
+
+Seventeen shots retaken and two added into `after/`, each at the three sizes, in English and Arabic, light and dark (228 images): `pack-draft`, `pack-items-empty`, `pack-approve-sheet`, `pack-entries-sheet` (new), `pack-letter-sheet`, `pack-approved`, `pack-export-sheet`, `pack-package-sheet`, `pack-link-sheet`, `pack-send-sheet`, `pack-sent`, `pack-party`, `pack-party-item-errors` (new), `pack-return-sheet`, `pack-link-page`, `pack-returned` and `pack-accepted`. The shots of the card, the loading and error states, the archive check, the list, the stopped link and Handover met are unchanged and were not retaken.
+
+- **Deputy's letter keeps one sentence of three.** The letter's checks no longer let the heading line, "Handover and acceptance from …", license a state, so the fixture's "This pack hands over the lab results app…", which cites the heading alone, is dropped with the figure it never had: the pack reads "Kept 1, dropped 2" with "Go-live was accepted in Almodeer on 3 November 2026.". The Qamar patient portal's pack, whose only fixture sentence cites its heading, keeps code's own letter. The hand-written answers are unchanged.
+- **"Add an entry from the registers"** sits under "Still open and handed on" while the pack is a draft and opens a sheet of the project's confirmed entries, each one not marked safe to share outside flagged with the amber flag and its words; an entry added is taken out with "Remove from the pack" on its line. The remove button's name now starts with its visible words ("Remove from the pack: {line}"), which axe asks for.
+- **Mark as sent names the items** the team and observers do not read on their own, under each refused switch, beside the payments and change requests.
+- **Salma's page** says, beside an item, "Changed since the pack was approved. Ask Sarab Systems for it again." or "No longer kept. Ask Sarab Systems for it again.", with the amber warning mark and no download; a download that fails says whether the item changed, is gone or could not be printed. The shot rewrites the page's answer in the browser to show both states, as the other states' shots do.
+
+Looked at in every size, language and appearance.

@@ -78,10 +78,18 @@ describe('the pack’s lines, numbered for the letter', () => {
   it('numbers the heading, each milestone, item, payment and what is still open, in English', () => {
     expect(packLetterLines('en', pack)).toEqual([
       { ref: 'H1', kind: 'heading', text: 'Handover and acceptance from Sarab Systems to Qamar Health Cluster under Qamar lab results app agreement; pack 1 · 10 March 2027.' },
-      { ref: 'H2', kind: 'milestone', text: 'Go-live: due 30 September 2026 (Clause 4.3); done on 3 November 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.', accepted: true },
-      { ref: 'H3', kind: 'item', text: 'User guide (deliverable), approved on 3 November 2026.' },
-      { ref: 'H4', kind: 'item', text: 'CR-1: Change request 1 (document sent), signed on 9 June 2026.' },
-      { ref: 'H5', kind: 'item', text: 'Schedule baseline (plan version), replaced on 14 September 2026, version 1 of 2.' },
+      {
+        ref: 'H2',
+        kind: 'milestone',
+        text: 'Go-live: due 30 September 2026 (Clause 4.3); done on 3 November 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.',
+        name: 'Go-live',
+        accepted: true,
+        done: true,
+        delivered: true,
+      },
+      { ref: 'H3', kind: 'item', text: 'User guide (deliverable), approved on 3 November 2026.', name: 'User guide' },
+      { ref: 'H4', kind: 'item', text: 'CR-1: Change request 1 (document sent), signed on 9 June 2026.', name: 'CR-1: Change request 1' },
+      { ref: 'H5', kind: 'item', text: 'Schedule baseline (plan version), replaced on 14 September 2026, version 1 of 2.', name: 'Schedule baseline' },
       { ref: 'H6', kind: 'payment', text: 'Payment request 2 (Acceptance of the delivery under clause 4.3): SAR\u00a0840,000.00, sent on 10 November 2026; no payment recorded.' },
       { ref: 'H7', kind: 'open', text: 'Nothing is still open between Qamar Health Cluster and us.' },
     ]);
