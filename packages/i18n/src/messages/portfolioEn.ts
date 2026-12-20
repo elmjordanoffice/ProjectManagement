@@ -80,7 +80,6 @@ export const portfolioEn = {
   /** A project's own page. */
   project: {
     question: 'How is this project doing, in counts?',
-    back: 'Portfolio',
     notFound: 'This project is not in the portfolio. It may have been archived.',
     error: 'This project couldn’t load.',
     sentence: {

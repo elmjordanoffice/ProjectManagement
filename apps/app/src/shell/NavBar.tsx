@@ -137,7 +137,9 @@ export function NavBar({ collapsed, title, actions }: { collapsed: boolean; titl
     ? parent.kind === 'space'
       ? SPACE_LOOK[parent.space].label(t.m)
       : parent.kind === 'organisation'
-        ? t.m.projects.organisation.title
+        ? parent.page
+          ? t.m.projects.organisation.pages[parent.page]
+          : t.m.projects.organisation.title
         : parent.kind === 'knowledge'
           ? t.m.knowledge.title
           : parent.kind === 'rowless'

@@ -90,7 +90,6 @@ export const portfolioAr: typeof portfolioEn = {
   workedOut: 'حُسبت في {date}، الساعة {time}.',
   project: {
     question: 'كيف يسير هذا المشروع، بالأعداد؟',
-    back: 'المحفظة',
     notFound: 'هذا المشروع ليس في المحفظة. ربما أُرشف.',
     error: 'تعذّر تحميل هذا المشروع.',
     sentence: {

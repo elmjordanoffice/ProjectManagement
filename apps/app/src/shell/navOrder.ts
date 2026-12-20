@@ -5,7 +5,7 @@
  * space's home, the command palette's "Go to" and where the person lands, so they never disagree.
  * Kept free of icons and components so it can be checked on its own.
  */
-import type { AgileNav, ProjectRole } from '@almodeer/domain';
+import type { AgileNav, OrgRole, ProjectRole } from '@almodeer/domain';
 import { pageOffered, REGISTER_PAGES, type Reach, type RegisterPage } from '../registers/views';
 
 export type Section =
@@ -234,9 +234,18 @@ export function spaceOf(section: Section): Space {
 /** Where everyone lands: Today (decisions E1 and E10). */
 export const LANDING = PAGE_HREF.today;
 
-/** The sponsor lands on their own home, which takes the place of their Today (docs/reports-and-sponsor.md section 3). */
-export function landingFor(role: ProjectRole | null): string {
-  return role === 'sponsor' ? PAGE_HREF.sponsorHome : LANDING;
+/** The portfolio, Organisation → Projects (docs/closure-and-portfolio.md section 6.1). */
+export const PORTFOLIO = '/organisation/projects';
+
+/**
+ * Where someone lands: Today; the sponsor's own home, which takes its place (docs/reports-and-sponsor.md
+ * section 3); and for the organisation's owners, admins and portfolio leads who hold no role on the
+ * project open, the portfolio, where a project's Today would hold little for them (decision E125).
+ */
+export function landingFor(role: ProjectRole | null, orgRole?: OrgRole | null): string {
+  if (role === 'sponsor') return PAGE_HREF.sponsorHome;
+  if (role === null && (orgRole === 'owner' || orgRole === 'admin' || orgRole === 'portfolio_lead')) return PORTFOLIO;
+  return LANDING;
 }
 
 /** Whether a path is a Today: the one everyone lands on, or the sponsor's home in its place. */
@@ -269,11 +278,11 @@ export function rowlessPlace(pathname: string): (typeof ROWLESS)[number] | null 
   return ROWLESS.find((p) => pathname === p.href || pathname.startsWith(`${p.href}/`)) ?? null;
 }
 
-/** What a phone screen's back button returns to: a space, by its name, a page, by its own, the Organisation area's list of pages, or Knowledge. */
+/** What a phone screen's back button returns to: a space, by its name, a page, by its own, the Organisation area's list of pages or one of them, or Knowledge. */
 export type Parent =
   | { kind: 'space'; space: Space; href: string }
   | { kind: 'page'; section: Section; href: string }
-  | { kind: 'organisation'; href: string }
+  | { kind: 'organisation'; href: string; page?: 'projects' }
   | { kind: 'knowledge'; href: string }
   | { kind: 'rowless'; name: (typeof ROWLESS)[number]['name']; href: string };
 
@@ -295,6 +304,8 @@ export function phoneParent(pathname: string, spaces: SpaceNav[], manages = fals
   if (pathname === '/settings' || pathname.startsWith('/settings/')) return { kind: 'space', space: 'today', href: LANDING };
   // The Organisation area is pushed from the account menu on Today; each of its pages from its list of pages.
   if (pathname === '/organisation') return { kind: 'space', space: 'today', href: LANDING };
+  // A project in the portfolio goes back to the portfolio (docs/closure-and-portfolio.md section 6.3).
+  if (pathname.startsWith(`${PORTFOLIO}/`)) return { kind: 'organisation', href: PORTFOLIO, page: 'projects' };
   if (pathname.startsWith('/organisation/')) return { kind: 'organisation', href: '/organisation' };
   // Knowledge is reached from the project switcher on Today; a lesson or a Library item goes back to it (docs/knowledge-and-archive.md section 3.4).
   if (pathname === '/knowledge') return { kind: 'space', space: 'today', href: LANDING };
