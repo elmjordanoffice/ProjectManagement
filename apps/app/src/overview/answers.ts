@@ -131,15 +131,16 @@ export function trackMilestones(
 /**
  * The key date's milestone once done: the same sentence every screen gives a finished project, "Finished on
  * 3 November 2026, 34 days after its contract date, 30 September 2026." (packages/i18n `finishedSentence`).
- * Null while it is open, or done with no actual finish recorded.
+ * Null while it is open; done with no actual finish recorded, it says so, never giving the planned day.
  */
-function keyFinished(locale: Locale, key: { name: string; deadline: string; doneOn?: string | null } | null): string | null {
-  if (!key?.doneOn) return null;
-  return finishedSentence(locale, { case: 'finished', key: { name: key.name }, contract: { date: key.deadline, source: null }, done: { on: key.doneOn, days: daysBetween(key.deadline, key.doneOn) } });
+function keyFinished(locale: Locale, key: { name: string; deadline: string; done?: boolean; doneOn?: string | null } | null): string | null {
+  if (!key?.done) return null;
+  const on = key.doneOn ?? null;
+  return finishedSentence(locale, { case: 'finished', key: { name: key.name }, contract: { date: key.deadline, source: null }, done: { on, days: on ? daysBetween(key.deadline, on) : null } });
 }
 
 /** The track's title: how far the key date sits from its contract date, or the next milestone when no milestone carries it. */
-export function trackTitle(m: Messages, locale: Locale, key: { name: string; deadline: string; planned: string; doneOn?: string | null } | null, milestones: readonly TrackMilestone[]): string {
+export function trackTitle(m: Messages, locale: Locale, key: { name: string; deadline: string; planned: string; done?: boolean; doneOn?: string | null } | null, milestones: readonly TrackMilestone[]): string {
   const s = m.todayScreen;
   if (milestones.length === 0) return s.trackEmpty;
   const finished = keyFinished(locale, key);
@@ -160,9 +161,9 @@ export function trackTitle(m: Messages, locale: Locale, key: { name: string; dea
  * day the key date is planned for and how far that sits from its contract date. With no key date it
  * is the timeline's own title, as on Plan's home.
  */
-export function scheduleSentence(m: Messages, locale: Locale, key: { name: string; deadline: string; planned: string; doneOn?: string | null } | null, milestones: readonly TrackMilestone[]): string {
+export function scheduleSentence(m: Messages, locale: Locale, key: { name: string; deadline: string; planned: string; done?: boolean; doneOn?: string | null } | null, milestones: readonly TrackMilestone[]): string {
   const s = m.todayScreen;
-  if (!key || milestones.length === 0 || key.doneOn) return trackTitle(m, locale, key, milestones);
+  if (!key || milestones.length === 0 || key.done) return trackTitle(m, locale, key, milestones);
   const ahead = daysBetween(key.planned, key.deadline);
   const params = { key: key.name, planned: long(locale, key.planned) };
   if (ahead > 0) return pluralise(locale, s.scheduleBefore, ahead, params);
