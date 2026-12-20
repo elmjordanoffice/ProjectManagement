@@ -11,11 +11,11 @@ const plural = (p: Plural): Plural => p;
 export const foresightAr: typeof foresightEn = {
   phrases: {
     stretches: plural({
-      one: 'فترة واحدة من فترات الأسابيع الأربعة',
-      two: 'فترتين من فترات الأسابيع الأربعة',
-      few: '{count} فترات من فترات الأسابيع الأربعة',
-      many: '{count} فترةً من فترات الأسابيع الأربعة',
-      other: '{count} فترة من فترات الأسابيع الأربعة',
+      one: 'فترة واحدة من أربعة أسابيع',
+      two: 'فترتان من أربعة أسابيع',
+      few: '{count} فترات من أربعة أسابيع',
+      many: '{count} فترةً من أربعة أسابيع',
+      other: '{count} فترة من أربعة أسابيع',
     }),
     stretchesShort: plural({ one: 'فترة واحدة', two: 'فترتان', few: '{count} فترات', many: '{count} فترةً', other: '{count} فترة' }),
     sprintsClosed: plural({ one: 'أُغلقت دورة واحدة', two: 'أُغلقت دورتان', few: 'أُغلقت {count} دورات', many: 'أُغلقت {count} دورةً', other: 'أُغلقت {count} دورة' }),

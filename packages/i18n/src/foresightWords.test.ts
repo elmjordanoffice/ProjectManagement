@@ -54,6 +54,9 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
     const m = chancesMethod('en', chances(), 'Go-live')!;
     expect(m.title).toBe('How the chances are worked out');
     expect(m.stretchesTitle).toBe('8 four-week stretches.');
+    // In Arabic, as section 5.3 writes it: «8 فترات من أربعة أسابيع», not "8 stretches of the four-week stretches".
+    expect(chancesMethod('ar', chances(), 'Go-live')!.stretchesTitle).toBe('8 فترات من أربعة أسابيع.');
+    expect(chancesMethod('ar', chances({ k: 2 }), 'Go-live')!.stretchesTitle).toBe('فترتان من أربعة أسابيع.');
     expect(m.replayBody).toContain('when Go-live would finish. 1 of the 8 finish by the contract date.');
     expect(m.stretchesBody).toContain('It ran from 34 to 59 days done in every 100 owed; in the last four weeks, 34 in every 100.');
     expect(m.critical).toBe('since the baseline: 73 days done in every 100 planned, against 73 for all work free to go ahead.');
