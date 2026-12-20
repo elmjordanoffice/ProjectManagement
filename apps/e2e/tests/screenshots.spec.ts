@@ -41,6 +41,7 @@ import { forecastShots, releaseChancesShots } from './forecastShots';
 import { undoApplied, whatIfChancesShot, whatIfShots } from './whatIfShots';
 import { rehearsalShots } from './rehearsalShots';
 import { foresightBShots } from './foresightBShots';
+import { closureShots } from './closureShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -1202,6 +1203,8 @@ const SHOTS: Shot[] = [
   whatIfChancesShot(),
   // The release chances of Wadi Ghaim refill app after Sprint 5 and of Jabal Sahr clinics booking in continuous flow: they change both projects and move the day.
   ...releaseChancesShots(),
+  // Phase 5a's closure pack last: it restores Qamar lab results app where the archive's shots left it archived, and prepares packs on it.
+  ...closureShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.
