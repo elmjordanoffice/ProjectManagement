@@ -133,10 +133,9 @@ function CheckInBody({ taskId, onSaved }: { taskId: string; onSaved: () => void 
 
 /** The check-in sheet: one commitment's check-in, over All my projects, for its project. */
 export function CheckInSheet({ projectId, taskId, title, onClose, onSaved }: { projectId: string; taskId: string; title: string; onClose: () => void; onSaved: () => void }) {
-  const t = useTheme();
   return (
     <InProject projectId={projectId}>
-      <Sheet open onClose={onClose} title={title} description={t.m.now.checkInTitle} width={520}>
+      <Sheet open onClose={onClose} title={title} width={520}>
         <CheckInBody taskId={taskId} onSaved={onSaved} />
       </Sheet>
     </InProject>

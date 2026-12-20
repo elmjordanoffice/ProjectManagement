@@ -74,30 +74,44 @@ function ActionCardView({ card, primary }: { card: ActionCard; primary: boolean 
   const describedBy = useId();
   const phone = t.layout === 'phone';
   const project = card.project;
-  // The project's code keeps its own direction, so «QPP · …» reads from the right with the code whole.
+  // The project's code keeps its own direction, so «QPP · …» reads from the right with the code whole. It leads the
+  // eyebrow where the card has one ("QPP · Approve · Needed by …"); otherwise it sits over the title on a phone and
+  // before it on wider screens.
+  const small = phone ? 'footnote' : 'caption';
+  const inline = !!project && !phone && !card.eyebrow;
   const code = project ? (
     <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
       <Dot color={project.color} size={8} />
-      <Text variant={phone ? 'footnote' : 'headline'} weight="600" tone="muted" lang="en">
-        {phone ? project.code : `${isolate(project.code)} ·`}
+      <Text variant={inline ? 'headline' : small} weight="600" tone="muted" lang="en">
+        {inline || card.eyebrow ? `${isolate(project.code)} ·` : project.code}
       </Text>
     </View>
   ) : null;
   const title = (
-    <Text variant="headline" autoDirection={card.userTitle} testID={card.testID} style={project && !phone ? { flex: 1 } : undefined}>
+    <Text variant="headline" autoDirection={card.userTitle} testID={card.testID} style={inline ? { flex: 1 } : undefined}>
       {card.title}
     </Text>
   );
+  const eyebrow = card.eyebrow ? (
+    // On a phone no word is smaller than 13 points.
+    <Text variant={small} tone={card.eyebrowLate ? 'danger' : 'muted'} style={project ? { flexShrink: 1 } : undefined}>
+      {card.eyebrow}
+    </Text>
+  ) : null;
   const words = (
     <View style={{ flex: 1, gap: space[1] }}>
-      {project && phone ? code : null}
-      {card.eyebrow ? (
-        // On a phone no word is smaller than 13 points.
-        <Text variant={phone ? 'footnote' : 'caption'} tone={card.eyebrowLate ? 'danger' : 'muted'}>
-          {card.eyebrow}
-        </Text>
-      ) : null}
-      {project && !phone ? (
+      {project && card.eyebrow ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: space[1] }}>
+          {code}
+          {eyebrow}
+        </View>
+      ) : (
+        <>
+          {project && !inline ? code : null}
+          {eyebrow}
+        </>
+      )}
+      {inline ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
           {code}
           {title}

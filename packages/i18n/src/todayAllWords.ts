@@ -22,7 +22,10 @@ export function allTodaySentence(locale: Locale, count: number, holding: readonl
   return pluralise(locale, w.onSome, count, { some: formatNumber(locale, holding.length), total: pluralise(locale, w.total, total) });
 }
 
-/** A line's accessible name: "Qamar patient portal: 33 facts to review" (docs/one-today.md section 5.2). */
+/**
+ * A line's accessible name: "Qamar patient portal: 33 facts to review" (docs/one-today.md section 5.2). On an
+ * Arabic page the project's name keeps its own direction.
+ */
 export function lineName(locale: Locale, project: string, line: string): string {
-  return interpolate(words(locale).lineName, { project: isolate(project), line });
+  return interpolate(words(locale).lineName, { project: locale === 'ar' ? isolate(project) : project, line });
 }

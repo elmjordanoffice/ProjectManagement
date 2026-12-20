@@ -50,7 +50,7 @@ describe('the words of one Today across a person’s projects (docs/one-today.md
 
   it('keeps a project’s name in its own direction', () => {
     expect(allTodaySentence('ar', 1, ['Qamar patient portal'], 2)).toContain('\u2068Qamar patient portal\u2069');
-    expect(strip(lineName('en', 'Qamar patient portal', '33 facts to review'))).toBe('Qamar patient portal: 33 facts to review');
+    expect(lineName('en', 'Qamar patient portal', '33 facts to review')).toBe('Qamar patient portal: 33 facts to review');
     expect(lineName('ar', 'Qamar patient portal', '33 معلومة للمراجعة')).toBe('\u2068Qamar patient portal\u2069: 33 معلومة للمراجعة');
   });
 });

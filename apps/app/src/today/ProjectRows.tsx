@@ -58,10 +58,11 @@ function LoadingRow({ row }: { row: ProjectRow }) {
 /** The row's second line: where the project stands as the person reads it, then what needs them there. */
 function rowLines(t: ReturnType<typeof useTheme>, d: TodayDigest, open: number | null): string {
   const s = d.status;
+  // The status's word is on its stone beside the row, and read with the row's title.
   const first = s
     ? (() => {
         const finish = finishRowWords(t.locale, { contract: s.contract, likely: s.likely, doneOn: s.doneOn });
-        return [projectStatusWord(t.locale, s.status), finish.finish.replace(/\.$/, ''), finish.contract].join(' · ');
+        return [finish.finish.replace(/\.$/, ''), finish.contract].join(' · ');
       })()
     : d.project.finishesOn
       ? interpolate(t.m.overview.stripContract, { date: formatDate(t.locale, d.project.finishesOn, 'medium') })
@@ -76,8 +77,13 @@ export function ProjectRows({ rows }: { rows: readonly ProjectRow[] }) {
   const t = useTheme();
   const { setProject } = useSession();
   return (
-    <View testID="your-projects">
-      <Group title={t.m.todayAll.yourProjects}>
+    <View testID="your-projects" style={{ gap: space[3] }}>
+      <View style={{ minHeight: 36, justifyContent: 'center' }}>
+        <Text variant="title2" level={2}>
+          {t.m.todayAll.yourProjects}
+        </Text>
+      </View>
+      <Group label={t.m.todayAll.yourProjects}>
         {rows.map((row) => {
           if (row.failed) return <FailedRow key={row.project.id} row={row} />;
           if (!row.digest) return <LoadingRow key={row.project.id} row={row} />;
@@ -92,6 +98,7 @@ export function ProjectRows({ rows }: { rows: readonly ProjectRow[] }) {
               leading={<Dot color={projectIdentity(d.project.identity)} size={10} />}
               // The status's stone with its word, as the sponsor's list draws it; a guest reads none.
               trailing={status ? <Status tone={statusTone(status.status)} label={projectStatusWord(t.locale, status.status)} /> : undefined}
+              description={status ? projectStatusWord(t.locale, status.status) : undefined}
               onPress={() => setProject(d.project.id)}
             />
           );

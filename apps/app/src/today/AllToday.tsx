@@ -306,11 +306,11 @@ export function AllToday() {
       ) : (
         // On a tablet and a desktop the cards sit at the start and Your projects at the end, as Today puts its Next step beside "Waiting for your decision".
         <View style={{ flexDirection: 'row', gap: space[5], alignItems: 'flex-start' }}>
-          <View style={{ flex: 3, minWidth: 0, gap: space[5] }}>
+          <View style={{ flex: 1, minWidth: 0, gap: space[5] }}>
             {cards}
             {below}
           </View>
-          <View style={{ flex: 2, minWidth: 0 }}>{yourProjects}</View>
+          <View style={{ flex: 1, minWidth: 0 }}>{yourProjects}</View>
         </View>
       )}
 

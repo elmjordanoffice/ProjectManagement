@@ -9,7 +9,7 @@ import { acrossOrder, ringKeys, riskFirst, type SponsorQuestion, type TodayArchi
 import { askCaption, benefitDueCaption, benefitDueLine, interpolate, pluralise, suggestionWords, type Locale, type Messages } from '@almodeer/i18n';
 import { briefTitle } from '../commitments/briefWords';
 import { decisionAction, decisionRows } from '../commitments/decisions';
-import { reasonText } from '../commitments/estimate';
+import { reasonText } from '../commitments/estimateWords';
 import { askNote, lineWords } from '../foresight/lines';
 import { milestoneInSentence } from '../foresight/reviewNames';
 import { occurrenceWords, rowTitle } from '../living/words';
@@ -149,7 +149,7 @@ function ownLine(m: Messages, locale: Locale, d: TodayDigest, c: TodayCommitment
     date: c.due,
     title: c.name,
     userTitle: true,
-    detail: [reason, waiting].filter(Boolean).join(' ') || undefined,
+    detail: [reason, waiting].filter(Boolean).join(' · ') || undefined,
     flag: guest ? (c.overdue ? { word: m.visuals.late, tone: 'red' } : undefined) : flagOf(m, c),
     action: { label: m.notHeard.checkInNow, open: { kind: 'checkIn', taskId: c.taskId } },
     ringKey: `commitment:${c.taskId}`,
