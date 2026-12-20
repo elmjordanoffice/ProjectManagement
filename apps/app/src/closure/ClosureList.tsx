@@ -67,21 +67,23 @@ export function ClosureListScreen() {
         ))}
         <View role="list" style={{ gap: space[3] }}>
           {d.packs.map((p) => (
-            <Press key={p.id} role="link" onPress={() => router.push(`/report/stages/closure/${p.id}`)} aria-label={packTitle(t.locale, { number: p.number, party: p.party })}>
-              <Card padding={space[5]}>
-                <View role="listitem" style={{ gap: space[2] }}>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
-                    <Text variant="headline" autoDirection>
-                      {packTitle(t.locale, { number: p.number, party: p.party })}
+            <View key={p.id} role="listitem">
+              <Press role="link" onPress={() => router.push(`/report/stages/closure/${p.id}`)} aria-label={packTitle(t.locale, { number: p.number, party: p.party })}>
+                <Card padding={space[5]}>
+                  <View style={{ gap: space[2] }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
+                      <Text variant="headline" autoDirection>
+                        {packTitle(t.locale, { number: p.number, party: p.party })}
+                      </Text>
+                      <Status tone={PACK_STATE_TONE[p.state]} label={w.states[p.state]} />
+                    </View>
+                    <Text variant="body" tone="muted">
+                      {packLine(t.locale, p)}
                     </Text>
-                    <Status tone={PACK_STATE_TONE[p.state]} label={w.states[p.state]} />
                   </View>
-                  <Text variant="body" tone="muted">
-                    {packLine(t.locale, p)}
-                  </Text>
-                </View>
-              </Card>
-            </Press>
+                </Card>
+              </Press>
+            </View>
           ))}
         </View>
       </View>

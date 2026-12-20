@@ -11,9 +11,10 @@ import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { formatDate, formatNumber, interpolate, isolate, packItemKind, packItemName } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
-import { useTRPCClient } from '../lib/trpc';
+import { errorCode, useTRPCClient } from '../lib/trpc';
 import { useThumbnails, fileUrl } from '../archive/data';
 import { Notice } from '../plans/Bits';
+import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, EmptyState, ErrorState, Icon, Press, Skeleton, Switch, Text, useToast } from '../ui';
 import { ArchiveIcon, CheckIcon, FileIcon, FlagIcon } from '../ui/icons';
@@ -29,6 +30,7 @@ export function ItemsView({ pack }: { pack: ManagerPack }) {
   const w = t.m.closure.items;
   const router = useRouter();
   const client = useTRPCClient();
+  const { project } = useSession();
   const toast = useToast();
   const refresh = useClosureRefresh();
   const offers = usePackOffers(pack.id, true);
@@ -36,10 +38,30 @@ export function ItemsView({ pack }: { pack: ManagerPack }) {
   const phone = t.layout === 'phone';
   const editable = pack.actions.edit;
   const own = (s: string) => (t.locale === 'ar' ? isolate(s) : s);
+  // Picking or unpicking one item, applied to the items picked now. Deputy's letter, drafted as a job just after
+  // preparing, moves the pack's version, so a pick refused as changed elsewhere is applied once more to the pack
+  // as it then is: the same item picked or unpicked, and every other pick as it stands.
   const pick = useMutation({
-    mutationFn: (items: { type: PackOffer['packType']; id: string }[]) => client.closurePack.setItems.mutate({ id: pack.id, version: pack.version, items }),
+    mutationFn: async ({ item, on }: { item: PackOffer; on: boolean }) => {
+      const send = (version: number, current: readonly PackOffer[]) => {
+        const others = current.filter((p) => p.picked && p.id !== item.id);
+        const next = on ? [...others, item] : others;
+        return client.closurePack.setItems.mutate({ id: pack.id, version, items: next.map((p) => ({ type: p.packType, id: p.id })) });
+      };
+      try {
+        return await send(pack.version, offers.data?.offers ?? []);
+      } catch (e) {
+        if (errorCode(e) !== 'changedElsewhere') throw e;
+        const [now, current] = await Promise.all([client.closurePack.get.query({ projectId: project?.id ?? '', id: pack.id }), client.closurePack.offers.query({ id: pack.id })]);
+        if (now.view !== 'manager' || !now.actions.edit) throw e;
+        return send(now.version, current.offers);
+      }
+    },
     onSuccess: () => refresh(),
-    onError: (e) => toast.error(closureErrorText(t, e, pack.party)),
+    onError: (e) => {
+      refresh();
+      toast.error(closureErrorText(t, e, pack.party));
+    },
   });
   const newer = useMutation({
     mutationFn: (a: { itemId: string; newerId: string }) => client.closurePack.useNewerVersion.mutate({ id: pack.id, version: pack.version, ...a }),
@@ -62,8 +84,7 @@ export function ItemsView({ pack }: { pack: ManagerPack }) {
   const picked = list.filter((o) => o.picked);
   const toggle = (o: PackOffer, on: boolean) => {
     if (!editable || o.offer === 'keep_first') return;
-    const next = on ? [...picked, o] : picked.filter((p) => p.id !== o.id);
-    pick.mutate(next.map((p) => ({ type: p.packType, id: p.id })));
+    pick.mutate({ item: o, on });
   };
   const thumbFor = (o: PackOffer) => thumbnails.data?.[o.id] ?? null;
   const name = (o: PackOffer) => packItemName(t.locale, { type: o.packType, title: o.title ?? '', kind: o.subKind ?? '', label: o.label });
@@ -89,7 +110,17 @@ export function ItemsView({ pack }: { pack: ManagerPack }) {
                 const detail = `${kind(o)} · ${formatDate(t.locale, o.datedOn, 'medium')}${o.version && o.versions && o.versions > 1 ? ` · ${interpolate(w.version, { k: formatNumber(t.locale, o.version), n: formatNumber(t.locale, o.versions) })}` : ''}`;
                 const keepFirst = o.offer === 'keep_first';
                 const thumb = thumbFor(o);
-                const body = (
+                const newerRow =
+                  o.picked && o.newestId && editable ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
+                      <Text variant="footnote" tone="muted">
+                        {interpolate(t.m.closure.items.newer, { k: formatNumber(t.locale, o.version ?? 1), n: formatNumber(t.locale, o.versions ?? 1) })}
+                      </Text>
+                      <Button label={w.useNewer} size="small" variant="quiet" onPress={() => newer.mutate({ itemId: o.id, newerId: o.newestId! })} />
+                    </View>
+                  ) : null;
+                // The words of an item; the newer version's button sits beside them, never inside a card's checkbox.
+                const words = (withNewer: boolean) => (
                   <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
                     <Text variant="body" weight={o.picked ? '600' : '400'} autoDirection numberOfLines={2}>
                       {label}
@@ -110,16 +141,10 @@ export function ItemsView({ pack }: { pack: ManagerPack }) {
                         {w.keepFirstHint}
                       </Text>
                     ) : null}
-                    {o.picked && o.newestId && editable ? (
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
-                        <Text variant="footnote" tone="muted">
-                          {interpolate(t.m.closure.items.newer, { k: formatNumber(t.locale, o.version ?? 1), n: formatNumber(t.locale, o.versions ?? 1) })}
-                        </Text>
-                        <Button label={w.useNewer} size="small" variant="quiet" onPress={() => newer.mutate({ itemId: o.id, newerId: o.newestId! })} />
-                      </View>
-                    ) : null}
+                    {withNewer ? newerRow : null}
                   </View>
                 );
+                const body = words(true);
                 if (keepFirst) {
                   return (
                     <View key={o.id} role="listitem" style={phone ? { minHeight: 44, paddingVertical: space[2], flexDirection: 'row', gap: space[3], alignItems: 'center', borderBottomWidth: 1, borderBottomColor: t.c.cardEdge } : { width: 260, padding: space[3], gap: space[2], borderRadius: radius.m, borderWidth: 1, borderColor: t.c.cardEdge }}>
@@ -137,16 +162,12 @@ export function ItemsView({ pack }: { pack: ManagerPack }) {
                   );
                 }
                 return (
-                  <Press
+                  <View
                     key={o.id}
-                    role="checkbox"
-                    aria-checked={o.picked}
-                    aria-label={interpolate(w.pick, { title: label })}
-                    disabled={!editable}
-                    onPress={() => toggle(o, !o.picked)}
+                    role="listitem"
                     style={{ width: 260, borderRadius: radius.m, borderWidth: o.picked ? 2 : 1, borderColor: o.picked ? t.c.ink : t.c.cardEdge, backgroundColor: t.c.card, overflow: 'hidden' }}
                   >
-                    <View role="listitem">
+                    <Press role="checkbox" aria-checked={o.picked} aria-label={interpolate(w.pick, { title: label })} disabled={!editable} onPress={() => toggle(o, !o.picked)}>
                       <View style={{ height: 96, backgroundColor: t.c.fill, alignItems: 'center', justifyContent: 'center' }}>
                         {thumb ? <Image source={{ uri: fileUrl(thumb) }} style={{ width: '100%', height: 96 }} resizeMode="cover" accessibilityIgnoresInvertColors /> : <Icon icon={FileIcon} size={28} color={t.c.inkMuted} />}
                         <View
@@ -156,9 +177,10 @@ export function ItemsView({ pack }: { pack: ManagerPack }) {
                           {o.picked ? <Icon icon={CheckIcon} size={14} color={t.c.card} /> : null}
                         </View>
                       </View>
-                      <View style={{ padding: space[3], flexDirection: 'row' }}>{body}</View>
-                    </View>
-                  </Press>
+                      <View style={{ padding: space[3], flexDirection: 'row' }}>{words(false)}</View>
+                    </Press>
+                    {newerRow ? <View style={{ paddingHorizontal: space[3], paddingBottom: space[3] }}>{newerRow}</View> : null}
+                  </View>
                 );
               })}
             </View>
