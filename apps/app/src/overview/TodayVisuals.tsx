@@ -156,7 +156,9 @@ export function TrackCard({ answer, schedule, since }: { answer?: string; schedu
   const moved = useQuery(trpc.plan.movedKeyDate.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && !!snapshot?.keyDate }));
   if (plan.isLoading) return <LoadingCard />;
   if (!snapshot) return null;
-  const key = snapshot.keyDate;
+  // The key date's milestone, once done, is read on the day it was done (its actual finish), never the planned one.
+  const keyTask = snapshot.keyDate ? snapshot.tasks.find((x) => x.id === snapshot.keyDate!.taskId) : undefined;
+  const key = snapshot.keyDate ? { ...snapshot.keyDate, doneOn: keyTask?.status === 'done' ? (keyTask.actualFinishOn ?? null) : null } : null;
   const milestones = trackMilestones(snapshot.tasks, key?.taskId ?? null, snapshot.today);
   // With no milestone yet, only those who edit the Schedule are asked to add one.
   const title = milestones.length === 0 ? milestoneTrackEmpty({ m: t.m, locale: t.locale }, snapshot.canEdit) : trackTitle(t.m, t.locale, key, milestones);

@@ -7,7 +7,7 @@
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { contractSource, forecastSentence, forecastTitle, likelyToMissLabel, noBreak, projectStatusWord, weekdayDate, type ForecastForWords, type ProjectStatusWord } from './reportingWords';
+import { contractSource, finishedSentence, forecastSentence, forecastTitle, likelyToMissLabel, noBreak, projectStatusWord, weekdayDate, type ForecastForWords, type ProjectStatusWord } from './reportingWords';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).sponsor;
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
@@ -25,13 +25,17 @@ export function reportEyebrow(locale: Locale, stageNumber: number, stageName: st
 /**
  * Report's opening sentence about the status (section 4.1): for the managers, what the sponsor
  * sees; for everyone else who reads the status, and for the managers of a project with no sponsor,
- * the project's status. An observer's sentence ends with the finish forecast's title.
+ * the project's status. An observer's sentence ends with the finish forecast's title. A finished project's
+ * sentence is its finish, for every reader.
  */
 export function reportStatusSentence(
   locale: Locale,
   input: { status: ProjectStatusWord; since: string; sponsor: string | null; forecast?: ForecastForWords | null },
 ): string {
   const w = words(locale).report;
+  // A finished project's sentence says so, the same for every reader (decision of 20 December 2026).
+  const finished = input.status === 'finished' && input.forecast ? finishedSentence(locale, input.forecast) : null;
+  if (finished) return finished;
   const params = { status: projectStatusWord(locale, input.status), date: longDate(locale, input.since) };
   const first = input.sponsor ? interpolate(w.sponsorSees, { ...params, sponsor: own(locale, input.sponsor) }) : interpolate(w.projectIs, params);
   return input.forecast ? `${first} ${forecastTitle(locale, input.forecast, 'other')}` : first;
@@ -56,10 +60,12 @@ export function partyReportsSentence(locale: Locale, input: { party: string; sen
 // The sponsor's home
 // ---------------------------------------------------------------------------------------------
 
-/** Block 1's sentence: the status word, then the forecast's sentence as everyone but the managers reads it. */
+/** Block 1's sentence: the status word, then the forecast's sentence as everyone but the managers reads it; a finished project's finish alone. */
 export function sponsorStatusSentence(locale: Locale, status: ProjectStatusWord, forecast: ForecastForWords | null): string {
   const word = projectStatusWord(locale, status);
   if (!forecast) return `${word}.`;
+  // "Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.", never "Finished. Finished on…".
+  if (status === 'finished') return forecastSentence(locale, forecast, 'other');
   return interpolate(words(locale).home.statusSentence, { status: word, forecast: forecastSentence(locale, forecast, 'other') });
 }
 

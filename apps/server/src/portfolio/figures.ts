@@ -101,9 +101,9 @@ export async function workOutFigures(db: Db, orgId: string, managerId: string, p
       readiness: sources.readiness,
       budget: f && f.case !== 'no_lines' ? { spentMinor: f.spentMinor, workDoneMinor: f.earnedMinor, forecastMinor: f.atRateMinor } : null,
     });
-    // The milestone that carries the contract date, done: the day the progress history saw it reach 100%.
-    const key = run.result.forecast.key ? snapshot.tasks.find((t) => t.id === run.result.forecast.key!.taskId) : undefined;
-    const keyDoneOn = key && key.status === 'done' ? (key.actualFinishOn ?? key.finish) : null;
+    // The milestone that carries the contract date, done: the day the status rule's forecast reads as its finish
+    // (its actual finish, else its recorded acceptance or delivery), never the day the Schedule planned.
+    const keyDoneOn = run.result.forecast.case === 'finished' ? run.result.forecast.done?.on ?? null : null;
     await tx.execute(
       sql`select app.record_portfolio_figures(${projectId}, ${day}::date, ${JSON.stringify(figures)}::jsonb, ${sources.fingerprint}, ${keyDoneOn}::date)`,
     );

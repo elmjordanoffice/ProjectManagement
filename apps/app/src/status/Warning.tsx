@@ -76,10 +76,10 @@ export function SponsorSeesLine() {
   return (
     <View style={{ gap: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-        <Stone tone={statusTone(s.status)} />
+        <Stone tone={statusTone(s.shown)} />
         <PressLink href={PAGE_HREF.sponsorView} style={{ alignSelf: 'flex-start', paddingVertical: space[1], flexShrink: 1 }}>
           <Text variant="body" tone="link" testID="sponsor-sees-line">
-            {atAGlanceLine(t.locale, s.status, s.since)}
+            {atAGlanceLine(t.locale, s.shown, s.since, s.forecast)}
           </Text>
         </PressLink>
       </View>

@@ -16,8 +16,8 @@ import {
   forecastMethod,
   forecastSentence,
   forecastTitle,
-  noBreak,
   projectStatusWord,
+  noBreak,
   reasonLines,
   refusalLines,
   ringState,
@@ -126,6 +126,30 @@ describe('the seeded patient portal on 10 March 2027', () => {
     expect(forecastMethod('ar', f, seed.schedule.calendar)!.likelyBody).toBe(
       'منذ حفظ خط الأساس في 1 ديسمبر 2026، أُنجز من العمل المتاح للتنفيذ ما يعادل 36.5 يوم عمل، وكان خط الأساس يخطط لإنجاز ما يعادل 50 يوم عمل حتى اليوم، أي بوتيرة 0.73. وبهذه الوتيرة تحتاج أيام العمل المتبقية، وعددها 142، إلى 195 يوم عمل.',
     );
+  });
+
+  it('says a finished project’s actual finish against its contract date, never a planned date (decision of 20 December 2026)', () => {
+    const f = {
+      case: 'finished' as const,
+      key: { name: 'Go-live' },
+      contract: { date: '2026-09-30', source: 'Clause 4.3' },
+      earliest: '2026-11-03',
+      likely: '2026-11-03',
+      pace: null,
+      remaining: 0,
+      needed: null,
+      baselineSavedOn: '2026-03-01',
+      against: { side: 'after' as const, workingDays: 24 },
+      oneDate: true,
+      done: { on: '2026-11-03', days: 34 },
+    };
+    expect(forecastSentence('en', f, 'other')).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
+    expect(forecastTitle('en', f, 'manager')).toBe('Finished on 3 November 2026, after its contract date.');
+    expect(plain(forecastSentence('ar', f, 'other'))).toBe('انتهى في 3 نوفمبر 2026، بعد موعد العقد 30 سبتمبر 2026 بـ34 يومًا.');
+    expect(forecastSentence('en', { ...f, against: { side: 'before', workingDays: 1 }, done: { on: '2026-09-29', days: -1 } }, 'other')).toBe('Finished on 29 September 2026, 1 day before its contract date, 30 September 2026.');
+    expect(forecastSentence('en', { ...f, likely: null, earliest: null, against: null, done: { on: null, days: null } }, 'other')).toBe('Go-live is done; the day it was done is not recorded.');
+    expect(atAGlanceLine('en', 'finished', '2026-11-10', f)).toBe('What the sponsor sees: Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
+    expect(projectStatusWord('ar', 'finished')).toBe('انتهى');
   });
 
   it('reads the budget of section 7.5', async () => {

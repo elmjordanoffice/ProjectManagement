@@ -11,7 +11,7 @@ const plural = (p: Plural): Plural => p;
  */
 export const reportingAr: typeof reportingEn = {
   status: {
-    words: { on_track: 'في المسار الصحيح', at_risk: 'معرّض للخطر', off_track: 'خارج المسار' },
+    words: { on_track: 'في المسار الصحيح', at_risk: 'معرّض للخطر', off_track: 'خارج المسار', finished: 'انتهى' },
     since: 'منذ {date}',
     updated: 'حُدِّث في {date}، {time}',
     why: 'لماذا',
@@ -19,6 +19,7 @@ export const reportingAr: typeof reportingEn = {
     countsFrom: 'يُحتسب من {date} إذا استمر.',
     howSet: 'كيف تُحدَّد هذه الحالة',
     atAGlance: 'ما يراه الراعي: «{status}» منذ {date}.',
+    atAGlanceFinished: 'ما يراه الراعي: {finished}',
   },
   due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (البند {clause})', comma: '{date}، {source}' },
   reasons: {
@@ -112,6 +113,31 @@ export const reportingAr: typeof reportingEn = {
       on: 'موعد الانتهاء المتوقَّع {likely}، وهو موعد العقد ({source}).',
       onPlain: 'موعد الانتهاء المتوقَّع {likely}، وهو موعد العقد.',
       after: 'موعد الانتهاء المتوقَّع {likely}، أي بعد موعد العقد {contract} بـ{days}.',
+    },
+    finished: {
+      title: {
+        after: 'انتهى في {done}، بعد موعد العقد.',
+        on: 'انتهى في {done}، وهو موعد العقد.',
+        before: 'انتهى في {done}، قبل موعد العقد.',
+        noContract: 'انتهى في {done}.',
+      },
+      after: plural({
+        one: 'انتهى في {done}، بعد موعد العقد {contract} بيوم واحد.',
+        two: 'انتهى في {done}، بعد موعد العقد {contract} بيومين.',
+        few: 'انتهى في {done}، بعد موعد العقد {contract} بـ{count} أيام.',
+        many: 'انتهى في {done}، بعد موعد العقد {contract} بـ{count} يومًا.',
+        other: 'انتهى في {done}، بعد موعد العقد {contract} بـ{count} يوم.',
+      }),
+      before: plural({
+        one: 'انتهى في {done}، قبل موعد العقد {contract} بيوم واحد.',
+        two: 'انتهى في {done}، قبل موعد العقد {contract} بيومين.',
+        few: 'انتهى في {done}، قبل موعد العقد {contract} بـ{count} أيام.',
+        many: 'انتهى في {done}، قبل موعد العقد {contract} بـ{count} يومًا.',
+        other: 'انتهى في {done}، قبل موعد العقد {contract} بـ{count} يوم.',
+      }),
+      on: 'انتهى في {done}، وهو موعد العقد.',
+      noContract: 'انتهى في {done}.',
+      noDay: '{key}: أُنجز، ولم يُسجَّل يوم إنجازه.',
     },
     likelyToMiss: 'يُرجَّح أن يفوت موعد العقد',
     noBaselineManagers: 'يُظهر الجدول الزمني {key} في {date} إذا سار باقي العمل وفق الخطة. احفظ خط الأساس لتظهر الوتيرة.',

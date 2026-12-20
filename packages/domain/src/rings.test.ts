@@ -19,7 +19,7 @@ function empty(today = '2027-03-10'): RingRecords {
     contractDates: [],
     criticalPath: [],
     commitments: [],
-    forecast: { case: 'no_schedule', today, key: null, contract: null, earliest: null, likely: null, latest: null, pace: null, remaining: null, needed: null, baselineSavedOn: null, finish: null, against: null, oneDate: false },
+    forecast: { case: 'no_schedule', today, key: null, contract: null, earliest: null, likely: null, latest: null, pace: null, remaining: null, needed: null, baselineSavedOn: null, finish: null, against: null, oneDate: false, done: null },
     dependencies: null,
     duties: null,
     lines: [],

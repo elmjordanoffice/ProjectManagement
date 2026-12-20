@@ -360,6 +360,7 @@ function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): Content
       baselineSavedOn: fc.baselineSavedOn,
       against: fc.against,
       oneDate: fc.oneDate,
+      ...(fc.case === 'finished' && fc.done ? { done: fc.done } : {}),
     },
     note: st.note,
   };

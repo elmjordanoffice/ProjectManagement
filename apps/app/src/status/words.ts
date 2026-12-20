@@ -6,7 +6,7 @@
  * filled here only so the shared words can be called with one shape.
  */
 import { betterLine, countsFromLine, reasonLines, warningLine, type Locale, type ReasonForWords, type StatusReader } from '@almodeer/i18n';
-import type { RiskRating } from '@almodeer/domain';
+import { calendarDaysBetween, shownStatus, type ProjectStatus, type RiskRating, type ShownStatus } from '@almodeer/domain';
 import type { ReasonView, SponsorMilestone, StatusView, Warning } from './data';
 
 /** Whose words the reasons are read in: the managers', the sponsor's (with amounts), or everyone else's. */
@@ -59,9 +59,21 @@ export function buildingLines(locale: Locale, view: Pick<StatusView, 'reader' | 
   );
 }
 
-/** The stone beside the status word: neutral ink on track, amber at risk, red off track. */
-export function statusTone(status: StatusView['status']): 'ink' | 'amber' | 'red' {
+/** The stone beside the status word: neutral ink on track or finished, amber at risk, red off track. */
+export function statusTone(status: ShownStatus): 'ink' | 'amber' | 'red' {
   return status === 'off_track' ? 'red' : status === 'at_risk' ? 'amber' : 'ink';
+}
+
+/**
+ * A portfolio row's status as shown and its finish in days: "Finished" once its key date's milestone is
+ * done with nothing counting (packages/domain `shownStatus`), and the calendar days from its contract date
+ * to the day it was done.
+ */
+export function rowFinish(row: { status: ProjectStatus | null; contract: string | null; doneOn: string | null }): { shown: ShownStatus | null; doneDays: number | null } {
+  return {
+    shown: row.status ? shownStatus(row.status, row.doneOn !== null) : null,
+    doneDays: row.contract && row.doneOn ? calendarDaysBetween(row.contract, row.doneOn) : null,
+  };
 }
 
 /** Block 2's rows: the last two milestones done and the next two open, each in date order. */

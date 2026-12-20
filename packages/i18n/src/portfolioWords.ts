@@ -5,16 +5,16 @@
  */
 import { detachWaw } from './arabicJoin';
 import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale } from './format';
+import { finishedSentence, projectStatusWord, type ProjectStatusWord } from './reportingWords';
 import { en } from './messages/en';
 import { ar } from './messages/ar';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).portfolio;
-const status = (locale: Locale) => (locale === 'ar' ? ar : en).reporting.status.words;
 const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
 const shortDate = (locale: Locale, date: string) => formatDate(locale, date, 'medium');
 const ar_ = (locale: Locale, text: string) => (locale === 'ar' ? detachWaw(text) : text);
 
-type Status = 'on_track' | 'at_risk' | 'off_track';
+type Status = ProjectStatusWord;
 
 /**
  * Organisation → Projects' sentence: "3 projects: 1 at risk; 1 likely to finish after its contract
@@ -46,7 +46,7 @@ export function finishTitle(locale: Locale, c: { n: number; after: number }): st
 
 /** A row's finish as the visual and the phone's card say it, with the forms' parts kept apart for a renderer that colours the late one. */
 export interface FinishRowWords {
-  /** "Likely 8 Dec 2027", "Done 3 Nov 2026", or "Too early to forecast." */
+  /** "Likely 8 Dec 2027", "Finished 3 Nov 2026", or "Too early to forecast." */
   finish: string;
   /** "contract 31 Aug 2027", or "No contract date". */
   contract: string;
@@ -67,18 +67,25 @@ export function finishRowWords(locale: Locale, r: { contract: string | null; lik
 
 /**
  * A project's page opens with its status and its finish against its contract date: "At risk since 8
- * March 2027. Likely to finish on 8 December 2027, after its contract date, 31 August 2027."
+ * March 2027. Likely to finish on 8 December 2027, after its contract date, 31 August 2027." A finished
+ * project says its finish as every screen does, "Finished on 3 November 2026, 34 days after its contract
+ * date, 30 September 2026.", after its status only when a reason still counts. `status` is the status as
+ * shown (packages/domain `shownStatus`); `doneDays` the calendar days from the contract date to `doneOn`.
  */
-export function projectSentence(locale: Locale, p: { status: Status | null; since: string | null; contract: string | null; likely: string | null; doneOn: string | null }): string {
+export function projectSentence(locale: Locale, p: { status: Status | null; since: string | null; contract: string | null; likely: string | null; doneOn: string | null; doneDays?: number | null }): string {
   const w = words(locale).project.sentence;
+  if (p.doneOn) {
+    const finished = finishedSentence(locale, { case: 'finished', key: null, contract: p.contract ? { date: p.contract, source: null } : null, done: { on: p.doneOn, days: p.doneDays ?? null } })!;
+    if (!p.status || !p.since || p.status === 'finished') return finished;
+    return `${interpolate(w.statusOnly, { status: projectStatusWord(locale, p.status), since: longDate(locale, p.since) })} ${finished}`;
+  }
   if (!p.status || !p.since) return w.noStatus;
-  const base = { status: status(locale)[p.status], since: longDate(locale, p.since) };
+  const base = { status: projectStatusWord(locale, p.status), since: longDate(locale, p.since) };
   if (!p.contract) return interpolate(w.noContract, base);
   const contract = longDate(locale, p.contract);
-  const at = p.doneOn ?? p.likely;
+  const at = p.likely;
   if (!at) return interpolate(w.tooEarly, { ...base, contract });
   const side = at === p.contract ? null : at < p.contract ? w.before : w.after;
-  if (p.doneOn) return side ? interpolate(w.done, { ...base, done: longDate(locale, p.doneOn), side, contract }) : interpolate(w.doneOn, { ...base, contract });
   return side ? interpolate(w.likely, { ...base, likely: longDate(locale, at), side, contract }) : interpolate(w.on, { ...base, contract });
 }
 

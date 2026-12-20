@@ -7,7 +7,7 @@
  */
 import type { WorkCounts, WorkPartKind } from '@almodeer/charts';
 import type { RiskReason } from '@almodeer/domain';
-import { ar, en, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { ar, en, finishedSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData, PartyData } from '../commitments/data';
 import type { DecisionRow } from '../commitments/decisions';
 import { isolate, joinList } from '../plan/format';
@@ -110,9 +110,13 @@ export function runSentence(m: Messages, locale: Locale, w: WorkState, waiting: 
   return pluralise(locale, m.spaceHomes.runWaiting, waiting, { sentence: stuck.replace(/[.。]$/, '') });
 }
 
-/** The Schedule's milestones for the track: planned date, deadline, done, late, and which carries the contract's date. */
+/**
+ * The Schedule's milestones for the track: planned date, deadline, done, late, and which carries the
+ * contract's date. A milestone done is drawn on the day it was done (its actual finish), not the day the
+ * Schedule planned for it.
+ */
 export function trackMilestones(
-  tasks: readonly { id: string; name: string; milestone: boolean; finish: string; deadline: string | null; status: string; deadlineMissed: boolean }[],
+  tasks: readonly { id: string; name: string; milestone: boolean; finish: string; deadline: string | null; status: string; deadlineMissed: boolean; actualFinishOn?: string | null }[],
   keyTaskId: string | null,
   today: string,
 ): TrackMilestone[] {
@@ -120,14 +124,26 @@ export function trackMilestones(
     .filter((t) => t.milestone)
     .map((t) => {
       const done = t.status === 'done';
-      return { id: t.id, name: t.name, date: t.finish, due: t.deadline, done, late: !done && (t.deadlineMissed || t.finish < today), key: t.id === keyTaskId };
+      return { id: t.id, name: t.name, date: done ? (t.actualFinishOn ?? t.finish) : t.finish, due: t.deadline, done, late: !done && (t.deadlineMissed || t.finish < today), key: t.id === keyTaskId };
     });
 }
 
+/**
+ * The key date's milestone once done: the same sentence every screen gives a finished project, "Finished on
+ * 3 November 2026, 34 days after its contract date, 30 September 2026." (packages/i18n `finishedSentence`).
+ * Null while it is open, or done with no actual finish recorded.
+ */
+function keyFinished(locale: Locale, key: { name: string; deadline: string; doneOn?: string | null } | null): string | null {
+  if (!key?.doneOn) return null;
+  return finishedSentence(locale, { case: 'finished', key: { name: key.name }, contract: { date: key.deadline, source: null }, done: { on: key.doneOn, days: daysBetween(key.deadline, key.doneOn) } });
+}
+
 /** The track's title: how far the key date sits from its contract date, or the next milestone when no milestone carries it. */
-export function trackTitle(m: Messages, locale: Locale, key: { name: string; deadline: string; planned: string } | null, milestones: readonly TrackMilestone[]): string {
+export function trackTitle(m: Messages, locale: Locale, key: { name: string; deadline: string; planned: string; doneOn?: string | null } | null, milestones: readonly TrackMilestone[]): string {
   const s = m.todayScreen;
   if (milestones.length === 0) return s.trackEmpty;
+  const finished = keyFinished(locale, key);
+  if (finished) return finished;
   if (key) {
     const ahead = daysBetween(key.planned, key.deadline);
     if (ahead > 0) return pluralise(locale, s.trackBefore, ahead, { key: key.name });
@@ -144,9 +160,9 @@ export function trackTitle(m: Messages, locale: Locale, key: { name: string; dea
  * day the key date is planned for and how far that sits from its contract date. With no key date it
  * is the timeline's own title, as on Plan's home.
  */
-export function scheduleSentence(m: Messages, locale: Locale, key: { name: string; deadline: string; planned: string } | null, milestones: readonly TrackMilestone[]): string {
+export function scheduleSentence(m: Messages, locale: Locale, key: { name: string; deadline: string; planned: string; doneOn?: string | null } | null, milestones: readonly TrackMilestone[]): string {
   const s = m.todayScreen;
-  if (!key || milestones.length === 0) return trackTitle(m, locale, key, milestones);
+  if (!key || milestones.length === 0 || key.doneOn) return trackTitle(m, locale, key, milestones);
   const ahead = daysBetween(key.planned, key.deadline);
   const params = { key: key.name, planned: long(locale, key.planned) };
   if (ahead > 0) return pluralise(locale, s.scheduleBefore, ahead, params);

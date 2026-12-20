@@ -21,7 +21,7 @@ import { moveUnfinishedWork, type Calendar } from '@almodeer/schedule';
 import { likelySchedule, type AgileEvidence } from './agile/likelySchedule';
 import { currencyDigits } from './budget';
 import { budgetForecast, type BudgetForecast } from './budgetForecast';
-import { calendarFor, finishForecast, moveInputOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
+import { calendarFor, finishedOf, finishForecast, moveInputOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { addCalendarDays } from './workCalendar';
 
 /** The rule's version and the day it came into use. A change to the rule is a new version, shown with its date. */
@@ -41,6 +41,18 @@ export function statusRuleFor(evidence: Pick<StatusEvidence, 'agile'>): { versio
 
 export const PROJECT_STATUSES = ['on_track', 'at_risk', 'off_track'] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+/**
+ * The status as every screen shows it. A project whose key date's milestone is done, with nothing counting
+ * against it, reads "Finished", never "On track": nothing is left to be on track for. A reason that still
+ * counts (a payment overdue, a duty missed) keeps its status, beside the finish. The snapshot keeps the rule's
+ * status; this is the one place its word is chosen (decision of 20 December 2026, docs/prd.md section 2.2).
+ */
+export type ShownStatus = ProjectStatus | 'finished';
+
+export function shownStatus(status: ProjectStatus, finished: boolean): ShownStatus {
+  return status === 'on_track' && finished ? 'finished' : status;
+}
 
 /** The reasons, the most serious first, in the order of section 9.2. */
 export const STATUS_REASON_KEYS = [
@@ -458,7 +470,7 @@ export function projectStatus(input: StatusInput): StatusResult {
   let expected: Parameters<typeof contractDates>[2];
   if (evidence.agile) {
     const likely = likelySchedule(evidence.schedule, evidence.agile, day);
-    forecast = likely.forecast;
+    forecast = finishedOf(evidence.schedule, likely.forecast, cal);
     expected = likely.expected;
   } else {
     const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, day, cal));
@@ -495,7 +507,8 @@ export function projectStatus(input: StatusInput): StatusResult {
     return { status, since: h.firstOn, counting: false, countsFrom: countsFrom(cal, h.firstOn, STATUS_REASON_RULES[key].holdDays), count };
   };
   if (forecast.contract) {
-    const t = timed('likely_after_contract', figureHeld(cal, 'likely_after_contract', previous, day, forecast.against?.side === 'after'), 1);
+    // A finished project's finish is a fact, not a likely date: the key date's own reason has already counted it.
+    const t = timed('likely_after_contract', figureHeld(cal, 'likely_after_contract', previous, day, forecast.case !== 'finished' && forecast.against?.side === 'after'), 1);
     if (t) all.push({ key: 'likely_after_contract', firstOn: held.get('likely_after_contract')!.firstOn!, likely: forecast.finish, contract: forecast.contract.date, back: backOf(cal, held.get('likely_after_contract')!), ...t });
   }
   if (budget) {

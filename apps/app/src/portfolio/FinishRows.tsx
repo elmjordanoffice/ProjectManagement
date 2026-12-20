@@ -20,7 +20,7 @@ import Svg, { Circle, Line, Polygon, Rect } from 'react-native-svg';
 import { finishRowWords, formatDate, formatNumber, intlTag, projectStatusWord } from '@almodeer/i18n';
 import { isoOfDay, layoutFinishBars, layoutFinishRows, MARK, STROKE, type Dir, type Drawing } from '@almodeer/charts';
 import { identityFor, space } from '@almodeer/tokens';
-import { statusTone } from '../status/words';
+import { rowFinish, statusTone } from '../status/words';
 import { useTheme } from '../theme/ThemeProvider';
 import { Card, Divider, Dot, Press, Status, Text } from '../ui';
 import { Anchored, Frame, LTR, ltrStyle, useLabelWidth } from '../visuals/Frame';
@@ -67,14 +67,15 @@ function Words({ row }: { row: PortfolioRow }) {
 /** The project's name with its identity dot, and its status word with its stone. */
 function Heading({ row }: { row: PortfolioRow }) {
   const t = useTheme();
+  const { shown } = rowFinish(row);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: space[2], rowGap: 2 }}>
       <Dot color={identityFor(row.id)} size={8} />
       <Text variant="footnote" weight="600" autoDirection style={{ flexShrink: 1 }}>
         {row.name}
       </Text>
-      {row.status ? (
-        <Status tone={statusTone(row.status)} label={projectStatusWord(t.locale, row.status)} />
+      {shown ? (
+        <Status tone={statusTone(shown)} label={projectStatusWord(t.locale, shown)} />
       ) : (
         <Text variant="caption" tone="muted">
           {t.m.portfolio.finish.noStatus}

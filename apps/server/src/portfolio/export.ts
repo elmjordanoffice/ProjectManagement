@@ -5,6 +5,7 @@
  * name, no title of any entry, decision or commitment, and no amount of money: the rows are made from
  * the list's rows, which carry none of them (read.ts), and the budget's totals stay on a project's page.
  */
+import { shownStatus } from '@almodeer/domain';
 import { writeXlsx } from '@almodeer/documents';
 import { approachName, formatDate, interpolate, isolate, messages, type Locale } from '@almodeer/i18n';
 import { renderHtml, type ExportDoc, type PdfRenderer } from '../exports/render';
@@ -63,7 +64,7 @@ export function portfolioTable(rows: readonly PortfolioRow[], language: Locale):
       r.client,
       m.stages[r.stage],
       approachName(language, r.approach),
-      r.status ? m.reporting.status.words[r.status] : r.needsManager ? m.portfolio.export.noFigures : m.portfolio.finish.noStatus,
+      r.status ? m.reporting.status.words[shownStatus(r.status, r.doneOn !== null)] : r.needsManager ? m.portfolio.export.noFigures : m.portfolio.finish.noStatus,
       date(r.since),
       r.doneOn ? null : date(r.likely),
       date(r.doneOn),

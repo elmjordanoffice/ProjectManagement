@@ -5,6 +5,7 @@ import {
   evidenceText,
   foreseeStatus,
   projectStatus,
+  shownStatus,
   snapshotChanged,
   STATUS_HOLDS,
   STATUS_REASON_KEYS,
@@ -177,6 +178,25 @@ describe('reasons from a dated record count at once, from the day after the date
     const unsourced = jabalSahr().schedule.tasks.map((t) => (t.id === 'live' ? { ...t, deadlineSource: null } : t));
     const plain = projectStatus({ day: '2027-07-01', evidence: { ...jabalSahr(), schedule: { ...jabalSahr().schedule, tasks: unsourced } }, previous: null });
     expect(plain.reasons[0]).toMatchObject({ key: 'key_date_missed', items: [{ taskId: 'live', source: null }] });
+  });
+
+  it('a finished project: its key date done after the contract date reads its actual finish, never the planned day (decision of 20 December 2026)', () => {
+    // Every task done, Booking live done on 4 August 2027, 35 days after its contract date; the Schedule still plans it for June.
+    const done = jabalSahr().schedule.tasks.map((t) => ({ ...t, percentComplete: 100, status: 'done' as const, ...(t.id === 'live' ? { finishedOn: '2027-08-04' } : {}) }));
+    const evidence = { ...jabalSahr(), schedule: { ...jabalSahr().schedule, tasks: done } };
+    const r = projectStatus({ day: '2027-08-20', evidence, previous: null });
+    expect(r.forecast).toMatchObject({ case: 'finished', earliest: '2027-08-04', likely: '2027-08-04', latest: '2027-08-04', finish: '2027-08-04', against: { side: 'after' }, done: { on: '2027-08-04', days: 35 } });
+    expect(r.stored.finish).toEqual({ earliest: '2027-08-04', likely: '2027-08-04', latest: '2027-08-04' });
+    // A finish is a fact, not a likely date: nothing builds up for it, and nothing else counts, so it reads Finished.
+    expect([...keys(r), ...keys(r, 'building')]).toEqual([]);
+    expect(r.status).toBe('on_track');
+    expect(shownStatus(r.status, r.forecast.case === 'finished')).toBe('finished');
+    // A reason that still counts keeps its status beside the finish.
+    const owed = projectStatus({ day: '2027-08-20', evidence: { ...evidence, payments: [{ id: 'p1', label: 'Payment request 2', amountMinor: '100', dueOn: '2027-08-10', paid: false }] }, previous: null });
+    expect(shownStatus(owed.status, owed.forecast.case === 'finished')).toBe('at_risk');
+    // Done with no day recorded: finished, with no date given in place of the planned one.
+    const unknown = projectStatus({ day: '2027-08-20', evidence: { ...evidence, schedule: { ...evidence.schedule, tasks: done.map((t) => ({ ...t, finishedOn: null })) } }, previous: null });
+    expect(unknown.forecast).toMatchObject({ case: 'finished', likely: null, done: { on: null, days: null } });
   });
 
   it('a duty of ours, until it is marked done', () => {

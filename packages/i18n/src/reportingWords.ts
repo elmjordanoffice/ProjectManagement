@@ -70,7 +70,8 @@ const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_
 // The status
 // ---------------------------------------------------------------------------------------------
 
-export type ProjectStatusWord = 'on_track' | 'at_risk' | 'off_track';
+/** The status as shown (packages/domain `ShownStatus`): the rule's status, or "Finished" once the key date's milestone is done with nothing counting against it. */
+export type ProjectStatusWord = 'on_track' | 'at_risk' | 'off_track' | 'finished';
 
 export function projectStatusWord(locale: Locale, status: ProjectStatusWord): string {
   return words(locale).status.words[status];
@@ -93,8 +94,14 @@ export function updatedLine(locale: Locale, at: Date | string, timeZone: string,
   return interpolate(words(locale).status.updated, { date, time });
 }
 
-/** "What the sponsor sees: At risk, since 8 March 2027.", in the project at a glance on Today. */
-export function atAGlanceLine(locale: Locale, status: ProjectStatusWord, since: string): string {
+/**
+ * "What the sponsor sees: At risk, since 8 March 2027.", in the project at a glance on Today. A finished
+ * project's line carries its finish: "What the sponsor sees: Finished on 3 November 2026, 34 days after its
+ * contract date, 30 September 2026."
+ */
+export function atAGlanceLine(locale: Locale, status: ProjectStatusWord, since: string, forecast?: Pick<ForecastForWords, 'case' | 'contract' | 'done' | 'key'> | null): string {
+  const finished = status === 'finished' && forecast ? finishedSentence(locale, forecast) : null;
+  if (finished) return interpolate(words(locale).status.atAGlanceFinished, { finished });
   return interpolate(words(locale).status.atAGlance, { status: projectStatusWord(locale, status), date: longDate(locale, since) });
 }
 
@@ -278,7 +285,7 @@ export function betterLine(locale: Locale, change: { on: string; status: Project
 
 /** The parts of the finish forecast its words read (packages/domain `FinishForecast`). */
 export interface ForecastForWords {
-  case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule';
+  case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'finished';
   key: { name: string } | null;
   contract: { date: string; source: string | null } | null;
   earliest: string | null;
@@ -289,6 +296,8 @@ export interface ForecastForWords {
   baselineSavedOn: string | null;
   against: { side: 'before' | 'on' | 'after'; workingDays: number | null } | null;
   oneDate: boolean;
+  /** Once the key date's milestone is done: the day it was done and the calendar days from the contract date (packages/domain `FinishForecast.done`). */
+  done?: { on: string | null; days: number | null } | null;
 }
 
 /** Whether the reader can act on a missing piece: the managers are told what to do; everyone else, the sponsor included, what is missing. */
@@ -310,7 +319,25 @@ function tooLittle(locale: Locale, f: ForecastForWords, reader: ForecastReader):
       return w.tooSlow;
     case 'no_schedule':
       return reader === 'manager' ? w.noScheduleManagers : w.noScheduleOthers;
+    case 'finished':
+      return f.done?.on ? null : interpolate(w.finished.noDay, { key: f.key ? own(locale, f.key.name) : w.theFinish });
   }
+}
+
+/**
+ * A finished project's sentence (decision of 20 December 2026): the day its key date's milestone was done,
+ * against the contract date, in calendar days, as every screen says it: "Finished on 3 November 2026, 34
+ * days after its contract date, 30 September 2026." Null unless the forecast is finished with its day recorded.
+ */
+export function finishedSentence(locale: Locale, f: Pick<ForecastForWords, 'case' | 'contract' | 'done' | 'key'>): string | null {
+  if (f.case !== 'finished') return null;
+  const w = words(locale).forecast.finished;
+  if (!f.done?.on) return interpolate(w.noDay, { key: f.key ? own(locale, f.key.name) : words(locale).forecast.theFinish });
+  const done = longDate(locale, f.done.on);
+  if (!f.contract || f.done.days === null) return interpolate(w.noContract, { done });
+  if (f.done.days === 0) return interpolate(w.on, { done });
+  const contract = longDate(locale, f.contract.date);
+  return pluralise(locale, f.done.days > 0 ? w.after : w.before, Math.abs(f.done.days), { done, contract });
 }
 
 /**
@@ -321,6 +348,10 @@ function tooLittle(locale: Locale, f: ForecastForWords, reader: ForecastReader):
 export function forecastTitle(locale: Locale, f: ForecastForWords, reader: ForecastReader): string {
   const missing = tooLittle(locale, f, reader);
   if (missing) return missing;
+  if (f.case === 'finished') {
+    const t = words(locale).forecast.finished.title;
+    return interpolate(f.against ? t[f.against.side] : t.noContract, { done: longDate(locale, f.done!.on!) });
+  }
   const t = words(locale).forecast.title;
   const likely = longDate(locale, f.likely!);
   return interpolate(f.against ? t[f.against.side] : t.noContract, { likely });
@@ -331,6 +362,7 @@ export function forecastSentence(locale: Locale, f: ForecastForWords, reader: Fo
   const w = words(locale).forecast;
   const missing = tooLittle(locale, f, reader);
   if (missing) return f.case === 'no_baseline' && !f.contract ? `${missing} ${w.noContract}` : missing;
+  if (f.case === 'finished') return finishedSentence(locale, f)!;
   const likely = longDate(locale, f.likely!);
   if (!f.contract || !f.against) return `${interpolate(w.sentence.rangeNoContract, { likely, earliest: longDate(locale, f.earliest!) })} ${w.noContract}`;
   const contract = dueText(locale, f.contract.date, f.contract.source);

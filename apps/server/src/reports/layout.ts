@@ -10,7 +10,7 @@
  */
 import { benefitLine } from '../benefits/report';
 import { createHash } from 'node:crypto';
-import { MEASURE_INFO, NO_VALUE, REPORT_KINDS, type Dimension, type Measure } from '@almodeer/domain';
+import { MEASURE_INFO, NO_VALUE, REPORT_KINDS, shownStatus, type Dimension, type Measure, type ProjectStatus } from '@almodeer/domain';
 import {
   audienceName,
   budgetWords,
@@ -518,6 +518,7 @@ function forecastOf(block: Extract<ContentBlock, { key: 'status' }>, shown: Show
     baselineSavedOn: f.baselineSavedOn,
     against: f.against,
     oneDate: f.oneDate,
+    done: f.done ?? null,
   };
 }
 
@@ -528,9 +529,11 @@ function statusLines(
   content: ReportContent,
 ): { lines: LaidLine[]; chart: ReportChart | null; fields: Partial<Record<StatusTextField, string>> } {
   const l = words(locale).lines;
-  const status = shown.raw(block.figures.word) as ProjectStatusWord | null;
-  const since = shown.date(block.figures.since);
   const forecast = forecastOf(block, shown);
+  // The rule's status as every screen shows it: "Finished" once the key date's milestone is done with nothing counting.
+  const rule = shown.raw(block.figures.word) as ProjectStatus | null;
+  const status: ProjectStatusWord | null = rule ? shownStatus(rule, forecast.case === 'finished') : null;
+  const since = shown.date(block.figures.since);
   const lines: LaidLine[] = [];
   const statusSource: FigureSource = { measure: 'status', snapshotId: block.snapshotId };
   if (status && since) lines.push({ text: interpolate(l.statusLine, { status: projectStatusWord(locale, status), since: day(locale, since) }), recordId: null, source: statusSource, flagged: false });
@@ -549,7 +552,8 @@ function statusLines(
   };
   const c = words(locale).charts;
   const chart: ReportChart | null =
-    forecast.earliest && forecast.case !== 'no_schedule'
+    // A finished project draws no forecast: its finish is a fact, said in the line above.
+    forecast.earliest && forecast.case !== 'no_schedule' && forecast.case !== 'finished'
       ? {
           kind: 'forecast',
           title: forecastTitle(locale, forecast, 'other'),

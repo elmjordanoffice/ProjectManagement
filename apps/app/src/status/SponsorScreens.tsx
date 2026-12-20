@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
-import { formatDate, formatNumber, interpolate, pluralise, projectStatusWord, sinceLine, updatedLine } from '@almodeer/i18n';
+import { finishedSentence, formatDate, formatNumber, interpolate, pluralise, projectStatusWord, sinceLine, updatedLine } from '@almodeer/i18n';
 import { identityFor, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -23,9 +23,11 @@ function ProjectRow({ p, onOpen }: { p: SponsorProject; onOpen: () => void }) {
   const t = useTheme();
   const s = t.m.sponsor.home.projects;
   const date = (d: string) => formatDate(t.locale, d, 'long');
+  // A finished project's line is its finish, as every screen says it; never a likely date.
+  const finished = p.finished ? finishedSentence(t.locale, { case: 'finished', key: null, contract: p.contract ? { date: p.contract, source: null } : null, done: p.finished }) : null;
   const lines = [
-    `${projectStatusWord(t.locale, p.status)} · ${sinceLine(t.locale, p.since)}`,
-    p.likely ? (p.contract ? interpolate(s.likely, { likely: date(p.likely), contract: date(p.contract) }) : interpolate(s.likelyNoContract, { likely: date(p.likely) })) : null,
+    p.shown === 'finished' ? projectStatusWord(t.locale, p.shown) : `${projectStatusWord(t.locale, p.shown)} · ${sinceLine(t.locale, p.since)}`,
+    finished ?? (p.likely ? (p.contract ? interpolate(s.likely, { likely: date(p.likely), contract: date(p.contract) }) : interpolate(s.likelyNoContract, { likely: date(p.likely) })) : null),
     p.waiting > 0 ? pluralise(t.locale, s.waiting, p.waiting) : null,
     updatedLine(t.locale, p.updated.at, p.timeZone, p.updated.on),
   ].filter((x): x is string => !!x);
@@ -35,7 +37,7 @@ function ProjectRow({ p, onOpen }: { p: SponsorProject; onOpen: () => void }) {
       subtitle={lines.join(' · ')}
       leading={<Dot color={identityFor(p.id)} size={10} />}
       // An archived project is marked so in words, in place of a status it no longer keeps up (docs/knowledge-and-archive.md section 3.1).
-      trailing={p.archivedOn ? <Status tone="grey" label={t.m.archive.badge} /> : <Status tone={statusTone(p.status)} label={projectStatusWord(t.locale, p.status)} />}
+      trailing={p.archivedOn ? <Status tone="grey" label={t.m.archive.badge} /> : <Status tone={statusTone(p.shown)} label={projectStatusWord(t.locale, p.shown)} />}
       onPress={onOpen}
       description={interpolate(s.open, { name: p.name })}
     />

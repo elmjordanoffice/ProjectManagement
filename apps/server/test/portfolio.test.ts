@@ -45,8 +45,9 @@ describe('the list, worst first, and each finish against its contract date (gate
     expect(rows.map((r) => [r.code, r.status, r.since, r.likely, r.doneOn, r.contract, r.needsManager])).toEqual([
       ['QPP', 'at_risk', '2027-03-08', '2027-12-08', null, '2027-08-31', false],
       // Qamar lab results app is on track, and its contract date is the nearest, so it comes before Wadi Ghaim refill app. Its key
-      // date's milestone, Go-live, was done on 3 November 2026, the day the progress history saw it reach 100% once Qamar accepted it.
-      ['QLR', 'on_track', '2026-11-10', '2026-04-30', '2026-11-03', '2026-09-30', false],
+      // date's milestone, Go-live, was done on 3 November 2026, the day the progress history saw it reach 100% once Qamar accepted it,
+      // and its finish is that day, never the 30 April 2026 the Schedule planned (decision of 20 December 2026): it reads Finished.
+      ['QLR', 'on_track', '2026-11-10', '2026-11-03', '2026-11-03', '2026-09-30', false],
       ['WGR', 'on_track', '2026-12-31', '2027-07-15', null, '2027-07-29', false],
     ]);
     const counts = portfolioCounts(rows);

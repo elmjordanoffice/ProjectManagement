@@ -207,6 +207,12 @@ On 6 December 2026 the owner sent six additions to the brief. Engineering replie
 | E130 | Benefits across the organisation | **Counts per project by state, archived projects included,** from `app.portfolio_benefits`, whose rules a test holds equal to the domain's |
 | E131 | The portfolio's export | **Excel and PDF, counts only, headed "Internal", for the leaders;** no person's name, no title of a record, no amount of money |
 
+**Decided on 20 December 2026, after Phase 5's screen review.** E132 changes how every screen reads a project whose key date's milestone is done; it changes the status rule's words and its forecast, not its reasons (`docs/reports-and-sponsor.md` section 9.9).
+
+| # | Decision | Decided |
+|---|---|---|
+| E132 | A finished project | **Once the key date's milestone is done, every screen reads its actual finish against the contract date, never a planned date as if done:** its actual finish from Phase 4's progress history; where none is recorded, the day its acceptance was recorded, else the day it was delivered. The finish forecast stops forecasting (its case is `finished`), the status snapshot records that day as its finish, and the likely-finish reason does not count for it. With nothing counting against the project, its status reads "Finished" «انتهى», never "On track", and its sentence says so in calendar days: "Finished on 3 November 2026, 34 days after its contract date, 30 September 2026." «انتهى في 3 نوفمبر 2026، بعد موعد العقد 30 سبتمبر 2026 بـ34 يومًا.» A reason that still counts keeps its status beside the finish. One rule and one set of words serve the sponsor's home, Today, Report, the reports, the sponsor's list and the portfolio (`packages/domain` `finishedOf` and `shownStatus`, `packages/i18n` `finishedSentence`) |
+
 ### 2.3 Conflicts with the brief and earlier owner decisions
 
 The additions say they win where they disagree with the brief, and ask to be told about each conflict. These are the conflicts, and how each was settled.

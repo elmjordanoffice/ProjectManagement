@@ -89,8 +89,7 @@ export const portfolioAr: typeof portfolioEn = {
     sentence: {
       likely: '{status} منذ {since}. يُتوقَّع الانتهاء في {likely}، {side} موعد العقد {contract}.',
       on: '{status} منذ {since}. يُتوقَّع الانتهاء في موعد العقد {contract}.',
-      done: '{status} منذ {since}. انتهى في {done}، {side} موعد العقد {contract}.',
-      doneOn: '{status} منذ {since}. انتهى في موعد العقد {contract}.',
+      statusOnly: '{status} منذ {since}.',
       tooEarly: '{status} منذ {since}. من السابق لأوانه توقّع موعد الانتهاء؛ وموعد العقد {contract}.',
       noContract: '{status} منذ {since}. لم يُحدَّد موعد للعقد.',
       noStatus: 'لا حالة بعد.',

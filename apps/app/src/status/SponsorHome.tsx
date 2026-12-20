@@ -82,7 +82,10 @@ function Milestones({ home }: { home: SponsorHome }) {
       {home.milestones.length > 0 ? (
         <>
           <MilestoneTrack
-            milestones={home.milestones.map((x) => ({ id: x.id, name: x.name, date: x.done ? x.doneOn! : x.expected!, due: x.due, done: x.done, late: x.late, expectedAfter: x.expectedAfter, key: x.key }))}
+            // A milestone done is drawn on the day it was done; one done with no day recorded is left off the track, never drawn on a planned date.
+            milestones={home.milestones
+              .filter((x) => !x.done || x.doneOn)
+              .map((x) => ({ id: x.id, name: x.name, date: x.done ? x.doneOn! : x.expected!, due: x.due, done: x.done, late: x.late, expectedAfter: x.expectedAfter, key: x.key }))}
             today={home.today}
             contractDate={contract?.date ?? null}
             contractClause={clauseOf(contract?.source)}
@@ -283,7 +286,7 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
       <StatusBlock
         view={h.status}
         heading={t.m.sponsor.home.blocks.status}
-        sentence={sponsorStatusSentence(t.locale, h.status.status, h.status.forecast)}
+        sentence={sponsorStatusSentence(t.locale, h.status.shown, h.status.forecast)}
         canWrite={preview && projectRole === 'manager'}
         underSentence={
           // The forecast's chances directly under the status sentence, the same line every reader of the forecast reads (docs/foresight.md section 5.2).

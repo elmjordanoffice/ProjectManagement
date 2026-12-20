@@ -140,7 +140,17 @@ describe('the seeded first snapshot and the evidence', () => {
     const byId = (ts: readonly { id: string }[]) => new Map(ts.map((t) => [t.id, t]));
     const theirs = byId(seed.schedule.tasks);
     expect(e.schedule.tasks.length).toBe(seed.schedule.tasks.length);
-    for (const t of e.schedule.tasks) expect(t, t.name).toEqual(theirs.get(t.id));
+    // Each done task carries the day it was done, read beside the evidence from its actual finish (Phase 4's progress
+    // history); it moves no reason, and the domain's seed, which has no progress history, has none.
+    const finished = new Map(
+      (await owner.query('select id, actual_finish_on::text as on from plan_task where project_id = $1 and status = $2', [P, 'done'])).rows.map((r) => [r.id as string, r.on as string]),
+    );
+    expect(finished.size).toBeGreaterThan(0);
+    for (const t of e.schedule.tasks) {
+      const { finishedOn, ...rest } = t;
+      expect([t.name, finishedOn]).toEqual([t.name, finished.has(t.id) ? finished.get(t.id) : undefined]);
+      expect(rest, t.name).toEqual(theirs.get(t.id));
+    }
     expect(e.schedule.baseline?.savedOn).toBe(seed.schedule.baseline?.savedOn);
     const server = projectStatus({ day: '2027-03-10', evidence: e, previous: null });
     const domain = projectStatus({ day: '2027-03-10', evidence: seed, previous: null });

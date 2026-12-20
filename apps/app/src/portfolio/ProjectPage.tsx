@@ -30,7 +30,7 @@ import {
 import { identityFor, space } from '@almodeer/tokens';
 import { ORG_PAGE_HREF, organisationPages } from '../organisation/pages';
 import { useSession } from '../state/session';
-import { statusTone } from '../status/words';
+import { rowFinish, statusTone } from '../status/words';
 import { useTheme } from '../theme/ThemeProvider';
 import { Bento, BentoItem, Button, Card, Dot, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleton, Status, Tag, Text } from '../ui';
 import { ArrowRightIcon, BuildingsIcon, StackIcon } from '../ui/icons';
@@ -142,19 +142,23 @@ function Body({ data }: { data: PortfolioProject }) {
   const p = t.m.portfolio.project;
   const row = data.row;
   const counts = row.counts;
+  const { shown, doneDays } = rowFinish(row);
   const canOpen = session.projects.some((x) => x.id === row.id);
   return (
     <View style={{ gap: space[5] }}>
       <View style={{ gap: space[2] }}>
         <Text variant={t.layout === 'phone' ? 'body' : 'headline'} weight="400" testID="portfolio-project-sentence">
-          {row.needsManager ? t.m.portfolio.finish.waits : projectSentence(t.locale, row)}
+          {row.needsManager ? t.m.portfolio.finish.waits : projectSentence(t.locale, { ...row, status: shown, doneDays })}
         </Text>
-        {row.status && row.since ? (
+        {shown && row.since ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: space[3], rowGap: space[1] }} testID="portfolio-status">
-            <Status tone={statusTone(row.status)} label={projectStatusWord(t.locale, row.status)} />
-            <Text variant="caption" weight="500" tone="muted">
-              {sinceLine(t.locale, row.since)}
-            </Text>
+            <Status tone={statusTone(shown)} label={projectStatusWord(t.locale, shown)} />
+            {/* A finished project's day is in the sentence above; "Since" would date a status nothing is left to be on track for. */}
+            {shown === 'finished' ? null : (
+              <Text variant="caption" weight="500" tone="muted">
+                {sinceLine(t.locale, row.since)}
+              </Text>
+            )}
             {row.updated ? (
               <Text variant="caption" weight="500" tone="muted" tabular>
                 {updatedLine(t.locale, row.updated.at, row.timeZone, row.updated.on)}
