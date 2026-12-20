@@ -13,13 +13,13 @@
  * count on their own project's row; a person's id is the reader's own, for a check-in from a line.
  */
 import type { BenefitMeasure } from './benefits';
-import type { Confidence, MeetingWith, RiskReason } from './commitments';
+import { RISK_REASONS as RISK_ORDER, type Confidence, type MeetingWith, type RiskReason } from './commitments';
 import type { CalendarRow } from './dueDates';
 import type { FitReason, OfferAnswer } from './lessons';
 import type { NotHeardLine } from './notHeard';
 import type { PlanKind } from './plans';
 import type { SponsorAsk } from './decisions';
-import type { DecisionOption } from './registers';
+import { toLookBackOn, type DecisionOption, type DecisionOutcome, type DecisionStatus } from './registers';
 import type { ProjectRole } from './roles';
 import type { SprintCard } from './sprintMoments';
 import type { ProjectStatus, StatusReasonView } from './status';
@@ -325,4 +325,321 @@ export interface TodayArchivedDue {
   today: string;
   archivedOn: string;
   due: TodayValueDue[];
+}
+
+// ---------------------------------------------------------------------------------------------
+// The counts behind "Waiting for your decision" (decision E138)
+// ---------------------------------------------------------------------------------------------
+
+/** Deputy's work on a plan (drafting, a second opinion) is under way. */
+const running = (status: string | null | undefined): boolean => status === 'queued' || status === 'running';
+
+/**
+ * What the counts are read from: the answers of the routes a project's Today reads, as the app's hooks
+ * and the server's digest both have them. A source not read, or not given to the person, is null.
+ */
+export interface TodayCountSources {
+  /** The project manager or the co-manager: they alone are shown "Waiting for your decision". */
+  manages: boolean;
+  /** The project manager. */
+  pm: boolean;
+  /** `reading.state`. */
+  reading: { counts: { proposed: number; findingsOpen: number; questionsOpen: number } | null } | null | undefined;
+  /** `plans.list`. */
+  plans:
+    | { visible: false }
+    | {
+        visible: true;
+        canManage: boolean;
+        canApprove: boolean;
+        plans: readonly {
+          kind: PlanKind;
+          current: { status: 'draft' | 'approved' } | null;
+          draftRun: { status: string } | null;
+          review: { status: string | null; stale: boolean; open: number } | null;
+        }[];
+      }
+    | null
+    | undefined;
+  /** `commitments.list`. */
+  commitments: { commitments: readonly { kept: boolean; confidence: Confidence | null }[] } | null | undefined;
+  /** `dates.view`, for the managers. */
+  dates: { groups: { needs_a_date: readonly unknown[] } } | null | undefined;
+  /** `outgoing.list` (the outgoing view), for the project manager. */
+  outgoing: readonly { status: string }[] | null | undefined;
+  /** `acceptance.forProject`, for the managers. */
+  deliveries: { unansweredInTime: number; deliveries: readonly { reviewState: string; task: { id: string } }[] } | null | undefined;
+  /** `decisions.list`. */
+  decisions:
+    | {
+        today: string;
+        decisions: readonly { id: string; status: DecisionStatus; kind: string; askedOfSponsor: boolean; lookBackOn: string | null; outcome: DecisionOutcome | null }[];
+      }
+    | null
+    | undefined;
+  /** `changes.list`. */
+  changes: { log: readonly { status: string }[] } | null | undefined;
+  /** `drafting.state`. */
+  drafting: { visible: false } | { visible: true; drafts: Readonly<Record<RegisterDraftPlace, number>>; proposals: number; pastDate: Readonly<Record<PastDatePlace, number>> } | null | undefined;
+  /** How many people prompts the project manager holds now, once refreshed. */
+  prompts: number;
+}
+
+/** The one place that holds every count, or null when they are spread over several or there are none. */
+function onlyPlace<K extends string>(counts: Readonly<Record<K, number>>, keys: readonly K[]): K | null {
+  const held = keys.filter((k) => (counts[k] ?? 0) > 0);
+  return held.length === 1 ? held[0]! : null;
+}
+
+/**
+ * The counts behind "Waiting for your decision" (docs/commitments.md section 6; docs/one-today.md
+ * section 9.2): one rule for a project's own Today and the digest of All my projects (decision E138).
+ * Null for anyone but the manager and the co-manager, who alone are shown it.
+ */
+export function todayCounts(s: TodayCountSources): TodayCounts | null {
+  if (!s.manages) return null;
+  const planList = s.plans?.visible ? s.plans : null;
+  const drafts = (planList?.plans ?? []).filter((p) => p.current?.status === 'draft');
+  // Drafts never reviewed, or changed since, while nothing is being drafted or reviewed (UX-50).
+  const toReview = planList?.canManage ? drafts.filter((p) => !running(p.draftRun?.status) && !running(p.review?.status) && (!p.review || p.review.stale)) : [];
+  const toApprove = planList?.canApprove ? drafts.filter((p) => p.review && !p.review.stale && p.review.open === 0 && !running(p.review.status)).length : 0;
+  const unanswered = s.pm ? (s.deliveries?.deliveries ?? []).find((d) => d.reviewState === 'ended') : undefined;
+  const decisions = s.decisions;
+  const drafting = s.drafting?.visible ? s.drafting : null;
+  return {
+    pm: s.pm,
+    reading: s.reading?.counts ? { proposed: s.reading.counts.proposed, findingsOpen: s.reading.counts.findingsOpen, questionsOpen: s.reading.counts.questionsOpen } : null,
+    secondOpinion: drafts.map((p) => ({ kind: p.kind, open: p.review?.open ?? 0 })).filter((p) => p.open > 0),
+    toReview: toReview.map((p) => p.kind),
+    toApprove,
+    contract: {
+      datesToSet: s.dates?.groups.needs_a_date.length ?? 0,
+      draftDocuments: s.pm ? (s.outgoing ?? []).filter((d) => d.status === 'draft').length : 0,
+      unanswered: s.pm ? (s.deliveries?.unansweredInTime ?? 0) : 0,
+      unansweredTask: unanswered?.task.id ?? null,
+    },
+    money: decisions
+      ? {
+          requestsToCheck: (s.changes?.log ?? []).filter((c) => c.status === 'assessing').length,
+          // A request's decision is counted as a request to check, and a slip as a commitment that will miss, not again as a decision to make;
+          // a question asked of the sponsor is theirs to answer.
+          toDecide: decisions.decisions.filter((d) => d.status === 'open' && d.kind === 'general' && !d.askedOfSponsor).length,
+          toLookBack: decisions.decisions.filter((d) => toLookBackOn(d, decisions.today)).length,
+          slips: decisions.decisions.filter((d) => d.status === 'open' && d.kind === 'slip').map((d) => d.id),
+        }
+      : null,
+    registers: drafting
+      ? {
+          drafts: REGISTER_DRAFT_PLACES.reduce((n, k) => n + (drafting.drafts[k] ?? 0), 0) + drafting.proposals,
+          // Plan's home lists every register's drafts and the proposed changes: a single place only when nothing else waits.
+          draftsIn: drafting.proposals === 0 ? onlyPlace(drafting.drafts, REGISTER_DRAFT_PLACES) : null,
+          pastDate: PAST_DATE_PLACES.reduce((n, k) => n + (drafting.pastDate[k] ?? 0), 0),
+          pastDateIn: onlyPlace(drafting.pastDate, PAST_DATE_PLACES),
+        }
+      : null,
+    willMiss: (s.commitments?.commitments ?? []).filter((c) => !c.kept && c.confidence === 'will_miss').length,
+    people: s.pm ? s.prompts : 0,
+  };
+}
+
+/** What a row of "Waiting for your decision" counts, which decides its one button. */
+export const WAITING_ROW_KINDS = [
+  'facts',
+  'issues',
+  'questions',
+  'secondOpinion',
+  'review',
+  'approve',
+  'dates',
+  'documents',
+  'unanswered',
+  'requests',
+  'decide',
+  'lookBack',
+  'drafts',
+  'pastDate',
+  'willMiss',
+  'people',
+] as const;
+export type WaitingRowKind = (typeof WAITING_ROW_KINDS)[number];
+
+/** A row of "Waiting for your decision" without its words: its key, what it counts, and how many. */
+export interface WaitingRow {
+  key: string;
+  kind: WaitingRowKind;
+  count: number;
+  /** The plan a second-opinion row opens. */
+  plan?: PlanKind;
+  /** The plans a review row names. */
+  plans?: PlanKind[];
+}
+
+/**
+ * The rows of "Waiting for your decision", in their order, each only when it counts something: the
+ * reading's, the plan set's, the contract's (after the plans and before the commitments,
+ * docs/living-plans.md 3), client requests and decisions, the registers', the commitments that will
+ * miss, and the people prompts. Documents, silent reviews, decisions to make and the people prompts
+ * are the project manager's alone.
+ */
+export function waitingRows(c: TodayCounts): WaitingRow[] {
+  const rows: WaitingRow[] = [];
+  const add = (row: WaitingRow) => {
+    if (row.count > 0) rows.push(row);
+  };
+  if (c.reading) {
+    add({ key: 'facts', kind: 'facts', count: c.reading.proposed });
+    add({ key: 'issues', kind: 'issues', count: c.reading.findingsOpen });
+    add({ key: 'questions', kind: 'questions', count: c.reading.questionsOpen });
+  }
+  for (const p of c.secondOpinion) add({ key: `second-${p.kind}`, kind: 'secondOpinion', count: p.open, plan: p.kind });
+  add({ key: 'review', kind: 'review', count: c.toReview.length, plans: [...c.toReview] });
+  add({ key: 'approve', kind: 'approve', count: c.toApprove });
+  add({ key: 'dates', kind: 'dates', count: c.contract.datesToSet });
+  if (c.pm) {
+    add({ key: 'documents', kind: 'documents', count: c.contract.draftDocuments });
+    add({ key: 'unanswered', kind: 'unanswered', count: c.contract.unanswered });
+  }
+  if (c.money) {
+    add({ key: 'requests', kind: 'requests', count: c.money.requestsToCheck });
+    if (c.pm) add({ key: 'decide', kind: 'decide', count: c.money.toDecide });
+    add({ key: 'lookBack', kind: 'lookBack', count: c.money.toLookBack });
+  }
+  if (c.registers) {
+    add({ key: 'drafts', kind: 'drafts', count: c.registers.drafts });
+    add({ key: 'pastDate', kind: 'pastDate', count: c.registers.pastDate });
+  }
+  add({ key: 'willMiss', kind: 'willMiss', count: c.willMiss });
+  if (c.pm) add({ key: 'people', kind: 'people', count: c.people });
+  return rows;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The ring (decision E141)
+// ---------------------------------------------------------------------------------------------
+
+/** The key the Today ring counts a Scrum moment's card under while it applies. */
+export function sprintMomentKey(card: SprintCard, sprint: number | null): string {
+  return `sprint:${card.kind}:${'number' in card ? card.number : (sprint ?? '')}`;
+}
+
+/**
+ * The keys of what one project's digest counts in the Today ring, as that project's Today counts them
+ * (docs/spaces-and-registers.md section 4; docs/one-today.md section 5.4): the managers' rows of
+ * "Waiting for your decision", the warning and the Scrum moments; a team member's own commitments at
+ * risk not checked in on today, and their moments; a client's deliveries waiting for an answer and
+ * their side's commitments past their date not checked in on today, and their moments; a sponsor's
+ * questions waiting. Nothing for an observer. The ring across projects is the sum, each project's keys
+ * kept under that project.
+ */
+export function ringKeys(d: TodayDigest): string[] {
+  const moments = (d.moments?.cards ?? []).map((c) => sprintMomentKey(c, d.moments?.sprint ?? null));
+  switch (d.role) {
+    case 'manager':
+    case 'co_manager': {
+      const rows = d.counts ? waitingRows(d.counts).map((r) => `row:${r.key}`) : [];
+      const warned = d.warning?.worse ? [`sponsorWarning:${d.warning.worse.on}:${d.warning.worse.status}`] : [];
+      return [...rows, ...warned, ...moments];
+    }
+    case 'team':
+      return [...d.own.filter((c) => !c.checkedToday).map((c) => `commitment:${c.taskId}`), ...moments];
+    case 'client_rep':
+    case 'vendor_rep': {
+      const deliveries = d.role === 'client_rep' ? (d.guest?.deliveries ?? []).map((x) => `delivery:${x.id}`) : [];
+      const owed = (d.guest?.owes ?? []).filter((c) => c.overdue && !c.checkedToday).map((c) => `commitment:${c.taskId}`);
+      return [...deliveries, ...owed, ...moments];
+    }
+    case 'sponsor':
+      return d.asks.map((a) => `ask:${a.id}`);
+    case 'observer':
+      return [];
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Order across projects (decision E136)
+// ---------------------------------------------------------------------------------------------
+
+/** What a project's place reads: its status as the person reads it (none for a guest), its contract date and its name. */
+export interface TodayPlace {
+  projectId: string;
+  status: ProjectStatus | null;
+  contract: string | null;
+  name: string;
+}
+
+/** The place a digest gives its project: the status's contract date where the person reads one, else the project's own. */
+export function placeOf(d: Pick<TodayDigest, 'project' | 'status'>): TodayPlace {
+  return { projectId: d.project.id, status: d.status?.status ?? null, contract: d.status?.contract ?? d.project.finishesOn, name: d.project.name };
+}
+
+const STATUS_RANK: Record<ProjectStatus, number> = { off_track: 0, at_risk: 1, on_track: 2 };
+
+/**
+ * The projects worst first, as the sponsor's list and the portfolio order them: off track, at risk, on
+ * track, then no status (or one the person does not read); then the nearest contract date; then the
+ * name. A guest reads no status, so theirs follow the contract date, then the name. Never by who runs
+ * them.
+ */
+export function placeOrder(places: readonly TodayPlace[]): TodayPlace[] {
+  return [...places].sort(
+    (a, b) =>
+      (a.status ? STATUS_RANK[a.status] : 3) - (b.status ? STATUS_RANK[b.status] : 3) ||
+      (a.contract ?? '9999-12-31').localeCompare(b.contract ?? '9999-12-31') ||
+      a.name.localeCompare(b.name) ||
+      a.projectId.localeCompare(b.projectId),
+  );
+}
+
+/** A line of one project, as the order across projects reads it: its project, and its date where it has one. */
+export interface AcrossLine {
+  projectId: string;
+  /** The date the line is ordered by: due, needed, decide by, due since; null or absent for a line without one. */
+  date?: string | null;
+}
+
+/**
+ * The order of a card's lines across projects (docs/one-today.md section 5.3): lines with a date first,
+ * by it, so past ones come first, the longest past first, then the soonest; then lines without a date,
+ * by their project's place. Given `by`, a kind's own order (`byRisk` for commitments) comes first
+ * instead, then the project's place. A project's own lines keep the order its own Today gives them, and
+ * no line moves because of who owns it.
+ */
+export function acrossOrder<L extends AcrossLine>(lines: readonly L[], places: readonly TodayPlace[], by?: (a: L, b: L) => number): L[] {
+  const rank = new Map(placeOrder(places).map((p, i) => [p.projectId, i]));
+  const placeRank = (l: L) => rank.get(l.projectId) ?? rank.size;
+  return lines
+    .map((line, index) => ({ line, index }))
+    .sort((a, b) => {
+      if (by) return by(a.line, b.line) || placeRank(a.line) - placeRank(b.line) || a.index - b.index;
+      const da = a.line.date ?? null;
+      const db = b.line.date ?? null;
+      if (da !== null && db !== null) return da.localeCompare(db) || placeRank(a.line) - placeRank(b.line) || a.index - b.index;
+      if (da !== null) return -1;
+      if (db !== null) return 1;
+      return placeRank(a.line) - placeRank(b.line) || a.index - b.index;
+    })
+    .map((x) => x.line);
+}
+
+/**
+ * Commitments most at risk first, as `byRisk` orders them on a project (the first reason's rank, then how
+ * much waits on it, then the soonest due, then the plan's row); one with no due date after those with one.
+ */
+export function riskFirst(a: Pick<TodayCommitment, 'reasons' | 'downstream' | 'due' | 'row'>, b: Pick<TodayCommitment, 'reasons' | 'downstream' | 'due' | 'row'>): number {
+  const rank = (c: Pick<TodayCommitment, 'reasons'>) => (c.reasons.length > 0 ? RISK_ORDER.indexOf(c.reasons[0]!) : RISK_ORDER.length);
+  return rank(a) - rank(b) || b.downstream - a.downstream || (a.due ?? '9999-12-31').localeCompare(b.due ?? '9999-12-31') || a.row - b.row;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Who is offered All my projects (decision E132)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The projects that count towards All my projects: those where the person holds a project role and
+ * that are not archived. It is offered with two or more. A person who is sponsor on every one of them
+ * keeps the sponsor's short list as their All my projects (decision E134).
+ */
+export function heldProjects<P extends { myRole: ProjectRole | null; archivedOn: string | null }>(projects: readonly P[]): { held: P[]; offered: boolean; sponsorOnly: boolean } {
+  const held = projects.filter((p) => p.myRole !== null && p.archivedOn === null);
+  return { held, offered: held.length >= 2, sponsorOnly: held.length > 0 && held.every((p) => p.myRole === 'sponsor') };
 }
