@@ -42,6 +42,9 @@ export const closureEn = {
     cancelled: 'Cancelled. Nothing in it reached {party}.',
     /** A draft with no item and no milestone done: nothing to approve yet. */
     nothingYet: plural({ one: 'Nothing to hand over yet: no item, and its 1 milestone is not done.', other: 'Nothing to hand over yet: no item, and none of the {count} milestones is done.' }),
+    /** A draft with no item while some of its milestones are done: {count} done of {total}. */
+    noItemYet: plural({ one: 'No item to hand over yet; 1 of the {total} milestones is done.', other: 'No item to hand over yet; {count} of the {total} milestones are done.' }),
+    noItemAllDone: plural({ one: 'No item to hand over yet; its milestone is done.', other: 'No item to hand over yet; its {count} milestones are done.' }),
     /** The party's own representative reads who handed it over and when to answer. */
     toParty: '{org} handed this over on {date}; please answer by {due}.',
   },
@@ -129,7 +132,8 @@ export const closureEn = {
     noPayments: 'No payment request was sent to {party}.',
     openLine: { commitment: '{text}, due {date}', change: '{text}, sent on {date}; no outcome yet', duty: '{text}, by {date}', entry: '{text}' },
     remove: 'Remove from the pack',
-    removeLine: 'Remove {text} from the pack',
+    /** The button's name starts with its visible words, then names the line. */
+    removeLine: 'Remove from the pack: {text}',
     removedBy: 'Removed by {name}',
     restore: 'Put it back',
     certificate: '{party} confirms receipt of the items listed in section 3 and accepts the milestones listed in section 2, apart from any noted below.',

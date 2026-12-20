@@ -38,8 +38,12 @@ export function packSentence(locale: Locale, p: PackSentenceInput): string {
   const w = words(locale).sentence;
   switch (p.state) {
     case 'draft': {
-      // An empty pack is never called ready: with no item and no milestone done, it says there is nothing to hand over yet.
+      // A pack with no item is never called ready: it says there is nothing to hand over yet, and how many of its milestones are done.
       if (p.items === 0 && p.done === 0) return pluralise(locale, w.nothingYet, p.milestones);
+      if (p.items === 0 && p.done !== undefined) {
+        const said = p.done >= p.milestones ? pluralise(locale, w.noItemAllDone, p.milestones) : pluralise(locale, w.noItemYet, p.done, { total: formatNumber(locale, p.milestones) });
+        return said;
+      }
       const parts = { items: closurePhrase(locale, 'items', p.items), milestones: closurePhrase(locale, 'milestones', p.milestones), party: apart(locale, p.party) };
       const filled = p.flags === 0 ? interpolate(w.draftReady, parts) : interpolate(w.draft, { ...parts, flags: closurePhrase(locale, 'flags', p.flags) });
       // «و» stands apart before a count in digits, as joinList writes it: «لا عناصر و 6 معالم».

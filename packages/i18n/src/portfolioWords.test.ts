@@ -77,6 +77,8 @@ describe('finish against the contract date', () => {
     expect(finishRowWords('en', { contract: '2027-07-29', likely: '2027-07-15', doneOn: null }).line).toBe('Likely 15 Jul 2027 · contract 29 Jul 2027');
     expect(finishRowWords('en', { contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-11-03' }).line).toBe('Finished 3 Nov 2026 · contract 30 Sep 2026 · After its contract date');
     expect(finishRowWords('en', { contract: '2027-07-29', likely: null, doneOn: null }).line).toBe('Too early to forecast · contract 29 Jul 2027');
+    // Done before its contract date, whatever the likely date said: no "After its contract date" (E132).
+    expect(finishRowWords('en', { contract: '2027-07-29', likely: '2027-09-01', doneOn: '2027-07-20' })).toMatchObject({ after: null, line: 'Finished 20 Jul 2027 · contract 29 Jul 2027' });
     expect(finishRowWords('ar', { contract: '2027-08-31', likely: '2027-12-08', doneOn: null }).after).toBe('بعد موعد العقد');
   });
 });

@@ -6,7 +6,7 @@
  * filled here only so the shared words can be called with one shape.
  */
 import { betterLine, countsFromLine, reasonLines, warningLine, type Locale, type ReasonForWords, type StatusReader } from '@almodeer/i18n';
-import { calendarDaysBetween, shownStatus, type ProjectStatus, type RiskRating, type ShownStatus } from '@almodeer/domain';
+import { portfolioFinish, portfolioStatus, type ProjectStatus, type RiskRating, type ShownStatus } from '@almodeer/domain';
 import type { ReasonView, SponsorMilestone, StatusView, Warning } from './data';
 
 /** Whose words the reasons are read in: the managers', the sponsor's (with amounts), or everyone else's. */
@@ -70,10 +70,7 @@ export function statusTone(status: ShownStatus): 'ink' | 'amber' | 'red' {
  * to the day it was done.
  */
 export function rowFinish(row: { status: ProjectStatus | null; contract: string | null; doneOn: string | null }): { shown: ShownStatus | null; doneDays: number | null } {
-  return {
-    shown: row.status ? shownStatus(row.status, row.doneOn !== null) : null,
-    doneDays: row.contract && row.doneOn ? calendarDaysBetween(row.contract, row.doneOn) : null,
-  };
+  return { shown: portfolioStatus({ ...row, likely: null }), doneDays: portfolioFinish({ ...row, likely: null }).doneDays };
 }
 
 /** Block 2's rows: the last two milestones done and the next two open, each in date order. */

@@ -7,8 +7,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readPdf, readXlsx } from '@almodeer/documents';
-import { datedCommitments, portfolioCounts } from '@almodeer/domain';
-import { finishTitle, portfolioSentence } from '@almodeer/i18n';
+import { datedCommitments, portfolioCounts, portfolioFinish, portfolioStatus } from '@almodeer/domain';
+import { finishTitle, portfolioSentence, projectSentence } from '@almodeer/i18n';
 import { DEMO } from '@almodeer/db';
 import { refusal } from './new-project-setup';
 import { playedPortfolio, type PlayedPortfolio, type Who } from './portfolio-setup';
@@ -61,6 +61,22 @@ describe('the list, worst first, and each finish against its contract date (gate
     const qpp = rows.find((r) => r.code === 'QPP')!;
     expect(qpp.counts).toMatchObject({ commitmentsOverdue: 5, commitmentsLandLate: 1, risksNeedAttention: 0, decisionsOpen: 2 });
     for (const r of rows) expect(Object.keys(r.counts!).some((k) => k.startsWith('budget'))).toBe(false);
+  });
+});
+
+describe('a finished project in the portfolio (E132)', () => {
+  it('QLR reads its done day against its contract date, Finished, updated when its status last changed', async () => {
+    const qlr = await p.api('noura').portfolio.project.query({ projectId: p.ids.qlr });
+    // The status rule's finish is the done day, never the Schedule's planned 30 April 2026; the row and the word agree.
+    expect(qlr.row).toMatchObject({ status: 'on_track', since: '2026-11-10', likely: '2026-11-03', doneOn: '2026-11-03', contract: '2026-09-30' });
+    expect(portfolioFinish(qlr.row)).toEqual({ at: '2026-11-03', done: true, side: 'after', doneDays: 34 });
+    expect(portfolioStatus(qlr.row)).toBe('finished');
+    expect(projectSentence('en', { ...qlr.row, status: portfolioStatus(qlr.row), doneDays: portfolioFinish(qlr.row).doneDays })).toBe(
+      'Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.',
+    );
+    // "Updated" is when its status, finish or reasons last changed: the snapshot of 10 November 2026, which already holds the
+    // done day as its finish, read on 10 March 2027 with nothing changed since.
+    expect(qlr.row.updated?.on).toBe('2026-11-10');
   });
 });
 

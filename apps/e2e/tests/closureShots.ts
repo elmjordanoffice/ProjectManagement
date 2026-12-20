@@ -305,7 +305,7 @@ export function closureShots(): ClosureShot[] {
       project: async (request) => (await emptyPack(request)).qpp,
       // Whatever an earlier shot of the whole matrix kept in QPP's archive, "What goes in" shows nothing offered.
       before: (p) => rewriteAnswer(p, 'closurePack.offers', (d) => ({ ...(d as object), offers: [] })),
-      ready: (p, ar) => expect(p.getByText(ar ? /لا شيء يُسلَّم بعد/ : /Nothing to hand over yet/).first()).toBeVisible(),
+      ready: (p, ar) => expect(p.getByTestId('pack-sentence')).toHaveText(ar ? /^(لا عنصر|لا شيء) يُسلَّم بعد/ : /^(No item|Nothing) to hand over yet/),
     },
     { name: 'pack-loading', signedIn: true, as: 'hana', path: pagePath('draft'), project: at('draft'), before: hold('closurePack.get'), ready: (p) => expect(p.getByTestId('pack-skeleton')).toBeVisible() },
     { name: 'pack-error', signedIn: true, as: 'hana', path: pagePath('draft'), project: at('draft'), before: failing('closurePack.get'), ready: retry },

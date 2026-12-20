@@ -8,7 +8,7 @@
  * of the sent pack (its party, the sponsor or others ticked) reads the document and downloads its items
  * through it; the party's representatives answer it here until the project is archived.
  *
- * A draft with no item and no milestone done says there is nothing to hand over yet, and its main action is
+ * A draft with no item says there is nothing to hand over yet, and how many of its milestones are done; its main action is
  * "Open Documents", with approving kept beside the history. A returned pack's next step, "Prepare a new pack
  * from this one", is its main action, and it offers no export, package or link. The party's own
  * representative reads who handed the pack over and by when to answer, the state "Awaiting your answer",
@@ -213,8 +213,8 @@ function ManagerView({ pack }: { pack: ManagerPack }) {
     onError: (e) => toast.error(closureErrorText(t, e, pack.party)),
   });
   const title = packTitle(t.locale, { number: pack.number, party: pack.party });
-  // Nothing to hand over yet: no item, and no milestone done. Documents is where that changes.
-  const nothing = draft && pack.counts.items === 0 && pack.counts.done === 0;
+  // Nothing to hand over yet: no item, whatever its milestones. Documents is where that changes.
+  const nothing = draft && pack.counts.items === 0;
   // A pack the party returned, or one cancelled, is not handed over again: no export, package or link.
   const closed = pack.state === 'returned' || pack.state === 'cancelled';
   const main = nothing

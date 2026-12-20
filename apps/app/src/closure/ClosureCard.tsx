@@ -23,7 +23,7 @@ type Pack = Extract<ClosureCardData, { visible: true }>['packs'][number];
 export function packLine(locale: 'en' | 'ar', p: Pack): string {
   switch (p.state) {
     case 'draft':
-      return packSentence(locale, { state: 'draft', party: p.party, items: p.items, milestones: p.milestones, flags: p.flags });
+      return packSentence(locale, { state: 'draft', party: p.party, items: p.items, milestones: p.milestones, flags: p.flags, done: p.done });
     case 'approved':
       return packSentence(locale, { state: 'approved', approvedOn: p.approvedOn ?? p.answerBy });
     case 'sent':

@@ -16,7 +16,11 @@ describe('the closure pack’s words', () => {
   it('answers a draft pack first: what goes to the party and the flags to settle, or ready for approval', () => {
     expect(packSentence('en', { state: 'draft', party: Q, items: 9, milestones: 1, flags: 1 })).toBe('9 items and 1 milestone for Qamar Health Cluster; 1 flag to settle before approval.');
     expect(packSentence('en', { state: 'draft', party: Q, items: 8, milestones: 1, flags: 0 })).toBe('8 items and 1 milestone for Qamar Health Cluster; ready for approval.');
-    expect(packSentence('en', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 1 })).toBe('No items and 6 milestones for Qamar Health Cluster; ready for approval.');
+    expect(packSentence('en', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0 })).toBe('No items and 6 milestones for Qamar Health Cluster; ready for approval.');
+    // With no item, a pack says how many of its milestones are done, never that it is ready (QPP's: its kick-off is done).
+    expect(packSentence('en', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 1 })).toBe('No item to hand over yet; 1 of the 6 milestones is done.');
+    expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 1 })).toBe('لا عنصر يُسلَّم بعد؛ وأُنجز معلَم واحد من معالمها الـ6.');
+    expect(packSentence('en', { state: 'draft', party: Q, items: 0, milestones: 2, flags: 0, done: 2 })).toBe('No item to hand over yet; its 2 milestones are done.');
     // An empty pack is never called ready: no item and none of its milestones done (screen review item 14).
     expect(packSentence('en', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 0 })).toBe('Nothing to hand over yet: no item, and none of the 6 milestones is done.');
     expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 0 })).toBe('لا شيء يُسلَّم بعد: لا عنصر، ولم يُنجز أيٌّ من معالمها الـ6.');
@@ -24,7 +28,7 @@ describe('the closure pack’s words', () => {
     expect(packSentence('ar', { state: 'draft', party: Q, items: 9, milestones: 1, flags: 1 })).toBe(`9 عناصر ومعلَم واحد إلى ${setApart(Q)}؛ ويلزم البتّ في تنبيه واحد قبل الاعتماد.`);
     expect(packSentence('ar', { state: 'draft', party: Q, items: 8, milestones: 1, flags: 0 })).toBe(`8 عناصر ومعلَم واحد إلى ${setApart(Q)}، وهي جاهزة للاعتماد.`);
     // «و» stands apart before a count in digits, as joinList writes it (screen review item 3).
-    expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 1 })).toBe(`لا عناصر و 6 معالم إلى ${setApart(Q)}، وهي جاهزة للاعتماد.`);
+    expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0 })).toBe(`لا عناصر و 6 معالم إلى ${setApart(Q)}، وهي جاهزة للاعتماد.`);
   });
 
   it('answers each later state, naming a person after a dot or a colon', () => {

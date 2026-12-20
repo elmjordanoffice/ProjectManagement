@@ -175,7 +175,7 @@ export function CheckScreen() {
             {c.packs.map((p) => (
               // Each line with its way to act: the pack opens, where its answer is recorded.
               <View key={p.id} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[3], rowGap: space[1] }}>
-                <Text variant="body" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 280 }}>
+                <Text variant="body" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 280 }} testID="archive-pack-line">
                   {packAwaitingLine(t.locale, { number: p.number, party: p.party, sentOn: p.sentOn })}
                 </Text>
                 <Button

@@ -56,6 +56,7 @@ export interface FinishRowWords {
   line: string;
 }
 
+/** Once done, the done day stands whatever the likely date says, as the status rule reads a finished project (E132; packages/domain `portfolioFinish`). */
 export function finishRowWords(locale: Locale, r: { contract: string | null; likely: string | null; doneOn: string | null }): FinishRowWords {
   const w = words(locale).finish;
   const finish = r.doneOn ? interpolate(w.done, { date: shortDate(locale, r.doneOn) }) : r.likely ? interpolate(w.likely, { date: shortDate(locale, r.likely) }) : w.tooEarly;
