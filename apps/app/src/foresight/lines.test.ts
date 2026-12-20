@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en } from '@almodeer/i18n';
 import type { NotHeardLine } from './data';
-import { lineWords } from './lines';
+import { askNote, lineWords } from './lines';
 
 const TODAY = '2027-03-10';
 const QAMAR = { id: 'party-qamar', name: 'Qamar Health Cluster' };
@@ -53,5 +53,19 @@ describe('a Not heard yet line in words (docs/foresight.md section 8.2)', () => 
     expect(lineWords(en, 'en', duty, true, TODAY).sentence).toBe('Under clause 5.2, due by 7 February 2027; nothing records that it was done.');
     expect(lineWords(en, 'en', duty, false, TODAY).sentence).toBe('Owed by Qamar Health Cluster under clause 5.2, due by 7 February 2027; nothing records that it was done.');
     expect(lineWords(ar, 'ar', duty, true, TODAY)).toMatchObject({ title: 'Give access to test environments', sentence: 'بموجب البند 5.2، موعده 7 فبراير 2027، ولا شيء يُسجّل أنه تم.', overdue: true });
+  });
+});
+
+describe('the note an owner reads when asked for word (section 8.3)', () => {
+  const plain = (text: string) => text.replace(/[\u2066-\u2069]/g, '');
+  it('names who asked and the commitment, in English', () => {
+    expect(plain(askNote(en, 'en', 'Layla Haddad', 'Write the solution design document'))).toBe('Layla Haddad asks for word on Write the solution design document.');
+  });
+
+  it('in Arabic takes no gender from who asked, keeps the name on one line and the marks at the task’s own ends', () => {
+    const note = askNote(ar, 'ar', 'Layla Haddad', 'Write the solution design document');
+    expect(plain(note)).toBe('طلبُ إفادة من Layla\u00A0Haddad عن «Write the solution design document».');
+    expect(note).toContain('\u2068«Write the solution design document»\u2069');
+    expect(note).not.toMatch(/يطلب|تطلب/);
   });
 });

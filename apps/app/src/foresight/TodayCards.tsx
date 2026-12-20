@@ -7,7 +7,7 @@
  */
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { interpolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useCommitments } from '../commitments/data';
 import { useTaskSheet } from '../plan/TaskSheet';
@@ -16,7 +16,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, Icon, Status, Text } from '../ui';
 import { ArrowUpRightIcon, LockSimpleIcon } from '../ui/icons';
 import { useMyWordRequests, useNotHeard, usePrivateReviews } from './data';
-import { lineWords } from './lines';
+import { askNote, lineWords } from './lines';
 import { milestoneName } from './reviewNames';
 
 /** The managers' three soonest lines, and the way to the rest. */
@@ -129,7 +129,7 @@ export function WordRequestCards() {
         <Card key={r.id} padding={space[5]}>
           <View style={{ gap: space[3] }}>
             <Text variant="body" weight="500" autoDirection>
-              {interpolate(t.m.notHeard.askNote, { manager: t.locale === 'ar' ? isolate(r.askedBy) : r.askedBy, task: nameOf(r.taskId) })}
+              {askNote(t.m, t.locale, r.askedBy, nameOf(r.taskId))}
             </Text>
             <View style={{ alignItems: 'flex-start' }}>
               <Button

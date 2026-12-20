@@ -4,6 +4,7 @@
  * its date has passed. Pure, so it is tested on its own.
  */
 import { formatDate, interpolate, isolate, type Locale, type Messages } from '@almodeer/i18n';
+import { personName, quotedName } from '../plan/format';
 import type { NotHeardLine } from './data';
 
 const long = (locale: Locale, on: string) => formatDate(locale, on, 'long');
@@ -14,6 +15,15 @@ function documentName(m: Messages, locale: Locale, l: NotHeardLine): string {
   if (l.documentKind === 'payment_request') return interpolate(w.payment_request, { number: l.sequence ?? '' });
   if (l.documentKind === 'change_request') return interpolate(w.change_request, { number: l.sequence ?? '' });
   return interpolate(w.question, { title: l.name });
+}
+
+/**
+ * The note an owner reads beside their commitment when a manager asks for word (section 8.3): "Layla
+ * Haddad asks for word on Write the solution design document.", in Arabic a noun with no gender,
+ * «طلبُ إفادة من Layla Haddad عن «…».», the name on one line and the task's marks at its own ends.
+ */
+export function askNote(m: Messages, locale: Locale, askedBy: string, task: string): string {
+  return interpolate(m.notHeard.askNote, { manager: personName(locale, askedBy), task: quotedName(locale, task) });
 }
 
 /** A record's name set inside a sentence, without the full stop it may end with. */

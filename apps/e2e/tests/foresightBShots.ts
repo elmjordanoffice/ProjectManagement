@@ -313,7 +313,7 @@ export function foresightBShots(): ForesightShot[] {
       path: '/today',
       prepare: askedYousef,
       ready: async (page, ar) => {
-        const note = page.getByText(ar ? /^يطلب .+ إفادة عن «.?Write the solution design document.?»\.$/ : 'Layla Haddad asks for word on Write the solution design document.');
+        const note = page.getByText(ar ? /^طلبُ إفادة من .+ عن .?«Write the solution design document».?\.$/ : 'Layla Haddad asks for word on Write the solution design document.');
         await expect(note).toBeVisible();
         await toTop(note);
       },

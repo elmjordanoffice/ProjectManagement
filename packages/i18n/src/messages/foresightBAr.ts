@@ -72,7 +72,8 @@ export const notHeardAr: typeof notHeardEn = {
   askedParty: 'الرسالة مسودة، ولا تصل إلى أحد قبل اعتمادها ووسمها بأنها أُرسلت.',
   askedCoManager: 'الرسالة مسودة، ولا تصل إلى أحد قبل أن يعتمدها مدير المشروع ويسمها بأنها أُرسلت.',
   saved: 'حُفظ، مع من ردّ ومتى.',
-  askNote: 'يطلب {manager} إفادة عن «{task}».',
+  // A noun rather than a verb, so the line takes no gender from the manager who asked.
+  askNote: 'طلبُ إفادة من {manager} عن {task}.',
   checkInNow: 'تحديد مدى الثقة',
   messageTitle: 'طلب إفادة: {party}',
   messageIntro: 'لم تصلنا بعد إفادة عن الأمور التالية، ونرجو موافاتنا بما استجدّ:',
