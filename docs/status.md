@@ -25,9 +25,40 @@ Added to on 7 December 2026: the owner's six additions to the brief are designed
 - **Step 3f-a (new projects and work in sprints) has passed its gate** (report below). Two independent reviews, of the code and of the screens, raised 61 points; all are fixed, the code's with tests. Deputy's words behind its screens are still hand-written test text until the Anthropic key arrives.
 - **Step 3f-b (the Jira import, continuous flow and converting) has passed its gate** (report below), which finishes step 3f. Two independent reviews, of the code and of the screens, raised 24 points; all are fixed, the code's each with a test. The Jira importer was written against hand-made files; a real export is its first real test.
 - **Step 3h-a (the archive) has passed its gate** (report below). Documents is now the project's archive: every file, plan version and sent document in one index, previewed, versioned and tagged, a check before archiving, archiving read-only, restoring, the export and deleting for good. An independent review of the code raised 10 points and 5 smaller ones; all are fixed, each with a test. An independent review of the screens raised 13 points and named the states no picture showed; all are fixed and pictured, money's decimals kept on purpose.
+- **Phase 5b (benefits after go-live) is built** (report below): how each benefit is measured, its values recorded, corrected and imported, what they show in words, its verdict, the values due where the owner acts, and measuring after archiving. It joins the closure pack (5a) and the portfolio (5c) when the three parts are merged.
 - **Step 3h-b (knowledge and Ask) has passed its gate** (report below), which finishes step 3h. Lessons carry what they cost or saved and are shared with the organisation, offered to other projects where they fit; the Library keeps guides, terms, contacts, client questions and templates; one search reaches every project; and Ask answers a question with the quotes it rests on. **Ask's answers are hand-written until the Anthropic key and `AI_MODEL` are set**, and say so on screen. **Next:** Phase 4, foresight.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## Phase 5b report: benefits after go-live (20 December 2026)
+
+**What you can do now.**
+
+- **Say how each benefit is measured.** On a benefit's page (Plan → Scope and quality → Benefits, then the benefit), a manager sets its unit, which way is better, its decimals, its target number, when measuring starts (when go-live is done by default, another milestone, or a date), how often (each month, each quarter, or when recorded) and where its values come from. Each field reads who set it and when ("Set on 20 October 2026 · Hana Aziz"). Deputy never drafts any of it.
+- **Record values, with their date, who and where from.** The benefit's owner and the managers record a value for a period that has ended, picked from the periods that have; a month not yet ended is never offered and is refused. A period that already holds a value is offered only as "Correct the value", with a reason, and both stay in the history.
+- **Import the spreadsheet the client sends.** "Import values" reads an Excel or CSV file with the columns Benefit, For, Value, From and Note, shows what it found before anything changes (kept, no benefit of this project, a period not ended, not a number, already recorded, a period that needs "Correct the values"), applies it as one change and undoes it as one change, keeping the withdrawn values in the history.
+- **See whether the project delivers what it was for.** Once a benefit's measuring starts, the Benefits page answers first ("3 benefits: 1 realised, 1 short of its target, 1 too early to say.") over a progress row per benefit, from its starting value to its target. A benefit's page answers in its own sentence over its values over time. With fewer than three values it says "Too early to say which way it is moving" and draws dots with no line; nothing is ever estimated, filled in, smoothed or forecast.
+- **Record a verdict.** "Mark as realised" once the target is met, "Mark as not realised" or "Stop measuring" with a reason, "Measure again" after: each with the latest value and the target kept beside it.
+- **Be asked for a value where you act.** A value due reaches its owner on Today, or for a sponsor in "What {name} needs from you" on their home, as "Record a value · Due since 1 April 2027". Values due are never sent anywhere.
+- **Keep measuring after archiving.** On an archived project values, imports and verdicts are still recorded; everything else stays read-only, how a benefit is measured included. Today on an archived project reads "This project was archived on 2 April 2027. 1 benefit value is due." with the line.
+- **In reports and "Since you last looked".** The closure report's benefits block carries each benefit's latest value and state in the Benefits page's words; a report for the client holds only the benefits marked safe to share outside. A benefit's verdict reaches "Since you last looked" for those who read the benefit.
+
+**What proves it works.**
+
+- 4,263 unit, database and server tests pass on fresh databases (310 files). Every type check and lint rule passes.
+- Database tests (`packages/db/test/benefits.test.ts`) sign in as every role of the demo project: the managers set how a benefit is measured and no one else can, and any other write keeps it; values, imports and verdicts are read as the benefit is read (the managers and the sponsor all, a team member those they own, no guest, observer, owner, admin or portfolio lead) and written only through the definer functions, by the benefit's owner (the sponsor among them) and the managers; every rule of a value and a verdict; and on an archived project values, imports and verdicts are still written while the benefit and its measure refuse, `benefit_value`, `benefit_import` and `benefit_verdict` being the only exemptions this step adds. `isolation.test.ts` covers the three tables for both organisations, and `sponsor.test.ts` calls each new function.
+- Server tests on Qamar lab results app as its fixtures play it (`apps/server/test/benefits.test.ts`, `benefits-archived.test.ts`) prove gate items 13 to 22 through the routes, the figures of section 12.4 among them, and on the archived QLR every other table still refusing every write, the table owner's included.
+- In the browser, journeys M1 to M5 and an Arabic, dark check of the new screens (`apps/e2e/tests/benefits.spec.ts`, Playwright project `benefits`), each screen checked with axe.
+- The screenshots of every new screen and state, three sizes, two languages, two appearances, were looked at: `design-review/phase-5b/review.md`.
+
+**Honest limits.**
+
+- A benefit is only as good as the values people record; Almodeer cannot check a figure a client reports.
+- Three values tell direction poorly in a seasonal measure; the words say what the values show, not why.
+- The sponsor's home on an archived project keeps its blocks, with the values due in block 5; only Today on an archived project shows the values due alone.
+- The import's file must name each benefit by its number or its exact title.
+
+**Decisions as built:** E118 to E124, with the differences in `closure-and-portfolio.md` section 5.11: the first period measured is the one measuring starts in; a value needs how often the benefit is measured; the target date passed reads "Missed its target date" whatever the count; values due are worked out by `packages/domain` rather than a database function; the benefits block of a report for a client holds the benefits marked safe to share outside.
 
 ## Step 3h-a report: the archive (19 December 2026)
 
