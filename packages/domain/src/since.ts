@@ -49,6 +49,8 @@ const STEP_SINCE_KINDS = [
   'delivery',
   /** Phase 5b: a benefit's verdict, for those who read the benefit (docs/closure-and-portfolio.md section 5.10). */
   'benefit',
+  /** Phase 5's join: the party's answer to a closure pack, for the managers and the sponsor it was shared with (section 4.8). */
+  'pack_answer',
 ] as const;
 
 /** The kinds a project with sprints adds (docs/delivery-and-agile.md section 17.6), given by `agileSinceKindsFor`. */
@@ -98,9 +100,9 @@ export function sinceReader(projectRole: ProjectRole | null): SinceReader {
  *   milestones only.
  */
 export const SINCE_KINDS_FOR: Record<SinceReader, readonly (typeof STEP_SINCE_KINDS)[number][]> = {
-  manager: ['task_comment', 'comment', 'checkin', 'task_changed', 'milestone_done', 'overdue', 'baseline', 'status', 'note', 'risk', 'answer', 'report_prepared', 'budget', 'benefit'],
+  manager: ['task_comment', 'comment', 'checkin', 'task_changed', 'milestone_done', 'overdue', 'baseline', 'status', 'note', 'risk', 'answer', 'report_prepared', 'budget', 'benefit', 'pack_answer'],
   team: ['task_comment', 'comment', 'checkin', 'task_changed', 'milestone_done', 'overdue', 'status', 'note', 'risk', 'shared', 'benefit'],
-  sponsor: ['comment', 'task_changed', 'milestone_done', 'overdue', 'baseline', 'status', 'note', 'risk', 'question', 'shared', 'budget', 'benefit'],
+  sponsor: ['comment', 'task_changed', 'milestone_done', 'overdue', 'baseline', 'status', 'note', 'risk', 'question', 'shared', 'budget', 'benefit', 'pack_answer'],
   client_rep: ['task_changed', 'shared', 'delivery'],
   vendor_rep: ['task_changed', 'shared'],
   observer: ['status', 'note', 'shared'],

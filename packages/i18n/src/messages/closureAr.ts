@@ -272,4 +272,9 @@ export const closureAr: typeof closureEn = {
     task_file: 'ملف مهمة',
   },
   readers: { team: 'الفريق', sponsor: 'الراعي', observer: 'المراقبون' },
+  since: {
+    accepted: 'قُبل التسليم في التطبيق: {title}',
+    signed: 'وُقِّع التسليم ورقيًّا: {title}',
+    returned: 'أُعيد مع ملاحظات: {title}',
+  },
 };

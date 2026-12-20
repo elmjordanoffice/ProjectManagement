@@ -40,7 +40,9 @@ export type SinceLineForWords =
   | { kind: 'shared'; title: string }
   | { kind: 'budget'; part: 'costs' | 'lines'; count: number; amount: { minor: string; currency: string; digits: number } }
   | { kind: 'delivery'; task: string; deliveredOn: string; reviewDue: string | null }
-  | { kind: 'benefit'; benefit: string; verdict: 'realised' | 'not_realised' | 'stopped' | 'measuring' };
+  | { kind: 'benefit'; benefit: string; verdict: 'realised' | 'not_realised' | 'stopped' | 'measuring' }
+  /** Phase 5's join: the party's answer to a closure pack, accepted or returned in the app, or signed or returned on paper. */
+  | { kind: 'pack_answer'; title: string; answer: 'accepted' | 'signed' | 'returned' };
 
 /** "the dates and the length", «التواريخ والمدة»: the fields of a task that changed, in the order given. */
 function fieldList(locale: Locale, fields: readonly SinceTaskFieldWord[]): string {
@@ -110,6 +112,8 @@ export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
     }
     case 'benefit':
       return interpolate((locale === 'ar' ? ar : en).benefits.since[line.verdict], { benefit: own(locale, line.benefit) });
+    case 'pack_answer':
+      return interpolate((locale === 'ar' ? ar : en).closure.since[line.answer], { title: own(locale, line.title) });
     default:
       return agileSinceLineText(locale, line);
   }

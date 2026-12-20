@@ -40,7 +40,7 @@ import { loadCommitments } from '../commitments/load';
 import { todayIn, type PlanTaskView } from '../plan/snapshot';
 import { agileLines } from './agile';
 
-/** What a line opens: its task, the status, a risk, a decision, a report, another document, the budget, the Schedule or the deliveries waiting for an answer. */
+/** What a line opens: its task, the status, a risk, a decision, a report, a closure pack, another document, the budget, the Schedule or the deliveries waiting for an answer. */
 export type SinceTarget =
   | { task: string }
   | { status: true }
@@ -57,7 +57,9 @@ export type SinceTarget =
   | { change: string }
   | { standup: true }
   /** Phase 5b: a benefit's page. */
-  | { benefit: string };
+  | { benefit: string }
+  /** Phase 5's join: a closure pack's page. */
+  | { pack: string };
 
 /** A line as the app shows it: what changed (the words read it), who and when, and what it opens. */
 export type SinceLine = SinceLineForWords & {
@@ -238,6 +240,13 @@ async function auditLines(r: Reading, userId: string): Promise<SinceLine[]> {
   const budget = rows.some((e) => e.subject_type === 'budget')
     ? (await r.tx.execute<{ currency: string; budget_minor: string; spent_minor: string }>(sql`select currency, budget_minor::text, spent_minor::text from app.budget_summary(${r.projectId})`)).rows[0]
     : undefined;
+  // The closure packs answered, by their titles, for the managers, who read every pack; anyone else reads a pack shared with them (r.shared).
+  const packTitles =
+    r.reader === 'manager' && rows.some((e) => e.subject_type === 'outgoing')
+      ? new Map(
+          (await r.tx.execute<{ id: string; title: string }>(sql`select id, title from outgoing where project_id = ${r.projectId} and kind = 'closure_pack'`)).rows.map((o) => [o.id, o.title]),
+        )
+      : new Map<string, string>();
   const doneSaid = new Set<string>();
   for (const e of rows) {
     if (e.subject_type === 'plan_task' && e.subject_id) {
@@ -271,6 +280,13 @@ async function auditLines(r: Reading, userId: string): Promise<SinceLine[]> {
         who: e.actor_name,
         opens: { benefit: entry.id },
       });
+    } else if (e.subject_type === 'outgoing' && e.subject_id && e.action.startsWith('closure_pack.')) {
+      // The party's answer to a closure pack (docs/closure-and-portfolio.md section 4.8); app.changes_since gives it to
+      // the managers, and to the sponsor when the pack was shared with them. Its title as the reader reads the pack.
+      const title = packTitles.get(e.subject_id) ?? r.shared.get(e.subject_id)?.title;
+      const answer = e.fields?.[0];
+      if (!r.kinds.has('pack_answer') || !title || e.actor_id === userId || (answer !== 'accepted' && answer !== 'signed' && answer !== 'returned')) continue;
+      out.push({ kind: 'pack_answer', title, answer, id: lineId(`pack_answer:${e.subject_id}:${e.action}:${iso(e.at)}`), at: iso(e.at), who: e.actor_name, opens: { pack: e.subject_id } });
     } else if (e.subject_type === 'register_entry' && e.subject_id && r.kinds.has('risk')) {
       const entry = entries.get(e.subject_id);
       if (!entry || entry.kind !== 'risk' || entry.state !== 'confirmed') continue;
@@ -454,7 +470,7 @@ async function reportsPrepared(r: Reading): Promise<SinceLine[]> {
 function shared(r: Reading): SinceLine[] {
   return [...r.shared.entries()].flatMap(([id, d]): SinceLine[] =>
     d.at && d.at.getTime() > r.floor.getTime()
-      ? [{ kind: 'shared', title: d.title, id: lineId(`shared:${id}`), at: iso(d.at), who: d.who, opens: d.kind === 'report' ? { report: id } : { document: id } }]
+      ? [{ kind: 'shared', title: d.title, id: lineId(`shared:${id}`), at: iso(d.at), who: d.who, opens: d.kind === 'report' ? { report: id } : d.kind === 'closure_pack' ? { pack: id } : { document: id } }]
       : [],
   );
 }
@@ -534,7 +550,8 @@ export async function composeSince(
   if (kinds.has('task_comment')) lines.push(...(await taskComments(r)));
   if (kinds.has('comment')) lines.push(...(await comments(r)));
   if (kinds.has('checkin')) lines.push(...(await checkins(r)));
-  if (kinds.has('task_changed') || kinds.has('milestone_done') || kinds.has('risk') || kinds.has('budget') || kinds.has('benefit')) lines.push(...(await auditLines(r, input.userId)));
+  if (kinds.has('task_changed') || kinds.has('milestone_done') || kinds.has('risk') || kinds.has('budget') || kinds.has('benefit') || kinds.has('pack_answer'))
+    lines.push(...(await auditLines(r, input.userId)));
   if (kinds.has('overdue')) lines.push(...overdue(r));
   if (kinds.has('baseline')) lines.push(...(await baselines(r)));
   if (kinds.has('status') && head.status_reader) lines.push(...(await statusLines(r)));

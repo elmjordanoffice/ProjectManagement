@@ -43,7 +43,8 @@ export function sourceTarget(source: Source, quote: string): SourceTarget {
     case 'change_request':
       return at(`/plan/scope/changes/${source.id}`);
     case 'outgoing':
-      return at(source.sub === 'report' ? `/report/reports/${source.id}` : `/plan/documents/outgoing/${source.id}`);
+      // A report opens in Report → Reports; a closure pack under Closing, its own page (Phase 5's join).
+      return at(source.sub === 'report' ? `/report/reports/${source.id}` : source.sub === 'closure_pack' ? `/report/stages/closure/${source.id}` : `/plan/documents/outgoing/${source.id}`);
     case 'org_lesson':
       return { projectId: null, href: `/knowledge/lessons/${source.id}` };
     case 'library':

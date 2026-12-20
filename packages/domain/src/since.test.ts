@@ -49,6 +49,8 @@ describe('who gets which line (section 13)', () => {
     expect(readersOf('baseline')).toEqual(['manager', 'sponsor']);
     // A benefit's verdict, to those who read the benefit: never a guest, an observer or a leader.
     expect(readersOf('benefit')).toEqual(['manager', 'team', 'sponsor']);
+    // The party's answer to a closure pack, to the managers and the sponsor (it is listed to the sponsor only when shared with them).
+    expect(readersOf('pack_answer')).toEqual(['manager', 'sponsor']);
   });
 });
 

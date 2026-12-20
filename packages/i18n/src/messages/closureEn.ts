@@ -273,4 +273,10 @@ export const closureEn = {
     task_file: 'File on a task',
   },
   readers: { team: 'The team', sponsor: 'The sponsor', observer: 'Observers' },
+  /** "Since you last looked" (Phase 5's join; section 4.8): the party's answer to a pack, for the managers and, when it was shared with them, the sponsor. */
+  since: {
+    accepted: 'Handover accepted in Almodeer: {title}',
+    signed: 'Handover signed on paper: {title}',
+    returned: 'Returned with comments: {title}',
+  },
 };

@@ -25,6 +25,8 @@ describe('where a line opens', () => {
     expect(sinceOpen({ budget: true }, 'sponsor')).toEqual({ href: '/sponsor' });
     expect(sinceOpen({ schedule: true }, 'sponsor')).toEqual({ href: '/plan/schedule' });
     expect(sinceOpen({ deliveries: true }, 'client_rep')).toEqual({ seek: WAITING_ID });
+    expect(sinceOpen({ benefit: 'b1' }, 'sponsor')).toEqual({ href: '/plan/scope/benefits/b1' });
+    expect(sinceOpen({ pack: 'p1' }, 'sponsor')).toEqual({ href: '/report/stages/closure/p1' });
   });
 });
 

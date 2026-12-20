@@ -39,6 +39,8 @@ export function sinceOpen(target: SinceTargetView, role: ProjectRole | null): Si
   if ('standup' in target) return { href: '/run/sprint?view=standup' };
   // Phase 5b: a benefit's verdict opens the benefit's page.
   if ('benefit' in target) return { href: `/plan/scope/benefits/${target.benefit}` };
+  // Phase 5's join: a closure pack answered, or shared with the reader, opens the pack.
+  if ('pack' in target) return { href: `/report/stages/closure/${target.pack}` };
   return { seek: WAITING_ID };
 }
 

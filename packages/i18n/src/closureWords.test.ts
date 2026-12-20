@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packLetterLines, packLinkLine, packSentence, packTitle } from './closureWords';
 import { isolate } from './format';
+import { sinceLineText } from './sinceWords';
 
 const Q = 'Qamar Health Cluster';
 
@@ -91,5 +92,16 @@ describe('the pack’s lines, numbered for the letter', () => {
     expect(lines.map((l) => l.kind)).toEqual(['heading', 'milestone', 'item', 'item', 'item', 'payment', 'open']);
     expect(lines[1]!.text).toBe(`${isolate('Go-live')}: الاستحقاق 30 سبتمبر 2026 (${isolate('Clause 4.3')})؛ أُنجز في 3 نوفمبر 2026؛ قُبل في التطبيق في 3 نوفمبر 2026 · ${isolate('Salma Rahman')}.`);
     expect(lines[6]!.text).toBe(`لا شيء مفتوح بيننا وبين ${isolate(Q)}.`);
+  });
+});
+
+describe('the party’s answer in “Since you last looked” (Phase 5’s join)', () => {
+  it('says how the pack was answered, with its title set apart in Arabic', () => {
+    const title = 'Closure pack 1 to Qamar Health Cluster';
+    expect(sinceLineText('en', { kind: 'pack_answer', title, answer: 'accepted' })).toBe('Handover accepted in Almodeer: Closure pack 1 to Qamar Health Cluster');
+    expect(sinceLineText('en', { kind: 'pack_answer', title, answer: 'signed' })).toBe('Handover signed on paper: Closure pack 1 to Qamar Health Cluster');
+    expect(sinceLineText('en', { kind: 'pack_answer', title, answer: 'returned' })).toBe('Returned with comments: Closure pack 1 to Qamar Health Cluster');
+    expect(sinceLineText('ar', { kind: 'pack_answer', title, answer: 'accepted' })).toBe(`قُبل التسليم في التطبيق: ${isolate(title)}`);
+    expect(sinceLineText('ar', { kind: 'pack_answer', title, answer: 'returned' })).toBe(`أُعيد مع ملاحظات: ${isolate(title)}`);
   });
 });

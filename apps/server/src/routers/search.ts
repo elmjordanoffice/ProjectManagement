@@ -72,7 +72,7 @@ export type SearchHit =
   | { kind: 'request'; id: string; label: string; snippet: string }
   | { kind: 'issue'; id: string; title: string; snippet: string }
   | { kind: 'comment'; id: string; taskId: string; task: string; snippet: string; on: string }
-  | { kind: 'document'; id: string; title: string; snippet: string; sent: boolean; report: boolean }
+  | { kind: 'document'; id: string; title: string; snippet: string; sent: boolean; report: boolean; pack: boolean }
   | { kind: 'passage'; id: string; documentId: string; documentTitle: string; clauseRef: string | null; text: string };
 
 /** One result of project memory (app.search_memory), found as the caller. */
@@ -275,12 +275,24 @@ const FROM_MEMORY: { [K in MemoryRow['kind']]: (r: MemoryRow, query: string) => 
   change_request: (r, query) => ({ kind: 'request', id: r.id, label: `CR${r.label ?? ''}`, snippet: snippetAround(r.body ?? '', query) }),
   finding: (r, query) => ({ kind: 'issue', id: r.id, title: r.title, snippet: snippetAround(r.body ?? '', query) }),
   comment: (r, query) => ({ kind: 'comment', id: r.id, taskId: r.ref_id ?? '', task: r.title, snippet: snippetAround(r.body ?? '', query), on: r.sub ?? '' }),
-  outgoing: (r, query) => ({ kind: 'document', id: r.id, title: r.title, snippet: snippetAround(r.body ?? '', query), sent: r.state === 'sent', report: r.sub === 'report' }),
+  outgoing: (r, query) => ({
+    kind: 'document',
+    id: r.id,
+    title: r.title,
+    snippet: snippetAround(r.body ?? '', query),
+    sent: r.state === 'sent',
+    report: r.sub === 'report',
+    pack: r.sub === 'closure_pack',
+  }),
   passage: (r) => ({ kind: 'passage', id: r.id, documentId: r.ref_id ?? '', documentTitle: r.title, clauseRef: r.label, text: r.body ?? '' }),
 };
 
-/** A report joins project memory once it is marked sent (docs/reports-and-sponsor.md section 12.10): a draft is still the managers' work in Report → Reports. */
-const sentOrNotReport = (r: MemoryRow) => r.kind !== 'outgoing' || r.sub !== 'report' || r.state === 'sent';
+/**
+ * A report joins project memory once it is marked sent (docs/reports-and-sponsor.md section 12.10): a draft is still the managers'
+ * work in Report → Reports. A closure pack likewise once sent (docs/closure-and-portfolio.md section 4.7): until then it is the
+ * managers' work under Closing.
+ */
+const sentOrNotReport = (r: MemoryRow) => r.kind !== 'outgoing' || (r.sub !== 'report' && r.sub !== 'closure_pack') || r.state === 'sent';
 
 /** What memory found of one kind, as results, in its order. */
 const memoryHits = async (s: Search, kind: MemoryRow['kind'], keep: (r: MemoryRow) => boolean = () => true) =>
