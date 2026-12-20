@@ -103,7 +103,8 @@ export function useCreateProject() {
         else messages.push({ tone: 'error', text: interpolate(w.uploadFailed, { file: f.file.name }) });
       }
     }
-    await Promise.all([qc.invalidateQueries(trpc.projects.list.queryFilter()), qc.invalidateQueries(trpc.organisation.pathFilter())]);
+    // Organisation → Projects is the portfolio (Phase 5c), so its list is read again too.
+    await Promise.all([qc.invalidateQueries(trpc.projects.list.queryFilter()), qc.invalidateQueries(trpc.organisation.pathFilter()), qc.invalidateQueries(trpc.portfolio.pathFilter())]);
     await qc.refetchQueries(trpc.projects.list.queryFilter());
     // The contract is read once parsed, with Deputy on; with Deputy off it waits for the project manager.
     const ready = { tone: 'success' as const, text: interpolate(uploaded > 0 && ctx.deputy ? w.readyReading : w.ready, { name: input.name }) };
