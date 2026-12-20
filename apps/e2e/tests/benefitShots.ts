@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmRegisters, startRegisters, trpc } from './helpers';
+import { DEMO, USERS, confirmFacts, confirmRegisters, ensureReading, startRegisters, trpc } from './helpers';
 import { ensureBenefits, VALUES_FILE } from './benefits-fixture';
 import { moveDay } from './wadi-ghaim';
 
@@ -152,7 +152,7 @@ export function benefitShots(): BenefitShot[] {
       },
     },
     { name: 'today-benefits-due', signedIn: true, as: 'hana', path: '/today', project: due, ready: async (p) => (await expect(p.getByTestId('benefits-due')).toBeVisible(), await toTop(p, 'benefits-due')) },
-    { name: 'sponsor-benefits-due', signedIn: true, as: 'omar', path: '/sponsor', project: due, ready: async (p) => (await expect(p.getByTestId('sponsor-benefit-due')).toBeVisible(), await toTop(p, 'sponsor-needs')) },
+    { name: 'sponsor-benefits-due', signedIn: true, as: 'omar', path: async (r) => `/sponsor?project=${await due(r)}`, project: due, ready: async (p) => (await expect(p.getByTestId('sponsor-benefit-due')).toBeVisible(), await toTop(p, 'sponsor-needs')) },
   ];
 }
 
@@ -168,6 +168,9 @@ const archivedDue = async (request: APIRequestContext) => {
 const qppBenefits = async (request: APIRequestContext) => {
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.layla.email } });
   await moveDay(request, '2027-03-10');
+  // The registers are drafted from the contract's reading, as journey R1 drafts them.
+  await ensureReading(request);
+  await confirmFacts(request);
   await startRegisters(request);
   await confirmRegisters(request, ['benefits']);
   return DEMO.project;

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, confirmRegisters, expectAccessible, presetLook, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
+import { DEMO, confirmFacts, confirmRegisters, ensureReading, expectAccessible, presetLook, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { B1_TITLE, B2_TITLE, B3_TITLE, ensureBenefits, VALUES_FILE } from './benefits-fixture';
 import { moveDay } from './wadi-ghaim';
@@ -140,6 +140,9 @@ test('M3: B3 too early, drawn as one dot; B2 met and realised; a verdict without
   }
   // QPP: its benefits confirmed as step 3b's drafts give them; go-live is due on 31 August 2027.
   const layla = await open(browser, 'layla', '/today', { project: DEMO.project });
+  // The registers are drafted from the contract's reading, as journey R1 drafts them.
+  await ensureReading(layla.request);
+  await confirmFacts(layla.request);
   await startRegisters(layla.request);
   await confirmRegisters(layla.request, ['benefits']);
   await layla.goto('/plan/scope?view=benefits');
@@ -189,7 +192,8 @@ test('M5: on 2 April 2027 Omar’s home asks for B1’s March value and Hana’s
   await signInAs(setup, USERS.hana.email, null);
   await moveDay(setup.request, '2027-04-02');
   try {
-    const omar = await open(browser, 'omar', '/sponsor');
+    // Omar is the sponsor of the Qamar patient portal too, so his home opens on the short list; QLR's home is named.
+    const omar = await open(browser, 'omar', `/sponsor?project=${QLR}`);
     const needs = omar.getByTestId('sponsor-needs');
     await expect(needs.getByRole('heading', { name: 'What Hana Aziz needs from you' })).toBeVisible();
     const row = needs.getByTestId('sponsor-benefit-due');

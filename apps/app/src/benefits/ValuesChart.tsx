@@ -12,6 +12,7 @@
 import { View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { isoOfDay, labelAt, layoutBenefitValues, MARK, STROKE, VALUE_DOT, type Dir, type Drawing } from '@almodeer/charts';
+import { periodStart } from '@almodeer/domain';
 import { formatDate, interpolate } from '@almodeer/i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../ui';
@@ -30,10 +31,17 @@ function Drawn({ b, today, width, drawing, dir, onPoint }: { b: BenefitItem; tod
   const caption = t.text('caption').lineHeight;
   const top = caption * 2 + MARK.labelGap * 2;
   const bottom = caption + MARK.labelGap;
+  // A month's or a quarter's value sits in the middle of its period, over its month's name, so November's never reads as December's.
+  const every = b.measure.every;
+  const at = (end: string) => {
+    if (!every || every === 'recorded') return end;
+    const from = Date.parse(`${periodStart(every, end)}T00:00:00Z`);
+    return new Date(from + (Date.parse(`${end}T00:00:00Z`) - from) / 2).toISOString().slice(0, 10);
+  };
   const layout = layoutBenefitValues({
     input: {
-      starting: b.baseline ? { id: 'starting', on: b.baseline.for, value: Number(b.baseline.value) } : null,
-      values: b.measured.map((v) => ({ id: v.id, on: v.for, value: Number(v.value) })),
+      starting: b.baseline ? { id: 'starting', on: at(b.baseline.for), value: Number(b.baseline.value) } : null,
+      values: b.measured.map((v) => ({ id: v.id, on: at(v.for), value: Number(v.value) })),
       target: b.measure.targetValue ?? null,
       targetDate: b.targetDate,
       startedOn: b.startedOn,
@@ -74,12 +82,12 @@ function Drawn({ b, today, width, drawing, dir, onPoint }: { b: BenefitItem; tod
   }
   if (layout.starting && b.baseline) put('before', interpolate(c.before, { value: v(b.baseline.value) }), layout.starting.cx, layout.starting.cy + VALUE_DOT);
   const latest = layout.points.find((p) => p.latest);
-  if (latest) put('latest', `${v(latest.value)} · ${periodOf(w, b, latest.on, 'short')}`, latest.cx, Math.max(top, latest.cy - caption - VALUE_DOT), undefined, '600');
+  const endOf = new Map(b.measured.map((x) => [x.id, x.for]));
+  if (latest) put('latest', `${v(latest.value)} · ${periodOf(w, b, endOf.get(latest.id) ?? latest.on, 'short')}`, latest.cx, Math.max(top, latest.cy - caption - VALUE_DOT), undefined, '600');
   const muted = t.c.inkMuted;
   return (
     <View {...LTR} style={[ltrStyle, { width, height: layout.height }]}>
       <Svg width={width} height={layout.height} style={{ position: 'absolute' }}>
-        <Line x1={layout.plot.left} x2={layout.plot.right} y1={layout.plot.bottom + VALUE_DOT} y2={layout.plot.bottom + VALUE_DOT} stroke={t.c.line} strokeWidth={STROKE.baseline} />
         {layout.ticks.map((tick) => (
           <Line key={tick.day} x1={tick.x} x2={tick.x} y1={layout.plot.top} y2={layout.plot.bottom + VALUE_DOT} stroke={t.c.line} strokeWidth={STROKE.grid} />
         ))}
@@ -112,7 +120,7 @@ function Drawn({ b, today, width, drawing, dir, onPoint }: { b: BenefitItem; tod
           ...(layout.starting && b.baseline ? [{ key: 'starting', label: interpolate(c.before, { value: v(b.baseline.value) }), x: layout.starting.cx - VALUE_DOT, y: layout.starting.cy - VALUE_DOT, width: VALUE_DOT * 2, height: VALUE_DOT * 2, onPress: () => onPoint?.('starting') }] : []),
           ...layout.points.map((p) => ({
             key: p.id,
-            label: interpolate(c.value, { value: v(p.value), period: periodOf(w, b, p.on) }),
+            label: interpolate(c.value, { value: v(p.value), period: periodOf(w, b, endOf.get(p.id) ?? p.on) }),
             x: p.cx - VALUE_DOT,
             y: p.cy - VALUE_DOT,
             width: VALUE_DOT * 2,

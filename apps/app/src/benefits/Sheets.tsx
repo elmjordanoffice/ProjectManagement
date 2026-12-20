@@ -81,18 +81,21 @@ function RecordForm({ page, period, onClose }: { page: BenefitPage; period: stri
   const b = page.benefit;
   const recorded = b.measure.every === 'recorded';
   const [kind, setKind] = useState<'value' | 'starting'>(b.startedOn && b.measureReady ? 'value' : 'starting');
+  const facts = b.measured.map((v) => ({ id: v.id, kind: 'value' as const, for: v.for, value: v.value, source: 'typed' as const, importId: null, replacesId: null, withdrawn: false }));
+  const startingFacts = b.baseline ? [{ id: 'starting', kind: 'starting' as const, for: b.baseline.for, value: b.baseline.value, source: 'typed' as const, importId: null, replacesId: null, withdrawn: false }] : [];
+  const heldFor = (k: 'value' | 'starting', on: string) => valueToCorrect([...facts, ...startingFacts], k, on);
+  // The period first offered is the one asked for, else the oldest that holds no value; with none free, the person picks, and a period that holds one is corrected.
+  const firstFree = (k: 'value' | 'starting') => periodsFor(b, k, page.today).filter((o) => !heldFor(k, o)).at(-1) ?? null;
   const options = periodsFor(b, kind, page.today);
-  const [forOn, setForOn] = useState<string | null>(period ?? options[0] ?? null);
+  const [forOn, setForOn] = useState<string | null>(period ?? firstFree(kind));
   const [dateText, setDateText] = useState('');
   const [value, setValue] = useState('');
   const [fromWords, setFromWords] = useState('');
   const [note, setNote] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const chosen = recorded ? parseDay(dateText) : forOn && options.includes(forOn) ? forOn : (options[0] ?? null);
-  const facts = b.measured.map((v) => ({ id: v.id, kind: 'value' as const, for: v.for, value: v.value, source: 'typed' as const, importId: null, replacesId: null, withdrawn: false }));
-  const startingFacts = b.baseline ? [{ id: 'starting', kind: 'starting' as const, for: b.baseline.for, value: b.baseline.value, source: 'typed' as const, importId: null, replacesId: null, withdrawn: false }] : [];
-  const held = chosen ? valueToCorrect([...facts, ...startingFacts], kind, chosen) : null;
+  const chosen = recorded ? parseDay(dateText) : forOn && options.includes(forOn) ? forOn : null;
+  const held = chosen ? heldFor(kind, chosen) : null;
   const save = useMutation({
     mutationFn: async () => {
       const number = typedNumber(value);
@@ -147,7 +150,7 @@ function RecordForm({ page, period, onClose }: { page: BenefitPage; period: stri
           ]}
           onChange={(k) => {
             setKind(k);
-            setForOn(periodsFor(b, k, page.today)[0] ?? null);
+            setForOn(firstFree(k));
           }}
         />
         {recorded ? (
