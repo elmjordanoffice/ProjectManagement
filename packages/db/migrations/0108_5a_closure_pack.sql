@@ -15,8 +15,11 @@
 --   flagged item is not included on purpose; and export, the link, the package and "Mark as sent" refuse
 --   while an item is gone or changed (app.pack_items_hold).
 -- - `closure_pack_link`: the pack link, as a report's live link: a token's hash, the approval it serves,
---   expiry, revocation and counts of openings and downloads. Archiving does not stop it.
--- - `closure_pack_export`: the package, a ZIP the worker builds, as the archive export.
+--   expiry, revocation and counts of openings and downloads. Archiving does not stop it; reopening or
+--   cancelling the pack does, and no new link is made on an archived project.
+-- - `closure_pack_export`: the package, a ZIP the worker builds, as the archive export, bound to the approval
+--   it was asked for: built and served only while that approval is the pack's latest and its content's and
+--   every item holds; a reopen, a cancel or a new approval marks it stale.
 --
 -- The new enum value is compared as text throughout this migration: a value added to an enum cannot be used
 -- in the transaction that adds it (as migration 0104 did for `word_request`).
@@ -154,6 +157,12 @@ create table closure_pack_export (
   pack_id uuid not null,
   requested_by uuid not null references app_user(id),
   language archive_export_language not null,
+  -- The fingerprint of the approval it was asked for: it is built and served only while that approval is the
+  -- pack's latest and its content's.
+  approval_hash char(64) not null check (approval_hash ~ '^[0-9a-f]{64}$'),
+  -- When a reopen, a cancel or a new approval ended that approval: a package queued or ready then is never
+  -- built or offered again.
+  stale_at timestamptz,
   state archive_export_state not null default 'queued',
   file_key text,
   sha256 char(64) check (sha256 is null or sha256 ~ '^[0-9a-f]{64}$'),
@@ -179,7 +188,8 @@ insert into archive_guard_exemption (table_name, reason) values
 -- What a pack can hold.
 
 -- Whether a party of the project is owed at least one milestone (a task of no duration owed to it, as the
--- archive check counts milestones), so there is something to hand over to it.
+-- archive check counts milestones), so there is something to hand over to it. For the pack's own functions
+-- only, which check the caller first: it reads tasks as no one, so the app role never calls it.
 create function app.pack_party_owed(p_project uuid, p_party uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select exists (select 1 from public.plan_task t where t.project_id = p_project and t.owed_to_party_id = p_party and t.duration = 0)
@@ -463,37 +473,63 @@ create trigger outgoing_pack_approval before update of status on outgoing
 -- ---------------------------------------------------------------------------------------------
 -- Sending, and who reads a sent pack.
 
+-- The items of a pack the team or observers do not read on their own (section 4.7), for its managers: a file
+-- not shared with the role; a plan version the role does not read (observers read no plan, the team none of the
+-- stakeholder, risk and communication plans, as `app.reads_plan_version` keeps them); a sent document not shared
+-- with the role. Payment requests and change requests are refused for what they are, not counted here again.
+-- Ticking the role is refused while the pack holds one, and the sheet names each.
+create function app.pack_items_unread(p_pack uuid) returns table (role project_role, item_id uuid, title text)
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select r.role, i.item_id, coalesce(i.description, i.title)
+  from public.closure_pack_item i
+  join public.closure_pack c on c.outgoing_id = i.pack_id
+  cross join (values ('team'::project_role), ('observer'::project_role)) as r(role)
+  where i.pack_id = p_pack and c.org_id = app.org_id() and app.manages_project(c.project_id)
+    and not (i.item_type = 'outgoing' and i.kind in ('payment_request', 'change_request'))
+    and not coalesce(case i.item_type
+      when 'plan' then (select r.role = 'team' and d.kind::text not in ('stakeholders', 'risks', 'communication')
+                        from public.plan_version v join public.plan_document d on d.id = v.document_id where v.id = i.item_id)
+      when 'outgoing' then (select r.role = any (o.shared_with_roles) from public.outgoing o where o.id = i.item_id)
+      else (select r.role = any (d.shared_with_roles) from public.source_document d where d.id = i.item_id)
+    end, false)
+  order by r.role, i.place, i.id
+$$;
+
 -- Who besides the party may be ticked to read a pack in the app (section 4.7): the team is refused while it
--- holds payments, change requests, decisions or register entries not marked safe to share outside;
--- observers while it holds payments or change requests; the sponsor reads everything a pack can hold.
--- Reports keep the rules of migration 0039, renamed.
+-- holds payments, change requests or register entries not marked safe to share outside; observers while it
+-- holds payments or change requests; both while it holds an item they do not read on their own
+-- (`app.pack_items_unread`); the sponsor reads everything a pack can hold. Lines a manager removed are not
+-- held. Reports keep the rules of migration 0039, renamed.
 alter function app.share_refusals(uuid) rename to share_refusals_report;
 revoke execute on function app.share_refusals_report(uuid) from almodeer_app;
 
 create function app.share_refusals(p_report uuid) returns table (role project_role, reason text)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   with o as (select x.* from public.outgoing x where x.id = p_report),
+  removed as (
+    select r->>'id' as id from o, jsonb_array_elements(case when jsonb_typeof(o.content->'removed') = 'array' then o.content->'removed' else '[]' end) r),
   pack as (
     select
-      jsonb_array_length(case when jsonb_typeof(o.content->'payments') = 'array' then o.content->'payments' else '[]' end) > 0
+      exists (select 1 from jsonb_array_elements(case when jsonb_typeof(o.content->'payments') = 'array' then o.content->'payments' else '[]' end) l
+              where l->>'id' not in (select id from removed))
         or exists (select 1 from public.closure_pack_item i where i.pack_id = o.id and i.item_type = 'outgoing' and i.kind = 'payment_request') as payments,
       exists (select 1 from public.closure_pack_item i where i.pack_id = o.id and i.item_type = 'outgoing' and i.kind = 'change_request')
-        or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(o.content->'open') = 'array' then o.content->'open' else '[]' end) l where l->>'type' = 'change')
+        or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(o.content->'open') = 'array' then o.content->'open' else '[]' end) l
+                   where l->>'type' = 'change' and l->>'id' not in (select id from removed))
         as changes,
-      exists (select 1 from jsonb_array_elements(case when jsonb_typeof(o.content->'open') = 'array' then o.content->'open' else '[]' end) l where l->>'type' = 'decision')
-        as decisions,
       exists (select 1 from public.register_entry e
-              where e.project_id = o.project_id and e.sharing = 'internal'
+              where e.project_id = o.project_id and e.sharing = 'internal' and e.id::text not in (select id from removed)
                 and e.id::text in (select jsonb_array_elements_text(case when jsonb_typeof(o.content->'entries') = 'array' then o.content->'entries' else '[]' end)))
         as internal
     from o where o.kind::text = 'closure_pack'),
+  unread as (select distinct u.role from o, app.pack_items_unread(o.id) u where o.kind::text = 'closure_pack'),
   refused as (
     select 'team'::project_role as role, 'payments' as reason from pack where pack.payments
     union all select 'team', 'changes' from pack where pack.changes
-    union all select 'team', 'decisions' from pack where pack.decisions
     union all select 'team', 'internal_entries' from pack where pack.internal
     union all select 'observer', 'payments' from pack where pack.payments
-    union all select 'observer', 'changes' from pack where pack.changes)
+    union all select 'observer', 'changes' from pack where pack.changes
+    union all select u.role, 'items' from unread u)
   select f.role, f.reason from refused f
   union
   select s.role, s.reason from o, app.share_refusals_report(p_report) s where o.kind::text <> 'closure_pack'
@@ -571,7 +607,8 @@ end $$;
 -- One item of a pack, for a reader of the pack, to download through it: for a stored file its key, name and
 -- type; for a plan version or a sent document, who approved the pack, as whom the server prints its frozen
 -- copy. Reading an item through a pack changes nothing about the item's own sharing. Refused while the item
--- is gone or changed; nothing for anyone who does not read the pack, as `app.pack_items` gives them.
+-- is gone (`itemGone`: its record or its stored file no longer there) or changed (`itemChanged`), each named,
+-- so the reader is told which; nothing for anyone who does not read the pack, as `app.pack_items` gives them.
 create function app.pack_item_access(p_pack uuid, p_item uuid)
 returns table (item_type text, item_id uuid, title text, file_key text, file_name text, content_type text, approver uuid)
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -589,7 +626,8 @@ begin
   select * into i from public.closure_pack_item x where x.id = p_item and x.pack_id = p_pack;
   if i.id is null then raise exception 'item not found' using errcode = 'P0002'; end if;
   select * into f from app.pack_item_facts(i.project_id, o.to_party_id, i.item_type, i.item_id);
-  if f.identity is null or f.identity is distinct from i.identity::text or not f.offered then
+  if f.identity is null then raise exception 'itemGone' using errcode = '22023', detail = coalesce(i.description, i.title); end if;
+  if f.identity is distinct from i.identity::text or not f.offered then
     raise exception 'itemChanged' using errcode = '22023', detail = coalesce(i.description, i.title);
   end if;
   return query select i.item_type, i.item_id, i.title, f.file_key, f.file_name, f.content_type, o.approved_by;
@@ -672,7 +710,9 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------------------------
--- The pack link (section 4.6), made as a report's live link is.
+-- The pack link (section 4.6), made as a report's live link is. A link already made outlives archiving
+-- (E112), so the party can still fetch what was handed over; a new one is not made on an archived project,
+-- whose records no longer change (E122).
 
 create function app.make_pack_link(p_pack uuid, p_token text, p_days integer default 30)
 returns table (link_id uuid, expires_at timestamptz)
@@ -687,6 +727,7 @@ begin
   select * into o from public.outgoing x where x.id = p_pack and x.org_id = app.org_id() and x.kind::text = 'closure_pack';
   if o.id is null or not app.manages_project(o.project_id) then raise exception 'pack not found' using errcode = 'P0002'; end if;
   if not app.is_project_manager(o.project_id) then raise exception 'only the project manager makes a pack link' using errcode = '42501'; end if;
+  if app.project_archived(o.project_id) then raise exception 'projectArchived' using errcode = '22023'; end if;
   if o.status not in ('approved', 'sent') then raise exception 'notApproved' using errcode = '22023'; end if;
   select a.content_hash into v_hash from public.outgoing_approval a where a.outgoing_id = o.id order by a.approved_at desc, a.id desc limit 1;
   if v_hash is distinct from o.content_hash::text then raise exception 'approvalStale' using errcode = '22023'; end if;
@@ -742,10 +783,11 @@ end $$;
 -- The /p/[token] page, which needs no session: the frozen, approved pack a link serves, with the names it is
 -- shown with, and its items. Each opening is counted, with ids only, never the reader's address. A known
 -- link that no longer serves gives the organisation's name alone, for "Ask {organisation} for a new one";
--- an unknown token gives nothing.
+-- an unknown token gives nothing. The project's time zone comes with it, so the page's days are the
+-- project's, as its managers read them.
 create function app.pack_by_link(p_token text)
 returns table (available boolean, org_name text, project_name text, party_name text, title text, language document_language, content jsonb,
-  items jsonb, approved_by_name text, approved_at timestamptz, sent_on date, expires_at timestamptz)
+  items jsonb, approved_by_name text, approved_at timestamptz, sent_on date, expires_at timestamptz, time_zone text)
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   l public.closure_pack_link;
@@ -758,7 +800,7 @@ begin
   l := app.live_pack_link(p_token);
   if l.id is null then
     return query select false, g.name, null::text, null::text, null::text, null::document_language, null::jsonb, null::jsonb, null::text,
-      null::timestamptz, null::date, null::timestamptz
+      null::timestamptz, null::date, null::timestamptz, null::text
     from public.organisation g where g.id = v_org;
     return;
   end if;
@@ -774,7 +816,7 @@ begin
        'label', i.label, 'version', i.version_number, 'versions', i.version_count, 'lifecycle', i.lifecycle, 'datedOn', i.dated_on,
        'fileName', i.file_name, 'contentType', i.content_type) order by i.place, i.id), '[]'::jsonb)
      from public.closure_pack_item i where i.pack_id = o.id),
-    u.name, o.approved_at, o.sent_on, l.expires_at
+    u.name, o.approved_at, o.sent_on, l.expires_at, pr.time_zone
   from public.organisation g, public.project pr, public.party pa, public.app_user u
   where g.id = o.org_id and pr.id = o.project_id and pa.id = o.to_party_id and u.id = o.approved_by;
 end $$;
@@ -819,7 +861,8 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------------------------
--- The package (section 4.5): asked for by the project manager, built by the worker as them.
+-- The package (section 4.5): asked for by the project manager, built by the worker as them, bound to the
+-- approval it was asked for (E111).
 
 create function app.request_pack_export(p_pack uuid, p_language archive_export_language) returns uuid
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -840,27 +883,84 @@ begin
   if p_language is null or (p_language = 'both' and o.language <> 'both') or (p_language <> 'both' and o.language <> 'both' and p_language::text <> o.language::text) then
     raise exception 'invalid' using errcode = '23514';
   end if;
-  insert into public.closure_pack_export (id, org_id, project_id, pack_id, requested_by, language) values (v_id, o.org_id, o.project_id, o.id, app.user_id(), p_language);
+  insert into public.closure_pack_export (id, org_id, project_id, pack_id, requested_by, language, approval_hash)
+  values (v_id, o.org_id, o.project_id, o.id, app.user_id(), p_language, v_hash);
   insert into public.job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), o.org_id, 'export_closure_pack', v_id, app.user_id());
   insert into public.audit_event (id, org_id, project_id, actor_user_id, action, subject_type, subject_id, details)
   values (app.uuidv7(), o.org_id, o.project_id, app.user_id(), 'closure_pack.export', 'closure_pack_export', v_id, jsonb_build_object('language', p_language));
   return v_id;
 end $$;
 
+-- Why a package no longer serves the approval it was asked for, for the manager who asked, as the worker builds
+-- it, the download route serves it and the pack's page offers it: `approvalStale` once a reopen, a cancel or a
+-- new approval ended that approval, or the pack is not approved or sent, or its latest approval is not the
+-- package's or its content's; `itemChanged` once an item is gone or changed; null while it serves. Anyone
+-- else, and an unknown package, gets `notFound`.
+create function app.pack_export_problem(p_export uuid) returns text
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  x public.closure_pack_export;
+  o public.outgoing;
+begin
+  select * into x from public.closure_pack_export e where e.id = p_export and e.org_id = app.org_id() and e.requested_by = app.user_id();
+  if x.id is null or not app.manages_project(x.project_id) then return 'notFound'; end if;
+  select * into o from public.outgoing w where w.id = x.pack_id;
+  if x.stale_at is not null or o.status not in ('approved', 'sent') or o.content_hash is distinct from x.approval_hash
+     or (select a.content_hash from public.outgoing_approval a where a.outgoing_id = o.id order by a.approved_at desc, a.id desc limit 1) is distinct from x.approval_hash then
+    return 'approvalStale';
+  end if;
+  if app.pack_changed_item(o.id) is not null then return 'itemChanged'; end if;
+  return null;
+end $$;
+
+-- The worker's end of a package, as the manager who asked: failed with its reason, or ready with its file. The
+-- file is the organisation's own, under the SHA-256 of its bytes (`{org}/{sha256}`, as the file store keys
+-- it). A package whose approval ended while it was built is failed as `approvalStale`, never made ready.
 create function app.finish_pack_export(e uuid, p_key text, p_sha256 text, p_size bigint, p_items integer, p_error text) returns void
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  x public.closure_pack_export;
+  v_problem text;
 begin
-  if not exists (select 1 from public.closure_pack_export x where x.id = e and x.requested_by = app.user_id() and x.org_id = app.org_id() and app.manages_project(x.project_id)) then
+  select * into x from public.closure_pack_export w where w.id = e and w.requested_by = app.user_id() and w.org_id = app.org_id() for update;
+  if x.id is null or not app.manages_project(x.project_id) then
     raise exception 'not allowed' using errcode = '42501';
   end if;
   if p_key is null then
     update public.closure_pack_export set state = 'failed', error = coalesce(p_error, 'internal') where id = e and state = 'queued';
-  else
-    update public.closure_pack_export set state = 'ready', file_key = p_key, sha256 = p_sha256, size_bytes = p_size, item_count = p_items,
-      made_at = now(), expires_at = now() + interval '7 days'
-    where id = e and state = 'queued';
+    return;
   end if;
+  if coalesce(p_sha256, '') !~ '^[0-9a-f]{64}$' or p_key is distinct from x.org_id::text || '/' || p_sha256 then
+    raise exception 'badFile' using errcode = '22023';
+  end if;
+  v_problem := app.pack_export_problem(e);
+  if v_problem is not null then
+    update public.closure_pack_export set state = 'failed', error = v_problem where id = e and state = 'queued';
+    return;
+  end if;
+  update public.closure_pack_export set state = 'ready', file_key = p_key, sha256 = p_sha256, size_bytes = p_size, item_count = p_items,
+    made_at = now(), expires_at = now() + interval '7 days'
+  where id = e and state = 'queued';
 end $$;
+
+-- A pack's approval ends when it is reopened or cancelled, or when a new one replaces it: its packages asked for
+-- under another approval are marked stale, so the worker builds none of them and no page offers them, and on a
+-- reopen or a cancel its links stop, so approving the same content again revives none of them (section 4.4).
+create function app.end_pack_approval() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  update public.closure_pack_export set stale_at = now()
+  where pack_id = new.id and state in ('queued', 'ready') and stale_at is null
+    and (new.status in ('draft', 'cancelled') or approval_hash is distinct from new.content_hash);
+  if new.status in ('draft', 'cancelled') then
+    update public.closure_pack_link set revoked_at = now(), revoked_by = coalesce(app.user_id(), new.approved_by, new.created_by)
+    where pack_id = new.id and revoked_at is null;
+  end if;
+  return null;
+end $$;
+create trigger outgoing_pack_approval_ends after update of status on outgoing
+  for each row when (new.kind::text = 'closure_pack' and old.status is distinct from new.status and new.status in ('draft', 'approved', 'cancelled'))
+  execute function app.end_pack_approval();
 
 -- A package's ZIP is a stored file: deleting its project removes it, and the sweep removes it after its seven days.
 insert into file_key_column (table_name, column_name, json_key, is_array) values ('closure_pack_export', 'file_key', null, false);
@@ -884,9 +984,11 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------------------------
--- Readiness (migrations 0023, 0045 and 0103) with `handover`: for each party owed a milestone, the day its
--- latest pack was accepted or signed and how. Closing's handover is met from this evidence once every such
--- party has one (E115); on a project with no party owed a milestone it stays the project manager's mark.
+-- Readiness (migrations 0023, 0045 and 0103) with `handover`: how many parties are owed a milestone, for how
+-- many of them a pack was ever prepared, and for each the day its latest pack was accepted or signed and how.
+-- Closing's handover is met from this evidence once every such party has one (E115); on a project with no
+-- party owed a milestone it stays the project manager's mark, and the mark still counts for a party for whom
+-- no pack was ever prepared, such as one handed over on paper before packs existed.
 alter function app.readiness_evidence(uuid, date) rename to readiness_evidence_4b;
 revoke execute on function app.readiness_evidence_4b(uuid, date) from almodeer_app;
 
@@ -901,6 +1003,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     order by c.party_id, o.outcome_on desc, c.number desc)
   select case when b.e is null then null else b.e || jsonb_build_object('handover', jsonb_build_object(
     'owed', (select count(*) from owed),
+    'prepared', (select count(distinct c.party_id) from public.closure_pack c where c.project_id = p and c.party_id in (select party_id from owed)),
     'answered', coalesce((select jsonb_agg(jsonb_build_object('party', a.name, 'on', a.outcome_on, 'via', a.answer_via) order by a.outcome_on, a.name) from answered a), '[]'::jsonb)))
   end
   from b
@@ -968,17 +1071,18 @@ grant update (answer_by, letter_from, updated_at, version) on closure_pack to al
 revoke execute on function app.pack_party_owed(uuid, uuid), app.pack_item_facts(uuid, uuid, text, uuid), app.pack_changed_item(uuid),
   app.reads_pack(uuid), app.pack_items_hold(uuid), app.pack_offerable(uuid, uuid, text, uuid), app.prepare_closure_pack(uuid, uuid, text, document_language, uuid),
   app.set_pack_items(uuid, integer, jsonb), app.freeze_pack_items(), app.freeze_pack(), app.settle_pack(), app.check_pack_row(), app.check_pack_approval(),
-  app.share_refusals(uuid), app.pack_items(uuid), app.pack_item_access(uuid, uuid), app.pack_answer(uuid), app.answer_closure_pack(uuid, boolean, text),
-  app.record_pack_answer(uuid, integer, boolean, date, text), app.make_pack_link(uuid, text, integer), app.revoke_pack_link(uuid),
-  app.live_pack_link(text), app.pack_by_link(text), app.pack_item_by_link(text, uuid), app.pack_document_by_link(text),
-  app.request_pack_export(uuid, archive_export_language), app.finish_pack_export(uuid, text, text, bigint, integer, text),
-  app.readiness_evidence(uuid, date), app.expire_pack_exports(timestamptz) from public;
--- The internal helpers (the facts of an item, the changed item, the live link) are called only by the functions above.
-grant execute on function app.pack_party_owed(uuid, uuid), app.reads_pack(uuid), app.pack_items_hold(uuid), app.pack_offerable(uuid, uuid, text, uuid),
-  app.prepare_closure_pack(uuid, uuid, text, document_language, uuid), app.set_pack_items(uuid, integer, jsonb), app.pack_items(uuid),
+  app.pack_items_unread(uuid), app.share_refusals(uuid), app.pack_items(uuid), app.pack_item_access(uuid, uuid), app.pack_answer(uuid),
+  app.answer_closure_pack(uuid, boolean, text), app.record_pack_answer(uuid, integer, boolean, date, text), app.make_pack_link(uuid, text, integer),
+  app.revoke_pack_link(uuid), app.live_pack_link(text), app.pack_by_link(text), app.pack_item_by_link(text, uuid), app.pack_document_by_link(text),
+  app.request_pack_export(uuid, archive_export_language), app.pack_export_problem(uuid), app.finish_pack_export(uuid, text, text, bigint, integer, text),
+  app.end_pack_approval(), app.readiness_evidence(uuid, date), app.expire_pack_exports(timestamptz) from public;
+-- The internal helpers (whether a party is owed a milestone, the facts of an item, the changed item, the live
+-- link) are called only by the functions above, which check the caller first; the app role calls none of them.
+grant execute on function app.reads_pack(uuid), app.pack_items_hold(uuid), app.pack_offerable(uuid, uuid, text, uuid),
+  app.prepare_closure_pack(uuid, uuid, text, document_language, uuid), app.set_pack_items(uuid, integer, jsonb), app.pack_items_unread(uuid), app.pack_items(uuid),
   app.pack_item_access(uuid, uuid), app.pack_answer(uuid), app.answer_closure_pack(uuid, boolean, text), app.record_pack_answer(uuid, integer, boolean, date, text),
   app.make_pack_link(uuid, text, integer), app.revoke_pack_link(uuid), app.pack_by_link(text), app.pack_item_by_link(text, uuid),
-  app.pack_document_by_link(text), app.request_pack_export(uuid, archive_export_language), app.finish_pack_export(uuid, text, text, bigint, integer, text),
-  app.readiness_evidence(uuid, date), app.expire_pack_exports(timestamptz) to almodeer_app;
+  app.pack_document_by_link(text), app.request_pack_export(uuid, archive_export_language), app.pack_export_problem(uuid),
+  app.finish_pack_export(uuid, text, text, bigint, integer, text), app.readiness_evidence(uuid, date), app.expire_pack_exports(timestamptz) to almodeer_app;
 
 select app.install_archive_guards();
