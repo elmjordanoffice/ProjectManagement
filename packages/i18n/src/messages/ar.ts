@@ -3436,6 +3436,7 @@ export const ar: Messages = {
       answer_question: 'أجاب عن سؤال',
       rehearse_failures: 'جمع مؤشرات التمرين في طرق قد يُخفق بها المشروع',
       suggest_habit: 'اقترح عادة لمراجعتك الخاصة',
+      draft_handover_letter: 'صاغ رسالة ملف إغلاق',
     },
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
     askedBy: 'بطلب من {name}',

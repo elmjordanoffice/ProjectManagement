@@ -13,7 +13,7 @@ export type PackSectionKey = 'summary' | 'delivered' | 'handed' | 'payments' | '
 const SECTIONS: PackSectionKey[] = ['summary', 'delivered', 'handed', 'payments', 'open', 'certificate'];
 
 /** What a line of the document opens for the managers. */
-export type PackRecord = { kind: 'task' | 'outgoing' | 'source' | 'file' | 'plan' | 'task_file' | 'entry' | 'duty'; id: string };
+export type PackRecord = { kind: 'task' | 'outgoing' | 'source' | 'file' | 'plan' | 'task_file' | 'entry' | 'duty'; id: string; sub?: string | null };
 
 export interface PackDocLine {
   id: string;
@@ -71,16 +71,16 @@ export function layoutPack(content: ClosurePackContent, locale: Locale, opts: { 
   const removedLine = (id: string, text: string, by: string): PackDocLine => ({ id, ref: null, text, record: null, removable: false, removedBy: by, flagged: false });
 
   const delivered = content.milestones.map((ms, i) => line(ms.id, milestoneLines[i]?.ref ?? null, milestoneLines[i]?.text ?? ms.name, { kind: 'task', id: ms.id }));
-  const handed = content.items.map((it, i) => line(it.id, itemLines[i]?.ref ?? null, itemLines[i]?.text ?? it.title, { kind: it.type === 'task_file' ? 'file' : it.type, id: it.id }, false, it.flagged));
+  const handed = content.items.map((it, i) => line(it.id, itemLines[i]?.ref ?? null, itemLines[i]?.text ?? it.title, { kind: it.type === 'task_file' ? 'file' : it.type, id: it.id, sub: it.kind }, false, it.flagged));
   const payments = [
-    ...shownPayments.map((p, i) => line(p.id, paymentLines[i]?.ref ?? null, paymentLines[i]?.text ?? '', { kind: 'outgoing', id: p.id }, true)),
+    ...shownPayments.map((p, i) => line(p.id, paymentLines[i]?.ref ?? null, paymentLines[i]?.text ?? '', { kind: 'outgoing', id: p.id, sub: 'payment_request' }, true)),
     ...(opts.outside ? [] : content.payments.filter((p) => removed.has(p.id)).map((p) => removedLine(p.id, interpolate(w.paymentNumber, { n: formatNumber(locale, p.number) }), removed.get(p.id)!))),
   ];
   const open = [
     ...(shownOpen.length === 0
       ? []
       : shownOpen.map((l, i) =>
-          line(l.id, openLines[i]?.ref ?? null, openLines[i]?.text ?? l.text, l.type === 'change' ? { kind: 'outgoing', id: l.id } : l.type === 'commitment' ? { kind: 'task', id: l.id } : { kind: l.type, id: l.id }, true, l.flagged),
+          line(l.id, openLines[i]?.ref ?? null, openLines[i]?.text ?? l.text, l.type === 'change' ? { kind: 'outgoing', id: l.id, sub: 'change_request' } : l.type === 'commitment' ? { kind: 'task', id: l.id } : { kind: l.type, id: l.id }, true, l.flagged),
         )),
     ...(opts.outside ? [] : content.open.filter((l) => removed.has(l.id)).map((l) => removedLine(l.id, l.text, removed.get(l.id)!))),
   ];

@@ -14,6 +14,7 @@ import { ArchiveIcon } from '../../../src/ui/icons';
 import { useRouter } from 'expo-router';
 import { LifecycleTrack } from '../../../src/visuals';
 import { lifecycleTitle } from '../../../src/visuals/names';
+import { ClosureCard } from '../../../src/closure/ClosureCard';
 
 type Shown = Stage | 'monitoring';
 
@@ -104,6 +105,12 @@ export default function PathScreen() {
             </Card>
           </Reveal>
         )}
+        {/* The closure pack, for the managers, under Closing (docs/closure-and-portfolio.md section 3.1). */}
+        {selected === 'closing' && project.data.can.manage ? (
+          <Reveal order={2}>
+            <ClosureCard />
+          </Reveal>
+        ) : null}
         {/* Closure work's seventh item, for the managers: the archive checked (docs/knowledge-and-archive.md section 3.1). */}
         {selected === 'closing' && project.data.can.manage ? (
           <Reveal order={2}>

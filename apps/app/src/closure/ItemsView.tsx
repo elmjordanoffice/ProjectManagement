@@ -1,0 +1,171 @@
+/**
+ * "What goes in" (docs/closure-and-portfolio.md sections 3.4 and 4.2): the archive's index for the party,
+ * grouped by kind, each item with a tick, what code proposed already ticked, and the flag "Not shared with
+ * {party} before." beside an item the party did not have once it is ticked. A task's file not kept in the
+ * archive reads "Keep it in the archive first", one tap away on the task; an older version of a picked file
+ * offers "Use the newer version". On a computer and a tablet the items are tiles with their thumbnails; on a
+ * phone each is a row 44 high that toggles. Approved packs keep what they were approved with.
+ */
+import { Image, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useMutation } from '@tanstack/react-query';
+import { formatDate, formatNumber, interpolate, isolate, packItemKind, packItemName } from '@almodeer/i18n';
+import { radius, space } from '@almodeer/tokens';
+import { useTRPCClient } from '../lib/trpc';
+import { useThumbnails, fileUrl } from '../archive/data';
+import { Notice } from '../plans/Bits';
+import { useTheme } from '../theme/ThemeProvider';
+import { Button, EmptyState, ErrorState, Icon, Press, Skeleton, Switch, Text, useToast } from '../ui';
+import { ArchiveIcon, CheckIcon, FileIcon, FlagIcon } from '../ui/icons';
+import { closureErrorText, useClosureRefresh, usePackOffers, type ManagerPack, type PackOffer } from './data';
+
+const GROUPS = ['sources', 'files', 'plans', 'outgoing', 'task_files'] as const;
+type Group = (typeof GROUPS)[number];
+const groupOf = (o: PackOffer): Group =>
+  o.offer === 'keep_first' ? 'task_files' : o.itemType === 'source' ? 'sources' : o.itemType === 'plan' ? 'plans' : o.itemType === 'outgoing' ? 'outgoing' : o.packType === 'task_file' ? 'task_files' : 'files';
+
+export function ItemsView({ pack }: { pack: ManagerPack }) {
+  const t = useTheme();
+  const w = t.m.closure.items;
+  const router = useRouter();
+  const client = useTRPCClient();
+  const toast = useToast();
+  const refresh = useClosureRefresh();
+  const offers = usePackOffers(pack.id, true);
+  const thumbnails = useThumbnails();
+  const phone = t.layout === 'phone';
+  const editable = pack.actions.edit;
+  const own = (s: string) => (t.locale === 'ar' ? isolate(s) : s);
+  const pick = useMutation({
+    mutationFn: (items: { type: PackOffer['packType']; id: string }[]) => client.closurePack.setItems.mutate({ id: pack.id, version: pack.version, items }),
+    onSuccess: () => refresh(),
+    onError: (e) => toast.error(closureErrorText(t, e, pack.party)),
+  });
+  const newer = useMutation({
+    mutationFn: (a: { itemId: string; newerId: string }) => client.closurePack.useNewerVersion.mutate({ id: pack.id, version: pack.version, ...a }),
+    onSuccess: () => refresh(),
+    onError: (e) => toast.error(closureErrorText(t, e, pack.party)),
+  });
+  if (offers.isPending)
+    return (
+      <View aria-label={w.loading} style={{ gap: space[3] }}>
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} height={phone ? 44 : 96} />
+        ))}
+      </View>
+    );
+  if (!offers.data) return <ErrorState message={w.failed} onRetry={() => void offers.refetch()} />;
+  const list = offers.data.offers;
+  if (list.length === 0) {
+    return <EmptyState icon={ArchiveIcon} title={w.question.replace('{party}', pack.party)} body={w.empty} action={{ label: w.openDocuments, onPress: () => router.push('/plan/documents') }} />;
+  }
+  const picked = list.filter((o) => o.picked);
+  const toggle = (o: PackOffer, on: boolean) => {
+    if (!editable || o.offer === 'keep_first') return;
+    const next = on ? [...picked, o] : picked.filter((p) => p.id !== o.id);
+    pick.mutate(next.map((p) => ({ type: p.packType, id: p.id })));
+  };
+  const thumbFor = (o: PackOffer) => thumbnails.data?.[o.id] ?? null;
+  const name = (o: PackOffer) => packItemName(t.locale, { type: o.packType, title: o.title ?? '', kind: o.subKind ?? '', label: o.label });
+  const kind = (o: PackOffer) => packItemKind(t.locale, { type: o.packType, kind: o.subKind ?? '' });
+
+  return (
+    <View style={{ gap: space[5] }} testID="pack-items">
+      <Text variant="body" tone="muted">
+        {editable ? interpolate(w.explainer, { party: own(pack.party) }) : w.readOnly}
+      </Text>
+      {GROUPS.map((g) => {
+        const rows = list.filter((o) => groupOf(o) === g);
+        if (rows.length === 0) return null;
+        return (
+          <View key={g} style={{ gap: space[2] }} role="group" aria-label={w.groups[g]}>
+            <Text variant="body" weight="600" level={3}>
+              {w.groups[g]}
+            </Text>
+            <View role="list" style={phone ? { gap: 0 } : { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>
+              {rows.map((o) => {
+                const flagged = o.picked && o.flagged;
+                const label = o.description && o.contentType?.startsWith('image/') ? o.description : name(o);
+                const detail = `${kind(o)} · ${formatDate(t.locale, o.datedOn, 'medium')}${o.version && o.versions && o.versions > 1 ? ` · ${interpolate(w.version, { k: formatNumber(t.locale, o.version), n: formatNumber(t.locale, o.versions) })}` : ''}`;
+                const keepFirst = o.offer === 'keep_first';
+                const thumb = thumbFor(o);
+                const body = (
+                  <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
+                    <Text variant="body" weight={o.picked ? '600' : '400'} autoDirection numberOfLines={2}>
+                      {label}
+                    </Text>
+                    <Text variant="footnote" tone="muted">
+                      {detail}
+                    </Text>
+                    {flagged ? (
+                      <View style={{ flexDirection: 'row', gap: space[1], alignItems: 'center' }}>
+                        <Icon icon={FlagIcon} size={14} color={t.c.amberEdge} />
+                        <Text variant="footnote" style={{ color: t.c.amberEdge }}>
+                          {interpolate(w.flag, { party: own(pack.party) })}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {keepFirst ? (
+                      <Text variant="footnote" tone="muted">
+                        {w.keepFirstHint}
+                      </Text>
+                    ) : null}
+                    {o.picked && o.newestId && editable ? (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
+                        <Text variant="footnote" tone="muted">
+                          {interpolate(t.m.closure.items.newer, { k: formatNumber(t.locale, o.version ?? 1), n: formatNumber(t.locale, o.versions ?? 1) })}
+                        </Text>
+                        <Button label={w.useNewer} size="small" variant="quiet" onPress={() => newer.mutate({ itemId: o.id, newerId: o.newestId! })} />
+                      </View>
+                    ) : null}
+                  </View>
+                );
+                if (keepFirst) {
+                  return (
+                    <View key={o.id} role="listitem" style={phone ? { minHeight: 44, paddingVertical: space[2], flexDirection: 'row', gap: space[3], alignItems: 'center', borderBottomWidth: 1, borderBottomColor: t.c.cardEdge } : { width: 260, padding: space[3], gap: space[2], borderRadius: radius.m, borderWidth: 1, borderColor: t.c.cardEdge }}>
+                      {body}
+                      <Button label={w.keepFirst} size="small" onPress={() => o.taskId && router.push(`/tasks?task=${o.taskId}`)} />
+                    </View>
+                  );
+                }
+                if (phone) {
+                  return (
+                    <View key={o.id} role="listitem" style={{ minHeight: 44, paddingVertical: space[2], flexDirection: 'row', gap: space[3], alignItems: 'center', borderBottomWidth: 1, borderBottomColor: t.c.cardEdge }}>
+                      {body}
+                      <Switch label={interpolate(w.pick, { title: label })} value={o.picked} onChange={(v) => toggle(o, v)} compact />
+                    </View>
+                  );
+                }
+                return (
+                  <Press
+                    key={o.id}
+                    role="checkbox"
+                    aria-checked={o.picked}
+                    aria-label={interpolate(w.pick, { title: label })}
+                    disabled={!editable}
+                    onPress={() => toggle(o, !o.picked)}
+                    style={{ width: 260, borderRadius: radius.m, borderWidth: o.picked ? 2 : 1, borderColor: o.picked ? t.c.ink : t.c.cardEdge, backgroundColor: t.c.card, overflow: 'hidden' }}
+                  >
+                    <View role="listitem">
+                      <View style={{ height: 96, backgroundColor: t.c.fill, alignItems: 'center', justifyContent: 'center' }}>
+                        {thumb ? <Image source={{ uri: fileUrl(thumb) }} style={{ width: '100%', height: 96 }} resizeMode="cover" accessibilityIgnoresInvertColors /> : <Icon icon={FileIcon} size={28} color={t.c.inkMuted} />}
+                        <View
+                          aria-hidden
+                          style={{ position: 'absolute', top: space[2], end: space[2], width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: o.picked ? t.c.ink : t.c.card, borderWidth: 2, borderColor: t.c.ink }}
+                        >
+                          {o.picked ? <Icon icon={CheckIcon} size={14} color={t.c.card} /> : null}
+                        </View>
+                      </View>
+                      <View style={{ padding: space[3], flexDirection: 'row' }}>{body}</View>
+                    </View>
+                  </Press>
+                );
+              })}
+            </View>
+          </View>
+        );
+      })}
+      {picked.length === 0 ? <Notice>{w.empty}</Notice> : null}
+    </View>
+  );
+}

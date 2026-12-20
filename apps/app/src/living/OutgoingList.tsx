@@ -36,6 +36,8 @@ function rowLine(t: ReturnType<typeof useTheme>, r: OutgoingRow): string {
  */
 function hrefOf(r: OutgoingRow): string {
   if (r.kind === 'report') return `/report/reports/${r.id}`;
+  // A closure pack opens on Report → Stages, where closing is (docs/closure-and-portfolio.md section 3.1).
+  if (r.kind === 'closure_pack') return `/report/stages/closure/${r.id}`;
   return r.changeRequestId ? `/plan/scope/changes/${r.changeRequestId}` : `/plan/documents/outgoing/${r.id}`;
 }
 
@@ -43,7 +45,10 @@ function hrefOf(r: OutgoingRow): string {
 function rowStatus(t: ReturnType<typeof useTheme>, r: OutgoingRow): { tone: 'green' | 'amber' | 'red' | 'grey' | 'ink'; label: string } {
   const o = t.m.outgoing;
   const stale = (r.status === 'approved' || r.status === 'sent') && !r.approvalMatches;
-  return stale ? { tone: 'amber', label: o.staleApproval } : { tone: OUTGOING_STATUS_TONE[r.status], label: r.outcome === 'paid' ? o.paidStatus : r.outcome ? t.m.money.changes.documentStatuses[r.outcome] : o.statuses[r.status] };
+  if (stale) return { tone: 'amber', label: o.staleApproval };
+  // A closure pack's answer reads as the pack's own words: accepted or signed, or returned.
+  if (r.kind === 'closure_pack' && r.outcome) return { tone: r.outcome === 'declined' ? 'amber' : 'green', label: t.m.closure.states[r.outcome === 'declined' ? 'returned' : 'signed'] };
+  return { tone: OUTGOING_STATUS_TONE[r.status], label: r.outcome === 'paid' ? o.paidStatus : r.outcome ? t.m.money.changes.documentStatuses[r.outcome] : o.statuses[r.status] };
 }
 
 /** A row of a phone's grouped list: the document, its number, amount and date, and its status. */

@@ -2794,6 +2794,7 @@ export const en = {
       answer_question: 'Answered a question',
       rehearse_failures: 'Joined the rehearsal’s signs into ways to fail',
       suggest_habit: 'Suggested a habit for your private review',
+      draft_handover_letter: 'Drafted a closure pack’s letter',
     },
     keptDropped: 'Kept {kept}, dropped {dropped}',
     askedBy: 'Asked by {name}',

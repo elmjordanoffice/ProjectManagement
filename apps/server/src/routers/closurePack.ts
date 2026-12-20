@@ -100,30 +100,36 @@ async function packsOf(tx: Tx, projectId: string) {
       approved_on: string | null;
       signed_copy: boolean;
       items: number;
+      content: unknown;
     }>(
       sql`select o.id, c.number, c.party_id, pa.name as party, o.status::text as status, o.outcome::text as outcome, c.answer_via, c.answer_reason,
                  o.outcome_on::text, u.name as outcome_by, o.sent_on::text, c.answer_by::text, (o.approved_at at time zone pr.time_zone)::date::text as approved_on,
                  exists (select 1 from source_document d where d.signed_copy_of = o.id) as signed_copy,
-                 (select count(*)::int from closure_pack_item i where i.pack_id = o.id) as items
+                 (select count(*)::int from closure_pack_item i where i.pack_id = o.id) as items, o.content
           from closure_pack c join outgoing o on o.id = c.outgoing_id join party pa on pa.id = c.party_id join project pr on pr.id = o.project_id
           left join app_user u on u.id = o.outcome_by
           where c.project_id = ${projectId} order by o.created_at desc, c.number desc`,
     )
-  ).rows.map((r) => ({
-    id: r.id,
-    number: r.number,
-    partyId: r.party_id,
-    party: r.party,
-    state: stateOf(r),
-    sentOn: r.sent_on,
-    answerBy: r.answer_by,
-    approvedOn: r.approved_on,
-    outcomeOn: r.outcome_on,
-    outcomeBy: r.outcome_by,
-    reason: r.answer_reason,
-    signedCopy: r.signed_copy,
-    items: r.items,
-  }));
+  ).rows.map((r) => {
+    const content = ClosurePackContent.safeParse(r.content);
+    return {
+      id: r.id,
+      number: r.number,
+      partyId: r.party_id,
+      party: r.party,
+      state: stateOf(r),
+      sentOn: r.sent_on,
+      answerBy: r.answer_by,
+      approvedOn: r.approved_on,
+      outcomeOn: r.outcome_on,
+      outcomeBy: r.outcome_by,
+      reason: r.answer_reason,
+      signedCopy: r.signed_copy,
+      items: r.items,
+      milestones: content.success ? content.data.milestones.length : 0,
+      flags: content.success ? packFlags(content.data).length : 0,
+    };
+  });
 }
 
 /** The day a pack was approved, on the project's calendar when the day is pinned. */
@@ -183,6 +189,8 @@ export const closurePackRouter = router({
           reason: null as string | null,
           signedCopy: false,
           items: p.content.items.length,
+          milestones: p.content.milestones.length,
+          flags: 0,
         })),
       };
     }),
@@ -209,6 +217,7 @@ export const closurePackRouter = router({
           id: shared.id,
           number: shared.content.number,
           party: shared.content.party.name,
+          organisation: shared.content.organisation,
           language: shared.language,
           state: shared.outcome === 'declined' ? ('returned' as const) : shared.outcome === 'signed' ? ('signed' as const) : ('sent' as const),
           sentOn: shared.sent_on,
@@ -261,6 +270,14 @@ export const closurePackRouter = router({
         preparedBy: pack.content.preparedBy,
         preparedFrom: pack.prepared_from_number,
         documents: languagesOf(pack.language).map((l) => layoutPack(pack.content, l, { outside: false, draft })),
+        // A change request's document opens its request's page, the managers' home for it.
+        changeRequests: Object.fromEntries(
+          (
+            await tx.execute<{ id: string; change_request_id: string }>(
+              sql`select o.id, d.change_request_id from outgoing o join decision d on d.id = o.decision_id where o.project_id = ${pack.project_id} and o.kind = 'change_request' and d.change_request_id is not null`,
+            )
+          ).rows.map((r) => [r.id, r.change_request_id]),
+        ) as Record<string, string>,
         letter: {
           deputy: deputy.available,
           drafting: draft ? await draftingLetter(tx, pack.id) : false,
@@ -686,7 +703,7 @@ export const closurePackRouter = router({
           party_name: string | null;
           language: PackLanguage | null;
           content: unknown;
-          items: { id: string; type: PackItem['type']; title: string; description: string | null; kind: string; label: string | null; lifecycle: string; datedOn: string; fileName: string | null }[] | null;
+          items: { id: string; type: PackItem['type']; title: string; description: string | null; kind: string; label: string | null; lifecycle: string; datedOn: string; fileName: string | null; contentType: string | null }[] | null;
           approved_by_name: string | null;
           approved_on: string | null;
           expires_on: string | null;
