@@ -10,18 +10,21 @@ import { moveDay } from './wadi-ghaim';
  * M5; gate items 13 to 19), on Qamar lab results app as its fixtures play it, its benefits included, on
  * Wednesday 10 March 2027:
  *
- * - M1: B1's page reads how it is measured, each field set on 20 October 2026 by Hana Aziz; Hana changes
- *   where the values come from, which then reads her name and the day; the Benefits page answers "3
+ * - M1: B1's page reads how it is measured, each field set on 20 October 2026 by Hana Aziz, said once; Hana
+ *   changes where the values come from, which then reads her name and the day; the Benefits page answers "3
  *   benefits: 1 realised, 1 short of its target, 1 too early to say." over a progress row per benefit;
  *   B1's values over time on a phone, a tablet and a desktop. Yousef Karim reads no benefit; Omar Saleh
  *   and Yousef are offered no "Set how it is measured", and a direct call is refused.
- * - M2: Omar records B1's values: March 2027 is not offered and a direct call is refused; November's
- *   second value is offered only as "Correct the value", with a reason, and both stay in the history.
- * - M3: B3 is too early to say, drawn as one dot; B2 met its target and is realised; "Stop measuring"
- *   without a reason is refused; QPP's benefits read "Measuring starts after go-live." and draw no value.
+ * - M2: on 10 March every month of B1 that has ended holds a value, so its page says when March's can be
+ *   recorded and offers "Correct a value"; March 2027 is not offered and a direct call is refused;
+ *   November's second value is "Correct the value", with a reason, and both stay in the history.
+ * - M3: B3 is too early to say, drawn as one dot; B2 met its target and is realised, and asks for no value;
+ *   "Stop measuring" without a reason is refused; QPP's benefits read "Measuring starts after go-live." and
+ *   draw no value.
  * - M4: Hana undoes the fixture's import, imports the values file again (4 rows, 2 to keep, B4 no benefit
  *   of QLR, April 2027 not ended) and again (each value already recorded, nothing to keep).
  * - M5: on 2 April 2027, Omar's home asks for B1's March value and Hana's Today for B3's; recording clears each.
+ * - M6: the new screens pass axe in Arabic and dark; the import's example month reads 2027-02, as it is typed.
  */
 // In order, one worker; a journey that fails does not hold back those after it, which start from the fixtures as played.
 test.describe.configure({ mode: 'default' });
@@ -62,8 +65,9 @@ test('M1: how B1 is measured and who set it; Hana changes where its values come 
   const measure = page.getByTestId('benefit-measure');
   await expect(measure.getByText('Unit: calls a month')).toBeVisible();
   await expect(measure.getByText('Values come from: Qamar’s monthly call centre report')).toBeVisible();
-  // A row's second line is on screen once; the words a screen reader reads after the row are kept out of sight.
-  await expect(measure.getByText('Set on 20 October 2026 · Hana Aziz').filter({ visible: true })).toHaveCount(7);
+  // Who set the fields and when is said once for the seven set together.
+  await expect(measure.getByText('Each set on 20 October 2026 · Hana Aziz').filter({ visible: true })).toHaveCount(1);
+  await expect(measure.getByText(/^Set on /).filter({ visible: true })).toHaveCount(0);
   const history = page.getByTestId('benefit-history');
   await expect(history.getByText('Recorded on 3 December 2026 · Omar Saleh').filter({ visible: true })).toHaveCount(1);
   await expect(history.getByText('Imported on 4 March 2027 · Hana Aziz').filter({ visible: true })).toBeVisible();
@@ -76,7 +80,7 @@ test('M1: how B1 is measured and who set it; Hana changes where its values come 
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(measure.getByText('Values come from: Qamar’s call centre dashboard')).toBeVisible();
   await expect(measure.getByText('Set on 10 March 2027 · Hana Aziz').filter({ visible: true })).toBeVisible();
-  await expect(measure.getByText('Set on 20 October 2026 · Hana Aziz').filter({ visible: true })).toHaveCount(6);
+  await expect(measure.getByText('The others set on 20 October 2026 · Hana Aziz').filter({ visible: true })).toHaveCount(1);
   // B1's values over time, drawn for the width it has.
   for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
     const at = await open(browser, 'hana', `/plan/scope/benefits/${ids.B1}`, { viewport });
@@ -98,16 +102,18 @@ test('M1: how B1 is measured and who set it; Hana changes where its values come 
   }
 });
 
-test('M2: Omar records B1’s values; March is not offered and refused; November’s second value is a correction with its reason, both kept', async ({ browser }) => {
+test('M2: every month of B1 holds a value, so Omar is told when March’s can be recorded; March refused; November’s second value is a correction with its reason, both kept', async ({ browser }) => {
   const page = await open(browser, 'omar', `/plan/scope/benefits/${ids.B1}`);
-  await page.getByRole('button', { name: 'Record a value' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Record a value' });
-  const months = sheet.getByRole('radiogroup', { name: 'Month' });
+  const answer = page.getByTestId('benefit-answer');
+  await expect(answer.getByTestId('benefit-all-held')).toHaveText('Every month so far has a value; March 2027’s can be recorded from 1 April 2027.');
+  await expect(answer.getByRole('button', { name: 'Record a value' })).toHaveCount(0);
+  expect(await trpcRefusal(page.request, 'benefits.recordValue', { id: ids.B1, kind: 'value', for: '2027-03-31', value: '2200' }, 'mutation')).toEqual({ status: 400, message: 'periodNotEnded' });
+  await answer.getByRole('button', { name: 'Correct a value' }).click();
+  const correcting = page.getByRole('dialog', { name: 'Correct the value' });
+  const months = correcting.getByRole('radiogroup', { name: 'Month' });
   await expect(months.getByRole('radio')).toHaveText(['February 2027', 'January 2027', 'December 2026', 'November 2026']);
   await expectAccessible(page);
-  expect(await trpcRefusal(page.request, 'benefits.recordValue', { id: ids.B1, kind: 'value', for: '2027-03-31', value: '2200' }, 'mutation')).toEqual({ status: 400, message: 'periodNotEnded' });
   await months.getByRole('radio', { name: 'November 2026' }).click();
-  const correcting = page.getByRole('dialog', { name: 'Correct the value' });
   await expect(correcting.getByText('Recorded for November 2026: 3,900 calls a month. Correct it with a reason.')).toBeVisible();
   await correcting.getByLabel('Value', { exact: true }).fill('3,850');
   await expect(correcting.getByRole('button', { name: 'Correct', exact: true })).toBeDisabled();
@@ -131,6 +137,9 @@ test('M3: B3 too early, drawn as one dot; B2 met and realised; a verdict without
   await expect(page.getByTestId('benefit-state')).toHaveText('Met its target on 31 December 2026: 2.0 days against 2.0.');
   await expect(page.getByTestId('benefit-verdict').getByText('Realised on 8 February 2027 · Hana Aziz')).toBeVisible();
   await expect(page.getByTestId('benefit-verdict').getByText('Met its target in December and held in January.')).toBeVisible();
+  // Realised, it asks for no value until it is measured again.
+  await expect(page.getByTestId('benefit-answer').getByRole('button', { name: /a value$/ })).toHaveCount(0);
+  await expect(page.getByTestId('benefit-verdict').getByRole('button', { name: 'Measure again' })).toBeVisible();
   await page.goto(`/plan/scope/benefits/${ids.B1}`);
   await page.getByTestId('benefit-verdict').getByRole('button', { name: 'Stop measuring' }).click();
   const sheet = page.getByRole('dialog', { name: 'Stop measuring' });
@@ -226,7 +235,7 @@ test('M5: on 2 April 2027 Omar’s home asks for B1’s March value and Hana’s
   }
 });
 
-test('M6: the new screens pass axe in Arabic and dark, on a phone and a desktop', async ({ browser }) => {
+test('M6: the new screens pass axe in Arabic and dark, on a phone and a desktop; the import’s example month reads as it is typed', async ({ browser }) => {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce', colorScheme: 'dark', hasTouch: viewport.width < 600 });
     const page = await ctx.newPage();
@@ -238,12 +247,31 @@ test('M6: the new screens pass axe in Arabic and dark, on a phone and a desktop'
     await page.goto(`/plan/scope/benefits/${ids.B1}`);
     await expect(page.getByTestId('benefit-answer')).toBeVisible();
     await expectAccessible(page);
-    await page.getByRole('button', { name: 'تسجيل قيمة' }).click();
+    await page.getByRole('button', { name: 'تصحيح قيمة' }).click();
     await expect(page.getByTestId('record-value')).toBeVisible();
     await expectAccessible(page);
     await page.goto('/plan/scope/benefits/import');
     await expect(page.getByTestId('benefit-imports')).toBeVisible();
     await expectAccessible(page);
+    // The instruction's month, after Arabic words, is drawn as it is typed: 2027 to the left of 02, as in "2027-02".
+    const drawn = await page.getByText(/بالصيغة/).first().evaluate((el) => {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const text = n.textContent ?? '';
+        const at = text.indexOf('2027-02');
+        if (at < 0) continue;
+        const box = (from: number, to: number) => {
+          const r = document.createRange();
+          r.setStart(n!, from);
+          r.setEnd(n!, to);
+          return r.getBoundingClientRect();
+        };
+        return { year: box(at, at + 4).left, month: box(at + 5, at + 7).left };
+      }
+      return null;
+    });
+    expect(drawn).not.toBeNull();
+    expect(drawn!.year).toBeLessThan(drawn!.month);
     await ctx.close();
   }
 });

@@ -127,9 +127,9 @@ export const benefitsAr = {
   lowerBetter: 'الأدنى أفضل',
   higherBetter: 'الأعلى أفضل',
   page: {
-    title: 'منفعة',
     loadError: 'تعذّر تحميل هذه المنفعة.',
     notFound: 'هذه المنفعة غير موجودة، أو لا تملك صلاحية الوصول إليها.',
+    refusedBody: 'يقرأ المنفعةَ مديرا المشروع والراعي والمسؤول عنها ومن ذُكر فيها.',
     back: 'المنافع',
     owner: 'المسؤول: {name}',
     noOwner: 'لم يُحدَّد مسؤول',
@@ -188,6 +188,8 @@ export const benefitsAr = {
     set: 'تحديد طريقة القياس',
     change: 'تغيير طريقة القياس',
     setOn: 'حُدِّدت في {date} · {name}',
+    setOnEach: 'حُدِّدت جميعها في {date} · {name}',
+    setOnRest: 'وحُدِّدت البقية في {date} · {name}',
     fields: {
       unit: 'الوحدة',
       better: 'الأفضل',
@@ -221,6 +223,8 @@ export const benefitsAr = {
   record: {
     title: 'تسجيل قيمة',
     correctTitle: 'تصحيح القيمة',
+    correctOne: 'تصحيح قيمة',
+    allHeld: { month: 'لكل شهر حتى الآن قيمة؛ وتُسجَّل قيمة {period} ابتداءً من {date}.', quarter: 'لكل ربع سنة حتى الآن قيمة؛ وتُسجَّل قيمة {period} ابتداءً من {date}.' },
     kind: 'نوعها',
     kinds: { value: 'قيمة', starting: 'القيمة الابتدائية' },
     for: 'عن',
