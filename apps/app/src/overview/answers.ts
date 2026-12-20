@@ -112,8 +112,8 @@ export function runSentence(m: Messages, locale: Locale, w: WorkState, waiting: 
 
 /**
  * The Schedule's milestones for the track: planned date, deadline, done, late, and which carries the
- * contract's date. A milestone done is drawn on the day it was done (its actual finish), not the day the
- * Schedule planned for it.
+ * contract's date. The key date's milestone, once done, is drawn on the day it was done (its actual finish),
+ * as every screen reads a finished project (E132); the others on the Schedule's planned dates, as the note says.
  */
 export function trackMilestones(
   tasks: readonly { id: string; name: string; milestone: boolean; finish: string; deadline: string | null; status: string; deadlineMissed: boolean; actualFinishOn?: string | null }[],
@@ -124,7 +124,8 @@ export function trackMilestones(
     .filter((t) => t.milestone)
     .map((t) => {
       const done = t.status === 'done';
-      return { id: t.id, name: t.name, date: done ? (t.actualFinishOn ?? t.finish) : t.finish, due: t.deadline, done, late: !done && (t.deadlineMissed || t.finish < today), key: t.id === keyTaskId };
+      const key = t.id === keyTaskId;
+      return { id: t.id, name: t.name, date: done && key ? (t.actualFinishOn ?? t.finish) : t.finish, due: t.deadline, done, late: !done && (t.deadlineMissed || t.finish < today), key };
     });
 }
 
@@ -176,8 +177,9 @@ export function scheduleSentence(m: Messages, locale: Locale, key: { name: strin
  * date lands with unfinished work moved after today; that second sentence is left out when moving
  * changes nothing, or for a reader the move is not worked out for.
  */
-export function timelineNote(m: Messages, locale: Locale, moved: { name: string; planned: string; moved: string } | null): string {
+export function timelineNote(m: Messages, locale: Locale, moved: { name: string; planned: string; moved: string } | null, finished?: { name: string } | null): string {
   const s = m.todayScreen;
+  if (finished) return `${s.timelineNote} ${interpolate(s.timelineDone, { key: finished.name })}`;
   if (!moved || moved.moved === moved.planned) return s.timelineNote;
   return `${s.timelineNote} ${interpolate(s.timelineMoved, { key: moved.name, moved: long(locale, moved.moved) })}`;
 }

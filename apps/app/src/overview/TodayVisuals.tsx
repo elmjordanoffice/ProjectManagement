@@ -177,7 +177,7 @@ export function TrackCard({ answer, schedule, since }: { answer?: string; schedu
             onMilestonePress={(id) => sheet.open(id)}
           />
           <Text variant="footnote" tone="muted" testID="track-note">
-            {timelineNote(t.m, t.locale, moved.data ?? null)}
+            {timelineNote(t.m, t.locale, moved.data ?? null, key?.done && key.doneOn ? { name: key.name } : null)}
           </Text>
         </>
       ) : null}

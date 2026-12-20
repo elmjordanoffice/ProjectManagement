@@ -361,6 +361,8 @@ export const en = {
     /** The muted note under the timeline, on Plan's home and the Schedule alike (docs/spaces-and-registers.md section 6.9). */
     timelineNote: 'These are the Schedule’s planned dates.',
     timelineMoved: 'With unfinished work moved after today, {key} lands on {moved}.',
+    /** Once the key date's milestone is done, it is drawn on the day it was done (E132). */
+    timelineDone: '{key} is drawn on the day it was done.',
     /** The same, for those who cannot add one. */
     trackNone: 'No milestones yet.',
     /** The people who need the reader: those waiting on their stuck commitments and, for the project manager alone, the people prompts. */

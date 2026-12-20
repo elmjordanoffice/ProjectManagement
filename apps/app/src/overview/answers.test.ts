@@ -22,6 +22,7 @@ import {
   todayItems,
   todaySentence,
   trackMilestones,
+  timelineNote,
   trackTitle,
   upcoming,
   waitingOnMe,
@@ -180,6 +181,7 @@ describe('the milestone track', () => {
     // Once done, the key date reads its actual finish against the contract date, never the planned day (E132).
     expect(trackTitle(en, 'en', { ...key, done: true, doneOn: '2027-09-03' }, milestones)).toBe('Finished on 3 September 2027, 3 days after its contract date, 31 August 2027.');
     expect(trackTitle(en, 'en', { ...key, done: true, doneOn: null }, milestones)).toBe('Go-live is done; the day it was done is not recorded.');
+    expect(timelineNote(en, 'en', null, { name: 'Go-live' })).toBe('These are the Schedule’s planned dates. Go-live is drawn on the day it was done.');
     expect(trackTitle(en, 'en', null, milestones)).toBe('The next milestone, Solution design accepted, is planned for 28 February 2027.');
     expect(trackTitle(en, 'en', null, [])).toBe('Add a milestone to see the timeline.');
     expect(trackTitle(en, 'en', null, milestones.map((x) => ({ ...x, done: true })))).toBe('3 of 3 milestones done.');

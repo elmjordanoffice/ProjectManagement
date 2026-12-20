@@ -522,6 +522,7 @@ export const ar: Messages = {
     scheduleOn: '«{key}» مخطط له في موعد العقد نفسه، {planned}.',
     timelineNote: 'هذه تواريخ الجدول الزمني كما خُطّط لها.',
     timelineMoved: 'وبعد نقل العمل غير المنجز إلى ما بعد اليوم يحلّ «{key}» في {moved}.',
+    timelineDone: 'ويُرسم «{key}» في يوم إنجازه.',
     trackNone: 'لا معالم بعد.',
     peopleTitle: {
       zero: 'لا أحد يحتاج إليك.',
