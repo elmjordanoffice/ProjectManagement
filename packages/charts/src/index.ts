@@ -60,3 +60,5 @@ export { FLOW_HEIGHTS, FLOW_WEEKS, flowRoles, layoutFlowOverTime, layoutItemAge 
 export type { FlowOverTimeInput, FlowOverTimeLayout, ItemAgeInput, ItemAgeLayout } from './flow';
 export { flowDaysShown, flowOverTimeSvg, itemAgeSvg } from './svgFlow';
 export type { FlowOverTimeWords, ItemAgeWords } from './svgFlow';
+export { layoutFinishBars, layoutFinishRows } from './finishRows';
+export type { FinishBarLayout, FinishRowInput, FinishRowLayout, FinishRowsLayout, FinishState } from './finishRows';
