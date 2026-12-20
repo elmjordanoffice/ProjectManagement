@@ -103,7 +103,7 @@ export const closureEn = {
     noPayments: 'No payment request was sent to {party}.',
     openLine: { commitment: '{text}, due {date}', change: '{text}, sent on {date}; no outcome yet', duty: '{text}, by {date}', entry: '{text}' },
     remove: 'Remove from the pack',
-    removeLine: 'Remove {text} from the pack',
+    removeLine: 'Remove from the pack: {text}',
     removedBy: 'Removed by {name}',
     restore: 'Put it back',
     certificate: '{party} confirms receipt of the items listed in section 3 and accepts the milestones listed in section 2, apart from any noted below.',

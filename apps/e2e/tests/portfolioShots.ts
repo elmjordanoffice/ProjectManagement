@@ -52,6 +52,8 @@ const hold = (procedure: string) => async (page: Page) => {
 /** Wadi Ghaim refill app as it would read with no project manager, or too early to forecast. */
 const waits = (row: Row): Row => ({ ...row, status: null, since: null, likely: null, doneOn: null, needsManager: true, counts: null, workedOut: null, updated: null });
 const tooEarly = (row: Row): Row => ({ ...row, likely: null });
+/** A row whose figures could not be worked out this time (the review of Phase 5, finding 6). */
+const failed = (row: Row): Row => ({ ...row, figuresFailed: true, counts: null, workedOut: null }) as Row;
 const changeRow = (code: string, change: (row: Row) => Row) => (page: Page) =>
   rewriteAnswer(page, 'portfolio.list', (data) => ({ ...(data as List), rows: (data as List).rows.map((r) => (r.code === code ? change(r) : r)) }));
 
@@ -139,6 +141,28 @@ export function portfolioShots(): PortfolioShot[] {
       prepare: demo,
       before: (page) => rewriteAnswer(page, 'portfolio.list', (data) => ({ ...(data as List), rows: [], total: 0, options: { stages: [], clients: [], approaches: [] } })),
       ready: (p, ar) => expect(p.getByText(ar ? 'تظهر المشاريع هنا حين يُنشأ مشروع.' : 'Projects show here once someone creates one.')).toBeVisible({ timeout: 30_000 }),
+    },
+    {
+      name: 'portfolio-figures-failed',
+      signedIn: true,
+      as: 'noura',
+      path: '/organisation/projects',
+      prepare: demo,
+      before: async (page) => {
+        await changeRow('WGR', failed)(page);
+      },
+      ready: async (p) => {
+        await rows(p);
+        await expect(p.getByTestId('portfolio-failed-WGR')).toBeVisible();
+      },
+    },
+    {
+      name: 'portfolio-project-failed',
+      signedIn: true,
+      as: 'noura',
+      path: (request) => projectPath(request, 'WGR'),
+      before: (page) => rewriteAnswer(page, 'portfolio.project', (data) => ({ ...(data as { row: Row }), row: failed((data as { row: Row }).row) })),
+      ready: (p) => expect(p.getByTestId('portfolio-project-failed')).toBeVisible({ timeout: 30_000 }),
     },
     {
       name: 'portfolio-waits',

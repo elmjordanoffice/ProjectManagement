@@ -102,7 +102,7 @@ export const closureAr: typeof closureEn = {
     noPayments: 'لم يُرسَل طلب دفعة إلى {party}.',
     openLine: { commitment: '{text}، الاستحقاق {date}', change: '{text}، أُرسل في {date}، ولا نتيجة بعد', duty: '{text}، بحلول {date}', entry: '{text}' },
     remove: 'الإزالة من الملف',
-    removeLine: 'إزالة {text} من الملف',
+    removeLine: 'الإزالة من الملف: {text}',
     removedBy: 'الإزالة: {name}',
     restore: 'إعادته إلى الملف',
     certificate: 'يُقَرّ باسم {party} باستلام العناصر الواردة في القسم 3 وبقبول المعالم الواردة في القسم 2، باستثناء ما يُذكر أدناه.',
