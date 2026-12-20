@@ -23,7 +23,8 @@ import { moveDay } from './wadi-ghaim';
  *   of QLR, April 2027 not ended) and again (each value already recorded, nothing to keep).
  * - M5: on 2 April 2027, Omar's home asks for B1's March value and Hana's Today for B3's; recording clears each.
  */
-test.describe.configure({ mode: 'serial' });
+// In order, one worker; a journey that fails does not hold back those after it, which start from the fixtures as played.
+test.describe.configure({ mode: 'default' });
 
 let QLR = '';
 let ids: Record<'B1' | 'B2' | 'B3', string>;
@@ -57,7 +58,7 @@ test('M1: how B1 is measured and who set it; Hana changes where its values come 
   await page.getByRole('link', { name: new RegExp(`^B1 · ${B1_TITLE.replace('.', '\\.')}`) }).click();
   await expect(page.getByRole('heading', { level: 1, name: B1_TITLE })).toBeVisible();
   await expect(page.getByText('Calls to Qamar’s clinics asking for lab results, a month: 4,200 before go-live, 2,350 for February 2027; the target is 1,500 by 30 April 2027.')).toBeVisible();
-  await expect(page.getByText('Lower is better')).toBeVisible();
+  await expect(page.getByTestId('benefit-answer').getByText('Lower is better')).toBeVisible();
   const measure = page.getByTestId('benefit-measure');
   await expect(measure.getByText('Unit: calls a month')).toBeVisible();
   await expect(measure.getByText('Values come from: Qamar’s monthly call centre report')).toBeVisible();
