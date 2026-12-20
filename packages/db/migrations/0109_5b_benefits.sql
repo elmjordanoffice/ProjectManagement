@@ -225,6 +225,9 @@ create table benefit_verdict (
 );
 create index benefit_verdict_benefit_idx on benefit_verdict(benefit_id, at desc);
 
+-- An import's file is a stored file a project's deletion removes (migration 0098).
+insert into file_key_column (table_name, column_name, json_key, is_array) values ('benefit_import', 'file_key', null, false);
+
 alter table benefit_import enable row level security;
 alter table benefit_value enable row level security;
 alter table benefit_verdict enable row level security;

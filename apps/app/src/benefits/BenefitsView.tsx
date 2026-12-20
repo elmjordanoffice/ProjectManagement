@@ -9,7 +9,7 @@
 import { useRouter, type Href } from 'expo-router';
 import { View } from 'react-native';
 import { stateCounts } from '@almodeer/domain';
-import { benefitProgressTitle, benefitsStatesSentence, interpolate, pluralise } from '@almodeer/i18n';
+import { benefitProgressTitle, benefitsStatesSentence, detailLine, interpolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Group, GroupRow, Tag, Text } from '../ui';
@@ -18,7 +18,7 @@ import { ShowAsList, useShowAsList } from '../ui/ShowAsList';
 import { AnswerCard } from '../registers/Page';
 import type { BenefitItem, BenefitsList } from './data';
 import { BenefitProgress } from './ProgressRows';
-import { nameOf, periodOf, stateLine } from './words';
+import { nameOf, periodOf, stateLine, stateWord } from './words';
 
 /** Whether the Benefits page answers with what the values show: once any benefit's measuring has started, or a verdict is recorded. */
 export function measuringStarted(list: BenefitsList | undefined): boolean {
@@ -77,7 +77,18 @@ export function MeasuredBenefits({ list, children }: { list: BenefitsList; child
         <Group label={t.m.registerPages.names.benefits}>
           {benefits.map((b) => {
             const due = list.manages && b.due.length > 0 ? interpolate(p.dueFor, { period: periodOf(w, b, b.due[0]!) }) : null;
-            return <GroupRow key={b.id} title={nameOf(b)} subtitle={stateLine(w, b)} subtitleLines={3} trailing={due ? <Tag label={due} /> : undefined} description={due ?? undefined} onPress={() => open(b.id)} />;
+            const word = stateWord(w, b);
+            return (
+              <GroupRow
+                key={b.id}
+                title={nameOf(b)}
+                subtitle={detailLine(t.locale, [due, stateLine(w, b)])}
+                subtitleLines={4}
+                trailing={<Tag label={word} outline={b.state !== 'realised'} />}
+                description={word}
+                onPress={() => open(b.id)}
+              />
+            );
           })}
         </Group>
       ) : null}

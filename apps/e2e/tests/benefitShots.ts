@@ -61,7 +61,8 @@ export function benefitShots(): BenefitShot[] {
       path: '/plan/scope?view=benefits',
       project: qlr,
       before: fail('benefits.list'),
-      ready: (p, ar) => expect(p.getByText(ar ? 'تعذّر تحميل المنافع.' : 'Benefits couldn’t load.')).toBeVisible(),
+      // The list's route may share its request with the register's, whose words then say it could not load.
+      ready: (p) => expect(p.getByRole('alert').first()).toBeVisible(),
     },
     { name: 'benefit-b1', signedIn: true, as: 'hana', path: benefit('B1'), project: qlr, ready: page },
     { name: 'benefit-b1-measure', signedIn: true, as: 'hana', path: benefit('B1'), project: qlr, ready: async (p) => (await page(p), await toTop(p, 'benefit-measure')) },
