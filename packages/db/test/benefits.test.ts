@@ -173,6 +173,10 @@ describe('who reads values, imports and verdicts', () => {
         states: (await q('select benefit_id from app.benefit_states($1)', [P])).map((r) => r.benefit_id),
       }));
     for (const who of [U.layla, U.hana]) expect(await seen(who.id)).toEqual({ values: [B1, B1, B3].sort(), verdicts: 2, imports: 1, states: expect.arrayContaining([B1, B2, B3]) });
+    // A benefit that names no start measures from the key date's milestone, go-live, not done yet; one measured from a date names none.
+    const starts = await app.as(U.omar.id, ORG, async (q) => (await today(q), await q('select benefit_id, started_on::text, start_milestone_id from app.benefit_states($1)', [P])));
+    expect(starts.find((r) => r.benefit_id === B2)).toEqual({ benefit_id: B2, started_on: null, start_milestone_id: planId('m6') });
+    expect(starts.find((r) => r.benefit_id === B1)).toEqual({ benefit_id: B1, started_on: '2027-01-01', start_milestone_id: null });
     expect(await seen(U.omar.id)).toEqual({ values: [B1, B1, B3].sort(), verdicts: 2, imports: 0, states: expect.arrayContaining([B1, B2, B3]) });
     expect(await seen(U.yousef.id)).toEqual({ values: [B3], verdicts: 2, imports: 0, states: [B3] });
     for (const who of [U.salma, U.rami, OBSERVER, U.faris, U.maha, U.noura]) {

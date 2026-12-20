@@ -433,7 +433,7 @@ create function app.benefit_states(p_project uuid) returns table (benefit_id uui
 language sql stable security invoker set search_path = pg_catalog, public, pg_temp as $$
   select e.id,
     app.benefit_started_on(e.project_id, e.fields),
-    coalesce((e.fields->'measureFrom'->>'milestone')::uuid, case when not e.fields->'measureFrom' ? 'date' then app.benefit_start_milestone(e.project_id) end),
+    coalesce((e.fields->'measureFrom'->>'milestone')::uuid, case when coalesce(e.fields->'measureFrom' ? 'date', false) then null else app.benefit_start_milestone(e.project_id) end),
     coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'kind', v.kind, 'for', v.for_on, 'value', v.value::text, 'source', v.source,
         'importId', v.import_id, 'replacesId', v.replaces_id, 'withdrawn', v.withdrawn_at is not null) order by v.for_on, v.recorded_at)
       from public.benefit_value v where v.benefit_id = e.id), '[]'),

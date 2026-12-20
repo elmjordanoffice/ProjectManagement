@@ -265,7 +265,8 @@ export default function BenefitScreen() {
             <Text variant="body" tone={b.state === 'missed' ? 'danger' : undefined} testID="benefit-state">
               {line}
             </Text>
-            {b.canRecord ? (
+            {/* A value is recorded once how often the benefit is measured is set, since the period it is for is read from it. */}
+            {b.canRecord && b.measureReady ? (
               <View style={{ alignItems: 'flex-start' }}>
                 <Button label={t.m.benefits.record.title} variant="primary" onPress={() => setRecording(true)} />
               </View>
