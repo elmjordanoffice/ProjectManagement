@@ -14,6 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 import { actualLines, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, shadow, space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
+import { InProject, useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import {
   Avatar,
@@ -30,9 +31,10 @@ import {
   Tag,
   Text,
   TextField,
+  ReadOnlyContext,
 } from '../ui';
 import { CheckIcon, MagnifyingGlassIcon, MinusIcon, PencilSimpleIcon, PlusIcon, TrashIcon, XIcon } from '../ui/icons';
-import { PersonButton } from '../people/PersonSheet';
+import { PersonButton, PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
 import { PercentStepper } from '../commitments/CheckIn';
 import { CommitmentSection, HeldUpLink } from '../commitments/CommitmentSection';
 import { useCommitments } from '../commitments/data';
@@ -40,7 +42,7 @@ import { AcceptanceBlock } from '../living/AcceptanceBlock';
 import { useManages } from '../living/data';
 import { readyWord } from '../tasks/ready';
 import { taskLine } from './taskLine';
-import { usePlanActions, type Saved } from './actions';
+import { PlanActionsProvider, usePlanActions, type Saved } from './actions';
 import { calendarOf, previewSchedule, usePlan, type PlanLink, type PlanSnapshot, type PlanTask, type Preview } from './data';
 import { day, durationToFinish, linkCode, linkLabel, names, parseDay, parseDuration, parseLag, taskNames } from './format';
 import { DeadlineTerms } from './DeadlineTerms';
@@ -51,7 +53,12 @@ import { dateEffect } from './effect';
 import { Fold } from './Fold';
 
 interface TaskSheetControls {
-  open: (taskId: string) => void;
+  /**
+   * Opens a task's sheet. `projectId` names its project when it is not the one open: a line of All my
+   * projects opens the task over the page, read in that project and the role held there, without
+   * changing the project open (docs/one-today.md section 4.3).
+   */
+  open: (taskId: string, projectId?: string) => void;
   close: () => void;
   openId: string | null;
 }
@@ -59,13 +66,47 @@ interface TaskSheetControls {
 const Ctx = createContext<TaskSheetControls | null>(null);
 
 export function TaskSheetProvider({ children }: { children: ReactNode }) {
-  const [openId, setOpenId] = useState<string | null>(null);
-  const controls = useMemo<TaskSheetControls>(() => ({ open: setOpenId, close: () => setOpenId(null), openId }), [openId]);
+  const [opened, setOpened] = useState<{ taskId: string; projectId: string | null } | null>(null);
+  const controls = useMemo<TaskSheetControls>(
+    () => ({ open: (taskId, projectId) => setOpened({ taskId, projectId: projectId ?? null }), close: () => setOpened(null), openId: opened?.taskId ?? null }),
+    [opened],
+  );
   return (
     <Ctx.Provider value={controls}>
       {children}
-      {openId ? <TaskSheet taskId={openId} onClose={() => setOpenId(null)} /> : null}
+      {opened?.projectId ? (
+        <ElsewhereTask projectId={opened.projectId} controls={controls}>
+          <TaskSheet taskId={opened.taskId} onClose={() => setOpened(null)} />
+        </ElsewhereTask>
+      ) : opened ? (
+        <TaskSheet taskId={opened.taskId} onClose={() => setOpened(null)} />
+      ) : null}
     </Ctx.Provider>
+  );
+}
+
+/**
+ * A task of a project other than the one open, from a line of All my projects (docs/one-today.md
+ * section 4.3): read and changed in its own project, in the role held there, with that project's own
+ * undo, its own person sheet, and any task opened from within it in the same project. Writable unless
+ * that project is archived, whatever the project open is.
+ */
+function ElsewhereTask({ projectId, controls, children }: { projectId: string; controls: TaskSheetControls; children: ReactNode }) {
+  const { projects } = useSession();
+  const inner = useMemo<TaskSheetControls>(() => ({ ...controls, open: (taskId, other) => controls.open(taskId, other ?? projectId) }), [controls, projectId]);
+  return (
+    <InProject projectId={projectId}>
+      <ReadOnlyContext.Provider value={!!projects.find((p) => p.id === projectId)?.archivedOn}>
+        <PlanActionsProvider>
+          <PersonSheetProvider>
+            <Ctx.Provider value={inner}>
+              {children}
+              <PersonSheetHost />
+            </Ctx.Provider>
+          </PersonSheetProvider>
+        </PlanActionsProvider>
+      </ReadOnlyContext.Provider>
+    </InProject>
   );
 }
 
