@@ -64,6 +64,8 @@ const RULES: Rule[] = [
   { idea: 'the private review’s own words', use: 'تدوينك الخاص', rejects: /ملاحظات/, allowed: (key) => !key.startsWith('privateReview.') },
   { idea: 'our side of the contract', use: 'مزوّد الخدمة', rejects: /المورّد|المورد/, allowed: (key) => !key.startsWith('itemValues.owedBy.') },
   { idea: 'a plan, beside the Documents page', use: 'خطة، المستندات', rejects: /وثائق|وثيقة/ },
+  // The portfolio counts and never rates: «تقييم» reads as a rating (docs/closure-and-portfolio.md section 14.2).
+  { idea: 'the portfolio’s counts, never a rating', use: 'أعداد', rejects: /تقييم/, allowed: (key) => !key.startsWith('portfolio.') },
 ];
 
 /** Commands that open a button's label; buttons are verbal nouns ("إضافة مهمة", not "أضف مهمة") (UX-20). */
@@ -122,6 +124,7 @@ describe('the Arabic glossary', () => {
       ['agile.kinds.epic', 'ملحمة'],
       ['agile.burndown.title.running', 'المتبقي 9 نقاط، وأمام الدورة يوما عمل.'],
       ['privateReview.sections.ownWords', 'ملاحظاتك'],
+      ['portfolio.project.question', 'تقييم المشروع'],
     ];
     for (const [key, value] of before) {
       expect(RULES.some((rule) => rule.rejects.test(value) && !(rule.allowed?.(key, value) ?? false)), value).toBe(true);

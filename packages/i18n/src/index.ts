@@ -24,3 +24,4 @@ export * from './archiveWords';
 export * from './foresightWords';
 export * from './rehearsalWords';
 export * from './reviewWords';
+export * from './portfolioWords';

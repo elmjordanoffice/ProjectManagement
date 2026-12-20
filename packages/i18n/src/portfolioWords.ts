@@ -1,0 +1,161 @@
+/**
+ * The portfolio's sentences (docs/closure-and-portfolio.md sections 3.2 and 6), composed from the
+ * counts and dates packages/domain/src/portfolio.ts works out. They count projects, commitments,
+ * entries and decisions; the one person they ever name is the project manager, as who to ask.
+ */
+import { detachWaw } from './arabicJoin';
+import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
+import { en } from './messages/en';
+import { ar } from './messages/ar';
+
+const words = (locale: Locale) => (locale === 'ar' ? ar : en).portfolio;
+const status = (locale: Locale) => (locale === 'ar' ? ar : en).reporting.status.words;
+const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
+const shortDate = (locale: Locale, date: string) => formatDate(locale, date, 'medium');
+const ar_ = (locale: Locale, text: string) => (locale === 'ar' ? detachWaw(text) : text);
+
+type Status = 'on_track' | 'at_risk' | 'off_track';
+
+/**
+ * Organisation → Projects' sentence: "3 projects: 1 at risk; 1 likely to finish after its contract
+ * date.", each part with none left out; "3 projects, all on track." with nothing flagged.
+ */
+export function portfolioSentence(locale: Locale, c: { n: number; off: number; risk: number; likelyAfter: number; allOnTrack: boolean }): string {
+  const w = words(locale).sentence;
+  const projects = pluralise(locale, w.projects, c.n);
+  const parts = [c.off > 0 ? pluralise(locale, w.offTrack, c.off) : null, c.risk > 0 ? pluralise(locale, w.atRisk, c.risk) : null].filter((p): p is string => p !== null);
+  const flags = parts.length === 2 ? interpolate(w.both, { off: parts[0]!, risk: parts[1]! }) : (parts[0] ?? null);
+  const after = c.likelyAfter > 0 ? pluralise(locale, w.likelyAfter, c.likelyAfter) : null;
+  if (flags && after) return ar_(locale, interpolate(w.flagsAndAfter, { projects, flags, after }));
+  if (flags) return ar_(locale, interpolate(w.flags, { projects, flags }));
+  if (after) return ar_(locale, interpolate(w.after, { projects, after }));
+  return interpolate(c.allOnTrack ? w.allOnTrack : w.noneFlagged, { projects });
+}
+
+/** "Showing 2 of 3 projects.", while a filter is set. */
+export function filteredLine(locale: Locale, shown: number, total: number): string {
+  return pluralise(locale, words(locale).sentence.filtered, shown, { total: formatNumber(locale, total) });
+}
+
+/** The visual's title: "2 of 3 projects are likely to finish, or finished, after their contract date." */
+export function finishTitle(locale: Locale, c: { n: number; after: number }): string {
+  const w = words(locale);
+  if (c.after === 0) return w.finish.allBy;
+  return pluralise(locale, w.finish.title, c.after, { ofProjects: pluralise(locale, w.sentence.ofProjects, c.n) });
+}
+
+/** A row's finish as the visual and the phone's card say it, with the forms' parts kept apart for a renderer that colours the late one. */
+export interface FinishRowWords {
+  /** "Likely 8 Dec 2027", "Done 3 Nov 2026", or "Too early to forecast." */
+  finish: string;
+  /** "contract 31 Aug 2027", or "No contract date". */
+  contract: string;
+  /** "After its contract date", when the finish falls after it. */
+  after: string | null;
+  /** All of it in one line: "Likely 8 Dec 2027 · contract 31 Aug 2027 · After its contract date". */
+  line: string;
+}
+
+export function finishRowWords(locale: Locale, r: { contract: string | null; likely: string | null; doneOn: string | null }): FinishRowWords {
+  const w = words(locale).finish;
+  const finish = r.doneOn ? interpolate(w.done, { date: shortDate(locale, r.doneOn) }) : r.likely ? interpolate(w.likely, { date: shortDate(locale, r.likely) }) : w.tooEarly;
+  const contract = r.contract ? interpolate(w.contract, { date: shortDate(locale, r.contract) }) : w.noContract;
+  const at = r.doneOn ?? r.likely;
+  const after = r.contract && at && at > r.contract ? w.after : null;
+  return { finish, contract, after, line: [finish.replace(/\.$/, ''), contract, ...(after ? [after] : [])].join(' · ') };
+}
+
+/** A row's accessible name: "Qamar patient portal, At risk: Likely 8 Dec 2027 · contract 31 Aug 2027 · After its contract date". */
+export function finishRowName(locale: Locale, r: { name: string; status: Status | null; contract: string | null; likely: string | null; doneOn: string | null; needsManager: boolean }): string {
+  const w = words(locale).finish;
+  const said = r.status ? status(locale)[r.status] : w.noStatus;
+  const dates = r.needsManager ? w.waits : finishRowWords(locale, r).line;
+  return interpolate(w.rowName, { project: locale === 'ar' ? isolate(r.name) : r.name, status: said, dates });
+}
+
+/**
+ * A project's page opens with its status and its finish against its contract date: "At risk since 8
+ * March 2027. Likely to finish on 8 December 2027, after its contract date, 31 August 2027."
+ */
+export function projectSentence(locale: Locale, p: { status: Status | null; since: string | null; contract: string | null; likely: string | null; doneOn: string | null }): string {
+  const w = words(locale).project.sentence;
+  if (!p.status || !p.since) return w.noStatus;
+  const base = { status: status(locale)[p.status], since: longDate(locale, p.since) };
+  if (!p.contract) return interpolate(w.noContract, base);
+  const contract = longDate(locale, p.contract);
+  const at = p.doneOn ?? p.likely;
+  if (!at) return interpolate(w.tooEarly, { ...base, contract });
+  const side = at === p.contract ? null : at < p.contract ? w.before : w.after;
+  if (p.doneOn) return side ? interpolate(w.done, { ...base, done: longDate(locale, p.doneOn), side, contract }) : interpolate(w.doneOn, { ...base, contract });
+  return side ? interpolate(w.likely, { ...base, likely: longDate(locale, at), side, contract }) : interpolate(w.on, { ...base, contract });
+}
+
+/** "Worked out on 10 March 2027, 09:00.", in the project's time zone, on the project's day it was worked out for. */
+export function workedOutLine(locale: Locale, at: string, timeZone: string, day: string): string {
+  const time = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(new Date(at));
+  return interpolate(words(locale).workedOut, { date: longDate(locale, day), time });
+}
+
+/** The commitments by their dates' title: "2 of 8 open commitments are late by their dates; 3 behind." */
+export function commitmentsTitle(locale: Locale, d: { open: number; late: number; behind: number; done: number }): string {
+  const w = words(locale).project.commitments;
+  if (d.open === 0) return d.done > 0 ? w.noneOpen : w.noneYet;
+  const behind = d.behind > 0 ? pluralise(locale, w.behindCount, d.behind) : w.behindNone;
+  const openNoun = pluralise(locale, w.openNoun, d.open);
+  return ar_(locale, d.late > 0 ? pluralise(locale, w.title, d.late, { openNoun, behind }) : interpolate(w.titleNone, { openNoun, behind }));
+}
+
+/** The bar's text equivalent: "1 done, 3 on time, 2 behind and 2 late, counted by their dates only." */
+export function commitmentsSummary(locale: Locale, d: { done: number; onTime: number; behind: number; late: number }): string {
+  const n = (x: number) => formatNumber(locale, x);
+  return interpolate(words(locale).project.commitments.summary, { done: n(d.done), onTime: n(d.onTime), behind: n(d.behind), late: n(d.late) });
+}
+
+/** "2 open decisions, none past its decide-by date.", or "No open decision." */
+export function decisionsLine(locale: Locale, open: number, past: number): string {
+  const w = words(locale).project.decisions;
+  if (open === 0) return w.none;
+  return ar_(locale, interpolate(w.line, { open: pluralise(locale, w.open, open), past: past > 0 ? pluralise(locale, w.past, past) : w.pastNone }));
+}
+
+/** The counts the register lines read. */
+export interface RegisterCounts {
+  risksOpen: number;
+  risksNeedAttention: number;
+  risksPastReview: number;
+  issuesOpen: number;
+  issuesPastReview: number;
+  assumptionsOpen: number;
+  assumptionsPastVerify: number;
+  dependenciesOpen: number;
+  dependenciesPastNeeded: number;
+  lessonsConfirmed: number;
+  entriesConfirmed: number;
+}
+
+/**
+ * Each register kind with its counts in words, "Risks: 3 open, 1 needing attention, 1 past its review
+ * date", leaving out a part that is nought; null when no entry is confirmed, which then reads "No
+ * register entry confirmed yet." A kind with nothing open reads "None open"; lessons with none, "None confirmed".
+ */
+export function registerLines(locale: Locale, c: RegisterCounts): { kind: 'risks' | 'issues' | 'assumptions' | 'dependencies' | 'lessons'; label: string; text: string }[] | null {
+  if (c.entriesConfirmed === 0) return null;
+  const w = words(locale).project.registers;
+  const join = (parts: (string | null)[]) => {
+    const kept = parts.filter((p): p is string => p !== null);
+    return kept.length === 0 ? w.noneOpen : kept.join(locale === 'ar' ? '، ' : ', ');
+  };
+  const some = (n: number, message: (typeof w)['open']) => (n > 0 ? pluralise(locale, message, n) : null);
+  return [
+    { kind: 'risks' as const, label: w.risks, text: join([some(c.risksOpen, w.open), some(c.risksNeedAttention, w.attention), some(c.risksPastReview, w.pastReview)]) },
+    { kind: 'issues' as const, label: w.issues, text: join([some(c.issuesOpen, w.open), some(c.issuesPastReview, w.pastReview)]) },
+    { kind: 'assumptions' as const, label: w.assumptions, text: join([some(c.assumptionsOpen, w.open), some(c.assumptionsPastVerify, w.pastVerify)]) },
+    { kind: 'dependencies' as const, label: w.dependencies, text: join([some(c.dependenciesOpen, w.open), some(c.dependenciesPastNeeded, w.pastNeeded)]) },
+    { kind: 'lessons' as const, label: w.lessons, text: c.lessonsConfirmed > 0 ? pluralise(locale, w.confirmed, c.lessonsConfirmed) : w.noneConfirmed },
+  ];
+}
+
+/** "Project manager: Layla Haddad": the name after a colon, so no verb takes a gender from it. */
+export function whoToAsk(locale: Locale, name: string): string {
+  return interpolate(words(locale).project.ask.manager, { name });
+}
