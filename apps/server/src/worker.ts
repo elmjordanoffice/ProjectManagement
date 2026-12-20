@@ -19,7 +19,7 @@ import { expireQuestions, failAskJob, runAskJob } from './ask/jobs';
 import { failRehearsalJob, runRehearsalJob } from './rehearsal/jobs';
 import { failHabitJob, runHabitJob } from './foresight/habitJobs';
 import { runArchiveExport, runArchiveText, runThumbnail } from './archive/jobs';
-import { failHandoverLetter, runHandoverLetter, runPackExport } from './closure/jobs';
+import { expirePackages, failHandoverLetter, runHandoverLetter, runPackExport } from './closure/jobs';
 import { deleteDueProjects, expireExports } from './archive/retention';
 import type { ExportFetch } from './archive/export';
 import type { PdfRenderer } from './exports/render';
@@ -252,6 +252,8 @@ export class Worker {
         expireQuestions(this.db).catch((error: unknown) => log('warn', 'ask.expire_failed', { error: error instanceof Error ? error.name : 'unknown' })),
         this.sweepDeletions().catch((error: unknown) => log('warn', 'archive.deletion_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
         this.sweepExports().catch((error: unknown) => log('warn', 'archive.export_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+        // A closure pack's package is kept seven days, as the archive export is (docs/closure-and-portfolio.md section 4.5).
+        expirePackages(this.db, this.files).catch((error: unknown) => log('warn', 'closure.package_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
       ]);
     };
     sweep();

@@ -15,7 +15,7 @@ import { AiError, addUsage, draftHandoverLetter, FIXTURE_MODEL, HANDOVER_PROMPT_
 import { writeXlsx } from '@almodeer/documents';
 import { formatDate, formatNumber, interpolate, messages, packItemKind, packItemName, packLetterLines, packLifecycle, type Locale } from '@almodeer/i18n';
 import type { ClosurePackContent, PackItem } from '@almodeer/domain';
-import type { FileStore } from '../files';
+import { REMOVAL_GRACE_MS, type FileStore } from '../files';
 import { recordAction, type Sent } from '../living/actions';
 import { log } from '../logger';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
@@ -336,4 +336,13 @@ export async function runPackExport(db: Db, files: FileStore, tools: ArchiveTool
     await fail(error instanceof Error ? error.name.slice(0, 120) : 'internal');
     return { outcome: 'failed', error: 'export.failed' };
   }
+}
+
+/** Packages past their seven days: marked expired, and their files removed. The worker's sweep does this every 15 minutes. */
+export async function expirePackages(db: Db, files: FileStore): Promise<number> {
+  const since = new Date(Date.now() - REMOVAL_GRACE_MS);
+  const gone = await db.transaction(async (tx) => (await tx.execute<{ export_id: string; file_key: string | null }>(sql`select export_id, file_key from app.expire_pack_exports(now())`)).rows);
+  for (const g of gone) if (g.file_key) await files.remove(g.file_key, since);
+  if (gone.length) log('info', 'closure.packages_expired', { packages: gone.length });
+  return gone.length;
 }
