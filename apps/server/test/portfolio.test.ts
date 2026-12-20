@@ -1,14 +1,15 @@
 /**
- * The portfolio (docs/closure-and-portfolio.md section 6; gate items 24 to 26, 29 and 31), on the demo
+ * The portfolio (docs/closure-and-portfolio.md section 6; gate items 24 to 26 and 29 to 31), on the demo
  * as `pnpm db:seed` leaves it on Wednesday 10 March 2027: the Qamar patient portal, Wadi Ghaim refill
- * app and Qamar lab results app. Who reads it, the list worst first with each project's finish against
- * its contract date, a project's page in counts, the filters, the figures kept under what they were
- * worked out from, and the export. The privacy proofs are in portfolio-privacy.test.ts.
+ * app and Qamar lab results app with its benefits. Who reads it, the list worst first with each project's
+ * finish against its contract date, a project's page in counts, closure and benefits among them (Phase
+ * 5's join), the filters, the figures kept under what they were worked out from, the export, and the
+ * Archived view's benefits once QLR is archived. The privacy proofs are in portfolio-privacy.test.ts.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readPdf, readXlsx } from '@almodeer/documents';
-import { datedCommitments, portfolioCounts } from '@almodeer/domain';
-import { finishTitle, portfolioSentence } from '@almodeer/i18n';
+import { datedCommitments, portfolioCounts, stateCounts } from '@almodeer/domain';
+import { closureLines, finishTitle, portfolioBenefitsLine, portfolioSentence } from '@almodeer/i18n';
 import { DEMO } from '@almodeer/db';
 import { refusal } from './new-project-setup';
 import { playedPortfolio, type PlayedPortfolio, type Who } from './portfolio-setup';
@@ -79,6 +80,9 @@ describe('a project in the portfolio, in counts (gate item 26)', () => {
     // The three totals the sponsor reads, in halalas.
     expect(qpp.budget).toEqual({ currency: 'SAR', digits: 2, spentMinor: 40_650_000n, workDoneMinor: 37_440_000n, forecastMinor: 390_865_385n });
     expect(qpp.manager).toBe('Layla Haddad');
+    // Phase 5's join: in Starting up with no pack, and on the seed alone no benefit confirmed.
+    expect(closureLines('en', qpp.row.counts!)).toEqual({ work: '0 of 4 done', packs: 'None sent yet' });
+    expect([qpp.row.benefits, portfolioBenefitsLine('en', qpp.row.benefits)]).toEqual([[], 'No benefit confirmed yet.']);
   });
 
   it('QLR: done after its contract date, its lessons confirmed, closing readiness, no budget; WGR: nothing late', async () => {
@@ -86,9 +90,16 @@ describe('a project in the portfolio, in counts (gate item 26)', () => {
     expect(qlr.row).toMatchObject({ stage: 'closing', doneOn: '2026-11-03', contract: '2026-09-30' });
     expect(qlr.row.counts).toMatchObject({ commitmentsOpen: 0, commitmentsDone: 5, lessonsConfirmed: 4, entriesConfirmed: 4, readyNow: 2, readyTotal: 4, decisionsOpen: 0 });
     expect([qlr.budget, qlr.manager]).toEqual([null, 'Hana Aziz']);
+    // Phase 5's join: closure work is Closing's readiness, 2 of 4 before any pack, and its benefits by state, as the Benefits page counts them.
+    expect(qlr.row.counts).toMatchObject({ closureDone: 2, closureTotal: 4, packsSent: 0, packsAnswered: 0, packsAccepted: 0 });
+    expect(closureLines('en', qlr.row.counts!)).toEqual({ work: '2 of 4 done', packs: 'None sent yet' });
+    expect(portfolioBenefitsLine('en', qlr.row.benefits)).toBe('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
+    const page = await p.api('hana').benefits.list.query({ projectId: p.ids.qlr });
+    expect(qlr.row.benefits).toEqual(stateCounts(page.benefits.map((b) => b.state)));
     const wgr = await p.api('faris').portfolio.project.query({ projectId: p.ids.wgr });
     expect(datedCommitments(wgr.row.counts!)).toEqual({ done: 19, onTime: 5, behind: 0, late: 0, open: 5 });
     expect([wgr.row.counts!.readyNow, wgr.row.counts!.readyTotal, wgr.manager]).toEqual([2, 6, 'Layla Haddad']);
+    expect(wgr.row.benefits).toEqual([]);
   });
 
   it('refuses a project of another organisation, and an unknown one, as not found', async () => {
@@ -154,6 +165,10 @@ describe('the export (gate item 31)', () => {
       const qpp = Object.fromEntries(header.map((h, i) => [h, body[0]![i]]));
       const late = language === 'en' ? 'Late by their dates' : 'متأخرة بحسب مواعيدها';
       expect(qpp[late]).toBe('6');
+      // Phase 5's join: closure work, the packs and the benefits by state, as counts.
+      const qlr = Object.fromEntries(header.map((h, i) => [h, body[1]![i]]));
+      const h = language === 'en' ? { work: 'Closure work done', sent: 'Closure packs sent', benefits: 'Benefits', realised: 'Realised', short: 'Short of their target' } : { work: 'أعمال إغلاق منجزة', sent: 'ملفات إغلاق مُرسَلة', benefits: 'المنافع', realised: 'تحققت', short: 'دون المستهدف' };
+      expect([qlr[h.work], qlr[h.sent], qlr[h.benefits], qlr[h.realised], qlr[h.short]]).toEqual(['2', '0', '3', '1', '1']);
     }
   });
 
@@ -174,6 +189,29 @@ describe('the export (gate item 31)', () => {
       expect((await p.built.app.fetch(new Request(`http://localhost:8787${url}`))).status).toBe(403);
     } finally {
       await p.owner.query("update membership set role = 'portfolio_lead' where user_id = (select id from app_user where email = 'noura@sarab.example')");
+    }
+  });
+});
+
+describe('benefits across the organisation, in the Archived view (gate item 30)', () => {
+  it('lists QLR, once archived, with its benefits counted by state, and the count moves once Omar records a value on the archived project', async () => {
+    p.day('2027-04-02');
+    try {
+      await p.api('hana').archive.archive.mutate({ projectId: p.ids.qlr, note: 'Handed over; closing the project.' });
+      const archived = async () => (await p.api('noura').retention.archived.query()).projects.find((x) => x.id === p.ids.qlr)!;
+      expect(portfolioBenefitsLine('en', (await archived()).benefits)).toBe('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
+      expect(portfolioBenefitsLine('ar', (await archived()).benefits).replace(/[\u2066-\u2069]/g, '')).toBe('3 منافع: منفعة واحدة تحققت، ومنفعة واحدة دون المستهدف، ومنفعة واحدة من السابق لأوانه الحكم عليها.');
+      // QLR leaves the active portfolio.
+      expect((await p.api('noura').portfolio.list.query()).rows.map((r) => r.code)).toEqual(['QPP', 'WGR']);
+      // Omar records B1's March value, below its target of 1,500: B1 meets it.
+      await p.api('omar').benefits.recordValue.mutate({ id: p.benefits.B1, kind: 'value', for: '2027-03-31', value: '1450', fromWords: 'Qamar’s call centre report for March 2027' });
+      expect(portfolioBenefitsLine('en', (await archived()).benefits)).toBe('3 benefits: 1 realised, 1 met its target, 1 too early to say.');
+      // The owner and the admin read the same; the archived project's own Benefits page agrees.
+      for (const who of ['faris', 'maha'] as const) expect([who, (await p.api(who).retention.archived.query()).projects.find((x) => x.id === p.ids.qlr)!.benefits]).toEqual([who, (await archived()).benefits]);
+      const page = await p.api('hana').benefits.list.query({ projectId: p.ids.qlr });
+      expect((await archived()).benefits).toEqual(stateCounts(page.benefits.map((b) => b.state)));
+    } finally {
+      p.day('2027-03-10');
     }
   });
 });

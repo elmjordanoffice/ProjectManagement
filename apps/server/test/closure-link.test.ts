@@ -6,7 +6,8 @@
  * the archive check beneath its ten checks; archiving QLR, after which Salma's access ends, the link still
  * serves and no answer is recorded; restored, Pack 1 returned with comments and Pack 2 prepared from it; an
  * item changed after approval refusing export, the link and "Mark as sent", naming it; and Pack 2 signed on
- * paper with its signed copy, meeting closing's handover.
+ * paper with its signed copy, meeting closing's handover; and, for Phase 5's join, the return and the paper
+ * signature in the sponsor's "Since you last looked".
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
@@ -154,6 +155,19 @@ describe('a return, a new pack, and a signed copy on paper (gate items 5 and 9)'
     });
     const check = await p.api('hana').archive.check.query({ projectId: p.qlr.project });
     expect(check.lines.find((l) => l.check === 'signed_copy_missing')!.items.map((i) => i.label)).not.toContain('Closure pack 2 to Qamar Health Cluster');
+  });
+
+  it('says the return in the app and the paper signature to Omar, the sponsor both packs were shared with, in “Since you last looked” (Phase 5’s join)', async () => {
+    await p.owner.query(
+      `insert into last_seen (org_id, project_id, user_id, space, seen_at) values ($1, $2, $3, 'sponsor_home', now() - interval '1 day')
+       on conflict (user_id, project_id, space) do update set seen_at = now() - interval '1 day', opened = '{}'`,
+      [DEMO.org, p.qlr.project, DEMO.users.omar.id],
+    );
+    const lines = (await p.api('omar').since.list.query({ projectId: p.qlr.project, space: 'sponsor_home' })).lines.filter((l) => l.kind === 'pack_answer');
+    expect(lines).toEqual([
+      expect.objectContaining({ kind: 'pack_answer', title: 'Closure pack 2 to Qamar Health Cluster', answer: 'signed', who: 'Hana Aziz', opens: { pack: pack2 } }),
+      expect.objectContaining({ kind: 'pack_answer', title: 'Closure pack 1 to Qamar Health Cluster', answer: 'returned', who: 'Salma Rahman', opens: { pack: pack1 } }),
+    ]);
   });
 
   it('stops the link once revoked, naming the organisation to ask for a new one', async () => {

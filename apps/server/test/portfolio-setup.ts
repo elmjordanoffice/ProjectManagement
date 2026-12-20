@@ -1,8 +1,8 @@
 /**
  * The portfolio's server tests (docs/closure-and-portfolio.md sections 6 and 12.3, gate items 24 to 32)
  * start from the demo as `pnpm db:seed` leaves it: the seed with its first status, Wadi Ghaim refill app
- * and its ceremonies, Qamar lab results app and its knowledge, each played through the routes, with the
- * day pinned to Wednesday 10 March 2027 once they have played. Deputy answers the agreement's reading of
+ * and its ceremonies, Qamar lab results app with its knowledge and, since Phase 5's join, its benefits,
+ * each played through the routes, with the day pinned to Wednesday 10 March 2027 once they have played. Deputy answers the agreement's reading of
  * Qamar lab results app from the hand-written end-to-end fixtures and is off for the rest. Each test
  * file plays it afresh.
  */
@@ -15,6 +15,7 @@ import { fixtures } from '../../e2e/fixtures';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
 import { recordSeededStatus } from '../src/status/seed';
+import { playBenefits, type BenefitIds } from '../scripts/benefits';
 import { playKnowledge } from '../scripts/knowledge';
 import { playQamarLab } from '../scripts/qamar-lab';
 import { clientOf, playWadiGhaim, signInDev } from '../scripts/wadi-ghaim';
@@ -33,6 +34,8 @@ export interface PlayedPortfolio {
   built: ReturnType<typeof createApp>;
   owner: pg.Client;
   ids: { qpp: string; wgr: string; qlr: string };
+  /** QLR's benefits, B1 to B3, as its fixture played them. */
+  benefits: BenefitIds['benefits'];
   api: (who: Who) => ReturnType<typeof client>;
   /** Moves the pinned day. */
   day: (on: string) => void;
@@ -64,6 +67,7 @@ export async function playedPortfolio(): Promise<PlayedPortfolio> {
     },
   });
   await playKnowledge({ app: built.app, env });
+  const played = await playBenefits({ app: built.app, env });
   env.ALMODEER_TODAY = PORTFOLIO_TODAY;
   const cookies = new Map<Who, string>();
   for (const who of WHO) cookies.set(who, await signIn(built.app, DEMO.users[who].email));
@@ -72,6 +76,7 @@ export async function playedPortfolio(): Promise<PlayedPortfolio> {
     built,
     owner,
     ids: { qpp: DEMO.project, wgr: wg.project, qlr: qlr.project },
+    benefits: played.benefits,
     api: (who) => client(built.app, cookies.get(who)!),
     day: (d) => {
       env.ALMODEER_TODAY = d;
