@@ -28,7 +28,7 @@ import { reportReadiness } from '../reports/readiness';
 const projectInput = z.object({ projectId: z.uuid() });
 
 /** The counts `app.readiness_evidence` adds on a project whose work runs in sprints (migration 0045). */
-interface RawAgileReadiness {
+export interface RawAgileReadiness {
   productOwnerNamed: boolean;
   definitionOfDoneLines: number;
   countsItems: boolean;
@@ -44,7 +44,7 @@ interface RawAgileReadiness {
  * name, or its number for "Release {n}" in the reader's language, which the app words. A reader who
  * does not read the plan reads the counts without the name.
  */
-async function agileReadiness(tx: Tx, projectId: string, raw: RawAgileReadiness | undefined): Promise<AgileReadinessEvidence | null> {
+export async function agileReadiness(tx: Tx, projectId: string, raw: RawAgileReadiness | undefined): Promise<AgileReadinessEvidence | null> {
   if (!raw) return null;
   const first = (await tx.execute<{ name: string }>(sql`select coalesce(name, number::text) as name from release where project_id = ${projectId} order by number limit 1`)).rows[0];
   return {

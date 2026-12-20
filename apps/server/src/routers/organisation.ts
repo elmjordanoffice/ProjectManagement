@@ -3,18 +3,19 @@
  * outside any project. Owners and admins read and change all of it: its members and their roles, who
  * may create projects, its project templates (read whole and retired here; a project's managers save
  * them from the project, projects.saveAsTemplate), and, from step 3c (docs/reports-and-sponsor.md sections
- * 3 and 12.6), its report templates and logo. Portfolio leads read its projects alone, each with its
- * status word. Members and guests have none of it. The database enforces each change
- * (app.set_organisation_settings, app.set_member_role, app.remove_member, app.set_may_create,
- * app.retire_project_template); these routes refuse first, in words.
+ * 3 and 12.6), its report templates and logo. Its Projects page is the portfolio, which owners,
+ * admins and portfolio leads read (routers/portfolio.ts). Members and guests have none of it. The
+ * database enforces each change (app.set_organisation_settings, app.set_member_role,
+ * app.remove_member, app.set_may_create, app.retire_project_template); these routes refuse first, in
+ * words.
  *
  * Report templates and the logo are uploaded through plain HTTP routes (delivery/routes.ts), checked
  * by their content; here they are listed, a template is removed (retired, so files made with it are
  * not changed and it is no longer offered), and the logo is removed. A replaced or removed logo file
  * is kept, because an approved report's content names the logo it was approved with.
  */
-import { approachOf, dayOnCalendar, invitationExpiry, ORG_ROLES, uuidv7, type DeliveryApproach, type OrgRole, type ProjectRole, type ProjectStatus, type Stage } from '@almodeer/domain';
-import { sql, withContext, type Tx } from '@almodeer/db';
+import { approachOf, dayOnCalendar, invitationExpiry, ORG_ROLES, uuidv7, type DeliveryApproach, type OrgRole, type ProjectRole } from '@almodeer/domain';
+import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated } from '../access';
@@ -22,8 +23,6 @@ import { LOGO_PATH } from '../delivery/routes';
 import { readTemplates } from '../delivery/load';
 import { checkLogo } from '../exports/reportTemplates';
 import { todayIn } from '../plan/snapshot';
-import { refreshStatus } from '../status/pipeline';
-import { composeStatus } from '../status/view';
 import { signLink } from '../transfer/links';
 import { orgProcedure, router } from '../trpc';
 
@@ -34,19 +33,6 @@ async function requireOwnerOrAdmin(tx: Tx): Promise<void> {
 
 /** The roles a member is given from Members: every role but a guest's, who is invited to a project for a party. Only an owner gives the owner's. */
 const MEMBER_ROLES = ORG_ROLES.filter((r): r is Exclude<OrgRole, 'guest'> => r !== 'guest');
-
-/** How many projects' statuses Organisation → Projects works out at once. */
-const STATUS_BATCH = 4;
-
-/** Runs `fn` over the list a batch at a time, keeping the list's order in the answer. */
-async function inBatches<T, R>(list: readonly T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = [];
-  for (let i = 0; i < list.length; i += size) out.push(...(await Promise.all(list.slice(i, i + size).map(fn))));
-  return out;
-}
-
-/** Worst first, as the sponsor's list is (docs/reports-and-sponsor.md section 11.4); a project with no status yet last. */
-const WORST: Record<ProjectStatus, number> = { off_track: 0, at_risk: 1, on_track: 2 };
 
 export const organisationRouter = router({
   /** The organisation's active templates, with their fields, and its logo, read from a link signed for this person. */
@@ -198,50 +184,6 @@ export const organisationRouter = router({
       return { version };
     }),
   ),
-
-  /**
-   * Organisation → Projects, for owners, admins and portfolio leads: every project with its client,
-   * how its work runs, its stage, contract date and status word, worst first; a project with no
-   * project manager says so. The status word only, as the organisation's leaders read it today.
-   */
-  projects: orgProcedure.query(async ({ ctx }) => {
-    if (ctx.orgRole !== 'owner' && ctx.orgRole !== 'admin' && ctx.orgRole !== 'portfolio_lead') throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
-    const projects = await ctx.run(
-      async (tx) =>
-        (
-          await tx.execute<{
-            id: string; name: string; code: string; phase: Stage; approach: DeliveryApproach; chosen_at: Date | null; finishes_on: string | null;
-            client: string | null; managed: boolean; cadence: 'sprints' | 'flow' | null;
-          }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.approach_chosen_at as chosen_at, p.finishes_on::text, app.work_cadence(p.id) as cadence,
-                        (select pa.name from party pa where pa.project_id = p.id and pa.kind = 'client' order by pa.created_at limit 1) as client,
-                        exists (select 1 from project_member pm where pm.project_id = p.id and pm.role = 'manager') as managed
-                 from project p where p.org_id = app.org_id() and p.archived_at is null order by p.name, p.id`)
-        ).rows,
-    );
-    // Each project's status, a few at a time rather than one after another: the rule runs for each, as
-    // on every status read, so the word is the day's, and the page waits for the slowest batch only.
-    const rows = await inBatches(projects, STATUS_BATCH, async (p) => {
-      const run = p.managed ? await refreshStatus(ctx.db, ctx.orgId, ctx.userId, p.id, ctx.config.ALMODEER_TODAY) : null;
-      const status = run ? await withContext(ctx.db, { userId: ctx.userId, orgId: ctx.orgId }, (tx) => composeStatus(tx, p.id, run)) : null;
-      return {
-        id: p.id,
-        name: p.name,
-        code: p.code,
-        client: p.client,
-        approach: approachOf({ approach: p.approach, chosenAt: p.chosen_at ? new Date(p.chosen_at).toISOString() : null, cadence: p.cadence }),
-        stage: p.phase,
-        contractDate: p.finishes_on,
-        status: status?.status ?? null,
-        needsManager: !p.managed,
-      };
-    });
-    return rows.sort(
-      (a, b) =>
-        (a.status ? WORST[a.status] : 3) - (b.status ? WORST[b.status] : 3) ||
-        (a.contractDate ?? '9999-12-31').localeCompare(b.contractDate ?? '9999-12-31') ||
-        a.name.localeCompare(b.name),
-    );
-  }),
 
   /**
    * Organisation → Templates → Projects, for owners and admins: the organisation's project templates,

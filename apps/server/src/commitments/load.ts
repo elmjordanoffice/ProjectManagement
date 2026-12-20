@@ -84,7 +84,7 @@ export function commitmentTasks(snapshot: PlanSnapshot): CommitmentTaskInput[] {
  * so they are not on the Schedule: one with a deadline is due on it, and one with none reads "In
  * progress since {date}", the day it first entered progress, and is never overdue.
  */
-async function flowCommitmentTasks(tx: Tx, data: PlanData, today: string): Promise<CommitmentTaskInput[]> {
+export async function flowCommitmentTasks(tx: Tx, data: PlanData, today: string): Promise<CommitmentTaskInput[]> {
   if (data.agile?.cadence !== 'flow') return [];
   const owners = new Map<string, string[]>();
   for (const a of data.assignments) owners.set(a.task_id, [...(owners.get(a.task_id) ?? []), a.person_id]);

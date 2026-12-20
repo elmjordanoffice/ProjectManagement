@@ -74,7 +74,7 @@ describe('archiving and restoring', () => {
     expect((await p.api('salma').projects.list.query()).map((r) => r.code)).not.toContain('QLR');
     expect((await p.api('salma').archive.items.query({ projectId: P() })).items).toEqual([]);
     // It sits under Archived in Organisation → Projects, not with the projects in progress.
-    expect((await p.api('faris').organisation.projects.query()).map((r) => r.code)).not.toContain('QLR');
+    expect((await p.api('faris').portfolio.list.query()).rows.map((r) => r.code)).not.toContain('QLR');
     expect((await p.api('faris').retention.archived.query()).projects.map((r) => r.code)).toEqual(['QLR']);
   });
 
