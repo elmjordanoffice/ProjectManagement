@@ -21,6 +21,7 @@ import { archiveEn } from './archiveEn';
 import { foresightEn } from './foresightEn';
 import { whatIfEn } from './whatIfEn';
 import { notHeardEn, privateReviewEn } from './foresightBEn';
+import { closureEn } from './closureEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -2192,6 +2193,8 @@ export const en = {
   readinessReasons: {
     rehearsal_held: 'A rehearsal is held, and each of its ways or signs answered.',
     rehearsal_not_held: 'Not held yet: rehearse the project and answer each way or sign.',
+    handover_met: 'Closure pack {how} on {date} · {party}',
+    handover_waiting: plural({ one: 'Waiting for 1 party to accept a closure pack.', other: 'Waiting for {count} parties to accept a closure pack.' }),
     reading_not_done: 'The documents haven’t been read yet.',
     facts_waiting: plural({ one: '1 fact is waiting for your review.', other: '{count} facts are waiting for your review.' }),
     facts_reviewed: plural({ one: '1 fact reviewed.', other: '{count} facts reviewed.' }),
@@ -3770,6 +3773,7 @@ export const en = {
   whatIf: whatIfEn,
   notHeard: notHeardEn,
   privateReview: privateReviewEn,
+  closure: closureEn,
 };
 
 export type Messages = typeof en;

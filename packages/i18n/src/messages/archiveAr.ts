@@ -91,7 +91,7 @@ export const archiveAr: typeof archiveEn = {
   versionOf: 'النسخة {k} من {n}',
   sizeKb: '{size} ك.ب',
   sizeMb: '{size} م.ب',
-  outgoingLabels: { payment_request: 'طلب الدفعة {n}', change_request: 'CR-{n}', report: 'تقرير', minutes: 'محضر' },
+  outgoingLabels: { payment_request: 'طلب الدفعة {n}', change_request: 'CR-{n}', report: 'تقرير', minutes: 'محضر', closure_pack: 'ملف الإغلاق {n}' },
   planNames: {
     charter: 'ميثاق المشروع',
     scope: 'بيان النطاق',

@@ -19,6 +19,7 @@ import { archiveAr } from './archiveAr';
 import { foresightAr } from './foresightAr';
 import { whatIfAr } from './whatIfAr';
 import { notHeardAr, privateReviewAr } from './foresightBAr';
+import { closureAr } from './closureAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
 
@@ -2727,6 +2728,8 @@ export const ar: Messages = {
   readinessReasons: {
     rehearsal_held: 'جرى تمرين، وأُجيب عن كل طريقة فيه أو كل مؤشر.',
     rehearsal_not_held: 'لم يُجرَ بعد: التمرين على المشروع والإجابة عن كل طريقة أو مؤشر.',
+    handover_met: 'ملف الإغلاق {how} في {date} · {party}',
+    handover_waiting: { one: 'بانتظار قبول طرف واحد لملف الإغلاق.', two: 'بانتظار قبول طرفين لملف الإغلاق.', few: 'بانتظار قبول {count} أطراف لملف الإغلاق.', many: 'بانتظار قبول {count} طرفًا لملف الإغلاق.', other: 'بانتظار قبول {count} طرف لملف الإغلاق.' },
     reading_not_done: 'لم تُقرأ المستندات بعد.',
     facts_waiting: {
       zero: 'لا معلومات بانتظار مراجعتك.',
@@ -4573,4 +4576,5 @@ export const ar: Messages = {
   whatIf: whatIfAr,
   notHeard: notHeardAr,
   privateReview: privateReviewAr,
+  closure: closureAr,
 };
