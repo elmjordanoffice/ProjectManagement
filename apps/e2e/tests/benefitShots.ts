@@ -136,7 +136,7 @@ export function benefitShots(): BenefitShot[] {
       as: 'yousef',
       path: benefit('B1'),
       project: qlr,
-      ready: (p, ar) => expect(p.getByText(ar ? 'هذه المنفعة غير موجودة، أو لا تملك صلاحية الوصول إليها.' : 'This benefit isn’t here, or you don’t have access to it.')).toBeVisible(),
+      ready: (p, ar) => expect(p.getByText(ar ? 'هذه المنفعة غير موجودة، أو لا صلاحية للوصول إليها.' : 'This benefit isn’t here, or you don’t have access to it.')).toBeVisible(),
     },
     { name: 'benefit-import', signedIn: true, as: 'hana', path: '/plan/scope/benefits/import', project: qlr, ready: (p) => expect(p.getByTestId('benefit-imports')).toBeVisible() },
     {
