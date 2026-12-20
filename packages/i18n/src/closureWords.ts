@@ -35,7 +35,9 @@ export function packSentence(locale: Locale, p: PackSentenceInput): string {
   switch (p.state) {
     case 'draft': {
       const parts = { items: closurePhrase(locale, 'items', p.items), milestones: closurePhrase(locale, 'milestones', p.milestones), party: own(locale, p.party) };
-      return p.flags === 0 ? interpolate(w.draftReady, parts) : interpolate(w.draft, { ...parts, flags: closurePhrase(locale, 'flags', p.flags) });
+      const said = p.flags === 0 ? interpolate(w.draftReady, parts) : interpolate(w.draft, { ...parts, flags: closurePhrase(locale, 'flags', p.flags) });
+      // A sentence that opens with "no items" starts with a capital, as any other.
+      return said.charAt(0).toLocaleUpperCase(locale) + said.slice(1);
     }
     case 'approved':
       return interpolate(w.approved, { date: longDate(locale, p.approvedOn) });

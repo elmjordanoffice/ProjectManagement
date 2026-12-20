@@ -83,7 +83,9 @@ export function ItemsView({ pack }: { pack: ManagerPack }) {
     return (
       <View style={{ gap: space[3], alignItems: 'center' }}>
         <EmptyState icon={ArchiveIcon} title={interpolate(w.question, { party: own(pack.party) })} body={w.empty} />
-        <Button label={w.openDocuments} variant="secondary" onPress={() => router.push('/plan/documents')} />
+        <View>
+          <Button label={w.openDocuments} variant="secondary" onPress={() => router.push('/plan/documents')} />
+        </View>
       </View>
     );
   }

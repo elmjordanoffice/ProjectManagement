@@ -15,6 +15,7 @@ describe('the closure pack’s words', () => {
   it('answers a draft pack first: what goes to the party and the flags to settle, or ready for approval', () => {
     expect(packSentence('en', { state: 'draft', party: Q, items: 9, milestones: 1, flags: 1 })).toBe('9 items and 1 milestone for Qamar Health Cluster; 1 flag to settle before approval.');
     expect(packSentence('en', { state: 'draft', party: Q, items: 8, milestones: 1, flags: 0 })).toBe('8 items and 1 milestone for Qamar Health Cluster; ready for approval.');
+    expect(packSentence('en', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0 })).toBe('No items and 6 milestones for Qamar Health Cluster; ready for approval.');
     expect(packSentence('ar', { state: 'draft', party: Q, items: 9, milestones: 1, flags: 1 })).toBe(`9 عناصر ومعلَم واحد إلى ${isolate(Q)}؛ ويلزم البتّ في تنبيه واحد قبل الاعتماد.`);
     expect(packSentence('ar', { state: 'draft', party: Q, items: 8, milestones: 1, flags: 0 })).toBe(`8 عناصر ومعلَم واحد إلى ${isolate(Q)}، وهو جاهز للاعتماد.`);
   });
