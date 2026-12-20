@@ -79,7 +79,13 @@ export function ItemsView({ pack }: { pack: ManagerPack }) {
   if (!offers.data) return <ErrorState message={w.failed} onRetry={() => void offers.refetch()} />;
   const list = offers.data.offers;
   if (list.length === 0) {
-    return <EmptyState icon={ArchiveIcon} title={w.question.replace('{party}', pack.party)} body={w.empty} action={{ label: w.openDocuments, onPress: () => router.push('/plan/documents') }} />;
+    // The way to Documents is a secondary button: the page's one main action stays the pack's own.
+    return (
+      <View style={{ gap: space[3], alignItems: 'center' }}>
+        <EmptyState icon={ArchiveIcon} title={interpolate(w.question, { party: own(pack.party) })} body={w.empty} />
+        <Button label={w.openDocuments} variant="secondary" onPress={() => router.push('/plan/documents')} />
+      </View>
+    );
   }
   const picked = list.filter((o) => o.picked);
   const toggle = (o: PackOffer, on: boolean) => {

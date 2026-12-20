@@ -191,6 +191,7 @@ export const closureEn = {
     title: 'The pack link',
     body: 'Anyone with the link reads this approved pack and downloads its items, with no account, until it expires or you stop it. Almodeer sends nothing: you send the link yourself.',
     days: 'Days it lasts',
+    daysHelp: 'From 1 to 90 days.',
     make: 'Make the link',
     made: 'Copy the link now: it is shown only once.',
     copy: 'Copy the link',
@@ -247,7 +248,7 @@ export const closureEn = {
     preparedFrom: 'Prepared from closure pack {k}',
     approved: 'Approved on {date} · {name}',
     sent: 'Sent on {date} to {people}',
-    readers: 'Read in the app by {roles}',
+    readers: 'Readers in the app: {roles}',
   },
   linkPage: {
     question: 'What was handed over to us?',

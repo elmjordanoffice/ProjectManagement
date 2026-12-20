@@ -254,7 +254,7 @@ function ManagerView({ pack }: { pack: ManagerPack }) {
 
   return (
     <>
-      <PageHeader fact={w.states[pack.state]} factUnder title={title} main={main} action={<Status tone={PACK_STATE_TONE[pack.state as PackState]} label={w.states[pack.state]} />} />
+      <PageHeader title={title} main={main} action={<Status tone={PACK_STATE_TONE[pack.state as PackState]} label={w.states[pack.state]} />} />
       <View style={{ gap: space[4] }}>
         <Text variant="title2" level={2} role="status" testID="pack-sentence">
           {managerSentence(t.locale, pack)}
@@ -320,10 +320,7 @@ function SharedView({ pack }: { pack: SharedPack }) {
   return (
     <>
       <PageHeader
-        fact={w.states[pack.state]}
-        factUnder
         title={packTitle(t.locale, { number: pack.number, party: pack.party })}
-        main={pack.canAnswer ? { label: w.answer.accept, icon: CheckIcon, onPress: () => setAnswer('accept') } : undefined}
         action={<Status tone={PACK_STATE_TONE[pack.state]} label={w.states[pack.state]} />}
       />
       <View style={{ gap: space[4] }}>

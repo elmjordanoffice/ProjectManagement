@@ -292,7 +292,17 @@ export function LinkSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
       }
     >
       <View style={{ gap: space[4] }}>
-        {canManage && !made ? <NumberInput label={w.days} value={days} min={PACK_LINK_DAYS.min} max={PACK_LINK_DAYS.max} onCommit={setDays} /> : null}
+        {canManage && !made ? (
+          <View style={{ gap: space[1], alignItems: 'flex-start' }}>
+            <Text variant="footnote" weight="600" aria-hidden>
+              {w.days}
+            </Text>
+            <NumberInput label={w.days} value={days} min={PACK_LINK_DAYS.min} max={PACK_LINK_DAYS.max} onCommit={setDays} />
+            <Text variant="footnote" tone="muted">
+              {w.daysHelp}
+            </Text>
+          </View>
+        ) : null}
         {made ? (
           <View style={{ gap: space[2], padding: space[3], borderRadius: radius.s, borderWidth: 1, borderColor: t.c.cardEdge }} testID="pack-link-made">
             <Text variant="footnote" tone="muted">
@@ -414,7 +424,8 @@ export function SendSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
                   label={t.m.closure.readers[tick.role]}
                   value={share.includes(tick.role)}
                   row
-                  onChange={(on) => (tick.reasons.length > 0 ? toast.error(tick.reasons[0]!) : setShare(on ? [...share, tick.role] : share.filter((r) => r !== tick.role)))}
+                  disabled={tick.reasons.length > 0}
+                  onChange={(on) => setShare(on ? [...share, tick.role] : share.filter((r) => r !== tick.role))}
                 />
                 {tick.reasons.map((r) => (
                   <Text key={r} variant="footnote" tone="muted">

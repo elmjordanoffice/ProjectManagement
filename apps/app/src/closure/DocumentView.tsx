@@ -142,7 +142,7 @@ export function DocumentView({
                     {w.letter.handWritten}
                   </Text>
                 ) : null}
-                {pack && letter.stale ? <Notice tone="warning">{w.letter.stale}</Notice> : null}
+                {pack && draft && letter.stale ? <Notice tone="warning">{w.letter.stale}</Notice> : null}
                 {pack && draft && pack.letter.failed && !pack.letter.drafting ? <Notice tone="warning">{w.letter.failed}</Notice> : null}
                 {pack && draft && !pack.letter.deputy ? (
                   <Text variant="footnote" tone="muted">
