@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readPdf, readXlsx } from '@almodeer/documents';
 import { datedCommitments, portfolioCounts } from '@almodeer/domain';
 import { finishTitle, portfolioSentence } from '@almodeer/i18n';
+import { DEMO } from '@almodeer/db';
 import { refusal } from './new-project-setup';
 import { playedPortfolio, type PlayedPortfolio, type Who } from './portfolio-setup';
 
@@ -113,7 +114,7 @@ describe('the filters: stage, status, client and how the work runs, and none by 
 
 describe('how the figures are kept (section 6.4)', () => {
   it('a second read with nothing changed works nothing out again; a new day works them out afresh', async () => {
-    const kept = async () => (await p.owner.query<{ code: string; at: Date; on: string }>('select p.code, f.worked_out_at as at, f.computed_on::text as on from portfolio_figures f join project p on p.id = f.project_id order by p.code')).rows;
+    const kept = async () => (await p.owner.query<{ code: string; at: Date; on: string }>('select p.code, f.worked_out_at as at, f.computed_on::text as on from portfolio_figures f join project p on p.id = f.project_id where p.org_id = $1 order by p.code', [DEMO.org])).rows;
     await p.api('noura').portfolio.list.query();
     const before = await kept();
     expect(before.map((r) => [r.code, r.on])).toEqual([['QLR', '2027-03-10'], ['QPP', '2027-03-10'], ['WGR', '2027-03-10']]);

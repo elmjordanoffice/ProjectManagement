@@ -278,7 +278,7 @@ describe('one status for everyone', () => {
     });
   });
 
-  it('app.project_status gives the managers every reason, the readers the reasons that count, the leaders the status alone, and guests nothing', async () => {
+  it('app.project_status gives the managers every reason, the readers the reasons that count, the leaders the status with its likely finish alone, and guests nothing', async () => {
     const status = (id: string) => app.as(id, DEMO.org, async (q) => (await q('select * from app.project_status($1)', [DEMO.project]))[0]);
     const layla = (await status(U.layla.id))!;
     expect(layla).toMatchObject({ status: 'at_risk', note: NOTE, note_status: 'at_risk', note_by_name: 'Layla Haddad', snapshot_id: WRITTEN.snapshot });
@@ -287,10 +287,11 @@ describe('one status for everyone', () => {
     for (const id of [U.yousef.id, U.omar.id, OBSERVER.id]) {
       expect(await status(id)).toEqual({ ...layla, reasons: [SNAPSHOT.reasons[0]] });
     }
-    // Faris, Maha and Noura read the word, since when and when it was updated: nothing else.
+    // Faris, Maha and Noura read the word, since when, when it was updated and, from Phase 5c, the likely finish (E127): nothing else.
     for (const id of [U.faris.id, U.maha.id, U.noura.id]) {
       const row = (await status(id))!;
-      expect(Object.entries(row).filter(([, v]) => v !== null).map(([k]) => k).sort()).toEqual(['since_on', 'status', 'updated_at']);
+      expect(Object.entries(row).filter(([, v]) => v !== null).map(([k]) => k).sort()).toEqual(['likely_on', 'since_on', 'status', 'updated_at']);
+      expect(row.likely_on).toEqual(layla.likely_on);
     }
     for (const id of [U.salma.id, U.rami.id, AUDITOR.id]) expect(await status(id)).toBeUndefined();
   });
