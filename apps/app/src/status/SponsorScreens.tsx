@@ -26,7 +26,8 @@ function ProjectRow({ p, onOpen }: { p: SponsorProject; onOpen: () => void }) {
   // A finished project's line is its finish, as every screen says it; never a likely date.
   const finished = p.finished ? finishedSentence(t.locale, { case: 'finished', key: null, contract: p.contract ? { date: p.contract, source: null } : null, done: p.finished }) : null;
   const lines = [
-    p.shown === 'finished' ? projectStatusWord(t.locale, p.shown) : `${projectStatusWord(t.locale, p.shown)} · ${sinceLine(t.locale, p.since)}`,
+    // A finished project's sentence starts with its word ("Finished on …"), so the word is not said twice.
+    p.shown === 'finished' ? (finished ? null : projectStatusWord(t.locale, p.shown)) : `${projectStatusWord(t.locale, p.shown)} · ${sinceLine(t.locale, p.since)}`,
     finished ?? (p.likely ? (p.contract ? interpolate(s.likely, { likely: date(p.likely), contract: date(p.contract) }) : interpolate(s.likelyNoContract, { likely: date(p.likely) })) : null),
     p.waiting > 0 ? pluralise(t.locale, s.waiting, p.waiting) : null,
     updatedLine(t.locale, p.updated.at, p.timeZone, p.updated.on),
