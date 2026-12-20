@@ -1,0 +1,221 @@
+/**
+ * Benefits after go-live (docs/closure-and-portfolio.md section 5.6; docs/design-system.md section 14.4):
+ *
+ * - Benefit progress: one row per benefit, a track from its starting value, on the start side, to its
+ *   target, on the end side, whichever way is better, with the latest value as an ink dot. Met, the dot
+ *   sits at the track's end. A benefit with no starting value or no target has no track. Phone: 8 thick;
+ *   tablet and desktop: 12 thick, with the starting value and the target labelled at the track's ends.
+ * - A benefit's values over time: one time axis from the starting value's period to the later of its
+ *   target date and today; the starting value as a ring, when measuring started as a muted line, each
+ *   value as an 8 px dot joined by a line only from three values, the target as a reference line ending
+ *   at its date, and today marked. Upward stays upward. Nothing is drawn between or beyond the values a
+ *   person recorded: no smoothing, no forecast.
+ *
+ * Time and progress run in the reading direction, right to left in Arabic.
+ */
+import { clamp, round } from './geometry';
+import { MARK, type Dir, type Drawing } from './sizes';
+import { dayNumber, monthStarts } from './time';
+
+// ---------------------------------------------------------------------------------------------
+// Benefit progress.
+
+export interface BenefitTrackInput {
+  /** The starting value, the latest value and the target, as numbers; null where not known. */
+  from: number | null;
+  latest: number | null;
+  to: number | null;
+  /** Whether the latest value meets the target: the dot sits at the track's end. */
+  met: boolean;
+}
+
+export interface BenefitTrackLayout {
+  width: number;
+  thickness: number;
+  /** No track: no starting value, no target, or no value yet. The state is said in words alone. */
+  track: { x: number; width: number; y: number } | null;
+  /** The run from the start to the latest value, inked. */
+  inked: { x: number; width: number } | null;
+  dot: { cx: number; cy: number; r: number } | null;
+  /** The x of the track's start (the starting value) and end (the target), for their labels. */
+  startX: number;
+  endX: number;
+  height: number;
+}
+
+/** Track thickness by drawing (section 5.6). */
+export const BENEFIT_TRACK = { phone: 8, tablet: 12, desktop: 12 } as const;
+
+/**
+ * Where the latest value sits along the track from the starting value to the target, 0 to 1, whichever
+ * way is better: a value past the target sits at the end, one that moved away from the target at the start.
+ */
+export function trackPosition(t: BenefitTrackInput): number | null {
+  if (t.met) return 1;
+  if (t.from === null || t.to === null || t.latest === null) return null;
+  if (t.to === t.from) return 0;
+  return clamp((t.latest - t.from) / (t.to - t.from), 0, 1);
+}
+
+export function layoutBenefitTrack({ input, width, drawing, dir = 'ltr' }: { input: BenefitTrackInput; width: number; drawing: Drawing; dir?: Dir }): BenefitTrackLayout {
+  const thickness = BENEFIT_TRACK[drawing];
+  const r = thickness / 2 + 2;
+  const inset = Math.max(r, MARK.minTarget / 4);
+  const startX = round(dir === 'rtl' ? width - inset : inset);
+  const endX = round(dir === 'rtl' ? inset : width - inset);
+  const cy = Math.max(r, MARK.minTarget / 2);
+  const height = cy * 2;
+  const p = trackPosition(input);
+  const drawn = input.from !== null && input.to !== null && p !== null;
+  if (!drawn) return { width, thickness, track: null, inked: null, dot: null, startX, endX, height };
+  const x = round(startX + (endX - startX) * p);
+  return {
+    width,
+    thickness,
+    track: { x: Math.min(startX, endX), width: round(Math.abs(endX - startX)), y: cy },
+    inked: { x: Math.min(startX, x), width: round(Math.abs(x - startX)) },
+    dot: { cx: x, cy, r },
+    startX,
+    endX,
+    height,
+  };
+}
+
+/** A label of `w` centred on `x`, kept inside the drawing. */
+export function labelAt(x: number, w: number, width: number): number {
+  return round(clamp(x - w / 2, 0, Math.max(0, width - w)));
+}
+
+// ---------------------------------------------------------------------------------------------
+// A benefit's values over time.
+
+export interface BenefitPointInput {
+  id: string;
+  /** The period's last day, or the date when measured "when recorded". */
+  on: string;
+  value: number;
+}
+
+export interface BenefitValuesInput {
+  starting: BenefitPointInput | null;
+  values: readonly BenefitPointInput[];
+  target: number | null;
+  targetDate: string | null;
+  /** When measuring started. */
+  startedOn: string | null;
+  today: string;
+}
+
+export interface PlacedBenefitPoint extends BenefitPointInput {
+  cx: number;
+  cy: number;
+  latest: boolean;
+}
+
+export interface BenefitValuesLayout {
+  width: number;
+  height: number;
+  plot: { top: number; bottom: number; left: number; right: number };
+  /** From the starting value's period to the later of the target date and today, as day numbers. */
+  from: number;
+  to: number;
+  starting: PlacedBenefitPoint | null;
+  points: PlacedBenefitPoint[];
+  /** The values joined, from three values only (E120); null with fewer. */
+  line: string | null;
+  target: { y: number; x1: number; x2: number } | null;
+  start: { x: number } | null;
+  today: { x: number };
+  ticks: { day: number; x: number }[];
+  /** The y of a value, for gridline labels. */
+  y: (value: number) => number;
+}
+
+/** Plot heights by drawing (section 5.6). */
+export const BENEFIT_VALUES_HEIGHT = { phone: 120, tablet: 140, desktop: 160 } as const;
+
+/** The dot of a value over time (section 5.6). */
+export const VALUE_DOT = 8;
+
+export function layoutBenefitValues({
+  input,
+  width,
+  drawing,
+  dir = 'ltr',
+  top = 0,
+  bottom = 0,
+  tickWidth = 40,
+}: {
+  input: BenefitValuesInput;
+  width: number;
+  drawing: Drawing;
+  dir?: Dir;
+  /** Room kept above the plot and below it, for labels. */
+  top?: number;
+  bottom?: number;
+  tickWidth?: number;
+}): BenefitValuesLayout {
+  const plotHeight = BENEFIT_VALUES_HEIGHT[drawing];
+  const pad = VALUE_DOT;
+  const days = [input.starting?.on, ...input.values.map((v) => v.on), input.targetDate, input.startedOn, input.today].filter((d): d is string => !!d).map(dayNumber);
+  // From the first day of the starting value's period (or the first value's), to the later of the target date and today.
+  const firstOn = input.starting?.on ?? input.values[0]?.on ?? input.startedOn ?? input.today;
+  const firstDay = dayNumber(`${firstOn.slice(0, 7)}-01`);
+  const from = Math.min(firstDay, ...days);
+  const to = Math.max(from + 1, ...days);
+  const left = pad;
+  const right = width - pad;
+  const x = (day: number) => {
+    const at = left + ((day - from) / (to - from)) * (right - left);
+    return round(dir === 'rtl' ? width - at : at);
+  };
+  const values = [input.starting?.value, ...input.values.map((v) => v.value), input.target].filter((v): v is number => v !== null && v !== undefined);
+  let lo = Math.min(...values);
+  let hi = Math.max(...values);
+  if (!Number.isFinite(lo)) {
+    lo = 0;
+    hi = 1;
+  }
+  if (hi === lo) {
+    hi += Math.abs(hi) * 0.1 || 1;
+    lo -= Math.abs(lo) * 0.1 || 1;
+  }
+  const margin = (hi - lo) * 0.08;
+  const vLo = lo - margin;
+  const vHi = hi + margin;
+  const plotTop = top + pad;
+  const plotBottom = top + plotHeight - pad;
+  // Upward stays upward: higher values are drawn higher, whichever way is better.
+  const y = (v: number) => round(plotBottom - ((v - vLo) / (vHi - vLo)) * (plotBottom - plotTop));
+  const place = (p: BenefitPointInput, latest: boolean): PlacedBenefitPoint => ({ ...p, cx: x(dayNumber(p.on)), cy: y(p.value), latest });
+  const sorted = [...input.values].sort((a, b) => a.on.localeCompare(b.on));
+  const points = sorted.map((p, i) => place(p, i === sorted.length - 1));
+  const line = points.length >= 3 ? points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.cx} ${p.cy}`).join(' ') : null;
+  const target =
+    input.target === null
+      ? null
+      : (() => {
+          const end = x(input.targetDate ? dayNumber(input.targetDate) : to);
+          const start = x(from);
+          return { y: y(input.target), x1: Math.min(start, end), x2: Math.max(start, end) };
+        })();
+  // Month starts, thinned so their labels never crowd.
+  const months = monthStarts(from, to);
+  const step = Math.max(1, Math.ceil((months.length * (tickWidth + MARK.labelLine)) / Math.max(1, right - left)));
+  const ticks = months.filter((_, i) => i % step === 0).map((day) => ({ day, x: x(day) }));
+  return {
+    width,
+    height: top + plotHeight + bottom,
+    plot: { top: plotTop, bottom: plotBottom, left, right },
+    from,
+    to,
+    starting: input.starting ? place(input.starting, false) : null,
+    points,
+    line,
+    target,
+    start: input.startedOn ? { x: x(dayNumber(input.startedOn)) } : null,
+    today: { x: x(dayNumber(input.today)) },
+    ticks,
+    y,
+  };
+}

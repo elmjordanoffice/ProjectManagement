@@ -60,3 +60,5 @@ export { FLOW_HEIGHTS, FLOW_WEEKS, flowRoles, layoutFlowOverTime, layoutItemAge 
 export type { FlowOverTimeInput, FlowOverTimeLayout, ItemAgeInput, ItemAgeLayout } from './flow';
 export { flowDaysShown, flowOverTimeSvg, itemAgeSvg } from './svgFlow';
 export type { FlowOverTimeWords, ItemAgeWords } from './svgFlow';
+export { BENEFIT_TRACK, BENEFIT_VALUES_HEIGHT, labelAt, layoutBenefitTrack, layoutBenefitValues, trackPosition, VALUE_DOT } from './benefits';
+export type { BenefitPointInput, BenefitTrackInput, BenefitTrackLayout, BenefitValuesInput, BenefitValuesLayout, PlacedBenefitPoint } from './benefits';

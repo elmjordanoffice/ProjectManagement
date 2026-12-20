@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { labelAt, layoutBenefitTrack, layoutBenefitValues, trackPosition, VALUE_DOT } from './benefits';
+
+describe('benefit progress', () => {
+  it('places the latest value along the track from the starting value to the target, whichever way is better', () => {
+    // B1: 4,200 down to a target of 1,500, at 2,350.
+    expect(trackPosition({ from: 4200, latest: 2350, to: 1500, met: false })).toBeCloseTo(0.685, 3);
+    // Higher is better: 40 up to 60, at 50.
+    expect(trackPosition({ from: 40, latest: 50, to: 60, met: false })).toBe(0.5);
+    // Moved away from the target: at the start; past it: met, at the end.
+    expect(trackPosition({ from: 40, latest: 30, to: 60, met: false })).toBe(0);
+    expect(trackPosition({ from: 4, latest: 1.8, to: 2, met: true })).toBe(1);
+    expect(trackPosition({ from: null, latest: 7400, to: 2000, met: false })).toBeNull();
+  });
+
+  it('draws 8 thick on a phone and 12 wider, from the start side to the end side, mirrored in Arabic', () => {
+    const input = { from: 4200, latest: 2350, to: 1500, met: false };
+    const phone = layoutBenefitTrack({ input, width: 300, drawing: 'phone' });
+    const desk = layoutBenefitTrack({ input, width: 600, drawing: 'desktop', dir: 'rtl' });
+    expect([phone.thickness, desk.thickness]).toEqual([8, 12]);
+    expect(phone.startX).toBeLessThan(phone.endX);
+    expect(desk.startX).toBeGreaterThan(desk.endX);
+    expect(phone.dot!.cx).toBeGreaterThan(phone.startX);
+    expect(desk.dot!.cx).toBeLessThan(desk.startX);
+    expect(phone.inked).toEqual({ x: phone.startX, width: phone.dot!.cx - phone.startX });
+  });
+
+  it('draws no track without a starting value or a target, so nothing misleading is drawn', () => {
+    const t = layoutBenefitTrack({ input: { from: null, latest: 7400, to: 2000, met: false }, width: 300, drawing: 'phone' });
+    expect([t.track, t.dot, t.inked]).toEqual([null, null, null]);
+  });
+
+  it('keeps a label inside the drawing', () => {
+    expect([labelAt(5, 40, 300), labelAt(150, 40, 300), labelAt(295, 40, 300)]).toEqual([0, 130, 260]);
+  });
+});
+
+describe('a benefit’s values over time', () => {
+  const B1 = {
+    starting: { id: 's', on: '2026-09-30', value: 4200 },
+    values: [
+      { id: 'n', on: '2026-11-30', value: 3900 },
+      { id: 'd', on: '2026-12-31', value: 3100 },
+      { id: 'j', on: '2027-01-31', value: 2600 },
+      { id: 'f', on: '2027-02-28', value: 2350 },
+    ],
+    target: 1500,
+    targetDate: '2027-04-30',
+    startedOn: '2026-11-03',
+    today: '2027-03-10',
+  };
+
+  it('runs from the starting value’s period to the later of the target date and today, upward staying upward', () => {
+    const l = layoutBenefitValues({ input: B1, width: 800, drawing: 'desktop' });
+    expect(l.height).toBe(160);
+    expect(l.starting!.cx).toBeLessThan(l.points[0]!.cx);
+    expect(l.points.map((p) => p.cy)).toEqual([...l.points.map((p) => p.cy)].sort((a, b) => a - b));
+    expect(l.target!.y).toBeGreaterThan(l.points.at(-1)!.cy);
+    expect(l.target!.x2).toBe(l.plot.right);
+    expect(l.today.x).toBeLessThan(l.target!.x2);
+    expect(l.points.at(-1)!.latest).toBe(true);
+    expect(l.line).toMatch(/^M/);
+    expect(l.ticks.length).toBeGreaterThan(3);
+  });
+
+  it('joins the values only from three: B3’s one value is a dot with no line', () => {
+    const l = layoutBenefitValues({ input: { starting: { id: 's', on: '2027-01-31', value: 9000 }, values: [{ id: 'f', on: '2027-02-28', value: 7400 }], target: 2000, targetDate: '2027-06-30', startedOn: '2027-02-01', today: '2027-03-10' }, width: 360, drawing: 'phone' });
+    expect([l.points.length, l.line, l.height]).toEqual([1, null, 120]);
+    expect(l.target!.x2).toBe(l.plot.right);
+  });
+
+  it('runs right to left in Arabic', () => {
+    const ltr = layoutBenefitValues({ input: B1, width: 600, drawing: 'tablet' });
+    const rtl = layoutBenefitValues({ input: B1, width: 600, drawing: 'tablet', dir: 'rtl' });
+    rtl.points.forEach((p, i) => expect(p.cx).toBeCloseTo(600 - ltr.points[i]!.cx, 1));
+    expect(rtl.points.map((p) => p.cy)).toEqual(ltr.points.map((p) => p.cy));
+    expect(rtl.target!.x1).toBe(VALUE_DOT);
+  });
+});
