@@ -24,7 +24,8 @@ import { moveDay } from './wadi-ghaim';
 export interface ForesightShot {
   name: string;
   signedIn: boolean;
-  path: string | ((request: APIRequestContext) => Promise<string>);
+  /** A path, or one worked out before the app opens, in the shot's language when it matters (`ar`). */
+  path: string | ((request: APIRequestContext, ar: boolean) => Promise<string>);
   as?: keyof typeof USERS;
   prepare?: (request: APIRequestContext) => Promise<void>;
   /** Before the page opens: the answers it gets on its way to the server. */
@@ -77,15 +78,21 @@ const suggestionIs = (page: Page, state: 'waiting' | 'failed' | 'dropped' | null
     suggestion: state ? { state, habit: null, reasoning: null, facts: [], fixed: null, handWritten: false } : null,
   }));
 
-/** Layla's review of Solution design accepted with Deputy's hand-written habit suggested, once. */
-async function suggested(request: APIRequestContext): Promise<string> {
+/**
+ * Layla's review of Solution design accepted with Deputy's hand-written habit suggested in the shot's language,
+ * as the app asks in the reader's: asked again when the language changes, which replaces the earlier one.
+ */
+async function suggested(request: APIRequestContext, ar: boolean): Promise<string> {
   const path = await designReview(request);
   const id = path.split('/').pop()!;
-  type Review = { suggestion: { state: string } | null };
-  const state = async () => (await trpc<Review>(request, 'privateReview.get', { id }, 'query')).suggestion?.state;
-  if ((await state()) !== 'done') {
-    await trpc(request, 'privateReview.suggestHabit', { id, language: 'en' }, 'mutation');
-    await expect.poll(state, { timeout: 60_000, intervals: [500] }).toBe('done');
+  type Review = { suggestion: { state: string; habit: string | null } | null };
+  const inLanguage = async () => {
+    const s = (await trpc<Review>(request, 'privateReview.get', { id }, 'query')).suggestion;
+    return s?.state === 'done' && /[\u0600-\u06FF]/.test(s.habit ?? '') === ar;
+  };
+  if (!(await inLanguage())) {
+    await trpc(request, 'privateReview.suggestHabit', { id, language: ar ? 'ar' : 'en' }, 'mutation');
+    await expect.poll(inLanguage, { timeout: 60_000, intervals: [500] }).toBe(true);
   }
   return path;
 }
