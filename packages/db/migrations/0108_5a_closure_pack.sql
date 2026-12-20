@@ -243,6 +243,14 @@ begin
   end if;
 end $$;
 
+-- Whether an item of the archive's index may go in a pack to a party, as `app.set_pack_items` checks it: the
+-- server offers only these, so "What goes in" never offers what picking would refuse (a source with no stored
+-- file, a document whose latest approval no longer matches). The managers' alone; false for anyone else.
+create function app.pack_offerable(p_project uuid, p_party uuid, p_type text, p_id uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select app.manages_project(p_project) and coalesce((select f.offered from app.pack_item_facts(p_project, p_party, p_type, p_id) f), false)
+$$;
+
 -- The first item of a pack that is gone or no longer what was picked, named as the pack names it (an image or
 -- a scan by its description), or null while every item holds. Export, the link, the package and "Mark as
 -- sent" refuse while one does not hold.
@@ -958,7 +966,7 @@ grant select on closure_pack, closure_pack_item, closure_pack_link, closure_pack
 grant update (answer_by, letter_from, updated_at, version) on closure_pack to almodeer_app;
 
 revoke execute on function app.pack_party_owed(uuid, uuid), app.pack_item_facts(uuid, uuid, text, uuid), app.pack_changed_item(uuid),
-  app.reads_pack(uuid), app.pack_items_hold(uuid), app.prepare_closure_pack(uuid, uuid, text, document_language, uuid),
+  app.reads_pack(uuid), app.pack_items_hold(uuid), app.pack_offerable(uuid, uuid, text, uuid), app.prepare_closure_pack(uuid, uuid, text, document_language, uuid),
   app.set_pack_items(uuid, integer, jsonb), app.freeze_pack_items(), app.freeze_pack(), app.settle_pack(), app.check_pack_row(), app.check_pack_approval(),
   app.share_refusals(uuid), app.pack_items(uuid), app.pack_item_access(uuid, uuid), app.pack_answer(uuid), app.answer_closure_pack(uuid, boolean, text),
   app.record_pack_answer(uuid, integer, boolean, date, text), app.make_pack_link(uuid, text, integer), app.revoke_pack_link(uuid),
@@ -966,7 +974,7 @@ revoke execute on function app.pack_party_owed(uuid, uuid), app.pack_item_facts(
   app.request_pack_export(uuid, archive_export_language), app.finish_pack_export(uuid, text, text, bigint, integer, text),
   app.readiness_evidence(uuid, date), app.expire_pack_exports(timestamptz) from public;
 -- The internal helpers (the facts of an item, the changed item, the live link) are called only by the functions above.
-grant execute on function app.pack_party_owed(uuid, uuid), app.reads_pack(uuid), app.pack_items_hold(uuid),
+grant execute on function app.pack_party_owed(uuid, uuid), app.reads_pack(uuid), app.pack_items_hold(uuid), app.pack_offerable(uuid, uuid, text, uuid),
   app.prepare_closure_pack(uuid, uuid, text, document_language, uuid), app.set_pack_items(uuid, integer, jsonb), app.pack_items(uuid),
   app.pack_item_access(uuid, uuid), app.pack_answer(uuid), app.answer_closure_pack(uuid, boolean, text), app.record_pack_answer(uuid, integer, boolean, date, text),
   app.make_pack_link(uuid, text, integer), app.revoke_pack_link(uuid), app.pack_by_link(text), app.pack_item_by_link(text, uuid),

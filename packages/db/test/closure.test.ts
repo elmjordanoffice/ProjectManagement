@@ -142,6 +142,22 @@ describe('preparing and picking', () => {
       expect(await attempt(q, "insert into closure_pack_item (id, org_id, project_id, pack_id, place, item_type, item_id, identity, title, kind, lifecycle, dated_on, shared_before, flagged) values (app.uuidv7(), $1, $2, $3, 9, 'file', $4, repeat('c', 64), 'Forged', 'other', 'received', current_date, true, false)", [ORG, P, id, FILES.unshared])).toMatch(/permission denied/);
     });
   });
+
+  it('tells the managers alone what a pack may hold, by the same facts picking reads, so nothing is offered that picking would refuse', async () => {
+    const offerable = (q: Query) =>
+      q(
+        `select app.pack_offerable($1, $2, 'file', $3) as shared, app.pack_offerable($1, $2, 'file', $4) as unshared,
+                app.pack_offerable($1, $2, 'source', $5) as contract, app.pack_offerable($1, $2, 'file', $6) as other`,
+        [P, CLIENT, FILES.shared, FILES.unshared, DEMO.docContract, OTHER.doc],
+      );
+    for (const who of EVERYONE) {
+      await app.as(ROLES[who], ORG, async (q) => {
+        const manages = who === 'manager' || who === 'co_manager';
+        // The contract as seeded has no stored file, and a file of another organisation is no item of this project.
+        expect([who, await offerable(q)]).toEqual([who, [{ shared: manages, unshared: manages, contract: false, other: false }]]);
+      });
+    }
+  });
 });
 
 describe('approval binds the items', () => {

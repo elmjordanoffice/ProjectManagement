@@ -374,6 +374,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     pack_item_by_link: one('select * from app.pack_item_by_link($1, $2)', [REPORTS.token, project]),
     pack_document_by_link: one('select * from app.pack_document_by_link($1)', [REPORTS.token]),
     pack_party_owed: parties.map((party) => ['select app.pack_party_owed($1, $2) as r', [project, party]] as [string, unknown[]]),
+    pack_offerable: docs.map((doc) => ["select app.pack_offerable($1, $2, 'source', $3) as r", [project, DEMO.partyClient, doc]] as [string, unknown[]]),
   };
 }
 

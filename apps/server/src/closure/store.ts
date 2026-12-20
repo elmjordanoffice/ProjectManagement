@@ -182,7 +182,7 @@ export async function packOffers(tx: Tx, projectId: string, partyId: string): Pr
           order by i.created_at, i.id`,
     )
   ).rows;
-  return rows.map((r) => {
+  const offers = rows.map((r) => {
     const candidate = { type: r.item_type, subKind: r.sub_kind, lifecycle: r.lifecycle, sharedWithParty: r.shared, current: r.current, fromTask: r.from_task, access: r.access };
     return {
       itemType: r.item_type,
@@ -204,6 +204,16 @@ export async function packOffers(tx: Tx, projectId: string, partyId: string): Pr
       newestId: r.newest,
     };
   });
+  // What code would offer, kept only where the database would take it: a source with no stored file, say, is never offered.
+  const asked = offers.filter((o) => o.offer === 'proposed' || o.offer === 'offered').map((o) => ({ type: o.packType, id: o.id }));
+  const takes = new Set(
+    (
+      await tx.execute<{ id: string }>(
+        sql`select x.id from jsonb_to_recordset(${JSON.stringify(asked)}::jsonb) as x(type text, id uuid) where app.pack_offerable(${projectId}, ${partyId}, x.type, x.id)`,
+      )
+    ).rows.map((r) => r.id),
+  );
+  return offers.map((o) => ((o.offer === 'proposed' || o.offer === 'offered') && !takes.has(o.id) ? { ...o, offer: 'never' as const } : o));
 }
 
 /** The pack's items as the database keeps them, in order. */
