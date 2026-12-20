@@ -15,7 +15,7 @@ import { detailLine, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useManagesProject } from '../money/data';
-import { day } from '../plan/format';
+import { day, personName } from '../plan/format';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, EmptyState, ErrorState, PageHeader, Press, Tag, Text, useToast } from '../ui';
@@ -31,8 +31,10 @@ type Row = ScenarioList['scenarios'][number];
 export function stateLine(t: ReturnType<typeof useTheme>, s: Pick<Row, 'state' | 'applied' | 'undone' | 'stale' | 'workedOutOn'>): string {
   const m = t.m.whatIf.states;
   const d = (iso: string) => day(t.locale, iso, 'medium');
-  if (s.state === 'applied' && s.applied) return interpolate(m.applied, { date: d(s.applied.on), name: s.applied.by ?? '' });
-  if (s.state === 'undone' && s.undone) return interpolate(m.undone, { date: d(s.undone.on), name: s.undone.by ?? '' });
+  // A person's name stays on one line, so an Arabic phone never splits "Layla Haddad" across two.
+  const who = (name: string | null) => (name ? personName(t.locale, name) : '');
+  if (s.state === 'applied' && s.applied) return interpolate(m.applied, { date: d(s.applied.on), name: who(s.applied.by) });
+  if (s.state === 'undone' && s.undone) return interpolate(m.undone, { date: d(s.undone.on), name: who(s.undone.by) });
   if (s.stale) return interpolate(m.stale, { date: d(s.workedOutOn) });
   return m.draft;
 }

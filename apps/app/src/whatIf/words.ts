@@ -5,7 +5,7 @@
  */
 import { budgetAmount, detachWaw, interpolate, isolate, noBreak, pluralise, quoteMarksInside, wholeName, type Locale, type Messages } from '@almodeer/i18n';
 import type { WhatIfChange, WhatIfNames, WhatIfPlan, WhatIfResult } from '@almodeer/domain';
-import { day, weekdayName } from '../plan/format';
+import { day, personName, weekdayName } from '../plan/format';
 
 type M = Messages['whatIf'];
 
@@ -176,7 +176,7 @@ export function refusal(m: M, locale: Locale, changed: readonly Changed[], plan:
   const list = names.join(locale === 'ar' ? '، ' : ', ');
   const people = new Set(tasks.map((c) => c.by));
   const by = people.size === 1 ? tasks[0]!.by : null;
-  return by ? say(locale, words.named, { name: by, task: list }) : say(locale, words.unnamed, { task: list });
+  return by ? say(locale, words.named, { name: personName(locale, by), task: list }) : say(locale, words.unnamed, { task: list });
 }
 
 /**

@@ -99,6 +99,11 @@ describe('a refused apply (gate item 11)', () => {
     expect(strip(refusal(en.whatIf, 'en', [{ taskId: null, name: null, by: null, calendar: true }], plan, 'undo'))).toBe('Since this was applied, the project calendar changed. Nothing was put back.');
   });
 
+  it('keeps the person’s name on one line in Arabic, so a phone never splits it', () => {
+    const line = refusal(ar.whatIf, 'ar', [{ taskId: 'b', name: 'Build appointment booking', by: 'Hana Aziz' }], plan, 'apply').replace(/[\u2066-\u2069]/g, '');
+    expect(line).toContain('بيد Hana\u00A0Aziz.');
+  });
+
   it('says the history names no one, rather than naming whoever applied it, when the change since has no one named', () => {
     expect(strip(refusal(en.whatIf, 'en', [{ taskId: 'b', name: 'Build appointment booking', by: null }], plan, 'undo'))).toBe(
       'Since this was applied, Build appointment booking changed, and the project’s history does not say who changed it. Nothing was put back.',

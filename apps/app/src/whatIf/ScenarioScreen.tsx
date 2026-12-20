@@ -30,7 +30,7 @@ import { NAV_BAR_HEIGHT } from '../shell/NavBar';
 import { useTRPCClient } from '../lib/trpc';
 import { useManagesProject } from '../money/data';
 import { usePlanActions } from '../plan/actions';
-import { day } from '../plan/format';
+import { day, personName } from '../plan/format';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ConfirmDialog, Divider, ErrorState, MenuItem, PageBack, PageHeader, Sheet, Text, TextField, useToast, web } from '../ui';
@@ -224,7 +224,7 @@ function Applied({ page, back }: { page: ScenarioPage; back: React.ReactNode }) 
   const names = frozen ? { ...frozen.names, money: frozen.money } : { ...page.plan, money: page.plan.money };
   const when = kept.applied ? day(t.locale, kept.applied.on, 'medium') : '';
   const banner = (
-    <Banner text={interpolate(m.page.appliedBanner, { date: when, name: kept.applied?.by ?? '' })} testID="applied-banner">
+    <Banner text={interpolate(m.page.appliedBanner, { date: when, name: kept.applied?.by ? personName(t.locale, kept.applied.by) : '' })} testID="applied-banner">
       <View style={{ flexDirection: 'row' }}>
         <Button label={m.apply.undo} variant="secondary" loading={undo.isPending} onPress={() => undo.mutate()} />
       </View>
