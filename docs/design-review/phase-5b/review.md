@@ -8,16 +8,25 @@ The screenshot matrix's shots of benefits after go-live (`apps/e2e/tests/benefit
 | `benefits-as-list` | The same as a list: each benefit's state as a tag, what its values show beneath |
 | `benefits-sponsor` | The page as Omar Saleh, the sponsor, who reads every benefit and is offered no import |
 | `benefits-loading`, `benefits-error` | The rows' skeleton; the page's error with "Try again" |
-| `benefit-b1`, `benefit-b1-measure`, `benefit-b1-history`, `benefit-b1-as-list` | B1's page: its sentence over its values over time, "Lower is better", what the values show and "Record a value"; how it is measured, each field set on 20 October 2026 by Hana; the history, newest first; the values as a list |
+| `benefits-empty` | Wadi Ghaim refill app, which records no benefit, as Hana Aziz: "No benefit recorded yet." |
+| `benefits-due` | On 2 April 2027, the managers' Benefits page with "Due: March 2027" beside B1 and B3, and the title "The value of B1 for March 2027 is due." |
+| `benefit-b1`, `benefit-b1-measure`, `benefit-b1-history`, `benefit-b1-as-list` | B1's page: its sentence over its values over time, "Lower is better", and, every month that has ended holding a value, "Every month so far has a value; March 2027's can be recorded from 1 April 2027." with "Correct a value"; how it is measured, "Each set on 20 October 2026 · Hana Aziz" said once; the history, newest first; the values as a list |
 | `benefit-b3-too-early` | B3, too early to say: one value as a dot, no line |
-| `benefit-b2-realised` | B2, met on 31 December 2026, realised on 8 February 2027 with its reason |
-| `benefit-record`, `benefit-correct` | "Record a value" as Omar, every month that holds a value; November chosen, which turns the sheet into "Correct the value" with its reason |
+| `benefit-b2-realised` | B2, met on 31 December 2026, realised on 8 February 2027 with its reason; it asks for no value until "Measure again" |
+| `benefit-record`, `benefit-correct` | On 2 April 2027, "Record a value" as Omar offering March 2027, the one month ended with no value; on 10 March, "Correct a value" with November chosen: "Correct the value" with its reason |
+| `benefit-no-value`, `benefit-withdrawn` | The fixture's import undone: B3 reads "No value recorded since measuring started on 1 February 2027. The first is due for February 2027."; B1's February value withdrawn, struck through in its history with "Withdrawn on 10 March 2027 · Hana Aziz" |
 | `benefit-measure-sheet`, `benefit-stop-measuring` | "Set how it is measured", with the target as written beside the number; "Stop measuring", whose button waits for a reason |
 | `benefit-loading`, `benefit-error`, `benefit-refused` | The chart's skeleton; the page's error; Yousef Karim, who reads no benefit: "This benefit isn’t here, or you don’t have access to it." |
-| `benefit-import`, `benefit-import-preview` | "Import values" with the fixture's import and its "Undo this import"; the same file chosen again: 4 rows read, each value already recorded, nothing to add |
+| `benefit-import`, `benefit-import-preview` | "Import values" with the fixture's import and its "Undo this import", the Arabic example month reading 2027-02 as it is typed; the same file chosen again: "4 rows read; nothing to add.", B4's month read as "February 2027" |
+| `benefit-import-first`, `benefit-import-correct` | The first import's preview once the fixture's is undone: "4 rows read; 2 to keep.", B4 no benefit of this project and April 2027 not ended; the file imported again, then a file holding other values for B1's January and B3's February, kept with "Correct the values" and one reason |
 | `today-benefits-due`, `sponsor-benefits-due` | On 2 April 2027: Hana's Today with B3's March value due; Omar's home with B1's in "What Hana Aziz needs from you", "Record a value · Due since 1 April 2027" |
-| `today-archived-benefits-due` | QLR archived on 2 April 2027: "This project was archived on 2 April 2027. 1 benefit value is due." with B3's line, and nothing else |
-| `benefits-before-go-live`, `benefit-before-go-live` | The Qamar patient portal with its benefits confirmed: step 3b's page, "measuring starts after go-live", and a benefit's page that draws no values |
+| `today-archived-benefits-due` | QLR archived on 2 April 2027: "This project was archived on 2 April 2027. 1 benefit value is due." with B3's line and its orange "Record a value", Today's badge counting 1 |
+| `sponsor-archived-benefits-due`, `benefits-archived`, `benefit-record-archived` | The archived QLR: Omar's home with B1's March value due in "What Hana Aziz needs from you"; the Benefits page with "Archived: values and verdicts are still recorded here."; Omar recording B1's March value there |
+| `benefits-missed`, `benefit-missed` | 3 May 2027, B1's target date passed: "3 benefits: 1 realised, 1 missed its target date, 1 too early to say.", B1's track ending red with "Missed its target date", the only red in benefits; B1's page in red words, "Mark as not realised" first |
+| `benefit-not-realised`, `benefit-stopped`, `benefits-closed` | B1 marked not realised and B3 stopped by Hana on 3 May 2027, each with its reason and "Measure again", no value asked for; the Benefits page: "3 benefits: 1 realised, 1 not realised, 1 no longer measured." |
+| `benefit-mark-realised` | B2 measured again, met: the "Mark as realised" sheet with the latest value and the target kept beside it |
+| `closure-report-benefits` | The closure report prepared on 10 March 2027, its benefits block: each benefit's latest value and state in the Benefits page's words, and its figures named by what they are |
+| `benefits-before-go-live`, `benefit-before-go-live` | The Qamar patient portal with its benefits confirmed: step 3b's page, "measuring starts after go-live", each benefit link's box as tall as its name, and a benefit's page that draws no values |
 
 ## What looking at them changed
 
@@ -31,7 +40,28 @@ The screenshot matrix's shots of benefits after go-live (`apps/e2e/tests/benefit
 - **The Qamar patient portal's benefits read as if their start were not set.** A benefit that names no start measures from go-live's milestone, but the database found that milestone only when a start was written down, so QPP's benefits read "Measuring starts after go-live, once how it is measured is set." and offered "Record a value". They now read "Measuring starts after go-live.", and "Record a value" is offered once how often a benefit is measured is set.
 - **Labels covered each other on a phone.** On B3 the latest value's label covered the starting value's ring and its label; on B2 in Arabic the target's label ran into the latest value's. Each label now takes the first place where it covers no mark and no other label, the latest value's first, and on a phone the target reads "Target 1,500" where its date has no room beside the others.
 
+## What the Phase 5 screen review changed (items 11 and 24 to 34)
+
+Retaken: `benefits-progress`, `benefits-as-list`, `benefits-sponsor`, `benefit-b1`, `benefit-b1-measure`, `benefit-b1-as-list`, `benefit-b3-too-early`, `benefit-b2-realised`, `benefit-record`, `benefit-correct`, `benefit-refused`, `benefit-import`, `benefit-import-preview`, `today-archived-benefits-due` and `benefits-before-go-live`. Added: `benefits-empty`, `benefits-due`, `benefit-no-value`, `benefit-withdrawn`, `benefit-import-first`, `benefit-import-correct`, `sponsor-archived-benefits-due`, `benefits-archived`, `benefit-record-archived`, `benefits-missed`, `benefit-missed`, `benefit-not-realised`, `benefit-stopped`, `benefits-closed`, `benefit-mark-realised` and `closure-report-benefits`. The others are as they were.
+
+- **The Arabic import instruction read the month backwards** (02-2027). Its example is held left to right, as every typed date example in the Arabic strings now is, and journey M6 measures that "2027" is drawn left of "02".
+- **B2, realised, offered "Record a value".** A realised, not realised or stopped benefit offers neither recording nor correcting until "Measure again".
+- **"Record a value" on 10 March offered only months that held a value.** It now offers the months ended with no value; with none, B1's page says when March's can be recorded, and "Correct a value" is a path of its own.
+- **B3's progress row drew a run from one value.** While too early, the row draws the value as a dot on an un-inked track, as its chart does.
+- **The QPP benefit link was cut after two lines** on an Arabic tablet. Each box grows to hold its name.
+- **The import's preview** said "0 to keep" and showed B4's month raw. It says "4 rows read; nothing to add." and "February 2027".
+- **The Arabic title split its verb from its object**; it reads «منفعة واحدة من أصل 3 منافع بلغت المستهدف.», and "Show as a list" is «عرض كقائمة», as on Reports.
+- **B1's card said its facts twice**: the line under the chart is left out where it repeats the sentence; "Set on 20 October 2026 · Hana Aziz" is said once under the fields; the target's label keeps clear of today's line, and a value's label runs away from it on a phone.
+- **The list's titles were cut on a phone**, and "Import values" moved between the views. Titles wrap in full, and the action stays under the benefits.
+- **The refusal sat under the label "Benefit".** It is the title, with a lock tile and who reads a benefit.
+- **The archived Today's one action was grey and its badge read 2.** "Record a value" is orange and the badge counts the 1 value due.
+- **The months of a benefit's values over time ran across two years with no year.** The year is named at each January and at both ends.
+- **Looking at the closure report's benefits block** found its figures labelled "baseline date" for the starting value, "target_date" and "met_on" by their keys, and numbers as "2350.00". Each figure is now named by what it is, its number kept to the benefit's decimals.
+
 ## Left as they are, and why
 
 - **A unit typed in English reads in English in Arabic** ("2.0 days"): the unit is the project manager's own words, kept as typed and set apart so its direction holds.
-- **The import's preview is shot with the fixture's import in place**, so it shows each value already recorded. The preview of a first import, 4 rows and 2 to keep, is proved by journey M4 and the server's tests rather than pictured, since undoing the fixture's import would change what the shots after it show.
+- **The import's preview is shot with the fixture's import in place**, so it shows each value already recorded; the first import's preview is `benefit-import-first`, shot once the fixture's import is undone, after every shot that reads the fixture's values, and the file is imported again before the shots after it.
+- **Import values is a page**, not the sheet section 3.1 drew: it holds the imports with their undo beside a preview that can run long (`docs/closure-and-portfolio.md` section 5.11).
+- **A benefit's values over time within one year** (B3's, February to June 2027) name no year on the axis: its sentence, its latest value's label and its target's label carry 2027, and the axis follows the portfolio's rule of naming the year where the axis runs past one.
+- **The verdict shots are taken on 3 May 2027 on the archived QLR**, after every shot that reads QLR on 10 March or 2 April; the closure report's shot comes last of all, after the closure pack's, since the report is an outgoing document every archive and pack shot would list, and it measures B1 and B3 again and marks B2 realised again first, so the report reads 10 March's states.
