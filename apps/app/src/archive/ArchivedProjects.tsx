@@ -1,7 +1,9 @@
 /**
  * Organisation → Projects → Archived (docs/knowledge-and-archive.md sections 3.2, 10.5 and 10.6):
  * "Which archived projects need a decision?" The sentence first, then a track per project from the day
- * it was archived to the end of the keeping period, today marked, with its dates in words. Owners and
+ * it was archived to the end of the keeping period, today marked, with its dates in words, and its
+ * benefits counted by state, which go on being measured after archiving (Phase 5's join;
+ * docs/closure-and-portfolio.md section 6.6). Owners and
  * admins restore one by naming its project manager; only an owner asks for one to be deleted for good,
  * with quiet red words that open a confirmation where they type its code, and any owner cancels the
  * request in its 30 days. The tombstones of deleted projects
@@ -10,7 +12,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { archivePhrase, archivedProjectsSentence, formatDate, interpolate, pluralise } from '@almodeer/i18n';
+import { archivePhrase, archivedProjectsSentence, formatDate, interpolate, pluralise, portfolioBenefitsLine } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTRPC } from '../lib/trpc';
@@ -146,6 +148,9 @@ export function ArchivedProjects() {
                     ) : null}
                   </View>
                   <Text variant="footnote">{interpolate(w.archivedOn, { date: formatDate(t.locale, p.archivedOn, 'long'), name: p.archivedBy ?? '' })}</Text>
+                  <Text variant="footnote" tone={p.benefits.length === 0 ? 'muted' : undefined} testID="archived-benefits">
+                    {portfolioBenefitsLine(t.locale, p.benefits)}
+                  </Text>
                   {p.keepUntil ? (
                     <View role="img" aria-label={`${w.trackLabel}: ${interpolate(w.keepUntil, { date: formatDate(t.locale, p.keepUntil, 'long') })}`}>
                       <Track row={{ ...p, keepUntil: p.keepUntil }} today={a.today} />

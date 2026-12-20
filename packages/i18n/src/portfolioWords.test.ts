@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en } from './index';
 import {
+  closureLines,
   commitmentsSummary,
   commitmentsTitle,
   decisionsLine,
   filteredLine,
   finishRowWords,
   finishTitle,
+  portfolioBenefitsLine,
   portfolioSentence,
   projectSentence,
   registerLines,
@@ -31,7 +33,16 @@ describe('the portfolio’s words in both languages', () => {
   });
 
   it('gives every Arabic count its own form: one, two, few, many and other', () => {
-    for (const [key, value] of Object.entries({ projects: ar.portfolio.sentence.projects, open: ar.portfolio.project.decisions.open, openNoun: ar.portfolio.project.commitments.openNoun })) {
+    for (const [key, value] of Object.entries({
+      projects: ar.portfolio.sentence.projects,
+      open: ar.portfolio.project.decisions.open,
+      openNoun: ar.portfolio.project.commitments.openNoun,
+      packsSent: ar.portfolio.project.closure.sent,
+      packsAccepted: ar.portfolio.project.closure.accepted,
+      packsReturned: ar.portfolio.project.closure.returned,
+      packsWaiting: ar.portfolio.project.closure.waiting,
+      benefitsNotStarted: ar.portfolio.project.benefits.notStarted,
+    })) {
       expect([key, Object.keys(value).sort()]).toEqual([key, ['few', 'many', 'one', 'other', 'two']]);
     }
   });
@@ -132,5 +143,34 @@ describe('a project’s page', () => {
   it('names the project manager after a colon', () => {
     expect(whoToAsk('en', 'Layla Haddad')).toBe('Project manager: Layla Haddad');
     expect(whoToAsk('ar', 'Layla Haddad')).toBe('مدير المشروع: Layla Haddad');
+  });
+});
+
+describe('closure and benefits on a project’s page (Phase 5’s join)', () => {
+  const none = { closureDone: 0, closureTotal: 0, packsSent: 0, packsAnswered: 0, packsAccepted: 0 };
+
+  it('counts closure work and the closure packs sent, each part with none left out', () => {
+    expect(closureLines('en', { ...none, closureDone: 2, closureTotal: 4 })).toEqual({ work: '2 of 4 done', packs: 'None sent yet' });
+    expect(closureLines('en', { ...none, closureDone: 3, closureTotal: 4, packsSent: 1, packsAnswered: 1, packsAccepted: 1 })).toEqual({ work: '3 of 4 done', packs: '1 sent, 1 accepted' });
+    expect(closureLines('en', { ...none, closureDone: 2, closureTotal: 4, packsSent: 1 }).packs).toBe('1 sent, 1 awaiting an answer');
+    expect(closureLines('en', { ...none, packsSent: 3, packsAnswered: 2, packsAccepted: 1 })).toEqual({ work: null, packs: '3 sent, 1 accepted, 1 returned, 1 awaiting an answer' });
+    expect(closureLines('ar', { ...none, closureDone: 3, closureTotal: 4, packsSent: 1, packsAnswered: 1, packsAccepted: 1 })).toEqual({ work: 'أُنجز 3 من 4', packs: 'واحد مُرسَل، واحد مقبول' });
+    expect(closureLines('ar', { ...none, packsSent: 2, packsAnswered: 1 }).packs).toBe('اثنان مُرسَلان، واحد مُعاد، واحد بانتظار الرد');
+    expect(closureLines('ar', none).packs).toBe('لم يُرسَل أيٌّ منها بعد');
+  });
+
+  it('says the benefits as the Benefits page does, counted by state, with a sentence for none and for none measured yet', () => {
+    const counts = [
+      { key: 'realised' as const, count: 1 },
+      { key: 'short' as const, count: 1 },
+      { key: 'too_early' as const, count: 1 },
+    ];
+    expect(portfolioBenefitsLine('en', counts)).toBe('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
+    expect(portfolioBenefitsLine('en', [])).toBe('No benefit confirmed yet.');
+    expect(portfolioBenefitsLine('en', [{ key: 'not_started', count: 2 }])).toBe('2 benefits; measuring has not started yet.');
+    expect(portfolioBenefitsLine('en', [{ key: 'met', count: 1 }, { key: 'not_started', count: 1 }])).toBe('2 benefits: 1 met its target, 1 not measured yet.');
+    expect(portfolioBenefitsLine('ar', [])).toBe('لم تُؤكَّد أي منفعة بعد.');
+    expect(portfolioBenefitsLine('ar', [{ key: 'not_started', count: 2 }])).toBe('منفعتان، ولم يبدأ قياسهما بعد.');
+    expect(strip(portfolioBenefitsLine('ar', counts))).toBe('3 منافع: منفعة واحدة تحققت، ومنفعة واحدة دون المستهدف، ومنفعة واحدة من السابق لأوانه الحكم عليها.');
   });
 });

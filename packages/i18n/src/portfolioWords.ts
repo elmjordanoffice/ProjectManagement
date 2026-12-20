@@ -4,6 +4,7 @@
  * entries and decisions; the one person they ever name is the project manager, as who to ask.
  */
 import { detachWaw } from './arabicJoin';
+import { benefitsStatesSentence, type BenefitStateForWords } from './benefitWords';
 import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale } from './format';
 import { en } from './messages/en';
 import { ar } from './messages/ar';
@@ -150,4 +151,47 @@ export function registerLines(locale: Locale, c: RegisterCounts): { kind: 'risks
 /** "Project manager: Layla Haddad": the name after a colon, so no verb takes a gender from it. */
 export function whoToAsk(locale: Locale, name: string): string {
   return interpolate(words(locale).project.ask.manager, { name });
+}
+
+/** The closure counts the Closure block reads (Phase 5's join). */
+export interface ClosureCounts {
+  closureDone: number;
+  closureTotal: number;
+  packsSent: number;
+  packsAnswered: number;
+  packsAccepted: number;
+}
+
+/**
+ * The Closure block's two lines: closure work, "3 of 4 done" (null with no item that applies), and the
+ * closure packs sent, "1 sent, 1 awaiting an answer", "1 sent, 1 accepted", or "None sent yet". Counts
+ * only: no party, date or person.
+ */
+export function closureLines(locale: Locale, c: ClosureCounts): { work: string | null; packs: string } {
+  const w = words(locale).project.closure;
+  const n = (x: number) => formatNumber(locale, x);
+  const work = c.closureTotal > 0 ? interpolate(w.workLine, { done: n(c.closureDone), total: n(c.closureTotal) }) : null;
+  if (c.packsSent === 0) return { work, packs: w.noneSent };
+  const returned = c.packsAnswered - c.packsAccepted;
+  const waiting = c.packsSent - c.packsAnswered;
+  const parts = [
+    pluralise(locale, w.sent, c.packsSent),
+    c.packsAccepted > 0 ? pluralise(locale, w.accepted, c.packsAccepted) : null,
+    returned > 0 ? pluralise(locale, w.returned, returned) : null,
+    waiting > 0 ? pluralise(locale, w.waiting, waiting) : null,
+  ].filter((p): p is string => p !== null);
+  return { work, packs: parts.join(locale === 'ar' ? '، ' : ', ') };
+}
+
+/**
+ * A project's confirmed benefits as the leaders read them, counted by state (section 6.6): the Benefits
+ * page's sentence, "3 benefits: 1 realised, 1 short of its target, 1 too early to say."; "2 benefits;
+ * measuring has not started yet." while none is measured; "No benefit confirmed yet." with none.
+ */
+export function portfolioBenefitsLine(locale: Locale, counts: readonly { key: BenefitStateForWords; count: number }[]): string {
+  const w = words(locale).project.benefits;
+  const total = counts.reduce((sum, c) => sum + c.count, 0);
+  if (total === 0) return w.none;
+  if (counts.every((c) => c.key === 'not_started' || c.count === 0)) return pluralise(locale, w.notStarted, total);
+  return benefitsStatesSentence(locale, counts);
 }

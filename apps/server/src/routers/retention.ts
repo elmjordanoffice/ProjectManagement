@@ -9,6 +9,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { sql } from '@almodeer/db';
 import { ReasonSchema } from '@almodeer/domain';
+import { benefitCounts } from '../portfolio/read';
 import { orgProcedure, router } from '../trpc';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -26,7 +27,11 @@ export const retentionRouter = router({
     ctx.run(async (tx) => ({ version: (await tx.execute<{ v: number }>(sql`select app.set_keep_archived(${input.years}::smallint) as v`)).rows[0]!.v })),
   ),
 
-  /** Organisation → Projects → Archived: each archived project, its keeping period, and any deletion asked for. */
+  /**
+   * Organisation → Projects → Archived: each archived project, its keeping period, any deletion asked for, and
+   * its confirmed benefits counted by state (Phase 5's join; docs/closure-and-portfolio.md section 6.6), which go
+   * on being measured after archiving.
+   */
   archived: orgProcedure.query(({ ctx }) =>
     ctx.run(async (tx) => {
       const role = (await tx.execute<{ role: string }>(sql`select app.org_role()::text as role`)).rows[0]?.role;
@@ -40,6 +45,8 @@ export const retentionRouter = router({
                from app.archived_projects()`)
       ).rows;
       const years = (await tx.execute<{ years: number | null }>(sql`select keep_archived_years as years from organisation where id = app.org_id()`)).rows[0]!.years;
+      // ctx.run has pinned the day already where tests pin it.
+      const benefits = await benefitCounts(tx, undefined);
       const tombstones =
         role === 'owner' || role === 'admin'
           ? (
@@ -64,6 +71,7 @@ export const retentionRouter = router({
           keepUntil: r.keep_until,
           past: r.keep_until !== null && r.keep_until < today,
           deletion: r.deletion_requested_on ? { on: r.deletion_requested_on, after: r.delete_after!, by: r.deletion_requested_by_name } : null,
+          benefits: benefits.get(r.project_id) ?? [],
         })),
         tombstones: tombstones.map((t) => ({ name: t.name, code: t.code, deletedOn: t.deleted_on, by: t.by, files: t.files, records: t.records })),
       };

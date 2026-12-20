@@ -4,21 +4,25 @@
  * sentence answers first, with the status word and its finish against its contract date; then the
  * status's since and updated; commitments by their dates, drawn as the sponsor reads them, from dated
  * reasons only; the confirmed register entries as counts; the open decisions; the budget's three totals
- * as the sponsor reads them; the stage and its readiness; and who to ask, the project manager, the one
- * person the portfolio names, with "Open the project". Nothing on it names an entry, a commitment, a
- * decision or anyone else. A project with no project manager reads "Figures wait for a project manager."
+ * as the sponsor reads them; the stage and its readiness; closure work and the closure packs sent, as
+ * counts, in Closing or once a pack is sent; its benefits counted by state (Phase 5's join); and who to
+ * ask, the project manager, the one person the portfolio names, with "Open the project". Nothing on it
+ * names an entry, a commitment, a decision, a benefit, a pack's party or anyone else. A project with no
+ * project manager reads "Figures wait for a project manager."
  */
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { datedCommitments } from '@almodeer/domain';
 import {
+  closureLines,
   commitmentsSummary,
   commitmentsTitle,
   decisionsLine,
   formatNumber,
   interpolate,
   moneyText,
+  portfolioBenefitsLine,
   projectSentence,
   projectStatusWord,
   registerLines,
@@ -136,6 +140,43 @@ function Budget({ data }: { data: PortfolioProject }) {
   );
 }
 
+/** Closure work and the closure packs sent, as counts (Phase 5's join): no party, date or person. */
+function Closure({ data }: { data: PortfolioProject }) {
+  const t = useTheme();
+  const w = t.m.portfolio.project.closure;
+  const lines = closureLines(t.locale, data.row.counts!);
+  return (
+    <Block title={w.title} testID="portfolio-closure">
+      <View style={{ gap: space[2] }}>
+        {lines.work ? <Fact label={w.work} value={lines.work} /> : null}
+        <Fact label={w.packs} value={lines.packs} tone={data.row.counts!.packsSent === 0 ? 'muted' : undefined} />
+        <Text variant="footnote" tone="muted">
+          {w.basis}
+        </Text>
+      </View>
+    </Block>
+  );
+}
+
+/** Its confirmed benefits counted by state, the Benefits page's sentence (section 6.6): no title, value or owner. */
+function Benefits({ data }: { data: PortfolioProject }) {
+  const t = useTheme();
+  const w = t.m.portfolio.project.benefits;
+  const none = data.row.benefits.length === 0;
+  return (
+    <Block title={w.title} testID="portfolio-benefits">
+      <Text variant="body" tone={none ? 'muted' : undefined}>
+        {portfolioBenefitsLine(t.locale, data.row.benefits)}
+      </Text>
+      {none ? null : (
+        <Text variant="footnote" tone="muted">
+          {w.basis}
+        </Text>
+      )}
+    </Block>
+  );
+}
+
 function Body({ data }: { data: PortfolioProject }) {
   const t = useTheme();
   const session = useSession();
@@ -188,8 +229,19 @@ function Body({ data }: { data: PortfolioProject }) {
               </Text>
             </Block>
           </BentoItem>
+          {/* Closure, in Closing or once a pack is sent (section 6.3). */}
+          {row.stage === 'closing' || counts.packsSent > 0 ? (
+            <BentoItem>
+              <Closure data={data} />
+            </BentoItem>
+          ) : null}
+          <BentoItem>
+            <Benefits data={data} />
+          </BentoItem>
         </Bento>
-      ) : null}
+      ) : (
+        <Benefits data={data} />
+      )}
       <Block title={p.ask.title} testID="portfolio-ask">
         <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', alignItems: t.layout === 'phone' ? 'stretch' : 'center', gap: space[3] }}>
           <Text variant="body" style={{ flex: t.layout === 'phone' ? undefined : 1 }}>

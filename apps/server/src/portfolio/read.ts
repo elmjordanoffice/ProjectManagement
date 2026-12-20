@@ -7,10 +7,25 @@
  * are worked out as its manager (figures.ts); both a few projects at a time. What the leaders get is
  * then read in their own transaction: the project's own row, `app.project_status`, which gives them
  * the word, since, updated and the likely finish and nothing more (E127), and `portfolio_figures`
- * through row-level security. Nothing is keyed, ordered, grouped or counted by person (E129): the
+ * through row-level security, and each project's benefits counted by state through
+ * `app.portfolio_benefits` (E130). Nothing is keyed, ordered, grouped or counted by person (E129): the
  * project manager is named once, on a project's own page, as who to ask.
  */
-import { APPROACH_CHOICES, approachOf, currencyDigits, PORTFOLIO_BUDGET_KEYS, STAGES, worstFirst, type ApproachChoice, type DeliveryApproach, type PortfolioFigures, type ProjectStatus, type Stage } from '@almodeer/domain';
+import {
+  APPROACH_CHOICES,
+  approachOf,
+  BENEFIT_STATES,
+  currencyDigits,
+  PORTFOLIO_BUDGET_KEYS,
+  STAGES,
+  worstFirst,
+  type ApproachChoice,
+  type BenefitStateKey,
+  type DeliveryApproach,
+  type PortfolioFigures,
+  type ProjectStatus,
+  type Stage,
+} from '@almodeer/domain';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { actingManager, refreshStatus } from '../status/pipeline';
 import { composeStatus } from '../status/view';
@@ -37,6 +52,26 @@ export interface Reader {
 /** The counts a row of the list and the export carry: every figure but the budget's, which stays on a project's own page. */
 export type PortfolioCounts = Omit<PortfolioFigures, (typeof PORTFOLIO_BUDGET_KEYS)[number]>;
 
+/** A project's confirmed benefits by state, in the Benefits page's order, each state only when it has one; none confirmed is an empty list. */
+export type PortfolioBenefits = { key: BenefitStateKey; count: number }[];
+
+/**
+ * Each project's confirmed benefits counted by state, archived projects included, as the organisation's
+ * leaders read them through `app.portfolio_benefits` (E130): counts, never a title, value or owner. Each
+ * project's state is read on its own today, the pinned day where tests pin it.
+ */
+export async function benefitCounts(tx: Tx, pinned: string | undefined): Promise<Map<string, PortfolioBenefits>> {
+  if (pinned) await tx.execute(sql`select set_config('app.today', ${pinned}, true)`);
+  const rows = (await tx.execute<{ project_id: string; state: BenefitStateKey; benefits: number }>(sql`select project_id, state, benefits from app.portfolio_benefits()`)).rows;
+  const out = new Map<string, PortfolioBenefits>();
+  for (const r of rows) {
+    if (!(BENEFIT_STATES as readonly string[]).includes(r.state)) continue;
+    out.set(r.project_id, [...(out.get(r.project_id) ?? []), { key: r.state, count: r.benefits }]);
+  }
+  for (const [id, list] of out) out.set(id, list.sort((a, b) => BENEFIT_STATES.indexOf(a.key) - BENEFIT_STATES.indexOf(b.key)));
+  return out;
+}
+
 export interface PortfolioRow {
   id: string;
   name: string;
@@ -56,6 +91,8 @@ export interface PortfolioRow {
   /** No project manager: neither status nor figures are worked out. */
   needsManager: boolean;
   counts: PortfolioCounts | null;
+  /** Its confirmed benefits by state (E130), whatever its project manager: they are counted from the benefits, not worked out as a manager. */
+  benefits: PortfolioBenefits;
   /** When the figures were worked out: the project's day and the moment. */
   workedOut: { on: string; at: string } | null;
   timeZone: string;
@@ -110,8 +147,8 @@ const countsOf = (f: PortfolioFigures): PortfolioCounts => {
   return out as PortfolioCounts;
 };
 
-/** One project's status and figures, worked out and then read as the leader. */
-async function rowOf(reader: Reader, p: ProjectRow): Promise<{ row: PortfolioRow; figures: FiguresRow | null }> {
+/** One project's status and figures, worked out and then read as the leader, with its benefits as counted for every project. */
+async function rowOf(reader: Reader, p: ProjectRow, benefits: ReadonlyMap<string, PortfolioBenefits>): Promise<{ row: PortfolioRow; figures: FiguresRow | null }> {
   let run = null;
   if (p.managed) {
     run = await refreshStatus(reader.db, reader.orgId, reader.userId, p.id, reader.pinned);
@@ -139,6 +176,7 @@ async function rowOf(reader: Reader, p: ProjectRow): Promise<{ row: PortfolioRow
         doneOn: figures?.key_done_on ?? null,
         needsManager: !p.managed,
         counts: figures ? countsOf(figures.figures) : null,
+        benefits: benefits.get(p.id) ?? [],
         workedOut: figures ? { on: figures.computed_on, at: new Date(figures.worked_out_at).toISOString() } : null,
         timeZone: p.time_zone,
       },
@@ -164,7 +202,8 @@ export async function readPortfolio(reader: Reader, filters: PortfolioFilters = 
     approaches: APPROACH_CHOICES.filter((a) => all.some((p) => choiceOf(p) === a)),
   };
   const chosen = all.filter((p) => (!filters.stage || p.phase === filters.stage) && (!filters.client || p.client === filters.client) && (!filters.approach || choiceOf(p) === filters.approach));
-  const rows = (await inBatches(chosen, BATCH, (p) => rowOf(reader, p))).map((r) => r.row);
+  const benefits = await withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, (tx) => benefitCounts(tx, reader.pinned));
+  const rows = (await inBatches(chosen, BATCH, (p) => rowOf(reader, p, benefits))).map((r) => r.row);
   const kept = rows.filter((r) => !filters.status || (filters.status === 'none' ? r.status === null : r.status === filters.status));
   return { rows: kept.sort((a, b) => worstFirst(a, b)), options, total: all.length };
 }
@@ -181,7 +220,8 @@ export interface PortfolioProject {
 export async function readPortfolioProject(reader: Reader, projectId: string): Promise<PortfolioProject | null> {
   const p = (await withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, activeProjects)).find((x) => x.id === projectId);
   if (!p) return null;
-  const { row, figures } = await rowOf(reader, p);
+  const benefits = await withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, (tx) => benefitCounts(tx, reader.pinned));
+  const { row, figures } = await rowOf(reader, p, benefits);
   return withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, async (tx) => {
     const currency = (await tx.execute<{ currency: string }>(sql`select currency from project where id = ${projectId}`)).rows[0]!.currency.trim();
     const f = figures?.figures;

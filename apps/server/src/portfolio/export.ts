@@ -1,11 +1,13 @@
 /**
  * The portfolio's export (docs/closure-and-portfolio.md section 6.7; decision E131): Excel and PDF, in
  * English or Arabic, one row per active project with its status, its finish against its contract date,
- * its stage and its counts, headed with the organisation, the date and "Internal". It holds no person's
- * name, no title of any entry, decision or commitment, and no amount of money: the rows are made from
- * the list's rows, which carry none of them (read.ts), and the budget's totals stay on a project's page.
+ * its stage and its counts, closure work, the closure packs and the benefits by state among them (Phase
+ * 5's join), headed with the organisation, the date and "Internal". It holds no person's name, no title
+ * of any entry, decision, commitment, benefit or pack, and no amount of money: the rows are made from the
+ * list's rows, which carry none of them (read.ts), and the budget's totals stay on a project's page.
  */
 import { writeXlsx } from '@almodeer/documents';
+import { BENEFIT_STATES } from '@almodeer/domain';
 import { approachName, formatDate, interpolate, isolate, messages, type Locale } from '@almodeer/i18n';
 import { renderHtml, type ExportDoc, type PdfRenderer } from '../exports/render';
 import type { PortfolioCounts, PortfolioRow } from './read';
@@ -41,9 +43,23 @@ const COUNT_COLUMNS: readonly [keyof PortfolioCounts | 'late', Head][] = [
   ['decisionsPastDecideBy', 'decisionsPast'],
   ['readyNow', 'ready'],
   ['readyTotal', 'readyTotal'],
+  ['closureDone', 'closureDone'],
+  ['closureTotal', 'closureTotal'],
+  ['packsSent', 'packsSent'],
+  ['packsAnswered', 'packsAnswered'],
+  ['packsAccepted', 'packsAccepted'],
 ];
 
 const countOf = (c: PortfolioCounts, key: keyof PortfolioCounts | 'late'): number => (key === 'late' ? c.commitmentsOverdue + c.commitmentsLandLate : c[key]);
+
+/** The benefits' columns: how many are confirmed, then how many in each state, in the Benefits page's order. */
+const BENEFIT_COLUMNS: readonly Head[] = ['benefits', ...BENEFIT_STATES];
+
+/** A row's benefits as cells: the total, then the count in each state, nought where none. */
+const benefitCells = (r: PortfolioRow): number[] => [
+  r.benefits.reduce((n, b) => n + b.count, 0),
+  ...BENEFIT_STATES.map((key) => r.benefits.find((b) => b.key === key)?.count ?? 0),
+];
 
 const FIRST_COLUMNS: readonly Head[] = ['project', 'code', 'client', 'stage', 'approach', 'status', 'since', 'likely', 'done', 'contract'];
 
@@ -51,7 +67,7 @@ const FIRST_COLUMNS: readonly Head[] = ['project', 'code', 'client', 'stage', 'a
 export function portfolioTable(rows: readonly PortfolioRow[], language: Locale): { keys: Head[]; header: string[]; rows: (string | number | { date: string } | null)[][] } {
   const m = messages(language);
   const h = m.portfolio.export.head;
-  const keys = [...FIRST_COLUMNS, ...COUNT_COLUMNS.map(([, k]) => k)];
+  const keys = [...FIRST_COLUMNS, ...COUNT_COLUMNS.map(([, k]) => k), ...BENEFIT_COLUMNS];
   const header = keys.map((k) => h[k]);
   const date = (iso: string | null) => (iso ? { date: iso } : null);
   return {
@@ -69,6 +85,7 @@ export function portfolioTable(rows: readonly PortfolioRow[], language: Locale):
       date(r.doneOn),
       date(r.contract),
       ...COUNT_COLUMNS.map(([key]) => (r.counts ? countOf(r.counts, key) : null)),
+      ...benefitCells(r),
     ]),
   };
 }
@@ -90,7 +107,8 @@ export async function portfolioFile(
     const sheet = { name: m.sheet, rows: [[m.internal], [meta], [], table.header, ...table.rows], rtl: language === 'ar' };
     return { bytes: new Uint8Array(writeXlsx([sheet], { title: m.fileTitle, creator: 'Almodeer' })), name };
   }
-  // On paper the row is read in four tables, each narrow enough to read: its status and finish, the work and its decisions, and the registers in two.
+  // On paper the row is read in six tables, each narrow enough to read: its status and finish, the work and its decisions, the registers in two,
+  // closure, and the benefits by state.
   const text = (cell: (typeof table.rows)[number][number]) => (cell === null ? '' : typeof cell === 'object' ? formatDate(language, cell.date, 'medium') : String(cell));
   const part = (keys: readonly Head[]) => {
     const columns = ['code' as const, ...keys].map((k) => table.keys.indexOf(k));
@@ -105,6 +123,8 @@ export async function portfolioFile(
           { heading: p.work, blocks: [part(['open', 'late', 'behind', 'commitmentsDone', 'decisionsOpen', 'decisionsPast', 'ready', 'readyTotal'])] },
           { heading: p.risks, blocks: [part(['risksOpen', 'risksAttention', 'risksPast', 'issuesOpen', 'issuesPast'])] },
           { heading: p.others, blocks: [part(['assumptionsOpen', 'assumptionsPast', 'dependenciesOpen', 'dependenciesPast', 'lessons'])] },
+          { heading: p.closure, blocks: [part(['closureDone', 'closureTotal', 'packsSent', 'packsAnswered', 'packsAccepted'])] },
+          { heading: p.benefits, blocks: [part(BENEFIT_COLUMNS)] },
         ];
   const doc: ExportDoc = { language, title: m.fileTitle, meta: [m.internal, meta], sections, footer: m.footer, landscape: true };
   return { bytes: new Uint8Array(await pdf.render(renderHtml(doc))), name };
