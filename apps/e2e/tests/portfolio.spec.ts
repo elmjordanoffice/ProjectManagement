@@ -1,17 +1,19 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, presetLook, signInAs, USERS } from './helpers';
-import { ensureKnowledge } from './knowledge-fixture';
+import { expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
+import { ensureBenefits } from './benefits-fixture';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
 /**
  * Journeys PF1 to PF3, the portfolio (docs/closure-and-portfolio.md sections 6 and 12.3; gate items 24
- * to 26, 29 and 31), on a database made afresh with the seed, Wadi Ghaim refill app and Qamar lab
- * results app with its knowledge, as `pnpm db:seed` leaves them, on Wednesday 10 March 2027. Noura
- * Al-Faisal, the portfolio lead, lands on Organisation → Projects, reads its sentence and the finish of
- * each project against its contract date, filters by stage, opens the Qamar patient portal's page in
- * counts, reads it on a phone, and exports the portfolio in English and Arabic. Layla Haddad, Yousef
- * Karim, Omar Saleh and Salma Rahman are offered no portfolio. Each screen passes axe.
+ * to 26 and 29 to 31), on a database made afresh with the seed, Wadi Ghaim refill app and Qamar lab
+ * results app with its knowledge and its benefits, as `pnpm db:seed` leaves them, on Wednesday 10 March
+ * 2027. Noura Al-Faisal, the portfolio lead, lands on Organisation → Projects, reads its sentence and the
+ * finish of each project against its contract date, filters by stage, opens the Qamar patient portal's
+ * page in counts and Qamar lab results app's with its closure work and benefits (Phase 5's join), reads
+ * it on a phone, exports the portfolio in English and Arabic, and, once Qamar lab results app is
+ * archived, reads its benefits in the Archived view. Layla Haddad, Yousef Karim, Omar Saleh and Salma
+ * Rahman are offered no portfolio. Each screen passes axe.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -24,6 +26,7 @@ async function open(browser: Browser, who: keyof typeof USERS, path: string, opt
 }
 
 const rows = (page: Page) => page.getByTestId('finish-row');
+let QLR = '';
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(600_000);
@@ -32,7 +35,8 @@ test.beforeAll(async ({ browser }) => {
   const page = await ctx.newPage();
   await signInAs(page, USERS.layla.email, null);
   await ensureWadiGhaim(page.request);
-  await ensureKnowledge(page.request);
+  // Qamar lab results app with its knowledge and its benefits, as `pnpm db:seed` leaves it; on 10 March 2027.
+  QLR = (await ensureBenefits(page.request)).project;
   await ctx.close();
 });
 
@@ -99,11 +103,34 @@ test('PF2: the Qamar patient portal’s page, in counts, with its project manage
   await expect(page.getByTestId('portfolio-budget')).toContainText('SAR 3,908,653.85');
   await expect(page.getByTestId('portfolio-stage')).toContainText('Starting up: 1 of 5 readiness items are ready.');
   await expect(page.getByTestId('portfolio-ask')).toContainText('Project manager: Layla Haddad');
+  // Phase 5's join: no closure block in Starting up with no pack sent; on the seed alone no benefit is confirmed.
+  await expect(page.getByTestId('portfolio-closure')).toHaveCount(0);
+  await expect(page.getByTestId('portfolio-benefits')).toContainText('No benefit confirmed yet.');
   // Nothing on it names anyone else on the project.
   for (const name of ['Hana Aziz', 'Yousef Karim', 'Omar Saleh', 'Dana Yassin', 'Tariq Habib']) await expect(page.getByText(name)).toHaveCount(0);
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Projects' }).click();
   await expect(page).toHaveURL(/\/organisation\/projects$/);
+  await page.context().close();
+});
+
+test('PF2: Qamar lab results app’s page, in Closing: closure work and its packs, and its benefits counted by state', async ({ browser }) => {
+  const page = await open(browser, 'noura', '/organisation/projects');
+  await rows(page).nth(1).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Qamar lab results app' })).toBeVisible();
+  await expect(page.getByTestId('portfolio-project-sentence')).toHaveText(
+    'On track since 10 November 2026. Finished on 3 November 2026, after its contract date, 30 September 2026.',
+    { timeout: 30_000 },
+  );
+  const closure = page.getByTestId('portfolio-closure');
+  await expect(closure).toContainText('Closure work');
+  await expect(closure).toContainText('2 of 4 done');
+  await expect(closure).toContainText('None sent yet');
+  await expect(page.getByTestId('portfolio-benefits')).toContainText('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
+  // Counts only: no benefit's title, and no one but the project manager.
+  for (const text of ['Fewer calls to clinics', 'Patients see their results sooner', 'Omar Saleh', 'Salma Rahman', 'Yousef Karim']) await expect(page.getByText(text)).toHaveCount(0);
+  await expect(page.getByTestId('portfolio-ask')).toContainText('Project manager: Hana Aziz');
+  await expectAccessible(page);
   await page.context().close();
 });
 
@@ -142,4 +169,23 @@ test('PF3: Noura exports the portfolio as Excel in English and as PDF in Arabic'
   await sheet.getByRole('button', { name: 'Download' }).click();
   expect((await pdf).suggestedFilename()).toBe('المحفظة 2027-03-10 AR.pdf');
   await page.context().close();
+});
+
+test('PF3: once Qamar lab results app is archived, the Archived view counts its benefits by state, in English and Arabic', async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const hana = await ctx.newPage();
+  await signInAs(hana, USERS.hana.email, null);
+  await trpc(hana.request, 'archive.archive', { projectId: QLR, note: 'Handed over; closing the project.' }, 'mutation');
+  await ctx.close();
+  const page = await open(browser, 'noura', '/organisation/projects?view=archived');
+  const card = page.getByRole('listitem').filter({ hasText: 'Qamar lab results app (QLR)' });
+  await expect(card.getByTestId('archived-benefits')).toHaveText('3 benefits: 1 realised, 1 short of its target, 1 too early to say.', { timeout: 30_000 });
+  await expectAccessible(page);
+  await page.context().close();
+  const ar = await open(browser, 'noura', '/organisation/projects?view=archived', { locale: 'ar' });
+  const benefits = ar.getByTestId('archived-benefits').first();
+  await expect(benefits).toContainText('3 منافع', { timeout: 30_000 });
+  for (const part of ['منفعة واحدة تحققت', 'ومنفعة واحدة دون المستهدف', 'ومنفعة واحدة من السابق لأوانه الحكم عليها']) await expect(benefits).toContainText(part);
+  await expectAccessible(ar);
+  await ar.context().close();
 });
