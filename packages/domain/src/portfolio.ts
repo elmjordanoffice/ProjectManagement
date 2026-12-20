@@ -16,7 +16,7 @@ import type { Commitment } from './commitments';
 import type { RegisterKind } from './registers';
 import type { ProjectStatus } from './status';
 
-/** The keys of a project's figures, as `app.portfolio_figure_keys()` admits them (migration 0110). */
+/** The keys of a project's figures, as `app.portfolio_figure_keys()` admits them (migration 0110, with the closure keys of the join's 0111). */
 export const PORTFOLIO_FIGURE_KEYS = [
   'commitmentsOpen',
   'commitmentsDone',
@@ -41,6 +41,11 @@ export const PORTFOLIO_FIGURE_KEYS = [
   'budgetSpentMinor',
   'budgetWorkDoneMinor',
   'budgetForecastMinor',
+  'closureDone',
+  'closureTotal',
+  'packsSent',
+  'packsAnswered',
+  'packsAccepted',
 ] as const;
 export type PortfolioFigureKey = (typeof PORTFOLIO_FIGURE_KEYS)[number];
 
@@ -96,6 +101,10 @@ export interface PortfolioInput {
   readiness: { ready: number; total: number };
   /** The budget's totals as the sponsor reads them, in the currency's smallest unit; null with no budget line. */
   budget: { spentMinor: bigint; workDoneMinor: bigint; forecastMinor: bigint | null } | null;
+  /** Closure work: Closing's readiness, items done of those that apply, whatever the current stage (its Handover is met from the packs, E115). */
+  closure: { done: number; total: number };
+  /** The closure packs sent, each with whether it was answered and whether accepted (in the app) or signed (on paper). */
+  packs: readonly { answered: boolean; accepted: boolean }[];
 }
 
 const minor = (amount: bigint): number => {
@@ -133,6 +142,11 @@ export function portfolioFigures(input: PortfolioInput): PortfolioFigures {
     decisionsPastDecideBy: decisions.filter((d) => d.decideBy !== null && d.decideBy < input.today).length,
     readyNow: input.readiness.ready,
     readyTotal: input.readiness.total,
+    closureDone: input.closure.done,
+    closureTotal: input.closure.total,
+    packsSent: input.packs.length,
+    packsAnswered: input.packs.filter((p) => p.answered).length,
+    packsAccepted: input.packs.filter((p) => p.answered && p.accepted).length,
   };
   if (input.budget) {
     figures.budgetSpentMinor = minor(input.budget.spentMinor);

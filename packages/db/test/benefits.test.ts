@@ -6,11 +6,13 @@
  * the benefit's owner (the sponsor among them, E123) and the managers; the rules of a value and a
  * verdict; and, on an archived project, values, imports and verdicts still written while the benefit,
  * its measure and every other record stay read-only, `benefit_value`, `benefit_import` and
- * `benefit_verdict` being the only exemptions this step adds.
+ * `benefit_verdict` being the only exemptions this step adds. And, for Phase 5's join (E130; journey
+ * U2), `app.portfolio_benefits` counts each state by the rules of packages/domain/src/benefits.ts: the
+ * two are held equal on every state a benefit can be in.
  */
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { MEASURE_FIELDS } from '@almodeer/domain';
+import { BENEFIT_STATES, MEASURE_FIELDS, benefitState, measureOf, measureReady, stateCounts, type BenefitStateKey, type BenefitValue, type BenefitVerdict } from '@almodeer/domain';
 import { roleUrl } from '../scripts/env';
 import { planId } from '../seed/plan';
 import { Conn, DEMO, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
@@ -304,6 +306,87 @@ describe('a verdict', () => {
       expect(facts).toMatchObject({ for: '2027-02-28', value: '61.00', target: '60' });
       expect(await verdict(q, B1, 'measuring')).toBe('ok');
     });
+  });
+});
+
+describe('benefits across the organisation hold the domain’s rules (E130; U2)', () => {
+  /**
+   * The demo project's benefits by state, worked out twice: by packages/domain from what the project's
+   * manager reads (the facts `readBenefits` gives the server), and by `app.portfolio_benefits` as the
+   * portfolio lead counts them, on the project's day (`app.today`, set as the server pins it).
+   */
+  async function bothWays(q: Query, day: string): Promise<{ domain: { key: BenefitStateKey; count: number }[]; database: { key: string; count: number }[] }> {
+    await q("select set_config('app.user_id', $1, true)", [U.layla.id]);
+    const entries = await q("select id, fields from register_entry where project_id = $1 and kind = 'benefit' and state = 'confirmed'", [P]);
+    const states = new Map(
+      (await q('select benefit_id, started_on::text as started_on, benefit_values, verdict from app.benefit_states($1)', [P])).map((r) => [r.benefit_id as string, r]),
+    );
+    const keys = entries.map((e) => {
+      const fields = e.fields as Record<string, unknown>;
+      const s = states.get(e.id as string)!;
+      const measure = measureOf(fields);
+      return benefitState(
+        {
+          measure,
+          targetDate: typeof fields.targetDate === 'string' ? fields.targetDate : null,
+          startedOn: measureReady(measure) ? (s.started_on as string | null) : null,
+          values: s.benefit_values as BenefitValue[],
+          verdict: s.verdict as BenefitVerdict | null,
+        },
+        day,
+      ).key;
+    });
+    await q("select set_config('app.user_id', $1, true)", [U.noura.id]);
+    const database = (await q('select state, benefits from app.portfolio_benefits() where project_id = $1', [P])).map((r) => ({ key: r.state as string, count: r.benefits as number }));
+    await q("select set_config('app.user_id', $1, true)", [U.layla.id]);
+    return { domain: stateCounts(keys), database };
+  }
+
+  it('gives the same count of every state on every fixture, a correction, an import undone, a target date and each verdict included', async () => {
+    const seen = new Set<string>();
+    await app.as(U.layla.id, ORG, async (q) => {
+      let day = TODAY;
+      const check = async (label: string) => {
+        const { domain, database } = await bothWays(q, day);
+        expect([label, database]).toEqual([label, domain]);
+        for (const c of domain) seen.add(c.key);
+      };
+      // As committed: B1 two values since January, B3 one, B2 measured from go-live, not done.
+      await today(q);
+      await check('as committed');
+      // B2 measured from a date that has come, with no value since; B1's February value corrected, and an import of B3's undone.
+      await q('select app.set_benefit_measure($1, $2, $3)', [B2, await version(q, B2), { measureFrom: { date: '2027-02-01' } }]);
+      const feb = (await q("select id from benefit_value where benefit_id = $1 and for_on = '2027-02-28'", [B1]))[0]!.id as string;
+      expect(await record(q, B1, '2027-02-28', 44, { replaces: feb, reason: 'Revised.' })).toBe('ok');
+      const undone = (await q("select app.apply_benefit_import($1, $2, $3, 'v.xlsx', 1, $4, null) as id", [P, `${ORG}/${SHA}`, SHA, JSON.stringify([{ benefit: B3, for: '2027-02-28', value: 205 }])]))[0]!.id;
+      await q('select app.undo_benefit_import($1)', [undone]);
+      await check('a correction and an import undone');
+      // On 2 April: B1's third value short of its target, B3's second.
+      day = '2027-04-02';
+      await today(q, day);
+      expect(await record(q, B1, '2027-03-31', 50)).toBe('ok');
+      expect(await record(q, B3, '2027-02-28', 210)).toBe('ok');
+      await check('short');
+      // B1's target date passes with it short; B3's target date too, once it has three values and none met.
+      await q("update register_entry set fields = fields || '{\"targetDate\": \"2027-03-31\"}' where id = $1", [B1]);
+      await check('missed');
+      // B1 meets its target with a correction, and is realised; B3 is not realised; B2 stopped.
+      const mar = (await q("select id from benefit_value where benefit_id = $1 and for_on = '2027-03-31'", [B1]))[0]!.id as string;
+      expect(await record(q, B1, '2027-03-31', 61, { replaces: mar, reason: 'Revised.' })).toBe('ok');
+      await check('met');
+      expect(await verdict(q, B1, 'realised')).toBe('ok');
+      expect(await verdict(q, B3, 'not_realised', 'Printing moved to the patients’ app.')).toBe('ok');
+      expect(await verdict(q, B2, 'stopped', 'No longer reported.')).toBe('ok');
+      await check('verdicts');
+      // Measuring again hands each back to its values.
+      expect(await verdict(q, B3, 'measuring')).toBe('ok');
+      await check('measuring again');
+      // How often cleared: not measured yet, whatever its values.
+      expect(await verdict(q, B2, 'measuring')).toBe('ok');
+      await q('select app.set_benefit_measure($1, $2, $3)', [B2, await version(q, B2), { every: null }]);
+      await check('not measured yet');
+    });
+    expect([...BENEFIT_STATES].filter((k) => !seen.has(k))).toEqual([]);
   });
 });
 

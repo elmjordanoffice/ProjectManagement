@@ -373,6 +373,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     leads_organisation: one('select app.leads_organisation() as r'),
     portfolio_figure_keys: one('select app.portfolio_figure_keys() as r'),
     valid_portfolio_figures: one('select app.valid_portfolio_figures($1::jsonb) as r', ['{"risksOpen": 1}']),
+    // Phase 5's join: benefits across the organisation, counts by state for the leaders alone; the sponsor gets no row.
+    portfolio_benefits: one('select * from app.portfolio_benefits()'),
     // Phase 5b: each confirmed benefit with its values and newest verdict, the day measuring starts, a measure's shape, and its keys.
     benefit_states: one('select * from app.benefit_states($1)', [project]),
     benefit_start_milestone: one('select app.benefit_start_milestone($1) as r', [project]),
@@ -477,6 +479,8 @@ describe('the sponsor reads no one else’s confidence', () => {
     expect(history.filter((h) => /^(raci_assignment|quality_check|decision)\./.test(h.action))).toEqual([]);
     expect(text).not.toContain(SLIP);
     expect(results.decision_runs!.every((r) => (r as { r: number }).r === 0)).toBe(true);
+    // Benefits across the organisation are the leaders' counts: the sponsor reads none of them.
+    expect(results.portfolio_benefits).toEqual([]);
     // The stakeholders shared with the sponsor rate no one on our side.
     for (const s of results.shared_stakeholders as { our_side: boolean; influence: string | null; interest: string | null }[]) {
       if (s.our_side) expect([s.influence, s.interest]).toEqual([null, null]);

@@ -4,9 +4,9 @@
  * The organisation's leaders read no task, check-in or register entry of a project they hold no role
  * on, so the server counts for them as the status pipeline does: in a transaction of the project's
  * manager (the project manager, else a co-manager), whoever's request it serves, it reads the plan, the
- * confirmed register entries, the decision log, readiness and the budget's totals, builds the
- * commitments with no check-in given, makes the figures with packages/domain/src/portfolio.ts and
- * records them through `app.record_portfolio_figures`. The leaders then read the row through row-level
+ * confirmed register entries, the decision log, readiness with closure work, the closure packs sent and
+ * the budget's totals, builds the commitments with no check-in given, makes the figures with
+ * packages/domain/src/portfolio.ts and records them through `app.record_portfolio_figures`. The leaders then read the row through row-level
  * security. Nothing here reads a check-in, a people prompt, a private review, a stakeholder assessment,
  * a reading mark, Ask, a stand-up answer or a retrospective note.
  *
@@ -27,20 +27,29 @@ import type { StatusRun } from '../status/pipeline';
 /** The register kinds the figures count; benefits are counted by the join's `app.portfolio_benefits`, stakeholders never (E37). */
 const COUNTED_KINDS = ['risk', 'issue', 'assumption', 'dependency', 'lesson'] as const;
 
-/** The current stage's readiness, items ready of those that apply, as Report → Stages counts them. */
-async function currentReadiness(tx: Tx, projectId: string, today: string): Promise<{ ready: number; total: number; read: unknown }> {
+type Counted = { ready: number; total: number };
+
+/**
+ * The current stage's readiness, items ready of those that apply, as Report → Stages counts them; and
+ * closure work, Closing's own items counted the same way whatever the stage, whose Handover is met from
+ * the closure packs (E115).
+ */
+async function currentReadiness(tx: Tx, projectId: string, today: string): Promise<Counted & { closure: Counted; read: unknown }> {
   const row = (
     await tx.execute<{ evidence: (ReadinessEvidence & { agile?: RawAgileReadiness }) | null; conflicts: number | null; phase: Stage }>(
       sql`select app.readiness_evidence(p.id, ${today}::date) as evidence, app.open_date_conflicts(p.id) as conflicts, p.phase from project p where p.id = ${projectId}`,
     )
   ).rows[0];
-  if (!row?.evidence) return { ready: 0, total: 0, read: null };
+  if (!row?.evidence) return { ready: 0, total: 0, closure: { ready: 0, total: 0 }, read: null };
   const evidence: ReadinessEvidence = { ...row.evidence, dateConflicts: row.conflicts ?? 0, reports: await reportReadiness(tx, projectId, today) };
   const marks = (await tx.execute<{ key: string; status: ReadinessMarkStatus; note: string }>(sql`select key, status, note from readiness_mark where project_id = ${projectId} order by key`)).rows;
   const agile = await agileReadiness(tx, projectId, row.evidence.agile);
-  const items = [...assessReadiness(row.phase, evidence, marks), ...(agile ? assessAgileReadiness(row.phase, agile, marks) : [])];
-  const counted = items.filter((i) => i.status !== 'not_applicable');
-  return { ready: counted.filter((i) => i.status === 'ready').length, total: counted.length, read: { phase: row.phase, evidence, marks, agile } };
+  const items = (stage: Stage) => [...assessReadiness(stage, evidence, marks), ...(agile ? assessAgileReadiness(stage, agile, marks) : [])];
+  const count = (stage: Stage): Counted => {
+    const counted = items(stage).filter((i) => i.status !== 'not_applicable');
+    return { ready: counted.filter((i) => i.status === 'ready').length, total: counted.length };
+  };
+  return { ...count(row.phase), closure: count('closing'), read: { phase: row.phase, evidence, marks, agile } };
 }
 
 /** What the figures are worked out from, read as the manager, and its fingerprint. */
@@ -55,6 +64,12 @@ async function readSources(tx: Tx, projectId: string, managerId: string, day: st
   ).rows;
   const readiness = await currentReadiness(tx, projectId, day);
   const budget = await readBudgetSummary(tx, projectId);
+  // The closure packs sent, with how each was answered (the join's keys).
+  const packs = (
+    await tx.execute<{ id: string; outcome: 'signed' | 'declined' | null }>(
+      sql`select o.id, o.outcome::text as outcome from outgoing o join closure_pack c on c.outgoing_id = o.id where o.project_id = ${projectId} and o.status = 'sent' order by o.id`,
+    )
+  ).rows;
   const read = {
     day,
     plan,
@@ -62,9 +77,10 @@ async function readSources(tx: Tx, projectId: string, managerId: string, day: st
     people: [...people.values()],
     decisions,
     readiness: readiness.read,
+    packs,
     budget: budget ? { case: budget.forecast.case, spent: String(budget.forecast.spentMinor), earned: String(budget.forecast.earnedMinor), atRate: String(budget.forecast.atRateMinor) } : null,
   };
-  return { plan, rows, people, decisions, readiness, budget, fingerprint: createHash('sha256').update(JSON.stringify(read)).digest('hex') };
+  return { plan, rows, people, decisions, readiness, budget, packs, fingerprint: createHash('sha256').update(JSON.stringify(read)).digest('hex') };
 }
 
 /**
@@ -100,6 +116,8 @@ export async function workOutFigures(db: Db, orgId: string, managerId: string, p
       decisions: sources.decisions.map((d) => ({ open: d.status === 'open', decideBy: d.decide_by })),
       readiness: sources.readiness,
       budget: f && f.case !== 'no_lines' ? { spentMinor: f.spentMinor, workDoneMinor: f.earnedMinor, forecastMinor: f.atRateMinor } : null,
+      closure: { done: sources.readiness.closure.ready, total: sources.readiness.closure.total },
+      packs: sources.packs.map((p) => ({ answered: p.outcome !== null, accepted: p.outcome === 'signed' })),
     });
     // The milestone that carries the contract date, done: the day the progress history saw it reach 100%.
     const key = run.result.forecast.key ? snapshot.tasks.find((t) => t.id === run.result.forecast.key!.taskId) : undefined;

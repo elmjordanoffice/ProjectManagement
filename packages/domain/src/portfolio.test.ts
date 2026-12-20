@@ -39,7 +39,7 @@ function task(id: string, over: Partial<CommitmentTaskInput> = {}): CommitmentTa
 
 const entry = (kind: CountedEntry['kind'], over: Partial<CountedEntry> = {}): CountedEntry => ({ kind, open: true, pastItsDate: false, needsAttention: kind === 'risk' ? false : null, ...over });
 
-const base = { today: TODAY, commitments: [], entries: [], decisions: [], readiness: { ready: 0, total: 0 }, budget: null };
+const base = { today: TODAY, commitments: [], entries: [], decisions: [], readiness: { ready: 0, total: 0 }, budget: null, closure: { done: 0, total: 0 }, packs: [] };
 
 describe('commitments counted by their dates', () => {
   it('places each by its most serious dated reason: overdue, then landing late, then behind or held up', () => {
@@ -129,6 +129,20 @@ describe('a project’s figures', () => {
     const early = portfolioFigures({ ...base, budget: { spentMinor: 10n, workDoneMinor: 0n, forecastMinor: null } });
     expect('budgetForecastMinor' in early).toBe(false);
     expect(Object.keys(portfolioFigures(base)).some((k) => k.startsWith('budget'))).toBe(false);
+  });
+
+  it('counts closure work and the closure packs sent, answered and accepted (the join’s keys)', () => {
+    const figures = portfolioFigures({
+      ...base,
+      closure: { done: 3, total: 4 },
+      packs: [
+        { answered: true, accepted: false },
+        { answered: true, accepted: true },
+        { answered: false, accepted: false },
+      ],
+    });
+    expect(figures).toMatchObject({ closureDone: 3, closureTotal: 4, packsSent: 3, packsAnswered: 2, packsAccepted: 1 });
+    expect(portfolioFigures(base)).toMatchObject({ closureDone: 0, closureTotal: 0, packsSent: 0, packsAnswered: 0, packsAccepted: 0 });
   });
 
   it('holds only the fixed keys, each a whole number of 0 or more, as the database admits', () => {

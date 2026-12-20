@@ -1,11 +1,14 @@
 /**
- * The portfolio at the database (migration 0110; docs/closure-and-portfolio.md sections 6.4 and 9;
- * gate item 28): `portfolio_figures` admits only fixed keys of whole numbers, written only through
- * `app.record_portfolio_figures` by a manager of the project, and read by the organisation's owners,
- * admins and portfolio leads and the project's own managers, no one else; `app.project_status` gives the
- * leaders the likely finish and still nothing more; an archived project's figures are read-only; and the
- * catalogue's proof that recording the figures reads no private review, people prompt, check-in,
- * stakeholder assessment, reading mark, Ask question, stand-up answer or retrospective note.
+ * The portfolio at the database (migrations 0110 and the join's 0111; docs/closure-and-portfolio.md
+ * sections 6.4, 6.6 and 9; gate items 28 and 30): `portfolio_figures` admits only fixed keys of whole
+ * numbers, the join's closure keys among them, written only through `app.record_portfolio_figures` by a
+ * manager of the project, and read by the organisation's owners, admins and portfolio leads and the
+ * project's own managers, no one else; `app.portfolio_benefits` gives the leaders each project's benefits
+ * as counts by state, archived projects included, and no one else anything; `app.project_status` gives
+ * the leaders the likely finish and still nothing more; an archived project's figures are read-only; and
+ * the catalogue's proof that recording the figures and counting the benefits read no private review,
+ * people prompt, check-in, stakeholder assessment, reading mark, Ask question, stand-up answer or
+ * retrospective note.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PORTFOLIO_FIGURE_KEYS } from '@almodeer/domain';
@@ -13,6 +16,7 @@ import pg from 'pg';
 import { roleUrl } from '../scripts/env';
 import { Conn, DEMO, OTHER, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
 import { OBSERVER, addObserver } from './registers-fixture';
+import { TEAM_BENEFIT, insertTeamBenefit } from './benefits-fixture';
 
 let app: Conn;
 let owner: Conn;
@@ -22,6 +26,8 @@ beforeAll(async () => {
   const c = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
   await c.connect();
   await addObserver(c);
+  // One confirmed benefit on the demo project, not measured yet, for the counts across the organisation.
+  await insertTeamBenefit(c);
   await c.end();
   app = await Conn.open('app');
   owner = await Conn.open('owner');
@@ -133,6 +139,54 @@ describe('who records and who reads, role by role', () => {
   });
 });
 
+describe('the join’s closure keys', () => {
+  it('admits closure work and the packs sent, answered and accepted, each a whole number', async () => {
+    await app.as(U.layla.id, ORG, async (q) => {
+      expect(await record(q, { ...FIGURES, closureDone: 3, closureTotal: 4, packsSent: 1, packsAnswered: 1, packsAccepted: 1 })).toBeNull();
+      expect(await record(q, { closureDone: 'three' })).toBe('badFigures');
+      expect(await record(q, { packsSent: -1 })).toBe('badFigures');
+      expect(await record(q, { packParty: 1 })).toBe('badFigures');
+    });
+  });
+});
+
+describe('benefits across the organisation, for the leaders (E130; gate item 30)', () => {
+  const benefits = (q: Query) => q('select project_id, state, benefits from app.portfolio_benefits()');
+
+  it('gives the owner, the admin and the portfolio lead each project’s benefits counted by state, and no one else anything', async () => {
+    for (const who of [U.faris, U.maha, U.noura]) {
+      await app.as(who.id, ORG, async (q) => expect([who.name, await benefits(q)]).toEqual([who.name, [{ project_id: P, state: 'not_started', benefits: 1 }]]));
+    }
+    // The project's own managers read the benefits themselves; the counts are the leaders'. No other role, and no guest, gets a row.
+    for (const who of [U.layla, U.hana, U.yousef, U.omar, U.salma, U.rami, U.lina, OBSERVER]) {
+      await app.as(who.id, ORG, async (q) => expect([who.name, await benefits(q)]).toEqual([who.name, []]));
+    }
+  });
+
+  it('counts an archived project’s benefits too, and the count moves as its benefits are measured after archiving', async () => {
+    await owner.commitAs(null, null, (q) => q("update project set phase = 'closing' where id = $1", [P]));
+    await app.commitAs(U.layla.id, ORG, (q) => q("select app.archive_project($1, 'Closed early for the test.', '{\"items_open\": 2}'::jsonb)", [P]));
+    try {
+      await app.as(U.noura.id, ORG, async (q) => expect(await benefits(q)).toEqual([{ project_id: P, state: 'not_started', benefits: 1 }]));
+      // A verdict recorded on the archived project, by its manager, moves the count (benefit_verdict is exempt from the read-only guard).
+      await app.as(U.layla.id, ORG, async (q) => {
+        await q("select app.record_benefit_verdict($1, 'stopped', 'No longer reported by the clinics.')", [TEAM_BENEFIT]);
+        await q("select set_config('app.user_id', $1, true)", [U.noura.id]);
+        expect(await benefits(q)).toEqual([{ project_id: P, state: 'stopped', benefits: 1 }]);
+      });
+    } finally {
+      await app.commitAs(U.layla.id, ORG, (q) => q("select app.restore_project($1, 'Back for the test.', '{}'::uuid[], null)", [P]));
+    }
+  });
+
+  it('returns counts alone: a project, a state and a number, never a title, value, owner or date', async () => {
+    const columns = await owner.as(null, null, (q) =>
+      q("select unnest(p.proargnames) as name, unnest(p.proargmodes) as mode from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'portfolio_benefits'"),
+    );
+    expect(columns.filter((c) => c.mode === 't').map((c) => c.name)).toEqual(['project_id', 'state', 'benefits']);
+  });
+});
+
 describe('the status, for the leaders: the likely finish and nothing more (E127)', () => {
   it('gives the owner, admin and portfolio lead the word, since, updated and likely finish; never the reasons, earliest or latest date, rule or note', async () => {
     await owner.commitAs(null, null, async (q) => {
@@ -189,6 +243,25 @@ describe('what the portfolio’s functions read, from the catalogue', () => {
     expect([...sources.keys()].sort()).toEqual(
       ['can_see_project', 'leads_organisation', 'manages_project', 'org_id', 'org_role', 'portfolio_figure_keys', 'project_role', 'record_portfolio_figures', 'user_id', 'uuidv7', 'valid_portfolio_figures'].sort(),
     );
+    for (const [name, src] of sources) for (const table of NEVER) expect([name, table, new RegExp(`\\b${table}\\b`).test(src)]).toEqual([name, table, false]);
+  });
+
+  it('app.portfolio_benefits, and every function it calls in turn, reads none of the private or personal tables', async () => {
+    const sources = new Map<string, string>();
+    await owner.as(null, null, async (q) => {
+      const queue = ['portfolio_benefits'];
+      while (queue.length > 0) {
+        const name = queue.shift()!;
+        if (sources.has(name)) continue;
+        const rows = await q("select p.prosrc as src from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = $1", [name]);
+        expect([name, rows.length > 0]).toEqual([name, true]);
+        const src = rows.map((r) => r.src as string).join('\n');
+        sources.set(name, src);
+        for (const m of src.matchAll(/app\.(\w+)\s*\(/g)) queue.push(m[1]!);
+      }
+    });
+    // What counting reads in turn: the leaders' check, each project's today, and when each benefit's measuring started.
+    expect([...sources.keys()].sort()).toEqual(['benefit_key_milestone', 'benefit_start_day', 'leads_organisation', 'org_id', 'org_role', 'portfolio_benefits', 'project_day', 'user_id'].sort());
     for (const [name, src] of sources) for (const table of NEVER) expect([name, table, new RegExp(`\\b${table}\\b`).test(src)]).toEqual([name, table, false]);
   });
 

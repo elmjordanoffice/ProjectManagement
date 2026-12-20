@@ -152,6 +152,19 @@ describe('tenant isolation', () => {
     }
   });
 
+  it('benefits across the organisation (Phase 5’s join): each organisation’s leaders count their own projects’ benefits, never the other’s', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      expect(await q('select project_id, state, benefits from app.portfolio_benefits()')).toEqual([{ project_id: OTHER.project, state: 'stopped', benefits: 1 }]);
+    });
+    for (const who of ['faris', 'maha', 'noura', 'layla', 'salma'] as const) {
+      await app.as(U[who].id, DEMO.org, async (q) => {
+        expect([who, await count(q, 'select count(*) as n from app.portfolio_benefits() where project_id = $1', [OTHER.project])]).toEqual([who, 0]);
+      });
+    }
+    // Pointing the context at the other organisation from outside it counts nothing of it.
+    await app.as(U.faris.id, OTHER.org, async (q) => expect(await q('select * from app.portfolio_benefits()')).toEqual([]));
+  });
+
   it('the other organisation’s managers read its own closure pack of Phase 5a, and the demo organisation’s people none of it (so the checks above are not vacuous)', async () => {
     const tables = ['closure_pack', 'closure_pack_item', 'closure_pack_link', 'closure_pack_export'];
     await app.as(OTHER.pm.id, OTHER.org, async (q) => {
