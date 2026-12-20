@@ -51,3 +51,4 @@ export * from './archiveGaps';
 export * from './whatIf';
 export * from './whatIfApplied';
 export * from './rehearsal';
+export * from './portfolio';
