@@ -238,6 +238,22 @@ export type StatusReason = ReasonTiming &
     | { key: 'owed_work_at_risk'; firstOn: string; back: { since: string; clearsOn: string } | null }
   );
 
+/**
+ * A reason as a reader receives it: what its words name, and nothing the reader may not read. The
+ * server composes it from a `StatusReason` for each reader (apps/server/src/status/view.ts); the
+ * payment request's title and amount go to the managers only, and the budget's amounts to the readers
+ * of `app.budget_summary` only. One Today's warning carries it as the project's Today does.
+ */
+export type StatusReasonView = { since: string; counting: boolean; countsFrom: string | null; count: number } & (
+  | { key: 'key_date_missed' | 'contract_date_missed'; items: { name: string; due: string; source: string | null; owedToParty: boolean }[] }
+  | { key: 'duty_missed'; items: { label: string; due: string; clause: string | null }[] }
+  | { key: 'payment_overdue'; items: { label: string | null; due: string; amountMinor: bigint | null }[] }
+  | { key: 'spent_over_budget'; spentMinor: bigint | null; plannedMinor: bigint | null; currency: string; digits: number }
+  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; back: { since: string; clearsOn: string } | null }
+  | { key: 'cost_forecast_over'; firstOn: string; forecastMinor: bigint | null; plannedMinor: bigint | null; currency: string; digits: number; back: { since: string; clearsOn: string } | null }
+  | { key: 'owed_work_at_risk'; firstOn: string; back: { since: string; clearsOn: string } | null }
+);
+
 export interface StatusResult {
   ruleVersion: number;
   day: string;
