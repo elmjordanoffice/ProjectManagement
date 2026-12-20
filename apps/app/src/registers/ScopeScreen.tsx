@@ -5,7 +5,9 @@
  * checklist opens on how many deliverables are accepted and how many have no acceptance criteria, with
  * a step track per deliverable (criteria set, checks done, delivered, accepted); delivery and
  * acceptance stay the managers', so anyone else reads the checks alone. Benefits open on how many are
- * recorded and the deliverables they rest on, each benefit joined to its deliverables.
+ * recorded and the deliverables they rest on, each benefit joined to its deliverables; once a benefit's
+ * measuring has started, on what each benefit's values show (Phase 5b, benefits/BenefitsView.tsx). A
+ * confirmed benefit opens its own page.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -20,7 +22,7 @@ import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, DateField, ErrorState, Group, GroupRow, PageSkeleton, RadioGroup, Sheet, Tag, Text, TextField, useToast } from '../ui';
-import { PlusIcon } from '../ui/icons';
+import { DownloadSimpleIcon, ListBulletsIcon, PlusIcon } from '../ui/icons';
 import { BenefitLinks, StepTracks, type BenefitNode } from '../visuals';
 import { checksBySubject, deliverableSteps, linksOf, STEPS, type DeliverableSteps } from './compute';
 import { useChecks, useClauses, useDeliverables, useEntries, useLinks, useRefreshRegisters, useRegisterReach, type Check, type Entry } from './data';
@@ -33,6 +35,8 @@ import { RegisterGaps } from './GapCheckList';
 import { ChangesView } from '../money/ChangesView';
 import { useChangeLog } from '../money/data';
 import { viewFrom, viewHref, viewsOffered } from './views';
+import { useBenefits } from '../benefits/data';
+import { MeasuredBenefits, measuringStarted } from '../benefits/BenefitsView';
 import { entryLine, personWord, statusWord, writtenTitle, sourcesText } from './words';
 
 /** A manager records a check: its status, the day it was checked and its evidence note. */
@@ -259,17 +263,22 @@ function BenefitsView({ manages }: { manages: boolean }) {
   const entries = useEntries('benefits');
   const links = useLinks();
   const clauses = useClauses();
+  // Phase 5b (docs/closure-and-portfolio.md section 5.6): what each benefit's values show, once measuring has started.
+  const measured = useBenefits();
   const [table, setTable] = useState(false);
   const [exporting, setExporting] = useState(false);
-  if (entries.isPending) return <PageSkeleton rows={3} />;
+  if (entries.isPending || measured.isPending) return <PageSkeleton rows={3} />;
   if (!entries.data) return <ErrorState message={p.loadError} onRetry={() => void entries.refetch()} />;
+  if (!measured.data) return <ErrorState message={t.m.benefits.view.loadError} onRetry={() => void measured.refetch()} />;
   const benefits = entries.data.entries;
   const restsOn = (e: Entry) => linksOf(links.data?.links ?? [], e.id, (o, rel) => o.type === 'deliverable' && rel === 'depends_on').map((l) => l.end.label ?? '');
   const deliverables = [...new Set(benefits.flatMap(restsOn))];
   const sentence = benefitsSentence(w, { total: benefits.length, deliverables: deliverables.length });
   const title = benefitsSentence(w, { total: benefits.length, deliverables: deliverables.length }, 'title');
   const nodes: BenefitNode[] = benefits.map((e) => ({ id: e.id, label: e.title, restsOn: restsOn(e) }));
-  const open = (id: string) => router.setParams({ entry: id });
+  // A confirmed benefit opens its own page; a draft opens its sheet, to be confirmed or set aside.
+  const open = (id: string) => router.push(`/plan/scope/benefits/${id}` as Href);
+  const openDraft = (id: string) => router.setParams({ entry: id });
   const f = (e: Entry, key: string) => {
     const v = (e.fields as Record<string, unknown>)[key];
     return typeof v === 'string' ? v : '';
@@ -286,6 +295,26 @@ function BenefitsView({ manages }: { manages: boolean }) {
     { key: 'status', label: p.columns.status, text: (e) => statusWord(w, e.kind, e.status) },
     { key: 'sources', label: p.columns.sources, text: (e) => sourcesText(w, e, clauses.data?.clauses) },
   ];
+  const below = (
+    <>
+      {manages ? <RegisterGaps register="benefits" /> : null}
+      {manages ? <DraftsGroup table="register_entry" drafts={entries.data.drafts.map((d) => ({ id: d.id, version: d.version, title: d.title, subtitle: null, byDeputy: d.origin === 'deputy' }))} onOpen={openDraft} /> : null}
+      <FullTable open={table} onClose={() => setTable(false)} title={interpolate(p.fullTableOf, { name: p.names.benefits })} columns={columns} rows={benefits} rowKey={(e) => e.id} onRow={(e) => (setTable(false), open(e.id))} />
+      <ExportSheet open={exporting} register="benefits" onClose={() => setExporting(false)} />
+      <EntrySheet entryId={params.entry ?? null} onClose={() => router.setParams({ entry: undefined })} />
+    </>
+  );
+  if (measuringStarted(measured.data)) {
+    return (
+      <MeasuredBenefits list={measured.data}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+          <Button label={p.fullTable} icon={ListBulletsIcon} size="small" onPress={() => setTable(true)} />
+          <Button label={p.export} icon={DownloadSimpleIcon} size="small" onPress={() => setExporting(true)} />
+        </View>
+        {below}
+      </MeasuredBenefits>
+    );
+  }
   return (
     <>
       <AnswerCard sentence={sentence} note={benefits.length ? undefined : p.benefits.emptyHow} onTable={benefits.length ? () => setTable(true) : undefined} onExport={benefits.length ? () => setExporting(true) : undefined} testID="register-answer">
@@ -293,11 +322,7 @@ function BenefitsView({ manages }: { manages: boolean }) {
       </AnswerCard>
       {/* On a phone the visual is itself the list, each benefit with what it rests on, so it is not listed twice. */}
       {t.layout === 'phone' ? null : <RowsGroup label={p.names.benefits} rows={benefits.map((e) => ({ id: e.id, title: e.title, subtitle: entryLine(w, e) }))} onOpen={open} />}
-      {manages ? <RegisterGaps register="benefits" /> : null}
-      {manages ? <DraftsGroup table="register_entry" drafts={entries.data.drafts.map((d) => ({ id: d.id, version: d.version, title: d.title, subtitle: null, byDeputy: d.origin === 'deputy' }))} onOpen={open} /> : null}
-      <FullTable open={table} onClose={() => setTable(false)} title={interpolate(p.fullTableOf, { name: p.names.benefits })} columns={columns} rows={benefits} rowKey={(e) => e.id} onRow={(e) => (setTable(false), open(e.id))} />
-      <ExportSheet open={exporting} register="benefits" onClose={() => setExporting(false)} />
-      <EntrySheet entryId={params.entry ?? null} onClose={() => router.setParams({ entry: undefined })} />
+      {below}
     </>
   );
 }

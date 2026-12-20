@@ -10,7 +10,8 @@
  * issues, answers, people, parties, tasks and evidence by phrases in the brief the server sends, so
  * they stay valid whatever numbers the brief gives them. One assumption deliberately holds a number
  * none of its sources gives ("12 testers"), so the check drops it and the assumption log shows
- * "Kept 4, dropped 1".
+ * "Kept 4, dropped 1"; one benefit holds a target none of its sources gives ("1,500 calls"), so it is
+ * dropped the same way.
  */
 import type { AiRequest } from '@almodeer/ai';
 
@@ -202,6 +203,16 @@ function firstDraft(brief: string, lang: Lang) {
       {
         title: t({ en: 'Patients see their test results and request prescription renewals in the portal.', ar: 'يطّلع المرضى على نتائج فحوصاتهم ويطلبون تجديد وصفاتهم عبر البوابة.' }),
         measure: t({ en: 'Results viewed and renewal requests received through the portal.', ar: 'النتائج المطّلع عليها وطلبات التجديد الواردة عبر البوابة.' }),
+        owner: omar,
+        deliverables: refs(production),
+        refs: refs(portal),
+        why: '',
+      },
+      {
+        // 1,500 is in none of its sources: the check drops this benefit, as how a benefit is measured is a manager's to type
+        // (docs/closure-and-portfolio.md section 5.2), and Deputy's draft has no field for it.
+        title: t({ en: 'Fewer calls to the clinics’ booking line.', ar: 'اتصالات أقل بخط الحجز في العيادات.' }),
+        measure: t({ en: 'Calls to the booking line, down to 1,500 calls a month.', ar: 'الاتصالات بخط الحجز، لتنخفض إلى 1,500 اتصال في الشهر.' }),
         owner: omar,
         deliverables: refs(production),
         refs: refs(portal),

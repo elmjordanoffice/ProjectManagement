@@ -20,6 +20,7 @@ import { foresightAr } from './foresightAr';
 import { whatIfAr } from './whatIfAr';
 import { notHeardAr, privateReviewAr } from './foresightBAr';
 import { portfolioAr } from './portfolioAr';
+import { benefitsAr } from './benefitsAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
 
@@ -4575,4 +4576,5 @@ export const ar: Messages = {
   notHeard: notHeardAr,
   privateReview: privateReviewAr,
   portfolio: portfolioAr,
+  benefits: benefitsAr,
 };

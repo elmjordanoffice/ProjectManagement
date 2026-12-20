@@ -112,6 +112,9 @@ export default defineConfig({
     // Phase 5c's portfolio (docs/closure-and-portfolio.md section 12.3): PF1 to PF3 on a database made afresh with the seed, Wadi Ghaim
     // refill app and Qamar lab results app with its knowledge, as `pnpm db:seed` leaves them: `playwright test --project=portfolio`.
     { name: 'portfolio', testMatch: /\/portfolio\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // Phase 5b's benefits after go-live (docs/closure-and-portfolio.md section 12.3): M1 to M5 on Qamar lab results app with its benefits,
+    // on a database the file makes afresh: `playwright test --project=benefits`.
+    { name: 'benefits', testMatch: /\/benefits\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting

@@ -24,6 +24,7 @@ export * from './outgoing';
 export * from './mentions';
 export * from './search';
 export * from './registers';
+export * from './benefits';
 export * from './gapChecks';
 export * from './registerPlans';
 export * from './registerDrafts';

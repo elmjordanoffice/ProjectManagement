@@ -187,6 +187,9 @@ const WRITES = new Set([
   'answer_not_heard', 'ask_for_word', 'save_private_review', 'delete_private_review', 'review_names_someone',
   // Phase 5c: recording a project's portfolio figures, its managers' alone (it refuses the sponsor).
   'record_portfolio_figures',
+  // Phase 5b: how a benefit is measured (the managers'), and its values, imports and verdicts: the sponsor writes only those of
+  // the benefits they own (benefits.test.ts).
+  'set_benefit_measure', 'record_benefit_value', 'apply_benefit_import', 'undo_benefit_import', 'record_benefit_verdict',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -368,6 +371,12 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     leads_organisation: one('select app.leads_organisation() as r'),
     portfolio_figure_keys: one('select app.portfolio_figure_keys() as r'),
     valid_portfolio_figures: one('select app.valid_portfolio_figures($1::jsonb) as r', ['{"risksOpen": 1}']),
+    // Phase 5b: each confirmed benefit with its values and newest verdict, the day measuring starts, a measure's shape, and its keys.
+    benefit_states: one('select * from app.benefit_states($1)', [project]),
+    benefit_start_milestone: one('select app.benefit_start_milestone($1) as r', [project]),
+    benefit_started_on: one("select app.benefit_started_on($1, '{}'::jsonb) as r", [project]),
+    valid_benefit_measure: one('select app.valid_benefit_measure(\'{"unit": "%"}\'::jsonb) as r'),
+    benefit_measure_keys: one('select app.benefit_measure_keys() as r'),
   };
 }
 

@@ -181,6 +181,7 @@ export const AUDITED = [
   ['review_feedback', 'review_feedback_audit'],
   ['retrospective', 'retrospective_audit'],
   ['jira_import', 'jira_import_audit'],
+  ['benefit_import', 'benefit_import_audit'], ['benefit_value', 'benefit_value_audit'], ['benefit_verdict', 'benefit_verdict_audit'],
 ] as const;
 
 /** Replaces the demo organisation and its users. Safe to run repeatedly. */

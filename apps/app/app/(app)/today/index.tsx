@@ -66,6 +66,7 @@ import { useShell } from '../../../src/shell/ShellContext';
 import { SprintToday } from '../../../src/rituals/SprintToday';
 import { momentButton } from '../../../src/rituals/todayItems';
 import { NotHeardTodayCard, PrivateReviewCards, PrivateReviewsLink, WordRequestCards } from '../../../src/foresight/TodayCards';
+import { ArchivedDue, BenefitsDueCard } from '../../../src/benefits/DueCards';
 
 /** The Today ring's size where it leads the screen. */
 const HERO_RING = 136;
@@ -204,12 +205,12 @@ export default function Today() {
 function ArchivedToday({ on }: { on: string }) {
   const t = useTheme();
   const router = useRouter();
+  const session = useSession();
   return (
     <View style={{ gap: space[3] }}>
       <PageHeader title={t.m.nav.spaces.today} />
-      <Text variant="title2" role="status">
-        {interpolate(t.m.archive.archiving.today, { date: formatDate(t.locale, on, 'long') })}
-      </Text>
+      {/* Benefits are measured after a project closes: the values due to the person are the one thing it may ask (docs/closure-and-portfolio.md section 5.8). */}
+      <ArchivedDue projectId={session.project!.id} on={on} none={interpolate(t.m.archive.archiving.today, { date: formatDate(t.locale, on, 'long') })} />
       {/* A quiet way on to what the project kept, not an action: nothing here writes. */}
       <Button label={t.m.archive.archiving.readArchive} icon={ArrowUpRightIcon} iconEnd iconDirectional variant="quiet" onPress={() => router.push('/plan/documents')} />
       {/* Their own private reviews stay theirs to read and delete on an archived project (docs/foresight.md section 9.5). */}
@@ -825,6 +826,8 @@ function ActiveToday() {
       {/* Phase 4b (docs/foresight.md sections 8.4 and 9.1): the project manager's private reviews ready, the managers' three soonest Not heard yet lines, and an owner's asks for word. */}
       {p.myRole === 'manager' ? <PrivateReviewCards /> : null}
       {manages ? <NotHeardTodayCard /> : <WordRequestCards />}
+      {/* Phase 5b (docs/closure-and-portfolio.md section 5.7): the values due of the benefits the person owns. */}
+      <BenefitsDueCard projectId={p.id} />
 
       {phone && strip ? status : null}
 

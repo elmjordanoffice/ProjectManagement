@@ -42,6 +42,7 @@ import { undoApplied, whatIfChancesShot, whatIfShots } from './whatIfShots';
 import { rehearsalShots } from './rehearsalShots';
 import { foresightBShots } from './foresightBShots';
 import { portfolioShots } from './portfolioShots';
+import { benefitEndShots, benefitShots } from './benefitShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -1187,6 +1188,8 @@ const SHOTS: Shot[] = [
   ...answeredOfferShots(),
   // Phase 5c's portfolio, with Qamar lab results app still active, before the archive's last shots archive it.
   ...portfolioShots(),
+  // Phase 5b's benefits on Qamar lab results app, before the archive's shots archive it (docs/closure-and-portfolio.md section 5).
+  ...benefitShots(),
   // The archive (step 3h-a) last of all: its fixture adds Qamar lab results app, which no shot before shows, and its last shots archive it.
   ...archiveShots(),
   // Phase 4a's forecast chances on the Qamar patient portal as seeded on 10 March 2027.
@@ -1205,6 +1208,8 @@ const SHOTS: Shot[] = [
   whatIfChancesShot(),
   // The release chances of Wadi Ghaim refill app after Sprint 5 and of Jabal Sahr clinics booking in continuous flow: they change both projects and move the day.
   ...releaseChancesShots(),
+  // Phase 5b last: the archived Qamar lab results app's Today with a value due, and the Qamar patient portal's benefits confirmed before go-live.
+  ...benefitEndShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.

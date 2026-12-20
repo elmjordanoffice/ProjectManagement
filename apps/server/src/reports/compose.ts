@@ -10,6 +10,7 @@
  * is flagged the same way. The project manager approves a report holding flagged items only by
  * including them on purpose, which the approval fingerprint covers. No block draws a health ring.
  */
+import { benefitRows } from '../benefits/report';
 import {
   addCalendarDays,
   AGILE_REPORT_BLOCKS,
@@ -189,7 +190,7 @@ export function holdsFlaggedPart(block: ContentBlock, audience: ReportAudience):
 export function flaggedItems(audience: ReportAudience, blocks: readonly ContentBlock[]): { blocks: ContentBlockKey[]; entries: string[] } {
   if (flagOf(audience) === null) return { blocks: [], entries: [] };
   const flaggedBlocks = blocks.filter((b) => contentRule(b, audience) === 'flagged' || holdsFlaggedPart(b, audience)).map((b) => b.key);
-  const entries = blocks.flatMap((b) => (isListBlock(b) && (b.key === 'risks' || b.key === 'issues') ? b.rows.filter((r) => r.internal).map((r) => r.id) : []));
+  const entries = blocks.flatMap((b) => (isListBlock(b) && (b.key === 'risks' || b.key === 'issues' || b.key === 'benefits') ? b.rows.filter((r) => r.internal).map((r) => r.id) : []));
   return { blocks: flaggedBlocks, entries };
 }
 
@@ -623,7 +624,7 @@ function stillOpenBlock(s: ReportSources, f: Figures): ContentBlock {
   };
 }
 
-function entryList(s: ReportSources, kind: 'lesson' | 'benefit'): ContentRow[] {
+function entryList(s: ReportSources, kind: 'lesson'): ContentRow[] {
   return s.entries.filter((e) => e.kind === kind).map((e) => ({ id: e.id, name: e.title, figures: {}, tags: [e.status], source: e.number !== null ? String(e.number) : null }));
 }
 
@@ -861,7 +862,8 @@ export function composeReport(s: ReportSources, req: ComposeRequest): Compositio
         blocks.push({ key, rows: entryList(s, 'lesson') });
         break;
       case 'benefits':
-        blocks.push({ key, rows: entryList(s, 'benefit') });
+        // Each benefit's latest value and what its values show (docs/closure-and-portfolio.md section 5.10).
+        blocks.push({ key, rows: benefitRows(s.benefits, flagOf(req.audience) !== null, req.addedEntries, (k, label, unit, source, value) => f.add(k, label, unit, source, value)) });
         break;
       case 'custom': {
         const tables = req.custom.flatMap((id) => customTable(s, req, id, f));

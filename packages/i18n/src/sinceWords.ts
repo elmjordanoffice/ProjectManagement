@@ -39,7 +39,8 @@ export type SinceLineForWords =
   | { kind: 'report_prepared'; title: string; scheduled: boolean }
   | { kind: 'shared'; title: string }
   | { kind: 'budget'; part: 'costs' | 'lines'; count: number; amount: { minor: string; currency: string; digits: number } }
-  | { kind: 'delivery'; task: string; deliveredOn: string; reviewDue: string | null };
+  | { kind: 'delivery'; task: string; deliveredOn: string; reviewDue: string | null }
+  | { kind: 'benefit'; benefit: string; verdict: 'realised' | 'not_realised' | 'stopped' | 'measuring' };
 
 /** "the dates and the length", «التواريخ والمدة»: the fields of a task that changed, in the order given. */
 function fieldList(locale: Locale, fields: readonly SinceTaskFieldWord[]): string {
@@ -107,6 +108,8 @@ export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
       const params = { task: line.task, date: longDate(locale, line.deliveredOn) };
       return line.reviewDue ? interpolate(l.deliveryDue, { ...params, due: longDate(locale, line.reviewDue) }) : interpolate(l.delivery, params);
     }
+    case 'benefit':
+      return interpolate((locale === 'ar' ? ar : en).benefits.since[line.verdict], { benefit: own(locale, line.benefit) });
     default:
       return agileSinceLineText(locale, line);
   }

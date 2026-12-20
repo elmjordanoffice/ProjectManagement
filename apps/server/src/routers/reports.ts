@@ -611,7 +611,8 @@ export const reportsRouter = router({
       const composed = new Set(composeReport(sources, requestOf(report, blocks, [])).entries);
       const added = new Set(c.entries.filter((e) => !composed.has(e)));
       for (const id of input.add) {
-        if (!sources.entries.some((e) => e.id === id && (e.kind === 'risk' || e.kind === 'issue') && e.status === 'open')) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        // Open risks and issues, and benefits (docs/closure-and-portfolio.md section 5.10).
+        if (!sources.entries.some((e) => e.id === id && (((e.kind === 'risk' || e.kind === 'issue') && e.status === 'open') || e.kind === 'benefit'))) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         added.add(id);
       }
       for (const id of input.remove) added.delete(id);

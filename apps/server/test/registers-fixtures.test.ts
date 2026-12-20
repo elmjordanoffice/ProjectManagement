@@ -97,7 +97,7 @@ const request = (documents: string, language: 'en' | 'ar', mode: 'first' | 'upda
   ({ documents, instruction: `Write every entry in ${language === 'ar' ? 'Arabic' : 'English'}.`, promptVersion: `registers-x/${mode}` }) as AiRequest<unknown>;
 
 describe('the end-to-end answers for drafting the registers', () => {
-  it.each(['en', 'ar'] as const)('keep what section 18.2 lists, and drop the assumption whose number no source gives (%s)', (language) => {
+  it.each(['en', 'ar'] as const)('keep what section 18.2 lists, and drop the assumption and the benefit whose numbers no source gives (%s)', (language) => {
     const rendered = renderRegistersBrief(brief(language));
     const out = RegistersDraftOutput.parse(DEMO_REGISTERS.draft_registers(request(rendered.text, language, 'first')));
     const checked = checkRegistersDraft(out, rendered);
@@ -105,7 +105,7 @@ describe('the end-to-end answers for drafting the registers', () => {
     expect(checked.counts).toMatchObject({
       risk: { kept: 5, dropped: 0 },
       dependency: { kept: 1, dropped: 0 },
-      benefit: { kept: 2, dropped: 0 },
+      benefit: { kept: 2, dropped: 1 },
       stakeholder: { kept: 3, dropped: 0 },
       matrix: { kept: 6, dropped: 0 },
       message: { kept: 4, dropped: 0 },

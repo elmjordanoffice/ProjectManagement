@@ -88,7 +88,8 @@ export const BLOCK_RULES: Readonly<Record<ReportBlock, Readonly<Record<ReportAud
   handover: { client: 'never', sponsor: 'yes', team: 'never' },
   still_open: { client: 'never', sponsor: 'yes', team: 'never' },
   lessons: { client: 'never', sponsor: 'yes', team: 'never' },
-  benefits: { client: 'never', sponsor: 'yes', team: 'never' },
+  // Benefits are register entries: a client gets those marked safe to share outside (docs/closure-and-portfolio.md section 5.10).
+  benefits: { client: 'safe_only', sponsor: 'yes', team: 'never' },
   sprints: { client: 'shared_items', sponsor: 'yes', team: 'yes' },
   releases: { client: 'party_releases', sponsor: 'yes', team: 'yes' },
   velocity: { client: 'flagged', sponsor: 'yes', team: 'yes' },

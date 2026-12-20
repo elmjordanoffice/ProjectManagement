@@ -37,6 +37,8 @@ export function sinceOpen(target: SinceTargetView, role: ProjectRole | null): Si
   if ('backlog' in target) return { href: target.backlog === 'releases' ? '/plan/backlog?view=releases' : '/plan/backlog' };
   if ('change' in target) return { href: `/plan/scope/changes/${target.change}` };
   if ('standup' in target) return { href: '/run/sprint?view=standup' };
+  // Phase 5b: a benefit's verdict opens the benefit's page.
+  if ('benefit' in target) return { href: `/plan/scope/benefits/${target.benefit}` };
   return { seek: WAITING_ID };
 }
 

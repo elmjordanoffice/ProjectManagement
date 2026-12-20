@@ -10,6 +10,7 @@
  * what a row holds: no rule here judges a person or ranks anyone.
  */
 import { z } from 'zod';
+import { BENEFIT_MEASURE_FIELDS } from './benefits';
 import { isIsoDate } from './contract';
 import { FactLinkSchema } from './factLink';
 import { CostOrSavingSchema, type LessonScope } from './lessons';
@@ -199,8 +200,12 @@ export const ENTRY_FIELDS = {
   }),
   /** What it cost or saved is typed by a manager and never drafted (docs/knowledge-and-archive.md section 13.1); absent until then. */
   lesson: z.strictObject({ whatHappened: words(), learned: words(), nextTime: words(), costOrSaving: CostOrSavingSchema.nullable().optional() }),
-  /** A starting value or target is filled only when a source gives one; the measure is words. */
-  benefit: z.strictObject({ measure: words(), startingValue: words(LIMIT.label), target: words(LIMIT.label), targetDate: isoDate.nullable() }),
+  /**
+   * A starting value or target is filled only when a source gives one; the measure is words. How it is
+   * measured (docs/closure-and-portfolio.md section 5.2) is absent until a manager sets it through
+   * `app.set_benefit_measure`, and never drafted.
+   */
+  benefit: z.strictObject({ measure: words(), startingValue: words(LIMIT.label), target: words(LIMIT.label), targetDate: isoDate.nullable(), ...BENEFIT_MEASURE_FIELDS }),
 } as const satisfies Record<RegisterKind, z.ZodType>;
 export type EntryFields<K extends RegisterKind = RegisterKind> = z.infer<(typeof ENTRY_FIELDS)[K]>;
 
