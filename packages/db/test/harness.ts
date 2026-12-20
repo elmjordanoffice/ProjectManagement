@@ -658,6 +658,8 @@ async function insertPortfolio(c: pg.Client): Promise<void> {
     `insert into portfolio_figures (id, org_id, project_id, computed_on, figures, evidence_key) values ($1, $2, $3, '2027-03-10', '{"commitmentsOpen": 7, "risksOpen": 2}', repeat('a', 64))`,
     [OTHER.portfolioFigures, OTHER.org, OTHER.project],
   );
+}
+
 /**
  * Phase 5a for the other organisation: a draft closure pack to its client, holding its contract, with a
  * link and a package, so another organisation's packs have rows to miss. Inserted as the table owner.
