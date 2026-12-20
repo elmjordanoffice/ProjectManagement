@@ -43,6 +43,13 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
     expect(chancesLine('ar', chances())).toContain('في 3 منها');
   });
 
+  it('gives its dates short, each on one line, for a screen that writes every date short, as the time machine does', () => {
+    expect(chancesLine('en', chances({ m: 0 }), { dates: 'short' })).toBe(
+      'If the rest went like each of the 8 four-week stretches so far, none would finish by the contract date, 31\u00a0Aug\u00a02027; the slowest would finish on 3\u00a0Feb\u00a02028.',
+    );
+    expect(chancesLine('en', chances({ m: 0 }))).toContain('31 August 2027');
+  });
+
   it('says in Arabic "each of the four-week stretches so far", never "the last four weeks", with their count once', () => {
     expect(chancesLine('ar', chances({ m: 0 }))).toBe(
       'لو سار باقي العمل كما سارت كل واحدة من فترات الأسابيع الأربعة حتى الآن، وعددها 8، لما انتهى بحلول موعد العقد 31 أغسطس 2027 في أيٍّ منها، ولانتهى في أبطئها يوم 3 فبراير 2028.',

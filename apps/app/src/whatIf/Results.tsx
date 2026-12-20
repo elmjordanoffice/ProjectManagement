@@ -95,7 +95,7 @@ function Dates({ dates, asIs, deadline }: { dates: TwoDates; asIs: TwoDates; dea
 function Chances({ chances }: { chances: NonNullable<WhatIfResult['chances']> }) {
   const t = useTheme();
   const r = t.m.whatIf.results;
-  const line = chancesLine(t.locale, chances.now);
+  const line = chancesLine(t.locale, chances.now, { dates: 'short' });
   if (!line) return null;
   const was = chances.asIs;
   const asIs =
@@ -103,7 +103,7 @@ function Chances({ chances }: { chances: NonNullable<WhatIfResult['chances']> })
       ? null
       : was.m !== null && was.contract !== null
         ? interpolate(was.m === 0 ? r.chancesAsIsNone : was.m === was.k ? r.chancesAsIsAll : r.chancesAsIs, { m: formatNumber(t.locale, was.m), k: formatNumber(t.locale, was.k) })
-        : interpolate(r.chancesAsIsLine, { line: chancesLine(t.locale, was) ?? '' });
+        : interpolate(r.chancesAsIsLine, { line: chancesLine(t.locale, was, { dates: 'short' }) ?? '' });
   return (
     <View style={{ gap: 2, marginTop: space[1] }} testID="scenario-chances">
       <Text variant="footnote">{line}</Text>

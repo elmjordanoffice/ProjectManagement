@@ -55,8 +55,11 @@ export function stretchDate(locale: Locale, s: Pick<StretchForWords, 'finish' | 
  * The chances' line under step 3c's sentence: m of k by the contract date with the slowest date, or why
  * it is too early. Null when step 3c gives no likely date, which then stands alone (section 5.4).
  */
-export function chancesLine(locale: Locale, c: ChancesForWords): string | null {
+export function chancesLine(locale: Locale, c: ChancesForWords, { dates = 'long' }: { dates?: 'long' | 'short' } = {}): string | null {
   const w = words(locale).chances;
+  // The forecast card gives its dates in full; a screen that writes every other date short, as the time machine
+  // does ("7 Oct 2027"), asks for them short, each held on one line, so the screen keeps one form of date.
+  const longDate = (l: Locale, date: string) => (dates === 'short' ? formatDate(l, date, 'medium').replace(/ /g, '\u00a0') : formatDate(l, date, 'long'));
   if (c.case === 'none') return null;
   if (c.case === 'too_early') {
     const k = pluralise(locale, words(locale).phrases.stretchesShort, c.k);
