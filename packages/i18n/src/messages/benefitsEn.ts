@@ -41,6 +41,10 @@ export const benefitsEn = {
     notStarted: 'Measuring starts after go-live.',
     notStartedMilestone: 'Measuring starts once {milestone} is done.',
     notStartedDate: 'Measuring starts on {date}.',
+    /** The start milestone done with no day recorded (a go-live before the progress history): no day is made up. */
+    notStartedUndated: 'Go-live is done, but the day it was done is not recorded, so measuring has not started. A manager can set it to start on a date.',
+    notStartedUndatedMilestone: '{milestone} is done, but the day it was done is not recorded, so measuring has not started. A manager can set it to start on a date.',
+    startOnDate: 'Set measuring to start on a date',
     notStartedNoMeasure: 'Measuring starts after go-live, once how it is measured is set.',
     noValue: 'No value recorded since measuring started on {date}. The first is due for {period}.',
     noValueRecorded: 'No value recorded since measuring started on {date}.',

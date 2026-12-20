@@ -145,9 +145,9 @@ describe('how a benefit is measured', () => {
       )[0]!.fields as Record<string, unknown>;
       expect(MEASURE_FIELDS.filter((k) => k in added)).toEqual([]);
     });
-    // The database's own check holds each field to its shape, whoever writes.
+    // The database's own check holds each field to its shape, whoever writes, even under the measure's own grant.
     await owner.as(null, null, async (q) => {
-      await q("select set_config('app.benefit_measure', 'on', true)");
+      await q('insert into benefit_measure_grant (txid) values (txid_current())');
       expect(await attempt(q, `update register_entry set fields = fields || '{"decimals": 5}' where id = $1`, [B1])).toMatch(/register_entry_benefit_measure_5b/);
       expect(await attempt(q, `update register_entry set fields = fields || '{"measureFrom": {"date": "2027-02-30"}}' where id = $1`, [B1])).toMatch(/register_entry_benefit_measure_5b|date/);
     });

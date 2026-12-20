@@ -377,8 +377,12 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     benefit_states: one('select * from app.benefit_states($1)', [project]),
     benefit_start_milestone: one('select app.benefit_start_milestone($1) as r', [project]),
     benefit_started_on: one("select app.benefit_started_on($1, '{}'::jsonb) as r", [project]),
+    // The day a milestone was done, by recorded evidence: a date of the Schedule they read, never a person's.
+    milestone_done_on: one('select app.milestone_done_on($1) as r', [planId('sdd')]),
     valid_benefit_measure: one('select app.valid_benefit_measure(\'{"unit": "%"}\'::jsonb) as r'),
     benefit_measure_keys: one('select app.benefit_measure_keys() as r'),
+    // Whether their own transaction holds the measure's grant: a yes or no about themselves.
+    benefit_measure_granted: one('select app.benefit_measure_granted() as r'),
     // Phase 5a: a closure pack read through the pack, and through a link's token, which opens nothing else; what of it the team and observers
     // do not read, and whether a package still serves, both the managers' alone.
     reads_pack: each('select app.reads_pack($1) as r', reports),

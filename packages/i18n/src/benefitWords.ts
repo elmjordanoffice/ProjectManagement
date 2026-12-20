@@ -25,7 +25,8 @@ export interface MeasureForWords {
 }
 
 /** How measuring starts, as the words say it: go-live (the key date's milestone), another milestone by name, or a date. */
-export type StartForWords = { kind: 'go_live' } | { kind: 'milestone'; name: string } | { kind: 'date'; date: string };
+/** When measuring starts; `undated`: its milestone is done, but no day it was done is recorded (review finding 4). */
+export type StartForWords = { kind: 'go_live'; undated?: boolean } | { kind: 'milestone'; name: string; undated?: boolean } | { kind: 'date'; date: string };
 
 interface ValueForWords {
   for: string;
@@ -83,8 +84,8 @@ function sinceWords(locale: Locale, start: StartForWords): string {
 export function notStartedLine(locale: Locale, start: StartForWords | null): string {
   const l = words(locale).lines;
   if (start === null) return l.notStartedNoMeasure;
-  if (start.kind === 'go_live') return l.notStarted;
-  if (start.kind === 'milestone') return interpolate(l.notStartedMilestone, { milestone: start.name });
+  if (start.kind === 'go_live') return start.undated ? l.notStartedUndated : l.notStarted;
+  if (start.kind === 'milestone') return interpolate(start.undated ? l.notStartedUndatedMilestone : l.notStartedMilestone, { milestone: start.name });
   return interpolate(l.notStartedDate, { date: longDate(locale, start.date) });
 }
 
