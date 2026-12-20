@@ -129,7 +129,11 @@ describe('sentences', () => {
     expect(benefitProgressTitle('en', { missed: 'B1', due: null, met: 0, total: 3 })).toBe('B1 missed its target date.');
     expect(benefitProgressTitle('en', { missed: null, due: { label: 'B3', every: 'month', period: '2027-03-31' }, met: 1, total: 3 })).toBe('The value of B3 for March 2027 is due.');
     expect(benefitProgressTitle('en', { missed: null, due: null, met: 1, total: 3 })).toBe('1 of 3 benefits has met its target.');
-    expect(benefitProgressTitle('ar', { missed: null, due: null, met: 2, total: 3 })).toBe('بلغت منفعتان من 3 المستهدف.');
+    // The verb stays beside its object, after the whole counted with its own noun.
+    expect(benefitProgressTitle('ar', { missed: null, due: null, met: 1, total: 3 })).toBe('منفعة واحدة من أصل 3 منافع بلغت المستهدف.');
+    expect(benefitProgressTitle('ar', { missed: null, due: null, met: 2, total: 3 })).toBe('منفعتان من أصل 3 منافع بلغتا المستهدف.');
+    expect(benefitProgressTitle('ar', { missed: null, due: null, met: 1, total: 2 })).toBe('منفعة واحدة من أصل منفعتين بلغت المستهدف.');
+    expect(benefitProgressTitle('ar', { missed: null, due: null, met: 0, total: 11 })).toBe('لا منفعة من أصل 11 منفعةً بلغت المستهدف بعد.');
     expect(benefitProgressTitle('en', { missed: null, due: null, met: 0, total: 2 })).toBe('None of the 2 benefits has met its target yet.');
   });
 

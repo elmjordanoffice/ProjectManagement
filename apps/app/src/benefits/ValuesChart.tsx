@@ -5,15 +5,18 @@
  * measuring started, a 1 muted line labelled "Go-live · {date}" (or the milestone's name, or the date);
  * each value as an 8 px ink dot, joined by a 2 ink line from three values, labelled at the latest; the
  * target as a 1.5 muted reference line labelled "Target {target} by {date}", ending at its date; today
- * marked in the link colour. Upward stays upward. With fewer than three values no line is drawn. Phone:
- * full width by 120; tablet 140; desktop 160. Time runs right to left in Arabic. Each value is a mark that
- * names its value and period. Marks are drawn in place, so reduced motion draws the same.
+ * marked in the link colour. Upward stays upward. With fewer than three values no line is drawn. The
+ * months are named beside their gridlines, with their year at each January and at both ends where the
+ * axis runs past a year. A label covers no mark, no other label, and neither today's line nor the line
+ * where measuring started. Phone: full width by 120; tablet 140; desktop 160. Time runs right to left in
+ * Arabic. Each value is a mark that names its value and period. Marks are drawn in place, so reduced
+ * motion draws the same.
  */
 import { View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { isoOfDay, labelAt, layoutBenefitValues, MARK, placeLabel, STROKE, VALUE_DOT, type Dir, type Drawing } from '@almodeer/charts';
 import { periodStart } from '@almodeer/domain';
-import { formatDate, interpolate } from '@almodeer/i18n';
+import { formatDate, interpolate, intlTag } from '@almodeer/i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../ui';
 import { Frame, LTR, ltrStyle, Place, useLabelWidth } from '../visuals/Frame';
@@ -21,14 +24,19 @@ import { MarkTargets } from '../visuals/Marks';
 import type { BenefitItem } from './data';
 import { periodOf, valueOf } from './words';
 
-const MONTH_WIDTH = 44;
-
 function Drawn({ b, today, width, drawing, dir, onPoint }: { b: BenefitItem; today: string; width: number; drawing: Drawing; dir: Dir; onPoint?: (id: string) => void }) {
   const t = useTheme();
   const w = { m: t.m, locale: t.locale };
   const c = t.m.benefits.chart;
   const labelWidth = useLabelWidth();
   const caption = t.text('caption').lineHeight;
+  // A month's name, with its year at each January and at the axis's ends, as the portfolio's axis names them.
+  const yearOf = new Intl.NumberFormat(intlTag(t.locale), { useGrouping: false });
+  const monthName = (day: number, withYear: boolean) => {
+    const iso = isoOfDay(day);
+    const name = formatDate(t.locale, iso, 'month');
+    return withYear ? `${name} ${yearOf.format(Number(iso.slice(0, 4)))}` : name;
+  };
   const top = caption * 2 + MARK.labelGap * 2;
   const bottom = caption + MARK.labelGap;
   // A month's or a quarter's value sits in the middle of its period, over its month's name, so November's never reads as December's.
@@ -52,7 +60,7 @@ function Drawn({ b, today, width, drawing, dir, onPoint }: { b: BenefitItem; tod
     dir,
     top,
     bottom,
-    tickWidth: MONTH_WIDTH,
+    monthWidth: (day, withYear) => labelWidth(monthName(day, withYear), 'caption'),
   });
   const date = (iso: string) => formatDate(t.locale, iso, 'medium');
   const v = (n: number | string) => valueOf(w, b, n);
@@ -77,14 +85,22 @@ function Drawn({ b, today, width, drawing, dir, onPoint }: { b: BenefitItem; tod
   const D = VALUE_DOT;
   const s = dir === 'rtl' ? -1 : 1;
   const within = { top, bottom: layout.plot.bottom + D, width };
-  const taken = [...(layout.starting ? [layout.starting] : []), ...layout.points].map((p) => ({ x: p.cx - D / 2, y: p.cy - D / 2, width: D, height: D }));
+  const taken = [
+    ...[...(layout.starting ? [layout.starting] : []), ...layout.points].map((p) => ({ x: p.cx - D / 2, y: p.cy - D / 2, width: D, height: D })),
+    // Today's line and the line where measuring started cross the plot: a label over either would cut it.
+    ...[layout.today.x, ...(layout.start ? [layout.start.x] : [])].map((x) => ({ x: x - 1, y: top, width: 2, height: layout.plot.bottom + D - top })),
+  ];
   const centred = (x: number, lw: number) => labelAt(x, lw, width);
+  // Over or under a mark, a label is centred on it, or else runs from it toward earlier time, away from today's line.
+  const earlier = (cx: number, lw: number) => (s > 0 ? Math.max(0, cx + D / 2 - lw) : Math.min(width - lw, cx - D / 2));
   const around = (cx: number, cy: number, lw: number, order: ('after' | 'above' | 'below' | 'before')[]) =>
-    order.map((where) => {
-      if (where === 'above') return { x: centred(cx, lw), y: cy - caption - D, width: lw, height: caption };
-      if (where === 'below') return { x: centred(cx, lw), y: cy + D, width: lw, height: caption };
+    order.flatMap((where) => {
+      if (where === 'above' || where === 'below') {
+        const y = where === 'above' ? cy - caption - D : cy + D;
+        return [centred(cx, lw), earlier(cx, lw)].map((x) => ({ x, y, width: lw, height: caption }));
+      }
       const later = (where === 'after') === (s > 0);
-      return { x: later ? cx + D : cx - D - lw, y: cy - caption / 2, width: lw, height: caption };
+      return [{ x: later ? cx + D : cx - D - lw, y: cy - caption / 2, width: lw, height: caption }];
     });
   const settle = (key: string, text: string, places: { x: number; y: number; width: number; height: number }[], tone: 'muted' | undefined, weight: '500' | '600') => {
     const p = placeLabel(places, taken, within);
@@ -140,13 +156,15 @@ function Drawn({ b, today, width, drawing, dir, onPoint }: { b: BenefitItem; tod
           </Text>
         </Place>
       ))}
-      {layout.ticks.map((tick) => (
-        <Place key={`m${tick.day}`} style={{ start: dir === 'rtl' ? tick.x - MARK.labelGap - MONTH_WIDTH : tick.x + MARK.labelGap, width: MONTH_WIDTH, top: layout.plot.bottom + VALUE_DOT + MARK.labelGap }}>
-          <Text variant="caption" weight="500" tone="muted" style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
-            {formatDate(t.locale, isoOfDay(tick.day), 'month')}
-          </Text>
-        </Place>
-      ))}
+      {layout.ticks.map((tick) =>
+        tick.label ? (
+          <Place key={`m${tick.day}`} style={{ start: tick.label.x, width: tick.label.width, top: layout.plot.bottom + VALUE_DOT + MARK.labelGap }}>
+            <Text variant="caption" weight="500" tone="muted" numberOfLines={1} style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
+              {monthName(tick.day, !!tick.year)}
+            </Text>
+          </Place>
+        ) : null,
+      )}
       <MarkTargets
         marks={[
           ...(layout.starting && b.baseline ? [{ key: 'starting', label: interpolate(c.before, { value: v(b.baseline.value) }), x: layout.starting.cx - VALUE_DOT, y: layout.starting.cy - VALUE_DOT, width: VALUE_DOT * 2, height: VALUE_DOT * 2, onPress: () => onPoint?.('starting') }] : []),

@@ -1,7 +1,8 @@
 /**
  * Badges in the navigation count only what needs the person's action (docs/design-system.md,
  * "Navigation"): on Today the things that need the person today, the same list and count as Today's
- * sentence and ring (useTodayItems); the at-risk commitments the person owns on Commitments, facts
+ * sentence and ring (useTodayItems), and on an archived project, whose Today holds only the benefit
+ * values due to the person, those (docs/closure-and-portfolio.md section 5.8); the at-risk commitments the person owns on Commitments, facts
  * waiting for review on Documents, invitations to this project waiting to be accepted on Team, client
  * requests to check on Scope and quality, and decisions waiting for the person in Run → Decisions.
  * A page with nothing waiting has no badge, so a badge is never a fixed number people learn to ignore.
@@ -18,6 +19,7 @@ import { useMoneyCounts } from '../money/counts';
 import { useProject, useReadingState } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
+import { useBenefitsDue } from '../benefits/data';
 import type { Section } from './navOrder';
 
 export interface NavBadge {
@@ -50,7 +52,9 @@ export function useNavBadges(): Partial<Record<Section, NavBadge>> {
     if (count > 0) badges[section] = { count, label, strong };
   };
 
-  const needs = today.items?.length ?? 0;
+  const archived = !!project?.archivedOn;
+  const due = useBenefitsDue(archived ? projectId : null);
+  const needs = archived ? (due.data?.lines.length ?? 0) : (today.items?.length ?? 0);
   set('today', needs, pluralise(t.locale, t.m.nav.badges.today, needs), true);
   const facts = reading.data?.canManage ? (reading.data.counts?.proposed ?? 0) : 0;
   set('documents', facts, pluralise(t.locale, t.m.today.facts, facts));

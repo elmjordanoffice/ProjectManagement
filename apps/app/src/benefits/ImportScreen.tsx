@@ -3,15 +3,19 @@
  * for the managers: an Excel or CSV file with the columns Benefit, For, Value, From and Note. The preview
  * lists each row: kept, a benefit not on this project, a period not yet ended, a value not a number, a
  * period that already holds a value (kept only with "Correct the values" and one reason for all), the
- * same value already recorded. Nothing changes until the manager imports; applying is one change, and
- * each import is listed with "Undo this import", which withdraws its values and keeps them in each
- * benefit's history marked withdrawn.
+ * same value already recorded. A period is written as the reader reads it ("February 2027") wherever it
+ * parses, whatever the row's benefit. With nothing to add the preview says so in words, never as a
+ * count of nought. Nothing changes until the manager imports; applying is one change, and each import is
+ * listed with "Undo this import", which withdraws its values and keeps them in each benefit's history
+ * marked withdrawn. It is a page, not the sheet section 3.1 first drew, since it holds the list of
+ * imports with their undo beside the preview (section 5.11).
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { benefitPeriod, benefitValue, formatDate, formatNumber, interpolate, pluralise } from '@almodeer/i18n';
+import { importPeriod, isIsoDate } from '@almodeer/domain';
+import { benefitPeriod, benefitValue, formatDate, formatNumber, interpolate, isolate, pluralise, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { pickDocument } from '../lib/files';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
@@ -22,9 +26,24 @@ import { Button, Card, ConfirmDialog, ErrorState, Group, GroupRow, PageBack, Pag
 import { FileArrowUpIcon } from '../ui/icons';
 import { readValuesFile, useRefreshBenefits, VALUES_FILE_TYPES, type ImportRow, type SheetError, type StoredValuesFile } from './data';
 
+/**
+ * A row's For cell as the reader reads it: its period when its benefit is known, else what it names, a
+ * month ("2027-02"), a quarter ("2027-Q1") or a date, and as written only where it names none.
+ */
+function periodText(locale: Locale, r: ImportRow): string {
+  if (r.for) return benefitPeriod(locale, r.every ?? undefined, r.for);
+  const text = r.forText.trim();
+  if (isIsoDate(text)) return formatDate(locale, text, 'long');
+  const quarter = /Q[1-4]$/i.test(text) ? importPeriod(text, 'quarter') : null;
+  if (quarter) return benefitPeriod(locale, 'quarter', quarter);
+  const month = importPeriod(text, 'month');
+  if (month) return benefitPeriod(locale, 'month', month);
+  return locale === 'ar' ? isolate(r.forText) : r.forText;
+}
+
 function rowText(t: ReturnType<typeof useTheme>, r: ImportRow): { title: string; outcome: string } {
   const i = t.m.benefits.import;
-  const period = r.for ? benefitPeriod(t.locale, r.every ?? undefined, r.for) : r.forText;
+  const period = periodText(t.locale, r);
   const value = r.value ? benefitValue(t.locale, r.value, r.decimals) : '–';
   const benefit = r.label ?? r.benefitText;
   const outcome = r.outcome === 'correct' ? interpolate(i.outcomes.correct, { value: r.replaces ? benefitValue(t.locale, r.replaces.value, r.decimals) : '–' }) : i.outcomes[r.outcome];
@@ -62,7 +81,7 @@ function Preview({ file, onAnother, onDone }: { file: StoredValuesFile; onAnothe
   return (
     <View style={{ gap: space[4] }} testID="import-preview">
       <Text variant="headline" level={2} role="status" testID="import-summary">
-        {pluralise(t.locale, i.summary, p.read, { kept: String(adding) })}
+        {adding > 0 ? pluralise(t.locale, i.summary, p.read, { kept: String(adding) }) : pluralise(t.locale, i.summaryNone, p.read)}
       </Text>
       {p.alreadyImported ? <Notice tone="info">{interpolate(i.already, { date: formatDate(t.locale, p.alreadyImported.on, 'long'), name: p.alreadyImported.by })}</Notice> : null}
       <Group label={i.title}>
@@ -81,11 +100,7 @@ function Preview({ file, onAnother, onDone }: { file: StoredValuesFile; onAnothe
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
         {adding > 0 ? (
           <Button label={pluralise(t.locale, i.apply, adding)} variant="primary" loading={apply.isPending} disabled={correct && p.correct > 0 && !reason.trim()} onPress={() => apply.mutate()} />
-        ) : (
-          <Text variant="body" tone="muted">
-            {i.nothing}
-          </Text>
-        )}
+        ) : null}
         <Button label={i.another} variant="secondary" onPress={onAnother} />
       </View>
     </View>

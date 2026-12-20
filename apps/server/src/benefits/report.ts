@@ -7,7 +7,9 @@
  *
  * The content is written once for every language, so a row keeps the numbers and dates as figures (each
  * with its source, editable and bound to the approval as every figure is) and what code read of them as
- * tags; the layout words them in the report's language.
+ * tags; the layout words them in the report's language. A value is kept to the benefit's decimals ("2350",
+ * "2.0"), as it is shown, and each figure's role is named apart from any other block's, so its label
+ * reads "starting value", never a milestone's "baseline date".
  */
 import {
   benefitStateLine,
@@ -50,16 +52,18 @@ export function benefitRows(benefits: readonly BenefitReading[], flagged: boolea
       if (value === null || value === undefined) return;
       figures[role] = add(k(role), `${b.title}: ${label}`, unit, source, String(value));
     };
+    // A number as the benefit keeps it, to its decimals: "2350.00" as "2350", a target of 2 as "2.0".
+    const kept = (v: string | number | null | undefined) => (v === null || v === undefined ? v : Number(v).toFixed(b.measure.decimals ?? 0));
     const r = b.reading;
-    fig('latest', 'latest value', 'text', b.latest?.value);
+    fig('latest', 'latest value', 'text', kept(b.latest?.value));
     fig('period', 'latest value’s period', 'date', b.latest?.for);
-    fig('baseline', 'starting value', 'text', b.baseline?.value);
-    fig('target', 'target value', 'text', b.measure.targetValue);
+    fig('starting', 'starting value', 'text', kept(b.baseline?.value));
+    fig('target', 'target value', 'text', kept(b.measure.targetValue));
     fig('target_date', 'target date', 'date', b.targetDate);
     fig('unit', 'unit', 'text', b.measure.unit);
     if (r.key === 'met') {
       fig('met_on', 'met its target on', 'date', r.on);
-      fig('met_value', 'value that met its target', 'text', r.value);
+      fig('met_value', 'value that met its target', 'text', kept(r.value));
     }
     if (r.key === 'no_value') fig('first_for', 'first value due for', 'date', r.firstFor);
     if (r.key === 'no_value' || r.key === 'too_early') fig('started_on', 'measuring started on', 'date', r.startedOn);
@@ -108,7 +112,7 @@ export function benefitLine(locale: Locale, row: { name: string; figures: Record
   else if (readingKey === 'met' && str('met_on') && str('met_value') !== null && target !== null) reading = { key: 'met', on: str('met_on')!, value: str('met_value')!, target };
   else if (readingKey === 'too_early' && str('started_on')) reading = { key: 'too_early', count: Number(tag(row.tags, 'count_') ?? 0), startedOn: str('started_on')! };
   else if (readingKey === 'missed' && latest && str('target_date')) reading = { key: 'missed', latest, target, targetDate: str('target_date')! };
-  else if (readingKey === 'short' && latest) reading = { key: 'short', baseline: str('baseline') !== null ? { value: str('baseline')!, for: '' } : null, latest, target, targetDate: str('target_date') };
+  else if (readingKey === 'short' && latest) reading = { key: 'short', baseline: str('starting') !== null ? { value: str('starting')!, for: '' } : null, latest, target, targetDate: str('target_date') };
   const name = locale === 'ar' ? isolate(row.name) : row.name;
   const values = reading ? benefitStateLine(locale, reading, m, start, str('target_date')) : null;
   const verdict = state === 'realised' || state === 'not_realised' || state === 'stopped' ? `${benefitStateWord(locale, state as BenefitStateForWords)}.` : null;

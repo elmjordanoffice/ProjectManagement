@@ -86,9 +86,10 @@ export const benefitsEn = {
   lowerBetter: 'Lower is better',
   higherBetter: 'Higher is better',
   page: {
-    title: 'Benefit',
     loadError: 'This benefit couldn’t load.',
     notFound: 'This benefit isn’t here, or you don’t have access to it.',
+    /** Under the refusal: who reads a benefit (section 5.9). */
+    refusedBody: 'A benefit is read by the project’s managers, the sponsor, its owner and the people named in it.',
     back: 'Benefits',
     owner: 'Owner: {name}',
     noOwner: 'No owner named',
@@ -103,8 +104,10 @@ export const benefitsEn = {
   progress: {
     titleMissed: '{label} missed its target date.',
     titleDue: 'The value of {label} for {period} is due.',
-    titleMet: plural({ one: '1 of {total} benefits has met its target.', other: '{count} of {total} benefits have met their target.' }),
-    titleNoneMet: 'None of the {total} benefits has met its target yet.',
+    titleMet: plural({ one: '1 of {total} has met its target.', other: '{count} of {total} have met their target.' }),
+    titleNoneMet: 'None of the {total} has met its target yet.',
+    /** How many benefits in all, in the titles above. */
+    total: plural({ one: '1 benefit', other: '{count} benefits' }),
     summary: plural({ one: '1 benefit measured.', other: '{count} benefits measured.' }),
     met: 'Met',
     realised: 'Realised',
@@ -140,6 +143,10 @@ export const benefitsEn = {
     set: 'Set how it is measured',
     change: 'Change how it is measured',
     setOn: 'Set on {date} · {name}',
+    /** Once, under the fields, for every field set on the same day by the same person. */
+    setOnEach: 'Each set on {date} · {name}',
+    /** Once, under the fields, for those set on the same day by the same person when others were set later. */
+    setOnRest: 'The others set on {date} · {name}',
     fields: {
       unit: 'Unit',
       better: 'Which way is better',
@@ -173,6 +180,10 @@ export const benefitsEn = {
   record: {
     title: 'Record a value',
     correctTitle: 'Correct the value',
+    /** Where a value is corrected: its own path, beside "Record a value" (section 5.3). */
+    correctOne: 'Correct a value',
+    /** When every period that has ended holds a value: when the next can be recorded. */
+    allHeld: { month: 'Every month so far has a value; {period}’s can be recorded from {date}.', quarter: 'Every quarter so far has a value; {period}’s can be recorded from {date}.' },
     kind: 'What it is',
     kinds: { value: 'A value', starting: 'The starting value' },
     for: 'For',
@@ -265,6 +276,8 @@ export const benefitsEn = {
     another: 'Choose another file',
     reading: 'Reading the file…',
     summary: plural({ one: '1 row read; {kept} to keep.', other: '{count} rows read; {kept} to keep.' }),
+    /** With no row to add: said in words, never as a count of nought. */
+    summaryNone: plural({ one: '1 row read; nothing to add.', other: '{count} rows read; nothing to add.' }),
     already: 'This file was imported on {date} · {name}.',
     row: '{benefit} · {period} · {value}',
     /** A refused row, named by the file's own number for it. */
@@ -286,7 +299,6 @@ export const benefitsEn = {
     correct: 'Correct the values',
     correctReason: 'Why they are corrected',
     apply: plural({ one: 'Import 1 value', other: 'Import {count} values' }),
-    nothing: 'Nothing in this file to add.',
     applied: plural({ one: 'Imported 1 value.', other: 'Imported {count} values.' }),
     imports: 'Imports',
     noImports: 'No import yet.',

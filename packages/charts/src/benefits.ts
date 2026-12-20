@@ -3,19 +3,23 @@
  *
  * - Benefit progress: one row per benefit, a track from its starting value, on the start side, to its
  *   target, on the end side, whichever way is better, with the latest value as an ink dot. Met, the dot
- *   sits at the track's end. A benefit with no starting value or no target has no track. Phone: 8 thick;
- *   tablet and desktop: 12 thick, with the starting value and the target labelled at the track's ends.
+ *   sits at the track's end. A benefit with no starting value or no target has no track. While it is too
+ *   early to say which way a benefit is moving, the dot sits on an un-inked track, as its own chart draws
+ *   the value as a dot alone (E120). Phone: 8 thick; tablet and desktop: 12 thick, with the starting value
+ *   and the target labelled at the track's ends.
  * - A benefit's values over time: one time axis from the starting value's period to the later of its
- *   target date and today; the starting value as a ring, when measuring started as a muted line, each
- *   value as an 8 px dot joined by a line only from three values, the target as a reference line ending
- *   at its date, and today marked. Upward stays upward. Nothing is drawn between or beyond the values a
- *   person recorded: no smoothing, no forecast.
+ *   target date and today, its months named with their year at each January and at both ends; the
+ *   starting value as a ring, when measuring started as a muted line, each value as an 8 px dot joined
+ *   by a line only from three values, the target as a reference line ending at its date, and today
+ *   marked. Upward stays upward. Nothing is drawn between or beyond the values a person recorded: no
+ *   smoothing, no forecast.
  *
  * Time and progress run in the reading direction, right to left in Arabic.
  */
 import { clamp, round } from './geometry';
+import { monthGridlines, type MonthTick } from './milestones';
 import { MARK, type Dir, type Drawing } from './sizes';
-import { dayNumber, monthStarts } from './time';
+import { dayNumber } from './time';
 
 // ---------------------------------------------------------------------------------------------
 // Benefit progress.
@@ -27,6 +31,11 @@ export interface BenefitTrackInput {
   to: number | null;
   /** Whether the latest value meets the target: the dot sits at the track's end. */
   met: boolean;
+  /**
+   * Whether the run from the starting value to the latest value is inked. Not while it is too early to
+   * say which way the benefit is moving: one value is a dot, never a trend (E120). Inked unless said.
+   */
+  run?: boolean;
 }
 
 export interface BenefitTrackLayout {
@@ -34,7 +43,7 @@ export interface BenefitTrackLayout {
   thickness: number;
   /** No track: no starting value, no target, or no value yet. The state is said in words alone. */
   track: { x: number; width: number; y: number } | null;
-  /** The run from the start to the latest value, inked. */
+  /** The run from the start to the latest value, inked; none while it is too early to say. */
   inked: { x: number; width: number } | null;
   dot: { cx: number; cy: number; r: number } | null;
   /** The x of the track's start (the starting value) and end (the target), for their labels. */
@@ -73,7 +82,7 @@ export function layoutBenefitTrack({ input, width, drawing, dir = 'ltr' }: { inp
     width,
     thickness,
     track: { x: Math.min(startX, endX), width: round(Math.abs(endX - startX)), y: cy },
-    inked: { x: Math.min(startX, x), width: round(Math.abs(x - startX)) },
+    inked: input.run === false ? null : { x: Math.min(startX, x), width: round(Math.abs(x - startX)) },
     dot: { cx: x, cy, r },
     startX,
     endX,
@@ -167,7 +176,8 @@ export interface BenefitValuesLayout {
   target: { y: number; x1: number; x2: number } | null;
   start: { x: number } | null;
   today: { x: number };
-  ticks: { day: number; x: number }[];
+  /** Month gridlines, each with its name's box beside it, the year named at each January and at both ends when the axis runs past a year. */
+  ticks: MonthTick[];
   /** The y of a value, for gridline labels. */
   y: (value: number) => number;
 }
@@ -185,7 +195,7 @@ export function layoutBenefitValues({
   dir = 'ltr',
   top = 0,
   bottom = 0,
-  tickWidth = 40,
+  monthWidth,
 }: {
   input: BenefitValuesInput;
   width: number;
@@ -194,7 +204,8 @@ export function layoutBenefitValues({
   /** Room kept above the plot and below it, for labels. */
   top?: number;
   bottom?: number;
-  tickWidth?: number;
+  /** How wide a month's name is, with its year or without; without it the gridlines carry no names. */
+  monthWidth?: (day: number, withYear: boolean) => number;
 }): BenefitValuesLayout {
   const plotHeight = BENEFIT_VALUES_HEIGHT[drawing];
   const pad = VALUE_DOT;
@@ -240,10 +251,9 @@ export function layoutBenefitValues({
           const start = x(from);
           return { y: y(input.target), x1: Math.min(start, end), x2: Math.max(start, end) };
         })();
-  // Month starts, thinned so their labels never crowd.
-  const months = monthStarts(from, to);
-  const step = Math.max(1, Math.ceil((months.length * (tickWidth + MARK.labelLine)) / Math.max(1, right - left)));
-  const ticks = months.filter((_, i) => i % step === 0).map((day) => ({ day, x: x(day) }));
+  // Month starts, thinned so their names never crowd, each January and both ends named with their year where the axis runs past one,
+  // as the portfolio's axis names them (docs/design-system.md section 14.5).
+  const ticks = monthGridlines({ from, to, scale: x, width, dir, monthWidth, years: true });
   return {
     width,
     height: top + plotHeight + bottom,

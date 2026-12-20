@@ -2,9 +2,11 @@
  * Benefit progress «تقدّم المنافع» (docs/closure-and-portfolio.md section 5.6; docs/design-system.md
  * section 14.4): one row per benefit, a track from its starting value, on the start side, to its
  * target, on the end side, whichever way is better, with the latest value as an ink dot labelled with
- * its value and period. Met, the dot sits at the track's end with "Met"; realised, "Realised". A benefit
- * not measured yet, or with no starting value or target, has no track and says its state in words. Neutral
- * throughout; one that missed its target date has a red end and the words "Missed its target date".
+ * its value and period. Met, the dot sits at the track's end with "Met"; realised, "Realised". While it is
+ * too early to say which way a benefit is moving, its latest value is a dot on an un-inked track, as its
+ * own chart draws it, with the words beneath (E120). A benefit not measured yet, or with no starting value
+ * or target, has no track and says its state in words. Neutral throughout; one that missed its target
+ * date has a red end and the words "Missed its target date".
  * Each row's line beneath says what its values show. Tapping a row opens the benefit. Phone: 8 thick, the
  * value under the dot; tablet and desktop: 12 thick, the starting value and the target labelled at the
  * track's ends. Marks are drawn in place, so reduced motion draws the same.
@@ -28,7 +30,8 @@ function Track({ b, width, drawing, dir }: { b: BenefitItem; width: number; draw
   const p = t.m.benefits.progress;
   const labelWidth = useLabelWidth();
   const met = b.reading.key === 'met';
-  const input = { from: num(b.baseline?.value), latest: num(b.latest?.value), to: b.measure.targetValue ?? null, met };
+  // One value, or two, is a dot and never a run that reads as a trend.
+  const input = { from: num(b.baseline?.value), latest: num(b.latest?.value), to: b.measure.targetValue ?? null, met, run: b.reading.key !== 'too_early' };
   const layout = layoutBenefitTrack({ input, width, drawing, dir });
   if (!layout.track || !layout.dot) return null;
   const phone = drawing === 'phone';

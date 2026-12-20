@@ -42,7 +42,7 @@ import { undoApplied, whatIfChancesShot, whatIfShots } from './whatIfShots';
 import { rehearsalShots } from './rehearsalShots';
 import { foresightBShots } from './foresightBShots';
 import { portfolioArchivedShots, portfolioShots } from './portfolioShots';
-import { benefitEndShots, benefitShots } from './benefitShots';
+import { benefitEndShots, benefitReportShots, benefitShots } from './benefitShots';
 import { closureShots } from './closureShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
@@ -1215,6 +1215,8 @@ const SHOTS: Shot[] = [
   ...benefitEndShots(),
   // Phase 5a's closure pack last: it restores Qamar lab results app where the archive's shots left it archived, and prepares packs on it.
   ...closureShots(),
+  // Phase 5b's closure report with its benefits block after everything: the report is an outgoing document every archive and pack shot would list.
+  ...benefitReportShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.

@@ -208,8 +208,10 @@ export function benefitProgressTitle(
   const p = words(locale).progress;
   if (t.missed) return interpolate(p.titleMissed, { label: t.missed });
   if (t.due) return interpolate(p.titleDue, { label: t.due.label, period: benefitPeriod(locale, t.due.every, t.due.period) });
-  if (t.met === 0) return interpolate(p.titleNoneMet, { total: String(t.total) });
-  return pluralise(locale, p.titleMet, t.met, { total: String(t.total) });
+  // The whole counted with its own noun, «من أصل 3 منافع», so the Arabic keeps its verb beside its object.
+  const total = pluralise(locale, p.total, t.total);
+  if (t.met === 0) return interpolate(p.titleNoneMet, { total });
+  return pluralise(locale, p.titleMet, t.met, { total });
 }
 
 /** How measuring starts, as the measure's field reads: "When Go-live is done", "On 1 February 2027". */

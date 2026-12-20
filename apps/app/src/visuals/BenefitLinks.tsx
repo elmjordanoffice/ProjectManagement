@@ -1,12 +1,12 @@
 /**
  * Benefit links (docs/design-system.md section 14.4): each benefit joined to the deliverables it
  * rests on, benefits in a column on the start side and deliverables on the end side, joined by the
- * chains' connectors. Neutral. On a phone each benefit lists its deliverables beneath it. A benefit or
- * a deliverable opens it.
+ * chains' connectors. Neutral. A box grows to hold its whole name, since a name is never cut short. On a
+ * phone each benefit lists its deliverables beneath it. A benefit or a deliverable opens it.
  */
-import { StyleSheet, View } from 'react-native';
+import { PixelRatio, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { layoutBenefitLinks, MARK, rowHeight, STROKE, type Dir, type Drawing } from '@almodeer/charts';
+import { LABEL_SLACK, layoutBenefitLinks, MARK, rowHeight, STROKE, wrappedLines, type Dir, type Drawing } from '@almodeer/charts';
 import { interpolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -63,8 +63,12 @@ function List({ benefits, deliverables, onBenefitPress }: { benefits: readonly B
 function Columns({ benefits, deliverables, width, dir, onBenefitPress, onDeliverablePress }: { benefits: readonly BenefitNode[]; deliverables: readonly DeliverableNode[]; width: number; dir: Dir; onBenefitPress?: (id: string) => void; onDeliverablePress?: (key: string) => void }) {
   const t = useTheme();
   const row = rowHeight(t.touch) + space[3];
-  const layout = layoutBenefitLinks({ benefits, deliverables: deliverables.map((d) => d.key), width, row, dir });
   const labels = new Map([...benefits.map((b) => [b.id, b.label] as const), ...deliverables.map((d) => [d.key, d.label] as const)]);
+  // How tall a box is for its whole name at the person's text size: its lines, from a width estimate given the labels' slack, and its padding.
+  const scale = Platform.OS === 'web' ? 1 : PixelRatio.getFontScale();
+  const text = t.text('footnote');
+  const heightOf = (key: string, column: number) => wrappedLines(labels.get(key) ?? '', text.fontSize * scale, (column - space[6]) / LABEL_SLACK) * text.lineHeight * scale + space[3];
+  const layout = layoutBenefitLinks({ benefits, deliverables: deliverables.map((d) => d.key), width, row, dir, heightOf });
   const restsOn = (key: string) => benefits.filter((b) => b.restsOn.includes(key)).map((b) => b.label);
   return (
     <View {...LTR} style={[ltrStyle, { width, height: layout.height }]}>
@@ -80,7 +84,7 @@ function Columns({ benefits, deliverables, width, dir, onBenefitPress, onDeliver
         // Benefits and deliverables are people's own words: each runs in its own direction, so an English
         // benefit on an Arabic page keeps its full stop at its end.
         <Place key={`t${b.key}`} style={{ top: b.y, height: b.height, start: b.x + space[3], width: b.width - space[6], justifyContent: 'center' }}>
-          <Text variant="footnote" weight="500" numberOfLines={2} autoDirection style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
+          <Text variant="footnote" weight="500" autoDirection style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
             {labels.get(b.key) ?? ''}
           </Text>
         </Place>

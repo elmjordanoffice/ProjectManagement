@@ -1,24 +1,28 @@
 /**
  * A benefit's page, /plan/scope/benefits/[id] (docs/closure-and-portfolio.md sections 3.2 and 5.6): it
- * answers "Is it landing?" first, in the benefit's sentence; then its values over time, what they show,
- * and "Record a value" for its owner and the managers; how it is measured, each field with who set it
- * and when; the verdict and its reason; and the history of values, corrections, imports, withdrawals and
- * verdicts, newest first. On an archived project values and verdicts are still recorded, and how it is
- * measured stays as it was. Read as the benefit is read: no one else is offered the page.
+ * answers "Is it landing?" first, in the benefit's sentence; then its values over time, what they show
+ * where the sentence does not already say it, and for its owner and the managers "Record a value" while
+ * a period that has ended holds none, or else when the next can be recorded, and "Correct a value"; how
+ * it is measured, each field with who set it and when, said once for the fields set together; the
+ * verdict and its reason; and the history of values, corrections, imports, withdrawals and verdicts,
+ * newest first. A realised, not realised or stopped benefit asks for no value until it is measured again
+ * (section 5.5). On an archived project values and verdicts are still recorded, and how it is measured
+ * stays as it was. Read as the benefit is read: anyone else reads the refusal, with who reads a benefit.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { MEASURE_FIELDS, notRealisedFirst, type BenefitVerdictKey } from '@almodeer/domain';
-import { detailLine, formatDate, interpolate, measureFromWords, pluralise } from '@almodeer/i18n';
+import { benefitPeriod, detailLine, formatDate, interpolate, measureFromWords, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { errorCode } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, EmptyState, ErrorState, Group, GroupRow, PageBack, PageHeader, Skeleton, Tag, Text } from '../ui';
+import { LockSimpleIcon } from '../ui/icons';
 import { ShowAsList, useShowAsList } from '../ui/ShowAsList';
 import { VisualCard } from '../overview/TodayVisuals';
 import { useBenefit, type BenefitHistory, type BenefitPage } from './data';
-import { MeasureSheet, RecordSheet, VerdictSheet } from './Sheets';
+import { MeasureSheet, RecordSheet, recordOffer, VerdictSheet } from './Sheets';
 import { ValuesChart } from './ValuesChart';
 import { periodOf, sentenceOf, stateLine, stateWord, valueOf, valueWithUnit } from './words';
 
@@ -60,10 +64,19 @@ function MeasureCard({ page, onSet }: { page: BenefitPage; onSet: () => void }) 
   };
   const rows = MEASURE_FIELDS.flatMap((f) => {
     const value = shown(f);
-    if (value === null) return [];
-    const s = set.get(f);
-    return [{ f, value, by: s ? interpolate(m.setOn, { date: formatDate(t.locale, s.on, 'long'), name: s.by ?? '' }) : null }];
+    return value === null ? [] : [{ f, value, set: set.get(f) ?? null }];
   });
+  // Who set the fields and when, said once for the fields set together: the day and person most of them share. A field set
+  // on another day, or by someone else, reads its own under it.
+  const by = (s: { on: string; by: string | null }) => `${s.on} ${s.by ?? ''}`;
+  const together = new Map<string, number>();
+  for (const r of rows) if (r.set) together.set(by(r.set), (together.get(by(r.set)) ?? 0) + 1);
+  const most = [...together.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? null;
+  const shared = rows.find((r) => r.set && by(r.set) === most)?.set ?? null;
+  const own = (s: { on: string; by: string | null } | null) => (s && by(s) !== most ? interpolate(m.setOn, { date: formatDate(t.locale, s.on, 'long'), name: s.by ?? '' }) : null);
+  const sharedLine = shared
+    ? interpolate(rows.length === 1 ? m.setOn : rows.every((r) => r.set && by(r.set) === most) ? m.setOnEach : m.setOnRest, { date: formatDate(t.locale, shared.on, 'long'), name: shared.by ?? '' })
+    : null;
   const archived = page.archivedOn !== null;
   return (
     <Card padding={space[5]}>
@@ -78,10 +91,15 @@ function MeasureCard({ page, onSet }: { page: BenefitPage; onSet: () => void }) 
         ) : (
           <Group label={m.title}>
             {rows.map((r) => (
-              <GroupRow key={r.f} title={`${m.fields[r.f]}: ${r.value}`} subtitle={r.by} subtitleLines={1} />
+              <GroupRow key={r.f} title={`${m.fields[r.f]}: ${r.value}`} subtitle={own(r.set)} subtitleLines={1} />
             ))}
           </Group>
         )}
+        {sharedLine ? (
+          <Text variant="footnote" tone="muted" testID="benefit-measure-set">
+            {sharedLine}
+          </Text>
+        ) : null}
         {page.manages && !archived ? (
           <View style={{ alignItems: 'flex-start' }}>
             <Button label={rows.length === 0 ? m.set : m.change} variant="secondary" onPress={onSet} />
@@ -209,7 +227,7 @@ export default function BenefitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const page = useBenefit(id ?? null);
   const list = useShowAsList();
-  const [recording, setRecording] = useState(false);
+  const [recording, setRecording] = useState<'record' | 'correct' | null>(null);
   const [measuring, setMeasuring] = useState(false);
   const [verdict, setVerdict] = useState<BenefitVerdictKey | null>(null);
   const bp = t.m.benefits.page;
@@ -228,7 +246,10 @@ export default function BenefitScreen() {
       <View>
         {back}
         {errorCode(page.error) === 'notFound' || errorCode(page.error) === 'NOT_FOUND' ? (
-          <EmptyState title={bp.title} body={bp.notFound} />
+          // The refusal is the page's title, with who reads a benefit under it.
+          <View testID="benefit-refused">
+            <EmptyState icon={LockSimpleIcon} title={bp.notFound} body={bp.refusedBody} />
+          </View>
         ) : (
           <ErrorState message={bp.loadError} onRetry={() => void page.refetch()} />
         )}
@@ -239,6 +260,11 @@ export default function BenefitScreen() {
   const b = p.benefit;
   const line = stateLine(w, b);
   const drawn = b.startedOn !== null && b.measureReady && (b.measured.length > 0 || b.baseline !== null);
+  // Short of its target, what the values show is the sentence again ("Down from 4,200 to 2,350…"), so it is said once, above.
+  const said = b.state === 'short';
+  // A verdict that closes the benefit asks for no value until it is measured again (section 5.5).
+  const closed = b.verdict !== null && b.verdict.verdict !== 'measuring';
+  const offer = b.canRecord && b.measureReady && !closed ? recordOffer(b, p.today) : null;
   const summary = b.latest ? pluralise(t.locale, c.summary, b.measured.length, { latest: valueWithUnit(w, b, b.latest.value), period: periodOf(w, b, b.latest.for) }) : c.summaryNone;
   return (
     <View>
@@ -262,9 +288,11 @@ export default function BenefitScreen() {
                 {b.baseline ? <GroupRow title={interpolate(c.before, { value: valueWithUnit(w, b, b.baseline.value) })} subtitle={periodOf(w, b, b.baseline.for)} /> : null}
               </Group>
             ) : null}
-            <Text variant="body" tone={b.state === 'missed' ? 'danger' : undefined} testID="benefit-state">
-              {line}
-            </Text>
+            {said ? null : (
+              <Text variant="body" tone={b.state === 'missed' ? 'danger' : undefined} testID="benefit-state">
+                {line}
+              </Text>
+            )}
             {/* Go-live done with no day recorded: no day is made up, and a manager sets one (review finding 4). */}
             {p.manages && p.archivedOn === null && b.startedOn === null && b.start && b.start.kind !== 'date' && b.start.undated ? (
               <View style={{ alignItems: 'flex-start' }}>
@@ -272,9 +300,15 @@ export default function BenefitScreen() {
               </View>
             ) : null}
             {/* A value is recorded once how often the benefit is measured is set, since the period it is for is read from it. */}
-            {b.canRecord && b.measureReady ? (
-              <View style={{ alignItems: 'flex-start' }}>
-                <Button label={t.m.benefits.record.title} variant="primary" onPress={() => setRecording(true)} />
+            {offer?.allHeld ? (
+              <Text variant="body" tone="muted" testID="benefit-all-held">
+                {interpolate(t.m.benefits.record.allHeld[offer.allHeld.every], { period: benefitPeriod(t.locale, offer.allHeld.every, offer.allHeld.period), date: formatDate(t.locale, offer.allHeld.from, 'long') })}
+              </Text>
+            ) : null}
+            {offer && (offer.record || offer.correct) ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+                {offer.record ? <Button label={t.m.benefits.record.title} variant="primary" onPress={() => setRecording('record')} /> : null}
+                {offer.correct ? <Button label={t.m.benefits.record.correctOne} variant="secondary" onPress={() => setRecording('correct')} /> : null}
               </View>
             ) : null}
           </View>
@@ -293,7 +327,7 @@ export default function BenefitScreen() {
         ) : null}
         <HistoryCard page={p} />
       </View>
-      {recording ? <RecordSheet benefitId={b.id} onClose={() => setRecording(false)} /> : null}
+      {recording ? <RecordSheet benefitId={b.id} mode={recording} onClose={() => setRecording(null)} /> : null}
       {measuring ? <MeasureSheet page={p} onClose={() => setMeasuring(false)} /> : null}
       {verdict ? <VerdictSheet b={b} verdict={verdict} onClose={() => setVerdict(null)} /> : null}
     </View>
