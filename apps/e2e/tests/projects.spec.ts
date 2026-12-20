@@ -274,12 +274,11 @@ test('F4: Faris reaches the Organisation area from the account menu; Noura is of
   await expect(faris.getByRole('heading', { name: 'Organisation logo' })).toBeVisible();
   await faris.context().close();
 
-  // On a phone, Maha, an admin with no project role, has the area as her one tab, and no project's space beside it.
+  // On a phone, Maha, an admin with no project role, reads the area with no tab bar, which would hold its one tab (Phase 5's
+  // screen review), and no project's space or Deputy beside it.
   const maha = await open(browser, 'maha', '/organisation/members', { phone: true });
   await expect(heading(maha, 'Members')).toBeVisible();
-  const tabs = maha.getByRole('navigation', { name: 'Main navigation' });
-  await expect(tabs.getByRole('link')).toHaveText(['Organisation']);
-  await expect(tabs.getByRole('link', { name: 'Organisation' })).toHaveAttribute('aria-current', 'true');
+  await expect(maha.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0);
   await expect(maha.getByRole('button', { name: 'Deputy' })).toHaveCount(0);
   await maha.context().close();
 

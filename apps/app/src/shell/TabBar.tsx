@@ -9,8 +9,7 @@ import { useNavBadges, type NavBadge } from './badges';
 import { currentness } from './navOrder';
 import { spaceSignal, useCurrentPlace, useInKnowledge, useInOrganisation, useNav, type SpaceItem } from './nav';
 import { KNOWLEDGE_HOME } from '../knowledge/place';
-import { ORGANISATION_HOME } from '../organisation/pages';
-import { BookOpenTextIcon, BuildingsIcon } from '../ui/icons';
+import { BookOpenTextIcon } from '../ui/icons';
 import { useShell } from './ShellContext';
 import { useDeputyWork } from './useDeputyWork';
 
@@ -92,28 +91,6 @@ function SpaceTab({ item, badges }: { item: SpaceItem; badges: Partial<Record<st
   );
 }
 
-/**
- * The Organisation area's one tab, while it is open (docs/delivery-and-agile.md section 4.7): the area
- * is outside any project, so it is the current place and no project's space is offered beside it.
- */
-function OrganisationTab() {
-  const t = useTheme();
-  const place = useCurrentPlace();
-  return (
-    <PressLink
-      href={ORGANISATION_HOME}
-      aria-current={currentness(place.pathname, ORGANISATION_HOME, true)}
-      ring="inner"
-      style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, height: TAB_BAR_HEIGHT, borderRadius: radius.pill }}
-    >
-      <Icon icon={BuildingsIcon} size={24} weight="fill" color={t.c.accentInk} />
-      <Text variant="caption" weight="600" maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} numberOfLines={1} style={[{ color: t.c.accentInk }, t.locale === 'ar' ? null : LATIN_TAB_LABEL]}>
-        {t.m.projects.organisation.title}
-      </Text>
-    </PressLink>
-  );
-}
-
 /** Knowledge as the phone's one tab while it is open: the organisation's, outside any project (docs/knowledge-and-archive.md section 3.4). */
 function KnowledgeTab() {
   const t = useTheme();
@@ -150,6 +127,9 @@ export function TabBar() {
   const inOrganisation = useInOrganisation();
   const inKnowledge = useInKnowledge();
   const outside = inOrganisation || inKnowledge;
+  // The Organisation area would be the bar's one tab, leading nowhere else, so it has no bar (Phase 5's screen review): its pages are
+  // reached from the account menu and listed on its own home, and its title says where you are.
+  if (inOrganisation) return null;
   return (
     <View
       role="navigation"
@@ -166,7 +146,7 @@ export function TabBar() {
     >
       <Material level={3} borderRadius={radius.pill} style={{ flex: 1, height: TAB_BAR_HEIGHT }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', height: '100%', paddingHorizontal: space[1] }}>
-          {inOrganisation ? <OrganisationTab /> : inKnowledge ? <KnowledgeTab /> : spaces.map((item) => <SpaceTab key={item.key} item={item} badges={badges} />)}
+          {inKnowledge ? <KnowledgeTab /> : spaces.map((item) => <SpaceTab key={item.key} item={item} badges={badges} />)}
         </View>
       </Material>
       {/* Deputy works within a project, so the Organisation area and Knowledge, outside any, leave it out. */}
