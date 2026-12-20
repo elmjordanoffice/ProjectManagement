@@ -5,7 +5,7 @@
  * tasks: checking client requests and options for a decision (demo-decisions.ts), the words of
  * its reports and its questions in words for custom reports (demo-reports.ts), and its reading of
  * the Wadi Ghaim contract with its suggestion of how that work will run (wadi-ghaim-reading.ts), its reading of the
- * Qamar lab results app agreement (qamar-lab-reading.ts), its search terms and answers to questions asked (demo-ask.ts), its ways to fail in the rehearsal room (demo-rehearsal.ts), and the habit it suggests for Layla Haddad's private review (demo-habit.ts).
+ * Qamar lab results app agreement (qamar-lab-reading.ts), its search terms and answers to questions asked (demo-ask.ts), its ways to fail in the rehearsal room (demo-rehearsal.ts), the habit it suggests for Layla Haddad's private review (demo-habit.ts), and the covering letter of Qamar lab results app's closure pack (demo-handover.ts).
  * None is model output; every run they answer records its model as "hand-written-e2e-fixture".
  */
 import type { FixtureSet } from '@almodeer/ai';
@@ -13,6 +13,7 @@ import { DEMO_ASK } from './demo-ask';
 import { DEMO_DAILY } from './demo-daily';
 import { DEMO_DECISIONS } from './demo-decisions';
 import { DEMO_HABIT } from './demo-habit';
+import { DEMO_HANDOVER } from './demo-handover';
 import { DEMO_PLANS } from './demo-plans';
 import { DEMO_READING } from './demo-reading';
 import { DEMO_REGISTERS } from './demo-registers';
@@ -38,4 +39,5 @@ export const fixtures: FixtureSet = {
   ...DEMO_ASK,
   ...DEMO_REHEARSAL,
   ...DEMO_HABIT,
+  ...DEMO_HANDOVER,
 };

@@ -1,0 +1,30 @@
+{
+  "key": "a771de9ab14f2c6314c1dc39e4d755ac8349b0a4cb0484ecc3b80a458b24bd63",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.328Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "Tablets in every ward was accepted in Almodeer on 20 September 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "The rollout was paid in full.",
+        "refs": [
+          "H1",
+          "H2"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

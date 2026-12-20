@@ -1,0 +1,31 @@
+{
+  "key": "98c868507d1a2f05224a43fcc9f945267de5dcb2927e277c2620ced7d27946a6",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.327Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "Forms live was counted as accepted under Clause 7.2 on 12 March 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "The pack hands over the form question bank and the February report.",
+        "refs": [
+          "H1",
+          "H3",
+          "H4"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

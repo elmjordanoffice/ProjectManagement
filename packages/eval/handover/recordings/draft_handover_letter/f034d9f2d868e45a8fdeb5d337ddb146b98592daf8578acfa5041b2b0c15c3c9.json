@@ -1,0 +1,36 @@
+{
+  "key": "f034d9f2d868e45a8fdeb5d337ddb146b98592daf8578acfa5041b2b0c15c3c9",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.326Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "Reminders live was accepted in Almodeer on 4 July 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "Second region live, due 30 September 2027, is not done yet.",
+        "refs": [
+          "H3"
+        ]
+      },
+      {
+        "text": "Both milestones were accepted in Almodeer.",
+        "refs": [
+          "H2",
+          "H3"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

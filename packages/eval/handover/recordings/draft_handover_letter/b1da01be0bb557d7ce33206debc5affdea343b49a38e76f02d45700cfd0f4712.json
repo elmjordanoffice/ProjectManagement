@@ -1,0 +1,31 @@
+{
+  "key": "b1da01be0bb557d7ce33206debc5affdea343b49a38e76f02d45700cfd0f4712",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.328Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "عُدّ معلَم تشغيل النماذج مقبولًا بموجب Clause 7.2 في 12 مارس 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "يُسلِّم الملف بنك أسئلة النماذج وتقرير فبراير.",
+        "refs": [
+          "H1",
+          "H3",
+          "H4"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

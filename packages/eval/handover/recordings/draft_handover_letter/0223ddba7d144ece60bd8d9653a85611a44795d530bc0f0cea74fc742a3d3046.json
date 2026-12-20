@@ -1,0 +1,29 @@
+{
+  "key": "0223ddba7d144ece60bd8d9653a85611a44795d530bc0f0cea74fc742a3d3046",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.339Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "قُبل معلَم تشغيل تطبيق المناوبات في التطبيق في 4 يناير 2028.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "أُرسل طلب الدفعة 1 في 5 يناير 2028، ولم يُسجَّل دفعه بعد.",
+        "refs": [
+          "H4"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

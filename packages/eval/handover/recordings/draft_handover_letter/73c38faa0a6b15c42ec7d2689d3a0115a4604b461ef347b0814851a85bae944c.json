@@ -1,0 +1,35 @@
+{
+  "key": "73c38faa0a6b15c42ec7d2689d3a0115a4604b461ef347b0814851a85bae944c",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.333Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "قُبل معلَم تشغيل التتبع في التطبيق في 4 نوفمبر 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "دُفع طلب الدفعة 1 في 18 نوفمبر 2027.",
+        "refs": [
+          "H4"
+        ]
+      },
+      {
+        "text": "يُرجى توقيع الشهادة في القسم 6.",
+        "refs": [
+          "H1"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

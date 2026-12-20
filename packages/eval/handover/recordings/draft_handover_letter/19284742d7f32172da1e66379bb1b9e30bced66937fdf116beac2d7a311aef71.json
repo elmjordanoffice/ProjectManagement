@@ -1,0 +1,35 @@
+{
+  "key": "19284742d7f32172da1e66379bb1b9e30bced66937fdf116beac2d7a311aef71",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.333Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "Tracking live was accepted in Almodeer on 4 November 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "Payment request 1 was paid on 18 November 2027.",
+        "refs": [
+          "H4"
+        ]
+      },
+      {
+        "text": "Please sign the certificate in section 6.",
+        "refs": [
+          "H1"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

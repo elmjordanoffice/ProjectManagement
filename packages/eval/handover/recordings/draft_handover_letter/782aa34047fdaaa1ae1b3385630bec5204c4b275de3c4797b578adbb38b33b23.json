@@ -1,0 +1,29 @@
+{
+  "key": "782aa34047fdaaa1ae1b3385630bec5204c4b275de3c4797b578adbb38b33b23",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.334Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "قُبل معلَم تشغيل الشاشات في التطبيق في 2 يوليو 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "أُرسل طلب التغيير CR-1 في 8 يوليو 2027، ولا نتيجة له بعد.",
+        "refs": [
+          "H4"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

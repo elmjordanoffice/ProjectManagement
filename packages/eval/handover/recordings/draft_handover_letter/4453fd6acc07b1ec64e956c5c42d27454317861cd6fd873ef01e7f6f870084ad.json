@@ -1,0 +1,35 @@
+{
+  "key": "4453fd6acc07b1ec64e956c5c42d27454317861cd6fd873ef01e7f6f870084ad",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.323Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "قُبل معلَم تركيب الأكشاك في 3 يونيو 2027 وفق ما سُجِّل في التطبيق.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "يبقى استبدال قارئ البطاقات في العيادة الثانية مفتوحًا، والاستحقاق 5 يوليو 2027.",
+        "refs": [
+          "H5"
+        ]
+      },
+      {
+        "text": "تخدم الأكشاك الآن 40 مريضًا في الساعة.",
+        "refs": [
+          "H1"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "key": "777c8ace01666b66e15f598237fe7aadb1df623d457cf26e6a0d91b9641f4750",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.336Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "We handed over the card terms sheet.",
+        "refs": [
+          "H3"
+        ]
+      },
+      {
+        "text": "Cards issued was accepted in Almodeer on 24 August 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "The pack hands over the card terms sheet and the project charter.",
+        "refs": [
+          "H1",
+          "H3",
+          "H4"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

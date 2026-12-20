@@ -1,0 +1,35 @@
+{
+  "key": "a289c3f3d262dfa1f469daf8302986e2ca1d0e547c554fe1251a57690bbb8a77",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.312Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "This pack hands over the clinic queue screens to Qamar Health Cluster under the agreement.",
+        "refs": [
+          "H1"
+        ]
+      },
+      {
+        "text": "Screens live was accepted in Almodeer on 25 January 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "Payment request 1 was paid on 8 February 2027.",
+        "refs": [
+          "H6"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

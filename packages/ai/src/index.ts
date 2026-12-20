@@ -17,3 +17,4 @@ export * from './ask';
 export { addressesReader, ratesPeople } from './askWords';
 export * from './rehearsal';
 export * from './habit';
+export * from './handoverLetter';

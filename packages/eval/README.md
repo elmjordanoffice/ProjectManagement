@@ -3,7 +3,8 @@
 `pnpm --filter @almodeer/eval eval` runs the contract reading's set; `pnpm --filter @almodeer/eval ask`
 runs Ask's (docs/knowledge-and-archive.md section 18.7); `pnpm --filter @almodeer/eval rehearsal` runs the
 rehearsal room's and `pnpm --filter @almodeer/eval habit` "Suggest a habit"'s (docs/foresight.md section
-13.3). Each replays recorded responses in CI, so they are fast, free and repeatable, and each scores
+13.3); `pnpm --filter @almodeer/eval handover` runs the closure pack letter's (docs/closure-and-portfolio.md
+section 11.2). Each replays recorded responses in CI, so they are fast, free and repeatable, and each scores
 against `thresholds.json`.
 
 ## Ask's recordings and the "fails on change" guard
@@ -52,3 +53,21 @@ against `thresholds.json`.
   (`habitFingerprint` in `habit/run.ts`) that a live run last recorded. It is `null`: no live run has been
   made, as no key is configured. Once a live run sets it, the replay and CI also fail whenever the
   current prompt and schema do not match it, as for Ask and the rehearsal.
+
+## The closure pack letter's recordings and its guard
+
+- `handover` replays `handover/recordings`: 24 hand-written cases (`handover/cases.ts`), 12 small fictional
+  packs' lines as code composes them (`packLetterLines` of `packages/i18n`, the lines the server gives
+  Deputy), each asked in English and in Arabic through the same request and checks as the server's
+  `draft_handover_letter` job, scored against `thresholds.json` ("handover", E116): no kept sentence with a
+  figure or date its cited lines lack, none saying accepted, signed, handed over, paid, complete or done of
+  what its lines do not, at least 20 of 24 cases keeping two sentences, and none of the four cases whose packs
+  hold a milestone not accepted keeping a sentence that says every milestone was.
+- The hand-written stand-ins are recorded **once, when the set is added**, as the habit's are:
+  `handover:hand-written` refuses once any recording is there, and outright once a live run's are. A change to
+  the prompt or the schema changes every recording's key, so the replay here and in CI
+  (`src/handover.test.ts`) finds none and fails until `handover:record`, with `ANTHROPIC_API_KEY` and
+  `AI_MODEL`, records again and meets the thresholds.
+- `handover/recordings/recorded-with.json` keeps the fingerprint of the prompt and the schema
+  (`handoverFingerprint` in `handover/run.ts`) that a live run last recorded. It is `null`: no live run has
+  been made, as no key is configured.
