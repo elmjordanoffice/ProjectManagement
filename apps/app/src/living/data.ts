@@ -12,6 +12,7 @@ import { oneAtATime } from '../lib/inflight';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import type { useTheme } from '../theme/ThemeProvider';
+import { stepRan } from '../today/prepared';
 
 export type DatesView = AppRouterOutputs['dates']['view'];
 export type CalendarRowView = DatesView['groups']['coming_up'][number];
@@ -114,6 +115,8 @@ export function usePrepareOnOpen(): void {
   const userId = me.user.id;
   useEffect(() => {
     if (!projectId || !manages) return;
+    // Once All my projects has run it in this app session, the project's Today does not run it again (docs/one-today.md section 5.5).
+    if (stepRan(userId, projectId, 'dates')) return;
     preparing(`${userId}:${projectId}`, () => client.dates.prepare.mutate({ projectId }))
       .then(async (r) => {
         if (r.refreshed > 0 || r.composed > 0) await refreshLiving(qc, trpc);

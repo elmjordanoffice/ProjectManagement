@@ -36,6 +36,7 @@ import { CommitmentRow } from './CommitmentsScreen';
 import { useCommitments, type BriefListItem, type CommitmentsData, type PeoplePrompt } from './data';
 import { PreparedReports } from '../reports/PreparedReports';
 import { decisionAction, decisionRows, type DecisionRow } from './decisions';
+import { markStep, stepRan } from '../today/prepared';
 
 const AT_RISK_SHOWN = 5;
 
@@ -61,7 +62,7 @@ export function usePeoplePrompts() {
   const trpc = useTRPC();
   const client = useTRPCClient();
   const qc = useQueryClient();
-  const { project, projectRole } = useSession();
+  const { project, projectRole, me } = useSession();
   const pm = projectRole === 'manager';
   const asked = useRef<string | null>(null);
   const [refreshedFor, setRefreshedFor] = useState<string | null>(null);
@@ -69,13 +70,19 @@ export function usePeoplePrompts() {
   useEffect(() => {
     if (!project || !pm || asked.current === project.id) return;
     asked.current = project.id;
+    // Recorded once per app session, by All my projects or by this Today, whichever opened first (docs/one-today.md section 5.5).
+    if (stepRan(me.user.id, project.id, 'people')) {
+      setRefreshedFor(project.id);
+      return;
+    }
+    markStep(me.user.id, project.id, 'people');
     client.people.refresh
       .mutate({ projectId: project.id })
       // Read again even when nothing new was recorded: the navigation's badge may have read the list before the refresh.
       .then(() => qc.invalidateQueries(trpc.people.prompts.pathFilter()))
       .catch(() => undefined)
       .finally(() => setRefreshedFor(project.id));
-  }, [project, pm, client, qc, trpc]);
+  }, [project, pm, client, qc, trpc, me.user.id]);
   return promptsState(pm, prompts);
 }
 
