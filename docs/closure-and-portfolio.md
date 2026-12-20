@@ -36,7 +36,7 @@ Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Dep
 
 ### 1.1 Gate 5a: the closure pack
 
-1. **Offered where closing happens.** On QLR, Hana Aziz, its project manager, opens Report → Stages → Closing and finds the card "Closure pack" «ملف الإغلاق»: "No closure pack yet. It is what Qamar Health Cluster receives at the end: what was delivered and accepted, the files handed over, and a certificate to sign." with "Prepare the closure pack" «إعداد ملف الإغلاق». QPP shows the same card under Closing, because no space is locked by stage, and its Today offers nothing. Yousef Karim, Omar Saleh, Salma Rahman and Noura Al-Faisal are offered no card, and a direct call to `closurePack.prepare` as each of them is refused (section 4.1).
+1. **Offered where closing happens.** On QLR, Hana Aziz, its project manager, opens Report → Stages → Closing and finds the card "Closure pack" «حزمة الإغلاق»: "No closure pack yet. It is what Qamar Health Cluster receives at the end: what was delivered and accepted, the files handed over, and a certificate to sign." with "Prepare the closure pack" «إعداد حزمة الإغلاق». QPP shows the same card under Closing, because no space is locked by stage, and its Today offers nothing. Yousef Karim, Omar Saleh, Salma Rahman and Noura Al-Faisal are offered no card, and a direct call to `closurePack.prepare` as each of them is refused (section 4.1).
 2. **Code proposes, the project manager picks.** Preparing for Qamar Health Cluster opens Pack 1 with the 8 items already shared with or sent to Qamar picked: CR-1's signed copy, the acceptance certificate and the user guide; Payment requests 1 and 2, CR-1, CR-2 and the milestone and closure report. The contract, the charter, the scope statement, the Schedule baseline's two versions, the hosting approval letter and the go-live photo are offered unpicked; the two task files read "Keep it in the archive first" until a manager keeps them there; the archive export, register exports, drafts and cancelled documents are not offered at all. Hana picks the go-live photo, which is flagged "Not shared with Qamar Health Cluster before." «لم يُشارَك مع Qamar Health Cluster من قبل.», and the page reads "9 items and 1 milestone for Qamar Health Cluster; 1 flag to settle before approval." (section 4.2).
 3. **What was delivered, from records.** The pack's document lists Go-live, due 30 September 2026 (Clause 4.3), done on 3 November 2026, accepted in Almodeer by Salma Rahman on 3 November 2026 (worked out again at build: QLR's Go-live was delivered on 28 October 2026 and marked done, its actual finish, on 3 November 2026, the day Salma accepted it; the pack lists the done day); the two payment requests, SAR 360,000.00 and SAR 840,000.00, each with the day it was sent and its state; "Nothing is still open between Qamar Health Cluster and us."; and "Please answer by 24 March 2027.", 10 working days on QLR's calendar, which Hana can change while it is a draft. Each line opens its record for Hana. A database test finds no quote from the contract in the pack's content (clause numbers only) and no register entry not marked safe to share outside (section 4.3).
 4. **The letter.** Deputy's fixture letter for Pack 1 keeps two sentences and drops a third that says the app "serves 14 clinics", a figure in none of its lines: "Kept 2, dropped 1". With Deputy off, the pack carries code's own letter in English or Arabic, and nothing else changes. Hana edits a sentence, which then reads "Edited by Hana Aziz" (section 11.1).
@@ -145,7 +145,7 @@ The closure packs are a card under Closing on Report → Stages, beside the arch
 
 | Screen | Question | Answer first, English | Arabic |
 |---|---|---|---|
-| The closure card, none | Is the handover ready? | No closure pack yet. It is what {party} receives at the end: what was delivered and accepted, the files handed over, and a certificate to sign. | لا ملف إغلاق بعد. وهو ما يتسلّمه {party} في الختام: ما سُلِّم وقُبل، والملفات المسلَّمة، وشهادة للتوقيع. |
+| The closure card, none | Is the handover ready? | No closure pack yet. It is what {party} receives at the end: what was delivered and accepted, the files handed over, and a certificate to sign. | لا حزمة إغلاق بعد. وهي ما يتسلّمه {party} في الختام: ما سُلِّم وقُبل، والملفات المسلَّمة، وشهادة للتوقيع. |
 | A pack, draft | What does {party} receive, and is it ready to approve? | {n} items and {m} milestones for {party}; {f} flags to settle before approval. With none: {n} items and {m} milestones for {party}; ready for approval. | {n عنصر} و{m معلَم} إلى {party}؛ ويلزم البتّ في {f تنبيه} قبل الاعتماد. وبلا تنبيه: {n عنصر} و{m معلَم} إلى {party}، وهو جاهز للاعتماد. |
 | A pack, approved | Has it gone? | Approved on {date}; export it or make a link, send it, then mark it sent. | اعتُمد في {date}؛ يُصدَّر أو يُنشأ له رابط، ثم يُرسَل ويُسجَّل مرسَلًا. |
 | A pack, sent | Have they answered? | Sent to {party} on {date}; an answer is asked by {due}. | أُرسل إلى {party} في {date}، والرد مطلوب بحلول {due}. |
@@ -195,7 +195,7 @@ The sentences of a pack name no person but the one who answered or approved, aft
 
 ### 4.1 What it is, and who prepares it
 
-A closure pack «ملف الإغلاق» is what a party receives when the project hands over: what was delivered and accepted, the files handed over, payments, what is still open and handed on, and a certificate to sign (decision E109). It is an `outgoing` document of the new kind `closure_pack`, addressed to one party, with its own `closure_pack` row and one `closure_pack_item` per file it holds. So it follows step 3a's lifecycle exactly: draft, approved, sent, cancelled, an outcome; approved only by the project manager; nothing exported, copied, linked or marked sent unless the latest approval's fingerprint matches.
+A closure pack «حزمة الإغلاق» is what a party receives when the project hands over: what was delivered and accepted, the files handed over, payments, what is still open and handed on, and a certificate to sign (decision E109). It is an `outgoing` document of the new kind `closure_pack`, addressed to one party, with its own `closure_pack` row and one `closure_pack_item` per file it holds. So it follows step 3a's lifecycle exactly: draft, approved, sent, cancelled, an outcome; approved only by the project manager; nothing exported, copied, linked or marked sent unless the latest approval's fingerprint matches.
 
 - **For whom.** A pack goes to a party of the project that is owed at least one milestone (`acceptance` and the milestones owed to a party, step 3a): on the demo, Qamar Health Cluster. A party with no milestone owed is offered no pack, because there is nothing to hand over to it. One live pack per party: preparing another while one is a draft, approved, or sent without an answer is refused, naming the one there.
 - **Who.** The project manager and co-manager prepare and edit it, as reports; only the project manager approves, reopens, cancels, exports, makes a link, marks it sent and records its answer.
@@ -275,8 +275,23 @@ Almodeer sends nothing; a package can be too large for an email. So the project 
 
 ### 4.9 Packs and archiving
 
-- Recording an answer is a write on the project, so on an archived project it needs the project restored, as every write does. So the archive check lists, beneath its ten checks, each sent pack with no answer: "Closure pack {k} to {party} was sent on {date} and has no answer yet. Once the project is archived, recording one needs it restored." «أُرسل ملف الإغلاق {k} إلى {party} في {date}، ولم يصل رد بعد. وبعد أرشفة المشروع لا يُسجَّل الرد إلا باستعادته.» This is a line, not an eleventh check, so step 3h's count of ten is unchanged.
+- Recording an answer is a write on the project, so on an archived project it needs the project restored, as every write does. So the archive check lists, beneath its ten checks, each sent pack with no answer: "Closure pack {k} to {party} was sent on {date} and has no answer yet. Once the project is archived, recording one needs it restored." «أُرسلت حزمة الإغلاق {k} إلى {party} في {date}، ولم يصل رد بعد. وبعد أرشفة المشروع لا يُسجَّل الرد إلا باستعادته.» This is a line, not an eleventh check, so step 3h's count of ten is unchanged.
 - When the project is archived, the party's representatives lose access, as every guest does (E70); the pack link keeps working until it expires or is revoked.
+
+### 4.10 After the screen review (20 December 2026)
+
+Phase 5's screen review changed what the pack's screens say and do; the rules above stand.
+
+- **Arabic words.** The pack is «حزمة الإغلاق» (or «الحزمة»), feminine, and a file is «ملف»; the package is «الملف المضغوط». Line H1 of the lines Deputy reads keeps «الملف {k} · {date}» (`closure.document.numbered`), as its recorded evaluation read it, until a live run records again; the document's own heading line shows «الحزمة {k} · {date}» (`packNumbered`). Names, agreements and measure words in another direction are set apart in an Arabic line (`setApart`): kept whole on one line, or, longer than 32 letters, in «…» inside their own direction with their own full stop. A phone bar's title holds such a name whole, so it is cut at the end of its reading order.
+- **What goes in.** A tile's mark is a checkbox's square on a white backing, filled ink with a white tick in the pack and an empty box out of it, the same in both appearances, with "In the pack" or "Not in the pack" under the item's title. Code's picks are said to be Almodeer's: "Almodeer picked what {party} already had."
+- **An empty pack.** With no item and no milestone done the pack says "Nothing to hand over yet: no item, and none of the {n} milestones is done." «لا شيء يُسلَّم بعد: لا عنصر، ولم يُنجز أيٌّ من معالمها الـ{n}.»; its main action is "Open Documents", approving stays beside its history, and the empty state states "Nothing in the archive to hand over yet" over "Files appear here once they are in Documents."
+- **The party's page.** The party's representative reads "{org} handed this over on {date}; please answer by {due}." «سُلِّمت هذه الحزمة من {org} في {date}؛ ويُرجى الرد بحلول {due}.», the state "Awaiting your answer" «بانتظار الرد», and goes back to Reports → Sent, where they found it. The sponsor and others who read a sent pack go back there too.
+- **A returned pack** has "Prepare a new pack from this one" as its main action and offers no export, package or link. Its history keeps its approval's own day.
+- **The document.** A line links its record's name only, the rest read as text. An item is named on a page by its own title and kind ("Milestone and closure report: Go-live", Report; Payment request), while Deputy's lines keep their recorded words.
+- **The link page.** One "Download the pack (PDF)" with its language beside it; a stopped link keeps the live page's header over an icon tile and its sentence, the organisation's name whole.
+- **The list and the archive check.** The packs' list answers "1 closure pack: sent to Qamar Health Cluster, no answer yet." with a chevron on each row; the archive check's pack line has "Open the pack".
+- **The sheets.** Approving names one item or several in the right number and says "Switch it on"; the letter's Save is live once something changed; preparing the package is that sheet's main action.
+- **Loading** draws the grid of tiles beside the document's panel (on a phone, rows 44 high).
 
 ## 5. Benefits after go-live (5b)
 
@@ -395,6 +410,7 @@ Built on 20 December 2026 (migration `0109_5b_benefits.sql`; `packages/domain/sr
 - **Reports.** The benefits block's rule for a client audience is now "Safe only" (`docs/reports-and-sponsor.md` section 12.3), and a manager may add a benefit to a report as they add a risk or an issue, flagged. A row keeps its numbers and dates as figures with their sources, so a hand edit and the approval's fingerprint hold for them as for any figure.
 - **"Since you last looked"** gains a benefit's verdict as a line of its own kind, `benefit` ("Benefit realised: {benefit}"), for the managers, the sponsor and a team member who reads the benefit, never a guest, an observer or a leader: `app.changes_since` reads the verdict from the audit trail by the benefit's own rule, and the line opens the benefit's page.
 - **The sponsor's home on an archived project** keeps step 3h's blocks, with the values due in block 5; Today on an archived project shows the values due alone.
+- **After the screen review (20 December 2026).** The Benefits page's error reads "Benefits couldn't load." «تعذّر تحميل المنافع.» whichever of its two answers failed, with "Try again" as its one orange action: the header's "Add a benefit" is left out while the page has failed. Its skeleton is the progress rows with their tracks. A benefit's page shows its answer, the visual and three blocks (the answer's card, the verdict, how it is measured), with its words as written and its history under "Show more". The values' axis names the year under January and under its first and last months. A benefit's measure words and title are set apart in an Arabic line, kept whole or in «…» with their own full stop, and a refusal reads «… أو لا صلاحية للوصول إليها.», addressed to no gender.
 
 ## 6. The portfolio (5c)
 
@@ -552,7 +568,7 @@ One task, behind the one AI interface, with structured output validated by schem
 |---|---|---|---|
 | The pack's lines H1…, in the language being written, with flagged items and lines left out unless included on purpose; the party's name; the pack's number | Up to four sentences, each citing H lines | References exist. Every number and date appears in the lines cited, after Eastern Arabic digits and Arabic month names are normalised. "Accepted", "signed", "handed over", "paid", "complete" and "done", and their Arabic, only when a cited line says so of what the sentence names. No first person, no signature, never as the project manager, nothing addressed to the party as an instruction except "Please answer by {date}", which code writes. No judging words. A sentence that fails is dropped, and the pack says "Kept {k}, dropped {d}". For "both", each language is a separate run, checked on its own | Code's own letter: "This pack sets out what was delivered to {party} by {org} under {agreement}, the acceptance recorded for each milestone, and the files handed over. Please review it, sign the certificate in section 6 and return it by {date}." «يبيّن هذا الملف ما سُلِّم إلى {party} من {org} بموجب {agreement}، والقبول المسجَّل لكل معلَم، والملفات المسلَّمة. يُرجى مراجعته وتوقيع الشهادة في القسم 6 وإعادتها بحلول {date}.» |
 
-- It runs as a job, as the manager who asked, and writes its row to What Deputy did: "Drafted a closure pack's letter" «صاغ رسالة ملف إغلاق», with the checked answer as shown and citations as ids.
+- It runs as a job, as the manager who asked, and writes its row to What Deputy did: "Drafted a closure pack's letter" «صاغ رسالة حزمة إغلاق», with the checked answer as shown and citations as ids.
 - Its words carry "Drafted by Deputy" until a manager edits them, then "Edited by {name}"; a paragraph a manager writes carries "Added by {name}", as reports' words do.
 - Deputy never picks items, never decides what is flagged, never writes the certificate and never answers for the party.
 
@@ -682,7 +698,7 @@ This step adds no new fictional organisation, person, project or product. Every 
 
 | English | Arabic | Meaning |
 |---|---|---|
-| Closure pack | ملف الإغلاق | What a party receives at the end: delivered and accepted, handed over, payments, still open, a certificate (5a) |
+| Closure pack | حزمة الإغلاق، الحزمة | What a party receives at the end: delivered and accepted, handed over, payments, still open, a certificate (5a). Never «ملف», which is a file (20 December 2026) |
 | Handover and acceptance | التسليم والقبول | The pack's document, as the party reads it |
 | Handover and acceptance certificate | شهادة التسليم والقبول | The part of the pack the party signs |
 | What goes in | ما يتضمنه | The items picked for a pack |
@@ -690,7 +706,7 @@ This step adds no new fictional organisation, person, project or product. Every 
 | Not shared with {party} before | لم يُشارَك مع {party} من قبل | The flag on an item the party has not received |
 | Still open and handed on | ما بقي مفتوحًا ويُسلَّم للمتابعة | What the pack hands on to the party |
 | Accept the handover, Return it with comments | قبول التسليم، إعادته مع ملاحظات | The party's two answers in the app |
-| Package | حزمة | The ZIP of a pack and its files |
+| Package | الملف المضغوط | The ZIP of a pack and its files: a file, so «حزمة» stays the pack's (20 December 2026) |
 | How it is measured | طريقة القياس | A benefit's unit, direction, target number, start and frequency (5b) |
 | Starting value | القيمة الابتدائية | The value before measuring starts (step 3b's word, now a recorded number) |
 | Target value | القيمة المستهدفة | The number a benefit aims for |
@@ -706,7 +722,7 @@ This step adds no new fictional organisation, person, project or product. Every 
 
 ### 14.2 For the glossary test
 
-`packages/i18n/src/glossary.test.ts` turns down «حقيبة» for the package (it reads as a bag), «إنجاز» for "Realised" (it is the word for done and for percent complete), and «تقييم» anywhere in the portfolio's strings (it reads as rating). Buttons are verbal nouns («إعداد ملف الإغلاق»، «تسجيل قيمة»، «تصحيح القيمة»، «تصدير المحفظة»), and lines about a person name them after a passive verb or a colon («سُجّلت في 3 ديسمبر 2026 · Omar Saleh»، «مدير المشروع: Layla Haddad»).
+`packages/i18n/src/glossary.test.ts` turns down «حقيبة» for the package (it reads as a bag), «ملف الإغلاق» and, within the pack's own words, «الملف» for the pack (a file is «ملف»; since 20 December 2026), «الإطلاق» for go-live (one word, «التشغيل»), a reader addressed by gender («اطلب»، «تملك») in Phase 5's words and the link pages, and «و» joined to digits or Latin letters there, «إنجاز» for "Realised" (it is the word for done and for percent complete), and «تقييم» anywhere in the portfolio's strings (it reads as rating). Buttons are verbal nouns («إعداد حزمة الإغلاق»، «تسجيل قيمة»، «تصحيح القيمة»، «تصدير المحفظة»), and lines about a person name them after a passive verb or a colon («سُجّلت في 3 ديسمبر 2026 · Omar Saleh»، «مدير المشروع: Layla Haddad»).
 
 ### 14.3 What other documents need to match
 

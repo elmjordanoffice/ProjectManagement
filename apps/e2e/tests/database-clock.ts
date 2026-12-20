@@ -70,6 +70,24 @@ export function linkMadeDaysAgo(token: string, days: number): Promise<void> {
 }
 
 /**
+ * Moves a document's approval back by whole days, as if the clock had moved on that long since it was approved: the
+ * matrix approves and sends a closure pack on its demo day and then moves the day on for the party's answer, while
+ * the approval's real moment stayed where it was, so its day would follow the moved day. Once only: an approval
+ * already moved is left as it is. A sent document keeps how it was sent (`app.freeze_outgoing`), so its triggers
+ * are held for this one change, as the table's owner, in the end-to-end database alone.
+ */
+export function approvedDaysAgo(outgoingId: string, days: number): Promise<void> {
+  return run(async (q) => {
+    const fresh = await q('select 1 from outgoing where id = $1 and approved_at > now() - make_interval(days => $2)', [outgoingId, days]);
+    if (fresh.rowCount !== 1) return;
+    await q('alter table outgoing disable trigger user');
+    await q('update outgoing set approved_at = approved_at - make_interval(days => $2) where id = $1', [outgoingId, days]);
+    await q('alter table outgoing enable trigger user');
+    await q('update outgoing_approval set approved_at = approved_at - make_interval(days => $2) where outgoing_id = $1', [outgoingId, days]);
+  });
+}
+
+/**
  * Raises a project's register entry on an earlier day, as if it had been entered then, while nothing
  * has been reviewed on it since: the demo's dependency on the client's written approval of the hosting
  * company was raised on 24 February 2027 (docs/foresight.md section 14.4), and the matrix drafts the

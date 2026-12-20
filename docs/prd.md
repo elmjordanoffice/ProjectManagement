@@ -499,11 +499,12 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 | Private review | المراجعة الخاصة; on its card «مراجعتك الخاصة» | The project manager's own review at each milestone, for them alone (E104) |
 | Caught early, Caught late | رُصد مبكرًا، رُصد متأخرًا | The private review's two lists of records |
 | Habit | عادة (عادات) | One thing the project manager chooses to work on until the next review |
-| Closure pack | ملف الإغلاق | What a party receives at the end: what was delivered and accepted, the files handed over, payments, what is still open, and a certificate to sign (Phase 5, E109) |
+| Closure pack | حزمة الإغلاق | What a party receives at the end: what was delivered and accepted, the files handed over, payments, what is still open, and a certificate to sign (Phase 5, E109) |
 | Handover and acceptance certificate | شهادة التسليم والقبول | The part of a closure pack the party signs |
 | Not shared with {party} before | لم يُشارَك مع {party} من قبل | The flag on a pack's item the party has not received |
 | Accept the handover, Return it with comments | قبول التسليم، إعادته مع ملاحظات | The party's two answers to a closure pack in the app |
-| Package | حزمة | The ZIP of a closure pack and its files |
+| Package | الملف المضغوط | The ZIP of a closure pack and its files |
+| Go-live | التشغيل | The day the product goes into use; one word on every page («الإطلاق» is turned down) |
 | How it is measured | طريقة القياس | A benefit's unit, which way is better, target number, start and frequency (E118) |
 | Starting value, Target value | القيمة الابتدائية، القيمة المستهدفة | A benefit's recorded value before measuring starts, and the number it aims for |
 | Value, Record a value, Correct the value | قيمة (قيم)، تسجيل قيمة، تصحيح القيمة | A measured number for a period that has ended; a correction keeps the earlier one (E119) |
