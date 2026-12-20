@@ -109,6 +109,11 @@ export default defineConfig({
     { name: 'foresight-b', testMatch: /\/rehearsal\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'foresight-b', testMatch: /\/not-heard\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'foresight-b', testMatch: /\/private-review\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // Phase 5a's closure pack (docs/closure-and-portfolio.md section 12.3): C1 to C3 (closure-pack.spec.ts), then C4 to C6
+    // (closure-answer.spec.ts). Each file makes the database afresh and plays Qamar lab results app with its knowledge before it
+    // starts. Projects run in the order listed, so they are two projects of the same name: `playwright test --project=closure`.
+    { name: 'closure', testMatch: /\/closure-pack\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'closure', testMatch: /\/closure-answer\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting
