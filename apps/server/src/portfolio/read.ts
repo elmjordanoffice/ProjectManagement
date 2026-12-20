@@ -12,6 +12,7 @@
  */
 import { APPROACH_CHOICES, approachOf, currencyDigits, PORTFOLIO_BUDGET_KEYS, STAGES, worstFirst, type ApproachChoice, type DeliveryApproach, type PortfolioFigures, type ProjectStatus, type Stage } from '@almodeer/domain';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
+import { log } from '../logger';
 import { actingManager, refreshStatus } from '../status/pipeline';
 import { composeStatus } from '../status/view';
 import { workOutFigures } from './figures';
@@ -55,6 +56,8 @@ export interface PortfolioRow {
   doneOn: string | null;
   /** No project manager: neither status nor figures are worked out. */
   needsManager: boolean;
+  /** Its figures could not be worked out this time: the row says so, and the rest of the portfolio stands. */
+  figuresFailed: boolean;
   counts: PortfolioCounts | null;
   /** When the figures were worked out: the project's day and the moment. */
   workedOut: { on: string; at: string } | null;
@@ -110,18 +113,29 @@ const countsOf = (f: PortfolioFigures): PortfolioCounts => {
   return out as PortfolioCounts;
 };
 
-/** One project's status and figures, worked out and then read as the leader. */
+/**
+ * One project's status and figures, worked out and then read as the leader. Each project is worked out on its own:
+ * one that fails shows its row as "Figures could not be worked out", logged by ids alone, and every other row, the
+ * page and the export still stand.
+ */
 async function rowOf(reader: Reader, p: ProjectRow): Promise<{ row: PortfolioRow; figures: FiguresRow | null }> {
   let run = null;
+  let failed = false;
   if (p.managed) {
-    run = await refreshStatus(reader.db, reader.orgId, reader.userId, p.id, reader.pinned);
-    const manager = run ? await withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, (tx) => actingManager(tx, p.id)) : null;
-    if (run && manager) await workOutFigures(reader.db, reader.orgId, manager, p.id, run, reader.pinned);
+    try {
+      run = await refreshStatus(reader.db, reader.orgId, reader.userId, p.id, reader.pinned);
+      const manager = run ? await withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, (tx) => actingManager(tx, p.id)) : null;
+      if (run && manager) await workOutFigures(reader.db, reader.orgId, manager, p.id, run, reader.pinned);
+    } catch (error) {
+      failed = true;
+      log('warn', 'portfolio.figures_failed', { project: p.id, error: error instanceof Error ? error.name : 'unknown' });
+    }
   }
   return withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, async (tx) => {
     const status = p.managed ? await composeStatus(tx, p.id, run) : null;
     const likely = p.managed ? ((await tx.execute<{ likely_on: string | null }>(sql`select likely_on::text from app.project_status(${p.id})`)).rows[0]?.likely_on ?? null) : null;
-    const figures = p.managed ? await figuresOf(tx, p.id) : null;
+    // Figures that could not be worked out this time are not shown as if current.
+    const figures = p.managed && !failed ? await figuresOf(tx, p.id) : null;
     return {
       figures,
       row: {
@@ -138,6 +152,7 @@ async function rowOf(reader: Reader, p: ProjectRow): Promise<{ row: PortfolioRow
         likely,
         doneOn: figures?.key_done_on ?? null,
         needsManager: !p.managed,
+        figuresFailed: failed,
         counts: figures ? countsOf(figures.figures) : null,
         workedOut: figures ? { on: figures.computed_on, at: new Date(figures.worked_out_at).toISOString() } : null,
         timeZone: p.time_zone,

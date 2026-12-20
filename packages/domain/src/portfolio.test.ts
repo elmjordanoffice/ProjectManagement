@@ -131,6 +131,14 @@ describe('a project’s figures', () => {
     expect(Object.keys(portfolioFigures(base)).some((k) => k.startsWith('budget'))).toBe(false);
   });
 
+  it('keeps the budget’s totals signed, as credits may exceed costs, and every count 0 or more (review finding 6)', () => {
+    const credit = portfolioFigures({ ...base, budget: { spentMinor: -59_350_000n, workDoneMinor: 0n, forecastMinor: -1n } });
+    expect(credit).toMatchObject({ budgetSpentMinor: -59_350_000, budgetWorkDoneMinor: 0, budgetForecastMinor: -1 });
+    expect(validPortfolioFigures(credit)).toBe(true);
+    for (const bad of [{ risksOpen: -1 }, { readyNow: -2 }, { budgetSpentMinor: -1.5 }, { budgetSpentMinor: '-1' }]) expect([bad, validPortfolioFigures(bad)]).toEqual([bad, false]);
+    expect(() => portfolioFigures({ ...base, budget: { spentMinor: 2n ** 60n, workDoneMinor: 0n, forecastMinor: null } })).toThrow(RangeError);
+  });
+
   it('holds only the fixed keys, each a whole number of 0 or more, as the database admits', () => {
     const figures = portfolioFigures({ ...base, readiness: { ready: 2, total: 5 }, budget: { spentMinor: 1n, workDoneMinor: 2n, forecastMinor: 3n } });
     expect(validPortfolioFigures(figures)).toBe(true);

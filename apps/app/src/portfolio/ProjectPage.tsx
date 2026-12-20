@@ -163,6 +163,11 @@ function Body({ data }: { data: PortfolioProject }) {
           </View>
         ) : null}
       </View>
+      {row.figuresFailed ? (
+        <Text variant="body" tone="muted" testID="portfolio-project-failed">
+          {t.m.portfolio.finish.failed}
+        </Text>
+      ) : null}
       {counts ? (
         <Bento minColumn={340} max={2}>
           <BentoItem span={2}>

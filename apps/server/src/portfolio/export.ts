@@ -68,7 +68,8 @@ export function portfolioTable(rows: readonly PortfolioRow[], language: Locale):
       r.doneOn ? null : date(r.likely),
       date(r.doneOn),
       date(r.contract),
-      ...COUNT_COLUMNS.map(([key]) => (r.counts ? countOf(r.counts, key) : null)),
+      // A row whose figures could not be worked out says so in its first count's place.
+      ...COUNT_COLUMNS.map(([key], i) => (r.counts ? countOf(r.counts, key) : r.figuresFailed && i === 0 ? m.portfolio.export.figuresFailed : null)),
     ]),
   };
 }

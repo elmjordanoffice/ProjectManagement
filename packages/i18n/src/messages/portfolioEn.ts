@@ -43,6 +43,7 @@ export const portfolioEn = {
     after: 'After its contract date',
     tooEarly: 'Too early to forecast.',
     waits: 'Figures wait for a project manager.',
+    failed: 'Figures could not be worked out. They are worked out again at the next read.',
     noStatus: 'No status yet',
     today: 'Today',
   },
@@ -204,6 +205,7 @@ export const portfolioEn = {
       readyTotal: 'Readiness items',
     },
     noFigures: 'Figures wait for a project manager.',
+    figuresFailed: 'Figures could not be worked out',
     none: 'No project yet.',
     /** The PDF's four tables, each one row per project. */
     parts: { status: 'Status and finish', work: 'Commitments, decisions and readiness', risks: 'Risks and issues', others: 'Assumptions, dependencies and lessons' },

@@ -7,9 +7,10 @@
 -- transaction of the project's manager, from the commitments built with no check-in given, the
 -- confirmed register entries, the decision log, readiness and the budget's totals as the sponsor reads
 -- them, and records the counts here through `app.record_portfolio_figures`. The leaders then read the
--- row through row-level security. The check below admits only fixed keys of whole numbers of 0 or more,
--- so the figures can hold nothing but counts and amounts in a currency's smallest unit, whatever the
--- server sends: no name, no title, no word. Beside them the row keeps one date, the day the project's
+-- row through row-level security. The check below admits only fixed keys of whole numbers, 0 or more for
+-- every count and signed for the budget's three amounts (credits may take a total below nought), so the
+-- figures can hold nothing but counts and amounts in a currency's smallest unit, whatever the server
+-- sends: no name, no title, no word. Beside them the row keeps one date, the day the project's
 -- key date's milestone was done, which the portfolio draws as "Done {date}" against the contract date.
 --
 -- `app.project_status` now gives the leaders the likely finish date too (E127), as the sponsor's list
@@ -37,8 +38,9 @@ language sql immutable set search_path = pg_catalog, public, pg_temp as $$
     'budgetSpentMinor', 'budgetWorkDoneMinor', 'budgetForecastMinor']
 $$;
 
--- Whether a figures object holds only the fixed keys, each a whole number of 0 or more: no string, no
--- fraction, no negative, no nested object or array, no null.
+-- Whether a figures object holds only the fixed keys, each a whole number, of 0 or more but for the
+-- budget's three amounts, which are signed: no string, no fraction, no negative count, no nested object
+-- or array, no null.
 create function app.valid_portfolio_figures(f jsonb) returns boolean
 language sql immutable set search_path = pg_catalog, public, pg_temp as $$
   select coalesce(
@@ -48,7 +50,7 @@ language sql immutable set search_path = pg_catalog, public, pg_temp as $$
       select 1 from jsonb_each(f) e
       where not (e.key = any(app.portfolio_figure_keys()))
          or jsonb_typeof(e.value) <> 'number'
-         or (e.value #>> '{}')::numeric < 0
+         or ((e.value #>> '{}')::numeric < 0 and e.key not in ('budgetSpentMinor', 'budgetWorkDoneMinor', 'budgetForecastMinor'))
          or (e.value #>> '{}')::numeric <> trunc((e.value #>> '{}')::numeric)),
     false)
 $$;
