@@ -338,7 +338,7 @@ export async function runPackExport(db: Db, files: FileStore, tools: ArchiveTool
   }
 }
 
-/** Packages past their seven days: marked expired, and their files removed. The worker's sweep does this every 15 minutes. */
+/** Packages past their seven days: marked expired, and their files removed unless another row uses them. The worker's sweep does this every 15 minutes. */
 export async function expirePackages(db: Db, files: FileStore): Promise<number> {
   const since = new Date(Date.now() - REMOVAL_GRACE_MS);
   const gone = await db.transaction(async (tx) => (await tx.execute<{ export_id: string; file_key: string | null }>(sql`select export_id, file_key from app.expire_pack_exports(now())`)).rows);

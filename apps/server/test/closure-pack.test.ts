@@ -8,9 +8,12 @@
  * and her acceptance meeting closing's handover.
  */
 import { createHash } from 'node:crypto';
+import { readdir, utimes } from 'node:fs/promises';
+import path from 'node:path';
 import { unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readXlsx } from '@almodeer/documents';
+import { LocalEncryptedStore } from '../src/files';
 import { code, message } from './helpers';
 import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
 
@@ -209,6 +212,18 @@ describe('approval, export and the package (gate items 5 and 6)', () => {
     expect(JSON.stringify(rows)).not.toMatch(/Internal/);
     const photo = listed.find((r) => String(r[path]).includes('Go-live day'))!;
     expect(String(photo[path])).toMatch(/^Files\//);
+  });
+
+  it('removes the package’s file after its seven days and marks it expired', async () => {
+    const [ready] = (await p.owner.query("select file_key from closure_pack_export where pack_id = $1 and state = 'ready'", [pack])).rows as { file_key: string }[];
+    const when = new Date(Date.now() - 3600 * 1000);
+    for (const entry of await readdir(p.env.FILE_STORAGE_DIR, { recursive: true, withFileTypes: true })) {
+      if (entry.isFile()) await utimes(path.join(entry.parentPath, entry.name), when, when);
+    }
+    await p.owner.query("update closure_pack_export set expires_at = now() - interval '1 minute' where pack_id = $1", [pack]);
+    expect(await p.built.worker.sweepPackages()).toBe(1);
+    expect((await p.api('hana').closurePack.packages.query({ id: pack })).map((x) => [x.state, x.download])).toEqual([['expired', null]]);
+    await expect(new LocalEncryptedStore(p.env.FILE_STORAGE_DIR, p.env.FILE_ENCRYPTION_KEY).get(ready!.file_key)).rejects.toThrow();
   });
 });
 

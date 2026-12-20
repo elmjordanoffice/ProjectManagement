@@ -87,6 +87,11 @@ export class Worker {
     return expireExports(this.db, this.files);
   }
 
+  /** Marks closure packs' packages past their seven days expired and removes their files (docs/closure-and-portfolio.md section 4.5), with the sweep above. */
+  async sweepPackages(): Promise<number> {
+    return expirePackages(this.db, this.files);
+  }
+
   private get today(): string | undefined {
     return typeof this.pinned === 'function' ? this.pinned() : this.pinned;
   }
@@ -252,8 +257,7 @@ export class Worker {
         expireQuestions(this.db).catch((error: unknown) => log('warn', 'ask.expire_failed', { error: error instanceof Error ? error.name : 'unknown' })),
         this.sweepDeletions().catch((error: unknown) => log('warn', 'archive.deletion_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
         this.sweepExports().catch((error: unknown) => log('warn', 'archive.export_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
-        // A closure pack's package is kept seven days, as the archive export is (docs/closure-and-portfolio.md section 4.5).
-        expirePackages(this.db, this.files).catch((error: unknown) => log('warn', 'closure.package_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+        this.sweepPackages().catch((error: unknown) => log('warn', 'closure.package_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
       ]);
     };
     sweep();
