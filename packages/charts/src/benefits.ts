@@ -86,6 +86,47 @@ export function labelAt(x: number, w: number, width: number): number {
   return round(clamp(x - w / 2, 0, Math.max(0, width - w)));
 }
 
+/** A label's box, or a mark's, in the drawing. */
+export interface LabelBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** How much of `b` lies within `a` grown by `gap` on every side. */
+function covered(a: LabelBox, b: LabelBox, gap: number): number {
+  const w = Math.min(a.x + a.width + gap, b.x + b.width) - Math.max(a.x - gap, b.x);
+  const h = Math.min(a.y + a.height + gap, b.y + b.height) - Math.max(a.y - gap, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+/**
+ * Of a label's places, most wanted first, the first that stays inside `within` and comes no nearer than
+ * `gap` to any label or mark already placed; when each comes nearer, the one that covers least. Places
+ * outside `within` are taken only when none is inside, the first of them then held inside. `at` is the
+ * place's index, for a label whose words differ by place.
+ */
+export function placeLabel(places: readonly LabelBox[], taken: readonly LabelBox[], within: { top: number; bottom: number; width: number }, gap: number = MARK.labelGap): LabelBox & { at: number } {
+  const fits = (p: LabelBox) => p.x >= 0 && p.x + p.width <= within.width && p.y >= within.top && p.y + p.height <= within.bottom;
+  const inside = places.map((p, at) => ({ ...p, at })).filter(fits);
+  if (inside.length === 0) {
+    const p = places[0]!;
+    return { ...p, x: round(clamp(p.x, 0, Math.max(0, within.width - p.width))), y: round(clamp(p.y, within.top, Math.max(within.top, within.bottom - p.height))), at: 0 };
+  }
+  let best = inside[0]!;
+  let least = Infinity;
+  for (const p of inside) {
+    const cover = taken.reduce((sum, t) => sum + covered(p, t, gap), 0);
+    if (cover === 0) return p;
+    if (cover < least) {
+      least = cover;
+      best = p;
+    }
+  }
+  return best;
+}
+
 // ---------------------------------------------------------------------------------------------
 // A benefit's values over time.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { labelAt, layoutBenefitTrack, layoutBenefitValues, trackPosition, VALUE_DOT } from './benefits';
+import { labelAt, layoutBenefitTrack, layoutBenefitValues, placeLabel, trackPosition, VALUE_DOT } from './benefits';
 
 describe('benefit progress', () => {
   it('places the latest value along the track from the starting value to the target, whichever way is better', () => {
@@ -75,5 +75,25 @@ describe('a benefit’s values over time', () => {
     rtl.points.forEach((p, i) => expect(p.cx).toBeCloseTo(600 - ltr.points[i]!.cx, 1));
     expect(rtl.points.map((p) => p.cy)).toEqual(ltr.points.map((p) => p.cy));
     expect(rtl.target!.x1).toBe(VALUE_DOT);
+  });
+});
+
+describe('a label among the marks', () => {
+  const within = { top: 20, bottom: 120, width: 200 };
+  const dot = { x: 96, y: 56, width: 8, height: 8 };
+  const above = { x: 70, y: 36, width: 60, height: 16 };
+  const below = { x: 70, y: 68, width: 60, height: 16 };
+  const beside = { x: 108, y: 52, width: 60, height: 16 };
+
+  it('takes the first place that covers no mark or label, and stays inside', () => {
+    expect(placeLabel([above, below], [dot], within)).toEqual({ ...above, at: 0 });
+    expect(placeLabel([above, below], [dot, { x: 60, y: 30, width: 80, height: 16 }], within)).toEqual({ ...below, at: 1 });
+    expect(placeLabel([{ ...above, y: 10 }, beside], [dot], within)).toEqual({ ...beside, at: 1 });
+  });
+
+  it('takes the place that covers least when each covers something, and holds a label with no place inside', () => {
+    const wide = { x: 0, y: 40, width: 200, height: 40 };
+    expect(placeLabel([above, { ...beside, y: 40 }], [wide, { x: 60, y: 30, width: 80, height: 16 }], within)).toEqual({ ...beside, y: 40, at: 1 });
+    expect(placeLabel([{ x: 180, y: 0, width: 60, height: 16 }], [], within)).toEqual({ x: 140, y: 20, width: 60, height: 16, at: 0 });
   });
 });

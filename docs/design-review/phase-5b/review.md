@@ -28,6 +28,8 @@ The screenshot matrix's shots of benefits after go-live (`apps/e2e/tests/benefit
 - **The progress rows' links were named apart from their words**, which axe reported (`label-content-name-mismatch`). Each row is now named by its own words: the benefit, its state, a value due and what its values show.
 - **The sponsor's home opened on the short list.** Omar sponsors two projects, so the shot and journey M5 open his home on QLR.
 - **An archived project's Today said nothing was needed a moment before it counted the values due.** It now waits for them.
+- **The Qamar patient portal's benefits read as if their start were not set.** A benefit that names no start measures from go-live's milestone, but the database found that milestone only when a start was written down, so QPP's benefits read "Measuring starts after go-live, once how it is measured is set." and offered "Record a value". They now read "Measuring starts after go-live.", and "Record a value" is offered once how often a benefit is measured is set.
+- **Labels covered each other on a phone.** On B3 the latest value's label covered the starting value's ring and its label; on B2 in Arabic the target's label ran into the latest value's. Each label now takes the first place where it covers no mark and no other label, the latest value's first, and on a phone the target reads "Target 1,500" where its date has no room beside the others.
 
 ## Left as they are, and why
 

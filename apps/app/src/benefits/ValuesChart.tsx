@@ -11,7 +11,7 @@
  */
 import { View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
-import { isoOfDay, labelAt, layoutBenefitValues, MARK, STROKE, VALUE_DOT, type Dir, type Drawing } from '@almodeer/charts';
+import { isoOfDay, labelAt, layoutBenefitValues, MARK, placeLabel, STROKE, VALUE_DOT, type Dir, type Drawing } from '@almodeer/charts';
 import { periodStart } from '@almodeer/domain';
 import { formatDate, interpolate } from '@almodeer/i18n';
 import { useTheme } from '../theme/ThemeProvider';
@@ -73,17 +73,49 @@ function Drawn({ b, today, width, drawing, dir, onPoint }: { b: BenefitItem; tod
       : null;
   if (layout.start && startLabel) put('start', startLabel, layout.start.x, 0);
   put('today', t.m.visuals.today, layout.today.x, caption + MARK.labelGap, 'link');
-  if (layout.target && b.measure.targetValue !== undefined) {
-    const text = b.targetDate ? interpolate(c.target, { target: v(b.measure.targetValue), date: date(b.targetDate) }) : interpolate(c.targetNoDate, { target: v(b.measure.targetValue) });
-    const end = dir === 'rtl' ? layout.target.x1 : layout.target.x2;
-    const lw = labelWidth(text, 'caption') + MARK.labelGap;
-    const above = layout.target.y - caption - MARK.labelGap;
-    labels.push({ key: 'target', text, x: Math.max(0, Math.min(width - lw, dir === 'rtl' ? end : end - lw)), top: above < top ? layout.target.y + MARK.labelGap : above, tone: 'muted', weight: '500' });
-  }
-  if (layout.starting && b.baseline) put('before', interpolate(c.before, { value: v(b.baseline.value) }), layout.starting.cx, layout.starting.cy + VALUE_DOT);
+  // The latest value, the starting value and the target, each where it covers no mark and no other label: beside or over its mark first.
+  const D = VALUE_DOT;
+  const s = dir === 'rtl' ? -1 : 1;
+  const within = { top, bottom: layout.plot.bottom + D, width };
+  const taken = [...(layout.starting ? [layout.starting] : []), ...layout.points].map((p) => ({ x: p.cx - D / 2, y: p.cy - D / 2, width: D, height: D }));
+  const centred = (x: number, lw: number) => labelAt(x, lw, width);
+  const around = (cx: number, cy: number, lw: number, order: ('after' | 'above' | 'below' | 'before')[]) =>
+    order.map((where) => {
+      if (where === 'above') return { x: centred(cx, lw), y: cy - caption - D, width: lw, height: caption };
+      if (where === 'below') return { x: centred(cx, lw), y: cy + D, width: lw, height: caption };
+      const later = (where === 'after') === (s > 0);
+      return { x: later ? cx + D : cx - D - lw, y: cy - caption / 2, width: lw, height: caption };
+    });
+  const settle = (key: string, text: string, places: { x: number; y: number; width: number; height: number }[], tone: 'muted' | undefined, weight: '500' | '600') => {
+    const p = placeLabel(places, taken, within);
+    taken.push(p);
+    labels.push({ key, text, x: p.x, top: p.y, tone, weight });
+  };
   const latest = layout.points.find((p) => p.latest);
   const endOf = new Map(b.measured.map((x) => [x.id, x.for]));
-  if (latest) put('latest', `${v(latest.value)} · ${periodOf(w, b, endOf.get(latest.id) ?? latest.on, 'short')}`, latest.cx, Math.max(top, latest.cy - caption - VALUE_DOT), undefined, '600');
+  if (latest) {
+    const text = `${v(latest.value)} · ${periodOf(w, b, endOf.get(latest.id) ?? latest.on, 'short')}`;
+    settle('latest', text, around(latest.cx, latest.cy, labelWidth(text, 'caption') + MARK.labelGap, ['after', 'above', 'below', 'before']), undefined, '600');
+  }
+  if (layout.starting && b.baseline) {
+    const text = interpolate(c.before, { value: v(b.baseline.value) });
+    settle('before', text, around(layout.starting.cx, layout.starting.cy, labelWidth(text, 'caption') + MARK.labelGap, ['below', 'above', 'before', 'after']), 'muted', '500');
+  }
+  if (layout.target && b.measure.targetValue !== undefined) {
+    // Held at the line's end, where the target's date is, or else at its start; over the line, or else under it; without its date where it has no room with it.
+    const target = layout.target;
+    const short = interpolate(c.targetNoDate, { target: v(b.measure.targetValue) });
+    const texts = b.targetDate ? [interpolate(c.target, { target: v(b.measure.targetValue), date: date(b.targetDate) }), short] : [short];
+    const places = texts.flatMap((text) => {
+      const lw = labelWidth(text, 'caption') + MARK.labelGap;
+      const atEnd = dir === 'rtl' ? target.x1 : target.x2 - lw;
+      const atStart = dir === 'rtl' ? target.x2 - lw : target.x1;
+      return [atEnd, atStart].flatMap((x) => [target.y - caption - MARK.labelGap, target.y + MARK.labelGap].map((y) => ({ x: Math.max(0, Math.min(width - lw, x)), y, width: lw, height: caption })));
+    });
+    const p = placeLabel(places, taken, within);
+    taken.push(p);
+    labels.push({ key: 'target', text: texts[Math.floor(p.at / 4)]!, x: p.x, top: p.y, tone: 'muted', weight: '500' });
+  }
   const muted = t.c.inkMuted;
   return (
     <View {...LTR} style={[ltrStyle, { width, height: layout.height }]}>
