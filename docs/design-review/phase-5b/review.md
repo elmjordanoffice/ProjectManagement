@@ -35,3 +35,12 @@ The screenshot matrix's shots of benefits after go-live (`apps/e2e/tests/benefit
 
 - **A unit typed in English reads in English in Arabic** ("2.0 days"): the unit is the project manager's own words, kept as typed and set apart so its direction holds.
 - **The import's preview is shot with the fixture's import in place**, so it shows each value already recorded. The preview of a first import, 4 rows and 2 to keep, is proved by journey M4 and the server's tests rather than pictured, since undoing the fixture's import would change what the shots after it show.
+
+## After the independent screen review (20 December 2026)
+
+Track `s5-fixs1` took 15 of these folders again for the screen review's items 1, 2, 5, 6 and benefits' share of 8 to 11 (benefits' own items 24 to 34 are another track's): `sponsor-benefits-due`, `today-benefits-due`, `benefits-error`, `benefits-loading`, `benefit-b1`, `benefit-b1-history`, `benefit-b1-measure`, `benefit-b1-as-list`, `benefit-b2-realised`, `benefit-b3-too-early`, `benefit-refused`, `benefit-record`, `benefit-correct`, `benefit-measure-sheet` and `benefit-stop-measuring`. Looked at:
+
+- **QLR's finish** reads the same on Omar's home and Hana's Today: Go-live drawn on 3 November 2026, after the contract line, "Done, 3 November 2026", and Today's track titled "Finished on 3 November 2026, 34 days after its contract date, 30 September 2026." with "Go-live is drawn on the day it was done." under it (E132).
+- **benefits-error** reads "Benefits couldn't load." with "Try again" its one orange action; "Add a benefit" is left out while the page has failed. **benefits-loading** is the progress rows with their tracks.
+- **A benefit's page** shows its answer, the visual and three blocks; its words as written and its history are under "Show more" (`benefit-b1-history` opens it). The values' axis names 2026 and 2027 under their first months and January.
+- **Arabic.** The measure words, too long for one line, are set in «…» inside their own direction (`benefit-b1` on a phone no longer reads "results, a month 4,200"); the sheets' subtitles keep their full stop; `benefit-refused` reads «… أو لا صلاحية للوصول إليها.».
