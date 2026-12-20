@@ -3,7 +3,7 @@
  * 1 to 9, sections 4.1 to 4.8), with the day pinned to Wednesday 10 March 2027: the card for the managers
  * alone, Pack 1 prepared for Qamar Health Cluster with what it already had ticked, its document composed from
  * records with no quote from the contract, the go-live photo picked and flagged, Deputy's hand-written letter
- * (kept 2, dropped 1) and code's own with Deputy off, a hand edit, approval binding the files, the exports and
+ * (kept 1, dropped 2) and code's own with Deputy off, a hand edit, approval binding the files, the exports and
  * the package, marking it sent with the team refused, Salma reading it and downloading the photo through it,
  * and her acceptance meeting closing's handover.
  */
@@ -122,7 +122,7 @@ describe('the letter (gate item 4)', () => {
     expect(message(await p.api('hana').closurePack.draftLetter.mutate({ id: pack }).catch((e: unknown) => e))).toBe('deputyOff');
   });
 
-  it('keeps Deputy’s two sentences and drops the third, “serves 14 clinics”, in English; keeps two in Arabic; labelled hand-written', async () => {
+  it('keeps Deputy’s sentence on Go-live and drops the two that rest on the heading alone, “hands over” and “serves 14 clinics”, in English; keeps one of two in Arabic; labelled hand-written', async () => {
     p.deputy(true);
     try {
       await p.api('hana').closurePack.draftLetter.mutate({ id: pack });
@@ -133,16 +133,13 @@ describe('the letter (gate item 4)', () => {
     const v = await managerView();
     const en = v.documents.find((d) => d.language === 'en')!.letter;
     const ar = v.documents.find((d) => d.language === 'ar')!.letter;
-    expect([en.kept, en.dropped, en.handWritten, en.sentences.map((s) => s.text)]).toEqual([
-      2,
-      1,
-      true,
-      ['This pack hands over the lab results app delivered to Qamar Health Cluster under the agreement.', 'Go-live was accepted in Almodeer on 3 November 2026.'],
-    ]);
-    expect([ar.kept, ar.dropped, ar.sentences.every((s) => s.origin === 'deputy')]).toEqual([2, 0, true]);
+    // The heading names the document; since the review of Phase 5 (finding 3) it licenses no state, so "This pack hands
+    // over the lab results app…", citing it alone, is dropped as the figure is.
+    expect([en.kept, en.dropped, en.handWritten, en.sentences.map((s) => s.text)]).toEqual([1, 2, true, ['Go-live was accepted in Almodeer on 3 November 2026.']]);
+    expect([ar.kept, ar.dropped, ar.sentences.every((s) => s.origin === 'deputy')]).toEqual([1, 1, true]);
     expect(v.letterFrom).toBe('deputy');
     const action = (await p.owner.query("select status, kept, dropped from assistant_action where task = 'draft_handover_letter' and subject_id = $1", [pack])).rows;
-    expect(action).toEqual([{ status: 'succeeded', kept: 4, dropped: 1 }]);
+    expect(action).toEqual([{ status: 'succeeded', kept: 2, dropped: 3 }]);
   });
 
   it('marks a sentence Hana edits “Edited by Hana Aziz”', async () => {
@@ -152,13 +149,11 @@ describe('the letter (gate item 4)', () => {
       id: pack,
       version: v.version,
       language: 'en',
-      sentences: [{ text: en.sentences[0]!.text, from: 0 }, { text: 'Go-live was accepted in Almodeer on 3 November 2026 by Qamar Health Cluster.', from: 1 }],
+      sentences: [{ text: 'Go-live was accepted in Almodeer on 3 November 2026 by Qamar Health Cluster.', from: 0 }],
     });
+    expect(en.sentences.map((s) => s.origin)).toEqual(['deputy']);
     const after = (await managerView()).documents.find((d) => d.language === 'en')!.letter.sentences;
-    expect(after.map((s) => [s.origin, s.by])).toEqual([
-      ['deputy', null],
-      ['edited', 'Hana Aziz'],
-    ]);
+    expect(after.map((s) => [s.origin, s.by])).toEqual([['edited', 'Hana Aziz']]);
   });
 });
 

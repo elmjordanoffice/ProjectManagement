@@ -217,15 +217,30 @@ export interface PackLine {
   ref: string;
   kind: 'heading' | 'milestone' | 'item' | 'payment' | 'open';
   text: string;
+  /** A milestone's or an item's name as its line gives it, so the letter's checks read a sentence naming it as about it. */
+  name?: string;
   /** A milestone whose line says it was accepted. */
   accepted?: boolean;
+  /** A milestone whose line says it was done: it has a done day. */
+  done?: boolean;
+  /** A milestone whose line says it was delivered, accepted or not. */
+  delivered?: boolean;
 }
 
 /** The pack's lines H1…, in one language, as the document shows them and Deputy reads them. */
 export function packLetterLines(locale: Locale, p: PackLinesInput): PackLine[] {
   const out: Omit<PackLine, 'ref'>[] = [{ kind: 'heading', text: packHeadingLine(locale, p) }];
-  for (const m of p.milestones) out.push({ kind: 'milestone', text: packMilestoneLine(locale, m), accepted: m.acceptance.how === 'app' || m.acceptance.how === 'recorded' || m.acceptance.how === 'deemed' });
-  for (const i of p.items) out.push({ kind: 'item', text: packItemLine(locale, i) });
+  for (const m of p.milestones) {
+    out.push({
+      kind: 'milestone',
+      text: packMilestoneLine(locale, m),
+      name: m.name,
+      accepted: m.acceptance.how === 'app' || m.acceptance.how === 'recorded' || m.acceptance.how === 'deemed',
+      done: m.doneOn !== null,
+      delivered: m.acceptance.how !== 'none',
+    });
+  }
+  for (const i of p.items) out.push({ kind: 'item', text: packItemLine(locale, i), name: packItemName(locale, i).replace(/[\u2066-\u2069]/g, '') });
   for (const pay of p.payments) out.push({ kind: 'payment', text: packPaymentLine(locale, pay) });
   if (p.open.length === 0) out.push({ kind: 'open', text: interpolate(words(locale).document.nothingOpen, { party: own(locale, p.party.name) }) });
   else for (const l of p.open) out.push({ kind: 'open', text: packOpenLine(locale, l) });

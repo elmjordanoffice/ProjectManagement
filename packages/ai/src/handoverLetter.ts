@@ -9,9 +9,14 @@
  * - every line it cites exists, and it cites at least one;
  * - every number and date in it appears in the lines it cites, reading Eastern Arabic digits and Arabic
  *   month names as their Western forms;
- * - "accepted", "signed", "handed over", "paid", "complete" and "done" (and their Arabic) only when a line
- *   it cites says so; and a sentence saying every milestone was accepted only when every milestone's line
- *   says it was;
+ * - "accepted", "handed over" (or delivered), "complete" and "done" (and their Arabic) only by the facts of
+ *   the milestones the sentence names, each cited and accepted, delivered or done as the word requires; with
+ *   no milestone named, only when a cited milestone has that fact (or, for "handed over", a cited item, which
+ *   the pack hands over); "signed" and "paid" only when a cited line other than the heading says so. The
+ *   heading line licenses no state, and "no acceptance recorded", "not done yet" and their Arabic («لم
+ *   يُسجَّل قبول», «لم يُنجز بعد») say a state is not so, in a line or a sentence alike. A milestone's or an
+ *   item's name says what a sentence is about, never a state ("Acceptance certificate" accepts nothing);
+ *   and a sentence saying every milestone was accepted only when every milestone's line says it was;
  * - no first person, no greeting or signature, never as the project manager, nothing addressed to the
  *   party as an instruction (code writes the one request, the date to answer by), and no words that judge;
  * - at most two sentences' worth of words in each.
@@ -48,8 +53,14 @@ export interface HandoverLine {
   ref: string;
   kind: HandoverLineKind;
   text: string;
+  /** For a milestone or an item: its name as the line gives it, so a sentence naming it is read as about it. */
+  name?: string;
   /** For a milestone: whether its line says it was accepted (in the app, recorded or counted as accepted). */
   accepted?: boolean;
+  /** For a milestone: whether its line says it was done (it has a done day). */
+  done?: boolean;
+  /** For a milestone: whether its line says it was delivered (handed over), accepted or not. */
+  delivered?: boolean;
 }
 
 export interface HandoverLetterInput {
@@ -113,14 +124,47 @@ const words = (english: string, ...arabic: string[]) => new RegExp([english, ...
  * handed over, paid, complete and done. «قبل» alone is "before" and «وقع» "fell", so those passives count only
  * with their damma; a noun or a participle counts with or without its marks.
  */
-const STATE_WORDS: readonly RegExp[] = [
-  words('\\baccept(?:ed|ance)\\b', dia('مقبول'), dia('قبول'), passive('قبل')),
-  words('\\bsigned\\b|\\bsignature\\b', dia('موقع'), passive('وقع'), dia('توقيع')),
-  words('\\bhand(?:ed|s|ing)? over\\b|\\bhandover\\b', dia('تسليم'), dia('مسلم'), passive('سلم'), dia('يسلم')),
-  words('\\bpaid\\b|\\bpayment received\\b', alone(`${dia('دفع')}(?:${dia('ت')})?`), dia('مدفوع'), passive('سدد')),
-  words('\\bcomplete(?:d)?\\b|\\bcompletion\\b', dia('اكتمل'), dia('مكتمل'), dia('اكتمال')),
-  words('\\bdone\\b', dia('نجز')),
+const ACCEPTED = words('\\baccept(?:ed|ance)\\b', dia('مقبول'), dia('قبول'), passive('قبل'));
+const SIGNED_WORD = words('\\bsigned\\b|\\bsignature\\b', dia('موقع'), passive('وقع'), dia('توقيع'));
+const HANDED = words('\\bhand(?:ed|s|ing)? over\\b|\\bhandover\\b|\\bdelivered\\b', dia('تسليم'), dia('مسلم'), passive('سلم'), dia('يسلم'));
+const PAID = words('\\bpaid\\b|\\bpayment received\\b', alone(`${dia('دفع')}(?:${dia('ت')})?`), dia('مدفوع'), passive('سدد'));
+const COMPLETE = words('\\bcomplete(?:d)?\\b|\\bcompletion\\b', dia('اكتمل'), dia('مكتمل'), dia('اكتمال'));
+const DONE = words('\\bdone\\b', dia('نجز'));
+const STATE_WORDS: readonly RegExp[] = [ACCEPTED, SIGNED_WORD, HANDED, PAID, COMPLETE, DONE];
+
+/** A milestone's fact a state word needs: accepted; done (or complete); delivered (handed over). */
+type MilestoneFact = 'accepted' | 'done' | 'delivered';
+const FACT_WORDS: readonly { fact: MilestoneFact; word: RegExp }[] = [
+  { fact: 'accepted', word: ACCEPTED },
+  { fact: 'done', word: COMPLETE },
+  { fact: 'done', word: DONE },
+  { fact: 'delivered', word: HANDED },
 ];
+/** The words checked against a cited line's text, as no milestone's fact decides them: signed, paid. */
+const TEXT_WORDS: readonly RegExp[] = [SIGNED_WORD, PAID];
+
+/**
+ * Words saying a state is not so, which license nothing and claim nothing: "no acceptance recorded", "not done
+ * yet", "has not been accepted", "no payment recorded"; «لم يُسجَّل قبول», «لم يُنجز بعد», «لم يُسجَّل دفعه بعد»,
+ * «غير مقبول».
+ */
+const ARABIC_WORD = `[${LETTER}\\u064B-\\u065F\\u0670]+`;
+/** A word's start, after a space or the conjunction «و»: «لم» ends «المعالم» too, which says nothing is not so. */
+const WORD_START = `(?<=(?:^|[^${LETTER}\\u064B-\\u065F\\u0670])(?:${dia('و')})?)`;
+const NEGATIVE: readonly RegExp[] = [
+  /\b(?:no|not|never)\b(?:\s+(?:yet|been|is|was|were|has|have|had|any|an|a))*\s+(?:accept\w*|sign\w*|hand\w*\s+over|handover|deliver\w*|paid|payments?(?:\s+(?:recorded|received))?|complet\w*|done)(?:\s+(?:recorded|received|yet))*/giu,
+  new RegExp(`${WORD_START}${dia('لم')}\\s+(?:${dia('يسجل')}\\s+)?${ARABIC_WORD}(?:\\s+${dia('بعد')})?`, 'gu'),
+  new RegExp(`${WORD_START}${dia('غير')}\\s+${ARABIC_WORD}`, 'gu'),
+];
+/** A text with what it says is not so taken out. */
+const affirmative = (text: string) => NEGATIVE.reduce((t, r) => t.replace(r, ' '), text);
+
+const ISOLATES = /[\u2066-\u2069]/g;
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A name standing in a text as whole words, in any case. */
+const nameIn = (name: string) => new RegExp(`(?<![\\p{L}\\p{N}])${escaped(name.replace(ISOLATES, '').trim())}(?![\\p{L}\\p{N}])`, 'giu');
+/** The parts of a sentence its punctuation sets apart, each read for what it says of whom. */
+const clausesOf = (text: string) => text.split(/[;,\u061B\u060C]|\.(?=\s|$)|\s[-\u2013\u2014]\s/);
 
 /** Saying every milestone was accepted: a word for all with a milestone and acceptance. */
 const ALL_ACCEPTED = [
@@ -138,8 +182,49 @@ const INSTRUCTION = [/\byou(?:r|rs)?\b/i, /\bplease\b/i, /\bkindly\b/i, /\b(?:si
 /** Words that judge, beyond those every task drops. */
 const JUDGING = [/\b(?:excellent|great|poor|disappointing|impressive|unfortunately|fortunately|successful(?:ly)?)\b/i, /للأسف|ممتاز|رائع|مخيب|لحسن الحظ|بنجاح/u];
 
-/** Whether a sentence says something was accepted, signed, handed over, paid, complete or done that none of its lines says. */
-export const unsupportedState = (text: string, pool: string) => STATE_WORDS.some((w) => w.test(text) && !w.test(pool));
+/**
+ * Whether a sentence says something was accepted, signed, handed over, paid, complete or done that none of its
+ * lines says, by their words alone, what each says is not so taken out of both. The evaluation scores kept
+ * sentences with it, apart from the checks.
+ */
+export const unsupportedState = (text: string, pool: string) => {
+  const said = affirmative(text);
+  const lines = affirmative(pool);
+  return STATE_WORDS.some((w) => w.test(said) && !w.test(lines));
+};
+
+const hasFact = (line: HandoverLine, fact: MilestoneFact) => (fact === 'accepted' ? line.accepted === true : fact === 'done' ? line.done === true : line.delivered === true);
+
+/**
+ * Whether a sentence says a milestone was accepted, delivered or done when the facts of the milestones it names,
+ * or of those it cites, do not say so. Each part of the sentence its punctuation sets apart is read on its own:
+ * a part with a state word and names asks the fact of each milestone it names, each cited; a part with a state
+ * word and no name asks it of every milestone the sentence names, or, naming none, of a milestone it cites (or,
+ * for "handed over", an item it cites). Names, of milestones and of the items cited, are taken out before the
+ * state words are read, so a title never states anything.
+ */
+export function unsupportedMilestoneState(text: string, cited: readonly HandoverLine[], lines: readonly HandoverLine[]): boolean {
+  const milestones = lines.filter((l) => l.kind === 'milestone' && l.name);
+  const titles = [...milestones, ...cited.filter((l) => l.kind === 'item' && l.name)].map((l) => l.name!).sort((a, b) => b.length - a.length);
+  const said = affirmative(text);
+  const named = (part: string) => milestones.filter((m) => nameIn(m.name!).test(part));
+  const everyNamed = named(said);
+  const citedMilestones = cited.filter((l) => l.kind === 'milestone');
+  for (const part of clausesOf(said)) {
+    const about = named(part);
+    const bare = titles.reduce((t, name) => t.replace(nameIn(name), ' '), part);
+    for (const { fact, word } of FACT_WORDS) {
+      if (!word.test(bare)) continue;
+      const whom = about.length > 0 ? about : everyNamed;
+      if (whom.length > 0) {
+        if (whom.some((m) => !cited.includes(m) || !hasFact(m, fact))) return true;
+      } else if (!citedMilestones.some((m) => hasFact(m, fact)) && !(fact === 'delivered' && cited.some((l) => l.kind === 'item'))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 /** Whether a sentence says every milestone was accepted. */
 export const saysAllAccepted = (text: string) => ALL_ACCEPTED.some((r) => r.test(text));
 
@@ -152,9 +237,14 @@ function checkSentence(raw: { text: string; refs: string[] }, lines: ReadonlyMap
   if (sentenceCount(text) > 2 || text.length > 600) return { ok: false, why: 'too_long' };
   if (judges(text) || SIGNED.some((r) => r.test(text)) || JUDGING.some((r) => r.test(text))) return { ok: false, why: 'person' };
   if (INSTRUCTION.some((r) => r.test(text))) return { ok: false, why: 'instruction' };
-  const pool = refs.map((r) => lines.get(r)!.text).join('\n');
+  const cited = refs.map((r) => lines.get(r)!);
+  const pool = cited.map((l) => l.text).join('\n');
   if (unsupportedValues(text, pool).length > 0) return { ok: false, why: 'unsupported_value' };
-  if (unsupportedState(text, pool)) return { ok: false, why: 'state_word' };
+  // The heading names the document, "Handover and acceptance": it licenses no state of anything.
+  const stated = affirmative(cited.filter((l) => l.kind !== 'heading').map((l) => l.text).join('\n'));
+  const claims = affirmative(text);
+  if (TEXT_WORDS.some((w) => w.test(claims) && !w.test(stated))) return { ok: false, why: 'state_word' };
+  if (unsupportedMilestoneState(text, cited, [...lines.values()])) return { ok: false, why: 'state_word' };
   if (saysAllAccepted(text) && !allMilestonesAccepted) return { ok: false, why: 'all_accepted' };
   return { ok: true, value: { text, refs } };
 }
