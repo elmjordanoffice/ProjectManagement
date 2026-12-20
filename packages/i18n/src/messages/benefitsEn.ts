@@ -263,6 +263,8 @@ export const benefitsEn = {
     summary: plural({ one: '1 row read; {kept} to keep.', other: '{count} rows read; {kept} to keep.' }),
     already: 'This file was imported on {date} · {name}.',
     row: '{benefit} · {period} · {value}',
+    /** A refused row, named by the file's own number for it. */
+    rowNumbered: 'Row {n}: {benefit} · {period} · {value}',
     outcomes: {
       keep: 'To keep',
       correct: 'Holds {value} already: kept only with “Correct the values”',
@@ -273,6 +275,7 @@ export const benefitsEn = {
       notEnded: 'A period that has not ended',
       beforeStart: 'Before measuring started',
       notNumber: 'Not a number',
+      tooLarge: 'Too large: a value stays below a million million',
       tooPrecise: 'More decimals than the benefit keeps',
       repeated: 'This period is already in the file',
     },

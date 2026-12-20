@@ -399,9 +399,29 @@ export function importColumns(headings: readonly string[]): Record<ImportColumn,
 const cellText = (c: ImportCellValue | undefined): string =>
   c === null || c === undefined ? '' : typeof c === 'object' ? c.date : typeof c === 'number' ? String(c) : String(c).trim();
 
-/** A value cell as a decimal string, or null when it is not a number. Grouping commas and Eastern Arabic digits are read. */
+/**
+ * A number as the decimal it is written as, never in exponent form: 1e-7 is "0.0000001", 1e21 is
+ * "1000000000000000000000". The digits are those of its shortest form that reads back as the same number,
+ * which is what a spreadsheet shows for the cell.
+ */
+export function decimalOf(n: number): string | null {
+  if (!Number.isFinite(n)) return null;
+  const [mantissa, exponent] = String(n).toLowerCase().split('e') as [string, string | undefined];
+  if (exponent === undefined) return mantissa;
+  const negative = mantissa.startsWith('-');
+  const [whole, fraction = ''] = mantissa.replace(/^-/, '').split('.') as [string, string | undefined];
+  const digits = whole + fraction;
+  const point = whole.length + Number(exponent);
+  const plain = point <= 0 ? `0.${'0'.repeat(-point)}${digits}` : point >= digits.length ? `${digits}${'0'.repeat(point - digits.length)}` : `${digits.slice(0, point)}.${digits.slice(point)}`;
+  return `${negative ? '-' : ''}${plain.replace(/^0+(?=\d)/, '')}`;
+}
+
+/**
+ * A value cell as a decimal string, or null when it is not a number. Grouping commas and Eastern Arabic digits
+ * are read; a numeric cell is read as its exact decimal. Its size and decimals are checked by the import's rows.
+ */
 export function importNumber(c: ImportCellValue | undefined): string | null {
-  if (typeof c === 'number') return Number.isFinite(c) ? String(c) : null;
+  if (typeof c === 'number') return decimalOf(c);
   if (typeof c !== 'string') return null;
   const t = c
     .trim()
@@ -409,9 +429,11 @@ export function importNumber(c: ImportCellValue | undefined): string | null {
     .replace(/[٬,](?=\d{3}(\D|$))/g, '')
     .replace(/٫/g, '.');
   if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
-  const n = Number(t);
-  return Number.isFinite(n) && Math.abs(n) < BENEFIT_LIMITS.value ? t.replace(/^(-?)0+(?=\d)/, '$1') : null;
+  return t.replace(/^(-?)0+(?=\d)/, '$1');
 }
+
+/** Whether a decimal string is within a benefit's values: below a million million either way. */
+export const withinLimit = (value: string) => Math.abs(Number(value)) < BENEFIT_LIMITS.value;
 
 /** The period a For cell names, for a benefit measured `every`: "2027-02" or a date for a month, "2027-Q1" or a date for a quarter, a date when recorded. */
 export function importPeriod(c: ImportCellValue | undefined, every: BenefitEvery): string | null {
@@ -433,7 +455,7 @@ export interface ImportBenefit {
   facts: BenefitFacts;
 }
 
-export const IMPORT_OUTCOMES = ['keep', 'correct', 'same', 'unknownBenefit', 'notMeasured', 'badPeriod', 'notEnded', 'beforeStart', 'notNumber', 'tooPrecise', 'repeated'] as const;
+export const IMPORT_OUTCOMES = ['keep', 'correct', 'same', 'unknownBenefit', 'notMeasured', 'badPeriod', 'notEnded', 'beforeStart', 'notNumber', 'tooLarge', 'tooPrecise', 'repeated'] as const;
 export type ImportOutcome = (typeof IMPORT_OUTCOMES)[number];
 
 export interface ImportRowReading {
@@ -493,6 +515,7 @@ export function readImportRows(rows: readonly (readonly ImportCellValue[])[], co
     if (!periodEnded(every, period, today)) return void out.push({ ...withPeriod, outcome: 'notEnded' });
     if (b.facts.startedOn === null) return void out.push({ ...withPeriod, outcome: 'notMeasured' });
     if (value === null) return void out.push({ ...withPeriod, outcome: 'notNumber' });
+    if (!withinLimit(value)) return void out.push({ ...withPeriod, outcome: 'tooLarge' });
     const refusal = valueRefusal(b.facts, { kind: 'value', for: period, value, correcting: true, reason: 'import' }, today);
     if (refusal === 'beforeStart') return void out.push({ ...withPeriod, outcome: 'beforeStart' });
     if (refusal === 'tooPrecise') return void out.push({ ...withPeriod, outcome: 'tooPrecise' });

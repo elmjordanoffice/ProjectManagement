@@ -329,6 +329,7 @@ export const benefitsAr = {
       other: 'الصفوف المقروءة: {count}، ويُضاف منها: {kept}.',
     }),
     already: 'استُورد هذا الملف في {date} · {name}.',
+    rowNumbered: 'الصف {n}: {benefit} · {period} · {value}',
     row: '{benefit} · {period} · {value}',
     outcomes: {
       keep: 'يُضاف',
@@ -339,6 +340,7 @@ export const benefitsAr = {
       badPeriod: 'ليست شهرًا ولا تاريخًا',
       notEnded: 'فترة لم تنتهِ',
       beforeStart: 'قبل بدء القياس',
+      tooLarge: 'قيمة كبيرة جدًا: تبقى القيم دون مليون مليون',
       notNumber: 'ليست رقمًا',
       tooPrecise: 'منازل عشرية أكثر مما تحتفظ به المنفعة',
       repeated: 'الفترة مذكورة في الملف من قبل',
