@@ -298,6 +298,7 @@ export const benefitsAr = {
     withdrawn: 'سُحبت في {date} · {name}',
     corrects: 'تصحيح للقيمة {value}: {reason}',
     corrected: 'صُحّحت',
+    withdrawnTag: 'سُحبت',
     from: 'المصدر: {from}',
     file: 'من الملف: {file}',
   },

@@ -38,6 +38,7 @@ import { useCommentThread } from './Comments';
 import { useSponsorHome, type SponsorAsk, type SponsorHome } from './data';
 import { StatusBlock } from './StatusBlock';
 import { milestoneRows, topRisks } from './words';
+import { SponsorDueRows, useSponsorDue, type SponsorDue } from '../benefits/DueCards';
 
 /**
  * One block in its card, as tall as what it holds. `grow` stretches it to its neighbour's height where
@@ -208,14 +209,14 @@ const BUDGET_ID = 'sponsor-budget';
 const NEEDS_ID = 'what-the-project-manager-needs';
 
 /** Block 5: what the project manager needs from the sponsor, earliest "decide by" date first. */
-function Needs({ home, preview, anchor }: { home: SponsorHome; preview: boolean; anchor: RefObject<ComponentRef<typeof View> | null> }) {
+function Needs({ home, preview, anchor, due }: { home: SponsorHome; preview: boolean; anchor: RefObject<ComponentRef<typeof View> | null>; due: readonly SponsorDue[] }) {
   const t = useTheme();
   const a = t.m.sponsor.home.asks;
   const [open, setOpen] = useState<SponsorAsk | null>(null);
   return (
     <View ref={anchor} nativeID={NEEDS_ID}>
       <Block heading={needsHeading(t.locale, home.managerName)} testID="sponsor-needs">
-        {home.asks.length === 0 ? (
+        {home.asks.length === 0 && due.length === 0 ? (
           <Text variant="body">{a.nothing}</Text>
         ) : (
           <View role="list" style={{ gap: space[5] }}>
@@ -251,6 +252,8 @@ function Needs({ home, preview, anchor }: { home: SponsorHome; preview: boolean;
                 </View>
               );
             })}
+            {/* Phase 5b: the values due of the benefits the sponsor owns, which the project manager relies on them for (E123, E124). */}
+            <SponsorDueRows due={due} preview={preview} first={home.asks.length === 0} />
           </View>
         )}
       </Block>
@@ -264,6 +267,7 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
   const t = useTheme();
   const { projectRole } = useSession();
   const home = useSponsorHome(projectId);
+  const due = useSponsorDue(projectId, preview, home.data?.sponsorName ?? null);
   const needs = useRef<ComponentRef<typeof View> | null>(null);
   const snapshot = home.data?.status.snapshotId ?? null;
   const thread = useCommentThread(snapshot ? { projectId, subjectType: 'status_snapshot', subjectId: snapshot, readers: { kind: 'status' } } : null, home.data?.status.timeZone);
@@ -272,7 +276,7 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
   const h = home.data;
   const phone = t.layout === 'phone';
   const desktop = t.layout === 'desktop';
-  const waiting = h.asks.length;
+  const waiting = h.asks.length + due.length;
   const jump = () => (needs.current as unknown as { scrollIntoView?: (o: object) => void } | null)?.scrollIntoView?.({ block: 'start', behavior: t.prefs.reduceMotion ? 'auto' : 'smooth' });
   const status = (
     <View nativeID={STATUS_ID}>
@@ -315,7 +319,7 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
       <Risks projectId={projectId} />
     </Block>
   );
-  const asks = <Needs home={h} preview={preview} anchor={needs} />;
+  const asks = <Needs home={h} preview={preview} anchor={needs} due={due} />;
   // The status and the budget open their blocks here, and a question still waiting opens where it is answered, in block 5; anything else opens in its usual place.
   const openHere = (target: SinceTargetView) => {
     if ('status' in target) return { seek: STATUS_ID };

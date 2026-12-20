@@ -109,6 +109,9 @@ export default defineConfig({
     { name: 'foresight-b', testMatch: /\/rehearsal\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'foresight-b', testMatch: /\/not-heard\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'foresight-b', testMatch: /\/private-review\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // Phase 5b's benefits after go-live (docs/closure-and-portfolio.md section 12.3): M1 to M5 on Qamar lab results app with its benefits,
+    // on a database the file makes afresh: `playwright test --project=benefits`.
+    { name: 'benefits', testMatch: /\/benefits\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting

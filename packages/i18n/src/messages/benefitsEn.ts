@@ -240,6 +240,7 @@ export const benefitsEn = {
     withdrawn: 'Withdrawn on {date} · {name}',
     corrects: 'Corrects {value}: {reason}',
     corrected: 'Corrected',
+    withdrawnTag: 'Withdrawn',
     from: 'From: {from}',
     file: 'From the file: {file}',
   },
