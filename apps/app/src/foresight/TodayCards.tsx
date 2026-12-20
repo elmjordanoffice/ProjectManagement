@@ -17,7 +17,7 @@ import { Button, Card, Icon, Status, Text } from '../ui';
 import { ArrowUpRightIcon, LockSimpleIcon } from '../ui/icons';
 import { useMyWordRequests, useNotHeard, usePrivateReviews } from './data';
 import { askNote, lineWords } from './lines';
-import { milestoneName } from './reviewNames';
+import { milestoneInSentence, milestoneName } from './reviewNames';
 
 /** The managers' three soonest lines, and the way to the rest. */
 export function NotHeardTodayCard() {
@@ -83,7 +83,7 @@ export function PrivateReviewCards() {
             <Icon icon={LockSimpleIcon} size={20} color={t.c.ink} />
             <View style={{ flex: 1, gap: space[3] }}>
               <Text variant="body" weight="500" autoDirection>
-                {interpolate(w.card, { milestone: milestoneName(t.locale, { name: r.milestone, on: r.milestoneOn }) })}
+                {interpolate(w.card, { milestone: milestoneInSentence(t.locale, { name: r.milestone, on: r.milestoneOn }) })}
               </Text>
               <View style={{ alignItems: 'flex-start' }}>
                 <Button

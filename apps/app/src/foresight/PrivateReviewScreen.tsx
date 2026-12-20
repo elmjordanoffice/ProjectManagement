@@ -28,7 +28,7 @@ import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Icon, ListRow, Pag
 import { ArrowLeftIcon, ArrowRightIcon, CaretRightIcon, DotsThreeIcon, LockSimpleIcon, TrashIcon } from '../ui/icons';
 import { MoreActions } from '../ui/MoreActions';
 import { usePrivateReviews, type PrivateReview } from './data';
-import { decisionName, milestoneName, numberedName, recordName } from './reviewNames';
+import { decisionName, milestoneInSentence, milestoneName, numberedName, recordName } from './reviewNames';
 
 const long = (locale: Locale, on: string) => formatDate(locale, on, 'long');
 /** While Deputy works on a suggestion, the review is read again this often. */
@@ -331,7 +331,7 @@ function ReviewBody({ review }: { review: PrivateReview }) {
   const last = f.from === f.milestone.on ? w.projectStart : long(t.locale, f.from);
   const sentence = interpolate(f.milestone.occasion === 'done' ? w.sentenceDone : f.milestone.occasion === 'passed' ? w.sentencePassed : w.sentenceClosing, {
     last,
-    milestone: milestoneName(t.locale, f.milestone),
+    milestone: milestoneInSentence(t.locale, f.milestone),
     date: long(t.locale, f.milestone.on),
   });
   const lastHabit = f.lastHabit ? (f.lastHabit.key ? w.habits[f.lastHabit.key] : f.lastHabit.own) : null;
@@ -487,7 +487,7 @@ function ReviewBody({ review }: { review: PrivateReview }) {
       <ConfirmDialog
         open={deleting}
         title={w.delete}
-        body={interpolate(w.deleteConfirm, { milestone: milestoneName(t.locale, f.milestone) })}
+        body={interpolate(w.deleteConfirm, { milestone: milestoneInSentence(t.locale, f.milestone) })}
         confirmLabel={w.delete}
         destructive
         busy={remove.isPending}
