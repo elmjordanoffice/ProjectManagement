@@ -264,11 +264,11 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
       and (app.manages_project(c.project_id) or exists (select 1 from app.shared_outgoing(c.project_id) s where s.id = p_pack)))
 $$;
 
--- The named item for a reader of the pack, as the server shows it in the error when one changed.
+-- The named item for a reader of the pack, as the server shows it in the error when one changed; nothing for anyone else.
 create function app.pack_items_hold(p_pack uuid) returns text
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
-  if not app.reads_pack(p_pack) then raise exception 'pack not found' using errcode = 'P0002'; end if;
+  if not app.reads_pack(p_pack) then return null; end if;
   return app.pack_changed_item(p_pack);
 end $$;
 
@@ -563,7 +563,7 @@ end $$;
 -- One item of a pack, for a reader of the pack, to download through it: for a stored file its key, name and
 -- type; for a plan version or a sent document, who approved the pack, as whom the server prints its frozen
 -- copy. Reading an item through a pack changes nothing about the item's own sharing. Refused while the item
--- is gone or changed.
+-- is gone or changed; nothing for anyone who does not read the pack, as `app.pack_items` gives them.
 create function app.pack_item_access(p_pack uuid, p_item uuid)
 returns table (item_type text, item_id uuid, title text, file_key text, file_name text, content_type text, approver uuid)
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -572,7 +572,7 @@ declare
   i public.closure_pack_item;
   f record;
 begin
-  if not app.reads_pack(p_pack) then raise exception 'pack not found' using errcode = 'P0002'; end if;
+  if not app.reads_pack(p_pack) then return; end if;
   select * into o from public.outgoing x where x.id = p_pack;
   if o.status not in ('approved', 'sent') or (select a.content_hash from public.outgoing_approval a where a.outgoing_id = o.id order by a.approved_at desc, a.id desc limit 1)
      is distinct from o.content_hash then
@@ -586,6 +586,15 @@ begin
   end if;
   return query select i.item_type, i.item_id, i.title, f.file_key, f.file_name, f.content_type, o.approved_by;
 end $$;
+
+-- How a sent pack was answered, for whoever reads it: in the app or on paper, who recorded it and the party's
+-- reason for a return, so each reader's page says what the managers' says.
+create function app.pack_answer(p_pack uuid) returns table (via text, by_name text, reason text)
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select c.answer_via, u.name, c.answer_reason
+  from public.closure_pack c join public.outgoing o on o.id = c.outgoing_id left join public.app_user u on u.id = o.outcome_by
+  where c.outgoing_id = p_pack and o.outcome is not null and app.reads_pack(p_pack)
+$$;
 
 -- ---------------------------------------------------------------------------------------------
 -- The answer (section 4.8).
@@ -951,7 +960,7 @@ grant update (answer_by, letter_from, updated_at, version) on closure_pack to al
 revoke execute on function app.pack_party_owed(uuid, uuid), app.pack_item_facts(uuid, uuid, text, uuid), app.pack_changed_item(uuid),
   app.reads_pack(uuid), app.pack_items_hold(uuid), app.prepare_closure_pack(uuid, uuid, text, document_language, uuid),
   app.set_pack_items(uuid, integer, jsonb), app.freeze_pack_items(), app.freeze_pack(), app.settle_pack(), app.check_pack_row(), app.check_pack_approval(),
-  app.share_refusals(uuid), app.pack_items(uuid), app.pack_item_access(uuid, uuid), app.answer_closure_pack(uuid, boolean, text),
+  app.share_refusals(uuid), app.pack_items(uuid), app.pack_item_access(uuid, uuid), app.pack_answer(uuid), app.answer_closure_pack(uuid, boolean, text),
   app.record_pack_answer(uuid, integer, boolean, date, text), app.make_pack_link(uuid, text, integer), app.revoke_pack_link(uuid),
   app.live_pack_link(text), app.pack_by_link(text), app.pack_item_by_link(text, uuid), app.pack_document_by_link(text),
   app.request_pack_export(uuid, archive_export_language), app.finish_pack_export(uuid, text, text, bigint, integer, text),
@@ -959,7 +968,7 @@ revoke execute on function app.pack_party_owed(uuid, uuid), app.pack_item_facts(
 -- The internal helpers (the facts of an item, the changed item, the live link) are called only by the functions above.
 grant execute on function app.pack_party_owed(uuid, uuid), app.reads_pack(uuid), app.pack_items_hold(uuid),
   app.prepare_closure_pack(uuid, uuid, text, document_language, uuid), app.set_pack_items(uuid, integer, jsonb), app.pack_items(uuid),
-  app.pack_item_access(uuid, uuid), app.answer_closure_pack(uuid, boolean, text), app.record_pack_answer(uuid, integer, boolean, date, text),
+  app.pack_item_access(uuid, uuid), app.pack_answer(uuid), app.answer_closure_pack(uuid, boolean, text), app.record_pack_answer(uuid, integer, boolean, date, text),
   app.make_pack_link(uuid, text, integer), app.revoke_pack_link(uuid), app.pack_by_link(text), app.pack_item_by_link(text, uuid),
   app.pack_document_by_link(text), app.request_pack_export(uuid, archive_export_language), app.finish_pack_export(uuid, text, text, bigint, integer, text),
   app.readiness_evidence(uuid, date), app.expire_pack_exports(timestamptz) to almodeer_app;

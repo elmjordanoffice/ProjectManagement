@@ -249,7 +249,8 @@ describe('who reads a pack, and who sends and answers it', () => {
     for (const who of ['team', 'vendor_rep', 'observer', 'owner', 'portfolio_lead'] as const) {
       await app.as(ROLES[who], ORG, async (q) => {
         const item = (await owner.as(null, null, (o) => o('select id from closure_pack_item where pack_id = $1 limit 1', [pack])))[0]!.id as string;
-        expect([who, await attempt(q, 'select * from app.pack_item_access($1, $2)', [pack, item])]).toEqual([who, expect.stringMatching(/not found/)]);
+        // Nothing for anyone who does not read the pack, and nothing named: not the item, not whether it changed.
+        expect([who, await q('select * from app.pack_item_access($1, $2)', [pack, item]), await q('select app.pack_items_hold($1) as changed', [pack])]).toEqual([who, [], [{ changed: null }]]);
       });
     }
   });
@@ -279,6 +280,14 @@ describe('who reads a pack, and who sends and answers it', () => {
     await app.commitAs(U.salma.id, ORG, (q) => q('select app.answer_closure_pack($1, true, null)', [pack]));
     const [row] = await owner.as(null, null, (o) => o('select o.outcome::text as outcome, o.outcome_by, c.answer_via, c.answer_reason, c.settled from outgoing o join closure_pack c on c.outgoing_id = o.id where o.id = $1', [pack]));
     expect(row).toEqual({ outcome: 'signed', outcome_by: U.salma.id, answer_via: 'app', answer_reason: null, settled: true });
+    // How it was answered is told to whoever reads the pack, and to no one else.
+    for (const who of EVERYONE) {
+      await app.as(ROLES[who], ORG, async (q) => {
+        const answer = await q('select via, by_name, reason from app.pack_answer($1)', [pack]);
+        const reads = ['manager', 'co_manager', 'sponsor', 'client_rep'].includes(who);
+        expect([who, answer]).toEqual([who, reads ? [{ via: 'app', by_name: 'Salma Rahman', reason: null }] : []]);
+      });
+    }
     await app.as(U.layla.id, ORG, async (q) => {
       const [{ e }] = (await q('select app.readiness_evidence($1) as e', [P])) as [{ e: { handover: { owed: number; answered: { party: string; via: string }[] } } }];
       expect(e.handover).toMatchObject({ owed: 1, answered: [{ party: 'Qamar Health Cluster', via: 'app' }] });

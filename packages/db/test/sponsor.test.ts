@@ -185,6 +185,8 @@ const WRITES = new Set([
   // own saving and deleting, which touch only the caller's own reviews, and the names a review cannot hold, asked by
   // the project manager alone (it refuses the sponsor).
   'answer_not_heard', 'ask_for_word', 'save_private_review', 'delete_private_review', 'review_names_someone',
+  // Phase 5a: preparing a closure pack, picking its items, its answers, its link and its package, and the package sweep (each refuses the sponsor but the party's answer, which refuses all but the party).
+  'prepare_closure_pack', 'set_pack_items', 'answer_closure_pack', 'record_pack_answer', 'make_pack_link', 'revoke_pack_link', 'request_pack_export', 'finish_pack_export', 'expire_pack_exports',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -362,6 +364,16 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     not_heard: one('select * from app.not_heard($1)', [project]),
     my_word_requests: one('select * from app.my_word_requests($1)', [project]),
     add_working_days: one("select app.add_working_days($1, '2027-03-10', 10) as r", [project]),
+    // Phase 5a: a closure pack read through the pack, and through a link's token, which opens nothing else; whether a party is owed a milestone.
+    reads_pack: each('select app.reads_pack($1) as r', reports),
+    pack_items_hold: each('select app.pack_items_hold($1) as r', reports),
+    pack_items: each('select * from app.pack_items($1)', reports),
+    pack_answer: each('select * from app.pack_answer($1)', reports),
+    pack_item_access: each('select * from app.pack_item_access($1, $1)', reports),
+    pack_by_link: one('select * from app.pack_by_link($1)', [REPORTS.token]),
+    pack_item_by_link: one('select * from app.pack_item_by_link($1, $2)', [REPORTS.token, project]),
+    pack_document_by_link: one('select * from app.pack_document_by_link($1)', [REPORTS.token]),
+    pack_party_owed: parties.map((party) => ['select app.pack_party_owed($1, $2) as r', [project, party]] as [string, unknown[]]),
   };
 }
 
