@@ -10,7 +10,7 @@
  * through row-level security. Nothing is keyed, ordered, grouped or counted by person (E129): the
  * project manager is named once, on a project's own page, as who to ask.
  */
-import { approachOf, currencyDigits, PORTFOLIO_BUDGET_KEYS, worstFirst, type ApproachChoice, type DeliveryApproach, type PortfolioFigures, type ProjectStatus, type Stage } from '@almodeer/domain';
+import { APPROACH_CHOICES, approachOf, currencyDigits, PORTFOLIO_BUDGET_KEYS, STAGES, worstFirst, type ApproachChoice, type DeliveryApproach, type PortfolioFigures, type ProjectStatus, type Stage } from '@almodeer/domain';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { actingManager, refreshStatus } from '../status/pipeline';
 import { composeStatus } from '../status/view';
@@ -157,10 +157,11 @@ export interface PortfolioList {
 /** Every active project worst first, with the filters applied. */
 export async function readPortfolio(reader: Reader, filters: PortfolioFilters = {}): Promise<PortfolioList> {
   const all = await withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, activeProjects);
+  // In the stages' and the approaches' own order, the clients by name.
   const options = {
-    stages: [...new Set(all.map((p) => p.phase))],
+    stages: STAGES.filter((s) => all.some((p) => p.phase === s)),
     clients: [...new Set(all.map((p) => p.client).filter((c): c is string => c !== null))].sort((a, b) => a.localeCompare(b)),
-    approaches: [...new Set(all.map(choiceOf))],
+    approaches: APPROACH_CHOICES.filter((a) => all.some((p) => choiceOf(p) === a)),
   };
   const chosen = all.filter((p) => (!filters.stage || p.phase === filters.stage) && (!filters.client || p.client === filters.client) && (!filters.approach || choiceOf(p) === filters.approach));
   const rows = (await inBatches(chosen, BATCH, (p) => rowOf(reader, p))).map((r) => r.row);

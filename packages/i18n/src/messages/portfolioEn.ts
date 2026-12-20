@@ -217,7 +217,7 @@ export const portfolioEn = {
     },
     noFigures: 'Figures wait for a project manager.',
     none: 'No project yet.',
-    /** The PDF's three tables, each one row per project. */
-    parts: { status: 'Status and finish', work: 'Commitments, decisions and readiness', registers: 'Register entries' },
+    /** The PDF's four tables, each one row per project. */
+    parts: { status: 'Status and finish', work: 'Commitments, decisions and readiness', risks: 'Risks and issues', others: 'Assumptions, dependencies and lessons' },
   },
 };

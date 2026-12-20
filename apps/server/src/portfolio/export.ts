@@ -6,7 +6,7 @@
  * the list's rows, which carry none of them (read.ts), and the budget's totals stay on a project's page.
  */
 import { writeXlsx } from '@almodeer/documents';
-import { approachName, formatDate, interpolate, messages, type Locale } from '@almodeer/i18n';
+import { approachName, formatDate, interpolate, isolate, messages, type Locale } from '@almodeer/i18n';
 import { renderHtml, type ExportDoc, type PdfRenderer } from '../exports/render';
 import type { PortfolioCounts, PortfolioRow } from './read';
 
@@ -83,13 +83,14 @@ export async function portfolioFile(
 ): Promise<{ bytes: Uint8Array<ArrayBuffer>; name: string }> {
   const m = messages(language).portfolio.export;
   const table = portfolioTable(rows, language);
-  const meta = interpolate(m.meta, { organisation: facts.organisation, date: formatDate(language, facts.today, 'long') });
+  // The organisation's name keeps its own direction inside an Arabic line.
+  const meta = interpolate(m.meta, { organisation: language === 'ar' ? isolate(facts.organisation) : facts.organisation, date: formatDate(language, facts.today, 'long') });
   const name = `${m.fileTitle} ${facts.today} ${language.toUpperCase()}`;
   if (format === 'xlsx') {
     const sheet = { name: m.sheet, rows: [[m.internal], [meta], [], table.header, ...table.rows], rtl: language === 'ar' };
     return { bytes: new Uint8Array(writeXlsx([sheet], { title: m.fileTitle, creator: 'Almodeer' })), name };
   }
-  // On paper the row is read in three tables, each narrow enough to read: who and when, the work and its decisions, and the registers.
+  // On paper the row is read in four tables, each narrow enough to read: its status and finish, the work and its decisions, and the registers in two.
   const text = (cell: (typeof table.rows)[number][number]) => (cell === null ? '' : typeof cell === 'object' ? formatDate(language, cell.date, 'medium') : String(cell));
   const part = (keys: readonly Head[]) => {
     const columns = ['code' as const, ...keys].map((k) => table.keys.indexOf(k));
@@ -102,10 +103,8 @@ export async function portfolioFile(
       : [
           { heading: p.status, blocks: [part(['project', 'client', 'stage', 'approach', 'status', 'likely', 'done', 'contract'])] },
           { heading: p.work, blocks: [part(['open', 'late', 'behind', 'commitmentsDone', 'decisionsOpen', 'decisionsPast', 'ready', 'readyTotal'])] },
-          {
-            heading: p.registers,
-            blocks: [part(['risksOpen', 'risksAttention', 'risksPast', 'issuesOpen', 'issuesPast', 'assumptionsOpen', 'assumptionsPast', 'dependenciesOpen', 'dependenciesPast', 'lessons'])],
-          },
+          { heading: p.risks, blocks: [part(['risksOpen', 'risksAttention', 'risksPast', 'issuesOpen', 'issuesPast'])] },
+          { heading: p.others, blocks: [part(['assumptionsOpen', 'assumptionsPast', 'dependenciesOpen', 'dependenciesPast', 'lessons'])] },
         ];
   const doc: ExportDoc = { language, title: m.fileTitle, meta: [m.internal, meta], sections, footer: m.footer, landscape: true };
   return { bytes: new Uint8Array(await pdf.render(renderHtml(doc))), name };

@@ -105,7 +105,7 @@ describe('the filters: stage, status, client and how the work runs, and none by 
     expect(await codes({ client: 'Qamar Health Cluster' })).toEqual(['QPP', 'QLR']);
     expect(await codes({ approach: 'mixed' })).toEqual(['WGR']);
     const { options } = await api.portfolio.list.query();
-    expect(options).toEqual({ stages: ['closing', 'initiating'], clients: ['Qamar Health Cluster', 'Wadi Ghaim Pharmacies'], approaches: ['step_by_step', 'mixed'] });
+    expect(options).toEqual({ stages: ['initiating', 'closing'], clients: ['Qamar Health Cluster', 'Wadi Ghaim Pharmacies'], approaches: ['step_by_step', 'mixed'] });
     // The input knows no filter by person: one is refused before anything is read.
     expect((await refusal(api.portfolio.list.query({ manager: 'Layla Haddad' } as never))).code).toBe('BAD_REQUEST');
   });
