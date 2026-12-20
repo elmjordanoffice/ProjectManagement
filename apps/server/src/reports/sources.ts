@@ -10,6 +10,7 @@
  * reasons are worded from the pipeline's own run of the rule, read-only here, in the sponsor's words.
  * Only when no snapshot could be recorded does the report carry that run's status itself.
  */
+import { readBenefits, type BenefitReading } from '../benefits/load';
 import {
   ALL_DATES,
   budgetForecast,
@@ -139,6 +140,8 @@ export interface ReportSources {
   /** The budget as `app.budget_summary` gives it to the reader; null for every reader it gives nothing, team members and observers among them. */
   budget: (BudgetForecast & { currency: string; digits: number; lines: number }) | null;
   entries: EntrySource[];
+  /** The confirmed benefits the reader reads, with what their values show on the report's today (docs/closure-and-portfolio.md section 5.10). */
+  benefits: BenefitReading[];
   decisions: DecisionSource[];
   changes: ChangeSource[];
   acceptances: AcceptanceSource[];
@@ -435,6 +438,7 @@ export async function loadSources(
     })),
     budget,
     entries,
+    benefits: await readBenefits(tx, projectId, today),
     decisions,
     changes,
     acceptances,

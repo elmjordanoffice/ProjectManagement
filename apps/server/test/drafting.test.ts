@@ -98,7 +98,7 @@ describe('starting the registers', () => {
     expect(await api('layla').drafting.start.mutate({ projectId: P, language: 'en' })).toEqual({ stakeholders: 0, messages: 0, checks: 0, deputy: false });
   });
 
-  it('with Deputy on, the first draft adds the judgement; the assumption with a number no source gives is dropped and counted', async () => {
+  it('with Deputy on, the first draft adds the judgement; the assumption and the benefit with a number no source gives are dropped and counted', async () => {
     deputyOn();
     expect((await api('layla').drafting.start.mutate({ projectId: P, language: 'en' })).deputy).toBe(true);
     expect((await state()).deputy.running).toBe(true);
@@ -106,7 +106,7 @@ describe('starting the registers', () => {
     const s = await state();
     expect(s.deputy).toMatchObject({ running: false, failed: false });
     expect(s.counts.assumption).toEqual({ kept: 4, dropped: 1 });
-    expect(s.counts).toMatchObject({ risk: { kept: 5, dropped: 0 }, dependency: { kept: 1, dropped: 0 }, benefit: { kept: 2, dropped: 0 }, stakeholder: { kept: 3, dropped: 0 } });
+    expect(s.counts).toMatchObject({ risk: { kept: 5, dropped: 0 }, dependency: { kept: 1, dropped: 0 }, benefit: { kept: 2, dropped: 1 }, stakeholder: { kept: 3, dropped: 0 } });
     expect(s.drafts).toMatchObject({ risk: 5, assumption: 4, dependency: 1, benefit: 2, stakeholder: 10, message: 4 });
 
     // Code fills the verify-by and needed-by dates from the tasks' planned starts; Deputy gives none.
@@ -132,9 +132,9 @@ describe('starting the registers', () => {
     expect(report).toMatchObject({ owner: { name: 'Hana Aziz' }, audiencePartyName: 'Qamar Health Cluster', origin: 'deputy', why: null });
     expect(items.drafts.find((d) => d.what === 'Team stand-up')).toMatchObject({ origin: 'deputy', audienceGroup: 'Delivery team' });
 
-    // What Deputy did keeps the counts, never the words.
+    // What Deputy did keeps the counts, never the words: the assumption and the benefit dropped.
     const log = (await owner.query("select subject_type, subject_id, kept, dropped, proposal from assistant_action where task = 'draft_registers'")).rows;
-    expect(log).toEqual([expect.objectContaining({ subject_type: 'project', subject_id: P, dropped: 1 })]);
+    expect(log).toEqual([expect.objectContaining({ subject_type: 'project', subject_id: P, dropped: 2 })]);
     expect(JSON.stringify(log)).not.toContain('Annex A');
   });
 

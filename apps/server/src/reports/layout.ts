@@ -8,6 +8,7 @@
  * Figures are read from the content as shown, so a figure edited by hand shows wherever it is used.
  * Code words every sentence; nothing here computes a figure the composer did not.
  */
+import { benefitLine } from '../benefits/report';
 import { createHash } from 'node:crypto';
 import { MEASURE_INFO, NO_VALUE, REPORT_KINDS, type Dimension, type Measure } from '@almodeer/domain';
 import {
@@ -296,8 +297,10 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
       });
     case 'issues':
     case 'lessons':
-    case 'benefits':
       return block.rows.map((r) => line(r, sentences(interpolate(l.entry, { name: name(r) }), r.figures.review && interpolate(l.reviewBy, { date: shown.text(r.figures.review) })), { measure: 'register_entry', entryId: r.id }));
+    case 'benefits':
+      // Each benefit with its latest value and what its values show, in the Benefits page's words (docs/closure-and-portfolio.md section 5.10).
+      return block.rows.map((r) => line(r, benefitLine(locale, r, (key) => shown.raw(key)), { measure: 'register_entry', entryId: r.id }));
     case 'decisions':
       return block.rows.map((r) => {
         const text = r.figures.decided
