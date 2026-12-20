@@ -210,7 +210,8 @@ export interface TodayWordAsk {
 /** A private review prepared for the project manager and not yet read: only they ever receive it. */
 export interface TodayReview {
   id: string;
-  milestone: string;
+  /** The milestone's name as the review recorded it; null where it had none. */
+  milestone: string | null;
   milestoneOn: string;
 }
 
@@ -241,7 +242,7 @@ export interface TodayLessonOffer {
   projectName: string;
   projectCode: string;
   title: string;
-  whatHappened: string;
+  whatHappened: string | null;
   nextTime: string | null;
   tags: string[];
   recordedOn: string;
@@ -256,7 +257,7 @@ export interface TodayMoveUnfinished {
   plannedBeforeToday: number;
   keyDate: { name: string; deadline: string; before: string; after: string } | null;
   /** Active sprints past their end, to close first. */
-  closeFirst: { number: number; name: string }[];
+  closeFirst: { number: number; name: string | null }[];
 }
 
 /** The offers under "Show more", for the managers. */

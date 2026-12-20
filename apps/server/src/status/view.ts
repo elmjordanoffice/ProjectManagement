@@ -8,7 +8,7 @@
  * it was updated. Guests read no status. The reasons' words are composed in the app from these parts
  * by packages/i18n, the same for every reader of the same kind.
  */
-import { countsForConfidence, currencyDigits, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type FinishChances, type FinishForecast, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason } from '@almodeer/domain';
+import { countsForConfidence, currencyDigits, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type FinishChances, type FinishForecast, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason, type StatusReasonView } from '@almodeer/domain';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { dayIn } from './evidence';
 import { refreshStatus, type StatusRun } from './pipeline';
@@ -16,20 +16,13 @@ import { refreshStatus, type StatusRun } from './pipeline';
 /** How a reader reads the status: their words, and whether they read it in full. */
 export type StatusReaderKind = 'manager' | 'sponsor' | 'other' | 'leader';
 
-type Back = { since: string; clearsOn: string } | null;
-
-/** A reason as a reader receives it: what its words name, and nothing the reader may not read. */
-export type ReasonView = { since: string; counting: boolean; countsFrom: string | null; count: number } & (
-  | { key: 'key_date_missed' | 'contract_date_missed'; items: { name: string; due: string; source: string | null; owedToParty: boolean }[] }
-  | { key: 'duty_missed'; items: { label: string; due: string; clause: string | null }[] }
-  /** The payment request's title and amount go to the managers only; everyone else reads the day it fell due. */
-  | { key: 'payment_overdue'; items: { label: string | null; due: string; amountMinor: bigint | null }[] }
-  /** The amounts go to the readers of `app.budget_summary` only: the managers and the sponsor. */
-  | { key: 'spent_over_budget'; spentMinor: bigint | null; plannedMinor: bigint | null; currency: string; digits: number }
-  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; back: Back }
-  | { key: 'cost_forecast_over'; firstOn: string; forecastMinor: bigint | null; plannedMinor: bigint | null; currency: string; digits: number; back: Back }
-  | { key: 'owed_work_at_risk'; firstOn: string; back: Back }
-);
+/**
+ * A reason as a reader receives it: what its words name, and nothing the reader may not read. The
+ * payment request's title and amount go to the managers only, everyone else reading the day it fell
+ * due; the budget's amounts go to the readers of `app.budget_summary` only, the managers and the
+ * sponsor. Its shape is the domain's, which One Today's warning carries too.
+ */
+export type ReasonView = StatusReasonView;
 
 /**
  * The finish forecast as its words and its drawing read it, with the calendar its method names; on a
