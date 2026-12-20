@@ -23,12 +23,12 @@ import { formatDate, interpolate, isolate, packItemShownKind, packItemShownName,
 import { radius, space } from '@almodeer/tokens';
 import { AddFileSheet } from '../archive/AddFileSheet';
 import { openFileLink } from '../lib/files';
-import { useTRPCClient } from '../lib/trpc';
+import { errorCode, useTRPCClient } from '../lib/trpc';
 import { Notice } from '../plans/Bits';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ConfirmDialog, ErrorState, PageBack, PageHeader, Segmented, Skeleton, Status, Text, useToast } from '../ui';
-import { ArchiveIcon, CheckIcon, DownloadSimpleIcon, HandshakeIcon, LinkSimpleIcon, PackageIcon, PaperPlaneTiltIcon, SignatureIcon } from '../ui/icons';
+import { Button, Card, ConfirmDialog, EmptyState, ErrorState, PageBack, PageHeader, Segmented, Skeleton, Status, Text, useToast } from '../ui';
+import { ArchiveIcon, CheckIcon, LockSimpleIcon, DownloadSimpleIcon, HandshakeIcon, LinkSimpleIcon, PackageIcon, PaperPlaneTiltIcon, SignatureIcon } from '../ui/icons';
 import { closureErrorText, useClosureRefresh, usePack, type ManagerPack, type SharedPack } from './data';
 import { DocumentView, useOpenRecord } from './DocumentView';
 import { ItemsView } from './ItemsView';
@@ -160,10 +160,12 @@ export function PackScreen() {
   );
   if (pack.isPending) return <PackSkeleton />;
   if (!pack.data) {
+    // Refused, not failed: a pack the reader may not open (not shared, or its project archived, which ends a party's access).
+    const refused = ['NOT_FOUND', 'notFound', 'FORBIDDEN', 'notAllowed'].includes(errorCode(pack.error) ?? '');
     return (
       <View>
         {back}
-        <ErrorState message={t.m.closure.items.failed} onRetry={() => void pack.refetch()} />
+        {refused ? <EmptyState icon={LockSimpleIcon} title={t.m.closure.items.notHere} body={t.m.closure.items.notHereBody} /> : <ErrorState message={t.m.closure.items.failed} onRetry={() => void pack.refetch()} />}
       </View>
     );
   }

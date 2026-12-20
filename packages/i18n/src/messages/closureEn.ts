@@ -91,6 +91,9 @@ export const closureEn = {
     openDocuments: 'Open Documents',
     loading: 'Loading what can go in',
     failed: 'This pack couldn’t load.',
+    /** A pack the reader may not open: not shared with them, or its project archived, when a party's access ends. */
+    notHere: 'This closure pack can’t be opened here.',
+    notHereBody: 'It may not be shared with you, or its project may have been archived. A link to the pack still opens it until the link expires.',
     picked: 'In the pack',
     readOnly: 'Approved packs keep what they were approved with. Reopen it to change what goes in.',
   },
