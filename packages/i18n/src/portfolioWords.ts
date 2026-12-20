@@ -4,7 +4,7 @@
  * entries and decisions; the one person they ever name is the project manager, as who to ask.
  */
 import { detachWaw } from './arabicJoin';
-import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
+import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale } from './format';
 import { en } from './messages/en';
 import { ar } from './messages/ar';
 
@@ -63,14 +63,6 @@ export function finishRowWords(locale: Locale, r: { contract: string | null; lik
   const at = r.doneOn ?? r.likely;
   const after = r.contract && at && at > r.contract ? w.after : null;
   return { finish, contract, after, line: [finish.replace(/\.$/, ''), contract, ...(after ? [after] : [])].join(' · ') };
-}
-
-/** A row's accessible name: "Qamar patient portal, At risk: Likely 8 Dec 2027 · contract 31 Aug 2027 · After its contract date". */
-export function finishRowName(locale: Locale, r: { name: string; status: Status | null; contract: string | null; likely: string | null; doneOn: string | null; needsManager: boolean }): string {
-  const w = words(locale).finish;
-  const said = r.status ? status(locale)[r.status] : w.noStatus;
-  const dates = r.needsManager ? w.waits : finishRowWords(locale, r).line;
-  return interpolate(w.rowName, { project: locale === 'ar' ? isolate(r.name) : r.name, status: said, dates });
 }
 
 /**

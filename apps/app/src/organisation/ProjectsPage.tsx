@@ -17,14 +17,17 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Segmented } from '../ui';
 import { ArchivedProjects } from '../archive/ArchivedProjects';
 import { PlusIcon } from '../ui/icons';
+import { useSession } from '../state/session';
 import { OrganisationPage } from './OrganisationArea';
+import { organisationPages } from './pages';
 
 function ActivePortfolio({ views }: { views: ReactNode }) {
   const t = useTheme();
   const shell = useShell();
   const access = useCreateAccess();
+  const session = useSession();
   const filters = usePortfolioFilters();
-  const list = usePortfolio(filters);
+  const list = usePortfolio(filters, organisationPages(session.orgRole).includes('projects'));
   const w = t.m.projects.organisation;
   return (
     <OrganisationPage

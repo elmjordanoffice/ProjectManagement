@@ -42,12 +42,13 @@ export function usePortfolioFilters(): PortfolioFilters {
   return filtersOf(useLocalSearchParams<Record<string, string>>());
 }
 
-export function usePortfolio(filters: PortfolioFilters) {
+/** The list, asked only for someone the portfolio is for, so no one else's page sends a request the server refuses. */
+export function usePortfolio(filters: PortfolioFilters, enabled: boolean) {
   const trpc = useTRPC();
-  return useQuery(trpc.portfolio.list.queryOptions(Object.keys(filters).length > 0 ? filters : undefined));
+  return useQuery(trpc.portfolio.list.queryOptions(Object.keys(filters).length > 0 ? filters : undefined, { enabled }));
 }
 
-export function usePortfolioProject(projectId: string) {
+export function usePortfolioProject(projectId: string, enabled: boolean) {
   const trpc = useTRPC();
-  return useQuery(trpc.portfolio.project.queryOptions({ projectId }, { enabled: projectId.length > 0, retry: (count, error) => error.data?.code !== 'NOT_FOUND' && count < 2 }));
+  return useQuery(trpc.portfolio.project.queryOptions({ projectId }, { enabled: enabled && projectId.length > 0, retry: (count, error) => error.data?.code !== 'NOT_FOUND' && count < 2 }));
 }

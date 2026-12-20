@@ -12,11 +12,12 @@
  * - Phone: no shared axis. One block per project with its words and a short 8-thick bar from its
  *   contract date to its finish, on one scale of days for every block.
  *
- * Every row opens the project in the portfolio. Its accessible name says all the row shows.
+ * Every row opens the project in the portfolio, named by its own words: what is read is what is seen. The
+ * drawing under the words repeats them and is hidden from screen readers.
  */
 import { View } from 'react-native';
 import Svg, { Circle, Line, Polygon, Rect } from 'react-native-svg';
-import { finishRowName, finishRowWords, formatDate, formatNumber, intlTag, projectStatusWord } from '@almodeer/i18n';
+import { finishRowWords, formatDate, formatNumber, intlTag, projectStatusWord } from '@almodeer/i18n';
 import { isoOfDay, layoutFinishBars, layoutFinishRows, MARK, STROKE, type Dir, type Drawing } from '@almodeer/charts';
 import { identityFor, space } from '@almodeer/tokens';
 import { statusTone } from '../status/words';
@@ -127,55 +128,57 @@ function Wide({ rows, today, width, drawing, dir, onOpen }: { rows: readonly Por
           const red = placed.state === 'after';
           const mid = TRACK / 2;
           const c = counts(row);
+          const heads = [p.columns.late, p.columns.attention, p.columns.decisions];
           return (
-            <View key={row.id} role="listitem">
+            <View key={row.id} role="listitem" style={{ flexDirection: 'row', alignItems: 'center' }}>
+              {/* The row is named by what it shows, its words and dates, so what is read is what is seen. */}
               <Press
                 role="link"
-                aria-label={finishRowName(t.locale, row)}
                 onPress={() => onOpen(row.id)}
                 ring="inner"
                 testID="finish-row"
                 style={({ hovered, pressed }) => ({
-                  flexDirection: 'row',
-                  alignItems: 'center',
+                  width: trackWidth,
                   minHeight: t.touch ? MARK.rowTouch : MARK.rowPointer,
                   paddingVertical: space[2],
                   borderRadius: 8,
+                  gap: 2,
                   backgroundColor: hovered || pressed ? t.c.fill : 'transparent',
                 })}
               >
-                <View style={{ width: trackWidth, gap: 2 }}>
-                  <View style={{ paddingHorizontal: space[1], gap: 2 }}>
-                    <Heading row={row} />
-                    <Words row={row} />
-                  </View>
-                  <View {...LTR} style={[ltrStyle, { width: trackWidth, height: TRACK }]}>
-                    <Svg width={trackWidth} height={TRACK}>
-                      {layout.ticks.map((tick) => (
-                        <Line key={tick.day} x1={tick.x} x2={tick.x} y1={0} y2={TRACK} stroke={t.c.line} strokeWidth={STROKE.grid} />
-                      ))}
-                      <Line x1={layout.today} x2={layout.today} y1={0} y2={TRACK} stroke={t.c.link} strokeWidth={STROKE.today} />
-                      {placed.stretch ? (
-                        placed.stretch.after ? (
-                          <Rect x={placed.stretch.x} y={mid - 3} width={Math.max(1, placed.stretch.width)} height={6} rx={1} fill={t.c.red} />
-                        ) : (
-                          <Line x1={placed.stretch.x} x2={placed.stretch.x + placed.stretch.width} y1={mid} y2={mid} stroke={t.c.inkMuted} strokeWidth={STROKE.baseline} />
-                        )
-                      ) : null}
-                      {placed.contract !== null ? <Line x1={placed.contract} x2={placed.contract} y1={mid - 7} y2={mid + 7} stroke={t.c.inkMuted} strokeWidth={STROKE.reference} /> : null}
-                      {placed.mark?.kind === 'likely' ? <Circle cx={placed.mark.x} cy={mid} r={DOT} fill={red ? t.c.red : t.c.ink} stroke={t.c.card} strokeWidth={1.5} /> : null}
-                      {placed.mark?.kind === 'done' ? <Polygon points={diamond(placed.mark.x, mid)} fill={red ? t.c.red : t.c.ink} stroke={t.c.card} strokeWidth={1} /> : null}
-                    </Svg>
-                  </View>
+                <View style={{ paddingHorizontal: space[1], gap: 2 }}>
+                  <Heading row={row} />
+                  <Words row={row} />
                 </View>
-                {columns
-                  ? [0, 1, 2].map((k) => (
-                      <Text key={k} variant="body" weight="600" tabular style={{ width: COLUMN, textAlign: 'center' }} tone={c ? 'primary' : 'muted'}>
+                <View {...LTR} aria-hidden style={[ltrStyle, { width: trackWidth, height: TRACK }]}>
+                  <Svg width={trackWidth} height={TRACK}>
+                    {layout.ticks.map((tick) => (
+                      <Line key={tick.day} x1={tick.x} x2={tick.x} y1={0} y2={TRACK} stroke={t.c.line} strokeWidth={STROKE.grid} />
+                    ))}
+                    <Line x1={layout.today} x2={layout.today} y1={0} y2={TRACK} stroke={t.c.link} strokeWidth={STROKE.today} />
+                    {placed.stretch ? (
+                      placed.stretch.after ? (
+                        <Rect x={placed.stretch.x} y={mid - 3} width={Math.max(1, placed.stretch.width)} height={6} rx={1} fill={t.c.red} />
+                      ) : (
+                        <Line x1={placed.stretch.x} x2={placed.stretch.x + placed.stretch.width} y1={mid} y2={mid} stroke={t.c.inkMuted} strokeWidth={STROKE.baseline} />
+                      )
+                    ) : null}
+                    {placed.contract !== null ? <Line x1={placed.contract} x2={placed.contract} y1={mid - 7} y2={mid + 7} stroke={t.c.inkMuted} strokeWidth={STROKE.reference} /> : null}
+                    {placed.mark?.kind === 'likely' ? <Circle cx={placed.mark.x} cy={mid} r={DOT} fill={red ? t.c.red : t.c.ink} stroke={t.c.card} strokeWidth={1.5} /> : null}
+                    {placed.mark?.kind === 'done' ? <Polygon points={diamond(placed.mark.x, mid)} fill={red ? t.c.red : t.c.ink} stroke={t.c.card} strokeWidth={1} /> : null}
+                  </Svg>
+                </View>
+              </Press>
+              {/* On a desktop the columns beside it, each named with its heading for a screen reader. */}
+              {columns
+                ? [0, 1, 2].map((k) => (
+                    <View key={k} role="group" aria-label={`${heads[k]}: ${c ? n(c[k]) : p.columns.none}`} style={{ width: COLUMN, alignItems: 'center' }} testID="finish-count">
+                      <Text variant="body" weight="600" tabular aria-hidden tone={c ? 'primary' : 'muted'}>
                         {c ? n(c[k]) : '–'}
                       </Text>
-                    ))
-                  : null}
-              </Press>
+                    </View>
+                  ))
+                : null}
             </View>
           );
         })}
@@ -212,7 +215,6 @@ function Cards({ rows, width, dir, onOpen }: { rows: readonly PortfolioRow[]; wi
             {i > 0 ? <Divider /> : null}
             <Press
               role="link"
-              aria-label={finishRowName(t.locale, row)}
               onPress={() => onOpen(row.id)}
               ring="inner"
               testID="finish-row"
@@ -220,7 +222,7 @@ function Cards({ rows, width, dir, onOpen }: { rows: readonly PortfolioRow[]; wi
             >
               <Heading row={row} />
               <Words row={row} />
-              <View {...LTR} style={[ltrStyle, { width: inner, height }]}>
+              <View {...LTR} aria-hidden style={[ltrStyle, { width: inner, height }]}>
                 <Svg width={inner} height={height}>
                   {b.bar ? <Rect x={b.bar.x} y={mid - thickness / 2} width={Math.max(1, b.bar.width)} height={thickness} rx={thickness / 2} fill={b.bar.after ? t.c.red : t.c.inkMuted} /> : null}
                   {row.contract ? <Line x1={b.contract} x2={b.contract} y1={1} y2={height - 1} stroke={t.c.inkMuted} strokeWidth={STROKE.reference} /> : null}

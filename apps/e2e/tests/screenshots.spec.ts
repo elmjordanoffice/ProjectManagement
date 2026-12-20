@@ -41,6 +41,7 @@ import { forecastShots, releaseChancesShots } from './forecastShots';
 import { undoApplied, whatIfChancesShot, whatIfShots } from './whatIfShots';
 import { rehearsalShots } from './rehearsalShots';
 import { foresightBShots } from './foresightBShots';
+import { portfolioShots } from './portfolioShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -1184,6 +1185,8 @@ const SHOTS: Shot[] = [
   ...askShots(),
   // Then the lessons offered to the Qamar patient portal answered, one of them made a risk that Ask's search would find.
   ...answeredOfferShots(),
+  // Phase 5c's portfolio, with Qamar lab results app still active, before the archive's last shots archive it.
+  ...portfolioShots(),
   // The archive (step 3h-a) last of all: its fixture adds Qamar lab results app, which no shot before shows, and its last shots archive it.
   ...archiveShots(),
   // Phase 4a's forecast chances on the Qamar patient portal as seeded on 10 March 2027.

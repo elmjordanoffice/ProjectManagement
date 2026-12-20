@@ -5,7 +5,6 @@ import {
   commitmentsTitle,
   decisionsLine,
   filteredLine,
-  finishRowName,
   finishRowWords,
   finishTitle,
   portfolioSentence,
@@ -77,10 +76,6 @@ describe('finish against the contract date', () => {
     expect(finishRowWords('en', { contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-11-03' }).line).toBe('Done 3 Nov 2026 · contract 30 Sep 2026 · After its contract date');
     expect(finishRowWords('en', { contract: '2027-07-29', likely: null, doneOn: null }).line).toBe('Too early to forecast · contract 29 Jul 2027');
     expect(finishRowWords('ar', { contract: '2027-08-31', likely: '2027-12-08', doneOn: null }).after).toBe('بعد موعد العقد');
-    expect(finishRowName('en', { name: 'QPP', status: 'at_risk', contract: '2027-08-31', likely: '2027-12-08', doneOn: null, needsManager: false })).toBe(
-      'QPP, At risk: Likely 8 Dec 2027 · contract 31 Aug 2027 · After its contract date',
-    );
-    expect(finishRowName('en', { name: 'New', status: null, contract: null, likely: null, doneOn: null, needsManager: true })).toBe('New, No status yet: Figures wait for a project manager.');
   });
 });
 

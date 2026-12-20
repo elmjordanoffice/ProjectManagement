@@ -11,7 +11,6 @@ const plural = (p: Plural): Plural => p;
 export const portfolioEn = {
   /** The eyebrow over Organisation → Projects, which is the portfolio. */
   title: 'Portfolio',
-  question: 'Which of our projects need attention?',
   /** "3 projects: 1 at risk; 1 likely to finish after its contract date." A part with none is left out. */
   sentence: {
     flagsAndAfter: '{projects}: {flags}; {after}.',
@@ -46,15 +45,9 @@ export const portfolioEn = {
     waits: 'Figures wait for a project manager.',
     noStatus: 'No status yet',
     today: 'Today',
-    /** A row's accessible name: the project, its status, its dates in words. */
-    rowName: '{project}, {status}: {dates}',
-    open: 'Open {project} in the portfolio',
-    list: 'Show as a list',
-    hideList: 'Hide the list',
   },
   /** The desktop's columns beside each row (section 6.2). */
   columns: {
-    project: 'Project',
     late: 'Late by their dates',
     attention: 'Risks needing attention',
     decisions: 'Open decisions',
@@ -79,7 +72,7 @@ export const portfolioEn = {
   workedOut: 'Worked out on {date}, {time}.',
   /** A project's own page. */
   project: {
-    question: 'How is this project doing, in counts?',
+    notFoundTitle: 'Not in the portfolio',
     notFound: 'This project is not in the portfolio. It may have been archived.',
     error: 'This project couldn’t load.',
     sentence: {
@@ -92,11 +85,6 @@ export const portfolioEn = {
       noStatus: 'No status yet.',
       before: 'before',
       after: 'after',
-    },
-    status: {
-      title: 'Status',
-      since: 'Since {date}',
-      updated: 'Updated {date}, {time}',
     },
     commitments: {
       name: 'Commitments by their dates',

@@ -11,7 +11,6 @@ const plural = (p: Plural): Plural => p;
  */
 export const portfolioAr: typeof portfolioEn = {
   title: 'المحفظة',
-  question: 'أيّ مشاريعنا يحتاج إلى انتباه؟',
   sentence: {
     flagsAndAfter: '{projects}: {flags}؛ ويُتوقَّع الانتهاء بعد موعد العقد في {after}.',
     flags: '{projects}: {flags}.',
@@ -59,13 +58,8 @@ export const portfolioAr: typeof portfolioEn = {
     waits: 'الأرقام بانتظار مدير مشروع.',
     noStatus: 'لا حالة بعد',
     today: 'اليوم',
-    rowName: '{project}، {status}: {dates}',
-    open: 'فتح {project} في المحفظة',
-    list: 'العرض قائمةً',
-    hideList: 'إخفاء القائمة',
   },
   columns: {
-    project: 'المشروع',
     late: 'متأخرة بحسب مواعيدها',
     attention: 'مخاطر تحتاج إلى انتباه',
     decisions: 'قرارات مفتوحة',
@@ -89,7 +83,7 @@ export const portfolioAr: typeof portfolioEn = {
   error: 'تعذّر تحميل المحفظة.',
   workedOut: 'حُسبت في {date}، الساعة {time}.',
   project: {
-    question: 'كيف يسير هذا المشروع، بالأعداد؟',
+    notFoundTitle: 'ليس في المحفظة',
     notFound: 'هذا المشروع ليس في المحفظة. ربما أُرشف.',
     error: 'تعذّر تحميل هذا المشروع.',
     sentence: {
@@ -102,11 +96,6 @@ export const portfolioAr: typeof portfolioEn = {
       noStatus: 'لا حالة بعد.',
       before: 'قبل',
       after: 'بعد',
-    },
-    status: {
-      title: 'الحالة',
-      since: 'منذ {date}',
-      updated: 'حُدِّثت في {date}، الساعة {time}',
     },
     commitments: {
       name: 'الالتزامات بحسب مواعيدها',

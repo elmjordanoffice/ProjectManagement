@@ -220,7 +220,7 @@ export function PortfolioProjectPage({ projectId }: { projectId: string }) {
   const t = useTheme();
   const router = useRouter();
   const session = useSession();
-  const query = usePortfolioProject(projectId);
+  const query = usePortfolioProject(projectId, organisationPages(session.orgRole).includes('projects'));
   const w = t.m.projects.organisation;
   if (!organisationPages(session.orgRole).includes('projects')) return <EmptyState icon={BuildingsIcon} title={w.title} body={w.adminsOnly} />;
   const back = <PageBack label={w.pages.projects} onPress={() => router.navigate(ORG_PAGE_HREF.projects as Href)} style={{ marginBottom: space[2] }} />;
@@ -237,7 +237,7 @@ export function PortfolioProjectPage({ projectId }: { projectId: string }) {
     return (
       <View>
         {back}
-        {missing ? <EmptyState icon={StackIcon} title={t.m.portfolio.project.question} body={t.m.portfolio.project.notFound} /> : <ErrorState message={t.m.portfolio.project.error} onRetry={() => void query.refetch()} />}
+        {missing ? <EmptyState icon={StackIcon} title={t.m.portfolio.project.notFoundTitle} body={t.m.portfolio.project.notFound} /> : <ErrorState message={t.m.portfolio.project.error} onRetry={() => void query.refetch()} />}
       </View>
     );
   }
