@@ -349,7 +349,7 @@ test.describe('C5: the live link', () => {
         await reader.goto(`/r/${ids.token}`);
         const sentence =
           look.locale === 'ar'
-            ? `انتهت صلاحية هذا الرابط أو لم يعد متاحًا. اطلب رابطًا جديدًا من ${isolate('Sarab Systems')}.`
+            ? `انتهت صلاحية هذا الرابط أو لم يعد متاحًا. ويمكن طلب رابط جديد من ${isolate('Sarab Systems')}.`
             : 'This link has expired or is no longer available. Ask Sarab Systems for a new one.';
         await expect(reader.getByRole('heading', { level: 1 })).toHaveText(sentence);
         await expect(reader.getByText(ids.clientTitle!)).toHaveCount(0);
