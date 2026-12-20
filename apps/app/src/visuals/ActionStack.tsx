@@ -3,12 +3,12 @@
  * thing that needs the person, with one button. The first few show; the rest wait under the last
  * card, which shows the edges of the cards beneath it, until the person opens them.
  */
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { pluralise } from '@almodeer/i18n';
+import { isolate, lineName, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Press, Reveal, Status, Text } from '../ui';
+import { Button, Card, Description, Dot, Press, Reveal, Status, Text, domProps } from '../ui';
 import { stackWindow } from './names';
 
 export interface ActionCard {
@@ -22,6 +22,14 @@ export interface ActionCard {
   userTitle?: boolean;
   /** A line above the title: what kind of thing this is, or whose. */
   eyebrow?: string;
+  /** The eyebrow's date is past: it is said in red, its words saying so (a question's "Was needed by"). */
+  eyebrowLate?: boolean;
+  /**
+   * The project the card belongs to, on All my projects (docs/one-today.md section 5.2): its colour dot
+   * and code lead the card, over its words on a phone and before them on wider screens, and its name
+   * is read before the card's words, since a code read aloud is a string of letters.
+   */
+  project?: { code: string; name: string; color: string };
   detail?: string;
   /** Late or at risk, always with its word (docs/design-system.md section 14.2). */
   flag?: { word: string; tone: 'red' | 'amber' };
@@ -63,17 +71,40 @@ function Edges({ count }: { count: number }) {
 
 function ActionCardView({ card, primary }: { card: ActionCard; primary: boolean }) {
   const t = useTheme();
+  const describedBy = useId();
+  const phone = t.layout === 'phone';
+  const project = card.project;
+  // The project's code keeps its own direction, so «QPP · …» reads from the right with the code whole.
+  const code = project ? (
+    <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+      <Dot color={project.color} size={8} />
+      <Text variant={phone ? 'footnote' : 'headline'} weight="600" tone="muted" lang="en">
+        {phone ? project.code : `${isolate(project.code)} ·`}
+      </Text>
+    </View>
+  ) : null;
+  const title = (
+    <Text variant="headline" autoDirection={card.userTitle} testID={card.testID} style={project && !phone ? { flex: 1 } : undefined}>
+      {card.title}
+    </Text>
+  );
   const words = (
     <View style={{ flex: 1, gap: space[1] }}>
+      {project && phone ? code : null}
       {card.eyebrow ? (
         // On a phone no word is smaller than 13 points.
-        <Text variant={t.layout === 'phone' ? 'footnote' : 'caption'} tone="muted">
+        <Text variant={phone ? 'footnote' : 'caption'} tone={card.eyebrowLate ? 'danger' : 'muted'}>
           {card.eyebrow}
         </Text>
       ) : null}
-      <Text variant="headline" autoDirection={card.userTitle} testID={card.testID}>
-        {card.title}
-      </Text>
+      {project && !phone ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
+          {code}
+          {title}
+        </View>
+      ) : (
+        title
+      )}
       {card.detail ? (
         <Text variant="body" tone="muted">
           {card.detail}
@@ -82,20 +113,34 @@ function ActionCardView({ card, primary }: { card: ActionCard; primary: boolean 
       {card.flag ? <Status tone={card.flag.tone} label={card.flag.word} /> : null}
     </View>
   );
+  // A card of a project is named by the project and its words; what else it says is read after them.
+  const said = project ? [card.eyebrow, card.detail, card.flag?.word].filter(Boolean).join(' · ') : '';
+  const named = project ? { 'aria-label': lineName(t.locale, project.name, card.title), ...domProps({ 'aria-describedby': said ? describedBy : undefined }) } : {};
   return (
     <Card padding={space[4]}>
       <View style={{ gap: space[3] }}>
         <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}>
           {card.leading}
           {card.onOpen ? (
-            <Press role={card.opens ?? 'link'} onPress={card.onOpen} style={{ flex: 1, borderRadius: radius.s }}>
+            <Press role={card.opens ?? 'link'} onPress={card.onOpen} style={{ flex: 1, borderRadius: radius.s }} {...named}>
               {words}
             </Press>
           ) : (
-            words
+            <View style={{ flex: 1 }} {...named}>
+              {words}
+            </View>
           )}
+          {said ? <Description id={describedBy}>{said}</Description> : null}
         </View>
-        {card.action ? <Button label={card.action.label} variant={primary ? 'primary' : 'secondary'} onPress={card.action.onPress} /> : null}
+        {card.action ? (
+          <Button
+            label={card.action.label}
+            variant={primary ? 'primary' : 'secondary'}
+            onPress={card.action.onPress}
+            // Named with its line and project, so each of several Record a value buttons says which it is.
+            {...(project ? { 'aria-label': lineName(t.locale, project.name, `${card.action.label}, ${card.title}`) } : {})}
+          />
+        ) : null}
       </View>
     </Card>
   );
