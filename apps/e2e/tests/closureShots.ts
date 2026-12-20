@@ -396,7 +396,8 @@ export function closureShots(): ClosureShot[] {
       as: 'salma',
       path: '/report/reports?view=sent',
       project: at('sent'),
-      ready: (p, ar) => expect(p.getByText(ar ? /حزمة الإغلاق 1/ : /Closure pack 1/).first()).toBeVisible(),
+      // A pack is listed by the title it was prepared with, in the pack's own language.
+      ready: (p) => expect(p.getByText(/Closure pack 1|حزمة الإغلاق 1/).first()).toBeVisible(),
     },
     {
       name: 'documents-outgoing-pack',
@@ -404,7 +405,7 @@ export function closureShots(): ClosureShot[] {
       as: 'hana',
       path: '/plan/documents?view=outgoing',
       project: at('sent'),
-      ready: (p, ar) => inView(p, p.getByText(ar ? /حزمة الإغلاق 1/ : /Closure pack 1/).first()),
+      ready: (p) => inView(p, p.getByText(/Closure pack 1|حزمة الإغلاق 1/).first()),
     },
     { name: 'pack-link-loading', signedIn: false, path: linkPath, before: hold('closurePack.openLink'), ready: (p) => expect(p.getByRole('main')).toBeVisible() },
     { name: 'pack-link-page', signedIn: false, path: linkPath, ready: (p, ar) => expect(p.getByRole('heading', { level: 1, name: ar ? /التسليم والقبول من/ : /Handover and acceptance from/ })).toBeVisible() },
