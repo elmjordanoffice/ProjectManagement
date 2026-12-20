@@ -19,6 +19,12 @@ export const todayAllEn = {
   couldNotLoad: 'Couldn’t load {project}.',
   /** A line's accessible name: the project's name, then the line (docs/one-today.md section 5.2). */
   lineName: '{project}: {line}',
+  /** How many people wait on one of the person's own commitments: never who, across projects (docs/one-today.md section 5.1). */
+  peopleWait: plural({ one: '1 person waits on it.', other: '{count} people wait on it.' }),
+  /** The button of "Choose how the work will run", which opens the project's Today where the choices are. */
+  chooseApproach: 'Choose',
+  /** The group under "Show more" that holds the lessons offered from earlier projects. */
+  fromEarlier: 'From earlier projects',
   /**
    * Today's sentence across projects (section 4.5), the count of things choosing the form. {project} is a
    * project's name; {some} counts the projects holding something, and {total} the person's projects.

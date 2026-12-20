@@ -6,7 +6,7 @@
  * on its own (lines.test.ts).
  */
 import { acrossOrder, ringKeys, riskFirst, type SponsorQuestion, type TodayArchivedDue, type TodayCommitment, type TodayDelivery, type TodayDigest, type TodayLessonOffer, type TodayPlace } from '@almodeer/domain';
-import { askCaption, benefitDueCaption, benefitDueLine, interpolate, pluralise, sprintCardText, suggestionWords, type Locale, type Messages } from '@almodeer/i18n';
+import { askCaption, benefitDueCaption, benefitDueLine, interpolate, pluralise, suggestionWords, type Locale, type Messages } from '@almodeer/i18n';
 import { briefTitle } from '../commitments/briefWords';
 import { decisionAction, decisionRows } from '../commitments/decisions';
 import { reasonText } from '../commitments/estimate';

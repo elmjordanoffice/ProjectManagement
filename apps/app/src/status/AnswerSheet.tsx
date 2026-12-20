@@ -7,10 +7,10 @@
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { codeOptionText, interpolate, isolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
-import { errorCode, useTRPCClient } from '../lib/trpc';
+import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, RadioGroup, Sheet, Text, TextField, useToast } from '../ui';
 import { useRefreshStatus, type SponsorAsk } from './data';
@@ -28,9 +28,15 @@ export function choiceLabel(t: ReturnType<typeof useTheme>, ask: SponsorAsk, opt
 /** A reason of one line: no line break of any kind. */
 export const oneLine = (text: string) => !/[\r\n\u2028\u2029]/.test(text);
 
-export function AnswerSheet({ ask, managerName, onClose }: { ask: SponsorAsk | null; managerName: string | null; onClose: () => void }) {
+/**
+ * `projectId`: the question's project, when it is answered from a line of All my projects, whose lines
+ * are then asked again (docs/one-today.md section 4.3); the sponsor's own home reads its project anyway.
+ */
+export function AnswerSheet({ ask, managerName, onClose, projectId }: { ask: SponsorAsk | null; managerName: string | null; onClose: () => void; projectId?: string }) {
   const t = useTheme();
   const client = useTRPCClient();
+  const trpc = useTRPC();
+  const qc = useQueryClient();
   const toast = useToast();
   const refresh = useRefreshStatus();
   const a = t.m.sponsor.home.asks;
@@ -40,6 +46,7 @@ export function AnswerSheet({ ask, managerName, onClose }: { ask: SponsorAsk | n
     mutationFn: () => client.sponsor.answer.mutate({ id: ask!.id, version: ask!.version, optionId: choice!, reason: reason.trim() }),
     onSuccess: async () => {
       await refresh();
+      if (projectId) await qc.invalidateQueries({ queryKey: trpc.today.project.queryKey({ projectId }) });
       toast.success(managerName ? interpolate(a.answered, { name: managerName }) : a.answeredNoName);
       setChoice(null);
       setReason('');

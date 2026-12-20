@@ -14,6 +14,9 @@ export const todayAllAr = {
   changesSince: 'تغييرات منذ زيارتك الأخيرة',
   couldNotLoad: 'تعذّر تحميل {project}.',
   lineName: '{project}: {line}',
+  peopleWait: plural({ one: 'ينتظره شخص واحد.', two: 'ينتظره شخصان.', few: 'ينتظره {count} أشخاص.', many: 'ينتظره {count} شخصًا.', other: 'ينتظره {count} شخص.' }),
+  chooseApproach: 'الاختيار',
+  fromEarlier: 'من مشاريع سابقة',
   sentence: {
     none: 'لا شيء ينتظرك اليوم في أيٍّ من مشاريعك.',
     onOne: plural({

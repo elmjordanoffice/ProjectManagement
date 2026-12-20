@@ -17,6 +17,7 @@ import { CaretDownIcon, CaretRightIcon } from '../ui/icons';
 import { useSponsorChoice, useSponsorHome, type SponsorProject } from './data';
 import { SponsorHomeView } from './SponsorHome';
 import { statusTone } from './words';
+import { SponsorWaiting } from '../today/SponsorWaiting';
 
 /** One project on the short list: its colour dot and name, its status since when, its likely finish against the contract, what waits for the sponsor, and "Updated". */
 function ProjectRow({ p, onOpen }: { p: SponsorProject; onOpen: () => void }) {
@@ -67,6 +68,8 @@ export function SponsorScreen() {
           </Card>
         ) : (
           <View testID="sponsor-projects" style={{ gap: space[4] }}>
+            {/* The questions and values due across their projects, above the rows (docs/one-today.md section 5.6). */}
+            <SponsorWaiting projects={list} />
             <Group title={s.title}>
               {list
                 .filter((p) => !p.archivedOn)
