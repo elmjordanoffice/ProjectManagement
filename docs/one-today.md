@@ -249,7 +249,7 @@ Archived projects leave All my projects, as they leave the sponsor's worst-first
 | Each project's lines | The lines that project's Today shows them | The same | The same | Questions to them and values due | Their side's, as their guest home shows them | None | – |
 | Your projects: status and likely finish | Yes | Yes | In the sponsor's words | In the sponsor's words | **Never** (no live status, `docs/prd.md` section 3.1); name and contract date only | In the sponsor's words | – |
 | "{n} things need you" on a row | Yes | Yes | Yes | Yes | Yes | – | – |
-| "Changes since your last visit" | Yes | Yes | Yes | On the short list, from their home's list | Yes | Yes | – |
+| "Changes since your last visit" | Yes | Yes | Yes | Not on the short list; each project's home keeps its block 6, as now; on a mixed person's All my projects, as for everyone | Yes | Yes | – |
 | People to talk to | **Their own projects' row only** | Never | Never | Never | Never | Never | Never |
 | Private review cards | **Their own only** | Never | Never | Never | Never | Never | Never |
 | Not heard yet lines | Yes | Yes | Their own asks for word | Never | Never | Never | Never |
@@ -304,7 +304,7 @@ If the bench misses a number, the slowest sources move first from calls in proce
 
 ### 9.1 No table
 
-No table, column, function or migration is added (decision E139). The scope is kept on the device. The digests are composed on read from the routes Today already reads. Row-level security is unchanged.
+No table, column, function or migration is added. The scope is kept on the device. The digests are composed on read from the routes Today already reads. Row-level security is unchanged.
 
 ### 9.2 Domain
 
