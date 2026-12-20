@@ -150,7 +150,7 @@ describe('tenant isolation', () => {
       await app.as(U[who].id, DEMO.org, async (q) => {
         for (const table of tables) expect([who, table, await count(q, `select count(*) as n from ${table}`)]).toEqual([who, table, 0]);
         expect([who, await count(q, 'select count(*) as n from app.pack_items($1)', [OTHER.closurePack])]).toEqual([who, 0]);
-        await expect(q('select * from app.pack_item_access($1, $2)', [OTHER.closurePack, OTHER.closurePackItem])).rejects.toThrow(/not found/);
+        expect([who, await q('select * from app.pack_item_access($1, $2)', [OTHER.closurePack, OTHER.closurePackItem]), await q('select app.pack_items_hold($1) as changed', [OTHER.closurePack])]).toEqual([who, [], [{ changed: null }]]);
       });
     }
   });
