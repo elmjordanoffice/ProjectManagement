@@ -1,0 +1,200 @@
+/**
+ * The closure pack's files (docs/closure-and-portfolio.md sections 4.5 to 4.7), as plain HTTP through links
+ * signed for five minutes after a permission check, checked again when used:
+ * - the pack itself as PDF or Word, in English, Arabic or both side by side: for its managers while the
+ *   latest approval matches and every item holds, and for the readers of the sent pack;
+ * - one of its items, for a reader of the pack through `app.pack_item_access`: a file as it is stored, a plan
+ *   version or a sent document as the PDF of its frozen copy, printed as the project manager who approved the
+ *   pack (the same file a manager's export gives), without the item's own sharing changing;
+ * - its package, for the manager who asked, while kept;
+ * - through a pack link, with no account: the pack's PDF and its items, while the link is live
+ *   (`app.pack_document_by_link`, `app.pack_item_by_link`). A token never opens anything else.
+ * Nothing is cached, and nothing logs a token, a name or a pack's words.
+ */
+import { Hono, type Context as HonoContext } from 'hono';
+import { sql, withContext, type Db } from '@almodeer/db';
+import { ClosurePackContent, type PackItem } from '@almodeer/domain';
+import type { Locale } from '@almodeer/i18n';
+import type { Env } from '../env';
+import type { FileStore } from '../files';
+import { log } from '../logger';
+import { renderDocx, renderDocxPair, renderHtml, renderHtmlPair, type PdfRenderer } from '../exports/render';
+import { MEDIA_TYPES } from '../exports/links';
+import { signLink, verifyLink } from '../transfer/links';
+import type { ExportFetch } from '../archive/export';
+import { itemPdf, packFileName } from './jobs';
+import { packExportDoc } from './layout';
+import { packApprovalMatches, readPack, readSharedPacks } from './store';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+export const closurePaths = {
+  file: (id: string) => `/api/closure/${id}/file`,
+  item: (id: string, item: string) => `/api/closure/${id}/items/${item}`,
+  package: (id: string) => `/api/closure/packages/${id}`,
+  linkFile: (token: string) => `/api/p/${token}/file`,
+  linkItem: (token: string, item: string) => `/api/p/${token}/items/${item}`,
+};
+
+export type PackFormat = 'pdf' | 'docx';
+export type PackLanguage = 'en' | 'ar' | 'both';
+const FORMATS: readonly PackFormat[] = ['pdf', 'docx'];
+const LANGUAGES: readonly PackLanguage[] = ['en', 'ar', 'both'];
+
+/** The pack's own file, for a manager or a reader of the sent pack, in one format and language. */
+export const signPackFile = (env: Env, a: { id: string; projectId: string; format: PackFormat; language: PackLanguage }, grant: { userId: string; orgId: string }) =>
+  signLink(env.FILE_SIGNING_SECRET, closurePaths.file(a.id), { p: a.projectId, f: a.format, l: a.language }, grant);
+export const signPackItem = (env: Env, a: { id: string; projectId: string; item: string }, grant: { userId: string; orgId: string }) =>
+  signLink(env.FILE_SIGNING_SECRET, closurePaths.item(a.id, a.item), { p: a.projectId }, grant);
+export const signPackage = (env: Env, id: string, grant: { userId: string; orgId: string }) => signLink(env.FILE_SIGNING_SECRET, closurePaths.package(id), {}, grant);
+/** Through a pack link: signed for no one, the token itself the key, for five minutes. */
+const NO_ONE = { userId: 'link', orgId: 'link' };
+export const signLinkFile = (env: Env, token: string, language: PackLanguage) => signLink(env.FILE_SIGNING_SECRET, closurePaths.linkFile(token), { l: language }, NO_ONE);
+/** An item through a pack link: what the item is and the pack's language are signed in with it, from the pack's frozen content. */
+export const signLinkItem = (env: Env, token: string, item: { id: string; kind: string }, language: PackLanguage) =>
+  signLink(env.FILE_SIGNING_SECRET, closurePaths.linkItem(token, item.id), { k: item.kind, l: language }, NO_ONE);
+
+const languagesFor = (own: PackLanguage): PackLanguage[] => (own === 'both' ? ['en', 'ar', 'both'] : [own]);
+
+/** The pack's own file: PDF printed by headless Chromium, or Word, one language or both side by side. */
+export async function renderPack(pdf: PdfRenderer, content: ClosurePackContent, format: PackFormat, language: PackLanguage): Promise<Uint8Array> {
+  if (format === 'docx') {
+    return new Uint8Array(language === 'both' ? await renderDocxPair(packExportDoc(content, 'en'), packExportDoc(content, 'ar')) : await renderDocx(packExportDoc(content, language)));
+  }
+  const html = language === 'both' ? renderHtmlPair(packExportDoc(content, 'en'), packExportDoc(content, 'ar')) : renderHtml(packExportDoc(content, language));
+  return new Uint8Array(await pdf.render(html));
+}
+
+const attachment = (name: string) => `attachment; filename="file"; filename*=UTF-8''${encodeURIComponent(name)}`;
+
+export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db; files: FileStore; pdf: PdfRenderer; fetch: ExportFetch }) {
+  const routes = new Hono();
+  const refuse = (c: HonoContext, status: 403 | 404 | 409 | 500, error: string, extra: Record<string, unknown> = {}) => c.json({ error, ...extra }, status);
+  const send = (c: HonoContext, bytes: Uint8Array, type: string, name: string) =>
+    c.body(Buffer.from(bytes), 200, { 'content-type': type, 'content-disposition': attachment(name), 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' });
+
+  /** An item's bytes: a stored file as it is, or a plan version's or sent document's frozen copy as the approver prints it. */
+  const itemBytes = async (found: { item_type: PackItem['type']; item_id: string; file_key: string | null; title: string }, kind: string, approver: string, org: string, locale: Locale) => {
+    if (found.item_type === 'plan' || found.item_type === 'outgoing') return itemPdf(fetch, env.FILE_SIGNING_SECRET, { type: found.item_type, id: found.item_id, kind }, locale, { userId: approver, orgId: org });
+    return found.file_key ? await files.get(found.file_key) : null;
+  };
+
+  // The pack's own file, for its managers or a reader of the sent pack.
+  routes.get('/api/closure/:id/file', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return refuse(c, 404, 'not_found');
+    const link = verifyLink(env.FILE_SIGNING_SECRET, closurePaths.file(id), c.req.query(), ['p', 'f', 'l']);
+    if (!link) return refuse(c, 403, 'link_expired');
+    const { p, f, l } = link.params as { p: string; f: PackFormat; l: PackLanguage };
+    if (!UUID.test(p) || !FORMATS.includes(f) || !LANGUAGES.includes(l)) return refuse(c, 404, 'not_found');
+    const found = await withContext(db, link.grant, async (tx) => {
+      if (env.ALMODEER_TODAY) await tx.execute(sql`select set_config('app.today', ${env.ALMODEER_TODAY}, true)`);
+      const own = await readPack(tx, id);
+      if (own) {
+        if (!packApprovalMatches(own)) return { error: 'approval_stale' as const };
+        const changed = (await tx.execute<{ changed: string | null }>(sql`select app.pack_items_hold(${id}) as changed`)).rows[0]?.changed ?? null;
+        if (changed) return { error: 'item_changed' as const, item: changed };
+        return { content: own.content, language: own.language, code: own.content.project.code };
+      }
+      const shared = (await readSharedPacks(tx, p, id))[0];
+      if (!shared) return null;
+      return { content: shared.content, language: shared.language, code: shared.content.project.code };
+    });
+    if (!found) return refuse(c, 404, 'not_found');
+    if ('error' in found) return refuse(c, 409, found.error ?? 'approval_stale', 'item' in found ? { item: found.item } : {});
+    if (!languagesFor(found.language).includes(l)) return refuse(c, 404, 'not_found');
+    let bytes: Uint8Array;
+    try {
+      bytes = await renderPack(pdf, found.content, f, l);
+    } catch (error) {
+      log('error', 'closure.export_failed', { format: f, error: error instanceof Error ? error.name : 'unknown' });
+      return refuse(c, 500, 'export_failed');
+    }
+    log('info', 'closure.export', { pack: id, format: f, language: l });
+    return send(c, bytes, MEDIA_TYPES[f], `${found.code} ${packFileName(l).replace(/\.pdf$/, '')} ${found.content.number}.${f}`);
+  });
+
+  // One item, through the pack, for a reader of it.
+  routes.get('/api/closure/:id/items/:item', async (c) => {
+    const id = c.req.param('id');
+    const item = c.req.param('item');
+    if (!UUID.test(id) || !UUID.test(item)) return refuse(c, 404, 'not_found');
+    const link = verifyLink(env.FILE_SIGNING_SECRET, closurePaths.item(id, item), c.req.query(), ['p']);
+    if (!link) return refuse(c, 403, 'link_expired');
+    const found = await withContext(db, link.grant, async (tx) => {
+      const rows = await tx.execute<{ item_type: PackItem['type']; item_id: string; title: string; file_key: string | null; file_name: string | null; content_type: string | null; approver: string | null }>(
+        sql`select item_type, item_id, title, file_key, file_name, content_type, approver from app.pack_item_access(${id}, ${item})`,
+      );
+      const kind = (await tx.execute<{ kind: string }>(sql`select kind from app.pack_items(${id}) where id = ${item}`)).rows[0]?.kind ?? '';
+      const language = (await tx.execute<{ language: string }>(sql`select language::text as language from app.shared_outgoing(${link.params.p ?? id}) where id = ${id}`)).rows[0]?.language;
+      return rows.rows[0] ? { ...rows.rows[0], kind, language } : null;
+    }).catch(() => null);
+    if (!found?.approver) return refuse(c, 404, 'not_found');
+    const bytes = await itemBytes(found, found.kind, found.approver, link.grant.orgId, found.language === 'ar' ? 'ar' : 'en');
+    if (!bytes) return refuse(c, 404, 'not_found');
+    log('info', 'closure.item_download', { pack: id, item });
+    return send(c, bytes, found.item_type === 'plan' || found.item_type === 'outgoing' ? 'application/pdf' : 'application/octet-stream', found.item_type === 'plan' || found.item_type === 'outgoing' ? `${found.title}.pdf` : (found.file_name ?? found.title));
+  });
+
+  // The package, for the manager who asked for it, while it is kept.
+  routes.get('/api/closure/packages/:id', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return refuse(c, 404, 'not_found');
+    const link = verifyLink(env.FILE_SIGNING_SECRET, closurePaths.package(id), c.req.query(), []);
+    if (!link) return refuse(c, 403, 'link_expired');
+    const found = await withContext(db, link.grant, async (tx) =>
+      (
+        await tx.execute<{ file_key: string; code: string; number: number; language: string }>(
+          sql`select x.file_key, p.code, cp.number, x.language::text as language from closure_pack_export x join project p on p.id = x.project_id
+              join closure_pack cp on cp.outgoing_id = x.pack_id where x.id = ${id} and x.state = 'ready' and x.expires_at > now()`,
+        )
+      ).rows[0],
+    );
+    if (!found) return refuse(c, 404, 'not_found');
+    return send(c, await files.get(found.file_key), 'application/zip', `${found.code} closure pack ${found.number} (${found.language}).zip`);
+  });
+
+  // Through a pack link, with no account: the pack's own PDF.
+  routes.get('/api/p/:token/file', async (c) => {
+    const token = c.req.param('token');
+    if (!TOKEN.test(token)) return refuse(c, 404, 'not_found');
+    const link = verifyLink(env.FILE_SIGNING_SECRET, closurePaths.linkFile(token), c.req.query(), ['l']);
+    if (!link) return refuse(c, 403, 'link_expired');
+    const l = link.params.l as PackLanguage;
+    if (!LANGUAGES.includes(l)) return refuse(c, 404, 'not_found');
+    const found = await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', '', true), set_config('app.org_id', '', true)`);
+      return (await tx.execute<{ org_id: string; content: unknown; language: PackLanguage; project_code: string }>(sql`select org_id, content, language::text as language, project_code from app.pack_document_by_link(${token})`)).rows[0];
+    });
+    if (!found || !languagesFor(found.language).includes(l)) return refuse(c, 404, 'not_found');
+    const content = ClosurePackContent.parse(found.content);
+    const bytes = await renderPack(pdf, content, 'pdf', l);
+    log('info', 'closure.link_file', { language: l });
+    return send(c, bytes, 'application/pdf', `${found.project_code} ${packFileName(l).replace(/\.pdf$/, '')} ${content.number}.pdf`);
+  });
+
+  // Through a pack link, with no account: one of its items.
+  routes.get('/api/p/:token/items/:item', async (c) => {
+    const token = c.req.param('token');
+    const item = c.req.param('item');
+    if (!TOKEN.test(token) || !UUID.test(item)) return refuse(c, 404, 'not_found');
+    const link = verifyLink(env.FILE_SIGNING_SECRET, closurePaths.linkItem(token, item), c.req.query(), ['k', 'l']);
+    if (!link) return refuse(c, 403, 'link_expired');
+    const found = await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', '', true), set_config('app.org_id', '', true)`);
+      return (
+        await tx.execute<{ org_id: string; pack_id: string; item_type: PackItem['type']; item_id: string; title: string; file_key: string | null; file_name: string | null; approver: string | null }>(
+          sql`select org_id, pack_id, item_type, item_id, title, file_key, file_name, approver from app.pack_item_by_link(${token}, ${item})`,
+        )
+      ).rows[0];
+    });
+    if (!found?.approver) return refuse(c, 404, 'not_found');
+    const bytes = await itemBytes(found, link.params.k ?? '', found.approver, found.org_id, link.params.l === 'ar' ? 'ar' : 'en');
+    if (!bytes) return refuse(c, 404, 'not_found');
+    log('info', 'closure.link_item', { item });
+    return send(c, bytes, found.item_type === 'plan' || found.item_type === 'outgoing' ? 'application/pdf' : 'application/octet-stream', found.item_type === 'plan' || found.item_type === 'outgoing' ? `${found.title}.pdf` : (found.file_name ?? found.title));
+  });
+
+  return routes;
+}

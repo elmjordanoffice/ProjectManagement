@@ -282,7 +282,7 @@ export function ReportsScreen() {
                       leading={<Icon icon={FileTextIcon} size={20} color={t.c.inkMuted} />}
                       title={o.title}
                       subtitle={[o.party, interpolate(t.m.reports.report.sentOn, { date: day(t.locale, o.sentOn) })].filter(Boolean).join(' · ')}
-                      href={o.changeRequestId ? `/plan/scope/changes/${o.changeRequestId}` : `/plan/documents/outgoing/${o.id}`}
+                      href={o.kind === 'closure_pack' ? `/report/stages/closure/${o.id}` : o.changeRequestId ? `/plan/scope/changes/${o.changeRequestId}` : `/plan/documents/outgoing/${o.id}`}
                     />
                   </View>
                 ))}

@@ -1,0 +1,30 @@
+{
+  "key": "0d5f3cc4319565c7796bcd6d868174618b9436208552de1020f939d999370d94",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.328Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "قُبل معلَم توفير الأجهزة اللوحية في كل جناح في التطبيق في 20 سبتمبر 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "دُفعت قيمة التوزيع كاملة.",
+        "refs": [
+          "H1",
+          "H2"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -23,6 +23,7 @@ import { whatIfEn } from './whatIfEn';
 import { notHeardEn, privateReviewEn } from './foresightBEn';
 import { portfolioEn } from './portfolioEn';
 import { benefitsEn } from './benefitsEn';
+import { closureEn } from './closureEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -2194,6 +2195,8 @@ export const en = {
   readinessReasons: {
     rehearsal_held: 'A rehearsal is held, and each of its ways or signs answered.',
     rehearsal_not_held: 'Not held yet: rehearse the project and answer each way or sign.',
+    handover_met: 'Closure pack {how} on {date} · {party}',
+    handover_waiting: plural({ one: 'Waiting for 1 party to accept a closure pack.', other: 'Waiting for {count} parties to accept a closure pack.' }),
     reading_not_done: 'The documents haven’t been read yet.',
     facts_waiting: plural({ one: '1 fact is waiting for your review.', other: '{count} facts are waiting for your review.' }),
     facts_reviewed: plural({ one: '1 fact reviewed.', other: '{count} facts reviewed.' }),
@@ -2793,6 +2796,7 @@ export const en = {
       answer_question: 'Answered a question',
       rehearse_failures: 'Joined the rehearsal’s signs into ways to fail',
       suggest_habit: 'Suggested a habit for your private review',
+      draft_handover_letter: 'Drafted a closure pack’s letter',
     },
     keptDropped: 'Kept {kept}, dropped {dropped}',
     askedBy: 'Asked by {name}',
@@ -3774,6 +3778,7 @@ export const en = {
   privateReview: privateReviewEn,
   portfolio: portfolioEn,
   benefits: benefitsEn,
+  closure: closureEn,
 };
 
 export type Messages = typeof en;

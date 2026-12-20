@@ -1,0 +1,35 @@
+{
+  "key": "226bc35f94a725dae70cd70c9380af4e5a17f6e94bbce49a7f257b4e18ac9080",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.324Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "Reports designed was accepted in Almodeer on 17 February 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "Reports live was delivered on 29 March 2027, with no acceptance recorded yet.",
+        "refs": [
+          "H3"
+        ]
+      },
+      {
+        "text": "All milestones were accepted, the last in Almodeer on 17 February 2027.",
+        "refs": [
+          "H2"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

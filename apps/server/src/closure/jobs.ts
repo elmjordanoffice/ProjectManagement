@@ -1,0 +1,348 @@
+/**
+ * The closure pack's jobs (docs/closure-and-portfolio.md sections 4.5 and 11), each run by the worker as the
+ * manager who asked:
+ * - `draft_handover_letter`: Deputy words the covering letter from the pack's lines H1…, one run per language,
+ *   checked by code (packages/ai/src/handoverLetter.ts); what passed is written into the draft, and the job
+ *   writes its row to What Deputy did with usage and outcome only, never the words.
+ * - `export_closure_pack`: the package, a ZIP of the pack's PDF, each item as it was approved (files as they
+ *   are, plan versions and sent documents as the PDF of their frozen copy, fetched in process through the
+ *   exports' own signed links), and an index in Excel and PDF headed for the party, built as `export_archive`.
+ */
+import { createHash } from 'node:crypto';
+import { zipSync } from 'fflate';
+import { sql, withContext, type Db, type Tx } from '@almodeer/db';
+import { AiError, addUsage, draftHandoverLetter, FIXTURE_MODEL, HANDOVER_PROMPT_VERSIONS, NO_USAGE, type AiSetup, type HandoverLetter, type Usage } from '@almodeer/ai';
+import { writeXlsx } from '@almodeer/documents';
+import { formatDate, formatNumber, interpolate, messages, packItemKind, packItemName, packLetterLines, packLifecycle, type Locale } from '@almodeer/i18n';
+import type { ClosurePackContent, PackItem } from '@almodeer/domain';
+import { REMOVAL_GRACE_MS, type FileStore } from '../files';
+import { recordAction, type Sent } from '../living/actions';
+import { log } from '../logger';
+import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
+import type { ArchiveTools } from '../worker';
+import { renderHtml, renderHtmlPair, type PdfRenderer } from '../exports/render';
+import { signLink as signExportScope, signReportLink } from '../exports/links';
+import { signExportLink } from '../plans/export';
+import { ExportTooLarge, MAX_EXPORT_BYTES, zipPath, type ExportFetch } from '../archive/export';
+import { packExportDoc } from './layout';
+import { languagesOf, linesInput, linesKey, readPack, writeContent } from './store';
+
+const DONE: JobOutcome = { outcome: 'done' };
+const asJob = (job: ClaimedJob) => ({ userId: job.requested_by, orgId: job.org_id });
+
+// ---------------------------------------------------------------------------------------------
+// draft_handover_letter
+
+/** Queues Deputy's letter for a draft pack as the manager asking, unless one is queued or running already. */
+export async function queueHandoverLetter(tx: Tx, packId: string): Promise<boolean> {
+  if (await draftingLetter(tx, packId)) return false;
+  await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), app.org_id(), 'draft_handover_letter', ${packId}, app.user_id(), '{}'::jsonb)`);
+  return true;
+}
+
+/** Whether Deputy is drafting a pack's letter now. */
+export async function draftingLetter(tx: Tx, packId: string): Promise<boolean> {
+  return (await tx.execute(sql`select 1 from job where kind = 'draft_handover_letter' and subject_id = ${packId} and status in ('queued', 'running')`)).rows.length > 0;
+}
+
+/** Whether Deputy's last try at a pack's letter failed, after its last success. */
+export async function letterFailed(tx: Tx, packId: string): Promise<boolean> {
+  const last = (
+    await tx.execute<{ status: string }>(
+      sql`select status from assistant_action where task = 'draft_handover_letter' and subject_type = 'outgoing' and subject_id = ${packId} order by created_at desc limit 1`,
+    )
+  ).rows[0];
+  return last?.status === 'failed';
+}
+
+async function logLetter(tx: Tx, job: ClaimedJob, r: { projectId: string; model: string | null; input: unknown; ok: boolean; error: string | null; kept: number; dropped: number; usage: Usage; proposal?: unknown }) {
+  await recordAction(tx, {
+    jobId: job.id,
+    projectId: r.projectId,
+    task: 'draft_handover_letter',
+    subjectType: 'outgoing',
+    subjectId: job.subject_id,
+    model: r.model,
+    promptVersion: HANDOVER_PROMPT_VERSIONS.draft_handover_letter,
+    input: r.input,
+    status: r.ok ? 'succeeded' : 'failed',
+    error: r.error,
+    kept: r.kept,
+    dropped: r.dropped,
+    usage: r.usage,
+    proposal: r.proposal,
+  });
+}
+
+export async function failHandoverLetter(db: Db, job: ClaimedJob, code: string, sent: Sent = {}): Promise<void> {
+  await withContext(db, asJob(job), async (tx) => {
+    const row = (await tx.execute<{ project_id: string }>(sql`select project_id from outgoing where id = ${job.subject_id}`)).rows[0];
+    if (!row) return;
+    await logLetter(tx, job, { projectId: row.project_id, model: sent.model ?? null, input: sent.input, ok: false, error: code, kept: 0, dropped: 0, usage: sent.usage ?? NO_USAGE });
+  });
+}
+
+/** The pack's lines in one language, as Deputy reads them: flagged items and lines left out unless included on purpose. */
+export function letterInput(content: ClosurePackContent, locale: Locale) {
+  const included = new Set(content.includedOnPurpose);
+  const shown = linesInput(content);
+  const visible = { ...shown, items: shown.items.filter((i) => !i.flagged || included.has(i.id)), open: shown.open.filter((l) => !l.flagged || included.has(l.id)) };
+  return { party: content.party.name, number: content.number, lines: packLetterLines(locale, visible) };
+}
+
+export async function runHandoverLetter(db: Db, ai: AiSetup, job: ClaimedJob): Promise<JobOutcome> {
+  const sent: Sent = {};
+  try {
+    if (!ai.available) {
+      await failHandoverLetter(db, job, 'not_configured');
+      return { outcome: 'failed', error: 'run.not_configured' };
+    }
+    const pack = await withContext(db, asJob(job), (tx) => readPack(tx, job.subject_id));
+    if (!pack || pack.status !== 'draft') {
+      await failHandoverLetter(db, job, 'not_draft');
+      return { outcome: 'failed', error: 'run.not_draft' };
+    }
+    const runs = languagesOf(pack.language).map((language) => ({ language, input: letterInput(pack.content, language), key: linesKey(pack.content, language) }));
+    Object.assign(sent, { input: runs.map((r) => r.input), model: ai.provider.model });
+    // Each language is a separate run, checked on its own.
+    const drafted: Partial<Record<Locale, { letter: HandoverLetter; key: string }>> = {};
+    let usage = NO_USAGE;
+    let model = ai.provider.model;
+    for (const run of runs) {
+      const out = await draftHandoverLetter(ai.provider, run.input, run.language, { effort: 'medium' });
+      usage = addUsage(usage, out.usage);
+      model = out.model;
+      drafted[run.language] = { letter: out.letter, key: run.key };
+    }
+    Object.assign(sent, { usage, model });
+    const kept = Object.values(drafted).reduce((a, d) => a + d.letter.kept, 0);
+    const dropped = Object.values(drafted).reduce((a, d) => a + d.letter.dropped, 0);
+    await withContext(db, asJob(job), async (tx) => {
+      const now = await readPack(tx, job.subject_id);
+      if (!now || now.status !== 'draft') {
+        await logLetter(tx, job, { projectId: pack.project_id, model, input: sent.input, ok: false, error: 'not_draft', kept: 0, dropped: 0, usage });
+        return;
+      }
+      const letter: ClosurePackContent['letter'] = { ...now.content.letter };
+      for (const [language, d] of Object.entries(drafted) as [Locale, { letter: HandoverLetter; key: string }][]) {
+        // A letter whose every sentence was dropped keeps the letter the pack had.
+        if (d.letter.kept === 0) continue;
+        letter[language] = {
+          sentences: d.letter.sentences.map((s) => ({ text: s.text, refs: s.refs, origin: 'deputy' as const, by: null })),
+          kept: d.letter.kept,
+          dropped: d.letter.dropped,
+          handWritten: model === FIXTURE_MODEL,
+          linesKey: d.key,
+        };
+      }
+      await writeContent(tx, now.id, now.version, { ...now.content, letter });
+      if (Object.values(drafted).some((d) => d.letter.kept > 0)) await tx.execute(sql`update closure_pack set letter_from = 'deputy', updated_at = now() where outgoing_id = ${now.id}`);
+      await logLetter(tx, job, {
+        projectId: now.project_id,
+        model,
+        input: sent.input,
+        ok: true,
+        error: null,
+        kept,
+        dropped,
+        usage,
+        // The checked letter as shown: each sentence's lines, never its words.
+        proposal: Object.fromEntries(Object.entries(drafted).map(([language, d]) => [language, { refs: d.letter.sentences.map((s) => s.refs), drops: d.letter.drops }])),
+      });
+    });
+    return DONE;
+  } catch (error) {
+    if (error instanceof AiError) {
+      if (error.retryable && job.attempts < MAX_ATTEMPTS) return { outcome: 'retry', error: `ai.${error.code}`, delaySeconds: backoff(job.attempts) };
+      await failHandoverLetter(db, job, error.code, sent);
+      return { outcome: 'failed', error: `ai.${error.code}` };
+    }
+    throw error;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// export_closure_pack
+
+type Language = 'en' | 'ar' | 'both';
+
+/** The pack's own file in one language or both side by side. */
+export async function packPdf(pdf: PdfRenderer, content: ClosurePackContent, language: Language): Promise<Uint8Array> {
+  const html = language === 'both' ? renderHtmlPair(packExportDoc(content, 'en'), packExportDoc(content, 'ar')) : renderHtml(packExportDoc(content, language));
+  return new Uint8Array(await pdf.render(html));
+}
+
+/** The name of the pack's own file in the package: "Handover and acceptance" in the package's language, or both. */
+export function packFileName(language: Language): string {
+  const en = messages('en').closure.package.fileName;
+  const ar = messages('ar').closure.package.fileName;
+  return `${language === 'ar' ? ar : language === 'both' ? `${en} - ${ar}` : en}.pdf`;
+}
+
+/** The PDF of a plan version's or a sent document's frozen copy, through the exports' own route, as `as` reads it. */
+export async function itemPdf(fetchExport: ExportFetch, secret: string, item: Pick<PackItem, 'type' | 'id' | 'kind'>, locale: Locale, as: { userId: string; orgId: string }): Promise<Uint8Array | null> {
+  let path: string;
+  if (item.type === 'plan') path = signExportLink(secret, { versionId: item.id, format: 'pdf', language: locale, ...as });
+  else if (item.kind === 'report') path = signReportLink(secret, { id: item.id, format: 'pdf', language: locale, template: null, ...as });
+  else path = signExportScope(secret, 'outgoing', { id: item.id, format: 'pdf', language: locale, ...as });
+  const res = await fetchExport(path);
+  if (!res.ok) return null;
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+/** The folder of an item's kind in the package, in the package's language. */
+function folderOf(type: PackItem['type'], language: Language): string {
+  const key = ({ source: 'sources', file: 'files', plan: 'plans', outgoing: 'outgoing', task_file: 'task_files' } as const)[type];
+  const en = messages('en').closure.items.groups[key];
+  const ar = messages('ar').closure.items.groups[key];
+  return language === 'ar' ? ar : language === 'both' ? `${en} - ${ar}` : en;
+}
+
+export class PackItemMissing extends Error {
+  constructor() {
+    super('itemMissing');
+    this.name = 'PackItemMissing';
+  }
+}
+
+/** Builds the package of an approved pack, as the manager who asked (section 4.5). */
+export async function buildPackPackage(
+  db: Db,
+  files: FileStore,
+  pdf: PdfRenderer,
+  fetchExport: ExportFetch,
+  secret: string,
+  job: ClaimedJob,
+  maxBytes = MAX_EXPORT_BYTES,
+): Promise<{ zip: Uint8Array; items: number } | null> {
+  const grant = asJob(job);
+  const loaded = await withContext(db, grant, async (tx) => {
+    const ex = (await tx.execute<{ pack_id: string; language: Language; state: string }>(sql`select pack_id, language::text as language, state::text as state from closure_pack_export where id = ${job.subject_id}`)).rows[0];
+    if (!ex || ex.state !== 'queued') return null;
+    const pack = await readPack(tx, ex.pack_id);
+    if (!pack) return null;
+    const changed = (await tx.execute<{ changed: string | null }>(sql`select app.pack_items_hold(${pack.id}) as changed`)).rows[0]?.changed ?? null;
+    if (changed !== null) throw new PackItemMissing();
+    const stored = new Map(
+      (
+        await tx.execute<{ id: string; file_key: string; file_size: string | number | null }>(
+          sql`select d.id, d.file_key, d.file_size from source_document d where d.project_id = ${pack.project_id} and d.file_key is not null
+              and d.id = any(${sql.param(pack.content.items.filter((i) => i.type !== 'plan' && i.type !== 'outgoing').map((i) => i.id))}::uuid[])`,
+        )
+      ).rows.map((r) => [r.id, r] as const),
+    );
+    return { ex, pack, stored };
+  });
+  if (!loaded) return null;
+  const { ex, pack, stored } = loaded;
+  const language = ex.language;
+  const locale: Locale = language === 'ar' ? 'ar' : 'en';
+  const content = pack.content;
+  const zip: Record<string, Uint8Array> = {};
+  const used = new Set<string>();
+  let total = 0;
+  const count = (bytes: Uint8Array) => {
+    total += bytes.byteLength;
+    if (total > maxBytes) throw new ExportTooLarge();
+  };
+
+  const own = await packPdf(pdf, content, language);
+  count(own);
+  const ownName = packFileName(language);
+  zip[ownName] = own;
+  used.add(ownName);
+
+  const index: { n: number; title: string; kind: string; version: string; lifecycle: string; date: string; identity: string; sha: string; path: string }[] = [];
+  for (const item of content.items) {
+    let bytes: Uint8Array | null = null;
+    if (item.type === 'plan' || item.type === 'outgoing') {
+      bytes = await itemPdf(fetchExport, secret, item, locale, grant);
+    } else {
+      const s = stored.get(item.id);
+      if (s) {
+        if (total + Number(s.file_size ?? 0) > maxBytes) throw new ExportTooLarge();
+        bytes = await files.get(s.file_key);
+        // The file is handed over exactly as approved: its bytes are its identity.
+        if (createHash('sha256').update(bytes).digest('hex') !== item.identity) bytes = null;
+      }
+    }
+    if (!bytes) throw new PackItemMissing();
+    count(bytes);
+    const path = zipPath(folderOf(item.type, language), item.file, used);
+    zip[path] = bytes;
+    index.push({
+      n: index.length + 1,
+      title: packItemName(locale, item).replace(/[\u2068\u2069]/g, ''),
+      kind: packItemKind(locale, item),
+      version: item.version && item.versions ? interpolate(messages(locale).closure.items.version, { k: formatNumber(locale, item.version), n: formatNumber(locale, item.versions) }) : '',
+      lifecycle: packLifecycle(locale, item.lifecycle),
+      date: item.datedOn,
+      identity: item.identity,
+      sha: createHash('sha256').update(bytes).digest('hex'),
+      path,
+    });
+  }
+
+  // The index, headed for the party, in Excel and in PDF: no "Internal" page, nothing the pack does not list.
+  const w = messages(locale).closure.package;
+  const c = w.columns;
+  const header = [c.number, c.title, c.kind, c.version, c.lifecycle, c.date, c.identity, c.sha256, c.path];
+  const forParty = interpolate(w.forParty, { party: content.party.name });
+  const meta = `${content.organisation} · ${content.project.name} (${content.project.code}) · ${formatDate(locale, content.preparedOn, 'long')}`;
+  const title = `${messages(locale).closure.document.heading} · ${interpolate(messages(locale).closure.packShort, { k: formatNumber(locale, content.number) })}`;
+  const indexXlsx = writeXlsx(
+    [{ name: w.index, rows: [[forParty], [meta], [], header, ...index.map((i) => [i.n, i.title, i.kind, i.version, i.lifecycle, i.date, i.identity, i.sha, i.path])], rtl: locale === 'ar' }],
+    { title, creator: 'Almodeer' },
+  );
+  count(indexXlsx);
+  zip['Index.xlsx'] = indexXlsx;
+  const indexPdf = new Uint8Array(
+    await pdf.render(
+      renderHtml({
+        language: locale,
+        title,
+        meta: [forParty, meta],
+        sections: [{ heading: '', blocks: [{ type: 'table', header, rows: index.map((i) => [String(i.n), i.title, i.kind, i.version, i.lifecycle, i.date, i.identity, i.sha, i.path]) }] }],
+        footer: forParty,
+        landscape: true,
+      }),
+    ),
+  );
+  count(indexPdf);
+  zip['Index.pdf'] = indexPdf;
+  return { zip: zipSync(zip, { level: 6 }), items: index.length };
+}
+
+export async function runPackExport(db: Db, files: FileStore, tools: ArchiveTools, job: ClaimedJob): Promise<JobOutcome> {
+  const fail = (error: string) => withContext(db, asJob(job), (tx) => tx.execute(sql`select app.finish_pack_export(${job.subject_id}, null, null, null, null, ${error})`));
+  try {
+    const built = await buildPackPackage(db, files, tools.pdf, tools.fetch, tools.secret, job, tools.maxExportBytes);
+    if (!built) return DONE;
+    const stored = await files.put(job.org_id, built.zip);
+    await withContext(db, asJob(job), (tx) => tx.execute(sql`select app.finish_pack_export(${job.subject_id}, ${stored.key}, ${stored.sha256}, ${built.zip.byteLength}, ${built.items}, null)`));
+    return DONE;
+  } catch (error) {
+    if (error instanceof ExportTooLarge) {
+      await fail('tooLarge');
+      return { outcome: 'failed', error: 'export.too_large' };
+    }
+    // An item gone or changed since approval: building again builds the same.
+    if (error instanceof PackItemMissing) {
+      await fail('itemChanged');
+      return { outcome: 'failed', error: 'export.item_changed' };
+    }
+    log('warn', 'closure.package_failed', { job: job.id, attempts: job.attempts, error: error instanceof Error ? error.name : 'unknown' });
+    if (job.attempts < 3) return { outcome: 'retry', error: 'export.failed', delaySeconds: 30 };
+    await fail(error instanceof Error ? error.name.slice(0, 120) : 'internal');
+    return { outcome: 'failed', error: 'export.failed' };
+  }
+}
+
+/** Packages past their seven days: marked expired, and their files removed unless another row uses them. The worker's sweep does this every 15 minutes. */
+export async function expirePackages(db: Db, files: FileStore): Promise<number> {
+  const since = new Date(Date.now() - REMOVAL_GRACE_MS);
+  const gone = await db.transaction(async (tx) => (await tx.execute<{ export_id: string; file_key: string | null }>(sql`select export_id, file_key from app.expire_pack_exports(now())`)).rows);
+  for (const g of gone) if (g.file_key) await files.remove(g.file_key, since);
+  if (gone.length) log('info', 'closure.packages_expired', { packages: gone.length });
+  return gone.length;
+}

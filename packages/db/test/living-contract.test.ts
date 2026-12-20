@@ -1798,17 +1798,17 @@ describe('what Deputy did', () => {
         ['draft_registers', 'decision'],
         ['draft_plan', 'project'],
       ] as const) {
-        await expect(insert(task, subjectType)).rejects.toThrow(/assistant_action_4b/);
+        await expect(insert(task, subjectType)).rejects.toThrow(/assistant_action_5a/);
       }
-      await expect(insert('read_documents', 'extraction_run', { items: [] })).rejects.toThrow(/assistant_action_4b/);
+      await expect(insert('read_documents', 'extraction_run', { items: [] })).rejects.toThrow(/assistant_action_5a/);
       // draft_registers and custom_report_query are about the project itself, its own id.
-      await expect(insert('draft_registers', 'project')).rejects.toThrow(/assistant_action_4b/);
-      await expect(insert('custom_report_query', 'project')).rejects.toThrow(/assistant_action_4b/);
-      await expect(insert('suggest_approach', 'project')).rejects.toThrow(/assistant_action_4b/);
+      await expect(insert('draft_registers', 'project')).rejects.toThrow(/assistant_action_5a/);
+      await expect(insert('custom_report_query', 'project')).rejects.toThrow(/assistant_action_5a/);
+      await expect(insert('suggest_approach', 'project')).rejects.toThrow(/assistant_action_5a/);
       // answer_question is about the project itself, its own id, or about no project for "All my projects".
-      await expect(insert('answer_question', 'project')).rejects.toThrow(/assistant_action_4b/);
-      await expect(insert('answer_question', 'decision')).rejects.toThrow(/assistant_action_4b/);
-      await expect(insert('answer_question', 'organisation', null, DEMO.org)).rejects.toThrow(/assistant_action_4b/);
+      await expect(insert('answer_question', 'project')).rejects.toThrow(/assistant_action_5a/);
+      await expect(insert('answer_question', 'decision')).rejects.toThrow(/assistant_action_5a/);
+      await expect(insert('answer_question', 'organisation', null, DEMO.org)).rejects.toThrow(/assistant_action_5a/);
       for (const [task, subjectType] of [
         ['read_documents', 'extraction_run'],
         ['draft_plan', 'plan_run'],
@@ -1992,7 +1992,7 @@ describe('the rules the tables keep', () => {
         q("insert into outgoing (id, org_id, project_id, kind, title, language, content, created_by) values (app.uuidv7(), $1, $2, 'minutes', 'Minutes', 'en', '{}', $3)", [
           DEMO.org, DEMO.project, U.layla.id,
         ]),
-      ).rejects.toThrow(/outgoing_kind_4b/);
+      ).rejects.toThrow(/outgoing_kind_5a/);
     });
   });
 

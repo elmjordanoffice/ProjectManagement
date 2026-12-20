@@ -114,7 +114,9 @@ async function evidenceOf(tx: Tx, projectId: string): Promise<ArchiveEvidence> {
     instalments.push({ id: f.link.id, label: (f.item.fields as { trigger?: string }).trigger ?? f.link.label, requested: requested > 0 });
   }
   const outgoing = await one<{ id: string; kind: string; sequence: number; title: string; status: 'draft' | 'approved' | 'sent'; signed: boolean; copy: boolean }>(
-    sql`select o.id, o.kind::text as kind, o.sequence, o.title, o.status::text as status, o.outcome = 'signed' as signed,
+    // A closure pack the party accepted in the app has the app's record as its evidence, and needs no signed copy (docs/closure-and-portfolio.md section 4.8).
+    sql`select o.id, o.kind::text as kind, o.sequence, o.title, o.status::text as status,
+               o.outcome = 'signed' and not exists (select 1 from closure_pack c where c.outgoing_id = o.id and c.answer_via = 'app') as signed,
                exists (select 1 from source_document d where d.signed_copy_of = o.id) as copy
         from outgoing o where o.project_id = ${projectId} and o.status <> 'cancelled' order by o.created_at`,
   );
@@ -488,6 +490,21 @@ export const archiveRouter = router({
               where l.project_id = ${input.projectId} and l.revoked_at is null and l.expires_at > now() order by l.expires_at`,
         )
       ).rows;
+      // Closure packs (docs/closure-and-portfolio.md section 4.9): each sent with no answer, beneath the checks, as a line
+      // and not an eleventh check; and the pack links still open, beside the report links.
+      const packs = (
+        await tx.execute<{ id: string; number: number; party: string; sent_on: string }>(
+          sql`select o.id, c.number, pa.name as party, o.sent_on::text from closure_pack c join outgoing o on o.id = c.outgoing_id join party pa on pa.id = c.party_id
+              where c.project_id = ${input.projectId} and o.status = 'sent' and o.outcome is null order by o.sent_on, c.number`,
+        )
+      ).rows;
+      const packLinks = (
+        await tx.execute<{ id: string; number: number; party: string; expires_on: string }>(
+          sql`select l.id, c.number, pa.name as party, (l.expires_at at time zone ${head.time_zone})::date::text as expires_on
+              from closure_pack_link l join closure_pack c on c.outgoing_id = l.pack_id join party pa on pa.id = c.party_id
+              where l.project_id = ${input.projectId} and l.revoked_at is null and l.expires_at > now() order by l.expires_at`,
+        )
+      ).rows;
       const guests = (
         await tx.execute<{ name: string; party: string | null }>(
           sql`select u.name, pa.name as party from project_member pm join app_user u on u.id = pm.user_id left join party pa on pa.id = pm.party_id
@@ -503,6 +520,8 @@ export const archiveRouter = router({
         canArchive: head.is_pm && head.phase === 'closing' && !head.archived,
         archived: head.archived,
         links: links.map((l) => ({ id: l.id, title: l.title, expiresOn: l.expires_on })),
+        packs: packs.map((p) => ({ id: p.id, number: p.number, party: p.party, sentOn: p.sent_on })),
+        packLinks: packLinks.map((l) => ({ id: l.id, number: l.number, party: l.party, expiresOn: l.expires_on })),
         guests,
       };
     }),
@@ -522,12 +541,14 @@ export const archiveRouter = router({
     }),
   ),
 
-  /** Stops every live link of the project's reports (section 9). */
+  /** Stops every live link of the project's reports (section 9), and of its closure packs. */
   stopLinks: orgProcedure.input(projectInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const ids = (await tx.execute<{ id: string }>(sql`select id from report_link where project_id = ${input.projectId} and revoked_at is null and expires_at > now()`)).rows;
       for (const l of ids) await tx.execute(sql`select app.revoke_report_link(${l.id})`);
-      return { stopped: ids.length };
+      const packs = (await tx.execute<{ id: string }>(sql`select id from closure_pack_link where project_id = ${input.projectId} and revoked_at is null and expires_at > now()`)).rows;
+      for (const l of packs) await tx.execute(sql`select app.revoke_pack_link(${l.id})`);
+      return { stopped: ids.length + packs.length };
     }),
   ),
 

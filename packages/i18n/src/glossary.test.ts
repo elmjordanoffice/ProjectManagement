@@ -68,6 +68,8 @@ const RULES: Rule[] = [
   { idea: 'the portfolio’s counts, never a rating', use: 'أعداد', rejects: /تقييم/, allowed: (key) => !key.startsWith('portfolio.') },
   // A benefit realised «تحققت»: «إنجاز» is the word for done and for percent complete (docs/closure-and-portfolio.md section 14.2).
   { idea: 'a benefit realised', use: 'تحققت', rejects: /إنجاز|أُنجز|منجز/, allowed: (key) => !key.startsWith('benefits.') },
+  // A closure pack's package is «حزمة»: «حقيبة» reads as a bag (docs/closure-and-portfolio.md section 14.2).
+  { idea: 'package', use: 'حزمة', rejects: /حقيب/ },
 ];
 
 /** Commands that open a button's label; buttons are verbal nouns ("إضافة مهمة", not "أضف مهمة") (UX-20). */
@@ -127,6 +129,7 @@ describe('the Arabic glossary', () => {
       ['agile.burndown.title.running', 'المتبقي 9 نقاط، وأمام الدورة يوما عمل.'],
       ['privateReview.sections.ownWords', 'ملاحظاتك'],
       ['portfolio.project.question', 'تقييم المشروع'],
+      ['closure.package.action', 'تنزيل الحقيبة'],
     ];
     for (const [key, value] of before) {
       expect(RULES.some((rule) => rule.rejects.test(value) && !(rule.allowed?.(key, value) ?? false)), value).toBe(true);

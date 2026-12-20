@@ -152,6 +152,21 @@ describe('tenant isolation', () => {
     }
   });
 
+  it('the other organisation’s managers read its own closure pack of Phase 5a, and the demo organisation’s people none of it (so the checks above are not vacuous)', async () => {
+    const tables = ['closure_pack', 'closure_pack_item', 'closure_pack_link', 'closure_pack_export'];
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      for (const table of tables) expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, 1]);
+      expect(await count(q, 'select count(*) as n from app.pack_items($1)', [OTHER.closurePack])).toBe(1);
+    });
+    for (const who of ['layla', 'faris', 'maha', 'noura', 'salma'] as const) {
+      await app.as(U[who].id, DEMO.org, async (q) => {
+        for (const table of tables) expect([who, table, await count(q, `select count(*) as n from ${table}`)]).toEqual([who, table, 0]);
+        expect([who, await count(q, 'select count(*) as n from app.pack_items($1)', [OTHER.closurePack])]).toEqual([who, 0]);
+        expect([who, await q('select * from app.pack_item_access($1, $2)', [OTHER.closurePack, OTHER.closurePackItem]), await q('select app.pack_items_hold($1) as changed', [OTHER.closurePack])]).toEqual([who, [], [{ changed: null }]]);
+      });
+    }
+  });
+
   it('people of another organisation are invisible', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       expect(await count(q, 'select count(*) as n from app_user where id = $1', [OTHER.pm.id])).toBe(0);

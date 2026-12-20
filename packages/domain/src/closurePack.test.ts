@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { newerVersion, packFlags, packItemType, packLive, packOffer, packState, shownLines, type PackCandidate } from './closurePack';
+import { assessReadiness, type ReadinessEvidence } from './readiness';
+import { NO_REGISTER_EVIDENCE } from './readiness';
+
+const base: PackCandidate = { type: 'file', subKind: 'deliverable', lifecycle: 'approved', sharedWithParty: false, current: true, fromTask: false, access: 'content' };
+const of = (c: Partial<PackCandidate>) => packOffer({ ...base, ...c });
+
+describe('what goes in (section 4.2)', () => {
+  it('proposes what the party already had: current files shared with it, and documents sent to it', () => {
+    expect(of({ sharedWithParty: true })).toBe('proposed');
+    expect(of({ type: 'source', subKind: 'contract', lifecycle: 'received', sharedWithParty: true })).toBe('proposed');
+    expect(of({ type: 'outgoing', subKind: 'payment_request', lifecycle: 'sent', sharedWithParty: true })).toBe('proposed');
+    expect(of({ type: 'outgoing', subKind: 'change_request', lifecycle: 'signed', sharedWithParty: true })).toBe('proposed');
+  });
+
+  it('offers, unticked, every other source, file, plan version and sent document the managers read, and an older version of a file shared', () => {
+    expect(of({})).toBe('offered');
+    expect(of({ sharedWithParty: true, current: false, lifecycle: 'replaced' })).toBe('offered');
+    expect(of({ type: 'source', subKind: 'contract', lifecycle: 'received' })).toBe('offered');
+    expect(of({ type: 'plan', subKind: 'charter', lifecycle: 'approved' })).toBe('offered');
+    expect(of({ type: 'plan', subKind: 'schedule', lifecycle: 'replaced' })).toBe('offered');
+    expect(of({ type: 'outgoing', subKind: 'report', lifecycle: 'sent' })).toBe('offered');
+    // A task's file kept in the archive is a file of the archive, offered and flagged when ticked.
+    expect(of({ fromTask: true })).toBe('offered');
+    expect(packItemType({ type: 'file', fromTask: true })).toBe('task_file');
+    expect(packItemType({ type: 'file', fromTask: false })).toBe('file');
+  });
+
+  it('asks to keep a task’s file in the archive first, and never offers drafts, cancelled or unsent documents, the stakeholder register, another pack, or what the reader cannot open', () => {
+    expect(of({ type: 'task_file', subKind: null, lifecycle: 'on_task' })).toBe('keep_first');
+    expect(of({ type: 'plan', subKind: 'charter', lifecycle: 'draft' })).toBe('never');
+    expect(of({ type: 'plan', subKind: 'stakeholders', lifecycle: 'approved' })).toBe('never');
+    for (const lifecycle of ['draft', 'approved', 'cancelled']) expect([lifecycle, of({ type: 'outgoing', subKind: 'payment_request', lifecycle, sharedWithParty: true })]).toEqual([lifecycle, 'never']);
+    expect(of({ type: 'outgoing', subKind: 'closure_pack', lifecycle: 'sent', sharedWithParty: true })).toBe('never');
+    expect(of({ access: 'metadata', sharedWithParty: true })).toBe('never');
+  });
+});
+
+describe('a pack’s state and flags', () => {
+  it('reads accepted in the app apart from signed on paper, and returned', () => {
+    expect(packState({ status: 'draft', outcome: null, answerVia: null })).toBe('draft');
+    expect(packState({ status: 'sent', outcome: null, answerVia: null })).toBe('sent');
+    expect(packState({ status: 'sent', outcome: 'signed', answerVia: 'app' })).toBe('accepted');
+    expect(packState({ status: 'sent', outcome: 'signed', answerVia: 'paper' })).toBe('signed');
+    expect(packState({ status: 'sent', outcome: 'declined', answerVia: 'app' })).toBe('returned');
+    expect(['draft', 'approved', 'sent', 'accepted', 'signed', 'returned', 'cancelled'].filter((s) => packLive(s as never))).toEqual(['draft', 'approved', 'sent']);
+  });
+
+  it('counts the flags still to settle: flagged items and entries not included on purpose, removed lines left out', () => {
+    const item = (id: string, flagged: boolean) => ({ id, flagged }) as never;
+    const line = (id: string, flagged: boolean) => ({ id, flagged }) as never;
+    const c = { items: [item('a', true), item('b', false), item('c', true)], open: [line('d', true), line('e', true)], removed: [{ section: 'open' as const, id: 'e', by: 'Hana Aziz' }], includedOnPurpose: ['c'] };
+    expect(packFlags(c)).toEqual([
+      { id: 'a', kind: 'item' },
+      { id: 'd', kind: 'entry' },
+    ]);
+    expect(shownLines(c.open as { id: string }[], c.removed).map((l) => l.id)).toEqual(['d']);
+    expect(newerVersion({ version: 1, versions: 2 })).toBe(true);
+    expect(newerVersion({ version: 2, versions: 2 })).toBe(false);
+    expect(newerVersion({ version: null, versions: null })).toBe(false);
+  });
+});
+
+describe('closing’s handover (E115)', () => {
+  const evidence = (handover: ReadinessEvidence['handover']): ReadinessEvidence => ({
+    reading: { finished: true, proposed: 0, confirmed: 0 },
+    findings: { open: 0, total: 0 },
+    questions: { open: 0, total: 0 },
+    sponsorNamed: true,
+    clientEmailSent: true,
+    approved: {},
+    acceptances: { recorded: 1, waiting: 0 },
+    payments: { due: 1, sent: 1 },
+    registers: NO_REGISTER_EVIDENCE,
+    handover,
+  });
+  const handover = (e: ReadinessEvidence, marks: { key: string; status: 'ready' | 'not_applicable'; note: string | null }[] = []) =>
+    assessReadiness('closing', e, marks as never).find((i) => i.key === 'handover')!;
+
+  it('is met from evidence once every party owed a milestone accepted or signed a pack, with the latest answer', () => {
+    expect(handover(evidence({ owed: 1, answered: [] }))).toMatchObject({ status: 'missing', auto: true, reason: 'handover_waiting', count: 1 });
+    // A manager's earlier mark does not stand in for the party's acceptance.
+    expect(handover(evidence({ owed: 1, answered: [] }), [{ key: 'handover', status: 'ready', note: null }])).toMatchObject({ status: 'missing', reason: 'handover_waiting' });
+    expect(handover(evidence({ owed: 1, answered: [{ party: 'Qamar Health Cluster', on: '2027-03-15', via: 'app' }] }))).toMatchObject({
+      status: 'ready',
+      auto: true,
+      reason: 'handover_met',
+      handover: { on: '2027-03-15', party: 'Qamar Health Cluster', via: 'app' },
+    });
+  });
+
+  it('stays the project manager’s mark on a project with no party owed a milestone', () => {
+    expect(handover(evidence({ owed: 0, answered: [] }))).toMatchObject({ status: 'missing', auto: false, reason: 'needs_your_mark' });
+    expect(handover(evidence(undefined), [{ key: 'handover', status: 'ready', note: 'Handed over at the meeting.' }])).toMatchObject({ status: 'ready', reason: 'marked_ready' });
+  });
+});

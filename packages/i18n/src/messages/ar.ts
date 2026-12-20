@@ -21,6 +21,7 @@ import { whatIfAr } from './whatIfAr';
 import { notHeardAr, privateReviewAr } from './foresightBAr';
 import { portfolioAr } from './portfolioAr';
 import { benefitsAr } from './benefitsAr';
+import { closureAr } from './closureAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
 
@@ -2729,6 +2730,8 @@ export const ar: Messages = {
   readinessReasons: {
     rehearsal_held: 'جرى تمرين، وأُجيب عن كل طريقة فيه أو كل مؤشر.',
     rehearsal_not_held: 'لم يُجرَ بعد: التمرين على المشروع والإجابة عن كل طريقة أو مؤشر.',
+    handover_met: 'ملف الإغلاق {how} في {date} · {party}',
+    handover_waiting: { one: 'بانتظار قبول طرف واحد لملف الإغلاق.', two: 'بانتظار قبول طرفين لملف الإغلاق.', few: 'بانتظار قبول {count} أطراف لملف الإغلاق.', many: 'بانتظار قبول {count} طرفًا لملف الإغلاق.', other: 'بانتظار قبول {count} طرف لملف الإغلاق.' },
     reading_not_done: 'لم تُقرأ المستندات بعد.',
     facts_waiting: {
       zero: 'لا معلومات بانتظار مراجعتك.',
@@ -3435,6 +3438,7 @@ export const ar: Messages = {
       answer_question: 'أجاب عن سؤال',
       rehearse_failures: 'جمع مؤشرات التمرين في طرق قد يُخفق بها المشروع',
       suggest_habit: 'اقترح عادة لمراجعتك الخاصة',
+      draft_handover_letter: 'صاغ رسالة ملف إغلاق',
     },
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
     askedBy: 'بطلب من {name}',
@@ -4577,4 +4581,5 @@ export const ar: Messages = {
   privateReview: privateReviewAr,
   portfolio: portfolioAr,
   benefits: benefitsAr,
+  closure: closureAr,
 };

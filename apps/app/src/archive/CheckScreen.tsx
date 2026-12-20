@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ReasonSchema, type ArchiveCheck } from '@almodeer/domain';
-import { archiveCheckSentence, archiveGapLine, archivePhrase, formatDate, interpolate, isolate } from '@almodeer/i18n';
+import { archiveCheckSentence, archiveGapLine, archivePhrase, formatDate, interpolate, isolate, packAwaitingLine, packTitle } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { useManages } from '../living/data';
@@ -168,16 +168,38 @@ export function CheckScreen() {
           ))}
         </View>
       </Card>
+      {/* Closure packs sent with no answer, beneath the ten checks as lines, not an eleventh check (docs/closure-and-portfolio.md section 4.9). */}
+      {c.packs.length > 0 ? (
+        <Card padding={space[5]}>
+          <View style={{ gap: space[2] }} testID="archive-packs">
+            {c.packs.map((p) => (
+              <Text key={p.id} variant="body">
+                {packAwaitingLine(t.locale, { number: p.number, party: p.party, sentOn: p.sentOn })}
+              </Text>
+            ))}
+          </View>
+        </Card>
+      ) : null}
       <Card padding={space[5]}>
         <View style={{ gap: space[2] }}>
           <Text variant="headline" level={2}>
             {w.links}
           </Text>
-          {c.links.length === 0 ? (
+          {c.packLinks.map((l) => (
+            <Text key={l.id} variant="body">
+              {interpolate(t.m.closure.archive.linkLine, { title: packTitle(t.locale, { number: l.number, party: l.party }), date: formatDate(t.locale, l.expiresOn, 'long') })}
+            </Text>
+          ))}
+          {c.links.length === 0 && c.packLinks.length > 0 ? (
+            <View style={{ flexDirection: 'row' }}>
+              <Button label={w.stopAll} icon={LinkBreakIcon} onPress={() => stop.mutate({ projectId: project.id })} loading={stop.isPending} />
+            </View>
+          ) : null}
+          {c.links.length === 0 && c.packLinks.length === 0 ? (
             <Text variant="body" tone="muted">
               {w.linksNone}
             </Text>
-          ) : (
+          ) : c.links.length === 0 ? null : (
             <>
               {c.links.map((l) => (
                 <Text key={l.id} variant="body">

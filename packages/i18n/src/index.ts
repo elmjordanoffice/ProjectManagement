@@ -26,3 +26,4 @@ export * from './rehearsalWords';
 export * from './reviewWords';
 export * from './portfolioWords';
 export * from './benefitWords';
+export * from './closureWords';

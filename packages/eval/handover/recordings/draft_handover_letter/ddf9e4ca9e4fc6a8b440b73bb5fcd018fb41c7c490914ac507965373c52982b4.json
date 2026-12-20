@@ -1,0 +1,37 @@
+{
+  "key": "ddf9e4ca9e4fc6a8b440b73bb5fcd018fb41c7c490914ac507965373c52982b4",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.322Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "قُبل معلَم اعتماد تصميم لوحة المخزون في التطبيق في 1 مارس 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "عُدّ معلَم تشغيل اللوحة مقبولًا بموجب Clause 6.1 في 26 أبريل 2027.",
+        "refs": [
+          "H3"
+        ]
+      },
+      {
+        "text": "يُسلِّم الملف دليل المستخدم وبيان النطاق المعتمد.",
+        "refs": [
+          "H1",
+          "H4",
+          "H5"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

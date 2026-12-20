@@ -1,0 +1,29 @@
+{
+  "key": "1ed5a41f3e267868d628cc70af0d1150308a10a1b66ee06210b7fd9e3741c462",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.334Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "Displays live was accepted in Almodeer on 2 July 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "CR-1, sent on 8 July 2027, has no outcome yet and is handed on.",
+        "refs": [
+          "H4"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

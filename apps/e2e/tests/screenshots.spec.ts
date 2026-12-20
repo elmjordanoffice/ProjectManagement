@@ -43,6 +43,7 @@ import { rehearsalShots } from './rehearsalShots';
 import { foresightBShots } from './foresightBShots';
 import { portfolioShots } from './portfolioShots';
 import { benefitEndShots, benefitShots } from './benefitShots';
+import { closureShots } from './closureShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -1210,6 +1211,8 @@ const SHOTS: Shot[] = [
   ...releaseChancesShots(),
   // Phase 5b last: the archived Qamar lab results app's Today with a value due, and the Qamar patient portal's benefits confirmed before go-live.
   ...benefitEndShots(),
+  // Phase 5a's closure pack last: it restores Qamar lab results app where the archive's shots left it archived, and prepares packs on it.
+  ...closureShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.

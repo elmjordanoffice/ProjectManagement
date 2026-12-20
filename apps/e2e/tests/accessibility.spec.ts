@@ -1001,3 +1001,26 @@ for (const locale of ['en', 'ar'] as const) {
     });
   }
 }
+
+// Phase 5a's closure pack on the Qamar patient portal (docs/closure-and-portfolio.md section 1.4): the card under Closing, which shows
+// there because no space is locked by stage, and a pack prepared for Qamar Health Cluster as a draft. Every other state is in the
+// closure journeys' own checks (closure-pack.spec.ts and closure-answer.spec.ts).
+for (const locale of ['en', 'ar'] as const) {
+  for (const appearance of ['light', 'dark'] as const) {
+    test(`${locale}, ${appearance}, the closure card and a closure pack`, async ({ page }) => {
+      await presetLook(page, locale, appearance);
+      const m = MESSAGES[locale];
+      await signInAs(page, USERS.layla.email, null);
+      type Card = { parties: { id: string }[]; packs: { id: string }[] };
+      const card = await trpc<Card>(page.request, 'closurePack.card', { projectId: DEMO.project }, 'query');
+      const pack = card.packs[0]?.id ?? (await trpc<{ id: string }>(page.request, 'closurePack.prepare', { projectId: DEMO.project, partyId: card.parties[0]!.id }, 'mutation')).id;
+      await page.goto('/report/stages');
+      await page.getByRole('button', { name: new RegExp(`^${m.stages.closing}`) }).first().click();
+      await expect(page.getByTestId('closure-card')).toBeVisible();
+      await check(page);
+      await page.goto(`/report/stages/closure/${pack}`);
+      await expect(page.getByTestId('pack-sentence')).toBeVisible();
+      await check(page);
+    });
+  }
+}

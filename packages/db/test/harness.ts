@@ -102,6 +102,11 @@ export const OTHER = {
   privateReviewMade: '01a2309f-0000-7000-8000-0000000000f6',
   // Phase 5c: the portfolio (migration 0110).
   portfolioFigures: '01a2309f-0000-7000-8000-0000000005c1',
+  // Phase 5a: a closure pack, one item, its link and its package (migration 0108).
+  closurePack: '01a2309f-0000-7000-8000-0000000005a1',
+  closurePackItem: '01a2309f-0000-7000-8000-0000000005a2',
+  closurePackLink: '01a2309f-0000-7000-8000-0000000005a3',
+  closurePackExport: '01a2309f-0000-7000-8000-0000000005a4',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -210,6 +215,7 @@ export async function prepareTestDatabase(): Promise<void> {
     await insertForesight(c);
     await insertPortfolio(c);
     await insertOtherBenefits(c, { org: OTHER.org, project: OTHER.project, person: OTHER.person, userId: OTHER.pm.id });
+    await insertClosure(c);
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
     READING.quote = (p.rows[0].text as string).slice(0, 30);
@@ -652,6 +658,34 @@ async function insertPortfolio(c: pg.Client): Promise<void> {
     `insert into portfolio_figures (id, org_id, project_id, computed_on, figures, evidence_key) values ($1, $2, $3, '2027-03-10', '{"commitmentsOpen": 7, "risksOpen": 2}', repeat('a', 64))`,
     [OTHER.portfolioFigures, OTHER.org, OTHER.project],
   );
+/**
+ * Phase 5a for the other organisation: a draft closure pack to its client, holding its contract, with a
+ * link and a package, so another organisation's packs have rows to miss. Inserted as the table owner.
+ */
+async function insertClosure(c: pg.Client): Promise<void> {
+  const by = OTHER.pm.id;
+  const base = [OTHER.org, OTHER.project] as const;
+  await c.query(
+    `insert into outgoing (id, org_id, project_id, kind, sequence, title, language, to_party_id, content, content_hash, created_by)
+     values ($1, $2, $3, 'closure_pack', 1, 'Other closure pack', 'en', $4, '{"kind": "closure_pack", "items": []}', repeat('0', 64), $5)`,
+    [OTHER.closurePack, ...base, OTHER.clientParty, by],
+  );
+  await c.query("insert into closure_pack (outgoing_id, org_id, project_id, party_id, number, answer_by) values ($1, $2, $3, $4, 1, '2027-03-24')", [
+    OTHER.closurePack, ...base, OTHER.clientParty,
+  ]);
+  await c.query(
+    `insert into closure_pack_item (id, org_id, project_id, pack_id, place, item_type, item_id, identity, title, kind, lifecycle, dated_on, shared_before, flagged)
+     values ($1, $2, $3, $4, 0, 'source', $5, repeat('d', 64), 'Other contract', 'contract', 'received', '2027-03-01', true, false)`,
+    [OTHER.closurePackItem, ...base, OTHER.closurePack, OTHER.doc],
+  );
+  await c.query(
+    `insert into closure_pack_link (id, org_id, project_id, pack_id, token_hash, approval_hash, expires_at, created_by)
+     values ($1, $2, $3, $4, repeat('e', 64), repeat('f', 64), now() + interval '30 days', $5)`,
+    [OTHER.closurePackLink, ...base, OTHER.closurePack, by],
+  );
+  await c.query("insert into closure_pack_export (id, org_id, project_id, pack_id, requested_by, language) values ($1, $2, $3, $4, $5, 'en')", [
+    OTHER.closurePackExport, ...base, OTHER.closurePack, by,
+  ]);
 }
 
 export type Role = 'app' | 'auth' | 'owner';
@@ -814,6 +848,11 @@ export const TENANT_TABLES = [
   'benefit_import',
   'benefit_value',
   'benefit_verdict',
+  // Phase 5a: the closure pack.
+  'closure_pack',
+  'closure_pack_item',
+  'closure_pack_link',
+  'closure_pack_export',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

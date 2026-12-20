@@ -190,6 +190,8 @@ const WRITES = new Set([
   // Phase 5b: how a benefit is measured (the managers'), and its values, imports and verdicts: the sponsor writes only those of
   // the benefits they own (benefits.test.ts).
   'set_benefit_measure', 'record_benefit_value', 'apply_benefit_import', 'undo_benefit_import', 'record_benefit_verdict',
+  // Phase 5a: preparing a closure pack, picking its items, its answers, its link and its package, and the package sweep (each refuses the sponsor but the party's answer, which refuses all but the party).
+  'prepare_closure_pack', 'set_pack_items', 'answer_closure_pack', 'record_pack_answer', 'make_pack_link', 'revoke_pack_link', 'request_pack_export', 'finish_pack_export', 'expire_pack_exports',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -377,6 +379,17 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     benefit_started_on: one("select app.benefit_started_on($1, '{}'::jsonb) as r", [project]),
     valid_benefit_measure: one('select app.valid_benefit_measure(\'{"unit": "%"}\'::jsonb) as r'),
     benefit_measure_keys: one('select app.benefit_measure_keys() as r'),
+    // Phase 5a: a closure pack read through the pack, and through a link's token, which opens nothing else; whether a party is owed a milestone.
+    reads_pack: each('select app.reads_pack($1) as r', reports),
+    pack_items_hold: each('select app.pack_items_hold($1) as r', reports),
+    pack_items: each('select * from app.pack_items($1)', reports),
+    pack_answer: each('select * from app.pack_answer($1)', reports),
+    pack_item_access: each('select * from app.pack_item_access($1, $1)', reports),
+    pack_by_link: one('select * from app.pack_by_link($1)', [REPORTS.token]),
+    pack_item_by_link: one('select * from app.pack_item_by_link($1, $2)', [REPORTS.token, project]),
+    pack_document_by_link: one('select * from app.pack_document_by_link($1)', [REPORTS.token]),
+    pack_party_owed: parties.map((party) => ['select app.pack_party_owed($1, $2) as r', [project, party]] as [string, unknown[]]),
+    pack_offerable: docs.map((doc) => ["select app.pack_offerable($1, $2, 'source', $3) as r", [project, DEMO.partyClient, doc]] as [string, unknown[]]),
   };
 }
 

@@ -1,0 +1,35 @@
+{
+  "key": "9fdc132d818aa62eabdfc91ac32e6ccef13f2ec66a9d0e2b6471aebb8e896a70",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.323Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "Kiosks installed was accepted on 3 June 2027, as recorded in Almodeer.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "The replacement of the card reader at the second clinic stays open, due 5 July 2027.",
+        "refs": [
+          "H5"
+        ]
+      },
+      {
+        "text": "The kiosks now serve 40 patients an hour.",
+        "refs": [
+          "H1"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

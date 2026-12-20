@@ -46,6 +46,7 @@ import { loadSources } from '../reports/sources';
 import { composeAgain, composedFigures, createReport, customIdsOf, editFigure, mustReadReport, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
 import { queueRuleDates } from '../reports/sweep';
 import { refreshStatus } from '../status/pipeline';
+import { readSharedPacks } from '../closure/store';
 
 /**
  * Has the status pipeline run the rule and record any change before a report is composed, so the
@@ -159,7 +160,7 @@ export const reportsRouter = router({
   reach: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       if (await manages(tx, input.projectId)) return { offered: true, manages: true };
-      return { offered: (await readSharedReports(tx, input.projectId)).length > 0, manages: false };
+      return { offered: (await readSharedReports(tx, input.projectId)).length > 0 || (await readSharedPacks(tx, input.projectId)).length > 0, manages: false };
     }),
   ),
 
@@ -199,7 +200,16 @@ export const reportsRouter = router({
             approvalMatches: true,
           })),
           rules: [],
-          others: [],
+          // Closure packs shared with them (docs/closure-and-portfolio.md section 4.7): "What did we hand Qamar?" has one answer.
+          others: (await readSharedPacks(tx, input.projectId)).map((p) => ({
+            id: p.id,
+            kind: 'closure_pack',
+            title: p.title,
+            party: parties.get(p.to_party_id) ?? null,
+            sentOn: p.sent_on,
+            sentBy: p.sent_by_name,
+            changeRequestId: null as string | null,
+          })),
         };
       }
       const rows = (

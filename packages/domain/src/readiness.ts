@@ -51,6 +51,12 @@ export interface ReadinessEvidence {
    * way reads the same readiness as before.
    */
   rehearsal?: { held: boolean };
+  /**
+   * Closing's handover from closure packs (docs/closure-and-portfolio.md section 4.8; E115): how many
+   * parties are owed a milestone, and for each that accepted or signed a pack, the day and how. Given by
+   * the database from migration 0108; with no party owed a milestone, handover stays the manager's mark.
+   */
+  handover?: { owed: number; answered: { party: string; on: string; via: 'app' | 'paper' }[] };
 }
 
 /** What readiness reads from the registers: counts only, never an entry. */
@@ -162,7 +168,10 @@ export type ReadinessReason =
   | 'sprints_reviewed'
   // The rehearsal room (docs/foresight.md section 7.5).
   | 'rehearsal_held'
-  | 'rehearsal_not_held';
+  | 'rehearsal_not_held'
+  // Closing's handover from closure packs (docs/closure-and-portfolio.md section 4.8).
+  | 'handover_met'
+  | 'handover_waiting';
 
 export interface ReadinessItem {
   key: string;
@@ -178,6 +187,8 @@ export interface ReadinessItem {
   release?: string | null;
   /** The manager's note, when the item was marked. */
   note: string | null;
+  /** For handover met from a closure pack: the latest party's answer, "Closure pack accepted on {date} · {party}". */
+  handover?: { on: string; party: string; via: 'app' | 'paper' } | null;
 }
 
 type Outcome = Pick<ReadinessItem, 'status' | 'reason'> & { count?: number; plan?: PlanKind };
@@ -316,6 +327,15 @@ export function assessReadiness(stage: Stage | 'monitoring', evidence: Readiness
     const check = CHECKS[key];
     const auto = Boolean(check);
     if (mark?.status === 'not_applicable') return { key, status: 'not_applicable', auto, reason: 'marked_not_applicable', count: null, plan: null, note: mark.note };
+    // Handover is met from evidence once every party owed a milestone accepted or signed a pack (E115);
+    // on a project with no party owed a milestone it stays the project manager's mark, below.
+    if (key === 'handover' && evidence.handover && evidence.handover.owed > 0) {
+      const h = evidence.handover;
+      const waiting = h.owed - h.answered.length;
+      if (waiting > 0) return { key, status: 'missing', auto: true, reason: 'handover_waiting', count: waiting, plan: null, note: null };
+      const latest = h.answered[h.answered.length - 1]!;
+      return { key, status: 'ready', auto: true, reason: 'handover_met', count: null, plan: null, note: null, handover: { on: latest.on, party: latest.party, via: latest.via } };
+    }
     if (!check) {
       if (mark?.status === 'ready') return { key, status: 'ready', auto, reason: 'marked_ready', count: null, plan: null, note: mark.note };
       return { key, status: 'missing', auto, reason: 'needs_your_mark', count: null, plan: null, note: null };

@@ -30,6 +30,8 @@ export interface PlayedQlr {
   addFile: (who: Who, file: string, name: string, fields: Record<string, string>) => Promise<Response>;
   /** Moves the pinned day. */
   day: (on: string) => void;
+  /** Switches Deputy on, answering from the hand-written end-to-end fixtures, or off. */
+  deputy: (on: boolean) => void;
   close: () => Promise<void>;
 }
 
@@ -75,6 +77,9 @@ export async function playedQamarLab(): Promise<PlayedQlr> {
     },
     day: (d) => {
       env.ALMODEER_TODAY = d;
+    },
+    deputy: (yes) => {
+      ai = yes ? on : off;
     },
     close: async () => {
       await built.pdf.stop();

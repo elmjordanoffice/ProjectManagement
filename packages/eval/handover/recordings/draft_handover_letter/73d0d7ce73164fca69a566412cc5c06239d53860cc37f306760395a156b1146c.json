@@ -1,0 +1,36 @@
+{
+  "key": "73d0d7ce73164fca69a566412cc5c06239d53860cc37f306760395a156b1146c",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.326Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "قُبل معلَم تشغيل التذكيرات في التطبيق في 4 يوليو 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "لم يُنجز بعد معلَم تشغيل المنطقة الثانية، والاستحقاق 30 سبتمبر 2027.",
+        "refs": [
+          "H3"
+        ]
+      },
+      {
+        "text": "قُبلت كل المعالم في التطبيق.",
+        "refs": [
+          "H2",
+          "H3"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

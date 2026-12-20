@@ -19,6 +19,7 @@ import { expireQuestions, failAskJob, runAskJob } from './ask/jobs';
 import { failRehearsalJob, runRehearsalJob } from './rehearsal/jobs';
 import { failHabitJob, runHabitJob } from './foresight/habitJobs';
 import { runArchiveExport, runArchiveText, runThumbnail } from './archive/jobs';
+import { expirePackages, failHandoverLetter, runHandoverLetter, runPackExport } from './closure/jobs';
 import { deleteDueProjects, expireExports } from './archive/retention';
 import type { ExportFetch } from './archive/export';
 import type { PdfRenderer } from './exports/render';
@@ -84,6 +85,11 @@ export class Worker {
   /** Marks the archive exports past their seven days expired and removes their files (section 12). The sweep does this every 15 minutes. */
   async sweepExports(): Promise<number> {
     return expireExports(this.db, this.files);
+  }
+
+  /** Marks closure packs' packages past their seven days expired and removes their files (docs/closure-and-portfolio.md section 4.5), with the sweep above. */
+  async sweepPackages(): Promise<number> {
+    return expirePackages(this.db, this.files);
   }
 
   private get today(): string | undefined {
@@ -160,6 +166,11 @@ export class Worker {
       case 'export_archive':
         if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
         return runArchiveExport(this.db, this.files, this.archive, job, this.today);
+      case 'draft_handover_letter':
+        return runHandoverLetter(this.db, this.ai(), job);
+      case 'export_closure_pack':
+        if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
+        return runPackExport(this.db, this.files, this.archive, job);
       default:
         log('warn', 'job.unknown_kind', { kind: job.kind, job: job.id });
         return { outcome: 'failed', error: UNKNOWN_KIND };
@@ -197,6 +208,8 @@ export class Worker {
         return failRehearsalJob(this.db, job, 'internal');
       case 'suggest_habit':
         return failHabitJob(this.db, job, 'internal');
+      case 'draft_handover_letter':
+        return failHandoverLetter(this.db, job, 'internal');
     }
   }
 
@@ -244,6 +257,7 @@ export class Worker {
         expireQuestions(this.db).catch((error: unknown) => log('warn', 'ask.expire_failed', { error: error instanceof Error ? error.name : 'unknown' })),
         this.sweepDeletions().catch((error: unknown) => log('warn', 'archive.deletion_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
         this.sweepExports().catch((error: unknown) => log('warn', 'archive.export_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+        this.sweepPackages().catch((error: unknown) => log('warn', 'closure.package_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
       ]);
     };
     sweep();

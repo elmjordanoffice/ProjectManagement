@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "playwright test --project=journeys --project=accessibility --project=sponsor --project=projects --trace off && playwright test --project=reports --trace off && playwright test --project=sprints --trace off && playwright test --project=sprints-b --trace off && playwright test --project=flow --trace off && playwright test --project=archive --trace off && playwright test --project=knowledge --trace off && playwright test --project=foresight --trace off && playwright test --project=foresight-b --trace off && playwright test --project=portfolio --trace off && playwright test --project=benefits --trace off && playwright test --project=visual --trace off",
+    "test": "playwright test --project=journeys --project=accessibility --project=sponsor --project=projects --trace off && playwright test --project=reports --trace off && playwright test --project=sprints --trace off && playwright test --project=sprints-b --trace off && playwright test --project=flow --trace off && playwright test --project=archive --trace off && playwright test --project=knowledge --trace off && playwright test --project=foresight --trace off && playwright test --project=foresight-b --trace off && playwright test --project=portfolio --trace off && playwright test --project=benefits --trace off && playwright test --project=closure --trace off && playwright test --project=visual --trace off",
     "visual": "playwright test --project=visual --trace off",
     "screenshots": "playwright test --project=screenshots --trace off",
     "typecheck": "tsc -p tsconfig.json"

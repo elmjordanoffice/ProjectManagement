@@ -1,0 +1,35 @@
+{
+  "key": "2a496d6ae78bfafcd665aac70ee80873188a334ccca0f35ca480e17276445953",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.324Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "قُبل معلَم تصميم التقارير في التطبيق في 17 فبراير 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "سُلِّم معلَم تشغيل التقارير في 29 مارس 2027، ولم يُسجَّل قبوله بعد.",
+        "refs": [
+          "H3"
+        ]
+      },
+      {
+        "text": "قُبلت جميع المعالم، وآخرها في التطبيق في 17 فبراير 2027.",
+        "refs": [
+          "H2"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}
