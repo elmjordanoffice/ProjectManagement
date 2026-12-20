@@ -83,8 +83,9 @@ test.beforeAll(async ({ browser }) => {
  */
 async function openOrganisation(page: Page, locale: 'en' | 'ar', where: 'templates' | 'logo') {
   const w = WORDS[locale];
-  // Today has drawn what it shows before the account menu opens over it.
-  await expect(page.getByTestId('next-step')).toBeVisible();
+  // The landing page has drawn what it shows before the account menu opens over it: Today, or for a leader with no
+  // project role the portfolio, where they land since Phase 5c (E125).
+  await expect(page.getByTestId('next-step').or(page.getByTestId('organisation-sentence')).first()).toBeVisible();
   await page.getByRole('button', { name: w.account }).click();
   await page.getByRole('menuitem', { name: w.menu }).click();
   const area = page.getByRole('main');
