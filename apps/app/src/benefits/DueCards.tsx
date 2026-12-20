@@ -6,7 +6,7 @@
  * - for a sponsor who owns it, in "What {name} needs from you" on their home: "Record a value · Due since
  *   {date}" over the benefit's title, its button the row's;
  * - on an archived project's Today, "This project was archived on {date}. 1 benefit value is due." with the
- *   lines, and nothing else.
+ *   lines, and nothing else: the first line's "Record a value" is the page's one main action.
  * Values due are never sent anywhere.
  */
 import { useState } from 'react';
@@ -18,18 +18,18 @@ import { Button, Card, Skeleton, Text } from '../ui';
 import { useBenefits, useBenefitsDue, type DueLine } from './data';
 import { RecordSheet } from './Sheets';
 
-/** The due lines of a project, each with its "Record a value". */
-function Lines({ lines, onRecord }: { lines: readonly DueLine[]; onRecord: (l: DueLine) => void }) {
+/** The due lines of a project, each with its "Record a value"; with `main`, the first is the page's main action. */
+function Lines({ lines, main = false, onRecord }: { lines: readonly DueLine[]; main?: boolean; onRecord: (l: DueLine) => void }) {
   const t = useTheme();
   return (
     <View role="list" style={{ gap: space[3] }}>
-      {lines.map((l) => (
+      {lines.map((l, i) => (
         <View key={l.benefitId} role="listitem" style={{ gap: space[2] }} testID="benefit-due">
           <Text variant="body" autoDirection>
             {benefitDueLine(t.locale, l.title, l.every, l.period)}
           </Text>
           <View style={{ alignItems: 'flex-start' }}>
-            <Button label={t.m.benefits.due.record} size="small" onPress={() => onRecord(l)} />
+            <Button label={t.m.benefits.due.record} size="small" variant={main && i === 0 ? 'primary' : 'secondary'} onPress={() => onRecord(l)} />
           </View>
         </View>
       ))}
@@ -75,7 +75,7 @@ export function ArchivedDue({ projectId, on, none }: { projectId: string; on: st
       </Text>
       {lines.length > 0 ? (
         <Card padding={space[5]}>
-          <Lines lines={lines} onRecord={setRecording} />
+          <Lines lines={lines} main onRecord={setRecording} />
         </Card>
       ) : null}
       {recording ? <RecordSheet benefitId={recording.benefitId} period={recording.period} onClose={() => setRecording(null)} /> : null}
