@@ -463,8 +463,8 @@ describe('readiness', () => {
           requestsOpenPastDate: 0,
           requestsOpenWithoutDate: 0,
         },
-        // From Phase 5a: the parties owed a milestone, and the closure packs they accepted or signed.
-        handover: { owed: 1, answered: [] },
+        // From Phase 5a: the parties owed a milestone, those a pack was ever prepared for, and the closure packs they accepted or signed.
+        handover: { owed: 1, prepared: 0, answered: [] },
       });
       await q("update contract_item set review_status = 'confirmed', reviewed_by = $1, reviewed_at = now() where id = $2", [U.layla.id, READING.item]);
       const { version } = await draftCharter(q);
