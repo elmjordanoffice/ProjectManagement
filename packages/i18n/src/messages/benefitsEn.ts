@@ -100,8 +100,10 @@ export const benefitsEn = {
   progress: {
     titleMissed: '{label} missed its target date.',
     titleDue: 'The value of {label} for {period} is due.',
-    titleMet: plural({ one: '1 of {total} benefits has met its target.', other: '{count} of {total} benefits have met their target.' }),
-    titleNoneMet: 'None of the {total} benefits has met its target yet.',
+    titleMet: plural({ one: '1 of {total} has met its target.', other: '{count} of {total} have met their target.' }),
+    titleNoneMet: 'None of the {total} has met its target yet.',
+    /** How many benefits in all, in the titles above. */
+    total: plural({ one: '1 benefit', other: '{count} benefits' }),
     summary: plural({ one: '1 benefit measured.', other: '{count} benefits measured.' }),
     met: 'Met',
     realised: 'Realised',
@@ -270,6 +272,8 @@ export const benefitsEn = {
     another: 'Choose another file',
     reading: 'Reading the file…',
     summary: plural({ one: '1 row read; {kept} to keep.', other: '{count} rows read; {kept} to keep.' }),
+    /** With no row to add: said in words, never as a count of nought. */
+    summaryNone: plural({ one: '1 row read; nothing to add.', other: '{count} rows read; nothing to add.' }),
     already: 'This file was imported on {date} · {name}.',
     row: '{benefit} · {period} · {value}',
     outcomes: {
@@ -288,7 +292,6 @@ export const benefitsEn = {
     correct: 'Correct the values',
     correctReason: 'Why they are corrected',
     apply: plural({ one: 'Import 1 value', other: 'Import {count} values' }),
-    nothing: 'Nothing in this file to add.',
     applied: plural({ one: 'Imported 1 value.', other: 'Imported {count} values.' }),
     imports: 'Imports',
     noImports: 'No import yet.',

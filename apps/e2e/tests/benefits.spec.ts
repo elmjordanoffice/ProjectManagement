@@ -22,7 +22,7 @@ import { moveDay } from './wadi-ghaim';
  *   "Stop measuring" without a reason is refused; QPP's benefits read "Measuring starts after go-live." and
  *   draw no value.
  * - M4: Hana undoes the fixture's import, imports the values file again (4 rows, 2 to keep, B4 no benefit
- *   of QLR, April 2027 not ended) and again (each value already recorded, nothing to keep).
+ *   of QLR, April 2027 not ended) and again (each value already recorded, nothing to add).
  * - M5: on 2 April 2027, Omar's home asks for B1's March value and Hana's Today for B3's; recording clears each.
  * - M6: the new screens pass axe in Arabic and dark; the import's example month reads 2027-02, as it is typed.
  */
@@ -190,9 +190,11 @@ test('M4: Hana undoes the import, imports the values file again with its preview
   await expect(page.getByText('Imported 2 values.')).toBeVisible();
   await expect(imports.getByText(/Imported on 10 March 2027 · Hana Aziz · 2 values/)).toBeVisible();
   await choose();
-  await expect(preview.getByTestId('import-summary')).toHaveText('4 rows read; 0 to keep.');
+  await expect(preview.getByTestId('import-summary')).toHaveText('4 rows read; nothing to add.');
   await expect(preview.getByText('Already recorded with this value').filter({ visible: true })).toHaveCount(2);
-  await expect(preview.getByText('Nothing in this file to add.')).toBeVisible();
+  await expect(preview.getByRole('button', { name: /^Import / })).toHaveCount(0);
+  // B4 is no benefit of QLR, and its month still reads as a month.
+  await expect(preview.getByText('B4 · February 2027 · 12')).toBeVisible();
   // B1 holds February's value once, imported again, and the withdrawn one in its history.
   await page.goto(`/plan/scope/benefits/${ids.B1}`);
   await expect(page.getByTestId('benefit-history').getByText(/^Withdrawn on 10 March 2027 · Hana Aziz$/).filter({ visible: true })).toBeVisible();
