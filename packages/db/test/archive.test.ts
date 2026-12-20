@@ -262,6 +262,9 @@ describe('the queue after step 3h’s tracks joined (migration 0095)', () => {
     // Phase 4b's rehearsal room (migration 0103) adds Deputy's ways to fail, and the private review (migration 0106) a suggested habit.
     'rehearse_failures',
     'suggest_habit',
+    // Phase 5a's closure pack (migration 0108): Deputy's covering letter, and the pack's package.
+    'draft_handover_letter',
+    'export_closure_pack',
   ];
 
   it('admits every job kind of both tracks, the archive’s and Ask’s, and no other', async () => {

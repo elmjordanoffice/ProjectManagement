@@ -509,7 +509,7 @@ describe('reports change only while a draft', () => {
     ).rejects.toThrow(/has its report row/);
   });
 
-  it('only reports may be written in both languages, and minutes still wait for step 3e', async () => {
+  it('only reports and closure packs (migration 0108) may be written in both languages, and minutes still wait for step 3e', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       await draftReport(q, { id: '01a2309f-0000-7000-8000-0000000000e4', kind: 'monthly', audience: 'sponsor', title: 'Both', language: 'both', blocks: [], by: U.layla.id });
@@ -517,12 +517,12 @@ describe('reports change only while a draft', () => {
         q("insert into outgoing (id, org_id, project_id, kind, title, language, to_party_id, change_request_id, decision_id, content, created_by) values (app.uuidv7(), $1, $2, 'change_request', 'CR', 'both', $3, $4, $5, '{}', $6)", [
           DEMO.org, DEMO.project, DEMO.partyClient, FIXTURE.change, FIXTURE.requestDecision, U.layla.id,
         ]),
-      ).rejects.toThrow(/outgoing_language_3c/);
+      ).rejects.toThrow(/outgoing_language_5a/);
       await expect(
         q("insert into outgoing (id, org_id, project_id, kind, title, language, content, created_by) values (app.uuidv7(), $1, $2, 'minutes', 'Minutes', 'en', '{}', $3)", [
           DEMO.org, DEMO.project, U.layla.id,
         ]),
-      ).rejects.toThrow(/outgoing_kind_4b/);
+      ).rejects.toThrow(/outgoing_kind_5a/);
     });
   });
 });
@@ -1248,9 +1248,9 @@ describe('the report jobs and the worker’s sweep', () => {
         ]);
       await action('draft_report', 'outgoing', REPORTS.draft);
       await action('custom_report_query', 'project', DEMO.project);
-      await expect(action('custom_report_query', 'outgoing', REPORTS.draft)).rejects.toThrow(/assistant_action_4b/);
-      await expect(action('draft_report', 'project', DEMO.project)).rejects.toThrow(/assistant_action_4b/);
-      await expect(action('draft_minutes', 'outgoing', REPORTS.draft)).rejects.toThrow(/assistant_action_4b/);
+      await expect(action('custom_report_query', 'outgoing', REPORTS.draft)).rejects.toThrow(/assistant_action_5a/);
+      await expect(action('draft_report', 'project', DEMO.project)).rejects.toThrow(/assistant_action_5a/);
+      await expect(action('draft_minutes', 'outgoing', REPORTS.draft)).rejects.toThrow(/assistant_action_5a/);
     });
   });
 

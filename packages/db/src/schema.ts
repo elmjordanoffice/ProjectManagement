@@ -469,7 +469,10 @@ export type JobKind =
   // The rehearsal room (migration 0103): Deputy joins a rehearsal's signs into ways to fail.
   | 'rehearse_failures'
   // The private review (migration 0106): Deputy suggests one habit from a review's facts, for its holder alone.
-  | 'suggest_habit';
+  | 'suggest_habit'
+  // The closure pack (migration 0108): Deputy drafts its covering letter, and the worker builds its package.
+  | 'draft_handover_letter'
+  | 'export_closure_pack';
 
 export const job = pgTable('job', {
   id: uuid('id').primaryKey(),
@@ -961,7 +964,9 @@ export type AssistantTask =
   // Phase 4b (assistant_action_4b, migration 0103): the rehearsal's ways, about the project; and a habit
   // suggested for the project manager's private review, about the project and read by its asker alone.
   | 'rehearse_failures'
-  | 'suggest_habit';
+  | 'suggest_habit'
+  // Phase 5a (assistant_action_5a, migration 0108): a closure pack's covering letter, about the pack's document.
+  | 'draft_handover_letter';
 export type AssistantSubject = 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief' | 'decision' | 'project' | 'outgoing' | 'organisation';
 
 export const assistantAction = pgTable('assistant_action', {
