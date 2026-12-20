@@ -144,6 +144,17 @@ describe('benefit links', () => {
     expect(rtl.benefits[0]!.x).toBeGreaterThan(250);
     expect(rtl.deliverables[0]!.x).toBe(0);
   });
+
+  it('grows a box to the height its name needs, never below a row, and centres the shorter column against it', () => {
+    const heightOf = (key: string, column: number) => (key === 'b2' ? 3 * 20 + 24 : column > 0 ? 20 : 0);
+    const layout = layoutBenefitLinks({ benefits: [{ id: 'b1', restsOn: ['p'] }, { id: 'b2', restsOn: ['p'] }], deliverables: ['p'], width: 500, row: 44, heightOf });
+    expect(layout.benefits.map((b) => b.height)).toEqual([44, 84]);
+    expect(layout.benefits[1]!.y).toBe(44 + 8);
+    expect(layout.height).toBe(44 + 8 + 84);
+    expect(layout.deliverables[0]).toMatchObject({ height: 44, y: (136 - 44) / 2 });
+    // Each connector meets its box at its middle.
+    expect(layout.links[1]!.path).toContain(`${44 + 8 + 42}`);
+  });
 });
 
 describe('the register visuals as SVG for the exports', () => {
