@@ -164,6 +164,15 @@ export const rehearsalAr: typeof rehearsalEn = {
       many: 'إن غاب {name} تنتظر {count} مهمةً حرجة.',
       other: 'إن غاب {name} تنتظر {count} مهمة حرجة.',
     }),
+    // As the reader sees it: a noun, «في غياب», so the sign takes no gender from the person named. Deputy
+    // is still given the sentence above, the words its recorded evaluation was run on.
+    one_person_many_critical_reader: plural({
+      one: 'في غياب {name} تنتظر مهمة حرجة واحدة.',
+      two: 'في غياب {name} تنتظر مهمتان حرجتان.',
+      few: 'في غياب {name} تنتظر {count} مهام حرجة.',
+      many: 'في غياب {name} تنتظر {count} مهمةً حرجة.',
+      other: 'في غياب {name} تنتظر {count} مهمة حرجة.',
+    }),
     lesson_offered: 'درس من {project}: «{title}»',
     outside_view: plural({
       one: 'من مشروع واحد منتهٍ للمؤسسة بالأسلوب نفسه، انتهى {after} بعد تاريخ خط أساسه الأول.',

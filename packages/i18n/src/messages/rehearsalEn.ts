@@ -127,6 +127,7 @@ export const rehearsalEn = {
     }),
     acceptance_no_days: '{source} gives a review period, and no confirmed rule says what silence means.',
     one_person_many_critical: plural({ one: 'If {name} is away, 1 critical task waits.', other: 'If {name} is away, {count} critical tasks wait.' }),
+    one_person_many_critical_reader: plural({ one: 'If {name} is away, 1 critical task waits.', other: 'If {name} is away, {count} critical tasks wait.' }),
     lesson_offered: 'A lesson from {project}: “{title}”',
     outside_view: plural({
       one: 'Of the organisation’s 1 finished project of the same approach, {after} finished after its first baseline’s date.',

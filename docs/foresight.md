@@ -363,7 +363,7 @@ Each sign «مؤشر» is a fixed check over records, with its facts and sources
 | `outside_view` | The outside view (section 5.6) exists and most finished projects finished after their first baseline | Hold time back before the contract date |
 | `forecast_after_date` | Step 3c's likely date is after the contract date | Try the options in the time machine; prepare the sponsor |
 
-`one_person_many_critical` names the person because the plan already shows them to the managers, and the sign is about cover, not performance: its words are "If {name} is away, {n} critical tasks wait." and it never counts how a person has done.
+`one_person_many_critical` names the person because the plan already shows them to the managers, and the sign is about cover, not performance: its words are "If {name} is away, {n} critical tasks wait." and it never counts how a person has done. In Arabic the reader reads «في غياب {name} تنتظر {n} مهام حرجة.», a noun that takes no gender from the person (found at the gate, where «إن غاب {name}» made everyone a man); Deputy is still given «إن غاب {name}…», the words its recorded evaluation was run on, until a live run records again (`packages/i18n/src/rehearsalWords.ts`).
 
 ### 7.3 Ways to fail, drafted by Deputy
 

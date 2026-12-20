@@ -43,8 +43,9 @@ export interface SignWordsInput {
 
 /**
  * One sign in code's own words. For a reader (`forReader`), a contract reference reads as every screen
- * writes it, «البند 4.4»، «الملحق ب، M2» (clauseLabel); Deputy is given the contract's own reference
- * ("Clause 4.4"), the words its recorded evaluation was run on, and every date and count is the same in both.
+ * writes it, «البند 4.4»، «الملحق ب، M2» (clauseLabel), and a person away reads «في غياب {name}», with no
+ * gender; Deputy is given the contract's own reference ("Clause 4.4") and the sentence «إن غاب {name}», the
+ * words its recorded evaluation was run on, and every date and count is the same in both.
  */
 export function signSentence(locale: Locale, sign: SignWordsInput, { forReader = false }: { forReader?: boolean } = {}): string {
   const w = words(locale).sign;
@@ -72,7 +73,7 @@ export function signSentence(locale: Locale, sign: SignWordsInput, { forReader =
     case 'acceptance_without_silence_rule':
       return f.days ? pluralise(locale, w.acceptance_without_silence_rule, f.days, base) : interpolate(w.acceptance_no_days, base);
     case 'one_person_many_critical':
-      return pluralise(locale, w.one_person_many_critical, f.count ?? 0, { name: t(f.name) });
+      return pluralise(locale, forReader ? w.one_person_many_critical_reader : w.one_person_many_critical, f.count ?? 0, { name: t(f.name) });
     case 'lesson_offered':
       return interpolate(w.lesson_offered, { project: t(f.project), title: t(f.title) });
     case 'outside_view':
