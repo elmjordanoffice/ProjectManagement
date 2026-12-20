@@ -372,6 +372,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     // Phase 5c: whether the caller leads the organisation, and the portfolio's fixed keys and their check: no row of anyone.
     leads_organisation: one('select app.leads_organisation() as r'),
     portfolio_figure_keys: one('select app.portfolio_figure_keys() as r'),
+    // A digest of what was recorded about a project, for its managers alone: nothing for the sponsor.
+    project_changes: one('select app.project_changes($1) as r', [project]),
     valid_portfolio_figures: one('select app.valid_portfolio_figures($1::jsonb) as r', ['{"risksOpen": 1}']),
     // Phase 5b: each confirmed benefit with its values and newest verdict, the day measuring starts, a measure's shape, and its keys.
     benefit_states: one('select * from app.benefit_states($1)', [project]),

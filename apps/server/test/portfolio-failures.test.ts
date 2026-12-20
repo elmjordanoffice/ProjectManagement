@@ -46,6 +46,9 @@ describe('one project whose figures cannot be worked out (review finding 6)', ()
     await p.owner.query(`create function test_refuse_figures() returns trigger language plpgsql as $$ begin raise exception 'figures refused for the test'; end $$`);
     await p.owner.query(`create trigger test_refuse_figures before insert or update on portfolio_figures for each row when (new.project_id = '${p.ids.wgr}') execute function test_refuse_figures()`);
     await p.owner.query('delete from portfolio_figures where project_id = $1', [p.ids.wgr]);
+    // Written past the audit trail, so the project's row says something changed, as every write through the app does.
+    const touch = () => p.owner.query('update project set version = version + 1 where id = $1', [p.ids.wgr]);
+    await touch();
     try {
       const { rows } = await p.api('noura').portfolio.list.query();
       expect(rows.map((r) => [r.code, r.figuresFailed, r.counts === null])).toEqual([['QPP', false, false], ['QLR', false, false], ['WGR', true, true]]);
@@ -66,6 +69,7 @@ describe('one project whose figures cannot be worked out (review finding 6)', ()
     } finally {
       await p.owner.query('drop trigger test_refuse_figures on portfolio_figures');
       await p.owner.query('drop function test_refuse_figures()');
+      await touch();
     }
     const { rows } = await p.api('noura').portfolio.list.query();
     expect(rows.find((r) => r.code === 'WGR')!.figuresFailed).toBe(false);
@@ -83,6 +87,8 @@ describe('the day a key milestone was done (review findings 4 and 6)', () => {
       // With no day recorded by today either, no day is made up: neither the planned finish nor any other.
       await p.owner.query('alter table acceptance disable trigger user');
       await p.owner.query("update acceptance set accepted_on = '2099-01-01', delivered_on = '2099-01-01' where task_id = $1", [goLive.id]);
+      // Written past the audit trail, with its triggers off: the project's row says something changed.
+      await p.owner.query('update project set version = version + 1 where id = $1', [p.ids.qlr]);
       qlr = (await p.api('noura').portfolio.list.query()).rows.find((r) => r.code === 'QLR')!;
       expect([qlr.doneOn, qlr.figuresFailed]).toEqual([null, false]);
     } finally {

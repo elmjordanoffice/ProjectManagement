@@ -103,9 +103,25 @@ begin
   return v_kept > 0;
 end $$;
 
-revoke execute on function app.record_portfolio_figures(uuid, date, jsonb, text, date) from public;
+-- A digest of what has been recorded about a project: how many audit events it has and the newest, the
+-- status pipeline's own snapshots apart, with its own row's version. Every write the status and the figures
+-- read leaves an audit event (written by triggers or by the functions that write), so the portfolio keeps a
+-- project's run under this digest and the day, and a read with nothing recorded since works nothing out
+-- again (docs/closure-and-portfolio.md section 6.4). For the project's managers, as whom the run is made; an
+-- opaque digest, never an event, an actor or a count.
+create index audit_event_project_idx on audit_event(project_id, id);
+create function app.project_changes(p uuid) returns text
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select md5(concat_ws(':',
+    (select count(*) from public.audit_event e where e.project_id = p and e.subject_type <> 'status_snapshot'),
+    (select e.id::text from public.audit_event e where e.project_id = p and e.subject_type <> 'status_snapshot' order by e.id desc limit 1),
+    pr.version, pr.updated_at))
+  from public.project pr where pr.id = p and pr.org_id = app.org_id() and app.manages_project(p)
+$$;
+
+revoke execute on function app.record_portfolio_figures(uuid, date, jsonb, text, date), app.project_changes(uuid) from public;
 grant execute on function app.leads_organisation(), app.portfolio_figure_keys(), app.valid_portfolio_figures(jsonb),
-  app.record_portfolio_figures(uuid, date, jsonb, text, date) to almodeer_app;
+  app.record_portfolio_figures(uuid, date, jsonb, text, date), app.project_changes(uuid) to almodeer_app;
 
 -- The status as each reader reads it (migration 0026), now with the likely finish for the organisation's
 -- leaders without a project role too (E127): their portfolio draws it against the contract date. Still

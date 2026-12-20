@@ -4,7 +4,9 @@
  * finish (or the day its key date's milestone was done) against its contract date, and its counts.
  *
  * Each project's status runs first, as for every reader (src/status/pipeline.ts), then its figures
- * are worked out as its manager (figures.ts); both a few projects at a time. What the leaders get is
+ * are worked out as its manager (figures.ts); both a few projects at a time, and both kept under a
+ * digest of what was recorded about the project and the day, so a read with nothing recorded since
+ * works nothing out again. What the leaders get is
  * then read in their own transaction: the project's own row, `app.project_status`, which gives them
  * the word, since, updated and the likely finish and nothing more (E127), and `portfolio_figures`
  * through row-level security. Nothing is keyed, ordered, grouped or counted by person (E129): the
@@ -13,12 +15,25 @@
 import { APPROACH_CHOICES, approachOf, currencyDigits, PORTFOLIO_BUDGET_KEYS, STAGES, worstFirst, type ApproachChoice, type DeliveryApproach, type PortfolioFigures, type ProjectStatus, type Stage } from '@almodeer/domain';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { log } from '../logger';
-import { actingManager, refreshStatus } from '../status/pipeline';
+import { todayIn } from '../plan/snapshot';
+import { actingManager, refreshStatus, type StatusRun } from '../status/pipeline';
 import { composeStatus } from '../status/view';
 import { workOutFigures } from './figures';
 
 /** How many projects' statuses and figures are worked out at once. */
 const BATCH = 4;
+
+/**
+ * Each project's last run, kept as the replay is (docs/foresight.md section 15.1): under a digest of what was
+ * recorded about the project (`app.project_changes`: its audit trail, which every write the status and the
+ * figures read leaves, and its own row) and the project's day. A read finding the same key reuses the run and
+ * works nothing out again, the status's rule and replay and the figures' reads alike. Kept in this process only,
+ * the most recent first, at most `KEPT` projects, each for at most `KEPT_FOR` milliseconds, so a write that left
+ * no trace is caught up with soon after.
+ */
+const KEPT = 500;
+const KEPT_FOR = 10 * 60_000;
+const runs = new Map<string, { key: string; run: StatusRun; at: number }>();
 
 /** Runs `fn` over the list a batch at a time, keeping the list's order in the answer. */
 async function inBatches<T, R>(list: readonly T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -119,13 +134,28 @@ const countsOf = (f: PortfolioFigures): PortfolioCounts => {
  * page and the export still stand.
  */
 async function rowOf(reader: Reader, p: ProjectRow): Promise<{ row: PortfolioRow; figures: FiguresRow | null }> {
-  let run = null;
+  let run: StatusRun | null = null;
   let failed = false;
   if (p.managed) {
     try {
-      run = await refreshStatus(reader.db, reader.orgId, reader.userId, p.id, reader.pinned);
-      const manager = run ? await withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, (tx) => actingManager(tx, p.id)) : null;
-      if (run && manager) await workOutFigures(reader.db, reader.orgId, manager, p.id, run, reader.pinned);
+      const manager = await withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, (tx) => actingManager(tx, p.id));
+      // What was recorded about the project, read before anything is worked out, so a write made meanwhile is caught next time.
+      const key = manager
+        ? `${(await withContext(reader.db, { userId: manager, orgId: reader.orgId }, async (tx) => (await tx.execute<{ d: string | null }>(sql`select app.project_changes(${p.id}) as d`)).rows[0]?.d)) ?? ''}:${todayIn(p.time_zone, reader.pinned)}`
+        : null;
+      const kept = runs.get(p.id);
+      if (key && kept && kept.key === key && Date.now() - kept.at < KEPT_FOR) {
+        run = kept.run;
+      } else {
+        run = await refreshStatus(reader.db, reader.orgId, reader.userId, p.id, reader.pinned);
+        if (run && manager) {
+          await workOutFigures(reader.db, reader.orgId, manager, p.id, run, reader.pinned);
+          log('info', 'portfolio.worked_out', { project: p.id });
+          runs.delete(p.id);
+          if (key) runs.set(p.id, { key, run, at: Date.now() });
+          if (runs.size > KEPT) runs.delete(runs.keys().next().value!);
+        }
+      }
     } catch (error) {
       failed = true;
       log('warn', 'portfolio.figures_failed', { project: p.id, error: error instanceof Error ? error.name : 'unknown' });
