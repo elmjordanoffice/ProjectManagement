@@ -360,7 +360,7 @@ export function closureShots(): ClosureShot[] {
       before: (p) => answerWith(p, 'closurePack.requestPackage', { ok: false, problem: 'itemChanged', item: 'The results screen at the first clinic on go-live day.' }),
       ready: async (p, ar) => {
         await sheet('Download the package', 'تنزيل الملف المضغوط')(p, ar);
-        await p.getByRole('dialog').getByRole('button', { name: ar ? 'تجهيز الملف المضغوط' : 'Prepare the package' }).click();
+        await p.getByRole('dialog').getByRole('button', { name: ar ? 'تجهيز الملف المضغوط' : 'Build the package' }).click();
         await expect(p.getByText(ar ? /تغيّر عنصر منذ اعتماد الحزمة/ : /An item changed since the pack was approved/).first()).toBeVisible();
       },
     },

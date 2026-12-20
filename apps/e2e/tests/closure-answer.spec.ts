@@ -82,7 +82,9 @@ test('C4: Hana marks Pack 1 sent with the team refused and the sponsor ticked; S
 
   const salma = await open(browser, 'salma', '/report/reports?view=sent');
   await salma.getByRole('link', { name: /Closure pack 1 to Qamar Health Cluster/ }).click();
-  await expect(salma.getByTestId('pack-sentence')).toHaveText('Sent to Qamar Health Cluster on 10 March 2027; an answer is asked by 24 March 2027.');
+  // The party reads who handed it over and by when to answer, and goes back to Reports → Sent.
+  await expect(salma.getByTestId('pack-sentence')).toHaveText('Sarab Systems handed this over on 10 March 2027; please answer by 24 March 2027.');
+  await expect(salma.getByText('Awaiting your answer', { exact: true })).toBeVisible();
   await expect(salma.getByTestId('pack-answer')).toBeVisible();
   const download = salma.waitForEvent('download');
   await salma.getByRole('button', { name: `Download ${PHOTO}` }).click();
