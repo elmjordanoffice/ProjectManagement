@@ -313,17 +313,19 @@ type Who = 'layla' | 'hana' | 'yousef' | 'omar' | 'salma' | 'rami' | 'faris';
  */
 const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
   // The managers always have Reports (step 3c); everyone else is offered it once a report is sent to them, and the seed sends none.
+  // Phase 4 gives the managers What if… beside the Schedule and Not heard yet last in Run (decisions E95 and E102;
+  // docs/foresight.md section 3.1).
   layla: {
     Today: [],
-    Plan: ['Schedule', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Budget', 'Decisions and lessons', 'Charter and plans', 'Documents'],
-    Run: ['Tasks', 'Commitments', 'Decisions'],
+    Plan: ['Schedule', 'What if…', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Budget', 'Decisions and lessons', 'Charter and plans', 'Documents'],
+    Run: ['Tasks', 'Commitments', 'Decisions', 'Not heard yet'],
     // Report → Reports is the managers' always; Health and What the sponsor sees are theirs alone (decision E30; docs/reports-and-sponsor.md section 3).
     Report: ['Stages', 'Reports', 'Health', 'What the sponsor sees'],
   },
   hana: {
     Today: [],
-    Plan: ['Schedule', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Budget', 'Decisions and lessons', 'Charter and plans', 'Documents'],
-    Run: ['Tasks', 'Commitments', 'Decisions'],
+    Plan: ['Schedule', 'What if…', 'Contract', 'Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Budget', 'Decisions and lessons', 'Charter and plans', 'Documents'],
+    Run: ['Tasks', 'Commitments', 'Decisions', 'Not heard yet'],
     Report: ['Stages', 'Reports', 'Health', 'What the sponsor sees'],
   },
   // The contract's dates and About the contract, the change log and the budget are the managers' (steps 3a and 3b). The
@@ -355,6 +357,13 @@ const HOMES: Record<Who, SpaceName[]> = {
 };
 
 const WHO = Object.keys(SPACES) as Who[];
+
+/**
+ * What a space's home lists after its sub-pages: the rehearsal room is a row of Plan's home for the managers, with no
+ * place in the sidebar, the rail or a row of pages (docs/foresight.md section 3.1).
+ */
+const HOME_ONLY: Partial<Record<Who, Partial<Record<SpaceName, string[]>>>> = { layla: { Plan: ['Rehearsal room'] }, hana: { Plan: ['Rehearsal room'] } };
+const homePages = (who: Who, space: SpaceName): string[] => [...SPACES[who][space]!, ...(HOME_ONLY[who]?.[space] ?? [])];
 
 /**
  * Knowledge, the organisation's, follows the spaces in the sidebar and the rail for every member of the organisation and
@@ -403,7 +412,7 @@ test('everyone lands on Today, and the sidebar, each space’s home and the comm
       expect(await navNames(page), `${who}: ${space}`).toEqual(listed);
       if (HOMES[who].includes(space)) {
         // The home lists the same sub-pages, in the same order.
-        expect(await namesIn(homeList(page, space), 'link'), `${who}: ${space} home`).toEqual(pages);
+        expect(await namesIn(homeList(page, space), 'link'), `${who}: ${space} home`).toEqual(homePages(who, space));
         await expect(mainNav(page).getByRole('link', { name: space, exact: true }), `${who}: ${space}`).toHaveAttribute('aria-current', 'page');
       }
       for (const name of pages) {
@@ -441,7 +450,7 @@ test('on a tablet, the rail offers each role its spaces and the row under the to
       await openSpace(page, space);
       await expect(heading(page, opensOn(who, space)), `${who}: ${space}`).toBeVisible();
       if (HOMES[who].includes(space)) {
-        expect(await namesIn(homeList(page, space), 'link'), `${who}: ${space} home`).toEqual(pages);
+        expect(await namesIn(homeList(page, space), 'link'), `${who}: ${space} home`).toEqual(homePages(who, space));
         await homeList(page, space).getByRole('link', { name: pages[0]!, exact: true }).click();
         await expect(heading(page, pages[0]!), `${who}: ${pages[0]}`).toBeVisible();
       }
@@ -609,7 +618,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   // A space's tab opens its home, which lists its pages: every page is its tab and one tap, and its back button returns.
   await bar.getByRole('link', { name: 'Plan', exact: true }).click();
   await expect(heading(page, 'Plan')).toBeVisible();
-  expect(await namesIn(pages('Plan'), 'link')).toEqual(SPACES.layla.Plan);
+  expect(await namesIn(pages('Plan'), 'link')).toEqual(homePages('layla', 'Plan'));
   await pages('Plan').getByRole('link', { name: 'Documents', exact: true }).click();
   await expect(heading(page, 'Documents')).toBeVisible();
   await expect(bar.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'true');
