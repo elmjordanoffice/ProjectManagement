@@ -10,7 +10,7 @@ import { Divider, Dot, Icon, MenuItem, MenuSection, Popover, Press, Text, type P
 import { BookOpenTextIcon, CaretDownIcon, CaretRightIcon, GearSixIcon, PlusIcon } from '../ui/icons';
 import { KNOWLEDGE_HOME } from '../knowledge/place';
 import { useCreateAccess } from '../newProject/data';
-import { useInKnowledge, useInOrganisation } from './nav';
+import { useAllProjectsShown, useInKnowledge, useInOrganisation } from './nav';
 import { useShell } from './ShellContext';
 
 /**
@@ -19,7 +19,9 @@ import { useShell } from './ShellContext';
  * project yet. It opens a menu when there is something to choose there, an action sheet on a phone:
  * another project or organisation to switch to, Project settings for the project manager and
  * co-manager (UX-59), and on a phone "New project" for those who may create one (docs/delivery-and-agile.md
- * section 4.1). Otherwise it is the name alone.
+ * section 4.1). Otherwise it is the name alone. For a person with a role on two or more projects, "All
+ * my projects" is the Projects group's first choice; while Today shows it, the bar and the line read
+ * "All my projects", with no colour dot (docs/one-today.md section 4.1).
  */
 export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
   const t = useTheme();
@@ -43,12 +45,13 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
   const knows = !crumb && s.orgRole !== null && s.orgRole !== 'guest';
   const inOrganisation = useInOrganisation();
   const inKnowledge = useInKnowledge();
+  const allShown = useAllProjectsShown();
   // Above the page, only a project is named: with none, or in the Organisation area or Knowledge, which are outside any project, the page's own title says where you are.
   if (crumb && (!s.project || inOrganisation || inKnowledge)) return <View style={{ flex: 1 }} />;
-  const title = s.project?.name ?? orgName(s.org);
+  const title = allShown ? t.m.todayAll.allProjects : (s.project?.name ?? orgName(s.org));
   const face = (
     <>
-      {s.project ? <Dot color={projectIdentity(s.project.identity)} size={8} /> : null}
+      {s.project && !allShown ? <Dot color={projectIdentity(s.project.identity)} size={8} /> : null}
       <Text
         variant="footnote"
         weight="600"
@@ -120,13 +123,23 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
           ) : null}
           {manyProjects ? (
             <MenuSection title={t.m.shell.projects}>
+              {s.held.offered ? (
+                <MenuItem
+                  label={t.m.todayAll.allProjects}
+                  checked={allShown}
+                  onPress={() => {
+                    setOpen(false);
+                    s.chooseAllProjects();
+                  }}
+                />
+              ) : null}
               {s.projects
                 .filter((p) => !p.archivedOn)
                 .map((p) => (
                   <MenuItem
                     key={p.id}
                     label={p.name}
-                    checked={p.id === s.project?.id}
+                    checked={!allShown && p.id === s.project?.id}
                     onPress={() => {
                       setOpen(false);
                       s.setProject(p.id);

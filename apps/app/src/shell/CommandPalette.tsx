@@ -236,6 +236,10 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     for (const sp of nav.spaces) {
       if (matches(sp.label(m))) list.push({ id: `space-${sp.key}`, group: 'goTo', label: sp.label(m), icon: sp.icon, target: go(sp.href) });
     }
+    // Today across every project the person holds a role on, for those with two or more (docs/one-today.md section 4.1).
+    if (session.held.offered && matches(m.todayAll.allProjects, m.nav.spaces.today)) {
+      list.push({ id: 'all-projects', group: 'goTo', label: m.todayAll.allProjects, detail: m.nav.spaces.today, icon: StackIcon, target: doing(session.chooseAllProjects) });
+    }
     for (const sp of nav.spaces) {
       for (const n of sp.pages) {
         if (matches(n.label(m), sp.label(m))) list.push({ id: `nav-${n.key}`, group: 'goTo', label: n.label(m), detail: sp.label(m), icon: n.icon, target: go(n.href) });

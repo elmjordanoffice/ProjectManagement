@@ -89,8 +89,9 @@ export const CACHE_VERSION = 'phase3-ux-1';
 export async function clearLocalData(): Promise<void> {
   queryClient.clear();
   answersOrg = null;
-  // Filters, saved views and recent palette items say what the person looked at.
+  // Filters, saved views and recent palette items say what the person looked at, and so does Today's scope.
   forgetKept();
+  local.forget('todayScope:');
   if (persister) await persister.removeClient();
 }
 

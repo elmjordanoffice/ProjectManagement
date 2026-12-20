@@ -29,7 +29,7 @@ import {
   type PressRef,
   type PressState,
 } from '../ui';
-import { BookOpenTextIcon, BuildingsIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, MagnifyingGlassIcon, MoonIcon, PlusIcon } from '../ui/icons';
+import { BookOpenTextIcon, BuildingsIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpDownIcon, MagnifyingGlassIcon, MoonIcon, PlusIcon, StackIcon } from '../ui/icons';
 import { ORGANISATION_HOME } from '../organisation/pages';
 import { KNOWLEDGE_HOME } from '../knowledge/place';
 import { useCreateAccess } from '../newProject/data';
@@ -37,7 +37,7 @@ import { useScrollFade } from '../ui/scrollFade';
 import { AccountMenu } from './AccountMenu';
 import { useNavBadges, type NavBadge } from './badges';
 import { currentness, SPACES, type Section, type Space } from './navOrder';
-import { spaceSignal, useCurrentPlace, useInKnowledge, useInOrganisation, useNav, type PageItem, type SpaceItem } from './nav';
+import { spaceSignal, useAllProjectsShown, useCurrentPlace, useInKnowledge, useInOrganisation, useNav, type PageItem, type SpaceItem } from './nav';
 import { NavMarkerFill, useNavMarker, type NavMarker } from './NavMarker';
 import { useShell } from './ShellContext';
 import { useDeputyWork } from './useDeputyWork';
@@ -701,17 +701,56 @@ function NewProjectButton({ rail, onNavigate }: { rail: boolean; onNavigate?: ()
   );
 }
 
+/**
+ * "All my projects" «كل مشاريعي», the first row of the projects list for a person with a role on two or
+ * more projects (docs/one-today.md section 4.1): it opens Today across them, and is marked while Today shows it.
+ */
+function AllProjectsRow({ rail, onNavigate }: { rail: boolean; onNavigate?: () => void }) {
+  const t = useTheme();
+  const s = useSession();
+  const shown = useAllProjectsShown();
+  const label = t.m.todayAll.allProjects;
+  return (
+    <Press
+      role="button"
+      aria-current={shown ? 'true' : undefined}
+      aria-label={rail ? label : undefined}
+      onPress={() => {
+        s.chooseAllProjects();
+        onNavigate?.();
+      }}
+      ring="inner"
+      style={(state) => [rowLook(t, false, rail)(state), { height: rail ? 44 : 34 }]}
+    >
+      {({ hovered, focusVisible }) => (
+        <>
+          <View style={{ width: 20, alignItems: 'center' }}>
+            <Icon icon={StackIcon} size={16} weight={shown ? 'fill' : 'regular'} color={shown ? t.c.ink : t.c.inkMuted} />
+          </View>
+          {rail ? null : (
+            <Text variant="footnote" weight={shown ? '600' : '400'} tone={shown ? 'primary' : 'muted'} style={{ flex: 1 }} numberOfLines={1}>
+              {label}
+            </Text>
+          )}
+          <Tip label={label} show={rail && (hovered || focusVisible)} />
+        </>
+      )}
+    </Press>
+  );
+}
+
 function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate?: () => void; onExpand?: () => void }) {
   const t = useTheme();
   const s = useSession();
   const inOrganisation = useInOrganisation();
   const inKnowledge = useInKnowledge();
+  const allShown = useAllProjectsShown();
   const access = useCreateAccess();
   const creates = access.data?.canCreate === true;
   const [showArchived, setShowArchived] = useState(false);
   if (s.projects.length === 0 && !creates) return null;
-  // In the Organisation area and in Knowledge no project is the current place, so none is marked as one.
-  const currentId = inOrganisation || inKnowledge ? null : s.project?.id;
+  // In the Organisation area and in Knowledge no project is the current place, so none is marked as one; nor while Today shows All my projects.
+  const currentId = inOrganisation || inKnowledge || allShown ? null : s.project?.id;
   // Archived projects sit under their own row, folded until opened (docs/knowledge-and-archive.md section
   // 10.4); the open one stays in place, so the person always sees where they are.
   const listed = s.projects.filter((p) => !p.archivedOn || p.id === currentId);
@@ -737,6 +776,7 @@ function ProjectRows({ rail, onNavigate, onExpand }: { rail: boolean; onNavigate
           {creates ? <NewProjectButton rail={false} onNavigate={onNavigate} /> : null}
         </View>
       )}
+      {s.held.offered ? <AllProjectsRow rail={rail} onNavigate={onNavigate} /> : null}
       {/* Someone on no project yet who may start one sees that there is none, not an empty heading. */}
       {!rail && s.projects.length === 0 ? (
         <Text variant="footnote" tone="muted" style={{ paddingHorizontal: space[3], paddingVertical: space[1] }}>
