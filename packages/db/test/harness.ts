@@ -3,6 +3,7 @@ import pg from 'pg';
 import { setup } from '../scripts/setup';
 import { roleUrl } from '../scripts/env';
 import { seedDemo, DEMO } from '../seed/demo';
+import { insertOtherBenefits } from './benefits-fixture';
 
 /**
  * The test database. Each file makes it afresh, so two files must never share one at the same time: the
@@ -205,6 +206,7 @@ export async function prepareTestDatabase(): Promise<void> {
     await insertKnowledge(c);
     await insertWhatIf(c);
     await insertForesight(c);
+    await insertOtherBenefits(c, { org: OTHER.org, project: OTHER.project, person: OTHER.person, userId: OTHER.pm.id });
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
     READING.quote = (p.rows[0].text as string).slice(0, 30);
@@ -795,6 +797,10 @@ export const TENANT_TABLES = [
   'not_heard_answer',
   'private_review',
   'private_review_made',
+  // Phase 5b: benefits after go-live.
+  'benefit_import',
+  'benefit_value',
+  'benefit_verdict',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {
