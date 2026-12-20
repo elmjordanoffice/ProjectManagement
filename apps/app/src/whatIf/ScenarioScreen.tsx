@@ -33,8 +33,8 @@ import { usePlanActions } from '../plan/actions';
 import { day, personName } from '../plan/format';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ConfirmDialog, Divider, ErrorState, MenuItem, PageBack, PageHeader, Sheet, Text, TextField, useToast, web } from '../ui';
-import { TrashIcon } from '../ui/icons';
+import { Button, Card, ConfirmDialog, Divider, ErrorState, MenuItem, PageBack, PageHeader, Sheet, Text, TextField, useBarActions, useToast, web } from '../ui';
+import { DotsThreeIcon, TrashIcon } from '../ui/icons';
 import { MoreActions } from '../ui/MoreActions';
 import { KeyDates } from '../visuals/KeyDates';
 import { BaseToggle, ChangeCard, missingFor, newChange } from './ChangeCard';
@@ -161,7 +161,11 @@ function RemoveAction({ onPress }: { onPress: () => void }) {
   return <MoreActions label={m.page.removeFromList} actions={[{ key: 'remove', label: m.page.removeFromList, icon: TrashIcon, destructive: true, onPress }]} />;
 }
 
-/** Removing a kept scenario from the list, with its confirmation: its page then goes back to the list. */
+/**
+ * Removing a kept scenario from the list, with its confirmation: its page then goes back to the list. On a phone
+ * "Remove from the list" is a "⋯" in the navigation bar, as the private review's delete is, so it takes no row of
+ * the page; `inBar` says the bar holds it, and the header then leaves it out.
+ */
 function useRemoval(kept: { id: string; name: string; state: string } | null) {
   const t = useTheme();
   const m = t.m.whatIf;
@@ -193,7 +197,10 @@ function useRemoval(kept: { id: string; name: string; state: string } | null) {
       onCancel={() => setRemoving(false)}
     />
   ) : null;
-  return { ask: () => setRemoving(true), dialog };
+  const inBar = useBarActions(
+    kept ? [{ key: 'more', label: m.page.removeFromList, icon: DotsThreeIcon, menu: [{ key: 'remove', label: m.page.removeFromList, onPress: () => setRemoving(true) }] }] : null,
+  );
+  return { ask: () => setRemoving(true), dialog, inBar };
 }
 
 /** An applied scenario: the record of what was applied, frozen then, with Undo at the top (section 6.7). */
@@ -259,7 +266,7 @@ function Applied({ page, back }: { page: ScenarioPage; back: React.ReactNode }) 
   const plan: ResultsPlan | null = frozen ? { money: frozen.money, payPeriod: frozen.payPeriod } : null;
   const answer = frozen ? <Answer result={frozen.result} plan={page.plan} caption={m.page.appliedResult} busy={false} /> : <Text variant="footnote">{m.page.appliedNotKept}</Text>;
   const removal = useRemoval(kept);
-  const header = <PageHeader fact={stateLine(t, kept)} title={kept.name} action={<RemoveAction onPress={removal.ask} />} />;
+  const header = <PageHeader fact={stateLine(t, kept)} title={kept.name} action={removal.inBar ? undefined : <RemoveAction onPress={removal.ask} />} />;
   if (phone) {
     return (
       <View>
@@ -565,7 +572,7 @@ function Scenario({ page, back, preset }: { page: ScenarioPage; back: React.Reac
     <PageHeader
       fact={kept ? (stale ? m.states.draft : stateLine(t, kept)) : m.page.question}
       title={kept?.name ?? m.page.newTitle}
-      action={kept ? <RemoveAction onPress={removal.ask} /> : undefined}
+      action={kept && !removal.inBar ? <RemoveAction onPress={removal.ask} /> : undefined}
     />
   );
   const removeDialog = kept ? removal.dialog : null;
