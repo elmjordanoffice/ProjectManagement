@@ -263,9 +263,13 @@ test('F4: Faris reaches the Organisation area from the account menu; Noura is of
   const pages = faris.getByRole('navigation', { name: 'Organisation' });
   await expect(pages.getByRole('link')).toHaveText(['Members', 'Projects', 'Templates', 'Settings']);
   await pages.getByRole('link', { name: 'Projects' }).click();
-  const projects = faris.getByRole('list', { name: 'Projects' }).getByRole('listitem');
+  // Organisation → Projects is the portfolio (Phase 5c): one row per project, worst first, and how the work runs a filter.
+  const projects = faris.getByRole('list', { name: 'Finish against the contract date' }).getByRole('listitem');
   await expect(projects.first()).toContainText('Qamar patient portal');
-  await expect(projects.filter({ hasText: 'Wadi Ghaim refill app' })).toContainText('Mixed');
+  await expect(projects.filter({ hasText: 'Wadi Ghaim refill app' })).toHaveCount(1);
+  await faris.getByRole('group', { name: 'Filter the projects' }).getByRole('button', { name: 'How the work runs' }).click();
+  await expect(faris.getByRole('menuitemradio', { name: 'Mixed' })).toBeVisible();
+  await faris.keyboard.press('Escape');
   await pages.getByRole('link', { name: 'Templates' }).click();
   await faris.getByRole('radio', { name: 'Reports' }).click();
   await expect(faris).toHaveURL(/\/organisation\/templates\?view=reports$/);
@@ -287,7 +291,7 @@ test('F4: Faris reaches the Organisation area from the account menu; Noura is of
   await noura.getByRole('menuitem', { name: 'Organisation' }).click();
   await expect(noura).toHaveURL(/\/organisation\/projects$/);
   await expect(noura.getByRole('navigation', { name: 'Organisation' })).toHaveCount(0);
-  await expect(noura.getByRole('list', { name: 'Projects' }).getByRole('listitem').first()).toContainText('Qamar patient portal');
+  await expect(noura.getByRole('list', { name: 'Finish against the contract date' }).getByRole('listitem').first()).toContainText('Qamar patient portal');
   expect((await noura.request.get(`/trpc/organisation.members`, { headers: { 'x-almodeer-org': DEMO.org } })).status()).toBe(403);
   await noura.context().close();
 
