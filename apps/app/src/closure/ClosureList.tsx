@@ -6,13 +6,13 @@
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { pluralise, packTitle } from '@almodeer/i18n';
+import { packsSummary, packTitle } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleton, Press, Status, Text, useToast } from '../ui';
-import { HandshakeIcon } from '../ui/icons';
+import { Button, Card, EmptyState, ErrorState, Icon, PageBack, PageHeader, PageSkeleton, Press, Status, Text, useToast } from '../ui';
+import { CaretRightIcon, HandshakeIcon } from '../ui/icons';
 import { packLine } from './ClosureCard';
 import { closureErrorText, useClosureList, useClosureRefresh } from './data';
 import { PACK_STATE_TONE } from './tones';
@@ -52,7 +52,7 @@ export function ClosureListScreen() {
       <PageHeader title={w.packsTitle} />
       <View style={{ gap: space[4] }}>
         <Text variant="title2" level={2} role="status">
-          {pluralise(t.locale, w.list.sentence, d.packs.length)}
+          {packsSummary(t.locale, d.packs)}
         </Text>
         {d.packs.length === 0 && waiting.length === 0 ? <EmptyState icon={HandshakeIcon} title={w.packsTitle} body={w.card.noParty} /> : null}
         {waiting.map((p) => (
@@ -70,16 +70,20 @@ export function ClosureListScreen() {
             <View key={p.id} role="listitem">
               <Press role="link" onPress={() => router.push(`/report/stages/closure/${p.id}`)} aria-label={packTitle(t.locale, { number: p.number, party: p.party })}>
                 <Card padding={space[5]}>
-                  <View style={{ gap: space[2] }}>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
-                      <Text variant="headline" autoDirection>
-                        {packTitle(t.locale, { number: p.number, party: p.party })}
+                  {/* A row that opens its pack, with the chevron every opening row carries. */}
+                  <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'center' }}>
+                    <View style={{ flex: 1, gap: space[2] }}>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
+                        <Text variant="headline" autoDirection>
+                          {packTitle(t.locale, { number: p.number, party: p.party })}
+                        </Text>
+                        <Status tone={PACK_STATE_TONE[p.state]} label={w.states[p.state]} />
+                      </View>
+                      <Text variant="body" tone="muted">
+                        {packLine(t.locale, p)}
                       </Text>
-                      <Status tone={PACK_STATE_TONE[p.state]} label={w.states[p.state]} />
                     </View>
-                    <Text variant="body" tone="muted">
-                      {packLine(t.locale, p)}
-                    </Text>
+                    <Icon icon={CaretRightIcon} size={16} weight="bold" directional color={t.c.inkMuted} />
                   </View>
                 </Card>
               </Press>

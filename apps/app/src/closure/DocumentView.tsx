@@ -15,7 +15,7 @@ import { useTRPCClient } from '../lib/trpc';
 import { Notice } from '../plans/Bits';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, DeputyStone, Icon, Press, Spinner, Text, useToast } from '../ui';
+import { Button, Card, DeputyStone, Icon, Spinner, Text, useToast } from '../ui';
 import { FlagIcon, PencilSimpleIcon } from '../ui/icons';
 import { closureErrorText, useClosureRefresh, type ManagerPack, type PackDocument } from './data';
 
@@ -165,11 +165,20 @@ export function DocumentView({
                   <View key={line.id} role="listitem" style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-start' }}>
                     <View style={{ flex: 1, gap: 2 }}>
                       {line.record && pack && onOpen && !line.removedBy ? (
-                        <Press onPress={() => open(line)} aria-label={interpolate(w.document.openRecord, { name: line.text })} style={{ borderRadius: radius.xs }}>
-                          <Text variant="body" lang={lang} autoDirection style={{ textDecorationLine: 'underline', textDecorationColor: t.c.controlLine }}>
-                            {line.text}
+                        // The record's name is the link; the rest of the line reads as text, so a section is not a wall of underline.
+                        <Text variant="body" lang={lang} autoDirection>
+                          <Text
+                            variant="body"
+                            lang={lang}
+                            role="link"
+                            onPress={() => open(line)}
+                            aria-label={interpolate(w.document.openRecord, { name: line.lead ?? line.text })}
+                            style={{ textDecorationLine: 'underline', textDecorationColor: t.c.controlLine }}
+                          >
+                            {line.lead ?? line.text}
                           </Text>
-                        </Press>
+                          {line.lead ? line.text.slice(line.lead.length) : ''}
+                        </Text>
                       ) : (
                         <Text variant="body" lang={lang} autoDirection tone={line.removedBy ? 'muted' : undefined} style={line.removedBy ? { textDecorationLine: 'line-through' } : undefined}>
                           {line.text}
