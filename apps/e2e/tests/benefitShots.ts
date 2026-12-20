@@ -179,7 +179,7 @@ const qppBenefit = async (request: APIRequestContext) => {
 
 export function benefitEndShots(): BenefitShot[] {
   return [
-    { name: 'today-archived-benefits-due', signedIn: true, as: 'hana', path: '/today', project: archivedDue, ready: (p) => expect(p.getByTestId('archived-today')).toBeVisible() },
+    { name: 'today-archived-benefits-due', signedIn: true, as: 'hana', path: '/today', project: archivedDue, ready: (p) => expect(p.getByTestId('benefit-due')).toBeVisible() },
     { name: 'benefits-before-go-live', signedIn: true, as: 'layla', path: '/plan/scope?view=benefits', project: qppBenefits, ready: (p) => expect(p.getByTestId('register-answer')).toBeVisible() },
     { name: 'benefit-before-go-live', signedIn: true, as: 'layla', path: qppBenefit, project: qppBenefits, ready: page },
   ];

@@ -14,7 +14,7 @@ import { View } from 'react-native';
 import { archivedDueLine, benefitDueCaption, benefitDueLine } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Text } from '../ui';
+import { Button, Card, Skeleton, Text } from '../ui';
 import { useBenefits, useBenefitsDue, type DueLine } from './data';
 import { RecordSheet } from './Sheets';
 
@@ -66,6 +66,8 @@ export function ArchivedDue({ projectId, on, none }: { projectId: string; on: st
   const due = useBenefitsDue(projectId);
   const [recording, setRecording] = useState<DueLine | null>(null);
   const lines = due.data?.lines ?? [];
+  // The line waits for the values due, so it never says nothing is needed a moment before it counts them.
+  if (due.isPending) return <Skeleton width="70%" height={28} />;
   return (
     <View style={{ gap: space[4] }}>
       <Text variant="title2" role="status" testID="archived-today">
