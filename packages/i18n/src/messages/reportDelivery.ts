@@ -178,8 +178,8 @@ export const reportDeliveryAr: typeof reportDeliveryEn = {
   },
   page: {
     approved: 'الاعتماد: {name}، في {date}. هذه هي النسخة التي أُرسلت، ولا تتغير.',
-    unavailable: 'انتهت صلاحية هذا الرابط أو لم يعد متاحًا. اطلب رابطًا جديدًا من {organisation}.',
-    unavailableUnknown: 'انتهت صلاحية هذا الرابط أو لم يعد متاحًا. اطلب رابطًا جديدًا ممن أرسله إليك.',
+    unavailable: 'انتهت صلاحية هذا الرابط أو لم يعد متاحًا. ويمكن طلب رابط جديد من {organisation}.',
+    unavailableUnknown: 'انتهت صلاحية هذا الرابط أو لم يعد متاحًا. ويمكن طلب رابط جديد ممن أرسله.',
     version: 'لغة التقرير',
     logo: 'شعار {organisation}',
   },

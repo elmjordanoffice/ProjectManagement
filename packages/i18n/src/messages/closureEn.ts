@@ -40,18 +40,36 @@ export const closureEn = {
     signedNoCopy: 'Signed on {date}; attach the signed copy.',
     returned: 'Returned on {date} · {party}: {reason}',
     cancelled: 'Cancelled. Nothing in it reached {party}.',
+    /** A draft with no item and no milestone done: nothing to approve yet. */
+    nothingYet: plural({ one: 'Nothing to hand over yet: no item, and its 1 milestone is not done.', other: 'Nothing to hand over yet: no item, and none of the {count} milestones is done.' }),
+    /** The party's own representative reads who handed it over and when to answer. */
+    toParty: '{org} handed this over on {date}; please answer by {due}.',
   },
   states: { draft: 'Draft', approved: 'Approved', sent: 'Sent', accepted: 'Accepted', signed: 'Signed', returned: 'Returned', cancelled: 'Cancelled' },
+  /** A sent pack's state as its party's own representative reads it. */
+  awaitingYou: 'Awaiting your answer',
   list: {
     question: 'What does each party receive at the end?',
     sentence: plural({ one: '1 closure pack.', other: '{count} closure packs.' }),
+    /** The list's answer: each pack with where it stands, "1 closure pack: sent to Qamar Health Cluster, no answer yet." */
+    counted: plural({ one: '1 closure pack', other: '{count} closure packs' }),
+    summary: '{packs}: {states}.',
+    states: {
+      draft: 'a draft for {party}',
+      approved: 'approved for {party}, not sent yet',
+      sent: 'sent to {party}, no answer yet',
+      accepted: 'accepted by {party}',
+      signed: 'signed by {party}',
+      returned: 'returned by {party}',
+      cancelled: 'cancelled, for {party}',
+    },
     party: 'To {party}',
     prepareFor: 'Prepare a pack for {party}',
   },
   views: { items: 'What goes in', document: 'The document', label: 'What the pack shows' },
   items: {
     question: 'What goes in for {party}?',
-    explainer: 'Code ticked what {party} already had. Anything else you tick is flagged, and goes only once you include it on purpose when you approve.',
+    explainer: 'Almodeer picked what {party} already had. Anything else you pick is flagged, and goes only once you include it on purpose when you approve.',
     groups: { sources: 'Sources', files: 'Files', plans: 'Plan versions', outgoing: 'Documents sent', task_files: 'Files on tasks' },
     flag: 'Not shared with {party} before.',
     keepFirst: 'Keep it in the archive first',
@@ -61,6 +79,12 @@ export const closureEn = {
     version: 'Version {k} of {n}',
     pick: 'Hand over {title}',
     empty: 'Nothing in the archive is ready to hand over yet. Files appear here once they are in Documents.',
+    /** The empty state's title states what is there, then its line says how that changes. */
+    emptyTitle: 'Nothing in the archive to hand over yet',
+    emptyBody: 'Files appear here once they are in Documents.',
+    /** The mark on a tile, in words as well as its box. */
+    inPack: 'In the pack',
+    notInPack: 'Not in the pack',
     openDocuments: 'Open Documents',
     loading: 'Loading what can go in',
     failed: 'This pack couldn’t load.',
@@ -71,7 +95,9 @@ export const closureEn = {
     heading: 'Handover and acceptance',
     from: 'From {org} to {party}',
     agreement: 'Under {agreement}',
+    /** H1 as Deputy reads it in its recorded evaluation; the document shows `packNumbered`. */
     numbered: 'Pack {k} · {date}',
+    packNumbered: 'Pack {k} · {date}',
     preparedBy: 'Prepared by {name}',
     sections: {
       summary: 'Summary',
@@ -152,8 +178,8 @@ export const closureEn = {
     body: 'Once approved, the pack and every file it holds are fixed as they are now. Export it or make a link, send it yourself, then mark it sent. Almodeer sends nothing.',
     flagged: 'Flagged: {list}',
     include: 'Include these on purpose',
-    includeHint: 'They were not shared with {party} before. Tick to hand them over all the same.',
-    refused: 'Tick “Include these on purpose” first: {list}',
+    includeHint: plural({ one: 'It was not shared with {party} before. Switch it on to hand it over all the same.', other: 'They were not shared with {party} before. Switch it on to hand them over all the same.' }),
+    refused: 'Switch on “Include these on purpose” first: {list}',
     reopen: 'Reopen',
     cancel: 'Cancel the pack',
     cancelBody: 'A cancelled pack is kept in the history and reaches no one.',
@@ -255,6 +281,8 @@ export const closureEn = {
     title: 'Handover and acceptance from {org} to {party}.',
     approved: 'Approved by {name} on {date}. This is the version that was sent, and it does not change.',
     pdf: 'Download the pack as PDF',
+    /** One download of the pack's PDF, its language chosen beside it. */
+    pdfOne: 'Download the pack (PDF)',
     items: 'What was handed over',
     download: 'Download {title}',
     downloadShort: 'Download',
@@ -265,12 +293,16 @@ export const closureEn = {
     awaiting: 'Closure pack {k} to {party} was sent on {date} and has no answer yet. Once the project is archived, recording one needs it restored.',
     links: 'Pack links still open',
     linkLine: '{title}, until {date}',
+    openPack: 'Open the pack',
+    openPackNamed: 'Open {title}',
   },
   kinds: {
     source: 'Source',
     plan: 'Plan version',
     outgoing: 'Document sent',
     task_file: 'File on a task',
+    /** A document sent, by its kind, as a page shows it beside its name. */
+    sent: { payment_request: 'Payment request', change_request: 'Change request', report: 'Report', minutes: 'Minutes' },
   },
   readers: { team: 'The team', sponsor: 'The sponsor', observer: 'Observers' },
 };

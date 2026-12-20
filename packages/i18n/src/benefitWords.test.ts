@@ -96,7 +96,8 @@ describe('sentences', () => {
       start: GO_LIVE,
     };
     expect(benefitSentence('en', b)).toBe('Calls to Qamar’s clinics asking for lab results, a month: 4,200 before go-live, 2,350 for February 2027; the target is 1,500 by 30 April 2027.');
-    expect(benefitSentence('ar', b)).toBe('\u2068Calls to Qamar’s clinics asking for lab results, a month\u2069: القيمة الابتدائية 4,200، وآخر قيمة 2,350 عن فبراير 2027؛ والمستهدف 1,500 بحلول 30 أبريل 2027.');
+    // Measure words too long for one line are set in «…» inside their own direction, so each of their lines reads as theirs (screen review item 2).
+    expect(benefitSentence('ar', b)).toBe('\u2068«Calls to Qamar’s clinics asking for lab results, a month»\u2069: القيمة الابتدائية 4,200، وآخر قيمة 2,350 عن فبراير 2027؛ والمستهدف 1,500 بحلول 30 أبريل 2027.');
     expect(benefitSentence('en', { ...b, baseline: null, latest: null, m: { ...B1, targetValue: undefined } })).toBe('Calls to Qamar’s clinics asking for lab results, a month: no value recorded yet.');
   });
 

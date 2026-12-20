@@ -5,7 +5,7 @@
  * own text; the certificate's words are fixed and our own.
  */
 import type { ClosurePackContent } from '@almodeer/domain';
-import { formatDate, formatNumber, interpolate, messages, packItemKind, packItemName, packLetterLines, packLifecycle, type Locale } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, messages, packItemShownKind, packItemShownName, packLetterLines, packLifecycle, setApart, type Locale } from '@almodeer/i18n';
 import type { ExportBlock, ExportDoc } from '../exports/render';
 import { linesInput, linesKey } from './store';
 
@@ -20,6 +20,8 @@ export interface PackDocLine {
   /** Its number for Deputy, H1…, when the letter may cite it. */
   ref: string | null;
   text: string;
+  /** The record's name the line opens with: the managers' link to the record is on it alone, the rest read as text. */
+  lead: string | null;
   record: PackRecord | null;
   /** A manager may remove it from the pack (sections 4 and 5), while a draft. */
   removable: boolean;
@@ -50,7 +52,8 @@ const date = (locale: Locale, d: string) => formatDate(locale, d, 'long');
 export function layoutPack(content: ClosurePackContent, locale: Locale, opts: { outside: boolean; draft: boolean }): PackDocView {
   const m = messages(locale).closure;
   const w = m.document;
-  const lines = packLetterLines(locale, linesInput(content));
+  // As the document shows them; Deputy is given the lines without `shown` (jobs.ts), as its evaluation recorded them.
+  const lines = packLetterLines(locale, linesInput(content), { shown: true });
   const byKind = (kind: string) => lines.filter((l) => l.kind === kind);
   const removed = new Map(content.removed.map((r) => [r.id, r.by]));
   const milestoneLines = byKind('milestone');
@@ -59,41 +62,45 @@ export function layoutPack(content: ClosurePackContent, locale: Locale, opts: { 
   const openLines = byKind('open');
   const shownPayments = content.payments.filter((p) => !removed.has(p.id));
   const shownOpen = content.open.filter((l) => !removed.has(l.id));
-  const line = (id: string, ref: string | null, text: string, record: PackRecord | null, removable = false, flagged = false): PackDocLine => ({
+  const line = (id: string, ref: string | null, text: string, record: PackRecord | null, removable = false, flagged = false, lead: string | null = null): PackDocLine => ({
     id,
     ref,
     text,
+    lead: lead && text.startsWith(lead) ? lead : null,
     record: opts.outside ? null : record,
     removable: !opts.outside && opts.draft && removable,
     removedBy: null,
     flagged: !opts.outside && flagged,
   });
-  const removedLine = (id: string, text: string, by: string): PackDocLine => ({ id, ref: null, text, record: null, removable: false, removedBy: by, flagged: false });
+  const removedLine = (id: string, text: string, by: string): PackDocLine => ({ id, ref: null, text, lead: null, record: null, removable: false, removedBy: by, flagged: false });
 
-  const delivered = content.milestones.map((ms, i) => line(ms.id, milestoneLines[i]?.ref ?? null, milestoneLines[i]?.text ?? ms.name, { kind: 'task', id: ms.id }));
-  const handed = content.items.map((it, i) => line(it.id, itemLines[i]?.ref ?? null, itemLines[i]?.text ?? it.title, { kind: it.type === 'task_file' ? 'file' : it.type, id: it.id, sub: it.kind }, false, it.flagged));
+  const delivered = content.milestones.map((ms, i) => line(ms.id, milestoneLines[i]?.ref ?? null, milestoneLines[i]?.text ?? ms.name, { kind: 'task', id: ms.id }, false, false, milestoneLines[i]?.lead ?? null));
+  const handed = content.items.map((it, i) => line(it.id, itemLines[i]?.ref ?? null, itemLines[i]?.text ?? it.title, { kind: it.type === 'task_file' ? 'file' : it.type, id: it.id, sub: it.kind }, false, it.flagged, itemLines[i]?.lead ?? null));
   const payments = [
-    ...shownPayments.map((p, i) => line(p.id, paymentLines[i]?.ref ?? null, paymentLines[i]?.text ?? '', { kind: 'outgoing', id: p.id, sub: 'payment_request' }, true)),
+    ...shownPayments.map((p, i) => line(p.id, paymentLines[i]?.ref ?? null, paymentLines[i]?.text ?? '', { kind: 'outgoing', id: p.id, sub: 'payment_request' }, true, false, paymentLines[i]?.lead ?? null)),
     ...(opts.outside ? [] : content.payments.filter((p) => removed.has(p.id)).map((p) => removedLine(p.id, interpolate(w.paymentNumber, { n: formatNumber(locale, p.number) }), removed.get(p.id)!))),
   ];
   const open = [
     ...(shownOpen.length === 0
       ? []
       : shownOpen.map((l, i) =>
-          line(l.id, openLines[i]?.ref ?? null, openLines[i]?.text ?? l.text, l.type === 'change' ? { kind: 'outgoing', id: l.id, sub: 'change_request' } : l.type === 'commitment' ? { kind: 'task', id: l.id } : { kind: l.type, id: l.id }, true, l.flagged),
+          line(l.id, openLines[i]?.ref ?? null, openLines[i]?.text ?? l.text, l.type === 'change' ? { kind: 'outgoing', id: l.id, sub: 'change_request' } : l.type === 'commitment' ? { kind: 'task', id: l.id } : { kind: l.type, id: l.id }, true, l.flagged, openLines[i]?.lead ?? null),
         )),
     ...(opts.outside ? [] : content.open.filter((l) => removed.has(l.id)).map((l) => removedLine(l.id, l.text, removed.get(l.id)!))),
   ];
   const party = content.party.name;
+  const apart = (text: string) => (locale === 'ar' ? setApart(text) : text);
   const letter = content.letter[locale] ?? { sentences: [], kept: 0, dropped: 0, handWritten: false, linesKey: null };
   const view: PackDocView = {
     language: locale,
     title: w.heading,
     meta: [
-      interpolate(w.from, { org: content.organisation, party }),
-      ...(content.agreement ? [interpolate(w.agreement, { agreement: content.agreement })] : []),
-      interpolate(w.numbered, { k: formatNumber(locale, content.number), date: date(locale, content.preparedOn) }),
-      interpolate(w.preparedBy, { name: content.preparedBy }),
+      // Names in another direction are set apart in an Arabic line, each kept whole or in «…».
+      interpolate(w.from, { org: apart(content.organisation), party: apart(party) }),
+      ...(content.agreement ? [interpolate(w.agreement, { agreement: apart(content.agreement) })] : []),
+      // Shown in the glossary's words; H1, which Deputy reads, keeps `numbered` as its evaluation recorded it.
+      interpolate(w.packNumbered, { k: formatNumber(locale, content.number), date: date(locale, content.preparedOn) }),
+      interpolate(w.preparedBy, { name: apart(content.preparedBy) }),
     ],
     sections: SECTIONS.map((key) => ({
       key,
@@ -101,9 +108,9 @@ export function layoutPack(content: ClosurePackContent, locale: Locale, opts: { 
       lines: key === 'delivered' ? delivered : key === 'handed' ? handed : key === 'payments' ? payments : key === 'open' ? open : [],
       empty:
         key === 'payments' && shownPayments.length === 0
-          ? interpolate(w.noPayments, { party })
+          ? interpolate(w.noPayments, { party: apart(party) })
           : key === 'open' && shownOpen.length === 0
-            ? interpolate(w.nothingOpen, { party })
+            ? interpolate(w.nothingOpen, { party: apart(party) })
             : key === 'handed' && content.items.length === 0
               ? m.items.empty
               : null,
@@ -116,10 +123,10 @@ export function layoutPack(content: ClosurePackContent, locale: Locale, opts: { 
       stale: !opts.outside && letter.linesKey !== null && letter.linesKey !== linesKey(content, locale),
     },
     certificate: {
-      text: interpolate(w.certificate, { party }),
+      text: interpolate(w.certificate, { party: apart(party) }),
       answerBy: interpolate(w.answerBy, { due: date(locale, content.answerBy) }),
-      forParty: interpolate(w.forParty, { party }),
-      handedFor: interpolate(w.handedFor, { org: content.organisation }),
+      forParty: interpolate(w.forParty, { party: apart(party) }),
+      handedFor: interpolate(w.handedFor, { org: apart(content.organisation) }),
       manager: content.manager,
       fields: [w.exceptions, w.name, w.role, w.signature, w.date],
     },
@@ -148,8 +155,8 @@ export function packExportDoc(content: ClosurePackContent, locale: Locale): Expo
             header: [cols.number, cols.title, cols.kind, cols.version, cols.lifecycle, cols.date, m.closure.package.columns.path],
             rows: content.items.map((i, n) => [
               formatNumber(locale, n + 1),
-              packItemName(locale, i),
-              packItemKind(locale, i),
+              packItemShownName(locale, i),
+              packItemShownKind(locale, i),
               i.version && i.versions ? interpolate(m.closure.items.version, { k: formatNumber(locale, i.version), n: formatNumber(locale, i.versions) }) : '',
               packLifecycle(locale, i.lifecycle),
               date(locale, i.datedOn),

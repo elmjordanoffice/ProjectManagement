@@ -92,13 +92,15 @@ function BarButton({ action }: { action: BarAction }) {
 }
 
 /**
- * The title with each of its numbers held whole. Where the title is cut short, the browser cuts it at
- * the line's end edge, letter by letter, so a cut that falls in a number would leave part of it to be
- * read as another: "10 March" cut to "1…", and in Arabic, where that edge meets the number's first
- * digit, «10 مارس» cut to «0…». A number held whole is shown entire or left out.
+ * The title with each of its numbers, and each name set apart in another direction, held whole. Where the
+ * title is cut short, the browser cuts it at the line's end edge, letter by letter, so a cut that falls in a
+ * number would leave part of it to be read as another: "10 March" cut to "1…", and in Arabic, where that edge
+ * meets the number's first digit, «10 مارس» cut to «0…». An English name in an Arabic title meets that edge
+ * with its first letters, so «… إلى Qamar Health Cluster» was cut to «…luster»: held whole, it is shown entire
+ * or left out, and the title is cut at the end of its reading order.
  */
 function wholeNumbers(title: string): ReactNode[] {
-  return title.split(/(\d+(?:[.,:/]\d+)*)/).map((part, i) =>
+  return title.split(/(\u2068[^\u2068\u2069]*\u2069|\d+(?:[.,:/]\d+)*)/).map((part, i) =>
     i % 2 === 1 ? (
       <Text key={i} variant="headline" tone="inherit" maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE} style={web({ display: 'inline-block' })}>
         {part}
