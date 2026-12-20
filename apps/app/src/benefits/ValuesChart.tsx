@@ -13,7 +13,7 @@ import { View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { isoOfDay, labelAt, layoutBenefitValues, MARK, placeLabel, STROKE, VALUE_DOT, type Dir, type Drawing } from '@almodeer/charts';
 import { periodStart } from '@almodeer/domain';
-import { formatDate, interpolate } from '@almodeer/i18n';
+import { formatDate, interpolate, intlTag } from '@almodeer/i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../ui';
 import { Frame, LTR, ltrStyle, Place, useLabelWidth } from '../visuals/Frame';
@@ -30,7 +30,8 @@ function Drawn({ b, today, width, drawing, dir, onPoint }: { b: BenefitItem; tod
   const labelWidth = useLabelWidth();
   const caption = t.text('caption').lineHeight;
   const top = caption * 2 + MARK.labelGap * 2;
-  const bottom = caption + MARK.labelGap;
+  // Two lines under the axis: each month's name, and its year under January's and under the first and last months.
+  const bottom = caption * 2 + MARK.labelGap;
   // A month's or a quarter's value sits in the middle of its period, over its month's name, so November's never reads as December's.
   const every = b.measure.every;
   const at = (end: string) => {
@@ -55,6 +56,7 @@ function Drawn({ b, today, width, drawing, dir, onPoint }: { b: BenefitItem; tod
     tickWidth: MONTH_WIDTH,
   });
   const date = (iso: string) => formatDate(t.locale, iso, 'medium');
+  const yearOf = new Intl.NumberFormat(intlTag(t.locale), { useGrouping: false });
   const v = (n: number | string) => valueOf(w, b, n);
   const labels: { key: string; text: string; x: number; top: number; tone: 'muted' | 'link' | undefined; weight: '500' | '600' }[] = [];
   const put = (key: string, text: string, x: number, at: number, tone: 'muted' | 'link' | undefined = 'muted', weight: '500' | '600' = '500') => {
@@ -140,13 +142,23 @@ function Drawn({ b, today, width, drawing, dir, onPoint }: { b: BenefitItem; tod
           </Text>
         </Place>
       ))}
-      {layout.ticks.map((tick) => (
-        <Place key={`m${tick.day}`} style={{ start: dir === 'rtl' ? tick.x - MARK.labelGap - MONTH_WIDTH : tick.x + MARK.labelGap, width: MONTH_WIDTH, top: layout.plot.bottom + VALUE_DOT + MARK.labelGap }}>
-          <Text variant="caption" weight="500" tone="muted" style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
-            {formatDate(t.locale, isoOfDay(tick.day), 'month')}
-          </Text>
-        </Place>
-      ))}
+      {layout.ticks.map((tick, i) => {
+        const iso = isoOfDay(tick.day);
+        // The year where it turns, and at both ends, as the portfolio's axis shows it: an axis across two years never reads as one.
+        const year = i === 0 || i === layout.ticks.length - 1 || iso.slice(5, 7) === '01' ? yearOf.format(Number(iso.slice(0, 4))) : null;
+        return (
+          <Place key={`m${tick.day}`} style={{ start: dir === 'rtl' ? tick.x - MARK.labelGap - MONTH_WIDTH : tick.x + MARK.labelGap, width: MONTH_WIDTH, top: layout.plot.bottom + VALUE_DOT + MARK.labelGap }}>
+            <Text variant="caption" weight="500" tone="muted" style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
+              {formatDate(t.locale, iso, 'month')}
+            </Text>
+            {year ? (
+              <Text variant="caption" weight="500" tone="muted" tabular style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }}>
+                {year}
+              </Text>
+            ) : null}
+          </Place>
+        );
+      })}
       <MarkTargets
         marks={[
           ...(layout.starting && b.baseline ? [{ key: 'starting', label: interpolate(c.before, { value: v(b.baseline.value) }), x: layout.starting.cx - VALUE_DOT, y: layout.starting.cy - VALUE_DOT, width: VALUE_DOT * 2, height: VALUE_DOT * 2, onPress: () => onPoint?.('starting') }] : []),

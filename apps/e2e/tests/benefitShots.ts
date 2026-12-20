@@ -66,7 +66,8 @@ export function benefitShots(): BenefitShot[] {
     },
     { name: 'benefit-b1', signedIn: true, as: 'hana', path: benefit('B1'), project: qlr, ready: page },
     { name: 'benefit-b1-measure', signedIn: true, as: 'hana', path: benefit('B1'), project: qlr, ready: async (p) => (await page(p), await toTop(p, 'benefit-measure')) },
-    { name: 'benefit-b1-history', signedIn: true, as: 'hana', path: benefit('B1'), project: qlr, ready: async (p) => (await page(p), await toTop(p, 'benefit-history')) },
+    // The history is under "Show more", beneath the answer, the visual and the three blocks.
+    { name: 'benefit-b1-history', signedIn: true, as: 'hana', path: benefit('B1'), project: qlr, ready: async (p) => (await page(p), await p.getByTestId('benefit-show-more').click(), await toTop(p, 'benefit-history')) },
     { name: 'benefit-b1-as-list', signedIn: true, as: 'omar', path: async (r) => `${await benefit('B1')(r)}?as=list`, project: qlr, ready: page },
     { name: 'benefit-b3-too-early', signedIn: true, as: 'hana', path: benefit('B3'), project: qlr, ready: page },
     { name: 'benefit-b2-realised', signedIn: true, as: 'omar', path: benefit('B2'), project: qlr, ready: async (p) => (await page(p), await expect(p.getByTestId('benefit-verdict')).toBeVisible()) },

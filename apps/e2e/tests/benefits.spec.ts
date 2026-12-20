@@ -5,6 +5,12 @@ import { onProject } from './new-projects';
 import { B1_TITLE, B2_TITLE, B3_TITLE, ensureBenefits, VALUES_FILE } from './benefits-fixture';
 import { moveDay } from './wadi-ghaim';
 
+/** Opens a benefit page's "Show more", where its words as written and its history are, unless it is open already. */
+async function moreOf(page: Page): Promise<void> {
+  const more = page.getByTestId('benefit-show-more');
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+}
+
 /**
  * Phase 5b's journeys, benefits after go-live (docs/closure-and-portfolio.md section 12.3, journeys M1 to
  * M5; gate items 13 to 19), on Qamar lab results app as its fixtures play it, its benefits included, on
@@ -64,6 +70,8 @@ test('M1: how B1 is measured and who set it; Hana changes where its values come 
   await expect(measure.getByText('Values come from: Qamar’s monthly call centre report')).toBeVisible();
   // A row's second line is on screen once; the words a screen reader reads after the row are kept out of sight.
   await expect(measure.getByText('Set on 20 October 2026 · Hana Aziz').filter({ visible: true })).toHaveCount(7);
+  // The history is under "Show more", beneath the answer, the visual and the three blocks.
+  await moreOf(page);
   const history = page.getByTestId('benefit-history');
   await expect(history.getByText('Recorded on 3 December 2026 · Omar Saleh').filter({ visible: true })).toHaveCount(1);
   await expect(history.getByText('Imported on 4 March 2027 · Hana Aziz').filter({ visible: true })).toBeVisible();
@@ -114,6 +122,7 @@ test('M2: Omar records B1’s values; March is not offered and refused; November
   await correcting.getByLabel('Why it is corrected').fill('Qamar revised November’s report.');
   await correcting.getByRole('button', { name: 'Correct', exact: true }).click();
   await expect(page.getByText('Value corrected.')).toBeVisible();
+  await moreOf(page);
   const history = page.getByTestId('benefit-history');
   await expect(history.getByText('Corrects 3,900: Qamar revised November’s report.')).toBeVisible();
   await expect(history.getByText('3,850 calls a month for November 2026')).toBeVisible();
@@ -186,6 +195,7 @@ test('M4: Hana undoes the import, imports the values file again with its preview
   await expect(preview.getByText('Nothing in this file to add.')).toBeVisible();
   // B1 holds February's value once, imported again, and the withdrawn one in its history.
   await page.goto(`/plan/scope/benefits/${ids.B1}`);
+  await moreOf(page);
   await expect(page.getByTestId('benefit-history').getByText(/^Withdrawn on 10 March 2027 · Hana Aziz$/).filter({ visible: true })).toBeVisible();
 });
 
