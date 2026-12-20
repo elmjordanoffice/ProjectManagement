@@ -107,7 +107,7 @@ test('M2: Omar records B1’s values; March is not offered and refused; November
   await months.getByRole('radio', { name: 'November 2026' }).click();
   const correcting = page.getByRole('dialog', { name: 'Correct the value' });
   await expect(correcting.getByText('Recorded for November 2026: 3,900 calls a month. Correct it with a reason.')).toBeVisible();
-  await correcting.getByLabel('Value').fill('3,850');
+  await correcting.getByLabel('Value', { exact: true }).fill('3,850');
   await expect(correcting.getByRole('button', { name: 'Correct', exact: true })).toBeDisabled();
   await correcting.getByLabel('Why it is corrected').fill('Qamar revised November’s report.');
   await correcting.getByRole('button', { name: 'Correct', exact: true }).click();
@@ -199,7 +199,7 @@ test('M5: on 2 April 2027 Omar’s home asks for B1’s March value and Hana’s
     await row.getByRole('button', { name: 'Record a value' }).click();
     const sheet = omar.getByRole('dialog', { name: 'Record a value' });
     await expect(sheet.getByRole('radio', { name: 'March 2027' })).toBeChecked();
-    await sheet.getByLabel('Value').fill('2100');
+    await sheet.getByLabel('Value', { exact: true }).fill('2100');
     await sheet.getByRole('button', { name: 'Record', exact: true }).click();
     await expect(omar.getByText('Value recorded.')).toBeVisible();
     await expect(needs.getByTestId('sponsor-benefit-due')).toHaveCount(0);
@@ -211,7 +211,7 @@ test('M5: on 2 April 2027 Omar’s home asks for B1’s March value and Hana’s
     await expectAccessible(hana);
     await due.getByRole('button', { name: 'Record a value' }).click();
     const record = hana.getByRole('dialog', { name: 'Record a value' });
-    await record.getByLabel('Value').fill('6800');
+    await record.getByLabel('Value', { exact: true }).fill('6800');
     await record.getByRole('button', { name: 'Record', exact: true }).click();
     await expect(hana.getByText('Value recorded.')).toBeVisible();
     await expect(hana.getByTestId('benefits-due')).toHaveCount(0);

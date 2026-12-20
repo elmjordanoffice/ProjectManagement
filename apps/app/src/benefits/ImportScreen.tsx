@@ -122,17 +122,21 @@ function Imports() {
             {i.noImports}
           </Text>
         ) : (
-          <Group label={i.imports}>
+          <View role="list" aria-label={i.imports} style={{ gap: space[4] }}>
             {imports.data.map((x) => (
-              <GroupRow
-                key={x.id}
-                title={x.fileName}
-                subtitle={[interpolate(i.importLine, { date: day(x.on), name: x.by ?? '' }), pluralise(t.locale, i.kept, x.kept), x.undone ? interpolate(i.undoneLine, { date: day(x.undone.on), name: x.undone.by ?? '' }) : null].filter(Boolean).join(' · ')}
-                subtitleLines={2}
-                trailing={x.undone ? undefined : <Button label={i.undo} size="small" onPress={() => setAsking(x.id)} />}
-              />
+              <View key={x.id} role="listitem" style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', alignItems: t.layout === 'phone' ? 'flex-start' : 'center', gap: space[3] }} testID="benefit-import">
+                <View style={{ flex: t.layout === 'phone' ? undefined : 1, gap: 2 }}>
+                  <Text variant="body" weight="600" autoDirection>
+                    {x.fileName}
+                  </Text>
+                  <Text variant="footnote" tone="muted">
+                    {[interpolate(i.importLine, { date: day(x.on), name: x.by ?? '' }), pluralise(t.locale, i.kept, x.kept), x.undone ? interpolate(i.undoneLine, { date: day(x.undone.on), name: x.undone.by ?? '' }) : null].filter(Boolean).join(' · ')}
+                  </Text>
+                </View>
+                {x.undone ? null : <Button label={i.undo} size="small" onPress={() => setAsking(x.id)} />}
+              </View>
             ))}
-          </Group>
+          </View>
         )}
       </View>
       <ConfirmDialog open={asking !== null} title={i.undoTitle} body={i.undoBody} confirmLabel={i.undo} busy={undo.isPending} onConfirm={() => asking && undo.mutate(asking)} onCancel={() => setAsking(null)} />
