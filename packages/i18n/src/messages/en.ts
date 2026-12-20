@@ -3705,6 +3705,8 @@ export const en = {
       /** A milestone's row on a phone. */
       planned: 'Planned {date}',
       plannedDue: 'Planned {planned} · due {due}',
+      /** The key date's milestone once done, drawn on the day it was done (E132). */
+      doneDue: 'Done {done} · due {due}',
       /** A milestone's row on the sponsor's home: done on its date, or expected on the moved Schedule. */
       doneOn: 'Done {date}',
       expected: 'Expected {date}',

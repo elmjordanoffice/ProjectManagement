@@ -4501,6 +4501,7 @@ export const ar: Messages = {
       lateMark: '«{name}»: متأخر، مخطط له في {date}',
       planned: 'المخطط {date}',
       plannedDue: 'المخطط {planned} · الاستحقاق {due}',
+      doneDue: 'أُنجز {done} · الاستحقاق {due}',
       doneOn: 'أُنجز {date}',
       expected: 'متوقَّع {date}',
       expectedDue: 'متوقَّع {expected} · موعده {due}',
