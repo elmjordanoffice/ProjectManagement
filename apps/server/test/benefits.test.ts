@@ -198,6 +198,18 @@ describe('in reports (gate item 22)', () => {
       'Patients see their results sooner. Realised. Met its target on 31 December 2026: 2.0 days against 2.0.',
       'Clinic staff print fewer results. Too early to say which way it is moving: 1 value since measuring started on 1 February 2027; 3 are needed.',
     ]);
+    // Each figure is named by what it is, its number as the benefit keeps it.
+    const page = await p.api('hana').reports.get.query({ projectId: P(), id: report.id, locale: 'en' });
+    const figures = page.laid[0]!.blocks.find((b) => b.key === 'benefits')!.figures.map((f) => [f.label, f.value]);
+    expect(figures.filter(([label]) => label!.startsWith('Fewer calls')).map(([label, value]) => `${label!.split(': ')[1]}: ${value}`).sort()).toEqual([
+      'latest value: 2350',
+      'latest value’s period: 28 February 2027',
+      'starting value: 4200',
+      'target date: 30 April 2027',
+      'target value: 1500',
+      'unit: calls a month',
+    ]);
+    expect(figures.filter(([label]) => label!.startsWith('Patients see')).map(([label, value]) => `${label!.split(': ')[1]} ${value}`)).toContain('value that met its target 2.0');
   });
 
   it('a report addressed to Qamar holds only B2, marked safe to share outside, and adding B1 flags it', async () => {
