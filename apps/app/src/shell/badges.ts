@@ -14,7 +14,6 @@ import { useCommitments, usePartyCommitments } from '../commitments/data';
 import { promptsState, useDecisionRows } from '../commitments/Today';
 import { ownAtRisk } from '../commitments/party';
 import { useTodayItems } from '../overview/useToday';
-import { useMoneyCounts } from '../money/counts';
 import { useProject, useReadingState } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -62,7 +61,7 @@ export function useNavBadges(): Partial<Record<Section, NavBadge>> {
   set('commitments', mineAtRisk, pluralise(t.locale, t.m.nav.badges.atRisk, mineAtRisk));
 
   // Client requests to check on Scope and quality; decisions to make (the project manager's) and to look back on in Run.
-  const money = useMoneyCounts().counts;
+  const money = decisions.counts?.money;
   if (money) {
     set('scope', money.requestsToCheck, pluralise(t.locale, t.m.money.nav.badges.requests, money.requestsToCheck));
     const waiting = (pm ? money.toDecide : 0) + money.toLookBack;

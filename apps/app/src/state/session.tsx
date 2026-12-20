@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import type { OrgRole, ProjectRole } from '@almodeer/domain';
+import { heldProjects, type OrgRole, type ProjectRole } from '@almodeer/domain';
 import type { AppRouterOutputs as Outputs } from '@almodeer/server/router';
 import { authClient } from '../lib/auth';
 import { local } from '../lib/local';
@@ -9,7 +9,6 @@ import { actIn, clearLocalData } from '../lib/query';
 import { setRequestOrg, useTRPC } from '../lib/trpc';
 import { Launch } from '../shell/Launch';
 import { landingFor, todayHref, type TodayFacts, type TodayScope } from '../shell/navOrder';
-import { heldProjects } from '../today/held';
 import { useTheme } from '../theme/ThemeProvider';
 
 export type Me = NonNullable<Outputs['me']['get']>;
@@ -140,7 +139,7 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
   const project = projects.find((p) => p.id === storedProject) ?? projects[0] ?? null;
   const held = useMemo(() => {
     const h = heldProjects(projects);
-    return { projects: h.projects, offered: h.offered, sponsorOnly: h.offered && h.projects.every((p) => p.myRole === 'sponsor') };
+    return { projects: h.held, offered: h.offered, sponsorOnly: h.offered && h.sponsorOnly };
   }, [projects]);
   // Today's scope: the one last chosen on this device in this organisation, else All my projects (docs/one-today.md section 4.2).
   const [chosenScopes, setChosenScopes] = useState<Record<string, TodayScope>>({});
