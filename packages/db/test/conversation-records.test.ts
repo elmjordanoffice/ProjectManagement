@@ -401,7 +401,8 @@ describe('a record and its message', () => {
 
   it('only with a record of the kind asked for, confirmed and of this project; and only through that function', async () => {
     await inChannel(async (q) => {
-      const { message } = await yousefsCard(q);
+      const { id: message } = await post(q, U.yousef, SAYS);
+      await actAs(q, U.layla.id);
       for (const [kind, record] of [
         ['risk', FIXTURE.issue], ['risk', FIXTURE.setAside], ['lesson', FIXTURE.risk('testing')], ['decision', FIXTURE.requestDecision], ['decision', planId('sdd')],
         ['task', FIXTURE.change], ['request', FIXTURE.sponsorDecision], ['task', uuidv7()], ['benefit', FIXTURE.benefit(1)],
@@ -653,22 +654,51 @@ describe('one thing never gets two records', () => {
   const undo = (q: Query, proposal: string) => q('select * from app.undo_record($1, $2)', [P, proposal]);
   const links = async (q: Query, record: string) => (await q("select from_id from record_link where from_type = 'message' and to_id = $1 order by from_id", [record])).map((r) => r.from_id);
 
-  it('a record made from the message itself settles the card that waits on it, whoever put it forward, and a person’s commitment and task are one thing', async () => {
+  it('a card that waits is settled by its own id alone, whoever put it forward: pressed on the message, which it was not shown with, the record is refused by name', async () => {
     await inChannel(async (q) => {
       const deputys = await yousefsCard(q);
-      const [settled] = await q(...settle({ message: deputys.message }, 'commitment', planId('his'), true));
+      for (const kind of ['commitment', 'task'])
+        for (const made of [true, false]) expect([kind, made, await refusal(q, ...settle({ message: deputys.message }, kind, planId('his'), made))]).toEqual([kind, made, 'cardWaits']);
+      expect(await visible(q)).toEqual([[deputys.proposal, 'waiting', 'commitment']]);
+      // Another kind of thing is not what waits.
+      expect(await refusal(q, ...settle({ message: deputys.message }, 'risk', FIXTURE.risk('testing')))).toBeNull();
+      const [settled] = await q(...settle({ proposal: deputys.proposal }, 'commitment', planId('his'), true));
       expect(settled!.id).toBe(deputys.proposal);
-      expect(await visible(q)).toEqual([[deputys.proposal, 'recorded', 'commitment']]);
 
       const m = await post(q, U.yousef, 'I will call the vendor by Thursday.');
       const mine = await propose(q, m.id, 'commitment', COMMITMENT);
-      expect(await refusal(q, ...proposing(m.id, 'task'))).toBe('alreadyProposed');
+      // A person’s stands for the whole message, and a commitment and a task are one thing.
+      for (const again of [false, true]) expect(await refusal(q, ...proposing(m.id, 'task', {}, { again }))).toBe('alreadyProposed');
       await actAs(q, U.layla.id);
-      const [asTask] = await q(...settle({ message: m.id }, 'task', planId('sdd'), true));
-      expect(asTask!.id).toBe(mine);
+      expect(await refusal(q, ...settle({ message: m.id }, 'task', planId('sdd'), true))).toBe('cardWaits');
+      await q(...settle({ proposal: mine }, 'task', planId('sdd'), true));
       // Taken back, it waits as what it was put forward as.
       await undo(q, mine);
       expect((await visible(q)).filter((r) => r[0] === mine)).toEqual([[mine, 'waiting', 'commitment']]);
+    });
+  });
+
+  it('two promises in one message, and Deputy read one: said to be another, the second is recorded or put forward with the message’s own words, and the card goes on waiting', async () => {
+    const words = 'I will send the test plan by Thursday. I will book the hall by Sunday.';
+    await inChannel(async (q) => {
+      const ask = await post(q, U.hana, 'Who sends the test plan?');
+      const m = await post(q, U.yousef, words, ask.id);
+      await actAs(q, U.layla.id);
+      const [plan] = await save(q, m.channel, [{ kind: 'commitment', quotes: [{ messageId: ask.id, words: 'Who sends the test plan?' }, { messageId: m.id, words: 'I will send the test plan by Thursday.' }] }]);
+      const [{ mark }] = (await q('select app.words_mark(messages) as mark from message_proposal where id = $1', [plan!.id])) as [{ mark: string }];
+      const [hall] = await q(...settle({ message: m.id }, 'commitment', planId('his'), true, { again: true }));
+      expect((await q('select origin, messages, quotes, waited_as from message_proposal where id = $1', [hall!.id]))[0]).toMatchObject({ origin: 'person', messages: [m.id], quotes: [{ messageId: m.id, words }], waited_as: null });
+      expect((await visible(q)).sort()).toEqual([[plan!.id, 'waiting', 'commitment'], [hall!.id, 'recorded', 'commitment']].sort());
+      await undo(q, hall!.id as string);
+      expect(await visible(q)).toEqual([[plan!.id, 'waiting', 'commitment']]);
+      // The sheet that showed the card sends the card's mark, of both its messages: as good, while neither changed.
+      expect(await refusal(q, ...settle({ message: m.id }, 'task', planId('sdd'), false, { again: true, mark }))).toBeNull();
+      await actAs(q, U.yousef.id);
+      expect(await refusal(q, ...proposing(m.id, 'task'))).toBe('alreadyProposed');
+      expect(await refusal(q, ...proposing(m.id, 'task', { title: 'Book the hall' }, { again: true, mark }))).toBeNull();
+      await actAs(q, U.hana.id);
+      await q('select app.edit_message($1, $2, null, null)', [ask.id, 'Who sends the test plan? Yousef?']);
+      expect(await refusal(q, ...settle({ message: m.id }, 'risk', FIXTURE.risk('testing'), false, { again: true, mark }))).toBe('messageChanged');
     });
   });
 
@@ -687,6 +717,22 @@ describe('one thing never gets two records', () => {
       expect(await refusal(q, ...proposing(m.id, 'issue', { title: 'The room may be taken' }))).toBeNull();
       await actAs(q, U.hana.id);
       expect(await refusal(q, ...settle({ message: m.id }, 'commitment', planId('sdd'), true, { again: true }))).toBeNull();
+    });
+  });
+
+  it('a record deleted on its own page is one no more: its message is recorded, or put forward, again', async () => {
+    await inChannel(async (q) => {
+      const { message, proposal } = await yousefsCard(q);
+      const [first] = await q("insert into plan_task (id, org_id, project_id, position, name, duration, created_by) values (app.uuidv7(), $1, $2, 1024, 'Send the interface list', 5, $3) returning id", [ORG, P, U.layla.id]);
+      await q(...settle({ proposal }, 'commitment', first!.id as string, true));
+      expect(await refusal(q, ...settle({ message }, 'commitment', planId('sdd'), true))).toBe('alreadyRecorded');
+      await q("select app.delete_tasks($1, (select jsonb_agg(jsonb_build_object('id', id, 'version', version)) from plan_task where id = $2))", [P, first!.id]);
+      const [second] = await q(...settle({ message }, 'commitment', planId('sdd'), true));
+      await undo(q, second!.id as string);
+      await actAs(q, U.yousef.id);
+      const his = await propose(q, message, 'commitment');
+      await actAs(q, U.layla.id);
+      expect(await refusal(q, ...settle({ proposal: his }, 'commitment', planId('sdd'), true))).toBeNull();
     });
   });
 
@@ -770,7 +816,7 @@ describe('one thing never gets two records', () => {
       await q('select app.edit_message($1, $2, null, null)', [message, `${SAYS} Or not.`]);
       expect(await refusal(q, ...proposing(message, 'lesson', {}, { mark }))).toBe('messageChanged');
       await actAs(q, U.layla.id);
-      for (const from of [{ message }, { proposal }]) expect([from, await refusal(q, ...settle(from, 'commitment', planId('his'), true, { mark }))]).toEqual([from, 'messageChanged']);
+      for (const from of [{ message }, { proposal }]) expect([from, await refusal(q, ...settle(from, 'commitment', planId('his'), true, { again: true, mark }))]).toEqual([from, 'messageChanged']);
       expect(await refusal(q, ...settle({ proposal }, 'commitment', planId('his'), true))).toBeNull();
       // Nobody outside the channel gets a mark that says anything of it: theirs is the mark of no message at all.
       for (const who of OUTSIDE) {

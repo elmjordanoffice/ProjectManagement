@@ -224,7 +224,11 @@ async function candidates(tx: Tx, projectId: string, kind: RecordKind): Promise<
 
 export interface Prefill extends Filled {
   message: MessageView;
-  /** The card this settles when it is saved: the one it was opened on, or the one that waits on the message for a thing of this kind. The sheet sends its id in place of the message's. */
+  /**
+   * The card this settles when it is saved: the one it was opened on, or the one that waits on the message for a thing
+   * of this kind. The sheet sends its id in place of the message's; sent the message's, it is refused, `cardWaits`,
+   * unless with `again`, which leaves the card and records the message's own words.
+   */
   proposal: { id: string; kind: RecordKind; origin: CardOrigin } | null;
   /** Sent back with whatever is pressed: a message changed since is refused by name, `messageChanged`. */
   mark: string;

@@ -6,9 +6,10 @@
  * Managers record; the database refuses anyone else, whichever way they ask. Only the project manager
  * decides, so a decision the co-manager records is saved open.
  *
- * One thing never gets two records: a press sent twice gives back what its first sending made, a message that is
- * such a record already is refused by name unless the manager says this is another, and so is one whose words
- * changed since the sheet was filled from them (`app.settle_proposal`, under the channel's lock).
+ * One thing never gets two records: a press sent twice gives back what its first sending made; a message that is
+ * such a record already, or that a card waits on which the press does not name, is refused by name unless the
+ * manager says this is another; and so is one whose words changed since the sheet was filled from them
+ * (`app.settle_proposal`, under the channel's lock).
  */
 import { sql, type Tx } from '@almodeer/db';
 import { draftGap, RECORD_TABLE, type ConversationRecordRefusal, type RecordDraft, type RecordKind, type RecordPlace } from '@almodeer/domain';
@@ -52,12 +53,12 @@ export async function recordMessage(tx: Tx, who: Reader, act: Acting & { deputy:
 }
 
 /** "Link to this instead": joins the message to a record the project already holds, and makes nothing. */
-export async function linkMessage(tx: Tx, who: Reader, input: About & Press & { kind: RecordKind; recordId: string }): Promise<Recorded> {
+export async function linkMessage(tx: Tx, who: Reader, input: About & Press & { again: boolean; kind: RecordKind; recordId: string }): Promise<Recorded> {
   const before = await pressedBefore(tx, who, input.pressId);
   if (before) return before;
   await sourceOf(tx, who, input);
   await requireManager(tx, who.projectId);
-  return settle(tx, who, input, input.kind, input.recordId, { made: false, again: false });
+  return settle(tx, who, input, input.kind, input.recordId, { made: false, again: input.again });
 }
 
 /** "Propose it": puts what a message says before the managers, as the sheet holds it. */

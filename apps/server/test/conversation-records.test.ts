@@ -993,11 +993,64 @@ describe('one thing said, one record', () => {
     expect(opened).toMatchObject({ proposal: { id, kind: 'commitment', origin: 'person' }, draft: { fields: { title: 'Call the vendor' } } });
     expect((await sheet('layla', m, 'task')).proposal).toMatchObject({ id });
     expect((await sheet('layla', m, 'risk')).proposal).toBeNull();
-    await records('layla').record.mutate({ projectId: P, messageId: m, proposalId: null, ...press(opened), draft: opened.draft as never, language: 'en' });
+    await records('layla').record.mutate({ projectId: P, messageId: null, proposalId: opened.proposal!.id, ...press(opened), draft: opened.draft as never, language: 'en' });
     expect([await cards('hana'), (await api('hana').archive.check.query({ projectId: P })).thingsSaid, await kept(m)]).toMatchObject([[], 0, [{ name: 'Call the vendor' }]]);
     expect(await refused(records('hana').record.mutate({ projectId: P, messageId: null, proposalId: id, ...press(opened), draft: opened.draft as never, language: 'en' }))).toEqual(['BAD_REQUEST', 'proposalSettled']);
     expect(await refused(records('yousef').propose.mutate({ projectId: P, messageId: m, ...press(s), draft: filled(s) }))).toEqual(['BAD_REQUEST', 'alreadyRecorded']);
     expect(await count('message_proposal', "state = 'waiting' and project_id = $1", [P])).toBe(0);
+  });
+
+  it('is not a card that came while the sheet was open, which holds other words of the message: refused by name, it opens as the card, or is said to be another', async () => {
+    const words = 'I will send the test plan by Thursday. I will book the hall by Sunday.';
+    const m = await post('yousef', words);
+    const s = await sheet('layla', m, 'commitment');
+    expect(s.proposal).toBeNull();
+    // Meanwhile Deputy's card for the first of the two is saved, as Hana opens the page.
+    ai = on;
+    answer = (documents) => {
+      const at = said(documents, 'I will send the test plan');
+      return { commitments: [{ quotes: [{ message: at.message, words: 'I will send the test plan by Thursday.' }], owner: at.person, title: 'Send the test plan', dateWords: 'by Thursday', why: 'It says what will be sent.', repeats: 'none' }] };
+    };
+    await records('hana').prepare.mutate({ projectId: P, language: 'en' });
+    await built.worker.drain();
+    ai = off;
+    const [card] = await cards('layla');
+    expect(card).toMatchObject({ title: 'Send the test plan' });
+    const before = await made();
+    const add = { projectId: P, messageId: m, proposalId: null, ...press(s), draft: filled(s, { title: 'Book the hall', due: '2027-03-14' }), language: 'en' as const };
+    expect(await refused(records('layla').record.mutate(add))).toEqual(['BAD_REQUEST', 'cardWaits']);
+    const link = { projectId: P, messageId: m, proposalId: null, ...press(s), kind: 'task' as const, recordId: (await kept(M(8)))[0]!.to_id };
+    expect(await refused(records('layla').link.mutate(link))).toEqual(['BAD_REQUEST', 'cardWaits']);
+    expect(await made()).toEqual(before);
+    expect((await sheet('layla', m, 'commitment')).proposal).toMatchObject({ id: card!.id });
+
+    const done = await records('layla').record.mutate({ ...add, pressId: uuidv7(), again: true });
+    expect((await cards('hana')).map((x) => x.id)).toEqual([card!.id]);
+    const { from } = await records('layla').fromChannel.query({ projectId: P, type: 'plan_task', recordId: done.record.open ? done.record.id : '' });
+    expect(from!.kept.map((k) => [k.origin, k.quotes.map((x) => x.words)])).toEqual([['person', [words]]]);
+    expect(await records('layla').link.mutate({ ...link, pressId: uuidv7(), again: true })).toMatchObject({ kind: 'task' });
+    expect((await cards('hana')).map((x) => x.id)).toEqual([card!.id]);
+    await records('layla').dismiss.mutate({ projectId: P, proposalId: card!.id });
+  });
+
+  it('is one no more once its task is deleted on the plan: the message can be recorded, or put forward, again', async () => {
+    const m = await post('yousef', 'I will label the shelves by Thursday.');
+    const add = async () => {
+      const s = await sheet('layla', m, 'commitment');
+      return records('layla').record.mutate({ projectId: P, messageId: m, proposalId: null, ...press(s), draft: filled(s), language: 'en' });
+    };
+    const first = await add();
+    expect(await refused(add())).toEqual(['BAD_REQUEST', 'alreadyRecorded']);
+    const drop = async (done: typeof first) =>
+      api('layla').plan.deleteTasks.mutate({ projectId: P, tasks: [{ taskId: done.record.open ? done.record.id : '', version: done.undo!.version! }] });
+    await drop(first);
+    expect(await kept(m)).toEqual([]);
+    const second = await add();
+    expect(await kept(m)).toHaveLength(1);
+    await drop(second);
+    const s = await sheet('yousef', m, 'commitment');
+    const { id } = await records('yousef').propose.mutate({ projectId: P, messageId: m, ...press(s), draft: filled(s) });
+    await records('yousef').dismiss.mutate({ projectId: P, proposalId: id });
   });
 
   it('is made from the words the sheet showed: a message edited since is refused by name, and nothing is made', async () => {

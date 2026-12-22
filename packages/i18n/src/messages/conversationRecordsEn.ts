@@ -140,7 +140,7 @@ export const conversationRecordsEn = {
     lessonStays: 'It stays with this project until it is shared.',
     alike: 'Already in the project',
     link: 'Link to this instead',
-    /** Beside the refusal `alreadyRecorded`: saves it all the same. */
+    /** Beside the refusals `alreadyRecorded` and `cardWaits`: saves it all the same, and leaves the card that waits. */
     another: 'This is another one',
     save: {
       plan: 'Add to the plan',
@@ -183,6 +183,7 @@ export const conversationRecordsEn = {
     notFromClient: 'A client request comes from the words of someone on the client’s or a vendor’s side.',
     alreadyProposed: 'Someone has proposed this message already. It waits for a manager.',
     alreadyRecorded: 'This message became such a record already. A second one would count the same thing twice.',
+    cardWaits: 'This message is waiting to be recorded already. Open it again to see what waits.',
     messageChanged: 'The message was changed while this was open. Open it again to see its words now.',
     proposalSettled: 'This was settled a moment ago. Open the list again.',
     recordUnfit: 'That record can’t be linked here. It may be gone, or be of another kind.',

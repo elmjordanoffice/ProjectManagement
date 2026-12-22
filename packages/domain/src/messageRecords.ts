@@ -63,6 +63,7 @@ export const CONVERSATION_RECORD_REFUSALS = [
   'notFromClient',
   'alreadyProposed',
   'alreadyRecorded',
+  'cardWaits',
   'messageChanged',
   'proposalSettled',
   'recordUnfit',
@@ -299,11 +300,11 @@ export const PrefillSchema = z.strictObject({ projectId: z.uuid(), ...aboutOne, 
  * recorded from words that were changed since.
  */
 const pressed = { pressId: z.uuid(), mark: z.string().regex(/^[0-9a-f]{64}$/) };
-/** "Record it again": the person was told the message is such a record already, and says that this is another. */
+/** "This is another one": the person was told that the message is such a record already, or that a card waits on it, and says that this is another. */
 const again = z.boolean().default(false);
 
 export const RecordMessageSchema = z
   .strictObject({ projectId: z.uuid(), ...aboutOne, ...pressed, again, draft: RecordDraftSchema, language: z.enum(['en', 'ar']) })
   .refine(onlyOne, { message: 'invalid' });
 export const ProposeRecordSchema = z.strictObject({ projectId: z.uuid(), messageId: z.uuid(), ...pressed, again, draft: RecordDraftSchema });
-export const LinkMessageSchema = z.strictObject({ projectId: z.uuid(), ...aboutOne, ...pressed, kind: z.enum(RECORD_KINDS), recordId: z.uuid() }).refine(onlyOne, { message: 'invalid' });
+export const LinkMessageSchema = z.strictObject({ projectId: z.uuid(), ...aboutOne, ...pressed, again, kind: z.enum(RECORD_KINDS), recordId: z.uuid() }).refine(onlyOne, { message: 'invalid' });

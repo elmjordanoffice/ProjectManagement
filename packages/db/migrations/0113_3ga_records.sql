@@ -179,8 +179,8 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
 $$;
 
 -- The card that waits on a message for a thing of this kind, of those the caller reads: the one a person put
--- forward, else the one whose words come first in the message. Recording the message settles it, and the sheet opens
--- with what it holds; another card, on other words of the same message, goes on waiting.
+-- forward, else the one whose words come first in the message. The sheet of the message opens with what it holds and
+-- names it when it saves; another card, on other words of the same message, goes on waiting.
 create function app.card_on(p_message uuid, p_kind text) returns uuid
 language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select x.id from public.message_proposal x join public.message m on m.id = p_message and m.channel_id = x.channel_id
@@ -188,6 +188,12 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
   order by x.origin = 'person' desc,
     (select min(strpos(m.words, q->>'words')) from jsonb_array_elements(x.quotes) q where q->>'messageId' = p_message::text and app.states_it(q)), x.id
   limit 1
+$$;
+
+-- Whether a mark is of a message as it stands: alone, or with the others that the card waiting on it rests on.
+create function app.mark_stands(p_mark text, p_message uuid, p_card uuid) returns boolean
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(p_mark = app.words_mark(array[p_message]) or p_mark = (select app.words_mark(x.messages) from public.message_proposal x where x.id = p_card), false)
 $$;
 
 -- The words of a text, folded, to see which of them an edit took out.
@@ -274,25 +280,29 @@ end $$;
 
 -- "Propose it" (section 6.3): anyone who writes in the channel puts what a message says before the managers,
 -- filled as they would fill it. One card at a time for a message and a thing: a task beside a waiting commitment is
--- the same card twice. A message that is such a record already is refused by name, unless they say it is another
--- (`p_again`) or cannot open that record, whose being there is not theirs to know. The same press sent again is the
--- proposal it made.
+-- the same card twice. A message that is such a record already is refused by name, unless they cannot open that
+-- record, whose being there is not theirs to know. Saying that it is another (`p_again`) passes that record, and a card
+-- of Deputy's, which rests on its own words and not on the whole message as a person's does. The same press sent again
+-- is the proposal it made.
 create function app.propose_record(p_project uuid, p_message uuid, p_kind text, p_fields jsonb, p_press uuid, p_again boolean, p_mark text) returns uuid
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   m public.message := app.message_to_change(p_message);
   v_key text := app.proposal_key(array[p_message], null);
+  v_card public.message_proposal;
   v_id uuid;
 begin
   if m.project_id <> p_project then raise exception 'message not found' using errcode = 'P0002'; end if;
   select x.id into v_id from public.message_proposal x where x.channel_id = m.channel_id and x.press_id = p_press and x.proposed_by = app.user_id();
   if v_id is not null then return v_id; end if;
-  if p_mark is distinct from app.words_mark(array[m.id]) then raise exception 'messageChanged' using errcode = '22023'; end if;
+  select * into v_card from public.message_proposal x where x.id = app.card_on(m.id, p_kind);
+  if not app.mark_stands(p_mark, m.id, v_card.id) then raise exception 'messageChanged' using errcode = '22023'; end if;
   if length(p_fields::text) > 8192 then raise exception 'proposalTooLong' using errcode = '22023'; end if;
-  if app.card_on(m.id, p_kind) is not null then raise exception 'alreadyProposed' using errcode = '22023'; end if;
+  if v_card.id is not null and not (v_card.origin = 'deputy' and coalesce(p_again, false)) then raise exception 'alreadyProposed' using errcode = '22023'; end if;
   if not coalesce(p_again, false) and exists (
     select 1 from public.message_proposal x
     where x.channel_id = m.channel_id and x.state = 'recorded' and x.messages @> array[m.id] and app.same_thing(x.kind, p_kind) and app.says_it(x) @> array[m.id]
+      and app.link_end_exists(x.record_type, x.record_id, null, x.project_id)
       and (app.manages_project(p_project) or app.may_mention_record(p_project, x.record_type, x.record_id))) then
     raise exception 'alreadyRecorded' using errcode = '22023';
   end if;
@@ -428,16 +438,19 @@ end $$;
 -- alone. Writes the link both pages read and keeps the words as they stood; the audit trail names the link by
 -- its ids (app.audit_registers). Returns the proposal that keeps them.
 --
--- One thing never gets two records (section 6.1). Under the channel's lock: a card that waits on the message for a
--- thing of this kind is settled with it (app.card_on); a second record of the same thing is refused by name, unless
--- the manager says it is another (`p_again`); and a card of the same words that would become the same thing is set
--- aside. A message changed since the sheet was filled from it is refused by name (`p_mark`, app.words_mark).
+-- One thing never gets two records (section 6.1). Under the channel's lock: a card that waits is settled only by its
+-- own id, so by someone who was shown it; the message itself is refused by name while a card waits on it for a thing of
+-- this kind (app.card_on), and so is a second record of the same thing while the first is there, unless the manager
+-- says that it is another (`p_again`), whose words are then the message's own; and a card of the same words that would
+-- become the same thing is set aside. A message changed since the sheet was filled from it is refused by name too
+-- (`p_mark`, app.words_mark).
 create function app.settle_proposal(p_project uuid, p_message uuid, p_proposal uuid, p_kind text, p_record uuid, p_made boolean,
   p_press uuid, p_again boolean, p_mark text) returns uuid
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   pr public.message_proposal;
   m public.message;
+  v_card uuid;
   v_table text := case p_kind when 'commitment' then 'plan_task' when 'task' then 'plan_task' when 'decision' then 'decision'
                   when 'risk' then 'register_entry' when 'issue' then 'register_entry' when 'lesson' then 'register_entry' when 'request' then 'change_request' end;
   v_fits boolean;
@@ -451,20 +464,23 @@ begin
   else
     m := app.message_to_change(p_message);
     if m.project_id <> p_project then raise exception 'message not found' using errcode = 'P0002'; end if;
+    v_card := app.card_on(m.id, p_kind);
   end if;
   if not app.manages_project(p_project) then raise exception 'the project''s managers record' using errcode = '42501'; end if;
+  if v_card is not null and not coalesce(p_again, false) then raise exception 'cardWaits' using errcode = '22023'; end if;
   -- A card of Deputy's rests on its own words, and a message can hold two promises; the message itself, or a card a person put forward, stands for all of it.
   if p_made and not coalesce(p_again, false) and exists (
     select 1 from public.message_proposal o
     where o.channel_id = coalesce(pr.channel_id, m.channel_id) and o.state = 'recorded' and app.same_thing(o.kind, p_kind)
-      and case when pr.origin = 'deputy' then o.words_key = pr.words_key else app.says_it(o) && coalesce(pr.messages, array[m.id]) end) then
+      and case when pr.origin = 'deputy' then o.words_key = pr.words_key else app.says_it(o) && coalesce(pr.messages, array[m.id]) end
+      -- Deleted on its own page since, there is no such record.
+      and app.link_end_exists(o.record_type, o.record_id, null, o.project_id)) then
     raise exception 'alreadyRecorded' using errcode = '22023';
   end if;
-  if p_proposal is null then
-    select * into pr from public.message_proposal x where x.id = app.card_on(m.id, p_kind) for update;
-  end if;
   v_messages := coalesce(pr.messages, array[m.id]);
-  if p_mark is null or p_mark not in (app.words_mark(v_messages), app.words_mark(array[m.id])) then raise exception 'messageChanged' using errcode = '22023'; end if;
+  if not coalesce(p_mark = app.words_mark(v_messages), false) and not (p_proposal is null and app.mark_stands(p_mark, m.id, v_card)) then
+    raise exception 'messageChanged' using errcode = '22023';
+  end if;
   v_fits := case v_table
     when 'plan_task' then exists (select 1 from public.plan_task t where t.id = p_record and t.project_id = p_project)
     when 'decision' then exists (select 1 from public.decision d where d.id = p_record and d.project_id = p_project and d.kind <> 'request')
@@ -710,7 +726,7 @@ create policy message_proposal_select on message_proposal for select using (
 grant select on message_proposal to almodeer_app;
 
 revoke execute on function app.proposal_key(uuid[], text[]), app.message_speaker(public.message), app.message_quote(public.message, text),
-  app.same_thing(text, text), app.states_it(jsonb), app.says_it(public.message_proposal), app.words_mark(uuid[]), app.card_on(uuid, text), app.words_of(text),
+  app.same_thing(text, text), app.states_it(jsonb), app.says_it(public.message_proposal), app.words_mark(uuid[]), app.card_on(uuid, text), app.mark_stands(text, uuid, uuid), app.words_of(text),
   app.follow_messages(uuid[]),
   app.empty_proposals(uuid[]), app.proposal_to_change(uuid), app.my_words_proposal(uuid), app.message_proposals_follow(), app.message_link_gone(),
   app.trashed_links_gone(), app.notify_proposal(), app.deputy_reads_from_here(), app.propose_record(uuid, uuid, text, jsonb, uuid, boolean, text), app.save_proposals(uuid, jsonb), app.say_right(uuid),
