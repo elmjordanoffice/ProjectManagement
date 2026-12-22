@@ -1060,9 +1060,12 @@ describe('one thing said, one record', () => {
     const second = await add();
     expect(await kept(m)).toHaveLength(1);
     await drop(second);
-    const s = await sheet('yousef', m, 'commitment');
-    const { id } = await records('yousef').propose.mutate({ projectId: P, messageId: m, ...press(s), draft: filled(s) });
-    await records('yousef').dismiss.mutate({ projectId: P, proposalId: id });
+    // By a team member, and by the managers, who read every record and to whom it was the same as that record until now.
+    for (const who of ['yousef', 'hana', 'layla'] as const) {
+      const s = await sheet(who, m, 'commitment');
+      const { id } = await records(who).propose.mutate({ projectId: P, messageId: m, ...press(s), draft: filled(s) });
+      await records(who).dismiss.mutate({ projectId: P, proposalId: id });
+    }
   });
 
   it('is made from the words the sheet showed: a message edited since is refused by name, and nothing is made', async () => {

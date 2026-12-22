@@ -734,6 +734,17 @@ describe('one thing never gets two records', () => {
       await actAs(q, U.layla.id);
       expect(await refusal(q, ...settle({ proposal: his }, 'commitment', planId('sdd'), true))).toBeNull();
     });
+    // The managers read every record, so for them the message is that record until the task is gone; then they put it forward again too.
+    for (const who of [U.layla, U.hana])
+      await inChannel(async (q) => {
+        const { message, proposal } = await yousefsCard(q);
+        const [task] = await q("insert into plan_task (id, org_id, project_id, position, name, duration, created_by) values (app.uuidv7(), $1, $2, 1024, 'Send the interface list', 5, $3) returning id", [ORG, P, U.layla.id]);
+        await q(...settle({ proposal }, 'commitment', task!.id as string, true));
+        await actAs(q, who.id);
+        expect([who.name, await refusal(q, ...proposing(message, 'commitment'))]).toEqual([who.name, 'alreadyRecorded']);
+        await q("select app.delete_tasks($1, (select jsonb_agg(jsonb_build_object('id', id, 'version', version)) from plan_task where id = $2))", [P, task!.id]);
+        expect([who.name, await refusal(q, ...proposing(message, 'commitment'))]).toEqual([who.name, null]);
+      });
   });
 
   it('two promises in one message are two cards: recording one leaves the other', async () => {
