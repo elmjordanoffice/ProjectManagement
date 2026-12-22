@@ -14,6 +14,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useShell } from '../shell/ShellContext';
+import { useUnderBar } from '../kit/frame/room';
 import { useTheme } from '../theme/ThemeProvider';
 import { AvatarStack, Button, EmptyState, Icon, Material, Press, Segmented, Text, Tooltip, useBarActions, web } from '../ui';
 import {
@@ -53,6 +54,7 @@ const LEAD = 128;
 
 export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapshot; viewers: Viewer[]; switcher?: PlanViewChoice | null }) {
   const t = useTheme();
+  const head = useUnderBar();
   const sheet = useTaskSheet();
   const actions = usePlanActions();
   const shell = useShell();
@@ -153,7 +155,7 @@ export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapsho
   // Today and Add task are in reach from any row (UX-09). On the web, sticky positioning holds them there.
   const floating =
     switcher || (!inBar && (target || canAdd)) ? (
-      <View style={[{ alignItems: 'flex-end', zIndex: 3 }, web({ position: 'sticky', top: space[2] })]}>
+      <View style={[{ alignItems: 'flex-end', zIndex: 3 }, web({ position: 'sticky', top: head + space[2] })]}>
         <Material level={2} borderRadius={radius.pill} variant="floating" style={{ maxWidth: '100%' }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[1], padding: 4 }}>
             {switcher ? <ViewSwitch choice={switcher} /> : null}

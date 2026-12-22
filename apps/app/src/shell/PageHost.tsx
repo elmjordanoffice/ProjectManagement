@@ -6,14 +6,14 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef, type React
 import { ScrollView, View, type ViewStyle } from 'react-native';
 import { usePathname } from 'expo-router';
 import { space } from '@almodeer/tokens';
-import { ArchivedBanner } from '../archive/ArchivedBanner';
-import { Ground, useLook, usePageInFrame, useTabBarTop } from '../kit';
+import { ArchivedBanner, useArchivedLine } from '../archive/ArchivedBanner';
+import { Ground, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop } from '../kit';
 import { inKnowledge } from '../knowledge/place';
 import { useSession } from '../state/session';
 import { BarActionsContext, PageSkeleton, PageTitleContext, isWeb, useDocumentTitle, web, type BarAction } from '../ui';
 import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK } from './nav';
 import { inOrganisation, spaceHomeOf } from './navOrder';
-import { PageActions } from './PageActions';
+import { ACTIONS, PageActions } from './PageActions';
 
 /** The one column every list and working page sits in on a wide screen (UX-61). */
 const PAGE_WIDTH = 1320;
@@ -87,6 +87,7 @@ export function PageHost({ scroller, beside, children }: {
   const { projectsLoading } = useSession();
   const pathname = usePathname();
   const told = usePageInFrame();
+  const archived = useArchivedLine() !== null;
   const host = useRef<ComponentRef<typeof ScrollView>>(null);
   const [name, setName] = useState<string | null>(null);
   // The buttons a page hands over on a phone, by the part of the page that put them there.
@@ -108,36 +109,43 @@ export function PageHost({ scroller, beside, children }: {
   }, [told, scroller]);
 
   const phone = layout === 'phone';
+  const buttons = phone && !told ? Object.values(actions).flat() : [];
+  // A page of the old look starts clear of a phone's bar here, and of its own buttons where it has them; both stand over it once it scrolls.
+  const head = useClearOfHead(!told);
+  const kept = useKeptClear();
   // The plan fills the window and scrolls inside its own grid and timeline.
   const fills = !phone && pathname === PAGE_HREF.schedule;
   const whole: ViewStyle = { flex: 1, minHeight: 0 };
   const room: ViewStyle = {
     paddingStart: phone ? space[4] : columns.start,
     paddingEnd: phone ? space[4] : beside && !fills && window.width >= ROOM_FOR_PANEL ? PANEL_ROOM : layout === 'tablet' ? space[6] : space[8],
-    paddingTop: phone ? space[2] : space[8],
+    paddingTop: phone ? head + (buttons.length ? ACTIONS : 0) + space[2] : space[8],
     // The last row of a phone's page scrolls clear of its tab bar.
     paddingBottom: phone ? tabBar + space[8] : fills ? space[3] : space[16],
   };
   return (
     <Ground of={told || appearance === 'dark' ? 'paper' : 'quiet'} style={whole}>
-      {phone && !told ? <PageActions actions={Object.values(actions).flat()} /> : null}
+      <PageActions actions={buttons} top={head} />
       <ScrollView
         ref={host}
-        style={told || fills ? web({ overflow: 'hidden' }) : null}
+        style={told || fills ? web({ overflow: 'hidden' }) : kept}
         contentContainerStyle={told ? whole : fills ? [whole, room] : room}
       >
         <View style={told || fills ? whole : { width: '100%', maxWidth: PAGE_WIDTH }}>
-          <View style={told ? { paddingStart: columns.start, paddingEnd: columns.end } : null}>
-            <ArchivedBanner />
-          </View>
-          <View style={told || fills ? whole : { width: '100%', maxWidth: readingWidth(pathname) }}>
-            <PageTitleContext.Provider value={setName}>
-              <BarActionsContext.Provider value={phone ? put : null}>
-                {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
-                {projectsLoading ? <PageSkeleton rows={3} /> : children}
-              </BarActionsContext.Provider>
-            </PageTitleContext.Provider>
-          </View>
+          {/* Over a page of the new look, which scrolls itself, the archive's line stands still, so both start under the bar. */}
+          <UnderTheBar held={!!told && archived} add={buttons.length ? ACTIONS : 0}>
+            <View style={told ? { paddingStart: columns.start, paddingEnd: columns.end } : null}>
+              <ArchivedBanner />
+            </View>
+            <View style={told || fills ? whole : { width: '100%', maxWidth: readingWidth(pathname) }}>
+              <PageTitleContext.Provider value={setName}>
+                <BarActionsContext.Provider value={phone ? put : null}>
+                  {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
+                  {projectsLoading ? <PageSkeleton rows={3} /> : children}
+                </BarActionsContext.Provider>
+              </PageTitleContext.Provider>
+            </View>
+          </UnderTheBar>
         </View>
       </ScrollView>
     </Ground>

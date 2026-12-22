@@ -9,6 +9,7 @@
 import { useState, type ReactNode } from 'react';
 import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
 import { radius, space } from '@almodeer/tokens';
+import { useUnderBar } from '../kit/frame/room';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon } from './Icon';
 import { CaretDownIcon, CaretUpDownIcon, CaretUpIcon } from './icons';
@@ -86,6 +87,9 @@ export function Table<R>({
   const [sort, setSort] = useState<TableSort | null>(null);
   const sortedBy = sort ? columns.find((c) => c.key === sort.key) : undefined;
   const sideways = held > 0;
+  // One that scrolls sideways scrolls in a frame of its own, which no bar covers.
+  const bar = useUnderBar();
+  const head = sideways ? 0 : bar;
   const size = (c: TableColumn<R>) => (c.width ? { width: c.width, ...(sideways ? { flexShrink: 0 } : null) } : { flex: c.flex ?? 1, minWidth: c.minWidth ?? 0 });
   const least = columns.reduce((sum, c) => sum + (c.width ?? c.minWidth ?? 0), 0);
   // A held column keeps its place at the start, on the card's own ground, while the others pass under it.
@@ -103,12 +107,12 @@ export function Table<R>({
   );
   const table = (
     <View role="table" aria-label={label} style={sideways ? { minWidth: least } : undefined}>
-      {/* The headings stay at the top of the window while the rows scroll under them. */}
+      {/* The headings stay at the top of the window, or under a phone's bar, while the rows scroll under them. */}
       <View
         role="row"
         style={[
           { flexDirection: 'row', alignItems: 'center', minHeight: 40, borderBottomWidth: 1, borderBottomColor: t.c.line, backgroundColor: t.c.card, zIndex: 1 },
-          web({ position: 'sticky', top: 0 }),
+          web({ position: 'sticky', top: head }),
           sideways ? { zIndex: 2 } : null,
         ]}
       >

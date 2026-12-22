@@ -18,6 +18,7 @@ import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { VelocityCard } from '../rituals/Charts';
+import { useUnderBar } from '../kit/frame/room';
 import { FootAction } from '../shell/FootAction';
 import { Button, Card, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleton, Text, TextField, useToast, web } from '../ui';
 import { ArrowsClockwiseIcon, CalendarPlusIcon } from '../ui/icons';
@@ -56,6 +57,7 @@ export default function PlanningScreen() {
  */
 function PlanningSummary({ page }: { page: PlanningPage }) {
   const t = useTheme();
+  const head = useUnderBar();
   const w = t.m.sprints.planning;
   const g = page.guide;
   const chosen = amountPhrase(t.locale, g.unit, g.chosen);
@@ -82,8 +84,8 @@ function PlanningSummary({ page }: { page: PlanningPage }) {
           borderColor: t.c.cardEdge,
           boxShadow: cardShadow(t.appearance),
         },
-        // It stays at the top while the backlog scrolls under it.
-        web({ position: 'sticky', top: space[2] }),
+        // It stays at the top, under a phone's bar, while the backlog scrolls under it.
+        web({ position: 'sticky', top: head + space[2] }),
       ]}
     >
       <Text variant="headline" tabular role="status" aria-live="polite">
