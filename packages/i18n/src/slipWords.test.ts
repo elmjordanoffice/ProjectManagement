@@ -164,7 +164,8 @@ describe('the post, said', () => {
   });
 
   it('names what it measures', () => {
-    expect(postSaid('en', [time, money, work])).toBe('What we promised, and where time, money and work stand against it.');
+    expect(postSaid('en', [time, money, work])).toBe('Time, money and work against what we promised.');
+    expect(postSaid('en', [time])).toBe('Time against what we promised.');
     expect(postSaid('ar', [time, money])).toBe('ما التزمنا به، وموقع الوقت والمال منه.');
   });
 

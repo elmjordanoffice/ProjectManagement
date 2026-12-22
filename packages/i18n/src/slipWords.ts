@@ -291,6 +291,6 @@ export function postLaneSaid(locale: Locale, { name, promise, used, large, says,
 /** What a screen reader hears for the post: what is measured. Each lane's own words follow it. */
 export function postSaid(locale: Locale, lanes: readonly PostLane[]): string {
   const w = slipWords(locale);
-  const names = lanes.map(({ kind }) => (locale === 'en' ? w.post.lanes[kind].toLowerCase() : w.post.lanes[kind]));
+  const names = lanes.map(({ kind }, i) => (locale === 'en' && i > 0 ? w.post.lanes[kind].toLowerCase() : w.post.lanes[kind]));
   return interpolate(w.said.post, { lanes: joinList(locale, names) });
 }

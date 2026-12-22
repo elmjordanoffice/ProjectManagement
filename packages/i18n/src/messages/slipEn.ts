@@ -58,7 +58,7 @@ export const slipEn = {
     room: '{name}: go-live waits for it, and it has room before go-live.',
     noRoom: '{name}: go-live waits for it.',
     moves: 'It moves too.',
-    post: 'What we promised, and where {lanes} stand against it.',
+    post: '{lanes} against what we promised.',
   },
   list: {
     title: 'Every contract date',
