@@ -273,7 +273,7 @@ This is the step's answer to a team that will not leave Teams, and the shape the
 3. While a person has the conversation open, their browser holds one stream, `GET /api/projects/:projectId/conversation/events`. The server keeps for each stream the channels that person reads, asks the database again about once a minute (`holdOpen`), and passes on only those channels' ids.
 4. The browser then fetches what is newer than what it holds, `conversation.newer({ channelId, after })`, under the person's own access. Without server-sent events it asks every 15 seconds, as the plan does.
 
-The stream carries no words, no names and no presence, and `almodeer_presence` is not used: the plan shows who has it open, the conversation never does. On every other page the marks on Run and Today come with the page's own reading, at most once a minute, so no second stream is held.
+A change to a proposal goes to our own side's streams only, so a party's browser never stirs for something it is not shown. The stream carries no words, no names and no presence, and `almodeer_presence` is not used: the plan shows who has it open, the conversation never does. On every other page the marks on Run and Today come with the page's own reading, at most once a minute, so no second stream is held.
 
 ### 5.8 Voice notes (3g-b3)
 
