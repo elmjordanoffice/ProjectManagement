@@ -483,6 +483,7 @@ Each step adds one migration, named for its step. Its number is fixed when it is
 | One Today | None | Section 3.18: the step reads through existing routes and adds no table, column or function |
 | Truth first | `0118_truth.sql` | Section 3.19: `app.my_party_links` says of each link whether it holds the later piece back and whether late work off the page stands behind it; `app.outside_view` counts calendar days; `app.workdays_between` is taken out |
 | Truth first | `0119_party_dates.sql` | Section 3.19: `app.my_party_deadlines` says which dates on a representative's page are the contract's own |
+| New look | `0121_matters_put_off.sql`, `0122_party_terms.sql`, `0123_deleted_task.sql` | Section 3.9: `last_seen.put_off` and `app.put_off_matter` keep what a person puts off. `app.my_party_terms` names to the client's representative the passages that give them days to answer, or that say what counts as accepting any delivery; the words are read under their own access. `app.deleted_task` says of a task deleted in the last day its name, who deleted it and when, to those who read the plan |
 | 3d | `…_3d_meetings.sql` | Section 3.10, with `app.invitee_availability` |
 | 3e | `…_3e_minutes.sql` | Section 3.11, with the step 3e columns of `meeting_proposal`, `meeting`, `meeting_attendee`, `decision`, `organisation` and `outgoing`, and the minutes' sharing rules in `app.mark_outgoing_sent`, `app.shared_outgoing` and `app.approve_outgoing` |
 

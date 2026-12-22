@@ -154,7 +154,7 @@ const WRITES = new Set([
   'renew_job', 'reopen_outgoing', 'restore_tasks', 'set_entry_status', 'set_invoice_received', 'set_outgoing_outcome', 'set_stage',
   'share_acceptance', 'update_project_details', 'update_task_progress', 'uuidv7',
   // Step 3c: recording the status, clearing "Since you last looked", live links and the logo.
-  'record_status', 'open_seen_line', 'mark_all_seen', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
+  'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matter', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
   // Step 3f: creating projects and adding their people, the organisation's members and templates, how the work runs, the
   // backlog, sprints, releases, sharing, the client's asks and answers, the stand-up, reviews and retrospectives.
   'create_project', 'add_person', 'set_organisation_settings', 'set_member_role', 'remove_member', 'set_may_create', 'save_project_template', 'retire_project_template',
@@ -225,6 +225,9 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     my_party_commitments: one('select * from app.my_party_commitments($1)', [project]),
     my_party_deadlines: one('select * from app.my_party_deadlines($1)', [project]),
     my_party_links: one('select * from app.my_party_links($1)', [project]),
+    // The client's terms, nobody else's; and a task deleted in the last day, by its name, as the plan names it.
+    my_party_terms: one('select * from app.my_party_terms($1)', [project]),
+    deleted_task: each('select * from app.deleted_task($1)', tasks),
     my_pending_invitations: one('select * from app.my_pending_invitations()'),
     names_me: one('select app.names_me($1, $2) as r', [P.yousef, [P.dana]]),
     // The next progress report's date, for the owner's "Still likely" (migration 0024): a date, nothing of the rules behind it.

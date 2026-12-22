@@ -521,6 +521,23 @@ export const planRouter = router({
     }),
   ),
 
+  /**
+   * What a link to a deleted task may say: its name, who deleted it and when, for anyone who reads the
+   * plan, and `trashId` for the person who deleted it, who can put it back (restoreTasks). Null after a
+   * day, and to anyone else, for whom there never was such a task.
+   */
+  deletedTask: orgProcedure.input(z.object({ taskId: z.uuid() })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = (
+        await tx.execute<{ project_id: string; name: string; by_name: string | null; deleted_at: string; trash_id: string | null }>(
+          sql`select d.project_id, d.name, pe.name as by_name, to_json(d.deleted_at) #>> '{}' as deleted_at, d.trash_id
+              from app.deleted_task(${input.taskId}) d left join person pe on pe.project_id = d.project_id and pe.user_id = d.deleted_by limit 1`,
+        )
+      ).rows[0];
+      return row ? { projectId: row.project_id, name: row.name, deletedBy: row.by_name, deletedAt: new Date(row.deleted_at).toISOString(), trashId: row.trash_id } : null;
+    }),
+  ),
+
   /** Puts back what deleteTasks removed, for the person who deleted it: the undo of a deletion. */
   restoreTasks: orgProcedure.input(z.object({ trashId: z.uuid() })).mutation(async ({ ctx, input }) => {
     const restored = await ctx.run(async (tx) => {

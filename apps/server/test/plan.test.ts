@@ -336,10 +336,17 @@ describe('editing the plan', () => {
     expect(added.wbs).toBe('2.3');
     expect(p.tasks.find((t) => t.id === planId('ux'))!.wbs).toBe('2.4');
 
-    await api.plan.deleteTasks.mutate({ projectId: DEMO.project, tasks: [{ taskId: id, version: added.version }] });
+    const { trashId } = await api.plan.deleteTasks.mutate({ projectId: DEMO.project, tasks: [{ taskId: id, version: added.version }] });
     p = await plan(api);
     expect(p.tasks).toHaveLength(34);
     expect(p.tasks.find((t) => t.id === planId('ux'))!.wbs).toBe('2.3');
+
+    // A link to it says what it was, and its way back to the one who deleted it; to the client there never was one.
+    const told = { projectId: DEMO.project, name: added.name, deletedBy: 'Layla Haddad' };
+    expect(await api.plan.deletedTask.query({ taskId: id })).toEqual({ ...told, deletedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/), trashId });
+    expect(await (await as('yousef')).plan.deletedTask.query({ taskId: id })).toMatchObject({ ...told, trashId: null });
+    for (const who of ['salma', 'rami'] as const) expect(await (await as(who)).plan.deletedTask.query({ taskId: id })).toBeNull();
+    expect(await api.plan.deletedTask.query({ taskId: planId('ux') })).toBeNull();
   });
 
   it('the quick add places a task from today with its due date and person, in one change, for managers only', async () => {
