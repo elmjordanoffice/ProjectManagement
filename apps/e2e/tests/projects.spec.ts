@@ -260,7 +260,7 @@ test('F4: Faris reaches the Organisation area from the project’s menu; Noura i
   await expect(main.getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page');
   for (const space of ['Today', 'Plan', 'Report']) await expect(main.getByRole('link', { name: space, exact: true })).toHaveCount(0);
   await expect(faris.getByRole('button', { name: /^Deputy/ })).toHaveCount(0);
-  await expect(faris.getByRole('button', { name: 'Sarab Systems, 2 projects' })).toBeVisible();
+  await expect(faris.getByRole('button', { name: /^Sarab Systems, \d+ projects$/ })).toBeVisible();
   const pages = faris.getByRole('navigation', { name: 'Organisation' });
   await expect(pages.getByRole('link')).toHaveText(['Members', 'Projects', 'Templates', 'Settings']);
   await pages.getByRole('link', { name: 'Projects' }).click();

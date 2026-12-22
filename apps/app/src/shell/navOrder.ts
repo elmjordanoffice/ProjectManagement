@@ -368,12 +368,12 @@ const PACK_PREFIX = `${PAGE_HREF.stages}/closure/`;
 export function phoneParent(pathname: string, spaces: SpaceNav[], manages = false): Parent | null {
   if (spaceHomeOf(pathname)) return null;
   if (pathname === '/settings' || pathname.startsWith('/settings/')) return { kind: 'space', space: 'today', href: LANDING };
-  // The Organisation area is pushed from the account menu on Today; each of its pages from its list of pages.
+  // The Organisation area is reached from the project’s menu on Today; each of its pages from its list of pages.
   if (pathname === '/organisation') return { kind: 'space', space: 'today', href: LANDING };
   // A project in the portfolio goes back to the portfolio (docs/closure-and-portfolio.md section 6.3).
   if (pathname.startsWith(`${PORTFOLIO}/`)) return { kind: 'organisation', href: PORTFOLIO, page: 'projects' };
   if (pathname.startsWith('/organisation/')) return { kind: 'organisation', href: '/organisation' };
-  // Knowledge is reached from the project switcher on Today; a lesson or a Library item goes back to it (docs/knowledge-and-archive.md section 3.4).
+  // Knowledge is reached from the project’s menu on Today; a lesson or a Library item goes back to it (docs/knowledge-and-archive.md section 3.4).
   if (pathname === '/knowledge') return { kind: 'space', space: 'today', href: LANDING };
   if (pathname.startsWith('/knowledge/')) return { kind: 'knowledge', href: '/knowledge' };
   // A page with no row of its own goes back to its space's home; a page inside it, to it.
