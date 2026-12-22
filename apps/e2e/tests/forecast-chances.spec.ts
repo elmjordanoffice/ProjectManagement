@@ -53,7 +53,7 @@ test('F1: Report → Health keeps step 3c\'s sentence and says it is too early f
   await expect(list).not.toContainText('Date it gives');
 
   await expect(layla.getByTestId('health-outside')).toContainText('Too few finished projects to compare with');
-  await expect(layla.getByTestId('health-outside')).toContainText('3 are needed, and the organisation has none finished yet.');
+  await expect(layla.getByTestId('health-outside')).toContainText('3 are needed, and the organisation has no other finished project.');
   await expectAccessible(layla);
   await layla.context().close();
 });
