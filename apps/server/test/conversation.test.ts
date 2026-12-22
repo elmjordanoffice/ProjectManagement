@@ -577,6 +577,55 @@ describe('files', () => {
     expect((await c.upload('hana', FILES.pdf, 'x.pdf', { channel: uuidv7() })).status).toBe(404);
   });
 
+  it('leave nothing in storage when the upload is refused: nothing is stored for a channel that is not there, and what was stored goes at the sweep, however often it was sent again', async () => {
+    const { LocalEncryptedStore, sha256 } = await import('../src/files');
+    const store = new LocalEncryptedStore(c.env.FILE_STORAGE_DIR, c.env.FILE_ENCRYPTION_KEY);
+    const there = (bytes: Uint8Array) => store.get(`${DEMO.org}/${sha256(bytes)}`).then(() => true, () => false);
+    /** The sweep an hour on, with nothing stored or let go since. */
+    const later = async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60 * 60_000 });
+      await c.owner.query("update conversation_file_removed set removed_at = removed_at - interval '1 hour'");
+      try {
+        return await c.built.worker.sweepConversation();
+      } finally {
+        vi.useRealTimers();
+        await c.owner.query("update conversation_file_removed set removed_at = removed_at + interval '1 hour'");
+      }
+    };
+    await later();
+    const nowhere = new TextEncoder().encode(`to no channel ${uuidv7()}`);
+    expect((await c.upload('yousef', nowhere, 'a.txt', { channel: uuidv7() })).status).toBe(404);
+    expect(await there(nowhere)).toBe(false);
+
+    // Archived between the check and the save, which only the database can still refuse.
+    const late = new TextEncoder().encode(`archived meanwhile ${uuidv7()}`);
+    await c.owner.query(`create function refuse_file() returns trigger language plpgsql as $$ begin raise exception 'projectArchived' using errcode = '22023'; end $$`);
+    await c.owner.query('create trigger a_refuse_file before insert on message_file for each row execute function refuse_file()');
+    try {
+      expect((await c.upload('yousef', late, 'b.txt')).status).toBe(403);
+      expect(await there(late)).toBe(true);
+      expect(await later()).toBe(1);
+      expect(await there(late)).toBe(false);
+
+      // Of a message removed, then sent again and refused: stored just now when the sweep comes, and gone at the next.
+      const wrong = new TextEncoder().encode(`the wrong photo ${uuidv7()}`);
+      await c.owner.query('alter table message_file disable trigger a_refuse_file');
+      const m = await post('yousef', 'The wrong one.', { files: [(await uploaded('yousef', wrong, 'c.txt')).id] });
+      await c.owner.query('alter table message_file enable trigger a_refuse_file');
+      await c.talk('yousef').remove.mutate({ messageId: m.id });
+      await c.owner.query("update conversation_file_removed set removed_at = removed_at - interval '1 hour'");
+      await store.put(DEMO.org, wrong);
+      expect(await c.built.worker.sweepConversation()).toBe(0);
+      expect(await there(wrong)).toBe(true);
+      expect(await later()).toBe(1);
+      expect(await there(wrong)).toBe(false);
+      expect((await c.owner.query('select 1 from conversation_file_removed')).rows).toEqual([]);
+    } finally {
+      await c.owner.query('drop trigger a_refuse_file on message_file');
+      await c.owner.query('drop function refuse_file()');
+    }
+  });
+
   it('keep a name as it was sent, without what would make it read as another', () => {
     expect(fileNameOf('C:\\Users\\hana\\قائمة العيادات.xlsx')).toBe('قائمة العيادات.xlsx');
     expect(fileNameOf('../../etc/passwd')).toBe('passwd');

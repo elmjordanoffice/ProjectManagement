@@ -84,6 +84,10 @@ export function conversationRoutes({ env, db, files, session, orgHeader, events,
       if (channelId !== null && !UUID.test(channelId)) return refuse(c, 400, 'invalid');
       if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
       if (file.size > CONVERSATION_LIMITS.fileBytes) return refuse(c, 413, 'too_large');
+      if (channelId !== null) {
+        const there = await withContext(db, ctx, async (tx) => (await tx.execute(sql`select 1 from conversation_channel where id = ${channelId} and project_id = ${projectId}`)).rows.length > 0);
+        if (!there) return refuse(c, 404, 'not_found');
+      }
       const bytes = new Uint8Array(await file.arrayBuffer());
       // Its kind is what its bytes are, never what its name or the browser says.
       const format = archiveFormat(bytes);
@@ -107,6 +111,8 @@ export function conversationRoutes({ env, db, files, session, orgHeader, events,
         log('info', 'conversation.file', { kind, bytes: bytes.byteLength });
         return c.json({ id: saved.id, channelId: saved.channel, name, size: bytes.byteLength, kind, contentType }, 201);
       } catch (error) {
+        // Stored, and no row took it: the sweep takes it out of storage, unless another row uses the same file by then.
+        await db.execute(sql`select app.let_file_go(${stored.key})`);
         const refused = fromDatabase(error);
         if (refused?.code === 'NOT_FOUND') return refuse(c, 404, 'not_found');
         if (refused?.message === 'projectArchived') return refuse(c, 403, 'project_archived');

@@ -34,8 +34,9 @@ export async function runMessageThumbnail(db: Db, files: FileStore, preview: Pre
  * Takes out of storage the files of removed messages and those never sent for a day, and drops the "Got it"
  * of announcements past their last day (`app.sweep_conversation`, on the worker's own connection). Files
  * removed or stored again within the grace are left for the next sweep, as every removal from storage leaves
- * them (docs/architecture.md section 8), and all of it is one transaction, so a file that cannot be removed
- * now is handed over again. Returns how many files went.
+ * them (docs/architecture.md section 8): one stored again since it was let go, by an upload that no row then
+ * took, is let go anew (`app.let_file_go`). All of it is one transaction, so a file that cannot be removed now
+ * is handed over again. Returns how many files went.
  */
 export async function sweepConversation(db: Db, files: FileStore, today: string | undefined): Promise<number> {
   const before = new Date(Date.now() - REMOVAL_GRACE_MS);
@@ -43,7 +44,10 @@ export async function sweepConversation(db: Db, files: FileStore, today: string 
     if (today) await tx.execute(sql`select set_config('app.today', ${today}, true)`);
     const keys = (await tx.execute<{ file_key: string }>(sql`select file_key from app.sweep_conversation(${before.toISOString()}::timestamptz)`)).rows;
     let gone = 0;
-    for (const { file_key } of keys) if (await files.remove(file_key, before)) gone += 1;
+    for (const { file_key } of keys) {
+      if (await files.remove(file_key, before)) gone += 1;
+      else if (await files.has(file_key)) await tx.execute(sql`select app.let_file_go(${file_key})`);
+    }
     return gone;
   });
   if (removed > 0) log('info', 'conversation.files_removed', { files: removed });
