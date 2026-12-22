@@ -9,11 +9,25 @@
  * All my projects. Talking to someone is no matter, and neither is a private review or what has no
  * answer yet: they are shown, and never counted.
  */
-import { blockedChains, mergeChains, type Commitment, type MeetingWith } from './commitments';
+import { blockedChains, mergeChains, type Commitment, type Confidence, type MeetingWith } from './commitments';
 import { calendarDaysBetween } from './forecast';
-import type { DecisionOption } from './registers';
+import type { DecisionOption, RaidKind } from './registers';
 import type { SprintCard } from './sprintMoments';
-import { sprintMomentKey, type SponsorQuestion, type TodayCommitment, type TodayDelivery, type TodayDigest, type TodayMoments, type TodayMoveUnfinished, type TodayValueDue } from './today';
+import {
+  sprintMomentKey,
+  waitingRows,
+  type SponsorQuestion,
+  type TodayCommitment,
+  type TodayCounts,
+  type TodayDelivery,
+  type TodayDigest,
+  type TodayMoments,
+  type TodayMoveUnfinished,
+  type TodayValueDue,
+  type WaitingRow,
+  type WaitingRowKind,
+} from './today';
+import { addCalendarDays } from './workCalendar';
 
 /** The kinds, in the page's order: one's own and what one is asked first, for those who manage nothing. */
 export const MATTER_KINDS = [
@@ -37,9 +51,11 @@ interface MatterBase<K extends MatterKind> {
   on: string | null;
 }
 
-/** Someone who has to do something, as the managers read them. */
+/**
+ * Someone who has to do something, by name and never by id: a matter also shows in All my projects, where
+ * nothing may join one person's records on two projects (docs/one-today.md section 7).
+ */
 export interface MatterPerson {
-  id: string;
   name: string;
   side: 'internal' | 'client' | 'vendor' | 'other';
 }
@@ -65,7 +81,7 @@ export interface QuestionFor {
   partyId: string;
   partyName: string;
   side: 'client' | 'vendor';
-  person: { id: string; name: string; hasAccount: boolean } | null;
+  person: { name: string; hasAccount: boolean } | null;
 }
 
 /** A quote a question stands on, with where it is read. */
@@ -84,8 +100,8 @@ export interface OpenQuestion {
   question: { id: string; version: number; text: string; why: string } | null;
   findings: { id: string; version: number; title: string; explanation: string }[];
   entries: { id: string; kind: 'dependency' | 'risk' | 'issue'; label: string | null; title: string; version: number; dueOn: string | null; owner: string | null; hasOwner: boolean }[];
-  /** The rehearsal's signs that rest on it. */
-  signIds: string[];
+  /** The ways to fail of the latest rehearsal that rest on it. */
+  ways: { id: string; title: string }[];
   /** The tasks that wait for its answer. */
   taskIds: string[];
   /** The soonest day a dependency of it is needed by. */
@@ -186,7 +202,7 @@ export function managerMatters(s: ManagerSources): Matter[] {
       percent: c.percentComplete,
       owners: c.owners.flatMap((o) => {
         const p = s.people.get(o.personId);
-        return p ? [{ id: o.personId, name: p.name, side: p.side }] : [];
+        return p ? [{ name: p.name, side: p.side }] : [];
       }),
       askedOn: asked?.on ?? null,
       expectedOn,
@@ -291,6 +307,33 @@ export function acrossMatters(projects: readonly { projectId: string; matters: r
 }
 
 // ---------------------------------------------------------------------------------------------
+// When you have time
+// ---------------------------------------------------------------------------------------------
+
+/** Undated work: shown with its number, and never one of the things that need the person. */
+export type LaterRow = Omit<WaitingRow, 'kind'> & { kind: WaitingRowKind | 'gaps' | 'lessons' | 'rehearse' | 'approach' };
+
+/** The rows of "Waiting for your decision" with no day on them. The rest are matters. */
+const LATER: readonly WaitingRowKind[] = ['secondOpinion', 'review', 'approve', 'dates', 'documents', 'drafts'];
+
+/**
+ * "When you have time", for the managers. While facts wait to be checked, the reading's issues and
+ * questions wait here too: they are asked once the facts they rest on are checked.
+ */
+export function laterRows(counts: TodayCounts, more: { gaps: number; lessons: number; rehearse: boolean; approach: boolean }): LaterRow[] {
+  const facts = (counts.reading?.proposed ?? 0) > 0;
+  const rows: LaterRow[] = waitingRows(counts).filter((r) => LATER.includes(r.kind) || (facts && (r.kind === 'issues' || r.kind === 'questions')));
+  const add = (kind: 'gaps' | 'lessons' | 'rehearse' | 'approach', count: number) => {
+    if (count > 0) rows.push({ key: kind, kind, count });
+  };
+  add('approach', more.approach ? 1 : 0);
+  add('gaps', more.gaps);
+  add('lessons', more.lessons);
+  add('rehearse', more.rehearse ? 1 : 0);
+  return rows;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Coming up
 // ---------------------------------------------------------------------------------------------
 
@@ -299,9 +342,11 @@ export const COMING_UP_DAYS = 14;
 
 /** What falls on a day, for the managers: everything the project holds with a date in the next two weeks. */
 export type ComingUp =
-  | { kind: 'commitment'; on: string; taskId: string; name: string; milestone: boolean; owners: MatterPerson[]; waits: boolean }
+  /** `confidence` is null while no owner has checked in on it; `waits` while the work before it isn't done. */
+  | { kind: 'commitment'; on: string; taskId: string; name: string; milestone: boolean; owners: MatterPerson[]; confidence: Confidence | null; waits: boolean }
   | { kind: 'decision'; on: string; decisionId: string; question: string; withSponsor: boolean }
-  | { kind: 'dependency'; on: string; entryId: string; label: string | null; title: string }
+  /** The day a dependency is needed by, an assumption verified by, or a risk or an issue looked at again. */
+  | { kind: 'entry'; on: string; entryId: string; entryKind: RaidKind; label: string | null; title: string }
   | { kind: 'contract'; on: string; label: string; clause: string | null; ruleId: string | null; factId: string | null }
   | { kind: 'review'; on: string; deliveryId: string; taskId: string; taskName: string }
   | { kind: 'meeting'; on: string; briefId: string; with: MeetingWith; partyName: string | null; title: string | null }
@@ -322,15 +367,19 @@ function saidBy(matters: readonly Matter[]): { tasks: Set<string>; records: Set<
   return { tasks, records };
 }
 
-/** Coming up: every dated thing from today for two weeks, the soonest first, but what a matter on the page already says with its day. */
+/**
+ * Coming up: every dated thing from today for two weeks, the soonest first, but what a matter on the page
+ * already says with its day. With fewer than two in the two weeks, the next three dates, however far.
+ */
 export function comingUpDays(rows: readonly ComingUp[], matters: readonly Matter[], today: string): ComingUp[] {
   const said = saidBy(matters);
-  const until = new Date(Date.parse(`${today}T00:00:00Z`) + COMING_UP_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const until = addCalendarDays(today, COMING_UP_DAYS);
   const recordOf = (r: ComingUp): string | null => ('entryId' in r ? r.entryId : 'decisionId' in r ? r.decisionId : 'deliveryId' in r ? r.deliveryId : null);
-  return rows
-    .filter((r) => r.on >= today && r.on <= until)
-    .filter((r) => !(r.kind === 'commitment' && said.tasks.has(r.taskId)) && !said.records.has(recordOf(r) ?? ''))
+  const ahead = rows
+    .filter((r) => r.on >= today && !(r.kind === 'commitment' && said.tasks.has(r.taskId)) && !said.records.has(recordOf(r) ?? ''))
     .map((r, i) => ({ r, i }))
     .sort((a, b) => a.r.on.localeCompare(b.r.on) || a.i - b.i)
     .map(({ r }) => r);
+  const soon = ahead.filter((r) => r.on <= until);
+  return soon.length >= 2 ? soon : ahead.slice(0, 3);
 }

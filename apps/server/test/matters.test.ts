@@ -1,0 +1,202 @@
+/**
+ * Matters on the server (docs/ui/house-style.md section 8): one thing that needs the person, counted
+ * once, each role's composed from what that role reads. What a role may not see is not in its answer,
+ * and nothing in its answer moves when what it may not see changes. The rule is tested in
+ * packages/domain/src/matters.test.ts; what is put off is kept as packages/db/test/matters.test.ts says.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEMO } from '@almodeer/db';
+import { OTHER } from '../../../packages/db/test/harness';
+import { planId } from '../../../packages/db/seed/plan';
+import { code, message } from './helpers';
+import { EVERYONE, playedMatters, type Person, type PlayedMatters } from './matters-setup';
+
+const P = DEMO.project;
+let p: PlayedMatters;
+const list = (who: Person) => p.api(who).matters.list.query({ projectId: P });
+type Listed = Awaited<ReturnType<typeof list>>;
+const HOLDS_A_ROLE = ['layla', 'hana', 'yousef', 'omar', 'salma', 'rami'] as const;
+const NOT_THE_MANAGERS = ['yousef', 'omar', 'salma', 'rami'] as const;
+
+const questionsIn = (l: Listed) => l.matters.flatMap((m) => (m.kind === 'questions' ? m.questions : []));
+const json = (x: unknown) => JSON.stringify(x);
+const keysOf = (x: unknown): string[] => (x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => [k, ...keysOf(v)]) : []);
+const refusal = async (run: Promise<unknown>) => run.then(() => 'allowed', (e: unknown) => `${code(e)} ${message(e)}`);
+
+beforeAll(async () => {
+  p = await playedMatters();
+}, 300_000);
+afterAll(async () => p?.close());
+
+describe('the managers’ matters', () => {
+  it('join the approval the contract waits for with the question, the issue, the risk and the dependency that rest on it, once', async () => {
+    const l = await list('layla');
+    const all = questionsIn(l);
+    const approval = all.filter((q) => json(q).includes('Bayan Hosting') || q.findings.some((f) => f.title === 'No date for approving the hosting company'));
+    expect(approval).toHaveLength(1);
+    expect([approval[0]!.question !== null, approval[0]!.findings.length, approval[0]!.entries.map((e) => e.kind).sort(), approval[0]!.neededBy !== null]).toEqual([true, 1, ['dependency', 'risk'], true]);
+    // Every open question and issue stands in exactly one of them.
+    const questions = (await p.api('layla').reading.questions.query({ projectId: P })).filter((q) => q.status === 'open');
+    const findings = (await p.api('layla').reading.findings.query({ projectId: P })).filter((f) => f.status === 'open');
+    expect(all.flatMap((q) => (q.question ? [q.question.id] : [])).sort()).toEqual(questions.map((q) => q.id).sort());
+    expect(all.flatMap((q) => q.findings.map((f) => f.id)).sort()).toEqual(findings.map((f) => f.id).sort());
+    expect(all.length).toBeLessThan(questions.length + findings.length);
+  });
+
+  it('are the same number for the two managers, but for what is the project manager’s alone', async () => {
+    const [layla, hana] = [await list('layla'), await list('hana')];
+    expect(hana.matters.map((m) => m.key)).toEqual(layla.matters.filter((m) => m.kind !== 'delivery').map((m) => m.key));
+    expect(hana.people).toBe(0);
+  });
+
+  it('say the two late tasks that hold the design up as one, and never count someone to talk to', async () => {
+    const l = await list('layla');
+    const chain = l.matters.filter((m) => m.kind === 'chain');
+    expect(chain).toHaveLength(1);
+    expect(chain[0]!.kind === 'chain' && chain[0]!.tasks.map((t) => [t.name, t.daysLate])).toEqual([
+      ['Write the solution design document', 24],
+      ['UX design and clickable prototype', 28],
+    ]);
+    expect(new Set(l.matters.map((m) => m.key)).size).toBe(l.matters.length);
+  });
+});
+
+describe('what a role may not see', () => {
+  it('is refused, or not in its answer: no question, issue, risk, dependency, lesson, forecast or count of them', async () => {
+    const records = (
+      await p.owner.query<{ id: string }>(
+        `select id from question where project_id = $1 union all select id from finding where project_id = $1
+         union all select id from register_entry where project_id = $1 union all select id from private_review where project_id = $1 union all select id from people_prompt where project_id = $1`,
+        [P],
+      )
+    ).rows.map((r) => r.id);
+    expect(records.length).toBeGreaterThan(8);
+    for (const who of NOT_THE_MANAGERS) {
+      const l = await list(who);
+      const text = json(l);
+      expect([who, records.filter((id) => text.includes(id))]).toEqual([who, []]);
+      expect([who, l.later, l.comingUp, l.people]).toEqual([who, [], [], 0]);
+      expect([who, await refusal(p.api(who).matters.questions.query({ projectId: P }))]).toEqual([who, 'FORBIDDEN notAllowed']);
+    }
+    // A check-in stays with the team: neither the sponsor nor a guest reads one here.
+    for (const who of ['omar', 'salma', 'rami'] as const) {
+      const keys = new Set(keysOf(await list(who)));
+      expect([who, ['confidence', 'expectedOn', 'percent', 'owners', 'heldUpBy', 'askedBy'].filter((k) => keys.has(k))]).toEqual([who, []]);
+    }
+  });
+
+  it('cannot be told from its answer: nothing moves when a question is answered, a risk closed and a date asked for', async () => {
+    const before = new Map(await Promise.all(NOT_THE_MANAGERS.map(async (who) => [who, json(await list(who))] as const)));
+    const open = questionsIn(await list('layla')).find((q) => q.question === null)!;
+    await p.api('layla').matters.answer.mutate({ projectId: P, key: open.key, answer: 'A monthly report.', question: null, findings: open.findings.map((f) => ({ id: f.id, version: f.version })), dependencies: [] });
+    const risk = (await p.api('layla').registers.entries.query({ projectId: P, view: 'raid' })).entries.find((e) => e.kind === 'risk' && e.open && e.label !== 'R1')!;
+    await p.api('layla').registers.setStatus.mutate({ entryId: risk.id, version: risk.version, status: 'closed', reviewed: false, reviewOn: null, note: null });
+    await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('ux')], inPerson: true });
+    for (const who of NOT_THE_MANAGERS) expect([who, json(await list(who))]).toEqual([who, before.get(who)]);
+  });
+
+  it('names no one by id, and joins no one’s records', async () => {
+    const people = (await p.owner.query<{ id: string }>('select id from person where org_id = $1 union all select id from app_user', [DEMO.org])).rows.map((r) => r.id);
+    for (const who of HOLDS_A_ROLE) {
+      const text = json(await list(who));
+      expect([who, people.filter((id) => text.includes(id))]).toEqual([who, []]);
+    }
+  });
+
+  it('is refused whole to those who hold no role on the project, and to another organisation', async () => {
+    for (const who of EVERYONE.filter((w) => !(HOLDS_A_ROLE as readonly string[]).includes(w))) {
+      expect([who, await refusal(list(who))]).toEqual([who, 'FORBIDDEN notOnProject']);
+    }
+    expect(await refusal(p.api('layla').matters.list.query({ projectId: OTHER.project }))).toBe('FORBIDDEN notOnProject');
+  });
+});
+
+describe('each role’s own', () => {
+  it('the sponsor’s are the decisions asked of him; a team member’s, their own late work that can move; the client’s, what waits on her', async () => {
+    const before = (await list('omar')).matters;
+    expect([before.length, before.every((m) => m.kind === 'decide')]).toEqual([2, true]);
+    const [omar] = await p.api('layla').decisions.sponsors.query({ projectId: P });
+    const { id } = await p.api('layla').decisions.create.mutate({
+      projectId: P, question: 'Hold the steering committee in Riyadh.', context: null, decideBy: '2027-03-15', taskId: null, involved: [], options: [], ask: { personId: omar!.personId, asks: 'approve' },
+    });
+    expect((await list('omar')).matters).toEqual(before);
+    const page = await p.api('layla').decisions.get.query({ projectId: P, id });
+    await p.api('layla').decisions.addressSponsor.mutate({ id, version: page.decision.version, personId: omar!.personId, asks: 'approve', decideBy: '2027-03-15', ask: true });
+    const now = (await list('omar')).matters;
+    expect([now.length, now.some((m) => m.kind === 'decide' && m.on === '2027-03-15' && m.ask.question === 'Hold the steering committee in Riyadh.')]).toEqual([3, true]);
+    // It waits for him, so it is on the managers' Coming up and is no matter of theirs before its day.
+    const layla = await list('layla');
+    expect([layla.matters.some((m) => m.kind === 'sponsor' || m.kind === 'decision'), layla.comingUp.some((c) => c.kind === 'decision' && c.withSponsor && c.question === 'Hold the steering committee in Riyadh.')]).toEqual([false, true]);
+    expect(json(await list('yousef'))).not.toContain('steering committee');
+    expect((await list('yousef')).matters.map((m) => m.kind)).toEqual(['own']);
+    for (const who of ['salma', 'rami'] as const) expect((await list(who)).matters.every((m) => m.kind === 'answer' || m.kind === 'late')).toBe(true);
+  });
+});
+
+describe('answering a question everywhere it stands', () => {
+  it('is all or nothing: a stale version of one record leaves the rest as they were', async () => {
+    const q = questionsIn(await list('layla')).find((x) => x.entries.some((e) => e.kind === 'dependency'))!;
+    const input = {
+      projectId: P, key: q.key, answer: 'Yes, approved in writing on 9 March.', question: { id: q.question!.id, version: q.question!.version },
+      findings: q.findings.map((f) => ({ id: f.id, version: f.version })), dependencies: q.entries.filter((e) => e.kind === 'dependency').map((e) => ({ id: e.id, version: e.version })),
+    };
+    expect(await refusal(p.api('layla').matters.answer.mutate({ ...input, dependencies: input.dependencies.map((d) => ({ ...d, version: d.version + 1 })) }))).toMatch(/^(CONFLICT|BAD_REQUEST)/);
+    expect(questionsIn(await list('layla')).find((x) => x.key === q.key)).toEqual(q);
+
+    const { documentId } = await p.api('layla').matters.answer.mutate(input);
+    expect(questionsIn(await list('layla')).some((x) => x.key === q.key)).toBe(false);
+    const kept = (await p.owner.query('select status, answer_document_id from question where id = $1', [q.question!.id])).rows[0];
+    expect(kept).toEqual({ status: 'answered', answer_document_id: documentId });
+    expect((await p.owner.query('select status, resolution_note from finding where id = $1', [q.findings[0]!.id])).rows[0]).toEqual({ status: 'resolved', resolution_note: input.answer });
+    expect((await p.owner.query('select status from register_entry where id = $1', [input.dependencies[0]!.id])).rows[0]).toEqual({ status: 'met' });
+  });
+
+  it('closes nothing that does not rest on the question, and is the managers’ alone', async () => {
+    const [a, b] = questionsIn(await list('layla')).filter((q) => q.findings.length > 0);
+    const input = { projectId: P, key: a!.key, answer: 'Yes.', question: a!.question ? { id: a!.question.id, version: a!.question.version } : null, findings: [{ id: b!.findings[0]!.id, version: b!.findings[0]!.version }], dependencies: [] };
+    expect(await refusal(p.api('layla').matters.answer.mutate(input))).toBe('CONFLICT changedElsewhere');
+    for (const who of [...NOT_THE_MANAGERS, 'faris'] as const) expect([who, await refusal(p.api(who).matters.answer.mutate(input))]).toEqual([who, 'FORBIDDEN notAllowed']);
+  });
+});
+
+describe('Not this week', () => {
+  it('takes a matter out of the list and its number until the day given, for the person who put it off', async () => {
+    const before = (await list('layla')).matters.map((m) => m.key);
+    const replan = before.find((k) => k.startsWith('replan:'))!;
+    await p.api('layla').matters.putOff.mutate({ projectId: P, key: replan, until: '2027-03-14' });
+    expect((await list('layla')).matters.map((m) => m.key)).toEqual(before.filter((k) => k !== replan));
+    expect((await list('hana')).matters.map((m) => m.key)).toContain(replan);
+    await p.api('layla').matters.putOff.mutate({ projectId: P, key: replan, until: null });
+    expect((await list('layla')).matters.map((m) => m.key)).toEqual(before);
+  });
+
+  it('is never for longer than two weeks, nor for a day that has passed', async () => {
+    for (const until of ['2027-03-10', '2027-03-25', '2027-02-01']) expect(await refusal(p.api('layla').matters.putOff.mutate({ projectId: P, key: 'x', until }))).toBe('BAD_REQUEST invalid');
+  });
+});
+
+describe('Ask for a date', () => {
+  it('reaches the owners who have an account, gives back the rest by name, and ends the matter once everyone was asked', async () => {
+    // Dana was asked in person above; the design document's owner has an account.
+    const chain = async () => (await list('layla')).matters.find((m) => m.kind === 'chain');
+    const before = await chain();
+    expect(before && 'tasks' in before && before.tasks.map((t) => [t.name, t.needsDay])).toEqual([
+      ['Write the solution design document', true],
+      ['UX design and clickable prototype', false],
+    ]);
+    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd'), planId('ux')] })).toEqual({ asked: [planId('sdd')], notReached: [] });
+    expect(await chain()).toBeUndefined();
+    // Asked twice is asked once, and the owner reads the ask beside their own commitment.
+    expect(await p.api('hana').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd')] })).toEqual({ asked: [], notReached: [] });
+    expect((await list('yousef')).matters).toMatchObject([{ kind: 'own', askedBy: 'Layla Haddad', askedOn: '2027-03-10' }]);
+    expect((await p.api('layla').notHeard.askedForDate.query({ projectId: P })).map((a) => a.askedOn)).toEqual(['2027-03-10', '2027-03-10']);
+  });
+
+  it('is the managers’ alone, and passes over work that is not late or is held up', async () => {
+    for (const who of [...NOT_THE_MANAGERS, 'faris'] as const) {
+      expect([who, await refusal(p.api(who).notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd')] }))]).toEqual([who, 'FORBIDDEN notAllowed']);
+      expect([who, await refusal(p.api(who).notHeard.askedForDate.query({ projectId: P }))]).toEqual([who, 'FORBIDDEN notAllowed']);
+    }
+    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('review')], inPerson: true })).toEqual({ asked: [], notReached: [] });
+  });
+});

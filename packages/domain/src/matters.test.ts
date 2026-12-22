@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCommitments, type CheckinInput, type Commitment, type CommitmentTaskInput } from './commitments';
-import { acrossMatters, comingUpDays, managerMatters, mattersOf, MATTER_KINDS, type ComingUp, type ManagerSources, type OpenQuestion } from './matters';
-import type { TodayDigest } from './today';
+import { acrossMatters, comingUpDays, laterRows, managerMatters, mattersOf, MATTER_KINDS, type ComingUp, type ManagerSources, type OpenQuestion } from './matters';
+import type { TodayCounts, TodayDigest } from './today';
 
 const TODAY = '2027-03-10';
 
@@ -28,10 +28,10 @@ function said(taskId: string, personId: string, over: Partial<CheckinInput>): Ch
 }
 
 const question = (id: string, over: Partial<OpenQuestion> = {}): OpenQuestion => ({
-  key: `question:${id}`, question: { id, version: 1, text: id, why: '' }, findings: [], entries: [], signIds: [], taskIds: [], neededBy: null, quotes: [], options: null, decisionId: null, ...over,
+  key: `question:${id}`, question: { id, version: 1, text: id, why: '' }, findings: [], entries: [], ways: [], taskIds: [], neededBy: null, quotes: [], options: null, decisionId: null, ...over,
 });
 
-const salma = { partyId: 'qamar', partyName: 'Qamar Health Cluster', side: 'client' as const, person: { id: 'salma', name: 'Salma Rahman', hasAccount: true } };
+const salma = { partyId: 'qamar', partyName: 'Qamar Health Cluster', side: 'client' as const, person: { name: 'Salma Rahman', hasAccount: true } };
 
 function sources(over: Partial<ManagerSources> = {}): ManagerSources {
   return {
@@ -218,13 +218,35 @@ describe('acrossMatters', () => {
   });
 });
 
+describe('laterRows', () => {
+  const counts = (proposed: number): TodayCounts => ({
+    pm: true, reading: { proposed, findingsOpen: 4, questionsOpen: 3 }, secondOpinion: [{ kind: 'charter', open: 3 }], toReview: ['schedule'], toApprove: 0,
+    contract: { datesToSet: 13, draftDocuments: 0, unanswered: 1, unansweredTask: 't' }, money: { requestsToCheck: 2, toDecide: 1, toLookBack: 1, slips: [] },
+    registers: { drafts: 3, draftsIn: null, pastDate: 1, pastDateIn: 'risk' }, willMiss: 1, people: 2,
+  });
+
+  it('holds what has no day, and leaves out what is a matter and the people to talk to', () => {
+    const rows = laterRows(counts(0), { gaps: 12, lessons: 3, rehearse: true, approach: false });
+    expect(rows.map((r) => [r.kind, r.count])).toEqual([['secondOpinion', 3], ['review', 1], ['dates', 13], ['drafts', 3], ['gaps', 12], ['lessons', 3], ['rehearse', 1]]);
+  });
+
+  it('holds the reading’s issues and questions while the facts they rest on are not checked', () => {
+    expect(laterRows(counts(33), { gaps: 0, lessons: 0, rehearse: false, approach: false }).slice(0, 2).map((r) => r.kind)).toEqual(['issues', 'questions']);
+  });
+});
+
 describe('comingUpDays', () => {
-  const dependency = (id: string, on: string): ComingUp => ({ kind: 'dependency', on, entryId: id, label: id, title: id });
+  const dependency = (id: string, on: string): ComingUp => ({ kind: 'entry', entryKind: 'dependency', on, entryId: id, label: id, title: id });
   const decision = (id: string, on: string): ComingUp => ({ kind: 'decision', on, decisionId: id, question: id, withSponsor: true });
 
   it('holds everything dated in the next two weeks, the soonest first, and nothing else', () => {
     const rows = [decision('late', '2027-03-09'), decision('last', '2027-03-24'), decision('after', '2027-03-25'), decision('today', TODAY)];
     expect(comingUpDays(rows, [], TODAY).map((r) => r.on)).toEqual([TODAY, '2027-03-24']);
+  });
+
+  it('with fewer than two of them, gives the next three dates instead', () => {
+    const rows = ['2027-03-12', '2027-04-30', '2027-05-13', '2027-06-15'].map((on) => decision(on, on));
+    expect(comingUpDays(rows, [], TODAY).map((r) => r.on)).toEqual(['2027-03-12', '2027-04-30', '2027-05-13']);
   });
 
   it('leaves out what a matter on the page already says with its day', () => {
