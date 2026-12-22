@@ -46,7 +46,9 @@ describe('counts of days', () => {
   });
 
   it('says the length of work', () => {
-    expect([1, 2, 3, 11, 30].map(ar.workingDays)).toEqual(['يوم عمل واحد', 'يوما عمل', '3 أيام عمل', '11 يوم عمل', '30 يوم عمل']);
+    expect([1, 2, 3, 11, 30].map((n) => ar.workingDays(n))).toEqual(['يوم عمل واحد', 'يوما عمل', '3 أيام عمل', '11 يوم عمل', '30 يوم عمل']);
+    expect([1, 2, 12].map((late) => en.workingDays(10, late))).toEqual(['10 working days, once it is in', '10 working days, once both are in', '10 working days, once all are in']);
+    expect(ar.workingDays(10, 2)).toBe('10 أيام عمل بعد وصولهما');
   });
 });
 
@@ -87,9 +89,9 @@ describe('the chain', () => {
     expect([1, 2, 3, 11].map((n) => ar.moreLate(n))).toEqual(['مهمة متأخرة أخرى', 'مهمتان متأخرتان أخريان', '3 مهام متأخرة أخرى', '11 مهمة متأخرة أخرى']);
   });
 
-  it('keeps a percent sign with its figure', () => {
-    expect(en.done(0.6)).toBe('\u206860%\u2069 done');
-    expect(plain(ar.done(0.6))).toBe('اكتمل 60%');
+  it('keeps a percent sign with its figure, and how much is done on one line', () => {
+    expect(en.done(0.6)).toBe('\u206860%\u2069\u00A0done');
+    expect(plain(ar.done(0.6))).toBe('اكتمل\u00A060%');
     expect(ar.releases(0.2)).toMatch(/\u2068[^\u2069]*20[^\u2069]*%[^\u2069]*\u2069/);
   });
 
@@ -131,6 +133,7 @@ describe('the other drawings', () => {
 
   it('names a list’s groups by their number', () => {
     expect([en.lists.late(2), en.lists.both(2), en.lists.chain(2), en.lists.chain(12)]).toEqual(['The two late tasks', 'Wait on both', 'What waits on two late tasks', 'What waits on 12 late tasks']);
+    expect(en.lists.alone(2, 'Write the solution design document')).toBe('Wait on Write the solution design document alone');
     expect(ar.lists.chain(2)).toBe('ما ينتظر المهمتين المتأخرتين');
   });
 });

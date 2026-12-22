@@ -45,11 +45,11 @@ interface Phrases {
   dueStart: string;
   percent: string;
   finished: string;
-  done: string;
   yours: string;
   releases: string;
   releasesToo: string;
   onceIn: { one: string; both: string; all: string };
+  daysOnce: string;
   moreLate: Plural;
   andMoreLate: string;
   waiting: { count: Plural; rest: Plural };
@@ -68,7 +68,7 @@ interface Phrases {
   far: { row: string; and: string };
   ruler: { none: string; value: string; back: string; on: string; type: string; field: string; give: string; clear: string; unread: string; outside: string };
   rating: { likelihood: string; impact: string; said: string; attention: string; below: string; lower: string; higher: string };
-  lists: { chain: Plural; chainNote: string; late: Plural; both: Plural; after: string; alone: Plural; startsAfter: { one: string; both: string; all: string }; cascade: string; cascadeNote: string; cascadeTried: string };
+  lists: { chain: Plural; freed: string; finished: string; chainNote: string; late: Plural; both: Plural; after: string; alone: Plural; startsAfter: { one: string; both: string; all: string }; cascade: string; cascadeNote: string; cascadeTried: string };
 }
 
 const en: Phrases = {
@@ -93,13 +93,13 @@ const en: Phrases = {
   comma: ', ',
   due: ', due {date}',
   dueStart: 'Due {date}',
-  percent: '{percent} done',
+  percent: '{percent}\u00A0done',
   finished: 'Finished {date}',
-  done: 'Done {date}',
   yours: 'Yours',
   releases: 'Releases {percent} of the fee',
   releasesToo: 'releases {percent} of the fee',
   onceIn: { one: 'once it is in', both: 'once both are in', all: 'once all are in' },
+  daysOnce: '{days}, {once}',
   moreLate: { one: '{count} more late task', other: '{count} more late tasks' },
   andMoreLate: 'and {more}',
   waiting: { count: { other: '{count} more' }, rest: { one: 'starts after it', other: 'start after it' } },
@@ -126,7 +126,7 @@ const en: Phrases = {
     alone: 'Go-live in the Schedule moves',
     after: '{days} after the contract',
     list: { one: '{count} task that would move', other: '{count} tasks that would move' },
-    listNote: 'Its finish once moved, and now.',
+    listNote: 'Its finish now, and once moved.',
     before: 'Planned before today',
     following: 'Follow them',
   },
@@ -147,6 +147,8 @@ const en: Phrases = {
   rating: { likelihood: 'Likelihood', impact: 'Impact', said: 'Likelihood {likelihood}, impact {impact}', attention: 'needs attention', below: 'Below the line', lower: '{label}: lower', higher: '{label}: higher' },
   lists: {
     chain: { one: 'What waits on the late task', two: 'What waits on two late tasks', other: 'What waits on {count} late tasks' },
+    freed: 'What no longer waits',
+    finished: 'Finished',
     chainNote: 'The date is the one each commitment is due.',
     late: { one: 'The late task', two: 'The two late tasks', other: 'The {count} late tasks' },
     both: { one: 'Waits on it', two: 'Wait on both', other: 'Wait on all of them' },
@@ -181,13 +183,13 @@ const ar: Phrases = {
   comma: '، ',
   due: '، والموعد {date}',
   dueStart: 'الموعد {date}',
-  percent: 'اكتمل {percent}',
+  percent: 'اكتمل\u00A0{percent}',
   finished: 'أُنجزت في {date}',
-  done: 'أُنجز في {date}',
   yours: 'ضمن التزاماتك',
   releases: 'يُطلق {percent} من الأتعاب',
   releasesToo: 'يُطلق {percent} من الأتعاب',
   onceIn: { one: 'بعد وصولها', both: 'بعد وصولهما', all: 'بعد وصولها كلها' },
+  daysOnce: '{days} {once}',
   moreLate: { one: 'مهمة متأخرة أخرى', two: 'مهمتان متأخرتان أخريان', few: '{count} مهام متأخرة أخرى', other: '{count} مهمة متأخرة أخرى' },
   andMoreLate: 'و{more}',
   waiting: {
@@ -230,7 +232,7 @@ const ar: Phrases = {
     alone: 'ينتقل موعد التشغيل في الجدول الزمني',
     after: 'بعد موعد العقد {by}',
     list: { one: 'مهمة واحدة ستُنقل', two: 'مهمتان ستُنقلان', few: '{count} مهام ستُنقل', other: '{count} مهمة ستُنقل' },
-    listNote: 'موعد انتهائها بعد النقل، والآن.',
+    listNote: 'موعد انتهائها الآن، وبعد النقل.',
     before: 'مخططة قبل اليوم',
     following: 'تليها',
   },
@@ -251,6 +253,8 @@ const ar: Phrases = {
   rating: { likelihood: 'الاحتمال', impact: 'الأثر', said: 'الاحتمال {likelihood}، والأثر {impact}', attention: 'بحاجة إلى انتباه', below: 'دون الخط', lower: '{label}: خفض', higher: '{label}: رفع' },
   lists: {
     chain: { one: 'ما ينتظر المهمة المتأخرة', two: 'ما ينتظر المهمتين المتأخرتين', few: 'ما ينتظر {count} مهام متأخرة', other: 'ما ينتظر {count} مهمة متأخرة' },
+    freed: 'ما لم يعد ينتظر',
+    finished: 'المهام المُنجزة',
     chainNote: 'التاريخ هو موعد كل التزام.',
     late: { one: 'المهمة المتأخرة', two: 'المهمتان المتأخرتان', few: '{count} مهام متأخرة', other: '{count} مهمة متأخرة' },
     both: { one: 'تنتظرها', two: 'تنتظرهما معًا', other: 'تنتظرها كلها' },
@@ -307,7 +311,8 @@ export function chainWords(locale: Locale, today: string) {
     /** ", due 7 March", after how late it is. */
     andDue: (on: string) => interpolate(w.due, { date: date(on) }),
     days: (n: number) => count(w.day, n),
-    workingDays: (n: number) => count(w.workingDay, n),
+    /** How long a step takes; `after` being the late tasks it waits for: "10 working days, once both are in". */
+    workingDays: (n: number, after = 0) => (after === 0 ? count(w.workingDay, n) : interpolate(w.daysOnce, { days: count(w.workingDay, n), once: howMany(w.onceIn, after) })),
     stands,
     /** A task past its date. */
     workLate: (n: number) => inDays(w.workLate, n),
@@ -317,13 +322,9 @@ export function chainWords(locale: Locale, today: string) {
     now: (on: string) => interpolate(w.now, { date: date(on, true) }),
     done: (part: number) => interpolate(w.percent, { percent: share(part) }),
     finished: (on: string) => interpolate(w.finished, { date: date(on) }),
-    /** A step or a milestone that was met, on its day. */
-    met: (on: string) => interpolate(w.done, { date: date(on) }),
     yours: w.yours,
     /** On a line of its own, or after a dot. */
     releases: (part: number, after = false) => interpolate(after ? w.releasesToo : w.releases, { percent: share(part) }),
-    /** "once both are in": what a step waits for, `n` being the late tasks before it. */
-    onceIn: (n: number) => howMany(w.onceIn, n),
     /** "10 more late tasks"; `and` where it goes on from the rows above it. */
     moreLate: (n: number, and = false) => (and ? interpolate(w.andMoreLate, { more: count(w.moreLate, n) }) : count(w.moreLate, n)),
     /** The commitments behind it all. `freed` on a good day, when they no longer wait. */
@@ -387,12 +388,15 @@ export function chainWords(locale: Locale, today: string) {
       higher: (label: string) => interpolate(w.rating.higher, { label }),
     },
     lists: {
-      chain: (n: number) => count(w.lists.chain, n),
+      /** The list's title, `n` being the late tasks. */
+      chain: (n: number) => (n === 0 ? w.lists.freed : count(w.lists.chain, n)),
+      finished: w.lists.finished,
       chainNote: w.lists.chainNote,
       late: (n: number) => count(w.lists.late, n),
       both: (n: number) => count(w.lists.both, n),
       after: w.lists.after,
-      alone: (n: number, at: number, of: number) => count(w.lists.alone, n, { which: whichLate(at, of) }),
+      /** Named by the late task itself: a list can hold more of them than the drawing's two. */
+      alone: (n: number, name: string) => count(w.lists.alone, n, { which: named(name) }),
       startsAfter: (n: number) => howMany(w.lists.startsAfter, n),
       cascade: w.lists.cascade,
       cascadeNote: (tried: boolean) => (tried ? w.lists.cascadeTried : w.lists.cascadeNote),
