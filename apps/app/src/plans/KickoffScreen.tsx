@@ -124,7 +124,7 @@ function DraftCard({
   const phone = t.layout === 'phone';
   const running = isRunning(state.run?.status);
   const draft = state.draft;
-  const sent = Boolean(draft?.sentAt);
+  const sent = Boolean(draft?.sentOn);
   const unverified = draft?.outline?.unverified ?? draft?.email?.unverified ?? [];
   return (
     <Card padding={phone ? space[4] : space[5]} style={{ flex: 1 }}>
@@ -149,9 +149,9 @@ function DraftCard({
         {state.run?.status === 'failed' ? <Notice tone="warning">{`${k.failed} ${runErrorText(t.m, state.run.errorCode)}`}</Notice> : null}
         {draft?.handWritten ? <HandWrittenNote /> : null}
         {unverified.length > 0 && !sent ? <Notice tone="warning">{interpolate(k.unverified, { values: unverified.join(t.locale === 'ar' ? '، ' : ', ') })}</Notice> : null}
-        {sent && draft?.sentAt ? (
+        {sent && draft?.sentOn ? (
           <Text variant="footnote" tone="success" weight="500">
-            {interpolate(k.sentOn, { date: formatDate(t.locale, draft.sentAt), name: draft.sentBy ?? '' })}
+            {interpolate(k.sentOn, { date: formatDate(t.locale, draft.sentOn), name: draft.sentBy ?? '' })}
           </Text>
         ) : null}
         {draft?.outline ? <Slides outline={draft.outline} /> : draft?.email ? <Email email={draft.email} /> : running ? null : (

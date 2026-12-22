@@ -15,7 +15,7 @@ export type PlanAction =
   | { key: 'approveOther' }
   | { key: 'reviewing' }
   | { key: 'drafting' }
-  | { key: 'approved'; on: Date }
+  | { key: 'approved'; on: string }
   | { key: 'none' };
 
 /** Lower comes first: what the manager can do now, then what waits on someone else, then what is done. */
@@ -27,10 +27,10 @@ const RANK: Record<PlanAction['key'], number> = { answer: 0, ask: 1, askAgain: 1
  * manager alone. People who only read the plans see when each was approved.
  */
 export function planAction(p: PlanItem, roles: { canManage: boolean; canApprove: boolean }): PlanAction {
-  if (!roles.canManage) return p.approved ? { key: 'approved', on: new Date(p.approved.approvedAt) } : { key: 'none' };
+  if (!roles.canManage) return p.approved ? { key: 'approved', on: p.approved.approvedOn } : { key: 'none' };
   if (isRunning(p.draftRun?.status)) return { key: 'drafting' };
   if (!p.current) return { key: 'draft' };
-  if (p.current.status !== 'draft') return p.approved ? { key: 'approved', on: new Date(p.approved.approvedAt) } : { key: 'none' };
+  if (p.current.status !== 'draft') return p.approved ? { key: 'approved', on: p.approved.approvedOn } : { key: 'none' };
   const review = p.review;
   if (isRunning(review?.status)) return { key: 'reviewing' };
   if (review && review.open > 0) return { key: 'answer', count: review.open };

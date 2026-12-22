@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ar, en, interpolate, intlTag } from '@almodeer/i18n';
 import { SAUDI_WEEK, createCalendar } from '@almodeer/schedule';
-import { countOf, dateTime, dayCompact, durationToFinish, isolate, joinList, linkLabel, names, parseLag, personName, quotedName, readPredecessors, taskNames, weekdayName } from './format';
+import { countOf, dayAndTime, dayCompact, durationToFinish, isolate, joinList, linkLabel, names, parseLag, personName, quotedName, readPredecessors, taskNames, weekdayName } from './format';
 import { makeScale, ticks } from './scale';
 
 describe('how a link reads in words', () => {
@@ -75,7 +75,7 @@ describe('plan dates use the app’s locale tag: Western digits and the Gregoria
   it('for the grid’s dates, comment times, weekday names, timeline labels and lists of names', () => {
     const dates = vi.spyOn(Intl, 'DateTimeFormat');
     dayCompact('ar', '2027-03-10', '2027-03-10');
-    dateTime('ar', '2027-03-10T10:00:00Z');
+    dayAndTime('ar', '2027-03-10', '2027-03-10T10:00:00Z');
     weekdayName('ar', 0);
     ticks(makeScale({ zoom: 'months', from: '2027-01-10', to: '2027-03-10', rtl: true, weekStart: 0 }), 'ar', 0);
     expect(dates).toHaveBeenCalled();

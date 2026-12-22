@@ -15,6 +15,7 @@ import {
   sinceReader,
   type ProjectClock,
 } from './since';
+import { dayOnCalendar } from './reportDelivery';
 
 const minutes = (n: number) => n * 60_000;
 const days = (n: number) => n * 86_400_000;
@@ -89,6 +90,14 @@ describe('the project’s clock', () => {
     const real: ProjectClock = { today: '2026-12-11', timeZone: 'Asia/Riyadh', now: NOW };
     expect(projectDayOf(real, new Date('2026-12-01T10:00:00Z'))).toBe('2026-12-01');
     expect(projectDayStart(real, '2026-12-01').toISOString()).toBe('2026-11-30T21:00:00.000Z');
+  });
+
+  it('reads a moment late in the evening of one clock as the next day where the project is', () => {
+    const real: ProjectClock = { today: '2026-12-11', timeZone: 'Asia/Riyadh', now: NOW };
+    expect(projectDayOf(real, '2026-12-01T22:30:00Z')).toBe('2026-12-02');
+    expect(projectDayOf({ ...real, timeZone: 'UTC' }, '2026-12-01T22:30:00Z')).toBe('2026-12-01');
+    // The one rule for a real day on the project's calendar, whichever of the two a page starts from.
+    expect(projectDayOf(pinned, '2026-12-01T22:30:00Z')).toBe(dayOnCalendar('2026-12-02', dayIn('Asia/Riyadh', NOW), '2027-03-10'));
   });
 
   it('places the moment a pinned day began on the real clock, so it compares with when the person last looked', () => {

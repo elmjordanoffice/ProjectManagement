@@ -43,7 +43,7 @@ function DocumentRow({ doc }: { doc: DocumentItem }) {
   const facts = [
     ...kindLine(t, doc),
     doc.facts.total > 0 ? pluralise(t.locale, t.m.documents.factsConfirmed, doc.facts.total, { confirmed: formatNumber(t.locale, doc.facts.confirmed) }) : null,
-    doc.readAt ? interpolate(t.m.documents.readOn, { date: formatDate(t.locale, doc.readAt, 'medium', 'local') }) : null,
+    doc.readOn ? interpolate(t.m.documents.readOn, { date: formatDate(t.locale, doc.readOn, 'medium') }) : null,
   ].filter(Boolean);
   return (
     <PressLink

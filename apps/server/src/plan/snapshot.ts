@@ -7,7 +7,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { sprintTotals, tenthsOf } from '../agile/totals';
 import { doneDays } from '../status/doneDays';
 import { sharedLoad } from '../today/shared';
-import { contractDatesOf, dueOf, flowReleaseForecasts, isLate, isWaiting, releaseForecasts, waitingOnOf, type DueSource, type PartyKind, type SprintTotals } from '@almodeer/domain';
+import { contractDatesOf, dueOf, flowReleaseForecasts, isLate, isWaiting, projectDayOf, releaseForecasts, waitingOnOf, type DueSource, type PartyKind, type SprintTotals } from '@almodeer/domain';
 import {
   createCalendar,
   formatPredecessors,
@@ -414,7 +414,7 @@ export interface PlanSnapshot {
   managerPersonId: string | null;
   criticalPath: string[];
   issues: Issue[];
-  baseline: { savedAt: Date; savedBy: string | null } | null;
+  baseline: { savedOn: string; savedBy: string | null } | null;
   /**
    * The milestone that carries the contract's finish date (its deadline is the project's "finishes
    * on" date), such as Go-live. Null when no milestone carries it. `planned` is the plan's own date, for
@@ -862,7 +862,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     managerPersonId: data.managerPersonId,
     criticalPath: result.criticalPath,
     issues: result.issues,
-    baseline: data.baseline ? { savedAt: new Date(data.baseline.saved_at), savedBy: data.baseline.saved_by } : null,
+    baseline: data.baseline ? { savedOn: projectDayOf({ today, timeZone: data.project.time_zone, now: new Date() }, data.baseline.saved_at), savedBy: data.baseline.saved_by } : null,
     keyDate: key
       ? { taskId: key.id, name: key.name, deadline: key.deadline!, source: key.deadlineSource, planned: key.finish, late: key.finish > key.deadline!, expected: key.expected, doneOn: key.doneOn }
       : null,

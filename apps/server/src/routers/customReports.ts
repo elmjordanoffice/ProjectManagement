@@ -23,10 +23,9 @@ import { orgProcedure, router } from '../trpc';
 const projectInput = z.object({ projectId: z.uuid() });
 const nameInput = z.string().trim().min(1).max(200);
 
-type SavedRow = { id: string; name: string; request: string | null; query: unknown; catalogue_version: number; owner: string; updated_on: string; version: number; action_id: string | null };
+type SavedRow = { id: string; name: string; request: string | null; query: unknown; catalogue_version: number; owner: string; version: number; action_id: string | null };
 
-const savedColumns = sql`s.id, s.name, s.request, s.query, s.catalogue_version, u.name as owner, s.version, s.action_id,
-  (s.updated_at at time zone p.time_zone)::date::text as updated_on`;
+const savedColumns = sql`s.id, s.name, s.request, s.query, s.catalogue_version, u.name as owner, s.version, s.action_id`;
 
 const savedView = (r: SavedRow) => ({
   id: r.id,
@@ -121,7 +120,7 @@ export const customReportsRouter = router({
       const role = await readerOf(tx, input.projectId);
       const rows = (
         await tx.execute<SavedRow>(
-          sql`select ${savedColumns} from saved_report s join app_user u on u.id = s.owner_id join project p on p.id = s.project_id
+          sql`select ${savedColumns} from saved_report s join app_user u on u.id = s.owner_id
               where s.project_id = ${input.projectId} order by lower(s.name), s.id`,
         )
       ).rows;
@@ -135,7 +134,7 @@ export const customReportsRouter = router({
       const reader = await readerContext(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
       const row = (
         await tx.execute<SavedRow>(
-          sql`select ${savedColumns} from saved_report s join app_user u on u.id = s.owner_id join project p on p.id = s.project_id
+          sql`select ${savedColumns} from saved_report s join app_user u on u.id = s.owner_id
               where s.id = ${input.id} and s.project_id = ${input.projectId}`,
         )
       ).rows[0];

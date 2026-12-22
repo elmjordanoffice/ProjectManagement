@@ -121,8 +121,8 @@ describe('the sponsor’s home and Report’s words', () => {
   });
 
   it('the note says who wrote it, when, and under which status; a comment box says who can read it', () => {
-    expect(noteMeta('en', { byName: 'Layla Haddad', at: '2027-03-10T07:00:00Z', under: 'at_risk' }, 'Asia/Riyadh')).toBe('Layla Haddad, 10 March 2027, written when the status was At risk.');
-    expect(plain(noteMeta('ar', { byName: 'ليلى حداد', at: '2027-03-10T07:00:00Z', under: 'at_risk' }, 'Asia/Riyadh'))).toBe('ليلى حداد، 10 مارس 2027، كُتبت والحالة «معرّض للخطر».');
+    expect(noteMeta('en', { byName: 'Layla Haddad', on: '2027-03-10', under: 'at_risk' })).toBe('Layla Haddad, 10 March 2027, written when the status was At risk.');
+    expect(plain(noteMeta('ar', { byName: 'ليلى حداد', on: '2027-03-10', under: 'at_risk' }))).toBe('ليلى حداد، 10 مارس 2027، كُتبت والحالة «معرّض للخطر».');
     expect(commentReaders('en', { kind: 'status' })).toBe('The project manager, the co-manager, the team and the sponsor can read this.');
     expect(commentReaders('ar', { kind: 'status' })).toBe('يقرأ هذا التعليق مدير المشروع والمدير المشارك والفريق والراعي.');
     expect(commentReaders('en', { kind: 'report', team: false, sponsor: false })).toBe('Only the project manager and the co-manager can read this.');

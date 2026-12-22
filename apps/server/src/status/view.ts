@@ -8,10 +8,10 @@
  * it was updated. Guests read no status. The reasons' words are composed in the app from these parts
  * by packages/i18n, the same for every reader of the same kind.
  */
-import { countsForConfidence, currencyDigits, shownStatus, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type ShownStatus, type FinishChances, type FinishForecast, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason, type StatusReasonView } from '@almodeer/domain';
+import { countsForConfidence, currencyDigits, projectDayOf, shownStatus, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type ShownStatus, type FinishChances, type FinishForecast, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason, type StatusReasonView } from '@almodeer/domain';
 
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
-import { dayIn } from './evidence';
+import { clockIn } from '../plan/clock';
 import { refreshStatus, type StatusRun } from './pipeline';
 
 /** How a reader reads the status: their words, and whether they read it in full. */
@@ -46,7 +46,8 @@ export interface NoteView {
   id: string;
   body: string;
   byName: string;
-  at: string;
+  /** The project's day it was written. */
+  on: string;
   /** The status it was written under, and whether the status has changed since. */
   under: ProjectStatus;
   changedSince: boolean;
@@ -196,7 +197,7 @@ export async function readerKind(tx: Tx, projectId: string): Promise<StatusReade
  * made. `as` reads it as another kind of reader would, never as more: the managers' preview of the
  * sponsor's home reads it as the sponsor does.
  */
-export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | null, as?: 'sponsor'): Promise<StatusView | null> {
+export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | null, pinned: string | undefined, as?: 'sponsor'): Promise<StatusView | null> {
   const own = await readerKind(tx, projectId);
   if (!own) return null;
   const reader: StatusReaderKind = as === 'sponsor' && own === 'manager' ? 'sponsor' : own;
@@ -204,10 +205,11 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
   if (!row?.status) return null;
   const project = (await tx.execute<{ time_zone: string; currency: string }>(sql`select time_zone, currency from project where id = ${projectId}`)).rows[0]!;
   const timeZone = project.time_zone;
+  const clock = clockIn(timeZone, pinned);
   const currency = project.currency.trim();
   const at = new Date(row.updated_at).toISOString();
   // The project's day the snapshot was computed for, which the pipeline's run knows; screens name "Updated" on it.
-  const on = run?.snapshot && run.snapshot.computedAt === at ? run.snapshot.computedOn : dayIn(at, timeZone);
+  const on = run?.snapshot && run.snapshot.computedAt === at ? run.snapshot.computedOn : projectDayOf(clock, at);
   const base = { projectId, reader, status: row.status, shown: shownStatus(row.status, run?.result.forecast.case === 'finished'), since: row.since_on, updated: { on, at }, timeZone, money: { currency, digits: currencyDigits(currency) } };
   // "How this status is set": version 2 on a project whose work runs in sprints, version 1 otherwise (docs/delivery-and-agile.md section 17.3).
   const used = run ? statusRuleFor(run.read.evidence) : STATUS_RULE;
@@ -228,7 +230,7 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
     rule: { ...rule, key: keyName },
     note:
       row.note_id && row.note && row.note_at && row.note_status
-        ? { id: row.note_id, body: row.note, byName: row.note_by_name ?? '', at: new Date(row.note_at).toISOString(), under: row.note_status, changedSince: row.note_status !== row.status }
+        ? { id: row.note_id, body: row.note, byName: row.note_by_name ?? '', on: projectDayOf(clock, row.note_at), under: row.note_status, changedSince: row.note_status !== row.status }
         : null,
     sponsorName: await sponsorName(tx, projectId),
   };
@@ -237,6 +239,6 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
 /** Runs the pipeline for the reader, then composes what they read. */
 export async function readStatus(db: Db, ctx: { orgId: string; userId: string; pinned: string | undefined }, projectId: string, as?: 'sponsor'): Promise<{ view: StatusView | null; run: StatusRun | null }> {
   const run = await refreshStatus(db, ctx.orgId, ctx.userId, projectId, ctx.pinned);
-  const view = await withContext(db, { userId: ctx.userId, orgId: ctx.orgId }, (tx) => composeStatus(tx, projectId, run, as));
+  const view = await withContext(db, { userId: ctx.userId, orgId: ctx.orgId }, (tx) => composeStatus(tx, projectId, run, ctx.pinned, as));
   return { view, run };
 }

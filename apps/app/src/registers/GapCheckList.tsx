@@ -160,7 +160,7 @@ function OpenRow({ group, money, onDismiss }: { group: GapGroup<OpenGap>; money:
       </Text>
       {earlier ? (
         <Text variant="footnote" tone="muted" autoDirection>
-          {interpolate(g.earlier, { name: earlier.by, date: formatDate(t.locale, earlier.at), reason: earlier.reason })}
+          {interpolate(g.earlier, { name: earlier.by, date: formatDate(t.locale, earlier.on), reason: earlier.reason })}
         </Text>
       ) : null}
       {!dismissible ? (
@@ -177,7 +177,7 @@ function OpenRow({ group, money, onDismiss }: { group: GapGroup<OpenGap>; money:
               </Text>
               {i.earlier ? (
                 <Text variant="caption" tone="muted" autoDirection>
-                  {interpolate(g.earlier, { name: i.earlier.by, date: formatDate(t.locale, i.earlier.at), reason: i.earlier.reason })}
+                  {interpolate(g.earlier, { name: i.earlier.by, date: formatDate(t.locale, i.earlier.on), reason: i.earlier.reason })}
                 </Text>
               ) : null}
             </View>
@@ -227,7 +227,7 @@ function DismissedRow({ item, money }: { item: DismissedGap; money: Money }) {
         {line}
       </Text>
       <Text variant="caption" tone="muted" autoDirection>
-        {interpolate(g.dismissedBy, { name: item.answer.by, date: formatDate(t.locale, item.answer.at), reason: item.answer.reason })}
+        {interpolate(g.dismissedBy, { name: item.answer.by, date: formatDate(t.locale, item.answer.on), reason: item.answer.reason })}
       </Text>
       <View style={{ flexDirection: 'row' }}>
         <Button

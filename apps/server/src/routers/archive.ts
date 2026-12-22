@@ -22,51 +22,26 @@ import {
   archiveCheckSummary,
   filesOrder,
   gapCounts,
+  projectDayOf,
   runArchiveChecks,
   type ArchiveAnswer,
   type ArchiveCheck,
   type ArchiveEvidence,
-  type ArchiveItemType,
   type FileLifecycle,
   type Stage,
 } from '@almodeer/domain';
 import { requireManager } from '../access';
+import { archiveItems, type ArchiveItemRow } from '../archive/items';
 import { archivePaths, signArchiveLink } from '../archive/routes';
 import { currentFacts } from '../living/load';
+import { dayOrNone, projectClock } from '../plan/clock';
 import { orgProcedure, router } from '../trpc';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const fileInput = z.object({ id: z.uuid(), version: z.number().int() });
 
-type ItemRow = {
-  item_type: ArchiveItemType;
-  id: string;
-  title: string | null;
-  sub_kind: string | null;
-  label: string | null;
-  stage: Stage;
-  lifecycle: FileLifecycle;
-  dated_on: string;
-  version_number: number | null;
-  version_count: number | null;
-  tags: string[];
-  added_by_name: string | null;
-  added_on: string;
-  access: 'content' | 'metadata';
-  text_state: 'text' | 'scan' | 'image' | 'none';
-  content_type: string | null;
-  size_bytes: string | number | null;
-  task_id: string | null;
-  task_name: string | null;
-  linked_id: string | null;
-  has_thumbnail: boolean;
-  description: string | null;
-  file_name: string | null;
-  created_at: Date;
-};
-
 /** What the managers' Files view puts first (section 4.2): a document not yet sent, a signed one without its copy, a file someone else added since they last looked. */
-async function waitingIds(tx: Tx, projectId: string, rows: ItemRow[], userId: string): Promise<Set<string>> {
+async function waitingIds(tx: Tx, projectId: string, rows: ArchiveItemRow[], userId: string): Promise<Set<string>> {
   const seen = (
     await tx.execute<{ seen_at: Date | null }>(sql`select max(seen_at) as seen_at from last_seen where project_id = ${projectId} and user_id = app.user_id()`)
   ).rows[0]?.seen_at;
@@ -153,7 +128,7 @@ async function evidenceOf(tx: Tx, projectId: string): Promise<ArchiveEvidence> {
 const fingerprint = (seen: string) => createHash('sha256').update(seen).digest('hex');
 
 /** The ten checks with their answers, for the managers. */
-async function checkLines(tx: Tx, projectId: string) {
+async function checkLines(tx: Tx, projectId: string, pinned: string | undefined) {
   const results = runArchiveChecks(await evidenceOf(tx, projectId));
   const answers = (
     await tx.execute<{ check_code: ArchiveCheck; fingerprint: string; reason: string; by: string; at: Date }>(
@@ -161,16 +136,13 @@ async function checkLines(tx: Tx, projectId: string) {
           where a.project_id = ${projectId} and a.subject_key = 'archive' and a.check_code = any(${sql.param([...ARCHIVE_CHECKS])}::text[])`,
     )
   ).rows;
+  const clock = await projectClock(tx, projectId, pinned);
   // A dismissal holds while what the check sees keeps its fingerprint.
   const byCheck: ArchiveAnswer[] = answers.map((a) => {
     const now = results.find((r) => r.check === a.check_code);
-    return { check: a.check_code, seen: now && fingerprint(now.seen) === a.fingerprint ? now.seen : `answered:${a.fingerprint}`, reason: a.reason, by: a.by, at: new Date(a.at).toISOString() };
+    return { check: a.check_code, seen: now && fingerprint(now.seen) === a.fingerprint ? now.seen : `answered:${a.fingerprint}`, reason: a.reason, by: a.by, on: projectDayOf(clock, a.at) };
   });
   return archiveCheckLines(results, byCheck);
-}
-
-async function itemsOf(tx: Tx, projectId: string): Promise<ItemRow[]> {
-  return (await tx.execute<ItemRow>(sql`select * from app.archive_items(${projectId})`)).rows;
 }
 
 export const archiveRouter = router({
@@ -184,7 +156,7 @@ export const archiveRouter = router({
         )
       ).rows[0];
       if (!head) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-      const rows = await itemsOf(tx, input.projectId);
+      const rows = await archiveItems(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const waits = head.manages ? await waitingIds(tx, input.projectId, rows, ctx.userId) : new Set<string>();
       const items = filesOrder(
         rows.map((r) => ({
@@ -236,7 +208,7 @@ export const archiveRouter = router({
   /** Short-lived links to the thumbnails the grid shows: files' first pages and pictures, and pictures on tasks. */
   thumbnails: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      const rows = await itemsOf(tx, input.projectId);
+      const rows = await archiveItems(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const grant = { userId: ctx.userId, orgId: ctx.orgId };
       const out: Record<string, string> = {};
       for (const r of rows) {
@@ -477,15 +449,16 @@ export const archiveRouter = router({
   check: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
-      const lines = await checkLines(tx, input.projectId);
+      const lines = await checkLines(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const head = (
-        await tx.execute<{ phase: Stage; is_pm: boolean; archived: boolean; time_zone: string }>(
-          sql`select p.phase, app.is_project_manager(p.id) as is_pm, app.project_archived(p.id) as archived, p.time_zone from project p where p.id = ${input.projectId}`,
+        await tx.execute<{ phase: Stage; is_pm: boolean; archived: boolean }>(
+          sql`select p.phase, app.is_project_manager(p.id) as is_pm, app.project_archived(p.id) as archived from project p where p.id = ${input.projectId}`,
         )
       ).rows[0]!;
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const links = (
-        await tx.execute<{ id: string; title: string; expires_on: string }>(
-          sql`select l.id, o.title, (l.expires_at at time zone ${head.time_zone})::date::text as expires_on
+        await tx.execute<{ id: string; title: string; expires_at: Date }>(
+          sql`select l.id, o.title, l.expires_at
               from report_link l join outgoing o on o.id = l.report_id
               where l.project_id = ${input.projectId} and l.revoked_at is null and l.expires_at > now() order by l.expires_at`,
         )
@@ -499,8 +472,8 @@ export const archiveRouter = router({
         )
       ).rows;
       const packLinks = (
-        await tx.execute<{ id: string; number: number; party: string; expires_on: string }>(
-          sql`select l.id, c.number, pa.name as party, (l.expires_at at time zone ${head.time_zone})::date::text as expires_on
+        await tx.execute<{ id: string; number: number; party: string; expires_at: Date }>(
+          sql`select l.id, c.number, pa.name as party, l.expires_at
               from closure_pack_link l join closure_pack c on c.outgoing_id = l.pack_id join party pa on pa.id = c.party_id
               where l.project_id = ${input.projectId} and l.revoked_at is null and l.expires_at > now() order by l.expires_at`,
         )
@@ -514,14 +487,14 @@ export const archiveRouter = router({
         )
       ).rows;
       return {
-        lines: lines.map((l) => ({ check: l.check, state: l.state, items: l.items, answer: l.answer ? { reason: l.answer.reason, by: l.answer.by, at: l.answer.at } : null })),
+        lines: lines.map((l) => ({ check: l.check, state: l.state, items: l.items, answer: l.answer ? { reason: l.answer.reason, by: l.answer.by, on: l.answer.on } : null })),
         summary: archiveCheckSummary(lines),
         stage: head.phase,
         canArchive: head.is_pm && head.phase === 'closing' && !head.archived,
         archived: head.archived,
-        links: links.map((l) => ({ id: l.id, title: l.title, expiresOn: l.expires_on })),
+        links: links.map((l) => ({ id: l.id, title: l.title, expiresOn: projectDayOf(clock, l.expires_at) })),
         packs: packs.map((p) => ({ id: p.id, number: p.number, party: p.party, sentOn: p.sent_on })),
-        packLinks: packLinks.map((l) => ({ id: l.id, number: l.number, party: l.party, expiresOn: l.expires_on })),
+        packLinks: packLinks.map((l) => ({ id: l.id, number: l.number, party: l.party, expiresOn: projectDayOf(clock, l.expires_at) })),
         guests,
       };
     }),
@@ -531,7 +504,7 @@ export const archiveRouter = router({
   dismissCheck: orgProcedure.input(projectInput.extend({ check: z.enum(ARCHIVE_CHECKS), reason: ReasonSchema })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
-      const line = (await checkLines(tx, input.projectId)).find((l) => l.check === input.check);
+      const line = (await checkLines(tx, input.projectId, ctx.config.ALMODEER_TODAY)).find((l) => l.check === input.check);
       if (!line || line.items.length === 0) throw new TRPCError({ code: 'BAD_REQUEST', message: 'noLongerValid' });
       await tx.execute(sql`insert into gap_check_answer (id, org_id, project_id, check_code, subject_key, fingerprint, reason, answered_by)
                            values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${input.check}, 'archive', ${fingerprint(line.seen)}, ${input.reason}, app.user_id())
@@ -556,7 +529,7 @@ export const archiveRouter = router({
   archive: orgProcedure.input(projectInput.extend({ note: z.string().trim().max(500).nullable() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
-      const gaps = gapCounts(await checkLines(tx, input.projectId));
+      const gaps = gapCounts(await checkLines(tx, input.projectId, ctx.config.ALMODEER_TODAY));
       const event = (await tx.execute<{ id: string }>(sql`select app.archive_project(${input.projectId}, ${input.note || null}, ${JSON.stringify(gaps)}::jsonb) as id`)).rows[0]!.id;
       return { event, gaps };
     }),
@@ -613,13 +586,13 @@ export const archiveRouter = router({
       const manages = (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${input.projectId}) as ok`)).rows[0]?.ok;
       if (!manages) return { allowed: false, exports: [] };
       const rows = (
-        await tx.execute<{ id: string; language: 'en' | 'ar' | 'both'; state: string; item_count: number | null; made_on: string | null; until: string | null; expired: boolean; error: string | null }>(
-          sql`select x.id, x.language::text as language, x.state::text as state, x.item_count, x.error, (x.made_at at time zone p.time_zone)::date::text as made_on,
-                     (x.expires_at at time zone p.time_zone)::date::text as until, coalesce(x.expires_at <= now(), false) as expired
-              from archive_export x join project p on p.id = x.project_id where x.project_id = ${input.projectId} order by x.created_at desc limit 10`,
+        await tx.execute<{ id: string; language: 'en' | 'ar' | 'both'; state: string; item_count: number | null; made_at: Date | null; expires_at: Date | null; expired: boolean; error: string | null }>(
+          sql`select x.id, x.language::text as language, x.state::text as state, x.item_count, x.error, x.made_at, x.expires_at, coalesce(x.expires_at <= now(), false) as expired
+              from archive_export x where x.project_id = ${input.projectId} order by x.created_at desc limit 10`,
         )
       ).rows;
       const grant = { userId: ctx.userId, orgId: ctx.orgId };
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return {
         allowed: true,
         exports: rows.map((r) => ({
@@ -629,8 +602,8 @@ export const archiveRouter = router({
           items: r.item_count,
           // Refused for its size (archive/export.ts MAX_EXPORT_BYTES), which the list says as it is.
           tooLarge: r.state === 'failed' && r.error === 'tooLarge',
-          madeOn: r.made_on,
-          until: r.until,
+          madeOn: dayOrNone(clock, r.made_at),
+          until: dayOrNone(clock, r.expires_at),
           download: r.state === 'ready' && !r.expired ? signArchiveLink(ctx.config, archivePaths.export(r.id), grant) : null,
         })),
       };

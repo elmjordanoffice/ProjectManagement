@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
+import { dayOrNone, projectClock } from '../plan/clock';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const kindInput = z.enum(KICKOFF_DRAFTS);
@@ -48,8 +49,8 @@ export const kickoffRouter = router({
       if (!roles?.manages) return { visible: false as const };
       const drafts = (
         await tx.execute<{
-          kind: KickoffDraftKind; id: string; content: unknown; version: number; updated_at: Date; sent_at: Date | null; sender: string | null; model: string | null;
-        }>(sql`select k.kind, k.id, k.content, k.version, k.updated_at, k.sent_at, u.name as sender, r.model
+          kind: KickoffDraftKind; id: string; content: unknown; version: number; sent_at: Date | null; sender: string | null; model: string | null;
+        }>(sql`select k.kind, k.id, k.content, k.version, k.sent_at, u.name as sender, r.model
                from kickoff_draft k left join app_user u on u.id = k.sent_by left join plan_run r on r.id = k.run_id
                where k.project_id = ${input.projectId}`)
       ).rows;
@@ -59,6 +60,7 @@ export const kickoffRouter = router({
               where project_id = ${input.projectId} and kind = 'kickoff' order by kickoff_kind, created_at desc, id desc`,
         )
       ).rows;
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return {
         visible: true as const,
         canMarkSent: roles.approves,
@@ -76,8 +78,7 @@ export const kickoffRouter = router({
                   rowVersion: d.version,
                   outline: kind === 'kickoff_outline' ? KickoffOutline.parse(d.content) : null,
                   email: kind === 'client_email' ? ClientEmail.parse(d.content) : null,
-                  updatedAt: new Date(d.updated_at),
-                  sentAt: d.sent_at ? new Date(d.sent_at) : null,
+                  sentOn: dayOrNone(clock, d.sent_at),
                   sentBy: d.sender,
                   handWritten: d.model === FIXTURE_MODEL,
                 }

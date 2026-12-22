@@ -188,7 +188,7 @@ describe('dismissing', () => {
       fingerprint: fingerprint(before[0]!),
       reason: 'Annex A is being chased through the open question to Qamar.',
       by: 'Layla Haddad',
-      at: '2027-03-10T09:00:00Z',
+      on: '2027-03-10',
     };
     const held = applyAnswers(before, [answer], keyOf, fingerprint);
     expect(held.open).toEqual([]);
@@ -202,7 +202,7 @@ describe('dismissing', () => {
 
   it('never lets a date check be dismissed', () => {
     const found = findGaps(replace(clean(), 'r1', { reviewOn: '2027-03-01' }));
-    const answer = { check: 'risk_review_due', subjectKey: 'entry:r1', fingerprint: fingerprint(found[0]!), reason: 'x', by: 'L', at: '' } as unknown as GapAnswer;
+    const answer = { check: 'risk_review_due', subjectKey: 'entry:r1', fingerprint: fingerprint(found[0]!), reason: 'x', by: 'L', on: '' } as unknown as GapAnswer;
     expect(applyAnswers(found, [answer], keyOf, fingerprint).open).toHaveLength(1);
   });
 });

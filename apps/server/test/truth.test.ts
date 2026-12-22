@@ -182,6 +182,88 @@ describe('a contract date', () => {
   });
 });
 
+describe('the project’s clock', () => {
+  /** Every value of an answer that is a moment or a day, with where it is. */
+  const daysIn = (value: unknown, path = ''): [string, string][] =>
+    value instanceof Date
+      ? [[path, value.toISOString()]]
+      : typeof value === 'string'
+        ? /^\d{4}-\d{2}-\d{2}(T|$)/.test(value) ? [[path, value]] : []
+        : value && typeof value === 'object'
+          ? Object.entries(value).flatMap(([k, v]) => daysIn(v, `${path}.${k}`))
+          : [];
+  /** Half past midnight in Riyadh so many days ago, which by UTC is still the evening before. */
+  const back = (days: number) => `(date_trunc('day', now() at time zone 'Asia/Riyadh') - interval '${days} days' + interval '30 minutes') at time zone 'Asia/Riyadh'`;
+
+  it('dates what is done now on the project’s today, on the Documents, the reading, the plans and the Schedule', async () => {
+    const layla = p.api('layla');
+    const projectId = p.ids.qpp;
+    const question = (await layla.reading.questions.query({ projectId }))[0]!;
+    await layla.reading.answer.mutate({ questionId: question.id, version: question.version, answer: 'By the end of March.' });
+    expect((await layla.reading.state.query({ projectId })).run!.readOn).toBe(TODAY);
+    expect((await layla.reading.questions.query({ projectId })).find((q) => q.id === question.id)!.answeredOn).toBe(TODAY);
+    expect((await layla.projects.documents.query({ projectId })).filter((d) => d.readOn !== null).map((d) => d.readOn)).toEqual([TODAY]);
+
+    const fact = (await layla.reading.items.query({ projectId })).find((i) => i.reviewStatus === 'proposed')!;
+    await layla.reading.review.mutate({ action: 'confirm', itemId: fact.id, version: fact.version });
+    expect((await layla.reading.items.query({ projectId })).find((i) => i.id === fact.id)!.reviewedOn).toBe(TODAY);
+
+    await layla.plans.draft.mutate({ projectId, kinds: ['charter'], language: 'en' });
+    const listed = await layla.plans.list.query({ projectId });
+    if (!listed.visible) throw new Error('Layla sees the plans');
+    expect(listed.plans.find((x) => x.kind === 'charter')!.current!.updatedOn).toBe(TODAY);
+    const charter = await layla.plans.get.query({ projectId, kind: 'charter' });
+    expect([charter.version!.createdOn, charter.version!.updatedOn, charter.versions[0]!.createdOn]).toEqual([TODAY, TODAY, TODAY]);
+
+    // The baseline keeps the story's day.
+    expect((await layla.plan.get.query({ projectId })).baseline!.savedOn).toBe('2026-12-01');
+    expect((await layla.status.read.query({ projectId }))!.forecast!.baselineSavedOn).toBe('2026-12-01');
+
+    const task = (await layla.plan.get.query({ projectId })).tasks.find((t) => t.name === 'Write the solution design document')!;
+    const { id } = await layla.tasks.addComment.mutate({ taskId: task.id, body: 'Said today.' });
+    const said = (await layla.tasks.activity.query({ taskId: task.id })).items.find((i) => i.id === id)!;
+    expect(said.on).toBe(TODAY);
+  });
+
+  it('dates a moment by the day it was where the project is, moved as the project’s today is', async () => {
+    const hana = p.api('hana');
+    const projectId = p.ids.qpp;
+    const version = (await p.api('layla').plans.get.query({ projectId, kind: 'charter' })).version!.id;
+    await p.owner.query(`update plan_version set created_at = ${back(4)} where id = $1`, [version]);
+    expect((await hana.plans.get.query({ projectId, kind: 'charter' })).version!.createdOn).toBe('2027-03-06');
+    const row = (await hana.archive.items.query({ projectId })).items.find((i) => i.id === version)!;
+    expect([row.datedOn, row.addedOn]).toEqual(['2027-03-06', '2027-03-06']);
+  });
+
+  it('gives no day later than the project’s today, and the contract the day the story gives it', async () => {
+    const layla = p.api('layla');
+    const projectId = p.ids.qpp;
+    const files = await layla.archive.items.query({ projectId });
+    const contract = files.items.find((i) => i.type === 'source' && i.subKind === 'contract')!;
+    expect(contract.addedOn).toBe('2026-12-01');
+    const answers = {
+      plans: await layla.plans.list.query({ projectId }),
+      reading: await layla.reading.state.query({ projectId }),
+      questions: (await layla.reading.questions.query({ projectId })).map((q) => q.answeredOn),
+      documents: (await layla.projects.documents.query({ projectId })).map((d) => d.readOn),
+      archive: files.items.map((i) => [i.datedOn, i.addedOn]),
+    };
+    const found = daysIn(answers);
+    expect(found.length).toBeGreaterThan(5);
+    // A day of the project, never a moment for the page to turn into one, and none still to come.
+    expect(found.filter(([, v]) => v.length !== 10 || v > TODAY)).toEqual([]);
+  });
+
+  it('says one day for an approved plan, on its page, in its versions and in the archive', async () => {
+    const hana = p.api('hana');
+    const projectId = p.ids.qlr;
+    const charter = await hana.plans.get.query({ projectId, kind: 'charter' });
+    const row = (await hana.archive.items.query({ projectId })).items.find((i) => i.id === charter.version!.id)!;
+    expect(charter.version!.approvedOn).toBe('2026-03-01');
+    expect([charter.versions[0]!.approvedOn, row.datedOn]).toEqual(['2026-03-01', '2026-03-01']);
+  });
+});
+
 describe('what needs a person', () => {
   it('shows Layla the people to talk to and never counts them, on her project and on All my projects alike', async () => {
     const digest = await digestOf('layla', p.ids.qpp);

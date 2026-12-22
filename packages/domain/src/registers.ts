@@ -558,7 +558,8 @@ export interface StakeholderAssessmentView {
   needs: string | null;
   approach: string | null;
   assessedBy: string;
-  assessedAt: string;
+  /** The project's day it was made. */
+  assessedOn: string;
 }
 
 export interface StakeholderView {

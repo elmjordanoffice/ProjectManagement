@@ -13,8 +13,8 @@ const plan = (kind: string, review: { status: string; open: number } | null, sta
 });
 const plans = (canManage: boolean, ...items: ReturnType<typeof plan>[]) => ({ visible: true, canManage, canApprove: canManage, factCount: 1, plans: items }) as unknown as PlanList;
 const brief = (extra: Partial<BriefListItem>) => ({ id: 'b1', meetsOn: '2027-03-12', past: false, title: null, with: 'client', partyName: 'Qamar Health Cluster', topic: 'chosen', ...extra }) as unknown as BriefListItem;
-const kickoff = (run: string | null, sentAt: Date | null, drafted = true) =>
-  ({ visible: true, drafts: [{ kind: 'client_email', run: run ? { status: run } : null, draft: drafted ? { sentAt } : null }] }) as unknown as KickoffState;
+const kickoff = (run: string | null, sentOn: string | null, drafted = true) =>
+  ({ visible: true, drafts: [{ kind: 'client_email', run: run ? { status: run } : null, draft: drafted ? { sentOn } : null }] }) as unknown as KickoffState;
 const names = new Map([['t1', 'Write the solution design document']]);
 const taskName = (id: string) => names.get(id);
 
@@ -43,7 +43,7 @@ describe('what the Deputy panel lists', () => {
   it('includes the first client email until it is marked as sent', () => {
     expect(deputyItems(en, 'en', { kickoff: kickoff(null, null), taskName })[0]).toMatchObject({ key: 'client-email', state: 'ready' });
     expect(deputyItems(en, 'en', { kickoff: kickoff('running', null, false), taskName })[0]).toMatchObject({ state: 'working' });
-    expect(deputyItems(en, 'en', { kickoff: kickoff(null, new Date()), taskName })).toEqual([]);
+    expect(deputyItems(en, 'en', { kickoff: kickoff(null, '2027-03-10'), taskName })).toEqual([]);
   });
 
   it('includes the person’s own progress drafts, opening the task', () => {

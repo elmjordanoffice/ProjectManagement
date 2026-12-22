@@ -7,6 +7,7 @@
 import { sql, type Tx } from '@almodeer/db';
 import { formatDate, interpolate, messages, type Locale } from '@almodeer/i18n';
 import type { ExportDoc } from '../exports/render';
+import { clockIn, dayOrNone } from '../plan/clock';
 
 /** What a request for word holds, as Not heard yet composes it (apps/server/src/routers/notHeard.ts). */
 export interface WordRequestContent {
@@ -22,6 +23,7 @@ export type WordRequestRow = {
   content: WordRequestContent;
   sent_on: string | null;
   approved_by: string | null;
+  /** The project's day it was approved. */
   approved_on: string | null;
   project: string;
   code: string;
@@ -31,16 +33,19 @@ export type WordRequestRow = {
 };
 
 /** A request for word the caller reads as a manager, under row-level security; undefined otherwise. */
-export async function readWordRequest(tx: Tx, id: string): Promise<WordRequestRow | undefined> {
-  return (
-    await tx.execute<WordRequestRow>(
+export async function readWordRequest(tx: Tx, id: string, pinned: string | undefined): Promise<WordRequestRow | undefined> {
+  const row = (
+    await tx.execute<Omit<WordRequestRow, 'approved_on'> & { approved_at: Date | null; time_zone: string }>(
       sql`select o.id, o.project_id, o.title, o.status::text as status, o.content, o.sent_on::text, u.name as approved_by,
-                 (o.approved_at at time zone pr.time_zone)::date::text as approved_on, pr.name as project, pr.code, g.name as organisation,
+                 o.approved_at, pr.time_zone, pr.name as project, pr.code, g.name as organisation,
                  coalesce((select a.content_hash from outgoing_approval a where a.outgoing_id = o.id order by a.approved_at desc, a.id desc limit 1) = o.content_hash, false) as matches
           from outgoing o join project pr on pr.id = o.project_id join organisation g on g.id = o.org_id left join app_user u on u.id = o.approved_by
           where o.id = ${id} and o.kind::text = 'word_request' and app.manages_project(o.project_id)`,
     )
   ).rows[0];
+  if (!row) return undefined;
+  const { approved_at, time_zone, ...rest } = row;
+  return { ...rest, approved_on: dayOrNone(clockIn(time_zone, pinned), approved_at) };
 }
 
 /** The request's frozen copy in one language: who it is to, what we have had no word on and by when each was needed. */

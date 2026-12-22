@@ -84,7 +84,7 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
 
   // Only the client email is marked as sent; the deck outline is a draft to use as it is.
   const email = s.kickoff?.visible ? s.kickoff.drafts.find((x) => x.kind === 'client_email') : undefined;
-  if (email && (isRunning(email.run?.status) || (email.draft && !email.draft.sentAt))) {
+  if (email && (isRunning(email.run?.status) || (email.draft && !email.draft.sentOn))) {
     const working = isRunning(email.run?.status);
     items.push({
       key: 'client-email',

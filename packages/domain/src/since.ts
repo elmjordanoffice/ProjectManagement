@@ -11,6 +11,7 @@
  * moves only when every line of the window is opened, and then to the time of its newest line, which
  * clears the earlier lines with it; a visit alone clears nothing.
  */
+import { dayOnCalendar } from './reportDelivery';
 import type { ProjectRole } from './roles';
 import { addCalendarDays } from './workCalendar';
 
@@ -189,9 +190,13 @@ export interface ProjectClock {
   now: Date;
 }
 
-/** The project's day a moment fell on: the real day it fell on, moved as the project's today is. */
-export function projectDayOf(clock: ProjectClock, at: Date): string {
-  return addCalendarDays(clock.today, -daysBetween(dayIn(clock.timeZone, at), dayIn(clock.timeZone, clock.now)));
+/**
+ * The project's day a moment fell on: the real day it fell on where the project is, put on the project's
+ * calendar by the one rule for that (dayOnCalendar). Every stored time shown as a day is read here, and
+ * never by the clock of the machine that shows it (docs/architecture.md section 3.19).
+ */
+export function projectDayOf(clock: ProjectClock, at: Date | string): string {
+  return dayOnCalendar(dayIn(clock.timeZone, new Date(at)), dayIn(clock.timeZone, clock.now), clock.today);
 }
 
 /** The moment a day of the project began, on the real clock. */

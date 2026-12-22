@@ -124,9 +124,9 @@ function PointView({
       )}
       {point.response !== 'open' ? (
         <View style={{ gap: 2 }}>
-          {point.respondedBy && point.respondedAt ? (
+          {point.respondedBy && point.respondedOn ? (
             <Text variant="footnote" tone="muted">
-              {interpolate(s.answered, { response: s.responses[point.response], name: point.respondedBy, date: formatDate(t.locale, point.respondedAt) })}
+              {interpolate(s.answered, { response: s.responses[point.response], name: point.respondedBy, date: formatDate(t.locale, point.respondedOn) })}
             </Text>
           ) : null}
           {point.reason ? <LabelledText label={s.reasonLabel} text={point.reason} tone="primary" /> : null}

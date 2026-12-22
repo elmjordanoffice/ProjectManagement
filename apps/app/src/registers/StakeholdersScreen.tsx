@@ -76,7 +76,7 @@ function RegisterView({ manages }: { manages: boolean }) {
           { key: 'wanted', label: c.engagementWanted, text: (x) => level(x.assessment?.engagementWanted ?? null) },
           { key: 'needs', label: c.needs, text: (x) => x.assessment?.needs ?? '' },
           { key: 'approach', label: c.approach, text: (x) => x.assessment?.approach ?? '' },
-          { key: 'assessed', label: c.assessed, text: (x) => (x.assessment ? interpolate(s.assessedBy, { name: x.assessment.assessedBy, date: formatDate(t.locale, x.assessment.assessedAt.slice(0, 10)) }) : '') },
+          { key: 'assessed', label: c.assessed, text: (x) => (x.assessment ? interpolate(s.assessedBy, { name: x.assessment.assessedBy, date: formatDate(t.locale, x.assessment.assessedOn) }) : '') },
         ] satisfies FullColumn<StakeholderRow>[])
       : []),
   ];

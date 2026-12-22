@@ -10,11 +10,12 @@
  *
  * The evidence stays on the server: nothing here is returned by a route.
  */
-import { ALL_DATES, occurrences, type AgileEvidence, type DueRule, type ItemKind, type ScheduleEvidence, type StatusEvidence } from '@almodeer/domain';
+import { ALL_DATES, occurrences, projectDayOf, type AgileEvidence, type DueRule, type ItemKind, type ScheduleEvidence, type StatusEvidence } from '@almodeer/domain';
 import type { ConstraintType, LinkType, SprintState } from '@almodeer/schedule';
 import { sql, type Tx } from '@almodeer/db';
 import { sprintTotals, tenthsOf } from '../agile/totals';
 import { loadDue } from '../living/load';
+import { clockIn } from '../plan/clock';
 import { doneDays } from './doneDays';
 
 /** A dated rule of the contract (a duty, a report or a meeting), with its marks, as the evidence holds it. */
@@ -137,13 +138,6 @@ const ACCEPTED = new Set(['accepted', 'deemed']);
 /** Our duties' kinds: the contract's own duties and its reports (a report rule's date is marked done when its report is sent). */
 const DUTY_KINDS = new Set(['duty', 'report']);
 
-/** The day of a moment in a time zone, as YYYY-MM-DD. */
-export function dayIn(at: string | Date, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(typeof at === 'string' ? new Date(at) : at);
-  const get = (type: string) => parts.find((p) => p.type === type)!.value;
-  return `${get('year')}-${get('month')}-${get('day')}`;
-}
-
 /** What the rule reads, with the database's fingerprint and the evidence as the database wrote it. */
 export interface ReadEvidence {
   raw: RawEvidence;
@@ -203,7 +197,7 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
         ...(finished.has(t.id) ? { finishedOn: finished.get(t.id) ?? null } : {}),
       })),
     links: raw.links.map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: l.lag, lagUnit: l.lagUnit })),
-    baseline: raw.baseline ? { savedOn: dayIn(raw.baseline.savedAt, raw.project.timeZone), tasks: raw.baseline.tasks } : null,
+    baseline: raw.baseline ? { savedOn: projectDayOf(clockIn(raw.project.timeZone, pinned), raw.baseline.savedAt), tasks: raw.baseline.tasks } : null,
   };
 
   // Payment requests sent: their titles and amounts, which the reasons name for the managers.

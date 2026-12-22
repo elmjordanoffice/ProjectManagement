@@ -5,7 +5,7 @@
  * here, or anywhere, takes a status, a reason or a finish: the only status ever recorded is the
  * rule's. The evidence it rests on stays on the server.
  */
-import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, foreseeStatus, healthRingsWithSprints, occurrences, weekStartOf, type ProjectStatus } from '@almodeer/domain';
+import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, foreseeStatus, healthRingsWithSprints, occurrences, projectDayOf, weekStartOf, type ProjectStatus } from '@almodeer/domain';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -13,6 +13,7 @@ import { requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { loadCommitments } from '../commitments/load';
 import { loadDue } from '../living/load';
+import { projectClock } from '../plan/clock';
 import { actingManager, refreshStatus } from '../status/pipeline';
 import { agileRingRecords, ringRecords } from '../status/rings';
 import { readAgile } from '../sprintRecords/load';
@@ -81,7 +82,7 @@ export const statusRouter = router({
 
   /** The project manager's notes beside the status, newest first, for those who read the note. */
   notes: orgProcedure.input(projectInput).query(async ({ ctx, input }) => {
-    const { notes, manager } = await ctx.run(async (tx) => {
+    const { notes, manager, clock } = await ctx.run(async (tx) => {
       const reader = (await tx.execute<{ r: string | null }>(sql`select app.status_reader(${input.projectId}) as r`)).rows[0]?.r;
       if (reader !== 'manager' && reader !== 'reader') throw notAllowed();
       const rows = (
@@ -91,7 +92,7 @@ export const statusRouter = router({
               where n.project_id = ${input.projectId} order by n.written_at desc, n.id desc`,
         )
       ).rows;
-      return { notes: rows, manager: await actingManager(tx, input.projectId) };
+      return { notes: rows, manager: await actingManager(tx, input.projectId), clock: await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY) };
     });
     // The status each note was written under: every reader of the note read that status then; the snapshots themselves are the managers'.
     const under = new Map<string, ProjectStatus>();
@@ -102,7 +103,7 @@ export const statusRouter = router({
       );
       for (const r of rows.rows) under.set(r.id, r.status);
     }
-    return notes.map((n) => ({ id: n.id, body: n.body, byName: n.by_name, at: new Date(n.at).toISOString(), under: under.get(n.snapshot_id) ?? null }));
+    return notes.map((n) => ({ id: n.id, body: n.body, byName: n.by_name, on: projectDayOf(clock, n.at), under: under.get(n.snapshot_id) ?? null }));
   }),
 
   /**

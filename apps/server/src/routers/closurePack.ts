@@ -22,6 +22,7 @@ import { packTitle, type Locale } from '@almodeer/i18n';
 import { requireManager, requireProjectManager } from '../access';
 import { orgProcedure, publicProcedure, router } from '../trpc';
 import { todayOf } from '../living/load';
+import { dayOrNone, projectClock } from '../plan/clock';
 import { todayIn } from '../plan/snapshot';
 import { draftingLetter, letterFailed, queueHandoverLetter } from '../closure/jobs';
 import { layoutPack } from '../closure/layout';
@@ -87,7 +88,8 @@ async function partiesOwed(tx: Tx, projectId: string): Promise<{ id: string; nam
 }
 
 /** The project's packs, newest first, for the managers. */
-async function packsOf(tx: Tx, projectId: string) {
+async function packsOf(tx: Tx, projectId: string, pinned: string | undefined) {
+  const clock = await projectClock(tx, projectId, pinned);
   return (
     await tx.execute<{
       id: string;
@@ -102,16 +104,16 @@ async function packsOf(tx: Tx, projectId: string) {
       outcome_by: string | null;
       sent_on: string | null;
       answer_by: string;
-      approved_on: string | null;
+      approved_at: Date | null;
       signed_copy: boolean;
       items: number;
       content: unknown;
     }>(
       sql`select o.id, c.number, c.party_id, pa.name as party, o.status::text as status, o.outcome::text as outcome, c.answer_via, c.answer_reason,
-                 o.outcome_on::text, u.name as outcome_by, o.sent_on::text, c.answer_by::text, (o.approved_at at time zone pr.time_zone)::date::text as approved_on,
+                 o.outcome_on::text, u.name as outcome_by, o.sent_on::text, c.answer_by::text, o.approved_at,
                  exists (select 1 from source_document d where d.signed_copy_of = o.id) as signed_copy,
                  (select count(*)::int from closure_pack_item i where i.pack_id = o.id) as items, o.content
-          from closure_pack c join outgoing o on o.id = c.outgoing_id join party pa on pa.id = c.party_id join project pr on pr.id = o.project_id
+          from closure_pack c join outgoing o on o.id = c.outgoing_id join party pa on pa.id = c.party_id
           left join app_user u on u.id = o.outcome_by
           where c.project_id = ${projectId} order by o.created_at desc, c.number desc`,
     )
@@ -125,7 +127,7 @@ async function packsOf(tx: Tx, projectId: string) {
       state: stateOf(r),
       sentOn: r.sent_on,
       answerBy: r.answer_by,
-      approvedOn: r.approved_on,
+      approvedOn: dayOrNone(clock, r.approved_at),
       outcomeOn: r.outcome_on,
       outcomeBy: r.outcome_by,
       reason: r.answer_reason,
@@ -167,7 +169,7 @@ export const closurePackRouter = router({
       return {
         visible: true as const,
         parties: await partiesOwed(tx, input.projectId),
-        packs: await packsOf(tx, input.projectId),
+        packs: await packsOf(tx, input.projectId, ctx.config.ALMODEER_TODAY),
         canPrepare: !(await archived(tx, input.projectId)),
       };
     }),
@@ -176,7 +178,7 @@ export const closurePackRouter = router({
   /** The closure packs of the project: the managers' list, or for anyone else the sent packs shared with them. */
   list: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      if (await manages(tx, input.projectId)) return { view: 'manager' as const, parties: await partiesOwed(tx, input.projectId), packs: await packsOf(tx, input.projectId) };
+      if (await manages(tx, input.projectId)) return { view: 'manager' as const, parties: await partiesOwed(tx, input.projectId), packs: await packsOf(tx, input.projectId, ctx.config.ALMODEER_TODAY) };
       const shared = await readSharedPacks(tx, input.projectId);
       return {
         view: 'shared' as const,
@@ -314,7 +316,7 @@ export const closurePackRouter = router({
           link: pm && matches && !isArchived,
           markSent: pm && pack.status === 'approved' && matches && !isArchived,
           recordAnswer: pm && pack.status === 'sent' && pack.outcome === null && !isArchived,
-          prepareFrom: state === 'returned' && !isArchived && !(await packsOf(tx, pack.project_id)).some((p) => p.partyId === pack.party_id && packLive(p.state)),
+          prepareFrom: state === 'returned' && !isArchived && !(await packsOf(tx, pack.project_id, ctx.config.ALMODEER_TODAY)).some((p) => p.partyId === pack.party_id && packLive(p.state)),
           attachCopy: pm && state === 'signed' && !pack.signed_copy && !isArchived,
         },
       };

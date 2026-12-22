@@ -195,7 +195,7 @@ describe('moving unfinished work to after today', () => {
     // Other plans have no such dates.
     expect((await (await as('layla')).plans.get.query({ projectId: DEMO.project, kind: 'charter' })).lateWork).toBe(0);
     const content = { language: 'en' as const, sections: Object.fromEntries(sectionsOf('schedule').map((d) => [d.key, emptySection(d)])) };
-    const source = { kind: 'schedule' as const, content, number: 1, status: 'draft' as const, approvedBy: null, approvedAt: null, project: { name: 'Portal', code: 'P', client: null }, today: TODAY };
+    const source = { kind: 'schedule' as const, content, number: 1, status: 'draft' as const, approvedBy: null, approvedOn: null, project: { name: 'Portal', code: 'P', client: null }, today: TODAY };
     expect(layoutPlan({ ...source, lateWork: 8 }, 'en').warning).toBe('Planned dates assume late work catches up. 8 unfinished tasks are still planned before today.');
     expect(layoutPlan({ ...source, lateWork: 8 }, 'ar').warning).toContain(messages('ar').plans.lateWarning);
     expect(layoutPlan({ ...source, lateWork: 0 }, 'en').warning).toBeNull();

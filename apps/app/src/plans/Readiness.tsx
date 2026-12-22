@@ -59,7 +59,7 @@ export function reasonText(m: Messages, locale: Locale, item: ReadinessItem): st
 
 function Row({ item, mark, canMark, clear, onMark, onClear }: {
   item: ReadinessItem;
-  mark: { markedAt: Date; markedBy: string | null } | undefined;
+  mark: { markedOn: string; markedBy: string | null } | undefined;
   canMark: boolean;
   /** The page that clears an item not ready yet (UX-25). */
   clear: { href: Href; label: string } | null;
@@ -100,7 +100,7 @@ function Row({ item, mark, canMark, clear, onMark, onClear }: {
         {item.note ? <LabelledText label={p.noteLabel} text={item.note} tone="primary" /> : null}
         {/* On a phone no word is smaller than 13 points. */}
         <Text variant={t.layout === 'phone' ? 'footnote' : 'caption'} tone="muted">
-          {mark ? interpolate(p.markedBy, { name: mark.markedBy ?? '', date: formatDate(t.locale, mark.markedAt) }) : item.auto ? p.auto : p.manual}
+          {mark ? interpolate(p.markedBy, { name: mark.markedBy ?? '', date: formatDate(t.locale, mark.markedOn) }) : item.auto ? p.auto : p.manual}
         </Text>
         {clear ? (
           <View style={{ alignSelf: 'flex-start' }}>

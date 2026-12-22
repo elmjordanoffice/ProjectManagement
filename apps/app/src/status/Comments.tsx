@@ -32,7 +32,7 @@ export interface CommentTarget {
  * shows while open, the comments and the box. Each is null where the reader may not comment, and
  * the second while the thread is shut. A page may put the button in a row of its own controls.
  */
-export function useCommentThread(target: CommentTarget | null, given?: string): { toggle: ReactNode; panel: ReactNode } {
+export function useCommentThread(target: CommentTarget | null): { toggle: ReactNode; panel: ReactNode } {
   const t = useTheme();
   const client = useTRPCClient();
   const toast = useToast();
@@ -53,7 +53,6 @@ export function useCommentThread(target: CommentTarget | null, given?: string): 
     onError: (e) => toast.error(errorCode(e) === 'notAllowed' ? t.m.common.notAllowed : t.m.common.errorBody),
   });
   if (!target || !thread.data || !thread.data.canWrite) return { toggle: null, panel: null };
-  const timeZone = given ?? thread.data.timeZone ?? 'UTC';
   const comments = thread.data.comments;
   const byId = new Map(comments.map((x) => [x.id, x]));
   const toggle = (
@@ -89,7 +88,7 @@ export function useCommentThread(target: CommentTarget | null, given?: string): 
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>
                   <Text variant="caption" weight="500" tone="muted">
-                    {commentMeta(t.locale, x, timeZone)}
+                    {commentMeta(t.locale, x)}
                   </Text>
                   {!x.mine ? (
                     <Button
@@ -134,8 +133,8 @@ export function useCommentThread(target: CommentTarget | null, given?: string): 
 }
 
 /** The thread on its own: its button, and beneath it what it shows while open. */
-export function CommentThread({ target, timeZone }: { target: CommentTarget; timeZone?: string }) {
-  const { toggle, panel } = useCommentThread(target, timeZone);
+export function CommentThread({ target }: { target: CommentTarget }) {
+  const { toggle, panel } = useCommentThread(target);
   if (!toggle) return null;
   return (
     <View style={{ gap: space[3] }} testID="comment-thread">

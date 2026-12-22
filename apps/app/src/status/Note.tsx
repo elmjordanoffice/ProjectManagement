@@ -43,7 +43,7 @@ function Earlier({ view }: { view: StatusView }) {
                 {n.body}
               </Text>
               <Text variant="caption" weight="500" tone="muted">
-                {n.under ? noteMeta(t.locale, { byName: n.byName, at: n.at, under: n.under }, view.timeZone) : n.byName}
+                {n.under ? noteMeta(t.locale, { byName: n.byName, on: n.on, under: n.under }) : n.byName}
               </Text>
             </View>
           ))
@@ -97,7 +97,7 @@ export function NotePanel({ view, canWrite }: { view: StatusView; canWrite: bool
             {view.note.body}
           </Text>
           <Text variant="caption" weight="500" tone="muted">
-            {noteMeta(t.locale, view.note, view.timeZone)}
+            {noteMeta(t.locale, view.note)}
           </Text>
           {view.note.changedSince ? (
             <Text variant="footnote" tone="muted">

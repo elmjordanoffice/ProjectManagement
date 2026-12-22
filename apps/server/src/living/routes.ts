@@ -36,7 +36,7 @@ export function outgoingRoutes({ env, db, pdf }: { env: Env; db: Db; pdf: PdfRen
       const change = (await readChangeDocs(tx, { id }))[0];
       if (!change) {
         // A request for word to another party (docs/foresight.md section 8), so a closure pack can hand it over.
-        const word = await readWordRequest(tx, id);
+        const word = await readWordRequest(tx, id, env.ALMODEER_TODAY);
         if (!word) return null;
         if (!word.matches || (word.status !== 'approved' && word.status !== 'sent')) return { stale: true as const };
         return { stale: false as const, code: word.code, file: 'request-for-word', doc: layoutWordRequest(word, grant.language) };

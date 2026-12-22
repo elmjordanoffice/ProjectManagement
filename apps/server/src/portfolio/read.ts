@@ -206,7 +206,7 @@ async function rowOf(reader: Reader, p: ProjectRow, benefits: ReadonlyMap<string
     }
   }
   return withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, async (tx) => {
-    const status = p.managed ? await composeStatus(tx, p.id, run) : null;
+    const status = p.managed ? await composeStatus(tx, p.id, run, reader.pinned) : null;
     const likely = p.managed ? ((await tx.execute<{ likely_on: string | null }>(sql`select likely_on::text from app.project_status(${p.id})`)).rows[0]?.likely_on ?? null) : null;
     // Figures that could not be worked out this time are not shown as if current.
     const figures = p.managed && !failed ? await figuresOf(tx, p.id) : null;

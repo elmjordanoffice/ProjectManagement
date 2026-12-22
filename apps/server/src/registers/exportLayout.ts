@@ -479,7 +479,7 @@ function stakeholdersLayout(data: Extract<RegisterData, { kind: 'stakeholders' }
       level(a?.engagementWanted ?? null),
       a?.needs ?? '',
       a?.approach ?? '',
-      a ? interpolate(p.stakeholders.assessedBy, { name: a.assessedBy, date: formatDate(language, a.assessedAt.slice(0, 10)) }) : '',
+      a ? interpolate(p.stakeholders.assessedBy, { name: a.assessedBy, date: formatDate(language, a.assessedOn) }) : '',
     ];
   });
   return {

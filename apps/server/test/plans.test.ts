@@ -503,7 +503,7 @@ describe('kickoff drafts', () => {
     expect(outline!.draft!.outline!.slides.map((s) => s.title)).toEqual(['Why we are here', 'What we need from you']);
     expect(outline!.draft!.outline!.unverified).toEqual(['19']);
     expect(email!.draft!.email).toMatchObject({ subject: 'Starting the Qamar patient portal', unverified: [] });
-    expect(email!.draft!.sentAt).toBeNull();
+    expect(email!.draft!.sentOn).toBeNull();
     expect(await api('yousef').kickoff.state.query({ projectId: P })).toEqual({ visible: false });
   });
 

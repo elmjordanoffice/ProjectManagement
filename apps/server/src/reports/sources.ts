@@ -16,10 +16,9 @@ import {
   budgetForecast,
   contractDates,
   currencyDigits,
-  dayIn,
-  dayOnCalendar,
   moveInputOf,
   occurrences,
+  projectDayOf,
   type BudgetForecast,
   type ContractDate,
   type FinishForecast,
@@ -35,7 +34,8 @@ import { runSaved, type RunOutcome } from '../customReports/run';
 import { loadDue } from '../living/load';
 import { runStatus, type StatusRun } from '../status/pipeline';
 import { readAgile, type AgileRecords } from '../sprintRecords/load';
-import { calendarOf, heldConstraint, readPlan, releaseHolds, todayIn, type PlanData, type PlanSnapshot } from '../plan/snapshot';
+import { clockIn } from '../plan/clock';
+import { calendarOf, heldConstraint, readPlan, releaseHolds, type PlanData, type PlanSnapshot } from '../plan/snapshot';
 
 export interface StatusSource {
   status: ProjectStatus;
@@ -184,7 +184,7 @@ async function sharesOf(tx: Tx, records: AgileRecords): Promise<Map<string, stri
 }
 
 /** The Schedule and its baseline as the forecast and the status rule read them, from the plan as stored. */
-export function scheduleEvidenceOf(data: PlanData): ScheduleEvidence {
+export function scheduleEvidenceOf(data: PlanData, today: string): ScheduleEvidence {
   const outside = new Set(data.parties.filter((p) => p.kind !== 'internal' && p.kind !== 'sponsor').map((p) => p.id));
   // A release's milestone is expected no earlier than the release's planned date, as the Schedule plans it.
   const holds = releaseHolds(data);
@@ -211,10 +211,7 @@ export function scheduleEvidenceOf(data: PlanData): ScheduleEvidence {
       owedToParty: t.owed_to_party_id !== null && outside.has(t.owed_to_party_id),
     })),
     links: data.links.map((l) => ({ id: l.id, predecessorId: l.predecessor_id, successorId: l.successor_id, type: l.type, lag: l.lag, lagUnit: l.lag_unit })),
-    // The day it was saved, in the project's time zone.
-    baseline: data.baseline
-      ? { savedOn: new Intl.DateTimeFormat('en-CA', { timeZone: data.project.time_zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(data.baseline.saved_at)), tasks: data.baseline.tasks }
-      : null,
+    baseline: data.baseline ? { savedOn: projectDayOf(clockIn(data.project.time_zone, today), data.baseline.saved_at), tasks: data.baseline.tasks } : null,
   };
 }
 
@@ -242,7 +239,7 @@ async function statusOf(tx: Tx, projectId: string, userId: string, pinnedToday: 
   // The day the note was written, in the project's time zone and on its calendar, as every other day of the report is.
   const note =
     recorded?.note && recorded.note_by_name && recorded.note_at
-      ? { body: recorded.note, by: recorded.note_by_name, on: dayOnCalendar(dayIn(calendar.timeZone, new Date(recorded.note_at)), todayIn(calendar.timeZone), calendar.today) }
+      ? { body: recorded.note, by: recorded.note_by_name, on: projectDayOf(clockIn(calendar.timeZone, calendar.today), recorded.note_at) }
       : null;
   if (!recorded?.snapshot_id) {
     return { status: computed.status, since: computed.since, snapshotId: null, updatedAt: null, reasons: computed.reasons, forecast: computed.forecast, note };
@@ -291,7 +288,7 @@ export async function loadSources(
     )
   ).rows[0]!;
   const preparedBy = (await tx.execute<{ name: string }>(sql`select name from app_user where id = app.user_id()`)).rows[0]?.name ?? '';
-  const schedule = scheduleEvidenceOf(data);
+  const schedule = scheduleEvidenceOf(data, today);
   const moved = moveUnfinishedWork(moveInputOf(schedule, today, calendarOf(data.project)));
   const movedFinish = new Map(moved.after.tasks.map((t) => [t.id, t.finish]));
 

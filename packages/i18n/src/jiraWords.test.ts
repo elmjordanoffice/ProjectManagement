@@ -64,11 +64,11 @@ describe('the words of section 16.3', () => {
   });
 
   it('writes an imported item’s history: its key, its Jira sprints and the day Jira says it was done', () => {
-    const lines = (l: Locale) => jiraHistoryLines(l, { key: 'WGA-4', sprints: ['WGA Sprint 7', 'WGA Sprint 8'], doneOn: '2026-10-07', importedAt: '2027-03-10T09:00:00Z' }).map(plain);
+    const lines = (l: Locale) => jiraHistoryLines(l, { key: 'WGA-4', sprints: ['WGA Sprint 7', 'WGA Sprint 8'], doneOn: '2026-10-07', importedOn: '2027-03-10' }).map(plain);
     expect(lines('en')).toEqual(['Imported as WGA-4 on 10 March 2027', 'In Jira: WGA Sprint 7 and WGA Sprint 8', 'Done on 7 October 2026, from Jira. It counts in no sprint here.']);
     expect(lines('ar')[1]).toBe('في Jira: WGA Sprint 7 و WGA Sprint 8');
     expect(lines('ar')[0]).toBe('استُورد من Jira في 10 مارس 2027 · المفتاح WGA-4');
-    expect(jiraHistoryLines('en', { key: 'WGA-7', sprints: [], doneOn: null, importedAt: '2027-03-10T09:00:00Z' })).toHaveLength(1);
+    expect(jiraHistoryLines('en', { key: 'WGA-7', sprints: [], doneOn: null, importedOn: '2027-03-10' })).toHaveLength(1);
   });
 
   it('joins lists in each language’s way', () => {

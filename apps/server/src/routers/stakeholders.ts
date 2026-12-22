@@ -5,12 +5,13 @@
  * the sponsor reads the confirmed rows through app.shared_stakeholders, with the ratings of our
  * side's people left empty and no assessment; nobody else reads any (decision E37).
  */
-import { ATTITUDES, LEVELS, stakeholderQuarter, type Attitude, type Level, type RegisterOrigin, type RegisterState, type StakeholderView } from '@almodeer/domain';
+import { ATTITUDES, LEVELS, projectDayOf, stakeholderQuarter, type Attitude, type Level, type RegisterOrigin, type RegisterState, type StakeholderView } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { projectClock } from '../plan/clock';
 import { peopleOf, personRef, registerRole } from '../registers/load';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -82,6 +83,7 @@ export const stakeholdersRouter = router({
         }));
         return { canManage: false, rows, drafts: [] as StakeholderView[] };
       }
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const view = (s: Row): StakeholderView => ({
         id: s.id,
         person: personRef(people, s.person_id),
@@ -108,7 +110,7 @@ export const stakeholdersRouter = router({
                 needs: s.needs,
                 approach: s.approach,
                 assessedBy: s.assessed_by ?? '',
-                assessedAt: new Date(s.assessed_at).toISOString(),
+                assessedOn: projectDayOf(clock, s.assessed_at),
               }
             : null,
       });
@@ -207,6 +209,7 @@ export const stakeholdersRouter = router({
               where a.stakeholder_id = ${input.stakeholderId} order by a.assessed_at desc, a.id desc`,
         )
       ).rows;
+      const clock = await projectClock(tx, project, ctx.config.ALMODEER_TODAY);
       return {
         assessments: rows.map((a) => ({
           id: a.id,
@@ -216,7 +219,7 @@ export const stakeholdersRouter = router({
           needs: a.needs,
           approach: a.approach,
           assessedBy: a.name,
-          assessedAt: new Date(a.assessed_at).toISOString(),
+          assessedOn: projectDayOf(clock, a.assessed_at),
         })),
       };
     }),

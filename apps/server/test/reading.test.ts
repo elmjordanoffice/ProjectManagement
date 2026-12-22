@@ -383,11 +383,11 @@ describe('answering questions and reading again', () => {
       const cited = items.filter((i) => i.citations.some((c) => c.documentId === d.id));
       expect(d.facts).toEqual({ total: cited.length, confirmed: cited.filter((i) => i.reviewStatus === 'confirmed' || i.reviewStatus === 'corrected').length });
       // A file that could not be read was never part of a reading.
-      if (d.status !== 'parsed') expect(d.readAt).toBeNull();
+      if (d.status !== 'parsed') expect(d.readOn).toBeNull();
     }
     const contract = docs.find((d) => d.kind === 'contract' && d.status === 'parsed')!;
     expect(contract.facts.total).toBeGreaterThan(0);
-    expect(contract.readAt).toEqual(run!.finishedAt);
+    expect(contract.readOn).toEqual(run!.readOn);
   });
 });
 

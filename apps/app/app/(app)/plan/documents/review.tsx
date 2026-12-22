@@ -245,7 +245,7 @@ export default function Review() {
   const openQuestions = (questions.data ?? []).filter((q) => q.status === 'open').length;
   const answered = (questions.data ?? []).some((q) => q.status === 'answered');
   const proposed = facts.length - reviewed;
-  const finished = s.run?.status === 'succeeded' ? (s.run.finishedAt ?? s.run.createdAt) : null;
+  const finished = s.run?.status === 'succeeded' ? s.run.readOn : null;
 
   const openFact = (id: string) => {
     const index = facts.findIndex((f) => f.id === id);
@@ -276,7 +276,7 @@ export default function Review() {
     <View style={{ gap: space[2] }}>
       {back}
       <PageHeader
-        {...(finished ? { fact: interpolate(t.m.reading.readOn, { date: formatDate(t.locale, finished, 'long', 'local') }) } : { eyebrow: t.m.reading.eyebrow })}
+        {...(finished ? { fact: interpolate(t.m.reading.readOn, { date: formatDate(t.locale, finished, 'long') }) } : { eyebrow: t.m.reading.eyebrow })}
         title={t.m.review.title}
         subtitle={t.m.review.intro}
       />

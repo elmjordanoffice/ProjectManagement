@@ -7,6 +7,7 @@ import type { RefusalReason } from '@almodeer/documents';
 export type DocumentStatus = 'uploaded' | 'parsing' | 'parsed' | 'refused' | 'failed' | 'stored';
 import { orgProcedure, router } from '../trpc';
 import { signFileLink } from '../files';
+import { dayOrNone, projectClock } from '../plan/clock';
 import { todayIn } from '../plan/snapshot';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -193,7 +194,7 @@ export const projectsRouter = router({
         id: string; kind: DocumentKind; title: string; language: 'en' | 'ar'; page_count: number | null;
         // Sources only: a file of purpose archive, the one kind stored without being read, is listed on Files.
         status: Exclude<DocumentStatus, 'stored'>; refusal_reason: RefusalReason | null; refusal_pages: number[]; file_name: string | null; file_size: number | null;
-        has_file: boolean; created_at: Date; access: 'content' | 'metadata'; passages: number; shared_with: string[] | null;
+        has_file: boolean; access: 'content' | 'metadata'; passages: number; shared_with: string[] | null;
         facts: number; facts_confirmed: number; read_at: Date | null;
       }>(sql`with latest as (
                select id from extraction_run where project_id = ${input.projectId} and status = 'succeeded' order by finished_at desc nulls last limit 1
@@ -209,7 +210,7 @@ export const projectsRouter = router({
                  and (ci.run_id = (select id from latest) or ci.origin = 'manual')
              )
              select d.id, d.kind, d.title, d.language, d.page_count, d.status, d.refusal_reason, d.refusal_pages, d.file_name, d.file_size,
-                    d.file_key is not null as has_file, d.created_at,
+                    d.file_key is not null as has_file,
                     app.document_access(d.id) as access,
                     case when app.manages_project(d.project_id) then d.shared_with_parties end as shared_with,
                     (select count(*)::int from passage p where p.document_id = d.id) as passages,
@@ -219,14 +220,16 @@ export const projectsRouter = router({
                       where r.project_id = d.project_id and r.status = 'succeeded' and d.id = any(r.document_ids)) as read_at
              from source_document d where d.project_id = ${input.projectId} and d.purpose = 'source'
              order by array_position(array['contract','annex','rfp','proposal']::document_kind[], d.kind) nulls last, d.created_at`);
+      if (rows.rows.length === 0) return [];
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return rows.rows.map((r) => ({
         id: r.id, kind: r.kind, title: r.title, language: r.language, pageCount: r.page_count,
         status: r.status, refusalReason: r.refusal_reason, refusalPages: r.refusal_pages, fileName: r.file_name,
         fileSize: r.file_size === null ? null : Number(r.file_size), hasFile: r.has_file,
-        createdAt: new Date(r.created_at), access: r.access, passageCount: r.passages,
+        access: r.access, passageCount: r.passages,
         // For the compact rows of the Documents page (UX-65): the facts read from it, how many are confirmed, and when Deputy last read it.
         facts: { total: r.facts, confirmed: r.facts_confirmed },
-        readAt: r.read_at ? new Date(r.read_at) : null,
+        readOn: dayOrNone(clock, r.read_at),
         // Which parties outside the team may read it, for those who manage the project and decide it (a party's page lists them).
         sharedWithParties: r.shared_with,
       }));

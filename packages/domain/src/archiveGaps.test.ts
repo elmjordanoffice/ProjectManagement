@@ -44,7 +44,7 @@ describe('the archive check', () => {
   it('holds an answer while what the check sees stays the same, and brings the gap back when it changes', () => {
     const first = runArchiveChecks({ ...complete, ...gapOf.signed_copy_missing });
     const seen = first.find((r) => r.check === 'signed_copy_missing')!.seen;
-    const answer = { check: 'signed_copy_missing' as const, seen, reason: 'Qamar is sending the paper copy.', by: 'Hana Aziz', at: '2027-03-10' };
+    const answer = { check: 'signed_copy_missing' as const, seen, reason: 'Qamar is sending the paper copy.', by: 'Hana Aziz', on: '2027-03-10' };
     expect(archiveCheckLines(first, [answer]).find((l) => l.check === 'signed_copy_missing')!.state).toBe('answered');
     const changed = runArchiveChecks({ ...complete, outgoing: [...gapOf.signed_copy_missing.outgoing!, { id: 'cr3', label: 'CR-3', status: 'sent', signed: true, signedCopy: false }] });
     const line = archiveCheckLines(changed, [answer]).find((l) => l.check === 'signed_copy_missing')!;

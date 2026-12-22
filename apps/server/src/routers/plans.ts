@@ -23,6 +23,7 @@ import {
   PLAN_KINDS,
   parsePlanContent,
   planContentSchema,
+  projectDayOf,
   scheduleMatchesPlan,
   sectionDef,
   summarisePlan,
@@ -32,6 +33,7 @@ import {
   type PlanKind,
   type PlanRef,
   type PlanSummary,
+  type ProjectClock,
 } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -43,6 +45,7 @@ import { mergeSectionEdit } from '../plans/edit';
 import { EXPORT_FORMATS } from '../exports/links';
 import { signExportLink } from '../plans/export';
 import { lateWorkIn } from '../plan/catchUp';
+import { dayOrNone, keptDay, projectClock } from '../plan/clock';
 import { loadSnapshot, saveBaseline } from './plan';
 import { composeDraft, registerPlanData, unengaged } from '../plans/fromRegisters';
 
@@ -96,11 +99,11 @@ interface ReviewState {
   stale: boolean;
   open: number;
   total: number;
-  createdAt: Date;
+  createdOn: string;
 }
 
 /** The latest second opinion on each of these versions. */
-async function reviewsOf(tx: Tx, versions: { id: string; version: number }[]): Promise<Map<string, ReviewState>> {
+async function reviewsOf(tx: Tx, clock: ProjectClock, versions: { id: string; version: number }[]): Promise<Map<string, ReviewState>> {
   const out = new Map<string, ReviewState>();
   if (versions.length === 0) return out;
   const rows = (
@@ -122,7 +125,7 @@ async function reviewsOf(tx: Tx, versions: { id: string; version: number }[]): P
       stale: rowVersion.get(r.plan_version_id) !== r.seen_version,
       open: r.open,
       total: r.total,
-      createdAt: new Date(r.created_at),
+      createdOn: projectDayOf(clock, r.created_at),
     });
   }
   return out;
@@ -146,10 +149,10 @@ export interface ChallengeView {
   response: ChallengeResponse;
   reason: string | null;
   respondedBy: string | null;
-  respondedAt: Date | null;
+  respondedOn: string | null;
 }
 
-async function pointsOf(tx: Tx, runId: string): Promise<ChallengeView[]> {
+async function pointsOf(tx: Tx, clock: ProjectClock, runId: string): Promise<ChallengeView[]> {
   const rows = (
     await tx.execute<{
       id: string; version: number; origin: 'check' | 'deputy'; section: string; entry_id: string | null; code: PlanCheckCode | null; subject: string | null;
@@ -163,7 +166,7 @@ async function pointsOf(tx: Tx, runId: string): Promise<ChallengeView[]> {
   return rows.map((r) => ({
     id: r.id, rowVersion: r.version, origin: r.origin, section: r.section, entryId: r.entry_id, code: r.code, subject: r.subject, weakness: r.weakness,
     why: r.why, usually: r.usually, fix: r.fix, refs: r.refs, unverified: r.unverified, response: r.response, reason: r.reason, respondedBy: r.responder,
-    respondedAt: r.responded_at ? new Date(r.responded_at) : null,
+    respondedOn: dayOrNone(clock, r.responded_at),
   }));
 }
 
@@ -282,10 +285,10 @@ export const plansRouter = router({
         await tx.execute<{
           id: string; kind: PlanKind; cur_id: string | null; cur_number: number | null; cur_status: 'draft' | 'approved' | null; cur_version: number | null;
           cur_summary: PlanSummary | null; cur_updated: Date | null; run_status: RunState | null; run_error: string | null; run_model: string | null;
-          app_id: string | null; app_number: number | null; app_summary: PlanSummary | null; approved_at: Date | null; approver: string | null; app_composed: boolean | null;
+          app_id: string | null; app_number: number | null; app_summary: PlanSummary | null; approved_on: string | null; approved_at: Date | null; approver: string | null; app_composed: boolean | null;
         }>(sql`select d.id, d.kind, cur.id as cur_id, cur.number as cur_number, cur.status as cur_status, cur.version as cur_version, cur.summary as cur_summary,
                       cur.updated_at as cur_updated, r.status as run_status, r.error_code as run_error, r.model as run_model,
-                      app.id as app_id, app.number as app_number, app.summary as app_summary, app.approved_at, u.name as approver, app.composed as app_composed
+                      app.id as app_id, app.number as app_number, app.summary as app_summary, app.approved_on::text, app.approved_at, u.name as approver, app.composed as app_composed
                from plan_document d
                left join plan_version cur on cur.id = d.current_version_id
                left join plan_run r on r.id = cur.run_id
@@ -293,8 +296,9 @@ export const plansRouter = router({
                left join app_user u on u.id = app.approved_by
                where d.project_id = ${input.projectId}`)
       ).rows;
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const drafts = docs.filter((d) => d.cur_id && d.cur_status === 'draft').map((d) => ({ id: d.cur_id!, version: d.cur_version! }));
-      const reviews = roles.manages ? await reviewsOf(tx, drafts) : new Map<string, ReviewState>();
+      const reviews = roles.manages ? await reviewsOf(tx, clock, drafts) : new Map<string, ReviewState>();
       const byKind = new Map(docs.map((d) => [d.kind, d]));
       return {
         visible: true as const,
@@ -304,13 +308,13 @@ export const plansRouter = router({
         factCount: roles.manages ? await confirmedFactCount(tx, input.projectId) : 0,
         plans: PLAN_KINDS.map((kind) => {
           const d = byKind.get(kind);
-          const approved = d?.app_id ? { id: d.app_id, number: d.app_number!, approvedAt: new Date(d.approved_at!), approvedBy: d.approver, summary: d.app_summary! } : null;
+          const approved = d?.app_id ? { id: d.app_id, number: d.app_number!, approvedOn: keptDay(clock, d.approved_on, d.approved_at)!, approvedBy: d.approver, summary: d.app_summary! } : null;
           // Team members and the sponsor see the approved version only; the draft row is hidden from them.
           const current =
             d?.cur_id && d.cur_status
-              ? { id: d.cur_id, number: d.cur_number!, status: d.cur_status, summary: d.cur_summary!, updatedAt: new Date(d.cur_updated!) }
+              ? { id: d.cur_id, number: d.cur_number!, status: d.cur_status, summary: d.cur_summary!, updatedOn: projectDayOf(clock, d.cur_updated!) }
               : approved
-                ? { id: approved.id, number: approved.number, status: 'approved' as const, summary: approved.summary, updatedAt: approved.approvedAt }
+                ? { id: approved.id, number: approved.number, status: 'approved' as const, summary: approved.summary, updatedOn: approved.approvedOn }
                 : null;
           const status: PlanStatus = !current ? 'none' : current.status === 'approved' ? 'approved' : approved ? 'changes' : 'draft';
           return {
@@ -342,13 +346,14 @@ export const plansRouter = router({
           sql`select id, current_version_id, approved_version_id, version from plan_document where project_id = ${input.projectId} and kind = ${input.kind}`,
         )
       ).rows[0];
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const versions = doc
         ? (
-            await tx.execute<{ id: string; number: number; status: 'draft' | 'approved' | 'superseded'; created_at: Date; approved_at: Date | null; approver: string | null }>(
-              sql`select v.id, v.number, v.status, v.created_at, v.approved_at, u.name as approver
+            await tx.execute<{ id: string; number: number; status: 'draft' | 'approved' | 'superseded'; created_at: Date; approved_on: string | null; approved_at: Date | null; approver: string | null }>(
+              sql`select v.id, v.number, v.status, v.created_at, v.approved_on::text, v.approved_at, u.name as approver
                   from plan_version v left join app_user u on u.id = v.approved_by where v.document_id = ${doc.id} order by v.number desc`,
             )
-          ).rows.map((v) => ({ id: v.id, number: v.number, status: v.status, createdAt: new Date(v.created_at), approvedAt: v.approved_at ? new Date(v.approved_at) : null, approvedBy: v.approver }))
+          ).rows.map((v) => ({ id: v.id, number: v.number, status: v.status, createdOn: projectDayOf(clock, v.created_at), approvedOn: keptDay(clock, v.approved_on, v.approved_at), approvedBy: v.approver }))
         : [];
       const chosenId = input.versionId ?? (roles.manages ? doc?.current_version_id : doc?.approved_version_id) ?? null;
       if (input.versionId && !versions.some((v) => v.id === input.versionId)) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
@@ -361,8 +366,8 @@ export const plansRouter = router({
       const v = (
         await tx.execute<{
           id: string; number: number; status: 'draft' | 'approved' | 'superseded'; content: unknown; summary: PlanSummary; version: number; created_at: Date; updated_at: Date;
-          approved_at: Date | null; approver: string | null; run_status: RunState | null; run_error: string | null; run_model: string | null; composed: boolean;
-        }>(sql`select v.id, v.number, v.status, v.content, v.summary, v.version, v.created_at, v.updated_at, v.approved_at, u.name as approver,
+          approved_on: string | null; approved_at: Date | null; approver: string | null; run_status: RunState | null; run_error: string | null; run_model: string | null; composed: boolean;
+        }>(sql`select v.id, v.number, v.status, v.content, v.summary, v.version, v.created_at, v.updated_at, v.approved_on::text, v.approved_at, u.name as approver,
                       r.status as run_status, r.error_code as run_error, r.model as run_model, v.composed
                from plan_version v left join app_user u on u.id = v.approved_by left join plan_run r on r.id = v.run_id
                where v.id = ${chosenId}`)
@@ -370,7 +375,7 @@ export const plansRouter = router({
       // A team member reads no version of the risk register or the communication plan (decision E37): they are shown their register instead.
       if (!v && !input.versionId) return { ...base, version: null, draftRun: null, review: null, points: [], people: [], scheduleOutOfDate: false, lateWork, acceptance: [], changed: null };
       if (!v) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-      const review = roles.manages ? ((await reviewsOf(tx, [{ id: v.id, version: v.version }])).get(v.id) ?? null) : null;
+      const review = roles.manages ? ((await reviewsOf(tx, clock, [{ id: v.id, version: v.version }])).get(v.id) ?? null) : null;
       const content = parsePlanContent(input.kind, v.content);
       // A schedule drafted before the Project plan's milestones moved cannot be approved until it shows their dates again.
       const scheduleOutOfDate =
@@ -402,14 +407,14 @@ export const plansRouter = router({
           content,
           summary: v.summary,
           isCurrent: v.id === doc.current_version_id,
-          createdAt: new Date(v.created_at),
-          updatedAt: new Date(v.updated_at),
-          approvedAt: v.approved_at ? new Date(v.approved_at) : null,
+          createdOn: projectDayOf(clock, v.created_at),
+          updatedOn: projectDayOf(clock, v.updated_at),
+          approvedOn: keptDay(clock, v.approved_on, v.approved_at),
           approvedBy: v.approver,
         },
         draftRun: roles.manages && v.run_status ? { status: v.run_status, errorCode: v.run_error, handWritten: handWritten(v.run_model) } : null,
         review,
-        points: review ? await pointsOf(tx, review.runId) : [],
+        points: review ? await pointsOf(tx, clock, review.runId) : [],
         people: roles.manages ? await peopleOf(tx, input.projectId) : [],
         scheduleOutOfDate,
         lateWork,

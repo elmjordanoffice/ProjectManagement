@@ -129,7 +129,7 @@ function Versions({ page, shownId, onShow }: { page: PlanPage; shownId: string; 
                 </Text>
                 {/* Grey text is too faint on the dark selected fill, so the shown version's line is in full ink. */}
                 <Text variant="caption" tone={shown ? 'primary' : 'muted'}>
-                  {`${t.m.plans.versionStatuses[v.status]} · ${formatDate(t.locale, v.approvedAt ?? v.createdAt)}`}
+                  {`${t.m.plans.versionStatuses[v.status]} · ${formatDate(t.locale, v.approvedOn ?? v.createdOn)}`}
                 </Text>
               </Press>
             </View>
@@ -397,14 +397,14 @@ export default function PlanScreen() {
           </Text>
         </View>
         <Text variant="footnote" tone="muted">
-          {version.approvedAt
-            ? interpolate(t.m.plans.approvedOn, { date: formatDate(t.locale, version.approvedAt), name: version.approvedBy ?? '' })
-            : interpolate(t.m.plans.updatedOn, { date: formatDate(t.locale, version.updatedAt) })}
+          {version.approvedOn
+            ? interpolate(t.m.plans.approvedOn, { date: formatDate(t.locale, version.approvedOn), name: version.approvedBy ?? '' })
+            : interpolate(t.m.plans.updatedOn, { date: formatDate(t.locale, version.updatedOn) })}
         </Text>
         {/* The approved version of a plan drawn from its register is the frozen copy, labelled as such. */}
-        {version.composed && version.approvedAt ? (
+        {version.composed && version.approvedOn ? (
           <Text variant="footnote" weight="500" testID="frozen-copy">
-            {interpolate(t.m.registerPlans.frozen, { date: formatDate(t.locale, version.approvedAt) })}
+            {interpolate(t.m.registerPlans.frozen, { date: formatDate(t.locale, version.approvedOn) })}
           </Text>
         ) : null}
         {data.canManage && isDraft && version.isCurrent ? (

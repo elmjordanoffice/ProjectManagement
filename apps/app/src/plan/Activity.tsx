@@ -19,7 +19,7 @@ import { Avatar, Button, domProps, Icon, IconButton, Press, Segmented, Text, Tex
 import { FileIcon, PaperclipIcon, PencilSimpleIcon, TrashIcon, XIcon } from '../ui/icons';
 import { fileSize, MAX_COMMENT_FILES, uploadAttachment } from './attachments';
 import type { PlanSnapshot, PlanTask } from './data';
-import { dateTime, day, joinList } from './format';
+import { day, dayAndTime, joinList } from './format';
 import { Fold } from './Fold';
 
 type Item = AppRouterOutputs['tasks']['activity']['items'][number];
@@ -64,7 +64,7 @@ export function ActivitySection({
   const latest = everything.at(-1);
   // Folded on a phone, the row says how much there is and when it last changed.
   const summary = latest
-    ? [comments > 0 ? pluralise(t.locale, t.m.handheld.comments, comments) : null, interpolate(t.m.handheld.latest, { date: formatDate(t.locale, latest.at, 'medium', 'local') })].filter(Boolean).join(' · ')
+    ? [comments > 0 ? pluralise(t.locale, t.m.handheld.comments, comments) : null, interpolate(t.m.handheld.latest, { date: formatDate(t.locale, latest.on, 'medium') })].filter(Boolean).join(' · ')
     : a.empty;
 
   return (
@@ -218,7 +218,7 @@ function CommentEntry({ item, snapshot }: { item: Extract<Item, { kind: 'comment
               {who}
             </Text>
             <Text variant="caption" tone="muted" tabular>
-              {dateTime(t.locale, item.at)}
+              {dayAndTime(t.locale, item.on, item.at)}
               {item.editedAt ? ` · ${t.m.task.edited}` : ''}
             </Text>
           </View>
@@ -322,7 +322,7 @@ function ChangeEntry({ item }: { item: Extract<Item, { kind: 'change' }> }) {
         <NameFirst template={t.m.task.activity.changeLine} name={item.actorName ?? t.m.task.someone} params={{ changes: joinList(t.locale, item.changes.map((c) => t.m.task.changes[c])) }} muted />
       </Text>
       <Text variant="caption" tone="muted" tabular>
-        {dateTime(t.locale, item.at)}
+        {dayAndTime(t.locale, item.on, item.at)}
       </Text>
     </View>
   );

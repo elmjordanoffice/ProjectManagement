@@ -122,8 +122,8 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await setLanguage(page.request, 'en');
   await ensureReading(page.request);
   await confirmFacts(page.request);
-  type Snapshot = { baseline: { savedAt: string } | null };
-  const baselineBefore = (await trpc<Snapshot>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).baseline?.savedAt ?? null;
+  type Snapshot = { baseline: { savedOn: string } | null };
+  const baselineBefore = (await trpc<Snapshot>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).baseline?.savedOn ?? null;
 
   // Every fact is reviewed and every issue settled. Drafting the plans is setup work, which the
   // Overview's next step ranks after the delivery: Layla's overdue contract milestone still comes first (UX-10).
@@ -280,7 +280,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await expect(page.getByRole('dialog', { name: /The testing release is planned for the wrong one of its two dates\.$/ })).toBeVisible();
 
   // Approving the schedule saved a baseline of the Schedule.
-  const baselineAfter = (await trpc<Snapshot>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).baseline?.savedAt ?? null;
+  const baselineAfter = (await trpc<Snapshot>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).baseline?.savedOn ?? null;
   expect(baselineAfter).not.toBeNull();
   expect(baselineAfter).not.toEqual(baselineBefore);
 });

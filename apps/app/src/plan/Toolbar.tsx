@@ -409,7 +409,7 @@ export function Toolbar(p: ToolbarProps) {
         {/* About the baseline, not a choice: it sits beside the menu, not in it. */}
         <Text variant="caption" tone="muted" style={{ paddingHorizontal: space[2], paddingVertical: space[2] }}>
           {baseline
-            ? interpolate(t.m.plan.baselineInfo, { date: formatDate(t.locale, baseline.savedAt, 'medium', 'local'), name: baseline.savedBy ?? t.m.task.someone })
+            ? interpolate(t.m.plan.baselineInfo, { date: formatDate(t.locale, baseline.savedOn, 'medium'), name: baseline.savedBy ?? t.m.task.someone })
             : t.m.plan.noBaseline}
         </Text>
       </Popover>

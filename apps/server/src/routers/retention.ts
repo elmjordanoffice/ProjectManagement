@@ -8,7 +8,8 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { sql } from '@almodeer/db';
-import { ReasonSchema } from '@almodeer/domain';
+import { dayOnCalendar, ReasonSchema } from '@almodeer/domain';
+import { todayIn } from '../plan/snapshot';
 import { benefitCounts } from '../portfolio/read';
 import { orgProcedure, router } from '../trpc';
 
@@ -47,6 +48,7 @@ export const retentionRouter = router({
       const years = (await tx.execute<{ years: number | null }>(sql`select keep_archived_years as years from organisation where id = app.org_id()`)).rows[0]!.years;
       // ctx.run has pinned the day already where tests pin it.
       const benefits = await benefitCounts(tx, undefined);
+      const realToday = todayIn('UTC');
       const tombstones =
         role === 'owner' || role === 'admin'
           ? (
@@ -73,7 +75,7 @@ export const retentionRouter = router({
           deletion: r.deletion_requested_on ? { on: r.deletion_requested_on, after: r.delete_after!, by: r.deletion_requested_by_name } : null,
           benefits: benefits.get(r.project_id) ?? [],
         })),
-        tombstones: tombstones.map((t) => ({ name: t.name, code: t.code, deletedOn: t.deleted_on, by: t.by, files: t.files, records: t.records })),
+        tombstones: tombstones.map((t) => ({ name: t.name, code: t.code, deletedOn: dayOnCalendar(t.deleted_on, realToday, today), by: t.by, files: t.files, records: t.records })),
       };
     }),
   ),

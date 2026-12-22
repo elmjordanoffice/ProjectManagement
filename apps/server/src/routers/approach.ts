@@ -14,7 +14,6 @@ import {
   approachOf,
   approachPassages,
   BUILT_IN_TEMPLATES,
-  dayOnCalendar,
   TEMPLATE_SETTINGS,
   type BuiltInTemplate,
   type DeliveryApproach,
@@ -26,7 +25,7 @@ import { doneLineText } from '@almodeer/i18n';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { requireProjectManager } from '../access';
-import { todayIn } from '../plan/snapshot';
+import { clockIn, dayOrNone } from '../plan/clock';
 import type { ApproachProposal } from '../approach/suggest';
 import { convert, conversionsOf, workOut } from '../approach/convert';
 import { orgProcedure, router } from '../trpc';
@@ -206,10 +205,7 @@ export const approachRouter = router({
         choice,
         chosen,
         asks,
-        // The day it was chosen, in the project's time zone, on the pinned calendar under test.
-        chosenOn: chosenAt
-          ? dayOnCalendar(chosenAt.toLocaleDateString('en-CA', { timeZone: p.time_zone }), todayIn(p.time_zone), todayIn(p.time_zone, ctx.config.ALMODEER_TODAY))
-          : null,
+        chosenOn: dayOrNone(clockIn(p.time_zone, ctx.config.ALMODEER_TODAY), chosenAt),
         chosenBy: p.chosen_by,
         // When a conversion made the work run as it does: the conversion's own day, not the moment it was recorded.
         converted: p.converted_on ? { on: p.converted_on, by: p.converted_by ?? '' } : null,

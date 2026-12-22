@@ -166,7 +166,7 @@ export function QuestionCard({
         {question.status === 'answered' && question.answer ? (
           <View style={{ gap: 2, paddingTop: space[4], borderTopWidth: 1, borderTopColor: t.c.cardEdge }}>
             <Text variant="footnote" tone="muted">
-              {question.answeredAt ? interpolate(t.m.questions.answeredOn, { date: formatDate(t.locale, question.answeredAt, 'long', 'local') }) : t.m.questions.answerLabel}
+              {question.answeredOn ? interpolate(t.m.questions.answeredOn, { date: formatDate(t.locale, question.answeredOn, 'long') }) : t.m.questions.answerLabel}
             </Text>
             <Text variant="body" autoDirection>
               {question.answer}

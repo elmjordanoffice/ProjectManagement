@@ -210,7 +210,7 @@ const stakeholder = (over: Partial<StakeholderRow> & { id: string }): Stakeholde
 
 describe('the stakeholder register (section 6.3)', () => {
   const rows = [
-    stakeholder({ id: 'Salma Rahman', influence: 'high', interest: 'high', quarter: 'manage_closely', assessment: { id: 'a', attitude: 'supportive', engagementNow: 'medium', engagementWanted: 'high', needs: null, approach: null, assessedBy: 'Layla Haddad', assessedAt: '2027-03-01T09:00:00Z' } }),
+    stakeholder({ id: 'Salma Rahman', influence: 'high', interest: 'high', quarter: 'manage_closely', assessment: { id: 'a', attitude: 'supportive', engagementNow: 'medium', engagementWanted: 'high', needs: null, approach: null, assessedBy: 'Layla Haddad', assessedOn: '2027-03-01' } }),
     stakeholder({ id: 'Khalid Mansour', influence: 'medium', interest: 'low', quarter: 'watch' }),
     stakeholder({ id: 'Hana Aziz', ourSide: true, partyId: 'us', partyName: 'Sarab Systems' }),
   ];

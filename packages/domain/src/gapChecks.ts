@@ -289,7 +289,8 @@ export interface GapAnswer {
   fingerprint: string;
   reason: string;
   by: string;
-  at: string;
+  /** The project's day it was given. */
+  on: string;
 }
 
 export interface OpenGap extends GapFinding {

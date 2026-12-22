@@ -152,7 +152,7 @@ export const sponsorRouter = router({
     for (const p of projects) {
       const run = await refreshStatus(ctx.db, ctx.orgId, ctx.userId, p.id, ctx.config.ALMODEER_TODAY);
       const row = await withContext(ctx.db, { userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
-        const view = await composeStatus(tx, p.id, run);
+        const view = await composeStatus(tx, p.id, run, ctx.config.ALMODEER_TODAY);
         if (!view) return null;
         const today = await todayOf(tx, p.id, ctx.config.ALMODEER_TODAY);
         const asks = await asksOf(tx, p.id, today);
@@ -194,7 +194,7 @@ export const sponsorRouter = router({
     if (!reader) throw notAllowed();
     const run = await refreshStatus(ctx.db, ctx.orgId, ctx.userId, input.projectId, ctx.config.ALMODEER_TODAY);
     return ctx.run(async (tx) => {
-      const status = await composeStatus(tx, input.projectId, run, 'sponsor');
+      const status = await composeStatus(tx, input.projectId, run, ctx.config.ALMODEER_TODAY, 'sponsor');
       if (!status || !run) throw notAllowed();
       return {
         preview: reader === 'preview',

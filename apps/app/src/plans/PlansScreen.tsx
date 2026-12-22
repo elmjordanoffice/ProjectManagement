@@ -85,7 +85,7 @@ function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: bool
         ) : null}
         {plan.status === 'approved' && plan.approved ? (
           <Text variant="footnote" tone="muted">
-            {interpolate(t.m.plans.approvedOn, { date: formatDate(t.locale, plan.approved.approvedAt), name: plan.approved.approvedBy ?? '' })}
+            {interpolate(t.m.plans.approvedOn, { date: formatDate(t.locale, plan.approved.approvedOn), name: plan.approved.approvedBy ?? '' })}
           </Text>
         ) : current && !isRegisterPlan(plan.kind) ? (
           // A plan composed from its register has no sections to write, so it shows no bar of them.

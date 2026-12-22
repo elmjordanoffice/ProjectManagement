@@ -8,8 +8,10 @@
  * added; their author and time are the database's.
  */
 import { sql } from '@almodeer/db';
+import { projectDayOf } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
+import { projectClock } from '../plan/clock';
 import { orgProcedure, router } from '../trpc';
 
 export const COMMENT_SUBJECTS = ['status_snapshot', 'register_entry', 'decision', 'report'] as const;
@@ -21,13 +23,14 @@ export interface CommentView {
   authorName: string;
   mine: boolean;
   body: string;
-  at: string;
+  /** The project's day it was written. */
+  on: string;
 }
 
 export const commentsRouter = router({
   /**
-   * A subject's thread, oldest first, whether the reader may add to it, and the project's time zone,
-   * in which each comment's time is shown. Anyone who may not read the subject's comments gets an
+   * A subject's thread, oldest first, each comment on the project's day it was written, and whether the
+   * reader may add to it. Anyone who may not read the subject's comments gets an
    * empty thread and may not write: a guest, an observer, or someone who no longer reads the subject.
    */
   list: orgProcedure.input(subjectInput).query(({ ctx, input }) =>
@@ -35,8 +38,8 @@ export const commentsRouter = router({
       const reads = (
         await tx.execute<{ ok: boolean }>(sql`select app.reads_comment_subject(${input.subjectType}, ${input.subjectId}, ${input.projectId}) as ok`)
       ).rows[0]?.ok ?? false;
-      if (!reads) return { canWrite: false, comments: [] as CommentView[], timeZone: null };
-      const timeZone = (await tx.execute<{ time_zone: string }>(sql`select time_zone from project where id = ${input.projectId}`)).rows[0]?.time_zone ?? null;
+      if (!reads) return { canWrite: false, comments: [] as CommentView[] };
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const rows = (
         await tx.execute<{ id: string; reply_to_id: string | null; author_name: string; mine: boolean; body: string; created_at: string }>(
           sql`select c.id, c.reply_to_id, coalesce(pe.name, u.name) as author_name, c.author_id = app.user_id() as mine, c.body, c.created_at
@@ -47,8 +50,7 @@ export const commentsRouter = router({
       ).rows;
       return {
         canWrite: true,
-        timeZone,
-        comments: rows.map((r): CommentView => ({ id: r.id, replyTo: r.reply_to_id, authorName: r.author_name, mine: r.mine, body: r.body, at: new Date(r.created_at).toISOString() })),
+        comments: rows.map((r): CommentView => ({ id: r.id, replyTo: r.reply_to_id, authorName: r.author_name, mine: r.mine, body: r.body, on: projectDayOf(clock, r.created_at) })),
       };
     }),
   ),

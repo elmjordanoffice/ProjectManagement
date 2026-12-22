@@ -41,7 +41,7 @@ export interface ExportSource {
   number: number;
   status: 'draft' | 'approved' | 'superseded';
   approvedBy: string | null;
-  approvedAt: Date | null;
+  approvedOn: string | null;
   project: { name: string; code: string; client: string | null };
   /** The date the export is made, as YYYY-MM-DD. */
   today: string;
@@ -120,8 +120,8 @@ export function layoutPlan(src: ExportSource, language: Locale): ExportDoc {
     return { heading, blocks };
   });
   const status =
-    src.status === 'approved' && src.approvedAt
-      ? interpolate(m.exports.approvedBy, { name: src.approvedBy ?? '', date: formatDate(language, src.approvedAt) })
+    src.status === 'approved' && src.approvedOn
+      ? interpolate(m.exports.approvedBy, { name: src.approvedBy ?? '', date: formatDate(language, src.approvedOn) })
       : src.status === 'superseded'
         ? m.exports.superseded
         : m.exports.draftNotice;

@@ -270,7 +270,7 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
   const due = useSponsorDue(projectId, preview, home.data?.sponsorName ?? null);
   const needs = useRef<ComponentRef<typeof View> | null>(null);
   const snapshot = home.data?.status.snapshotId ?? null;
-  const thread = useCommentThread(snapshot ? { projectId, subjectType: 'status_snapshot', subjectId: snapshot, readers: { kind: 'status' } } : null, home.data?.status.timeZone);
+  const thread = useCommentThread(snapshot ? { projectId, subjectType: 'status_snapshot', subjectId: snapshot, readers: { kind: 'status' } } : null);
   if (home.isPending) return <PageSkeleton rows={4} />;
   if (!home.data) return <ErrorState onRetry={() => void home.refetch()} detail={home.error?.message} />;
   const h = home.data;

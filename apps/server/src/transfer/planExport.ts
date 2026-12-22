@@ -438,7 +438,7 @@ export function renderPlanPdfHtml(source: PlanExportSource, options: PlanPdfOpti
     [interpolate(words.finishes, { date: d(snapshot.projectFinish) }), snapshot.contractFinish ? interpolate(words.contractFinish, { date: d(snapshot.contractFinish) }) : null].filter(Boolean).join(' · '),
     `${interpolate(words.datesShown, { from: d(from), to: d(to) })} · ${interpolate(m.exports.exportedOn, { date: d(snapshot.today) })}`,
     ...(options.baseline && snapshot.baseline
-      ? [interpolate(m.plan.baselineInfo, { date: formatDate(language, snapshot.baseline.savedAt, 'medium'), name: snapshot.baseline.savedBy ?? m.task.someone })]
+      ? [interpolate(m.plan.baselineInfo, { date: formatDate(language, snapshot.baseline.savedOn, 'medium'), name: snapshot.baseline.savedBy ?? m.task.someone })]
       : []),
   ];
   const warning = source.lateWork > 0 ? `${m.plans.lateWarning} ${pluralise(language, m.plans.lateDetail, source.lateWork)}` : null;

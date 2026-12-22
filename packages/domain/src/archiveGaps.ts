@@ -81,7 +81,8 @@ export interface ArchiveAnswer {
   seen: string;
   reason: string;
   by: string;
-  at: string;
+  /** The project's day it was given. */
+  on: string;
 }
 
 export interface ArchiveCheckLine extends ArchiveCheckResult {

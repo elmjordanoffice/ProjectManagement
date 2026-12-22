@@ -292,7 +292,7 @@ export function StakeholderSheet({ id, rows, manages, messages, onClose }: { id:
                   <Line label={p.columns.needs} value={a.needs} />
                   <Line label={p.columns.approach} value={a.approach} />
                   <Text variant="footnote" tone="muted">
-                    {interpolate(s.assessedBy, { name: a.assessedBy, date: formatDate(t.locale, a.assessedAt.slice(0, 10)) })}
+                    {interpolate(s.assessedBy, { name: a.assessedBy, date: formatDate(t.locale, a.assessedOn) })}
                   </Text>
                 </>
               ) : (

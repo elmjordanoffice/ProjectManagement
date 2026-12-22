@@ -11,17 +11,20 @@ import {
   deliverableOfCriterion,
   findGaps,
   normName,
+  projectDayOf,
   type GapAnswer,
   type GapCheck,
   type GapFinding,
   type GapInput,
   type ItemFields,
+  type ProjectClock,
   type QualityStatus,
   type RaciLetter,
   type RaciSubjectKind,
   type RegisterKind,
 } from '@almodeer/domain';
 import { currentFacts } from '../living/load';
+import { projectClock } from '../plan/clock';
 import { peopleOf } from './load';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -117,17 +120,17 @@ export async function gapInput(tx: Tx, projectId: string, today: string): Promis
 }
 
 /** The dismissals kept for the project, with who gave each. */
-export async function gapAnswers(tx: Tx, projectId: string): Promise<GapAnswer[]> {
+export async function gapAnswers(tx: Tx, projectId: string, clock: ProjectClock): Promise<GapAnswer[]> {
   return (
     await tx.execute<{ check_code: GapCheck; subject_key: string; fingerprint: string; reason: string; by: string; at: Date }>(
       sql`select g.check_code, g.subject_key, g.fingerprint, g.reason, u.name as by, g.answered_at as at
           from gap_check_answer g join app_user u on u.id = g.answered_by where g.project_id = ${projectId}`,
     )
-  ).rows.map((r) => ({ check: r.check_code, subjectKey: r.subject_key, fingerprint: r.fingerprint, reason: r.reason, by: r.by, at: new Date(r.at).toISOString() }));
+  ).rows.map((r) => ({ check: r.check_code, subjectKey: r.subject_key, fingerprint: r.fingerprint, reason: r.reason, by: r.by, on: projectDayOf(clock, r.at) }));
 }
 
 /** Every finding of the project, split into open and dismissed. */
 export async function gapsOf(tx: Tx, projectId: string, today: string) {
   const findings = findGaps(await gapInput(tx, projectId, today));
-  return applyAnswers(findings, await gapAnswers(tx, projectId), storedKey, fingerprintOf);
+  return applyAnswers(findings, await gapAnswers(tx, projectId, await projectClock(tx, projectId, today)), storedKey, fingerprintOf);
 }

@@ -147,20 +147,14 @@ export function riskLines(
 // The note and comments
 // ---------------------------------------------------------------------------------------------
 
-/** The day a moment falls on in a time zone, long form. */
-function dayOf(locale: Locale, at: string, timeZone: string): string {
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at));
-  return longDate(locale, day);
-}
-
 /** "Layla Haddad, 10 March 2027, written when the status was At risk." */
-export function noteMeta(locale: Locale, note: { byName: string; at: string; under: ProjectStatusWord }, timeZone: string): string {
-  return interpolate(words(locale).note.meta, { name: own(locale, note.byName), date: dayOf(locale, note.at, timeZone), status: projectStatusWord(locale, note.under) });
+export function noteMeta(locale: Locale, note: { byName: string; on: string; under: ProjectStatusWord }): string {
+  return interpolate(words(locale).note.meta, { name: own(locale, note.byName), date: longDate(locale, note.on), status: projectStatusWord(locale, note.under) });
 }
 
-/** A comment's author and day. */
-export function commentMeta(locale: Locale, comment: { authorName: string; at: string }, timeZone: string): string {
-  return interpolate(words(locale).comments.meta, { name: own(locale, comment.authorName), date: dayOf(locale, comment.at, timeZone) });
+/** A comment's author and the project's day it was written. */
+export function commentMeta(locale: Locale, comment: { authorName: string; on: string }): string {
+  return interpolate(words(locale).comments.meta, { name: own(locale, comment.authorName), date: longDate(locale, comment.on) });
 }
 
 /** The subject of a thread, as its box names who can read it. A report names the roles it is shared with on our side. */

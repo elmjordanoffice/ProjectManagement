@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { zipSync } from 'fflate';
 import { sql, withContext, type Db } from '@almodeer/db';
 import { ARCHIVE_EXTENSIONS, writeXlsx, type ArchiveFormat } from '@almodeer/documents';
-import { groupKindOf, type ArchiveItemType, type Stage } from '@almodeer/domain';
+import { groupKindOf, type Stage } from '@almodeer/domain';
 import { formatDate, interpolate, messages, type Locale } from '@almodeer/i18n';
 import type { FileStore } from '../files';
 import { renderHtml, type ExportDoc, type PdfRenderer } from '../exports/render';
@@ -21,7 +21,8 @@ import { signExportLink } from '../plans/export';
 import { REGISTER_EXPORTS, registerExportPath } from '../registers/exportNames';
 import { signLink } from '../transfer/links';
 import type { ClaimedJob } from '../pipeline';
-import { todayIn } from '../plan/snapshot';
+import { clockIn } from '../plan/clock';
+import { archiveItems, type ArchiveItemRow } from './items';
 
 /** Fetches one of the server's own routes in process, as a person's signed link does. */
 export type ExportFetch = (path: string) => Promise<Response>;
@@ -30,21 +31,6 @@ type Language = 'en' | 'ar' | 'both';
 const STAGE_ORDER: Stage[] = ['initiating', 'planning', 'executing', 'closing'];
 /** The registers in the export: every register, each once (the RAID log repeats four of them). */
 const REGISTERS = REGISTER_EXPORTS.filter((r) => r !== 'raid');
-
-type Row = {
-  item_type: ArchiveItemType;
-  id: string;
-  title: string | null;
-  sub_kind: string | null;
-  label: string | null;
-  stage: Stage;
-  lifecycle: string;
-  dated_on: string;
-  version_number: number | null;
-  added_by_name: string | null;
-  access: string;
-  file_name: string | null;
-};
 
 const MEDIA_FORMAT: Record<string, ArchiveFormat> = {
   'application/pdf': 'pdf',
@@ -110,8 +96,7 @@ export async function buildArchiveExport(
         sql`select p.name, p.code, o.name as org, p.time_zone from project p join organisation o on o.id = p.org_id where p.id = ${ex.project_id}`,
       )
     ).rows[0]!;
-    const rows = (await tx.execute<Row>(sql`select item_type, id, title, sub_kind, label, stage, lifecycle, dated_on::text, version_number, added_by_name, access, file_name
-                                            from app.archive_items(${ex.project_id}) order by created_at, id`)).rows;
+    const rows = await archiveItems(tx, ex.project_id, pinned);
     const stored = new Map(
       (
         await tx.execute<{ id: string; file_key: string; content_type: string | null; file_name: string | null; file_size: string | number | null }>(
@@ -125,7 +110,7 @@ export async function buildArchiveExport(
   if (!loaded) return null;
   const { ex, project, rows, stored } = loaded;
   // The export's date, in the project's own day.
-  const today = todayIn(project.time_zone, pinned);
+  const { today } = clockIn(project.time_zone, pinned);
   const lang: Locale = ex.language === 'ar' ? 'ar' : 'en';
   const both = ex.language === 'both';
   const m = messages(lang).archive;
@@ -155,7 +140,7 @@ export async function buildArchiveExport(
 
   const index: { n: number; title: string; kind: string; stage: string; lifecycle: string; date: string; version: string; by: string; sha: string; path: string }[] = [];
   const planName = (k: string) => (m.planNames as Record<string, string>)[k] ?? k;
-  const outgoingName = (r: Row) => {
+  const outgoingName = (r: ArchiveItemRow) => {
     const label = interpolate((m.outgoingLabels as Record<string, string>)[r.sub_kind ?? ''] ?? '{n}', { n: r.label ?? '' });
     return r.title ? `${label}: ${r.title}` : label;
   };

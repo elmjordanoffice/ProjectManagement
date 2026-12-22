@@ -10,6 +10,7 @@ import {
   assessReadiness,
   isAutoReadiness,
   monitoringActive,
+  projectDayOf,
   READINESS_KEYS,
   READINESS_MARKS,
   STAGES,
@@ -23,6 +24,7 @@ import { z } from 'zod';
 import { requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { projectToday } from '../commitments/load';
+import { projectClock } from '../plan/clock';
 import { reportReadiness } from '../reports/readiness';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -80,6 +82,7 @@ export const readinessRouter = router({
           sql`select m.key, m.status, m.note, m.marked_at, u.name as marker from readiness_mark m left join app_user u on u.id = m.marked_by where m.project_id = ${input.projectId}`,
         )
       ).rows;
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const plain = marks.map((m) => ({ key: m.key, status: m.status, note: m.note }));
       // On a project whose work runs in sprints, each stage's keys of work in sprints follow its own (docs/delivery-and-agile.md section 17.7).
       const agile = await agileReadiness(tx, input.projectId, (row.evidence as { agile?: RawAgileReadiness }).agile);
@@ -92,7 +95,7 @@ export const readinessRouter = router({
         canMark: row.manages,
         canMove: row.approves,
         lists,
-        marks: marks.map((m) => ({ key: m.key, status: m.status, note: m.note, markedAt: new Date(m.marked_at), markedBy: m.marker })),
+        marks: marks.map((m) => ({ key: m.key, status: m.status, note: m.note, markedOn: projectDayOf(clock, m.marked_at), markedBy: m.marker })),
       };
     }),
   ),

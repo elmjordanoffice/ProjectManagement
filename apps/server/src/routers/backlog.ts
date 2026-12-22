@@ -25,6 +25,7 @@ import {
   BACKLOG_MOVES,
   countUnit,
   kindsToAdd,
+  projectDayOf,
   releaseBars,
   wholeOf,
   type ColumnCategory,
@@ -48,6 +49,7 @@ import {
 import { orderFor, placeFor } from '../agile/order';
 import { presenter, sprintRef, stuckToday } from '../agile/present';
 import { requestOptions } from '../decisions/changes';
+import { projectClock } from '../plan/clock';
 import { todayIn } from '../plan/snapshot';
 import { orgProcedure, router } from '../trpc';
 
@@ -209,7 +211,7 @@ export const backlogRouter = router({
         )
       ).rows[0];
       return {
-        jira: jira ? { key: jira.key, sprints: jira.sprints, doneOn: jira.done_on, importedAt: new Date(jira.imported_at) } : null,
+        jira: jira ? { key: jira.key, sprints: jira.sprints, doneOn: jira.done_on, importedOn: projectDayOf(await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY), jira.imported_at) } : null,
         item: presenter(data, await stuckToday(tx, data))(item),
         column,
         parentId: data.items.find((i) => i.id === item.id)!.parentId,

@@ -116,7 +116,7 @@ export function ReadingPanel({ state, showReview = true }: { state: ReadingState
     body = (
       <View style={{ gap: space[2] }}>
         <Text variant="footnote" tone="muted">
-          {`${interpolate(t.m.reading.readOn, { date: formatDate(t.locale, run.finishedAt ?? run.createdAt, 'long', 'local') })} · ${pluralise(t.locale, t.m.reading.documents, run.documentCount)}`}
+          {`${interpolate(t.m.reading.readOn, { date: formatDate(t.locale, run.readOn, 'long') })} · ${pluralise(t.locale, t.m.reading.documents, run.documentCount)}`}
         </Text>
         <Text variant={phone ? 'title2' : 'title1'} display>
           {lines[0]!}

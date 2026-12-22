@@ -10,6 +10,7 @@ import {
   CONTRACT_ITEM_KINDS,
   fieldsAreValid,
   ITEM_FIELDS,
+  projectDayOf,
   REVIEW_REJECTION_REASONS,
   type AnyItem,
   type ConfirmationReason,
@@ -25,6 +26,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { expectUpdated, requireManager } from '../access';
+import { dayOrNone, projectClock } from '../plan/clock';
 import { citationsFor, latestRun, queueReading } from '../reading/shared';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -84,12 +86,13 @@ export const readingRouter = router({
                    from contract_item where run_id = ${reviewed}`)
           ).rows[0]!
         : null;
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return {
         canManage: true,
         ai: aiState,
         documents: docs,
         run: run
-          ? { id: run.id, status: run.status, step: run.step, errorCode: run.error_code, createdAt: new Date(run.created_at), finishedAt: run.finished_at ? new Date(run.finished_at) : null, documentCount: run.documents }
+          ? { id: run.id, status: run.status, step: run.step, errorCode: run.error_code, readOn: projectDayOf(clock, run.finished_at ?? run.created_at), documentCount: run.documents }
           : null,
         counts: counts
           ? {
@@ -130,10 +133,11 @@ export const readingRouter = router({
                order by array_position(${sql.param(CONTRACT_ITEM_KINDS)}::text[], kind::text), ordinal`)
       ).rows;
       const citations = await citationsFor(tx, 'contract_item', rows.map((r) => r.id));
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return rows.map((r) => ({
         id: r.id, kind: r.kind, fields: r.fields, extractedFields: r.extracted_fields, origin: r.origin, reviewStatus: r.review_status,
         needsConfirmation: r.needs_confirmation, rejectionReason: r.rejection_reason, note: r.review_note,
-        reviewedAt: r.reviewed_at ? new Date(r.reviewed_at) : null, version: r.version, citations: citations.get(r.id) ?? [],
+        reviewedOn: dayOrNone(clock, r.reviewed_at), version: r.version, citations: citations.get(r.id) ?? [],
       }));
     }),
   ),
@@ -221,8 +225,9 @@ export const readingRouter = router({
         )
       ).rows;
       const citations = await citationsFor(tx, 'question', rows.map((r) => r.id));
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return rows.map((r) => ({
-        id: r.id, text: r.text, why: r.why, status: r.status, answer: r.answer, answeredAt: r.answered_at ? new Date(r.answered_at) : null,
+        id: r.id, text: r.text, why: r.why, status: r.status, answer: r.answer, answeredOn: dayOrNone(clock, r.answered_at),
         version: r.version, citations: citations.get(r.id) ?? [],
       }));
     }),

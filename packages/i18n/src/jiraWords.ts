@@ -71,10 +71,10 @@ export function jiraAlreadyHereText(locale: Locale, issues: number): string {
 }
 
 /** An imported item's history: when it came in and under which key, the sprints it was in in Jira, and the day Jira says it was done. */
-export function jiraHistoryLines(locale: Locale, jira: { key: string; sprints: readonly string[]; doneOn: string | null; importedAt: Date | string }): string[] {
+export function jiraHistoryLines(locale: Locale, jira: { key: string; sprints: readonly string[]; doneOn: string | null; importedOn: string }): string[] {
   const w = words(locale).history;
   const own = (s: string) => (locale === 'ar' ? isolate(s) : s);
-  const lines = [interpolate(w.key, { key: own(jira.key), date: formatDate(locale, jira.importedAt, 'long', 'local') })];
+  const lines = [interpolate(w.key, { key: own(jira.key), date: formatDate(locale, jira.importedOn, 'long') })];
   if (jira.sprints.length > 0) lines.push(interpolate(w.inJira, { sprints: jiraList(locale, jira.sprints.map(own)) }));
   if (jira.doneOn) lines.push(interpolate(w.doneOn, { date: formatDate(locale, jira.doneOn, 'long') }));
   return lines;
