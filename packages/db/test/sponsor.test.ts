@@ -424,7 +424,10 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     reads_channel: one('select app.reads_channel($1) as r', [TALK.channel]),
     writes_channel: one('select app.writes_channel($1) as r', [TALK.channel]),
     my_channel_ids: one('select * from app.my_channel_ids()'),
+    channel_reader: one('select * from app.channel_reader($1)', [TALK.channel]),
     channel_readers: [null, TALK.channel].map((channel) => ['select * from app.channel_readers($1, $2)', [project, channel]] as [string, unknown[]]),
+    people_named: one('select * from app.people_named($1, array(select pe.id from person pe where pe.project_id = $1))', [project]),
+    tasks_named: one('select * from app.tasks_named($1, array(select t.id from plan_task t where t.project_id = $1))', [project]),
     search_messages: ['section 5', 'draft', 'delays'].map((words) => ['select * from app.search_messages($1, $2)', [project, words]] as [string, unknown[]]),
     pack_offerable: docs.map((doc) => ["select app.pack_offerable($1, $2, 'source', $3) as r", [project, DEMO.partyClient, doc]] as [string, unknown[]]),
   };
@@ -506,7 +509,7 @@ describe('the sponsor reads no one else’s confidence', () => {
     expect([results.standup_summary, results.my_retro_notes, results.flow_standup_summary]).toEqual([[], [], []]);
     // Nor of the team channel: not that there is one, who reads it, or a word found in it.
     expect([results.reads_team_channel, results.reads_channel, results.writes_channel]).toEqual([[{ r: false }], [{ r: false }], [{ r: false }]]);
-    expect([results.my_channel_ids, results.channel_readers, results.search_messages]).toEqual([[], [], []]);
+    expect([results.my_channel_ids, results.channel_reader, results.channel_readers, results.people_named, results.tasks_named, results.search_messages]).toEqual([[], [], [], [], [], []]);
     expect(results.status_evidence!.length + (results.wadi_ghaim as unknown[]).filter((r) => (r as Record<string, unknown>).evidence).length).toBe(0);
     expect(results.entry_checkin_source).toEqual([]);
     expect(results.decision_checkin_source).toEqual([]);
