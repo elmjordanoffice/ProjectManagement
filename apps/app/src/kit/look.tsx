@@ -1,0 +1,101 @@
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { Platform } from 'react-native';
+import type { Locale, Messages } from '@almodeer/i18n';
+import { columns, focusWidth, frameOf, growthOf, heights, rolesFor, styleOf, type Frame, type LayoutClass, type Roles, type StyleName, type StyleWeight } from '@almodeer/tokens';
+import { lookFamily } from '../theme/fonts';
+import { useTheme } from '../theme/ThemeProvider';
+import { useTextScale } from './textScale';
+
+/** Letters set in a style, ready for a `Text`: sizes as the reader asks for them, on every platform. */
+export interface Letters {
+  fontFamily: string;
+  fontSize: number;
+  lineHeight: number;
+  letterSpacing: number;
+}
+
+/** What every part of the new look needs to know about the reader and the window. */
+export interface Look {
+  locale: Locale;
+  dir: 'ltr' | 'rtl';
+  rtl: boolean;
+  m: Messages;
+  /** The colour roles, in the reader's appearance and contrast. */
+  c: Roles;
+  /** The `boxShadow` of a thing to pick up or choose. */
+  lift: string;
+  /** The `boxShadow` of a bar, a menu or Deputy. Nothing else has a shadow. */
+  float: string;
+  appearance: 'light' | 'dark';
+  /** The window's class: it picks the frame and the type. How a page is arranged follows its content's own width (`usePage`). */
+  layout: LayoutClass;
+  frame: Frame;
+  /** Where the content starts and ends, and what is between its columns. */
+  columns: (typeof columns)[Frame];
+  window: { width: number; height: number };
+  /** The reader's text size, 1 being the usual. Whatever holds words grows by it; so does a stone beside them. */
+  scale: number;
+  /** Worked by a finger: a target is 44 by 44. */
+  touch: boolean;
+  /** Less motion asked for: a movement becomes a short fade, or its end. */
+  still: boolean;
+  /** Less transparency asked for: glass is `glassPlain`. */
+  plain: boolean;
+  /** The keyboard is in use, so focus shows. */
+  keyboard: boolean;
+  focusRing: number;
+  /**
+   * A style's letters in a script. In the apps the system makes them larger, up to `mostGrowth`, so there they come at
+   * their usual size; a browser has no such thing, so on the web they come already grown.
+   */
+  letters: (name: StyleName, options?: { weight?: StyleWeight; script?: Locale }) => Letters;
+}
+
+const LookContext = createContext<Look | null>(null);
+
+/**
+ * Gives the parts under it the new look. The app's root holds one; the frame round a page holds another, which says
+ * whether the sidebar is folded to the rail (`railed`).
+ */
+export function LookProvider({ railed = false, children }: { railed?: boolean; children: ReactNode }) {
+  const t = useTheme();
+  const scale = useTextScale();
+  const { locale, dir, isRTL, m, appearance, layout, width, height, touch, keyboard } = t;
+  const { moreContrast, reduceMotion, reduceTransparency } = t.prefs;
+  const look = useMemo<Look>(() => {
+    const frame = frameOf(width, railed);
+    return {
+      locale,
+      dir,
+      rtl: isRTL,
+      m,
+      c: rolesFor(appearance, moreContrast),
+      ...heights[appearance],
+      appearance,
+      layout,
+      frame,
+      columns: columns[frame],
+      window: { width, height },
+      scale,
+      touch,
+      still: reduceMotion,
+      plain: reduceTransparency || moreContrast,
+      keyboard,
+      focusRing: focusWidth(moreContrast),
+      letters: (name, { weight, script = locale } = {}) => {
+        const s = styleOf(name, script, layout);
+        const k = Platform.OS === 'web' ? growthOf(name, scale) : 1;
+        // In an Arabic line an English name isn't tracked either, so the two sit alike.
+        const tracking = locale === 'ar' ? 0 : s.tracking;
+        return { fontFamily: lookFamily(script, weight ?? s.weight), fontSize: s.size * k, lineHeight: s.line * k, letterSpacing: s.size * k * tracking };
+      },
+    };
+  }, [locale, dir, isRTL, m, appearance, layout, width, height, touch, keyboard, moreContrast, reduceMotion, reduceTransparency, scale, railed]);
+  return <LookContext.Provider value={look}>{children}</LookContext.Provider>;
+}
+
+export function useLook(): Look {
+  const look = useContext(LookContext);
+  if (!look) throw new Error('useLook outside LookProvider');
+  return look;
+}
