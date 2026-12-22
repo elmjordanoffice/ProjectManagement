@@ -110,6 +110,17 @@ export function heldBackBy(from: string, tasks: ReadonlyMap<string, Pick<Trouble
   return [...seen];
 }
 
+/**
+ * The next steps towards a piece that waits: everything before it that is still open and that nothing holds
+ * back, so asking its owner can move it. None for a piece that can start. Read back from what `waitingOn`
+ * names, which is the nearest open work before it and may itself only be waiting.
+ */
+export const nextStepsTo = (from: string, tasks: ReadonlyMap<string, Pick<TroubleTask, 'id' | 'status' | 'waitingOn'>>): string[] =>
+  heldBackBy(from, tasks).filter((id) => {
+    const t = tasks.get(id);
+    return t !== undefined && !isWaiting(t);
+  });
+
 /** The rules above for every piece of a plan at once, since whether one is held up depends on those before it. */
 export function troubleOf(tasks: readonly TroubleTask[], today: string): Map<string, Trouble> {
   const byId = new Map(tasks.map((t) => [t.id, t]));

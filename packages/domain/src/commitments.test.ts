@@ -209,6 +209,30 @@ describe('commitments from the plan', () => {
     expect(nobody.find((c) => c.taskId === 'review')!.heldUpBy.map((h) => [h.taskId, h.owners])).toEqual([['sdd', ['yousef']], ['ux', []]]);
   });
 
+  it('says what one waits for, the nearest open work before it, and whose next step would move it', () => {
+    const names = (l: { taskId: string; owners: string[] }[]) => l.map((w) => [w.taskId, ...w.owners]);
+    // The build waits for the milestone, which waits for the review, which waits for the design: only the design can move now.
+    expect(names(of('d').waitsFor)).toEqual([['c', 'layla']]);
+    expect(names(of('d').nextSteps)).toEqual([['a', 'yousef']]);
+    expect(names(of('b').waitsFor)).toEqual([['a', 'yousef']]);
+    expect(names(of('b').nextSteps)).toEqual([['a', 'yousef']]);
+    // Under way, or free to start: it waits for nothing, and moving it is up to its own owner.
+    for (const id of ['a', 'f']) expect(of(id)).toMatchObject({ waitsFor: [], nextSteps: [] });
+  });
+
+  it('names every piece it waits for in the plan\'s order, with an owner or without', () => {
+    const list = built({
+      today: TODAY,
+      tasks: [task('a', { assignees: ['yousef'] }), task('b'), task('c', { assignees: ['salma'] })],
+      links: [{ predecessorId: 'b', successorId: 'c', type: 'FS' }, { predecessorId: 'a', successorId: 'c', type: 'FS' }],
+      checkins: [],
+      managerPersonId: null,
+    });
+    const c = list.find((x) => x.taskId === 'c')!;
+    expect(c.waitsFor).toEqual([{ taskId: 'a', name: 'Task a', owners: ['yousef'] }, { taskId: 'b', name: 'Task b', owners: [] }]);
+    expect(c.nextSteps).toEqual(c.waitsFor);
+  });
+
   it('marks a confidence out of date once past due, until the owner says when it will land', () => {
     // Yousef said "likely" on 2 March for work due 5 March; it is now 10 March.
     expect(of('a')).toMatchObject({ confidence: 'likely', confidenceOn: '2027-03-02', stale: true, expectedOn: null });
