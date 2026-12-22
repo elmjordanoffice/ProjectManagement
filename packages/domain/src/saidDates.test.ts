@@ -1,29 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { dateOfWords, dateSaid, daysNamed } from './saidDates';
-import { addCalendarDays, weekdayOf, type WorkCalendar } from './workCalendar';
+import { saudiCalendar } from './test/saudiCalendar';
 
 /** The demo's week: Sunday to Thursday. */
-const calendar: WorkCalendar = {
-  isWorkday: (d) => weekdayOf(d) < 5,
-  addWorkdays: (d, n) => {
-    let on = d;
-    for (let left = Math.abs(n); left > 0; ) {
-      on = addCalendarDays(on, Math.sign(n));
-      if (weekdayOf(on) < 5) left--;
-    }
-    return on;
-  },
-  previousWorkday: (d) => {
-    let on = addCalendarDays(d, -1);
-    while (weekdayOf(on) > 4) on = addCalendarDays(on, -1);
-    return on;
-  },
-  nextWorkday: (d) => {
-    let on = addCalendarDays(d, 1);
-    while (weekdayOf(on) > 4) on = addCalendarDays(on, 1);
-    return on;
-  },
-};
+const calendar = saudiCalendar();
 
 /** Monday 8 March 2027, when Yousef wrote. */
 const MONDAY = '2027-03-08';
