@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alikeRecords, draftGap, draftTitle, kindsOffered, phaseUnderWay, RECORD_KINDS, RecordDraftSchema, recordKindNow, RecordMessageSchema, titleFrom, turnsInto,
+  alikeRecords, draftGap, draftTitle, kindsOffered, LinkMessageSchema, phaseUnderWay, ProposeRecordSchema, RECORD_KINDS, RecordDraftSchema, recordKindNow, RecordMessageSchema, repeatsRecord, titleFrom,
+  turnsInto,
   type RecordDraft,
 } from './messageRecords';
 import { ORG_ROLES, PROJECT_ROLES } from './roles';
@@ -104,6 +105,23 @@ describe('where a task goes', () => {
   });
 });
 
+describe('an open record said again', () => {
+  const open = (title: string, ...titles: string[]) => repeatsRecord(title, titles.map((t) => ({ title: t })));
+  it('is one whose telling words are all in the other’s title, or the other’s all in it', () => {
+    expect(open('Send the interface list', 'Send the interface list to the vendor')).toBe(true);
+    expect(open('Send the interface list to Dana by email', 'Interface list')).toBe(true);
+    expect(open('إرسال قائمة الواجهات', 'إرسال قائمة الواجهات إلى المورّد')).toBe(true);
+    expect(open('Rehearsal', 'The rehearsals')).toBe(true);
+  });
+  it('is not one that shares some words with it, or its only word with a longer one', () => {
+    expect(open('Send the interface list', 'Send the clinic list')).toBe(false);
+    expect(open('Send the interface list', 'Review the interface specification')).toBe(false);
+    expect(open('Print the list', 'List the clinics that open first')).toBe(false);
+    expect(open('Send the interface list')).toBe(false);
+    expect(open('ok', 'ok')).toBe(false);
+  });
+});
+
 describe('what a record made from a message is now', () => {
   it('reads it from the record itself', () => {
     expect(recordKindNow({ type: 'plan_task', owned: true, due: '2027-03-11' })).toBe('commitment');
@@ -150,7 +168,18 @@ describe('a draft', () => {
   });
 
   it('is about a message or a waiting proposal, never both or neither', () => {
-    const send = (about: object) => RecordMessageSchema.safeParse({ projectId: ID(3), draft: decision, language: 'en', ...about }).success;
+    const send = (about: object) => RecordMessageSchema.safeParse({ projectId: ID(3), draft: decision, language: 'en', pressId: ID(6), mark: 'a'.repeat(64), ...about }).success;
     expect([send({ messageId: ID(4) }), send({ proposalId: ID(5) }), send({}), send({ messageId: ID(4), proposalId: ID(5) })]).toEqual([true, true, false, false]);
+  });
+
+  it('is sent with the id of its press and the mark of the words it was filled from, and is never "another" unless said so', () => {
+    const base = { projectId: ID(3), messageId: ID(4) };
+    const sends = { record: [RecordMessageSchema, { ...base, draft: decision, language: 'en' }], propose: [ProposeRecordSchema, { ...base, draft: decision }], link: [LinkMessageSchema, { ...base, kind: 'decision', recordId: ID(7) }] } as const;
+    const press = { pressId: ID(6), mark: 'a'.repeat(64) };
+    for (const [name, [schema, sent]] of Object.entries(sends)) {
+      expect([name, schema.safeParse({ ...sent, ...press }).success]).toEqual([name, true]);
+      for (const without of [{ pressId: ID(6) }, { mark: 'a'.repeat(64) }, { ...press, mark: 'today' }]) expect([name, schema.safeParse({ ...sent, ...without }).success]).toEqual([name, false]);
+    }
+    expect(RecordMessageSchema.parse({ ...sends.record[1], ...press }).again).toBe(false);
   });
 });

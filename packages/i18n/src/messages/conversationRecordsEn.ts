@@ -38,6 +38,10 @@ export const conversationRecordsEn = {
     suggested: 'Suggested by Deputy',
     why: 'Why Deputy suggests it',
     agreed: '{name}: that’s right',
+    /** Above the words a decision’s reason was taken from, among the words its card rests on. */
+    reason: 'The reason given',
+    /** On what a person proposed, once its message is another: its words are always the message’s own of now. */
+    changed: 'The message was changed after this was proposed. These are its words now.',
     dismiss: 'Dismiss',
     dismissHelp: 'It leaves every list, and the same words are not suggested again.',
     readUpTo: 'Deputy read this channel up to {date}.',
@@ -134,6 +138,8 @@ export const conversationRecordsEn = {
     lessonStays: 'It stays with this project until it is shared.',
     alike: 'Already in the project',
     link: 'Link to this instead',
+    /** Beside the refusal `alreadyRecorded`: saves it all the same. */
+    another: 'This is another one',
     save: {
       plan: 'Add to the plan',
       backlog: 'Add to the backlog',
@@ -174,6 +180,8 @@ export const conversationRecordsEn = {
     reasonNeeded: 'A decided decision needs what was chosen and why.',
     notFromClient: 'A client request comes from the words of someone on the client’s or a vendor’s side.',
     alreadyProposed: 'Someone has proposed this message already. It waits for a manager.',
+    alreadyRecorded: 'This message became such a record already. A second one would count the same thing twice.',
+    messageChanged: 'The message was changed while this was open. Open it again to see its words now.',
     proposalSettled: 'This was settled a moment ago. Open the list again.',
     recordUnfit: 'That record can’t be linked here. It may be gone, or be of another kind.',
     alreadyLinked: 'This message is linked to that record already.',

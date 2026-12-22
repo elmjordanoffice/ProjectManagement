@@ -3447,6 +3447,7 @@ export const ar: Messages = {
     },
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
     askedBy: 'بطلب من {name}',
+    whenOpened: 'يعمل تلقائيًا عند فتح أحد مديري المشروع المحادثة أو صفحة اليوم',
     failed: 'توقف قبل أن ينتهي',
     outcomes: { approved: 'اعتُمد', rejected: 'رُفض', superseded: 'حلّ محله ردّ لاحق' },
     waiting: 'لم يُراجَع بعد',

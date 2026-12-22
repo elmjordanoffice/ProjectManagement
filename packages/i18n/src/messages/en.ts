@@ -2807,6 +2807,8 @@ export const en = {
     },
     keptDropped: 'Kept {kept}, dropped {dropped}',
     askedBy: 'Asked by {name}',
+    /** In place of `askedBy` for a run nobody asked for: Deputy's reading of the conversation names no one (docs/conversation.md section 10). */
+    whenOpened: 'Runs by itself when a manager opens the conversation or Today',
     failed: 'Stopped before it finished',
     outcomes: { approved: 'Approved', rejected: 'Rejected', superseded: 'Replaced by a later answer' },
     waiting: 'Not reviewed yet',

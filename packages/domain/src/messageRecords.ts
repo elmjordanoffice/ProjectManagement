@@ -48,6 +48,8 @@ export const RECORD_LIMITS = {
   messages: 3,
   /** Deputy's reason: two sentences. */
   why: 400,
+  /** Why a decision was made. */
+  reason: 2000,
   /** The title code takes from a message's first sentence, in characters. */
   title: 120,
   /** "Already in the project". */
@@ -60,6 +62,8 @@ export const CONVERSATION_RECORD_REFUSALS = [
   'reasonNeeded',
   'notFromClient',
   'alreadyProposed',
+  'alreadyRecorded',
+  'messageChanged',
   'proposalSettled',
   'recordUnfit',
   'alreadyLinked',
@@ -127,7 +131,7 @@ export const RECORD_FIELDS = {
     taskId: z.uuid().nullable(),
     involved: z.array(z.uuid()).max(30),
     chosen: lines(500),
-    reason: lines(2000),
+    reason: lines(RECORD_LIMITS.reason),
     decided: z.boolean(),
   }),
   risk: z.strictObject({ title: line(300), description: lines(4000), ownerPersonId: z.uuid().nullable(), namedPersonIds: z.array(z.uuid()).max(30), fields: ENTRY_FIELDS.risk }),
@@ -167,8 +171,8 @@ export function draftGap(draft: RecordDraft, at: { place: RecordPlace['in']; dec
   return null;
 }
 
-/** The words a proposal rests on, as they stood when it was made. */
-export const QuoteSchema = z.strictObject({ messageId: z.uuid(), words: z.string().min(1).max(4000), personId: z.uuid().nullable(), on: isoDate });
+/** The words a proposal rests on, as they stood when it was made. `reason`: the words a decision's reason was taken from, and not those that state it. */
+export const QuoteSchema = z.strictObject({ messageId: z.uuid(), words: z.string().min(1).max(4000), personId: z.uuid().nullable(), on: isoDate, reason: z.literal(true).optional() });
 export type RecordQuote = z.infer<typeof QuoteSchema>;
 
 // What code fills the sheet with.
@@ -233,6 +237,20 @@ export function alikeRecords<T extends { id: string; title: string }>(words: str
 }
 
 /**
+ * Whether what Deputy read is an open record said again (section 12.3): every telling word of one of the two titles
+ * is in the other, two at least, or both say the same with one. Stricter than what is offered as alike, which a
+ * person chooses from: here nobody is asked.
+ */
+export function repeatsRecord(title: string, records: readonly { title: string }[]): boolean {
+  const mine = telling(title);
+  return records.some((r) => {
+    const theirs = telling(r.title);
+    const shared = [...mine].filter((w) => theirs.has(w)).length;
+    return shared > 0 && (shared === mine.size || shared === theirs.size) && (shared >= 2 || mine.size === theirs.size);
+  });
+}
+
+/**
  * The phase under way (section 6.1): the first phase of the plan with unfinished work, which is where a task goes
  * that names no other. A phase is a row at the top of the plan with rows under it. Null in a plan with none.
  */
@@ -265,6 +283,17 @@ const aboutOne = { messageId: z.uuid().nullable().default(null), proposalId: z.u
 const onlyOne = (v: { messageId: string | null; proposalId: string | null }) => (v.messageId === null) !== (v.proposalId === null);
 
 export const PrefillSchema = z.strictObject({ projectId: z.uuid(), ...aboutOne, kind: z.enum(RECORD_KINDS) }).refine(onlyOne, { message: 'invalid' });
-export const RecordMessageSchema = z.strictObject({ projectId: z.uuid(), ...aboutOne, draft: RecordDraftSchema, language: z.enum(['en', 'ar']) }).refine(onlyOne, { message: 'invalid' });
-export const ProposeRecordSchema = z.strictObject({ projectId: z.uuid(), messageId: z.uuid(), draft: RecordDraftSchema });
-export const LinkMessageSchema = z.strictObject({ projectId: z.uuid(), ...aboutOne, kind: z.enum(RECORD_KINDS), recordId: z.uuid() }).refine(onlyOne, { message: 'invalid' });
+/**
+ * What every press that puts a message on record sends (section 6.1): the app's own id of the press, so that one
+ * sent twice counts once, and the mark of the words the sheet or the card was filled from, so that nothing is
+ * recorded from words that were changed since.
+ */
+const pressed = { pressId: z.uuid(), mark: z.string().regex(/^[0-9a-f]{64}$/) };
+/** "Record it again": the person was told the message is such a record already, and says that this is another. */
+const again = z.boolean().default(false);
+
+export const RecordMessageSchema = z
+  .strictObject({ projectId: z.uuid(), ...aboutOne, ...pressed, again, draft: RecordDraftSchema, language: z.enum(['en', 'ar']) })
+  .refine(onlyOne, { message: 'invalid' });
+export const ProposeRecordSchema = z.strictObject({ projectId: z.uuid(), messageId: z.uuid(), ...pressed, again, draft: RecordDraftSchema });
+export const LinkMessageSchema = z.strictObject({ projectId: z.uuid(), ...aboutOne, ...pressed, kind: z.enum(RECORD_KINDS), recordId: z.uuid() }).refine(onlyOne, { message: 'invalid' });
