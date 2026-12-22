@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { WorkCalendar } from '@almodeer/domain';
 import type { Day, Due, Person, Press, Span } from '../../kit/hand';
+import type { ListPanelProps } from '../../kit/parts/contract';
 
 /** The drawings of people and work, as a page hands them over (docs/ui/house-style.md 6.3). */
 
@@ -30,8 +31,10 @@ export interface Step {
   due: Day | null;
   /** The day it was met. Before its date, the ticks between the two are ink: "7 days early". */
   doneOn?: Day | null;
-  /** A date the contract sets, drawn as a diamond. */
+  /** A date the contract sets. Only such a date is said on the drawing, in red once it has passed; the list has them all. */
   contract?: boolean;
+  /** The share of the fee it releases, 0 to 1. */
+  releases?: number | null;
 }
 
 /** `Chain`: who has it, what is late and what stands behind it. In one row, in two or standing, by its own width. */
@@ -46,8 +49,22 @@ export interface ChainProps {
   onList: () => void;
 }
 
-/** `ChainList`: the same names and dates, all of them, for the panel that shows a drawing as a list. */
-export type ChainListProps = Omit<ChainProps, 'onList'>;
+/** A commitment that waits, by name, as the list has it. */
+export interface Waiting {
+  id: string;
+  name: string;
+  who: readonly Person[];
+  due: Day | null;
+  open?: Press;
+  /** The late task it waits on alone, where it does. */
+  on?: string;
+}
+
+/** `useChainList`: the same names and dates, all of them, for the panel that shows a drawing as a list. */
+export type ChainListProps = Pick<ChainProps, 'today' | 'late' | 'then'> & { waits: readonly Waiting[] };
+
+/** What a list's hook gives: everything `ListPanel` needs but whether it is open. */
+export type DrawnList = Pick<ListPanelProps, 'title' | 'note' | 'groups'>;
 
 /** A row of the cascade: a task, or a date the contract sets. */
 export interface Reached {
@@ -75,10 +92,11 @@ export interface CascadeProps {
   onList: () => void;
 }
 
-/** `CascadeList`: every row, in groups named by what their rows are. */
+/** `useCascadeList`: every row, in groups named by what their rows are. */
 export interface CascadeListProps {
+  today: Day;
   tried: boolean;
-  groups: readonly { id: string; title: string; rows: readonly (Reached & { who: readonly Person[] })[] }[];
+  groups: readonly { id: string; title: string; rows: readonly (Reached & { who: readonly Person[]; open?: Press })[] }[];
 }
 
 /** One way an answer can come. */
@@ -106,19 +124,45 @@ export interface WaitProps {
   rows: readonly WaitRow[];
 }
 
+/** A task that would move. A milestone is drawn as a diamond; work of one day isn't one. */
+export interface Moved {
+  id: string;
+  name: string;
+  planned: Span;
+  moves: Span;
+  milestone?: boolean;
+  drives?: boolean;
+}
+
 /** `MovingWork`: unfinished work planned before today and where it goes. */
 export interface MovingWorkProps {
   today: Day;
-  rows: readonly { id: string; name: string; planned: Span; moves: Span; drives?: boolean }[];
+  rows: readonly Moved[];
   /** How many follow them, and what it does to go-live in the Schedule. */
   follow: number;
   goLive: { from: Day; to: Day; due: Due } | null;
   onList: () => void;
 }
 
+/** `useMovingWorkList`: the tasks planned before today, and the ones that follow them. */
+export interface MovingWorkListProps {
+  today: Day;
+  rows: readonly (Moved & { who: readonly Person[]; open?: Press })[];
+  following: readonly (Moved & { who: readonly Person[]; open?: Press })[];
+}
+
 /** `TwoWaits`: the days left over what it took last time, on one scale, each with its source after its words. */
 export interface TwoWaitsProps {
-  items: readonly { id: string; days: number; words: string; source?: ReactNode; /** Lived through, so it is a bar and not ticks. */ past?: boolean }[];
+  items: readonly {
+    id: string;
+    days: number;
+    /** Its length as the line begins, "Seven weeks", and the rest of the line: "is what it took last time". */
+    long: string;
+    words: string;
+    source?: ReactNode;
+    /** Lived through, so it is a bar and not ticks. */
+    past?: boolean;
+  }[];
 }
 
 /** `Countdown`: a tick a day from today to a date, days off lowest. */
@@ -150,6 +194,8 @@ export interface DayRulerProps {
   /** The date in hand; null until one is given. */
   value: Day | null;
   onChange: (day: Day) => void;
+  /** Takes the date away again. Left out, one that was given can only be changed. */
+  onClear?: () => void;
   /** What the date is for, as its label. */
   label: string;
   /** The last day that can be given. */
