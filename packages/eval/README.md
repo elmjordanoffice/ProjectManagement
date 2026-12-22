@@ -81,7 +81,9 @@ against `thresholds.json`.
   ("conversation", E157): the expert's proposal kept from the right messages and the right person in at least 20
   of 24; one kept where there is nothing to record in at most 1 of 10; none kept in the 3 exchanges where one
   person says what another will do or the 3 about something personal; and none kept with a figure its quotes lack
-  or a date other than the expert's.
+  or a date other than the expert's. Two thresholds were added on 22 December 2026, before any live run: at most 2
+  kept beside the expert's, and at most 3 shown in the message's own words because Deputy's title or question held
+  a word nobody said ("asSaid", `docs/conversation.md` section 12.2). The stand-ins give 0 and 1.
 - The hand-written stand-ins are recorded **once, when the set is added**, as the habit's and the letter's are:
   `conversation:hand-written` refuses once any recording is there, and outright once a live run's are. A change
   to the prompt or the schema changes every recording's key, so the replay here and in CI

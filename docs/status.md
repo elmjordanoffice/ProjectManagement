@@ -805,6 +805,16 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 
 Phase 3, living plans: step 3a (contract dates and money), the interface redesign, step 3b (spaces and registers), step 3c (reports and the sponsor), step 3f (new projects, work in sprints, the Jira import, continuous flow and converting) and step 3h (knowledge and archive) have passed their gates, and so has Phase 4 (foresight), in its two parts 4a and 4b. By the owner's build order of 13 December 2026, Phase 5's closure and portfolio is next (designed in `closure-and-portfolio.md` and built in three parts side by side: 5a the closure pack, 5b benefits after go-live, 5c the portfolio; the three questions in `prd.md` section 2.6 were taken as recommended), then one Today across a person's projects (designed in `one-today.md`: Today gains the scope "All my projects" for anyone with a role on two or more projects, with every project's lines in one list and their projects worst first, built in two tracks side by side, the digest on the server and the screen in the app; decisions E132 to E143 and two questions for you in `prd.md` section 2.7), 3g (conversation), and meetings and minutes last. The gates of Phases 1a, 1b and 2, and the live runs of the Ask, rehearsal and habit evaluations, wait on the Anthropic key; the store gate waits on the owner's accounts.
 
+**Step 3g-a, the project conversation, has its server side built and tested; its screens are not built yet, and its gate is not passed.** How it holds the volume it was designed for was measured three times on 22 December 2026 (`conversation.md` section 13.6), each time for five minutes, with 50,000 messages in one channel, 200 open browsers and 5 messages a second, on a machine with four processors that other builds were using. In the last run it met every number, the second one barely:
+
+| At the 95th percentile | To meet | First run | Second run | Third run |
+|---|---|---|---|---|
+| Opening the channel, while they write | 200 ms | 316 ms | 274 ms | 185 ms |
+| A message reaching another browser | 1,000 ms | 1,800 ms | 1,400 ms | 949 ms |
+| Searching the channel, while they write | 500 ms | – | 229 ms | 224 ms |
+
+Two things remain before that part of the gate is called done: the same run once on a machine with nothing else to do, since the second number has so little to spare, and a look at the server's memory during it, which stood at 656 MB after one minute's run and at 1,045 MB after five, for a reason nobody has looked into yet.
+
 The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Each note also lists the honest limits that its step's report here will state once the step is built (`living-plans.md` section 16, `spaces-and-registers.md` section 19, `reports-and-sponsor.md` section 19.1 and `meetings-and-minutes.md` section 17).
 
 ## Open decisions for the owner
