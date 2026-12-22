@@ -1249,9 +1249,9 @@ describe('the report jobs and the worker’s sweep', () => {
         ]);
       await action('draft_report', 'outgoing', REPORTS.draft);
       await action('custom_report_query', 'project', DEMO.project);
-      await expect(action('custom_report_query', 'outgoing', REPORTS.draft)).rejects.toThrow(/assistant_action_5a/);
-      await expect(action('draft_report', 'project', DEMO.project)).rejects.toThrow(/assistant_action_5a/);
-      await expect(action('draft_minutes', 'outgoing', REPORTS.draft)).rejects.toThrow(/assistant_action_5a/);
+      await expect(action('custom_report_query', 'outgoing', REPORTS.draft)).rejects.toThrow(/assistant_action_3ga/);
+      await expect(action('draft_report', 'project', DEMO.project)).rejects.toThrow(/assistant_action_3ga/);
+      await expect(action('draft_minutes', 'outgoing', REPORTS.draft)).rejects.toThrow(/assistant_action_3ga/);
     });
   });
 
