@@ -293,10 +293,17 @@ const OUTGOING_PREFIX = `${PAGE_HREF.documents}/outgoing/`;
 const CHANGE_PREFIX = `${PAGE_HREF.scope}/changes/`;
 
 /**
+ * A closure pack's page sits under Closing on Report → Stages for its managers; everyone else who reads a sent pack
+ * (its party, the sponsor, a role it was shared with) finds it in Reports' Sent view (docs/closure-and-portfolio.md section 4.7).
+ */
+const PACK_PREFIX = `${PAGE_HREF.stages}/closure/`;
+
+/**
  * The screen a phone screen was pushed from, as its back button names it, or null for a tab's own
  * screen. A space's page goes back to the space's home where the space has one; a page inside a page
  * (a document, a plan, a party) to that page, and an outgoing document to the view it is listed in,
- * Outgoing for the managers (`manages`) and Sent for everyone else; a meeting brief, the settings and
+ * Outgoing for the managers (`manages`) and Sent for everyone else, as a closure pack's page goes back to Reports' Sent
+ * view for everyone but its managers; a meeting brief, the settings and
  * the Organisation area and Knowledge to Today, the area's pages to its list, and Knowledge's pages to it.
  */
 export function phoneParent(pathname: string, spaces: SpaceNav[], manages = false): Parent | null {
@@ -319,6 +326,7 @@ export function phoneParent(pathname: string, spaces: SpaceNav[], manages = fals
   if (space === 'today') return isLanding(pathname) ? null : { kind: 'space', space, href: LANDING };
   if (pathname.startsWith(OUTGOING_PREFIX)) return { kind: 'page', section, href: `${PAGE_HREF.documents}?view=${manages ? 'outgoing' : 'sent'}` };
   if (pathname.startsWith(CHANGE_PREFIX)) return { kind: 'page', section, href: `${PAGE_HREF.scope}?view=changes` };
+  if (pathname.startsWith(PACK_PREFIX) && !manages) return { kind: 'page', section: 'reports', href: `${PAGE_HREF.reports}?view=sent` };
   if (pathname !== PAGE_HREF[section]) return { kind: 'page', section, href: PAGE_HREF[section] };
   const holder = spaces.find((s) => s.key === space);
   return holder?.home ? { kind: 'space', space, href: holder.href } : null;
