@@ -538,3 +538,312 @@ First thresholds, in `packages/eval/thresholds.json`, changed only with a dated 
 - a kept proposal with a figure its quote lacks, or a date other than the expert's: none.
 
 The set follows the guard of `packages/eval/habit`: recorded answers replay in CI, keyed by the prompt's version, the input, the schema and the model's setting; the hand-written stand-ins are recorded **once, when the set is added** (`conversation:hand-written` refuses after that); a change to the prompt or schema finds no recording and fails the build until `conversation:record`, a live run that meets the thresholds, records again; `recorded-with.json` keeps that run's fingerprint, `null` until there is one.
+
+## 13. The data model
+
+The tables in full are `docs/architecture.md` section 3.19. In short:
+
+### 13.1 Tables
+
+| Table or change | Part | Key fields | Read and written by |
+|---|---|---|---|
+| `conversation_channel` | 3g-a | project, kind (`team`; `party` held back by the check `conversation_channel_kind_3ga` until 3g-b1), party (null for the team's), who writes for our side (`managers`, `everyone`), whether Deputy reads it, the Teams link, state (`open`, `closed`), opened by and at, the last message number. One team channel per project and one per party, by partial unique indexes. Kind and party never change | Read by its readers; written only through definer functions |
+| `message` | 3g-a | channel, number (one per channel, given under the channel row's lock), the message it answers (same channel), author, words (1 to 4,000, or none with a file, or none once removed), origin (`app`, `added`; a later link's `teams` held back by `message_origin_3g`), for `added`: the person who said it, where and the day; the project's day, saved at, edited at, removed at and how (`writer`, `quoted`, `manager`), pinned, announced until and ended. A search index on the folded words, built from the row, so removing the words removes them from search | Read by the channel's readers; no insert, update or delete grant for the app role: every write is a definer function |
+| `message_mention` | 3g-a | message, person (a reader of the channel) | As the message |
+| `message_ref` | 3g-a | message, its place in the words, record type (`plan_task`, `decision`, `register_entry`, `source_document`, `outgoing`) and id. No title | As the message; the record itself is read under its own rule |
+| `message_file` | 3g-a | channel, message (null until sent), kind (`file`, `photo`), file key, SHA-256, name, size, content type, thumbnail key, uploaded by | A file not yet sent: its uploader alone. Sent: the channel's readers |
+| `message_proposal` | 3g-a | channel, kind (`commitment`, `task`, `decision`, `risk`, `issue`, `lesson`, `request`), the messages it rests on (1 to 3), its quotes with who said them and the day, the fields to save, why, origin (`deputy`, `person`), proposed by, the speaker's "that's right", state (`waiting`, `recorded`, `dismissed`), the record it became, a key of the words. Every record made from a message has one, a manager's own included. A dismissed one keeps its key and nothing else | Managers; the person who proposed it; the speaker, for one Deputy read in their words in the team channel |
+| `announcement_read` | 3g-a | announcement, person. **No time** | That person alone; exempt from the read-only guard |
+| `channel_place` | 3g-a | channel, person, the last number shown. **No time** | That person alone; exempt |
+| `record_link` | 3g-a | `message` admitted as the "from" end with `became` (`record_link_message_3g`); its reading rule asks `app.reads_channel` for that end | As now: who reads both ends |
+| `source_document.from_message_file_id` | 3g-a | The message's file an archive file was kept from | As `from_attachment_id` |
+| `job` and `assistant_action` | 3g-a | `propose_from_conversation`, whose subject is the channel; `assistant_action_3ga` replaces the check in force | As now |
+| `conversation_channel` admits `party`; `message_proposal` serves both kinds | 3g-b1 | `conversation_channel_kind_3gb` | Section 11 |
+| `direct_thread` | 3g-b2 | organisation, the two people in a fixed order, made at. One per pair. **No project** | The two people; both must be members of the organisation, never guests |
+| `direct_message`, `direct_file`, `direct_place` | 3g-b2 | As their project counterparts, on the thread; no mention, reference, pin, announcement or proposal | The two people; `direct_place`: that person alone |
+| `message_file` gains the kind `voice` and its length in seconds; `message_reaction` (message, person, `agree`, `thanks`, `question`) | 3g-b3 | – | As the message |
+
+**Why these shapes:**
+- **Direct messages have tables of their own,** with no project, rather than being a third kind of channel. Search, Ask, the archive, the export, Deputy and the guard all work project by project over `message`; what is not in it cannot reach them by a mistake in one condition.
+- **Writes go through functions,** so who may write, what may be attached or mentioned, and that nothing is written on an archived or closed channel are each decided once, for every caller.
+- **One proposal table for every kind,** in place of a register draft for risks and lessons and something else for the rest. `docs/second-additions.md` section 2 planned step 3b's proposal flow; a register draft exists only for register entries, and a commitment or a decision has no draft state, so two flows would sit beside one message. The record itself is always step 3b's, 3a's or the plan's own, made by its own code.
+
+### 13.2 Functions
+
+- **3g-a, reading:** `app.reads_channel(channel)` and `app.writes_channel(channel)` (definer; the team's: `app.reads_team_records`; open and not archived to write), `app.channel_readers(channel)` (the names at its top), `app.my_marks(project)` (`SECURITY INVOKER`: the caller's own mentions, announcements and waiting cards, for Today).
+- **3g-a, writing** (definer, each checking `app.writes_channel` first): `app.post_message` (makes the team channel with its first message), `app.edit_message`, `app.remove_message`, `app.pin_message`, `app.announce`, `app.end_announcement`, `app.got_it`, `app.keep_place`, `app.set_channel` (the project manager: Deputy's switch, the Teams link).
+- **3g-a, records:** `app.propose_record`, `app.save_proposals` (the job, as the manager who opened the page), `app.say_right`, `app.not_a_commitment`, `app.dismiss_proposal`, `app.settle_proposal` (called in the transaction that makes the record: writes the link and the quotes), `app.drop_quotes`.
+- **3g-a, widened:** `app.search_memory` (kind `message`), `app.archive_items` (kind `message_file`), `app.add_archive_file`, the reading rule of `record_link`, `file_key_column` and `job_subject_table` (rows added).
+- **3g-b1:** `app.open_party_channel`, `app.set_who_writes`, `app.close_channel`, `app.reopen_channel`, `app.party_reads_record(party, type, id)`; `app.reads_channel` and `app.writes_channel` widened to a party's channel; `app.pack_item_facts` widened, so a file of the party's channel counts as already shared with it.
+- **3g-b2:** `app.start_direct`, `app.send_direct`, `app.edit_direct`, `app.remove_direct`, `app.remove_my_direct`, `app.keep_direct_place`, and the trigger that deletes a thread with its second membership.
+- **3g-b3:** `app.react`, `app.unreact`.
+
+### 13.3 Row-level security, by role
+
+Every table has `org_id` and the organisation policy of `docs/architecture.md` section 4. Beyond it: the conversation's tables read through `app.reads_channel`; `announcement_read`, `channel_place` and `direct_place` where the person is `app.user_id()`; the direct tables where the caller is one of the thread's two people and still a member of the organisation. There is no exception for owners, admins or the project manager. The tests in `packages/db/test/conversation.test.ts`, `conversation-records.test.ts`, `conversation-shared.test.ts` and `direct.test.ts` sign in as each role (project manager, co-manager, team member, a guest given the team member's role, sponsor, client and vendor representatives, observer, owner, admin, portfolio lead with no role, a member not on the project) and assert each row of section 9; `isolation.test.ts` adds every table; `sponsor.test.ts` calls each new function; `archive.test.ts` finds two new exemptions with their reasons and every other table with a project guarded.
+
+### 13.4 Migrations
+
+The last migration is `0111_5_join.sql`; the branches of one Today across projects add none. Numbers are held for this step's tracks and fixed when built:
+
+| Migration | Part | Creates |
+|---|---|---|
+| `0112_3ga_channel.sql` | 3g-a | `conversation_channel`, `message`, `message_mention`, `message_ref`, `message_file`, `announcement_read`, `channel_place`, their functions, policies and the `almodeer_talk` trigger, two guard exemptions, the file keys |
+| `0113_3ga_records.sql` | 3g-a | `message_proposal`, `record_link`'s message end, the records' functions, `propose_from_conversation` in the job queue and What Deputy did |
+| `0114_3ga_join.sql` | 3g-a | `app.search_memory`, `app.archive_items` and `app.add_archive_file` widened, `source_document.from_message_file_id`, `app.my_marks` |
+| `0115_3gb_shared_channels.sql` | 3g-b1 | The kind `party`, its functions and checks |
+| `0116_3gb_direct_messages.sql` | 3g-b2 | The direct tables, their functions and the membership trigger |
+| `0117_3gb_voice_and_reactions.sql` | 3g-b3 | Voice files, `message_reaction` |
+
+Each migration that adds a table holding a project's id ends with `select app.install_archive_guards();`. A piece left out leaves its number unused.
+
+### 13.5 Routes and jobs
+
+tRPC routers on the server, each running as the person asking:
+- `conversation.channels`, `page` (the newest 50, or 50 around a message or before a number), `newer`, `post`, `edit`, `remove`, `pin`, `announce`, `endAnnouncement`, `gotIt`, `keepPlace`, `details`, `setDetails`, `mentionable`, `recordable` ("#"), `previews`, `mentionedOn` (a record's own page), `search`, `fileLink`, `keepFile`, `marks`;
+- `conversationRecords.waiting`, `recorded`, `prefill`, `record`, `link`, `propose`, `sayRight`, `notACommitment`, `dismiss`, `dropQuotes`, `prepare`;
+- 3g-b1: `conversation.openShared`, `setWhoWrites`, `close`, `reopen`; 3g-b2: `direct.threads`, `people`, `page`, `newer`, `send`, `edit`, `remove`, `removeMine`, `search`, `fileLink`; 3g-b3: `conversation.react`, `unreact`.
+
+Plain HTTP: `POST /api/conversation/:channelId/files` (checks the person may write there before anything is stored), `GET /api/conversation/files/:fileId` (a link signed for five minutes, checked again as the person it names; photos and voice notes are served for showing, with their checked type and `nosniff`; anything else only as a download), and the stream of section 5.7. Job: `propose_from_conversation`. The sweep removes the files of removed messages.
+
+### 13.6 Volume
+
+Built for the conversation of a project, not of a company. First numbers (decision E159), measured by `apps/server/scripts/bench-conversation.ts` on the development machine:
+
+| What | Number to meet |
+|---|---|
+| Messages in one channel | 50,000 |
+| Open browsers on one server process | 200, each one stream |
+| Messages a second across one server | 5, held for five minutes |
+| Opening a channel: the newest 50 with their files, mentions, records and replies | Within 200 ms on the server, at the 95th percentile |
+| A message reaching another open browser | Within 1 second at the 95th percentile, at those rates |
+| Searching the 50,000 | Within 500 ms |
+| Database connections the streams hold | One per server, the one that already listens |
+
+Each saved message takes its channel's row lock for its number and sends one small notification in its own transaction, which is what bounds the rate. If the bench misses, the first step is to batch the browsers' "fetch what is newer" for 100 ms, the second to carry a channel's newest number in the notification so that a browser already up to date asks nothing. A team that outgrows these numbers is talking, not running a project, and has Teams.
+
+### 13.7 What changes in what is built
+
+| Built in | What changes |
+|---|---|
+| `apps/server/src/live.ts` | The one listening connection also hears `almodeer_talk`; a second set of subscribers, with no presence |
+| Today, `apps/app/src/overview/`, `commitments/decisions.ts` | The announcement notice, the mention line, the managers' row "things said" |
+| One Today across projects (`docs/one-today.md` section 5.1) | Those three roll up, each project's as its own Today shows them; `today.prepare` runs `conversationRecords.prepare` for the managers; `todayCounts` gains the count. A direct message's line belongs to no project and shows once |
+| `apps/app/src/shell/navOrder.ts`, `badges.ts` | The page, offered by whether the person reads a channel; its badge counts mentions, announcements and waiting cards, never messages; new messages show a dot with no number |
+| The task's, decision's, entry's and document's pages | "From the team channel" and "In the conversation" |
+| Plan → Documents, the archive check, the archive export | Sections 7.2 and 7.3 |
+| Search | The group "Conversation" |
+| Ask | Nothing: its list of sources is unchanged, and a test holds it |
+| Closure pack (3g-b1) | A file from the party's channel counts as already shared with it |
+| `apps/app/src/lib/query.ts` (3g-b2) | Direct messages are never written to the offline copy |
+
+## 14. Demo data and journeys
+
+### 14.1 The seed
+
+`packages/db/seed` does not change. The conversation is a fixture module of its own, `apps/server/scripts/conversation.ts`, run last by `pnpm db:seed` through `fixture-conversation.ts`, with the project's day pinned to each day it plays. The end-to-end database is seeded without it, as it is without the other fixture modules, and the conversation's journeys play it themselves, so no figure, journey or picture of an earlier step moves. It makes no record: each one is made in a journey, so the counts of the demo's projects stay as they are until someone records something.
+
+### 14.2 Fixtures
+
+All hand-written by us, fictional, and labelled as demo data.
+
+**QPP's team channel**, played through `conversation.post`:
+
+| # | Day (2027) | Who | Words |
+|---|---|---|---|
+| 1 | Sunday 7 March | Layla Haddad, an announcement until 14 March | The design review has not started. Until the solution design document is complete, please send no draft of it to Qamar. |
+| 2 | Monday 8 March | Yousef Karim | Section 5 is half written. I will send the interface list by Thursday. |
+| 3 | Monday 8 March | Hana Aziz, replying to 2 | Thanks. @Layla Haddad the clinicians can see the booking flow on Thursday too. |
+| 4 | Monday 8 March | Added by Hana Aziz; said by Sami Odeh in Teams on 8 March | If the test environments are not open by the end of the month, we cannot test messaging with real data. |
+| 5 | Tuesday 9 March | Hana Aziz, with `qpp-booking-flow-whiteboard.png` | The whiteboard from this morning, with the booking flow. |
+| 6 | Tuesday 9 March | Layla Haddad | Decided: the clinicians see the booking flow before the design review, not after it. |
+| 7 | Tuesday 9 March | Layla Haddad | This is what holds messaging up: #Set up development and test environments |
+| 8 | Wednesday 10 March | Hana Aziz | Yousef will finish section 5 on Sunday. |
+| 9 | Wednesday 10 March | Yousef Karim | Cleaning the workshop notes took a day because every clinic used its own form. One form for all of them next time. |
+| 10 | Wednesday 10 March | Yousef Karim | Does anyone have the list of clinics? |
+
+**Deputy's answer** (`apps/e2e/fixtures/demo-conversation.ts`), finding messages by phrases in what it is sent: a commitment from 2, owed by Yousef, "Send the interface list", its date in "by Thursday"; a decision from 6, "When do the clinicians see the booking flow?", chosen "Before the design review"; and, to be dropped, a commitment from 8 owed by Yousef. The same three in Arabic. For any other channel, nothing. The five minutes Deputy waits (section 12.1) are a server setting that tests and the demo set to nought, as they set the stream's beat.
+
+**The other fixtures:** `apps/e2e/fixtures/conversation/qpp-booking-flow-whiteboard.png`, drawn by us; an Arabic exchange of four messages on QPP, played by the Arabic journeys; four messages with one file on QLR and one card waiting, for the archive tests; Lina Farouk's message on WGR; Salma's two messages for 3g-b1, "We would like 60 of our staff trained as trainers before go-live, not 40." (which `demo-decisions.ts` already answers against clauses 2.3 and 2.4) and "We will send the anonymised test data by 15 April."; Khalid Mansour's question by phone (which `demo-decisions.ts` already answers); a guest with the team member's role; a two-second sound made by us for 3g-b3; 50,000 generated messages for the bench.
+
+### 14.3 Journeys and tests
+
+| Id | Journey | File | Playwright project |
+|---|---|---|---|
+| CV1 | Run → Conversation as Layla, Hana, Yousef; not offered to Omar and Salma; write, reply, edit, a photo and a file; the message in a second browser; a failed send | `apps/e2e/tests/conversation.spec.ts` | `conversation` |
+| CV2 | The announcement on Today and the channel until "Got it"; the mention on Layla's Today; pins; the preview, and the one Yousef cannot open | `conversation.spec.ts` | `conversation` |
+| CV3 | Yousef's message to a commitment on a 390-wide phone and on a desktop: the sheet, the date's words, the task, the links both ways, undo | `apps/e2e/tests/conversation-records.spec.ts` | `conversation` |
+| CV4 | A decision, a risk and a client request from what was said elsewhere, "Link to this instead", Yousef's proposed lesson confirmed by Hana; Omar reads the risk with no link | `conversation-records.spec.ts` | `conversation` |
+| CV5 | Deputy's cards, kept 2 and dropped 1; "That's right" and "Not a commitment"; the switch off; Deputy off | `conversation-records.spec.ts` | `conversation` |
+| CV6 | Search; the file in Documents; removing a message with its question; in Arabic, the whole of CV3 | `conversation.spec.ts` | `conversation` |
+| SC1 | Opening Qamar's channel; Salma's side; who writes; the client request; a file on Salma's Documents (3g-b1) | `apps/e2e/tests/shared-channel.spec.ts` | `shared-channel` |
+| DM1 | A direct message, its own search, removing everything, nothing in the palette (3g-b2) | `apps/e2e/tests/direct.spec.ts` | `direct` |
+| VN1 | A voice note with its notice and line; reactions (3g-b3) | `apps/e2e/tests/voice-notes.spec.ts` | `voice-notes` |
+| D1 | Every table and function for every role; the two exemptions; the catalogue test of section 10; no audit row; `announcement_read` and `channel_place` with no time column | `packages/db/test/conversation.test.ts`, `conversation-records.test.ts`, `isolation.test.ts`, `sponsor.test.ts`, `archive.test.ts` | (database) |
+| D2 | The leak tests of section 11.3; direct messages as every role | `packages/db/test/conversation-shared.test.ts`, `direct.test.ts` | (database) |
+| T1 | Server tests: posting once, limits, live after a cut, records in one transaction, proposals and their checks, forty messages changing nothing about people, Ask given no message, archiving and deleting | `apps/server/test/conversation.test.ts`, `conversation-records.test.ts`, `conversation-privacy.test.ts` | (server) |
+| U1 | Dates people say, what the sheet is filled with, who may record what; the words modules and their plural forms | `packages/domain/src/saidDates.test.ts`, `conversation.test.ts`, `packages/i18n/src/conversationWords.test.ts` | (unit) |
+| E1 | The evaluation and its guard | `packages/eval/conversation`, `packages/eval/src/conversation.test.ts` | (eval) |
+| S1 | Screenshots and axe of every new screen and state, both languages, light and dark, three widths | `apps/e2e/tests/conversationShots.ts`, `accessibility.spec.ts` | `screenshots`, `accessibility` |
+
+### 14.4 Checked at build time
+
+Worked out by hand from the fixtures as designed; each is computed again with the code that ships, and this note corrected wherever one differs:
+- **3g-a:** "2 things said here are not recorded yet." for Layla and Hana, "1 thing you said may be a commitment." for Yousef; kept 2, dropped 1; "by Thursday" said on 8 March 2027 as 11 March 2027; QPP's open commitments 24 before and 25 after (`docs/closure-and-portfolio.md` section 12.4 gives 24), and which of its other figures one more task due on 11 March moves (its work bar, Yousef's workload); the phase the sheet offers (Design); Layla's one mention, Yousef's and Hana's one announcement each, gone on 15 March 2027; QLR's one waiting card beneath the ten checks; the bench's figures; the evaluation's counts.
+- **3g-b1:** the readers on both sides of Qamar's channel (Salma Rahman; Layla Haddad, Hana Aziz, Yousef Karim and Omar Saleh); the client request's date to assess by, ten working days from 10 March 2027 under clause 10.1 as step 3b sets it.
+
+### 14.5 Names
+
+This step adds no new fictional organisation, person, project or product. Everyone in its demo is in the seed or an earlier step's fixtures. If a build adds a name, it is checked against public listings before its fixture is committed, as every earlier step's were.
+
+## 15. What is left out, and why
+
+| Left out | Why |
+|---|---|
+| Calls, video, screen sharing | The owner's words: a Teams link instead |
+| The two-way link to a Teams channel | The Microsoft block, last in the order (owner decision 4; section 17) |
+| Push, sound, email | Push comes with the store apps and email with the Microsoft block (owner decision 8) |
+| Read receipts, presence, typing, "last seen", and any count of who has seen an announcement | Section 10 |
+| More channels, private groups, group direct messages | One place per project keeps "what did we say about it?" answerable; three people are the team channel |
+| Forwarding, or quoting one channel in another | Section 11.3 |
+| A search filter by person | It would gather what one person wrote (section 10) |
+| "@everyone" | An announcement does it once, calmly, and is the project manager's |
+| Deputy proposing risks, lessons or tasks, replying, or summing up a channel | The owner asked for promises and decisions. A summary would be Deputy's account of what people said, and would be read in place of it |
+| Registers kept current from the conversation (`draft_registers` reading messages, as it reads task comments) | One task reads the channel, for one purpose the channel states |
+| Messages as evidence for Ask, or for Deputy's progress drafts | Sections 7.1 and 10: a person's talk is not their progress |
+| An acceptance, approval or signature given in a channel | Each has its own place and its own proof (steps 3a and 5a) |
+| A message by someone with no account, through a link or by email | Words said elsewhere can be added; an address that writes into a project is email's step |
+| Earlier versions of an edited message | "Edited" says it changed; the record keeps the words that mattered |
+| A keeping period for messages | A project's conversation is kept as the project is (E72) |
+| Unread counts per channel | A number that grows is a debt; the "New" line and the dot are enough |
+
+### 15.1 Honest limits, for `docs/status.md`
+
+- Teams is better at talking. A team that lives there will go on doing so, and then this step is worth what "Add what was said elsewhere" and the links are worth, until the Teams link comes.
+- On a team as small as the demo's, one can often guess who has read an announcement. The product tells nobody, and cannot stop a guess.
+- A removed message may have been read, copied or downloaded, and an offline browser keeps its copy for up to seven days.
+- The people who operate the database could read a direct message, as with every private item (`docs/prd.md` section 3.3).
+- A person can retype words from the team channel into a shared one. The app names the party on the button and the box; it cannot judge what is typed.
+- Deputy reads what is written, not what is meant: a joke can be proposed, a promise made in three hints is missed. The evaluation measures it on 40 exchanges written for the purpose, not on real talk.
+- Deputy's proposals cover what is said in the channel. A quiet channel proposes nothing, which says nothing about the project.
+- Whether words in a shared channel bind either side under the contract is for the contract and the parties. The product makes nothing binding from them.
+- People with no account neither read nor write here. On the demo that is Dana Yassin, Tariq Habib and Sami Odeh.
+
+## 16. Words
+
+### 16.1 New words, for `docs/prd.md` section 5
+
+| English | Arabic | Meaning |
+|---|---|---|
+| Conversation | المحادثة | The page in Run for what people say about the work, on its way to the records |
+| Team channel | قناة الفريق | The project's one channel for our own side (3g-a) |
+| Message, Reply | رسالة (رسائل)، رد (ردود) | What someone writes in a channel, and an answer to it |
+| Turn into… | تحويل إلى… | Making a record from a message |
+| Not recorded yet | لم يُسجَّل بعد | What was said and waits for a manager to record or dismiss it |
+| Recorded | ما سُجّل | What the channel's messages became |
+| From the team channel | من قناة الفريق | On a record: the message it came from, for those who read both |
+| Propose it | اقتراحه | A team member's way to put a record before the managers |
+| That's right, Not a commitment | هذا صحيح، ليس التزامًا | The speaker's say on what Deputy read in their words |
+| Link to this instead | ربط بهذا بدلًا من ذلك | Linking a message to a record already there |
+| Add what was said elsewhere | إضافة ما قيل في مكان آخر | Words from Teams, an email or a corridor, with who said them and when |
+| Announcement, Got it | إعلان (إعلانات)، تم الاطلاع | The project manager's word to the team, on top until each person presses it |
+| Mention | إشارة (إشارات) | A person or a record named in a message |
+| Pin | تثبيت | Keeping a message at hand in the channel's details |
+| In the conversation | في المحادثة | On a file or a record: where it was shared or mentioned |
+| Shared channel | قناة مشتركة مع {party} | A channel with one client or vendor, opened by the project manager (3g-b1) |
+| Everything written here can be read by {party} | كل ما يُكتب هنا متاح لـ {party} | A shared channel's first sentence |
+| Direct message | رسالة مباشرة | A message between two people, read by them alone (3g-b2) |
+| Voice note | رسالة صوتية | A recording with a line in words (3g-b3) |
+| Agree, Thanks, Question | أتفق، شكرًا، لديّ سؤال | The three reactions (3g-b3) |
+
+### 16.2 For the glossary test
+
+`packages/i18n/src/glossary.test.ts` turns down «دردشة» and «شات» for the conversation, «منشن» for a mention, «وعد» for a commitment, and «شوهد» and «قُرئت» anywhere in the conversation's strings, since no string may say who has read. «تسجيل» names recording a fact and, in 3g-b3, recording a sound: a sound is always «تسجيل صوتي». Buttons are verbal nouns («تحويل إلى…»، «إضافة إلى الخطة»، «إعلان للفريق»); lines about a person name them after a colon or a noun («أضافتها» is never written; «الإضافة: Hana Aziz» is).
+
+### 16.3 What other documents need to match
+
+- `docs/prd.md` section 2.2: decisions E145 to E163; section 2.8: the owner's questions; section 3.2: the rows of section 9; sections 3.3, 4, 5, 6, 7 and 9.
+- `docs/architecture.md` sections 3.13, 3.19, 4.1 and 5.5.
+- `docs/second-additions.md`: its lines on the conversation.
+- When built: `docs/design-system.md` section 8.1 (Run's sub-pages) and section 9 (the message row, the writing box); `docs/one-today.md` section 5.1 (three more kinds of line); `docs/knowledge-and-archive.md` sections 4.1 and 16; `docs/status.md`: each part's report with the limits of section 15.1.
+
+## 17. What later steps will connect
+
+- **The Teams channel link (owner decision 4, the Microsoft block).** The seam is in place and nothing of the link is built: a channel already holds its Teams address; `message.origin` holds back `teams` with a named check, as earlier steps held back later kinds; a message can already be said by a person of the project who is not its author, with where and when, which is what a message arriving from Teams is; and everything that matters hangs from the message, not from how it arrived. The link's own design decides whose Microsoft account posts, what happens to edits and removals on each side, and that a shared channel never links to a Teams channel whose members are not its readers.
+- **Step 3e (minutes).** A voice note's line written from its sound, by the service that wins the speech evaluation; words for a meeting from the channel's open cards.
+- **Push and email.** A mention or an announcement as a notification, holding a name and no words.
+- **Deputy's authority setting.** Nothing here acts on its own at any level: what a person said is confirmed by a person.
+- **The store apps.** Sharing a message from another app into "Add what was said elsewhere", which the brief asks of the phone (brief section 8b, "Share in").
+
+## 18. Building it side by side
+
+**3g-a first,** in two tracks and a join. The first commit of track A is `0112_3ga_channel.sql` with the shared types; track B starts from it.
+
+| Track | Owns | Shared files it adds one entry to | Rough size |
+|---|---|---|---|
+| **A, the channel** | `0112_3ga_channel.sql`; `packages/domain/src/conversation.ts`; `apps/server/src/conversation/` (`load.ts`, `post.ts`, `routes.ts` for files and the stream, `sweep.ts`), `apps/server/src/routers/conversation.ts`, the hub's second set of subscribers in `apps/server/src/live.ts`; `apps/app/app/(app)/run/conversation/`, `apps/app/src/conversation/`; `packages/i18n/src/messages/conversationEn.ts`, `conversationAr.ts`, `packages/i18n/src/conversationWords.ts`; `apps/server/scripts/conversation.ts`, `fixture-conversation.ts`, `bench-conversation.ts`; `apps/e2e/tests/conversation.spec.ts`, `conversationShots.ts`; `packages/db/test/conversation.test.ts`, `apps/server/test/conversation.test.ts`, `conversation-privacy.test.ts` | `apps/server/src/router.ts` and `app.ts`, the i18n message index, `navOrder.ts` and `badges.ts`, `apps/e2e/playwright.config.ts`, `isolation.test.ts`, `accessibility.spec.ts` | Large: like step 3h-a's archive screens and functions, or 5a |
+| **B, records and Deputy** | `0113_3ga_records.sql`; `packages/domain/src/messageRecords.ts`, `saidDates.ts`; `packages/ai/src/conversation.ts` and its prompt; `packages/eval/conversation/`; `apps/server/src/conversationRecords/` (`record.ts`, `prefill.ts`, `jobs.ts`), `apps/server/src/routers/conversationRecords.ts`; `apps/app/src/conversationRecords/` (the sheet, the cards, "Recorded", "From the team channel" on a record's page); `packages/i18n/src/messages/conversationRecordsEn.ts`, `conversationRecordsAr.ts`; `apps/e2e/fixtures/demo-conversation.ts`; `apps/e2e/tests/conversation-records.spec.ts`; `packages/db/test/conversation-records.test.ts`, `apps/server/test/conversation-records.test.ts` | The same, `apps/server/src/worker.ts`, `packages/eval/thresholds.json` | Medium: like 5b, benefits after go-live |
+| **Join** | `0114_3ga_join.sql`; search; Documents, the archive check and the archive export; Today's three lines, One Today's three kinds and `todayCounts`; every figure of section 14.4 worked out again; the architecture's "as built" | Resolves the shared files above | Medium-small |
+
+The two tracks touch none of each other's owned files. `plan.ts`, `decisions.ts`, `registers.ts`, `changes.ts` and `backlog.ts` in `apps/server/src/routers/` each give up the code that makes one record to a function both callers use, with no change of behaviour; track B does this, in its first commits, and no other track edits those files while it runs.
+
+**3g-b after 3g-a's gate,** each piece a track of its own, built only if the owner wants it:
+
+| Track | Owns | Rough size |
+|---|---|---|
+| **C, shared channels (3g-b1)** | `0115_3gb_shared_channels.sql`; `apps/server/src/conversation/shared.ts`; `apps/app/src/conversation/shared/`; the export's PDF, `apps/server/src/conversation/exportShared.ts`; `packages/i18n/src/messages/sharedChannelEn.ts`, `sharedChannelAr.ts`; `apps/e2e/tests/shared-channel.spec.ts`; `packages/db/test/conversation-shared.test.ts` | Medium-small in code, with this step's strictest tests: like 5c, the portfolio |
+| **D, direct messages (3g-b2)** | `0116_3gb_direct_messages.sql`; `apps/server/src/direct/`, `apps/server/src/routers/direct.ts`; `apps/app/app/(app)/run/conversation/direct/`, `apps/app/src/direct/`; `packages/i18n/src/messages/directEn.ts`, `directAr.ts`; `apps/e2e/tests/direct.spec.ts`; `packages/db/test/direct.test.ts` | Medium-small: like Phase 4's private review |
+| **E, voice notes and reactions (3g-b3)** | `0117_3gb_voice_and_reactions.sql`; `apps/server/src/conversation/voice.ts`; `apps/app/src/conversation/voice/`, `reactions/`; `packages/i18n/src/messages/voiceEn.ts`, `voiceAr.ts`; `apps/e2e/tests/voice-notes.spec.ts` | Small |
+
+3g-a is a little larger than one part of Phase 5; the whole of 3g-b is about two thirds of 3g-a, and 3g-b1 is about half of that.
+
+**If the owner wants less than 3g-a,** the smallest thing worth having is its second half without its first: "Add what was said elsewhere" and "Turn into…", with no channel to write in, for a team that will stay in Teams. It is track B with a list in place of the channel, about half of 3g-a, and the channel could be added later without changing it.
+
+## 19. Research, and what could not be confirmed
+
+Written in our own words; nothing is quoted from the sources. The web was searched on 22 December 2026, for what Teams already does.
+- **Teams makes a task from a message.** Microsoft's support page describes creating a Planner task from a message's menu, and its Planner blog says the task's notes carry details from the message and a link to it. So "a task from a message, linked back" is not new, and this note does not claim it is: what Teams has no place for is a commitment with who waits on it, a decision with its reason, a risk, a lesson, or a client's ask checked against the contract. A question on Microsoft's own forum says that messages from people outside the organisation cannot be made tasks there; *not confirmed* on a product page.
+- **Teams shows who read a message.** Microsoft's support page says a sender can see who has read a message in a group chat of up to 20 people, on by default. This step does the opposite on purpose (section 10). *Not confirmed:* whether channel posts have it.
+- **PostgreSQL's notifications** are delivered when their transaction commits, and a payload must be under 8,000 bytes by default (PostgreSQL's documentation of `NOTIFY`); ours holds three ids. *Not confirmed:* how the notification queue behaves at rates far above those of section 13.6, which the bench measures at ours.
+
+**Sources:**
+- https://support.microsoft.com/teams/platform/create-a-task-from-a-teams-message
+- https://techcommunity.microsoft.com/blog/plannerblog/create-trackable-tasks-from-your-ad-hoc-teams-messages/2443289
+- https://learn.microsoft.com/en-us/answers/a/8459767
+- https://support.microsoft.com/en-us/teams/chat/use-read-receipts-for-messages-in-microsoft-teams
+- https://www.postgresql.org/docs/current/interactive/sql-notify.html
+
+## 20. Decisions, recorded in `docs/prd.md` section 2.2
+
+Settled by engineering while designing step 3g, under the owner's delegation of 6 December 2026 ("you are the expert, do what you see fit"), on 22 December 2026. The owner can redirect any of them. The numbers in E151, E157, E159 and E162 are first versions that can be changed with a dated note.
+
+| # | Question | Decision |
+|---|---|---|
+| E145 | How step 3g is built | **In two parts, each with its own gate:** 3g-a, the team channel and what it becomes, useful alone; 3g-b, beyond the team, in three pieces that can each be left out: 3g-b1, a shared channel with one party; 3g-b2, direct messages; 3g-b3, voice notes and reactions |
+| E146 | What the conversation is for | **What people say becomes a record of the project, linked back;** every screen's first sentence counts things to record, never messages. Deliberately smaller than a chat product: one team channel, replies one level deep, no presence, no notifications outside the app, no forwarding, a Teams link for calls |
+| E147 | Who reads the team channel | **The project's managers and the team members of our organisation** (`app.reads_team_records`). Never a guest, whatever their project role; not the sponsor, for the reason of E32 and E55; not observers or the organisation's leaders by role alone |
+| E148 | What a message becomes, and who records it | **A commitment, task, decision, risk or issue, lesson, or a client request,** made by the same code as on its own page. Managers record; only the project manager decides a decision; a team member proposes; the person whose words Deputy read as a commitment can say it was not one, with no reason and no trace |
+| E149 | The link between a message and its record | **Both ways, in `record_link`, shown only to those who read both ends;** the words it was made from are kept for the managers, who can take them off. No export or report says a record came from a conversation |
+| E150 | What was said outside Almodeer | **Added by hand with who said it, where and the day,** marked as added and never drawn as that person's own post; the person quoted can remove it; only into the team channel |
+| E151 | Announcements, and what is recorded about reading | **The project manager's, at most three at once, for up to 14 days (7 by default), on top of the channel and of Today until each person presses "Got it".** What is kept is that this person pressed it, with no time, read by that person alone; no one, the project manager included, can see or count who has |
+| E152 | Watching people | **Nothing:** no read receipts, presence, typing, response times, counts or search filters by person; no audit row for writing or reading; no message feeds the people prompts, the status, the health rings, the portfolio, Not heard yet or "Since you last looked"; proved from the catalogue and by a test that adds forty messages and finds nothing moved |
+| E153 | Editing and removing | **The writer edits or removes their own message at any time while the project is open;** removing clears the words, the search and the files and leaves "Message removed". The project manager can remove any message in a project channel. A record made from one stays |
+| E154 | Mentions and previews | **People who read the channel, and records the writer reads;** a record's title is never stored in a message, and its card is read under each reader's own access. A mention is one line on the person's Today and nothing more |
+| E155 | Deputy in the conversation | **Proposes commitments and decisions only, from project channels only, and never posts, answers or confirms.** Runs as the manager who opens the page; each channel has its own switch, on for the team channel and off for a shared one, and says at its top whether Deputy reads it. A commitment is proposed only for the person who said it |
+| E156 | Dates people say | **Read by code from a fixed list of forms,** counted from the day they were said, always shown with the words; anything else is asked |
+| E157 | The proposals' evaluation | **40 hand-written exchanges in English and Arabic** with the thresholds of `docs/conversation.md` section 12.4 and the guard of the habit's set: stand-ins recorded once, and only a live run records after a change |
+| E158 | Search, Ask, the archive, export and deleting | **Channel messages are found by their words under the reader's own access; Ask cites none of them.** Files join the archive's index. The team channel is not exported; a shared channel is, as correspondence. Archived, all of it is read-only; deleted with the project |
+| E159 | Live, and how much | **The built route: a notification with ids only, one stream while the page is open, the browser fetching under its own access.** 50,000 messages a channel, 200 open browsers and 5 messages a second per server, with the times of section 13.6 |
+| E160 | A shared channel and principle 2 | **Opened by the project manager for one client or vendor party, which is the approval, given once (owner decision 3), for what people type and attach there and nothing else.** It names who reads it in its first sentence and on its button; only the managers write by default; records are mentioned there only when the party already reads them; nothing can be forwarded or moved between channels, by the database's rules |
+| E161 | Direct messages | **Between two people on our side, in tables of their own with no project, read by those two alone** (owner decision 14); in no search but their own, no Ask, no Deputy, no archive, export, audit trail or offline copy; removed one by one or all at once by who wrote them; deleted when both have left. Only one's own can become a record, which then carries no link |
+| E162 | Voice notes and reactions | **A voice note is a recording of at most two minutes with a required line in words,** never read, transcribed, archived or exported, behind the consent notice of owner decision 9. **Three reactions, none of them "Seen",** never counted as an answer; no "Agree" in a shared channel |
+| E163 | Teams | **A link on the channel now; the seam for the two-way link and nothing of it** (owner decision 4) |
+
+## 21. Questions for the owner
+
+Four, each with engineering's recommendation. The design follows the recommendations until the owner says otherwise.
+
+1. **Should step 3g be built, beside Teams?** Recommended: **yes, 3g-a.** Its reason is not the talking but what becomes of it, for our own side, and it serves a team that stays in Teams too, through "Add what was said elsewhere". If that is still too much, the half of it with no channel is worth having (section 18). If the answer is no, the order goes on to the Microsoft block, and nothing already built needs this step.
+2. **Should the second part be built?** Recommended: **the shared channel, yes, straight after 3g-a's gate; direct messages, not now.** The shared channel does what Teams cannot: a client's ask goes to the scope guard, and what each side undertook to the other becomes a commitment both can see. Direct messages make no record, Teams already has them, and they are the piece with the most private data for the least use. The design is ready if someone misses them.
+3. **Should voice notes wait for step 3e?** Owner decision 9 said "voice notes are recordings now". Recommended: **yes, wait, with the reactions.** Without speech-to-text a recording needs its meaning typed beside it, which is most of the work of writing the message; once step 3e's evaluation has chosen a service, the line can write itself. This changes decision 9, so it is the owner's to settle.
+4. **Should the sponsor read the team channel?** The owner's words keep guests out and do not name the sponsor. Recommended: **no** (section 9.1). A channel the sponsor reads is one where the team stops saying what is going wrong.
