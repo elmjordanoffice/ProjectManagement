@@ -64,3 +64,4 @@ export { layoutFinishBars, layoutFinishRows } from './finishRows';
 export type { FinishBarLayout, FinishRowInput, FinishRowLayout, FinishRowsLayout, FinishState } from './finishRows';
 export { BENEFIT_TRACK, BENEFIT_VALUES_HEIGHT, labelAt, layoutBenefitTrack, layoutBenefitValues, placeLabel, trackPosition, VALUE_DOT } from './benefits';
 export type { BenefitPointInput, BenefitTrackInput, BenefitTrackLayout, BenefitValuesInput, BenefitValuesLayout, LabelBox, PlacedBenefitPoint } from './benefits';
+export * from './draw';
