@@ -17,12 +17,18 @@ describe('fitLead', () => {
     // At 130% its longest line would be 390 wide in 350.
     const lead = fitLead({ ...phone, scale: 1.3, lines: [390, 260], characters: 33, room: 350 });
     expect(lead.stands).toBe('set');
-    expect(lead.size).toBeCloseTo(350 / 390);
+    expect(lead.size).toBeCloseTo((350 / 390) * 0.98);
+  });
+
+  it('keeps a little spare when it is made smaller, because smaller letters are not exactly in proportion', () => {
+    for (const fit of [fitLead({ ...phone, scale: 1.3, lines: [390, 260], characters: 33, room: 350 }), fitLead({ ...desktop, word: 390, lines: [560, 440], characters: 33, room: 350 })])
+      expect(390 * fit.size).toBeLessThan(350 * 0.985);
+    expect(fitLead({ ...phone, lines: [350, 260], characters: 33, room: 350 }).size).toBe(1);
   });
 
   it('is never made smaller than its style, but on a phone under 360 wide', () => {
     expect(fitLead({ ...phone, scale: 1.1, lines: [420, 260], characters: 33, room: 350 })).toEqual({ stands: 'flow', size: 1 / 1.1 });
-    expect(fitLead({ ...phone, window: 340, lines: [330, 260], characters: 33, room: 300 })).toEqual({ stands: 'set', size: 300 / 330 });
+    expect(fitLead({ ...phone, window: 340, lines: [330, 260], characters: 33, room: 300 })).toEqual({ stands: 'set', size: (300 / 330) * 0.98 });
     expect(fitLead({ ...phone, window: 320, lines: [370, 260], characters: 33, room: 280 })).toEqual({ stands: 'flow', size: 0.8 });
   });
 
@@ -34,8 +40,8 @@ describe('fitLead', () => {
 
 describe('fitLead, where not even its longest word fits', () => {
   it('is smaller, so no word is ever broken', () => {
-    expect(fitLead({ ...desktop, word: 360, lines: [560, 440], characters: 33, room: 240 })).toEqual({ stands: 'flow', size: 240 / 360 });
-    expect(fitLead({ ...phone, scale: 2, word: 400, lines: [700, 500], characters: 33, room: 350 })).toEqual({ stands: 'flow', size: 350 / 400 });
+    expect(fitLead({ ...desktop, word: 360, lines: [560, 440], characters: 33, room: 240 })).toEqual({ stands: 'flow', size: (240 / 360) * 0.98 });
+    expect(fitLead({ ...phone, scale: 2, word: 400, lines: [700, 500], characters: 33, room: 350 })).toEqual({ stands: 'flow', size: (350 / 400) * 0.98 });
   });
 });
 

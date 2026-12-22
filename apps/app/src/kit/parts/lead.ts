@@ -14,6 +14,8 @@ const GROWN = 1.3;
 /** A phone narrower than this may make them smaller than their style. */
 const NARROW = 360;
 const LEAST = 0.8;
+/** Of the room, for words that are made smaller to fit it: their letters don't come out exactly in proportion. */
+const SPARE = 0.98;
 
 /**
  * `lines` is how wide each line comes out at the size its style gives it, and `space` a space between two of them.
@@ -34,10 +36,10 @@ export function fitLead({ lines, word, characters, space, room, phone, window, s
   const longest = Math.max(...lines);
   if (!phone && lines.length > 1 && characters <= ONE && lines.reduce((sum, w) => sum + w, 0) + space * (lines.length - 1) <= room) return { stands: 'one', size: 1 };
   if (longest <= room) return { stands: 'set', size: 1 };
-  const whole = Math.min(1, room / word);
+  const whole = word <= room ? 1 : (room / word) * SPARE;
   if (!phone || scale > GROWN) return { stands: 'flow', size: whole };
   const least = (window < NARROW ? LEAST : 1) / scale;
-  const size = Math.max(room / longest, least);
+  const size = Math.max((room / longest) * SPARE, least);
   return longest * size <= room ? { stands: 'set', size } : { stands: 'flow', size: Math.min(size, whole) };
 }
 
