@@ -502,11 +502,12 @@ export const decisionsRouter = router({
 
   /**
    * The project manager decides: one of the options, with a reason of 1 to 2,000 characters, who
-   * agreed and the date to look back on. The evidence as it stands is kept. A request treated as a
+   * agreed and the date to look back on, on the day it was decided: today, or an earlier day when it was
+   * said on a call and is recorded after. The evidence as it stands is kept. A request treated as a
    * change composes its change request in the same step (docs/living-plans.md section 8.1).
    */
   decide: orgProcedure
-    .input(rowInput.extend({ optionId: z.string().min(1).max(64), reason: z.string().trim().min(1).max(2000), agreedWith: people, lookBackOn: isoDate.nullable(), newDueOn: isoDate.nullable().optional(), language }))
+    .input(rowInput.extend({ optionId: z.string().min(1).max(64), reason: z.string().trim().min(1).max(2000), agreedWith: people, lookBackOn: isoDate.nullable(), newDueOn: isoDate.nullable().optional(), decidedOn: isoDate.nullable().default(null), language }))
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         const row = await mustReadDecision(tx, input.id);
@@ -515,6 +516,9 @@ export const decisionsRouter = router({
         if (row.asked_at) throw bad('askedOfSponsor');
         const today = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
         if (input.lookBackOn && input.lookBackOn < today) throw bad('lookBackPast');
+        const decidedOn = input.decidedOn ?? today;
+        if (decidedOn > today) throw bad('decidedAhead');
+        if (decidedOn < row.raised_on) throw bad('decidedBeforeRaised');
         // Moving a slip's date takes the new date, and its look-back defaults to the day after (section 10.6).
         const moving = row.kind === 'slip' && input.optionId === 'move_date';
         const newDueOn = moving ? (input.newDueOn ?? null) : null;
@@ -524,7 +528,7 @@ export const decisionsRouter = router({
         const version = (
           await tx.execute<{ v: number }>(
             sql`select app.decide_decision(${row.id}, ${input.version}, ${input.optionId}, ${input.reason}, ${sql.param(input.agreedWith)}::uuid[], ${lookBackOn}::date,
-                                           ${newDueOn}::date, ${JSON.stringify(evidence)}::jsonb, ${today}::date) as v`,
+                                           ${newDueOn}::date, ${JSON.stringify(evidence)}::jsonb, ${decidedOn}::date) as v`,
           )
         ).rows[0]!.v;
         // A slip decided drafts a lesson for the managers (docs/knowledge-and-archive.md section 13.3).

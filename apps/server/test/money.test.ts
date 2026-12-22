@@ -230,6 +230,21 @@ describe('decisions', () => {
     await expect(l.api('salma').decisions.get.query({ projectId: P, id: created.id })).rejects.toSatisfy(refused);
   });
 
+  it('is recorded on the day it was made, between the day it was asked and today', async () => {
+    const created = await l.api('layla').decisions.create.mutate({
+      projectId: P, question: 'Do we train the clinic staff in groups of eight?', context: null, decideBy: null, taskId: null, involved: [], options: [{ label: 'Yes', consequence: null }, { label: 'No', consequence: null }],
+    });
+    // Asked on Friday 5 March, answered on the phone on Monday 8 March, and recorded on Wednesday 10 March.
+    await l.owner.query("update decision set raised_on = '2027-03-05' where id = $1", [created.id]);
+    const { decision, options } = await l.api('layla').decisions.get.query({ projectId: P, id: created.id });
+    const on = (decidedOn: string | null) =>
+      l.api('layla').decisions.decide.mutate({ id: created.id, version: decision.version, optionId: options[0]!.id, reason: 'Agreed on the phone.', agreedWith: [], lookBackOn: null, decidedOn, language: 'en' });
+    await expect(on('2027-03-11')).rejects.toSatisfy((e) => message(e) === 'decidedAhead');
+    await expect(on('2027-03-04')).rejects.toSatisfy((e) => message(e) === 'decidedBeforeRaised');
+    await on('2027-03-08');
+    expect((await l.api('layla').decisions.get.query({ projectId: P, id: created.id })).decision).toMatchObject({ status: 'decided', decidedOn: '2027-03-08', decidedBy: 'Layla Haddad' });
+  });
+
   it('either manager sees Deputy at work on a decision whoever asked, and asking again while it works queues nothing more', async () => {
     const created = await l.api('layla').decisions.create.mutate({ projectId: P, question: 'Which hosting company do we name in the handbook?', context: null, decideBy: null, taskId: null, involved: [], options: [] });
     await l.api('layla').decisions.askDeputy.mutate({ id: created.id, language: 'en' });
