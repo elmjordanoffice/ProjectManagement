@@ -56,9 +56,11 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
     }
   }
   const beside = await page.evaluate(() => {
-    // What a person can't reach yet is past the edge on purpose, as the next card of a deck is; what is only measured is out of sight.
-    const away = (el: Element) => !!el.closest('[inert]') || !!el.closest('[data-gauge]');
-    const words = [...document.querySelectorAll('[role=heading],[dir]')].filter((el) => !away(el)).map((el) => el.getBoundingClientRect());
+    // Some words are past the edge on purpose: the next card of a deck, a table that slides, what is only measured, and a
+    // mark that says nothing.
+    const slides = (el: Element | null): boolean => !!el && ((el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) || slides(el.parentElement));
+    const meant = (el: Element) => !!el.closest('[inert], [data-gauge]') || el.getAttribute('aria-hidden') === 'true' || slides(el);
+    const words = [...document.querySelectorAll('[role=heading],[dir]')].filter((el) => !meant(el)).map((el) => el.getBoundingClientRect());
     return Math.max(0, ...words.map((box) => Math.max(box.right - innerWidth, -box.left)));
   });
   if (beside > 1) wrong.push(`words run ${Math.round(beside)} past the window's edge`);
