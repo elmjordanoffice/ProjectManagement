@@ -75,6 +75,7 @@ function Button({ look, children, wide = false, waiting = false, notYet, landing
           justifyContent: 'center',
           gap: 8,
           alignSelf: wide ? 'stretch' : 'flex-start',
+          maxWidth: '100%',
           zIndex: 2,
         },
         look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent } : look === 'line' ? edge(hovered ? c.ink : c.control) : { backgroundColor: c.fill },
@@ -129,7 +130,7 @@ export function Act({ children, small = false, opens, said, landing, leaves, wai
       aria-busy={waiting || undefined}
       aria-expanded={opens?.open}
       {...domProps({ 'aria-controls': opens?.open ? opens.id : undefined })}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, minWidth: 44, alignSelf: 'flex-start', zIndex: 2 }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: 'flex-start', zIndex: 2 }}
     >
       {({ hovered }) => (
         <>
@@ -138,7 +139,7 @@ export function Act({ children, small = false, opens, said, landing, leaves, wai
             as={small ? 'note' : 'body'}
             weight="600"
             tight={!small}
-            style={[{ textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: rtl ? '7px' : '5px' })]}
+            style={[{ flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: rtl ? '7px' : '5px' })]}
           >
             {children}
           </Words>
@@ -160,7 +161,7 @@ export function WayOut({ way, small }: { way: Way; small?: boolean }) {
 
 /** Small actions beside each other, 24 apart. They take lines of their own where a line is too narrow. */
 export function Acts({ centred = false, children }: { centred?: boolean; children: ReactNode }) {
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: centred ? 'center' : 'flex-start', columnGap: 24, rowGap: 4 }}>{children}</View>;
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: centred ? 'center' : 'flex-start', columnGap: 24, rowGap: 4, maxWidth: '100%' }}>{children}</View>;
 }
 
 /** What a press did, in the place of the button, with the way back. The keyboard lands on the words, which reads them. */
