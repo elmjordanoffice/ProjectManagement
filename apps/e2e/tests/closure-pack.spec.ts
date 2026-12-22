@@ -146,7 +146,7 @@ test('C3: the PDF side by side and the Word file, the package, and the pack link
   await presetLook(reader, 'en', 'light');
   await reader.goto(new URL(url).pathname);
   await expect(reader.getByRole('heading', { level: 1, name: 'Handover and acceptance from Sarab Systems to Qamar Health Cluster.' })).toBeVisible();
-  await expect(reader.getByText('Approved by Hana Aziz on 10 March 2027. This is the version that was sent, and it does not change.')).toBeVisible();
+  await expect(reader.getByText('Approved by Hana Aziz on 10 March 2027. This is the approved version, and it does not change.')).toBeVisible();
   await expect(reader.getByRole('list').first().getByRole('listitem')).toHaveCount(9);
   const item = reader.waitForEvent('download');
   await reader.getByRole('button', { name: `Download ${PHOTO}` }).click();
