@@ -114,7 +114,7 @@ test('PF2: the Qamar patient portal’s page, in counts, with its project manage
   // Nothing on it names anyone else on the project.
   for (const name of ['Hana Aziz', 'Yousef Karim', 'Omar Saleh', 'Dana Yassin', 'Tariq Habib']) await expect(page.getByText(name)).toHaveCount(0);
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Projects' }).click();
+  await page.getByRole('button', { name: 'Projects', exact: true }).click();
   await expect(page).toHaveURL(/\/organisation\/projects$/);
   await page.context().close();
 });
