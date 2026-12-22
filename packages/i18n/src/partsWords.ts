@@ -89,10 +89,13 @@ const words = {
 /** The parts' own words in one language, with those that count or name something as functions. */
 export function partsWords(locale: Locale) {
   const w = words[locale];
-  const { common, palette } = locale === 'ar' ? ar : en;
+  const { common, handheld, palette } = locale === 'ar' ? ar : en;
   return {
     ...w,
     close: common.close,
+    /** A phone's sheet, to the whole screen and back. */
+    taller: handheld.sheetTaller,
+    shorter: handheld.sheetShorter,
     loading: common.loading,
     retry: common.retry,
     notLoaded: { title: common.errorTitle, body: common.errorBody },

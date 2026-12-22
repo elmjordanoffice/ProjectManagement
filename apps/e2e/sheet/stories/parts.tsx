@@ -804,7 +804,7 @@ function UnderPanel({ of: kind }: { of: 'plain' | 'list' | 'long' | 'message' | 
         </Acts>
       </Band>
       {kind === 'plain' ? (
-        <Panel open={open} onClose={close} title={say('New report', 'تقرير جديد')} foot={<Go wide onPress={close}>{say('Prepare the report', 'إعداد التقرير')}</Go>}>
+        <Panel fills open={open} onClose={close} title={say('New report', 'تقرير جديد')} foot={<Go wide onPress={close}>{say('Prepare the report', 'إعداد التقرير')}</Go>}>
           <Choices label={say('Kind of report', 'نوع التقرير')} choices={[{ id: 'status', words: say('Status report', 'تقرير الحالة'), note: say('To the client', 'إلى العميل') }, { id: 'steering', words: say('Steering committee', 'اللجنة التوجيهية'), note: say('To the committee', 'إلى اللجنة') }]} chosen="status" onChoose={nothing} />
           <View style={{ marginTop: 24 }}>
             <Field label={say('What it should answer', 'ما ينبغي أن يجيب عنه')} kind="lines" value="" onChange={nothing} />

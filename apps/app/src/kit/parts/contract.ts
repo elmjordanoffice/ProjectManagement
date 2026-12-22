@@ -401,7 +401,7 @@ export interface QuestionProps {
 
 /* ---------------------------------------------------------------- the panel */
 
-/** `Panel`: one at a time, at the end of the window; a sheet on a phone. It opens on its heading and gives the keyboard back. */
+/** `Panel`: one at a time, at the end of the window; a sheet on a phone, which can be pulled down to close it and up to the whole screen. It opens on its heading and gives the keyboard back. */
 export interface PanelProps {
   open: boolean;
   onClose: () => void;
@@ -410,6 +410,8 @@ export interface PanelProps {
   mark?: ReactNode;
   /** Its action, which stays in sight. While one is orange, the page's own stands back as an outline. */
   foot?: ReactNode;
+  /** It is filled in rather than read, so on a phone it stands taller. */
+  fills?: boolean;
   children: ReactNode;
 }
 
