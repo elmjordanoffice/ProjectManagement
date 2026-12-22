@@ -19,7 +19,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ASK_CHOICES, DECISION_OUTCOMES, SPONSOR_ASKS, type DecisionOutcome, type SponsorAsk } from '@almodeer/domain';
-import { detailLine, formatDate, formatPercent, interpolate, isolate, keptDroppedText, pluralise } from '@almodeer/i18n';
+import { detailLine, formatDate, formatPercent, heldUpText, interpolate, isolate, keptDroppedText, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { WORKING_POLL_MS } from '../commitments/data';
 import { parseDay } from '../lib/dates';
@@ -376,7 +376,7 @@ function Decided({ page }: { page: DecisionPage }) {
           {page.task ? (
             <Text variant="body">
               {[
-                interpolate(w.taskProgress, { task: page.task.name, percent: formatPercent(t.locale, page.task.percent / 100), date: page.task.finish ? day(page.task.finish) : '' }),
+                progressWords(t, page.task, page.today),
                 d.newDueOn ? interpolate(w.newDueAgainst, { date: day(d.newDueOn) }) : null,
               ]
                 .filter(Boolean)
@@ -525,6 +525,14 @@ function Risks({ page }: { page: DecisionPage }) {
   );
 }
 
+/** How far its task is: a planned finish that has passed is said as what was planned, and a done task by the day it was done. */
+function progressWords(t: ReturnType<typeof useTheme>, task: NonNullable<DecisionPage['task']>, today: string): string {
+  const w = t.m.money.decisions;
+  if (task.status === 'done') return task.doneOn ? interpolate(w.taskDone, { task: task.name, date: formatDate(t.locale, task.doneOn, 'long') }) : interpolate(w.taskDoneNoDate, { task: task.name });
+  const passed = task.finish !== null && task.finish < today;
+  return interpolate(passed ? w.taskNotDone : w.taskProgress, { task: task.name, percent: formatPercent(t.locale, task.percent / 100), date: task.finish ? formatDate(t.locale, task.finish, 'long') : '' });
+}
+
 function changeWords(t: ReturnType<typeof useTheme>, c: NonNullable<DecisionPage['changed']>[number]): string {
   const w = t.m.money.decisions.changes;
   const day = (iso: string | null) => (iso ? formatDate(t.locale, iso, 'medium') : '');
@@ -538,6 +546,12 @@ function changeWords(t: ReturnType<typeof useTheme>, c: NonNullable<DecisionPage
       return c.to ? interpolate(w.taskMoved[c.field], { name, from: day(c.from), to: day(c.to) }) : interpolate(w.taskCleared, { name, field: t.m.money.decisions.fields[c.field] });
     case 'taskGone':
       return w.taskGone;
+    case 'passed': {
+      const held = heldUpText(t.locale, c.heldUpBy);
+      return `${interpolate(w.passed[c.field], { name, date: day(c.on) })}${held ? ` ${held}.` : ''}`;
+    }
+    case 'heldUp':
+      return interpolate(w.heldUp, { name, reason: heldUpText(t.locale, c.heldUpBy) ?? '' });
   }
 }
 
@@ -671,16 +685,11 @@ function AskSponsor({ page }: { page: DecisionPage }) {
         <Card padding={space[4]}>
           <View style={{ gap: space[2] }}>
             <Text variant="body">
-              {interpolate(w.asked, { name: own(ask.person.name), by: own(ask.askedBy ?? ''), asks: w.asks[ask.asks] })}
+              {[interpolate(w.asked[ask.asks], { name: own(ask.person.name), by: own(ask.askedBy ?? '') }), d.status === 'open' ? w.waiting : null].filter(Boolean).join(' ')}
             </Text>
             <Text variant="footnote" tone="muted">
               {interpolate(w.frozen, { name: own(ask.person.name) })}
             </Text>
-            {d.status === 'open' ? (
-              <Text variant="footnote" tone="muted">
-                {interpolate(w.waiting, { name: own(ask.person.name) })}
-              </Text>
-            ) : null}
             {ask.mine && d.status === 'open' ? (
               <View style={{ alignItems: 'flex-start' }}>
                 <Button label={w.answerHome} variant="secondary" size="small" onPress={() => router.push(PAGE_HREF.sponsorHome as Href)} />
@@ -691,7 +700,7 @@ function AskSponsor({ page }: { page: DecisionPage }) {
       ) : (
         <Card padding={space[4]}>
           <View style={{ gap: space[3] }}>
-            <Text variant="body">{interpolate(w.prepared, { name: own(ask.person.name), asks: w.asks[ask.asks] })}</Text>
+            <Text variant="body">{interpolate(w.prepared[ask.asks], { name: own(ask.person.name) })}</Text>
             {!pm ? (
               <Text variant="footnote" tone="muted">
                 {w.onlyPm}

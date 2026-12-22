@@ -12,7 +12,7 @@ export function messages(locale: Locale) {
   return locale === 'ar' ? ar : en;
 }
 export { openCountsText, openIssuesText } from './readinessWords';
-export { budgetAmount, budgetDriverText, budgetSentence, codeOptionText, decisionQuestion, changeSentence, decisionSentence, type ChangeStatusKey } from './moneyWords';
+export { budgetAmount, budgetDriverText, budgetSentence, codeOptionText, decisionQuestion, changeSentence, decisionSentence, type ChangeStatusKey, type DecisionReader } from './moneyWords';
 export * from './reportingWords';
 export * from './sinceWords';
 export * from './sponsorWords';
