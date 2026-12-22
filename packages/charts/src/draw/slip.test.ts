@@ -31,6 +31,7 @@ const penOf = (k: number, names: readonly string[] = NAMES): SlipPen => {
       if (piece.is === 'brief') return Math.ceil(words(piece) / room) * 18 * k;
       if (piece.is === 'end') return 27 * k + (piece.block ? Math.ceil((words(piece) - 12 * 10.6 * k) / room) : 0) * 20 * k + (piece.early ? 20 * k : 0);
       if (piece.is === 'apart') return Math.ceil(small(26) / room) * 18 * k + Math.ceil(words(piece) / room + (piece.stands ? 1 : 0)) * 18 * k + 18 * k;
+      if (piece.is === 'missed') return Math.ceil(words(piece) / room) * 18 * k;
       if (piece.is === 'row') return Math.ceil((names[piece.i % names.length]!.length * 7.4 * k) / room) * 19 * k + (piece.lands[0] !== null && piece.i === names.length - 1 ? 3 : 2) * 18 * k;
       return 18 * k;
     },
@@ -331,7 +332,7 @@ describe('the slip line lying down', () => {
 });
 
 describe('the slip line standing up', () => {
-  const phones = () => [...CASES.flatMap(([, facts]) => [350, 280, 520].map((width) => ({ facts, width, k: 1 }))), ...CASES.map(([, facts]) => ({ facts, width: 350, k: 2 })), ...[...projects(120)].map(({ facts, k }, i) => ({ facts, width: 280 + (i % 8) * 40, k }))];
+  const phones = () => [...CASES.flatMap(([, facts]) => [350, 280, 520].map((width) => ({ facts, width, k: 1 }))), ...CASES.flatMap(([, facts]) => [350, 280].map((width) => ({ facts, width, k: 2 }))), ...[...projects(120)].map(({ facts, k }, i) => ({ facts, width: 280 + (i % 8) * 40, k }))];
 
   it('draws every landing exactly as many days from the contract’s edge as its number says, inside its own column', () => {
     for (const { facts, width, k } of phones()) {

@@ -715,14 +715,23 @@ function columnsOf(facts: SlipFacts, { width, scale: k }: Pick<SlipRoom, 'width'
 const rowsOf = (facts: SlipFacts): readonly SlipDate[] => (facts.live ? [facts.live.due] : facts.open);
 const landsIn = (facts: SlipFacts, set: SlipSet, i: number): SlipLanding => (facts.live ? [null, null] : set.open[i]!);
 
+/** How tall a missed date's words are where the leaning line leaves them least room, so with large text the next line stands clear of their second. */
+const missedTall = (frame: Pick<Standing, 'width' | 'x0' | 'per'>, facts: SlipFacts, pen: SlipPen, i: number): number =>
+  pen.height({ is: 'missed', i }, frame.width - Math.max(frame.x0 + BESIDE, asideAt(frame, facts.today - facts.open[0]!.on) + 6));
+
 export function standing(facts: SlipFacts, room: SlipRoom, pen: SlipPen, rowGap = 17): Standing {
   const { width, scale: k, lines } = room;
   const columns = columnsOf(facts, room);
   const rows = rowsOf(facts);
   const top = 10 * k;
-  let at = top;
-  const missed = rows.map((date) => (!facts.live && date.on < facts.today ? (at += lines.small + 14) : null));
-  const now = facts.live ? at : at + lines.small + 8;
+  let [at, before] = [top, lines.small];
+  const missed = rows.map((date, i) => {
+    if (facts.live || date.on >= facts.today) return null;
+    at += before + 14;
+    before = missedTall({ width, ...columns }, facts, pen, i);
+    return at;
+  });
+  const now = facts.live ? at : at + before + 8;
   // A row is as tall as its words in any of the sets, so nothing under it moves when a change is tried.
   const tall = rows.map((_, i) => Math.max(...facts.sets.map((set) => pen.height({ is: 'row', i, lands: landsIn(facts, set, i) }, columns.textWidth))));
   let y = now + lines.small + 14;
@@ -834,7 +843,7 @@ export function standingWords(frame: Standing, facts: SlipFacts, told: number, p
   frame.missed.forEach((y, i) => {
     if (y === null) return;
     // From the first date that was missed the line leaves the contract's edge, and these words start past it.
-    const line = first === null ? x0 : x0 + ((now[1] - x0) * Math.min(1, (y + lines.small / 2 + 5 - first) / (frame.now - first)));
+    const line = first === null ? x0 : x0 + ((now[1] - x0) * Math.min(1, (y - lines.small / 2 + missedTall(frame, facts, pen, i) + 5 - first) / (frame.now - first)));
     const s = Math.max(x0 + BESIDE, line + 6);
     labels.push({ key: `missed:${i}`, piece: { is: 'missed', i }, s, y: y - lines.small / 2, w: width - s });
   });
