@@ -219,10 +219,15 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
   };
 }
 
+/** What writes a day in a time zone, kept: making one costs more than the rest of many a request. */
+const dayWriters = new Map<string, Intl.DateTimeFormat>();
+
 /** Today's date where the project is, unless tests pin it. */
 export function todayIn(timeZone: string, pinned?: string): string {
   if (pinned) return pinned;
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  let writer = dayWriters.get(timeZone);
+  if (!writer) dayWriters.set(timeZone, (writer = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })));
+  return writer.format(new Date());
 }
 
 export function calendarOf(project: Pick<ProjectRow, 'working_weekdays' | 'holidays'>): Calendar {

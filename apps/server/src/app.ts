@@ -33,6 +33,8 @@ import { knowledgeRoutes } from './knowledge/routes';
 import { benefitRoutes } from './benefits/routes';
 import { closureRoutes } from './closure/routes';
 import { conversationRoutes } from './conversation/routes';
+import { SignedIn } from './conversation/signedIn';
+import { inTurns } from './conversation/turns';
 
 export const ORG_HEADER = 'x-almodeer-org';
 
@@ -93,11 +95,18 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     }),
   );
 
-  app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
+  const userOf = async (headers: Headers) => (await auth.api.getSession({ headers }))?.user.id ?? null;
+  const asksAgain = new SignedIn(userOf);
+  app.on(['GET', 'POST'], '/api/auth/*', async (c) => {
+    const answer = await auth.handler(c.req.raw);
+    // Signing in or out, or ending a session: whoever is asked about next is found out anew.
+    if (c.req.method === 'POST') asksAgain.forget();
+    return answer;
+  });
 
   const session = async (headers: Headers) => {
-    const s = await auth.api.getSession({ headers });
-    return s ? { userId: s.user.id } : null;
+    const userId = await userOf(headers);
+    return userId ? { userId } : null;
   };
 
   // End-to-end tests only: moves the pinned day, as a journey moves the clock to close a sprint on its
@@ -160,18 +169,25 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     });
   });
 
+  // Every open browser asks what is newer in a channel at the moment something changes there. They take
+  // turns from the first step, finding who asks included, so that a page opened meanwhile waits behind eight
+  // of them and not behind all, and two of the ten database connections are always left to everyone else.
+  const newerInTurn = inTurns(8);
+  app.use('/trpc/*', (c, next) => (c.req.path.includes('conversation.newer') ? newerInTurn(next) : next()));
   app.use(
     '/trpc/*',
     trpcServer({
       endpoint: '/trpc',
       router: appRouter,
       createContext: async (_opts, c) => {
-        const session = await auth.api.getSession({ headers: c.req.raw.headers });
+        // That question alone: one asked in the same request as another is found out as any is.
+        const { headers } = c.req.raw;
+        const userId = await (c.req.path === '/trpc/conversation.newer' ? asksAgain.who(headers) : userOf(headers));
         const org = c.req.header(ORG_HEADER);
         return {
           db,
           config: env,
-          userId: session?.user.id ?? null,
+          userId,
           orgId: org && /^[0-9a-f-]{36}$/.test(org) ? org : null,
           ai,
           files,

@@ -30,7 +30,6 @@ import { loadChannels, loadDetails, loadMarks, loadNewer, loadPage, loadReplies,
 import { conversationPaths } from '../conversation/paths';
 import { addSaid, announce, counted, editMessage, postMessage, removeMessage, setDetails } from '../conversation/post';
 import { notFound, readerAt, readerOf, type Asking } from '../conversation/reader';
-import { inTurns } from '../conversation/turns';
 import { waitingFor } from '../conversationRecords/load';
 import { authedProcedure, orgProcedure, router } from '../trpc';
 
@@ -41,9 +40,6 @@ const messageInput = z.object({ messageId: z.uuid() });
 const fileInput = z.object({ fileId: z.uuid() });
 const numberSchema = z.number().int().min(0).max(2_147_483_647);
 const typedSchema = z.string().max(200);
-
-/** How many of the server's ten database connections the open browsers' questions about what is newer may hold at once. */
-const newerInTurn = inTurns(5);
 
 export const conversationRouter = router({
   /** The channels the reader reads, with who reads each and a dot for what is new, never a number. */
@@ -61,15 +57,15 @@ export const conversationRouter = router({
 
   /**
    * What was written, edited, removed, pinned or announced since a browser last read the channel. Asked when
-   * the live stream says something changed, by every open browser at once, so it is one transaction, in turns
-   * with the others: whoever is not of the organisation reads no channel of it, and is answered so.
+   * the live stream says something changed, by every open browser at once, so it is one transaction, and
+   * their requests take turns (app.ts): whoever is not of the organisation reads no channel of it, and is answered so.
    */
   newer: authedProcedure
     .input(z.object({ channelId: z.uuid(), after: numberSchema, asOf: z.iso.datetime(), photos: z.array(z.uuid()).max(100).default([]) }))
     .query(({ ctx, input }) => {
       if (!ctx.orgId) throw new TRPCError({ code: 'BAD_REQUEST', message: 'organisationRequired' });
       const ask: Asking = { userId: ctx.userId, orgId: ctx.orgId, config: ctx.config };
-      return newerInTurn(() => withContext(ctx.db, ask, (tx) => loadNewer(tx, ask, input)));
+      return withContext(ctx.db, ask, (tx) => loadNewer(tx, ask, input));
     }),
 
   /** Earlier replies to a message than the page shows with it. */

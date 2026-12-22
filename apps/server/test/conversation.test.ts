@@ -714,6 +714,65 @@ describe('the live stream', () => {
     await yousef.close();
   });
 
+  it('is answered in turns: of twenty browsers that ask at once what is newer, eight are being answered, finding out who asks included', async () => {
+    const cookies = await Promise.all(Array.from({ length: 20 }, () => signIn(c.built.app, DEMO.users.hana.email)));
+    await post('yousef', 'Asked about by all of them.');
+    const seen = await page('hana');
+    const { api } = c.built.auth;
+    const getSession = api.getSession;
+    let go!: () => void;
+    const gate = new Promise<void>((resolve) => (go = resolve));
+    const asked = vi.spyOn(api, 'getSession').mockImplementation((async (o: Parameters<typeof getSession>[0]) => {
+      await gate;
+      return getSession(o);
+    }) as unknown as typeof getSession);
+    const answers = cookies.map((cookie) => client(c.built.app, cookie).conversation.newer.query({ channelId: seen.channel.id!, after: seen.lastNumber, asOf: seen.asOf }));
+    // A page opened after them does not wait for a turn.
+    const opened = page('layla');
+    await until(() => expect(asked.mock.calls.length).toBeGreaterThanOrEqual(9));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(asked).toHaveBeenCalledTimes(9);
+    go();
+    expect((await opened).lastNumber).toBe(seen.lastNumber);
+    expect((await Promise.all(answers)).map((n) => n.lastNumber)).toEqual(Array(20).fill(seen.lastNumber));
+    expect(asked).toHaveBeenCalledTimes(21);
+    asked.mockRestore();
+  });
+
+  it('finds out who a browser is once in five seconds for what is newer, for no other question, and forgets it the moment anyone signs out', async () => {
+    await post('yousef', 'Asked about again and again.');
+    const seen = await page('hana');
+    const cookie = await signIn(c.built.app, DEMO.users.hana.email);
+    const mine = client(c.built.app, cookie).conversation;
+    const newer = () => mine.newer.query({ channelId: seen.channel.id!, after: seen.lastNumber, asOf: seen.asOf });
+    const asked = vi.spyOn(c.built.auth.api, 'getSession');
+    const times = async (run: () => Promise<unknown>) => {
+      asked.mockClear();
+      await run();
+      return asked.mock.calls.length;
+    };
+    expect(await times(async () => Promise.all([newer(), newer(), newer()]))).toBe(1);
+    expect(await times(newer)).toBe(0);
+    // Any other question is asked as ever, alone or in one request with this one.
+    expect(await times(() => mine.marks.query({ projectId: P }))).toBe(1);
+    const input = encodeURIComponent(JSON.stringify({ 0: { json: { channelId: seen.channel.id, after: seen.lastNumber, asOf: seen.asOf } }, 1: { json: null } }));
+    const together = () => c.built.app.fetch(new Request(`http://localhost:8787/trpc/conversation.newer,projects.list?batch=1&input=${input}`, { headers: { cookie, 'x-almodeer-org': DEMO.org } }));
+    expect(await times(async () => expect((await together()).status).toBe(200))).toBe(1);
+
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 5_001 });
+    expect(await times(newer)).toBe(1);
+    vi.useRealTimers();
+    // Someone taken off the project is refused at once: what they read is asked of the database every time.
+    await c.owner.query("update project_member set role = 'observer' where project_id = $1 and user_id = $2", [P, DEMO.users.hana.id]);
+    expect(await times(async () => expect(await refusalOf(newer())).toEqual(['NOT_FOUND', 'notFound']))).toBe(0);
+    await c.owner.query("update project_member set role = 'co_manager' where project_id = $1 and user_id = $2", [P, DEMO.users.hana.id]);
+
+    const out = await c.built.app.fetch(new Request('http://localhost:8787/api/auth/sign-out', { method: 'POST', headers: { cookie, origin: 'http://localhost:8787', 'content-type': 'application/json' }, body: '{}' }));
+    expect(out.status).toBe(200);
+    expect(await refusalOf(newer())).toEqual(['UNAUTHORIZED', 'signInRequired']);
+    asked.mockRestore();
+  });
+
   it('is told of an edit, a removal, a pin and an announcement, and of nothing when someone presses "Got it" or keeps their place', async () => {
     const m = await post('yousef', 'To be changed.');
     const a = await announce('layla', 'Standing for the stream.');
