@@ -147,16 +147,14 @@ export function SlipWords({ piece, of: hand }: { piece: SlipPiece; of: SlipHand 
       const given = interpolate(w.due, { date: slipDue(at, due, true) });
       const room = piece.before === null ? null : slipRoom(locale, piece.before);
       const rest = piece.stands ? [given, ...(room ? [room] : [])] : [[given, ...(room ? [room] : [])].map((words) => words.replaceAll(' ', '\u00A0')).join(' · ')];
+      // In a row of its own the name keeps its place; in a lane the words follow the mark, so they go out and come in as one.
+      const lines = [...(lands ? [lands] : []), ...rest.map((words) => [quiet(words)])].map((bits, i) => <Bits key={i} of={bits} balance />);
       return (
         <View>
           <Words as={piece.stands ? 'note' : 'small'} weight="600" record tight={piece.stands}>
             {name}
           </Words>
-          <Fades>
-            {[...(lands ? [lands] : []), ...rest.map((words) => [quiet(words)])].map((bits, i) => (
-              <Bits key={i} of={bits} balance />
-            ))}
-          </Fades>
+          {piece.stands ? <Fades>{lines}</Fades> : lines}
         </View>
       );
     }
