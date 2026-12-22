@@ -77,12 +77,19 @@ export function archivedBanner(locale: Locale, a: { on: string; by: string | nul
 }
 
 /** Organisation → Projects → Archived's sentence (section 3.2). */
-export function archivedProjectsSentence(locale: Locale, f: { count: number; past: number }): string {
+export function archivedProjectsSentence(locale: Locale, f: { count: number; past: number; years: number | null }): string {
   const w = words(locale).retention;
   if (f.count === 0) return w.empty;
+  if (f.years === null) return pluralise(locale, w.sentenceKept, f.count);
   // Arabic agrees the adjective with the count («مشروع واحد مؤرشف»، «مشاريع مؤرشفة»), so each count has its sentence.
   if (f.past === 0) return pluralise(locale, w.sentenceNone, f.count);
   return pluralise(locale, w.sentence, f.count, { past: formatNumber(locale, f.past) });
+}
+
+/** How long the organisation keeps an archived project, as its setting says: a period, or until an owner deletes it. */
+export function keepingLine(locale: Locale, years: number | null): string {
+  const w = words(locale).retention;
+  return years === null ? w.keptUntilOwner : interpolate(w.keptFor, { period: archivePhrase(locale, 'years', years) });
 }
 
 /** A file's size in KB or MB. */

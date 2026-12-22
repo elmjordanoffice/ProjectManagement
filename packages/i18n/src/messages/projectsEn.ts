@@ -29,7 +29,7 @@ export const projectsEn = {
     later: 'The project reads as Step by step until you choose.',
   },
   templates: {
-    blank: { name: 'Blank', line: 'Start with an empty Schedule.' },
+    blank: { name: 'Blank', line: 'Choose how the work runs in the next step.' },
     step_by_step: { name: 'Step by step', line: 'Phases and milestones in order, like a contract schedule.' },
     sprints: { name: 'Sprints', line: 'Work in short sprints from an ordered backlog.' },
     mixed: { name: 'Mixed', line: 'Phases and milestones outside, sprints inside the phases you choose.' },
@@ -195,9 +195,11 @@ export const projectsEn = {
       waiting: 'Invited, waiting to accept',
       mayCreate: 'May create projects',
       /** The table's headings on a desktop. */
-      columns: { name: 'Name', projects: 'Projects', noProject: 'None yet', more: 'Actions' },
+      columns: { name: 'Name', projects: 'Projects', noProject: 'None yet', seesAll: 'No role; sees them all', more: 'Actions' },
       onProjects: 'On {projects}',
       noProjects: 'On no project yet',
+      /** An owner, an admin or a portfolio lead with no role: they open every project all the same. */
+      seesAll: 'No role on a project; sees them all.',
       you: 'You',
       changeRole: 'Change role: {name}',
       roleChanged: '{name} is now {role}.',

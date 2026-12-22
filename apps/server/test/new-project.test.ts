@@ -162,9 +162,9 @@ describe('templates', () => {
     for (const value of ['Layla', 'Dana', '@', '2027-', 'Annex B', 'percent', 'note']) expect(json, value).not.toContain(value);
     const keys = new Set((row.outline as Record<string, unknown>[]).flatMap((r) => Object.keys(r)));
     expect([...keys].every((k) => ['name', 'level', 'kind', 'duration', 'sprints'].includes(k))).toBe(true);
-    // Those who may create a project list it by name, line and approach only.
+    // Those who may create a project list it by name, line and how the work will run only.
     const offered = (await h.api('hana').newProject.setup.query()).templates;
-    expect(offered).toEqual([{ id: templateId, name: 'Contract delivery, phases', line: 'For a contract delivered phase by phase.', approach: 'predictive' }]);
+    expect(offered).toEqual([{ id: templateId, name: 'Contract delivery, phases', line: 'For a contract delivered phase by phase.', approach: 'step_by_step' }]);
   });
 
   it('a project made from it opens with the outline and links, no deadlines, people or progress, each row saying where it came from', async () => {

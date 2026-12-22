@@ -8,6 +8,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { BUILT_IN_TEMPLATES } from '@almodeer/domain';
 import { approachLine, approachName, interpolate, templateWords } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { pickDocument } from '../lib/files';
@@ -46,8 +47,6 @@ type Form = NewProjectForm<PickedFile>;
 type Step = 'start' | 'about' | 'people';
 const STEPS: readonly Step[] = ['start', 'about', 'people'];
 
-const BUILT_IN_ORDER = ['blank', 'step_by_step', 'sprints', 'mixed'] as const;
-
 let keys = 0;
 const nextKey = () => `k${++keys}`;
 
@@ -58,11 +57,11 @@ function StartStep({ form, set, setup }: { form: Form; set: (patch: Partial<Form
   const t = useTheme();
   const w = t.m.projects.newProject;
   const options = [
-    ...BUILT_IN_ORDER.map((key) => ({ value: key as string, label: templateWords(t.locale, key).name, hint: templateWords(t.locale, key).line })),
+    ...BUILT_IN_TEMPLATES.map((key) => ({ value: key as string, label: templateWords(t.locale, key).name, hint: templateWords(t.locale, key).line })),
     ...setup.templates.map((tpl) => ({
       value: tpl.id,
       label: tpl.name,
-      hint: [approachName(t.locale, ({ predictive: 'step_by_step', agile: 'sprints', hybrid: 'mixed' } as const)[tpl.approach]), tpl.line].filter(Boolean).join(' · '),
+      hint: [approachName(t.locale, tpl.approach), tpl.line].filter(Boolean).join(' · '),
     })),
   ];
   const add = async () => {

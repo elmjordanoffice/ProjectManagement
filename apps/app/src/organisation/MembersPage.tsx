@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
-import type { OrgRole } from '@almodeer/domain';
+import { seesEveryProject, type OrgRole } from '@almodeer/domain';
 import { interpolate, isolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import type { AppRouterOutputs } from '@almodeer/server/router';
@@ -242,7 +242,7 @@ function MemberCard({ member, listed, myRole, guest }: { member: Member; listed:
               {t.m.orgRoles[member.role]}
             </Text>
             <Text variant="footnote" tone="muted" autoDirection>
-              {projects ? interpolate(w.onProjects, { projects }) : w.noProjects}
+              {projects ? interpolate(w.onProjects, { projects }) : seesEveryProject(member.role) ? w.seesAll : w.noProjects}
             </Text>
           </View>
           <MemberMore member={member} myRole={myRole} guest={guest} />
@@ -314,7 +314,7 @@ function MembersTable({ label, rows, listed, myRole, guest }: { label: string; r
       cell: (r) =>
         r.kind !== 'member' ? null : r.member.projects.length === 0 ? (
           <Text variant="footnote" tone="muted">
-            {w.columns.noProject}
+            {seesEveryProject(r.member.role) ? w.columns.seesAll : w.columns.noProject}
           </Text>
         ) : (
           <View style={{ gap: 2 }}>

@@ -48,7 +48,9 @@ export const shellEn = {
     notFound: 'This invitation isn’t for this account, or it has expired or been withdrawn.',
     unconfirmed: 'Your sign-in didn’t confirm that {email} is yours, so invitations sent to it can’t be opened. Ask the person who invited you to send the invitation to another address, one your Google or Microsoft sign-in confirms.',
     staysGuest: 'You take part in this organisation for a client or vendor, so you can’t join it as a member. Ask {name} to invite you as a representative of your own organisation.',
-    openProject: 'Open the project',
+    /** An invitation that names no one here, has ended or was withdrawn: the page claims no invitation, and leads nowhere in particular. */
+    cannotOpen: 'This invitation can’t be opened',
+    toApp: 'Go to Almodeer',
   },
   palette: {
     label: 'Command palette',

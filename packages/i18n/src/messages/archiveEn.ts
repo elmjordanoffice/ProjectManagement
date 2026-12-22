@@ -334,6 +334,10 @@ export const archiveEn = {
     question: 'Which archived projects need a decision?',
     sentence: plural({ one: '1 project archived, and it is past the keeping period.', other: '{count} projects archived; {past} past the keeping period.' }),
     sentenceNone: plural({ one: '1 project archived, and it is not past the keeping period.', other: '{count} projects archived; none past the keeping period.' }),
+    /** With no keeping period set, no sentence speaks of one. */
+    sentenceKept: plural({ one: '1 project archived, kept until an owner deletes it.', other: '{count} projects archived, each kept until an owner deletes it.' }),
+    keptFor: 'Archived projects are kept for {period}; owners and admins are told when one passes it.',
+    keptUntilOwner: 'Archived projects are kept until an owner deletes them.',
     empty: 'No project is archived.',
     keepUntil: 'Kept until {date}',
     keptUntilDeleted: 'Kept until deleted',

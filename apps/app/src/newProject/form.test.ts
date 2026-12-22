@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { aboutProblems, createInput, defaultApproach, emptyForm, offeredApproaches, peopleProblems, update, type NewProjectForm, type OrgTemplate } from './form';
+import { aboutProblems, createInput, defaultApproach, emptyForm, offeredApproaches, peopleProblems, runsInSprints, update, type NewProjectForm, type OrgTemplate } from './form';
 
-const TEMPLATES: OrgTemplate[] = [{ id: '01a2309e-0000-7000-8000-00000000c001', name: 'Contract delivery, phases', line: null, approach: 'predictive' }];
+const TEMPLATES: OrgTemplate[] = [
+  { id: '01a2309e-0000-7000-8000-00000000c001', name: 'Contract delivery, phases', line: null, approach: 'step_by_step' },
+  { id: '01a2309e-0000-7000-8000-00000000c002', name: 'Support, item by item', line: null, approach: 'flow' },
+];
 const ctx = (deputy = true) => ({ deputy, templates: TEMPLATES, codes: new Set(['QPP']) });
 const contract = [{ key: 'f1', file: null, name: 'wadi-ghaim-contract.docx', kind: 'contract' as const }];
 const start = (deputy = true) => update(emptyForm<null>('Sarab Systems'), {}, ctx(deputy));
@@ -17,6 +20,9 @@ describe('the New project sheet (docs/delivery-and-agile.md section 4.2)', () =>
     // A project made from one of the organisation's templates runs as the template does, and is offered no other.
     expect(defaultApproach({ template: TEMPLATES[0]!.id, files: contract }, true, TEMPLATES)).toBe('step_by_step');
     expect(offeredApproaches({ template: TEMPLATES[0]!.id, files: contract }, true, TEMPLATES)).toEqual([]);
+    // One saved from continuous flow runs as continuous flow, not in sprints, so nobody is asked who takes part in them.
+    expect(defaultApproach({ template: TEMPLATES[1]!.id, files: [] }, true, TEMPLATES)).toBe('flow');
+    expect(runsInSprints({ approach: 'flow' })).toBe(false);
   });
 
   it('offers "Decide after the contract is read" only with a contract and Deputy on', () => {

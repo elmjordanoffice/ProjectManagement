@@ -17,9 +17,12 @@ export default function InvitePage() {
   const trpc = useTRPC();
   // Asked afresh: an account answer kept from before the invitation was sent would not list it.
   const me = useQuery(trpc.me.get.queryOptions(undefined, { refetchOnMount: 'always' }));
-  useDocumentTitle(t.m.invitation.title, t.m.common.appName);
   const invitation = me.data?.pending.find((p) => p.id === id);
-  if (me.isPending || (me.isFetching && !invitation)) return <Launch />;
+  const looking = me.isPending || (me.isFetching && !invitation);
+  // Until the invitation is found the page claims none, in the tab's title too.
+  const title = invitation ? t.m.invitation.title : t.m.invitation.cannotOpen;
+  useDocumentTitle(looking || !me.data ? null : title, t.m.common.appName);
+  if (looking) return <Launch />;
   if ((me.error && httpStatus(me.error) === 401) || (!me.error && !me.data)) {
     return <Redirect href={{ pathname: '/sign-in', params: { next: `/invite/${id}` } }} />;
   }
@@ -34,7 +37,7 @@ export default function InvitePage() {
     <Centered>
       <View style={{ gap: space[4] }}>
         <Text variant="title1" level={1} display>
-          {t.m.invitation.title}
+          {title}
         </Text>
         {invitation ? (
           <InvitationCard invitation={invitation} />
@@ -43,7 +46,7 @@ export default function InvitePage() {
             <Text variant="body" tone="muted">
               {me.data.user.emailVerified ? t.m.invitation.notFound : interpolate(t.m.invitation.unconfirmed, { email: me.data.user.email })}
             </Text>
-            {me.data.organisations.length > 0 ? <Button label={t.m.invitation.openProject} variant="primary" onPress={() => router.replace('/')} /> : null}
+            {me.data.organisations.length > 0 ? <Button label={t.m.invitation.toApp} variant="primary" onPress={() => router.replace('/')} /> : null}
           </>
         )}
       </View>

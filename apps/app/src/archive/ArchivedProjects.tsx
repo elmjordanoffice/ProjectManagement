@@ -12,7 +12,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { archivePhrase, archivedProjectsSentence, formatDate, interpolate, pluralise, portfolioBenefitsLine } from '@almodeer/i18n';
+import { archivePhrase, archivedProjectsSentence, formatDate, interpolate, keepingLine, pluralise, portfolioBenefitsLine } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTRPC } from '../lib/trpc';
@@ -125,10 +125,10 @@ export function ArchivedProjects() {
   return (
     <View style={{ gap: space[4] }}>
       <Text variant="headline" weight="400" role="status">
-        {archivedProjectsSentence(t.locale, { count: a.projects.length, past })}
+        {archivedProjectsSentence(t.locale, { count: a.projects.length, past, years: a.years })}
       </Text>
       {a.projects.length === 0 ? (
-        <EmptyState icon={ArchiveIcon} title={w.empty} body={w.settingsNote} />
+        <EmptyState icon={ArchiveIcon} title={w.empty} body={keepingLine(t.locale, a.years)} />
       ) : (
         <View role="list" aria-label={w.archivedView} style={{ gap: space[3] }}>
           {a.projects.map((p) => (

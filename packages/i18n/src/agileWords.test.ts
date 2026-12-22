@@ -80,7 +80,10 @@ describe('new projects and the approach', () => {
     expect(both((l) => approachName(l, 'sprints'))).toEqual(['Sprints', 'دورات قصيرة']);
     expect(both((l) => approachName(l, 'mixed'))).toEqual(['Mixed', 'مختلط']);
     expect(both((l) => approachLine(l, 'mixed'))).toEqual(['Phases and contract milestones outside; sprints inside the phases you choose.', 'مراحل ومعالم العقد في الإطار، ودورات قصيرة داخل المراحل التي تختارها.']);
-    expect(both((l) => templateWords(l, 'blank').line)).toEqual(['Start with an empty Schedule.', 'ابدأ بجدول زمني فارغ.']);
+    // Every built-in template starts with an empty Schedule; what is Blank's own is that it sets no way of working.
+    expect(both((l) => templateWords(l, 'blank').line)).toEqual(['Choose how the work runs in the next step.', 'تُختار طريقة العمل في الخطوة التالية.']);
+    // The others are named by the way of working they set, in the words used for it everywhere.
+    for (const way of ['step_by_step', 'sprints', 'mixed', 'flow'] as const) expect(both((l) => templateWords(l, way).name)).toEqual(both((l) => approachName(l, way)));
   });
 
   it('says what Deputy suggests, and how many sentences were kept and dropped', () => {

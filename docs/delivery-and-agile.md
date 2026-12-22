@@ -222,7 +222,7 @@ A template carries **structure, never facts**: a template that set a date, a per
 
 | Template | Approach | What it sets | One line, English and Arabic |
 |---|---|---|---|
-| Blank «فارغ» | Chosen in step 2 | Nothing | "Start with an empty Schedule." «ابدأ بجدول زمني فارغ.» |
+| Blank «فارغ» | Chosen in step 2 | Nothing | "Choose how the work runs in the next step." «تُختار طريقة العمل في الخطوة التالية.» Every built-in template starts with an empty Schedule |
 | Step by step «خطوة بخطوة» | Step by step | Nothing more than the approach | "Phases and milestones in order, like a contract schedule." «مراحل ومعالم متتابعة، كجدول العقد الزمني.» |
 | Sprints «دورات قصيرة» | Sprints | Sprints of 2 weeks, points as estimates, the board's four columns of section 9.1, and one line of the definition of done, "Meets its acceptance criteria." «يستوفي معايير قبوله.» | "Work in short sprints from an ordered backlog." «العمل في دورات قصيرة من قائمة عمل مرتّبة.» |
 | Mixed «مختلط» | Mixed | As Sprints | "Phases and milestones outside, sprints inside the phases you choose." «مراحل ومعالم في الإطار، ودورات قصيرة داخل المراحل التي تختارها.» |
@@ -235,7 +235,7 @@ The sprint length, the columns, the limit and the definition of done's line are 
 - **What is never copied:** people and assignments; dates, constraints and deadlines with their sources; progress; notes and comments; stories and bugs; register entries; budget lines; documents and the contract's facts; decisions; anything private.
 - **It is a frozen copy** (`project_template`, section 21). Later edits to the project do not change it, and someone creating a project from it never reads the project it came from. That matters: a task name on a project the creator cannot see would otherwise reach them.
 - **A project made from it** opens with the outline under the new project's start, every task scheduled from the start by its links, and each row marked "From the template {name}" «من القالب {name}» in its history. The template's milestones come without deadlines; "Add the contract's milestones" (section 4.6) brings the contract's own.
-- **Who sees templates:** those who may create a project see the organisation's active templates in step 1, by name and line only; owners and admins see them whole and retire them; the managers who saved one do not read it back whole, as they already read the project it came from. A retired template is not offered again.
+- **Who sees templates:** those who may create a project see the organisation's active templates in step 1, by name, line and how the work will run (continuous flow by its own name, never as sprints); owners and admins see them whole and retire them; the managers who saved one do not read it back whole, as they already read the project it came from. A retired template is not offered again.
 
 **Rejected:**
 - Durations in the built-in templates. A number nobody on the project chose would be invented. An organisation's template carries durations because people in that organisation chose them on an earlier project, and the row says where it came from.
