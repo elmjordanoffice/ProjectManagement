@@ -2,7 +2,8 @@
  * Qamar lab results app (docs/knowledge-and-archive.md sections 21.1 and 21.2): demo data, fictional and
  * written by us. The third demo project, Step by step, that Sarab Systems delivered to Qamar Health
  * Cluster in 2026, played through the server's own routes in process, one day at a time with the
- * project's day pinned to the day played, so every record carries the day it would have had. It is the
+ * project's day pinned to the day played, and its stored times then placed on those days (story-days.ts),
+ * so every record carries the day it would have had. It is the
  * project the archive and the organisation's lessons are shown on.
  *
  * It plays from Sunday 1 March 2026 to Monday 30 November 2026 and leaves the project in Closing, not
@@ -30,6 +31,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEMO } from '@almodeer/db';
 import { ORG_HEADER, type createApp } from '../src/app';
+import { placeInStory, type StoryMarks } from './story-days';
 import { clientOf, signInDev } from './wadi-ghaim';
 
 type App = ReturnType<typeof createApp>['app'];
@@ -128,6 +130,8 @@ export interface QamarLabOptions {
   env: { ALMODEER_TODAY?: string; APP_ORIGIN: string };
   /** Runs every queued job, as the worker would. */
   drain: () => Promise<void>;
+  /** The database the server writes to, where the play's times are placed on the days of its story. */
+  database: string;
   /** Switches Deputy on (answering from the hand-written fixture) or off for what follows. */
   deputy: (on: boolean) => void;
 }
@@ -162,8 +166,10 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
   const cookies = new Map<QlrPerson, string>();
   for (const who of ['hana', 'yousef', 'omar', 'salma'] as const) cookies.set(who, await signInDev(o.app, U[who].email, o.env.APP_ORIGIN));
   const as = (who: QlrPerson): Api => clientOf(o.app, cookies.get(who)!);
+  const marks: StoryMarks = [];
   const on = (day: string) => {
     o.env.ALMODEER_TODAY = day;
+    marks.push({ at: new Date(), day });
   };
   const hana = as('hana');
   const salma = as('salma');
@@ -451,6 +457,9 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
     const files = await Promise.all(Object.values({ hostingLetter, cr1Signed, certificate, userGuide, photo }).map((id) => hana.archive.file.query({ id })));
     return files.every((f) => f.status !== 'uploaded' && (f.contentType === 'application/pdf' ? (f.links?.pages.length ?? 0) > 0 : true));
   });
+
+  // What the routes kept as a time reads, on the demo's day, as the day of the story it was done.
+  await placeInStory(o.database, project, marks, QLR_TODAY);
 
   return {
     project,

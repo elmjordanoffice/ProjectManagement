@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { FixtureProvider, type AiSetup } from '@almodeer/ai';
 import { createPool } from '@almodeer/db';
-import { roleUrl } from '../../../packages/db/scripts/env';
+import { env as dbEnv, roleUrl } from '../../../packages/db/scripts/env';
 import { fixtures } from '../../e2e/fixtures';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
@@ -46,6 +46,7 @@ try {
   const ids = await playQamarLab({
     app: built.app,
     env,
+    database: dbEnv.database,
     drain: () => built.worker.drain(),
     deputy: (yes) => {
       ai = yes ? on : off;

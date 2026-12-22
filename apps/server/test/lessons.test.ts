@@ -42,7 +42,7 @@ beforeAll(async () => {
   const on: AiSetup = { available: true, provider: new FixtureProvider(fixtures), effort: 'high' };
   let ai: AiSetup = off;
   built = createApp(env, pools, { ai: () => ai });
-  qlr = await playQamarLab({ app: built.app, env, drain: () => built.worker.drain(), deputy: (yes) => (ai = yes ? on : off) });
+  qlr = await playQamarLab({ app: built.app, env, database: TEST_DB, drain: () => built.worker.drain(), deputy: (yes) => (ai = yes ? on : off) });
   // What the moments drafted while QLR played, before the knowledge fixture sets them aside.
   env.ALMODEER_TODAY = '2026-11-30';
   const hanaCookie = await signIn(built.app, DEMO.users.hana.email);

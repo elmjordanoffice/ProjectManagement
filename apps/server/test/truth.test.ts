@@ -6,6 +6,8 @@
 import { countsInRing, decisionCounts, ringKeys, waitingRows, type TodayDigest } from '@almodeer/domain';
 import { contractDateText, expectedText, finishLine, milestonesTitle, sinceLineText } from '@almodeer/i18n';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TEST_DB } from '../../../packages/db/test/harness';
+import { rewriteTimes } from '../scripts/story-days';
 import { playedToday, type Person, type PlayedToday } from './today-all-setup';
 
 const TODAY = '2027-03-10';
@@ -30,6 +32,15 @@ describe('a finished project', () => {
   it('is said to have finished on its day since the person last looked, with no likely date', async () => {
     const hana = p.api('hana');
     await hana.since.list.query({ projectId: p.ids.qlr, space: 'today' });
+    // The list reaches back 30 days and the project finished four months before the demo's day, so its own snapshots
+    // are read as if it had closed today.
+    await rewriteTimes(TEST_DB, (db) =>
+      db.query(
+        `update status_snapshot set computed_at = computed_at + (now() - (select max(computed_at) from status_snapshot where project_id = $1 and computed_at < now() - interval '60 days'))
+         where project_id = $1 and computed_at < now() - interval '60 days'`,
+        [p.ids.qlr],
+      ),
+    );
     // Hana last looked before the snapshot that holds the finish was recorded.
     const first = (await p.owner.query<{ at: Date }>('select min(computed_at) as at from status_snapshot where project_id = $1 and likely_on = $2 and computed_on >= $2', [p.ids.qlr, '2026-11-03'])).rows[0]!;
     await p.owner.query("update last_seen set seen_at = $2::timestamptz - interval '1 second' where project_id = $1", [p.ids.qlr, first.at]);
