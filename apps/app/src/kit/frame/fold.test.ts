@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { barForm, isFolded, type FoldFacts } from './fold';
 
-const at = (facts: Partial<FoldFacts>) => isFolded({ layout: 'desktop', touch: false, shared: false, kept: null, visit: null, ...facts });
+const at = (facts: Partial<FoldFacts>) => isFolded({ layout: 'desktop', touch: false, scale: 1, shared: false, kept: null, visit: null, ...facts });
 
 describe('the sidebar', () => {
   it('stands open on a desktop, and is always the rail on a tablet', () => {
@@ -17,6 +17,12 @@ describe('the sidebar', () => {
   it('starts folded on a wide screen worked by a finger, whose rows are too low to touch', () => {
     expect(at({ touch: true })).toBe(true);
     expect(at({ touch: true, kept: 'open' })).toBe(false);
+  });
+
+  it('starts folded with very large text, as a window of half the width would', () => {
+    expect(at({ scale: 1.6 })).toBe(true);
+    expect(at({ scale: 1.5 })).toBe(false);
+    expect(at({ scale: 2, kept: 'open' })).toBe(false);
   });
 
   it('folds while a page is shared, whatever was chosen, until a press opens it for that visit', () => {

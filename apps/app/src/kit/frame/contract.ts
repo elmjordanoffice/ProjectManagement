@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { StoneState } from '@almodeer/charts';
 import type { Locale } from '@almodeer/i18n';
 import type { IconComponent } from '../../ui/Icon';
 import type { GoLiveProps } from '../../drawings/slip/contract';
 import type { Person, Press, Way } from '../hand';
+import type { KeptFold } from './fold';
 
 /** The frame round every page (docs/ui/house-style.md 11). */
 
@@ -12,6 +13,10 @@ export interface PageLink {
   id: string;
   words: string;
   href: string;
+  /** Its words are a name a person typed: a project under Today, while Today is every project's. */
+  record?: boolean;
+  /** Runs before the page opens: a project's row also opens that project. */
+  onPress?: () => void;
 }
 
 export interface Space {
@@ -23,19 +28,31 @@ export interface Space {
   groups: readonly (readonly PageLink[])[];
 }
 
+/**
+ * What the frame stands round: one project; every project of the person's, with the one that Plan, Run and Report still
+ * open; or the organisation, in its own area and where there is no project yet.
+ */
+export type Around =
+  | { kind: 'project'; name: string; initials: string; goLive: GoLiveProps | null }
+  | { kind: 'projects'; count: number; open: string | null }
+  | { kind: 'organisation'; name: string; count: number | null };
+
 /** What every form of the frame shows. The sidebar, the rail, the page bar and the tab bar each read their part of it. */
 export interface FrameFacts {
-  /** Null where no project is open. */
-  project: { name: string; initials: string; goLive: GoLiveProps | null; plan: string | null } | null;
+  /** Null while it is still being read. */
+  around: Around | null;
   spaces: readonly Space[];
   /** Places that belong to no space: Knowledge. */
   others: readonly Omit<Space, 'groups'>[];
-  here: { space: string; page?: string };
+  /** The space or place that is open, and its page, or one `inside` it, such as a document's. No space is open in Settings. */
+  here: { space: string | null; page?: string; inside?: boolean };
   /** Matters that need this person: the same number as on the page and in the deck. Nothing at none. */
   needs: number;
-  /** Null for a person or an organisation without Deputy. */
+  /** Null for a person or an organisation without Deputy, and where there is no project for it to read. */
   deputy: { waiting: number } | null;
   me: Person;
+  /** Something waits in the account menu: an invitation to another organisation. */
+  invited?: boolean;
 }
 
 /** What a page tells the frame it stands in (`useInFrame`). */
@@ -48,23 +65,47 @@ export interface InFrame {
   shared?: boolean;
   /** The page starts on the grey, so a phone's bar does too. */
   quiet?: boolean;
+  /** A paper: on a phone it is a page of its own, with a bar and a foot of its own in the place of the frame's. */
+  alone?: boolean;
 }
+
+/** Go-live's two small drawings, which the frame is handed: the line under the project's name, and the words of a phone's bar. */
+export interface GoLiveDrawings {
+  Line: ComponentType<GoLiveProps>;
+  Words: ComponentType<GoLiveProps>;
+}
+
+/** What stands open over the page. One at a time. */
+export type Opened = 'projects' | 'account' | 'deputy' | 'search' | null;
 
 /** `Frame`: the page in its sidebar, its rail or its two bars, by the window's class and the person's own fold. */
 export interface FrameProps {
   facts: FrameFacts;
+  /** Null until they are drawn: the project's name then stands without its dates. */
+  goLive?: GoLiveDrawings | null;
+  /** The person's own fold on this device. */
+  kept: KeptFold | null;
+  onKept: (kept: KeptFold) => void;
+  opened: Opened;
+  /** Deputy's panel stays beside a desktop's page while a menu or search is open over it (`opening`). */
+  beside?: boolean;
+  onOpen: (what: Opened) => void;
+  /** What each opens on: `ProjectMenu`, `AccountMenu`, `DeputyPanel` and `SearchPanel`. */
+  projects: ReactNode;
+  account: ReactNode;
+  deputy: ReactNode;
+  search: ReactNode;
   children: ReactNode;
 }
 
 /** What the sidebar's, the rail's and the bars' buttons open. */
 export interface FrameActions {
-  onProjects: () => void;
-  onAccount: () => void;
-  onSearch: () => void;
-  onDeputy: () => void;
+  opened: Opened;
+  onOpen: (what: Opened) => void;
 }
 export interface SidebarProps extends FrameActions {
   facts: FrameFacts;
+  goLive?: GoLiveDrawings | null;
   onFold: () => void;
 }
 /** On a desktop the rail can be unfolded; on a tablet it is all there is. */
@@ -72,19 +113,34 @@ export interface RailProps extends FrameActions {
   facts: FrameFacts;
   onUnfold?: () => void;
 }
-export interface PageBarProps extends Pick<FrameActions, 'onProjects' | 'onAccount' | 'onSearch'> {
+export interface PageBarProps extends FrameActions {
   facts: FrameFacts;
-  page: InFrame;
+  goLive?: GoLiveDrawings | null;
+  page: InFrame | null;
 }
-export interface TabBarProps extends Pick<FrameActions, 'onDeputy'> {
+export interface TabBarProps extends FrameActions {
   facts: FrameFacts;
 }
 
-/** `ProjectMenu`: each project with its state in words and its own line, all on one calendar. */
+/** A project in the menu, with its state in words and its dates, which its own line is drawn from. */
+export interface ProjectChoice {
+  id: string;
+  name: string;
+  state: { stone: StoneState; words: string } | null;
+  goLive: GoLiveProps | null;
+  finished: boolean;
+}
+
+/** `ProjectMenu`: each project with its own line, all on one calendar; then what else can be opened. */
 export interface ProjectMenuProps {
   open: string | null;
-  projects: readonly { id: string; name: string; href: string; state: { stone: StoneState; words: string } | null; goLive: GoLiveProps | null; finished: boolean }[];
-  ways: { all: Way | null; start: Way | null; settings: Way | null; organisation: Way | null };
+  projects: readonly ProjectChoice[];
+  onProject: (id: string) => void;
+  /** A person's other organisations, to change to. */
+  organisations: readonly { id: string; name: string }[];
+  onOrganisation: (id: string) => void;
+  /** Under the projects, in this order; null for whoever isn't offered it. */
+  ways: { together: (Way & { chosen: boolean }) | null; all: Way | null; start: Way | null; settings: Way | null; knowledge: Way | null };
   onClose: () => void;
 }
 
@@ -92,24 +148,40 @@ export interface ProjectMenuProps {
 export interface AccountMenuProps {
   me: Person;
   address: string;
+  /** An invitation to another organisation, which waits for an answer. */
+  invitation: Way | null;
   appearance: 'device' | 'light' | 'dark';
   onAppearance: (appearance: 'device' | 'light' | 'dark') => void;
   language: Locale;
   onLanguage: (language: Locale) => void;
-  settings: string;
+  settings: Way;
+  /** The organisation's own area, for whoever runs it. */
+  organisation: Way | null;
   onSignOut: () => void;
   onClose: () => void;
 }
 
+/** Something Deputy prepared, or is still preparing. */
+export interface Draft {
+  id: string;
+  /** What it is, over its own words. */
+  kind: string;
+  words: string;
+  /** Null while it is still at work on it. */
+  open: Press | null;
+}
+
 /** `DeputyPanel`: what it drafted and is waiting for a person, questions that fit the page, then the field. */
 export interface DeputyPanelProps {
-  open: boolean;
   onClose: () => void;
-  drafts: readonly { id: string; /** Its own words, with its kind over them. */ words: string; kind: string; open: Press }[];
-  questions: readonly string[];
-  onAsk: (question: string) => void;
-  /** What it did, by day. */
-  did: readonly { id: string; on: string; words: string }[];
+  drafts: readonly Draft[];
+  /** Questions that can be asked with one press, and whether they are about the page that is open. */
+  questions: { about: 'page' | 'project'; ask: readonly string[] };
+  /** Asks in search, which is where answers stand. Null where nothing can be asked. */
+  onAsk: ((question: string) => void) | null;
+  /** What it did, by day, and how it works, each a way in the panel to its own place. */
+  did: ReactNode;
+  how: Way | null;
   /** The draft that is open, in the place of the rest. */
   children?: ReactNode;
 }
@@ -118,24 +190,55 @@ export interface DeputyPanelProps {
 export interface Found {
   id: string;
   name: string;
-  note: ReactNode;
-  state?: StoneState;
-  /** A document's own words, with what was searched marked in them. */
-  quote?: { before: string; key: string; after: string; language: Locale };
+  /** Under the name: whose it is, when it is due. */
+  note?: ReactNode;
+  /** What stands before it: its stone, a person's face, the icon of its kind, or Deputy's stone before a question it was asked. */
+  mark?: { state: StoneState } | { person: Person } | { icon: IconComponent } | 'deputy';
+  /** The name is a document's own words, in the document's language. */
+  quote?: Locale;
   open: Press;
+}
+
+export interface FoundGroup {
+  id: string;
+  title: string;
+  found: readonly Found[];
+  /** The rest of a group that holds more than it shows. */
+  more?: (Press & { words: string }) | null;
 }
 
 /** `SearchPanel`: one field for a name and for a question, over a dimmed page; on a phone, the whole screen. */
 export interface SearchPanelProps {
-  open: boolean;
   onClose: () => void;
   words: string;
   onWords: (words: string) => void;
   /** Where to look; null where the person has one project. */
   where: { id: 'here' | 'everywhere'; onChange: (id: 'here' | 'everywhere') => void } | null;
-  groups: readonly { id: string; title: string; found: readonly Found[] }[];
-  /** Asks Deputy the words as they stand; null while Deputy is off. */
+  groups: readonly FoundGroup[];
+  /** Asks Deputy the words as they stand; null while Deputy is off. A question's own row stands first and is chosen. */
   onAsk: (() => void) | null;
-  /** The answer, or what it is reading, in the place of what was found. */
+  /** That nothing was found, or why it couldn't be looked for. */
+  status?: { words: string; ways?: readonly Way[] } | null;
+  /** `SearchAnswer`, over what was found, and the line at its foot. */
   answer?: ReactNode;
+  foot?: string;
+}
+
+/** Deputy's answer to a question: its sentences large, each with the records it rests on, then those records in their own words. */
+export interface SearchAnswerProps {
+  /** Still being read: "Reading 2 sources". */
+  reading?: string | null;
+  /** Why there is no answer: nothing supports one, or it was refused. What can be asked instead stands under it. */
+  none?: { words: string; why?: string; way?: Way } | null;
+  sentences: readonly { words: string; rests: readonly number[] }[];
+  /** The language it was answered in. */
+  language: Locale;
+  /** The records by their numbers, from 1. */
+  sources: readonly { quote: string; where: string; open: Press }[];
+  /** What the person thought of it. Null until they said; `onJudge` is absent while it is being read. */
+  judged: 'helped' | 'wrong' | null;
+  onJudge?: (how: 'helped' | 'wrong') => void;
+  onRemove?: () => void;
+  /** An answer written by hand for a test or the demo says so. */
+  notice?: string | null;
 }

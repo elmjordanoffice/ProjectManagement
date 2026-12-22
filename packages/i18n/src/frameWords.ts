@@ -45,6 +45,7 @@ const en = {
   },
   search: {
     placeholder: 'Search, or ask a question',
+    results: 'Results',
     lately: 'Opened lately',
     questions: 'Your last questions',
     do: 'Do',
@@ -53,6 +54,8 @@ const en = {
     move: 'to move',
     open: 'to open',
     close: 'to close',
+    /** A phone's own way out of search, which has the whole screen. */
+    shut: 'Close',
     clear: 'Clear',
     nothing: 'Nothing here mentions “{words}”',
     everywhere: 'Search all my projects',
@@ -118,6 +121,7 @@ const ar: FrameWords = {
   },
   search: {
     placeholder: 'بحث، أو سؤال',
+    results: 'النتائج',
     lately: 'آخر ما فُتح',
     questions: 'أسئلتك الأخيرة',
     do: 'إجراءات',
@@ -126,6 +130,7 @@ const ar: FrameWords = {
     move: 'للتنقل',
     open: 'للفتح',
     close: 'للإغلاق',
+    shut: 'إغلاق',
     clear: 'مسح',
     nothing: 'لا نتائج عن «{words}»',
     everywhere: 'البحث في كل مشاريعي',
