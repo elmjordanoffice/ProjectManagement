@@ -110,7 +110,7 @@ function Caption({ hand, plan, show }: { hand: SlipHand; plan: number; show: 'bo
   const result = leavesGoLive([...open, ...apart], plans[0]!.lands, change) ? [{ words: w.fixed }] : slipResult(at, goLive.due, landingOf(lands, goLive), show);
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 14 }}>
-      <Words as="note" weight="600">
+      <Words as="note" weight="600" record="whole">
         {change.words}
       </Words>
       <Heard>{': '}</Heard>
