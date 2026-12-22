@@ -6,6 +6,7 @@
  * Kept free of icons and components so it can be checked on its own.
  */
 import type { AgileNav, OrgRole, ProjectRole } from '@almodeer/domain';
+import { ORGANISATION_HOME, ORG_PAGE_HREF } from '../organisation/pages';
 import { pageOffered, REGISTER_PAGES, type Reach, type RegisterPage } from '../registers/views';
 
 export type Section =
@@ -254,7 +255,7 @@ export const LANDING = PAGE_HREF.today;
 export const ALL_TODAY = '/today/all';
 
 /** The portfolio, Organisation → Projects (docs/closure-and-portfolio.md section 6.1). */
-export const PORTFOLIO = '/organisation/projects';
+export const PORTFOLIO = ORG_PAGE_HREF.projects;
 
 /** Today's scope: All my projects, or the project open (docs/one-today.md section 4.1). Only Today reads it. */
 export type TodayScope = 'all' | 'project';
@@ -294,6 +295,14 @@ export function landingFor(role: ProjectRole | null, orgRole?: OrgRole | null, t
   if (today?.offered && today.scope === 'all') return todayHref(role, today, projectId);
   if (role === null && (orgRole === 'owner' || orgRole === 'admin' || orgRole === 'portfolio_lead')) return PORTFOLIO;
   return todayHref(role, today, projectId);
+}
+
+/**
+ * Whether an address is in the Organisation area (docs/delivery-and-agile.md section 4.7), which is outside any project: while it
+ * is open the frame stands round the organisation, with its pages in the place of a project's spaces, and without Deputy.
+ */
+export function inOrganisation(pathname: string): boolean {
+  return pathname === ORGANISATION_HOME || pathname.startsWith(`${ORGANISATION_HOME}/`);
 }
 
 /** Whether a path is a Today: the one everyone lands on, All my projects, or the sponsor's home in its place. */

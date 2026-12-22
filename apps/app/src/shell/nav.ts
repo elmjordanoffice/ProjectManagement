@@ -7,7 +7,6 @@ import { useDocuments } from '../screens/hooks';
 import { useDecisionLog } from '../money/data';
 import { useReportsReach } from '../reports/data';
 import { useProject } from '../screens/hooks';
-import { ORGANISATION_HOME } from '../organisation/pages';
 import { inKnowledge } from '../knowledge/place';
 import { useSession } from '../state/session';
 import type { IconComponent } from '../ui/Icon';
@@ -39,7 +38,7 @@ import {
   WalletIcon,
 } from '../ui/icons';
 import type { NavBadge } from './badges';
-import { ALL_TODAY, PAGE_HREF, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
+import { ALL_TODAY, inOrganisation, PAGE_HREF, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
 
 export { ALL_TODAY, isLanding, landingFor, LANDING, namesProjectOpen, PAGE_HREF, PLAN_ROLES, sectionFor, todayHref, type Section, type Space, type TodayScope } from './navOrder';
 
@@ -178,8 +177,7 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
  * project's pages from it.
  */
 export function useInOrganisation(): boolean {
-  const pathname = usePathname();
-  return pathname === ORGANISATION_HOME || pathname.startsWith(`${ORGANISATION_HOME}/`);
+  return inOrganisation(usePathname());
 }
 
 /**
