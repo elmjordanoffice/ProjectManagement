@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, searchField, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, projectButton, searchField, signInAs, trpc } from './helpers';
 
 /**
  * Project settings and the person's own Settings (UX-59). Project settings opens from the project's
@@ -85,7 +85,7 @@ test('the project manager opens Project settings from the project’s name, chan
     await save.click();
     await expect(page.getByText('Project details saved.')).toBeVisible();
     // The name above the page, the page's title and the server all have the new name.
-    await expect(page.getByRole('button', { name: /^Qamar patient portal, phase one, / })).toBeVisible();
+    await expect(projectButton(page, 'Qamar patient portal, phase one')).toBeVisible();
     await expect(page).toHaveTitle('Project settings · Qamar patient portal, phase one · Almodeer');
     await expect(name).toHaveValue('Qamar patient portal, phase one');
     await expect(save).toBeDisabled();
@@ -111,7 +111,7 @@ test('search finds Project settings and Settings, the one way to language and ap
   await expect(page.getByRole('option', { name: /^Settings/ })).toBeVisible();
   // The four language and appearance actions are gone; typing what they changed finds Settings.
   await searchField(page).fill('dark');
-  await expect(page.getByRole('option')).toHaveCount(1);
+  await expect(page.getByRole('group', { name: 'Go to' }).getByRole('option')).toHaveCount(1);
   await expect(page.getByRole('option', { name: /^Settings/ })).toBeVisible();
   await searchField(page).fill('working days');
   await page.getByRole('option', { name: /^Project settings/ }).click();
