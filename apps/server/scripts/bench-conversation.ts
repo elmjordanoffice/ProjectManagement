@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createTRPCClient, httpLink } from '@trpc/client';
 import pg from 'pg';
+import { chromium } from 'playwright-core';
 import superjson from 'superjson';
 import { DEMO } from '@almodeer/db';
 import { RECORD_MARK, uuidv7 } from '@almodeer/domain';
@@ -258,6 +259,8 @@ async function main() {
       FILE_STORAGE_DIR: files,
       FILE_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
       FILE_SIGNING_SECRET: 'bench-signing-secret-that-is-long-enough',
+      // What draws the photos' thumbnails, which the server would otherwise look for in an environment it is not given here.
+      CHROMIUM_PATH: chromium.executablePath(),
     },
   });
   // However this ends, the server it started ends with it.
