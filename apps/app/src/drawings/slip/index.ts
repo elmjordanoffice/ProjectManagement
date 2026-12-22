@@ -1,3 +1,8 @@
 /** The drawings of dates and promises. */
 export type * from './contract';
+export { Changes } from './Changes';
+export { RoomLine, ShortSlip } from './Flat';
+export { GoLiveLine, GoLiveWords } from './GoLive';
+export { useSlipList } from './list';
+export { Post } from './Post';
 export { SlipLine } from './SlipLine';
