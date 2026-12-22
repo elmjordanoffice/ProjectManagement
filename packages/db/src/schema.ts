@@ -1357,9 +1357,11 @@ export const lastSeen = pgTable('last_seen', {
   orgId: uuid('org_id').notNull(),
   projectId: uuid('project_id').notNull(),
   userId: uuid('user_id').notNull(),
-  space: text('space').notNull().$type<'today' | 'plan' | 'run' | 'report' | 'sponsor_home'>(),
+  space: text('space').notNull().$type<'today' | 'plan' | 'run' | 'report' | 'sponsor_home' | 'matters'>(),
   seenAt: ts('seen_at').notNull(),
   opened: uuid('opened').array().notNull().default(sql`'{}'`),
+  /** On the row of 'matters': each matter put off, by its key, with the day it comes back. */
+  putOff: jsonb('put_off').notNull().default(sql`'{}'::jsonb`).$type<Record<string, string>>(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 });
 
