@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import type { SlipBit } from '@almodeer/i18n';
-import type { StyleName } from '@almodeer/tokens';
+import type { StyleName, StyleWeight } from '@almodeer/tokens';
 import { HEARD, Words, type WordsProps } from '../../kit/Words';
 import { isWeb } from '../../ui/web';
 
@@ -28,12 +28,12 @@ export function Heard({ children }: { children: string }) {
 }
 
 /** A line of dates and what they rest on: what it is for is strong, a day past its own is red, and the rest is quiet. */
-export function Bits({ of, as = 'small', ...line }: { of: readonly SlipBit[]; as?: StyleName } & Pick<WordsProps, 'balance' | 'style'>) {
+export function Bits({ of, as = 'small', strong: heavy = '600', rest = 'mute', ...line }: { of: readonly SlipBit[]; as?: StyleName; strong?: StyleWeight; /** The colour of what a date rests on. */ rest?: 'ink' | 'mute' } & Pick<WordsProps, 'balance' | 'style'>) {
   return (
-    <Words as={as} tone="mute" weight="400" {...line}>
+    <Words as={as} tone={rest} weight="400" {...line}>
       {of.map(({ words, strong, late }, i) =>
         strong || late ? (
-          <Words key={i} weight={strong ? '600' : '400'} tone={late ? 'lateInk' : 'ink'}>
+          <Words key={i} weight={strong ? heavy : '400'} tone={late ? 'lateInk' : 'ink'}>
             {words}
           </Words>
         ) : (

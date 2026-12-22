@@ -46,8 +46,8 @@ export type RoomLineProps = SlipProps;
 /** `ShortSlip`: go-live's date in the contract and its two landings, flat. It stays under a phone's bar while changes are tried. */
 export type ShortSlipProps = Omit<SlipProps, 'start'>;
 
-/** `SlipList`: every date of the drawing in its order, for the panel that shows it as a list. */
-export type SlipListProps = SlipProps;
+/** `useSlipList`: every date of the drawing in its order, as `ListPanel` takes a list: `<ListPanel {...useSlipList(line)} open onClose />`. */
+export type SlipListProps = Omit<SlipProps, 'start'>;
 
 /** `GoLiveLine`: go-live's small line with its two dates under it. `GoLiveWords`: the same in one line, for a phone's bar. */
 export interface GoLiveProps {

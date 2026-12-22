@@ -1,8 +1,9 @@
 import { View } from 'react-native';
-import { isoOfDay, type SlipOf, type SlipPiece } from '@almodeer/charts';
+import { isoOfDay, type SlipLabel, type SlipOf, type SlipPiece } from '@almodeer/charts';
 import { formatDate, interpolate, landedLateness, slipBasis, slipDated, slipDay, slipDue, slipLanded, slipLive, slipRoom, slipText, slipWords, type SlipBasis, type SlipBit } from '@almodeer/i18n';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
+import type { Label } from '../Drawing';
 import { Fades } from './bend';
 import type { SlipHand } from './facts';
 import { Bits, Said } from './said';
@@ -174,3 +175,11 @@ export function SlipWords({ piece, of: hand }: { piece: SlipPiece; of: SlipHand 
       );
   }
 }
+
+/** A layout's label with its words. */
+export const labelled = (hand: SlipHand, { piece, ...label }: SlipLabel): Label => ({
+  ...label,
+  // Go-live's own days and Today are in the sentence a screen reader hears for the drawing, and a count is in its date's.
+  silent: label.silent ?? (piece.is === 'end' || piece.is === 'brief' || piece.is === 'today' || (piece.is === 'landed' && piece.part === 'late')),
+  words: <SlipWords piece={piece} of={hand} />,
+});

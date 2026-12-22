@@ -3,13 +3,13 @@ import { View } from 'react-native';
 import { useDerivedValue } from 'react-native-reanimated';
 import {
   lying, lyingLeaders, lyingMarks, lyingPeeks, lyingStill, lyingWords, noMarks, SLIP_LAYERS, slipBetween, standing, standingMarks, standingStill, standingWords,
-  type SlipLabel, type SlipPiece,
+  type SlipPiece,
 } from '@almodeer/charts';
 import { goLiveSaid, slipResult, slipWords } from '@almodeer/i18n';
 import { formOf } from '@almodeer/tokens';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
-import { Drawing, type Label } from '../Drawing';
+import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
 import { ClockProvider, Leaders, Travelling, useBend } from './bend';
 import type { SlipLineProps } from './contract';
@@ -17,21 +17,13 @@ import { landingOf, leavesGoLive, useSlip, type SlipHand } from './facts';
 import { Peeks } from './Peeks';
 import { useLaid, type Pen, type PenRoom } from './pen';
 import { Bits, Heard } from './said';
-import { SlipWords } from './words';
+import { labelled, SlipWords } from './words';
 
 /** Beside what the drawing says itself: the change being tried and what it gives, over the drawing. */
 type Piece = SlipPiece | { is: 'caption'; plan: number; show: 'both' | 'plan' | 'pace' };
 
 /** The room for a line of the caption is kept over a line that lies, so nothing under it moves. On a phone the changes stand far below. */
 const CAPTION = { over: 14, under: 8 };
-
-/** A layout's label with its words. */
-export const labelled = (hand: SlipHand, { piece, ...label }: SlipLabel): Label => ({
-  ...label,
-  // Go-live's own days and Today are in the sentence a screen reader hears for the drawing, and a count is in its date's.
-  silent: label.silent ?? (piece.is === 'end' || piece.is === 'today' || (piece.is === 'landed' && piece.part === 'late')),
-  words: <SlipWords piece={piece} of={hand} />,
-});
 
 function layLine(hand: SlipHand, arabic: boolean) {
   return (room: PenRoom, pen: Pen<Piece>) => {
