@@ -175,6 +175,7 @@ export function draftGap(draft: RecordDraft, at: { place: RecordPlace['in']; dec
 /**
  * The words a proposal rests on, as they stood when it was made. `reason`: the words a decision's reason was taken
  * from, and `drawn`: words of other messages that Deputy's wording holds, neither of them those that say the thing.
+ * `took` and `tookWhy`: which of a drawn message's words the title, and the reason alone, were taken from.
  */
 export const QuoteSchema = z.strictObject({
   messageId: z.uuid(),
@@ -183,6 +184,8 @@ export const QuoteSchema = z.strictObject({
   on: isoDate,
   reason: z.literal(true).optional(),
   drawn: z.literal(true).optional(),
+  took: z.array(z.string()).optional(),
+  tookWhy: z.array(z.string()).optional(),
 });
 export type RecordQuote = z.infer<typeof QuoteSchema>;
 
@@ -247,18 +250,28 @@ export function alikeRecords<T extends { id: string; title: string }>(words: str
     .map((x) => x.r);
 }
 
+/** What a title is compared by with another that may say the same: its telling words, and its figures, each after a "#". */
+export function titleWords(title: string): string[] {
+  return [...telling(title), ...new Set(comparedWords(title).filter((w) => /^\d+$/u.test(w)).map((n) => `#${n}`))];
+}
+
 /**
- * Whether what Deputy read is an open record said again (section 12.3): every telling word of one of the two titles
- * is in the other, two at least, or both say the same with one. Stricter than what is offered as alike, which a
- * person chooses from: here nobody is asked.
+ * Whether two titles say the same thing twice, by their words (`titleWords`), or by a digest of each: every telling
+ * word of one is in the other, two at least, or both say the same with one. Two that each name a figure name the same
+ * ones: part 1 of a guide is not part 2.
  */
+export function sameTitle(a: readonly string[], b: readonly string[]): boolean {
+  const [figures, others] = [a, b].map((words) => words.filter((w) => w.startsWith('#'))) as [string[], string[]];
+  if (figures.length > 0 && others.length > 0 && (figures.length !== others.length || figures.some((f) => !others.includes(f)))) return false;
+  const [mine, theirs] = [a, b].map((words) => new Set(words.filter((w) => !w.startsWith('#')))) as [Set<string>, Set<string>];
+  const shared = [...mine].filter((w) => theirs.has(w)).length;
+  return shared > 0 && (shared === mine.size || shared === theirs.size) && (shared >= 2 || mine.size === theirs.size);
+}
+
+/** Whether what Deputy read is an open record said again (section 12.3). Stricter than what is offered as alike, which a person chooses from: here nobody is asked. */
 export function repeatsRecord(title: string, records: readonly { title: string }[]): boolean {
-  const mine = telling(title);
-  return records.some((r) => {
-    const theirs = telling(r.title);
-    const shared = [...mine].filter((w) => theirs.has(w)).length;
-    return shared > 0 && (shared === mine.size || shared === theirs.size) && (shared >= 2 || mine.size === theirs.size);
-  });
+  const mine = titleWords(title);
+  return records.some((r) => sameTitle(mine, titleWords(r.title)));
 }
 
 /**

@@ -120,6 +120,12 @@ describe('an open record said again', () => {
     expect(open('Send the interface list')).toBe(false);
     expect(open('ok', 'ok')).toBe(false);
   });
+  it('is not one that names another figure: part 1 of the guide is not part 2', () => {
+    expect(open('Write part 1 of the guide', 'Write part 2 of the guide')).toBe(false);
+    expect(open('كتابة الجزء ١ من الدليل', 'كتابة الجزء 2 من الدليل')).toBe(false);
+    expect(open('كتابة الجزء ١ من الدليل', 'كتابة الجزء 1 من الدليل')).toBe(true);
+    expect(open('Send the list of 12 clinics', 'Send the list of clinics')).toBe(true);
+  });
 });
 
 describe('what a record made from a message is now', () => {
