@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useMutation } from '@tanstack/react-query';
 import { PACK_LINK_DAYS, PackReasonSchema } from '@almodeer/domain';
-import { formatDate, interpolate, isolate, packLinkLine, pluralise } from '@almodeer/i18n';
+import { formatDate, interpolate, packLinkLine, pluralise, setApart } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { openFileLink } from '../lib/files';
 import { useTRPCClient } from '../lib/trpc';
@@ -24,7 +24,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTRPC } from '../lib/trpc';
 
 type Close = { onClose: () => void };
-const own = (locale: 'en' | 'ar', s: string) => (locale === 'ar' ? isolate(s) : s);
+const own = (locale: 'en' | 'ar', s: string) => (locale === 'ar' ? setApart(s) : s);
 
 /** Approving: the flagged items named, "Include these on purpose", and the project manager's approval. */
 export function ApproveSheet({ pack, onClose }: { pack: ManagerPack } & Close) {

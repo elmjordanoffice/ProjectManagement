@@ -19,7 +19,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { PackState } from '@almodeer/domain';
-import { formatDate, interpolate, isolate, packItemShownKind, packItemShownName, packSentence, packTitle, packToPartySentence } from '@almodeer/i18n';
+import { formatDate, interpolate, packItemShownKind, packItemShownName, packSentence, packTitle, packToPartySentence, setApart } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { AddFileSheet } from '../archive/AddFileSheet';
 import { openFileLink } from '../lib/files';
@@ -353,7 +353,7 @@ function ManagerView({ pack }: { pack: ManagerPack }) {
           {managerSentence(t.locale, pack)}
         </Text>
         {draft && pack.flagged.length > 0 ? (
-          <Notice tone="warning">{interpolate(w.approve.flagged, { list: pack.flagged.map((f) => (t.locale === 'ar' ? isolate(f.title) : f.title)).join(t.locale === 'ar' ? '، ' : ', ') })}</Notice>
+          <Notice tone="warning">{interpolate(w.approve.flagged, { list: pack.flagged.map((f) => (t.locale === 'ar' ? setApart(f.title) : f.title)).join(t.locale === 'ar' ? '، ' : ', ') })}</Notice>
         ) : null}
         {pack.archived && pack.state === 'sent' ? <Notice>{w.answer.archived}</Notice> : null}
         {body}
@@ -411,7 +411,7 @@ function SharedView({ pack }: { pack: SharedPack }) {
   const [language, setLanguage] = useState<'en' | 'ar'>(pack.documents.some((d) => d.language === t.locale) ? t.locale : (pack.documents[0]!.language as 'en' | 'ar'));
   const [answer, setAnswer] = useState<'accept' | 'return' | null>(null);
   const doc = pack.documents.find((d) => d.language === language) ?? pack.documents[0]!;
-  const org = t.locale === 'ar' ? isolate(pack.organisation) : pack.organisation;
+  const org = t.locale === 'ar' ? setApart(pack.organisation) : pack.organisation;
   const on = pack.outcome?.on ?? '';
   // The party's own representative reads who handed it over and by when to answer; other readers, where it went.
   const forParty = pack.isParty && pack.state === 'sent';

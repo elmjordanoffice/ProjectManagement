@@ -7,7 +7,7 @@
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { interpolate, isolate, packSentence, packTitle } from '@almodeer/i18n';
+import { interpolate, packSentence, packTitle, setApart } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -98,7 +98,7 @@ export function ClosureCard() {
           return (
             <View key={party.id} style={{ gap: space[3] }}>
               <Text variant="body" testID="closure-card-sentence">
-                {interpolate(w.card.none, { party: t.locale === 'ar' ? isolate(party.name) : party.name })}
+                {interpolate(w.card.none, { party: t.locale === 'ar' ? setApart(party.name) : party.name })}
               </Text>
               {c.canPrepare ? (
                 <View style={{ flexDirection: 'row' }}>
