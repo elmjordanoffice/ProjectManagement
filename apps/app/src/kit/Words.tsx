@@ -82,7 +82,7 @@ function useRuns(as: StyleName, weight: StyleWeight, piece: boolean) {
     });
 }
 
-function Within({ children, as, weight, tone, piece = false, figures, hidden, inside }: WordsProps & { inside: { as: StyleName; weight: StyleWeight } }) {
+function Within({ children, as, weight, tone, piece = false, figures, hidden, style, inside }: WordsProps & { inside: { as: StyleName; weight: StyleWeight } }) {
   const look = useLook();
   const own = { as: as ?? inside.as, weight: weight ?? (as ? typeStyles[as].weight : inside.weight) };
   const runs = useRuns(own.as, own.weight, piece);
@@ -91,7 +91,7 @@ function Within({ children, as, weight, tone, piece = false, figures, hidden, in
     <InWords.Provider value={own}>
       <Text
         aria-hidden={hidden || undefined}
-        style={[as ? letters : { fontFamily: letters.fontFamily }, tone ? { color: look.c[tone] } : null, figures ? { fontVariant: ['tabular-nums'] } : null]}
+        style={[as ? letters : { fontFamily: letters.fontFamily }, tone ? { color: look.c[tone] } : null, figures ? { fontVariant: ['tabular-nums'] } : null, style]}
       >
         {runs(children)}
       </Text>
