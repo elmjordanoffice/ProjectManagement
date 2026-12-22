@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  becameLine, conversationRecordRefusal, dateFromLine, deputyReadLine, fromChannelLine, cameFromChannelLine, removingRecordLine, sheetLead, speakerAgreedLine, thingsSaidLine, thingsSaidOnToday,
+  becameLine, cardTitle, conversationRecordRefusal, dateFromLine, deputyReadLine, fromChannelLine, cameFromChannelLine, removingRecordLine, sheetLead, speakerAgreedLine, thingsSaidLine, thingsSaidOnToday,
   yourCommitmentLine,
 } from './conversationRecordWords';
 import { isolate } from './format';
@@ -81,6 +81,8 @@ describe('the words for what is said and becomes a record', () => {
     expect(speakerAgreedLine('en', YOUSEF)).toBe('Yousef Karim: that’s right');
     expect(speakerAgreedLine('ar', YOUSEF)).toBe(`${isolate(YOUSEF)}: هذا صحيح`);
     expect(deputyReadLine('en', '2027-03-10')).toBe('Deputy read this channel up to 10 March 2027.');
+    expect([cardTitle('en', 'When do we start?'), cardTitle('en', null), cardTitle('ar', null)]).toEqual(['When do we start?', 'Which question does this decision answer?', 'أي سؤال يجيب عنه هذا القرار؟']);
+    expect([conversationRecordRefusal('en', 'questionNeeded'), conversationRecordRefusal('ar', 'questionNeeded')]).toEqual(['A decision needs the question it answers.', 'يلزم للقرار السؤال الذي يجيب عنه.']);
   });
 
   it('link a message and its record both ways', () => {

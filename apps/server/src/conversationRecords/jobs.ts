@@ -17,6 +17,7 @@ import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import {
   AiError,
   canonicalJson,
+  choseAnother,
   CONVERSATION_PART,
   CONVERSATION_PROMPT_VERSION,
   NO_USAGE,
@@ -25,10 +26,11 @@ import {
   type AiSetup,
   type CheckedConversationProposal,
   type ConversationMessage,
+  type ConversationRecord,
   type ProposeFromConversationInput,
   type Usage,
 } from '@almodeer/ai';
-import { madeOfTheSame, RECORD_FIELDS, sameTitle, titleWords, type DeputyKind, type RecordFields } from '@almodeer/domain';
+import { daysNamed, madeOfTheSame, onePromise, RECORD_FIELDS, sameTitle, titleWords, type DeputyKind, type RecordFields } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import { inputKey, type Sent } from '../living/actions';
 import { projectCalendar } from '../living/load';
@@ -44,6 +46,10 @@ type MessageRow = { id: string; number: number; reply_to: string | null; person_
 /** Words said elsewhere count from the day they were said, whenever they were added or put right. */
 const MESSAGES = sql`select m.id, m.number, m.reply_to, coalesce(m.said_by_person_id, m.author_person_id) as person_id, m.words, coalesce(m.said_on, m.on_day)::text as on_day,
   case when m.said_on is null then m.edited_on::text end as edited_on from message m`;
+
+/** Whose a task on the plan is, and whose a card says it is; null where nobody's is known. */
+const OWNERS_OF_TASK = sql`(select array_agg(a.person_id::text) from task_assignment a where a.task_id = t.id)`;
+const OWNERS_OF_CARD = sql`case when p.fields->>'ownerPersonId' is not null then array[p.fields->>'ownerPersonId'] end`;
 
 type Part = { messages: MessageRow[]; again: { id: string; beside: string[] }[] };
 
@@ -157,12 +163,13 @@ async function conversationInput(tx: Tx, channel: { id: string; projectId: strin
           where pm.role = 'team' and r.person_id = any(${sql.param(rows.flatMap((m) => (m.person_id ? [m.person_id] : [])))}::uuid[])`,
     )
   ).rows.map((r) => r.id);
-  type Title = { id: string; title: string; shown?: boolean };
+  type Title = Pick<ConversationRecord, 'id' | 'title' | 'owners' | 'due' | 'chosen'> & { shown?: boolean };
   const read = async (query: ReturnType<typeof sql>): Promise<Title[]> => (await tx.execute<Title>(query)).rows;
   const waiting = (kind: DeputyKind) =>
-    read(sql`select id, coalesce(fields->>'title', fields->>'question') as title from message_proposal where channel_id = ${channel.id} and state = 'waiting' and app.same_thing(kind, ${kind}) order by id`);
+    read(sql`select id, coalesce(fields->>'title', fields->>'question') as title, ${OWNERS_OF_CARD} as owners, fields->>'due' as due, fields->>'chosen' as chosen
+             from message_proposal p where channel_id = ${channel.id} and state = 'waiting' and app.same_thing(kind, ${kind}) and coalesce(fields->>'title', fields->>'question') is not null order by id`);
   const commitments = await read(
-    sql`select t.id, t.name as title from plan_task t where t.project_id = ${channel.projectId} and t.status <> 'done' and exists (select 1 from task_assignment a where a.task_id = t.id)
+    sql`select t.id, t.name as title, ${OWNERS_OF_TASK} as owners, t.deadline::text as due from plan_task t where t.project_id = ${channel.projectId} and t.status <> 'done' and exists (select 1 from task_assignment a where a.task_id = t.id)
           and not exists (select 1 from plan_task c where c.parent_id = t.id) order by t.position, t.id`,
   );
   const decisions = await read(
@@ -192,17 +199,18 @@ async function conversationInput(tx: Tx, channel: { id: string; projectId: strin
 }
 
 type Quotes = CheckedConversationProposal['quotes'];
-type Card = { kind: DeputyKind; quotes: Quotes; reason: Quotes[number] | null; drawn: CheckedConversationProposal['drawn']; fields: RecordFields; why: string | null; titleKey: string[] | null; beside: string[] };
+type Card = { kind: DeputyKind; quotes: Quotes; reason: Quotes[number] | null; drawn: CheckedConversationProposal['drawn']; fields: RecordFields; why: string | null; titleKey: string[] | null; beside: string[]; apart: string[] };
 
 /** A word of a title as it is kept to compare another with: by its digest, a figure's still told as one (`titleWords`). */
 const digested = (words: readonly string[]) => words.map((w) => (w.startsWith('#') ? `#${sha256(w)}` : sha256(w)));
 
 /**
  * A checked proposal as its card keeps it: what the sheet would save, and the words its reason and its own wording were
- * taken from, whose messages the card then rests on. `beside`: what people made of the same message that is another thing.
+ * taken from, whose messages the card then rests on. `beside`: what people made of the same message that is another thing;
+ * `apart`: what it is called by that another promise in the same words is not.
  */
-function cardOf(p: CheckedConversationProposal, involved: readonly string[], beside: string[]): Card {
-  const rests = { quotes: p.quotes, drawn: p.drawn, why: p.why, titleKey: p.knownBy && digested(p.knownBy), beside };
+function cardOf(p: CheckedConversationProposal, involved: readonly string[], beside: string[], apart: string[]): Card {
+  const rests = { quotes: p.quotes, drawn: p.drawn, why: p.why, titleKey: p.knownBy && digested(p.knownBy), beside, apart: digested(apart) };
   if (p.kind === 'commitment') {
     const fields = { title: p.title, ownerPersonId: p.ownerPersonId, due: p.due, dateWords: p.dateWords, waits: { who: 'manager' }, place: null };
     return { kind: p.kind, ...rests, reason: null, fields: RECORD_FIELDS.commitment.parse(fields) };
@@ -225,26 +233,75 @@ function involvedIn(p: CheckedConversationProposal, messages: readonly Conversat
   return [...new Set(talked)].filter((id) => people.ourSide.has(id) && (people.readers.has(id) || words.every((m) => said.get(m) === id)));
 }
 
-type Made = { id: string; kind: string; messages: string[]; title: string; due: string | null };
+/** What was made of some messages (app.made_of): `card`, what a card of Deputy's held when it was recorded. */
+type Made = {
+  id: string; kind: string; origin: 'person' | 'deputy'; messages: string[]; title: string; due: string | null; owners: string[] | null;
+  card: { title?: string; question?: string | null; due?: string | null; chosen?: string | null } | null;
+};
 const decides = (kind: string) => kind === 'decision';
+const restsOn = (p: CheckedConversationProposal, messages: readonly ConversationMessage[]) => messages.filter((m) => p.quotes.some((q) => q.messageId === m.id));
+/** What Deputy called a thing, on its card and before its title or its question gave way. */
+const titlesOf = (p: CheckedConversationProposal): string[] => [p.kind === 'commitment' ? p.title : p.question, p.wrote].filter((t) => t !== null);
 
 /** What people made of a proposal's own messages while Deputy read, and that is about something else they say: a message can hold two promises. */
-function besideIt(p: CheckedConversationProposal, made: readonly Made[], messages: readonly ConversationMessage[]): string[] {
-  const quoted = new Set(p.quotes.map((q) => q.messageId));
-  const words = messages.filter((m) => quoted.has(m.id)).map((m) => m.words).join('\n');
-  const read = p.kind === 'commitment' ? { titles: [p.title, p.wrote], due: p.due } : { titles: [p.question, p.wrote, ...(p.chosen ? [p.chosen] : [])], due: null };
-  return made.filter((m) => decides(m.kind) === decides(p.kind) && m.messages.some((id) => quoted.has(id)) && !madeOfTheSame(m, read, words)).map((m) => m.id);
+function besideIt(p: CheckedConversationProposal, kept: readonly CheckedConversationProposal[], made: readonly Made[], { messages, calendar }: ProposeFromConversationInput): string[] {
+  const own = restsOn(p, messages);
+  const read = { titles: [...titlesOf(p), ...(p.kind === 'decision' && p.chosen ? [p.chosen] : [])], due: p.kind === 'commitment' ? p.due : null };
+  // Whether the messages say nothing besides: no other proposal rests on them, and nothing is left once what is quoted and its day are taken out.
+  const rest = own.map((m) => p.quotes.reduce((text, q) => (q.messageId === m.id ? text.replace(q.words, ' ') : text), m.words)).join('\n');
+  const alone = !kept.some((k) => k !== p && decides(k.kind) === decides(p.kind) && k.quotes.some((q) => own.some((m) => m.id === q.messageId)))
+    && titleWords(p.kind === 'commitment' && p.dateWords ? rest.replace(p.dateWords, ' ') : rest).length === 0;
+  const said = {
+    words: own.map((m) => m.words).join('\n'),
+    days: own.flatMap((m) => daysNamed(m.words, m.on, calendar, m.editedOn ?? null).flatMap((d) => (d.on ? [d.on] : []))),
+    alone,
+  };
+  return made
+    .filter((m) => m.origin === 'person' && decides(m.kind) === decides(p.kind) && m.messages.some((id) => own.some((o) => o.id === id)) && !madeOfTheSame(m, read, said))
+    .map((m) => m.id);
 }
 
-/** The proposals that say no card or open record again whose title gave way to what was said, by the title Deputy had for it. */
-async function notSaidBefore(tx: Tx, channelId: string, kept: readonly CheckedConversationProposal[]): Promise<CheckedConversationProposal[]> {
+/** What a proposal is called by that no other of the answer in the very same words is: "Yes, both" answers for two promises. Most answers hold none. */
+function apartFrom(p: CheckedConversationProposal, kept: readonly CheckedConversationProposal[]): string[] {
+  const words = (k: CheckedConversationProposal) => canonicalJson(k.quotes.map((q) => [q.messageId, q.words]).sort());
+  const others = kept.filter((k) => k !== p && k.kind === p.kind && words(k) === words(p));
+  if (others.length === 0) return [];
+  const called = (k: CheckedConversationProposal) => titleWords(k.kind === 'decision' ? `${k.wrote} ${k.chosen ?? ''}` : k.wrote);
+  const theirs = new Set(others.flatMap(called));
+  const mine = called(p).filter((w) => !theirs.has(w)).sort();
+  const quoted = new Set(titleWords(p.quotes.map((q) => q.words).join('\n')));
+  const told = mine.filter((w) => quoted.has(w));
+  return told.length > 0 ? told : mine;
+}
+
+/** Whether a proposal can be a thing of the same name again: of the same person and for a day it had, or a decision for what was chosen. */
+function canBe(p: CheckedConversationProposal, before: { owners: string[] | null; dues: (string | null)[]; chosen: string | null }): boolean {
+  if (p.kind === 'decision') return !p.chosen || !before.chosen || !choseAnother(p.chosen, before.chosen);
+  const dues = before.dues.filter((d) => d !== null);
+  return (dues.length > 0 ? dues : [null]).some((due) => onePromise({ owners: [p.ownerPersonId], due: p.due }, { owners: before.owners, due }));
+}
+
+/**
+ * The proposals that are said for the first time. Not one that a card or an open record holds whose title gave way to what
+ * was said, by the title Deputy had for it; nor one that a card of Deputy's on the same message became, open or done.
+ */
+async function notSaidBefore(tx: Tx, channelId: string, kept: readonly CheckedConversationProposal[], made: readonly Made[]): Promise<CheckedConversationProposal[]> {
   const before = (
-    await tx.execute<{ kind: string; title_key: string[] }>(
-      sql`select p.kind, p.title_key from message_proposal p where p.channel_id = ${channelId} and p.title_key is not null and p.kind in ('commitment', 'task', 'decision')
-            and (p.state = 'waiting' or exists (select 1 from plan_task t where t.id = p.record_id and t.status <> 'done') or exists (select 1 from decision d where d.id = p.record_id and d.status = 'open'))`,
+    await tx.execute<{ kind: string; title_key: string[]; owners: string[] | null; dues: (string | null)[]; chosen: string | null }>(
+      sql`select p.kind, p.title_key, case when t.id is null then ${OWNERS_OF_CARD} else ${OWNERS_OF_TASK} end as owners, array[t.deadline::text, p.fields->>'due'] as dues, p.fields->>'chosen' as chosen
+          from message_proposal p left join plan_task t on t.id = p.record_id left join decision d on d.id = p.record_id
+          where p.channel_id = ${channelId} and p.title_key is not null and p.kind in ('commitment', 'task', 'decision') and (p.state = 'waiting' or t.status <> 'done' or d.status = 'open')`,
     )
   ).rows;
-  return kept.filter((p) => !before.some((b) => decides(b.kind) === decides(p.kind) && sameTitle(digested(titleWords(p.wrote)), b.title_key)));
+  return kept.filter((p) => {
+    const mine = digested(titleWords(p.wrote));
+    if (before.some((b) => decides(b.kind) === decides(p.kind) && sameTitle(mine, b.title_key) && canBe(p, b))) return false;
+    return !made.some((m) => {
+      if (m.origin !== 'deputy' || decides(m.kind) !== decides(p.kind) || !m.messages.some((id) => p.quotes.some((q) => q.messageId === id))) return false;
+      const theirs = [m.title, m.card?.title, m.card?.question].flatMap((t) => (t ? [titleWords(t)] : []));
+      return titlesOf(p).some((t) => theirs.some((w) => sameTitle(titleWords(t), w))) && canBe(p, { owners: m.owners, dues: [m.due, m.card?.due ?? null], chosen: m.card?.chosen ?? null });
+    });
+  });
 }
 
 type Outcome = { status: 'succeeded' | 'failed'; error: string | null; kept: number; dropped: number; usage: Usage; proposal?: unknown };
@@ -296,13 +353,14 @@ export async function runConversationJob(db: Db, ai: AiSetup, job: ClaimedJob, p
         readers: await ids(sql`select person_id as id from app.channel_readers(${channel.projectId}, ${channel.id}) where person_id is not null`),
       };
       const made = (
-        await tx.execute<Made>(sql`select id, kind, messages, title, due::text from app.made_of(${channel.id}, ${sql.param(proposals.kept.flatMap((p) => p.quotes.map((q) => q.messageId)))}::uuid[])`)
+        await tx.execute<Made>(sql`select id, kind, origin, messages, title, due::text, owners::text[], card from app.made_of(${channel.id}, ${sql.param(proposals.kept.flatMap((p) => p.quotes.map((q) => q.messageId)))}::uuid[])`)
       ).rows;
-      const cards = (await notSaidBefore(tx, channel.id, proposals.kept)).map((p) => cardOf(p, involvedIn(p, input.messages, people), besideIt(p, made, input.messages)));
+      const { kept } = proposals;
+      const cards = (await notSaidBefore(tx, channel.id, kept, made)).map((p) => cardOf(p, involvedIn(p, input.messages, people), besideIt(p, kept, made, input), apartFrom(p, kept)));
       if (pinned) await tx.execute(sql`select set_config('app.today', ${pinned}, true)`);
       const saved = (await tx.execute<{ id: string; kind: string }>(sql`select id, kind from app.save_proposals(${channel.id}, ${JSON.stringify(cards)}::jsonb, ${JSON.stringify(marks)}::jsonb, ${sql.param(payload.again)}::uuid[])`)).rows;
       await logRun(tx, job, sent, {
-        status: 'succeeded', error: null, kept: saved.length, dropped: proposals.dropped.length + proposals.kept.length - saved.length, usage,
+        status: 'succeeded', error: null, kept: saved.length, dropped: proposals.dropped.length + kept.length - saved.length, usage,
         proposal: { from: payload.from, to: payload.to, cards: saved, dropped: proposals.dropped },
       });
     });

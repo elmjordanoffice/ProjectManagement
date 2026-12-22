@@ -78,7 +78,8 @@ export interface WaitingCard {
   /** The person who proposed it; null for Deputy's. */
   proposedBy: string | null;
   proposedOn: string;
-  title: string;
+  /** Null for a decision Deputy found no question for: the person who records it writes it, and `gap` says so. */
+  title: string | null;
   draft: RecordDraft;
   owner: NamedPerson | null;
   /** When it is due, or to be decided by. */

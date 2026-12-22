@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alikeRecords, draftGap, draftTitle, kindsOffered, LinkMessageSchema, madeOfTheSame, phaseUnderWay, ProposeRecordSchema, RECORD_KINDS, RecordDraftSchema, recordKindNow, RecordMessageSchema, repeatsRecord, titleFrom,
+  alikeRecords, draftGap, draftTitle, kindsOffered, LinkMessageSchema, madeOfTheSame, onePromise, phaseUnderWay, ProposeRecordSchema, RECORD_KINDS, RecordDraftSchema, recordKindNow, RecordMessageSchema, repeatsRecord, titleFrom,
   turnsInto,
   type RecordDraft,
 } from './messageRecords';
@@ -129,26 +129,49 @@ describe('an open record said again', () => {
 });
 
 describe('what people made of a message while Deputy read it', () => {
-  const [thursday, sunday] = ['2027-03-11', '2027-03-14'];
+  const [thursday, sunday, other] = ['2027-03-11', '2027-03-14', '2027-03-23'];
+  const two = (words: string) => ({ words, days: [thursday, sunday], alone: false });
   it('is what Deputy read when it is called the same, or is for the same day and not called by other words of the message', () => {
-    const words = 'I will send the load test plan by Thursday. I will book the training hall by Sunday.';
+    const words = two('I will send the load test plan by Thursday. I will book the training hall by Sunday.');
     const plan = { titles: ['Send the load test plan', 'Send the plan for the load test'], due: thursday };
     expect(madeOfTheSame({ title: 'Load test plan', due: null }, plan, words)).toBe(true);
     expect(madeOfTheSame({ title: 'Performance check', due: thursday }, plan, words)).toBe(true);
     expect(madeOfTheSame({ title: 'Book the training hall', due: sunday }, plan, words)).toBe(false);
     expect(madeOfTheSame({ title: 'Performance check', due: sunday }, plan, words)).toBe(false);
     // Two promises for one day, or for none, are told apart by the words each is called by.
-    const both = 'I will send the load test plan and book the training hall by Thursday.';
+    const both = { ...two('I will send the load test plan and book the training hall by Thursday.'), days: [thursday] };
     expect(madeOfTheSame({ title: 'Book the training hall', due: thursday }, plan, both)).toBe(false);
     expect(madeOfTheSame({ title: 'Book the training hall', due: null }, { ...plan, due: null }, both)).toBe(false);
   });
   it('and in Arabic', () => {
-    const words = 'سأرسل خطة اختبار التحميل يوم الخميس. وسأحجز قاعة التدريب يوم الأحد.';
+    const words = two('سأرسل خطة اختبار التحميل يوم الخميس. وسأحجز قاعة التدريب يوم الأحد.');
     const plan = { titles: ['إرسال خطة اختبار التحميل'], due: thursday };
     expect(madeOfTheSame({ title: 'خطة اختبار التحميل', due: null }, plan, words)).toBe(true);
     expect(madeOfTheSame({ title: 'فحص الأداء', due: thursday }, plan, words)).toBe(true);
     expect(madeOfTheSame({ title: 'حجز قاعة التدريب', due: sunday }, plan, words)).toBe(false);
     expect(madeOfTheSame({ title: 'حجز قاعة التدريب', due: thursday }, plan, words)).toBe(false);
+  });
+  it('is it too under a name and a day of their own, where the message holds one promise or theirs is called by a word of it', () => {
+    for (const { words, title, theirs, strange, more } of [
+      { words: 'I will send the load test plan by Thursday.', title: 'Send the load test plan', theirs: ['Load test plan to the vendor', 'Get the test plan over to the vendor'], strange: 'Vendor handover', more: 'I will send the load test plan by Thursday. The hall is booked for Sunday.' },
+      { words: 'سأرسل خطة اختبار التحميل يوم الخميس.', title: 'إرسال خطة اختبار التحميل', theirs: ['تسليم خطة الاختبار للمورد', 'خطة التحميل عند المورد'], strange: 'تسليم المورد', more: 'سأرسل خطة اختبار التحميل يوم الخميس. القاعة محجوزة يوم الأحد.' },
+    ]) {
+      const plan = { titles: [title], due: thursday };
+      const alone = { words, days: [thursday], alone: true };
+      for (const name of [...theirs, strange]) for (const due of [thursday, other, null]) expect([name, due, madeOfTheSame({ title: name, due }, plan, alone)]).toEqual([name, due, true]);
+      for (const name of theirs) expect([name, madeOfTheSame({ title: name, due: other }, plan, two(more))]).toEqual([name, true]);
+      // The message says more, and nothing ties theirs to this part of it: Deputy's card is kept.
+      expect(madeOfTheSame({ title: strange, due: other }, plan, two(more))).toBe(false);
+      expect(madeOfTheSame({ title: theirs[0]!, due: sunday }, plan, two(more))).toBe(false);
+    }
+  });
+});
+
+describe('two promises of one name', () => {
+  it('can be one when the same person made them, for the same day or with one that names none', () => {
+    const his = { owners: ['yousef'], due: '2027-03-11' };
+    expect([his, { ...his, due: null }, { owners: null, due: '2027-03-11' }, { owners: ['hana', 'yousef'], due: null }].map((b) => onePromise(his, b))).toEqual([true, true, true, true]);
+    expect([{ ...his, owners: ['hana'] }, { ...his, due: '2027-03-18' }, { owners: [], due: null }].map((b) => onePromise(his, b))).toEqual([false, false, false]);
   });
 });
 
@@ -181,6 +204,10 @@ describe('a draft', () => {
     expect(draftGap(decision, { place: 'plan', decides: true })).toBe('reasonNeeded');
     expect(draftGap(decision, { place: 'plan', decides: false })).toBeNull();
     expect(draftGap({ ...decision, fields: { ...decision.fields, decided: false } }, { place: 'plan', decides: true })).toBeNull();
+    // Whoever records it, a decision answers a question.
+    const unasked: RecordDraft = { ...decision, fields: { ...decision.fields, question: null } };
+    expect([true, false].map((decides) => draftGap(unasked, { place: 'plan', decides }))).toEqual(['questionNeeded', 'questionNeeded']);
+    expect(draftTitle(unasked)).toBeNull();
   });
 
   it('is called by its title, its question or the request’s first sentence', () => {

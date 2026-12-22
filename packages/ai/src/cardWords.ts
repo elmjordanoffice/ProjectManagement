@@ -395,15 +395,28 @@ export function originsOf(text: string, own: Holding, others: readonly Holding[]
 export const tellingWords = (text: string): number => new Set(wordsOf(text).filter((w) => saysOf(w).by === null).map((w) => w.text)).size;
 
 /**
+ * Whether a text says something that another does not: a word that tells, a figure, or a plain word that what was `said`
+ * holds. "Book the hall" says something beside "Send the plan", and "Share what was asked for" nothing.
+ */
+export function saysBeside(text: string, other: string, said: string): boolean {
+  const [theirs, quoted] = [new Holding([other]), new Holding([said])];
+  return wordsOf(text).some((w) => {
+    const { by } = saysOf(w);
+    return theirs.nearness(w, true) === 0 && (by === null || /^\p{N}+$/u.test(w.text) || (by === 'plain' && quoted.nearness(w, true) > 0));
+  });
+}
+
+/**
  * The part of a text that some words of Deputy's were taken from, from the first sentence that holds one to the last,
- * and each of those words as the text writes it. Null when it holds none.
+ * and each of those words as the text writes it: without its capital where Deputy wrote it so, since it is then no name.
+ * Null when it holds none.
  */
 export function partHolding(text: string, words: readonly Word[]): { start: number; end: number; took: string[] } | null {
   const sentences = [...text.matchAll(/\S[^\n]*?(?:[.!?؟…]+(?=\s|$)|(?=\n|$))/gu)].map((s) => ({ start: s.index, end: s.index + s[0].length }));
   const holds = wordsOf(text).map((w) => ({ w, holding: new Holding([w.raw]) }));
   const took = words.flatMap((word) => {
     const near = holds.map(({ w, holding }) => ({ w, n: holding.nearness(word, false) })).sort((a, b) => b.n - a.n || a.w.start - b.w.start)[0];
-    return near && near.n > 0 ? [near.w] : [];
+    return near && near.n > 0 ? [{ ...near.w, raw: isArabic(word) || hasCapital(word) ? near.w.raw : near.w.raw.toLowerCase() }] : [];
   });
   const held = sentences.filter((s) => took.some((w) => w.start >= s.start && w.end <= s.end));
   if (held.length === 0) return null;

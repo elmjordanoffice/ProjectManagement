@@ -65,6 +65,7 @@ export async function linkMessage(tx: Tx, who: Reader, input: About & Press & { 
 export async function proposeRecord(tx: Tx, who: Reader, input: Press & { messageId: string; again: boolean; draft: RecordDraft }): Promise<{ id: string }> {
   const s = await sourceOf(tx, who, { messageId: input.messageId, proposalId: null });
   requireAsked(s, input.draft);
+  if (input.draft.kind === 'decision' && input.draft.fields.question === null) throw refuse('questionNeeded');
   return (
     await tx.execute<{ id: string }>(
       sql`select app.propose_record(${who.projectId}, ${input.messageId}, ${input.draft.kind}, ${JSON.stringify(input.draft.fields)}::jsonb, ${input.pressId}, ${input.again}, ${input.mark}) as id`,
@@ -139,7 +140,8 @@ async function make(tx: Tx, who: Reader, act: Acting & { deputy: boolean }, s: S
       const deciding = f.decided && who.projectRole === 'manager';
       const made = await createDecision(tx, act, {
         projectId,
-        question: f.question,
+        // A draft without one is refused by name before this (draftGap).
+        question: f.question!,
         // A decision left open has no reason yet, so the one given is kept as its background.
         context: f.context ?? (deciding ? null : f.reason),
         decideBy: f.decideBy,

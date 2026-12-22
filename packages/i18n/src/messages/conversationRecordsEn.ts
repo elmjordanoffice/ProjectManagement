@@ -42,6 +42,8 @@ export const conversationRecordsEn = {
     reason: 'The reason given',
     /** Above the words of another message that Deputy’s title or question takes a word from. */
     drawn: 'What it refers to',
+    /** In the place of a decision’s question that Deputy did not find in what was said: a person writes it. */
+    unasked: 'Which question does this decision answer?',
     /** On what a person proposed, once its message is another: its words are always the message’s own of now. */
     changed: 'The message was changed after this was proposed. These are its words now.',
     dismiss: 'Dismiss',
@@ -179,6 +181,7 @@ export const conversationRecordsEn = {
   /** The refusals by name (`CONVERSATION_RECORD_REFUSALS` of packages/domain). The number is that file's limit. */
   refusals: {
     dueNeeded: 'A commitment in the plan needs the day it is due.',
+    questionNeeded: 'A decision needs the question it answers.',
     reasonNeeded: 'A decided decision needs what was chosen and why.',
     notFromClient: 'A client request comes from the words of someone on the client’s or a vendor’s side.',
     alreadyProposed: 'Someone has proposed this message already. It waits for a manager.',

@@ -56,9 +56,10 @@ export const RECORD_LIMITS = {
   alike: 3,
 } as const;
 
-/** The refusals of turning a message into a record, by name, each said in words by packages/i18n. The database raises all but the first three. */
+/** The refusals of turning a message into a record, by name, each said in words by packages/i18n. The database raises all but the first four. */
 export const CONVERSATION_RECORD_REFUSALS = [
   'dueNeeded',
+  'questionNeeded',
   'reasonNeeded',
   'notFromClient',
   'alreadyProposed',
@@ -124,9 +125,13 @@ export const RECORD_FIELDS = {
     place: PlaceSchema.nullable(),
   }),
   task: z.strictObject({ title: line(300), ownerPersonId: z.uuid().nullable(), due: isoDate.nullable(), dateWords: DateWordsSchema, place: PlaceSchema.nullable() }),
-  /** What was chosen is kept as the decision's option. `decided` decides it at once, with the reason, when the project manager saves it; from the co-manager it is saved open. */
+  /**
+   * `question`: null on a card of Deputy's that found none in the words, until a person writes it. What was chosen is kept
+   * as the decision's option. `decided` decides it at once, with the reason, when the project manager saves it; from the
+   * co-manager it is saved open.
+   */
   decision: z.strictObject({
-    question: line(500),
+    question: lines(500),
     context: lines(4000),
     decideBy: isoDate.nullable(),
     taskId: z.uuid().nullable(),
@@ -155,8 +160,8 @@ export const RecordDraftSchema = z.discriminatedUnion('kind', [
 ]);
 export type RecordDraft = z.infer<typeof RecordDraftSchema>;
 
-/** What a card is called: a decision by its question, a request by its words, anything else by its title. */
-export function draftTitle(draft: RecordDraft): string {
+/** What a card is called: a decision by its question, null while a person has yet to write it; a request by its words; anything else by its title. */
+export function draftTitle(draft: RecordDraft): string | null {
   if (draft.kind === 'decision') return draft.fields.question;
   if (draft.kind === 'request') return titleFrom(draft.fields.request);
   return draft.fields.title;
@@ -164,10 +169,12 @@ export function draftTitle(draft: RecordDraft): string {
 
 /**
  * What a draft still needs before this person can record it, or null. A commitment in the backlog takes its date
- * from its sprint. Only the project manager decides, so only from them does a decision need what was chosen and why.
+ * from its sprint. A decision answers a question, whoever records it; only the project manager decides, so only from
+ * them does it need what was chosen and why.
  */
 export function draftGap(draft: RecordDraft, at: { place: RecordPlace['in']; decides: boolean }): ConversationRecordRefusal | null {
   if (draft.kind === 'commitment' && at.place === 'plan' && draft.fields.due === null) return 'dueNeeded';
+  if (draft.kind === 'decision' && draft.fields.question === null) return 'questionNeeded';
   if (draft.kind === 'decision' && at.decides && draft.fields.decided && (draft.fields.chosen === null || draft.fields.reason === null)) return 'reasonNeeded';
   return null;
 }
@@ -175,8 +182,8 @@ export function draftGap(draft: RecordDraft, at: { place: RecordPlace['in']; dec
 /**
  * The words a proposal rests on, as they stood when it was made. `reason`: the words a decision's reason was taken
  * from, and `drawn`: words of other messages that Deputy's wording holds, neither of them those that say the thing.
- * `took` and `tookWhy`: which of a drawn message's words the title, and the reason alone, were taken from. `quoted`:
- * the part that was quoted, once its message was changed and the words are all it says by now.
+ * `took`: which of a drawn message's words the title was taken from. `quoted`: the part that was quoted, once its message
+ * was changed and the words are all it says by now, or, on a record, the sentences of it that hold that part.
  */
 export const QuoteSchema = z.strictObject({
   messageId: z.uuid(),
@@ -187,7 +194,6 @@ export const QuoteSchema = z.strictObject({
   drawn: z.literal(true).optional(),
   quoted: z.string().optional(),
   took: z.array(z.string()).optional(),
-  tookWhy: z.array(z.string()).optional(),
 });
 export type RecordQuote = z.infer<typeof QuoteSchema>;
 
@@ -270,6 +276,19 @@ export function sameTitle(a: readonly string[], b: readonly string[]): boolean {
   return shared > 0 && (shared === mine.size || shared === theirs.size) && (shared >= 2 || mine.size === theirs.size);
 }
 
+/** Whose a promise is, and for when: `owners` null where nobody says whose, `due` null where it names no day. */
+export interface Promised {
+  owners: readonly string[] | null;
+  due: string | null;
+}
+/**
+ * Whether two promises called the same can be one: of the same person, and for the same day or with a day that one of
+ * them leaves out. Two people may each promise their part, and one person the same again for next week.
+ */
+export function onePromise(a: Promised, b: Promised): boolean {
+  return (a.owners === null || b.owners === null || a.owners.some((o) => b.owners!.includes(o))) && (a.due === null || b.due === null || a.due === b.due);
+}
+
 /** Whether what Deputy read is an open record said again (section 12.3). Stricter than what is offered as alike, which a person chooses from: here nobody is asked. */
 export function repeatsRecord(title: string, records: readonly { title: string }[]): boolean {
   const mine = titleWords(title);
@@ -278,15 +297,23 @@ export function repeatsRecord(title: string, records: readonly { title: string }
 
 /**
  * Whether what people made of a message is what Deputy read in it (section 12.3), and not another thing it says, since
- * a message can hold two promises: it is called the same; or it is for the same day, and it is not so that each is
- * called by words of the message that the other is not.
+ * a message can hold two promises. It is where the two are called the same. It is not where each is called by words of
+ * the message that the other is not, or where theirs is for another day that the message names. Else it is where it is
+ * for the same day, or called by a word of Deputy's title, or where the message says nothing besides (`alone`): people
+ * give a promise a name and a day of their own.
  */
-export function madeOfTheSame(made: { title: string; due: string | null }, read: { titles: readonly string[]; due: string | null }, words: string): boolean {
+export function madeOfTheSame(
+  made: { title: string; due: string | null },
+  read: { titles: readonly string[]; due: string | null },
+  message: { words: string; days: readonly string[]; alone: boolean },
+): boolean {
   const theirs = titleWords(made.title);
   if (read.titles.some((t) => sameTitle(theirs, titleWords(t)))) return true;
-  if (made.due !== read.due) return false;
-  const [said, mine] = [new Set(titleWords(words)), new Set(read.titles.flatMap(titleWords))];
-  return !theirs.some((w) => said.has(w) && !mine.has(w)) || ![...mine].some((w) => said.has(w) && !theirs.includes(w));
+  const [said, mine] = [new Set(titleWords(message.words)), new Set(read.titles.flatMap(titleWords))];
+  if (theirs.some((w) => said.has(w) && !mine.has(w)) && [...mine].some((w) => said.has(w) && !theirs.includes(w))) return false;
+  if (made.due === read.due) return true;
+  if (made.due !== null && message.days.includes(made.due)) return false;
+  return message.alone || theirs.some((w) => mine.has(w) && !w.startsWith('#'));
 }
 
 /**

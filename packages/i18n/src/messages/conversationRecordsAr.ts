@@ -55,6 +55,7 @@ export const conversationRecordsAr: typeof conversationRecordsEn = {
     agreed: '{name}: هذا صحيح',
     reason: 'السبب كما قيل',
     drawn: 'ما يشير إليه الكلام',
+    unasked: 'أي سؤال يجيب عنه هذا القرار؟',
     changed: 'تغيّرت الرسالة بعد هذا الاقتراح، وهذه كلماتها الآن.',
     dismiss: 'استبعاد',
     dismissHelp: 'يخرج من كل القوائم، ولا تُقترح الكلمات نفسها مرة أخرى.',
@@ -208,6 +209,7 @@ export const conversationRecordsAr: typeof conversationRecordsEn = {
 
   refusals: {
     dueNeeded: 'يلزم للالتزام في الخطة يوم استحقاق.',
+    questionNeeded: 'يلزم للقرار السؤال الذي يجيب عنه.',
     reasonNeeded: 'يلزم للقرار المحسوم ما اختير وسببه.',
     notFromClient: 'طلب العميل يأتي من كلام شخص من طرف العميل أو من طرف مورّد.',
     alreadyProposed: 'لهذه الرسالة اقتراح سابق ينتظر أحد مديري المشروع.',

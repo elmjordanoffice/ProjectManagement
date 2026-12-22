@@ -69,6 +69,9 @@ export function yourCommitmentLine(locale: Locale, s: { title: string; due: stri
   return s.due ? interpolate(w.dated, { title, date: formatDate(locale, s.due, 'full') }) : interpolate(w.undated, { title });
 }
 
+/** What a waiting card is called: a decision whose question nobody has written yet asks for it. */
+export const cardTitle = (locale: Locale, title: string | null) => (title === null ? words(locale).waiting.unasked : own(locale, title));
+
 /** The mark on the managers' card once the person has said that Deputy read them right. */
 export const speakerAgreedLine = (locale: Locale, name: string) => interpolate(words(locale).waiting.agreed, { name: own(locale, name) });
 

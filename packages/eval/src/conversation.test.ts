@@ -89,8 +89,8 @@ describe('the project conversation’s evaluation set', () => {
       const wrote = [...answer.commitments.map((x) => [x.title, x.why]), ...answer.decisions.map((x) => [x.question, x.chosen, x.why])];
       expect([id, wrote]).toEqual([id, expect.arrayContaining([p.kind === 'commitment' ? [p.title, p.why] : [p.question, p.chosen, p.why]])]);
     }
-    // "Bought" is Deputy's own: they had written of a ready-made one.
-    expect(cards.flatMap(({ id, p }) => (p.asSaid ? [[id, p.kind === 'decision' && [p.question, p.chosen]]] : []))).toEqual([['c24', ['Decision: we build our own calendar', 'Build it']]]);
+    // "Bought" is Deputy's own: they had written of a ready-made one. The question is left for a person, as what was decided asks nothing.
+    expect(cards.flatMap(({ id, p }) => (p.asSaid ? [[id, p.kind === 'decision' && [p.question, p.chosen]]] : []))).toEqual([['c24', [null, 'Build it']]]);
     // The words of an earlier message put that message on the card.
     expect(cards.flatMap(({ id, p }) => (p.drawn.length ? [[id, p.drawn.map((q) => q.messageId)]] : []))).toEqual([['c03', ['M3']], ['c04', ['M1', 'M2']], ['c09', ['M1']], ['c18', ['M1', 'M3']], ['c22', ['M1']]]);
   });
