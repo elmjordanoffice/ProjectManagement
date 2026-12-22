@@ -626,3 +626,62 @@ describe('the owner without a project role and an observer (step 3b)', () => {
     });
   });
 });
+
+describe('One Today’s reads, one organisation at a time (docs/one-today.md section 7; gate item 24)', () => {
+  // The reads `today.project`, `today.archivedDue` and `today.prepare` make of their own (apps/server/src/today/digest.ts and
+  // apps/server/src/routers/today.ts): the project's row with the role held on it, and the person's own "Since you last looked" row.
+  const held = (q: Query, projectId: string) =>
+    q('select p.id, app.project_role(p.id)::text as role from project p where p.id = $1 and p.org_id = app.org_id()', [projectId]);
+  const archived = (q: Query) => q('select p.id from project p where p.org_id = app.org_id() and p.archived_at is not null');
+  const lastSeen = (q: Query, projectId: string) => q("select l.seen_at from last_seen l where l.user_id = app.user_id() and l.project_id = $1 and l.space = 'today'", [projectId]);
+
+  it('give each organisation its own project and role, and nothing of the other, from either side', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      expect(await held(q, DEMO.project)).toEqual([{ id: DEMO.project, role: 'manager' }]);
+      expect(await held(q, OTHER.project)).toEqual([]);
+      expect((await archived(q)).filter((r) => r.id === OTHER.project)).toEqual([]);
+    });
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      expect(await held(q, OTHER.project)).toEqual([{ id: OTHER.project, role: 'manager' }]);
+      expect(await held(q, DEMO.project)).toEqual([]);
+    });
+    // Pointing the context at an organisation one does not belong to reads nothing of it.
+    await app.as(OTHER.pm.id, DEMO.org, async (q) => expect(await held(q, DEMO.project)).toEqual([]));
+  });
+
+  it('read the person’s own “Since you last looked” row only, never another organisation’s', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      await q("select * from app.visit_seen($1, 'today')", [OTHER.project]);
+      expect(await lastSeen(q, OTHER.project)).toHaveLength(1);
+      await q("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
+      expect(await lastSeen(q, OTHER.project)).toEqual([]);
+      expect(await count(q, 'select count(*) as n from last_seen where project_id = $1', [OTHER.project])).toBe(0);
+      await q("select set_config('app.org_id', $1, true)", [OTHER.org]);
+      expect(await count(q, 'select count(*) as n from last_seen where project_id = $1', [OTHER.project])).toBe(0);
+    });
+  });
+
+  it('a person who belongs to both organisations reads, in each, only that organisation’s project and role', async () => {
+    const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    await owner.connect();
+    const person = '01a2309f-0000-7000-8000-0000000000f2';
+    try {
+      await owner.query("insert into membership (id, org_id, user_id, role) values (app.uuidv7(), $1, $2, 'member')", [OTHER.org, U.layla.id]);
+      await owner.query("insert into person (id, org_id, project_id, party_id, name, user_id) values ($1, $2, $3, $4, 'Layla Haddad', $5)", [person, OTHER.org, OTHER.project, OTHER.party, U.layla.id]);
+      await owner.query("insert into project_member (id, org_id, project_id, user_id, role, party_id, person_id) values (app.uuidv7(), $1, $2, $3, 'team', $4, $5)", [OTHER.org, OTHER.project, U.layla.id, OTHER.party, person]);
+      await app.as(U.layla.id, OTHER.org, async (q) => {
+        expect(await held(q, OTHER.project)).toEqual([{ id: OTHER.project, role: 'team' }]);
+        expect(await held(q, DEMO.project)).toEqual([]);
+      });
+      await app.as(U.layla.id, DEMO.org, async (q) => {
+        expect(await held(q, DEMO.project)).toEqual([{ id: DEMO.project, role: 'manager' }]);
+        expect(await held(q, OTHER.project)).toEqual([]);
+      });
+    } finally {
+      await owner.query('delete from project_member where user_id = $1 and project_id = $2', [U.layla.id, OTHER.project]);
+      await owner.query('delete from person where id = $1', [person]);
+      await owner.query('delete from membership where user_id = $1 and org_id = $2', [U.layla.id, OTHER.org]);
+      await owner.end();
+    }
+  });
+});
