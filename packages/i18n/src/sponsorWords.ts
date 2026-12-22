@@ -4,6 +4,7 @@
  * composed from what the server computed. Names, clauses and words in another language keep their
  * own direction inside an Arabic sentence; counts take the plural forms Arabic grammar sets.
  */
+import { contractDateText, expectedText } from './finishWords';
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -81,20 +82,23 @@ export function needsLine(locale: Locale, manager: string | null, count: number)
   return manager ? pluralise(locale, h.needsLine, count, { name: own(locale, manager) }) : pluralise(locale, h.needsLineNoName, count);
 }
 
-/** A milestone as block 2 reads it. */
+/** A milestone as block 2 reads it (packages/domain `MilestoneDates`). */
 export interface MilestoneForWords {
   name: string;
   done: boolean;
   due: string | null;
-  expected: string | null;
+  other: { date: string } | null;
+  restToPlan: string | null;
+  atPace: string | null;
   late: boolean;
-  expectedAfter: boolean;
+  after: boolean;
 }
 
 /**
  * Block 2's title, about the open milestone that matters most: the earliest past its due date;
- * failing that, the earliest the moved Schedule expects after its due date; failing that, the next.
- * With none open, or none at all, the block's line stands as its title.
+ * failing that, the earliest expected after its due date; failing that, the next. When it is expected is
+ * always said with what that rests on, and a milestone the contract gives two dates for with both. With
+ * none open, or none at all, the block's line stands as its title.
  */
 export function milestonesTitle(locale: Locale, milestones: readonly MilestoneForWords[]): string {
   const m = words(locale).home.milestones;
@@ -102,14 +106,22 @@ export function milestonesTitle(locale: Locale, milestones: readonly MilestoneFo
   const open = milestones.filter((x) => !x.done);
   if (open.length === 0) return m.allDone;
   const byDue = (a: MilestoneForWords, b: MilestoneForWords) => (a.due ?? '').localeCompare(b.due ?? '');
-  const byExpected = (a: MilestoneForWords, b: MilestoneForWords) => (a.expected ?? '').localeCompare(b.expected ?? '');
+  const day = (x: MilestoneForWords) => x.restToPlan ?? x.atPace ?? x.due ?? '9999-12-31';
   const late = open.filter((x) => x.late).sort(byDue)[0];
-  const params = (x: MilestoneForWords) => ({ milestone: own(locale, x.name), expected: longDate(locale, x.expected!), due: x.due ? longDate(locale, x.due) : '' });
-  if (late) return interpolate(m.late, params(late));
-  const after = open.filter((x) => x.expectedAfter).sort(byDue)[0];
-  if (after) return interpolate(m.expectedAfter, params(after));
-  const next = [...open].sort(byExpected)[0]!;
-  return interpolate(next.due ? m.next : m.nextNoDue, params(next));
+  const after = open.filter((x) => x.after).sort(byDue)[0];
+  const next = [...open].sort((a, b) => day(a).localeCompare(day(b)))[0]!;
+  const x = late ?? after ?? next;
+  const expected = expectedText(locale, x);
+  const params = { milestone: own(locale, x.name), expected: expected ?? '', due: x.due ? longDate(locale, x.due) : '' };
+  if (x.due && x.other) {
+    // Both dates of the contract, whichever side of them it is expected: neither is settled.
+    const dates = contractDateText(locale, { due: x.due, other: x.other });
+    return interpolate(x.late ? (expected ? m.lateTwo : m.lateTwoNoDate) : expected ? m.two : m.twoNoDate, { ...params, dates });
+  }
+  if (late) return interpolate(expected ? m.late : m.lateNoDate, params);
+  if (after) return interpolate(m.expectedAfter, params);
+  if (!expected) return interpolate(x.due ? m.nextDue : m.nextNoDate, params);
+  return interpolate(x.due ? m.next : m.nextNoDue, params);
 }
 
 /** A question's caption: what is asked, then its "decide by" date, "Was needed by" once it has passed. */

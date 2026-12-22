@@ -6,7 +6,9 @@ import {
   chainItemName,
   clock,
   lifecycleTitle,
+  milestoneExpected,
   milestoneName,
+  milestoneRow,
   milestoneSummary,
   milestoneTrackEmpty,
   personWords,
@@ -58,6 +60,24 @@ describe('milestone names', () => {
     expect(milestoneName(EN, { name: 'Design', date: '1 Mar 2027', state: 'now', late: true })).toBe('Design: late, planned for 1 Mar 2027');
     expect(milestoneName(EN, { name: 'Kickoff', date: '10 Jan 2027', state: 'done', late: true })).toBe('Kickoff: done, 10 Jan 2027');
     expect(plain(milestoneName(AR, { name: 'Go-live', date: '22 أغسطس 2027', state: 'now', late: false }))).toBe('«Go-live»: التالي، مخطط له في 22 أغسطس 2027');
+  });
+
+  it('say what an expected date rests on, on a track’s row and read out', () => {
+    const goLive = { done: false, date: '2027-09-26', due: '2027-08-31', restToPlan: '2027-09-26', atPace: '2027-12-08' };
+    const flat = (s: string) => plain(s).replaceAll('\u00A0', ' ');
+    expect(flat(milestoneRow(EN, goLive))).toBe('Expected 26 Sep if the rest goes to plan, or 8 Dec at the pace so far · due 31 Aug');
+    expect(flat(milestoneRow(AR, goLive))).toBe('متوقَّع 26 سبتمبر إذا سار باقي العمل وفق الخطة، أو 8 ديسمبر بالوتيرة الحالية · الاستحقاق 31 أغسطس');
+    // Both dates of the contract while neither is settled.
+    expect(flat(milestoneRow(EN, { ...goLive, due: '2027-06-15', other: { date: '2027-06-22' }, restToPlan: '2027-07-11', atPace: null }))).toBe(
+      'Expected 11 Jul if the rest goes to plan · due 15 Jun or 22 Jun; the contract gives two dates',
+    );
+    expect(flat(milestoneRow(EN, { ...goLive, restToPlan: null, atPace: null }))).toBe('Due 31 Aug');
+    expect(flat(milestoneRow(EN, { done: true, date: '2027-02-04' }))).toBe('Done 4 Feb');
+    expect(milestoneRow(EN, { done: true, date: null })).toBe('Done');
+    expect(milestoneName(EN, { name: 'Go-live', date: milestoneExpected(EN, goLive, 'medium')!, state: 'upcoming', late: false }, 'expected')).toBe(
+      'Go-live: expected on 26 Sep 2027 if the rest goes to plan, or 8 Dec 2027 at the pace so far',
+    );
+    expect(milestoneSummary(EN, 1, 8, { name: 'Design', date: milestoneExpected(EN, { ...goLive, atPace: null }, 'medium')! }, 'expected')).toBe('1 of 8 milestones done. Next: Design, expected on 26 Sep 2027 if the rest goes to plan.');
   });
 
   it('isolates an English name in an Arabic sentence', () => {

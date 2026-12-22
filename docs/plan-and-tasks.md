@@ -100,7 +100,7 @@ The scheduling engine is `packages/schedule`: a pure TypeScript critical-path en
   - the key date, named for what it is: "Go-live due 31 Aug 2027 (Clause 4.4) · planned 22 Aug". The key milestone is the one whose deadline is the project's contract finish date; the planned date is red only when the plan has it after its deadline. A project with no such milestone shows "Contract date 31 Aug 2027" alone;
   - the plan's own end in plain text, with the phase it closes: "Plan ends 26 Sep 2027, Warranty and handover";
   - late tasks and tasks behind, and critical tasks. Each count is a button that switches on the matching filter, and off again when pressed a second time. A task that only waits for unfinished work is waiting, not behind: it is not counted, carries no amber mark, and the Late filter leaves it out (All tasks has a Waiting filter for it);
-  - "No deadline missed" in green, or "1 deadline missed" in red.
+  - the contract's dates in two counts, never one: "1 contract date already missed" in red and "5 contract dates expected to be missed" in amber, or "No contract date missed" in green when there are contract dates and neither count holds one.
   The avatars of who else has the plan open sit at the end.
 - **Toolbar** (one row, grouped):
   - add a task, add a milestone;

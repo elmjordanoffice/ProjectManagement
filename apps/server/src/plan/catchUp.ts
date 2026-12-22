@@ -8,8 +8,8 @@
  * hands it over in the engine's terms, and words the preview with the plan's names and stored fields.
  */
 import type { Tx } from '@almodeer/db';
-import { firstDayFrom, moveUnfinishedWork, sprintEngineInput, type ConstraintType, type MoveFields as EngineFields, type MoveInput, type MoveTaskInput } from '@almodeer/schedule';
-import { calendarOf, computePlan, heldConstraint, readPlan, releaseHolds, sprintPartsOf, todayIn, type PlanData, type PlanTaskView, type TaskRow } from './snapshot';
+import { firstDayFrom, moveUnfinishedWork, type ConstraintType, type MoveFields as EngineFields } from '@almodeer/schedule';
+import { computePlan, moveInput, readPlan, todayIn, type PlanData, type PlanTaskView, type TaskRow } from './snapshot';
 
 /** The fields a move changes, as stored. */
 export interface MoveFields {
@@ -75,38 +75,6 @@ const fieldsOf = (row: TaskRow): MoveFields => ({
   manualStart: row.manual_start,
   duration: row.duration,
 });
-
-/**
- * The plan's tasks and links in the engine's terms, as computePlan schedules them. On a plan whose work
- * runs in sprints, items in sprints stay where their sprint is and a phase whose first sprint has started
- * is kept: a sprint is a time box, and an item it does not finish moves at the sprint's close
- * (docs/delivery-and-agile.md section 17.1).
- */
-export function moveInput(data: PlanData, today: string): MoveInput {
-  const calendar = calendarOf(data.project);
-  const sprinted = data.agile ? sprintPartsOf(data, data.agile) : null;
-  const holds = releaseHolds(data);
-  const tasks = data.tasks.map(
-    (t): MoveTaskInput => ({
-      id: t.id,
-      parentId: t.parent_id,
-      order: t.position,
-      duration: t.duration,
-      mode: t.mode,
-      start: t.manual_start,
-      // A release's milestone is held to the release's planned date, as computePlan holds it; what the move writes back is measured from the stored row.
-      constraint: heldConstraint(t, holds),
-      deadline: t.deadline,
-      percentComplete: sprinted?.percentOf.get(t.id) ?? t.percent_complete,
-      status: t.status,
-    }),
-  );
-  const links = data.links.map((l) => ({ id: l.id, predecessorId: l.predecessor_id, successorId: l.successor_id, type: l.type, lag: { value: l.lag, unit: l.lag_unit } }));
-  const base = { projectStart: data.project.starts_on ?? today, calendar, today };
-  if (!sprinted) return { ...base, tasks, links };
-  const prepared = sprintEngineInput(tasks, links, sprinted.parts, calendar);
-  return { ...base, tasks: prepared.tasks, links: prepared.links, keep: prepared.started };
-}
 
 /** A stored row with the engine's fields of a move written back in its own columns. */
 const withFields = (row: TaskRow, f: EngineFields): TaskRow => ({

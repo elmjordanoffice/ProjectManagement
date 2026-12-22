@@ -106,7 +106,7 @@ A done bar uses `green`. A late bar keeps its colour and ends in `red`, with a r
 - "Due" is only ever the agreed date (a contract deadline, else the baseline's finish). The plan's date is "planned". Where they differ they share one line, "Due 18 Apr · planned 25 Apr" / "مستحقة في 18 أبريل · مخطط لها 25 أبريل", and only the part that is the problem turns red: the planned date when it is later, the due date once it has passed.
 - A key date is named for what it is, "Go-live due 31 Aug 2027 (Clause 4.4) · planned 22 Aug", never a bare "Finishes". People who do not see the plan get the agreed date alone.
 - An estimate says whose it is and when it was given, "Owner says: Sure · 17 Feb"; once the due date has passed without the owner's own date it turns grey with "Out of date", and overdue work shows the owner's own date, "Expected 18 Mar".
-- Green is only for what is true today: "No deadline missed", never "Every deadline met".
+- Green is only for what is true today: "No contract date missed", never "Every date met".
 
 ### 3.3 Contrast findings and proposed shades
 

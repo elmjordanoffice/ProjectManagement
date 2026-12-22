@@ -31,14 +31,14 @@ export async function prepareReviews(tx: Tx, projectId: string, userId: string, 
   const { snapshot, calendar } = data;
   const today = snapshot.today;
   const due = new Map(data.commitments.map((c) => [c.taskId, c]));
-  // A milestone done on the day the progress history saw it reach 100%, else on its scheduled finish.
+  // A milestone done on the day recorded for it; with none recorded there is no day to look back to, so no review is prepared.
   const milestones = snapshot.tasks
     .filter((t) => t.milestone && !t.summary)
     .map((t) => ({
       taskId: t.id,
       name: t.name,
       done: t.status === 'done',
-      doneOn: t.status === 'done' ? (t.actualFinishOn ?? t.finish) : null,
+      doneOn: t.doneOn,
       dateOn: due.get(t.id)?.due ?? t.deadline ?? t.baseline?.finish ?? t.finish,
     }));
   const made = (

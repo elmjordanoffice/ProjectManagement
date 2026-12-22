@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { interpolate, pluralise } from '@almodeer/i18n';
+import { interpolate, missedCountText, pluralise } from '@almodeer/i18n';
 import { identityFor, radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -98,11 +98,9 @@ export function PlanFacts({
               onFilter={onFilter}
             />
           ) : null}
-          {c.deadlinesMissed > 0 ? (
-            <Status tone="red" label={pluralise(t.locale, t.m.plan.deadlinesMissed, c.deadlinesMissed)} />
-          ) : snapshot.tasks.some((x) => x.deadline) ? (
-            <Status tone="green" label={t.m.plan.noDeadlineMissed} />
-          ) : null}
+          {c.datesMissed > 0 ? <Status tone="red" label={missedCountText(t.locale, 'missed', c.datesMissed)} /> : null}
+          {c.datesExpectedMissed > 0 ? <Status tone="amber" label={missedCountText(t.locale, 'expected', c.datesExpectedMissed)} /> : null}
+          {c.datesMissed + c.datesExpectedMissed === 0 && snapshot.tasks.some((x) => x.contractDate) ? <Status tone="green" label={t.m.plan.noDateMissed} /> : null}
         </View>
       ) : null}
       {snapshot.canEdit ? null : (

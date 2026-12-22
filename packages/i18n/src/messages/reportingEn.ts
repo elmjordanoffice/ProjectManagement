@@ -208,11 +208,9 @@ export const reportingEn = {
       no_criteria: { heading: plural({ one: '1 deliverable with no acceptance criteria', other: '{count} deliverables with no acceptance criteria' }), item: '{name}' },
       checks_not_passed: { heading: plural({ one: '1 quality check not passed', other: '{count} quality checks not passed' }), item: '{name}' },
       requests_late: { heading: plural({ one: '1 client request past its assessment date', other: '{count} client requests past their assessment date' }), item: '{name}, to assess by {date}' },
-      dates_missed: { heading: plural({ one: '1 contract date missed', other: '{count} contract dates missed' }), item: '{name}, due {due}' },
-      dates_expected_missed: {
-        heading: plural({ one: '1 contract date expected to be missed, with unfinished work moved after today', other: '{count} contract dates expected to be missed, with unfinished work moved after today' }),
-        item: '{name} lands on {expected} (due {due})',
-      },
+      /** Their counts are finishWords' two, already missed and expected to be; {due} is its contract date, with both dates while neither is settled. */
+      dates_missed: { item: '{name}, {due}' },
+      dates_expected_missed: { item: '{name} is expected on {expected}, {due}' },
       critical_at_risk: {
         heading: plural({ one: '1 piece of critical-path work at risk', other: '{count} pieces of critical-path work at risk' }),
         at_risk: '{name}, which {owners} said was at risk on {date}',

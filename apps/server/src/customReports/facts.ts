@@ -29,8 +29,7 @@ import {
 } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { commitmentTasks, readCheckins } from '../commitments/load';
-import { moveInput } from '../plan/catchUp';
-import { computePlan, readPlan, type PlanData, type PlanSnapshot } from '../plan/snapshot';
+import { computePlan, moveInput, readPlan, type PlanData, type PlanSnapshot } from '../plan/snapshot';
 import { needsAttention } from '../registers/exportLayout';
 import { entryView, peopleOf, readEntries, type RegisterRole } from '../registers/load';
 import { loadBudget } from '../budget/load';

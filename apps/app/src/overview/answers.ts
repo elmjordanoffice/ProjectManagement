@@ -112,7 +112,7 @@ export function trackTitle(m: Messages, locale: Locale, key: { name: string; dea
     if (ahead < 0) return pluralise(locale, s.trackAfter, -ahead, { key: key.name });
     return interpolate(s.trackOn, { key: key.name });
   }
-  const next = milestones.filter((x) => !x.done).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const next = milestones.filter((x): x is TrackMilestone & { date: string } => !x.done && x.date !== null).sort((a, b) => a.date.localeCompare(b.date))[0];
   if (next) return interpolate(s.trackNext, { name: next.name, date: long(locale, next.date) });
   return pluralise(locale, m.visuals.milestones.summary, milestones.length, { done: formatNumber(locale, milestones.length) });
 }

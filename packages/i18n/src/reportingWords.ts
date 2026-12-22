@@ -10,7 +10,7 @@ import { formatAmountMinor, formatDate, formatNumber, interpolate, intlTag, isol
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { nameList } from './registerWords';
-import { finishedText } from './finishWords';
+import { contractDateText, expectedText, finishedText, missedCountText } from './finishWords';
 import { agileCheckReason, type AgileCheckForWords } from './agileWords';
 
 const all = (locale: Locale) => (locale === 'ar' ? ar : en);
@@ -515,6 +515,7 @@ export interface RingCheckForWords {
     name: string;
     date?: string | null;
     source?: string | null;
+    other?: { date: string; source: string | null } | null;
     expected?: string | null;
     owners?: readonly { name: string; confidence: 'sure' | 'likely' | 'at_risk' | 'will_miss'; on: string }[];
     waitingFor?: { name: string; since: string } | null;
@@ -538,6 +539,9 @@ type ListedCheck = Exclude<StepCheckKey, 'finish_after_contract' | 'forecast_ove
 const isAgileCheck = (check: RingCheckForWords): check is RingCheckForWords & { key: AgileCheckForWords['key'] } => check.key in en.agile.rings.checks;
 
 /** One item of a check, in the words of its reason. */
+/** A contract date of a check, with both dates while the contract gives two: "due 7 March 2027 (Annex B, M2)". */
+const contractDueText = (locale: Locale, i: CheckItem) => contractDateText(locale, { due: i.date!, source: i.source ?? null, other: i.other ?? null }, { sources: true });
+
 function checkItem(locale: Locale, key: ListedCheck, i: CheckItem, money: { currency: string; digits: number }): string {
   const c = words(locale).rings.checks;
   const name = own(locale, i.name);
@@ -550,9 +554,9 @@ function checkItem(locale: Locale, key: ListedCheck, i: CheckItem, money: { curr
     case 'requests_late':
       return interpolate(c.requests_late.item, { name, date });
     case 'dates_missed':
-      return interpolate(c.dates_missed.item, { name, due: dueText(locale, i.date!, i.source ?? null) });
+      return interpolate(c.dates_missed.item, { name, due: contractDueText(locale, i) });
     case 'dates_expected_missed':
-      return interpolate(c.dates_expected_missed.item, { name, expected: longDate(locale, i.expected!), due: dueText(locale, i.date!, i.source ?? null, 'comma') });
+      return interpolate(c.dates_expected_missed.item, { name, expected: expectedText(locale, { restToPlan: i.expected!, atPace: null })!, due: contractDueText(locale, i) });
     case 'critical_at_risk': {
       const owners = i.owners ?? [];
       const worst = owners.some((o) => o.confidence === 'will_miss') ? 'will_miss' : 'at_risk';
@@ -631,7 +635,10 @@ export function checkReason(locale: Locale, check: RingCheckForWords, money: { c
     return { heading: line, items: [], line };
   }
   const key = check.key as ListedCheck;
-  const heading = pluralise(locale, (c[key] as { heading: Plural }).heading, check.count);
+  const heading =
+    key === 'dates_missed' || key === 'dates_expected_missed'
+      ? missedCountText(locale, key === 'dates_missed' ? 'missed' : 'expected', check.count)
+      : pluralise(locale, (c[key] as { heading: Plural }).heading, check.count);
   const items = check.items.map((i) => checkItem(locale, key, i, money));
   return { heading, items, line: interpolate(w.line, { heading, items: items.join(w.itemJoin) }) };
 }

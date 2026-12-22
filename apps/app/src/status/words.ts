@@ -73,10 +73,13 @@ export function rowFinish(row: { status: ProjectStatus | null; contract: string 
   return { shown: portfolioStatus({ ...row, likely: null }), doneDays: portfolioFinish({ ...row, likely: null }).doneDays };
 }
 
+/** When an open milestone is expected, else when it is due. */
+const openOn = (m: SponsorMilestone) => m.restToPlan ?? m.atPace ?? m.due ?? '9999-12-31';
+
 /** Block 2's rows: the last two milestones done and the next two open, each in date order. */
 export function milestoneRows(milestones: readonly SponsorMilestone[]): { done: SponsorMilestone[]; next: SponsorMilestone[] } {
   const done = milestones.filter((m) => m.done).sort((a, b) => (a.doneOn ?? '').localeCompare(b.doneOn ?? ''));
-  const next = milestones.filter((m) => !m.done).sort((a, b) => (a.expected ?? '').localeCompare(b.expected ?? '') || a.name.localeCompare(b.name));
+  const next = milestones.filter((m) => !m.done).sort((a, b) => openOn(a).localeCompare(openOn(b)) || a.name.localeCompare(b.name));
   return { done: done.slice(-2), next: next.slice(0, 2) };
 }
 

@@ -9,11 +9,11 @@
  *
  * Nothing here names a person beyond the items' owners as person ids, and nothing counts by person.
  */
-import type { ColumnCategory, EstimateMode, ItemAcceptance, ItemAcceptanceEvidence, ItemKind, ItemStateRow, SprintRow, SprintTotals } from '@almodeer/domain';
+import type { ColumnCategory, EstimateMode, ItemAcceptance, ItemAcceptanceEvidence, ItemKind, ItemStateRow, SprintRow } from '@almodeer/domain';
 import { createCalendar, type Calendar, type SprintState } from '@almodeer/schedule';
 import { sql, type Tx } from '@almodeer/db';
 import { todayIn } from '../plan/snapshot';
-import { tenthsOf } from '../status/evidence';
+import { sprintTotals, tenthsOf } from '../agile/totals';
 
 export interface AgileSetup {
   approach: 'agile' | 'hybrid';
@@ -102,9 +102,6 @@ export interface AgileRecords {
   retrospectives: Map<string, string>;
 }
 
-const totals = (items: number | null, points: string | null, unestimated: number | null): SprintTotals | null =>
-  items === null ? null : { items, pointsTenths: (unestimated ?? 0) > 0 ? null : tenthsOf(points ?? 0) };
-
 const iso = (at: Date | string | null) => (at === null ? null : new Date(at).toISOString());
 
 /** Every record of work in sprints the reader reads; null when the project's work does not run in sprints or the reader does not read its plan. */
@@ -168,8 +165,8 @@ export async function readAgile(tx: Tx, projectId: string, pinned: string | unde
       endsOn: x.ends_on,
       state: x.state,
       phaseId: x.phase_id,
-      planned: totals(x.planned_items, x.planned_points, x.planned_unestimated),
-      done: totals(x.done_items, x.done_points, x.done_unestimated),
+      planned: sprintTotals(x.planned_items, x.planned_points, x.planned_unestimated),
+      done: sprintTotals(x.done_items, x.done_points, x.done_unestimated),
       startedAt: iso(x.started_at),
       startedOn: x.started_on,
       closedAt: iso(x.closed_at),

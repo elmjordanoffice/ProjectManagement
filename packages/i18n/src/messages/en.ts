@@ -792,7 +792,8 @@ export const en = {
     behind: plural({ one: '1 task behind', other: '{count} tasks behind' }),
     critical: plural({ one: '1 critical task', other: '{count} critical tasks' }),
     noDeadlineMissed: 'No deadline missed',
-    deadlinesMissed: plural({ one: '1 deadline missed', other: '{count} deadlines missed' }),
+    /** No contract date has passed with its work open, and none is expected to. */
+    noDateMissed: 'No contract date missed',
     alsoViewing: 'Also looking at the plan: {names}',
     readOnly: 'You can see the plan. The project manager and co-manager change it.',
     updated: 'The plan was updated.',
@@ -1072,8 +1073,6 @@ export const en = {
     removeDeadline: 'Remove the deadline',
     deadlineSource: 'Where the contract sets it',
     deadlineSourcePlaceholder: 'Such as Clause 4.4',
-    dateWithSource: '{date} ({source})',
-    conflictLine: '{first} or {second}, open with the client',
     conflictHelp: 'While the contract gives two dates, Stages counts it as an issue not yet settled with the client.',
     recordConflict: 'Record a second date in the contract',
     conflictDate: 'The other date',
@@ -2836,10 +2835,10 @@ export const en = {
       plannedDue: 'Planned {planned} · due {due}',
       /** The key date's milestone once done, drawn on the day it was done (E144). */
       doneDue: 'Done {done} · due {due}',
-      /** A milestone's row on the sponsor's home: done on its date, or expected on the moved Schedule. */
       doneOn: 'Done {date}',
-      expected: 'Expected {date}',
-      expectedDue: 'Expected {expected} · due {due}',
+      /** An open milestone's row where it is drawn on the day it is expected: {expected} is each date with what it rests on, {due} its contract date (finishWords). */
+      expected: 'Expected {expected}',
+      expectedDue: 'Expected {expected} · {due}',
       expectedAfter: 'Expected after its due date',
       nowExpected: '{name}: next, expected on {date}',
       upcomingExpected: '{name}: expected on {date}',

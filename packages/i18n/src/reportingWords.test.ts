@@ -266,8 +266,18 @@ describe('"How this status is set" (section 9.3)', () => {
 describe('the rings’ words (section 5)', () => {
   it('say what each check counts, then the items it names', () => {
     const check = { key: 'dates_missed' as const, state: 'late' as const, count: 1, items: [{ name: 'Solution design accepted', date: '2027-03-07', source: 'Annex B, M2' }] };
-    expect(checkReason('en', check, SAR)!.line).toBe('1 contract date missed: Solution design accepted, due 7 March 2027 (Annex B, M2).');
-    expect(plain(checkReason('ar', check, SAR)!.line)).toBe('مواعيد يحددها العقد وقد فاتت: موعد واحد. «Solution design accepted»، الاستحقاق 7 مارس 2027 (Annex B, M2).');
+    expect(checkReason('en', check, SAR)!.line).toBe('1 contract date already missed: Solution design accepted, due 7 March 2027 (Annex B, M2).');
+    expect(plain(checkReason('ar', check, SAR)!.line)).toBe('فات موعد واحد في العقد. «Solution design accepted»، الاستحقاق 7 مارس 2027 (Annex B, M2).');
+    // A date still ahead says what its expected date rests on, and both dates while the contract gives two.
+    const release = { name: 'Release for user acceptance testing', date: '2027-06-15', source: 'Clause 4.3', other: { date: '2027-06-22', source: 'Annex B, M4' }, expected: '2027-07-11' };
+    const ahead = { key: 'dates_expected_missed' as const, state: 'attention' as const, count: 1, items: [release] };
+    expect(checkReason('en', ahead, SAR)!.line).toBe(
+      '1 contract date expected to be missed: Release for user acceptance testing is expected on 11 July 2027 if the rest goes to plan, due 15 June 2027 (Clause 4.3) or 22 June 2027 (Annex B, M4); the contract gives two dates.',
+    );
+    expect(plain(checkReason('ar', ahead, SAR)!.line)).toContain('متوقَّع في 11 يوليو 2027 إذا سار باقي العمل وفق الخطة، الاستحقاق 15 يونيو 2027 (البند 4.3) أو 22 يونيو 2027 (Annex B, M4)؛ وفي العقد موعدان');
+    expect(checkReason('en', { ...ahead, items: [{ ...release, other: null }] }, SAR)!.line).toBe(
+      '1 contract date expected to be missed: Release for user acceptance testing is expected on 11 July 2027 if the rest goes to plan, due 15 June 2027 (Clause 4.3).',
+    );
     const critical = { key: 'critical_at_risk' as const, state: 'attention' as const, count: 1, items: [{ name: 'UX design and clickable prototype', owners: [{ name: 'Dana Yassin', confidence: 'at_risk' as const, on: '2027-03-04' }] }] };
     expect(checkReason('en', critical, SAR)!.line).toBe('1 piece of critical-path work at risk: UX design and clickable prototype, which Dana Yassin said was at risk on 4 March 2027.');
     expect(checkReason('en', { key: 'finish_after_contract', state: 'late', count: 1, items: [{ name: 'Go-live', date: '2027-08-31', expected: '2027-12-08' }] }, SAR)!.line).toBe(

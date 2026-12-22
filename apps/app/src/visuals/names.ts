@@ -3,7 +3,7 @@
  * their answers (docs/design-system.md section 14.5). Kept apart from the drawing so they can be
  * tested without a renderer.
  */
-import { formatNumber, interpolate, intlTag, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { contractDateText, doneText, expectedText, formatNumber, interpolate, intlTag, pluralise, type DateLength, type Locale, type Messages } from '@almodeer/i18n';
 import { workloadRing, type MilestoneState, type StageState, type WorkCounts } from '@almodeer/charts';
 
 export interface Words {
@@ -53,7 +53,34 @@ export function workBarWords(w: Words, counts: WorkCounts): WorkBarWords {
   };
 }
 
-/** A milestone read out: done on its date, or, still open, planned for its date or, on the sponsor's home, expected on it. */
+/** The dates of a milestone's row on a track that draws when things are expected (`expectedTrack` in src/plan/finishDates.ts). */
+export interface MilestoneRowDates {
+  done: boolean;
+  /** The day it was done; for an open one, the day it is drawn on. */
+  date: string | null;
+  due?: string | null;
+  other?: { date: string } | null;
+  restToPlan?: string | null;
+  atPace?: string | null;
+}
+
+/** When an open milestone is expected, each date with what it rests on: "26 Sep 2027 if the rest goes to plan, or 8 Dec 2027 at the pace so far"; null with no day to give. */
+export const milestoneExpected = (w: Words, m: MilestoneRowDates, length: DateLength): string | null => expectedText(w.locale, { restToPlan: m.restToPlan ?? null, atPace: m.atPace ?? null }, length);
+
+/**
+ * A milestone's row on such a track: "Done 4 Feb", or "Expected 4 Apr if the rest goes to plan · due 7 Mar",
+ * with both contract dates while the contract gives two. No date is said without what it rests on.
+ */
+export function milestoneRow(w: Words, m: MilestoneRowDates): string {
+  if (m.done) return doneText(w.locale, m.date, 'short');
+  const expected = milestoneExpected(w, m, 'short');
+  const due = m.due ? contractDateText(w.locale, { due: m.due, other: m.other ?? null }, { length: 'short', start: !expected }) : null;
+  const v = w.m.visuals.milestones;
+  if (!expected) return due ?? '';
+  return due ? interpolate(v.expectedDue, { expected, due }) : interpolate(v.expected, { expected });
+}
+
+/** A milestone read out: done on its date, or, still open, planned for its date or, on a track of expected dates, expected on it (`milestoneExpected`). */
 export function milestoneName(w: Words, mark: { name: string; date: string; state: MilestoneState; late: boolean }, dates: 'planned' | 'expected' = 'planned'): string {
   const v = w.m.visuals.milestones;
   const expected = dates === 'expected';

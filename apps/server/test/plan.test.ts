@@ -108,12 +108,13 @@ describe('one schedule story', () => {
   it('names the date the header leads with, where the plan ends, and a deadline passed with the work unfinished', async () => {
     const p = await plan(await as('layla'));
     // Go-live carries the contract's finish date; the plan's own end is the warranty handover.
-    expect(p.keyDate).toEqual({ taskId: planId('m6'), name: 'Go-live', deadline: '2027-08-31', source: 'Clause 4.4', planned: '2027-08-22', late: false, doneOn: null });
-    expect(p.planEnd).toEqual({ finish: '2027-09-26', phase: 'Warranty and handover' });
+    expect(p.keyDate).toEqual({ taskId: planId('m6'), name: 'Go-live', deadline: '2027-08-31', source: 'Clause 4.4', planned: '2027-08-22', late: false, expected: '2027-09-26', doneOn: null });
+    const after = (await (await as('layla')).plan.moveUnfinishedPreview.query({ projectId: DEMO.project })).planEnd.after;
+    expect(p.planEnd).toEqual({ finish: '2027-09-26', phase: 'Warranty and handover', expected: after });
     // The milestone is still planned for 28 February, but 7 March has passed and it has not happened.
     const m2 = p.tasks.find((t) => t.id === planId('m2'))!;
     expect(m2).toMatchObject({ finish: '2027-02-28', deadline: '2027-03-07', deadlineMissed: true, deadlineSource: 'Annex B, M2' });
-    expect(p.counts.deadlinesMissed).toBe(1);
+    expect(p.counts).toMatchObject({ datesMissed: 1, datesExpectedMissed: 5 });
     // The contract gives two dates for the release, open with the client.
     expect(p.tasks.find((t) => t.id === planId('m4'))!).toMatchObject({
       deadline: '2027-06-15',
@@ -201,14 +202,14 @@ describe('moving unfinished work to after today', () => {
     expect(renderHtml(layoutPlan({ ...source, lateWork: 8 }, 'en'))).toContain('class="warning"');
   });
 
-  it('gives anyone who reads the plan the key date with unfinished work moved, for the note under the timeline', async () => {
+  it('gives anyone who reads the plan the day the key date is expected if the rest goes to plan', async () => {
     const preview = await (await as('layla')).plan.moveUnfinishedPreview.query({ projectId: DEMO.project });
     for (const user of ['layla', 'yousef', 'omar'] as const) {
-      const moved = await (await as(user)).plan.movedKeyDate.query({ projectId: DEMO.project });
-      expect([user, moved]).toEqual([user, { name: 'Go-live', planned: '2027-08-22', moved: preview.keyDate!.after }]);
+      const { keyDate } = await plan(await as(user));
+      expect([user, keyDate!.planned, keyDate!.expected]).toEqual([user, '2027-08-22', preview.keyDate!.after]);
     }
-    // A client representative reads no plan, so no forecast of it.
-    expect(await (await as('salma')).plan.movedKeyDate.query({ projectId: DEMO.project })).toBeNull();
+    // A client representative reads no plan, so no date it only expects.
+    expect((await refusal(plan(await as('salma')))).code).toBe('FORBIDDEN');
   });
 
   it('only the project manager may preview or move work', async () => {

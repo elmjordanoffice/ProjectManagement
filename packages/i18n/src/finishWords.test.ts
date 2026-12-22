@@ -25,7 +25,7 @@ describe('when a project finishes, in one set of words', () => {
     );
     expect(finishLine('en', DEMO)).toBe('26 September 2027 if the rest goes to plan, or 8 December 2027 at the pace so far');
     expect(finishLine('ar', DEMO)).toBe('26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة، أو 8 ديسمبر 2027 بالوتيرة الحالية');
-    expect(finishLine('en', DEMO, 'short')).toBe('26 Sep if the rest goes to plan, or 8 Dec at the pace so far');
+    expect(plain(finishLine('en', DEMO, 'short'))).toBe('26 Sep if the rest goes to plan, or 8 Dec at the pace so far');
   });
 
   it('says one date when the two are the same day', () => {
@@ -62,14 +62,14 @@ describe('when a project finishes, in one set of words', () => {
   it('has one label for each date', () => {
     expect((['contract', 'restToPlan', 'atPace', 'finished'] as const).map((b) => finishBasis('en', b))).toEqual(['Contract date', 'If the rest goes to plan', 'At the pace so far', 'Finished']);
     expect(finishDateLabel('en', 'atPace', '2027-12-08')).toBe('At the pace so far: 8 December 2027');
-    expect(finishDateLabel('ar', 'restToPlan', '2027-09-26', 'short')).toBe('إذا سار باقي العمل وفق الخطة: 26 سبتمبر');
+    expect(plain(finishDateLabel('ar', 'restToPlan', '2027-09-26', 'short'))).toBe('إذا سار باقي العمل وفق الخطة: 26 سبتمبر');
   });
 });
 
 describe('a milestone’s dates', () => {
   it('says when it is expected with its basis, or nothing', () => {
     expect(expectedText('en', { restToPlan: '2027-07-06', atPace: null })).toBe('6 July 2027 if the rest goes to plan');
-    expect(expectedText('en', { restToPlan: null, atPace: '2027-07-15' }, 'short')).toBe('15 Jul at the pace so far');
+    expect(plain(expectedText('en', { restToPlan: null, atPace: '2027-07-15' }, 'short'))).toBe('15 Jul at the pace so far');
     expect(expectedText('en', { restToPlan: null, atPace: null })).toBeNull();
   });
 
@@ -78,7 +78,10 @@ describe('a milestone’s dates', () => {
     const two = { due: '2027-06-15', other: { date: '2027-06-22' } };
     expect(contractDateText('en', two)).toBe('due 15 June or 22 June 2027; the contract gives two dates');
     expect(contractDateText('ar', two)).toBe('الاستحقاق 15 يونيو أو 22 يونيو 2027؛ وفي العقد موعدان');
-    expect(contractDateText('en', two, { length: 'short' })).toBe('due 15 Jun or 22 Jun; the contract gives two dates');
+    expect(plain(contractDateText('en', two, { length: 'short' }))).toBe('due 15 Jun or 22 Jun; the contract gives two dates');
+    expect(contractDateText('en', { due: '2027-03-07', other: null }, { length: 'short' })).toBe('due 7\u00A0Mar');
+    expect(contractDateText('en', { due: '2027-03-07', other: null }, { start: true })).toBe('Due 7 March 2027');
+    expect(contractDateText('ar', { due: '2027-03-07', other: null }, { start: true })).toBe('الاستحقاق 7 مارس 2027');
     // The earlier date first, whichever the plan holds as its deadline, and each year said when they differ.
     expect(contractDateText('en', { due: '2028-01-05', other: { date: '2027-12-29' } })).toBe('due 29 December 2027 or 5 January 2028; the contract gives two dates');
   });
@@ -91,7 +94,7 @@ describe('a milestone’s dates', () => {
   });
 
   it('says the day it was done, or "Done" when no day is recorded', () => {
-    expect([doneText('en', '2027-02-04'), doneText('en', null), doneText('en', '2027-02-04', 'short')]).toEqual(['Done 4 February 2027', 'Done', 'Done 4 Feb']);
+    expect([doneText('en', '2027-02-04'), doneText('en', null), plain(doneText('en', '2027-02-04', 'short'))]).toEqual(['Done 4 February 2027', 'Done', 'Done 4 Feb']);
     expect([doneText('ar', '2027-02-04'), doneText('ar', null)]).toEqual(['أُنجز في 4 فبراير 2027', 'أُنجز']);
   });
 

@@ -10,7 +10,7 @@
  * functions, on Report → What the sponsor sees: the status in the sponsor's words, and the questions
  * the sponsor has been asked. Nobody else reads it.
  */
-import { calendarFor, contractDates, moveInputOf, type ProjectStatus, type SponsorQuestion } from '@almodeer/domain';
+import { calendarFor, contractDates, finishOf, milestoneDates, moveInputOf, type AgileFinishForecast, type MilestoneDates, type ProjectStatus, type SponsorQuestion } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
@@ -27,59 +27,63 @@ import { dueToMe } from '../benefits/load';
 const projectInput = z.object({ projectId: z.uuid() });
 const notAllowed = () => new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
 
-/** A milestone as block 2 reads it. */
-export interface MilestoneView {
+/**
+ * A milestone as block 2 reads it: its dates with what each rests on (`milestoneDates` in
+ * packages/domain/src/finish.ts), the day it was done or the contract's date and when it is expected.
+ */
+export interface MilestoneView extends MilestoneDates {
   id: string;
   name: string;
-  done: boolean;
-  /** Done: the day it was done, from the progress history, else its recorded acceptance or delivery; null with none recorded. */
-  doneOn: string | null;
-  /** Its date the contract sets, and where. */
-  due: string | null;
-  source: string | null;
-  /** Open: its date on the Schedule with unfinished work moved after today. */
-  expected: string | null;
-  /** Past its due date and not done (or, owed to a party, not accepted). */
-  late: boolean;
-  /** The moved Schedule lands it after its due date. */
-  expectedAfter: boolean;
   key: boolean;
 }
 
 /**
- * Block 2: every milestone of the Schedule, done or open, with its due date and source and its date
- * on the Schedule with unfinished work moved after today (section 6.1).
+ * Block 2: every milestone of the Schedule, done or open, with its due date and source, both dates while
+ * the contract gives two, and when it is expected: if the rest goes to plan (unfinished work moved to after
+ * today, section 6.1), and for the key date and a release's milestone at the pace so far too, from the same
+ * run as the status.
  */
 export function milestonesOf(run: StatusRun): MilestoneView[] {
   const evidence = run.read.evidence;
+  const { forecast } = run.result;
   const calendar = calendarFor(evidence.schedule);
   const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, run.day, calendar));
-  const dates = new Map(contractDates(evidence, run.result.forecast, moved).map((d) => [d.taskId, d]));
+  const dates = new Map(contractDates(evidence, forecast, moved).map((d) => [d.taskId, d]));
   const names = new Map(evidence.schedule.tasks.map((t) => [t.id, t]));
   const accepted = new Set(evidence.accepted);
+  const released = 'agile' in forecast ? (forecast as AgileFinishForecast).agile.releases : [];
+  const releases = new Map(released.flatMap((r) => (r.milestoneId ? [[r.milestoneId, r.likely] as const] : [])));
+  const finish = finishOf(forecast);
   return moved.after.tasks
     .filter((t) => t.milestone && !t.summary)
     .map((t) => {
       const task = names.get(t.id)!;
       const date = dates.get(t.id);
-      const done = date?.met ?? (task.percentComplete >= 100 || (task.owedToParty && accepted.has(t.id)));
-      const due = date?.due ?? task.deadline;
+      const key = forecast.key?.taskId === t.id;
       return {
         id: t.id,
         name: task.name,
-        done,
-        // The day it was done (its actual finish, else its recorded acceptance or delivery); never a planned date.
-        doneOn: done ? (task.finishedOn ?? null) : null,
-        due,
-        source: date?.source ?? task.deadlineSource,
-        expected: done ? null : t.finish,
-        late: !done && due !== null && due < run.day,
-        expectedAfter: !done && due !== null && due >= run.day && t.finish > due,
-        key: run.result.forecast.key?.taskId === t.id,
+        key,
+        ...milestoneDates(
+          {
+            done: date?.met ?? (task.percentComplete >= 100 || (task.owedToParty && accepted.has(t.id))),
+            doneOn: task.finishedOn ?? null,
+            due: date?.due ?? task.deadline,
+            source: date?.source ?? task.deadlineSource,
+            other: date?.other ?? null,
+            moved: t.finish,
+            release: releases.get(t.id) ?? null,
+            finish: key ? finish : null,
+          },
+          run.day,
+        ),
       };
     })
-    .sort((a, b) => (a.doneOn ?? a.expected ?? '').localeCompare(b.doneOn ?? b.expected ?? '') || a.name.localeCompare(b.name));
+    .sort((a, b) => placed(a).localeCompare(placed(b)) || a.name.localeCompare(b.name));
 }
+
+/** Where a milestone falls in the list: the day it was done, else when it is expected, else its due date. */
+const placed = (m: MilestoneView) => m.doneOn ?? m.restToPlan ?? m.atPace ?? m.due ?? '';
 
 /** A question the project manager asked the sponsor, as block 5 shows it, and as the sponsor's lines across projects carry it. */
 export type AskView = SponsorQuestion;

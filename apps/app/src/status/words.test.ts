@@ -52,14 +52,14 @@ describe('the status in each reader’s words', () => {
 });
 
 describe('the sponsor’s blocks', () => {
-  const m = (name: string, x: Partial<SponsorMilestone>): SponsorMilestone => ({ id: name, name, done: false, doneOn: null, due: null, source: null, expected: null, late: false, expectedAfter: false, key: false, ...x });
+  const m = (name: string, x: Partial<SponsorMilestone>): SponsorMilestone => ({ id: name, name, done: false, doneOn: null, due: null, source: null, other: null, restToPlan: null, atPace: null, late: false, after: false, key: false, ...x });
 
   it('show the last two milestones done and the next two open, each in date order', () => {
     const rows = milestoneRows([
-      m('Go-live', { expected: '2027-09-26', key: true }),
+      m('Go-live', { restToPlan: '2027-09-26', atPace: '2027-12-08', key: true }),
       m('Project kick-off', { done: true, doneOn: '2027-01-17' }),
-      m('Integration complete', { expected: '2027-05-30' }),
-      m('Solution design accepted', { expected: '2027-04-04', late: true }),
+      m('Integration complete', { atPace: '2027-05-30' }),
+      m('Solution design accepted', { restToPlan: '2027-04-04', late: true }),
     ]);
     expect(rows.done.map((x) => x.name)).toEqual(['Project kick-off']);
     expect(rows.next.map((x) => x.name)).toEqual(['Solution design accepted', 'Integration complete']);

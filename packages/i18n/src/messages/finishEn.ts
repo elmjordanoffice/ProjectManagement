@@ -45,6 +45,11 @@ export const finishEn = {
     no_schedule: 'The Schedule has no task yet, so no date can be given.',
     held_before_today: 'The Schedule holds it to a day that has passed, so no date can be given.',
   },
+  /** Under a drawing of milestones, where each date stands alone. */
+  drawn: {
+    restToPlan: 'Open milestones are drawn on the day each is expected if the rest goes to plan.',
+    withPace: 'Open milestones are drawn on the day each is expected if the rest goes to plan; a release’s, at the pace so far.',
+  },
   due: 'due {date}',
   dueTwo: 'due {first} or {second}; the contract gives two dates',
   withSource: '{date} ({source})',

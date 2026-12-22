@@ -18,7 +18,7 @@
 import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { View } from 'react-native';
 import { IMPACT_WORDS, LIKELIHOOD_WORDS } from '@almodeer/domain';
-import { askCaption, chancesLine, contractSource, formatDate, interpolate, milestonesTitle, needsHeading, needsLine, pluralise, releaseMilestoneLine, releaseNameOf, riskLines, sponsorStatusSentence } from '@almodeer/i18n';
+import { askCaption, chancesLine, contractDateText, doneText, expectedText, interpolate, milestonesTitle, needsHeading, needsLine, pluralise, releaseMilestoneLine, releaseNameOf, riskLines, sponsorStatusSentence } from '@almodeer/i18n';
 import type { RiskRating } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { clauseOf } from '../overview/answers';
@@ -28,6 +28,7 @@ import { useTRPC } from '../lib/trpc';
 import { ratingWord } from '../registers/words';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
+import { expectedTrack } from '../plan/finish';
 import { SinceList } from '../since/SinceList';
 import type { SinceTargetView } from '../since/lines';
 import { Button, Card, ErrorState, PageSkeleton, Skeleton, Status, Text } from '../ui';
@@ -70,7 +71,6 @@ function Milestones({ home }: { home: SponsorHome }) {
   const m = t.m.sponsor.home.milestones;
   const title = milestonesTitle(t.locale, home.milestones);
   const { done, next } = milestoneRows(home.milestones);
-  const date = (d: string) => formatDate(t.locale, d, 'long');
   const contract = home.status.forecast?.contract ?? null;
   const releases = home.status.forecast?.agile?.releases ?? [];
   const releaseOf = (x: { id: string; done: boolean; due: string | null }) => (x.done || !x.due ? undefined : releases.find((r) => r.milestoneId === x.id && r.likely !== null));
@@ -82,10 +82,7 @@ function Milestones({ home }: { home: SponsorHome }) {
       {home.milestones.length > 0 ? (
         <>
           <MilestoneTrack
-            // A milestone done is drawn on the day it was done; one done with no day recorded is left off the track, never drawn on a planned date.
-            milestones={home.milestones
-              .filter((x) => !x.done || x.doneOn)
-              .map((x) => ({ id: x.id, name: x.name, date: x.done ? x.doneOn! : x.expected!, due: x.due, done: x.done, late: x.late, expectedAfter: x.expectedAfter, key: x.key }))}
+            milestones={expectedTrack(home.milestones)}
             today={home.today}
             contractDate={contract?.date ?? null}
             contractClause={clauseOf(contract?.source)}
@@ -106,7 +103,7 @@ function Milestones({ home }: { home: SponsorHome }) {
                     <Text variant="body" weight="500" tabular>
                       {releaseMilestoneLine(t.locale, { milestone: x.name, release: releaseNameOf(t.locale, release), unit: release.unit, done: release.done, scope: release.scope, likely: release.likely, due: x.due! })}
                     </Text>
-                    {x.late ? <Status tone="red" label={m.lateWord} /> : x.expectedAfter ? <Status tone="amber" label={m.expectedAfterWord} /> : null}
+                    {x.late ? <Status tone="red" label={m.lateWord} /> : x.after ? <Status tone="amber" label={m.expectedAfterWord} /> : null}
                   </View>
                 );
               return (
@@ -115,22 +112,22 @@ function Milestones({ home }: { home: SponsorHome }) {
                     {x.name}
                   </Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[3], rowGap: 2, alignItems: 'center' }}>
-                    {x.done && x.doneOn ? (
+                    {x.done ? (
                       <Text variant="footnote" tone="muted" tabular>
-                        {interpolate(m.done, { date: date(x.doneOn) })}
+                        {doneText(t.locale, x.doneOn)}
                       </Text>
                     ) : null}
                     {!x.done && x.due ? (
                       <Text variant="footnote" tone="muted" tabular>
-                        {interpolate(m.due, { date: x.source ? `${date(x.due)} (${contractSource(t.locale, x.source)})` : date(x.due) })}
+                        {contractDateText(t.locale, { due: x.due, source: x.source, other: x.other }, { sources: true, start: true })}
                       </Text>
                     ) : null}
-                    {!x.done && x.expected ? (
+                    {expectedText(t.locale, x) ? (
                       <Text variant="footnote" tone="muted" tabular>
-                        {interpolate(m.expected, { date: date(x.expected) })}
+                        {interpolate(m.expected, { date: expectedText(t.locale, x)! })}
                       </Text>
                     ) : null}
-                    {x.late ? <Status tone="red" label={m.lateWord} /> : x.expectedAfter ? <Status tone="amber" label={m.expectedAfterWord} /> : null}
+                    {x.late ? <Status tone="red" label={m.lateWord} /> : x.after ? <Status tone="amber" label={m.expectedAfterWord} /> : null}
                   </View>
                 </View>
               );

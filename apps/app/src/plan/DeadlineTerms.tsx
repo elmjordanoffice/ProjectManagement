@@ -1,12 +1,13 @@
 /**
  * Where a deadline comes from, and a second date while the contract gives two (UX-79). The
- * milestone shows both, "15 Jun (Clause 4.3) or 22 Jun (Annex B, M4), open with the client", until
- * the project manager keeps one. While a second date is open, Stages does not count the contract's
+ * milestone shows both, "Due 15 June 2027 (Clause 4.3) or 22 June 2027 (Annex B, M4); the contract
+ * gives two dates" (`contractDateText` in packages/i18n/src/finishWords.ts), until the project
+ * manager keeps one. While a second date is open, Stages does not count the contract's
  * issues as settled. Phase 3's dates view will take this over once it shows contract conflicts.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { interpolate, type Locale, type Messages } from '@almodeer/i18n';
+import { contractDateText, interpolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Text, TextField, useToast } from '../ui';
@@ -15,18 +16,6 @@ import type { PlanSnapshot, PlanTask } from './data';
 import { day, parseDay } from './format';
 import { refLabel } from '../plans/refLabel';
 import { SaveField } from './TaskSheet';
-
-/** "15 Jun (Clause 4.3) or 22 Jun (Annex B, M4), open with the client". */
-export function conflictLine(locale: Locale, m: Messages, task: Pick<PlanTask, 'deadline' | 'deadlineSource' | 'altDeadline'>): string | null {
-  if (!task.deadline || !task.altDeadline) return null;
-  // A source written in the contract's words ("Clause 4.3") is said in the reader's language (UX-70).
-  const part = (date: string, source: string | null) =>
-    source ? interpolate(m.task.dateWithSource, { date: day(locale, date, 'short'), source: refLabel(locale, m, source) }) : day(locale, date, 'short');
-  // The earlier date first, whichever is the deadline now.
-  const both = [part(task.deadline, task.deadlineSource), part(task.altDeadline.date, task.altDeadline.source)];
-  if (task.altDeadline.date < task.deadline) both.reverse();
-  return interpolate(m.task.conflictLine, { first: both[0]!, second: both[1]! });
-}
 
 export function DeadlineTerms({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }) {
   const t = useTheme();
@@ -38,7 +27,7 @@ export function DeadlineTerms({ snapshot, task }: { snapshot: PlanSnapshot; task
   const [error, setError] = useState<string | null>(null);
   if (!task.deadline) return null;
   const can = snapshot.canEdit;
-  const conflict = conflictLine(t.locale, t.m, task);
+  const conflict = task.altDeadline ? contractDateText(t.locale, { due: task.deadline, source: task.deadlineSource, other: task.altDeadline }, { sources: true, start: true }) : null;
 
   const record = async () => {
     const iso = parseDay(other);

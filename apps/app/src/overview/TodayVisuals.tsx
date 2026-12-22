@@ -147,17 +147,14 @@ export function WorkCard({ grow, answer, since }: { grow?: boolean; answer?: boo
  */
 export function TrackCard({ answer, schedule, since }: { answer?: string; schedule?: boolean; since?: ReactNode }) {
   const t = useTheme();
-  const trpc = useTRPC();
-  const { project } = useSession();
   const plan = usePlan();
   const sheet = useTaskSheet();
   const snapshot = plan.data;
-  const moved = useQuery(trpc.plan.movedKeyDate.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && !!snapshot?.keyDate }));
   if (plan.isLoading) return <LoadingCard />;
   if (!snapshot) return null;
-  // The key date's milestone, once done, is read on the day it was done (its actual finish), never the planned one.
-  const keyTask = snapshot.keyDate ? snapshot.tasks.find((x) => x.id === snapshot.keyDate!.taskId) : undefined;
-  const key = snapshot.keyDate ? { ...snapshot.keyDate, done: keyTask?.status === 'done', doneOn: keyTask?.status === 'done' ? (keyTask.actualFinishOn ?? null) : null } : null;
+  // The key date's milestone, once done, is read on the day it was done, never the planned one.
+  const key = snapshot.keyDate ? { ...snapshot.keyDate, done: snapshot.tasks.some((x) => x.id === snapshot.keyDate!.taskId && x.status === 'done') } : null;
+  const moved = key?.expected ? { name: key.name, planned: key.planned, moved: key.expected } : null;
   const milestones = trackMilestones(snapshot.tasks, key?.taskId ?? null, snapshot.today);
   // With no milestone yet, only those who edit the Schedule are asked to add one.
   const title = milestones.length === 0 ? milestoneTrackEmpty({ m: t.m, locale: t.locale }, snapshot.canEdit) : trackTitle(t.m, t.locale, key, milestones);
@@ -176,7 +173,7 @@ export function TrackCard({ answer, schedule, since }: { answer?: string; schedu
             onMilestonePress={(id) => sheet.open(id)}
           />
           <Text variant="footnote" tone="muted" testID="track-note">
-            {timelineNote(t.m, t.locale, moved.data ?? null, key?.done && key.doneOn ? { name: key.name } : null)}
+            {timelineNote(t.m, t.locale, moved, key?.done && key.doneOn ? { name: key.name } : null)}
           </Text>
         </>
       ) : null}

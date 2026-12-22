@@ -36,10 +36,12 @@ const DEMO_FORECAST: ForecastForWords = {
 };
 
 const DEMO_MILESTONES = [
-  { name: 'Project kick-off', done: true, due: null, expected: null, late: false, expectedAfter: false },
-  { name: 'Solution design accepted', done: false, due: '2027-03-07', expected: '2027-04-04', late: true, expectedAfter: false },
-  { name: 'Integration complete', done: false, due: '2027-04-30', expected: '2027-05-30', late: false, expectedAfter: true },
+  { name: 'Project kick-off', done: true, due: null, other: null, restToPlan: null, atPace: null, late: false, after: false },
+  { name: 'Solution design accepted', done: false, due: '2027-03-07', other: null, restToPlan: '2027-04-04', atPace: null, late: true, after: false },
+  { name: 'Integration complete', done: false, due: '2027-04-30', other: null, restToPlan: '2027-05-30', atPace: null, late: false, after: true },
 ];
+const RELEASE = { name: 'Release for user acceptance testing', done: false, due: '2027-06-15', other: { date: '2027-06-22' }, restToPlan: '2027-07-11', atPace: null, late: false, after: true };
+const GO_LIVE = { name: 'Go-live', done: false, due: '2027-08-31', other: null, restToPlan: '2027-09-26', atPace: '2027-12-08', late: false, after: true };
 
 describe('the sponsor’s home and Report’s words', () => {
   it('Report’s sentence names what the sponsor sees, or the project’s status, with the observer’s forecast', () => {
@@ -74,15 +76,29 @@ describe('the sponsor’s home and Report’s words', () => {
     expect(reportStatusSentence('en', { status: 'finished', since: '2026-11-10', sponsor: 'Omar Saleh', forecast: finished })).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
   });
 
-  it('block 2 is titled by the milestone that matters most', () => {
-    expect(milestonesTitle('en', DEMO_MILESTONES)).toBe('Solution design accepted is late, now expected on 4 April 2027.');
-    expect(plain(milestonesTitle('ar', DEMO_MILESTONES))).toBe('«Solution design accepted» متأخر، ويُتوقَّع إنجازه في 4 أبريل 2027.');
-    expect(milestonesTitle('en', DEMO_MILESTONES.slice(2))).toBe('Integration complete is expected on 30 May 2027, after its due date, 30 April 2027.');
-    expect(milestonesTitle('en', [{ ...DEMO_MILESTONES[2]!, expectedAfter: false, expected: '2027-04-20' }])).toBe(
-      'Integration complete is next, expected on 20 April 2027, by its due date, 30 April 2027.',
+  it('block 2 is titled by the milestone that matters most, and says what the date it is expected on rests on', () => {
+    expect(milestonesTitle('en', DEMO_MILESTONES)).toBe('Solution design accepted is late, now expected on 4 April 2027 if the rest goes to plan.');
+    expect(plain(milestonesTitle('ar', DEMO_MILESTONES))).toBe('«Solution design accepted» فات موعده، ويُتوقَّع إنجازه في 4 أبريل 2027 إذا سار باقي العمل وفق الخطة.');
+    expect(milestonesTitle('en', DEMO_MILESTONES.slice(2))).toBe('Integration complete is expected on 30 May 2027 if the rest goes to plan, after its due date, 30 April 2027.');
+    expect(milestonesTitle('en', [{ ...DEMO_MILESTONES[2]!, after: false, restToPlan: '2027-04-20' }])).toBe(
+      'Integration complete is next, expected on 20 April 2027 if the rest goes to plan, by its due date, 30 April 2027.',
     );
+    // The key date gives both its dates, each with its basis.
+    expect(milestonesTitle('en', [GO_LIVE])).toBe('Go-live is expected on 26 September 2027 if the rest goes to plan, or 8 December 2027 at the pace so far, after its due date, 31 August 2027.');
+    // With no date to give, none is made up.
+    expect(milestonesTitle('en', [{ ...DEMO_MILESTONES[1]!, restToPlan: null }])).toBe('Solution design accepted is late.');
+    expect(milestonesTitle('en', [{ ...DEMO_MILESTONES[2]!, after: false, restToPlan: null }])).toBe('Integration complete is next, due 30 April 2027.');
     expect(milestonesTitle('en', DEMO_MILESTONES.slice(0, 1))).toBe('Every milestone is done.');
     expect(milestonesTitle('en', [])).toBe('The Schedule has no milestones yet. Milestones show here once the project manager adds them.');
+  });
+
+  it('block 2 gives both dates of a milestone the contract gives two for, until they are settled', () => {
+    expect(milestonesTitle('en', [RELEASE])).toBe('Release for user acceptance testing is expected on 11 July 2027 if the rest goes to plan. It is due 15 June or 22 June 2027; the contract gives two dates.');
+    expect(plain(milestonesTitle('ar', [RELEASE]))).toBe('يُتوقَّع إنجاز «Release for user acceptance testing» في 11 يوليو 2027 إذا سار باقي العمل وفق الخطة. الاستحقاق 15 يونيو أو 22 يونيو 2027؛ وفي العقد موعدان.');
+    expect(milestonesTitle('en', [{ ...RELEASE, late: true, after: false }])).toBe(
+      'Release for user acceptance testing is late, now expected on 11 July 2027 if the rest goes to plan. It was due 15 June or 22 June 2027; the contract gives two dates.',
+    );
+    expect(milestonesTitle('en', [{ ...RELEASE, other: null }])).toBe('Release for user acceptance testing is expected on 11 July 2027 if the rest goes to plan, after its due date, 15 June 2027.');
   });
 
   it('block 5 names the project manager after the role in Arabic, and dates each question', () => {
