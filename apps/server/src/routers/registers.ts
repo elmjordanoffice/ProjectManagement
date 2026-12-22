@@ -9,7 +9,6 @@
  * totals and the decision and change flows are built on these by later parts of step 3b.
  */
 import {
-  ENTRY_FIELDS,
   ENTRY_STATUSES_3B,
   ENTRY_VIEWS,
   EntryInputSchema,
@@ -34,19 +33,13 @@ import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { citationsFor } from '../reading/shared';
 import { currentFacts, factById, todayOf } from '../living/load';
+import { addEntry, checkedFields } from '../registers/addEntry';
 import { entryView, mustReadEntry, myPerson, peopleOf, readEntries, registerRole } from '../registers/load';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
 const projectInput = z.object({ projectId: z.uuid() });
 const rowInput = z.object({ table: z.enum(REGISTER_TABLES), id: z.uuid(), version: z.number().int() });
-
-/** A kind's fields, checked by its schema; a refusal reads as invalid. */
-function checkedFields(kind: RegisterKind, fields: unknown): Record<string, unknown> {
-  const parsed = ENTRY_FIELDS[kind].safeParse(fields);
-  if (!parsed.success) throw bad('invalid');
-  return parsed.data as Record<string, unknown>;
-}
 
 /** The project a row of a register table belongs to, read under the caller's row-level security. */
 async function projectOfRow(tx: Tx, table: RegisterTable, id: string): Promise<string> {
@@ -165,24 +158,7 @@ export const registersRouter = router({
       }),
     )
     .mutation(({ ctx, input }) =>
-      ctx.run(async (tx) => {
-        await requireManager(tx, input.projectId);
-        const fields = checkedFields(input.kind, input.fields);
-        const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
-        const e = input.entry;
-        const status = ENTRY_STATUSES_3B[input.kind][0]!;
-        const row = (
-          await tx.execute<{ id: string; number: number; version: number }>(
-            sql`insert into register_entry (id, org_id, project_id, kind, title, description, owner_person_id, named_person_ids, status, raised_on, review_on,
-                  fields, state, origin, sharing, tags, scope, created_by)
-                values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${input.kind}, ${e.title}, ${e.description}, ${e.ownerPersonId},
-                  ${sql.param(e.namedPersonIds)}::uuid[], ${status}, ${today}, ${e.reviewOn}, ${JSON.stringify(fields)}::jsonb, 'confirmed', 'manager',
-                  ${e.sharing}, ${sql.param(input.tags)}::text[], ${input.kind === 'lesson' ? (input.scope ?? 'project') : 'project'}, app.user_id())
-                returning id, number, version`,
-          )
-        ).rows[0]!;
-        return row;
-      }),
+      ctx.run((tx) => addEntry(tx, { orgId: ctx.orgId, pinned: ctx.config.ALMODEER_TODAY }, input)),
     ),
 
   /**
