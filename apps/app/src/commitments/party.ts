@@ -4,7 +4,7 @@
  * their page wait on one another. Only commitments already on their page are ever named.
  */
 import type { Confidence } from '@almodeer/domain';
-import { interpolate, piecesText, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { contractDateText, dueDayText, interpolate, piecesText, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { day, names } from '../plan/format';
 
 /** The parts of a party commitment these rules read. */
@@ -14,6 +14,8 @@ export interface PartyRow {
   due: string | null;
   /** The date is our plan's, not the contract's. */
   planned: boolean;
+  /** The contract's second date while neither is settled. */
+  otherDue: string | null;
   kept: boolean;
   /** Past its date and able to start. */
   overdue: boolean;
@@ -57,8 +59,9 @@ export function mostUrgent<T extends PartyRow>(rows: readonly T[], myPersonId: s
   return sorted[0] ?? null;
 }
 
-/** A date on their page, by what it rests on: "Due 7 Mar" for the contract's, "23 May, planned" for our plan's. */
-export function partyDate(m: Messages, locale: Locale, c: { due: string; planned: boolean }): string {
+/** A date on their page, by what it rests on: "Due 7 Mar" for the contract's, both while it gives two, and "23 May, planned" for our plan's. */
+export function partyDate(m: Messages, locale: Locale, c: { due: string; planned: boolean; otherDue: string | null }): string {
+  if (c.otherDue) return contractDateText(locale, { due: c.due, other: { date: c.otherDue } }, { length: 'short', start: true });
   return interpolate(c.planned ? m.commitments.duePlanned : m.commitments.due, { date: day(locale, c.due, 'short') });
 }
 
@@ -101,7 +104,7 @@ export function urgentSentence(m: Messages, locale: Locale, c: PartyRow & { wait
     c.overdue && c.due
       ? pluralise(locale, m.overview.guestOverdue, daysBetween(c.due, today), { name: c.name })
       : c.due
-        ? interpolate(c.planned ? m.overview.guestPlanned : m.overview.guestDue, { name: c.name, date: day(locale, c.due) })
+        ? interpolate(c.planned ? m.overview.guestPlanned : m.overview.guestDue, { name: c.name, date: dueDayText(locale, c.due, c.otherDue, 'medium') })
         : interpolate(m.overview.guestNoDate, { name: c.name });
   if (c.waiting.length === 0) return when;
   return `${when} ${pluralise(locale, m.overview.guestWaits, c.waiting.length, { names: names(locale, c.waiting.map((w) => w.name)) })}`;
@@ -112,6 +115,7 @@ export interface LinkedRow {
   name: string;
   due: string | null;
   planned: boolean;
+  otherDue: string | null;
   overdue: boolean;
   /** The commitment is the person's own side's. */
   yours: boolean;
@@ -132,7 +136,7 @@ export interface RowLinks {
 export function linksBetween(rows: readonly PartyRow[], links: readonly { predecessorId: string; successorId: string }[]): Map<string, RowLinks> {
   const byId = new Map(rows.map((r) => [r.taskId, r]));
   const out = new Map<string, RowLinks>(rows.map((r) => [r.taskId, { waitsOn: [], holdsUp: [] }]));
-  const view = (r: PartyRow): LinkedRow => ({ taskId: r.taskId, name: r.name, due: r.due, planned: r.planned, overdue: r.overdue, yours: r.relation === 'owes' });
+  const view = (r: PartyRow): LinkedRow => ({ taskId: r.taskId, name: r.name, due: r.due, planned: r.planned, otherDue: r.otherDue, overdue: r.overdue, yours: r.relation === 'owes' });
   for (const l of links) {
     const before = byId.get(l.predecessorId);
     const after = byId.get(l.successorId);

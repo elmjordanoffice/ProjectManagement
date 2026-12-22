@@ -53,6 +53,7 @@ export const finishAr: typeof finishEn = {
   },
   due: 'الاستحقاق {date}',
   dueTwo: 'الاستحقاق {first} أو {second}؛ وفي العقد موعدان',
+  twoDays: '{first} أو {second}',
   withSource: '{date} ({source})',
   missed: plural({ zero: 'لم يفت أي موعد في العقد', one: 'فات موعد واحد في العقد', two: 'فات موعدان في العقد', few: 'فاتت {count} مواعيد في العقد', many: 'فات {count} موعدًا في العقد', other: 'فات {count} موعد في العقد' }),
   expectedMissed: plural({

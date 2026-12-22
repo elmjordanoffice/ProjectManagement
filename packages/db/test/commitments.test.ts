@@ -204,6 +204,16 @@ describe('what a client or vendor representative sees of the plan', () => {
     });
   });
 
+  it('gives the contract’s second date for a piece of a guest’s page while neither is settled, and none where there is one', async () => {
+    await app.as(U.salma.id, DEMO.org, async (q) => {
+      const rows = await q('select task_id, other::text from app.my_party_deadlines($1)', [DEMO.project]);
+      const other = new Map(rows.map((r) => [r.task_id, r.other]));
+      expect(other.get(planId('m4'))).toBe('2027-06-22');
+      expect(other.get(planId('m2'))).toBeNull();
+      expect([...other.values()].filter((d) => d !== null)).toHaveLength(1);
+    });
+  });
+
   it('counts nobody as waiting whose own task that waits for it is already done', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       const m2 = (await q('select version from plan_task where id = $1', [planId('m2')]))[0]!;

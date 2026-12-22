@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { byRisk, chainAround, datedReasons, isAtRisk, isLateOrAtRisk, mergeChains, type MergedChain } from '@almodeer/domain';
-import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { dueDayText, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -434,7 +434,7 @@ function ChainCard({ chain, data, first }: { chain: MergedChain; data: Commitmen
       id,
       name: c.name,
       owner: { name: names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? '')) },
-      date: day(t.locale, c.due, 'short'),
+      date: dueDayText(t.locale, c.due, c.otherDue, 'short'),
       late: drawing.late.has(id),
     };
   });
@@ -757,7 +757,7 @@ function LinkLines({ waitsOn, holdsUp }: { /** Without what the sentence above a
     r.overdue
       ? interpolate(t.m.commitments.linkOverdue, { name: r.name })
       : r.due
-        ? interpolate(r.planned ? t.m.commitments.linkPlanned : t.m.commitments.linkDue, { name: r.name, date: day(t.locale, r.due, 'short') })
+        ? interpolate(r.planned ? t.m.commitments.linkPlanned : t.m.commitments.linkDue, { name: r.name, date: dueDayText(t.locale, r.due, r.otherDue, 'short') })
         : r.name;
   const items = (rows: LinkedRow[]) => joinList(t.locale, rows.map(item));
   const yours = waitsOn.filter((r) => r.yours);
@@ -811,7 +811,7 @@ function PartyRow({
       <DetailLine
         parts={[
           owners,
-          c.due ? { text: partyDate(t.m, t.locale, { due: c.due, planned: c.planned }), late: c.overdue } : null,
+          c.due ? { text: partyDate(t.m, t.locale, { due: c.due, planned: c.planned, otherDue: c.otherDue }), late: c.overdue } : null,
           interpolate(t.m.commitments.percentDone, { percent: formatPercent(t.locale, c.percentComplete / 100) }),
         ]}
       />
@@ -832,6 +832,7 @@ function PartyRow({
             taskId: c.taskId,
             name: c.name,
             due: c.due,
+            otherDue: c.otherDue,
             percentComplete: c.percentComplete,
             milestone: false,
             personId: mine.personId,

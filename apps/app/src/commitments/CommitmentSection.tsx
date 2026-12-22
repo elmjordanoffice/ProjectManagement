@@ -177,6 +177,7 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
                     taskId: c.taskId,
                     name: c.name,
                     due: c.due,
+                    otherDue: c.otherDue,
                     percentComplete: c.percentComplete,
                     milestone: c.milestone,
                     personId: o.personId,

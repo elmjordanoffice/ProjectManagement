@@ -487,6 +487,10 @@ describe('exporting commitments', () => {
         expect(row[9] ?? '').toMatch(x.kept || !x.waitsToStart ? /^$/ : /^Waits for /);
       }
     }
+    // The testing release has two dates in the contract, and the client's page and file hold both.
+    const release = (await api('salma').commitments.party.query({ projectId: P })).commitments.find((x) => x.name === 'Release for user acceptance testing')!;
+    expect([release.due, release.otherDue]).toEqual(['2027-06-15', '2027-06-22']);
+    expect((await rowsOf('salma')).find((r) => r[0] === release.name)![3]).toBe('Due 15 June or 22 June 2027; the contract gives two dates');
     const review = (await rowsOf('salma')).find((r) => r[0] === 'Client review of the design')!;
     expect(review.slice(5, 6).concat(review.slice(9, 10))).toEqual(['Waiting', 'Waits for UX design and clickable prototype and Write the solution design document']);
     const team = await api('layla').commitments.list.query({ projectId: P });

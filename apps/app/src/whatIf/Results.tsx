@@ -11,7 +11,7 @@
 import { Fragment, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { chancesLine, clauseLabel, formatNumber, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { chancesLine, clauseLabel, dueDayText, formatNumber, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import type { PenaltyReading, TwoDates, WhatIfPlan, WhatIfResult } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { DetailLine } from '../commitments/DetailLine';
@@ -345,7 +345,7 @@ export function Results({ plan, result, readOnly = false }: { plan: ResultsPlan;
       <DetailLine
         variant="caption"
         parts={[
-          interpolate(r.commitmentDue, { due: d(c.due) }),
+          interpolate(r.commitmentDue, { due: c.otherDue ? dueDayText(t.locale, c.due, c.otherDue, 'medium') : d(c.due) }),
           // Only the date it lands on is red, when after its due date.
           { text: interpolate(r.commitmentLands, { finish: d(c.finish) }), late: c.finish > c.due },
           c.owedTo ? interpolate(r.owedTo, { party: isolate(c.owedTo) }) : null,

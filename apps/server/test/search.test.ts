@@ -137,6 +137,10 @@ describe('other roles find only what they may open', () => {
     const hits = await find('salma', 'review');
     expect(of(hits, 'task')).toEqual([]);
     expect(of(hits, 'commitment')).toEqual([expect.objectContaining({ name: 'Client review of the design', opensTask: false, overdue: false })]);
+    // A date the contract gives twice is found with both days, by them as by the team.
+    const unsettled = [expect.objectContaining({ name: 'Release for user acceptance testing', due: '2027-06-15', otherDue: '2027-06-22' })];
+    expect(of(await find('salma', 'Release for user acceptance'), 'commitment')).toEqual(unsettled);
+    expect(of(await find('layla', 'Qamar'), 'commitment').filter((c) => c.otherDue)).toEqual(unsettled);
     // Their side's work and what is owed to them, never our internal tasks.
     expect(of(await find('salma', 'booking'), 'commitment')).toEqual([]);
   });

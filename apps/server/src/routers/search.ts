@@ -61,6 +61,8 @@ export type SearchHit =
       id: string;
       name: string;
       due: string | null;
+      /** The contract's second date while neither is settled. */
+      otherDue: string | null;
       kept: boolean;
       overdue: boolean;
       owners: string[];
@@ -164,6 +166,7 @@ const commitments: Provider = async (s) => {
         id: c.taskId,
         name: c.name,
         due: c.due,
+        otherDue: c.otherDue,
         kept: c.kept,
         overdue: c.overdue,
         owners,
@@ -185,6 +188,7 @@ const commitments: Provider = async (s) => {
       id: r.taskId,
       name: r.name,
       due: r.due,
+      otherDue: r.otherDue,
       kept: r.kept,
       overdue: r.overdue,
       owners,

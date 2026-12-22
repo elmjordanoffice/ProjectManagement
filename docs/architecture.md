@@ -484,6 +484,7 @@ Each step adds one migration, named for its step. Its number is fixed when it is
 | Truth first | `0118_truth.sql` | Section 3.19: `app.my_party_links` says of each link whether it holds the later piece back and whether late work off the page stands behind it; `app.outside_view` counts calendar days; `app.workdays_between` is taken out |
 | Truth first | `0119_party_dates.sql` | Section 3.19: `app.my_party_deadlines` says which dates on a representative's page are the contract's own |
 | Truth first | `0120_template_approach.sql` | Section 3.14's `app.project_templates()` also gives each template's cadence, so one saved from continuous flow is never offered as sprints |
+| Truth first | `0126_party_second_date.sql` | Section 3.19: `app.my_party_deadlines` also gives the contract's second date for a piece while neither is settled. `0121` to `0125` are kept for another branch |
 | 3d | `…_3d_meetings.sql` | Section 3.10, with `app.invitee_availability` |
 | 3e | `…_3e_minutes.sql` | Section 3.11, with the step 3e columns of `meeting_proposal`, `meeting`, `meeting_attendee`, `decision`, `organisation` and `outgoing`, and the minutes' sharing rules in `app.mark_outgoing_sent`, `app.shared_outgoing` and `app.approve_outgoing` |
 

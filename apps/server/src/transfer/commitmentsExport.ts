@@ -81,7 +81,8 @@ export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], langu
       r.name,
       m.commitments.partyGroups[r.relation],
       join(language, r.owners.map((o) => (o.partyName ? `${o.name} (${o.partyName})` : o.name))),
-      date(r.due),
+      // Two dates of the contract are words, not a date to sort by: neither is agreed.
+      r.due && r.otherDue ? contractDateText(language, { due: r.due, other: { date: r.otherDue } }, { start: true }) : date(r.due),
       { percent: r.percent / 100 },
       r.kept ? m.commitments.kept : r.overdue ? placeLabel(language, 'late') : troubleLabel(language, r.waitsToStart ? 'waiting' : 'open'),
       says(language, lowest, r.overdue && lowest !== null && expected === null),

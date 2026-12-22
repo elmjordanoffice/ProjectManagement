@@ -7,6 +7,7 @@ const TODAY = '2027-03-10';
 const row = (over: Partial<PartyRow> & Pick<PartyRow, 'taskId' | 'name'>): PartyRow => ({
   due: null,
   planned: false,
+  otherDue: null,
   kept: false,
   overdue: false,
   waitsToStart: false,
@@ -123,10 +124,19 @@ describe('the Next step’s sentence', () => {
     expect(urgentSentence(en, 'en', { ...data, waiting: [] }, '2027-03-10')).toBe('Anonymised test data from the client is due 1 Jun 2027.');
     // A date our own plan gives is never called due: the contract sets no date for it.
     expect(urgentSentence(en, 'en', { ...data, planned: true, waiting: [] }, '2027-03-10')).toBe('Anonymised test data from the client is planned for 1 Jun 2027.');
-    expect(partyDate(en, 'en', { due: '2027-05-23', planned: true })).toBe('23 May, planned');
-    expect(partyDate(ar, 'ar', { due: '2027-05-23', planned: true })).toBe('23 مايو، بحسب الخطة');
-    expect(partyDate(en, 'en', { due: '2027-03-07', planned: false })).toBe('Due 7 Mar');
+    expect(partyDate(en, 'en', { due: '2027-05-23', planned: true, otherDue: null })).toBe('23 May, planned');
+    expect(partyDate(ar, 'ar', { due: '2027-05-23', planned: true, otherDue: null })).toBe('23 مايو، بحسب الخطة');
+    expect(partyDate(en, 'en', { due: '2027-03-07', planned: false, otherDue: null })).toBe('Due 7 Mar');
     expect(urgentSentence(en, 'en', { ...data, due: null, waiting: [] }, '2027-03-10')).toBe('Anonymised test data from the client is next on your side’s list.');
+  });
+
+  it('gives both of the contract’s dates while neither is settled, on the row, in the next step and in a link', () => {
+    const release = row({ taskId: 'm4', name: 'Release for user acceptance testing', due: '2027-06-15', otherDue: '2027-06-22' });
+    expect(partyDate(en, 'en', { due: '2027-06-15', planned: false, otherDue: '2027-06-22' })).toBe('Due 15\u00A0Jun or 22\u00A0Jun; the contract gives two dates');
+    expect(partyDate(ar, 'ar', { due: '2027-06-15', planned: false, otherDue: '2027-06-22' })).toBe('الاستحقاق 15\u00A0يونيو أو 22\u00A0يونيو؛ وفي العقد موعدان');
+    expect(urgentSentence(en, 'en', { ...release, waiting: [] }, '2027-03-10')).toBe('Release for user acceptance testing is due 15\u00A0Jun or 22 Jun 2027.');
+    const by = linksBetween([data, release], [{ predecessorId: 'data', successorId: 'm4' }]);
+    expect(by.get('data')!.holdsUp[0]).toMatchObject({ due: '2027-06-15', otherDue: '2027-06-22' });
   });
 
   it('counts calendar days', () => {
@@ -146,7 +156,7 @@ describe('how the commitments on a guest’s page wait on one another', () => {
   it('shows both sides of a delay: what their own row waits on, and what it holds up', () => {
     const by = linksBetween(rows, links);
     expect(by.get('review')!.waitsOn.map((r) => r.name)).toEqual(['Write the solution design document', 'UX design and clickable prototype'].sort());
-    expect(by.get('review')!.holdsUp).toEqual([{ taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', overdue: true, yours: false, planned: false }]);
+    expect(by.get('review')!.holdsUp).toEqual([{ taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', overdue: true, yours: false, planned: false, otherDue: null }]);
     // What is owed to them waits on their own review, which is marked as theirs.
     expect(by.get('m2')!.waitsOn).toEqual([expect.objectContaining({ taskId: 'review', yours: true })]);
     expect(by.get('sdd')!.holdsUp.map((r) => r.taskId)).toEqual(['review']);

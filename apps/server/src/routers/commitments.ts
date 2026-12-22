@@ -243,6 +243,7 @@ export const commitmentsRouter = router({
           name: r.name,
           due: r.due,
           planned: r.planned,
+          otherDue: r.otherDue,
           percentComplete: r.percent,
           kept: r.kept,
           overdue: r.overdue,

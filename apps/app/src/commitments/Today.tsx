@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { byRisk, isLateOrAtRisk, MEETING_WITH, todayCounts, type MeetingWith } from '@almodeer/domain';
-import { interpolate, pluralise } from '@almodeer/i18n';
+import { dueDayText, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { RisksCard } from '../overview/RisksCard';
@@ -272,7 +272,7 @@ function YourCommitments({ data }: { data: CommitmentsData }) {
   const subtitle = [
     pluralise(t.locale, t.m.today.yourOpen, open.length),
     late > 0 ? countOf(t.locale, { of: t.m.today.yourPast, ofTwo: t.m.today.yourPastOfTwo }, late, open.length) : null,
-    next ? interpolate(t.m.today.yourNext, { name: quotedName(t.locale, next.name), date: day(t.locale, next.due, 'short') }) : null,
+    next ? interpolate(t.m.today.yourNext, { name: quotedName(t.locale, next.name), date: dueDayText(t.locale, next.due, next.otherDue, 'short') }) : null,
   ]
     .filter(Boolean)
     .join(' · ');

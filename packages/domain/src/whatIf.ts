@@ -177,6 +177,8 @@ export interface WhatIfCommitment {
   owners: string[];
   owedTo: string | null;
   due: string;
+  /** The contract's second date while neither is settled; missing from a scenario applied before it was kept. */
+  otherDue?: string | null;
   finish: string;
   asIsFinish: string;
 }
@@ -560,6 +562,7 @@ export function workOutScenario(
         owners: [...(plan.people[t.id]?.owners ?? [])],
         owedTo: plan.people[t.id]?.owedTo ?? null,
         due,
+        otherDue: t.deadline ? t.altDeadline : null,
         finish: finishIn(now, t.id) ?? asIsFinish,
         asIsFinish,
         removed: now.removed.has(t.id),

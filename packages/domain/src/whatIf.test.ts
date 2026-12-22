@@ -180,6 +180,12 @@ describe('working out a scenario (section 6.3)', () => {
       ['Build', '2027-03-04', 'Clause 4.2', { date: '2027-03-11', source: 'Annex B' }],
       ['Go-live', '2027-03-25', 'Clause 4.4', null],
     ]);
+    // A commitment's line has both too, so neither is given as the one agreed.
+    const late = workOutScenario(plan({ schedule: { ...p.schedule, tasks } }), [{ kind: 'duration', taskId: T.review, days: 30 }], 'plan');
+    expect(late.commitments.late.map((c) => [c.name, c.due, c.otherDue])).toEqual([
+      ['Client review', expect.any(String), null],
+      ['Build', '2027-03-11', '2027-03-04'],
+    ]);
   });
 
   it('holds a task until a dependency arrives, and runs two tasks side by side', () => {

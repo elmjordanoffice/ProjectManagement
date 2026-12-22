@@ -52,6 +52,8 @@ export const finishEn = {
   },
   due: 'due {date}',
   dueTwo: 'due {first} or {second}; the contract gives two dates',
+  /** The two days alone, where a sentence has its own words around a due day. */
+  twoDays: '{first} or {second}',
   withSource: '{date} ({source})',
   missed: plural({ one: '1 contract date already missed', other: '{count} contract dates already missed' }),
   expectedMissed: plural({ one: '1 contract date expected to be missed', other: '{count} contract dates expected to be missed' }),

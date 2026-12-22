@@ -172,6 +172,7 @@ export function WhatMattersNow() {
           taskId: c.taskId,
           name: c.name,
           due: c.due,
+          otherDue: c.otherDue,
           percentComplete: c.percentComplete,
           milestone: c.milestone,
           personId: me,
