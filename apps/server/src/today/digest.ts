@@ -26,6 +26,7 @@ import { todayIn } from '../plan/snapshot';
 import { asksOf, milestonesOf } from '../routers/sponsor';
 import { composeSince } from '../since/compose';
 import { readStatus } from '../status/view';
+import { withSharedLoads } from './shared';
 
 type Caller = ReturnType<typeof appRouter.createCaller>;
 
@@ -206,7 +207,11 @@ async function offersOf(call: Caller, projectId: string): Promise<TodayOffers> {
  * owner, admin or portfolio lead never reaches a project's lines through it, and for an archived
  * project, whose values due come from `today.archivedDue`.
  */
-export async function composeDigest(ctx: DigestContext, projectId: string): Promise<TodayDigest> {
+export function composeDigest(ctx: DigestContext, projectId: string): Promise<TodayDigest> {
+  return withSharedLoads(ctx, () => compose(ctx, projectId));
+}
+
+async function compose(ctx: DigestContext, projectId: string): Promise<TodayDigest> {
   const pinned = ctx.config.ALMODEER_TODAY;
   const head = await asPerson(ctx, async (tx) => {
     const project = await heldProject(tx, projectId);

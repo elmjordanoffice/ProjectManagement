@@ -4,6 +4,7 @@
  * path come from packages/schedule on every read, so they never disagree with the links.
  */
 import { sql, type Tx } from '@almodeer/db';
+import { sharedLoad } from '../today/shared';
 import type { PartyKind } from '@almodeer/domain';
 import {
   createCalendar,
@@ -163,7 +164,15 @@ export interface PlanData {
   agile: (AgileRow & { sprints: SprintLaneRow[]; releases: ReleaseRow[] }) | null;
 }
 
-export async function readPlan(tx: Tx, projectId: string, myUserId: string): Promise<PlanData | null> {
+/**
+ * The plan's rows as the person reads them. Within one digest of All my projects, read once and handed
+ * to each route that reads it (apps/server/src/today/shared.ts); everywhere else, read each time.
+ */
+export function readPlan(tx: Tx, projectId: string, myUserId: string): Promise<PlanData | null> {
+  return sharedLoad({ userId: myUserId }, `plan:${projectId}`, () => readPlanNow(tx, projectId, myUserId));
+}
+
+async function readPlanNow(tx: Tx, projectId: string, myUserId: string): Promise<PlanData | null> {
   const project = (
     await tx.execute<ProjectRow>(sql`select starts_on::text, finishes_on::text, working_weekdays, holidays::text[] as holidays, time_zone, version, progress_kept_from::text,
                                             app.manages_project(id) as manages, app.project_role(id)::text as role

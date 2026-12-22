@@ -16,6 +16,7 @@ import type { Calendar } from '@almodeer/schedule';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { todayIn } from '../plan/snapshot';
 import { log } from '../logger';
+import { sharedLoad } from '../today/shared';
 import { readStatusEvidence, type ReadEvidence } from './evidence';
 import { readHistory, workOutReplay, type Replay } from './replay';
 
@@ -175,7 +176,12 @@ export async function actingManager(tx: Tx, projectId: string): Promise<string |
  * before the reader's read, so what they read is current. A run that loses a race with another
  * request (`evidenceChanged`) is left to that request, whose snapshot then stands.
  */
-export async function refreshStatus(db: Db, orgId: string, readerId: string, projectId: string, pinned: string | undefined): Promise<StatusRun | null> {
+export function refreshStatus(db: Db, orgId: string, readerId: string, projectId: string, pinned: string | undefined): Promise<StatusRun | null> {
+  // Within one digest of All my projects, run once for the reader and handed to each route that reads the status (apps/server/src/today/shared.ts).
+  return sharedLoad({ userId: readerId, orgId }, `status:${projectId}:${pinned ?? ''}`, () => refreshStatusNow(db, orgId, readerId, projectId, pinned));
+}
+
+async function refreshStatusNow(db: Db, orgId: string, readerId: string, projectId: string, pinned: string | undefined): Promise<StatusRun | null> {
   const manager = await withContext(db, { userId: readerId, orgId }, (tx) => actingManager(tx, projectId));
   if (!manager) return null;
   try {
