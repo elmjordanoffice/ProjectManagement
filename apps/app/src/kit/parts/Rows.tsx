@@ -262,18 +262,18 @@ export function Locked({ children, end }: LockedProps) {
 }
 
 /** Figures and signs alone have no direction of their own, so these are told theirs. */
-const fromLeft = (sum: string) => `\u2066${sum}\u2069`;
+const fromLeft = (figures: string) => `\u2066${figures}\u2069`;
 
 /** A sum that can be worked out again. Figures read from the left in both languages, and it breaks only before what it comes to. */
-export function Sum({ left, right }: SumProps) {
+export function Sum(sum: SumProps) {
   const { rtl } = useLook();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, direction: 'ltr', justifyContent: rtl ? 'flex-end' : 'flex-start' }}>
       <Words weight="500" figures piece>
-        {fromLeft(left)}
+        {fromLeft(sum.left)}
       </Words>
       <Words weight="500" figures piece>
-        {fromLeft(`= ${right}`)}
+        {fromLeft(`= ${sum.right}`)}
       </Words>
     </View>
   );
