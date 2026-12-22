@@ -3,8 +3,9 @@
  * Thursday week, a party's lines beneath its own, the answers, and that no line carries a person.
  */
 import { describe, expect, it } from 'vitest';
-import { lastWordFrom, notHeardLines, notHeardMessageRecords, notHeardOnToday, type NotHeardInput } from './notHeard';
+import { notHeardLines, notHeardMessageRecords, notHeardOnToday, type NotHeardInput } from './notHeard';
 import { saudiCalendar } from './test/saudiCalendar';
+import { lastWordFrom } from './notHeard';
 
 const cal = saudiCalendar();
 const TODAY = '2027-03-10';
