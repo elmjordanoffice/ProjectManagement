@@ -14,6 +14,7 @@ import { deliverablesSentence, logSentence, matrixSentence, messages, risksSente
 import { prepareTestDatabase, READING, TEST_DB } from '../../../packages/db/test/harness';
 import { FIXTURE, OBSERVER, TITLES, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
+import { planId } from '../../../packages/db/seed/plan';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
 import { INTERNAL_ONLY_EXPORTS, logCounts } from '@almodeer/domain';
@@ -154,6 +155,15 @@ describe('what only the managers read', () => {
     const tied = await api('layla').registerPages.deliverables.query({ projectId: P });
     expect(tied.unattached.map((c) => c.factId)).toEqual([ids[2]]);
     expect(tied.deliverables.find((d) => d.factId === ids[0])!.hasCriteria).toBe(true);
+    await forget(ids);
+  });
+
+  it('offers a deliverable the milestone of its name until a person links it to one', async () => {
+    const ids = await contractScope();
+    const mine = async () => (await api('layla').registerPages.deliverables.query({ projectId: P })).deliverables.find((d) => d.factId === ids[0])!;
+    expect(await mine()).toMatchObject({ taskId: null, suggested: null });
+    await owner.query(`update contract_item set fields = fields || '{"title": "Solution design document"}'::jsonb where id = $1`, [ids[0]]);
+    expect(await mine()).toMatchObject({ taskId: null, suggested: { taskId: planId('m2'), name: 'Solution design accepted', due: '2027-03-07' } });
     await forget(ids);
   });
 

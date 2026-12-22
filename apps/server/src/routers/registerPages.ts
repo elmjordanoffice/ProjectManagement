@@ -7,7 +7,7 @@
  * and the signed link that downloads a register as Excel, Word or PDF. Row-level security decides
  * every row; nothing here reads a draft for anyone but the managers.
  */
-import { attachedCriteria, occurrences, unattachedCriteria, waitsForEvent, type DueRule, type ItemFields } from '@almodeer/domain';
+import { attachedCriteria, occurrences, suggestedMilestone, unattachedCriteria, waitsForEvent, type DueRule, type ItemFields } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -242,13 +242,20 @@ export const registerPagesRouter = router({
           )
         ).rows.map((a) => [a.task_id, a]),
       );
-      const taskNames = new Map((await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where project_id = ${input.projectId}`)).rows.map((t) => [t.id, t.name]));
+      const tasks = (
+        await tx.execute<{ id: string; name: string; deadline: string | null; milestone: boolean }>(
+          sql`select t.id, t.name, t.deadline::text, t.duration = 0 and not exists (select 1 from plan_task c where c.parent_id = t.id) as milestone from plan_task t where t.project_id = ${input.projectId} order by t.position, t.id`,
+        )
+      ).rows;
+      const taskNames = new Map(tasks.map((t) => [t.id, t.name]));
+      const milestones = tasks.filter((t) => t.milestone);
       return {
         managed: true,
         today,
         deliverables: facts.map((f) => {
           const taskId = linked.find((l) => l.fact_key === f.key)?.task_id ?? rules.find((r) => r.fact_fact_key === f.key)?.anchor_task_id ?? null;
           const a = taskId ? acceptances.get(taskId) : undefined;
+          const near = taskId ? null : suggestedMilestone(f.link.label, milestones);
           return {
             factId: f.id,
             key: f.key,
@@ -257,6 +264,8 @@ export const registerPagesRouter = router({
             hasCriteria: withCriteria.has(f.id),
             taskId,
             taskName: taskId ? (taskNames.get(taskId) ?? null) : null,
+            /** The milestone it would hang on, by its name, until a person links it to one. */
+            suggested: near ? { taskId: near.id, name: near.name, due: near.deadline } : null,
             deliveredOn: a?.delivered_on ?? null,
             reviewEnds: a?.review_due ?? null,
             acceptedOn: a ? (a.status === 'accepted' ? a.accepted_on : a.status === 'deemed' ? a.deemed_on : null) : null,
