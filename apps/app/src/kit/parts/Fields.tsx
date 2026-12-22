@@ -3,7 +3,7 @@ import { TextInput, View, type TextInputProps } from 'react-native';
 import { isolate, partsWords, textDirection } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
-import { MagnifyingGlassIcon, WarningCircleIcon } from '../../ui/icons';
+import { MagnifyingGlassIcon } from '../../ui/icons';
 import { domProps, web } from '../../ui/web';
 import { edge } from '../edge';
 import { useLook } from '../look';
@@ -11,6 +11,7 @@ import { Words, type TextNode } from '../Words';
 import { Second } from './Buttons';
 import type { FieldProps, ReasonProps } from './contract';
 import { usePlace } from './landing';
+import { Warning } from './Warning';
 
 const KINDS: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
   text: {},
@@ -47,7 +48,7 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
           error && !on ? edge(c.late, 2) : on ? edge(c.focus, focusRing) : edge(c.control),
         ]}
       >
-        {kind === 'search' ? <Icon icon={MagnifyingGlassIcon} size={20} color={c.mute} /> : null}
+        {kind === 'search' ? <Icon icon={MagnifyingGlassIcon} size={20 * Math.min(scale, 1.6)} color={c.mute} /> : null}
         <TextInput
           ref={input}
           value={value}
@@ -75,7 +76,7 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
       </View>
       {error ? (
         <View role="alert" id={under} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 6 }}>
-          <Icon icon={WarningCircleIcon} weight="fill" size={16 * Math.min(scale, 1.6)} color={c.lateInk} />
+          <Warning beside="small" size={16} />
           <Words as="small" tone="lateInk" style={{ flexShrink: 1 }}>
             {error}
           </Words>

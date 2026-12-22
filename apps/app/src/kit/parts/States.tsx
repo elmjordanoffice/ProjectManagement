@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 import { partsWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
-import { LockSimpleIcon, WarningCircleIcon, WifiSlashIcon } from '../../ui/icons';
+import { LockSimpleIcon, WifiSlashIcon } from '../../ui/icons';
 import { edge } from '../edge';
 import { useLook } from '../look';
 import { Target } from '../Target';
@@ -12,6 +12,7 @@ import { Words } from '../Words';
 import { Act, Acts, Go, WayOut } from './Buttons';
 import type { ChangedMeanwhileProps, LoadingProps, NothingProps, NotLoadedProps, NotSavedProps, NotSharedProps } from './contract';
 import { useTell } from './tell';
+import { Warning } from './Warning';
 
 /** Nothing is drawn for a wait shorter than this. */
 const WAITS = 300;
@@ -112,13 +113,10 @@ export function NoConnection() {
 
 /** Beside the button that was pressed. What was typed or chosen stays. */
 export function NotSaved({ why }: NotSavedProps) {
-  const { c, locale, scale, letters } = useLook();
+  const { locale } = useLook();
   return (
     <View role="alert" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, flexShrink: 1 }}>
-      {/* On the first line's middle, however tall the language makes it. */}
-      <View style={{ height: letters('note').lineHeight, justifyContent: 'center' }}>
-        <Icon icon={WarningCircleIcon} weight="fill" size={18 * Math.min(scale, 1.6)} color={c.lateInk} />
-      </View>
+      <Warning beside="note" size={18} />
       <Words as="note" weight="600" style={{ flexShrink: 1 }}>
         {partsWords(locale).notSaved}
         {why ? ' ' : null}
