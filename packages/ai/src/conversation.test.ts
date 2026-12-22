@@ -143,11 +143,11 @@ describe('the checks', () => {
     expect(check([PROMISE], [DECIDED])).toEqual({
       kept: [
         {
-          kind: 'commitment', quotes: [{ messageId: 'm-list', words: 'I will send the interface list by Thursday.' }], drawn: [], wrote: 'Send the interface list', asSaid: false, ownerPersonId: 'p-yousef', title: 'Send the interface list',
+          kind: 'commitment', quotes: [{ messageId: 'm-list', words: 'I will send the interface list by Thursday.' }], drawn: [], wrote: 'Send the interface list', knownBy: null, asSaid: false, ownerPersonId: 'p-yousef', title: 'Send the interface list',
           dateWords: 'by Thursday', due: '2027-03-11', why: PROMISE.why,
         },
         {
-          kind: 'decision', quotes: [{ messageId: 'm-decided', words: 'Decided: the clinicians see the booking flow before the design review' }], drawn: [], wrote: DECIDED.question, asSaid: false,
+          kind: 'decision', quotes: [{ messageId: 'm-decided', words: 'Decided: the clinicians see the booking flow before the design review' }], drawn: [], wrote: DECIDED.question, knownBy: null, asSaid: false,
           question: DECIDED.question, chosen: 'Before the design review',
           reason: { messageId: 'm-decided', words: 'so that nothing is drawn twice', text: 'so that nothing is drawn twice' }, why: DECIDED.why,
         },
@@ -252,7 +252,7 @@ describe('whose words a card holds', () => {
   it('rests it on a message for each word of its title, question or choice that its quotes do not hold, with which words those are, in English and Arabic', () => {
     expect(check([], [agreed], over(DROP, YES)).kept).toEqual([
       {
-        kind: 'decision', quotes: [{ messageId: 'm-yes', words: YES.words }], drawn: [drawnFrom(DROP, asked, ['Jeddah', 'clinic', 'Mariam', 'hospital', 'drop'], ['Dr', 'Farouk', 'failed', 'audit'])], wrote: agreed.question, asSaid: false,
+        kind: 'decision', quotes: [{ messageId: 'm-yes', words: YES.words }], drawn: [drawnFrom(DROP, asked, ['Jeddah', 'clinic', 'Mariam', 'hospital', 'drop'], ['Dr', 'Farouk', 'failed', 'audit'])], wrote: agreed.question, knownBy: null, asSaid: false,
         question: agreed.question, chosen: agreed.chosen, reason: null, why: agreed.why,
       },
     ]);
@@ -296,6 +296,21 @@ describe('whose words a card holds', () => {
     const his = { ...PROMISE, quotes: [{ message: 'M1', words: arabic.words }], dateWords: 'يوم الخميس' };
     for (const [title, kept] of [['إرسال قائمة الواجهات', 'إرسال قائمة الواجهات'], ['إرسال قائمة الواجهات إلى الوزارة', 'سأرسل قائمة الواجهات يوم الخميس']] as const)
       expect(check([{ ...his, title }], [], over(arabic)).kept).toMatchObject([{ title: kept }]);
+  });
+
+  it('keeps, of a title or a question that gave way, the words to know it by again: its quote’s and those of no message, and nobody else’s', () => {
+    const hers = message('m-hers', HANA.id, 'Mariam is in hospital, who takes staging?');
+    const his = message('m-his', YOUSEF.id, 'Will push the fix there by Thursday and let you know.', { replyTo: 'm-hers' });
+    const fix: Commitment = { ...PROMISE, quotes: [{ message: 'M2', words: his.words }], title: 'Push hotfix 7 to staging for Mariam' };
+    expect(check([{ ...fix, title: 'Push the fix to staging for Mariam, with the dashboards' }], [], over(hers, his)).kept).toMatchObject([{ title: 'Will push the fix there by Thursday and let you know', wrote: 'Push the fix to staging for Mariam, with the dashboards', knownBy: ['push', 'fix', 'dashboard'] }]);
+    expect(check([{ ...fix, title: 'Push the fix' }], [], over(hers, his)).kept).toMatchObject([{ title: 'Push the fix', knownBy: null }]);
+    expect(check([], [{ ...DECIDED, question: 'When do the clinicians see the booking dashboards?' }]).kept).toMatchObject([{ question: 'Decided: the clinicians see the booking flow before the design review', knownBy: ['clinician', 'see', 'booking', 'dashboard'] }]);
+    const arabic = [message('m-1', HANA.id, 'مريم في المستشفى، من يتابع الوزارة؟'), message('m-2', YOUSEF.id, 'سأعدّل التقرير وأرسله يوم الخميس.')];
+    const report: Commitment = { ...PROMISE, quotes: [{ message: 'M2', words: arabic[1]!.words }], title: 'تعديل التقرير للوزارة مع مريم ولوحات القياس', dateWords: 'يوم الخميس' };
+    const [kept] = check([report], [], over(...arabic)).kept;
+    expect(kept).toMatchObject({ title: 'سأعدّل التقرير وأرسله يوم الخميس' });
+    expect(kept!.knownBy!.join(' ')).toMatch(/تقرير.*لوح/);
+    expect(kept!.knownBy!.join(' ')).not.toMatch(/مريم|وزار/);
   });
 
   it('rests a card on the rest of the message it quotes too, and never on more messages than a card may', () => {

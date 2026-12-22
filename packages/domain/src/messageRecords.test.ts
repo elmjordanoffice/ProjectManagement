@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alikeRecords, draftGap, draftTitle, kindsOffered, LinkMessageSchema, phaseUnderWay, ProposeRecordSchema, RECORD_KINDS, RecordDraftSchema, recordKindNow, RecordMessageSchema, repeatsRecord, titleFrom,
+  alikeRecords, draftGap, draftTitle, kindsOffered, LinkMessageSchema, madeOfTheSame, phaseUnderWay, ProposeRecordSchema, RECORD_KINDS, RecordDraftSchema, recordKindNow, RecordMessageSchema, repeatsRecord, titleFrom,
   turnsInto,
   type RecordDraft,
 } from './messageRecords';
@@ -125,6 +125,30 @@ describe('an open record said again', () => {
     expect(open('كتابة الجزء ١ من الدليل', 'كتابة الجزء 2 من الدليل')).toBe(false);
     expect(open('كتابة الجزء ١ من الدليل', 'كتابة الجزء 1 من الدليل')).toBe(true);
     expect(open('Send the list of 12 clinics', 'Send the list of clinics')).toBe(true);
+  });
+});
+
+describe('what people made of a message while Deputy read it', () => {
+  const [thursday, sunday] = ['2027-03-11', '2027-03-14'];
+  it('is what Deputy read when it is called the same, or is for the same day and not called by other words of the message', () => {
+    const words = 'I will send the load test plan by Thursday. I will book the training hall by Sunday.';
+    const plan = { titles: ['Send the load test plan', 'Send the plan for the load test'], due: thursday };
+    expect(madeOfTheSame({ title: 'Load test plan', due: null }, plan, words)).toBe(true);
+    expect(madeOfTheSame({ title: 'Performance check', due: thursday }, plan, words)).toBe(true);
+    expect(madeOfTheSame({ title: 'Book the training hall', due: sunday }, plan, words)).toBe(false);
+    expect(madeOfTheSame({ title: 'Performance check', due: sunday }, plan, words)).toBe(false);
+    // Two promises for one day, or for none, are told apart by the words each is called by.
+    const both = 'I will send the load test plan and book the training hall by Thursday.';
+    expect(madeOfTheSame({ title: 'Book the training hall', due: thursday }, plan, both)).toBe(false);
+    expect(madeOfTheSame({ title: 'Book the training hall', due: null }, { ...plan, due: null }, both)).toBe(false);
+  });
+  it('and in Arabic', () => {
+    const words = 'سأرسل خطة اختبار التحميل يوم الخميس. وسأحجز قاعة التدريب يوم الأحد.';
+    const plan = { titles: ['إرسال خطة اختبار التحميل'], due: thursday };
+    expect(madeOfTheSame({ title: 'خطة اختبار التحميل', due: null }, plan, words)).toBe(true);
+    expect(madeOfTheSame({ title: 'فحص الأداء', due: thursday }, plan, words)).toBe(true);
+    expect(madeOfTheSame({ title: 'حجز قاعة التدريب', due: sunday }, plan, words)).toBe(false);
+    expect(madeOfTheSame({ title: 'حجز قاعة التدريب', due: thursday }, plan, words)).toBe(false);
   });
 });
 

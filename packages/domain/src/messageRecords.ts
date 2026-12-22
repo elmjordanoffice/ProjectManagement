@@ -175,7 +175,8 @@ export function draftGap(draft: RecordDraft, at: { place: RecordPlace['in']; dec
 /**
  * The words a proposal rests on, as they stood when it was made. `reason`: the words a decision's reason was taken
  * from, and `drawn`: words of other messages that Deputy's wording holds, neither of them those that say the thing.
- * `took` and `tookWhy`: which of a drawn message's words the title, and the reason alone, were taken from.
+ * `took` and `tookWhy`: which of a drawn message's words the title, and the reason alone, were taken from. `quoted`:
+ * the part that was quoted, once its message was changed and the words are all it says by now.
  */
 export const QuoteSchema = z.strictObject({
   messageId: z.uuid(),
@@ -184,6 +185,7 @@ export const QuoteSchema = z.strictObject({
   on: isoDate,
   reason: z.literal(true).optional(),
   drawn: z.literal(true).optional(),
+  quoted: z.string().optional(),
   took: z.array(z.string()).optional(),
   tookWhy: z.array(z.string()).optional(),
 });
@@ -272,6 +274,19 @@ export function sameTitle(a: readonly string[], b: readonly string[]): boolean {
 export function repeatsRecord(title: string, records: readonly { title: string }[]): boolean {
   const mine = titleWords(title);
   return records.some((r) => sameTitle(mine, titleWords(r.title)));
+}
+
+/**
+ * Whether what people made of a message is what Deputy read in it (section 12.3), and not another thing it says, since
+ * a message can hold two promises: it is called the same; or it is for the same day, and it is not so that each is
+ * called by words of the message that the other is not.
+ */
+export function madeOfTheSame(made: { title: string; due: string | null }, read: { titles: readonly string[]; due: string | null }, words: string): boolean {
+  const theirs = titleWords(made.title);
+  if (read.titles.some((t) => sameTitle(theirs, titleWords(t)))) return true;
+  if (made.due !== read.due) return false;
+  const [said, mine] = [new Set(titleWords(words)), new Set(read.titles.flatMap(titleWords))];
+  return !theirs.some((w) => said.has(w) && !mine.has(w)) || ![...mine].some((w) => said.has(w) && !theirs.includes(w));
 }
 
 /**

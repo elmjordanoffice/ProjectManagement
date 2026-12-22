@@ -154,6 +154,11 @@ interface CheckedCard {
   drawn: DrawnQuote[];
   /** The title or the question as Deputy wrote it, to see that it says the same thing twice. Never shown: it may hold a word the card may not. */
   wrote: string;
+  /**
+   * Where that title or question gave way, the words of it to know the same thing by when it is said again: those of the
+   * quotes, and those that no message holds. None is another message's, so that nothing of someone else's is kept by it.
+   */
+  knownBy: string[] | null;
   /** Whether its title, its question or its choice gave way, since Deputy's held a word that stands in no message. */
   asSaid: boolean;
   /** Null when Deputy's said something the card's messages do not. */
@@ -363,6 +368,11 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
   };
   /** What stands in the place of Deputy's wording: a sentence of the quote that says most, as the sheet is filled without Deputy. Empty when the quote is no words. */
   const asSaid = (said: readonly Said[], holding?: string): string => titleFrom([...said].sort((a, b) => tellingWords(b.text) - tellingWords(a.text))[0]!.text, holding);
+  const knownBy = (wrote: string, said: readonly Said[]): string[] => {
+    const quoted = new Set(titleWords(said.map((s) => s.text).join('\n')));
+    const elsewhere = new Set(input.messages.flatMap((m) => titleWords(readable(m).written)));
+    return titleWords(wrote).filter((w) => quoted.has(w) || !elsewhere.has(w));
+  };
   const tooLong = (text: string, words: number) => text.length === 0 || text.length > 300 || text.split(' ').length > words;
   const whyFails = (why: string) => why.length === 0 || why.length > 400 || sentenceCount(why) > 2;
 
@@ -395,7 +405,7 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
     const own = traced([title], why, q.said, null);
     const called = own.texts[0] ?? asSaid(q.said, dateWords ?? undefined);
     if (called === '') return 'quote';
-    return { kind: 'commitment', quotes: q.quotes, drawn: own.drawn, wrote: title, asSaid: own.asSaid, ownerPersonId: owner.id, title: called, dateWords, due, why: own.why };
+    return { kind: 'commitment', quotes: q.quotes, drawn: own.drawn, wrote: title, knownBy: own.texts[0] === null ? knownBy(title, q.said) : null, asSaid: own.asSaid, ownerPersonId: owner.id, title: called, dateWords, due, why: own.why };
   };
 
   const decision = (d: ConversationProposalsOutput['decisions'][number]): CheckedConversationProposal | ConversationDrop => {
@@ -427,7 +437,7 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
     const own = traced([question, chosen], why, q.said, reason);
     const asked = own.texts[0] ?? asSaid(q.said);
     if (asked === '') return 'quote';
-    return { kind: 'decision', quotes: q.quotes, drawn: own.drawn, wrote: question, asSaid: own.asSaid, question: asked, chosen: own.texts[1]!, reason, why: own.why };
+    return { kind: 'decision', quotes: q.quotes, drawn: own.drawn, wrote: question, knownBy: own.texts[0] === null ? knownBy(question, q.said) : null, asSaid: own.asSaid, question: asked, chosen: own.texts[1]!, reason, why: own.why };
   };
 
   /**
