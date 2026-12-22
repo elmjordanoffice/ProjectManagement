@@ -1,0 +1,263 @@
+/**
+ * What the sheet of "Turn into…" opens filled with (docs/conversation.md sections 6.1 and 12.3), by code
+ * alone, Deputy on or off: the title from the message's own words, the person who said it, the date it
+ * names if it names exactly one, where the task goes, and up to three records of the project that already say
+ * the same thing. A card Deputy or a colleague put forward opens with what it holds.
+ *
+ * Nothing filled in here says that a record comes from a conversation: the words stay with the message and,
+ * once recorded, with its managers (section 6.4). A record the message names is written out by name only when
+ * it is a task, which everyone who reads the plan reads.
+ */
+import { sql, type Tx } from '@almodeer/db';
+import {
+  alikeRecords,
+  dateSaid,
+  draftGap,
+  emptyFields,
+  kindsOffered,
+  RECORD_MARK,
+  RecordDraftSchema,
+  titleFrom,
+  turnsInto,
+  type CardOrigin,
+  type ConversationRecordRefusal,
+  type PartyKind,
+  type RECORD_FIELDS,
+  type RecordKind,
+  type RecordTable,
+  type SaidDate,
+} from '@almodeer/domain';
+import { TRPCError } from '@trpc/server';
+import type { z } from 'zod';
+import { projectCalendar } from '../living/load';
+import { loadMessages, type MessageView } from '../conversation/load';
+import { notFound, type Reader } from '../conversation/reader';
+import { recordViews, type NamedPerson, type RecordView } from './load';
+import { placeNames, readOutline, usualPlace, type Outline } from './place';
+
+const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
+
+/** Someone whose words became a message: the person quoted, else who wrote it. */
+export interface Speaker extends NamedPerson {
+  side: PartyKind;
+}
+
+/** What a sheet or a card is about, read once: the message, who said it, the day, and the card when it waits as one. */
+export interface Source {
+  message: MessageView;
+  speaker: Speaker | null;
+  on: string;
+  proposal: { id: string; kind: RecordKind; origin: CardOrigin; fields: unknown } | null;
+}
+
+/**
+ * The message, or the card, someone acts on. Not found when they may not read it; refused by name on an
+ * archived project, once the card is settled, and once the message is removed.
+ */
+export async function sourceOf(tx: Tx, who: Reader, about: { messageId: string | null; proposalId: string | null }): Promise<Source> {
+  let proposal: Source['proposal'] = null;
+  let messageId = about.messageId;
+  if (about.proposalId) {
+    const row = (
+      await tx.execute<{ id: string; kind: RecordKind; origin: CardOrigin; state: string; fields: unknown; messages: string[] }>(
+        sql`select id, kind, origin, state, fields, messages from message_proposal where id = ${about.proposalId} and project_id = ${who.projectId}`,
+      )
+    ).rows[0];
+    if (!row) throw notFound();
+    if (row.state !== 'waiting') throw bad('proposalSettled');
+    proposal = { id: row.id, kind: row.kind, origin: row.origin, fields: row.fields };
+    messageId = row.messages.at(-1)!;
+  }
+  const mine = (await tx.execute(sql`select 1 from message where id = ${messageId} and project_id = ${who.projectId}`)).rows.length > 0;
+  const [message] = mine ? await loadMessages(tx, who, [messageId!]) : [];
+  if (!message) throw notFound();
+  if (who.archived) throw bad('projectArchived');
+  if (message.removed) throw bad('messageRemoved');
+  const id = message.said?.personId ?? message.authorPersonId;
+  const speaker = id
+    ? ((await tx.execute<{ id: string; name: string; side: PartyKind }>(sql`select pe.id, pe.name, pa.kind as side from person pe join party pa on pa.id = pe.party_id where pe.id = ${id}`)).rows[0] ?? null)
+    : null;
+  return { message, speaker, on: message.said?.on ?? message.onDay, proposal };
+}
+
+/** The tasks a message names, in their order. */
+const tasksNamed = (m: MessageView): string[] => m.records.flatMap((r) => (r.open && r.type === 'plan_task' ? [r.id] : []));
+
+/** A message's words as they may stand in a record: each task it names by its name, any other record left out. */
+function plainWords(m: MessageView): string {
+  let at = 0;
+  return (m.words ?? '')
+    .split(RECORD_MARK)
+    .reduce((out, part) => {
+      const r = m.records[at++];
+      return out + (r?.open && r.type === 'plan_task' ? r.name : '') + part;
+    })
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
+type FieldsIn<K extends RecordKind> = z.input<(typeof RECORD_FIELDS)[K]>;
+/** What the sheet holds before it is finished: a commitment by someone the project no longer knows has no owner yet, and a message of a photo alone no title. */
+export type SheetDraft = { [K in RecordKind]: { kind: K; fields: K extends 'commitment' ? Omit<FieldsIn<'commitment'>, 'ownerPersonId'> & { ownerPersonId: string | null } : FieldsIn<K> } }[RecordKind];
+
+/** The people on our side who answered a message, or whom it answers: offered as involved in a decision with the person who said it. */
+async function talkedWith(tx: Tx, m: MessageView): Promise<string[]> {
+  const top = m.replyTo ?? m.id;
+  const rows = await tx.execute<{ id: string }>(
+    sql`select pe.id from message x join person pe on pe.id = coalesce(x.said_by_person_id, x.author_person_id) join party pa on pa.id = pe.party_id
+        where (x.id = ${top} or x.reply_to = ${top}) and x.removed_at is null and pa.kind in ('internal', 'sponsor') group by pe.id order by min(x.number)`,
+  );
+  return rows.rows.map((r) => r.id);
+}
+
+export interface Filled {
+  draft: SheetDraft;
+  /** The date the message names, if it names exactly one, with the words it was read from. */
+  date: SaidDate | null;
+  /** Where a task goes, by name; null for any other kind. */
+  place: { in: 'plan' | 'backlog'; phase: string | null; beside: string | null } | null;
+}
+
+/** Fills a kind from the message's own words. */
+async function fill(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: Outline): Promise<Filled> {
+  const words = plainWords(s.message);
+  const owner = s.speaker?.id ?? null;
+  const date = dateSaid(s.message.words ?? '', s.on, await projectCalendar(tx, who.projectId));
+  const title = titleFrom(words, date?.words);
+  const tasks = tasksNamed(s.message);
+  const entry = { title, description: null, ownerPersonId: owner, namedPersonIds: [] };
+  switch (kind) {
+    case 'commitment':
+    case 'task': {
+      const place = usualPlace(outline, tasks);
+      // In a backlog the sprint sets the date (section 6.2), so none is offered there.
+      const dated = place.in === 'plan' ? { due: date?.on ?? null, dateWords: date?.words ?? null } : { due: null, dateWords: null };
+      const fields = { title, ownerPersonId: owner, ...dated, place };
+      return {
+        draft: kind === 'task' ? { kind, fields } : { kind, fields: { ...fields, waits: { who: 'manager' } } },
+        date,
+        place: { in: place.in, ...placeNames(outline, place) },
+      };
+    }
+    case 'decision':
+      return {
+        draft: {
+          kind,
+          fields: { question: title, context: null, decideBy: null, taskId: tasks.length === 1 ? tasks[0]! : null, involved: await talkedWith(tx, s.message), chosen: null, reason: null, decided: false },
+        },
+        date,
+        place: null,
+      };
+    case 'risk':
+      return { draft: { kind, fields: { ...entry, fields: emptyFields('risk') } }, date, place: null };
+    case 'issue':
+      return { draft: { kind, fields: { ...entry, fields: emptyFields('issue') } }, date, place: null };
+    case 'lesson':
+      return { draft: { kind, fields: { ...entry, fields: emptyFields('lesson') } }, date, place: null };
+    case 'request':
+      return { draft: { kind, fields: { request: words, receivedOn: s.on, fromPersonId: owner! } }, date, place: null };
+  }
+}
+
+/** A card's own fields as the sheet's, with the place code gives a task that names none; null for a kind it does not wait as. */
+function kept(s: Source, kind: RecordKind, outline: Outline): Filled | null {
+  if (!s.proposal || s.proposal.kind !== kind) return null;
+  const draft = RecordDraftSchema.parse({ kind, fields: s.proposal.fields });
+  if (draft.kind !== 'commitment' && draft.kind !== 'task') return { draft, date: null, place: null };
+  const place = draft.fields.place ?? usualPlace(outline, tasksNamed(s.message));
+  const { due, dateWords } = draft.fields;
+  return {
+    draft: draft.kind === 'task' ? { kind: 'task', fields: { ...draft.fields, place } } : { kind: 'commitment', fields: { ...draft.fields, place } },
+    date: due && dateWords ? { on: due, words: dateWords } : null,
+    place: { in: place.in, ...placeNames(outline, place) },
+  };
+}
+
+/** The records of a kind the project holds, by what each is called, to find those that say the same as a message. */
+async function candidates(tx: Tx, projectId: string, kind: RecordKind): Promise<{ id: string; title: string; type: RecordTable; kind: RecordKind }[]> {
+  const read = async (query: ReturnType<typeof sql>) => (await tx.execute<{ id: string; title: string; kind: RecordKind }>(query)).rows;
+  switch (kind) {
+    case 'commitment':
+    case 'task':
+      return (
+        await read(sql`select t.id, t.name as title, ${kind}::text as kind from plan_task t
+                       where t.project_id = ${projectId} and t.status <> 'done' and t.kind <> 'epic' and not exists (select 1 from plan_task c where c.parent_id = t.id)
+                       order by t.position, t.created_at`)
+      ).map((r) => ({ ...r, type: 'plan_task' as const }));
+    case 'decision':
+      return (await read(sql`select id, question as title, 'decision' as kind from decision where project_id = ${projectId} and kind = 'general' order by raised_on desc, id desc`)).map((r) => ({
+        ...r,
+        type: 'decision' as const,
+      }));
+    case 'risk':
+    case 'issue':
+    case 'lesson': {
+      const kinds = kind === 'lesson' ? ['lesson'] : ['risk', 'issue'];
+      return (
+        await read(sql`select id, title, kind::text as kind from register_entry
+                       where project_id = ${projectId} and state = 'confirmed' and kind = any(${sql.param(kinds)}::register_kind[]) order by kind, number`)
+      ).map((r) => ({ ...r, type: 'register_entry' as const }));
+    }
+    case 'request':
+      return (await read(sql`select id, request as title, 'request' as kind from change_request where project_id = ${projectId} order by number desc`)).map((r) => ({ ...r, type: 'change_request' as const }));
+  }
+}
+
+export interface Prefill extends Filled {
+  message: MessageView;
+  proposal: { id: string; kind: RecordKind; origin: CardOrigin } | null;
+  /** What saving does for this reader: a team member proposes, a manager records. */
+  does: 'record' | 'propose';
+  /** The kinds this message can become. */
+  kinds: RecordKind[];
+  /** Who said it, and the day. */
+  speaker: Speaker | null;
+  on: string;
+  /** Who waits on a commitment unless the sheet says otherwise, and the parties outside it can be owed to. */
+  manager: NamedPerson | null;
+  parties: { id: string; name: string; kind: PartyKind }[];
+  /** "Already in the project": each with the kind to link it as. */
+  alike: { kind: RecordKind; record: RecordView }[];
+  /** What the sheet still asks before it can be recorded. */
+  gap: ConversationRecordRefusal | null;
+}
+
+export async function prefill(tx: Tx, who: Reader, about: { messageId: string | null; proposalId: string | null }, kind: RecordKind): Promise<Prefill> {
+  const s = await sourceOf(tx, who, about);
+  const does = turnsInto(who, who.archived)!;
+  const kinds = kindsOffered(s.speaker?.side ?? null);
+  if (!kinds.includes(kind)) throw bad('notFromClient');
+  const outline = await readOutline(tx, who.projectId);
+  const filled = kept(s, kind, outline) ?? (await fill(tx, who, s, kind, outline));
+
+  const named = new Set(s.message.records.flatMap((r) => (r.open ? [r.id] : [])));
+  const alike = alikeRecords(plainWords(s.message), await candidates(tx, who.projectId, kind), named);
+  const views = await recordViews(tx, who, alike);
+  const parties = (
+    await tx.execute<{ id: string; name: string; kind: PartyKind }>(
+      sql`select id, name, kind from party where project_id = ${who.projectId} and kind <> 'internal' order by array_position(array['sponsor','client','vendor','partner']::party_kind[], kind), name`,
+    )
+  ).rows;
+  const manager = (
+    await tx.execute<{ id: string; name: string }>(
+      sql`select pe.id, pe.name from project_member m join person pe on pe.project_id = m.project_id and pe.user_id = m.user_id where m.project_id = ${who.projectId} and m.role = 'manager' limit 1`,
+    )
+  ).rows[0];
+  const ready = RecordDraftSchema.safeParse(filled.draft);
+  return {
+    ...filled,
+    message: s.message,
+    proposal: s.proposal && { id: s.proposal.id, kind: s.proposal.kind, origin: s.proposal.origin },
+    does,
+    kinds,
+    speaker: s.speaker,
+    on: s.on,
+    manager: manager ?? null,
+    parties,
+    alike: alike.flatMap((a) => {
+      const record = views.get(`${a.type}:${a.id}`);
+      return record ? [{ kind: a.kind, record }] : [];
+    }),
+    gap: ready.success ? draftGap(ready.data, { place: filled.place?.in ?? 'plan', decides: who.projectRole === 'manager' }) : null,
+  };
+}

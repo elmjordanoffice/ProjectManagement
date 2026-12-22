@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { afterChange } from '../status/afterChange';
-import { addTask, addTaskLink, dropLinksToAncestors, linkGraph, slotAfter, taskFacts, type TaskFacts } from '../plan/addTask';
+import { addTask, addTaskLink, dropLinksToAncestors, linkGraph, requireOwedParty, slotAfter, taskFacts, type TaskFacts } from '../plan/addTask';
 import { busyDuring } from '../plan/workload';
 import { planMoveUnfinished } from '../plan/catchUp';
 import { calendarOf, computePlan, POSITION_GAP, readPlan, todayIn, type PlanSnapshot } from '../plan/snapshot';
@@ -302,10 +302,7 @@ export const planRouter = router({
       if (task.has_children && scheduling) throw new TRPCError({ code: 'BAD_REQUEST', message: 'summaryRollsUp' });
       if (input.owedToPartyId) {
         if (task.has_children) throw new TRPCError({ code: 'BAD_REQUEST', message: 'summaryRollsUp' });
-        const party = (
-          await tx.execute<{ kind: string }>(sql`select kind from party where id = ${input.owedToPartyId} and project_id = ${task.project_id}`)
-        ).rows[0];
-        if (!party || party.kind === 'internal') throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
+        await requireOwedParty(tx, task.project_id, input.owedToPartyId);
       }
 
       const set = [sql`version = version + 1`, sql`updated_at = now()`];

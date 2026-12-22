@@ -22,6 +22,7 @@ import { runArchiveExport, runArchiveText, runThumbnail } from './archive/jobs';
 import { expirePackages, failHandoverLetter, runHandoverLetter, runPackExport } from './closure/jobs';
 import { deleteDueProjects, expireExports } from './archive/retention';
 import { runMessageThumbnail, sweepConversation } from './conversation/sweep';
+import { failConversationJob, runConversationJob } from './conversationRecords/jobs';
 import type { ExportFetch } from './archive/export';
 import type { PdfRenderer } from './exports/render';
 import type { PreviewDrawer } from './archive/preview';
@@ -164,6 +165,8 @@ export class Worker {
         return runRehearsalJob(this.db, this.ai(), job);
       case 'suggest_habit':
         return runHabitJob(this.db, this.ai(), job);
+      case 'propose_from_conversation':
+        return runConversationJob(this.db, this.ai(), job, this.today);
       case 'read_archive_text':
         return runArchiveText(this.db, this.files, job);
       case 'make_thumbnail':
@@ -217,6 +220,8 @@ export class Worker {
         return failRehearsalJob(this.db, job, 'internal');
       case 'suggest_habit':
         return failHabitJob(this.db, job, 'internal');
+      case 'propose_from_conversation':
+        return failConversationJob(this.db, job, 'internal');
       case 'draft_handover_letter':
         return failHandoverLetter(this.db, job, 'internal');
     }

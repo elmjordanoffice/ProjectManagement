@@ -88,7 +88,15 @@ export interface NewTask {
   duration?: number | undefined;
   start?: string | undefined;
   deadline?: string | undefined;
+  /** The party outside the team it is owed to. */
+  owedToPartyId?: string | undefined;
   assignees?: readonly { personId: string; allocation: number }[] | undefined;
+}
+
+/** A task is owed to a party of its project other than our own team. */
+export async function requireOwedParty(tx: Tx, projectId: string, partyId: string): Promise<void> {
+  const party = (await tx.execute<{ kind: string }>(sql`select kind from party where id = ${partyId} and project_id = ${projectId}`)).rows[0];
+  if (!party || party.kind === 'internal') throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
 }
 
 /** Adds a task, for the managers, placed in time and with the people who do it when they are given. */
@@ -103,6 +111,7 @@ export async function addTask(tx: Tx, who: { orgId: string; userId: string }, in
     const parent = await taskFacts(tx, parentId);
     if (parent.project_id !== input.projectId) throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
   }
+  if (input.owedToPartyId) await requireOwedParty(tx, input.projectId, input.owedToPartyId);
   const position = await slotAfter(tx, input.projectId, parentId, input.afterTaskId ?? null);
   const duration = input.milestone ? 0 : (input.duration ?? 1);
   let constraint: { type: string; date: string | null } = { type: 'ASAP', date: null };
@@ -115,9 +124,9 @@ export async function addTask(tx: Tx, who: { orgId: string; userId: string }, in
     constraint = constraintForMove(duration === 0, input.start, calendarOf(project));
   }
   const row = (
-    await tx.execute<{ id: string; version: number }>(sql`insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, constraint_type, constraint_date, deadline, created_by)
+    await tx.execute<{ id: string; version: number }>(sql`insert into plan_task (id, org_id, project_id, parent_id, position, name, duration, constraint_type, constraint_date, deadline, owed_to_party_id, created_by)
                                          values (app.uuidv7(), ${who.orgId}, ${input.projectId}, ${parentId}, ${position}, ${input.name}, ${duration},
-                                                 ${constraint.type}, ${constraint.date}, ${input.deadline ?? null}, ${who.userId})
+                                                 ${constraint.type}, ${constraint.date}, ${input.deadline ?? null}, ${input.owedToPartyId ?? null}, ${who.userId})
                                          returning id, version`)
   ).rows[0]!;
   // The person must be on this project: the database refuses anyone else.

@@ -115,7 +115,9 @@ export const registersRouter = router({
       const links = (
         await tx.execute<{ id: string; relation: string; from_type: string; from_id: string | null; from_fact_label: string | null; to_type: string; to_id: string | null; to_fact_label: string | null }>(
           sql`select id, relation, from_type, from_id, from_fact_label, to_type, to_id, to_fact_label from record_link
-              where (from_type = 'register_entry' and from_id = ${row.id}) or (to_type = 'register_entry' and to_id = ${row.id}) order by created_at`,
+              where ((from_type = 'register_entry' and from_id = ${row.id}) or (to_type = 'register_entry' and to_id = ${row.id}))
+                -- A message it came from is shown by conversationRecords.fromChannel, with its day.
+                and from_type <> 'message' order by created_at`,
         )
       ).rows;
       const source = (

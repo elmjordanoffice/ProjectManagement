@@ -64,6 +64,9 @@ services:
         value: /app/apps/server/dist/demo-fixtures.js
       - key: ALMODEER_TODAY
         value: "2027-03-10"
+      # Deputy reads a message in the conversation at once, not five minutes later.
+      - key: ALMODEER_DEPUTY_WAIT_MINUTES
+        value: "0"
       # ALMODEER_DEV_CLOCK is never set here: it lets a signed-in person move the pinned day for
       # everyone, which only the end-to-end tests need. The shared demo's day stays where it is pinned.
 
