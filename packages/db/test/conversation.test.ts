@@ -17,7 +17,7 @@ import { CONVERSATION_LIMITS, CONVERSATION_RECORD_REFUSALS, CONVERSATION_REFUSAL
 import { roleUrl } from '../scripts/env';
 import { planId } from '../seed/plan';
 import { CONVERSATION_TABLES, GUESTS, addGuests } from './conversation-fixture';
-import { Conn, DEMO, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
+import { Conn, DEMO, OTHER, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
 import { FIXTURE, OBSERVER, addObserver, insertRegisterFixture } from './registers-fixture';
 
 let app: Conn;
@@ -160,6 +160,14 @@ describe('who reads the team channel', () => {
       for (const who of READERS) {
         await actAs(q, who.id);
         expect([who.name, await seen()]).toEqual([who.name, { conversation_channel: 1, message: 2, message_mention: 1, message_ref: 1, message_file: 1 }]);
+        // Each learns their own standing there, and no one else's.
+        expect(await q('select * from app.channel_reader($1)', [first.channel])).toEqual(
+          await q(
+            `select p.id as project_id, app.org_role() as org_role, app.project_role(p.id) as project_role, (select pe.id from person pe where pe.project_id = p.id and pe.user_id = app.user_id()) as person_id,
+                    app.project_archived(p.id) as archived, p.time_zone from project p where p.id = $1`,
+            [P],
+          ),
+        );
         expect((await q('select app.reads_team_channel($1) as t, app.reads_channel($2) as r, app.writes_channel($2) as w', [P, first.channel]))[0]).toEqual({ t: true, r: true, w: true });
       }
       for (const who of OTHERS) {
@@ -169,6 +177,9 @@ describe('who reads the team channel', () => {
         // Asked for by its id, too, and by every function that reads.
         expect(await q('select id from message where id = any ($1::uuid[])', [[first.id, reply.id]])).toEqual([]);
         expect(await q('select * from app.my_channel_ids()')).toEqual([]);
+        expect(await q('select * from app.channel_reader($1)', [first.channel])).toEqual([]);
+        expect(await q('select * from app.tasks_named($1, $2)', [P, [planId('sdd')]])).toEqual([]);
+        expect(await q('select * from app.people_named($1, $2)', [P, [PEOPLE.layla]])).toEqual([]);
         expect(await q('select * from app.channel_readers($1, null)', [P])).toEqual([]);
         expect(await q('select * from app.channel_readers($1, $2)', [P, first.channel])).toEqual([]);
         expect(await q("select * from app.search_messages($1, 'section')", [P])).toEqual([]);
@@ -176,8 +187,11 @@ describe('who reads the team channel', () => {
     });
   });
 
-  it('for every role of the organisation with every role on the project: the rule, the names at the channel’s top and the rule the screens use give one answer', async () => {
+  it('for every role of the organisation with every role on the project: the rule, the policies’ own form of it, the names at the channel’s top and the rule the screens use give one answer', async () => {
     await owner.as(U.yousef.id, ORG, async (q) => {
+      const channel = (await q("insert into conversation_channel (id, org_id, project_id, kind, deputy_reads, last_number) values (app.uuidv7(), $1, $2, 'team', true, 0) returning id", [ORG, P]))[0]!.id;
+      /** What app.reads_channel says of the channel, and whether app.my_channel_ids gives it. */
+      const both = async () => (await q('select app.reads_channel($1) as one, $1 in (select app.my_channel_ids()) as listed', [channel]))[0]!;
       for (const orgRole of ORG_ROLES) {
         await q('update membership set role = $2 where org_id = $1 and user_id = $3', [ORG, orgRole, U.yousef.id]);
         for (const projectRole of PROJECT_ROLES) {
@@ -188,12 +202,51 @@ describe('who reads the team channel', () => {
           const named = (await q('select user_id from app.channel_readers($1, null)', [P])).some((r) => r.user_id === U.yousef.id);
           await actAs(q, U.yousef.id);
           expect([orgRole, projectRole, reads, named]).toEqual([orgRole, projectRole, expected, expected]);
+          expect([orgRole, projectRole, await both()]).toEqual([orgRole, projectRole, { one: expected, listed: expected }]);
         }
       }
-      // Off the project, and out of the organisation.
+      // With their access to the project ended, off the project, and out of the organisation.
       await q("update membership set role = 'owner' where org_id = $1 and user_id = $2", [ORG, U.yousef.id]);
+      await q("update project_member set role = 'team' where project_id = $1 and user_id = $2", [P, U.yousef.id]);
+      expect(await both()).toEqual({ one: true, listed: true });
+      await q('update project_member set access_ended_at = now() where project_id = $1 and user_id = $2', [P, U.yousef.id]);
+      expect(await both()).toEqual({ one: false, listed: false });
       await q('delete from project_member where project_id = $1 and user_id = $2', [P, U.yousef.id]);
       expect((await q('select app.reads_team_channel($1) as r', [P]))[0]!.r).toBe(false);
+      expect(await both()).toEqual({ one: false, listed: false });
+      await q("insert into project_member (id, org_id, project_id, user_id, role, party_id) values (app.uuidv7(), $1, $2, $3, 'team', $4)", [ORG, P, U.yousef.id, DEMO.partyUs]);
+      expect(await both()).toEqual({ one: true, listed: true });
+      await q('delete from membership where org_id = $1 and user_id = $2', [ORG, U.yousef.id]);
+      expect(await both()).toEqual({ one: false, listed: false });
+    });
+  });
+
+  it('the people and the rows of the plan a message names are given as its readers read them in their own tables, for that project alone', async () => {
+    await inChannel(async (q) => {
+      await post(q, 'Hello');
+      const all = `array(select t.id from plan_task t where t.project_id = $1)`;
+      for (const who of READERS) {
+        await actAs(q, who.id);
+        const named = await q(`select id, name, status, duration, due::text, sprints, owners from app.tasks_named($1, ${all}) order by id`, [P]);
+        expect(named.length).toBeGreaterThan(30);
+        expect(named).toEqual(
+          await q(
+            `select t.id, t.name, t.status, t.duration, false as sprints,
+                    coalesce(t.deadline::text, (select b.tasks -> t.id::text ->> 'finish' from plan_baseline b where b.project_id = t.project_id order by b.saved_at desc limit 1)) as due,
+                    array(select pe.name from task_assignment a join person pe on pe.id = a.person_id where a.task_id = t.id order by a.created_at, a.id) as owners
+             from plan_task t where t.project_id = $1 order by t.id`,
+            [P],
+          ),
+        );
+        const people = await q('select * from app.people_named($1, array(select pe.id from person pe where pe.project_id = $1)) order by id', [P]);
+        expect(people.length).toBeGreaterThan(5);
+        expect(people).toEqual(await q('select id, name from person where project_id = $1 order by id', [P]));
+        // A row of one project asked for under another is not found.
+        expect(await q('select id from app.people_named($1, $2)', [P, [OTHER.person]])).toEqual([]);
+        expect(await q('select id from app.people_named($1, $2)', [OTHER.project, [OTHER.person, PEOPLE.layla]])).toEqual([]);
+        expect(await q('select id from app.tasks_named($1, $2)', [P, [OTHER.taskA]])).toEqual([]);
+        expect(await q('select id from app.tasks_named($1, $2)', [OTHER.project, [OTHER.taskA, planId('sdd')]])).toEqual([]);
+      }
     });
   });
 
@@ -872,8 +925,8 @@ describe('writing leaves no trace', () => {
           )
         ).map((r) => r.name as string);
       const STEP = [
-        'add_message_file', 'add_said', 'announce', 'channel_readers', 'channel_to_write', 'drop_message_file', 'edit_message', 'end_announcement', 'got_it',
-        'keep_message_fixed', 'keep_place', 'message_to_change', 'my_channel_ids', 'pin_message', 'post_message', 'reads_channel', 'remove_message', 'save_message', 'search_messages',
+        'add_message_file', 'add_said', 'announce', 'channel_reader', 'channel_readers', 'channel_to_write', 'drop_message_file', 'edit_message', 'end_announcement', 'got_it',
+        'keep_message_fixed', 'keep_place', 'message_to_change', 'my_channel_ids', 'people_named', 'pin_message', 'post_message', 'reads_channel', 'remove_message', 'save_message', 'search_messages',
         'set_channel', 'set_message_marks', 'set_message_thumbnail', 'sweep_conversation', 'writes_channel',
         // What a message becomes (migration 0113). A link's end is read under the reader's own rules, a message's like any other's.
         'conversation_runs', 'dismiss_proposal', 'drop_quotes', 'empty_proposals', 'message_link_gone', 'message_proposals_follow', 'my_words_proposal',

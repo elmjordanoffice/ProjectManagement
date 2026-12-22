@@ -190,6 +190,8 @@ describe('tenant isolation', () => {
     const reads = async (q: Query) => ({
       rows: await rows(q),
       channel: (await q('select app.reads_channel($1) as r, app.writes_channel($1) as w, app.reads_team_channel($2) as t', [OTHER_TALK.channel, OTHER.project]))[0],
+      own: (await q('select project_id from app.channel_reader($1)', [OTHER_TALK.channel])).map((r) => r.project_id),
+      named: (await q('select id from app.people_named($1, $2) union all select id from app.tasks_named($1, $3)', [OTHER.project, [OTHER.person], [OTHER.taskA]])).map((r) => r.id),
       readers: (await q('select name from app.channel_readers($1, $2)', [OTHER.project, OTHER_TALK.channel])).map((r) => r.name),
       found: (await q("select message_id, file_id from app.search_messages($1, 'secret')", [OTHER.project])).map((r) => [r.message_id, r.file_id]),
     });
@@ -197,11 +199,13 @@ describe('tenant isolation', () => {
       expect(await reads(q)).toEqual({
         rows: [['conversation_channel', 1], ['message', 2], ['message_mention', 1], ['message_ref', 1], ['message_file', 1], ['announcement_read', 1], ['channel_place', 1], ['message_proposal', 1]],
         channel: { r: true, w: true, t: true },
+        own: [OTHER.project],
+        named: [OTHER.person, OTHER.taskA],
         readers: ['Other PM'],
         found: [[OTHER_TALK.reply, null], [OTHER_TALK.reply, OTHER_TALK.file], [OTHER_TALK.announcement, null]],
       });
     });
-    const nothing = { rows: [...CONVERSATION_TABLES, 'message_proposal'].map((t) => [t, 0]), channel: { r: false, w: false, t: false }, readers: [], found: [] };
+    const nothing = { rows: [...CONVERSATION_TABLES, 'message_proposal'].map((t) => [t, 0]), channel: { r: false, w: false, t: false }, own: [], named: [], readers: [], found: [] };
     for (const who of ['layla', 'hana', 'yousef', 'omar', 'faris', 'maha', 'noura', 'salma', 'rami'] as const) {
       await app.as(U[who].id, DEMO.org, async (q) => expect([who, await reads(q)]).toEqual([who, nothing]));
       // Nor by pointing the context at the organisation itself.

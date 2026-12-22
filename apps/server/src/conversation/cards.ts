@@ -40,35 +40,63 @@ export const refKey = (r: RecordRef) => `${r.type}:${r.id}`;
 
 const uuids = (ids: readonly string[]) => sql`${sql.param([...ids])}::uuid[]`;
 
-/** The tasks of the plan as cards: each with the date its commitment is due by, as the Commitments page counts it. */
-async function taskCards(tx: Tx, who: Reader, keep: (t: { id: string; row: number | null; name: string }) => boolean): Promise<OpenRecord[]> {
+type TaskCard = Extract<OpenRecord, { type: 'plan_task' }>;
+
+/** A task's date, as the Commitments page counts what it is due by: the contract's, else the baseline's, else the plan's own. */
+function taskCard(who: Reader, t: { id: string; name: string; status: TaskStatus }, summary: boolean, milestone: boolean, due: string | null, owners: string[]): TaskCard {
+  return { open: true, type: 'plan_task', id: t.id, name: t.name, milestone, summary, owners, due, overdue: t.status !== 'done' && due !== null && due < who.today, status: t.status };
+}
+
+/** The tasks of the plan as cards, worked out with the whole plan. */
+async function plannedCards(tx: Tx, who: Reader, keep: (t: { id: string; row: number | null; name: string }) => boolean): Promise<TaskCard[]> {
   const data = await readPlan(tx, who.projectId, who.userId);
   if (!data) return [];
   const { snapshot } = computePlan(data, who.today);
   const names = new Map(snapshot.people.map((p) => [p.id, p.name]));
-  const owners = (ids: string[]) => ids.map((id) => names.get(id)).filter((n): n is string => n !== undefined);
   const planned = new Map(snapshot.tasks.map((t) => [t.id, t]));
-  return data.tasks.flatMap((row): OpenRecord[] => {
+  return data.tasks.flatMap((row): TaskCard[] => {
     const t = planned.get(row.id);
     if (!keep({ id: row.id, row: t?.row ?? null, name: row.name })) return [];
+    const assigned = t ? t.assignees.map((a) => a.personId) : data.assignments.filter((a) => a.task_id === row.id).map((a) => a.person_id);
+    const owners = assigned.map((id) => names.get(id)).filter((n): n is string => n !== undefined);
     // An item of continuous flow is not on the Schedule and has a date only when someone gave it one.
     const due = t ? (t.deadline ?? t.baseline?.finish ?? t.finish) : row.deadline;
-    const assigned = t ? t.assignees.map((a) => a.personId) : data.assignments.filter((a) => a.task_id === row.id).map((a) => a.person_id);
-    return [
-      {
-        open: true,
-        type: 'plan_task',
-        id: row.id,
-        name: row.name,
-        milestone: t?.milestone ?? false,
-        summary: t?.summary ?? false,
-        owners: owners(assigned),
-        due,
-        overdue: row.status !== 'done' && due !== null && due < who.today,
-        status: row.status,
-      },
-    ];
+    return [taskCard(who, { id: row.id, name: row.name, status: t?.status ?? row.status }, t?.summary ?? false, t?.milestone ?? false, due, owners)];
   });
+}
+
+type TaskFacts = {
+  id: string;
+  name: string;
+  status: TaskStatus;
+  duration: number;
+  due: string | null;
+  sprints: boolean;
+  owners: string[];
+  under: { length: number; done: number; count: number; percents: number } | null;
+};
+
+/** A phase's status is its tasks', as the Schedule rolls their progress up (packages/schedule): by their lengths, or by their number when none has a length. */
+function statusOf(t: TaskFacts): TaskStatus {
+  if (!t.under) return t.status;
+  const percent = t.under.length > 0 ? t.under.done / t.under.length : t.under.percents / t.under.count;
+  return percent >= 100 ? 'done' : percent > 0 ? 'in_progress' : 'not_started';
+}
+
+/**
+ * The cards of these tasks. Every open browser reads them at the moment a message names one, and working out
+ * the plan costs far more than all the rest of the message, so a card is written from its own rows and those
+ * under it (`app.tasks_named`). The whole plan is read only for what runs in sprints or waits in a backlog,
+ * and for a row with no date in the contract or the baseline. A test compares every card with the Schedule on
+ * two of the demo's plans.
+ */
+async function taskCards(tx: Tx, who: Reader, ids: readonly string[]): Promise<TaskCard[]> {
+  const rows = (await tx.execute<TaskFacts>(sql`select id, name, status, duration, due::text, sprints, owners, under from app.tasks_named(${who.projectId}, ${uuids(ids)})`)).rows;
+  if (rows.some((t) => t.sprints || t.due === null)) {
+    const named = new Set(ids);
+    return plannedCards(tx, who, (t) => named.has(t.id));
+  }
+  return rows.map((t) => taskCard(who, { id: t.id, name: t.name, status: statusOf(t) }, t.under !== null, !t.under && t.duration === 0, t.due, t.under ? [] : t.owners));
 }
 
 async function decisionCards(tx: Tx, who: Reader, ids: readonly string[] | null): Promise<OpenRecord[]> {
@@ -126,8 +154,8 @@ async function sentCards(tx: Tx, who: Reader, ids: readonly string[] | null): Pr
 export async function openRecords(tx: Tx, who: Reader, refs: readonly RecordRef[]): Promise<Map<string, OpenRecord>> {
   const of = (type: MessageRecord) => [...new Set(refs.filter((r) => r.type === type).map((r) => r.id))];
   const found: OpenRecord[] = [];
-  const tasks = new Set(of('plan_task'));
-  if (tasks.size > 0) found.push(...(await taskCards(tx, who, (t) => tasks.has(t.id))));
+  const tasks = of('plan_task');
+  if (tasks.length > 0) found.push(...(await taskCards(tx, who, tasks)));
   // One connection answers one query at a time, so these run in turn.
   for (const [type, read] of [['decision', decisionCards], ['register_entry', entryCards], ['source_document', documentCards], ['outgoing', sentCards]] as const) {
     const ids = of(type);
@@ -175,7 +203,7 @@ export async function recordable(tx: Tx, who: Reader, query: string): Promise<Op
       .sort((a, b) => a.rank - b.rank || a.i - b.i)
       .slice(0, OFFERED)
       .map((x) => x.r);
-  const offered = best(await taskCards(tx, who, (t) => (row !== null && t.row === row) || matches([t.name])));
+  const offered = best(await plannedCards(tx, who, (t) => (row !== null && t.row === row) || matches([t.name])));
   for (const read of [decisionCards, entryCards, documentCards, sentCards]) offered.push(...best((await read(tx, who, null)).filter((r) => matches(namesOf(r)))));
   return offered;
 }

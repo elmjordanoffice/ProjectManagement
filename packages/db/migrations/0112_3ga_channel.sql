@@ -258,13 +258,39 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     from public.conversation_channel c join public.project pr on pr.id = c.project_id where c.id = p_channel), false)
 $$;
 
--- The channels the current person reads, each asked of app.reads_channel. The policies below read it once a
--- query, not once a row, so a channel of 50,000 messages opens as fast as one of fifty.
+-- The channels the current person reads. The policies below read it once a query, not once a row, so a
+-- channel of 50,000 messages opens as fast as one of fifty. The rule is app.reads_channel's, written out:
+-- every query on every table of the conversation asks this, and PostgreSQL plans a function in SQL, with
+-- each one it calls, again for every query, where it keeps this one's plan. A test holds the two together
+-- for every role.
 create function app.my_channel_ids() returns setof uuid
-language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+language plpgsql stable security definer rows 10 set search_path = pg_catalog, public, pg_temp as $$
+begin
+  return query
   select c.id
-  from public.project_member pm join public.conversation_channel c on c.project_id = pm.project_id and c.org_id = pm.org_id
-  where pm.user_id = app.user_id() and pm.org_id = app.org_id() and app.reads_channel(c.id)
+  from public.project_member pm
+  join public.membership m on m.org_id = pm.org_id and m.user_id = pm.user_id
+  join public.conversation_channel c on c.org_id = pm.org_id and c.project_id = pm.project_id
+  where pm.user_id = app.user_id() and pm.org_id = app.org_id() and pm.access_ended_at is null
+    and pm.role in ('manager', 'co_manager', 'team') and m.role <> 'guest' and c.kind = 'team';
+end
+$$;
+
+-- The caller's own standing in a channel they read, for the server: their roles, themselves as a person of the
+-- project, whether it is archived and its time zone. No row to anyone who does not read the channel. Every
+-- open browser asks this at every message, and reading the project's and the members' own tables for it costs
+-- ten times as much.
+create function app.channel_reader(p_channel uuid)
+returns table (project_id uuid, org_role org_role, project_role project_role, person_id uuid, archived boolean, time_zone text)
+language plpgsql stable security definer rows 1 set search_path = pg_catalog, public, pg_temp as $$
+begin
+  return query
+  select pr.id, app.org_role(), app.project_role(pr.id), pm.person_id, pr.archived_at is not null, pr.time_zone
+  from public.conversation_channel c
+  join public.project pr on pr.id = c.project_id
+  join public.project_member pm on pm.project_id = c.project_id and pm.user_id = app.user_id()
+  where c.id = p_channel and c.id in (select app.my_channel_ids());
+end
 $$;
 
 -- Who can read a channel, for the line at its top and the "@" list, to those who read it: the names, never
@@ -282,6 +308,53 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     and case when p_channel is null then app.reads_team_channel(p_project)
         else app.reads_channel(p_channel) and exists (select 1 from public.conversation_channel c where c.id = p_channel and c.project_id = p_project) end
   order by pm.role, coalesce(pe.name, u.name), pm.user_id
+$$;
+
+-- The names of a project's people, for those who read its team channel, who read them all: what its messages
+-- are signed with and whom they mention. Asked once here and not once a person, as the table's own rule asks.
+create function app.people_named(p_project uuid, p_people uuid[]) returns table (id uuid, name text)
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  return query
+  select pe.id, pe.name from public.person pe
+  where pe.project_id = p_project and pe.id = any (p_people)
+    and exists (select 1 from public.conversation_channel c where c.project_id = p_project and c.id in (select app.my_channel_ids()));
+end
+$$;
+
+-- The rows of the plan that messages name, for those who read the team channel, all of whom read the whole
+-- plan: what a card shows of each, without working the plan out. The question is asked once here and not once
+-- a row, as the plan's own tables ask it, because every open browser asks at the moment a message names one.
+-- `due` is the contract's date, else the newest baseline's; `sprints` says that it, or something above or
+-- under it, runs in sprints or waits in a backlog, and that only the whole plan knows its dates; `under` is
+-- null for a task and, for a phase, how far the tasks under it are: by length, and by number.
+create function app.tasks_named(p_project uuid, p_tasks uuid[])
+returns table (id uuid, name text, status task_status, duration integer, due date, sprints boolean, owners text[], under jsonb)
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  if not app.reads_team_channel(p_project) then return; end if;
+  return query
+  with recursive below as (
+    select t.id as named, t.id, t.duration, t.percent_complete, t.in_sprints or t.kind <> 'task' or t.backlog_rank is not null as sprints
+    from public.plan_task t where t.project_id = p_project and t.id = any (p_tasks)
+    union all
+    select b.named, c.id, c.duration, c.percent_complete, c.in_sprints or c.kind <> 'task' or c.backlog_rank is not null
+    from below b join public.plan_task c on c.parent_id = b.id
+  ), above as (
+    select t.id as named, t.parent_id, false as sprints from public.plan_task t where t.project_id = p_project and t.id = any (p_tasks)
+    union all
+    select a.named, t.parent_id, t.in_sprints or t.kind <> 'task' from above a join public.plan_task t on t.id = a.parent_id
+  ), baseline as (
+    select x.tasks from public.plan_baseline x where x.project_id = p_project order by x.saved_at desc limit 1
+  )
+  select t.id, t.name, t.status, t.duration, coalesce(t.deadline, (select (x.tasks -> t.id::text ->> 'finish')::date from baseline x)),
+    exists (select 1 from below b where b.named = t.id and b.sprints) or exists (select 1 from above a where a.named = t.id and a.sprints),
+    array(select pe.name from public.task_assignment a join public.person pe on pe.id = a.person_id where a.task_id = t.id order by a.created_at, a.id),
+    (select jsonb_build_object('length', sum(b.duration), 'done', sum(b.duration * b.percent_complete), 'count', count(*), 'percents', sum(b.percent_complete))
+     from below b where b.named = t.id and b.id <> t.id and not exists (select 1 from public.plan_task c where c.parent_id = b.id)
+     having count(*) > 0)
+  from public.plan_task t where t.project_id = p_project and t.id = any (p_tasks);
+end
 $$;
 
 -- Whether the person writing may mention a record: one of the project that they read themselves, as each
@@ -848,7 +921,7 @@ grant select (id, org_id, project_id, channel_id, number, reply_to, author_id, a
   saved_at, edited_at, removed_at, removed_how, pinned, announced_until, announcement_ended) on message to almodeer_app;
 grant select on message_mention, message_ref, message_file, announcement_read, channel_place to almodeer_app;
 
-revoke execute on function app.reads_team_channel(uuid), app.reads_channel(uuid), app.writes_channel(uuid), app.my_channel_ids(), app.channel_readers(uuid, uuid),
+revoke execute on function app.reads_team_channel(uuid), app.reads_channel(uuid), app.writes_channel(uuid), app.my_channel_ids(), app.channel_reader(uuid), app.channel_readers(uuid, uuid), app.people_named(uuid, uuid[]), app.tasks_named(uuid, uuid[]),
   app.may_mention_record(uuid, text, uuid), app.keep_channel_fixed(), app.keep_message_fixed(), app.keep_message_file_fixed(), app.notify_talk(),
   app.channel_to_write(uuid, uuid), app.message_to_change(uuid), app.message_words(text), app.set_message_marks(public.message, text, uuid[], jsonb),
   app.save_message(public.conversation_channel, uuid, text, uuid, uuid[], uuid[], jsonb, uuid, text, date, date), app.announcement_stands(public.message),
@@ -857,7 +930,7 @@ revoke execute on function app.reads_team_channel(uuid), app.reads_channel(uuid)
   app.pin_message(uuid, boolean), app.got_it(uuid), app.keep_place(uuid, integer), app.set_channel(uuid, uuid, jsonb),
   app.add_message_file(uuid, uuid, uuid, text, text, text, text, integer, text), app.drop_message_file(uuid), app.set_message_thumbnail(uuid, text),
   app.sweep_conversation(timestamptz), app.search_messages(uuid, text) from public;
-grant execute on function app.reads_team_channel(uuid), app.reads_channel(uuid), app.writes_channel(uuid), app.my_channel_ids(), app.channel_readers(uuid, uuid),
+grant execute on function app.reads_team_channel(uuid), app.reads_channel(uuid), app.writes_channel(uuid), app.my_channel_ids(), app.channel_reader(uuid), app.channel_readers(uuid, uuid), app.people_named(uuid, uuid[]), app.tasks_named(uuid, uuid[]),
   app.post_message(uuid, uuid, uuid, text, uuid, uuid[], uuid[], jsonb), app.add_said(uuid, uuid, text, uuid, text, date, uuid[], jsonb),
   app.announce(uuid, uuid, text, date, uuid[], uuid[], jsonb), app.end_announcement(uuid), app.edit_message(uuid, text, uuid[], jsonb), app.remove_message(uuid),
   app.pin_message(uuid, boolean), app.got_it(uuid), app.keep_place(uuid, integer), app.set_channel(uuid, uuid, jsonb),

@@ -186,7 +186,11 @@ describe('forty more messages by one person and none by another', () => {
     const paths = new Set<string>();
     const walk = (x: unknown, at: string): void => {
       if (Array.isArray(x)) x.forEach((v) => walk(v, at));
-      else if (x && typeof x === 'object') for (const [k, v] of Object.entries(x)) (paths.add(k), walk(v, `${at}.${k}`));
+      else if (x && typeof x === 'object')
+        for (const [k, v] of Object.entries(x)) {
+          paths.add(k);
+          walk(v, `${at}.${k}`);
+        }
     };
     walk(answers, '');
     // Every field there is. A new one has to be read against section 10 before it is added here.

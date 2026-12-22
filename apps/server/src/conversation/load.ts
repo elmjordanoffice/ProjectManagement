@@ -27,7 +27,7 @@ import {
 } from '@almodeer/domain';
 import { openRecords, recordCards, refKey, type RecordCard } from './cards';
 import { conversationPaths } from './paths';
-import { notFound, type Reader } from './reader';
+import { asReader, notFound, type Asking, type Reader, type ReaderRow } from './reader';
 
 export interface FileView {
   id: string;
@@ -88,7 +88,8 @@ const OVERLAP = '60 seconds';
 const FOUND_AT_MOST = 50;
 const FILES_LISTED = 100;
 
-const uuids = (ids: readonly string[]) => sql`${sql.param([...ids])}::uuid[]`;
+type Sql = ReturnType<typeof sql>;
+const uuids = (ids: readonly (string | null)[]) => sql`${sql.param([...ids])}::uuid[]`;
 /** A moment as the database writes it, as the app reads it. */
 const iso = (at: string) => new Date(at).toISOString();
 
@@ -118,33 +119,41 @@ const COLUMNS = sql`m.id, m.channel_id, m.number, m.reply_to, m.author_id, m.aut
   m.announced_until::text as announced_until, m.announcement_ended`;
 
 type Parts = {
-  people: { m: string; id: string; name: string }[];
+  mentions: { m: string; id: string }[];
   refs: { m: string; type: MessageRecord; id: string }[];
   files: { m: string; id: string; name: string; size: number; kind: MessageFileKind; type: string; drawn: boolean }[];
   persons: { id: string; name: string }[];
   users: { id: string; name: string }[];
 };
 
+/** What the messages with these ids are shown with, read beside them. The ids, and those of their authors as people of the project and as accounts, are arrays, as SQL. */
+const PARTS = (project: Sql, ids: Sql, persons: Sql, users: Sql) => sql`
+  (select coalesce(json_agg(json_build_object('m', mm.message_id, 'id', mm.person_id)), '[]') from message_mention mm where mm.message_id = any(${ids})) as mentions,
+  (select coalesce(json_agg(json_build_object('m', r.message_id, 'type', r.record_type, 'id', r.record_id) order by r.place), '[]')
+   from message_ref r where r.message_id = any(${ids})) as refs,
+  (select coalesce(json_agg(json_build_object('m', f.message_id, 'id', f.id, 'name', f.file_name, 'size', f.file_size, 'kind', f.kind, 'type', f.content_type,
+                                              'drawn', f.thumbnail_key is not null) order by f.place), '[]')
+   from message_file f where f.message_id = any(${ids})) as files,
+  (select coalesce(json_agg(pe order by pe.name, pe.id), '[]')
+   from app.people_named(${project}, ${persons} || array(select mm.person_id from message_mention mm where mm.message_id = any(${ids}))) pe) as persons,
+  (select coalesce(json_agg(json_build_object('id', u.id, 'name', u.name)), '[]') from app_user u where u.id = any(${users})) as users`;
+
 /** The messages of these rows as this reader sees them, in the rows' order. */
 async function viewsOf(tx: Tx, who: Reader, rows: readonly Row[]): Promise<MessageView[]> {
   if (rows.length === 0) return [];
-  const ids = uuids(rows.map((r) => r.id));
-  const persons = uuids([...new Set(rows.flatMap((r) => [r.author_person_id, r.said_by_person_id]).filter((x) => x !== null))]);
-  const users = uuids([...new Set(rows.map((r) => r.author_id))]);
-  const parts = (
-    await tx.execute<Parts>(sql`select
-      (select coalesce(json_agg(json_build_object('m', mm.message_id, 'id', pe.id, 'name', pe.name) order by pe.name, pe.id), '[]')
-       from message_mention mm join person pe on pe.id = mm.person_id where mm.message_id = any(${ids})) as people,
-      (select coalesce(json_agg(json_build_object('m', r.message_id, 'type', r.record_type, 'id', r.record_id) order by r.place), '[]')
-       from message_ref r where r.message_id = any(${ids})) as refs,
-      (select coalesce(json_agg(json_build_object('m', f.message_id, 'id', f.id, 'name', f.file_name, 'size', f.file_size, 'kind', f.kind, 'type', f.content_type,
-                                                  'drawn', f.thumbnail_key is not null) order by f.place), '[]')
-       from message_file f where f.message_id = any(${ids})) as files,
-      (select coalesce(json_agg(json_build_object('id', pe.id, 'name', pe.name)), '[]') from person pe where pe.id = any(${persons})) as persons,
-      (select coalesce(json_agg(json_build_object('id', u.id, 'name', u.name)), '[]') from app_user u where u.id = any(${users})) as users`)
-  ).rows[0]!;
+  const persons = new Set(rows.flatMap((r) => [r.author_person_id, r.said_by_person_id]).filter((x) => x !== null));
+  // Someone who writes without being recorded as a person of the project goes by the name of their account.
+  const users = new Set(rows.filter((r) => r.author_person_id === null).map((r) => r.author_id));
+  const parts = await tx.execute<Parts>(sql`select ${PARTS(sql`${who.projectId}::uuid`, uuids(rows.map((r) => r.id)), uuids([...persons]), uuids([...users]))}`);
+  return asViews(tx, who, rows, parts.rows[0]!);
+}
+
+async function asViews(tx: Tx, who: Reader, rows: readonly Row[], parts: Parts): Promise<MessageView[]> {
   const personName = new Map(parts.persons.map((p) => [p.id, p.name]));
   const userName = new Map(parts.users.map((u) => [u.id, u.name]));
+  /** The people each message names, by name. */
+  const named = new Map<string, Mentionable[]>();
+  for (const person of parts.persons) for (const { m } of parts.mentions.filter((x) => x.id === person.id)) named.set(m, [...(named.get(m) ?? []), person]);
   const open = await openRecords(tx, who, parts.refs);
   return rows.map((r): MessageView => {
     const facts: MessageFacts = {
@@ -167,9 +176,9 @@ async function viewsOf(tx: Tx, who: Reader, rows: readonly Row[]): Promise<Messa
       ...facts,
       channelId: r.channel_id,
       at: r.removed_how ? null : iso(r.saved_at),
-      author: (r.author_person_id ? personName.get(r.author_person_id) : undefined) ?? userName.get(r.author_id) ?? null,
+      author: (r.author_person_id ? personName.get(r.author_person_id) : userName.get(r.author_id)) ?? null,
       saidBy: facts.said ? (personName.get(facts.said.personId) ?? null) : null,
-      people: parts.people.filter((p) => p.m === r.id).map((p) => ({ id: p.id, name: p.name })),
+      people: named.get(r.id) ?? [],
       records: parts.refs.filter((x) => x.m === r.id).map((x) => open.get(refKey(x)) ?? { open: false }),
       files: parts.files.filter((f) => f.m === r.id).map((f) => fileView(who, f)),
       may: { edit: editsMessage(facts, who, who.archived), remove: removesMessage(facts, who, who.archived) },
@@ -190,7 +199,7 @@ export async function loadMessages(tx: Tx, who: Reader, ids: readonly string[]):
 }
 
 /** Messages of the channel itself, each with its newest replies; under `around`, enough of them to hold the reply the page opened at. */
-async function withReplies(tx: Tx, who: Reader, top: readonly Row[], around: string | null = null): Promise<MessageWithReplies[]> {
+async function withReplies(tx: Tx, who: Reader, top: readonly Row[], around: string | null): Promise<MessageWithReplies[]> {
   if (top.length === 0) return [];
   const replies = (
     await tx.execute<Row & { reply_count: number }>(sql`select * from (
@@ -206,17 +215,41 @@ async function withReplies(tx: Tx, who: Reader, top: readonly Row[], around: str
   });
 }
 
-type ChannelRow = { id: string; kind: ChannelKind; deputy_reads: boolean; teams_url: string | null; last_number: number };
+/** A channel, and what the reader alone has marked in it. */
+type ChannelRow = {
+  id: string;
+  kind: ChannelKind;
+  deputy_reads: boolean;
+  teams_url: string | null;
+  last_number: number;
+  /** When this was read. */
+  at: string;
+  /** Where the reader left off. */
+  place: number | null;
+  /** Announcements not ended that still wait for the reader's "Got it", oldest first, each with its last day. */
+  unread: { id: string; until: string }[];
+  /** The newest first. */
+  pinned: string[];
+};
+
+const CHANNEL = sql`c.id, c.kind, c.deputy_reads, c.teams_url, c.last_number, now() as at,
+  (select p.last_number from channel_place p where p.channel_id = c.id) as place,
+  (select coalesce(json_agg(json_build_object('id', m.id, 'until', m.announced_until) order by m.number), '[]') from message m
+   where m.channel_id = c.id and m.announced_until is not null and not m.announcement_ended
+     and not exists (select 1 from announcement_read r where r.message_id = m.id)) as unread,
+  array(select m.id from message m where m.channel_id = c.id and m.pinned order by m.number desc)::text[] as pinned`;
 
 /** The channel asked for, or the project's team channel; null when nothing was ever written in that. */
 async function channelRow(tx: Tx, who: Reader, channelId: string | null): Promise<ChannelRow | null> {
   const row = (
-    await tx.execute<ChannelRow>(sql`select id, kind, deputy_reads, teams_url, last_number from conversation_channel
-      where project_id = ${who.projectId} and ${channelId ? sql`id = ${channelId}` : sql`kind = 'team'`}`)
+    await tx.execute<ChannelRow>(sql`select ${CHANNEL} from conversation_channel c where c.project_id = ${who.projectId} and ${channelId ? sql`c.id = ${channelId}` : sql`c.kind = 'team'`}`)
   ).rows[0];
   if (!row && channelId) throw notFound();
   return row ?? null;
 }
+
+/** The announcements on top of a channel for this reader: those still standing on the project's day (section 5.4). */
+const standing = (who: Reader, c: ChannelRow | null) => (c?.unread ?? []).filter((a) => a.until >= who.today).map((a) => a.id);
 
 const channelView = (who: Reader, c: ChannelRow | null): ChannelView => ({
   id: c?.id ?? null,
@@ -234,20 +267,6 @@ export async function readersOf(tx: Tx, who: Reader, channelId: string | null): 
 
 /** The people "@" offers: those who read the channel and are recorded as a person of the project. */
 export const mentionable = (readers: readonly ChannelReaderName[]): Mentionable[] => readers.flatMap((r) => (r.personId ? [{ id: r.personId, name: r.name }] : []));
-
-/** What the reader alone has marked in a channel, and which announcements still wait for their "Got it". */
-type Marks = { place: number | null; standing: string[]; pinned: string[] };
-
-async function marksOf(tx: Tx, who: Reader, channelId: string): Promise<Marks & { at: string }> {
-  return (
-    await tx.execute<Marks & { at: string }>(sql`select now() as at,
-      (select p.last_number from channel_place p where p.channel_id = ${channelId}) as place,
-      array(select m.id from message m
-            where m.channel_id = ${channelId} and m.announced_until is not null and not m.announcement_ended and m.announced_until >= ${who.today}
-              and not exists (select 1 from announcement_read r where r.message_id = m.id) order by m.number)::text[] as standing,
-      array(select m.id from message m where m.channel_id = ${channelId} and m.pinned order by m.number desc)::text[] as pinned`)
-  ).rows[0]!;
-}
 
 export interface ChannelPage {
   channel: ChannelView;
@@ -284,7 +303,7 @@ export interface PageAt {
 export async function loadPage(tx: Tx, who: Reader, channelId: string | null, at: PageAt): Promise<ChannelPage> {
   const c = await channelRow(tx, who, channelId);
   const page = CONVERSATION_LIMITS.page;
-  const top = async (where: ReturnType<typeof sql>, newestFirst: boolean, limit: number) =>
+  const top = async (where: Sql, newestFirst: boolean, limit: number) =>
     (
       await tx.execute<Row>(sql`select ${COLUMNS} from message m where m.channel_id = ${c!.id} and m.reply_to is null and ${where}
         order by m.number ${newestFirst ? sql`desc` : sql`asc`} limit ${limit}`)
@@ -321,7 +340,6 @@ export async function loadPage(tx: Tx, who: Reader, channelId: string | null, at
     rows = found.slice(0, page).reverse();
     hasNewer = at.before !== undefined && (await top(sql`m.number >= ${at.before}`, false, 1)).length > 0;
   }
-  const marks = c ? await marksOf(tx, who, c.id) : null;
   return {
     channel: channelView(who, c),
     me: { userId: who.userId, personId: who.personId },
@@ -329,14 +347,14 @@ export async function loadPage(tx: Tx, who: Reader, channelId: string | null, at
     archived: who.archived,
     today: who.today,
     timeZone: who.timeZone,
-    place: marks?.place ?? null,
-    onTop: await loadMessages(tx, who, marks?.standing ?? []),
+    place: c?.place ?? null,
+    onTop: await loadMessages(tx, who, standing(who, c)),
     messages: await withReplies(tx, who, rows, focus?.replyTo ?? null),
     hasOlder,
     hasNewer,
     focus,
-    pinned: marks?.pinned ?? [],
-    since: iso(marks?.at ?? (await tx.execute<{ at: string }>(sql`select now() as at`)).rows[0]!.at),
+    pinned: c?.pinned ?? [],
+    since: iso(c?.at ?? (await tx.execute<{ at: string }>(sql`select now() as at`)).rows[0]!.at),
     lastNumber: c?.last_number ?? 0,
   };
 }
@@ -377,44 +395,60 @@ export interface ChannelNews {
   lastNumber: number;
 }
 
-/** What changed in a channel since a browser last read it (section 5.7): asked each time the live stream says that something did. */
-export async function loadNewer(tx: Tx, who: Reader, o: NewerThan): Promise<ChannelNews> {
-  const c = (await channelRow(tx, who, o.channelId))!;
-  const marks = await marksOf(tx, who, c.id);
-  const rows = (
-    await tx.execute<Row>(sql`(select ${COLUMNS} from message m where m.channel_id = ${c.id} and m.number > ${o.after} order by m.number limit ${NEWER_AT_MOST + 1})
-      union all
-      (select ${COLUMNS} from message m where m.channel_id = ${c.id} and m.number <= ${o.after}
-         and coalesce(m.removed_at, m.edited_at) > ${o.since}::timestamptz - ${OVERLAP}::interval order by m.number limit ${NEWER_AT_MOST + 1})
-      order by number`)
-  ).rows;
-  const gap = rows.length > NEWER_AT_MOST;
-  const parents = gap ? [] : [...new Set(rows.flatMap((r) => (r.reply_to ? [r.reply_to] : [])))];
-  const counts =
-    parents.length === 0
-      ? []
-      : (await tx.execute<{ id: string; count: number }>(sql`select m.reply_to as id, count(*)::int as count from message m where m.reply_to = any(${uuids(parents)}) group by m.reply_to`)).rows;
+/**
+ * What changed in a channel since a browser last read it (section 5.7). Every open browser asks this each
+ * time the live stream says that something did, so it is one question to the database: the reader, the
+ * channel, their marks, and the messages with what they are shown with.
+ */
+export async function loadNewer(tx: Tx, ask: Asking, o: NewerThan): Promise<ChannelNews> {
+  // The new and the changed are each read in their own index's order, so that neither ever walks the whole channel: by number, and by when.
+  const row = (
+    await tx.execute<ReaderRow & ChannelRow & Parts & { news: Row[]; counts: { id: string; count: number }[] }>(sql`with n as materialized (
+        (select ${COLUMNS} from message m where m.channel_id = ${o.channelId} and m.number > ${o.after} order by m.number limit ${NEWER_AT_MOST + 1})
+        union all
+        (select ${COLUMNS} from message m where m.channel_id = ${o.channelId} and m.number <= ${o.after}
+           and coalesce(m.removed_at, m.edited_at) > ${o.since}::timestamptz - ${OVERLAP}::interval
+         order by coalesce(m.removed_at, m.edited_at) desc limit ${NEWER_AT_MOST + 1}))
+      select r.*, ${CHANNEL},
+        (select coalesce(json_agg(n order by n.number), '[]') from n) as news,
+        (select coalesce(json_agg(x), '[]') from (select a.reply_to as id, count(*)::int as count from message a
+           where a.reply_to = any(array(select n.reply_to from n where n.reply_to is not null)) group by a.reply_to) x) as counts,
+        ${PARTS(
+          sql`c.project_id`,
+          sql`array(select n.id from n)`,
+          sql`array(select n.author_person_id from n union select n.said_by_person_id from n)`,
+          sql`array(select n.author_id from n where n.author_person_id is null)`,
+        )}
+      from conversation_channel c, app.channel_reader(c.id) r where c.id = ${o.channelId}`)
+  ).rows[0];
+  const who = asReader(ask, row);
+  const c = row!;
+  const gap = c.news.length > NEWER_AT_MOST;
   const drawn =
     gap || !o.photos?.length
       ? []
       : (await tx.execute<{ id: string }>(sql`select id from message_file where channel_id = ${c.id} and id = any(${uuids(o.photos)}) and message_id is not null and thumbnail_key is not null`)).rows;
   return {
     gap,
-    messages: gap ? [] : await viewsOf(tx, who, rows),
-    replyCounts: counts.map((r) => ({ messageId: r.id, count: r.count })),
+    messages: gap ? [] : await asViews(tx, who, c.news, c),
+    replyCounts: gap ? [] : c.counts.map((r) => ({ messageId: r.id, count: r.count })),
     thumbnails: drawn.map((f) => ({ fileId: f.id, thumbnail: who.link(conversationPaths.thumbnail(f.id)) })),
-    onTop: marks.standing,
-    pinned: marks.pinned,
+    onTop: standing(who, c),
+    pinned: c.pinned,
     channel: channelView(who, c),
     archived: who.archived,
-    since: iso(marks.at),
-    lastNumber: Math.max(o.after, c.last_number, ...rows.map((r) => r.number)),
+    since: iso(c.at),
+    lastNumber: Math.max(o.after, c.last_number, ...c.news.map((r) => r.number)),
   };
 }
 
 /** Whether anyone else has written in a channel since the reader left off: a dot, never a number (section 13.7). */
-const freshIn = (who: Reader, place: number | null) =>
-  sql`exists (select 1 from message m where m.channel_id = c.id and m.number > ${place ?? 0} and m.author_id <> ${who.userId} and m.removed_how is null)`;
+async function freshIn(tx: Tx, who: Reader, c: ChannelRow): Promise<boolean> {
+  const row = await tx.execute<{ fresh: boolean }>(
+    sql`select exists (select 1 from message m where m.channel_id = ${c.id} and m.number > ${c.place ?? 0} and m.author_id <> ${who.userId} and m.removed_how is null) as fresh`,
+  );
+  return row.rows[0]!.fresh;
+}
 
 export interface ChannelSummary extends ChannelView {
   readers: ChannelReaderName[];
@@ -425,14 +459,7 @@ export interface ChannelSummary extends ChannelView {
 /** The channels of a project that the reader reads: the team's, there or not yet written in. */
 export async function loadChannels(tx: Tx, who: Reader): Promise<ChannelSummary[]> {
   const c = await channelRow(tx, who, null);
-  const fresh = c ? (await marksIn(tx, who, c.id)).fresh : false;
-  return [{ ...channelView(who, c), readers: await readersOf(tx, who, c?.id ?? null), fresh }];
-}
-
-async function marksIn(tx: Tx, who: Reader, channelId: string): Promise<{ place: number | null; standing: string[]; fresh: boolean }> {
-  const marks = await marksOf(tx, who, channelId);
-  const fresh = (await tx.execute<{ fresh: boolean }>(sql`select ${freshIn(who, marks.place)} as fresh from conversation_channel c where c.id = ${channelId}`)).rows[0]?.fresh === true;
-  return { place: marks.place, standing: marks.standing, fresh };
+  return [{ ...channelView(who, c), readers: await readersOf(tx, who, c?.id ?? null), fresh: c !== null && (await freshIn(tx, who, c)) }];
 }
 
 export interface ConversationMarks {
@@ -448,20 +475,19 @@ export interface ConversationMarks {
 export async function loadMarks(tx: Tx, who: Reader): Promise<ConversationMarks> {
   const c = await channelRow(tx, who, null);
   if (!c) return { channelId: null, mentions: { count: 0, first: null }, announcements: [], fresh: false };
-  const { place, standing, fresh } = await marksIn(tx, who, c.id);
   const mentioned = (
     await tx.execute<{ id: string }>(sql`select m.id from message m
-      where m.channel_id = ${c.id} and m.number > ${place ?? 0} and m.author_id <> ${who.userId} and m.removed_how is null
+      where m.channel_id = ${c.id} and m.number > ${c.place ?? 0} and m.author_id <> ${who.userId} and m.removed_how is null
         and (m.id in (select mm.message_id from message_mention mm where mm.person_id = ${who.personId}::uuid and mm.channel_id = ${c.id})
              or m.reply_to in (select x.id from message x where x.channel_id = ${c.id} and x.author_id = ${who.userId} and x.removed_how is null))
       order by m.number`)
   ).rows;
-  const announced = await loadMessages(tx, who, standing);
+  const announced = await loadMessages(tx, who, standing(who, c));
   return {
     channelId: c.id,
     mentions: { count: mentioned.length, first: mentioned[0]?.id ?? null },
     announcements: announced.filter((m) => announcementOnToday(m, who.today, false, who.userId)),
-    fresh,
+    fresh: await freshIn(tx, who, c),
   };
 }
 
@@ -490,7 +516,7 @@ export async function loadDetails(tx: Tx, who: Reader, channelId: string | null)
     channel: channelView(who, c),
     readers: await readersOf(tx, who, c?.id ?? null),
     archived: who.archived,
-    pinned: c ? await loadMessages(tx, who, (await marksOf(tx, who, c.id)).pinned) : [],
+    pinned: await loadMessages(tx, who, c?.pinned ?? []),
     files: files.slice(0, FILES_LISTED).map((f) => ({ ...fileView(who, f), messageId: f.message_id, onDay: f.on_day })),
     moreFiles: files.length > FILES_LISTED,
   };
