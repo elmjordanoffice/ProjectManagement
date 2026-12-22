@@ -4,3 +4,6 @@ export * from './shape';
 export * from './elevation';
 export * from './motion';
 export * from './contrast';
+export * from './roles';
+export * from './styles';
+export * from './page';
