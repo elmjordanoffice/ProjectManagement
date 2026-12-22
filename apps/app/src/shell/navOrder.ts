@@ -96,7 +96,9 @@ const GROUPS: Record<Space, readonly (readonly (Section | Rowless)[])[]> = {
 
 const isSection = (page: Section | Rowless): page is Section => page !== 'rehearsal';
 
-const IN_SPACE = Object.fromEntries(Object.entries(GROUPS).map(([space, groups]) => [space, groups.flat().filter(isSection)])) as Record<Space, readonly Section[]>;
+const sectionsOf = (space: Space): readonly Section[] => GROUPS[space].flat().filter(isSection);
+
+const IN_SPACE: Record<Space, readonly Section[]> = { today: sectionsOf('today'), plan: sectionsOf('plan'), run: sectionsOf('run'), report: sectionsOf('report') };
 
 /** The pages a person is offered in a space, in its groups; a group that holds none of them isn't there. */
 export function groupsOf(space: Space, offered: readonly Section[], manages: boolean): (Section | Rowless)[][] {
