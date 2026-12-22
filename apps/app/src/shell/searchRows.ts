@@ -6,7 +6,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { PLAN_SECTIONS, runsProject, textMatches, type PartyKind, type PlanKind } from '@almodeer/domain';
+import { PLAN_SECTIONS, rowNumberIn, runsProject, textMatches, type PartyKind, type PlanKind } from '@almodeer/domain';
 import { frameWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { isManagerRole, useCommitments } from '../commitments/data';
@@ -139,7 +139,8 @@ export function useProjectRows(words: string, hits: readonly SearchHit[]): Row[]
   const documents = useQuery(trpc.projects.documents.queryOptions(of, { enabled: !!project })).data;
   const people = useQuery(trpc.projects.people.queryOptions(of, { enabled: !!project })).data;
   return useMemo(() => {
-    const rows: Row[] = hits.map((hit) => hitRow(hit, { m, locale }));
+    const row = rowNumberIn(words);
+    const rows: Row[] = hits.map((hit) => hitRow(hit, { m, locale, row }));
     // Every plan for a manager, the approved ones for everyone else, as Charter and plans shows them (UX-51).
     if (plans?.visible && pages.some((p) => p.key === 'plans')) {
       for (const p of plans.plans) {

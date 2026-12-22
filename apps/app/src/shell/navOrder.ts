@@ -1,8 +1,8 @@
 /**
  * The four spaces, Today, Plan, Run and Report, and the pages each project role is offered in them
  * (docs/design-system.md section 8; docs/spaces-and-registers.md sections 3.3 to 3.7). One ordered
- * list drives the desktop sidebar, the tablet rail, the phone tab bar, the sub-page rows, each
- * space's home, the command palette's "Go to" and where the person lands, so they never disagree.
+ * list drives the desktop sidebar, the tablet rail, the phone tab bar, each
+ * space's home, search's "Go to" and where the person lands, so they never disagree.
  * Kept free of icons and components so it can be checked on its own.
  */
 import type { AgileNav, OrgRole, ProjectRole } from '@almodeer/domain';

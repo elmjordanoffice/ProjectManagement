@@ -97,7 +97,7 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
 function Number({ n }: { n: number }) {
   const { c, letters, locale } = useLook();
   return (
-    <Text aria-label={interpolate(frameWords(locale).search.source, { number: String(n) })} style={{ fontFamily: letters('small', { weight: '600', script: 'en' }).fontFamily, fontSize: letters('small').fontSize, lineHeight: 0, color: c.mute, ...web({ verticalAlign: 'super' }) }}>
+    <Text {...domProps({ role: 'img' })} aria-label={interpolate(frameWords(locale).search.source, { number: String(n) })} style={{ fontFamily: letters('small', { weight: '600', script: 'en' }).fontFamily, fontSize: letters('small').fontSize, lineHeight: 0, color: c.mute, ...web({ verticalAlign: 'super' }) }}>
       {`\u202F${n}`}
     </Text>
   );
@@ -107,16 +107,19 @@ function Source({ n, quote, where, open }: SearchAnswerProps['sources'][number] 
   const { c, m } = useLook();
   const script: Locale = /[\u0590-\u08FF]/.test(quote) ? 'ar' : 'en';
   const [start, end] = QUOTES[script];
+  const words = `${start}${quote}${end}`;
   return (
     <View role="listitem" style={{ borderTopWidth: 1, borderColor: c.hair }}>
-      <Target to={open} ring="inside" aria-label={interpolate(m.ask.quotedFrom, { source: where })} style={{ flexDirection: 'row', gap: 14, paddingVertical: 12 }}>
+      <Target to={open} ring="inside" aria-label={`${interpolate(m.ask.quotedFrom, { source: where })}: ${words}`} style={{ flexDirection: 'row', gap: 14, paddingVertical: 12 }}>
         <View style={{ width: 16 }}>
           <Words weight="600" tone="mute">
             {n}
           </Words>
         </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <Words record="whole" balance={false}>{`${start}${quote}${end}`}</Words>
+          <Words record="whole" balance={false}>
+            {words}
+          </Words>
           <Words as="note" tone="mute">
             {where}
           </Words>

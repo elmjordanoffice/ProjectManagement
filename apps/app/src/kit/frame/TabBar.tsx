@@ -14,12 +14,12 @@ export function useTabBarTop(): number {
   return Math.max(TAB_BAR.up, useSafeAreaInsets().bottom) + TAB_BAR.height;
 }
 
-/** A phone's tab bar, with Deputy beside it. Knowledge is in the project menu, and a space's pages are reached from its home. */
+/** A phone's tab bar, with Deputy beside it. Knowledge is in the project menu, and a space's pages are reached from its home. One tab alone leads nowhere, so it isn't there. */
 export function TabBar({ facts, opened, onOpen, scroller }: TabBarProps) {
   const { m, locale, still } = useLook();
   const insets = useSafeAreaInsets();
   const { spaces, here, needs, deputy } = facts;
-  if (!spaces.length) return null;
+  if (spaces.length < 2) return null;
   const arabic = locale === 'ar';
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', zIndex: 20, bottom: Math.max(TAB_BAR.up, insets.bottom), start: 16, end: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>

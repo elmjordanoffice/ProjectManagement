@@ -37,7 +37,6 @@ import { day, isolate, names } from '../plan/format';
 import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
 import type { Group, Target } from './paletteRecent';
 
-
 export type SearchHit = AppRouterOutputs['search']['find']['hits'][number];
 type HitKind = SearchHit['kind'];
 
@@ -144,18 +143,20 @@ const draft = (m: Messages, is: boolean) => (is ? { words: m.memory.draft } : un
 interface HitWords {
   m: Messages;
   locale: Locale;
+  /** The row of the plan that was typed as a number. */
+  row?: number | null;
 }
 
 type HitRow<K extends HitKind> = (hit: Extract<SearchHit, { kind: K }>, w: HitWords) => Row;
 
 /** One entry for every kind the server can find. */
 const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
-  task: (h, { m, locale }) => ({
+  task: (h, { m, locale, row }) => ({
     id: `task-${h.id}`,
     group: 'tasks',
     label: h.name,
     state: h.done ? { words: m.find.palette.done } : undefined,
-    detail: join(h.milestone ? m.find.palette.milestone : h.summary ? m.find.palette.phase : null, h.phase, names(locale, h.owners)),
+    detail: join(h.row === row && interpolate(m.find.palette.row, { row: h.row }), h.milestone ? m.find.palette.milestone : h.summary ? m.find.palette.phase : null, h.phase, names(locale, h.owners)),
     mark: h.done ? { state: 'done' } : { icon: h.milestone ? DiamondIcon : CheckSquareOffsetIcon },
     target: { kind: 'task', id: h.id },
   }),

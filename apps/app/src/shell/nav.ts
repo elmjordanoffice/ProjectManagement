@@ -45,7 +45,7 @@ export interface PageItem {
   key: Section;
   href: string;
   label: (m: Messages) => string;
-  /** On a phone, the page's row on its space's home and in the command palette; the sidebar and the sub-page row name pages by text alone. */
+  /** On a phone, the page's row on its space's home and in search; the sidebar names pages by text alone. */
   icon: IconComponent;
   /** The page's line under its name on its space's home; Today is no space's sub-page, so it has none. */
   line?: (m: Messages, locale: Locale, facts: { approves: boolean }) => string;

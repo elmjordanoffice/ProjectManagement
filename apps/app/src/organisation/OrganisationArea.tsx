@@ -1,7 +1,7 @@
 /**
  * The Organisation area «المؤسسة» (docs/delivery-and-agile.md section 4.7; UX-42): the organisation's
- * own pages, outside any project, reached from the account menu and the command palette. It is not a
- * space: spaces belong to a project. On a phone its address is a page pushed from the account menu,
+ * own pages, outside any project, reached from the project's menu and from search. It is not a
+ * space: spaces belong to a project. On a phone its address is a page pushed from the project's menu,
  * with its pages as an inset list; on a wider screen it opens on its first page, and its pages are a
  * row of links under the title, the current one orange.
  */

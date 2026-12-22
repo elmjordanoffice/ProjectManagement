@@ -1973,7 +1973,6 @@ export const en = {
   },
   /** Deputy panel → What Deputy did (docs/living-plans.md 12.1). Never a prompt, a quote or a score. */
   deputyLog: {
-    title: 'What Deputy did',
     tasks: {
       read_documents: 'Read the documents',
       draft_plan: 'Drafted a plan',
@@ -2745,8 +2744,8 @@ export const en = {
       phase: 'Phase',
       done: 'Done',
       pastMeeting: 'Past meeting',
+      row: 'Row {row}',
       watchedBy: 'Watched by {name}',
-      draftRegister: 'In the draft register',
       onTheirPage: 'On your Commitments page',
       partyDetail: 'What they owe, what is owed to them, their people',
       today: 'Go to today in the plan',
