@@ -15,7 +15,7 @@ import { useTRPCClient } from '../lib/trpc';
 import { Notice } from '../plans/Bits';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, DeputyStone, Icon, Press, Spinner, Text, useToast } from '../ui';
+import { Button, Card, DeputyStone, Icon, Spinner, Text, useToast } from '../ui';
 import { FlagIcon, PencilSimpleIcon, PlusIcon } from '../ui/icons';
 import { closureErrorText, useClosureRefresh, type ManagerPack, type PackDocument } from './data';
 
@@ -105,145 +105,156 @@ export function DocumentView({
         </View>
       </Card>
       {doc.sections.map((s) => (
-        <Card key={s.key} padding={t.layout === 'phone' ? space[4] : space[6]}>
-          <View style={{ gap: space[3] }}>
-            <Text variant="headline" level={2} lang={lang}>
-              {s.heading}
-            </Text>
-            {s.key === 'summary' ? (
-              <View style={{ gap: space[3] }}>
-                {pack && draft && pack.letter.drafting ? (
-                  <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }} role="status">
-                    <Spinner />
-                    <Text variant="footnote" tone="muted">
-                      {w.letter.drafting}
-                    </Text>
-                  </View>
-                ) : null}
-                {letter.sentences.map((sentence, i) => (
-                  <View key={i} style={{ gap: 2 }}>
-                    <Text variant="body" lang={lang} autoDirection>
-                      {sentence.text}
-                    </Text>
-                    {pack ? (
-                      <View style={{ flexDirection: 'row', gap: space[1], alignItems: 'center' }}>
-                        {sentence.origin === 'deputy' ? <DeputyStone size={12} /> : null}
-                        <Text variant="caption" tone="muted">
-                          {origin(sentence)}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                ))}
-                {pack && letter.kept + letter.dropped > 0 ? (
-                  <Text variant="footnote" tone="muted">
-                    {interpolate(w.letter.keptDropped, { kept: letter.kept, dropped: letter.dropped })}
-                  </Text>
-                ) : null}
-                {pack && letter.handWritten ? (
-                  <Text variant="footnote" tone="muted">
-                    {w.letter.handWritten}
-                  </Text>
-                ) : null}
-                {pack && draft && letter.stale ? <Notice tone="warning">{w.letter.stale}</Notice> : null}
-                {pack && draft && pack.letter.failed && !pack.letter.drafting ? <Notice tone="warning">{w.letter.failed}</Notice> : null}
-                {pack && draft && !pack.letter.deputy ? (
-                  <Text variant="footnote" tone="muted">
-                    {w.letter.deputyOff}
-                  </Text>
-                ) : null}
-                {pack && draft ? (
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                    {onEditLetter ? <Button label={w.letter.edit} icon={PencilSimpleIcon} size="small" onPress={onEditLetter} /> : null}
-                    {pack.letter.deputy ? (
-                      <Button label={pack.letterFrom === 'code' ? w.letter.draft : w.letter.redraft} size="small" variant="quiet" loading={redraft.isPending || pack.letter.drafting} onPress={() => redraft.mutate()} />
-                    ) : null}
-                  </View>
-                ) : null}
-              </View>
-            ) : null}
-            {s.lines.length > 0 ? (
-              <View role="list" style={{ gap: space[2] }}>
-                {s.lines.map((line) => (
-                  <View key={line.id} role="listitem" style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-start' }}>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      {line.record && pack && onOpen && !line.removedBy ? (
-                        <Press onPress={() => open(line)} aria-label={interpolate(w.document.openRecord, { name: line.text })} style={{ borderRadius: radius.xs }}>
-                          <Text variant="body" lang={lang} autoDirection style={{ textDecorationLine: 'underline', textDecorationColor: t.c.controlLine }}>
-                            {line.text}
-                          </Text>
-                        </Press>
-                      ) : (
-                        <Text variant="body" lang={lang} autoDirection tone={line.removedBy ? 'muted' : undefined} style={line.removedBy ? { textDecorationLine: 'line-through' } : undefined}>
-                          {line.text}
-                        </Text>
-                      )}
-                      {line.removedBy ? (
-                        <Text variant="caption" tone="muted">
-                          {interpolate(w.document.removedBy, { name: line.removedBy })}
-                        </Text>
-                      ) : null}
-                      {line.flagged ? (
+        <View key={s.key} testID={`pack-section-${s.key}`}>
+          <Card padding={t.layout === 'phone' ? space[4] : space[6]}>
+            <View style={{ gap: space[3] }}>
+              <Text variant="headline" level={2} lang={lang}>
+                {s.heading}
+              </Text>
+              {s.key === 'summary' ? (
+                <View style={{ gap: space[3] }}>
+                  {pack && draft && pack.letter.drafting ? (
+                    <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }} role="status">
+                      <Spinner />
+                      <Text variant="footnote" tone="muted">
+                        {w.letter.drafting}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {letter.sentences.map((sentence, i) => (
+                    <View key={i} style={{ gap: 2 }}>
+                      <Text variant="body" lang={lang} autoDirection>
+                        {sentence.text}
+                      </Text>
+                      {pack ? (
                         <View style={{ flexDirection: 'row', gap: space[1], alignItems: 'center' }}>
-                          <Icon icon={FlagIcon} size={14} color={t.c.amberEdge} />
-                          <Text variant="caption" style={{ color: t.c.amberEdge }}>
-                            {s.key === 'handed' ? interpolate(w.items.flag, { party: pack?.party ?? '' }) : w.document.entryFlag}
+                          {sentence.origin === 'deputy' ? <DeputyStone size={12} /> : null}
+                          <Text variant="caption" tone="muted">
+                            {origin(sentence)}
                           </Text>
                         </View>
                       ) : null}
                     </View>
-                    {pack && draft && line.removable ? (
-                      <Button label={w.document.remove} aria-label={interpolate(w.document.removeLine, { text: line.text })} size="small" variant="quiet" onPress={() => remove.mutate({ lineId: line.id, restore: false })} />
-                    ) : null}
-                    {pack && draft && line.removedBy ? <Button label={w.document.restore} size="small" variant="quiet" onPress={() => remove.mutate({ lineId: line.id, restore: true })} /> : null}
-                  </View>
-                ))}
-              </View>
-            ) : null}
-            {s.empty ? (
-              <Text variant="body" tone="muted" lang={lang} autoDirection>
-                {s.empty}
-              </Text>
-            ) : null}
-            {s.key === 'open' && pack && draft && onAddEntry ? (
-              <View style={{ flexDirection: 'row' }}>
-                <Button label={w.document.includeEntry} icon={PlusIcon} size="small" onPress={onAddEntry} />
-              </View>
-            ) : null}
-            {s.key === 'certificate' ? (
-              <View style={{ gap: space[3] }}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
-                  <Text variant="body" weight="600" lang={lang}>
-                    {doc.certificate.answerBy}
-                  </Text>
-                  {pack && draft && onAnswerBy ? <Button label={w.document.changeAnswerBy} size="small" variant="quiet" onPress={onAnswerBy} /> : null}
+                  ))}
+                  {pack && letter.kept + letter.dropped > 0 ? (
+                    <Text variant="footnote" tone="muted">
+                      {interpolate(w.letter.keptDropped, { kept: letter.kept, dropped: letter.dropped })}
+                    </Text>
+                  ) : null}
+                  {pack && letter.handWritten ? (
+                    <Text variant="footnote" tone="muted">
+                      {w.letter.handWritten}
+                    </Text>
+                  ) : null}
+                  {pack && draft && letter.stale ? <Notice tone="warning">{w.letter.stale}</Notice> : null}
+                  {pack && draft && pack.letter.failed && !pack.letter.drafting ? <Notice tone="warning">{w.letter.failed}</Notice> : null}
+                  {pack && draft && !pack.letter.deputy ? (
+                    <Text variant="footnote" tone="muted">
+                      {w.letter.deputyOff}
+                    </Text>
+                  ) : null}
+                  {pack && draft ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+                      {onEditLetter ? <Button label={w.letter.edit} icon={PencilSimpleIcon} size="small" onPress={onEditLetter} /> : null}
+                      {pack.letter.deputy ? (
+                        <Button label={pack.letterFrom === 'code' ? w.letter.draft : w.letter.redraft} size="small" variant="quiet" loading={redraft.isPending || pack.letter.drafting} onPress={() => redraft.mutate()} />
+                      ) : null}
+                    </View>
+                  ) : null}
                 </View>
-                <Text variant="body" lang={lang} autoDirection>
-                  {doc.certificate.text}
-                </Text>
-                <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: space[4] }}>
-                  {[
-                    { heading: doc.certificate.forParty, fields: doc.certificate.fields },
-                    { heading: doc.certificate.handedFor, fields: [doc.certificate.manager ? `${w.document.name}: ${doc.certificate.manager}` : w.document.name, w.document.signature, w.document.date] },
-                  ].map((box, i) => (
-                    <View key={i} style={{ flex: 1, gap: space[2], padding: space[3], borderRadius: radius.s, borderWidth: 1, borderColor: t.c.cardEdge }}>
-                      <Text variant="body" weight="600" lang={lang} autoDirection>
-                        {box.heading}
-                      </Text>
-                      {box.fields.map((f) => (
-                        <View key={f} style={{ borderBottomWidth: 1, borderBottomColor: t.c.controlLine, paddingBottom: space[2] }}>
-                          <Text variant="footnote" tone="muted" lang={lang} autoDirection>
-                            {f}
+              ) : null}
+              {s.lines.length > 0 ? (
+                <View role="list" style={{ gap: space[2] }}>
+                  {s.lines.map((line) => (
+                    <View key={line.id} role="listitem" style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-start' }}>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        {line.record && pack && onOpen && !line.removedBy ? (
+                          // The record's name is the link; the rest of the line reads as text, so a section is not a wall of underline.
+                          <Text variant="body" lang={lang} autoDirection>
+                            <Text
+                              variant="body"
+                              lang={lang}
+                              role="link"
+                              onPress={() => open(line)}
+                              aria-label={interpolate(w.document.openRecord, { name: line.lead ?? line.text })}
+                              style={{ textDecorationLine: 'underline', textDecorationColor: t.c.controlLine }}
+                            >
+                              {line.lead ?? line.text}
+                            </Text>
+                            {line.lead ? line.text.slice(line.lead.length) : ''}
                           </Text>
-                        </View>
-                      ))}
+                        ) : (
+                          <Text variant="body" lang={lang} autoDirection tone={line.removedBy ? 'muted' : undefined} style={line.removedBy ? { textDecorationLine: 'line-through' } : undefined}>
+                            {line.text}
+                          </Text>
+                        )}
+                        {line.removedBy ? (
+                          <Text variant="caption" tone="muted">
+                            {interpolate(w.document.removedBy, { name: line.removedBy })}
+                          </Text>
+                        ) : null}
+                        {line.flagged ? (
+                          <View style={{ flexDirection: 'row', gap: space[1], alignItems: 'center' }}>
+                            <Icon icon={FlagIcon} size={14} color={t.c.amberEdge} />
+                            <Text variant="caption" style={{ color: t.c.amberEdge }}>
+                              {s.key === 'handed' ? interpolate(w.items.flag, { party: pack?.party ?? '' }) : w.document.entryFlag}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      {pack && draft && line.removable ? (
+                        <Button label={w.document.remove} aria-label={interpolate(w.document.removeLine, { text: line.text })} size="small" variant="quiet" onPress={() => remove.mutate({ lineId: line.id, restore: false })} />
+                      ) : null}
+                      {pack && draft && line.removedBy ? <Button label={w.document.restore} size="small" variant="quiet" onPress={() => remove.mutate({ lineId: line.id, restore: true })} /> : null}
                     </View>
                   ))}
                 </View>
-              </View>
-            ) : null}
-          </View>
-        </Card>
+              ) : null}
+              {s.empty ? (
+                <Text variant="body" tone="muted" lang={lang} autoDirection>
+                  {s.empty}
+                </Text>
+              ) : null}
+              {s.key === 'open' && pack && draft && onAddEntry ? (
+                <View style={{ flexDirection: 'row' }}>
+                  <Button label={w.document.includeEntry} icon={PlusIcon} size="small" onPress={onAddEntry} />
+                </View>
+              ) : null}
+              {s.key === 'certificate' ? (
+                <View style={{ gap: space[3] }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
+                    <Text variant="body" weight="600" lang={lang}>
+                      {doc.certificate.answerBy}
+                    </Text>
+                    {pack && draft && onAnswerBy ? <Button label={w.document.changeAnswerBy} size="small" variant="quiet" onPress={onAnswerBy} /> : null}
+                  </View>
+                  <Text variant="body" lang={lang} autoDirection>
+                    {doc.certificate.text}
+                  </Text>
+                  <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: space[4] }}>
+                    {[
+                      { heading: doc.certificate.forParty, fields: doc.certificate.fields },
+                      { heading: doc.certificate.handedFor, fields: [doc.certificate.manager ? `${w.document.name}: ${doc.certificate.manager}` : w.document.name, w.document.signature, w.document.date] },
+                    ].map((box, i) => (
+                      <View key={i} style={{ flex: 1, gap: space[2], padding: space[3], borderRadius: radius.s, borderWidth: 1, borderColor: t.c.cardEdge }}>
+                        <Text variant="body" weight="600" lang={lang} autoDirection>
+                          {box.heading}
+                        </Text>
+                        {box.fields.map((f) => (
+                          <View key={f} style={{ borderBottomWidth: 1, borderBottomColor: t.c.controlLine, paddingBottom: space[2] }}>
+                            <Text variant="footnote" tone="muted" lang={lang} autoDirection>
+                              {f}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          </Card>
+        </View>
       ))}
     </View>
   );

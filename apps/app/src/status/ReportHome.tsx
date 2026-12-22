@@ -145,7 +145,7 @@ function usePageLines(): Partial<Record<PageItem['key'], string>> {
   const p = useProject();
   const lines: Partial<Record<PageItem['key'], string>> = {};
   if (health.data) lines.health = ringsShowMore(t.locale, health.data.rings.filter((r) => r.attention > 0).length);
-  if (home.data) lines.sponsorView = sponsorStatusSentence(t.locale, home.data.status.status, home.data.status.forecast);
+  if (home.data) lines.sponsorView = sponsorStatusSentence(t.locale, home.data.status.shown, home.data.status.forecast);
   const stage = p.data?.phase as Stage | undefined;
   const lists = readiness.data?.visible ? readiness.data.lists : null;
   if (stage && lists) {
@@ -182,7 +182,8 @@ export function ReportHome() {
   const eyebrow = reportEyebrow(t.locale, stageIndex + 1, t.m.stages[stage]);
   const observer = projectRole === 'observer';
   const sentence = [
-    s ? reportStatusSentence(t.locale, { status: s.status, since: s.since, sponsor: manages ? s.sponsorName : null, forecast: observer ? s.forecast : null }) : null,
+    // A finished project's sentence is its finish, for every reader.
+    s ? reportStatusSentence(t.locale, { status: s.shown, since: s.since, sponsor: manages ? s.sponsorName : null, forecast: observer || s.shown === 'finished' ? s.forecast : null }) : null,
     manages && facts.data?.kind === 'managers' ? reportsLine(t.locale, facts.data) : null,
     facts.data?.kind === 'party' ? partyReportsSentence(t.locale, facts.data) : null,
   ]

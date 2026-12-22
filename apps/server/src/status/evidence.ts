@@ -4,9 +4,9 @@
  * rests on, to the managers of the project only, with no person, name or amount beyond the budget's
  * totals, and the database's own fingerprint of them. The rule (packages/domain `StatusEvidence`) also needs what
  * its reasons name: each task's name, each payment request's title and amount, the dates our duties
- * fall on with their labels and clauses, and the costs by the day they were incurred. Those are read
- * here, beside the evidence, by a manager of the project, who reads them all; none of them changes
- * the status, and the fingerprint stays the database's.
+ * fall on with their labels and clauses, the costs by the day they were incurred, and the day each done
+ * task was done. Those are read here, beside the evidence, by a manager of the project, who reads them all;
+ * none of them changes the status, and the fingerprint stays the database's.
  *
  * The evidence stays on the server: nothing here is returned by a route.
  */
@@ -180,6 +180,18 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
   const names = new Map(
     (await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where project_id = ${projectId}`)).rows.map((r) => [r.id, r.name]),
   );
+  // The day each done task was done: its actual finish from the progress history; failing that, the day its
+  // latest acceptance was recorded (accepted, or counted as accepted), else the day it was delivered. Never a
+  // planned date. It moves no reason: the forecast reads it once the key date's milestone is done.
+  const finished = new Map(
+    (
+      await tx.execute<{ id: string; on: string | null }>(
+        sql`select t.id, coalesce(t.actual_finish_on,
+                   (select coalesce(a.accepted_on, a.deemed_on, a.delivered_on) from acceptance a where a.task_id = t.id order by a.round desc, a.id desc limit 1))::text as on
+            from plan_task t where t.project_id = ${projectId} and (t.status = 'done' or t.percent_complete >= 100)`,
+      )
+    ).rows.map((r) => [r.id, r.on]),
+  );
   const outside = new Set(raw.parties.filter((p) => !OUR_SIDE.has(p.kind)).map((p) => p.id));
   const schedule: ScheduleEvidence = {
     startsOn: raw.project.startsOn,
@@ -205,6 +217,7 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
         percentComplete: t.percentComplete,
         status: t.status,
         owedToParty: t.owedToPartyId !== null && outside.has(t.owedToPartyId),
+        ...(finished.has(t.id) ? { finishedOn: finished.get(t.id) ?? null } : {}),
       })),
     links: raw.links.map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: l.lag, lagUnit: l.lagUnit })),
     baseline: raw.baseline ? { savedOn: dayIn(raw.baseline.savedAt, raw.project.timeZone), tasks: raw.baseline.tasks } : null,

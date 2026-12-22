@@ -352,6 +352,7 @@ export const ar: Messages = {
     markAcceptedWhy: 'قُبلت «{task}». علّمها منجزة في الجدول الزمني.',
     statusLabel: 'حالة المشروع',
     stripKey: '«{name}»: الاستحقاق {due}، والمخطط {planned}',
+    stripKeyDone: '«{name}»: الاستحقاق {due}، والإنجاز {done}',
     stripContract: 'موعد العقد {date}',
     stripStage: 'المرحلة: {stage}',
     stripLate: { zero: 'لا مهام متأخرة', one: 'مهمة واحدة متأخرة', two: 'مهمتان متأخرتان', few: '{count} مهام متأخرة', many: '{count} مهمة متأخرة', other: '{count} مهمة متأخرة' },
@@ -522,6 +523,7 @@ export const ar: Messages = {
     scheduleOn: '«{key}» مخطط له في موعد العقد نفسه، {planned}.',
     timelineNote: 'هذه تواريخ الجدول الزمني كما خُطّط لها.',
     timelineMoved: 'وبعد نقل العمل غير المنجز إلى ما بعد اليوم يحلّ «{key}» في {moved}.',
+    timelineDone: 'ويُرسم «{key}» في يوم إنجازه.',
     trackNone: 'لا معالم بعد.',
     peopleTitle: {
       zero: 'لا أحد يحتاج إليك.',
@@ -2730,8 +2732,8 @@ export const ar: Messages = {
   readinessReasons: {
     rehearsal_held: 'جرى تمرين، وأُجيب عن كل طريقة فيه أو كل مؤشر.',
     rehearsal_not_held: 'لم يُجرَ بعد: التمرين على المشروع والإجابة عن كل طريقة أو مؤشر.',
-    handover_met: 'ملف الإغلاق {how} في {date} · {party}',
-    handover_waiting: { one: 'بانتظار قبول طرف واحد لملف الإغلاق.', two: 'بانتظار قبول طرفين لملف الإغلاق.', few: 'بانتظار قبول {count} أطراف لملف الإغلاق.', many: 'بانتظار قبول {count} طرفًا لملف الإغلاق.', other: 'بانتظار قبول {count} طرف لملف الإغلاق.' },
+    handover_met: 'حزمة الإغلاق {how} في {date} · {party}',
+    handover_waiting: { one: 'بانتظار قبول طرف واحد لحزمة الإغلاق.', two: 'بانتظار قبول طرفين لحزمة الإغلاق.', few: 'بانتظار قبول {count} أطراف لحزمة الإغلاق.', many: 'بانتظار قبول {count} طرفًا لحزمة الإغلاق.', other: 'بانتظار قبول {count} طرف لحزمة الإغلاق.' },
     reading_not_done: 'لم تُقرأ المستندات بعد.',
     facts_waiting: {
       zero: 'لا معلومات بانتظار مراجعتك.',
@@ -3438,7 +3440,7 @@ export const ar: Messages = {
       answer_question: 'أجاب عن سؤال',
       rehearse_failures: 'جمع مؤشرات التمرين في طرق قد يُخفق بها المشروع',
       suggest_habit: 'اقترح عادة لمراجعتك الخاصة',
-      draft_handover_letter: 'صاغ رسالة ملف إغلاق',
+      draft_handover_letter: 'صاغ رسالة حزمة إغلاق',
     },
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
     askedBy: 'بطلب من {name}',
@@ -4499,6 +4501,7 @@ export const ar: Messages = {
       lateMark: '«{name}»: متأخر، مخطط له في {date}',
       planned: 'المخطط {date}',
       plannedDue: 'المخطط {planned} · الاستحقاق {due}',
+      doneDue: 'أُنجز {done} · الاستحقاق {due}',
       doneOn: 'أُنجز {date}',
       expected: 'متوقَّع {date}',
       expectedDue: 'متوقَّع {expected} · موعده {due}',

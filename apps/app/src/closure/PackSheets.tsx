@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useMutation } from '@tanstack/react-query';
 import { PACK_LINK_DAYS, PackReasonSchema } from '@almodeer/domain';
-import { formatDate, interpolate, isolate, packLinkLine } from '@almodeer/i18n';
+import { formatDate, interpolate, isolate, packLinkLine, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { openFileLink } from '../lib/files';
 import { useTRPCClient } from '../lib/trpc';
@@ -65,7 +65,7 @@ export function ApproveSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
         <View style={{ gap: space[3] }}>
           <Text variant="body">{interpolate(w.flagged, { list: pack.flagged.map((f) => own(t.locale, f.title)).join(t.locale === 'ar' ? '، ' : ', ') })}</Text>
           <Text variant="footnote" tone="muted">
-            {interpolate(w.includeHint, { party: own(t.locale, pack.party) })}
+            {pluralise(t.locale, w.includeHint, pack.flagged.length, { party: own(t.locale, pack.party) })}
           </Text>
           <Switch label={w.include} value={include} onChange={setInclude} row />
         </View>
@@ -117,6 +117,8 @@ export function LetterSheet({ pack, language, onClose }: { pack: ManagerPack; la
   const refresh = useClosureRefresh();
   const before = pack.documents.find((d) => d.language === language)?.letter.sentences ?? [];
   const [rows, setRows] = useState(before.map((s, i) => ({ text: s.text, from: i as number | null })));
+  // Save is offered only once something changed: a sentence edited, added or taken out.
+  const changed = rows.length !== before.length || rows.some((r, i) => r.from !== i || r.text.trim() !== before[i]?.text);
   const save = useMutation({
     mutationFn: () => client.closurePack.editLetter.mutate({ id: pack.id, version: pack.version, language, sentences: rows.filter((r) => r.text.trim()).map((r) => ({ text: r.text.trim(), from: r.from })) }),
     onSuccess: async () => {
@@ -134,7 +136,7 @@ export function LetterSheet({ pack, language, onClose }: { pack: ManagerPack; la
       footer={
         <>
           <Button label={t.m.common.cancel} onPress={onClose} />
-          <Button label={w.save} variant="primary" disabled={rows.every((r) => !r.text.trim())} loading={save.isPending} onPress={() => save.mutate()} />
+          <Button label={w.save} variant="primary" disabled={!changed || rows.every((r) => !r.text.trim())} loading={save.isPending} onPress={() => save.mutate()} />
         </>
       }
     >
@@ -230,12 +232,22 @@ export function PackageSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
     onError: (e) => toast.error(closureErrorText(t, e, pack.party)),
   });
   return (
-    <Sheet open onClose={onClose} title={w.title} description={interpolate(w.body, { party: own(t.locale, pack.party) })} width={560} footer={<Button label={t.m.common.close} onPress={onClose} />}>
+    <Sheet
+      open
+      onClose={onClose}
+      title={w.title}
+      description={interpolate(w.body, { party: own(t.locale, pack.party) })}
+      width={560}
+      // Preparing it is the sheet's one main action, in the footer as every sheet's is.
+      footer={
+        <>
+          <Button label={t.m.common.close} onPress={onClose} />
+          <Button label={w.build} icon={PackageIcon} variant="primary" loading={build.isPending} onPress={() => build.mutate()} />
+        </>
+      }
+    >
       <View style={{ gap: space[4] }}>
         <RadioGroup label={t.m.closure.export.language} value={language} onChange={setLanguage} options={languages.map((l) => ({ value: l, label: t.m.closure.export.languages[l] }))} />
-        <View style={{ flexDirection: 'row' }}>
-          <Button label={w.build} icon={PackageIcon} loading={build.isPending} onPress={() => build.mutate()} />
-        </View>
         <Divider />
         {packages.isPending ? <Skeleton height={40} /> : null}
         {packages.data && packages.data.length === 0 ? (

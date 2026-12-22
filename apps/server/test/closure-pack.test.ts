@@ -60,7 +60,7 @@ describe('the closure card and what goes in (gate items 1 and 2)', () => {
     );
     expect(offers.offers.filter((o) => o.offer === 'keep_first').map(label).sort()).toEqual(['task_file:Results screen.png', 'task_file:Test report.xlsx']);
     const v = await managerView();
-    expect([v.counts, v.answerBy, v.state, v.letterFrom]).toEqual([{ items: 8, milestones: 1, flags: 0 }, '2027-03-24', 'draft', 'code']);
+    expect([v.counts, v.answerBy, v.state, v.letterFrom]).toEqual([{ items: 8, milestones: 1, done: 1, flags: 0 }, '2027-03-24', 'draft', 'code']);
   });
 
   it('flags the go-live photo once picked: 9 items and 1 milestone, 1 flag to settle', async () => {
@@ -69,7 +69,7 @@ describe('the closure card and what goes in (gate items 1 and 2)', () => {
     const items = offers.offers.filter((o) => o.picked || o.id === p.qlr.files.photo).map((o) => ({ type: o.packType, id: o.id }));
     await p.api('hana').closurePack.setItems.mutate({ id: pack, version: v.version, items });
     const after = await managerView();
-    expect(after.counts).toEqual({ items: 9, milestones: 1, flags: 1 });
+    expect(after.counts).toEqual({ items: 9, milestones: 1, done: 1, flags: 1 });
     expect(after.flagged).toEqual([{ id: p.qlr.files.photo, kind: 'item', title: 'The results screen at the first clinic on go-live day.' }]);
   });
 });

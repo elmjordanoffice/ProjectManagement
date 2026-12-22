@@ -73,3 +73,12 @@ Two shots retaken and one added into `after/`, each at the three sizes, in Engli
 - **`benefit-import-preview`** (retaken): a row the import refuses is named by the file's own row number, "Row 4: B4 · 2027-02 · 12" and "Row 5: B2 · April 2027 · 1.7", so it can be found in the spreadsheet; the rows that add nothing because they are already recorded keep their plain names.
 
 Looked at in every size, language and appearance: the new line wraps within its card on a phone, and the Arabic reads right to left with the benefit's English title kept in its own direction, as before.
+
+## After the independent screen review (20 December 2026)
+
+Track `s5-fixs1` took 15 of these folders again for the screen review's items 1, 2, 5, 6 and benefits' share of 8 to 11 (benefits' own items 24 to 34 are another track's): `sponsor-benefits-due`, `today-benefits-due`, `benefits-error`, `benefits-loading`, `benefit-b1`, `benefit-b1-history`, `benefit-b1-measure`, `benefit-b1-as-list`, `benefit-b2-realised`, `benefit-b3-too-early`, `benefit-refused`, `benefit-record`, `benefit-correct`, `benefit-measure-sheet` and `benefit-stop-measuring`. Looked at:
+
+- **QLR's finish** reads the same on Omar's home and Hana's Today: Go-live drawn on 3 November 2026, after the contract line, "Done, 3 November 2026", and Today's track titled "Finished on 3 November 2026, 34 days after its contract date, 30 September 2026." with "Go-live is drawn on the day it was done." under it (E144).
+- **benefits-error** reads "Benefits couldn't load." with "Try again" its one orange action; "Add a benefit" is left out while the page has failed. **benefits-loading** is the progress rows with their tracks.
+- **A benefit's page** shows its answer, the visual and three blocks; its words as written and its history are under "Show more" (`benefit-b1-history` opens it). The values' axis names 2026 and 2027 under their first months and January.
+- **Arabic.** The measure words, too long for one line, are set in «…» inside their own direction (`benefit-b1` on a phone no longer reads "results, a month 4,200"); the sheets' subtitles keep their full stop; `benefit-refused` reads «… أو لا صلاحية للوصول إليها.».

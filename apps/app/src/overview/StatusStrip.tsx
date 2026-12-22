@@ -108,10 +108,14 @@ export function StatusStrip({ projectId, finishesOn, stage }: { projectId: strin
 
   const facts: { testID: string; label: string; tone?: Tone; href?: Href }[] = [];
   if (key) {
+    // Once done, the key date reads the day it was done against its due date, never the day the Schedule planned (E144).
+    const done = key.doneOn ?? null;
     facts.push({
       testID: 'status-key-date',
-      label: interpolate(o.stripKey, { name: key.name, due: day(t.locale, key.deadline), planned: day(t.locale, key.planned) }),
-      tone: key.late ? 'red' : 'green',
+      label: done
+        ? interpolate(o.stripKeyDone, { name: key.name, due: day(t.locale, key.deadline), done: day(t.locale, done) })
+        : interpolate(o.stripKey, { name: key.name, due: day(t.locale, key.deadline), planned: day(t.locale, key.planned) }),
+      tone: (done ? done > key.deadline : key.late) ? 'red' : 'green',
       href: opens('schedule') ? '/plan/schedule' : undefined,
     });
   } else if (finishesOn) facts.push({ testID: 'status-key-date', label: interpolate(o.stripContract, { date: day(t.locale, finishesOn) }) });

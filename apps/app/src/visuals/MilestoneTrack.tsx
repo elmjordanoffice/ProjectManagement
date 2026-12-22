@@ -308,9 +308,14 @@ function Down({
           : due
             ? interpolate(v.expectedDue, { expected: short(source.date), due: short(due) })
             : interpolate(v.expected, { date: short(source.date) })
-        : due
-          ? interpolate(v.plannedDue, { planned: short(source.date), due: short(due) })
-          : interpolate(v.planned, { date: short(source.date) });
+        : source.done && source.key
+          ? // The key date's milestone, once done, is drawn on the day it was done, and says so (E144).
+            due
+            ? interpolate(v.doneDue, { done: short(source.date), due: short(due) })
+            : interpolate(v.doneOn, { date: short(source.date) })
+          : due
+            ? interpolate(v.plannedDue, { planned: short(source.date), due: short(due) })
+            : interpolate(v.planned, { date: short(source.date) });
     const body = (
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: row, gap: space[2] }}>
         {cell(r, i)}

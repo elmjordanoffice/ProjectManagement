@@ -68,9 +68,32 @@ const RULES: Rule[] = [
   { idea: 'the portfolio’s counts, never a rating', use: 'أعداد', rejects: /تقييم/, allowed: (key) => !key.startsWith('portfolio.') },
   // A benefit realised «تحققت»: «إنجاز» is the word for done and for percent complete (docs/closure-and-portfolio.md section 14.2).
   { idea: 'a benefit realised', use: 'تحققت', rejects: /إنجاز|أُنجز|منجز/, allowed: (key) => !key.startsWith('benefits.') },
-  // A closure pack's package is «حزمة»: «حقيبة» reads as a bag (docs/closure-and-portfolio.md section 14.2).
-  { idea: 'package', use: 'حزمة', rejects: /حقيب/ },
+  // A closure pack is «حزمة الإغلاق», or «الحزمة»; a file is «ملف», so the pack is never «ملف» (decision of 20 December 2026).
+  { idea: 'closure pack', use: 'حزمة الإغلاق', rejects: /ملفا? (?:ال)?إغلاق|ملفات (?:ال)?إغلاق|لملف الإغلاق/ },
+  // Within the pack's own words «الملف» alone would mean the pack; a file is named for what it is. `document.numbered` is
+  // line H1 as Deputy's recorded evaluation reads it, kept until a live run records again; the page shows `packNumbered`.
+  {
+    idea: 'the pack, within its own words',
+    use: 'الحزمة',
+    rejects: /(?<![\u0621-\u064A])(?:ال|لل|بال|وال|فال)ملف(?![\u0621-\u064A])(?! (?:المضغوط|المهمة))/,
+    allowed: (key) => !key.startsWith('closure.') || key === 'closure.document.numbered',
+  },
+  // The ZIP of a pack and its files is «الملف المضغوط», a file: «حقيبة» reads as a bag, and «حزمة» is the pack itself.
+  { idea: 'package', use: 'الملف المضغوط', rejects: /حقيب/ },
+  // Go-live is «التشغيل» on every page: «الإطلاق» was a second word for it (decision of 20 December 2026).
+  { idea: 'go-live', use: 'التشغيل', rejects: /إطلاق/ },
 ];
+
+/**
+ * Phase 5's words and the link pages address their reader without a gender (decision of 20 December 2026): no
+ * imperative such as «اطلب», and no «تملك» or «لديك», whose reader is one gender. A passive or a verbal noun
+ * says the same: «يمكن طلب رابط جديد من …», «لا صلاحية للوصول إليها».
+ */
+const GENDERED = /(?:^|[\s«(،])(?:اطلب|اطلبي|تملك|تملكين|لديك|أنت)(?=[\s.،؛:»)]|$)/;
+const PHASE_5 = (key: string) => /^(closure|benefits|portfolio)\./.test(key) || key.startsWith('reportDelivery.page.');
+
+/** «و» stands apart before digits, Latin letters and a count, as joinList writes it («و 6 معالم»، «Excel و PDF»), in Phase 5's words. */
+const JOINED_WAW = /(^|[\s(«،])و(?=[A-Za-z0-9]|\{count\})/;
 
 /** Commands that open a button's label; buttons are verbal nouns ("إضافة مهمة", not "أضف مهمة") (UX-20). */
 const COMMANDS = [
@@ -91,6 +114,14 @@ describe('the Arabic glossary', () => {
   it.each(RULES)('calls a $idea "$use" everywhere', (rule) => {
     const wrong = strings.filter(([key, value]) => rule.rejects.test(value) && !(rule.allowed?.(key, value) ?? false));
     expect(wrong.map(([key, value]) => `${key}: ${value}`)).toEqual([]);
+  });
+
+  it('addresses the reader of Phase 5’s words and the link pages without a gender', () => {
+    expect(strings.filter(([key, value]) => PHASE_5(key) && GENDERED.test(value)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
+  });
+
+  it('keeps «و» apart from digits and Latin letters in Phase 5’s words', () => {
+    expect(strings.filter(([key, value]) => PHASE_5(key) && JOINED_WAW.test(value)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
   });
 
   it('gives no stage the name of a space', () => {
@@ -130,6 +161,12 @@ describe('the Arabic glossary', () => {
       ['privateReview.sections.ownWords', 'ملاحظاتك'],
       ['portfolio.project.question', 'تقييم المشروع'],
       ['closure.package.action', 'تنزيل الحقيبة'],
+      // The words Phase 5's screen review found (20 December 2026).
+      ['closure.title', 'ملف الإغلاق'],
+      ['readinessReasons.handover_waiting.one', 'بانتظار قبول طرف واحد لملف الإغلاق.'],
+      ['closure.items.failed', 'تعذّر تحميل هذا الملف.'],
+      ['closure.package.body', 'ملف ZIP يضم ملف PDF للملف'],
+      ['whatIf.actions.defer', 'نقل عمل إلى ما بعد الإطلاق'],
     ];
     for (const [key, value] of before) {
       expect(RULES.some((rule) => rule.rejects.test(value) && !(rule.allowed?.(key, value) ?? false)), value).toBe(true);
@@ -139,5 +176,11 @@ describe('the Arabic glossary', () => {
     expect(isEstimate('agile.phrases.points.few')).toBe(true);
     expect(isEstimate('agile.burndown.title.running')).toBe(false);
     expect(opensWithCommand.test('إضافة مهمة')).toBe(false);
+    expect(GENDERED.test('انتهت صلاحية هذا الرابط. اطلب رابطًا جديدًا من Sarab Systems.')).toBe(true);
+    expect(GENDERED.test('هذه المنفعة غير موجودة، أو لا تملك صلاحية الوصول إليها.')).toBe(true);
+    expect(GENDERED.test('ويمكن طلب رابط جديد من Sarab Systems.')).toBe(false);
+    expect(JOINED_WAW.test('لا عناصر و6 معالم')).toBe(true);
+    expect(JOINED_WAW.test('بصيغتي Excel وPDF')).toBe(true);
+    expect(JOINED_WAW.test('و {count} متأخرة')).toBe(false);
   });
 });

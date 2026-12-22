@@ -117,7 +117,7 @@ describe('a return, a new pack, and a signed copy on paper (gate items 5 and 9)'
     expect(readiness.lists.find((l) => l.stage === 'closing')!.items.find((i) => i.key === 'handover')).toMatchObject({ status: 'missing', reason: 'handover_waiting', count: 1 });
     pack2 = (await p.api('hana').closurePack.prepareFrom.mutate({ id: pack1 })).id;
     const next = await manager(pack2);
-    expect([next.number, next.state, next.preparedFrom, next.counts, next.approvedOn]).toEqual([2, 'draft', 1, { items: 9, milestones: 1, flags: 1 }, null]);
+    expect([next.number, next.state, next.preparedFrom, next.counts, next.approvedOn]).toEqual([2, 'draft', 1, { items: 9, milestones: 1, done: 1, flags: 1 }, null]);
   });
 
   it('refuses export, the link and Mark as sent once a picked file changed after approval, naming it', async () => {

@@ -4,7 +4,7 @@
  * sentence, a benefit's own sentence, its periods and values, and the lines of values due. The same
  * words on every screen, in the reports and on Today. They name a benefit, never judge a person.
  */
-import { detachWaw } from './arabicJoin';
+import { detachWaw, setApart } from './arabicJoin';
 import { formatDate, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -161,7 +161,9 @@ export function benefitSentence(locale: Locale, b: BenefitSentenceInput): string
   const w = words(locale).benefitSentence;
   const l = words(locale).lines;
   const d = b.m.decimals ?? 0;
-  const head = own(locale, b.measure.trim().replace(/[.。۔]+$/u, ''));
+  // The measure's words set apart in an Arabic line: kept whole, or in «…» when too long to (setApart).
+  const measure = b.measure.trim().replace(/[.。۔]+$/u, '');
+  const head = locale === 'ar' ? setApart(measure) : measure;
   const parts: string[] = [];
   if (b.baseline) {
     const value = benefitValue(locale, b.baseline.value, d);

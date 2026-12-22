@@ -207,6 +207,12 @@ On 6 December 2026 the owner sent six additions to the brief. Engineering replie
 | E130 | Benefits across the organisation | **Counts per project by state, archived projects included,** from `app.portfolio_benefits`, whose rules a test holds equal to the domain's |
 | E131 | The portfolio's export | **Excel and PDF, counts only, headed "Internal", for the leaders;** no person's name, no title of a record, no amount of money |
 
+**Decided on 20 December 2026, after Phase 5's screen review.** E144 changes how every screen reads a project whose key date's milestone is done; it changes the status rule's words and its forecast, not its reasons (`docs/reports-and-sponsor.md` section 9.9).
+
+| # | Decision | Decided |
+|---|---|---|
+| E144 | A finished project | **Once the key date's milestone is done, every screen reads its actual finish against the contract date, never a planned date as if done:** its actual finish from Phase 4's progress history; where none is recorded, the day its acceptance was recorded, else the day it was delivered. The finish forecast stops forecasting (its case is `finished`), the status snapshot records that day as its finish, and the likely-finish reason does not count for it. With nothing counting against the project, its status reads "Finished" «انتهى», never "On track", and its sentence says so in calendar days: "Finished on 3 November 2026, 34 days after its contract date, 30 September 2026." «انتهى في 3 نوفمبر 2026، بعد موعد العقد 30 سبتمبر 2026 بـ34 يومًا.» A reason that still counts keeps its status beside the finish. One rule and one set of words serve the sponsor's home, Today, Report, the reports, the sponsor's list and the portfolio (`packages/domain` `finishedOf` and `shownStatus`, `packages/i18n` `finishedSentence`) |
+
 ### 2.3 Conflicts with the brief and earlier owner decisions
 
 The additions say they win where they disagree with the brief, and ask to be told about each conflict. These are the conflicts, and how each was settled.
@@ -493,11 +499,12 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 | Private review | المراجعة الخاصة; on its card «مراجعتك الخاصة» | The project manager's own review at each milestone, for them alone (E104) |
 | Caught early, Caught late | رُصد مبكرًا، رُصد متأخرًا | The private review's two lists of records |
 | Habit | عادة (عادات) | One thing the project manager chooses to work on until the next review |
-| Closure pack | ملف الإغلاق | What a party receives at the end: what was delivered and accepted, the files handed over, payments, what is still open, and a certificate to sign (Phase 5, E109) |
+| Closure pack | حزمة الإغلاق | What a party receives at the end: what was delivered and accepted, the files handed over, payments, what is still open, and a certificate to sign (Phase 5, E109) |
 | Handover and acceptance certificate | شهادة التسليم والقبول | The part of a closure pack the party signs |
 | Not shared with {party} before | لم يُشارَك مع {party} من قبل | The flag on a pack's item the party has not received |
 | Accept the handover, Return it with comments | قبول التسليم، إعادته مع ملاحظات | The party's two answers to a closure pack in the app |
-| Package | حزمة | The ZIP of a closure pack and its files |
+| Package | الملف المضغوط | The ZIP of a closure pack and its files |
+| Go-live | التشغيل | The day the product goes into use; one word on every page («الإطلاق» is turned down) |
 | How it is measured | طريقة القياس | A benefit's unit, which way is better, target number, start and frequency (E118) |
 | Starting value, Target value | القيمة الابتدائية، القيمة المستهدفة | A benefit's recorded value before measuring starts, and the number it aims for |
 | Value, Record a value, Correct the value | قيمة (قيم)، تسجيل قيمة، تصحيح القيمة | A measured number for a period that has ended; a correction keeps the earlier one (E119) |

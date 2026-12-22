@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packLetterLines, packLinkLine, packSentence, packTitle } from './closureWords';
+import { setApart } from './arabicJoin';
+import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packItemShownKind, packItemShownName, packLetterLines, packLinkLine, packSentence, packTitle, packToPartySentence, packsSummary } from './closureWords';
 import { isolate } from './format';
 import { sinceLineText } from './sinceWords';
 
@@ -17,14 +18,30 @@ describe('the closure pack’s words', () => {
     expect(packSentence('en', { state: 'draft', party: Q, items: 9, milestones: 1, flags: 1 })).toBe('9 items and 1 milestone for Qamar Health Cluster; 1 flag to settle before approval.');
     expect(packSentence('en', { state: 'draft', party: Q, items: 8, milestones: 1, flags: 0 })).toBe('8 items and 1 milestone for Qamar Health Cluster; ready for approval.');
     expect(packSentence('en', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0 })).toBe('No items and 6 milestones for Qamar Health Cluster; ready for approval.');
-    expect(packSentence('ar', { state: 'draft', party: Q, items: 9, milestones: 1, flags: 1 })).toBe(`9 عناصر ومعلَم واحد إلى ${isolate(Q)}؛ ويلزم البتّ في تنبيه واحد قبل الاعتماد.`);
-    expect(packSentence('ar', { state: 'draft', party: Q, items: 8, milestones: 1, flags: 0 })).toBe(`8 عناصر ومعلَم واحد إلى ${isolate(Q)}، وهو جاهز للاعتماد.`);
+    // With no item, a pack says how many of its milestones are done, never that it is ready (QPP's: its kick-off is done).
+    expect(packSentence('en', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 1 })).toBe('No item to hand over yet; 1 of the 6 milestones is done.');
+    expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 1 })).toBe('لا عنصر يُسلَّم بعد؛ وأُنجز معلَم واحد من معالمها الـ6.');
+    expect(packSentence('en', { state: 'draft', party: Q, items: 0, milestones: 2, flags: 0, done: 2 })).toBe('No item to hand over yet; its 2 milestones are done.');
+    // An empty pack is never called ready: no item and none of its milestones done (screen review item 14).
+    expect(packSentence('en', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 0 })).toBe('Nothing to hand over yet: no item, and none of the 6 milestones is done.');
+    expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 0 })).toBe('لا شيء يُسلَّم بعد: لا عنصر، ولم يُنجز أيٌّ من معالمها الـ6.');
+    // The party's name is set apart and kept whole on one line; the pack is «حزمة», feminine.
+    expect(packSentence('ar', { state: 'draft', party: Q, items: 9, milestones: 1, flags: 1 })).toBe(`9 عناصر ومعلَم واحد إلى ${setApart(Q)}؛ ويلزم البتّ في تنبيه واحد قبل الاعتماد.`);
+    expect(packSentence('ar', { state: 'draft', party: Q, items: 8, milestones: 1, flags: 0 })).toBe(`8 عناصر ومعلَم واحد إلى ${setApart(Q)}، وهي جاهزة للاعتماد.`);
+    // «و» stands apart before a count in digits, as joinList writes it (screen review item 3).
+    expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0 })).toBe(`لا عناصر و 6 معالم إلى ${setApart(Q)}، وهي جاهزة للاعتماد.`);
   });
 
   it('answers each later state, naming a person after a dot or a colon', () => {
     expect(packSentence('en', { state: 'sent', party: Q, sentOn: '2027-03-10', answerBy: '2027-03-24' })).toBe('Sent to Qamar Health Cluster on 10 March 2027; an answer is asked by 24 March 2027.');
     expect(packSentence('en', { state: 'accepted', on: '2027-03-15', name: 'Salma Rahman' })).toBe('Accepted in Almodeer on 15 March 2027 · Salma Rahman.');
-    expect(packSentence('ar', { state: 'accepted', on: '2027-03-15', name: 'Salma Rahman' })).toBe(`قُبل في التطبيق في 15 مارس 2027 · ${isolate('Salma Rahman')}.`);
+    expect(packSentence('ar', { state: 'accepted', on: '2027-03-15', name: 'Salma Rahman' })).toBe(`قُبلت في التطبيق في 15 مارس 2027 · ${setApart('Salma Rahman')}.`);
+    // A long reason is set in «…», its own full stop kept with it.
+    expect(packSentence('ar', { state: 'returned', on: '2027-03-15', party: Q, reason: 'The user guide has no Arabic edition.' })).toBe(
+      `أُعيدت في 15 مارس 2027 · ${setApart(Q)}: \u2068«The user guide has no Arabic edition.»\u2069`,
+    );
+    // The party's own representative reads who handed it over and by when to answer (screen review item 15).
+    expect(packToPartySentence('en', { org: 'Sarab Systems', sentOn: '2027-03-10', answerBy: '2027-03-24' })).toBe('Sarab Systems handed this over on 10 March 2027; please answer by 24 March 2027.');
     expect(packSentence('en', { state: 'signed', on: '2027-03-15', copy: true })).toBe('Signed on 15 March 2027; the signed copy is in the archive.');
     expect(packSentence('en', { state: 'returned', on: '2027-03-15', party: Q, reason: 'The user guide has no Arabic edition.' })).toBe(
       'Returned on 15 March 2027 · Qamar Health Cluster: The user guide has no Arabic edition.',
@@ -37,7 +54,7 @@ describe('the closure pack’s words', () => {
       'This pack sets out what was delivered to Qamar Health Cluster by Sarab Systems under Qamar lab results app agreement, the acceptance recorded for each milestone, and the files handed over. Please review it, sign the certificate in section 6 and return it by 24 March 2027.',
     );
     expect(codeLetter('ar', { party: Q, org: 'Sarab Systems', agreement: null, answerBy: '2027-03-24' })).toBe(
-      `يبيّن هذا الملف ما سُلِّم إلى ${isolate(Q)} من ${isolate('Sarab Systems')}، والقبول المسجَّل لكل معلَم، والملفات المسلَّمة. يُرجى مراجعته وتوقيع الشهادة في القسم 6 وإعادتها بحلول 24 مارس 2027.`,
+      `تبيّن هذه الحزمة ما سُلِّم إلى ${setApart(Q)} من ${setApart('Sarab Systems')}، والقبول المسجَّل لكل معلَم، والملفات المسلَّمة. يُرجى مراجعتها وتوقيع الشهادة في القسم 6 وإعادتها بحلول 24 مارس 2027.`,
     );
   });
 
@@ -54,7 +71,22 @@ describe('the closure pack’s words', () => {
     expect(packLinkLine('en', { by: 'Hana Aziz', madeOn: '2027-03-10', expiresOn: '2027-04-09', opens: 0, lastOpenedOn: null })).toBe('Link made by Hana Aziz on 10 March 2027, expires 9 April 2027; not opened yet.');
     expect(handoverMetLine('en', { on: '2027-03-15', party: Q, via: 'app' })).toBe('Closure pack accepted on 15 March 2027 · Qamar Health Cluster');
     expect(handoverMetLine('en', { on: '2027-03-15', party: Q, via: 'paper' })).toBe('Closure pack signed on 15 March 2027 · Qamar Health Cluster');
-    expect(packTitle('ar', { number: 1, party: Q })).toBe(`ملف الإغلاق 1 إلى ${isolate(Q)}`);
+    expect(packTitle('ar', { number: 1, party: Q })).toBe(`حزمة الإغلاق 1 إلى ${setApart(Q)}`);
+    expect(handoverMetLine('ar', { on: '2027-03-15', party: Q, via: 'app' })).toBe(`حزمة الإغلاق قُبلت في 15 مارس 2027 · ${setApart(Q)}`);
+  });
+
+  it('answers the packs list: each pack with where it stands (screen review item 21)', () => {
+    expect(packsSummary('en', [{ state: 'sent', party: Q }])).toBe('1 closure pack: sent to Qamar Health Cluster, no answer yet.');
+    expect(packsSummary('en', [{ state: 'returned', party: Q }, { state: 'accepted', party: Q }])).toBe('2 closure packs: returned by Qamar Health Cluster; accepted by Qamar Health Cluster.');
+    expect(packsSummary('ar', [{ state: 'sent', party: Q }])).toBe(`حزمة إغلاق واحدة: أُرسلت إلى ${setApart(Q)}، ولا رد بعد.`);
+  });
+
+  it('names an item on a page by its own title and kind, never "Report: {title}" or "Document sent" (screen review item 19)', () => {
+    const report = { type: 'outgoing' as const, title: 'Milestone and closure report: Go-live', kind: 'report', label: null };
+    expect(packItemShownName('en', report)).toBe('Milestone and closure report: Go-live');
+    expect(packItemShownKind('en', report)).toBe('Report');
+    expect(packItemShownKind('en', { type: 'outgoing', kind: 'payment_request' })).toBe('Payment request');
+    expect(packItemShownName('en', { type: 'outgoing', title: '30% on signing', kind: 'payment_request', label: '1' })).toBe('Payment request 1: 30% on signing');
   });
 });
 

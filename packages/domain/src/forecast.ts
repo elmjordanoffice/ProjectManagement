@@ -59,6 +59,13 @@ export interface ScheduleTaskEvidence {
   status: TaskStatus;
   /** Owed to a party outside the team, such as the client, to whom the contract's milestones are owed. */
   owedToParty: boolean;
+  /**
+   * The day it was done, once it is done: its actual finish from the progress history; failing that, the day
+   * its acceptance was recorded, else the day it was delivered. Null while it is not done or no day is
+   * recorded; never a planned date. It moves no reason: once the key date's milestone is done, the forecast
+   * reads it in place of a forecast (case `finished`).
+   */
+  finishedOn?: string | null;
 }
 
 export interface ScheduleLinkEvidence {
@@ -93,9 +100,11 @@ export interface ScheduleEvidence {
  * - too_early: fewer than 20 working days since the baseline's first task started, or the baseline
  *   planned less than 5% of its work by today;
  * - too_slow: a pace below 0.2, so no likely date is given;
- * - no_schedule: the Schedule has no task.
+ * - no_schedule: the Schedule has no task;
+ * - finished: the key date's milestone is done, so nothing is forecast: its actual finish stands against
+ *   the contract date (decision of 20 December 2026, docs/prd.md section 2.2).
  */
-export type ForecastCase = 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule';
+export type ForecastCase = 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'finished';
 
 export interface FinishForecast {
   case: ForecastCase;
@@ -126,6 +135,12 @@ export interface FinishForecast {
   against: { side: 'before' | 'on' | 'after'; workingDays: number | null } | null;
   /** The two dates are one: the pace is 1, or nothing is left to do. */
   oneDate: boolean;
+  /**
+   * Once the key date's milestone is done (case `finished`): the day it was done, and the calendar days from
+   * the contract date to it, negative before it. The day is null when none is recorded, and the days null
+   * with no day or no contract date. Null in every other case.
+   */
+  done: { on: string | null; days: number | null } | null;
 }
 
 /** The engine's calendar for the project's working week and holidays. */
@@ -226,7 +241,42 @@ function against(date: string, contract: string, calendar: Calendar): FinishFore
  */
 export function finishForecast(evidence: ScheduleEvidence, today: string, given?: { moved: MoveResult; calendar: Calendar }): FinishForecast {
   const calendar = given?.calendar ?? calendarFor(evidence);
-  const moved = given?.moved ?? moveUnfinishedWork(moveInputOf(evidence, today, calendar));
+  return finishedOf(evidence, forecastOn(evidence, today, calendar, given?.moved), calendar);
+}
+
+/** Calendar days from a to b, negative when b is before a: how far a finish falls from its contract date. */
+export const calendarDaysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+
+/**
+ * Once the key date's milestone is done, nothing is forecast: its actual finish (`finishedOn`) stands in
+ * every date of the forecast, against the contract date, and never the date the Schedule planned for it.
+ * Every reader of the forecast, the status rule's reasons, snapshot and words, reads the same. Any other
+ * forecast is returned as it is.
+ */
+export function finishedOf<F extends FinishForecast>(evidence: Pick<ScheduleEvidence, 'tasks'>, forecast: F, calendar: Calendar): F {
+  if (!forecast.key) return forecast;
+  const task = evidence.tasks.find((t) => t.id === forecast.key!.taskId);
+  if (!task || (task.status !== 'done' && task.percentComplete < 100)) return forecast;
+  const on = task.finishedOn ?? null;
+  const contract = forecast.contract;
+  return {
+    ...forecast,
+    case: 'finished',
+    earliest: on,
+    likely: on,
+    latest: on,
+    finish: on,
+    pace: null,
+    remaining: 0,
+    needed: null,
+    against: on && contract ? against(on, contract.date, calendar) : null,
+    oneDate: true,
+    done: { on, days: on && contract ? calendarDaysBetween(contract.date, on) : null },
+  };
+}
+
+function forecastOn(evidence: ScheduleEvidence, today: string, calendar: Calendar, given?: MoveResult): FinishForecast {
+  const moved = given ?? moveUnfinishedWork(moveInputOf(evidence, today, calendar));
   const baselineSavedOn = evidence.baseline?.savedOn ?? null;
   const empty: FinishForecast = {
     case: 'no_schedule',
@@ -243,6 +293,7 @@ export function finishForecast(evidence: ScheduleEvidence, today: string, given?
     finish: null,
     against: null,
     oneDate: false,
+    done: null,
   };
   if (!moved.after.tasks.some((t) => !t.summary)) return empty;
 

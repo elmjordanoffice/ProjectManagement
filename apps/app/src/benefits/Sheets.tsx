@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { addDays, dueSince, firstPeriodEnd, nextPeriodEnd, periodEnd, periodStart, valueToCorrect, type BenefitValue, type BenefitVerdictKey } from '@almodeer/domain';
-import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
+import { formatDate, interpolate, pluralise, setApart } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { parseDay } from '../lib/dates';
 import { useTRPCClient } from '../lib/trpc';
@@ -173,7 +173,7 @@ function RecordForm({ page, period, mode, onClose }: { page: BenefitPage; period
       open
       onClose={onClose}
       title={correcting || replaces ? r.correctTitle : r.title}
-      description={b.title}
+      description={t.locale === 'ar' ? setApart(b.title) : b.title}
       width={520}
       detent="full"
       footer={
@@ -251,7 +251,7 @@ export function VerdictSheet({ b, verdict, onClose }: { b: BenefitItem; verdict:
       open
       onClose={onClose}
       title={v[verdict]}
-      description={b.title}
+      description={t.locale === 'ar' ? setApart(b.title) : b.title}
       width={480}
       footer={
         <>
@@ -323,7 +323,7 @@ export function MeasureSheet({ page, onClose }: { page: BenefitPage; onClose: ()
       open
       onClose={onClose}
       title={m.set}
-      description={b.title}
+      description={t.locale === 'ar' ? setApart(b.title) : b.title}
       width={560}
       detent="full"
       footer={

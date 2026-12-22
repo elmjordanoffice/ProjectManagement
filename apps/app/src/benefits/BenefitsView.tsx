@@ -11,15 +11,42 @@ import { useRouter, type Href } from 'expo-router';
 import { View } from 'react-native';
 import { stateCounts } from '@almodeer/domain';
 import { benefitProgressTitle, benefitsStatesSentence, detailLine, interpolate, pluralise } from '@almodeer/i18n';
-import { space } from '@almodeer/tokens';
+import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Group, GroupRow, Tag, Text } from '../ui';
+import { Button, Card, Group, GroupRow, Skeleton, Tag, Text } from '../ui';
 import { FileArrowUpIcon } from '../ui/icons';
 import { ShowAsList, useShowAsList } from '../ui/ShowAsList';
 import { AnswerCard } from '../registers/Page';
 import type { BenefitItem, BenefitsList } from './data';
 import { BenefitProgress } from './ProgressRows';
 import { nameOf, periodOf, stateLine, stateWord } from './words';
+
+/**
+ * The Benefits page while it loads, shaped like what it stands for (docs/closure-and-portfolio.md section
+ * 3.5, "The rows' skeleton"): the sentence, then a card of progress rows, each a title over its track.
+ */
+export function BenefitsSkeleton() {
+  const t = useTheme();
+  return (
+    <View aria-busy aria-label={t.m.common.loading} role="progressbar" style={{ gap: space[4] }} testID="benefits-skeleton">
+      <Skeleton width="70%" height={22} />
+      <Card padding={space[5]}>
+        <View style={{ gap: space[5] }}>
+          <Skeleton width="55%" height={18} />
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={{ gap: space[2] }}>
+              <Skeleton width={i === 1 ? '62%' : '48%'} height={14} />
+              <View style={{ height: 12, justifyContent: 'center' }}>
+                <View style={{ height: 4, borderRadius: radius.pill, backgroundColor: t.c.fill }} />
+                <View style={{ position: 'absolute', start: `${[38, 64, 22][i]}%`, width: 12, height: 12, borderRadius: 6, backgroundColor: t.c.fill }} />
+              </View>
+            </View>
+          ))}
+        </View>
+      </Card>
+    </View>
+  );
+}
 
 /** Whether the Benefits page answers with what the values show: once any benefit's measuring has started, or a verdict is recorded. */
 export function measuringStarted(list: BenefitsList | undefined): boolean {

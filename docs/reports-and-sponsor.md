@@ -595,6 +595,24 @@ On 10 March 2027:
 - Computing the status in SQL inside `app.record_status`, so the database could check it. The rule needs the scheduling engine and the forecast, which are TypeScript; a second copy in SQL would drift from the first.
 - Recording only from a background job, never inside a reader's request. "Updated" would then lag behind what the reader sees.
 
+### 9.9 A finished project (E144, 20 December 2026)
+
+Once the key date's milestone is done, nothing is left to forecast. The forecast's case is `finished`, and every date it gives (earliest, likely, latest, the snapshot's finish) is the day the milestone was done: its actual finish from Phase 4's progress history (`plan_task.actual_finish_on`); where none is recorded, the day its latest acceptance was recorded (accepted, or counted as accepted), else the day it was delivered. A planned date is never shown as the day something was done; a milestone done with no day recorded reads "{key} is done; the day it was done is not recorded." «{key}: أُنجز، ولم يُسجَّل يوم إنجازه.» The server reads that day beside the evidence, as it reads names: it moves no reason, and the database's fingerprint is unchanged.
+
+- **The reasons.** The key date's own reason has counted the lateness while the milestone was open, and clears once it is done, as before. The likely finish's reason does not count for a finished project: its finish is a fact, not a likely date. Every other reason (a payment overdue, a duty missed, the budget) counts as before.
+- **The word.** The rule's status is unchanged and recorded as it is. With nothing counting, a finished project reads "Finished" «انتهى», with the neutral stone, never "On track". A reason that still counts keeps its word (At risk, Off track) beside the finish. `shownStatus` in `packages/domain/src/status.ts` is the one place this is chosen; "Since" is not shown beside "Finished", whose day is in the sentence.
+- **The words**, the same for every reader, in calendar days against the contract date:
+
+| Case | English | Arabic |
+|---|---|---|
+| After | Finished on {done}, {n days} after its contract date, {contract}. | انتهى في {done}، بعد موعد العقد {contract} بـ{n يوم}. |
+| Before | Finished on {done}, {n days} before its contract date, {contract}. | انتهى في {done}، قبل موعد العقد {contract} بـ{n يوم}. |
+| On | Finished on {done}, its contract date. | انتهى في {done}، وهو موعد العقد. |
+| No contract date | Finished on {done}. | انتهى في {done}. |
+| The forecast card's title | Finished on {done}, after (before) its contract date. | انتهى في {done}، بعد (قبل) موعد العقد. |
+
+- **Where it shows.** The sponsor's home (block 1's sentence is the finish alone; block 2 draws a milestone done on the day it was done), Report's home ("What the sponsor sees" and the status line), Today's "What the sponsor sees: Finished on …" and its milestone track's title, Plan's Schedule sentence, the sponsor's list of projects, the reports' status block (no forecast chart for a finished project), and the portfolio's rows, project page and export. On the demo, Qamar lab results app reads "Finished on 3 November 2026, 34 days after its contract date, 30 September 2026." where it read "On track" with a likely 30 April 2026.
+
 ## 10. The Today warning
 
 Before the rule changes what the sponsor sees, Today warns the project manager, so a sponsor's call never surprises them.

@@ -61,7 +61,10 @@ function span(a: number, b: number): { x: number; width: number } {
   return { x: round(Math.min(a, b)), width: round(Math.abs(b - a)) };
 }
 
-/** The date a row places, and where it falls against its contract date. */
+/**
+ * The date a row places, and where it falls against its contract date: once done, the day it was done, whatever its
+ * likely date says, as the status rule reads a finished project (E144; packages/domain `portfolioFinish`).
+ */
 function finishOf(r: FinishRowInput): { at: string | null; kind: 'likely' | 'done'; state: FinishState } {
   const at = r.doneOn ?? r.likely;
   const kind = r.doneOn ? 'done' : 'likely';

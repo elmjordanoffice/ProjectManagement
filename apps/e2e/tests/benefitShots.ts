@@ -132,7 +132,8 @@ export function benefitShots(): BenefitShot[] {
     },
     { name: 'benefit-b1', signedIn: true, as: 'hana', path: benefit('B1'), project: qlr, ready: page },
     { name: 'benefit-b1-measure', signedIn: true, as: 'hana', path: benefit('B1'), project: qlr, ready: async (p) => (await page(p), await toTop(p, 'benefit-measure')) },
-    { name: 'benefit-b1-history', signedIn: true, as: 'hana', path: benefit('B1'), project: qlr, ready: async (p) => (await page(p), await toTop(p, 'benefit-history')) },
+    // The history is under "Show more", beneath the answer, the visual and the three blocks.
+    { name: 'benefit-b1-history', signedIn: true, as: 'hana', path: benefit('B1'), project: qlr, ready: async (p) => (await page(p), await p.getByTestId('benefit-show-more').click(), await toTop(p, 'benefit-history')) },
     { name: 'benefit-b1-as-list', signedIn: true, as: 'omar', path: async (r) => `${await benefit('B1')(r)}?as=list`, project: qlr, ready: page },
     { name: 'benefit-b3-too-early', signedIn: true, as: 'hana', path: benefit('B3'), project: qlr, ready: page },
     // Go-live done with no day recorded, as on a project that went live before the progress history (the review of Phase 5,
@@ -205,7 +206,18 @@ export function benefitShots(): BenefitShot[] {
       before: fail('benefits.get'),
       ready: (p, ar) => expect(p.getByText(ar ? 'تعذّر تحميل هذه المنفعة.' : 'This benefit couldn’t load.')).toBeVisible(),
     },
-    { name: 'benefit-refused', signedIn: true, as: 'yousef', path: benefit('B1'), project: qlr, ready: (p) => expect(p.getByTestId('benefit-refused')).toBeVisible() },
+    {
+      name: 'benefit-refused',
+      signedIn: true,
+      as: 'yousef',
+      path: benefit('B1'),
+      project: qlr,
+      // The refusal is the page's title, in gender-neutral Arabic.
+      ready: async (p, ar) => {
+        await expect(p.getByTestId('benefit-refused')).toBeVisible();
+        await expect(p.getByText(ar ? 'هذه المنفعة غير موجودة، أو لا صلاحية للوصول إليها.' : 'This benefit isn’t here, or you don’t have access to it.')).toBeVisible();
+      },
+    },
     { name: 'benefit-import', signedIn: true, as: 'hana', path: '/plan/scope/benefits/import', project: qlr, ready: (p) => expect(p.getByTestId('benefit-imports')).toBeVisible() },
     {
       name: 'benefit-import-preview',

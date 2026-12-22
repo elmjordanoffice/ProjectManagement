@@ -35,7 +35,7 @@ export const portfolioEn = {
     }),
     allBy: 'Every project is likely to finish by its contract date.',
     likely: 'Likely {date}',
-    done: 'Done {date}',
+    done: 'Finished {date}',
     contract: 'contract {date}',
     noContract: 'No contract date',
     after: 'After its contract date',
@@ -79,8 +79,8 @@ export const portfolioEn = {
     sentence: {
       likely: '{status} since {since}. Likely to finish on {likely}, {side} its contract date, {contract}.',
       on: '{status} since {since}. Likely to finish on its contract date, {contract}.',
-      done: '{status} since {since}. Finished on {done}, {side} its contract date, {contract}.',
-      doneOn: '{status} since {since}. Finished on its contract date, {contract}.',
+      /** Before a finished project's finish (reporting.forecast.finished), while a reason still counts. */
+      statusOnly: '{status} since {since}.',
       tooEarly: '{status} since {since}. Too early to forecast its finish; its contract date is {contract}.',
       noContract: '{status} since {since}. No contract date is set.',
       noStatus: 'No status yet.',

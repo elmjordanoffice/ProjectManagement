@@ -118,7 +118,7 @@ export const whatIfAr: typeof whatIfEn = {
     overlap: 'تنفيذ مهمتين معًا',
     daysOff: 'أيام عطلة',
     weekdays: 'يوم عمل زائد أو ناقص في الأسبوع',
-    defer: 'نقل عمل إلى ما بعد الإطلاق',
+    defer: 'نقل عمل إلى ما بعد التشغيل',
     cost: 'تكلفة إضافية',
   },
 
@@ -140,7 +140,7 @@ export const whatIfAr: typeof whatIfEn = {
     from: 'من',
     to: 'إلى',
     weekdays: 'أيام العمل في الأسبوع',
-    deferred: 'أُخرجت من العمل قبل الإطلاق',
+    deferred: 'أُخرجت من العمل قبل التشغيل',
     amount: 'المبلغ ({currency})',
     line: 'بند الميزانية',
     noDependency: 'لا يضم سجل الاعتماديات اعتمادية مؤكدة مرتبطة بمهمة.',
@@ -158,7 +158,7 @@ export const whatIfAr: typeof whatIfEn = {
     overlap: '«{task}» تبدأ عند إنجاز {percent}% من «{from}»',
     daysOff: 'أيام عطلة من {from} إلى {to}',
     weekdays: 'أيام العمل في الأسبوع: {days}',
-    defer: 'نقل «{task}» إلى ما بعد الإطلاق',
+    defer: 'نقل «{task}» إلى ما بعد التشغيل',
     cost: '{amount} إضافية على «{line}»',
     unknown: 'تغيير على سجل لم يعد في الخطة',
   },
@@ -266,7 +266,7 @@ export const whatIfAr: typeof whatIfEn = {
   },
 
   own: {
-    scope: 'نقل العمل إلى ما بعد الإطلاق تغيير في النطاق، فلا يُطبَّق على الجدول الزمني أبدًا. وصياغة طلب تغيير وفق {clause} لا تُرسل شيئًا قبل اعتماده.',
+    scope: 'نقل العمل إلى ما بعد التشغيل تغيير في النطاق، فلا يُطبَّق على الجدول الزمني أبدًا. وصياغة طلب تغيير وفق {clause} لا تُرسل شيئًا قبل اعتماده.',
     draftChange: 'صياغة طلب تغيير',
     drafted: 'صيغ طلب التغيير. لم يُرسل شيء.',
     changeText: '{name}: {changes}. حُسب في آلة الزمن في {date}: {result}',

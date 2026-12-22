@@ -7,25 +7,32 @@
  * "Mark as sent", the answer from paper. Approving, or marking sent, is the page's one main action. A reader
  * of the sent pack (its party, the sponsor or others ticked) reads the document and downloads its items
  * through it; the party's representatives answer it here until the project is archived.
+ *
+ * A draft with no item says there is nothing to hand over yet, and how many of its milestones are done; its main action is
+ * "Open Documents", with approving kept beside the history. A returned pack's next step, "Prepare a new pack
+ * from this one", is its main action, and it offers no export, package or link. The party's own
+ * representative reads who handed the pack over and by when to answer, the state "Awaiting your answer",
+ * and goes back to Reports → Sent, where they found it.
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { PackState } from '@almodeer/domain';
-import { formatDate, interpolate, isolate, packItemKind, packItemName, packSentence, packTitle } from '@almodeer/i18n';
-import { space } from '@almodeer/tokens';
+import { formatDate, interpolate, isolate, packItemShownKind, packItemShownName, packSentence, packTitle, packToPartySentence } from '@almodeer/i18n';
+import { radius, space } from '@almodeer/tokens';
 import { AddFileSheet } from '../archive/AddFileSheet';
 import { openFileLink } from '../lib/files';
-import { useTRPCClient } from '../lib/trpc';
+import { errorCode, useTRPCClient } from '../lib/trpc';
 import { Notice } from '../plans/Bits';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ConfirmDialog, ErrorState, Icon, PageBack, PageHeader, PageSkeleton, Segmented, Status, Text, useToast } from '../ui';
-import { CheckIcon, DownloadSimpleIcon, HandshakeIcon, LinkSimpleIcon, PackageIcon, PaperPlaneTiltIcon, SignatureIcon, WarningIcon } from '../ui/icons';
+import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Icon, PageBack, PageHeader, Segmented, Skeleton, Status, Text, useToast } from '../ui';
+import { ArchiveIcon, CheckIcon, LockSimpleIcon, DownloadSimpleIcon, HandshakeIcon, LinkSimpleIcon, PackageIcon, PaperPlaneTiltIcon, SignatureIcon, WarningIcon } from '../ui/icons';
 import { closureErrorText, useClosureRefresh, usePack, type ManagerPack, type SharedPack } from './data';
 import { DocumentView, useOpenRecord } from './DocumentView';
 import { ItemsView } from './ItemsView';
+import { PackPdf } from './PackLinkPage';
 import { AnswerBySheet, ApproveSheet, EntriesSheet, ExportSheet, LetterSheet, LinkSheet, PackageSheet, PartyAnswerSheet, RecordAnswerSheet, SendSheet } from './PackSheets';
 import { PACK_STATE_TONE } from './tones';
 
@@ -35,7 +42,7 @@ type Dialog = 'approve' | 'answerBy' | 'letter' | 'entries' | 'export' | 'packag
 function managerSentence(locale: 'en' | 'ar', p: ManagerPack): string {
   switch (p.state) {
     case 'draft':
-      return packSentence(locale, { state: 'draft', party: p.party, items: p.counts.items, milestones: p.counts.milestones, flags: p.counts.flags });
+      return packSentence(locale, { state: 'draft', party: p.party, items: p.counts.items, milestones: p.counts.milestones, flags: p.counts.flags, done: p.counts.done });
     case 'approved':
       return packSentence(locale, { state: 'approved', approvedOn: p.approvedOn ?? p.today });
     case 'sent':
@@ -69,18 +76,96 @@ function LanguageChoice({ value, onChange }: { value: 'en' | 'ar'; onChange: (v:
   );
 }
 
+/**
+ * The pack's skeleton, shaped like the page it stands for (docs/closure-and-portfolio.md section 3.5): its title
+ * and sentence, then "What goes in" as a grid of tiles beside the document's panel on a computer, one above the
+ * other on a tablet, and a list of rows 44 high under the views on a phone.
+ */
+export function PackSkeleton() {
+  const t = useTheme();
+  const phone = t.layout === 'phone';
+  const tile = (i: number) => (
+    <View key={i} style={{ width: 260, borderRadius: radius.m, borderWidth: 1, borderColor: t.c.cardEdge, overflow: 'hidden' }}>
+      <Skeleton height={96} round={0} />
+      <View style={{ padding: space[3], gap: space[2] }}>
+        <Skeleton width="80%" height={14} />
+        <Skeleton width="50%" height={12} />
+      </View>
+    </View>
+  );
+  const grid = phone ? (
+    <View style={{ gap: 0 }}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <View key={i} style={{ minHeight: 44, paddingVertical: space[2], flexDirection: 'row', alignItems: 'center', gap: space[3], borderBottomWidth: 1, borderBottomColor: t.c.cardEdge }}>
+          <View style={{ flex: 1, gap: space[1] }}>
+            <Skeleton width="70%" height={14} />
+            <Skeleton width="40%" height={12} />
+          </View>
+          <Skeleton width={44} height={26} round={radius.pill} />
+        </View>
+      ))}
+    </View>
+  ) : (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>{[0, 1, 2, 3].map(tile)}</View>
+  );
+  const document = (
+    <Card padding={space[6]}>
+      <View style={{ gap: space[3] }}>
+        <Skeleton width="60%" height={22} />
+        <Skeleton width="45%" height={12} />
+        <View style={{ height: space[2] }} />
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} width={i === 3 ? '70%' : '100%'} height={14} />
+        ))}
+      </View>
+    </Card>
+  );
+  return (
+    <View aria-busy aria-label={t.m.closure.card.loading} role="progressbar" style={{ gap: space[4] }} testID="pack-skeleton">
+      <Skeleton width={280} height={34} round={radius.s} />
+      <Skeleton width="75%" height={22} />
+      {phone ? <Skeleton height={36} round={radius.pill} /> : null}
+      {t.layout === 'desktop' ? (
+        <View style={{ flexDirection: 'row', gap: space[5], alignItems: 'flex-start' }}>
+          <View style={{ flex: 11, minWidth: 0, gap: space[3] }}>
+            <Skeleton width={140} height={22} />
+            {grid}
+          </View>
+          <View style={{ flex: 10, minWidth: 0, gap: space[3] }}>
+            <Skeleton width={140} height={22} />
+            {document}
+          </View>
+        </View>
+      ) : (
+        <View style={{ gap: space[4] }}>
+          {grid}
+          {phone ? null : document}
+        </View>
+      )}
+    </View>
+  );
+}
+
 export function PackScreen() {
   const t = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const pack = usePack(id ?? '');
-  const back = <PageBack label={t.m.nav.stages} onPress={() => router.navigate('/report/stages')} style={{ marginBottom: space[3] }} />;
-  if (pack.isPending) return <PageSkeleton rows={5} />;
+  // The managers came from Report → Stages; everyone else who reads a sent pack finds it in Reports → Sent.
+  const shared = pack.data?.view === 'shared';
+  const back = shared ? (
+    <PageBack label={`${t.m.reports.page.title} · ${t.m.reports.page.views.sent}`} onPress={() => router.navigate('/report/reports?view=sent')} style={{ marginBottom: space[3] }} />
+  ) : (
+    <PageBack label={t.m.nav.stages} onPress={() => router.navigate('/report/stages')} style={{ marginBottom: space[3] }} />
+  );
+  if (pack.isPending) return <PackSkeleton />;
   if (!pack.data) {
+    // Refused, not failed: a pack the reader may not open (not shared, or its project archived, which ends a party's access).
+    const refused = ['NOT_FOUND', 'notFound', 'FORBIDDEN', 'notAllowed'].includes(errorCode(pack.error) ?? '');
     return (
       <View>
         {back}
-        <ErrorState message={t.m.closure.items.failed} onRetry={() => void pack.refetch()} />
+        {refused ? <EmptyState icon={LockSimpleIcon} title={t.m.closure.items.notHere} body={t.m.closure.items.notHereBody} /> : <ErrorState message={t.m.closure.items.failed} onRetry={() => void pack.refetch()} />}
       </View>
     );
   }
@@ -130,11 +215,19 @@ function ManagerView({ pack }: { pack: ManagerPack }) {
     onError: (e) => toast.error(closureErrorText(t, e, pack.party)),
   });
   const title = packTitle(t.locale, { number: pack.number, party: pack.party });
-  const main = a.approve
-    ? { label: w.approve.action, icon: CheckIcon, onPress: () => setDialog('approve') }
-    : a.markSent
-      ? { label: w.send.action, icon: PaperPlaneTiltIcon, onPress: () => setDialog('send') }
-      : undefined;
+  // Nothing to hand over yet: no item, whatever its milestones. Documents is where that changes.
+  const nothing = draft && pack.counts.items === 0;
+  // A pack the party returned, or one cancelled, is not handed over again: no export, package or link.
+  const closed = pack.state === 'returned' || pack.state === 'cancelled';
+  const main = nothing
+    ? { label: w.items.openDocuments, icon: ArchiveIcon, onPress: () => router.push('/plan/documents') }
+    : a.approve
+      ? { label: w.approve.action, icon: CheckIcon, onPress: () => setDialog('approve') }
+      : a.markSent
+        ? { label: w.send.action, icon: PaperPlaneTiltIcon, onPress: () => setDialog('send') }
+        : a.prepareFrom
+          ? { label: w.answer.again, icon: HandshakeIcon, onPress: () => again.mutate(), disabled: again.isPending }
+          : undefined;
 
   const documentPart = (
     <View style={{ gap: space[3] }}>
@@ -142,7 +235,7 @@ function ManagerView({ pack }: { pack: ManagerPack }) {
       <DocumentView doc={doc} pack={pack} onOpen={openRecord} onEditLetter={() => setDialog('letter')} onAnswerBy={() => setDialog('answerBy')} onAddEntry={() => setDialog('entries')} />
     </View>
   );
-  const itemsPart = <ItemsView pack={pack} />;
+  const itemsPart = <ItemsView pack={pack} documentsInHeader={nothing} />;
   const panel = (
     <Card padding={space[5]}>
       <View style={{ gap: space[3] }}>
@@ -172,13 +265,13 @@ function ManagerView({ pack }: { pack: ManagerPack }) {
             {interpolate(w.history.readers, { roles: pack.sharedWith.map((r) => w.readers[r as 'team' | 'sponsor' | 'observer']).join(t.locale === 'ar' ? '، ' : ', ') })}
           </Text>
         ) : null}
-        <View style={{ gap: space[2] }}>
-          {a.export ? <Button label={w.export.action} icon={DownloadSimpleIcon} onPress={() => setDialog('export')} /> : null}
-          {a.export ? <Button label={w.package.action} icon={PackageIcon} onPress={() => setDialog('package')} /> : null}
-          {a.link || pack.state !== 'draft' ? <Button label={w.link.action} icon={LinkSimpleIcon} onPress={() => setDialog('link')} /> : null}
+        <View style={{ gap: space[2], alignItems: 'stretch' }}>
+          {nothing && a.approve ? <Button label={w.approve.action} icon={CheckIcon} onPress={() => setDialog('approve')} /> : null}
+          {a.export && !closed ? <Button label={w.export.action} icon={DownloadSimpleIcon} onPress={() => setDialog('export')} /> : null}
+          {a.export && !closed ? <Button label={w.package.action} icon={PackageIcon} onPress={() => setDialog('package')} /> : null}
+          {(a.link || pack.state !== 'draft') && !closed ? <Button label={w.link.action} icon={LinkSimpleIcon} onPress={() => setDialog('link')} /> : null}
           {a.recordAnswer ? <Button label={w.answer.record} icon={SignatureIcon} onPress={() => setDialog('record')} /> : null}
           {a.attachCopy ? <Button label={w.answer.attachCopy} onPress={() => setDialog('copy')} /> : null}
-          {a.prepareFrom ? <Button label={w.answer.again} icon={HandshakeIcon} loading={again.isPending} onPress={() => again.mutate()} /> : null}
           {a.reopen ? <Button label={w.approve.reopen} variant="quiet" loading={reopen.isPending} onPress={() => reopen.mutate()} /> : null}
           {a.cancel ? <Button label={w.approve.cancel} variant="quiet" onPress={() => setDialog('cancel')} /> : null}
         </View>
@@ -320,9 +413,13 @@ function SharedView({ pack }: { pack: SharedPack }) {
   const doc = pack.documents.find((d) => d.language === language) ?? pack.documents[0]!;
   const org = t.locale === 'ar' ? isolate(pack.organisation) : pack.organisation;
   const on = pack.outcome?.on ?? '';
+  // The party's own representative reads who handed it over and by when to answer; other readers, where it went.
+  const forParty = pack.isParty && pack.state === 'sent';
   const sentence =
     pack.state === 'sent'
-      ? packSentence(t.locale, { state: 'sent', party: pack.party, sentOn: pack.sentOn, answerBy: pack.answerBy })
+      ? forParty
+        ? packToPartySentence(t.locale, { org: pack.organisation, sentOn: pack.sentOn, answerBy: pack.answerBy })
+        : packSentence(t.locale, { state: 'sent', party: pack.party, sentOn: pack.sentOn, answerBy: pack.answerBy })
       : pack.state === 'returned'
         ? packSentence(t.locale, { state: 'returned', on, party: pack.party, reason: pack.outcome?.reason ?? '' })
         : pack.state === 'accepted'
@@ -332,7 +429,7 @@ function SharedView({ pack }: { pack: SharedPack }) {
     <>
       <PageHeader
         title={packTitle(t.locale, { number: pack.number, party: pack.party })}
-        action={<Status tone={PACK_STATE_TONE[pack.state]} label={w.states[pack.state]} />}
+        action={<Status tone={PACK_STATE_TONE[pack.state]} label={forParty ? w.awaitingYou : w.states[pack.state]} />}
       />
       <View style={{ gap: space[4] }}>
         <Text variant="title2" level={2} role="status" testID="pack-sentence">
@@ -360,14 +457,10 @@ function SharedView({ pack }: { pack: SharedPack }) {
             <Text variant="headline" level={2}>
               {w.linkPage.items}
             </Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-              {pack.files.map((f) => (
-                <Button key={f.language} label={`${w.linkPage.pdf} · ${w.export.languages[f.language]}`} icon={DownloadSimpleIcon} size="small" onPress={() => void openFileLink(f.url).catch(() => toast.error(w.errors.generic))} />
-              ))}
-            </View>
+            <PackPdf files={pack.files} onDownload={(url) => void openFileLink(url).catch(() => toast.error(w.errors.generic))} />
             <View role="list" style={{ gap: space[2] }}>
               {pack.items.map((i) => {
-                const name = i.description && i.type === 'file' && /photo|image/.test(i.kind) ? i.description : packItemName(t.locale, { type: i.type, title: i.title, kind: i.kind, label: i.label });
+                const name = i.description && i.type === 'file' && /photo|image/.test(i.kind) ? i.description : packItemShownName(t.locale, { type: i.type, title: i.title, kind: i.kind, label: i.label });
                 return (
                   <View key={i.id} role="listitem" style={{ flexDirection: 'row', gap: space[2], alignItems: 'center', minHeight: 44 }}>
                     <View style={{ flex: 1, gap: 2 }}>
@@ -375,7 +468,7 @@ function SharedView({ pack }: { pack: SharedPack }) {
                         {name}
                       </Text>
                       <Text variant="footnote" tone="muted">
-                        {`${packItemKind(t.locale, { type: i.type, kind: i.kind })} · ${formatDate(t.locale, i.datedOn, 'medium')}`}
+                        {`${packItemShownKind(t.locale, { type: i.type, kind: i.kind })} · ${formatDate(t.locale, i.datedOn, 'medium')}`}
                       </Text>
                       {i.state !== 'ready' ? (
                         <View style={{ flexDirection: 'row', gap: space[1], alignItems: 'center' }} testID={`pack-item-${i.state}`}>

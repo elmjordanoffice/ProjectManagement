@@ -5,12 +5,16 @@
  * archive reads "Keep it in the archive first", one tap away on the task; an older version of a picked file
  * offers "Use the newer version". On a computer and a tablet the items are tiles with their thumbnails; on a
  * phone each is a row 44 high that toggles. Approved packs keep what they were approved with.
+ *
+ * A tile's mark is a checkbox's square, the same in both appearances: filled ink with a white tick when the
+ * item is in the pack, a hollow box when not, each on a white backing that reads over any thumbnail, with
+ * "In the pack" or "Not in the pack" in words under the item's title. Never colour alone.
  */
 import { Image, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { formatDate, formatNumber, interpolate, isolate, packItemKind, packItemName } from '@almodeer/i18n';
-import { radius, space } from '@almodeer/tokens';
+import { formatDate, formatNumber, interpolate, isolate, packItemShownKind, packItemShownName } from '@almodeer/i18n';
+import { brand, radius, space } from '@almodeer/tokens';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { useThumbnails, fileUrl } from '../archive/data';
 import { Notice } from '../plans/Bits';
@@ -25,7 +29,21 @@ type Group = (typeof GROUPS)[number];
 const groupOf = (o: PackOffer): Group =>
   o.offer === 'keep_first' ? 'task_files' : o.itemType === 'source' ? 'sources' : o.itemType === 'plan' ? 'plans' : o.itemType === 'outgoing' ? 'outgoing' : o.packType === 'task_file' ? 'task_files' : 'files';
 
-export function ItemsView({ pack }: { pack: ManagerPack }) {
+/** The pick mark on a tile, read the same over any thumbnail and in both appearances: a box ticked, or a box empty. */
+function PickMark({ picked }: { picked: boolean }) {
+  return (
+    <View
+      aria-hidden
+      style={{ position: 'absolute', top: space[2], end: space[2], width: 32, height: 32, borderRadius: radius.xs, alignItems: 'center', justifyContent: 'center', backgroundColor: brand.white, boxShadow: '0 1px 3px rgba(0,0,0,0.35)' }}
+    >
+      <View style={{ width: 22, height: 22, borderRadius: 5, borderWidth: 2, borderColor: brand.ink, backgroundColor: picked ? brand.ink : brand.white, alignItems: 'center', justifyContent: 'center' }}>
+        {picked ? <Icon icon={CheckIcon} size={15} weight="bold" color={brand.white} /> : null}
+      </View>
+    </View>
+  );
+}
+
+export function ItemsView({ pack, documentsInHeader = false }: { pack: ManagerPack; documentsInHeader?: boolean }) {
   const t = useTheme();
   const w = t.m.closure.items;
   const router = useRouter();
@@ -70,22 +88,33 @@ export function ItemsView({ pack }: { pack: ManagerPack }) {
   });
   if (offers.isPending)
     return (
-      <View aria-label={w.loading} style={{ gap: space[3] }}>
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} height={phone ? 44 : 96} />
-        ))}
+      // Shaped like what it stands for: tiles on a computer and a tablet, rows 44 high on a phone.
+      <View aria-label={w.loading} style={phone ? { gap: space[2] } : { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>
+        {[0, 1, 2].map((i) =>
+          phone ? (
+            <Skeleton key={i} height={44} />
+          ) : (
+            <View key={i} style={{ width: 260, gap: space[2] }}>
+              <Skeleton height={96} round={radius.m} />
+              <Skeleton width="70%" height={14} />
+            </View>
+          ),
+        )}
       </View>
     );
   if (!offers.data) return <ErrorState message={w.failed} onRetry={() => void offers.refetch()} />;
   const list = offers.data.offers;
   if (list.length === 0) {
-    // The way to Documents is a secondary button: the page's one main action stays the pack's own.
+    // The empty state states what is there. The way to Documents is the page's main action when nothing is ready to
+    // hand over (PackScreen); otherwise a secondary button here, so the page keeps one main action.
     return (
       <View style={{ gap: space[3], alignItems: 'center' }}>
-        <EmptyState icon={ArchiveIcon} title={interpolate(w.question, { party: own(pack.party) })} body={w.empty} />
-        <View>
-          <Button label={w.openDocuments} variant="secondary" onPress={() => router.push('/plan/documents')} />
-        </View>
+        <EmptyState icon={ArchiveIcon} title={w.emptyTitle} body={w.emptyBody} />
+        {documentsInHeader ? null : (
+          <View>
+            <Button label={w.openDocuments} variant="secondary" onPress={() => router.push('/plan/documents')} />
+          </View>
+        )}
       </View>
     );
   }
@@ -95,8 +124,8 @@ export function ItemsView({ pack }: { pack: ManagerPack }) {
     pick.mutate({ item: o, on });
   };
   const thumbFor = (o: PackOffer) => thumbnails.data?.[o.id] ?? null;
-  const name = (o: PackOffer) => packItemName(t.locale, { type: o.packType, title: o.title ?? '', kind: o.subKind ?? '', label: o.label });
-  const kind = (o: PackOffer) => packItemKind(t.locale, { type: o.packType, kind: o.subKind ?? '' });
+  const name = (o: PackOffer) => packItemShownName(t.locale, { type: o.packType, title: o.title ?? '', kind: o.subKind ?? '', label: o.label });
+  const kind = (o: PackOffer) => packItemShownKind(t.locale, { type: o.packType, kind: o.subKind ?? '' });
 
   return (
     <View style={{ gap: space[5] }} testID="pack-items">
@@ -128,11 +157,19 @@ export function ItemsView({ pack }: { pack: ManagerPack }) {
                     </View>
                   ) : null;
                 // The words of an item; the newer version's button sits beside them, never inside a card's checkbox.
-                const words = (withNewer: boolean) => (
+                const words = (withNewer: boolean, mark = false) => (
                   <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
                     <Text variant="body" weight={o.picked ? '600' : '400'} autoDirection numberOfLines={2}>
                       {label}
                     </Text>
+                    {mark ? (
+                      <View style={{ flexDirection: 'row', gap: space[1], alignItems: 'center' }}>
+                        {o.picked ? <Icon icon={CheckIcon} size={14} weight="bold" color={t.c.ink} /> : null}
+                        <Text variant="footnote" weight={o.picked ? '600' : '400'} tone={o.picked ? undefined : 'muted'}>
+                          {o.picked ? w.inPack : w.notInPack}
+                        </Text>
+                      </View>
+                    ) : null}
                     <Text variant="footnote" tone="muted">
                       {detail}
                     </Text>
@@ -178,14 +215,9 @@ export function ItemsView({ pack }: { pack: ManagerPack }) {
                     <Press role="checkbox" aria-checked={o.picked} aria-label={interpolate(w.pick, { title: label })} disabled={!editable} onPress={() => toggle(o, !o.picked)}>
                       <View style={{ height: 96, backgroundColor: t.c.fill, alignItems: 'center', justifyContent: 'center' }}>
                         {thumb ? <Image source={{ uri: fileUrl(thumb) }} style={{ width: '100%', height: 96 }} resizeMode="cover" accessibilityIgnoresInvertColors /> : <Icon icon={FileIcon} size={28} color={t.c.inkMuted} />}
-                        <View
-                          aria-hidden
-                          style={{ position: 'absolute', top: space[2], end: space[2], width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: o.picked ? t.c.ink : t.c.card, borderWidth: 2, borderColor: t.c.ink }}
-                        >
-                          {o.picked ? <Icon icon={CheckIcon} size={14} color={t.c.card} /> : null}
-                        </View>
+                        <PickMark picked={o.picked} />
                       </View>
-                      <View style={{ padding: space[3], flexDirection: 'row' }}>{words(false)}</View>
+                      <View style={{ padding: space[3], flexDirection: 'row' }}>{words(false, true)}</View>
                     </Press>
                     {newerRow ? <View style={{ paddingHorizontal: space[3], paddingBottom: space[3] }}>{newerRow}</View> : null}
                   </View>

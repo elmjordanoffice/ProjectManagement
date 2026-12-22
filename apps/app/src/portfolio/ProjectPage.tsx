@@ -32,6 +32,7 @@ import {
 import { projectIdentity, space } from '@almodeer/tokens';
 import { ORG_PAGE_HREF, organisationPages } from '../organisation/pages';
 import { useSession } from '../state/session';
+import { rowFinish } from '../status/words';
 import { useTheme } from '../theme/ThemeProvider';
 import { Bento, BentoItem, Button, Card, Dot, EmptyState, ErrorState, PageBack, PageHeader, Skeleton, Tag, Text } from '../ui';
 import { ArrowRightIcon, BuildingsIcon, StackIcon } from '../ui/icons';
@@ -189,6 +190,7 @@ function Body({ data }: { data: PortfolioProject }) {
   const p = t.m.portfolio.project;
   const row = data.row;
   const counts = row.counts;
+  const { shown, doneDays } = rowFinish(row);
   const canOpen = session.projects.some((x) => x.id === row.id);
   const decisions = counts ? (
     <Block title={p.decisions.title} testID="portfolio-decisions">
@@ -249,12 +251,12 @@ function Body({ data }: { data: PortfolioProject }) {
         { key: 'ask', node: ask },
       ];
   const FIRST = 3;
-  const shown = more ? blocks : blocks.slice(0, FIRST);
+  const visible = more ? blocks : blocks.slice(0, FIRST);
   return (
     <View style={{ gap: space[5] }}>
       <View style={{ gap: space[2] }}>
         <Text variant={t.layout === 'phone' ? 'body' : 'headline'} weight="400" testID="portfolio-project-sentence">
-          {row.needsManager ? t.m.portfolio.finish.waits : projectSentence(t.locale, row)}
+          {row.needsManager ? t.m.portfolio.finish.waits : projectSentence(t.locale, { ...row, status: shown, doneDays })}
         </Text>
         {/* The sentence says the status and since when; under it, only when it was worked out. */}
         {row.updated ? (
@@ -270,7 +272,7 @@ function Body({ data }: { data: PortfolioProject }) {
       ) : null}
       {counts ? <Commitments data={data} /> : null}
       <Bento minColumn={340} max={2}>
-        {shown.map((b) => (
+        {visible.map((b) => (
           <BentoItem key={b.key}>{b.node}</BentoItem>
         ))}
       </Bento>

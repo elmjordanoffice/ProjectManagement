@@ -115,11 +115,13 @@ export function StatusLine({ view }: { view: StatusView }) {
     <View style={{ gap: space[1] }} testID="report-status">
       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: space[3], rowGap: space[1] }}>
         <View testID="status-word">
-          <Status tone={statusTone(view.status)} label={projectStatusWord(t.locale, view.status)} />
+          <Status tone={statusTone(view.shown)} label={projectStatusWord(t.locale, view.shown)} />
         </View>
-        <Text variant="caption" weight="500" tone="muted" testID="status-since">
-          {sinceLine(t.locale, view.since)}
-        </Text>
+        {view.shown === 'finished' ? null : (
+          <Text variant="caption" weight="500" tone="muted" testID="status-since">
+            {sinceLine(t.locale, view.since)}
+          </Text>
+        )}
         <Text variant="caption" weight="500" tone="muted" tabular testID="status-updated">
           {updatedLine(t.locale, view.updated.at, view.timeZone, view.updated.on)}
         </Text>
@@ -169,7 +171,7 @@ export function StatusBlock({
   const [why, setWhy] = useState(false);
   const [rule, setRule] = useState(false);
   const wide = t.layout !== 'phone';
-  const word = projectStatusWord(t.locale, view.status);
+  const word = projectStatusWord(t.locale, view.shown);
   const full = view.reader !== 'leader';
   const hasWhy = full && (view.reasons.length > 0 || view.building.length > 0);
   // The note is absent with no note written, unless the project manager may write one here.
@@ -184,7 +186,7 @@ export function StatusBlock({
           </Text>
         ) : null}
         <View testID="status-word">
-          <Status tone={statusTone(view.status)} label={word} />
+          <Status tone={statusTone(view.shown)} label={word} />
         </View>
       </View>
       {sentence ? (
@@ -194,9 +196,12 @@ export function StatusBlock({
       ) : null}
       {underSentence ?? null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[3], rowGap: space[1] }}>
-        <Text variant="caption" weight="500" tone="muted" testID="status-since">
-          {sinceLine(t.locale, view.since)}
-        </Text>
+        {/* A finished project's day is in its sentence; "Since" would date a status nothing is left to be on track for. */}
+        {view.shown === 'finished' ? null : (
+          <Text variant="caption" weight="500" tone="muted" testID="status-since">
+            {sinceLine(t.locale, view.since)}
+          </Text>
+        )}
         <Text variant="caption" weight="500" tone="muted" tabular testID="status-updated">
           {updatedLine(t.locale, view.updated.at, view.timeZone, view.updated.on)}
         </Text>

@@ -86,8 +86,10 @@ describe('finish against the contract date', () => {
   it('writes a row’s dates, the done day for a project done, and after its contract date in words', () => {
     expect(finishRowWords('en', { contract: '2027-08-31', likely: '2027-12-08', doneOn: null }).line).toBe('Likely 8 Dec 2027 · contract 31 Aug 2027 · After its contract date');
     expect(finishRowWords('en', { contract: '2027-07-29', likely: '2027-07-15', doneOn: null }).line).toBe('Likely 15 Jul 2027 · contract 29 Jul 2027');
-    expect(finishRowWords('en', { contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-11-03' }).line).toBe('Done 3 Nov 2026 · contract 30 Sep 2026 · After its contract date');
+    expect(finishRowWords('en', { contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-11-03' }).line).toBe('Finished 3 Nov 2026 · contract 30 Sep 2026 · After its contract date');
     expect(finishRowWords('en', { contract: '2027-07-29', likely: null, doneOn: null }).line).toBe('Too early to forecast · contract 29 Jul 2027');
+    // Done before its contract date, whatever the likely date said: no "After its contract date" (E144).
+    expect(finishRowWords('en', { contract: '2027-07-29', likely: '2027-09-01', doneOn: '2027-07-20' })).toMatchObject({ after: null, line: 'Finished 20 Jul 2027 · contract 29 Jul 2027' });
     expect(finishRowWords('ar', { contract: '2027-08-31', likely: '2027-12-08', doneOn: null }).after).toBe('بعد موعد العقد');
   });
 });
@@ -100,8 +102,16 @@ describe('a project’s page', () => {
     expect(projectSentence('ar', { status: 'at_risk', since: '2027-03-08', contract: '2027-08-31', likely: '2027-12-08', doneOn: null })).toBe(
       'معرّض للخطر منذ 8 مارس 2027. يُتوقَّع الانتهاء في 8 ديسمبر 2027، بعد موعد العقد 31 أغسطس 2027.',
     );
-    expect(projectSentence('en', { status: 'on_track', since: '2026-11-10', contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-11-03' })).toBe(
-      'On track since 10 November 2026. Finished on 3 November 2026, after its contract date, 30 September 2026.',
+    // A finished project reads its finish, never "On track" and never the date the Schedule planned (decision of 20 December 2026).
+    expect(projectSentence('en', { status: 'finished', since: '2026-11-10', contract: '2026-09-30', likely: '2026-11-03', doneOn: '2026-11-03', doneDays: 34 })).toBe(
+      'Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.',
+    );
+    expect(projectSentence('ar', { status: 'finished', since: '2026-11-10', contract: '2026-09-30', likely: '2026-11-03', doneOn: '2026-11-03', doneDays: 34 })).toBe(
+      'انتهى في 3 نوفمبر 2026، بعد موعد العقد 30 سبتمبر 2026 بـ34 يومًا.',
+    );
+    // A reason that still counts keeps its status before the finish.
+    expect(projectSentence('en', { status: 'at_risk', since: '2026-11-20', contract: '2026-09-30', likely: '2026-11-03', doneOn: '2026-11-03', doneDays: 34 })).toBe(
+      'At risk since 20 November 2026. Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.',
     );
     expect(projectSentence('en', { status: 'on_track', since: '2026-12-31', contract: '2027-07-29', likely: null, doneOn: null })).toBe(
       'On track since 31 December 2026. Too early to forecast its finish; its contract date is 29 July 2027.',
@@ -157,8 +167,8 @@ describe('closure and benefits on a project’s page (Phase 5’s join)', () => 
     expect(closureLines('en', { ...none, closureDone: 3, closureTotal: 4, packsSent: 1, packsAnswered: 1, packsAccepted: 1 })).toEqual({ work: '3 of 4 done', packs: '1 sent, 1 accepted' });
     expect(closureLines('en', { ...none, closureDone: 2, closureTotal: 4, packsSent: 1 }).packs).toBe('1 sent, 1 awaiting an answer');
     expect(closureLines('en', { ...none, packsSent: 3, packsAnswered: 2, packsAccepted: 1 })).toEqual({ work: null, packs: '3 sent, 1 accepted, 1 returned, 1 awaiting an answer' });
-    expect(closureLines('ar', { ...none, closureDone: 3, closureTotal: 4, packsSent: 1, packsAnswered: 1, packsAccepted: 1 })).toEqual({ work: 'أُنجز 3 من 4', packs: 'واحد مُرسَل، واحد مقبول' });
-    expect(closureLines('ar', { ...none, packsSent: 2, packsAnswered: 1 }).packs).toBe('اثنان مُرسَلان، واحد مُعاد، واحد بانتظار الرد');
+    expect(closureLines('ar', { ...none, closureDone: 3, closureTotal: 4, packsSent: 1, packsAnswered: 1, packsAccepted: 1 })).toEqual({ work: 'أُنجز 3 من 4', packs: 'واحدة مُرسَلة، واحدة مقبولة' });
+    expect(closureLines('ar', { ...none, packsSent: 2, packsAnswered: 1 }).packs).toBe('اثنتان مُرسَلتان، واحدة مُعادة، واحدة بانتظار الرد');
     expect(closureLines('ar', none).packs).toBe('لم يُرسَل أيٌّ منها بعد');
   });
 

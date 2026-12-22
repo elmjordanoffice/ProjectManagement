@@ -194,7 +194,7 @@ export type ContentBlock =
       money: { currency: string; digits: number };
       reasons: StoredReasonWords[];
       forecast: {
-        case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule';
+        case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'finished';
         keyName: string | null;
         contractSource: string | null;
         pace: { doneDays: number; plannedDays: number; value: number } | null;
@@ -203,6 +203,8 @@ export type ContentBlock =
         baselineSavedOn: string | null;
         against: { side: 'before' | 'on' | 'after'; workingDays: number | null } | null;
         oneDate: boolean;
+        /** Only once the key date's milestone is done: the day it was done and the calendar days from the contract date. */
+        done?: { on: string | null; days: number | null };
       };
       note: { body: string; by: string; on: string } | null;
     }

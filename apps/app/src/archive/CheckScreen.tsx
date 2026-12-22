@@ -173,9 +173,19 @@ export function CheckScreen() {
         <Card padding={space[5]}>
           <View style={{ gap: space[2] }} testID="archive-packs">
             {c.packs.map((p) => (
-              <Text key={p.id} variant="body">
-                {packAwaitingLine(t.locale, { number: p.number, party: p.party, sentOn: p.sentOn })}
-              </Text>
+              // Each line with its way to act: the pack opens, where its answer is recorded.
+              <View key={p.id} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[3], rowGap: space[1] }}>
+                <Text variant="body" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 280 }} testID="archive-pack-line">
+                  {packAwaitingLine(t.locale, { number: p.number, party: p.party, sentOn: p.sentOn })}
+                </Text>
+                <Button
+                  label={t.m.closure.archive.openPack}
+                  aria-label={interpolate(t.m.closure.archive.openPackNamed, { title: packTitle(t.locale, { number: p.number, party: p.party }) })}
+                  size="small"
+                  variant="secondary"
+                  onPress={() => router.push(`/report/stages/closure/${p.id}`)}
+                />
+              </View>
             ))}
           </View>
         </Card>

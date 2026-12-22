@@ -174,7 +174,8 @@ export function ForecastCard({ forecast, reader, title, onContract, testID }: { 
   const sentence = forecastSentence(t.locale, forecast, reader);
   const chances = forecast.chances;
   const chancesText = chances ? chancesLine(t.locale, chances) : null;
-  const drawn = forecast.earliest !== null;
+  // A finished project draws no forecast: its finish is a fact, said in the title and the sentence.
+  const drawn = forecast.earliest !== null && forecast.case !== 'finished';
   // With chances, the band runs from the earliest date to the slowest stretch's date (section 5.2).
   const spreadOn = chances?.case === 'chances';
   const dated = spreadOn ? chances.stretches.filter((s) => !s.beyond).map((s) => s.finish) : [];

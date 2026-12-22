@@ -126,12 +126,12 @@ export async function workOutFigures(db: Db, orgId: string, managerId: string, p
       closure: { done: sources.readiness.closure.ready, total: sources.readiness.closure.total },
       packs: sources.packs.map((p) => ({ answered: p.outcome !== null, accepted: p.outcome === 'signed' })),
     });
-    // The milestone that carries the contract date, done: the day the progress history saw it reach 100%, else
-    // the day its acceptance was recorded or it was delivered (app.milestone_done_on); never its planned finish,
-    // and never a day after the figures' own. With none, the row says no day rather than make one up.
-    const key = run.result.forecast.key ? snapshot.tasks.find((t) => t.id === run.result.forecast.key!.taskId) : undefined;
-    const evidenced = key && key.status === 'done' ? ((await tx.execute<{ on: string | null }>(sql`select app.milestone_done_on(${key.id})::text as on`)).rows[0]?.on ?? null) : null;
-    const keyDoneOn = evidenced !== null && evidenced <= day ? evidenced : null;
+    // The milestone that carries the contract date, done: the day the status rule reads as its finish (E144,
+    // `finishedOf` in packages/domain/src/forecast.ts): its actual finish in the progress history, else the day its
+    // acceptance was recorded or it was delivered; never its planned finish, and never a day after the figures' own.
+    // With none, the row says no day rather than make one up.
+    const done = run.result.forecast.case === 'finished' ? (run.result.forecast.done?.on ?? null) : null;
+    const keyDoneOn = done !== null && done <= day ? done : null;
     await tx.execute(
       sql`select app.record_portfolio_figures(${projectId}, ${day}::date, ${JSON.stringify(figures)}::jsonb, ${sources.fingerprint}, ${keyDoneOn}::date)`,
     );

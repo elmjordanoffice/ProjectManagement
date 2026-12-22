@@ -21,7 +21,7 @@ describe('a closure pack on QPP as seeded', () => {
     const { id } = await l.api('layla').closurePack.prepare.mutate({ projectId: DEMO.project, partyId: DEMO.partyClient });
     const pack = await l.api('layla').closurePack.get.query({ projectId: DEMO.project, id });
     if (pack.view !== 'manager') throw new Error('Layla manages QPP');
-    expect([pack.number, pack.state, pack.counts]).toEqual([1, 'draft', { items: 0, milestones: 6, flags: 0 }]);
+    expect([pack.number, pack.state, pack.counts]).toEqual([1, 'draft', { items: 0, milestones: 6, done: 1, flags: 0 }]);
     const offers = await l.api('layla').closurePack.offers.query({ id });
     expect(offers.offers.map((o) => o.id)).not.toContain(DEMO.docContract);
     expect(offers.offers.map((o) => o.id)).not.toContain(DEMO.docAnnex);

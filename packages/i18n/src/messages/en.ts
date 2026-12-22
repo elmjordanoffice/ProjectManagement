@@ -275,6 +275,8 @@ export const en = {
     /** The status strip under the greeting (UX-12): each part opens the page it counts. */
     statusLabel: 'Project status',
     stripKey: '{name} due {due}, planned {planned}',
+    /** Once done: the day it was done, never the planned day (E144). */
+    stripKeyDone: '{name} due {due}, done {done}',
     stripContract: 'Contract date {date}',
     stripStage: 'Stage: {stage}',
     stripLate: plural({ one: '1 late task', other: '{count} late tasks' }),
@@ -361,6 +363,8 @@ export const en = {
     /** The muted note under the timeline, on Plan's home and the Schedule alike (docs/spaces-and-registers.md section 6.9). */
     timelineNote: 'These are the Schedule’s planned dates.',
     timelineMoved: 'With unfinished work moved after today, {key} lands on {moved}.',
+    /** Once the key date's milestone is done, it is drawn on the day it was done (E144). */
+    timelineDone: '{key} is drawn on the day it was done.',
     /** The same, for those who cannot add one. */
     trackNone: 'No milestones yet.',
     /** The people who need the reader: those waiting on their stuck commitments and, for the project manager alone, the people prompts. */
@@ -3701,6 +3705,8 @@ export const en = {
       /** A milestone's row on a phone. */
       planned: 'Planned {date}',
       plannedDue: 'Planned {planned} · due {due}',
+      /** The key date's milestone once done, drawn on the day it was done (E144). */
+      doneDue: 'Done {done} · due {due}',
       /** A milestone's row on the sponsor's home: done on its date, or expected on the moved Schedule. */
       doneOn: 'Done {date}',
       expected: 'Expected {date}',

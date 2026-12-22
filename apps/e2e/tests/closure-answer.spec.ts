@@ -82,7 +82,9 @@ test('C4: Hana marks Pack 1 sent with the team refused and the sponsor ticked; S
 
   const salma = await open(browser, 'salma', '/report/reports?view=sent');
   await salma.getByRole('link', { name: /Closure pack 1 to Qamar Health Cluster/ }).click();
-  await expect(salma.getByTestId('pack-sentence')).toHaveText('Sent to Qamar Health Cluster on 10 March 2027; an answer is asked by 24 March 2027.');
+  // The party reads who handed it over and by when to answer, and goes back to Reports → Sent.
+  await expect(salma.getByTestId('pack-sentence')).toHaveText('Sarab Systems handed this over on 10 March 2027; please answer by 24 March 2027.');
+  await expect(salma.getByText('Awaiting your answer', { exact: true })).toBeVisible();
   await expect(salma.getByTestId('pack-answer')).toBeVisible();
   const download = salma.waitForEvent('download');
   await salma.getByRole('button', { name: `Download ${PHOTO}` }).click();
@@ -100,7 +102,7 @@ test('C4: Hana marks Pack 1 sent with the team refused and the sponsor ticked; S
 
 test('C6: the archive check lists Pack 1 awaiting an answer; archived, the link still serves and Salma reads nothing; restored with her access', async ({ browser }) => {
   const page = await open(browser, 'hana', '/report/stages/archive');
-  await expect(page.getByTestId('archive-packs')).toHaveText(
+  await expect(page.getByTestId('archive-pack-line')).toHaveText(
     'Closure pack 1 to Qamar Health Cluster was sent on 10 March 2027 and has no answer yet. Once the project is archived, recording one needs it restored.',
   );
   await expect(page.getByText(/^Closure pack 1 to Qamar Health Cluster, until/)).toBeVisible();

@@ -216,6 +216,7 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
     finish: null,
     against: null,
     oneDate: false,
+    done: null,
     agile: agileOf(null),
   };
   const expected = { before: moved.before, after: expectedResult };

@@ -8,8 +8,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readPdf, readXlsx } from '@almodeer/documents';
-import { datedCommitments, portfolioCounts, stateCounts } from '@almodeer/domain';
-import { closureLines, finishTitle, portfolioBenefitsLine, portfolioSentence } from '@almodeer/i18n';
+import { datedCommitments, portfolioCounts, portfolioFinish, portfolioStatus, stateCounts } from '@almodeer/domain';
+import { closureLines, finishTitle, portfolioBenefitsLine, portfolioSentence, projectSentence } from '@almodeer/i18n';
 import { DEMO } from '@almodeer/db';
 import { refusal } from './new-project-setup';
 import { playedPortfolio, type PlayedPortfolio, type Who } from './portfolio-setup';
@@ -46,8 +46,9 @@ describe('the list, worst first, and each finish against its contract date (gate
     expect(rows.map((r) => [r.code, r.status, r.since, r.likely, r.doneOn, r.contract, r.needsManager])).toEqual([
       ['QPP', 'at_risk', '2027-03-08', '2027-12-08', null, '2027-08-31', false],
       // Qamar lab results app is on track, and its contract date is the nearest, so it comes before Wadi Ghaim refill app. Its key
-      // date's milestone, Go-live, was done on 3 November 2026, the day the progress history saw it reach 100% once Qamar accepted it.
-      ['QLR', 'on_track', '2026-11-10', '2026-04-30', '2026-11-03', '2026-09-30', false],
+      // date's milestone, Go-live, was done on 3 November 2026, the day the progress history saw it reach 100% once Qamar accepted it,
+      // and its finish is that day, never the 30 April 2026 the Schedule planned (decision of 20 December 2026): it reads Finished.
+      ['QLR', 'on_track', '2026-11-10', '2026-11-03', '2026-11-03', '2026-09-30', false],
       ['WGR', 'on_track', '2026-12-31', '2027-07-15', null, '2027-07-29', false],
     ]);
     const counts = portfolioCounts(rows);
@@ -61,6 +62,22 @@ describe('the list, worst first, and each finish against its contract date (gate
     const qpp = rows.find((r) => r.code === 'QPP')!;
     expect(qpp.counts).toMatchObject({ commitmentsOverdue: 5, commitmentsLandLate: 1, risksNeedAttention: 0, decisionsOpen: 2 });
     for (const r of rows) expect(Object.keys(r.counts!).some((k) => k.startsWith('budget'))).toBe(false);
+  });
+});
+
+describe('a finished project in the portfolio (E144)', () => {
+  it('QLR reads its done day against its contract date, Finished, updated when its status last changed', async () => {
+    const qlr = await p.api('noura').portfolio.project.query({ projectId: p.ids.qlr });
+    // The status rule's finish is the done day, never the Schedule's planned 30 April 2026; the row and the word agree.
+    expect(qlr.row).toMatchObject({ status: 'on_track', since: '2026-11-10', likely: '2026-11-03', doneOn: '2026-11-03', contract: '2026-09-30' });
+    expect(portfolioFinish(qlr.row)).toEqual({ at: '2026-11-03', done: true, side: 'after', doneDays: 34 });
+    expect(portfolioStatus(qlr.row)).toBe('finished');
+    expect(projectSentence('en', { ...qlr.row, status: portfolioStatus(qlr.row), doneDays: portfolioFinish(qlr.row).doneDays })).toBe(
+      'Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.',
+    );
+    // "Updated" is when its status, finish or reasons last changed: the snapshot of 10 November 2026, which already holds the
+    // done day as its finish, read on 10 March 2027 with nothing changed since.
+    expect(qlr.row.updated?.on).toBe('2026-11-10');
   });
 });
 
@@ -168,7 +185,7 @@ describe('the export (gate item 31)', () => {
       expect(qpp[late]).toBe('6');
       // Phase 5's join: closure work, the packs and the benefits by state, as counts.
       const qlr = Object.fromEntries(header.map((h, i) => [h, body[1]![i]]));
-      const h = language === 'en' ? { work: 'Closure work done', sent: 'Closure packs sent', benefits: 'Benefits', realised: 'Realised', short: 'Short of their target' } : { work: 'أعمال إغلاق منجزة', sent: 'ملفات إغلاق مُرسَلة', benefits: 'المنافع', realised: 'تحققت', short: 'دون المستهدف' };
+      const h = language === 'en' ? { work: 'Closure work done', sent: 'Closure packs sent', benefits: 'Benefits', realised: 'Realised', short: 'Short of their target' } : { work: 'أعمال إغلاق منجزة', sent: 'حزم إغلاق مُرسَلة', benefits: 'المنافع', realised: 'تحققت', short: 'دون المستهدف' };
       expect([qlr[h.work], qlr[h.sent], qlr[h.benefits], qlr[h.realised], qlr[h.short]]).toEqual(['2', '0', '3', '1', '1']);
     }
   });

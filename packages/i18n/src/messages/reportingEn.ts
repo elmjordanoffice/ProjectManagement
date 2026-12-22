@@ -11,7 +11,8 @@ const plural = (p: Plural): Plural => p;
 export const reportingEn = {
   /** The status (sections 9.1 and 9.6). Its words differ on purpose from a check-in's confidence levels. */
   status: {
-    words: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track' },
+    /** `finished`: the key date's milestone is done and nothing counts against the project; never "On track". */
+    words: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track', finished: 'Finished' },
     since: 'Since {date}',
     updated: 'Updated {date}, {time}',
     why: 'Why',
@@ -20,6 +21,7 @@ export const reportingEn = {
     howSet: 'How this status is set',
     /** The line in the project at a glance on the managers' Today (section 10). */
     atAGlance: 'What the sponsor sees: {status}, since {date}.',
+    atAGlanceFinished: 'What the sponsor sees: {finished}',
   },
   /** A date as a reason names it: with where the contract sets it, or alone. */
   due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (Clause {clause})', comma: '{date}, {source}' },
@@ -119,6 +121,20 @@ export const reportingEn = {
       on: 'Likely to finish on {likely}, the contract date ({source}).',
       onPlain: 'Likely to finish on {likely}, the contract date.',
       after: 'Likely to finish on {likely}, {days} after the contract date, {contract}.',
+    },
+    /** Once the key date's milestone is done: its actual finish against the contract date, never a planned date. */
+    finished: {
+      title: {
+        after: 'Finished on {done}, after its contract date.',
+        on: 'Finished on {done}, its contract date.',
+        before: 'Finished on {done}, before its contract date.',
+        noContract: 'Finished on {done}.',
+      },
+      after: plural({ one: 'Finished on {done}, 1 day after its contract date, {contract}.', other: 'Finished on {done}, {count} days after its contract date, {contract}.' }),
+      before: plural({ one: 'Finished on {done}, 1 day before its contract date, {contract}.', other: 'Finished on {done}, {count} days before its contract date, {contract}.' }),
+      on: 'Finished on {done}, its contract date.',
+      noContract: 'Finished on {done}.',
+      noDay: '{key} is done; the day it was done is not recorded.',
     },
     likelyToMiss: 'Likely to miss the contract date',
     noBaselineManagers: 'The Schedule shows {key} on {date} if the rest goes to plan. Save a baseline to see the pace.',

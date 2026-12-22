@@ -31,7 +31,7 @@ export interface MilestoneView {
   id: string;
   name: string;
   done: boolean;
-  /** Done: the day it finished on the Schedule. */
+  /** Done: the day it was done, from the progress history, else its recorded acceptance or delivery; null with none recorded. */
   doneOn: string | null;
   /** Its date the contract sets, and where. */
   due: string | null;
@@ -54,7 +54,6 @@ export function milestonesOf(run: StatusRun): MilestoneView[] {
   const calendar = calendarFor(evidence.schedule);
   const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, run.day, calendar));
   const dates = new Map(contractDates(evidence, run.result.forecast, moved).map((d) => [d.taskId, d]));
-  const before = new Map(moved.before.tasks.map((t) => [t.id, t]));
   const names = new Map(evidence.schedule.tasks.map((t) => [t.id, t]));
   const accepted = new Set(evidence.accepted);
   return moved.after.tasks
@@ -68,7 +67,8 @@ export function milestonesOf(run: StatusRun): MilestoneView[] {
         id: t.id,
         name: task.name,
         done,
-        doneOn: done ? (before.get(t.id)?.finish ?? t.finish) : null,
+        // The day it was done (its actual finish, else its recorded acceptance or delivery); never a planned date.
+        doneOn: done ? (task.finishedOn ?? null) : null,
         due,
         source: date?.source ?? task.deadlineSource,
         expected: done ? null : t.finish,
@@ -163,7 +163,10 @@ export const sponsorRouter = router({
           code: p.code,
           identity: p.identity,
           status: view.status,
+          shown: view.shown,
           since: view.since,
+          /** Once the key date's milestone is done: the day it was done against the contract date. */
+          finished: view.forecast?.case === 'finished' ? (view.forecast.done ?? null) : null,
           updated: view.updated,
           timeZone: view.timeZone,
           likely: view.forecast?.likely ?? view.forecast?.earliest ?? null,

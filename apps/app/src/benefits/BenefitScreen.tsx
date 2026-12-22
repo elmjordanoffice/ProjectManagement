@@ -18,7 +18,7 @@ import { space } from '@almodeer/tokens';
 import { errorCode } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, EmptyState, ErrorState, Group, GroupRow, PageBack, PageHeader, Skeleton, Tag, Text } from '../ui';
-import { LockSimpleIcon } from '../ui/icons';
+import { CaretDownIcon, CaretUpIcon, LockSimpleIcon } from '../ui/icons';
 import { ShowAsList, useShowAsList } from '../ui/ShowAsList';
 import { VisualCard } from '../overview/TodayVisuals';
 import { useBenefit, type BenefitHistory, type BenefitPage } from './data';
@@ -230,6 +230,8 @@ export default function BenefitScreen() {
   const [recording, setRecording] = useState<'record' | 'correct' | null>(null);
   const [measuring, setMeasuring] = useState(false);
   const [verdict, setVerdict] = useState<BenefitVerdictKey | null>(null);
+  // The answer, the visual and at most three blocks; the measure's words as written and the history under "Show more".
+  const [more, setMore] = useState(false);
   const bp = t.m.benefits.page;
   const c = t.m.benefits.chart;
   const back = <PageBack label={bp.back} onPress={() => router.push('/plan/scope?view=benefits' as Href)} style={{ marginBottom: space[3] }} />;
@@ -315,7 +317,10 @@ export default function BenefitScreen() {
         </VisualCard>
         <VerdictCard page={p} onVerdict={setVerdict} />
         <MeasureCard page={p} onSet={() => setMeasuring(true)} />
-        {b.words.measure || b.words.target || b.words.startingValue || b.targetDate ? (
+        <View style={{ alignItems: 'flex-start' }}>
+          <Button label={more ? t.m.todayScreen.showLess : t.m.todayScreen.showMore} variant="quiet" icon={more ? CaretUpIcon : CaretDownIcon} iconEnd aria-expanded={more} onPress={() => setMore(!more)} testID="benefit-show-more" />
+        </View>
+        {more && (b.words.measure || b.words.target || b.words.startingValue || b.targetDate) ? (
           <Card padding={space[5]}>
             <Group label={bp.asWritten} title={bp.asWritten}>
               {b.words.measure ? <GroupRow title={bp.measureWords} subtitle={b.words.measure} subtitleAuto /> : null}
@@ -325,7 +330,7 @@ export default function BenefitScreen() {
             </Group>
           </Card>
         ) : null}
-        <HistoryCard page={p} />
+        {more ? <HistoryCard page={p} /> : null}
       </View>
       {recording ? <RecordSheet benefitId={b.id} mode={recording} onClose={() => setRecording(null)} /> : null}
       {measuring ? <MeasureSheet page={p} onClose={() => setMeasuring(false)} /> : null}

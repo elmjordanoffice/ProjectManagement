@@ -9,7 +9,7 @@
  * measuring has started, on what each benefit's values show (Phase 5b, benefits/BenefitsView.tsx). A
  * confirmed benefit opens its own page.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
@@ -36,7 +36,7 @@ import { ChangesView } from '../money/ChangesView';
 import { useChangeLog } from '../money/data';
 import { viewFrom, viewHref, viewsOffered } from './views';
 import { useBenefits } from '../benefits/data';
-import { MeasuredBenefits, measuringStarted } from '../benefits/BenefitsView';
+import { BenefitsSkeleton, MeasuredBenefits, measuringStarted } from '../benefits/BenefitsView';
 import { entryLine, personWord, statusWord, writtenTitle, sourcesText } from './words';
 
 /** A manager records a check: its status, the day it was checked and its evidence note. */
@@ -254,7 +254,7 @@ function DeliverablesView({ manages, adding, onAdded }: { manages: boolean; addi
   );
 }
 
-function BenefitsView({ manages }: { manages: boolean }) {
+function BenefitsView({ manages, onFailed }: { manages: boolean; onFailed: (failed: boolean) => void }) {
   const t = useTheme();
   const w = { m: t.m, locale: t.locale };
   const p = t.m.registerPages;
@@ -267,9 +267,12 @@ function BenefitsView({ manages }: { manages: boolean }) {
   const measured = useBenefits();
   const [table, setTable] = useState(false);
   const [exporting, setExporting] = useState(false);
-  if (entries.isPending || measured.isPending) return <PageSkeleton rows={3} />;
-  if (!entries.data) return <ErrorState message={p.loadError} onRetry={() => void entries.refetch()} />;
-  if (!measured.data) return <ErrorState message={t.m.benefits.view.loadError} onRetry={() => void measured.refetch()} />;
+  // While the page has failed, its "Try again" is the one main action: the header's is quiet until it loads.
+  const failed = !entries.isPending && !measured.isPending && (!entries.data || !measured.data);
+  useEffect(() => onFailed(failed), [failed, onFailed]);
+  if (entries.isPending || measured.isPending) return <BenefitsSkeleton />;
+  // Either part not loading means the benefits did not: "Benefits couldn't load." (docs/closure-and-portfolio.md section 3.5).
+  if (!entries.data || !measured.data) return <ErrorState message={t.m.benefits.view.loadError} onRetry={() => void Promise.all([entries.refetch(), measured.refetch()])} />;
   const benefits = entries.data.entries;
   const restsOn = (e: Entry) => linksOf(links.data?.links ?? [], e.id, (o, rel) => o.type === 'deliverable' && rel === 'depends_on').map((l) => l.end.label ?? '');
   const deliverables = [...new Set(benefits.flatMap(restsOn))];
@@ -335,6 +338,7 @@ export default function ScopeScreen() {
   const { projectRole } = useSession();
   const reach = useRegisterReach();
   const [adding, setAdding] = useState(false);
+  const [benefitsFailed, setBenefitsFailed] = useState(false);
   const offered = viewsOffered('scope', projectRole, reach.data?.views ?? null);
   const view = viewFrom('scope', params.view, offered);
   const manages = projectRole === 'manager' || projectRole === 'co_manager';
@@ -343,7 +347,7 @@ export default function ScopeScreen() {
   if (!view) return <Redirect href={'/plan' as Href} />;
   // With no client request yet, the change log's empty state holds its one main action.
   const main =
-    !manages || (view === 'changes' && changes.data?.log.length === 0)
+    !manages || (view === 'changes' && changes.data?.log.length === 0) || (view === 'benefits' && benefitsFailed)
       ? undefined
       : { label: view === 'deliverables' ? p.add.check : view === 'changes' ? t.m.money.changes.record : p.add.benefit, icon: PlusIcon, onPress: () => setAdding(true) };
   return (
@@ -360,7 +364,7 @@ export default function ScopeScreen() {
       ) : view === 'changes' ? (
         <ChangesView recordOpen={adding} onRecordOpen={setAdding} />
       ) : (
-        <BenefitsView manages={manages} />
+        <BenefitsView manages={manages} onFailed={setBenefitsFailed} />
       )}
       {adding && view === 'benefits' ? <EntryForm open kind="benefit" onClose={() => setAdding(false)} /> : null}
     </RegisterShell>

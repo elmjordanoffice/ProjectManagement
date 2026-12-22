@@ -14,7 +14,8 @@
  */
 import type { Commitment } from './commitments';
 import type { RegisterKind } from './registers';
-import type { ProjectStatus } from './status';
+import { calendarDaysBetween } from './forecast';
+import { shownStatus, type ProjectStatus, type ShownStatus } from './status';
 
 /** The keys of a project's figures, as `app.portfolio_figure_keys()` admits them (migration 0110, with the closure keys of the join's 0111). */
 export const PORTFOLIO_FIGURE_KEYS = [
@@ -185,18 +186,37 @@ export function worstFirst(a: { status: ProjectStatus | null; contract: string |
   );
 }
 
-/** A project's finish as the portfolio draws it: its contract date, and its likely finish or, once its key date's milestone is done, the day it was done. */
+/**
+ * A project's finish as the portfolio draws it: its contract date, and its likely finish or, once its key date's
+ * milestone is done, the day it was done. `doneOn` is the status rule's own finish for a finished project (E144,
+ * `finishedOf` in forecast.ts): its actual finish, else its recorded acceptance or delivery, never a planned date.
+ */
 export interface PortfolioFinish {
   contract: string | null;
   likely: string | null;
   doneOn: string | null;
 }
 
+/**
+ * The finish the portfolio reads, by the status rule (E144): the done day once the key date's milestone is done,
+ * whatever the likely date says, else the likely finish; where it falls against the contract date; and, once done,
+ * the calendar days from the contract date, as every screen words it ("34 days after its contract date").
+ */
+export function portfolioFinish(f: PortfolioFinish): { at: string | null; done: boolean; side: 'before' | 'on' | 'after' | null; doneDays: number | null } {
+  const done = f.doneOn !== null;
+  const at = done ? f.doneOn : f.likely;
+  const side = !f.contract || !at ? null : at === f.contract ? 'on' : at < f.contract ? 'before' : 'after';
+  return { at, done, side, doneDays: done && f.contract ? calendarDaysBetween(f.contract, f.doneOn!) : null };
+}
+
 /** Where the finish falls against the contract date; null with no contract date, or no likely finish while not done. */
 export function finishSide(f: PortfolioFinish): 'before' | 'on' | 'after' | null {
-  const at = f.doneOn ?? f.likely;
-  if (!f.contract || !at) return null;
-  return at === f.contract ? 'on' : at < f.contract ? 'before' : 'after';
+  return portfolioFinish(f).side;
+}
+
+/** The status a row shows: "Finished" once its key date's milestone is done with nothing counting, as every screen (shownStatus). */
+export function portfolioStatus(row: PortfolioFinish & { status: ProjectStatus | null }): ShownStatus | null {
+  return row.status ? shownStatus(row.status, row.doneOn !== null) : null;
 }
 
 /**

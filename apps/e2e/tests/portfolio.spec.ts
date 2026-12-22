@@ -51,7 +51,7 @@ test('PF1: Noura lands on the portfolio, reads its sentence and each finish agai
   // Spaces may be kept unbroken inside a date, so any space matches.
   const named = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')}$`);
   await expect(rows(page).nth(0)).toHaveAccessibleName(named('Qamar patient portal At risk Likely 8 Dec 2027 · contract 31 Aug 2027 · After its contract date'));
-  await expect(rows(page).nth(1)).toHaveAccessibleName(named('Qamar lab results app On track Done 3 Nov 2026 · contract 30 Sep 2026 · After its contract date'));
+  await expect(rows(page).nth(1)).toHaveAccessibleName(named('Qamar lab results app Finished Finished 3 Nov 2026 · contract 30 Sep 2026 · After its contract date'));
   await expect(rows(page).nth(2)).toHaveAccessibleName(named('Wadi Ghaim refill app On track Likely 15 Jul 2027 · contract 29 Jul 2027'));
   // The desktop's columns beside each row: open commitments late by their dates, risks needing attention, open decisions.
   await expect(page.getByRole('group', { name: 'Late by their dates: 6' })).toHaveCount(1);

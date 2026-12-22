@@ -8,7 +8,7 @@
  * it was updated. Guests read no status. The reasons' words are composed in the app from these parts
  * by packages/i18n, the same for every reader of the same kind.
  */
-import { countsForConfidence, currencyDigits, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type FinishChances, type FinishForecast, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason } from '@almodeer/domain';
+import { countsForConfidence, currencyDigits, shownStatus, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type ShownStatus, type FinishChances, type FinishForecast, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason } from '@almodeer/domain';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { dayIn } from './evidence';
 import { refreshStatus, type StatusRun } from './pipeline';
@@ -36,7 +36,7 @@ export type ReasonView = { since: string; counting: boolean; countsFrom: string 
  * project with sprints, each release's forecast and why it may be too early (docs/delivery-and-agile.md
  * section 17.3), which its method text names before step 3c's.
  */
-export type ForecastView = Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'latest' | 'pace' | 'remaining' | 'needed' | 'baselineSavedOn' | 'against' | 'oneDate'> & {
+export type ForecastView = Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'latest' | 'pace' | 'remaining' | 'needed' | 'baselineSavedOn' | 'against' | 'oneDate' | 'done'> & {
   calendar: { workingWeekdays: number[]; holidays: string[] };
   agile: Pick<AgileFinishForecast['agile'], 'method' | 'releases' | 'tooEarly' | 'stepPace'> | null;
   /**
@@ -62,6 +62,11 @@ export interface StatusView {
   projectId: string;
   reader: StatusReaderKind;
   status: ProjectStatus;
+  /**
+   * The status as every screen shows it (packages/domain `shownStatus`): "Finished" once the key date's
+   * milestone is done with nothing counting against the project, else the rule's status. The leaders read it too.
+   */
+  shown: ShownStatus;
   since: string;
   /** "Updated": the project's day the rule ran for, and the moment it was recorded. */
   updated: { on: string; at: string };
@@ -126,6 +131,7 @@ export function forecastView(run: StatusRun): ForecastView {
     baselineSavedOn: f.baselineSavedOn,
     against: f.against,
     oneDate: f.oneDate,
+    done: f.done,
     calendar: { workingWeekdays: [...cal.workingWeekdays], holidays: [...cal.holidays] },
     agile: 'agile' in f ? { method: (f as AgileFinishForecast).agile.method, releases: (f as AgileFinishForecast).agile.releases, tooEarly: (f as AgileFinishForecast).agile.tooEarly, stepPace: (f as AgileFinishForecast).agile.stepPace } : null,
     chances: run.replay.finish,
@@ -208,7 +214,7 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
   const at = new Date(row.updated_at).toISOString();
   // The project's day the snapshot was computed for, which the pipeline's run knows; screens name "Updated" on it.
   const on = run?.snapshot && run.snapshot.computedAt === at ? run.snapshot.computedOn : dayIn(at, timeZone);
-  const base = { projectId, reader, status: row.status, since: row.since_on, updated: { on, at }, timeZone, money: { currency, digits: currencyDigits(currency) } };
+  const base = { projectId, reader, status: row.status, shown: shownStatus(row.status, run?.result.forecast.case === 'finished'), since: row.since_on, updated: { on, at }, timeZone, money: { currency, digits: currencyDigits(currency) } };
   // "How this status is set": version 2 on a project whose work runs in sprints, version 1 otherwise (docs/delivery-and-agile.md section 17.3).
   const used = run ? statusRuleFor(run.read.evidence) : STATUS_RULE;
   const rule: StatusView['rule'] = { key: null, version: used.version, since: used.since, agile: run?.read.evidence.agile ? (run.read.evidence.agile.cadence === 'flow' ? 'flow' : 'sprints') : null };

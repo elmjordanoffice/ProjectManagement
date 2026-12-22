@@ -3,21 +3,22 @@
  * and no session: "What was handed over to us?" answered first ("Handover and acceptance from Sarab Systems to
  * Qamar Health Cluster."), who approved it and that this is the version that was sent and does not change, the
  * pack as PDF, each item to download through a link signed for five minutes, and the document itself. Opening
- * counts, so the page asks once. An expired, revoked or unknown link shows one sentence naming the organisation.
- * The page reads in English or Arabic, right to left in Arabic.
+ * counts, so the page asks once. An expired, revoked or unknown link keeps the live page's header (the
+ * organisation and the language) over an icon tile and one sentence naming the organisation. The pack's PDF is
+ * one download, its language chosen beside it. The page reads in English or Arabic, right to left in Arabic.
  */
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { formatDate, interpolate, isolate, packItemKind, packItemName, type Locale } from '@almodeer/i18n';
+import { formatDate, interpolate, isolate, packItemShownKind, packItemShownName, setApart, wholeName, type Locale } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { space } from '@almodeer/tokens';
+import { corner, radius, space } from '@almodeer/tokens';
 import { openFileLink } from '../lib/files';
 import { useTRPCClient } from '../lib/trpc';
 import { personName } from '../plan/format';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Segmented, Skeleton, Text, useDocumentTitle, useToast } from '../ui';
-import { DownloadSimpleIcon } from '../ui/icons';
+import { Button, Card, Icon, Segmented, Skeleton, Text, useDocumentTitle, useToast } from '../ui';
+import { DownloadSimpleIcon, LinkBreakIcon } from '../ui/icons';
 import { DocumentView } from './DocumentView';
 
 type Opened = AppRouterOutputs['closurePack']['openLink'];
@@ -75,22 +76,65 @@ function LanguageSwitch() {
   );
 }
 
+/** The live page's header: the organisation that handed the pack over, and the page's language. */
+function Header({ organisation }: { organisation: string | null }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[3] }}>
+      {organisation ? (
+        <Text variant="headline" autoDirection>
+          {organisation}
+        </Text>
+      ) : (
+        <View />
+      )}
+      <LanguageSwitch />
+    </View>
+  );
+}
+
 function Unavailable({ organisation, failed, onRetry }: { organisation: string | null; failed: boolean; onRetry: () => void }) {
   const t = useTheme();
   const w = t.m.reportDelivery.page;
+  const phone = t.layout === 'phone';
+  // The organisation's name stays whole on one line, set apart in an Arabic sentence.
+  const org = organisation ? (t.locale === 'ar' ? isolate(wholeName(organisation)) : wholeName(organisation)) : null;
   return (
-    <View role="main" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space[6], backgroundColor: t.c.bg }}>
-      <View style={{ width: '100%', maxWidth: 520, gap: space[4] }}>
-        <LanguageSwitch />
-        <Text variant="title2" level={1}>
-          {failed ? t.m.common.errorTitle : organisation ? interpolate(w.unavailable, { organisation: t.locale === 'ar' ? isolate(organisation) : organisation }) : w.unavailableUnknown}
-        </Text>
-        {failed ? (
-          <Text variant="body" tone="link" role="button" onPress={onRetry}>
-            {t.m.common.retry}
-          </Text>
-        ) : null}
+    <ScrollView style={{ flex: 1, backgroundColor: t.c.bg }} contentContainerStyle={{ alignItems: 'center', padding: phone ? space[4] : space[8] }}>
+      <View role="main" style={{ width: '100%', maxWidth: MAX_WIDTH, gap: space[5] }}>
+        <Header organisation={organisation} />
+        <Card padding={phone ? space[5] : space[8]}>
+          <View style={{ alignItems: 'center', gap: space[4] }}>
+            <View style={{ width: 72, height: 72, borderRadius: radius.l, ...corner, backgroundColor: t.c.card, borderWidth: 1, borderColor: t.c.cardEdge, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon icon={LinkBreakIcon} size={32} color={t.c.inkMuted} />
+            </View>
+            <Text variant="title2" level={1} align="center" testID="pack-link-unavailable">
+              {failed ? t.m.common.errorTitle : org ? interpolate(w.unavailable, { organisation: org }) : w.unavailableUnknown}
+            </Text>
+            {failed ? <Button label={t.m.common.retry} variant="primary" onPress={onRetry} /> : null}
+          </View>
+        </Card>
       </View>
+    </ScrollView>
+  );
+}
+
+/**
+ * The pack's PDF as one download, with its language chosen beside it when it was approved in more than one:
+ * English, Arabic, or both side by side.
+ */
+export function PackPdf({ files, onDownload }: { files: readonly { language: 'en' | 'ar' | 'both'; url: string }[]; onDownload: (url: string) => void }) {
+  const t = useTheme();
+  const w = t.m.closure;
+  const first = files.find((f) => f.language === t.locale) ?? files[0];
+  const [language, setLanguage] = useState<'en' | 'ar' | 'both'>(first?.language ?? 'en');
+  const file = files.find((f) => f.language === language) ?? first;
+  if (!file) return null;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
+      {files.length > 1 ? (
+        <Segmented<'en' | 'ar' | 'both'> label={w.export.language} value={language} onChange={setLanguage} segments={files.map((f) => ({ value: f.language, label: w.export.languages[f.language] }))} />
+      ) : null}
+      <Button label={w.linkPage.pdfOne} icon={DownloadSimpleIcon} size="small" onPress={() => onDownload(file.url)} />
     </View>
   );
 }
@@ -100,7 +144,7 @@ function Pack({ shown }: { shown: Shown }) {
   const w = t.m.closure.linkPage;
   const toast = useToast();
   const phone = t.layout === 'phone';
-  const own = (s: string) => (t.locale === 'ar' ? isolate(s) : s);
+  const own = (s: string) => (t.locale === 'ar' ? setApart(s) : s);
   const [language, setLanguage] = useState<'en' | 'ar'>(shown.documents.some((d) => d.language === t.locale) ? t.locale : (shown.documents[0]!.language as 'en' | 'ar'));
   // The pack's own language follows the page's where it has both.
   const doc = shown.documents.find((d) => d.language === (shown.documents.length > 1 ? t.locale : language)) ?? shown.documents[0]!;
@@ -108,12 +152,7 @@ function Pack({ shown }: { shown: Shown }) {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.c.bg }} contentContainerStyle={{ alignItems: 'center', padding: phone ? space[4] : space[8] }}>
       <View role="main" style={{ width: '100%', maxWidth: MAX_WIDTH, gap: space[5] }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[3] }}>
-          <Text variant="headline" autoDirection>
-            {shown.organisation}
-          </Text>
-          <LanguageSwitch />
-        </View>
+        <Header organisation={shown.organisation} />
         <Card padding={phone ? space[4] : space[6]}>
           <View style={{ gap: space[2] }}>
             <Text variant="footnote" tone="muted">
@@ -126,10 +165,8 @@ function Pack({ shown }: { shown: Shown }) {
             <Text variant="footnote" tone="muted">
               {interpolate(w.expires, { date: formatDate(t.locale, shown.expiresOn, 'long') })}
             </Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[2] }}>
-              {shown.files.map((f) => (
-                <Button key={f.language} label={`${w.pdf} · ${t.m.closure.export.languages[f.language]}`} icon={DownloadSimpleIcon} size="small" onPress={() => download(f.url)} />
-              ))}
+            <View style={{ marginTop: space[2] }}>
+              <PackPdf files={shown.files} onDownload={download} />
             </View>
           </View>
         </Card>
@@ -140,7 +177,7 @@ function Pack({ shown }: { shown: Shown }) {
             </Text>
             <View role="list" style={{ gap: space[2] }}>
               {shown.items.map((i) => {
-                const name = i.description && (i.contentType ?? '').startsWith('image/') ? i.description : packItemName(t.locale, { type: i.type, title: i.title, kind: i.kind, label: i.label });
+                const name = i.description && (i.contentType ?? '').startsWith('image/') ? i.description : packItemShownName(t.locale, { type: i.type, title: i.title, kind: i.kind, label: i.label });
                 return (
                   <View key={i.id} role="listitem" style={{ flexDirection: 'row', gap: space[2], alignItems: 'center', minHeight: 44 }}>
                     <View style={{ flex: 1, gap: 2 }}>
@@ -148,7 +185,7 @@ function Pack({ shown }: { shown: Shown }) {
                         {name}
                       </Text>
                       <Text variant="footnote" tone="muted">
-                        {`${packItemKind(t.locale, { type: i.type, kind: i.kind })} · ${formatDate(t.locale, i.datedOn, 'medium')}`}
+                        {`${packItemShownKind(t.locale, { type: i.type, kind: i.kind })} · ${formatDate(t.locale, i.datedOn, 'medium')}`}
                       </Text>
                     </View>
                     <Button label={w.downloadShort} aria-label={interpolate(w.download, { title: name })} icon={DownloadSimpleIcon} size="small" onPress={() => download(i.url)} />

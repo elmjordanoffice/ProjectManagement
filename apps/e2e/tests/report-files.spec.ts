@@ -83,8 +83,9 @@ test.beforeAll(async ({ browser }) => {
  */
 async function openOrganisation(page: Page, locale: 'en' | 'ar', where: 'templates' | 'logo') {
   const w = WORDS[locale];
-  // Today has drawn what it shows before the account menu opens over it.
-  await expect(page.getByTestId('next-step')).toBeVisible();
+  // The landing page has drawn what it shows before the account menu opens over it: Today, or for a leader with no
+  // project role the portfolio, where they land since Phase 5c (E125).
+  await expect(page.getByTestId('next-step').or(page.getByTestId('organisation-sentence')).first()).toBeVisible();
   await page.getByRole('button', { name: w.account }).click();
   await page.getByRole('menuitem', { name: w.menu }).click();
   const area = page.getByRole('main');
@@ -349,7 +350,7 @@ test.describe('C5: the live link', () => {
         await reader.goto(`/r/${ids.token}`);
         const sentence =
           look.locale === 'ar'
-            ? `انتهت صلاحية هذا الرابط أو لم يعد متاحًا. اطلب رابطًا جديدًا من ${isolate('Sarab Systems')}.`
+            ? `انتهت صلاحية هذا الرابط أو لم يعد متاحًا. ويمكن طلب رابط جديد من ${isolate('Sarab Systems')}.`
             : 'This link has expired or is no longer available. Ask Sarab Systems for a new one.';
         await expect(reader.getByRole('heading', { level: 1 })).toHaveText(sentence);
         await expect(reader.getByText(ids.clientTitle!)).toHaveCount(0);

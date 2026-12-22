@@ -132,6 +132,7 @@ async function packsOf(tx: Tx, projectId: string) {
       signedCopy: r.signed_copy,
       items: r.items,
       milestones: content.success ? content.data.milestones.length : 0,
+      done: content.success ? content.data.milestones.filter((m) => m.doneOn !== null).length : 0,
       flags: content.success ? packFlags(content.data).length : 0,
     };
   });
@@ -195,6 +196,7 @@ export const closurePackRouter = router({
           signedCopy: false,
           items: p.content.items.length,
           milestones: p.content.milestones.length,
+          done: p.content.milestones.filter((m) => m.doneOn !== null).length,
           flags: 0,
         })),
       };
@@ -269,7 +271,8 @@ export const closurePackRouter = router({
         version: pack.version,
         today,
         archived: isArchived,
-        counts: { items: pack.content.items.length, milestones: pack.content.milestones.length, flags: flags.length },
+        // `done`: the milestones done, so a pack with no item and none done is never called ready.
+        counts: { items: pack.content.items.length, milestones: pack.content.milestones.length, done: pack.content.milestones.filter((m) => m.doneOn !== null).length, flags: flags.length },
         flagged: flags.map((f) => {
           const item = pack.content.items.find((i) => i.id === f.id);
           const line = pack.content.open.find((l) => l.id === f.id);

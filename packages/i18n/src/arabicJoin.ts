@@ -48,6 +48,17 @@ export function wholeName(name: string): string {
 }
 
 /**
+ * A name, a party's or an agreement's, or a benefit's measure words, written in another direction inside an
+ * Arabic line: a short one isolated and kept whole on one line (`wholeName`); a long one, which must wrap,
+ * isolated with «…» at its own two ends, so each of its lines reads as part of it and its own full stop
+ * stays with it (docs/design-system.md section 11). Used where Arabic text is shown, never in the lines
+ * Deputy reads.
+ */
+export function setApart(text: string): string {
+  return [...text].length > WHOLE_UP_TO ? `${ISOLATE_START}«${text}»${ISOLATE_END}` : `${ISOLATE_START}${wholeName(text)}${ISOLATE_END}`;
+}
+
+/**
  * A long name quoted in an Arabic sentence, «⁨name⁩», with its marks moved inside its own direction,
  * ⁨«name»⁩, as `quotedName` writes a name that may wrap: an English name that runs onto a second line
  * then keeps «…» at its own two ends, rather than leaving one stranded in the middle of the Arabic

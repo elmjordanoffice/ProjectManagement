@@ -15,6 +15,9 @@ describe('finish against the contract date, on one axis', () => {
   it('places each row’s contract tick and its likely dot, or the diamond of the day it was done', () => {
     expect(row('QPP')).toMatchObject({ state: 'after', mark: { kind: 'likely' } });
     expect(row('QLR')).toMatchObject({ state: 'after', mark: { kind: 'done' } });
+    // The done day stands against the contract date whatever the likely date said (E144): done early reads before.
+    const early = layoutFinishRows({ rows: [{ id: 'EARLY', contract: '2027-07-29', likely: '2027-09-01', doneOn: '2027-07-20' }], today: '2027-08-10', width: 600 });
+    expect(early.rows[0]).toMatchObject({ state: 'before', mark: { kind: 'done' } });
     expect(row('WGR')).toMatchObject({ state: 'before', mark: { kind: 'likely' } });
     // With no likely finish, the tick alone.
     expect(row('NEW')).toMatchObject({ state: 'unknown', mark: null, stretch: null });
