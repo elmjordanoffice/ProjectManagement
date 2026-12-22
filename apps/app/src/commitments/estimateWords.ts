@@ -3,7 +3,7 @@
  * and printed copies can share them and they can be tested without a renderer.
  */
 import { expectedText, interpolate, placeLabel, troubleLabel, troubleReason, type Locale, type Messages } from '@almodeer/i18n';
-import { isOwnCause, type Confidence, type HeldUpBy, type RiskReason } from '@almodeer/domain';
+import { hasSameOwners, isOwnCause, type Confidence, type HeldUpBy, type RiskReason } from '@almodeer/domain';
 import { day } from '../plan/format';
 import { CONFIDENCE_TONE, KEPT_TONE } from '../ui/statusColours';
 
@@ -14,21 +14,26 @@ export interface Estimate {
   confidenceOn: string | null;
   expectedOn: string | null;
   stale: boolean;
+  /** Whether any of its owners has an account to check in with; true when it is left out. */
+  canCheckIn?: boolean;
 }
+
+/** Whether anyone who owns it can check in: one of them has an account to sign in with. */
+export const canCheckIn = (owners: readonly { personId: string }[], people: ReadonlyMap<string, { hasAccount: boolean }>): boolean => owners.length === 0 || owners.some((o) => people.get(o.personId)?.hasAccount !== false);
 
 /** The words and colour of a commitment's status, also used where it is printed or copied as text. */
 export function estimateStatus(locale: Locale, m: Messages, c: Estimate): { tone: 'green' | 'amber' | 'red' | 'grey' | 'ink'; label: string } {
   // Kept is done, so it is green like every other finished thing (UX-46).
   if (c.kept) return { tone: KEPT_TONE, label: m.commitments.kept };
   if (c.expectedOn) return { tone: 'red', label: interpolate(m.commitments.expected, { date: day(locale, c.expectedOn, 'short') }) };
-  if (!c.confidence) return { tone: 'grey', label: m.commitments.noCheckin };
+  if (!c.confidence) return { tone: 'grey', label: c.canCheckIn === false ? m.commitments.noAccount : m.commitments.noCheckin };
   const says = ownerSays(locale, m, c.confidence, c.confidenceOn);
   return c.stale ? { tone: 'grey', label: `${says} · ${m.commitments.outOfDate}` } : { tone: CONFIDENCE_TONE[c.confidence], label: says };
 }
 
-/** "Owner says: Sure · 17 Feb". Every confidence comes from a dated check-in, so the date is there. */
+/** "Likely, said on 2 March": the owner's answer and the day it was given, never read as the day the work lands. Every confidence comes from a dated check-in, so the date is there. */
 export function ownerSays(locale: Locale, m: Messages, confidence: Confidence, on: string | null): string {
-  return on ? interpolate(m.commitments.ownerSays, { level: m.confidence[confidence], date: day(locale, on, 'short') }) : m.confidence[confidence];
+  return on ? interpolate(m.commitments.ownerSays, { level: m.confidence[confidence], date: day(locale, on, 'dayMonth') }) : m.confidence[confidence];
 }
 
 /**
@@ -57,13 +62,14 @@ export interface Reasoned {
  * The one reason a row shows, worded once for every page and file (`troubleReason`, packages/i18n). When
  * earlier work holds it up, that is the reason and it names every piece: "Held up by two late pieces: UX
  * design and clickable prototype (Dana Yassin, 28 days) and Write the solution design document (Yousef
- * Karim, 24 days)". `me`: the reader, whose own earlier work reads "Waits for your own ...".
+ * Karim, 24 days)". Nobody is said to hold themselves up: with the same owners it waits for the earlier
+ * work, and `me`, the reader, is told "Waits for your own ...".
  */
 export function reasonText(locale: Locale, c: Reasoned, nameOf: (personId: string) => string, me: string | null = null): string | null {
   const owners = (c.owners ?? []).map((o) => o.personId);
   return troubleReason(locale, {
     ...c,
-    heldUpBy: c.heldUpBy.map((h) => ({ name: h.name, owners: h.owners.map(nameOf).filter(Boolean), daysLate: h.daysLate, yours: isOwnCause(h, owners, me) })),
+    heldUpBy: c.heldUpBy.map((h) => ({ name: h.name, owners: h.owners.map(nameOf).filter(Boolean), daysLate: h.daysLate, yours: isOwnCause(h, owners, me), sameOwners: hasSameOwners(h, owners) })),
   });
 }
 

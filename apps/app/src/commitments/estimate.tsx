@@ -1,7 +1,7 @@
 /**
  * How sure an owner is, said as theirs and dated (UX-14), and why a commitment is at risk, naming
  * what holds it up when that is the cause (UX-13). A confidence is the owner's own estimate, so it
- * reads "Owner says: Sure · 17 Feb". Once the due date has passed without the owner saying when it
+ * reads "Sure, said on 17 February". Once the due date has passed without the owner saying when it
  * will land, the old estimate answers nothing and is shown greyed as out of date; once they have
  * said, the row shows "Expected 18 Mar".
  */
@@ -12,7 +12,7 @@ import { dueParts } from '../plan/due';
 import type { DetailPart } from './DetailLine';
 import { estimateStatus, type Estimate } from './estimateWords';
 
-export { estimateStatus, ownerSays, type Estimate } from './estimateWords';
+export { canCheckIn, estimateStatus, ownerSays, type Estimate } from './estimateWords';
 
 /** The status at the end of a commitment's row: kept, its expected date, or the owner's dated estimate. */
 export function EstimateStatus({ c }: { c: Estimate }) {

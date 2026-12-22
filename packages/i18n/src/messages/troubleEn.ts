@@ -35,6 +35,8 @@ export const troubleEn = {
   /** One piece that holds another up: "UX design and clickable prototype (Dana Yassin, 28 days late)". */
   piece: '{name} ({detail})',
   pieceAlone: '{name}',
+  /** A piece whose owners are those of the work that waits: "Write the solution design document, 24 days late". */
+  pieceLate: '{name}, {days}',
   /** The same, when everyone who owns it also owns the work that waits, said to one of them. */
   yourPiece: 'your own {name} ({detail})',
   yourPieceAlone: 'your own {name}',

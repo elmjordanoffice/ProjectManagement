@@ -26,6 +26,7 @@ const commitment: LineCommitment = {
   expectedOn: null,
   stale: false,
   owners: 1,
+  canCheckIn: true,
 };
 
 describe('taskLine (UX-46)', () => {
@@ -34,9 +35,10 @@ describe('taskLine (UX-46)', () => {
   });
 
   it('dates an out-of-date word, and gives the date an owner now expects', () => {
-    expect(taskLine('en', en, plan, task, { ...commitment, stale: true }).text).toBe('Late: due 10 Feb, 50% done, owner said at risk on 4 Mar');
+    expect(taskLine('en', en, plan, task, { ...commitment, stale: true }).text).toBe('Late: due 10 Feb, 50% done, owner’s answer: at risk, said on 4 March');
     expect(taskLine('en', en, plan, task, { ...commitment, expectedOn: '2027-03-18' }).text).toBe('Late: due 10 Feb, 50% done, owner expects it 18 Mar');
     expect(taskLine('en', en, plan, task, { ...commitment, confidence: null, confidenceOn: null }).text).toBe('Late: due 10 Feb, 50% done, no check-in yet');
+    expect(taskLine('en', en, plan, task, { ...commitment, confidence: null, confidenceOn: null, canCheckIn: false }).text).toBe('Late: due 10 Feb, 50% done, no account, so no check-in');
   });
 
   it('says "planned" for a date only the plan gives, and leaves the percent off a milestone', () => {

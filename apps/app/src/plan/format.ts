@@ -71,7 +71,7 @@ export function parsePercent(input: string): number | null {
   return n <= 100 ? n : null;
 }
 
-export function day(locale: Locale, iso: string, style: 'short' | 'medium' = 'medium'): string {
+export function day(locale: Locale, iso: string, style: 'short' | 'medium' | 'dayMonth' = 'medium'): string {
   return formatDate(locale, `${iso}T00:00:00Z`, style);
 }
 

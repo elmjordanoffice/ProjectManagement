@@ -10,7 +10,7 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { byRisk, datedReasons, isAtRisk, isLateOrAtRisk, mergeChains, type MergedChain } from '@almodeer/domain';
+import { byRisk, chainAround, datedReasons, isAtRisk, isLateOrAtRisk, mergeChains, type MergedChain } from '@almodeer/domain';
 import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
@@ -31,7 +31,7 @@ import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
 import { heldUp, linksBetween, waitingSentence, type LinkedRow, type RowLinks } from './party';
 import { ExportCommitments } from './ExportCommitments';
-import { commitmentDates, EstimateStatus, reasonText, type Estimate } from './estimate';
+import { canCheckIn, commitmentDates, EstimateStatus, reasonText, type Estimate } from './estimate';
 import {
   raised,
   useCommitments,
@@ -83,10 +83,11 @@ export default function CommitmentsScreen() {
 
 /**
  * A commitment's confidence: the lowest of its owners', said as the owner's and dated, out of date
- * once past due, the date they now expect, or that nobody has checked in.
+ * once past due, the date they now expect, or that nobody has checked in, or can: nobody who owns it
+ * has an account.
  */
-export function ConfidenceStatus({ c }: { c: Estimate }) {
-  return <EstimateStatus c={c} />;
+export function ConfidenceStatus({ c, people }: { c: Estimate & Pick<Commitment, 'owners'>; people: ReadonlyMap<string, CommitmentPerson> }) {
+  return <EstimateStatus c={{ ...c, canCheckIn: canCheckIn(c.owners, people) }} />;
 }
 
 
@@ -157,7 +158,7 @@ export function CommitmentRow({
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[2], rowGap: 2 }}>
         <DetailLine numberOfLines={1} parts={[names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? '')), ...commitmentDates(t.locale, t.m, c, today)]} />
-        {dated ? null : <ConfidenceStatus c={c} />}
+        {dated ? null : <ConfidenceStatus c={c} people={people} />}
       </View>
       {why ? (
         <Text variant="footnote" tone="muted" numberOfLines={2}>
@@ -211,7 +212,7 @@ function CommitmentTable({ rows, data, people }: { rows: Commitment[]; data: Com
     { key: 'owedTo', label: w.owedTo, width: 150, compare: (a, b) => text(owedTo(a), owedTo(b)), cell: (c) => <Cell text={owedTo(c)} /> },
     { key: 'due', label: w.due, width: 160, compare: (a, b) => a.due.localeCompare(b.due), cell: (c) => <DetailLine numberOfLines={2} parts={commitmentDates(t.locale, t.m, c, data.today)} /> },
     { key: 'why', label: w.why, flex: 2, compare: byRisk, cell: (c) => <Cell text={why(c)} muted /> },
-    ...(dated ? [] : [{ key: 'confidence', label: w.confidence, width: 180, compare: (a: Commitment, b: Commitment) => rank(a) - rank(b), cell: (c: Commitment) => <ConfidenceStatus c={c} /> }]),
+    ...(dated ? [] : [{ key: 'confidence', label: w.confidence, width: 180, compare: (a: Commitment, b: Commitment) => rank(a) - rank(b), cell: (c: Commitment) => <ConfidenceStatus c={c} people={people} /> }]),
   ];
   return <Table label={t.m.commitments.tabs.list} columns={columns} groups={[{ key: 'all', rows }]} rowKey={(c) => c.taskId} onOpen={(c) => sheet.open(c.taskId)} />;
 }
@@ -225,26 +226,18 @@ function Cell({ text, muted = false }: { text: string; muted?: boolean }) {
   );
 }
 
-/** The card a commitment's chain is in: it holds the path up, sits on the way from a root, or is on the shared path. */
-export function chainOf(chains: readonly MergedChain[], c: Commitment): MergedChain | undefined {
-  const has = (ch: MergedChain, id: string) => ch.steps.includes(id) || ch.roots.some((r) => r.taskId === id || r.via.includes(id));
-  return chains.find((ch) => has(ch, c.taskId)) ?? (c.blockedBy ? chains.find((ch) => ch.roots.some((r) => r.taskId === c.blockedBy)) : undefined);
-}
-
 /** One step of a chain: the commitment, its owners and dates, and why it is at risk when it holds the path up. Opens it. */
 function ChainStep({
   c,
   people,
   today,
   root,
-  here,
   line,
 }: {
   c: Commitment;
   people: ReadonlyMap<string, CommitmentPerson>;
   today: string;
   root: boolean;
-  here: boolean;
   /** A line joins this step to the next one. */
   line: boolean;
 }) {
@@ -261,8 +254,8 @@ function ChainStep({
             height: 12,
             marginTop: space[3] + 3,
             borderRadius: 6,
-            backgroundColor: root ? t.c.red : here ? t.c.selectionFill : t.c.card,
-            borderWidth: root || here ? 0 : 2,
+            backgroundColor: root ? t.c.red : t.c.card,
+            borderWidth: root ? 0 : 2,
             borderColor: t.c.controlLine,
           }}
         />
@@ -271,7 +264,6 @@ function ChainStep({
       <Press
         role="button"
         onPress={() => sheet.open(c.taskId)}
-        aria-current={here ? true : undefined}
         ring="inner"
         style={({ hovered }) => ({
           flex: 1,
@@ -281,10 +273,10 @@ function ChainStep({
           paddingHorizontal: space[2],
           marginBottom: space[1],
           borderRadius: radius.s,
-          backgroundColor: here ? t.c.surface : hovered ? t.c.glassHover : 'transparent',
+          backgroundColor: hovered ? t.c.glassHover : 'transparent',
         })}
       >
-        <Text variant="body" weight={here || root ? '600' : '500'} autoDirection numberOfLines={2}>
+        <Text variant="body" weight={root ? '600' : '500'} autoDirection numberOfLines={2}>
           {c.name}
         </Text>
         <DetailLine numberOfLines={2} parts={[owners, ...commitmentDates(t.locale, t.m, c, today), reason]} />
@@ -293,59 +285,62 @@ function ChainStep({
   );
 }
 
+/** A list of a commitment's chain, under its own heading: which way it reads is always said. */
+function ChainPart({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: space[1] }}>
+      <Text variant="footnote" weight="600" tone="muted">
+        {title}
+      </Text>
+      <View role="list" aria-label={title}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
 /**
- * What holds a path of commitments up, and the path (UX-56), down the task panel. Chains that meet
- * are one: each commitment at risk that starts it on top, with any steps of its own before the
- * paths join, then the shared path once. Every step opens its commitment; the one being looked at
- * is marked.
+ * The chain a commitment is in, down its task panel (UX-56), read from it in each direction: what it
+ * waits on, each piece that holds it up with the steps from that piece to this one, and what waits on
+ * it. Each has its heading and shows only when it holds something. Every step opens its commitment.
  */
-export function ChainView({ chain, data, current }: { chain: MergedChain; data: CommitmentsData; current?: string }) {
+export function ChainSides({ taskId, data }: { taskId: string; data: CommitmentsData }) {
   const t = useTheme();
+  const around = chainAround(data.commitments, taskId);
   const index = new Map(data.commitments.map((c) => [c.taskId, c]));
   const people = new Map(data.people.map((p) => [p.id, p]));
-  const heldUpBy = pluralise(t.locale, t.m.commitments.heldUpByCount, chain.roots.length);
-  const waiting = chain.roots.length === 1 ? pluralise(t.locale, t.m.commitments.holdsUp, chain.downstream) : pluralise(t.locale, t.m.commitments.heldUpInAll, chain.downstream);
-  const steps = chain.steps.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
+  const found = (ids: readonly string[]) => ids.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
+  const after = found(around.after);
   return (
-    <View style={{ gap: space[2] }}>
-      <Text variant="caption" weight="600" tone="danger">
-        {heldUpBy}
-      </Text>
-      <View role="list" aria-label={heldUpBy}>
-        {chain.roots.map((r) => {
-          const root = index.get(r.taskId);
-          if (!root) return null;
-          const via = r.via.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
-          return (
-            <View key={r.taskId} role="listitem">
-              <ChainStep c={root} people={people} today={data.today} root here={root.taskId === current} line={via.length > 0} />
-              {via.map((c, i) => (
-                <ChainStep key={c.taskId} c={c} people={people} today={data.today} root={false} here={c.taskId === current} line={i < via.length - 1} />
-              ))}
-            </View>
-          );
-        })}
-      </View>
-      {steps.length > 0 ? (
-        <>
-          <Text variant="caption" weight="600" tone="muted" style={{ marginTop: space[1] }}>
-            {waiting}
-          </Text>
-          <View role="list" aria-label={waiting}>
-            {steps.map((c, i) => (
+    <>
+      {around.before.length > 0 ? (
+        <ChainPart title={t.m.commitments.chainBefore}>
+          {around.before.map((b) =>
+            found([b.taskId, ...b.via]).map((c, i, all) => (
               <View key={c.taskId} role="listitem">
-                <ChainStep c={c} people={people} today={data.today} root={false} here={c.taskId === current} line={i < steps.length - 1 || chain.more > 0} />
+                <ChainStep c={c} people={people} today={data.today} root={i === 0} line={i < all.length - 1} />
               </View>
-            ))}
-          </View>
-        </>
+            )),
+          )}
+        </ChainPart>
       ) : null}
-      {chain.more > 0 ? (
-        <Text variant="footnote" tone="muted" style={{ paddingStart: 14 + space[3] + space[2], paddingTop: space[1] }}>
-          {pluralise(t.locale, t.m.commitments.moreFurther, chain.more)}
-        </Text>
+      {after.length > 0 ? (
+        <ChainPart title={t.m.commitments.chainAfter}>
+          {after.map((c, i) => (
+            <View key={c.taskId} role="listitem">
+              <ChainStep c={c} people={people} today={data.today} root={false} line={i < after.length - 1 || around.more > 0} />
+            </View>
+          ))}
+          {around.more > 0 ? (
+            <View role="listitem">
+              <Text variant="footnote" tone="muted" style={{ paddingStart: 14 + space[3] + space[2], paddingTop: space[1] }}>
+                {pluralise(t.locale, t.m.commitments.moreFurther, around.more)}
+              </Text>
+            </View>
+          ) : null}
+        </ChainPart>
       ) : null}
-    </View>
+    </>
   );
 }
 

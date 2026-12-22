@@ -1,14 +1,13 @@
 /**
  * The commitment a task is, in the task panel: each owner's confidence and a check-in for those the
  * viewer may check in for; the date an owner expects overdue work, which the project manager can
- * use in the plan; who waits on it, who it is owed to and what holds it up or waits on it (each step
- * opens that commitment). Every check-in so far is in the task's activity (UX-55). What holds the task up opens
+ * use in the plan; who waits on it, who it is owed to, and what it waits on and what waits on it, each
+ * under its own heading (each step opens that commitment). Every check-in so far is in the task's activity (UX-55). What holds the task up opens
  * the panel (HeldUpLink).
  * The percent done is set once, beside the task's status above (UX-26); the check-in here asks
  * only how sure the owner is.
  */
 import { View } from 'react-native';
-import { mergeChains } from '@almodeer/domain';
 import { finishLine, interpolate, pluralise, waitsForText } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -20,7 +19,7 @@ import { useFinish } from '../plan/finish';
 import { day, names } from '../plan/format';
 import { Chip, useTaskSheet } from '../plan/TaskSheet';
 import { CheckIn } from './CheckIn';
-import { ChainView, chainOf, ConfidenceStatus } from './CommitmentsScreen';
+import { ChainSides, ConfidenceStatus } from './CommitmentsScreen';
 import { CONFIDENCE_TONE, useCommitments, useDrafts } from './data';
 import { landsText, reasonText } from './estimate';
 
@@ -84,7 +83,6 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
   const nameOf = (id: string) => people.get(id)?.name ?? '';
   const managerName = data.managerPersonId && data.managerPersonId !== me ? nameOf(data.managerPersonId) : null;
   const index = new Map(data.commitments.map((x) => [x.taskId, x]));
-  const chain = chainOf(mergeChains(data.chains, data.commitments), c);
   const root = c.blockedBy ? index.get(c.blockedBy) : undefined;
   const owedTo = c.owedToPartyId ? data.parties.find((p) => p.id === c.owedToPartyId) : undefined;
   const outside = data.parties.filter((p) => p.kind !== 'internal');
@@ -104,7 +102,7 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
         {t.m.commitments.sectionTitle}
       </Text>
       <View style={{ gap: space[1] }}>
-        <ConfidenceStatus c={c} />
+        <ConfidenceStatus c={c} people={people} />
         <Text variant="footnote" tabular>
           {interpolate(t.m.commitments.dueLine, { date: day(t.locale, c.due), source: t.m.commitments.dueSource[c.dueSource] })}
         </Text>
@@ -149,7 +147,12 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
                       ? o.recordedBy
                         ? interpolate(t.m.commitments.toldTo, { date: day(t.locale, o.checkedOn, 'short'), name: o.recordedBy })
                         : interpolate(t.m.commitments.checkedOn, { date: day(t.locale, o.checkedOn, 'short') })
-                      : t.m.commitments.noCheckin}
+                      : person && !person.hasAccount
+                        ? // Nobody waits for an answer they cannot give: the form below records what they said.
+                          may
+                          ? t.m.commitments.noAccountRecord
+                          : t.m.commitments.noAccountCheckin
+                        : t.m.commitments.noCheckin}
                   </Text>
                 </View>
                 {o.expectedOn ? (
@@ -246,13 +249,7 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
           </Text>
         </Press>
       ) : null}
-      {chain ? (
-        <View style={{ gap: space[1] }}>
-          <Heading>{t.m.commitments.chainTitle}</Heading>
-          <ChainView chain={chain} data={data} current={c.taskId} />
-        </View>
-      ) : null}
-
+      <ChainSides taskId={c.taskId} data={data} />
     </View>
   );
 }

@@ -5,7 +5,7 @@
  * person is added that the page does not show: no scores and no counts of what anyone did.
  */
 import { writeXlsx, type WriteSheet } from '@almodeer/documents';
-import { isOwnCause, lowerConfidence, placeOf, type Commitment, type Confidence } from '@almodeer/domain';
+import { hasSameOwners, isOwnCause, lowerConfidence, placeOf, type Commitment, type Confidence } from '@almodeer/domain';
 import { messages, placeLabel, troubleLabel, troubleReason, waitsForText, type Locale } from '@almodeer/i18n';
 import type { PartyRow } from '../commitments/party';
 import type { PlanSnapshot } from '../plan/snapshot';
@@ -13,9 +13,10 @@ import type { PlanSnapshot } from '../plan/snapshot';
 const join = (language: Locale, items: string[]) => items.filter(Boolean).join(language === 'ar' ? '، ' : ', ');
 const date = (iso: string | null | undefined) => (iso ? { date: iso } : null);
 
-function says(language: Locale, confidence: Confidence | null, stale: boolean): string {
+/** An owner's answer; with none, that none was given, or that nobody who owns it has an account to give one. */
+function says(language: Locale, confidence: Confidence | null, stale: boolean, canCheckIn = true): string {
   const m = messages(language);
-  if (!confidence) return m.commitments.noCheckin;
+  if (!confidence) return canCheckIn ? m.commitments.noCheckin : m.commitments.noAccount;
   return stale ? `${m.confidence[confidence]} · ${m.commitments.outOfDate}` : m.confidence[confidence];
 }
 
@@ -29,9 +30,10 @@ export function teamCommitmentsSheet(snapshot: Pick<PlanSnapshot, 'people' | 'pa
   const names = new Map(snapshot.people.map((p) => [p.id, p.name]));
   const parties = new Map(snapshot.parties.map((p) => [p.id, p.name]));
   const nameOf = (id: string) => names.get(id) ?? '';
+  const accounts = new Set(snapshot.people.filter((p) => p.hasAccount).map((p) => p.id));
   const reason = (x: Commitment): string => {
     const owners = x.owners.map((o) => o.personId);
-    return troubleReason(language, { ...x, heldUpBy: x.heldUpBy.map((h) => ({ ...h, owners: h.owners.map(nameOf).filter(Boolean), yours: isOwnCause(h, owners, me) })) }) ?? '';
+    return troubleReason(language, { ...x, heldUpBy: x.heldUpBy.map((h) => ({ ...h, owners: h.owners.map(nameOf).filter(Boolean), yours: isOwnCause(h, owners, me), sameOwners: hasSameOwners(h, owners) })) }) ?? '';
   };
   const rows = [...commitments]
     .sort((a, b) => a.due.localeCompare(b.due) || a.row - b.row)
@@ -45,7 +47,7 @@ export function teamCommitmentsSheet(snapshot: Pick<PlanSnapshot, 'people' | 'pa
       date(x.finish),
       { percent: x.percentComplete / 100 },
       x.kept ? m.commitments.kept : placeLabel(language, placeOf(x, snapshot.today)),
-      says(language, x.confidence, x.stale),
+      says(language, x.confidence, x.stale, x.owners.some((o) => accounts.has(o.personId))),
       date(x.confidenceOn),
       date(x.expectedOn),
       reason(x),

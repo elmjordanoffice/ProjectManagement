@@ -21,6 +21,8 @@ export interface LineCommitment {
   expectedOn: string | null;
   stale: boolean;
   owners: number;
+  /** Any of its owners has an account to check in with. */
+  canCheckIn: boolean;
 }
 
 type LineTask = Pick<PlanTask, 'id' | 'status' | 'progress' | 'summary' | 'milestone' | 'percentComplete' | 'due' | 'dueSource' | 'start' | 'finish' | 'doneOn' | 'late' | 'waiting' | 'behind'>;
@@ -39,8 +41,8 @@ export function taskLine(locale: Locale, m: Messages, plan: Pick<PlanSnapshot, '
   if (!task.milestone) facts.push(interpolate(w.percent, { percent: formatPercent(locale, task.percentComplete / 100) }));
   if (c && !c.kept && !task.summary) {
     if (c.expectedOn) facts.push(interpolate(w.ownerExpects, { date: date(c.expectedOn) }));
-    else if (!c.confidence) facts.push(w.noCheckin);
-    else if (c.stale && c.confidenceOn) facts.push(interpolate(w.ownerSaid, { level: w.levels[c.confidence], date: date(c.confidenceOn) }));
+    else if (!c.confidence) facts.push(c.canCheckIn ? w.noCheckin : w.noAccount);
+    else if (c.stale && c.confidenceOn) facts.push(interpolate(w.ownerSaid, { level: w.levels[c.confidence], date: day(locale, c.confidenceOn, 'dayMonth') }));
     else facts.push(interpolate(c.owners > 1 ? w.ownersSay : w.ownerSays, { level: w.levels[c.confidence] }));
   }
   return { tone: stateTone(task, plan.today), text: `${state}: ${facts.join(w.join)}` };

@@ -31,6 +31,8 @@ export interface CauseForWords {
   daysLate: number;
   /** Everyone who owns it also owns the work that waits, and the reader is one of them. */
   yours?: boolean;
+  /** Everyone who owns it also owns the work that waits, whoever reads it: nobody holds themselves up. */
+  sameOwners?: boolean;
 }
 
 function piece(locale: Locale, c: CauseForWords, daysAlone: boolean): string {
@@ -46,12 +48,19 @@ function piece(locale: Locale, c: CauseForWords, daysAlone: boolean): string {
  * Who holds a commitment up, naming every piece: "Held up by Write the solution design document (Yousef
  * Karim, 24 days late)", or "Held up by two late pieces: UX design and clickable prototype (Dana Yassin,
  * 28 days) and Write the solution design document (Yousef Karim, 24 days)". Someone's own earlier work is
- * not said to hold them up: "Waits for your own Write the test plan (3 days late)". Null with none to name.
+ * not said to hold them up: "Waits for your own Write the test plan (3 days late)" to them, and to anyone
+ * else "Waits for Write the test plan, 3 days late". Null with none to name.
  */
 export function heldUpText(locale: Locale, causes: readonly CauseForWords[]): string | null {
   const w = words(locale);
   if (causes.length === 0) return null;
   if (causes.every((c) => c.yours)) return interpolate(w.waitsFor, { pieces: joinList(locale, causes.map((c) => piece(locale, c, false))) });
+  if (causes.every((c) => c.yours || c.sameOwners)) {
+    const own = causes.map((c) => ({ ...c, owners: [] }));
+    const [only] = own;
+    const pieces = own.length === 1 && only!.daysLate > 0 ? interpolate(w.pieceLate, { name: only!.name, days: lateByText(locale, only!.daysLate) }) : causesText(locale, own, false);
+    return interpolate(w.waitsFor, { pieces });
+  }
   if (causes.length === 1) return interpolate(w.heldUpBy, { piece: piece(locale, causes[0]!, false) });
   const allLate = causes.every((c) => c.daysLate > 0);
   const pieces = joinList(locale, causes.map((c) => piece(locale, c, allLate)));

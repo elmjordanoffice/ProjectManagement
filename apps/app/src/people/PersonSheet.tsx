@@ -312,6 +312,8 @@ function PersonSheet({ personId, onClose }: { personId: string; onClose: () => v
           {sees && commitments.data ? (
             <>
               <Part title={interpolate(t.m.find.person.owes, { name: person.name })}>
+                {/* Someone with no account is never waited on for a check-in: each row leads to recording what they say. */}
+                {owes.length > 0 && !person.hasAccount ? <None>{commitments.data.canRecordFor ? t.m.commitments.noAccountRecord : t.m.commitments.noAccountCheckin}</None> : null}
                 {owes.length === 0 ? (
                   <None>{t.m.find.person.noOwes}</None>
                 ) : (
@@ -325,7 +327,7 @@ function PersonSheet({ personId, onClose }: { personId: string; onClose: () => v
                             detail={<DetailLine parts={commitmentDates(t.locale, t.m, c, commitments.data!.today)} />}
                             trailing={
                               // Their own last check-in on it, dated, or that they have not given one.
-                              <EstimateStatus c={{ kept: false, confidence: own.confidence, confidenceOn: own.checkedOn, expectedOn: own.expectedOn, stale: own.stale }} />
+                              <EstimateStatus c={{ kept: false, confidence: own.confidence, confidenceOn: own.checkedOn, expectedOn: own.expectedOn, stale: own.stale, canCheckIn: person.hasAccount }} />
                             }
                             onPress={() => openTask(c.taskId)}
                           />

@@ -38,6 +38,7 @@ import { PersonButton, PersonSheetHost, PersonSheetProvider } from '../people/Pe
 import { PercentStepper } from '../commitments/CheckIn';
 import { CommitmentSection, HeldUpLink } from '../commitments/CommitmentSection';
 import { useCommitments } from '../commitments/data';
+import { canCheckIn } from '../commitments/estimateWords';
 import { AcceptanceBlock } from '../living/AcceptanceBlock';
 import { useManages } from '../living/data';
 import { readyWord } from '../tasks/ready';
@@ -416,9 +417,11 @@ function Overview({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }
   const passed = task.deadline !== null && task.status !== 'done' && snapshot.today > task.deadline;
   // A late task whose deadline has passed says so in the sentence; any other missed deadline gets its tag.
   const deadlineTag = task.deadlineMissed && task.deadline && !(passed && task.progress === 'late') ? task.deadline : null;
-  const c = useCommitments().data?.commitments.find((x) => x.taskId === task.id) ?? null;
+  const commitments = useCommitments().data;
+  const c = commitments?.commitments.find((x) => x.taskId === task.id) ?? null;
+  const people = new Map(commitments?.people.map((p) => [p.id, p]));
   // One plain sentence first: "Late: due 10 Feb, 50% done, owner says at risk" (UX-46).
-  const line = taskLine(t.locale, t.m, snapshot, task, c ? { ...c, owners: c.owners.length } : null);
+  const line = taskLine(t.locale, t.m, snapshot, task, c ? { ...c, owners: c.owners.length, canCheckIn: canCheckIn(c.owners, people) } : null);
   const word = task.summary ? null : readyWord(task);
   return (
     <View style={{ gap: space[2] }}>

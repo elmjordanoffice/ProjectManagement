@@ -32,6 +32,16 @@ describe('who holds up whom', () => {
     expect(heldUpText('en', [own, SDD])).toBe('Held up by two late pieces: your own Write the test plan (3 days) and Write the solution design document (Yousef Karim, 24 days)');
   });
 
+  it('never says that somebody is held up by themselves: with the same owners, the work waits for the earlier work', () => {
+    const same = { ...SDD, sameOwners: true };
+    expect(heldUpText('en', [same])).toBe('Waits for Write the solution design document, 24 days late');
+    expect(plain(heldUpText('ar', [same]))).toBe('ينتظر «Write the solution design document»، فات موعده قبل 24 يومًا');
+    expect(heldUpText('en', [{ ...same, daysLate: 0 }])).toBe('Waits for Write the solution design document');
+    expect(heldUpText('en', [same, { ...UX, owners: ['Yousef Karim'], sameOwners: true }])).toBe('Waits for Write the solution design document (24 days late) and UX design and clickable prototype (28 days late)');
+    // Beside somebody else's late piece, each still says whose it is.
+    expect(heldUpText('en', [UX, same])).toBe('Held up by two late pieces: UX design and clickable prototype (Dana Yassin, 28 days) and Write the solution design document (Yousef Karim, 24 days)');
+  });
+
   it('with nothing late before it, says that it cannot start, and says nothing of work that is kept', () => {
     const c = { kept: false, heldUp: true, reasons: ['overdue', 'held_up'] as const, heldUpBy: [] };
     expect(troubleReason('en', c)).toBe('It cannot start until earlier work is done');

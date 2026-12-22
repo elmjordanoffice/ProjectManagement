@@ -36,6 +36,7 @@ export const troubleAr: typeof troubleEn = {
   }),
   piece: '«{name}» ({detail})',
   pieceAlone: '«{name}»',
+  pieceLate: '«{name}»، {days}',
   yourPiece: 'عملك «{name}» ({detail})',
   yourPieceAlone: 'عملك «{name}»',
   detail: '{owners}، {days}',

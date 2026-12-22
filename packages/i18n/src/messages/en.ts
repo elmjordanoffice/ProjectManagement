@@ -407,6 +407,10 @@ export const en = {
     /** The headings of the list as a table on a wide screen (UX-48). */
     columns: { commitment: 'Commitment', owner: 'Owner', owedTo: 'Owed to', due: 'Due', why: 'Why late or at risk', confidence: 'Confidence' },
     noCheckin: 'No check-in yet',
+    /** Nobody who owns it can sign in, so no answer is awaited; the managers record what they are told. */
+    noAccount: 'No account',
+    noAccountCheckin: 'No account, so no check-in.',
+    noAccountRecord: 'No account, so no check-in. Record what they tell you.',
     checkedOn: 'Checked in {date}',
     due: 'Due {date}',
     planned: 'planned {date}',
@@ -427,12 +431,8 @@ export const en = {
     managerWaits: 'Waiting on it: {name} (project manager)',
     owedTo: 'Owed to {party}',
     downstream: plural({ one: '1 commitment waits on this', other: '{count} commitments wait on this' }),
-    holdsUp: plural({ one: 'Holds up 1 commitment', other: 'Holds up {count} commitments' }),
     moreFurther: plural({ one: 'And 1 more further on', other: 'And {count} more further on' }),
     chainLabel: 'Held up by {names}',
-    /** Chains that meet are one card: what holds the path up on top, then the path once (UX-56). */
-    heldUpByCount: plural({ one: 'Held up by 1 commitment', other: 'Held up by {count} commitments' }),
-    heldUpInAll: plural({ one: 'In all, 1 commitment is held up', other: 'In all, {count} commitments are held up' }),
     /** A chain's sentence, above its avatars: what holds it up and how much waits on it. */
     chainHoldsUp: plural({ one: '{name} holds up 1 commitment.', other: '{name} holds up {count} commitments.' }),
     chainsHoldUp: plural({ one: '{names} hold up 1 commitment.', other: '{names} hold up {count} commitments.' }),
@@ -496,7 +496,7 @@ export const en = {
     owedToTeam: 'The project team',
     owedToHelp: 'Choose a party outside the team when it is owed this, such as the client for a milestone.',
     sectionTitle: 'Commitment',
-    ownerSays: 'Owner says: {level} · {date}',
+    ownerSays: '{level}, said on {date}',
     outOfDate: 'Out of date',
     outOfDateLabel: 'Owner said {level} on {date}, before it was due: out of date',
     expected: 'Expected {date}',
@@ -512,7 +512,9 @@ export const en = {
     expectedPast: 'Choose today or a later day.',
     useExpected: 'Use {date} in the plan',
     usedExpected: 'The plan now finishes it {date}.',
-    chainTitle: 'What waits on it',
+    /** A commitment's chain in its panel, each direction under its own heading. */
+    chainBefore: 'What it waits on',
+    chainAfter: 'What waits on it',
     /** The percent is saved only with a confidence, so once it changes the check-in says so (UX-05). */
     tapToSavePercent: 'Tap how sure you are to save {percent}.',
     tapToSaveMark: 'Tap to save',
@@ -1102,9 +1104,10 @@ export const en = {
       percent: '{percent} done',
       ownerSays: 'owner says {level}',
       ownersSay: 'one owner says {level}',
-      ownerSaid: 'owner said {level} on {date}',
+      ownerSaid: 'owner’s answer: {level}, said on {date}',
       ownerExpects: 'owner expects it {date}',
       noCheckin: 'no check-in yet',
+      noAccount: 'no account, so no check-in',
       levels: { sure: 'sure', likely: 'likely', at_risk: 'at risk', will_miss: 'will miss' },
     },
     name: 'Name',

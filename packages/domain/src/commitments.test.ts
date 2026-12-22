@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chainAround,
   blockedChains,
   buildCommitments,
   mergeChains,
@@ -324,6 +325,18 @@ describe('chains that meet (UX-56)', () => {
       { taskId: 'y', via: ['p'] },
     ]);
     expect([merged!.more, merged!.downstream]).toEqual([0, 4]);
+  });
+
+  it('is read from one commitment in both directions: what it waits on, and what waits on it', () => {
+    const list = build([fs('x', 's1'), fs('y', 'p'), fs('p', 's2'), fs('s1', 's2'), fs('s2', 's3')]);
+    // Both late pieces and the steps from each to it, and then only what comes after it.
+    expect(chainAround(list, 's2')).toEqual({ before: [{ taskId: 'x', via: ['s1'] }, { taskId: 'y', via: ['p'] }], after: ['s3'], more: 0 });
+    // The late piece itself waits on nothing.
+    expect(chainAround(list, 'x')).toEqual({ before: [], after: ['s1', 's2', 's3'], more: 0 });
+    // The last one has nothing after it, and a step on the way to it is shown once.
+    expect(chainAround(list, 's3')).toEqual({ before: [{ taskId: 'x', via: ['s1', 's2'] }, { taskId: 'y', via: ['p'] }], after: [], more: 0 });
+    // Work that nothing late or at risk touches is in no chain.
+    expect(chainAround(build([fs('p', 's1')]), 'p')).toEqual({ before: [], after: [], more: 0 });
   });
 });
 
