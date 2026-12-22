@@ -18,6 +18,7 @@ export const people = {
 
 /** What the contract says, where a fact on a page rests on it. */
 export const clauses: Record<string, { label: [string, string]; place: string; quote: readonly [string, string, string]; note?: [string, string] }> = {
+  '1.1': { label: ['Clause 1.1', 'البند 1.1'], place: 'Services agreement, page 1', quote: ['“Portal” means the web and mobile patient portal ', 'described in Annex A', '.'] },
   '4.3': { label: ['Clause 4.3', 'البند 4.3'], place: 'Services agreement, page 2', quote: ['The release for user acceptance testing is due on ', '15 June 2027', '.'] },
   '6.2': { label: ['Clause 6.2', 'البند 6.2'], place: 'Services agreement, page 3', quote: ['The Supplier shall send the Client a written progress report ', 'every two weeks', '.'] },
   'B.2': { label: ['Annex B, B.2', 'الملحق B، B.2'], place: 'Annex B, page 1', quote: ['', 'M4 Release for user acceptance testing: 22 June 2027.', ' M5 User acceptance testing complete: 3 August 2027. M6 Go-live: 31 August 2027.'] },
@@ -29,6 +30,7 @@ export const clauses: Record<string, { label: [string, string]; place: string; q
     quote: ['The hosting subcontractor shall have the production environment ready ', 'by 15 May 2027', '.'],
     note: ['15 May is a Saturday, so the Schedule holds 13 May, the last working day before it.', '15 مايو يوم سبت، ولذلك يحمل الجدول الزمني 13 مايو، آخر يوم عمل قبله.'],
   },
+  D1: { label: ['Dependency D1', 'الاعتمادية D1'], place: 'Risks and issues', quote: ['The client’s written approval of the hosting company, ', 'needed by 15 March 2027', '.'] },
 };
 
 /** A long name in each language, as people type them. */
