@@ -76,7 +76,21 @@ export function groupLine(m: Messages, locale: Locale, g: { check: AnyGapCheck; 
   const message = m.gapChecks.groups[groupKey(g)];
   if (typeof message === 'string') return interpolate(message, { names: names(locale, g.items.map((i) => i.params.name ?? '')) });
   const late = g.items.filter((i) => i.variant === 'late').length;
+  if (g.check === 'assumption_unconfirmed' && g.variant !== 'work_done') {
+    if (late === g.items.length) return pluralise(locale, m.gapChecks.groups.assumption_unconfirmed_late, late);
+    if (late === 0) return pluralise(locale, m.gapChecks.groups.assumption_unconfirmed_none, g.items.length);
+  }
   return pluralise(locale, message, g.items.length, { late: formatNumber(locale, late) });
+}
+
+/**
+ * The heading of a list of gaps: the kinds it lists, and how many records they are in. A record with two
+ * gaps is one record, and a deliverable's row in the matrix is the deliverable.
+ */
+export function gapsHeading(m: Messages, locale: Locale, groups: readonly { items: readonly { subject: string }[] }[]): string {
+  const records = new Set(groups.flatMap((g) => g.items.map((i) => i.subject.replace(/^row:/, ''))));
+  const g = m.gapChecks.heading;
+  return interpolate(g.line, { kinds: pluralise(locale, g.kinds, groups.length), records: pluralise(locale, g.records, records.size) });
 }
 
 /** What each group lists, so its button names it: "Show the 5 deliverables". */
@@ -85,6 +99,8 @@ const LISTS: Record<GroupKey, keyof Messages['gapChecks']['showItems']> = {
   two_accountable: 'deliverables',
   risk_without_owner: 'risks',
   assumption_unconfirmed: 'assumptions',
+  assumption_unconfirmed_late: 'assumptions',
+  assumption_unconfirmed_none: 'assumptions',
   assumption_unconfirmed_work_done: 'assumptions',
   risk_without_response: 'risks',
   entry_without_owner_issue: 'issues',

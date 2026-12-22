@@ -97,8 +97,8 @@ function RecordCheck({ check, onClose }: { check: Check; onClose: () => void }) 
   );
 }
 
-/** A manager adds a check on a deliverable: in their own words, or a criterion of the contract tied to none yet, which its check then carries. Confirmed when saved. */
-function AddCheck({ deliverables, criterion, onClose }: { deliverables: DeliverableSteps[]; criterion?: Unattached; onClose: () => void }) {
+/** A manager adds a check on a deliverable, `on` it when it was asked for by name: in their own words, or a criterion of the contract tied to none yet, which its check then carries. Confirmed when saved. */
+function AddCheck({ deliverables, on, criterion, onClose }: { deliverables: DeliverableSteps[]; on?: string; criterion?: Unattached; onClose: () => void }) {
   const t = useTheme();
   const p = t.m.registerPages;
   const trpc = useTRPC();
@@ -106,7 +106,7 @@ function AddCheck({ deliverables, criterion, onClose }: { deliverables: Delivera
   const refresh = useRefreshRegisters();
   const { project } = useSession();
   const phone = t.layout === 'phone';
-  const [factId, setFactId] = useState<string | null>(deliverables[0]?.factId ?? null);
+  const [factId, setFactId] = useState<string | null>(on ?? deliverables[0]?.factId ?? null);
   const [text, setText] = useState(criterion?.criterion.slice(0, 600) ?? '');
   const add = useMutation(
     trpc.quality.add.mutationOptions({
@@ -197,6 +197,7 @@ function DeliverablesView({ manages, adding, onAdded }: { manages: boolean; addi
   const [open, setOpen] = useState<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [tying, setTying] = useState<Unattached | null>(null);
+  const [checking, setChecking] = useState<string | null>(null);
   const [table, setTable] = useState(false);
   const [exporting, setExporting] = useState(false);
   if (checks.isPending || (manages && deliverables.isPending)) return <PageSkeleton rows={3} />;
@@ -269,11 +270,23 @@ function DeliverablesView({ manages, adding, onAdded }: { manages: boolean; addi
         rows={unattached.map((c) => ({ id: c.factId, title: c.criterion, subtitle: c.clause ? interpolate(t.m.outgoingDoc.clause, { clause: c.clause }) : null }))}
         onOpen={(id) => setTying(unattached.find((c) => c.factId === id) ?? null)}
       />
-      {manages ? <RegisterGaps register="deliverables" /> : null}
+      {manages ? (
+        <RegisterGaps
+          register="deliverables"
+          onFix={(f) => {
+            if (f.target.kind !== 'deliverable') return;
+            const { factId } = f.target;
+            // One with no criteria is given one; one accepted with checks open shows its checks.
+            if (f.fix === 'criteria') setChecking(factId);
+            else setOpen(steps.find((s) => s.factId === factId)?.key ?? null);
+          }}
+        />
+      ) : null}
       {manages ? <DraftsGroup table="quality_check" drafts={drafts} onOpen={setDraft} /> : null}
       {draft && drafts.find((x) => x.id === draft) ? <DraftSheet table="quality_check" row={drafts.find((x) => x.id === draft)!} onClose={() => setDraft(null)} /> : null}
       {opened ? <DeliverableSheet steps={opened} onClose={() => setOpen(null)} /> : null}
       {adding && manages ? <AddCheck deliverables={steps} onClose={onAdded} /> : null}
+      {checking ? <AddCheck deliverables={steps} on={checking} onClose={() => setChecking(null)} /> : null}
       {tying ? <AddCheck deliverables={steps} criterion={tying} onClose={() => setTying(null)} /> : null}
       <FullTable open={table} onClose={() => setTable(false)} title={interpolate(p.fullTableOf, { name: p.names.quality })} columns={columns} rows={steps} rowKey={(s) => s.key} onRow={(s) => (setTable(false), setOpen(s.key))} />
       <ExportSheet open={exporting} register="quality" onClose={() => setExporting(false)} />

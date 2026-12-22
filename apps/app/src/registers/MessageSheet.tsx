@@ -38,7 +38,7 @@ function Line({ label, value }: { label: string; value: string | null | undefine
 }
 
 /** Adds a message, confirmed when saved, or corrects one: an audience is a party or a group named in words, never both. */
-export function MessageForm({ item, onClose }: { item?: Item; onClose: () => void }) {
+export function MessageForm({ item, partyId: to, onClose }: { item?: Item; partyId?: string; onClose: () => void }) {
   const t = useTheme();
   const p = t.m.registerPages;
   const c = p.columns;
@@ -51,7 +51,7 @@ export function MessageForm({ item, onClose }: { item?: Item; onClose: () => voi
   const phone = t.layout === 'phone';
   const [what, setWhat] = useState(item?.what ?? '');
   const [audience, setAudience] = useState<'party' | 'group'>(item?.audienceGroup ? 'group' : 'party');
-  const [partyId, setPartyId] = useState<string>(item?.audiencePartyId ?? NONE);
+  const [partyId, setPartyId] = useState<string>(item?.audiencePartyId ?? to ?? NONE);
   const [group, setGroup] = useState(item?.audienceGroup ?? '');
   const [purpose, setPurpose] = useState(item?.purpose ?? '');
   const [frequency, setFrequency] = useState(item?.frequency ?? '');

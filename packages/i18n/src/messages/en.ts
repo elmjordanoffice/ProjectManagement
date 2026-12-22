@@ -1352,6 +1352,9 @@ export const en = {
       two_accountable: plural({ one: '1 deliverable has more than one person accountable.', other: '{count} deliverables have more than one person accountable.' }),
       risk_without_owner: plural({ one: '1 risk has no owner.', other: '{count} risks have no owner.' }),
       assumption_unconfirmed: plural({ one: '1 assumption is past its verify-by date or has none.', other: '{count} assumptions are past their verify-by date or have none, {late} of them past it.' }),
+      /** Every one of them past its date, or none of them with a date. */
+      assumption_unconfirmed_late: plural({ one: '1 assumption is past its verify-by date.', other: '{count} assumptions are past their verify-by date.' }),
+      assumption_unconfirmed_none: plural({ one: '1 assumption has no verify-by date.', other: '{count} assumptions have no verify-by date.' }),
       assumption_unconfirmed_work_done: plural({ one: 'The work that rests on 1 assumption is done. Did it hold?', other: 'The work that rests on {count} assumptions is done. Did they hold?' }),
       risk_without_response: plural({ one: '1 risk has no response.', other: '{count} risks have no response.' }),
       entry_without_owner_issue: plural({ one: '1 issue has no owner.', other: '{count} issues have no owner.' }),
@@ -1400,7 +1403,8 @@ export const en = {
     },
     hideEntries: 'Hide the entries',
     none: 'No gap found in the confirmed registers.',
-    count: plural({ one: '1 gap to look at', other: '{count} gaps to look at' }),
+    /** Beside the title: the kinds of gap listed under it, and the records they are in. */
+    heading: { line: '{kinds} in {records}', kinds: plural({ one: '1 kind of gap', other: '{count} kinds of gap' }), records: plural({ one: '1 record', other: '{count} records' }) },
     failed: 'The gap checks didn’t load.',
   },
   /** Drafting the registers for the project manager (docs/spaces-and-registers.md section 8). */

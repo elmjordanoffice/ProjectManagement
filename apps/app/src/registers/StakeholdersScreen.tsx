@@ -118,6 +118,8 @@ function CommunicationView({ manages }: { manages: boolean }) {
   const people = usePeople();
   const [table, setTable] = useState(false);
   const [exporting, setExporting] = useState(false);
+  /** The party nothing reaches yet that a message is being added for. */
+  const [reaching, setReaching] = useState<string | null>(null);
   if (messages.isPending || (manages && dates.isPending)) return <PageSkeleton rows={3} />;
   if (!messages.data) return <ErrorState message={p.loadError} onRetry={() => void messages.refetch()} />;
   const items = messages.data.items;
@@ -168,12 +170,13 @@ function CommunicationView({ manages }: { manages: boolean }) {
         <UndatedList heading={cp.noDate} items={undated.map((i) => ({ id: i.id, label: detailLine(t.locale, [i.what, audienceOf(i) || cp.noAudience, i.frequency]) }))} onOpen={open} />
       </AnswerCard>
       <RowsGroup label={p.names.communication} rows={ordered.map(rowOf)} onOpen={open} />
-      {manages ? <RegisterGaps register="communication" /> : null}
+      {manages ? <RegisterGaps register="communication" onFix={(f) => f.target.kind === 'party' && setReaching(f.target.id)} /> : null}
       {manages ? (
         <DraftsGroup table="communication_item" drafts={messages.data.drafts.map((d) => ({ id: d.id, version: d.version, title: d.what, subtitle: audienceOf(d) || null, byDeputy: d.origin === 'deputy' }))} onOpen={open} />
       ) : null}
       <FullTable open={table} onClose={() => setTable(false)} title={interpolate(p.fullTableOf, { name: p.names.communication })} columns={columns} rows={ordered} rowKey={(i) => i.id} onRow={(i) => (setTable(false), open(i.id))} />
       <ExportSheet open={exporting} register="communication" onClose={() => setExporting(false)} />
+      {reaching ? <MessageForm partyId={reaching} onClose={() => setReaching(null)} /> : null}
       <MessageSheet id={params.entry ?? null} items={[...items, ...messages.data.drafts]} dates={dates.data ?? null} manages={manages} onClose={() => router.setParams({ entry: undefined })} />
     </>
   );

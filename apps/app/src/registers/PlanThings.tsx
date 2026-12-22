@@ -10,7 +10,7 @@
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { formatNumber, pluralise } from '@almodeer/i18n';
+import { pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { ComingUp } from '../living/ComingUp';
 import { usePlanLive } from '../plan/data';
@@ -20,6 +20,7 @@ import { Button, Card, Divider, Press, scrollToPart, Skeleton, Text, useToast } 
 import { CaretRightIcon } from '../ui/icons';
 import { Notice } from '../plans/Bits';
 import { GapCheckList, openGroups } from './GapCheckList';
+import { gapsHeading } from './gapWords';
 import { KeptDropped } from './KeptDropped';
 import { useDraftingState, useGaps, useManagesRegisters, useProposals, useStartRegisters, type DraftKind, type VisibleDraftingState } from './data';
 import { ProposalsGroup } from './Proposals';
@@ -159,14 +160,14 @@ function DraftsWaiting({ state }: { state: VisibleDraftingState }) {
 function Gaps() {
   const t = useTheme();
   const gaps = useGaps();
-  const findings = openGroups(gaps.data).reduce((n, g) => n + g.items.length, 0);
+  const groups = openGroups(gaps.data);
   return (
     <View style={{ gap: space[3] }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space[2] }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space[2] }}>
         <Heading title={t.m.gapChecks.title} />
-        {gaps.data && findings > 0 ? (
+        {groups.length > 0 ? (
           <Text variant="footnote" tone="muted" tabular>
-            {formatNumber(t.locale, findings)}
+            {gapsHeading(t.m, t.locale, groups)}
           </Text>
         ) : null}
       </View>
