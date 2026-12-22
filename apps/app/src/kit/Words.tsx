@@ -1,4 +1,4 @@
-import { Children, createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
+import { Children, createContext, Fragment, isValidElement, useCallback, useContext, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
 import { Platform, Text, type TextLayoutEvent, type TextProps } from 'react-native';
 import { isolate, keepTogether, scriptRuns, textDirection, type Locale } from '@almodeer/i18n';
 import { recordLines, typeStyles, type Role, type StyleName, type StyleWeight } from '@almodeer/tokens';
@@ -23,9 +23,10 @@ export interface WordsProps {
   /**
    * A name a person typed, on a line of its own: it keeps its own language's direction and letters, starts at the
    * reading side, and takes two lines (more with larger text) before it is cut at a word's end, the whole name still
-   * read aloud. `whole` is the same name on the page it belongs to, or where someone has to decide on it: never cut.
+   * read aloud. `longer` gives it one line more, in a narrow list. `whole` is the same name on the page it belongs to,
+   * or where someone has to decide on it: never cut.
    */
-  record?: boolean | 'whole';
+  record?: boolean | 'longer' | 'whole';
   /** A name in a row or on a button: the closer line the house style gives it. */
   tight?: boolean;
   /** Lines of like length, so no word is left alone. Headings and names always are. */
@@ -70,8 +71,9 @@ export function Words(props: WordsProps) {
 /** The words themselves, each run in its own letters. */
 function useRuns(as: StyleName, weight: StyleWeight, piece: boolean) {
   const look = useLook();
-  return (children: ReactNode) =>
+  const set = (children: ReactNode): ReactNode =>
     Children.map(children, (child) => {
+      if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment) return set(child.props.children);
       if (typeof child !== 'string' && typeof child !== 'number') return child;
       const kept = keepTogether(String(child));
       return scriptRuns(look.locale, piece ? inOnePiece(kept) : kept).map((run, i) =>
@@ -85,6 +87,7 @@ function useRuns(as: StyleName, weight: StyleWeight, piece: boolean) {
         ),
       );
     });
+  return set;
 }
 
 function Within({ children, as, weight, tone, piece = false, figures, hidden, style, inside }: WordsProps & { inside: { as: StyleName; weight: StyleWeight } }) {
@@ -113,7 +116,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, ti
   const script: Locale = name !== null && textDirection(name, look.dir) !== look.dir ? (look.locale === 'ar' ? 'en' : 'ar') : look.locale;
   const letters = look.letters(as, { weight: own.weight, script });
   const line = tight ? (TIGHT[script] * letters.fontSize) / 16 : letters.lineHeight;
-  const most = record === true ? recordLines(look.scale) : null;
+  const most = record === true ? recordLines(look.scale) : record === 'longer' ? recordLines(look.scale) + 1 : null;
   const cut = useCut(name === null ? null : keepTogether(name), most, line, letters.fontSize, `${letters.fontFamily} ${letters.letterSpacing}`);
 
   const even = balance ?? (!!heading || !!record || as === 'title' || as === 'name');
