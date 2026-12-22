@@ -166,7 +166,9 @@ export function packItemShownName(locale: Locale, i: Pick<PackItemWords, 'type' 
   const a = archiveWords(locale);
   const label = (a.outgoingLabels as Record<string, string>)[i.kind] ?? '';
   if (i.type === 'outgoing' && i.title && !label.includes('{n}')) return own(locale, bare(i.title));
-  return packItemName(locale, i);
+  const name = packItemName(locale, i);
+  // "CR-1" is Latin: left bare, it would set an Arabic line running left to right. It keeps its own direction, and the line keeps the page's.
+  return locale === 'ar' ? name.replace(/^[A-Z]+-\d+/, (number) => isolate(number)) : name;
 }
 
 export function packItemShownKind(locale: Locale, i: Pick<PackItemWords, 'type' | 'kind'>): string {
