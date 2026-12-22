@@ -250,14 +250,19 @@ describe('no route takes or returns the status’s makings', () => {
 });
 
 describe('each project’s finish, for the project switcher', () => {
-  it('gives those who read the status its word and both dates of the line, and a guest the contract’s date alone', async () => {
+  it('gives those who read the status its word and when it lands, on each basis, and a guest the contract’s date alone', async () => {
     const qamar = async (who: Who) => (await api(who).status.finishes.query()).find((f) => f.projectId === P);
-    const view = await read('layla');
-    const line = { projectId: P, contract: '2027-08-31', status: 'at_risk', since: '2027-03-08', likely: view.forecast!.likely, doneOn: null };
-    expect(line.likely).toBe('2027-12-08');
-    for (const who of ['layla', 'hana', 'yousef', 'omar', 'observer'] as const) expect([who, await qamar(who)]).toEqual([who, line]);
+    for (const who of ['layla', 'hana', 'yousef', 'omar', 'observer'] as const) {
+      expect([who, await qamar(who)]).toMatchObject([
+        who,
+        {
+          contract: '2027-08-31', status: 'at_risk', since: '2027-03-08',
+          finish: { contract: { date: '2027-08-31' }, finished: null, restToPlan: { on: '2027-09-26', days: 26 }, atPace: { on: '2027-12-08', days: 99 }, noDate: null },
+        },
+      ]);
+    }
     for (const who of ['salma', 'rami'] as const) {
-      expect([who, await api(who).status.finishes.query()]).toEqual([who, [{ projectId: P, contract: '2027-08-31', status: null, since: null, likely: null, doneOn: null }]]);
+      expect([who, await api(who).status.finishes.query()]).toEqual([who, [{ projectId: P, contract: '2027-08-31', status: null, since: null, finish: null }]]);
     }
   });
 });

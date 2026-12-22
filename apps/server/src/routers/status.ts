@@ -5,7 +5,7 @@
  * here, or anywhere, takes a status, a reason or a finish: the only status ever recorded is the
  * rule's. The evidence it rests on stays on the server.
  */
-import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, foreseeStatus, healthRingsWithSprints, occurrences, projectDayOf, weekStartOf, type ProjectStatus } from '@almodeer/domain';
+import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, finishOf, foreseeStatus, healthRingsWithSprints, occurrences, projectDayOf, weekStartOf, type ProjectStatus } from '@almodeer/domain';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -82,10 +82,10 @@ export const statusRouter = router({
 
   /**
    * Each of the caller's own projects with its finish against its contract, for the project switcher
-   * (docs/ui/pages/sheets-states.md section 9): the status in words, and the two dates of its line. The
-   * status and where it lands are there for those who read them on the project itself; anyone else gets
-   * the contract's date alone, as the list of projects gives it, and nothing that says the rest exists.
-   * Archived projects are left to the list.
+   * (docs/ui/pages/sheets-states.md section 9): the status, the contract's date, and when it lands, each
+   * date with what it rests on (packages/domain `finishOf`). The status and where it lands are there for
+   * those who read them on the project itself; anyone else gets the contract's date alone, as the list of
+   * projects gives it, and nothing that says the rest exists. Archived projects are left to the list.
    */
   finishes: orgProcedure.query(async ({ ctx }) => {
     const mine = await ctx.run(
@@ -100,13 +100,14 @@ export const statusRouter = router({
     const finishes = [];
     for (const p of mine) {
       const view = p.reads ? (await readStatus(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, p.id)).view : null;
-      const f = view?.forecast ?? null;
-      const contract = f?.contract?.date ?? p.finishes_on;
-      finishes.push(
-        view
-          ? { projectId: p.id, contract, status: view.shown, since: view.since, likely: f?.likely ?? f?.earliest ?? null, doneOn: f?.case === 'finished' ? (f.done?.on ?? null) : null }
-          : { projectId: p.id, contract, status: null, since: null, likely: null, doneOn: null },
-      );
+      const contract = view?.forecast?.contract ?? (p.finishes_on ? { date: p.finishes_on, source: null } : null);
+      finishes.push({
+        projectId: p.id,
+        contract: contract?.date ?? null,
+        status: view?.shown ?? null,
+        since: view?.since ?? null,
+        finish: view?.forecast ? finishOf({ ...view.forecast, contract }) : null,
+      });
     }
     return finishes;
   }),
