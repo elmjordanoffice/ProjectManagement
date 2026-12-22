@@ -30,3 +30,4 @@ export * from './closureWords';
 export * from './todayAllWords';
 export * from './names';
 export * from './troubleWords';
+export * from './finishWords';

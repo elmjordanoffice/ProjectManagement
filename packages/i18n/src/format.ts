@@ -125,12 +125,14 @@ export function formatNumber(locale: Locale, value: number): string {
   return new Intl.NumberFormat(intlTag(locale)).format(value);
 }
 
-const DATE_STYLES: Record<'full' | 'long' | 'medium' | 'short' | 'month', Intl.DateTimeFormatOptions> = {
+const DATE_STYLES: Record<'full' | 'long' | 'medium' | 'short' | 'month' | 'dayMonth', Intl.DateTimeFormatOptions> = {
   full: { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' },
   long: { day: 'numeric', month: 'long', year: 'numeric' },
   medium: { day: 'numeric', month: 'short', year: 'numeric' },
   short: { day: 'numeric', month: 'short' },
   month: { month: 'short' },
+  /** "15 June", where the date beside it says the year. */
+  dayMonth: { day: 'numeric', month: 'long' },
 };
 
 /**

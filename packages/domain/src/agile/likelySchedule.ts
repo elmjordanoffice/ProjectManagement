@@ -20,7 +20,7 @@
  * finished nothing gives no likely date, as a pace below 0.2 does.
  */
 import { moveUnfinishedWork, schedule, sprintEngineInput, type Calendar, type LinkInput, type MoveTaskInput, type ScheduleResult, type SprintState } from '@almodeer/schedule';
-import { calendarFor, FORECAST_THRESHOLDS, keyTaskOf, moveInputOf, paceMeasurable, paceSoFar, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from '../forecast';
+import { againstContract, calendarFor, FORECAST_THRESHOLDS, keyTaskOf, moveInputOf, paceMeasurable, paceSoFar, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from '../forecast';
 import { countUnit, wholeOf, type EstimateMode, type ItemKind, type SprintTotals } from './model';
 import { flowReleaseForecasts } from './flow';
 import { releaseForecasts, type ReleaseForecast } from './releaseForecast';
@@ -192,8 +192,7 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
   const contract = key ? { date: key.deadline!, source: key.deadlineSource } : evidence.finishesOn ? { date: evidence.finishesOn, source: null } : null;
   const earliest = finishOf(earliestResult);
   const remaining = Math.max(0, calendar.workdaysBetween(today, earliest));
-  const sideOf = (date: string): FinishForecast['against'] =>
-    !contract ? null : date === contract.date ? { side: 'on', workingDays: 0 } : date < contract.date ? { side: 'before', workingDays: calendar.workdaysBetween(date, contract.date) } : { side: 'after', workingDays: calendar.workdaysBetween(contract.date, date) };
+  const sideOf = (date: string): FinishForecast['against'] => (contract ? againstContract(date, contract.date, calendar) : null);
   const agileOf = (result: ScheduleResult | null): AgileForecast => ({
     method: agile.approach === 'hybrid' ? 'mixed' : agile.cadence === 'flow' ? 'flow' : 'sprints',
     releases,
@@ -224,7 +223,7 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
 
   const nothingDone = open.some((r) => r.case === 'nothing_done' && r.leftWithBefore > 0);
   if (nothingDone || paceTooSlow) {
-    return { forecast: { ...base, case: 'too_slow', against: contract ? { side: 'after', workingDays: null } : null, agile: agileOf(expectedResult) }, expected, likely: null };
+    return { forecast: { ...base, case: 'too_slow', against: contract ? { side: 'after', days: null, workingDays: null } : null, agile: agileOf(expectedResult) }, expected, likely: null };
   }
   if (!releasesMeasured && !stepPace) {
     const kase = stepWork && evidence.baseline === null ? 'no_baseline' : 'too_early';

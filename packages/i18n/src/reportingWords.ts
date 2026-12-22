@@ -10,6 +10,7 @@ import { formatAmountMinor, formatDate, formatNumber, interpolate, intlTag, isol
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { nameList } from './registerWords';
+import { finishedText } from './finishWords';
 import { agileCheckReason, type AgileCheckForWords } from './agileWords';
 
 const all = (locale: Locale) => (locale === 'ar' ? ar : en);
@@ -294,7 +295,8 @@ export interface ForecastForWords {
   remaining: number | null;
   needed: number | null;
   baselineSavedOn: string | null;
-  against: { side: 'before' | 'on' | 'after'; workingDays: number | null } | null;
+  /** How far the finish falls from the contract date: `days` in calendar days, as every distance in time is said. */
+  against: { side: 'before' | 'on' | 'after'; days?: number | null; workingDays: number | null } | null;
   oneDate: boolean;
   /** Once the key date's milestone is done: the day it was done and the calendar days from the contract date (packages/domain `FinishForecast.done`). */
   done?: { on: string | null; days: number | null } | null;
@@ -331,13 +333,8 @@ function tooLittle(locale: Locale, f: ForecastForWords, reader: ForecastReader):
  */
 export function finishedSentence(locale: Locale, f: Pick<ForecastForWords, 'case' | 'contract' | 'done' | 'key'>): string | null {
   if (f.case !== 'finished') return null;
-  const w = words(locale).forecast.finished;
-  if (!f.done?.on) return interpolate(w.noDay, { key: f.key ? own(locale, f.key.name) : words(locale).forecast.theFinish });
-  const done = longDate(locale, f.done.on);
-  if (!f.contract || f.done.days === null) return interpolate(w.noContract, { done });
-  if (f.done.days === 0) return interpolate(w.on, { done });
-  const contract = longDate(locale, f.contract.date);
-  return pluralise(locale, f.done.days > 0 ? w.after : w.before, Math.abs(f.done.days), { done, contract });
+  if (!f.done?.on) return interpolate(words(locale).forecast.finished.noDay, { key: f.key ? own(locale, f.key.name) : words(locale).forecast.theFinish });
+  return `${finishedText(locale, f.done.on, f.contract ? f.done.days : null, f.contract?.date)}.`;
 }
 
 /**

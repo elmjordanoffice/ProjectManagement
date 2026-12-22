@@ -1,6 +1,6 @@
 import { createCalendar, plannedPercentAt, SAUDI_WEEK } from '@almodeer/schedule';
 import { describe, expect, it } from 'vitest';
-import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
+import { calendarDaysBetween, finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { planId, seedProject } from './test/seedProject';
 
 const saudi = createCalendar({ workingWeekdays: SAUDI_WEEK });
@@ -64,7 +64,7 @@ describe('the finish forecast', () => {
     expect(finishForecast(project(progress(33)), FEB_1).needed).toBe(17);
     expect(f.latest).toBe(f.likely);
     expect(f.finish).toBe(f.likely);
-    expect(f.against).toEqual({ side: 'before', workingDays: saudi.workdaysBetween(f.likely!, '2027-03-31') });
+    expect(f.against).toEqual({ side: 'before', days: calendarDaysBetween(f.likely!, '2027-03-31'), workingDays: saudi.workdaysBetween(f.likely!, '2027-03-31') });
     expect(f.oneDate).toBe(false);
   });
 
@@ -74,9 +74,9 @@ describe('the finish forecast', () => {
     expect(ahead.oneDate).toBe(true);
     expect(ahead.likely).toBe(ahead.earliest);
     const onTime = finishForecast(project(progress(80), { finishesOn: ahead.earliest, tasks: [task('build', 30, progress(80)), task('live', 0, { name: 'Live', deadline: ahead.earliest, deadlineSource: 'Clause 3' })] }), FEB_1);
-    expect(onTime.against).toEqual({ side: 'on', workingDays: 0 });
+    expect(onTime.against).toEqual({ side: 'on', days: 0, workingDays: 0 });
     const late = finishForecast(project(progress(80), { finishesOn: '2027-02-08', tasks: [task('build', 30, progress(80)), task('live', 0, { name: 'Live', deadline: '2027-02-08', deadlineSource: 'Clause 3' })] }), FEB_1);
-    expect(late.against).toEqual({ side: 'after', workingDays: saudi.workdaysBetween('2027-02-08', late.likely!) });
+    expect(late.against).toEqual({ side: 'after', days: calendarDaysBetween('2027-02-08', late.likely!), workingDays: saudi.workdaysBetween('2027-02-08', late.likely!) });
   });
 
   it('leaves out work that waits for something unfinished, and tasks added after the baseline', () => {
@@ -132,7 +132,7 @@ describe('the finish forecast', () => {
     it('gives no likely date at a pace below 0.2, and counts it as after the contract date', () => {
       // 4 of 21 planned days done is a pace of 0.19.
       const f = finishForecast(project({ percentComplete: 13, status: 'in_progress' }), FEB_1);
-      expect(f).toMatchObject({ case: 'too_slow', likely: null, finish: null, against: { side: 'after', workingDays: null } });
+      expect(f).toMatchObject({ case: 'too_slow', likely: null, finish: null, against: { side: 'after', days: null, workingDays: null } });
       expect(f.pace!.doneDays).toBe(3.9);
       expect(finishForecast(project({ percentComplete: 14, status: 'in_progress' }), FEB_1).case).toBe('range');
     });
@@ -159,7 +159,8 @@ describe('the seeded patient portal on 10 March 2027 (section 6.4)', () => {
       remaining: 142,
       needed: 195,
       baselineSavedOn: '2026-12-01',
-      against: { side: 'after', workingDays: saudi.workdaysBetween('2027-08-31', '2027-12-08') },
+      // How late is said in calendar days; the working days between are an amount of work.
+      against: { side: 'after', days: 99, workingDays: saudi.workdaysBetween('2027-08-31', '2027-12-08') },
     });
   });
 

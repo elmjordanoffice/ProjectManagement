@@ -131,8 +131,12 @@ export interface FinishForecast {
    * little data. Null with no Schedule, and with a pace below 0.2, which counts as after the contract date.
    */
   finish: string | null;
-  /** Where the finish falls against the contract date, and by how many working days; `after` with no day count when the pace is below 0.2. */
-  against: { side: 'before' | 'on' | 'after'; workingDays: number | null } | null;
+  /**
+   * Where the finish falls against the contract date: how far it is in calendar days (`days`), and the working
+   * days between the two, which are an amount of work and never said as how late it is. `after` with neither
+   * when the pace is below 0.2.
+   */
+  against: { side: 'before' | 'on' | 'after'; days: number | null; workingDays: number | null } | null;
   /** The two dates are one: the pace is 1, or nothing is left to do. */
   oneDate: boolean;
   /**
@@ -229,10 +233,11 @@ function neededAt(remaining: number, doneHundredths: number, plannedDays: number
   return Math.floor(numerator / doneHundredths) + (numerator % doneHundredths === 0 ? 0 : 1);
 }
 
-/** Where a date falls against the contract date, counted in working days. */
-function against(date: string, contract: string, calendar: Calendar): FinishForecast['against'] {
-  if (date === contract) return { side: 'on', workingDays: 0 };
-  return date < contract ? { side: 'before', workingDays: calendar.workdaysBetween(date, contract) } : { side: 'after', workingDays: calendar.workdaysBetween(contract, date) };
+/** Where a date falls against the contract date, in calendar days and in working days. */
+export function againstContract(date: string, contract: string, calendar: Calendar): NonNullable<FinishForecast['against']> {
+  if (date === contract) return { side: 'on', days: 0, workingDays: 0 };
+  const days = Math.abs(calendarDaysBetween(contract, date));
+  return date < contract ? { side: 'before', days, workingDays: calendar.workdaysBetween(date, contract) } : { side: 'after', days, workingDays: calendar.workdaysBetween(contract, date) };
 }
 
 /**
@@ -269,7 +274,7 @@ export function finishedOf<F extends FinishForecast>(evidence: Pick<ScheduleEvid
     pace: null,
     remaining: 0,
     needed: null,
-    against: on && contract ? against(on, contract.date, calendar) : null,
+    against: on && contract ? againstContract(on, contract.date, calendar) : null,
     oneDate: true,
     done: { on, days: on && contract ? calendarDaysBetween(contract.date, on) : null },
   };
@@ -307,7 +312,7 @@ function forecastOn(evidence: ScheduleEvidence, today: string, calendar: Calenda
     case: c,
     remaining,
     finish: earliest,
-    against: contract ? against(earliest, contract.date, calendar) : null,
+    against: contract ? againstContract(earliest, contract.date, calendar) : null,
   });
 
   if (!evidence.baseline) return standIn('no_baseline');
@@ -317,7 +322,7 @@ function forecastOn(evidence: ScheduleEvidence, today: string, calendar: Calenda
   const pace = { doneDays: doneHundredths / 100, plannedDays, value: Math.min(1, doneHundredths / (plannedDays * 100)) };
   const { done, planned } = FORECAST_THRESHOLDS.minPace;
   if (doneHundredths * planned < plannedDays * 100 * done) {
-    return { ...base, case: 'too_slow', pace, remaining, finish: null, against: contract ? { side: 'after', workingDays: null } : null };
+    return { ...base, case: 'too_slow', pace, remaining, finish: null, against: contract ? { side: 'after', days: null, workingDays: null } : null };
   }
   const needed = remaining === 0 ? 0 : neededAt(remaining, doneHundredths, plannedDays);
   const likely = remaining === 0 ? earliest : calendar.addWorkdays(today, needed);
@@ -330,7 +335,7 @@ function forecastOn(evidence: ScheduleEvidence, today: string, calendar: Calenda
     remaining,
     needed,
     finish: likely,
-    against: contract ? against(likely, contract.date, calendar) : null,
+    against: contract ? againstContract(likely, contract.date, calendar) : null,
     oneDate: likely === earliest,
   };
 }

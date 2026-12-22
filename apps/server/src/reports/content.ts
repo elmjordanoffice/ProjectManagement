@@ -201,7 +201,8 @@ export type ContentBlock =
         remaining: number | null;
         needed: number | null;
         baselineSavedOn: string | null;
-        against: { side: 'before' | 'on' | 'after'; workingDays: number | null } | null;
+        /** `days` in calendar days, on every report composed since they were counted. */
+        against: { side: 'before' | 'on' | 'after'; days?: number | null; workingDays: number | null } | null;
         oneDate: boolean;
         /** Only once the key date's milestone is done: the day it was done and the calendar days from the contract date. */
         done?: { on: string | null; days: number | null };

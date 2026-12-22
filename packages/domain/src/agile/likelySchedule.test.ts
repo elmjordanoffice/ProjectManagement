@@ -25,7 +25,7 @@ describe('a release whose last three sprints finished nothing', () => {
     const e = demo.evidenceOn(WG_TODAY);
     const agile: AgileEvidence = { ...e.agile!, sprints: e.agile!.sprints.map((s) => (s.done ? { ...s, done: { pointsTenths: 0, items: 0 } } : s)) };
     const l = likelySchedule(e.schedule, agile, WG_TODAY);
-    expect(l.forecast).toMatchObject({ case: 'too_slow', likely: null, finish: null, against: { side: 'after', workingDays: null } });
+    expect(l.forecast).toMatchObject({ case: 'too_slow', likely: null, finish: null, against: { side: 'after', days: null, workingDays: null } });
     expect(projectStatus({ day: WG_TODAY, evidence: { ...e, agile }, previous: null }).building).toEqual([expect.objectContaining({ key: 'likely_after_contract', likely: null })]);
   });
 });
@@ -44,6 +44,6 @@ describe('a project in Sprints, with no phase', () => {
     const agile: AgileEvidence = { ...e.agile!, approach: 'agile', phases: [], sprints: e.agile!.sprints.map((s) => ({ ...s, phaseId: null })) };
     const l = likelySchedule(schedule, agile, WG_TODAY);
     expect(l.forecast).toMatchObject({ case: 'range', key: { taskId: 'm2' }, likely: '2027-06-03', earliest: '2027-06-03', pace: null, agile: { method: 'sprints', tooEarly: [] } });
-    expect(l.forecast.against).toEqual({ side: 'before', workingDays: 40 });
+    expect(l.forecast.against).toEqual({ side: 'before', days: 56, workingDays: 40 });
   });
 });

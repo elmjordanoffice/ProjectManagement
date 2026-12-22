@@ -109,7 +109,7 @@ describe('the likely Schedule and the status on 10 March 2027', () => {
     expect([at('train').start, at('train').finish]).toEqual(['2027-06-06', '2027-06-17']);
     expect([at('roll').start, at('roll').finish]).toEqual(['2027-06-20', '2027-07-15']);
     expect(at('m3').finish).toBe('2027-07-15');
-    expect(likely.forecast).toMatchObject({ case: 'range', likely: '2027-07-15', earliest: '2027-07-15', against: { side: 'before', workingDays: 10 }, pace: { value: 1 } });
+    expect(likely.forecast).toMatchObject({ case: 'range', likely: '2027-07-15', earliest: '2027-07-15', against: { side: 'before', days: 14, workingDays: 10 }, pace: { value: 1 } });
   });
 
   it('reads On track at rule version 2, the same for every reader, with no reason', () => {
