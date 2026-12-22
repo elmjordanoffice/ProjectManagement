@@ -519,6 +519,10 @@ describe('Plan’s sentence for those who read no Schedule', () => {
     expect(guestPlanSentence(en, 'en', oneOpen)).toBe('1 of 3 commitments between Qamar Health Cluster and Sarab Systems is still open. The next, Go-live, is due 31 August 2027.');
     expect(plain(guestPlanSentence(ar, 'ar', oneOpen)!)).toBe('التزام واحد من أصل 3 التزامات بين Qamar Health Cluster و Sarab Systems لم يُنجَز بعد. أقربها موعدًا «Go-live»، في 31 أغسطس 2027.');
     expect(plain(guestPlanSentence(ar, 'ar', party)!)).toBe('2 من أصل 3 التزامات بين Qamar Health Cluster و Sarab Systems لم تُنجَز بعد. أقربها موعدًا «Provide the test data»، في 20 مارس 2027.');
+    // A date our own plan gives is planned, never due.
+    const ours = { ...party, commitments: party.commitments.map((c, i) => ({ ...c, planned: i === 0 })) } as PartyData;
+    expect(guestPlanSentence(en, 'en', ours)).toContain('The next, Provide the test data, is planned for 20 March 2027.');
+    expect(plain(guestPlanSentence(ar, 'ar', ours)!)).toContain('أقربها موعدًا «Provide the test data»، في 20 مارس 2027 بحسب الخطة.');
     const done = { ...party, commitments: party.commitments.map((c) => ({ ...c, kept: true })) } as PartyData;
     expect(guestPlanSentence(en, 'en', done)).toBe('Every commitment between Qamar Health Cluster and Sarab Systems is done.');
     expect(guestPlanSentence(en, 'en', { ...party, partyName: null })).toBeNull();

@@ -6,8 +6,9 @@
  * register's row-level rules let the reader read them, so a draft never reaches here; every count is
  * code's.
  */
+import { logCounts, type LogCounts } from '@almodeer/domain';
 import { logSentence, pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import { logCounts, risksInOrder } from '../registers/compute';
+import { risksInOrder } from '../registers/compute';
 import type { Entry } from '../registers/data';
 
 export interface TodayRisks {
@@ -17,14 +18,14 @@ export interface TodayRisks {
   attention: Entry[];
   /** The first three of those, as the card lists them. */
   top: Entry[];
-  issues: { open: number; late: number };
+  /** What the issue log holds, for its line. */
+  issues: LogCounts;
 }
 
-export function todayRisks(entries: readonly Entry[], count = 3): TodayRisks {
+export function todayRisks(entries: readonly Entry[], today: string, count = 3): TodayRisks {
   const open = risksInOrder(entries.filter((e) => e.kind === 'risk' && e.open));
   const attention = open.filter((e) => e.needsAttention === true);
-  const issues = logCounts(entries, 'issue');
-  return { open, attention, top: attention.slice(0, count), issues: { open: issues.open, late: issues.late } };
+  return { open, attention, top: attention.slice(0, count), issues: logCounts(entries, 'issue', today) };
 }
 
 /** One line of the card's issues, and whether it opens a list that holds something. */
@@ -43,7 +44,7 @@ export function issueLines(m: Messages, locale: Locale, c: { log: TodayRisks['is
   return {
     log:
       c.log.open > 0
-        ? { text: logSentence(w, 'issues', { total: c.log.open, open: c.log.open, late: c.log.late }), open: true }
+        ? { text: logSentence(w, 'issues', c.log), open: true }
         : { text: m.registerPages.raid.issuesNone, open: false },
     contract:
       c.contract === undefined

@@ -242,6 +242,7 @@ export const commitmentsRouter = router({
           taskId: r.taskId,
           name: r.name,
           due: r.due,
+          planned: r.planned,
           percentComplete: r.percent,
           kept: r.kept,
           overdue: r.overdue,

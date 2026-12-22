@@ -305,7 +305,7 @@ export function ResponsibilitiesView() {
   for (const x of people.data?.parties ?? []) for (const pe of x.people) onProject.add(pe.id);
   const rows = matrixRows(manages ? (deliverables.data?.deliverables ?? []) : null, confirmed, onProject);
   const deliverableRows = rows.filter((r) => r.kind === 'deliverable');
-  const sentence = matrixSentence(w, { deliverables: deliverableRows.length, gaps: matrixGaps(rows) });
+  const sentence = matrixSentence(w, { deliverables: deliverableRows.length, gaps: matrixGaps(rows), started: confirmed.length > 0 });
   const parties = (people.data?.parties ?? []).filter((x) => x.people.length > 0);
   const chosen = party ?? parties[0]?.id ?? null;
   const allColumns: Column[] = parties.flatMap((x) => x.people.map((pe) => ({ id: pe.id, name: pe.name, partyId: x.id })));

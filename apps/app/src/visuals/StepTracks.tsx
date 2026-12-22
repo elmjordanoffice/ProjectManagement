@@ -2,7 +2,7 @@
  * Step tracks (docs/design-system.md section 14.4): the lifecycle track's 8-thick path, one per
  * deliverable, with its four steps in the reading direction: criteria set, checks done, delivered,
  * accepted. Done steps are ink dots joined in ink; the rest are `fill` with a 1 px muted edge, and
- * each step's name says done or not yet, so no meaning rests on colour. The steps' names head their
+ * each step's name says done, not yet or not known, so no meaning rests on colour. The steps' names head their
  * columns once, each centred on its own step, at every size; on a phone each track sits under its
  * deliverable's name, and wider the names sit beside the tracks. A step opens what it rests on.
  */
@@ -20,6 +20,8 @@ export interface Track {
   key: string;
   label: string;
   done: boolean[];
+  /** Whether each step can be told at all: a deliverable not linked to the plan has no delivery or acceptance to read. */
+  known: boolean[];
 }
 
 function Drawn({ tracks, steps, width, drawing, dir, onStepPress }: { tracks: readonly Track[]; steps: readonly string[]; width: number; drawing: Drawing; dir: Dir; onStepPress?: (key: string, step: number) => void }) {
@@ -37,7 +39,7 @@ function Drawn({ tracks, steps, width, drawing, dir, onStepPress }: { tracks: re
   const layout = layoutStepTracks({ tracks, width, steps: steps.length, stacked, nameWidth, label: line, row: rowHeight(t.touch), dir, inset: headWidth / 2 });
   const head = caption * 2 + MARK.labelGap;
   const height = head + layout.height;
-  const stepName = (track: Track, i: number) => interpolate(s.stepName, { deliverable: track.label, step: steps[i] ?? '', state: track.done[i] ? s.stepDone : s.stepNotYet });
+  const stepName = (track: Track, i: number) => interpolate(s.stepName, { deliverable: track.label, step: steps[i] ?? '', state: track.known[i] === false ? s.stepNotKnown : track.done[i] ? s.stepDone : s.stepNotYet });
   return (
     <View {...LTR} style={[ltrStyle, { width, height }]}>
       <Svg width={width} height={height} style={{ position: 'absolute' }}>

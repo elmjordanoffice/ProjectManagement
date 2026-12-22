@@ -31,7 +31,7 @@ import { chainDrawing, chainSentence } from './chainDrawing';
 import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
 import { owedTo } from './owed';
-import { heldUp, linksBetween, waitingSentence, type LinkedRow, type RowLinks } from './party';
+import { heldUp, linksBetween, partyDate, waitingSentence, type LinkedRow, type RowLinks } from './party';
 import { ExportCommitments } from './ExportCommitments';
 import { canCheckIn, commitmentDates, EstimateStatus, reasonText, type Estimate } from './estimate';
 import {
@@ -757,7 +757,7 @@ function LinkLines({ links, waits }: { links: RowLinks; /** What it waits for is
     r.overdue
       ? interpolate(t.m.commitments.linkOverdue, { name: r.name })
       : r.due
-        ? interpolate(t.m.commitments.linkDue, { name: r.name, date: day(t.locale, r.due, 'short') })
+        ? interpolate(r.planned ? t.m.commitments.linkPlanned : t.m.commitments.linkDue, { name: r.name, date: day(t.locale, r.due, 'short') })
         : r.name;
   const items = (rows: LinkedRow[]) => joinList(t.locale, rows.map(item));
   const yours = links.waitsOn.filter((r) => r.yours);
@@ -811,7 +811,7 @@ function PartyRow({
       <DetailLine
         parts={[
           owners,
-          c.due ? { text: interpolate(t.m.commitments.due, { date: day(t.locale, c.due, 'short') }), late: c.overdue } : null,
+          c.due ? { text: partyDate(t.m, t.locale, { due: c.due, planned: c.planned }), late: c.overdue } : null,
           interpolate(t.m.commitments.percentDone, { percent: formatPercent(t.locale, c.percentComplete / 100) }),
         ]}
       />

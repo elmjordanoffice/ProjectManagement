@@ -23,10 +23,13 @@ import type { WriteSheet, WriteValue } from '@almodeer/documents';
 import {
   IMPACT_WORDS,
   LIKELIHOOD_WORDS,
+  clausesOf,
   entryNeedsAttention,
   impactWord,
   isIncomplete,
   likelihoodWord,
+  logCounts,
+  regularMessages,
   type Level,
   type RegisterEntryView,
   type RiskPoint,
@@ -247,7 +250,7 @@ function entriesLayout(register: Extract<RegisterExport, 'risks' | 'raid' | 'iss
       const sentence =
         register === 'raid'
           ? raidSentence(w, { total: rows.length, attention: open.filter(entryNeedsAttention).length })
-          : logSentence(w, register, { total: rows.length, open: open.length, late: open.filter((e) => e.pastItsDate).length });
+          : logSentence(w, register, logCounts(rows, register === 'issues' ? 'issue' : 'dependency', data.entries.today ?? ''));
       const bars = raidBars(m, rows, kinds);
       const pic = rows.length === 0 ? null : visual(partsBarsSvg({ bars, width: PAGE_WIDTH, title: sentence, dir }), `${sentence} ${bars.map((b) => b.label).join('. ')}.`);
       if (register === 'raid') {
@@ -317,8 +320,7 @@ function entriesLayout(register: Extract<RegisterExport, 'risks' | 'raid' | 'iss
     }
     case 'assumptions': {
       const rows = all.filter((e) => e.kind === 'assumption');
-      const open = rows.filter((e) => e.open);
-      const sentence = logSentence(w, 'assumptions', { total: rows.length, open: open.length, late: open.filter((e) => e.pastItsDate).length });
+      const sentence = logSentence(w, 'assumptions', logCounts(rows, 'assumption', data.entries.today ?? ''));
       const dated = rows.filter((e) => typeof f(e).confirmBy === 'string');
       const window = dateWindow(dated.map((e) => f(e).confirmBy as string), today);
       return {
@@ -526,10 +528,11 @@ function communicationLayout(data: Extract<RegisterData, { kind: 'communication'
   const sentence = communicationSentence(w, { total: items.length, notices, unreached });
   const dated = items.filter((i) => nextOn(i) !== null).sort((a, b) => nextOn(a)!.localeCompare(nextOn(b)!));
   const first = dated[0];
-  const title = nextMessageTitle(w, first ? { what: first.what, audience: audience(first), on: nextOn(first)!, kind: first.kind } : null);
+  const title = nextMessageTitle(w, first ? { what: first.what, audience: audience(first), on: nextOn(first)!, kind: first.kind } : null, regularMessages(items));
   const lanes = [...new Set(dated.map(audience))].map((a) => ({ key: a, label: a, marks: dated.filter((i) => audience(i) === a).map((i) => ({ id: i.id, on: nextOn(i)! })) }));
   return {
-    sentence,
+    // As the page opens: for the managers who hears next, then the count; for anyone else the count alone.
+    sentence: data.dates.managed ? `${title} ${sentence}` : sentence,
     header: [c.what, c.audience, c.purpose, c.frequency, c.channel, c.owner, c.messageKind, c.language, c.obligation, c.nextDate, c.sources],
     rows: items.map((i): Cell[] => [
       i.what,
@@ -582,7 +585,7 @@ function responsibilitiesLayout(data: Extract<RegisterData, { kind: 'responsibil
     return { key, label: s.kind === 'deliverable' ? s.label : `${s.label} (${s.kind === 'task' ? p.matrix.task : p.matrix.activity})`, kind: s.kind, a: names('A'), r: names('R'), c: names('C'), i: names('I'), gap: held.size !== 1 };
   });
   const deliverableRows = rows.filter((r) => r.kind === 'deliverable');
-  const sentence = matrixSentence(w, { deliverables: deliverableRows.length, gaps: deliverableRows.filter((r) => r.gap).length });
+  const sentence = matrixSentence(w, { deliverables: deliverableRows.length, gaps: deliverableRows.filter((r) => r.gap).length, started: letters.length > 0 });
   return {
     sentence,
     header: [c.row, c.accountable, c.responsible, c.consulted, c.informed],
@@ -606,13 +609,15 @@ function qualityLayout(data: Extract<RegisterData, { kind: 'quality' }>, languag
   const steps = (d: Deliverables['deliverables'][number]) => {
     const own = ofDeliverable(d.key);
     const done = own.length > 0 && own.every((q) => q.status === 'passed' || q.status === 'not_applicable');
-    return [own.length > 0, done, d.deliveredOn !== null, d.acceptedOn !== null];
+    return [d.hasCriteria || own.length > 0, done, d.deliveredOn !== null, d.acceptedOn !== null];
   };
   const sentence = manages
     ? deliverablesSentence(w, {
         total: data.deliverables.deliverables.length,
         accepted: data.deliverables.deliverables.filter((d) => d.acceptedOn !== null).length,
-        noCriteria: data.deliverables.deliverables.filter((d) => ofDeliverable(d.key).length === 0).length,
+        noCriteria: data.deliverables.deliverables.filter((d) => !d.hasCriteria && ofDeliverable(d.key).length === 0).length,
+        unlinked: data.deliverables.deliverables.filter((d) => d.taskId === null).length,
+        unattached: { count: data.deliverables.unattached.length, clauses: clausesOf(data.deliverables.unattached) },
       })
     : checksSentence(w, { total: checks.length, passed: checks.filter((q) => q.status === 'passed').length });
   const checkRows = checks.map((q): Cell[] => [
@@ -633,7 +638,7 @@ function qualityLayout(data: Extract<RegisterData, { kind: 'quality' }>, languag
           date(d.deliveredOn),
           date(d.reviewEnds),
           date(d.acceptedOn),
-          d.acceptedOn ? (d.bySilence ? p.deliverables.bySilence : d.acceptedBy ? interpolate(p.deliverables.acceptedBy, { name: d.acceptedBy }) : '') : '',
+          d.taskId === null ? p.deliverables.notLinked : d.acceptedOn ? (d.bySilence ? p.deliverables.bySilence : d.acceptedBy ? interpolate(p.deliverables.acceptedBy, { name: d.acceptedBy }) : '') : '',
         ];
       })
     : [];

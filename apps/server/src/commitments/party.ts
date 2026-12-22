@@ -11,6 +11,8 @@ export interface PartyRow extends PartyWait {
   taskId: string;
   name: string;
   due: string | null;
+  /** The date is our plan's saved baseline, not a deadline of the contract, so the page says "planned" (app.my_party_deadlines). */
+  planned: boolean;
   percent: number;
   status: 'not_started' | 'in_progress' | 'done';
   relation: 'owes' | 'owed' | 'waits_on';
@@ -42,12 +44,13 @@ export async function partyCommitments(tx: Tx, projectId: string, today: string)
       sql`select predecessor_id, successor_id, holds, late_behind from app.my_party_links(${projectId})`,
     )
   ).rows.map((l) => ({ predecessorId: l.predecessor_id, successorId: l.successor_id, holds: l.holds, lateBehind: l.late_behind }));
+  const contract = new Set((await tx.execute<{ task_id: string }>(sql`select task_id from app.my_party_deadlines(${projectId})`)).rows.map((r) => r.task_id));
   const byId = new Map(rows.map((r) => [r.task_id, { name: r.name, due: r.due, kept: r.status === 'done' }]));
   return {
     rows: rows.map(({ task_id, ...r }) => {
       const wait = partyWaitOf(task_id, byId, links, today);
       const kept = r.status === 'done';
-      return { ...r, taskId: task_id, ...wait, kept, overdue: !kept && !wait.waitsToStart && r.due !== null && r.due < today };
+      return { ...r, taskId: task_id, planned: r.due !== null && !contract.has(task_id), ...wait, kept, overdue: !kept && !wait.waitsToStart && r.due !== null && r.due < today };
     }),
     links: links.map((l) => ({ predecessorId: l.predecessorId, successorId: l.successorId })),
   };

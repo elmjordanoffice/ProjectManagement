@@ -20,6 +20,8 @@ import {
   likelihoodPoint,
   likelihoodWord,
   lineNameKey,
+  logCounts,
+  messageRhythm,
   nextEntryNumber,
   OPEN_STATUS,
   parseEntryLabel,
@@ -37,6 +39,7 @@ import {
   stakeholderQuarter,
   subjectKey,
   toLookBackOn,
+  type RegisterEntryView,
   type RiskRating,
 } from './index';
 
@@ -278,5 +281,34 @@ describe('the budget and decisions', () => {
     const evidence = { facts: [], dueDates: [{ ruleId: uuid(4), on: '2027-03-24' }], tasks: [{ id: uuid(5), start: '2027-02-15', finish: '2027-02-28', deadline: null }] };
     expect(DecisionEvidenceSchema.parse(evidence)).toEqual(evidence);
     expect(() => DecisionEvidenceSchema.parse({ ...evidence, tasks: [{ id: uuid(5), start: '15 Feb', finish: null, deadline: null }] })).toThrow();
+  });
+});
+
+describe('what a log’s sentence reads', () => {
+  const someone = { id: uuid(1), name: 'Layla Haddad', onProject: true };
+  const entry = (over: Partial<RegisterEntryView>) =>
+    ({ kind: 'dependency', open: true, owner: someone, verifier: null, reviewOn: null, dueOn: null, fields: {}, pastItsDate: false, asksIfHeld: false, ...over }) as RegisterEntryView;
+
+  it('counts the open entries, those past their date, those nobody answers for and those that ask whether they held', () => {
+    const entries = [
+      entry({ owner: null, dueOn: '2027-03-15' }),
+      entry({ open: false, owner: null }),
+      entry({ kind: 'assumption', owner: null, pastItsDate: true }),
+      entry({ kind: 'assumption', owner: null, verifier: someone, asksIfHeld: true }),
+      entry({ kind: 'assumption', verifier: { ...someone, onProject: false } }),
+    ];
+    expect(logCounts(entries, 'dependency', TODAY)).toEqual({ total: 2, open: 1, late: 0, unanswered: 1, asks: 0, due: '2027-03-15', today: TODAY });
+    expect(logCounts(entries, 'assumption', TODAY)).toEqual({ total: 3, open: 3, late: 1, unanswered: 2, asks: 1, due: null, today: TODAY });
+    expect(logCounts([], 'issue', TODAY)).toMatchObject({ total: 0, open: 0 });
+  });
+
+  it('reads how often a message goes out in either language, and none in a notice that waits for an event', () => {
+    expect(['Daily', 'every day', 'يوميًا', 'كل يوم'].map(messageRhythm)).toEqual(Array(4).fill({ every: 'day', n: 1 }));
+    expect(messageRhythm('Every two weeks')).toEqual({ every: 'week', n: 2 });
+    expect(messageRhythm('شهريًا')).toEqual({ every: 'month', n: 1 });
+    expect(messageRhythm('Every sprint')).toBe('as_written');
+    expect(messageRhythm('Within 24 hours of becoming aware of it')).toBeNull();
+    expect(messageRhythm('')).toBeNull();
+    expect(messageRhythm(null)).toBeNull();
   });
 });

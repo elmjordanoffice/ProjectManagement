@@ -11,8 +11,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { Role } from '@almodeer/charts';
-import { entryNeedsAttention, IMPACT_WORDS, LIKELIHOOD_WORDS, RAID_KINDS, type RaidKind, type RegisterKind } from '@almodeer/domain';
-import { detailLine, formatDate, interpolate, logSentence, pluralise, raidSentence, risksSentence } from '@almodeer/i18n';
+import { entryNeedsAttention, IMPACT_WORDS, LIKELIHOOD_WORDS, logCounts, RAID_KINDS, type RaidKind, type RegisterKind } from '@almodeer/domain';
+import { detailLine, emptyLogSentence, formatDate, interpolate, logSentence, raidSentence, risksSentence } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useQuery } from '@tanstack/react-query';
 import type { DatesView } from '../living/data';
@@ -22,7 +22,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, ErrorState, PageSkeleton, Text } from '../ui';
 import { PlusIcon } from '../ui/icons';
 import { DateLine, PartsBars, RiskMap, type DateLineMark, type PartsBarsRow } from '../visuals';
-import { linksOf, logCounts, mapRisks, raidInOrder, raidParts, risksInOrder } from './compute';
+import { linksOf, mapRisks, raidInOrder, raidParts, risksInOrder } from './compute';
 import { useClauses, useEntries, useLinks, useProposals, useRegisterReach, type Entry } from './data';
 import { EntryForm } from './EntryForm';
 import { EntrySheet } from './EntrySheet';
@@ -104,16 +104,18 @@ export default function RisksScreen() {
 
   // The reading's open issues, listed read-only under an issue log the managers read (section 6.4).
   const readingIssues = (findings.data ?? []).filter((x) => x.status === 'open');
-  // The sentence that states the answer, the visual's title (section 12). An empty issue log above the
-  // reading's open issues says they are below, so the page never says "no issue" over four of them.
+  const drafts = (entries.data.drafts ?? []).filter((e) => (kinds as readonly string[]).includes(e.kind));
+  // The sentence that states the answer, the visual's title (section 12). Over a log with nothing
+  // confirmed it counts what the managers have below it, the drafts and the reading's open issues, so
+  // the page never says "no issue" over five of them.
   const sentence =
-    filter === 'issues' && shown.length === 0 && readingIssues.length > 0
-      ? pluralise(t.locale, p.raid.issuesEmptyReading, readingIssues.length)
-      : view === 'risks'
+    view === 'risks'
       ? risksSentence(w, { total: shown.length, attention: shown.filter((e) => e.needsAttention).length })
-      : filter
-        ? logSentence(w, filter, logCounts(shown, FILTER_KIND[filter]))
-        : raidSentence(w, { total: shown.length, attention: shown.filter(entryNeedsAttention).length });
+      : !filter
+        ? raidSentence(w, { total: shown.length, attention: shown.filter(entryNeedsAttention).length })
+        : shown.length === 0 && manages
+          ? emptyLogSentence(w, filter, { drafted: drafts.length, found: filter === 'issues' ? readingIssues.length : 0 })
+          : logSentence(w, filter, logCounts(shown, FILTER_KIND[filter], today));
 
   const rowOf = (e: Entry) => ({ id: e.id, title: e.title, subtitle: entryLine(w, e), flag: entryFlag(w, e, entryNeedsAttention(e)) });
 
@@ -191,7 +193,6 @@ export default function RisksScreen() {
       : base;
   }
 
-  const drafts = (entries.data.drafts ?? []).filter((e) => (kinds as readonly string[]).includes(e.kind));
   const ids = new Set(all.map((e) => e.id));
   const mine = (proposals.data?.proposals ?? []).filter((x) => x.subjectTable === 'register_entry' && ids.has(x.subjectId));
   const threatens = (e: Entry) => linksOf(links.data?.links ?? [], e.id, (o, rel) => o.type === 'plan_task' && rel === 'threatens').map((l) => l.end.label ?? '');
@@ -280,7 +281,7 @@ export default function RisksScreen() {
         <RowsGroup
           title={p.raid.fromContract}
           label={p.raid.fromContract}
-          rows={contractDuties(calendar.data, today).map((d) => ({ id: d.key, title: d.label, subtitle: detailLine(t.locale, [d.on ? formatDate(t.locale, d.on) : null, d.mark === 'late' ? null : d.mark ? p.raid.marks[d.mark] : null]) || null, flag: d.mark === 'late' ? t.m.visuals.late : null }))}
+          rows={contractDuties(calendar.data, today).map((d) => ({ id: d.key, title: d.label, subtitle: detailLine(t.locale, [d.on ? formatDate(t.locale, d.on) : p.raid.noContractDate, d.mark === 'late' ? null : d.mark ? p.raid.marks[d.mark] : null]) || null, flag: d.mark === 'late' ? t.m.visuals.late : null }))}
           onOpen={() => go('/plan/contract?view=dates')}
         />
       ) : null}

@@ -7,7 +7,7 @@
  * and the signed link that downloads a register as Excel, Word or PDF. Row-level security decides
  * every row; nothing here reads a draft for anyone but the managers.
  */
-import { occurrences, type DueRule } from '@almodeer/domain';
+import { attachedCriteria, occurrences, unattachedCriteria, type DueRule, type ItemFields } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -204,14 +204,24 @@ export const registerPagesRouter = router({
    * The confirmed deliverables, for the managers, each with the Schedule task that delivers it (the
    * task its contract rule follows, or the task a manager linked it to) and that task's delivery and
    * acceptance from step 3a. Delivery and acceptance stay the managers' (docs/architecture.md 4.1):
-   * anyone else reads the checklist's checks alone.
+   * anyone else reads the checklist's checks alone. With them, the confirmed acceptance criteria tied to
+   * none of the deliverables (`unattachedCriteria`), each with its clause: the checklist lists them for
+   * a manager to tie to one, and never leaves them out without a word.
    */
   deliverables: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const role = await registerRole(tx, input.projectId);
-      if (role !== 'manager') return { managed: false, today: null as string | null, deliverables: [] };
+      if (role !== 'manager') return { managed: false, today: null as string | null, deliverables: [], unattached: [] };
       const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
-      const facts = (await currentFacts(tx, input.projectId)).filter((f) => f.kind === 'deliverable');
+      const all = await currentFacts(tx, input.projectId);
+      const facts = all.filter((f) => f.kind === 'deliverable');
+      const tied = new Set(
+        (await tx.execute<{ id: string }>(sql`select criterion_fact_id as id from quality_check where project_id = ${input.projectId} and criterion_fact_id is not null and state = 'confirmed'`)).rows.map((q) => q.id),
+      );
+      const named = facts.map((f) => ({ id: f.id, fields: f.item.fields as ItemFields<'deliverable'> }));
+      const criteria = all.filter((f) => f.kind === 'acceptance_criterion').map((f) => ({ id: f.id, fields: f.item.fields as ItemFields<'acceptance_criterion'>, clause: clauseOf(f) }));
+      const unattached = unattachedCriteria(named, criteria, tied);
+      const withCriteria = new Set(attachedCriteria(named, criteria).map((c) => c.deliverableFactId));
       const rules = (
         await tx.execute<{ fact_fact_key: string; anchor_task_id: string | null }>(
           sql`select fact_fact_key, anchor_task_id from due_rule where project_id = ${input.projectId} and status = 'active' and fact_fact_key is not null`,
@@ -243,6 +253,8 @@ export const registerPagesRouter = router({
             factId: f.id,
             key: f.key,
             label: f.link.label,
+            /** The contract ties an acceptance criterion to it by name, whether or not a check carries it yet. */
+            hasCriteria: withCriteria.has(f.id),
             taskId,
             taskName: taskId ? (taskNames.get(taskId) ?? null) : null,
             deliveredOn: a?.delivered_on ?? null,
@@ -252,6 +264,7 @@ export const registerPagesRouter = router({
             bySilence: a?.status === 'deemed',
           };
         }),
+        unattached: unattached.map((c) => ({ factId: c.id, criterion: c.fields.criterion.trim(), clause: c.clause })),
       };
     }),
   ),

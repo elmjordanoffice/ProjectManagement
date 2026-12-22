@@ -10,13 +10,13 @@ import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import { parseDocument, readXlsx } from '@almodeer/documents';
-import { messages } from '@almodeer/i18n';
+import { deliverablesSentence, logSentence, matrixSentence, messages } from '@almodeer/i18n';
 import { prepareTestDatabase, READING, TEST_DB } from '../../../packages/db/test/harness';
 import { FIXTURE, OBSERVER, TITLES, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
-import { INTERNAL_ONLY_EXPORTS } from '@almodeer/domain';
+import { INTERNAL_ONLY_EXPORTS, logCounts } from '@almodeer/domain';
 import { REGISTER_EXPORTS, registerExportPath } from '../src/registers/exportNames';
 import { signLink } from '../src/transfer/links';
 import { baseEnv, client as clientFor, code, signIn } from './helpers';
@@ -107,6 +107,23 @@ describe('which views hold something each role may read', () => {
   });
 });
 
+/** One deliverable and two acceptance criteria as the demo's contract gives them: one names a deliverable by a name none of them has, the other names none. */
+async function contractScope(): Promise<[string, string, string]> {
+  const add = async (kind: string, fields: object) =>
+    (
+      await owner.query<{ id: string }>(
+        `insert into contract_item (id, org_id, project_id, kind, fields, origin, review_status, reviewed_at) values (app.uuidv7(), $1, $2, $3, $4, 'manual', 'confirmed', now()) returning id`,
+        [DEMO.org, P, kind, JSON.stringify(fields)],
+      )
+    ).rows[0]!.id;
+  return [
+    await add('deliverable', { title: 'Training materials', description: null, dueDate: null, dueRule: null }),
+    await add('acceptance_criterion', { deliverable: 'Portal release', criterion: 'Passes the acceptance tests agreed in the solution design document', measurable: true }),
+    await add('acceptance_criterion', { deliverable: null, criterion: 'A deliverable is deemed accepted if the Client does not respond', measurable: true }),
+  ];
+}
+const forget = (ids: readonly string[]) => owner.query('delete from contract_item where id = any($1)', [ids]);
+
 describe('what only the managers read', () => {
   it('gives the managers the message dates, the clauses and the deliverables, and nobody else', async () => {
     const dates = await api('layla').registerPages.messageDates.query({ projectId: P });
@@ -120,6 +137,22 @@ describe('what only the managers read', () => {
       expect((await api(who).registerPages.deliverables.query({ projectId: P })).deliverables, who).toEqual([]);
       expect((await api(who).registerPages.clauses.query({ projectId: P })).clauses, who).toEqual({});
     }
+  });
+
+  it('lists the contract’s criteria that no deliverable carries, each with its clause, to the managers alone', async () => {
+    const ids = await contractScope();
+    const scope = await api('hana').registerPages.deliverables.query({ projectId: P });
+    expect(scope.unattached.map((c) => c.factId).sort()).toEqual([ids[1], ids[2]].sort());
+    expect(scope.unattached.map((c) => c.criterion)).toContain('Passes the acceptance tests agreed in the solution design document');
+    // The deliverable has no criterion of its own and no task, so nothing is known of its delivery.
+    expect(scope.deliverables.find((d) => d.factId === ids[0])).toMatchObject({ hasCriteria: false, taskId: null, deliveredOn: null });
+    for (const who of ['yousef', 'omar', ...NO_READERS] as const) expect((await api(who).registerPages.deliverables.query({ projectId: P })).unattached, who).toEqual([]);
+    // Naming the deliverable ties it, so only the general one is left.
+    await owner.query(`update contract_item set fields = fields || '{"deliverable": "The training materials"}'::jsonb where id = $1`, [ids[1]]);
+    const tied = await api('layla').registerPages.deliverables.query({ projectId: P });
+    expect(tied.unattached.map((c) => c.factId)).toEqual([ids[2]]);
+    expect(tied.deliverables.find((d) => d.factId === ids[0])!.hasCriteria).toBe(true);
+    await forget(ids);
   });
 
   it('names both ends of each link the reader may read', async () => {
@@ -166,6 +199,44 @@ describe('exporting the registers', () => {
     // The set-aside duplicate and the draft never travel.
     expect(rows.some((r) => String(r[1]).includes('(again)'))).toBe(false);
   }, 120_000);
+
+  it('opens on the sentence its page opens on', async () => {
+    const ids = await contractScope();
+    const scope = await api('layla').registerPages.deliverables.query({ projectId: P });
+    const { letters } = await api('layla').matrix.letters.query({ projectId: P });
+    const { checks } = await api('layla').quality.checks.query({ projectId: P });
+    const accountable = new Set(letters.filter((x) => x.letter === 'A').map((x) => x.subjectKey));
+    const checked = new Set(checks.map((c) => c.subjectKey));
+    for (const language of ['en', 'ar'] as const) {
+      const w = { m: messages(language), locale: language };
+      const log = async (kind: 'issue' | 'dependency') => {
+        const view = kind === 'issue' ? 'issues' : 'dependencies';
+        const { entries } = await api('layla').registers.entries.query({ projectId: P, view });
+        return logSentence(w, view, logCounts(entries, kind, TODAY));
+      };
+      const pages: [(typeof REGISTER_EXPORTS)[number], string][] = [
+        ['issues', await log('issue')],
+        ['dependencies', await log('dependency')],
+        ['responsibilities', matrixSentence(w, { deliverables: scope.deliverables.length, gaps: scope.deliverables.filter((d) => !accountable.has(d.key)).length, started: letters.length > 0 })],
+        [
+          'quality',
+          deliverablesSentence(w, {
+            total: scope.deliverables.length,
+            accepted: scope.deliverables.filter((d) => d.acceptedOn).length,
+            noCriteria: scope.deliverables.filter((d) => !d.hasCriteria && !checked.has(d.key)).length,
+            unlinked: scope.deliverables.filter((d) => d.taskId === null).length,
+            unattached: { count: scope.unattached.length, clauses: [] },
+          }),
+        ],
+      ];
+      for (const [register, sentence] of pages) {
+        const read = readXlsx(new Uint8Array(await (await download((await link('layla', register, 'xlsx', language)).url)).arrayBuffer()));
+        if (!read.ok) throw new Error(read.reason);
+        expect(read.sheets.at(-1)!.rows.map((r) => r[0]?.value), `${register} ${language}`).toContain(sentence);
+      }
+    }
+    await forget(ids);
+  }, 60_000);
 
   it('holds the 5 by 5 risk map in Word and PDF, in English and Arabic, and each file opens', async () => {
     for (const language of ['en', 'ar'] as const) {

@@ -3,7 +3,7 @@
  * composed from counts that code computed, in the app and in the exports alike, so a register says
  * the same thing on screen and on paper. Counts never include drafts: callers pass confirmed entries.
  */
-import { formatDate, intlTag, interpolate, isolate, pluralise, type Locale } from './format';
+import { formatDate, intlTag, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import type { Messages } from './messages/en';
 
 /**
@@ -54,8 +54,29 @@ export function raidSentence(w: RegisterWords, c: { total: number; attention: nu
 
 type LogKind = 'issues' | 'assumptions' | 'dependencies';
 
-/** The issue, assumption and dependency logs: how many are still open, then how many of those are past their date, which is left out when none is. */
-export function logSentence(w: RegisterWords, kind: LogKind, c: { total: number; open: number; late: number }): string {
+/** A date in a sentence said on `today`: "15 March", with its year only when it is another one. */
+const dayIn = (locale: Locale, on: string, today: string) => formatDate(locale, on, on.slice(0, 4) === today.slice(0, 4) ? 'dayMonth' : 'long');
+
+/** What one log holds (packages/domain registers.ts `logCounts`). */
+export interface LogCountsForWords {
+  total: number;
+  open: number;
+  late: number;
+  /** Open with nobody who answers for it: no owner, or for an assumption no one named to verify it. */
+  unanswered: number;
+  /** Open assumptions whose work is done. */
+  asks: number;
+  /** The date of the only open entry, when just one is open. */
+  due: string | null;
+  today: string;
+}
+
+/**
+ * The issue, assumption and dependency logs: how many are still open and how many of those are past
+ * their date, then every other reason one needs attention, so the sentence never reads calmer than the
+ * bar beneath it: nobody answers for it, or the work that rests on it is done.
+ */
+export function logSentence(w: RegisterWords, kind: LogKind, c: LogCountsForWords): string {
   const r = w.m.registerPages.raid;
   const words = {
     issues: { many: r.issues, one: r.issuesOne, oneLate: r.issuesOneLate, none: r.issuesNone, empty: r.issuesEmpty },
@@ -64,12 +85,36 @@ export function logSentence(w: RegisterWords, kind: LogKind, c: { total: number;
   }[kind];
   if (c.total === 0) return words.empty;
   if (c.open === 0) return words.none;
-  if (c.open === 1) return c.late > 0 ? words.oneLate : words.one;
+  const none = r.unanswered[kind];
   const open = pluralise(w.locale, words.many, c.open);
-  if (c.late === 0) return interpolate(r.openLine, { open });
-  const past = r.pastDates[kind];
-  const late = c.open === 2 ? pluralise(w.locale, past.ofTwo, c.late) : c.late === c.open ? past.all : pluralise(w.locale, past.ofMore, c.late);
-  return interpolate(r.openLateLine, { open, late });
+  if (c.open === 1) {
+    const why = [
+      c.unanswered === 0 ? '' : c.late === 0 && c.asks === 0 && c.due ? interpolate(none.oneDue, { date: dayIn(w.locale, c.due, c.today) }) : none.one,
+      c.asks > 0 ? r.asks.one : '',
+    ].filter(Boolean);
+    const first = c.late > 0 ? words.oneLate : why.length === 0 && c.due ? words.one : interpolate(r.openLine, { open });
+    return [first, ...why].join(' ');
+  }
+  /** Of the open entries: "1 past its date", "both past their date", "all past their date". */
+  const share = (of: { ofTwo: Plural; ofMore: Plural; all: string }, n: number) => (c.open === 2 ? pluralise(w.locale, of.ofTwo, n) : n === c.open ? of.all : pluralise(w.locale, of.ofMore, n));
+  return [
+    c.late === 0 ? interpolate(r.openLine, { open }) : interpolate(r.openLateLine, { open, late: share(r.pastDates[kind], c.late) }),
+    c.unanswered > 0 ? share(none, c.unanswered) : '',
+    c.asks > 0 ? pluralise(w.locale, r.asks.many, c.asks) : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/**
+ * Over a log with nothing confirmed, for the managers: what waits to be confirmed below it, drafted
+ * entries and what the contract's reading found, each counted, so the page never says "none" over them.
+ */
+export function emptyLogSentence(w: RegisterWords, kind: LogKind, c: { drafted: number; found: number }): string {
+  const r = w.m.registerPages.raid;
+  const what = [c.drafted > 0 ? pluralise(w.locale, r.drafted, c.drafted) : '', c.found > 0 ? pluralise(w.locale, r.found, c.found) : ''].filter(Boolean);
+  if (what.length === 0) return { issues: r.issuesEmpty, assumptions: r.assumptionsEmpty, dependencies: r.dependenciesEmpty }[kind];
+  return interpolate(r.noneConfirmed[kind], { what: what.length === 2 ? interpolate(r.draftedAndFound, { drafted: what[0]!, found: what[1]! }) : what[0]! });
 }
 
 const formatNumberIn = (locale: Locale, n: number) => new Intl.NumberFormat(intlTag(locale)).format(n);
@@ -89,13 +134,34 @@ export function benefitsSentence(w: RegisterWords, c: { total: number; deliverab
   return pluralise(w.locale, form === 'page' ? r.sentence : r.title, c.total, { deliverables: pluralise(w.locale, r.deliverables, c.deliverables) });
 }
 
-/** Scope and quality → Deliverables: "{accepted} of {n} deliverables accepted; {noCriteria} have no acceptance criteria." */
-export function deliverablesSentence(w: RegisterWords, c: { total: number; accepted: number; noCriteria: number }): string {
+/**
+ * Scope and quality → Deliverables: how many are accepted and how many have no criteria of their own,
+ * then the contract's criteria tied to no deliverable, by their clauses. While no deliverable is linked
+ * to the plan, whether one was accepted is not known here, so nothing is said of it.
+ */
+export function deliverablesSentence(
+  w: RegisterWords,
+  c: { total: number; accepted: number; noCriteria: number; unlinked: number; unattached: { count: number; clauses: readonly string[] } },
+): string {
   const r = w.m.registerPages.deliverables;
   if (c.total === 0) return r.empty;
   const accepted = c.accepted === 0 ? pluralise(w.locale, r.noneAccepted, c.total) : pluralise(w.locale, r.accepted, c.total, { accepted: formatNumberIn(w.locale, c.accepted) });
-  if (c.noCriteria === 0) return interpolate(r.sentenceAll, { accepted });
-  return interpolate(r.sentence, { accepted, noCriteria: pluralise(w.locale, r.noCriteria, c.noCriteria) });
+  const first =
+    c.unlinked === c.total
+      ? c.noCriteria === 0
+        ? pluralise(w.locale, r.allHaveCriteria, c.total)
+        : pluralise(w.locale, r.withoutCriteria, c.noCriteria)
+      : c.noCriteria === 0
+        ? interpolate(r.sentenceAll, { accepted })
+        : interpolate(r.sentence, { accepted, noCriteria: pluralise(w.locale, r.noCriteria, c.noCriteria) });
+  const clauses = c.unattached.clauses.length > 0 ? pluralise(w.locale, r.clauses, c.unattached.clauses.length, { clauses: nameList(w.locale, c.unattached.clauses) }) : '';
+  return [
+    first,
+    c.unlinked > 0 && c.unlinked < c.total ? pluralise(w.locale, r.someNotLinked, c.unlinked) : '',
+    c.unattached.count > 0 ? pluralise(w.locale, c.noCriteria > 0 ? r.unattached : r.unattachedAlone, c.unattached.count, { clauses }) : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** The checklist for someone who reads its checks but not step 3a's delivery and acceptance. */
@@ -135,24 +201,45 @@ export function communicationSentence(w: RegisterWords, c: { total: number; noti
   return parties ? interpolate(r.sentenceUnreached, { regular, notices, parties }) : interpolate(r.sentence, { regular, notices });
 }
 
+/** How often a message goes out, in words (packages/domain registers.ts `messageRhythm`): "every day", "every 2 weeks", or as it was written. */
+export function rhythmText(w: RegisterWords, rhythm: RhythmForWords, written: string): string {
+  const r = w.m.registerPages.communication.every;
+  if (rhythm !== 'as_written') return pluralise(w.locale, r[rhythm.every], rhythm.n);
+  const text = written.trim();
+  return w.locale === 'ar' ? isolate(text) : `${text.slice(0, 1).toLowerCase()}${text.slice(1)}`;
+}
+
+export type RhythmForWords = { every: 'day' | 'week' | 'month'; n: number } | 'as_written';
+
 /**
- * The communication plan's visual title: who hears from us next, and when, or that no message has a
+ * The communication plan's visual title: who hears from us next, and when, else the messages that go
+ * out on a rhythm, which are scheduled though no day is worked out for them, else that no message has a
  * date. A message of a known kind is named by it ("a report"), since an item is often worded as an
  * instruction ("Send the Client a written progress report") that would say "send … to" twice; the
  * item itself is the first row of the list beneath.
  */
-export function nextMessageTitle(w: RegisterWords, next: { what: string; audience: string; on: string; kind?: 'report' | 'meeting' | 'message' | null } | null): string {
+export function nextMessageTitle(
+  w: RegisterWords,
+  next: { what: string; audience: string; on: string; kind?: 'report' | 'meeting' | 'message' | null } | null,
+  regular: readonly { what: string; rhythm: RhythmForWords; written: string }[],
+): string {
   const r = w.m.registerPages.communication;
-  if (!next) return r.noDated;
   // In an Arabic sentence the message and its audience, often written in English, keep their own direction.
   const own = (text: string) => (w.locale === 'ar' ? isolate(text) : text);
+  const [first] = regular;
+  if (!next) return first ? pluralise(w.locale, r.regularTitle, regular.length, { what: own(first.what), rhythm: rhythmText(w, first.rhythm, first.written) }) : r.noDated;
   const params = { what: own(next.what), audience: own(next.audience), date: formatDate(w.locale, next.on, 'long') };
   return interpolate(next.kind ? r.nextKinds[next.kind] : r.next, params);
 }
 
-/** Team and roles → Responsibilities: whether every deliverable has exactly one person accountable. */
-export function matrixSentence(w: RegisterWords, c: { deliverables: number; gaps: number }): string {
+/**
+ * Team and roles → Responsibilities: whether every deliverable has exactly one person accountable. The
+ * matrix's checks wait for its first letter (`started`), so until then it holds no gap and says that no
+ * one is named yet.
+ */
+export function matrixSentence(w: RegisterWords, c: { deliverables: number; gaps: number; started: boolean }): string {
   const r = w.m.registerPages.matrix;
   if (c.deliverables === 0) return r.empty;
+  if (!c.started) return pluralise(w.locale, r.noneNamed, c.deliverables);
   return c.gaps === 0 ? r.sentenceAll : pluralise(w.locale, r.sentence, c.gaps);
 }

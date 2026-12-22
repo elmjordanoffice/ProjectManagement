@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { en, ar } from '@almodeer/i18n';
-import { daysBetween, heldUp, linksBetween, mostUrgent, ownAtRisk, urgentSentence, waitingSentence, type PartyRow } from './party';
+import { daysBetween, heldUp, linksBetween, mostUrgent, ownAtRisk, partyDate, urgentSentence, waitingSentence, type PartyRow } from './party';
 
 const ME = 'salma';
 const TODAY = '2027-03-10';
 const row = (over: Partial<PartyRow> & Pick<PartyRow, 'taskId' | 'name'>): PartyRow => ({
   due: null,
+  planned: false,
   kept: false,
   overdue: false,
   waitsToStart: false,
@@ -120,6 +121,11 @@ describe('the Next step’s sentence', () => {
 
   it('gives the date when it is not yet due, and names nobody when nobody waits', () => {
     expect(urgentSentence(en, 'en', { ...data, waiting: [] }, '2027-03-10')).toBe('Anonymised test data from the client is due 1 Jun 2027.');
+    // A date our own plan gives is never called due: the contract sets no date for it.
+    expect(urgentSentence(en, 'en', { ...data, planned: true, waiting: [] }, '2027-03-10')).toBe('Anonymised test data from the client is planned for 1 Jun 2027.');
+    expect(partyDate(en, 'en', { due: '2027-05-23', planned: true })).toBe('23 May, planned');
+    expect(partyDate(ar, 'ar', { due: '2027-05-23', planned: true })).toBe('23 مايو، بحسب الخطة');
+    expect(partyDate(en, 'en', { due: '2027-03-07', planned: false })).toBe('Due 7 Mar');
     expect(urgentSentence(en, 'en', { ...data, due: null, waiting: [] }, '2027-03-10')).toBe('Anonymised test data from the client is next on your side’s list.');
   });
 
@@ -140,7 +146,7 @@ describe('how the commitments on a guest’s page wait on one another', () => {
   it('shows both sides of a delay: what their own row waits on, and what it holds up', () => {
     const by = linksBetween(rows, links);
     expect(by.get('review')!.waitsOn.map((r) => r.name)).toEqual(['Write the solution design document', 'UX design and clickable prototype'].sort());
-    expect(by.get('review')!.holdsUp).toEqual([{ taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', overdue: true, yours: false }]);
+    expect(by.get('review')!.holdsUp).toEqual([{ taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', overdue: true, yours: false, planned: false }]);
     // What is owed to them waits on their own review, which is marked as theirs.
     expect(by.get('m2')!.waitsOn).toEqual([expect.objectContaining({ taskId: 'review', yours: true })]);
     expect(by.get('sdd')!.holdsUp.map((r) => r.taskId)).toEqual(['review']);

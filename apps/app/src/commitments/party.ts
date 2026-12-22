@@ -12,6 +12,8 @@ export interface PartyRow {
   taskId: string;
   name: string;
   due: string | null;
+  /** The date is our plan's, not the contract's. */
+  planned: boolean;
   kept: boolean;
   /** Past its date and able to start. */
   overdue: boolean;
@@ -55,6 +57,11 @@ export function mostUrgent<T extends PartyRow>(rows: readonly T[], myPersonId: s
   return sorted[0] ?? null;
 }
 
+/** A date on their page, by what it rests on: "Due 7 Mar" for the contract's, "23 May, planned" for our plan's. */
+export function partyDate(m: Messages, locale: Locale, c: { due: string; planned: boolean }): string {
+  return interpolate(c.planned ? m.commitments.duePlanned : m.commitments.due, { date: day(locale, c.due, 'short') });
+}
+
 /** Whole days from one ISO date to a later one. */
 export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
@@ -94,7 +101,7 @@ export function urgentSentence(m: Messages, locale: Locale, c: PartyRow & { wait
     c.overdue && c.due
       ? pluralise(locale, m.overview.guestOverdue, daysBetween(c.due, today), { name: c.name })
       : c.due
-        ? interpolate(m.overview.guestDue, { name: c.name, date: day(locale, c.due) })
+        ? interpolate(c.planned ? m.overview.guestPlanned : m.overview.guestDue, { name: c.name, date: day(locale, c.due) })
         : interpolate(m.overview.guestNoDate, { name: c.name });
   if (c.waiting.length === 0) return when;
   return `${when} ${pluralise(locale, m.overview.guestWaits, c.waiting.length, { names: names(locale, c.waiting.map((w) => w.name)) })}`;
@@ -104,6 +111,7 @@ export interface LinkedRow {
   taskId: string;
   name: string;
   due: string | null;
+  planned: boolean;
   overdue: boolean;
   /** The commitment is the person's own side's. */
   yours: boolean;
@@ -124,7 +132,7 @@ export interface RowLinks {
 export function linksBetween(rows: readonly PartyRow[], links: readonly { predecessorId: string; successorId: string }[]): Map<string, RowLinks> {
   const byId = new Map(rows.map((r) => [r.taskId, r]));
   const out = new Map<string, RowLinks>(rows.map((r) => [r.taskId, { waitsOn: [], holdsUp: [] }]));
-  const view = (r: PartyRow): LinkedRow => ({ taskId: r.taskId, name: r.name, due: r.due, overdue: r.overdue, yours: r.relation === 'owes' });
+  const view = (r: PartyRow): LinkedRow => ({ taskId: r.taskId, name: r.name, due: r.due, planned: r.planned, overdue: r.overdue, yours: r.relation === 'owes' });
   for (const l of links) {
     const before = byId.get(l.predecessorId);
     const after = byId.get(l.successorId);

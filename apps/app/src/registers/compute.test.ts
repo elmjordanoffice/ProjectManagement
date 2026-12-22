@@ -5,7 +5,6 @@ import {
   checksBySubject,
   datedMessages,
   deliverableSteps,
-  logCounts,
   mapRisks,
   matrixGaps,
   matrixRows,
@@ -117,10 +116,6 @@ describe('the RAID log (sections 6.2 and 6.4)', () => {
     expect(raidInOrder(entries).map((e) => e.id)).toEqual(['a-late', 'a-asks', 'r', 'i-no-owner', 'i-left', 'a-later']);
   });
 
-  it('counts each log’s entries, the open ones and those past their date', () => {
-    expect(logCounts(entries, 'assumption')).toEqual({ total: 3, open: 3, late: 1 });
-    expect(logCounts(entries, 'dependency')).toEqual({ total: 1, open: 0, late: 0 });
-  });
 });
 
 describe('how an entry reads', () => {
@@ -292,9 +287,9 @@ const check = (over: Partial<Check> & { id: string; subjectKey: string }): Check
   ({ subjectKind: 'deliverable', subject: over.subjectKey, check: over.id, criterion: null, status: 'not_checked', evidenceNote: null, hasEvidence: false, checkedBy: null, checkedOn: null, state: 'confirmed', origin: 'manager', version: 1, ...over }) as Check;
 
 describe('the quality and acceptance checklist (section 6.11)', () => {
-  const base = { taskId: null, taskName: null, deliveredOn: null, reviewEnds: null, acceptedOn: null, acceptedBy: null, bySilence: false };
+  const base = { taskId: null, taskName: null, hasCriteria: false, deliveredOn: null, reviewEnds: null, acceptedOn: null, acceptedBy: null, bySilence: false };
   const deliverables = [
-    { ...base, factId: 'f1', key: 'design', label: 'Solution design document', deliveredOn: '2027-02-20', acceptedOn: '2027-03-05' },
+    { ...base, factId: 'f1', key: 'design', taskId: 't-sdd', label: 'Solution design document', deliveredOn: '2027-02-20', acceptedOn: '2027-03-05' },
     { ...base, factId: 'f2', key: 'training', label: 'Training materials' },
   ] as DeliverablesData['deliverables'];
   const checks = [check({ id: 'signed', subjectKey: 'deliverable:design', status: 'passed' }), check({ id: 'rehearsed', subjectKey: 'deliverable:training' }), check({ id: 'n/a', subjectKey: 'deliverable:training', status: 'not_applicable' })];
@@ -306,6 +301,13 @@ describe('the quality and acceptance checklist (section 6.11)', () => {
       ['training', { criteria: true, checks: false, delivered: false, accepted: false }, 0],
     ]);
     expect(deliverableSteps(deliverables, [])[1]!.done.criteria).toBe(false);
+    // A criterion the contract ties to it is criteria set, whether or not a check carries it yet.
+    expect(deliverableSteps([{ ...deliverables[1]!, hasCriteria: true }], [])[0]!.done).toMatchObject({ criteria: true, checks: false });
+    // Without a task in the plan, whether it was delivered or accepted is not known, which is not "not yet".
+    expect(steps.map((s) => s.known)).toEqual([
+      { criteria: true, checks: true, delivered: true, accepted: true },
+      { criteria: true, checks: true, delivered: false, accepted: false },
+    ]);
   });
 
   it('groups the checks by what they check, for those who read the checks alone', () => {

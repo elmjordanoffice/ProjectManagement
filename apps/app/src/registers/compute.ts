@@ -5,7 +5,7 @@
  * steps toward acceptance. Code computes every count and date here from confirmed rows; nothing here
  * judges a person or ranks anyone.
  */
-import { accountability, entryNeedsAttention, isIncomplete, type Level, type RaidKind, type RegisterKind, type RiskRating } from '@almodeer/domain';
+import { accountability, entryNeedsAttention, isIncomplete, type Level, type RaidKind, type RiskRating } from '@almodeer/domain';
 import type { Check, DeliverablesData, Entry, Item, Letter, Link, StakeholderRow } from './data';
 
 const LEVEL_STEP: Record<Level, number> = { low: 1, medium: 2, high: 3 };
@@ -13,10 +13,6 @@ const LEVEL_STEP: Record<Level, number> = { low: 1, medium: 2, high: 3 };
 const LEVEL_ON_FIVE: Record<Level, number> = { low: 1, medium: 3, high: 5 };
 
 const rating = (e: Entry, key: 'likelihood' | 'impact') => ((e.fields as Record<string, unknown>)[key] ?? null) as RiskRating | null;
-const text = (e: Entry, key: string) => {
-  const v = (e.fields as Record<string, unknown>)[key];
-  return typeof v === 'string' && v.trim() ? v : null;
-};
 
 export interface MapInput {
   id: string;
@@ -97,18 +93,6 @@ export function raidInOrder(entries: readonly Entry[]): Entry[] {
   return entries
     .filter((e) => e.open)
     .sort((a, b) => Number(entryNeedsAttention(b)) - Number(entryNeedsAttention(a)) || (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999') || (a.number ?? 0) - (b.number ?? 0));
-}
-
-export interface LogCounts {
-  total: number;
-  open: number;
-  late: number;
-}
-
-export function logCounts(entries: readonly Entry[], kind: RegisterKind): LogCounts {
-  const of = entries.filter((e) => e.kind === kind);
-  const open = of.filter((e) => e.open);
-  return { total: of.length, open: open.length, late: open.filter((e) => e.pastItsDate).length };
 }
 
 /** The links of one record, each with the other end's name. */
@@ -241,10 +225,16 @@ export interface DeliverableSteps {
   checks: Check[];
   passed: number;
   done: Record<StepKey, boolean>;
+  /** Whether each step can be told: delivery and acceptance are read through its task, so not without one. */
+  known: Record<StepKey, boolean>;
   deliverable: DeliverablesData['deliverables'][number];
 }
 
-/** Each confirmed deliverable's four steps: criteria set (a check exists), checks done, delivered, accepted (step 3a). */
+/**
+ * Each confirmed deliverable's four steps: criteria set (the contract ties one to it, or a check exists),
+ * checks done, delivered, accepted (step 3a). Delivery and acceptance are read through its task, so
+ * without one (`taskId` null) neither is known, and the page says so in place of "not yet".
+ */
 export function deliverableSteps(deliverables: DeliverablesData['deliverables'], checks: readonly Check[]): DeliverableSteps[] {
   return deliverables.map((d) => {
     const own = checks.filter((c) => c.subjectKey === `deliverable:${d.key}`);
@@ -257,7 +247,8 @@ export function deliverableSteps(deliverables: DeliverablesData['deliverables'],
       taskId: d.taskId,
       checks: own,
       passed,
-      done: { criteria: own.length > 0, checks: settled, delivered: d.deliveredOn !== null, accepted: d.acceptedOn !== null },
+      done: { criteria: own.length > 0 || d.hasCriteria, checks: settled, delivered: d.deliveredOn !== null, accepted: d.acceptedOn !== null },
+      known: { criteria: true, checks: true, delivered: d.taskId !== null, accepted: d.taskId !== null },
       deliverable: d,
     };
   });

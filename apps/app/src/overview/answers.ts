@@ -361,7 +361,7 @@ export function guestPlanSentence(m: Messages, locale: Locale, party: Pick<Party
   const count = pluralise(locale, open.length === 1 ? s.planGuestOne : s.planGuest, between.length, { open: formatNumber(locale, open.length), sides });
   // The open one due soonest from today on; one whose date has passed, or with no date yet, is never the next.
   const next = open.filter((c): c is typeof c & { due: string } => !!c.due && c.due >= party.today).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name))[0];
-  return next ? `${count} ${interpolate(s.planGuestNext, { name: next.name, date: long(locale, next.due) })}` : count;
+  return next ? `${count} ${interpolate(next.planned ? s.planGuestNextPlanned : s.planGuestNext, { name: next.name, date: long(locale, next.due) })}` : count;
 }
 
 /** Plan's sentence for an observer, or someone without a project role: the contract's date and the team. */

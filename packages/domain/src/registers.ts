@@ -15,6 +15,8 @@ import { isIsoDate } from './contract';
 import { FactLinkSchema } from './factLink';
 import { CostOrSavingSchema, type LessonScope } from './lessons';
 import { LEVELS, type Level, type RaciLetter } from './plans';
+import { foldText } from './textFold';
+import { readRhythm } from './timing';
 
 /** The kinds of entry kept in the one table `register_entry`. */
 export const REGISTER_KINDS = ['risk', 'assumption', 'issue', 'dependency', 'lesson', 'benefit'] as const;
@@ -304,6 +306,63 @@ export function isIncomplete(e: Parameters<typeof entryLacks>[0]): boolean {
 export function entryNeedsAttention(e: Pick<RegisterEntryView, 'kind' | 'open' | 'owner' | 'verifier' | 'reviewOn' | 'fields' | 'pastItsDate' | 'asksIfHeld' | 'needsAttention'>): boolean {
   if (!e.open) return false;
   return e.pastItsDate || e.asksIfHeld || e.needsAttention === true || entryLacks(e).some((l) => l === 'owner' || l === 'verifier');
+}
+
+/** What one of the RAID log's logs holds, as the sentence over it reads it, on the page and in its export. */
+export interface LogCounts {
+  total: number;
+  open: number;
+  /** Open and past the date that matters for its kind. */
+  late: number;
+  /** Open with nobody on the project who answers for it: no owner, or for an assumption no one who can verify it. */
+  unanswered: number;
+  /** Open assumptions whose work is done, which ask whether they held. */
+  asks: number;
+  /** The date that matters for the only open entry, when just one is open. */
+  due: string | null;
+  today: string;
+}
+
+export function logCounts(entries: readonly RegisterEntryView[], kind: RegisterKind, today: string): LogCounts {
+  const of = entries.filter((e) => e.kind === kind);
+  const open = of.filter((e) => e.open);
+  return {
+    total: of.length,
+    open: open.length,
+    late: open.filter((e) => e.pastItsDate).length,
+    unanswered: open.filter((e) => entryLacks(e).some((l) => l === 'owner' || l === 'verifier')).length,
+    asks: open.filter((e) => e.asksIfHeld).length,
+    due: open.length === 1 ? open[0]!.dueOn : null,
+    today,
+  };
+}
+
+/** How often a message goes out: every so many days, weeks or months, or on a rhythm only its own words say ("Every sprint"). */
+export type MessageRhythm = { every: 'day' | 'week' | 'month'; n: number } | 'as_written';
+
+const DAILY = /^(?:daily|(?:every|each) day|يوميا|كل يوم|يومي)$/;
+const REPEATS = /^(?:every|each|كل) /;
+
+/**
+ * The rhythm in a message's frequency, or null when it gives none: "Within 24 hours of becoming aware
+ * of it" says when a notice goes, not how often. A message with a rhythm is scheduled, though no next
+ * date is worked out for it.
+ */
+export function messageRhythm(frequency: string | null): MessageRhythm | null {
+  const text = foldText(frequency ?? '').text.trim().toLowerCase();
+  if (text === '') return null;
+  if (DAILY.test(text)) return { every: 'day', n: 1 };
+  const read = readRhythm(text);
+  if (read) return { every: read.unit === 'weeks' ? 'week' : 'month', n: read.n };
+  return REPEATS.test(text) ? 'as_written' : null;
+}
+
+/** The messages that go out on a rhythm, with its words as written, in the plan's order. */
+export function regularMessages(items: readonly { what: string; frequency: string | null }[]): { what: string; rhythm: MessageRhythm; written: string }[] {
+  return items.flatMap((i) => {
+    const rhythm = messageRhythm(i.frequency);
+    return rhythm ? [{ what: i.what, rhythm, written: i.frequency ?? '' }] : [];
+  });
 }
 
 /**

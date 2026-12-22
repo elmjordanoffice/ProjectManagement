@@ -152,6 +152,7 @@ export const en = {
     /** A client's or vendor's Overview: the most urgent thing their side owes, and what lies between the sides. */
     guestOverdue: plural({ one: '{name} is 1 day past its date.', other: '{name} is {count} days past its date.' }),
     guestDue: '{name} is due {date}.',
+    guestPlanned: '{name} is planned for {date}.',
     guestNoDate: '{name} is next on your side’s list.',
     guestWaits: plural({ one: '{names} waits on it.', other: '{names} wait on it.' }),
     /**
@@ -379,6 +380,7 @@ export const en = {
     planGuestDone: 'Every commitment between {sides} is done.',
     /** After the guest's count: the open commitment due soonest. */
     planGuestNext: 'The next, {name}, is due {date}.',
+    planGuestNextPlanned: 'The next, {name}, is planned for {date}.',
     /** For those who read the Schedule: the commitments owed to the client, then the key date. */
     planOwed: plural({ one: '{open} of 1 commitment owed to {client} is still open.', other: '{open} of {count} commitments owed to {client} are still open.' }),
     planOwedOne: plural({ one: 'The one commitment owed to {client} is still open.', other: '1 of {count} commitments owed to {client} is still open.' }),
@@ -417,6 +419,8 @@ export const en = {
     noAccountRecord: 'No account, so no check-in. Record what they tell you.',
     checkedOn: 'Checked in {date}',
     due: 'Due {date}',
+    /** On a client's or vendor's page: the date is our plan's, not the contract's. */
+    duePlanned: '{date}, planned',
     planned: 'planned {date}',
     plannedOnly: 'Planned {date}',
     /** Not done, and the day it was planned for has passed. */
@@ -462,6 +466,7 @@ export const en = {
     linkHoldsUp: 'Holds up: {items}',
     linkOverdue: '{name} (overdue)',
     linkDue: '{name} (due {date})',
+    linkPlanned: '{name} (planned {date})',
     /** An empty group on a client's or vendor's page says so, so it cannot be mistaken for a page that failed. */
     partyNothing: {
       owes: 'Nothing is owed by {party} in the plan yet.',
@@ -2357,19 +2362,22 @@ export const en = {
       rest: 'The rest {count}',
       barName: '{kind}: {count} in all, {late} late, {attention} needing attention otherwise',
       partName: '{kind}, {part}',
-      issues: plural({ other: '{count} open issues' }),
+      issues: plural({ one: '1 open issue', other: '{count} open issues' }),
       issuesOne: '1 open issue, not past its date.',
       issuesOneLate: '1 open issue, past its date.',
       issuesNone: 'The issue log has no open issue.',
       issuesEmpty: 'No issue recorded yet.',
-      /** For the managers, when the log is empty but the contract reading has open issues listed below it. */
-      issuesEmptyReading: plural({ one: 'No issue in the log yet. The contract reading has 1 open issue, below.', other: 'No issue in the log yet. The contract reading has {count} open issues, below.' }),
-      assumptions: plural({ other: '{count} assumptions not yet verified' }),
+      /** For the managers, over a log with nothing confirmed: the drafts listed below it, and what the contract reading found. */
+      noneConfirmed: { issues: 'No issue confirmed yet: {what}.', assumptions: 'No assumption confirmed yet: {what}.', dependencies: 'No dependency confirmed yet: {what}.' },
+      drafted: plural({ one: '1 drafted for you to check', other: '{count} drafted for you to check' }),
+      found: plural({ one: '1 found in the contract', other: '{count} found in the contract' }),
+      draftedAndFound: '{drafted}, and {found}',
+      assumptions: plural({ one: '1 assumption not yet verified', other: '{count} assumptions not yet verified' }),
       assumptionsOne: '1 assumption not yet verified, not past its date.',
       assumptionsOneLate: '1 assumption not yet verified, past its date.',
       assumptionsNone: 'Every assumption is settled.',
       assumptionsEmpty: 'No assumption recorded yet.',
-      dependencies: plural({ other: '{count} dependencies still waiting' }),
+      dependencies: plural({ one: '1 dependency still waiting', other: '{count} dependencies still waiting' }),
       dependenciesOne: '1 dependency still waiting, not past its date.',
       dependenciesOneLate: '1 dependency still waiting, past its date.',
       dependenciesNone: 'No dependency is still waiting.',
@@ -2380,6 +2388,20 @@ export const en = {
         assumptions: { ofTwo: plural({ one: '1 past its date', other: 'both past their date' }), ofMore: plural({ one: '1 past its date', other: '{count} past their date' }), all: 'all past their date' },
         dependencies: { ofTwo: plural({ one: '1 past its date', other: 'both past their date' }), ofMore: plural({ one: '1 past its date', other: '{count} past their date' }), all: 'all past their date' },
       },
+      /** Said after how many are open: nobody answers for one or more of them. `oneDue` is for a log with one open entry whose date is still to come. */
+      unanswered: {
+        issues: { one: 'No one owns it.', oneDue: 'No one owns it, and it is to be reviewed by {date}.', ofTwo: plural({ one: '1 has no owner.', other: 'Neither has an owner.' }), ofMore: plural({ one: '1 has no owner.', other: '{count} have no owner.' }), all: 'None has an owner.' },
+        assumptions: {
+          one: 'No one is named to verify it.',
+          oneDue: 'No one is named to verify it, and it is to be verified by {date}.',
+          ofTwo: plural({ one: '1 has no one named to verify it.', other: 'Neither has anyone named to verify it.' }),
+          ofMore: plural({ one: '1 has no one named to verify it.', other: '{count} have no one named to verify them.' }),
+          all: 'None has anyone named to verify it.',
+        },
+        dependencies: { one: 'No one owns it.', oneDue: 'No one owns it, and it is needed by {date}.', ofTwo: plural({ one: '1 has no owner.', other: 'Neither has an owner.' }), ofMore: plural({ one: '1 has no owner.', other: '{count} have no owner.' }), all: 'None has an owner.' },
+      },
+      /** Said last over the assumptions: the work that rests on some of them is done. */
+      asks: { one: 'The work that rests on it is done. Did it hold?', many: plural({ one: 'The work that rests on 1 of them is done: did it hold?', other: 'The work that rests on {count} of them is done: did they hold?' }) },
       openLine: '{open}.',
       openLateLine: '{open}, {late}.',
       dot: '{label}, {date}: {state}',
@@ -2389,6 +2411,7 @@ export const en = {
       dotAsks: 'the work that rests on it is done, did it hold?',
       fromReading: 'From the contract reading',
       fromContract: 'From the contract',
+      noContractDate: 'No date in the contract yet',
       marks: { done: 'Done', not_needed: 'Not needed' },
       /** Beside the assumption log's date line: the open assumptions with no date to verify them by. */
       undated: 'No verify-by date',
@@ -2419,7 +2442,18 @@ export const en = {
       accepted: plural({ one: '{accepted} of 1 deliverable accepted', other: '{accepted} of {count} deliverables accepted' }),
       /** None accepted yet: Arabic puts no past verb with zero, so it has words of its own. */
       noneAccepted: plural({ one: '0 of 1 deliverable accepted', other: '0 of {count} deliverables accepted' }),
-      noCriteria: plural({ one: '1 has no acceptance criteria', other: '{count} have no acceptance criteria' }),
+      noCriteria: plural({ one: '1 has no criteria of its own', other: '{count} have no criteria of their own' }),
+      /** Said alone while no deliverable is linked to the plan, when whether one was accepted is not known here. */
+      withoutCriteria: plural({ one: '1 deliverable has no criteria of its own.', other: '{count} deliverables have no criteria of their own.' }),
+      allHaveCriteria: plural({ one: 'The deliverable has acceptance criteria.', other: 'All {count} deliverables have acceptance criteria.' }),
+      someNotLinked: plural({ one: '1 is not linked to the plan yet.', other: '{count} are not linked to the plan yet.' }),
+      /** The contract's criteria tied to no deliverable, after the deliverables with none, or alone. */
+      unattached: plural({ one: 'The contract has 1 not tied to one{clauses}.', other: 'The contract has {count} not tied to one{clauses}.' }),
+      unattachedAlone: plural({ one: 'The contract also has 1 criterion not tied to a deliverable{clauses}.', other: 'The contract also has {count} criteria not tied to a deliverable{clauses}.' }),
+      clauses: plural({ one: ': clause {clauses}', other: ': clauses {clauses}' }),
+      unattachedTitle: 'In the contract, not tied to a deliverable',
+      notLinked: 'Not linked to the plan yet, so its delivery isn’t known here.',
+      stepNotKnown: 'not known, because it is not linked to the plan yet',
       checksSentence: plural({ one: '{passed} of 1 check passed.', other: '{passed} of {count} checks passed.' }),
       empty: 'No deliverable is confirmed yet.',
       emptyChecks: 'No quality check is shared with you yet.',
@@ -2429,6 +2463,8 @@ export const en = {
       stepNotYet: 'not yet',
       checksOf: '{passed} of {total} checks passed',
       noChecks: 'No acceptance criteria',
+      /** The contract ties a criterion to it, and no check carries it yet. */
+      criteriaNoCheck: 'Criteria in the contract, no check yet',
       bySilence: 'by silence under the contract',
       acceptedBy: 'by {name}',
       checkStatuses: { not_checked: 'Not checked', passed: 'Passed', failed: 'Failed', not_applicable: 'Not applicable' },
@@ -2478,8 +2514,11 @@ export const en = {
       /** The next message named by its kind, so its title never repeats an item worded "Send the Client …". */
       nextKinds: { report: 'Next: a report to {audience} on {date}.', meeting: 'Next: a meeting with {audience} on {date}.', message: 'Next: a message to {audience} on {date}.' },
       noDated: 'No message has a date yet.',
+      /** With no next date worked out, the messages that go out on a rhythm. */
+      regularTitle: plural({ one: '{what}, {rhythm}.', other: '{count} messages go out regularly, such as {what}, {rhythm}.' }),
+      every: { day: plural({ one: 'every day', other: 'every {count} days' }), week: plural({ one: 'every week', other: 'every {count} weeks' }), month: plural({ one: 'every month', other: 'every {count} months' }) },
       undated: 'Not dated yet',
-      /** Beside the lanes: the messages with no date, such as a daily stand-up or a notice on an event. */
+      /** Beside the lanes: the messages with neither a date nor a rhythm, such as a notice on an event. */
       noDate: 'No date',
       mark: '{what}, {audience}, {date}',
       kinds: { report: 'Report', meeting: 'Meeting', message: 'Message' },
@@ -2490,6 +2529,8 @@ export const en = {
     /** Team and roles → Responsibilities (section 6.1). */
     matrix: {
       sentenceAll: 'Every deliverable has one person accountable.',
+      /** Before the matrix holds its first letter. */
+      noneNamed: plural({ one: 'No one is named accountable yet for the deliverable.', other: 'No one is named accountable yet for the {count} deliverables.' }),
       sentence: plural({ one: '1 deliverable needs one person accountable.', other: '{count} deliverables need one person accountable.' }),
       empty: 'No deliverable is confirmed yet.',
       noAccountable: 'No one accountable',

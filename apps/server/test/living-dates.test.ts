@@ -85,6 +85,12 @@ describe('the contract’s own dates, as the plan carries them', () => {
     }
   });
 
+  it('leaves two of its criteria tied to no deliverable, and says which clauses they are', async () => {
+    const scope = await l.api('layla').registerPages.deliverables.query({ projectId: P });
+    expect(scope.deliverables).toHaveLength(5);
+    expect(scope.unattached.map((c) => c.clause).sort()).toEqual(['7.2', '7.3']);
+  });
+
   it('says what an undated clause reads as, and decides nothing by it', async () => {
     const undated = unsorted.groups.needs_a_date.find((r) => r.label === 'Solution design document')!;
     expect(undated).toMatchObject({ needs: 'rule', rule: null, occurrence: null });

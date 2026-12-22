@@ -223,6 +223,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     my_org_ids: one('select * from app.my_org_ids()'),
     my_party_acceptances: one('select * from app.my_party_acceptances($1)', [project]),
     my_party_commitments: one('select * from app.my_party_commitments($1)', [project]),
+    my_party_deadlines: one('select * from app.my_party_deadlines($1)', [project]),
     my_party_links: one('select * from app.my_party_links($1)', [project]),
     my_pending_invitations: one('select * from app.my_pending_invitations()'),
     names_me: one('select app.names_me($1, $2) as r', [P.yousef, [P.dana]]),

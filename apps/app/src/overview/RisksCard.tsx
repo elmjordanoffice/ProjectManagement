@@ -38,7 +38,7 @@ export function RisksCard() {
   const entries = useEntries('raid');
   const reading = useReadingState();
   const all = entries.data?.entries ?? [];
-  const { open, attention, top, issues } = todayRisks(all);
+  const { open, attention, top, issues } = todayRisks(all, entries.data?.today ?? '');
   const lines = issueLines(t.m, t.locale, { log: issues, contract: reading.data?.counts?.findingsOpen });
   const arrow = <Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />;
   const registerOf = (id?: string) => registerHref(ENTRY_PLACE.risk, id);

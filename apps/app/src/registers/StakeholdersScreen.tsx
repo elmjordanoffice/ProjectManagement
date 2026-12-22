@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { QuarterKey } from '@almodeer/charts';
+import { messageRhythm, regularMessages } from '@almodeer/domain';
 import { communicationSentence, detailLine, formatDate, interpolate, nextMessageTitle, stakeholdersSentence } from '@almodeer/i18n';
 import { usePeople } from '../screens/hooks';
 import { useSession } from '../state/session';
@@ -127,9 +128,9 @@ function CommunicationView({ manages }: { manages: boolean }) {
   const sentence = communicationSentence(w, { total: items.length, notices: known ? items.filter((i) => known[i.id]?.notice).length : null, unreached: readsAll ? unreachedParties(items, parties) : [] });
   const dated = known ? datedMessages(items, known) : [];
   const first = dated[0];
-  const title = known ? nextMessageTitle(w, first ? { what: first.item.what, audience: audienceOf(first.item), on: first.on, kind: first.item.kind } : null) : sentence;
-  // Messages with no date (a daily stand-up, a notice on an event) are listed beside the lanes, so every audience shows.
-  const undated = known ? items.filter((i) => !known[i.id]?.nextOn) : [];
+  const title = known ? nextMessageTitle(w, first ? { what: first.item.what, audience: audienceOf(first.item), on: first.on, kind: first.item.kind } : null, regularMessages(items)) : sentence;
+  // Messages with neither a date nor a rhythm (a notice on an event) are listed beside the lanes; one with a rhythm is scheduled.
+  const undated = known ? items.filter((i) => !known[i.id]?.nextOn && messageRhythm(i.frequency) === null) : [];
   const lanes: Lane[] = messageLanes(dated).map((l) => ({
     key: l.key,
     label: l.key || cp.noAudience,

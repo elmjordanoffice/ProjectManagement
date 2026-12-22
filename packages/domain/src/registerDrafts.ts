@@ -75,14 +75,45 @@ export function qualityDrafts(
   criteria: readonly DraftFact<ItemFields<'acceptance_criterion'>>[],
   checked: ReadonlySet<string>,
 ): { deliverableFactId: string; criterionFactId: string; check: string }[] {
-  const titles = deliverables.map((d) => d.fields.title);
-  const out: { deliverableFactId: string; criterionFactId: string; check: string }[] = [];
-  for (const c of criteria) {
-    if (c.fields.deliverable === null || checked.has(c.id)) continue;
-    const name = deliverableOfCriterion(c.fields.deliverable, titles);
-    const deliverable = name === null ? undefined : deliverables.find((d) => normName(d.fields.title) === name);
-    if (!deliverable) continue;
-    out.push({ deliverableFactId: deliverable.id, criterionFactId: c.id, check: c.fields.criterion.trim().slice(0, 600) });
-  }
-  return out;
+  return attachedCriteria(
+    deliverables,
+    criteria.filter((c) => !checked.has(c.id)),
+  );
+}
+
+/** The contract's acceptance criteria that name one deliverable of the project, each with it. */
+export function attachedCriteria(
+  deliverables: readonly DraftFact<ItemFields<'deliverable'>>[],
+  criteria: readonly DraftFact<ItemFields<'acceptance_criterion'>>[],
+): { deliverableFactId: string; criterionFactId: string; check: string }[] {
+  return criteria.flatMap((c) => {
+    const deliverable = deliverableOf(deliverables, c);
+    return deliverable ? [{ deliverableFactId: deliverable.id, criterionFactId: c.id, check: c.fields.criterion.trim().slice(0, 600) }] : [];
+  });
+}
+
+/** The one deliverable a criterion names, or none. */
+function deliverableOf(deliverables: readonly DraftFact<ItemFields<'deliverable'>>[], c: DraftFact<ItemFields<'acceptance_criterion'>>) {
+  if (c.fields.deliverable === null) return undefined;
+  const name = deliverableOfCriterion(
+    c.fields.deliverable,
+    deliverables.map((d) => d.fields.title),
+  );
+  return name === null ? undefined : deliverables.find((d) => normName(d.fields.title) === name);
+}
+
+/**
+ * The contract's acceptance criteria that belong to no deliverable: they name none, or one that is not
+ * among the project's, and no quality check carries them yet. The checklist lists them, so that a
+ * criterion the contract holds is never left out without a word.
+ */
+export function unattachedCriteria<C extends DraftFact<ItemFields<'acceptance_criterion'>>>(deliverables: readonly DraftFact<ItemFields<'deliverable'>>[], criteria: readonly C[], checked: ReadonlySet<string>): C[] {
+  return criteria.filter((c) => !checked.has(c.id) && !deliverableOf(deliverables, c));
+}
+
+/** The clauses a list of criteria cites, each once in the contract's order, for the sentence that names them; none unless every one of them cites a clause. */
+export function clausesOf(criteria: readonly { clause: string | null }[]): string[] {
+  const cited = criteria.map((c) => c.clause);
+  if (cited.some((c) => c === null)) return [];
+  return [...new Set(cited as string[])].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
 }

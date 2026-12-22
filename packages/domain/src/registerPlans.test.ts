@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assessReadiness, NO_REGISTER_EVIDENCE, type ReadinessEvidence } from './readiness';
-import { obligationMessages, qualityDrafts, stakeholderDrafts } from './registerDrafts';
+import { obligationMessages, qualityDrafts, stakeholderDrafts, unattachedCriteria, clausesOf } from './registerDrafts';
 import { composeRegisterPlan, matrixRowId, planChanges, samePlanContent, type RegisterPlanData } from './registerPlans';
 import { parsePlanContent, summarisePlan, type MatrixSection, type TableSection } from './plans';
 
@@ -141,6 +141,18 @@ describe('what code drafts without Deputy', () => {
     expect(qualityDrafts(deliverables, [c('c1', 'Portal release', 'Passes the acceptance tests'), c('c2', 'Training materials', 'Reviewed by the training lead'), c('c3', null, 'All of them')], new Set())).toEqual([
       { deliverableFactId: 'manuals', criterionFactId: 'c2', check: 'Reviewed by the training lead' },
     ]);
+  });
+
+  it('keeps the criteria tied to no deliverable, whether they name none or one nobody lists, until a check carries them', () => {
+    const d = (id: string, title: string) => ({ id, fields: { title, description: null, dueDate: null, dueRule: null } });
+    const c = (id: string, deliverable: string | null) => ({ id, fields: { deliverable, criterion: 'As the contract says', measurable: true } });
+    const deliverables = [d('uat', 'Release for user acceptance testing'), d('prod', 'Production release'), d('manuals', 'Training materials')];
+    const criteria = [c('c1', 'Portal release'), c('c2', 'Training materials'), c('c3', null)];
+    expect(unattachedCriteria(deliverables, criteria, new Set()).map((x) => x.id)).toEqual(['c1', 'c3']);
+    expect(unattachedCriteria(deliverables, criteria, new Set(['c3'])).map((x) => x.id)).toEqual(['c1']);
+    // Their clauses in the contract's order, each once, and none when one of them cites no clause.
+    expect(clausesOf([{ clause: '10.1' }, { clause: '7.2' }, { clause: '7.2' }])).toEqual(['7.2', '10.1']);
+    expect(clausesOf([{ clause: '7.2' }, { clause: null }])).toEqual([]);
   });
 });
 

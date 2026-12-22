@@ -188,6 +188,22 @@ describe('what a client or vendor representative sees of the plan', () => {
     });
   });
 
+  it('says which dates on a guest’s page are the contract’s, for the pieces of that page and nobody else', async () => {
+    const deadlines = async (q: (sql: string, params?: unknown[]) => Promise<Record<string, unknown>[]>) => (await q('select task_id from app.my_party_deadlines($1)', [DEMO.project])).map((r) => r.task_id);
+    await app.as(U.salma.id, DEMO.org, async (q) => {
+      const page = (await q('select task_id from app.my_party_commitments($1)', [DEMO.project])).map((r) => r.task_id);
+      const contract = await deadlines(q);
+      // The milestones owed to the client carry the contract's dates; the test data's date is the saved baseline's.
+      expect(contract).toContain(planId('m2'));
+      expect(contract).not.toContain(planId('data'));
+      expect(page).toEqual(expect.arrayContaining(contract));
+      for (const someone of [U.layla.id, U.yousef.id, U.omar.id, U.faris.id]) {
+        await actAs(q, someone);
+        expect(await deadlines(q)).toEqual([]);
+      }
+    });
+  });
+
   it('counts nobody as waiting whose own task that waits for it is already done', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       const m2 = (await q('select version from plan_task where id = $1', [planId('m2')]))[0]!;

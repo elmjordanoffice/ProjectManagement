@@ -3,7 +3,9 @@
  * quality and acceptance checklist under Deliverables, the change log under Changes (the managers'
  * alone, sections 6.5 and 9), and the benefits tracker under Benefits. The
  * checklist opens on how many deliverables are accepted and how many have no acceptance criteria, with
- * a step track per deliverable (criteria set, checks done, delivered, accepted); delivery and
+ * a step track per deliverable (criteria set, checks done, delivered, accepted), then the contract's
+ * criteria that no deliverable carries, each opening the check that ties it to one. A deliverable that is
+ * not linked to the plan says its delivery isn't known, never "not yet". Delivery and
  * acceptance stay the managers', so anyone else reads the checks alone. Benefits open on how many are
  * recorded and the deliverables they rest on, each benefit joined to its deliverables; once a benefit's
  * measuring has started, on what each benefit's values show (Phase 5b, benefits/BenefitsView.tsx). A
@@ -13,8 +15,8 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { QUALITY_STATUSES, type QualityStatus } from '@almodeer/domain';
-import { benefitsSentence, checksSentence, deliverablesSentence, detailLine, formatDate, interpolate } from '@almodeer/i18n';
+import { clausesOf, QUALITY_STATUSES, type QualityStatus } from '@almodeer/domain';
+import { benefitsSentence, checksSentence, deliverablesSentence, detailLine, formatDate, interpolate, type Messages } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { parseDay } from '../lib/dates';
@@ -25,7 +27,7 @@ import { Button, DateField, ErrorState, Group, GroupRow, PageSkeleton, RadioGrou
 import { DownloadSimpleIcon, ListBulletsIcon, PlusIcon } from '../ui/icons';
 import { BenefitLinks, StepTracks, type BenefitNode } from '../visuals';
 import { checksBySubject, deliverableSteps, linksOf, STEPS, type DeliverableSteps } from './compute';
-import { useChecks, useClauses, useDeliverables, useEntries, useLinks, useRefreshRegisters, useRegisterReach, type Check, type Entry } from './data';
+import { useChecks, useClauses, useDeliverables, useEntries, useLinks, useRefreshRegisters, useRegisterReach, type Check, type DeliverablesData, type Entry } from './data';
 import { EntryForm } from './EntryForm';
 import { EntrySheet } from './EntrySheet';
 import { ExportSheet } from './ExportSheet';
@@ -38,6 +40,12 @@ import { viewFrom, viewHref, viewsOffered } from './views';
 import { useBenefits } from '../benefits/data';
 import { BenefitsSkeleton, MeasuredBenefits, measuringStarted } from '../benefits/BenefitsView';
 import { entryLine, personWord, statusWord, writtenTitle, sourcesText } from './words';
+
+/** A deliverable's checks in a line: how many passed, else whether the contract holds criteria for it. */
+const checksText = (m: Messages, s: DeliverableSteps) => {
+  const d = m.registerPages.deliverables;
+  return s.checks.length ? interpolate(d.checksOf, { passed: String(s.passed), total: String(s.checks.length) }) : s.done.criteria ? d.criteriaNoCheck : d.noChecks;
+};
 
 /** A manager records a check: its status, the day it was checked and its evidence note. */
 function RecordCheck({ check, onClose }: { check: Check; onClose: () => void }) {
@@ -89,8 +97,8 @@ function RecordCheck({ check, onClose }: { check: Check; onClose: () => void }) 
   );
 }
 
-/** A manager adds a check on a deliverable in their own words: confirmed when saved. */
-function AddCheck({ deliverables, onClose }: { deliverables: DeliverableSteps[]; onClose: () => void }) {
+/** A manager adds a check on a deliverable: in their own words, or a criterion of the contract tied to none yet, which its check then carries. Confirmed when saved. */
+function AddCheck({ deliverables, criterion, onClose }: { deliverables: DeliverableSteps[]; criterion?: Unattached; onClose: () => void }) {
   const t = useTheme();
   const p = t.m.registerPages;
   const trpc = useTRPC();
@@ -99,7 +107,7 @@ function AddCheck({ deliverables, onClose }: { deliverables: DeliverableSteps[];
   const { project } = useSession();
   const phone = t.layout === 'phone';
   const [factId, setFactId] = useState<string | null>(deliverables[0]?.factId ?? null);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(criterion?.criterion.slice(0, 600) ?? '');
   const add = useMutation(
     trpc.quality.add.mutationOptions({
       onSuccess: async () => {
@@ -124,7 +132,7 @@ function AddCheck({ deliverables, onClose }: { deliverables: DeliverableSteps[];
             variant="primary"
             loading={add.isPending}
             block={phone}
-            onPress={() => project && factId && text.trim() && add.mutate({ projectId: project.id, subject: { kind: 'deliverable', factId }, check: text.trim(), criterionFactId: null })}
+            onPress={() => project && factId && text.trim() && add.mutate({ projectId: project.id, subject: { kind: 'deliverable', factId }, check: text.trim(), criterionFactId: criterion?.factId ?? null })}
           />
         </>
       }
@@ -137,6 +145,8 @@ function AddCheck({ deliverables, onClose }: { deliverables: DeliverableSteps[];
   );
 }
 
+type Unattached = DeliverablesData['unattached'][number];
+
 /** One deliverable: its steps, its checks and, for a manager, recording each. */
 function DeliverableSheet({ steps, onClose }: { steps: DeliverableSteps; onClose: () => void }) {
   const t = useTheme();
@@ -148,10 +158,11 @@ function DeliverableSheet({ steps, onClose }: { steps: DeliverableSteps; onClose
     <Sheet open onClose={onClose} title={writtenTitle({ m: t.m, locale: t.locale }, steps.label)} placement="end" detent="full" width={560}>
       <View style={{ gap: space[4] }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          {STEPS.map((s) => (
+          {STEPS.filter((s) => steps.known[s]).map((s) => (
             <Tag key={s} label={`${d.steps[s]}: ${steps.done[s] ? d.stepDone : d.stepNotYet}`} />
           ))}
         </View>
+        {steps.taskId === null ? <Text variant="footnote">{d.notLinked}</Text> : null}
         {x.taskName && x.taskId ? <Button label={interpolate(d.task, { task: x.taskName })} variant="quiet" size="small" onPress={() => tasks.open(x.taskId!)} /> : null}
         {x.deliveredOn ? <Text variant="footnote">{`${t.m.registerPages.columns.delivered}: ${formatDate(t.locale, x.deliveredOn, 'long')}`}</Text> : null}
         {x.reviewEnds ? <Text variant="footnote">{`${t.m.registerPages.columns.reviewEnds}: ${formatDate(t.locale, x.reviewEnds, 'long')}`}</Text> : null}
@@ -160,7 +171,7 @@ function DeliverableSheet({ steps, onClose }: { steps: DeliverableSteps; onClose
         ) : null}
         {steps.checks.length === 0 ? (
           <Text variant="body" tone="muted">
-            {d.noChecks}
+            {checksText(t.m, steps)}
           </Text>
         ) : (
           <Group label={t.m.registerPages.columns.checks}>
@@ -185,6 +196,7 @@ function DeliverablesView({ manages, adding, onAdded }: { manages: boolean; addi
   const deliverables = useDeliverables();
   const [open, setOpen] = useState<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
+  const [tying, setTying] = useState<Unattached | null>(null);
   const [table, setTable] = useState(false);
   const [exporting, setExporting] = useState(false);
   if (checks.isPending || (manages && deliverables.isPending)) return <PageSkeleton rows={3} />;
@@ -192,15 +204,22 @@ function DeliverablesView({ manages, adding, onAdded }: { manages: boolean; addi
   const all = checks.data.checks;
   const drafts = checks.data.drafts.map((c) => ({ id: c.id, version: c.version, title: c.check, subtitle: c.subject, byDeputy: c.origin === 'deputy' }));
   const steps = manages ? deliverableSteps(deliverables.data?.deliverables ?? [], all) : [];
+  const unattached = manages && steps.length > 0 ? (deliverables.data?.unattached ?? []) : [];
   const stepNames = STEPS.map((s) => d.steps[s]);
   const sentence = manages
-    ? deliverablesSentence(w, { total: steps.length, accepted: steps.filter((s) => s.done.accepted).length, noCriteria: steps.filter((s) => !s.done.criteria).length })
+    ? deliverablesSentence(w, {
+        total: steps.length,
+        accepted: steps.filter((s) => s.done.accepted).length,
+        noCriteria: steps.filter((s) => !s.done.criteria).length,
+        unlinked: steps.filter((s) => s.taskId === null).length,
+        unattached: { count: unattached.length, clauses: clausesOf(unattached) },
+      })
     : checksSentence(w, { total: all.length, passed: all.filter((c) => c.status === 'passed').length });
   const opened = steps.find((s) => s.key === open) ?? null;
   const columns: FullColumn<DeliverableSteps>[] = [
     { key: 'deliverable', label: p.columns.deliverable, text: (s) => s.label },
-    { key: 'checks', label: p.columns.checks, text: (s) => (s.checks.length ? interpolate(d.checksOf, { passed: String(s.passed), total: String(s.checks.length) }) : d.noChecks) },
-    { key: 'delivered', label: p.columns.delivered, text: (s) => (s.deliverable.deliveredOn ? formatDate(t.locale, s.deliverable.deliveredOn) : '') },
+    { key: 'checks', label: p.columns.checks, text: (s) => checksText(t.m, s) },
+    { key: 'delivered', label: p.columns.delivered, text: (s) => (s.taskId === null ? d.notLinked : s.deliverable.deliveredOn ? formatDate(t.locale, s.deliverable.deliveredOn) : '') },
     { key: 'review', label: p.columns.reviewEnds, text: (s) => (s.deliverable.reviewEnds ? formatDate(t.locale, s.deliverable.reviewEnds) : '') },
     { key: 'accepted', label: p.columns.accepted, text: (s) => (s.deliverable.acceptedOn ? formatDate(t.locale, s.deliverable.acceptedOn) : '') },
   ];
@@ -209,10 +228,10 @@ function DeliverablesView({ manages, adding, onAdded }: { manages: boolean; addi
       <AnswerCard sentence={sentence} onTable={manages && steps.length ? () => setTable(true) : undefined} onExport={all.length || steps.length ? () => setExporting(true) : undefined} testID="register-answer">
         {manages && steps.length > 0 ? (
           <StepTracks
-            tracks={steps.map((s) => ({ key: s.key, label: s.label, done: STEPS.map((k) => s.done[k]) }))}
+            tracks={steps.map((s) => ({ key: s.key, label: s.label, done: STEPS.map((k) => s.done[k]), known: STEPS.map((k) => s.known[k]) }))}
             steps={stepNames}
             title={sentence}
-            summary={steps.map((s) => `${s.label}: ${STEPS.map((k) => `${d.steps[k]} ${s.done[k] ? d.stepDone : d.stepNotYet}`).join(', ')}`).join('; ')}
+            summary={steps.map((s) => `${s.label}: ${STEPS.map((k) => `${d.steps[k]} ${!s.known[k] ? d.stepNotKnown : s.done[k] ? d.stepDone : d.stepNotYet}`).join(', ')}`).join('; ')}
             onStepPress={(key, i) => {
               const s = steps.find((x) => x.key === key);
               if (s && i >= 2 && s.taskId) tasks.open(s.taskId);
@@ -228,9 +247,10 @@ function DeliverablesView({ manages, adding, onAdded }: { manages: boolean; addi
             id: s.key,
             title: s.label,
             subtitle: detailLine(t.locale, [
-              s.checks.length ? interpolate(d.checksOf, { passed: String(s.passed), total: String(s.checks.length) }) : d.noChecks,
-              s.done.accepted ? d.steps.accepted : s.done.delivered ? d.steps.delivered : null,
+              checksText(t.m, s),
+              s.taskId === null ? d.notLinked : s.done.accepted ? d.steps.accepted : s.done.delivered ? d.steps.delivered : null,
             ]),
+            subtitleLines: s.taskId === null ? 2 : undefined,
           }))}
           onOpen={setOpen}
         />
@@ -243,11 +263,18 @@ function DeliverablesView({ manages, adding, onAdded }: { manages: boolean; addi
           </Group>
         ))
       )}
+      <RowsGroup
+        title={d.unattachedTitle}
+        label={d.unattachedTitle}
+        rows={unattached.map((c) => ({ id: c.factId, title: c.criterion, subtitle: c.clause ? interpolate(t.m.outgoingDoc.clause, { clause: c.clause }) : null }))}
+        onOpen={(id) => setTying(unattached.find((c) => c.factId === id) ?? null)}
+      />
       {manages ? <RegisterGaps register="deliverables" /> : null}
       {manages ? <DraftsGroup table="quality_check" drafts={drafts} onOpen={setDraft} /> : null}
       {draft && drafts.find((x) => x.id === draft) ? <DraftSheet table="quality_check" row={drafts.find((x) => x.id === draft)!} onClose={() => setDraft(null)} /> : null}
       {opened ? <DeliverableSheet steps={opened} onClose={() => setOpen(null)} /> : null}
       {adding && manages ? <AddCheck deliverables={steps} onClose={onAdded} /> : null}
+      {tying ? <AddCheck deliverables={steps} criterion={tying} onClose={() => setTying(null)} /> : null}
       <FullTable open={table} onClose={() => setTable(false)} title={interpolate(p.fullTableOf, { name: p.names.quality })} columns={columns} rows={steps} rowKey={(s) => s.key} onRow={(s) => (setTable(false), setOpen(s.key))} />
       <ExportSheet open={exporting} register="quality" onClose={() => setExporting(false)} />
     </>

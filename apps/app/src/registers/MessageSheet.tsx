@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { COMMUNICATION_KINDS, type CommunicationKind, type Sharing } from '@almodeer/domain';
+import { COMMUNICATION_KINDS, messageRhythm, type CommunicationKind, type Sharing } from '@almodeer/domain';
 import { formatDate, interpolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { errorCode, useTRPC } from '../lib/trpc';
@@ -226,7 +226,7 @@ export function MessageSheet({ id, items, dates, manages, onClose }: { id: strin
             <Line label={p.form.named} value={item.named.map((n) => personWord(w, n)).join(t.locale === 'ar' ? '، ' : ', ') || null} />
             <Line label={c.language} value={item.language ? cp.languages[item.language] : null} />
             <Line label={c.obligation} value={item.obligation} />
-            <Line label={c.nextDate} value={known?.nextOn ? formatDate(t.locale, known.nextOn, 'long') : manages ? cp.undated : null} />
+            <Line label={c.nextDate} value={known?.nextOn ? formatDate(t.locale, known.nextOn, 'long') : manages && messageRhythm(item.frequency) === null ? cp.undated : null} />
             <Line label={p.form.sharing} value={p.sharing[item.sharing]} />
           </View>
           {item.state === 'confirmed' && manages ? (
