@@ -122,7 +122,7 @@ Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Dep
 | Compare | Which option costs least in dates, money and commitments? | If the rest goes to plan, “{best-dated scenario}” finishes {key} first, on {date}; “{other}” keeps the most commitments on their dates. | إذا سار باقي العمل وفق الخطة، فالأسرع إنهاءً لـ«{key}» هو «{scenario}» في {date}؛ ويُبقي «{other}» أكثر الالتزامات في مواعيدها. |
 | Rehearsal room | How could this project fail, and what would we change? | {n} ways this project could fail, the closest first. | {n طريقة} قد يُخفق بها هذا المشروع، الأقرب أولًا. |
 | Not heard yet | What should we have heard by now? | {n} things we have not heard about, the soonest needed first. | {n أمر} لم يصلنا عنه خبر بعد، الأقرب موعدًا أولًا. |
-| Private review | What did I catch, and what will I work on? | Since {last}, {milestone} {was done on / passed its date of} {date}. | منذ {last}، {أُنجز / فات موعد} «{milestone}» في {date}. |
+| Private review | What did I catch, and what will I work on? | Since {last}, {milestone} was done on {date}. / Since {last}, {milestone} was due on {date} and is not done. | منذ {last}، أُنجز «{milestone}» في {date}. / منذ {last}، كان استحقاق «{milestone}» في {date}، ولم يُنجز بعد. |
 
 The comparison's sentence names what each scenario is best at, in dates and in commitments kept, and never says which to choose (principle 3).
 
@@ -466,7 +466,7 @@ As built, after the code review of Phase 4:
 
 ### 9.3 The habit
 
-The review offers up to three habits matched to its facts from a fixed list in our own words (for example "Raise a client's duty as a risk on the day it is made." for a late-caught client delay; "Ask for word a week before a review period ends."; "Record each decision's outcome at its look-back date."), and the project manager picks one or writes their own. The next review opens with "Last time you chose: {habit}" «اختيارك في المرة السابقة: {habit}» and the records since that bear on it. Choosing is optional.
+The review offers up to three habits matched to its facts from a fixed list in our own words (for example "Raise a client's duty as a risk on the day it is made." for a late-caught client delay; "Ask for word a week before a review period ends."; "Record each decision's outcome at its look-back date."), and the project manager picks one or writes their own. The next review opens with "Last time you chose: {habit}" «اختيارك في المرة السابقة: {habit}» and the records since that bear on it. Choosing is optional. A decision with no outcome reads "Look back on {date}." only while that day is ahead; once it has come, "The look-back date was {date}; no outcome is recorded." «كان موعد مراجعته {date}، ولم يُسجَّل ما آل إليه.» The line Deputy reads for "Suggest a habit" keeps the first form, as its evaluation recorded it.
 
 "Suggest a habit" «اقتراح عادة» asks Deputy (task `suggest_habit`) for one habit in at most two sentences, with its reasoning, citing the review's facts by id. It runs only when pressed, as the project manager, and is never given "Your own words". Its What Deputy did row is read by the project manager alone, as E86 sets for Ask (E105).
 
