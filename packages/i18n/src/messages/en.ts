@@ -154,6 +154,16 @@ export const en = {
     guestDue: '{name} is due {date}.',
     guestNoDate: '{name} is next on your side’s list.',
     guestWaits: plural({ one: '{names} waits on it.', other: '{names} wait on it.' }),
+    /**
+     * Their side's work that earlier work holds up: what it waits for, by the names their own page already
+     * lists, and that nothing is asked of them. Never that it is late.
+     */
+    guestWaitsForOne: '{name} waits for one piece from the project team: {pieces}.',
+    guestWaitsForTwo: '{name} waits for two pieces from the project team: {pieces}.',
+    guestWaitsForMany: plural({ other: '{name} waits for {count} pieces from the project team: {pieces}.' }),
+    /** Where some of the pieces are their own side's, or are not on their page: "the project team" stands for those in the list. */
+    guestWaitsFor: '{name} waits for {pieces}.',
+    guestNothingYet: 'Nothing is needed from you yet.',
     guestOpen: 'Open Commitments',
     guestTitle: 'Between your side and the project team',
     guestPastDate: plural({ one: '1 past its date', other: '{count} past their date' }),

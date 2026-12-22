@@ -179,6 +179,7 @@ export function WhatMattersNow() {
           checkedOn: owner?.checkedOn ?? null,
           dates: commitmentDates(t.locale, t.m, c, data.today),
           overdue: c.overdue,
+          waitsFor: c.heldUp && c.overdue ? reasonText(t.locale, c, nameOf, me) : null,
           expectedOn: owner?.expectedOn ?? null,
           today: data.today,
           note: owner?.note ?? null,

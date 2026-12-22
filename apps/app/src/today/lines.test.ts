@@ -83,13 +83,18 @@ describe('All my projects’ lines (docs/one-today.md section 5)', () => {
     const why = 'Held up by two late pieces: Design (Yousef Karim, 24 days) and Prototype (Dana Yassin, 28 days)';
     // On the project's list of late work it is one of the late.
     expect(allLines(en, 'en', [manager], []).atRisk[0]).toMatchObject({ detail: `${why} · Layla Haddad`, flag: { word: 'Late', tone: 'red' } });
-    expect(allLines(en, 'en', [digest('wgr', 'team', { own: [held] })], []).yours[0]).toMatchObject({ detail: why, flag: { word: 'Waiting', tone: 'amber' } });
+    expect(allLines(en, 'en', [digest('wgr', 'team', { own: [held] })], []).yours[0]).toMatchObject({
+      detail: why,
+      flag: { word: 'Waiting', tone: 'amber' },
+      // Nothing can be asked of them yet, so the line opens the task and no check-in.
+      action: { label: 'Open the task', open: { kind: 'task', taskId: 'm2' } },
+    });
     const own = commitment('b', { heldUp: true, overdue: false, reasons: ['held_up'], heldUpBy: [cause('Design', 'Yousef Karim', 24, true)] });
     expect(allLines(en, 'en', [digest('wgr', 'team', { own: [own] })], []).yours[0]!.detail).toBe('Waits for your own Design (24 days late)');
     // A client reads the pieces of their own page and "the project team", and nothing is asked of them.
     const theirs = { ...held, overdue: false, reasons: [], heldUpBy: [{ ...cause('Design', '', 24), owners: [] }], forProjectTeam: true };
     const guest = digest('qlr', 'client_rep', { guest: { partyName: 'Qamar Health Cluster', owes: [theirs], deliveries: [] } });
-    expect(allLines(en, 'en', [guest], []).yours[0]).toMatchObject({ detail: 'Waits for Design and the project team', flag: { word: 'Waiting', tone: 'amber' }, ringKey: undefined });
+    expect(allLines(en, 'en', [guest], []).yours[0]).toMatchObject({ detail: 'Waits for Design and the project team', flag: { word: 'Waiting', tone: 'amber' }, action: { label: 'Open Commitments' }, ringKey: undefined });
     expect(ringKeys(guest)).toEqual([]);
   });
 

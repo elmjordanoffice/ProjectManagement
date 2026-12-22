@@ -390,6 +390,7 @@ describe('Plan’s sentence for those who read the Schedule', () => {
 describe('Plan’s sentence for those who read no Schedule', () => {
   it('gives a client’s representative how many commitments between the two sides are still open', () => {
     const party = {
+      today: TODAY,
       partyName: 'Qamar Health Cluster',
       commitments: [
         { name: 'Provide the test data', relation: 'owes', kept: false, due: '2027-03-20', owners: [{ partyName: 'Qamar Health Cluster' }] },
@@ -406,6 +407,10 @@ describe('Plan’s sentence for those who read no Schedule', () => {
     const done = { ...party, commitments: party.commitments.map((c) => ({ ...c, kept: true })) } as PartyData;
     expect(guestPlanSentence(en, 'en', done)).toBe('Every commitment between Qamar Health Cluster and Sarab Systems is done.');
     expect(guestPlanSentence(en, 'en', { ...party, partyName: null })).toBeNull();
+    // A date that has passed is never called the next one.
+    const passed = { ...party, commitments: party.commitments.map((c, i) => (i === 0 ? { ...c, due: '2027-02-28' } : c)) } as PartyData;
+    expect(guestPlanSentence(en, 'en', passed)).toBe('2 of 3 commitments between Qamar Health Cluster and Sarab Systems are still open. The next, Go-live, is due 31 August 2027.');
+    expect(guestPlanSentence(en, 'en', { ...passed, commitments: passed.commitments.slice(0, 1) } as PartyData)).toBeNull();
   });
 
   it('gives an observer the contract’s date and the team', () => {

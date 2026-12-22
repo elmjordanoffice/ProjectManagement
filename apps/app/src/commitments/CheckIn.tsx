@@ -44,6 +44,11 @@ export interface CheckInTarget {
   dates?: DetailPart[];
   /** Past its due date and not done: the owner is asked when it will land instead. */
   overdue?: boolean;
+  /**
+   * Held up by earlier work with its date gone: what it waits for, said in place of the question. Neither
+   * "how sure are you" nor "when will it land" can be answered by its owner, so nothing is asked.
+   */
+  waitsFor?: string | null;
   /** When the owner last said it will land. */
   expectedOn?: string | null;
   /** The project's today: the earliest date it can still land. */
@@ -287,7 +292,7 @@ export function CheckIn({
 
   const showPercent = percentControl && !target.milestone && !(ready && !editing);
   // A percent changed here and not yet saved with a level.
-  const dirty = showPercent && !ready && !target.overdue && percent !== (savedPercent ?? target.percentComplete);
+  const dirty = showPercent && !ready && !target.overdue && !target.waitsFor && percent !== (savedPercent ?? target.percentComplete);
 
   /** The progress a check-in records: Deputy's draft as the owner left it, or the percent set here. */
   const progress = () => ({
@@ -495,7 +500,11 @@ export function CheckIn({
           </View>
         </View>
       ) : null}
-      {target.overdue && target.due ? (
+      {target.waitsFor ? (
+        <Text variant="footnote" tone="muted" autoDirection>
+          {target.waitsFor}
+        </Text>
+      ) : target.overdue && target.due ? (
         <WhenWillItLand
           target={target}
           managerName={managerName}

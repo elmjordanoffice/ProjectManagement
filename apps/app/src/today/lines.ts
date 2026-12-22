@@ -142,7 +142,10 @@ function decisionLines(m: Messages, locale: Locale, d: TodayDigest, counted: Rea
   return out.map((l) => (l.ringKey && !counted.has(l.ringKey) ? { ...l, ringKey: undefined } : l));
 }
 
-/** A commitment of the person's own, or their side's, with its one-tap check-in or the list it is on. */
+/**
+ * A commitment of the person's own, or their side's, with its one-tap check-in. While earlier work holds
+ * it up nothing is asked of them, so it opens the task, or a guest's own list, instead.
+ */
 function ownLine(m: Messages, locale: Locale, d: TodayDigest, c: TodayCommitment, guest: boolean): Line {
   const reason = guest ? guestReason(m, locale, c) : reasonOf(locale, c);
   const waiting = c.waiting > 0 ? pluralise(locale, m.todayAll.peopleWait, c.waiting) : null;
@@ -152,7 +155,11 @@ function ownLine(m: Messages, locale: Locale, d: TodayDigest, c: TodayCommitment
     userTitle: true,
     detail: [reason, waiting].filter(Boolean).join(' · ') || undefined,
     flag: guest && !c.overdue && !c.heldUp ? undefined : troubleFlag(locale, c, true),
-    action: { label: m.notHeard.checkInNow, open: { kind: 'checkIn', taskId: c.taskId } },
+    action: !c.heldUp
+      ? { label: m.notHeard.checkInNow, open: { kind: 'checkIn', taskId: c.taskId } }
+      : guest
+        ? { label: m.overview.guestOpen, open: { kind: 'page', href: PAGE_HREF.commitments } }
+        : { label: m.overview.openTask, open: { kind: 'task', taskId: c.taskId } },
     ringKey: `commitment:${c.taskId}`,
   });
 }

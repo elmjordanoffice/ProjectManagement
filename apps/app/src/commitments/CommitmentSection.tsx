@@ -180,6 +180,7 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
                     self,
                     checkedOn: o.checkedOn,
                     overdue: c.overdue,
+                    waitsFor: c.heldUp && c.overdue ? reasonText(t.locale, c, nameOf, me) : null,
                     expectedOn: o.expectedOn,
                     today: data.today,
                     note: o.note,

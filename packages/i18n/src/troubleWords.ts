@@ -84,8 +84,13 @@ export function troubleReason(locale: Locale, c: ReasonedForWords): string | nul
  * adds "the project team" for anything else before it. Null when it waits for nothing.
  */
 export function waitsForText(locale: Locale, pieces: readonly string[], projectTeam = false): string | null {
+  const list = piecesText(locale, pieces, projectTeam);
+  return list ? interpolate(words(locale).waitsFor, { pieces: list }) : null;
+}
+
+/** Pieces of work named in one list, for a sentence that says itself what they do: "UX design and Write the test plan". Empty with none. */
+export function piecesText(locale: Locale, pieces: readonly string[], projectTeam = false): string {
   const w = words(locale);
   const list = pieces.map((name) => interpolate(w.pieceAlone, { name }));
-  if (projectTeam) list.push(w.projectTeam);
-  return list.length > 0 ? interpolate(w.waitsFor, { pieces: joinList(locale, list) }) : null;
+  return joinList(locale, projectTeam ? [...list, w.projectTeam] : list);
 }

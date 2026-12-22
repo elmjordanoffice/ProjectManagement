@@ -64,7 +64,7 @@ export function useNavBadges(): Partial<Record<Section, NavBadge>> {
 
   const me = commitments.data?.myPersonId;
   const mineAtRisk = guest
-    ? (party.data?.commitments ?? []).filter((c) => ownAtRisk(c, party.data?.myPersonId ?? null)).length
+    ? (party.data?.commitments ?? []).filter((c) => ownAtRisk(c, party.data?.myPersonId ?? null, party.data?.today ?? '')).length
     : (commitments.data?.commitments ?? []).filter((c) => isLateOrAtRisk(c) && !!me && c.owners.some((o) => o.personId === me)).length;
   set('commitments', mineAtRisk, pluralise(t.locale, t.m.nav.badges.atRisk, mineAtRisk));
 

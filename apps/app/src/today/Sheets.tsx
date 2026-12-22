@@ -12,6 +12,8 @@ import { interpolate } from '@almodeer/i18n';
 import type { TodayDelivery } from '@almodeer/domain';
 import { CheckIn } from '../commitments/CheckIn';
 import { useCommitments, useDrafts, usePartyCommitments } from '../commitments/data';
+import { reasonText } from '../commitments/estimateWords';
+import { heldUp, waitingSentence } from '../commitments/party';
 import { DeliveryAnswerSheet } from '../living/WaitingForAnswer';
 import { StandupCard } from '../rituals/Standup';
 import { PAGE_HREF } from '../shell/navOrder';
@@ -51,6 +53,7 @@ function useHandled(checkedToday: boolean, onSaved: () => void) {
 
 /** The person's check-in on one of their own commitments, as What matters now offers it on their project. */
 function OurCheckIn({ taskId, onSaved }: { taskId: string; onSaved: () => void }) {
+  const t = useTheme();
   const { project } = useSession();
   const list = useCommitments();
   const drafts = useDrafts(true);
@@ -77,6 +80,7 @@ function OurCheckIn({ taskId, onSaved }: { taskId: string; onSaved: () => void }
         self: true,
         checkedOn: owner.checkedOn,
         overdue: c.overdue,
+        waitsFor: c.heldUp && c.overdue ? reasonText(t.locale, c, nameOf, me) : null,
         expectedOn: owner.expectedOn,
         today: data.today,
         note: owner.note,
@@ -90,6 +94,7 @@ function OurCheckIn({ taskId, onSaved }: { taskId: string; onSaved: () => void }
 
 /** A client's or vendor's check-in on what their side owes, as their guest home offers it. */
 function GuestCheckIn({ taskId, onSaved }: { taskId: string; onSaved: () => void }) {
+  const t = useTheme();
   const { project } = useSession();
   const party = usePartyCommitments(true);
   const data = party.data;
@@ -113,6 +118,7 @@ function GuestCheckIn({ taskId, onSaved }: { taskId: string; onSaved: () => void
         confidence: owner.confidence,
         checkedOn: owner.checkedOn,
         overdue: c.overdue,
+        waitsFor: heldUp(c, data.today) ? waitingSentence(t.m, t.locale, c, data.commitments) : null,
         expectedOn: owner.expectedOn,
         today: data.today,
         self: true,

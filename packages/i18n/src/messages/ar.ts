@@ -182,6 +182,18 @@ export const ar: Messages = {
       many: 'بانتظاره: {names}.',
       other: 'بانتظاره: {names}.',
     },
+    guestWaitsForOne: '«{name}» ينتظر عملًا واحدًا من فريق المشروع: {pieces}.',
+    guestWaitsForTwo: '«{name}» ينتظر عملين من فريق المشروع: {pieces}.',
+    guestWaitsForMany: {
+      zero: '«{name}» لا ينتظر شيئًا.',
+      one: '«{name}» ينتظر عملًا واحدًا من فريق المشروع: {pieces}.',
+      two: '«{name}» ينتظر عملين من فريق المشروع: {pieces}.',
+      few: '«{name}» ينتظر {count} أعمال من فريق المشروع: {pieces}.',
+      many: '«{name}» ينتظر {count} عملًا من فريق المشروع: {pieces}.',
+      other: '«{name}» ينتظر {count} عمل من فريق المشروع: {pieces}.',
+    },
+    guestWaitsFor: '«{name}» ينتظر {pieces}.',
+    guestNothingYet: 'لا شيء مطلوب منكم بعد.',
     guestOpen: 'فتح الالتزامات',
     guestTitle: 'بين جانبكم وفريق المشروع',
     guestPastDate: {

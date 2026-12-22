@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { en, ar } from '@almodeer/i18n';
-import { daysBetween, linksBetween, mostUrgent, ownAtRisk, urgentSentence, type PartyRow } from './party';
+import { daysBetween, heldUp, linksBetween, mostUrgent, ownAtRisk, urgentSentence, waitingSentence, type PartyRow } from './party';
 
 const ME = 'salma';
+const TODAY = '2027-03-10';
 const row = (over: Partial<PartyRow> & Pick<PartyRow, 'taskId' | 'name'>): PartyRow => ({
   due: null,
   kept: false,
   overdue: false,
+  waitsToStart: false,
+  heldUpBy: [],
+  forProjectTeam: false,
   relation: 'owes',
   owners: [{ personId: ME, name: 'Salma Rahman', confidence: null }],
   ...over,
@@ -21,14 +25,69 @@ const ux = row({ taskId: 'ux', name: 'UX design and clickable prototype', due: '
 
 describe('a guest’s own commitments at risk', () => {
   it('counts what they owe that is past its date or that they said is at risk, and nothing else', () => {
-    expect(ownAtRisk(review, ME)).toBe(true);
-    expect(ownAtRisk(row({ taskId: 'a', name: 'A', owners: [{ personId: ME, name: 'Salma Rahman', confidence: 'will_miss' }] }), ME)).toBe(true);
-    expect(ownAtRisk(data, ME)).toBe(false);
+    expect(ownAtRisk(review, ME, TODAY)).toBe(true);
+    expect(ownAtRisk(row({ taskId: 'a', name: 'A', owners: [{ personId: ME, name: 'Salma Rahman', confidence: 'will_miss' }] }), ME, TODAY)).toBe(true);
+    expect(ownAtRisk(data, ME, TODAY)).toBe(false);
     // A colleague's late item, something owed to them, and anything already done are not theirs to act on.
-    expect(ownAtRisk(colleague, ME)).toBe(false);
-    expect(ownAtRisk(m2, ME)).toBe(false);
-    expect(ownAtRisk({ ...review, kept: true }, ME)).toBe(false);
-    expect(ownAtRisk(review, null)).toBe(false);
+    expect(ownAtRisk(colleague, ME, TODAY)).toBe(false);
+    expect(ownAtRisk(m2, ME, TODAY)).toBe(false);
+    expect(ownAtRisk({ ...review, kept: true }, ME, TODAY)).toBe(false);
+    expect(ownAtRisk(review, null, TODAY)).toBe(false);
+  });
+});
+
+/** The demo's review: due 28 February, and the two design pieces before it are late and unfinished. */
+const waitingReview = row({
+  ...review,
+  overdue: false,
+  waitsToStart: true,
+  heldUpBy: [
+    { taskId: 'ux', name: 'UX design and clickable prototype', daysLate: 28 },
+    { taskId: 'sdd', name: 'Write the solution design document', daysLate: 24 },
+  ],
+});
+
+describe('a guest’s work that waits for ours', () => {
+  const page = [waitingReview, m2, sdd, ux, data];
+
+  it('says what it waits for by name and that nothing is asked, and never that it is late', () => {
+    const say = (c: PartyRow) => [waitingSentence(en, 'en', c, page), waitingSentence(ar, 'ar', c, page).replace(/[\u2068\u2069]/g, '')];
+    expect(say(waitingReview)).toEqual([
+      'Client review of the design waits for two pieces from the project team: UX design and clickable prototype and Write the solution design document. Nothing is needed from you yet.',
+      '«Client review of the design» ينتظر عملين من فريق المشروع: «UX design and clickable prototype» و«Write the solution design document». لا شيء مطلوب منكم بعد.',
+    ]);
+    expect(say({ ...waitingReview, heldUpBy: waitingReview.heldUpBy.slice(1) })[0]).toBe(
+      'Client review of the design waits for one piece from the project team: Write the solution design document. Nothing is needed from you yet.',
+    );
+    // What is not on their page is the project team, neither named nor counted.
+    expect(say({ ...waitingReview, heldUpBy: [], forProjectTeam: true })[0]).toBe('Client review of the design waits for the project team. Nothing is needed from you yet.');
+    expect(say({ ...waitingReview, forProjectTeam: true })[0]).toBe(
+      'Client review of the design waits for UX design and clickable prototype, Write the solution design document and the project team. Nothing is needed from you yet.',
+    );
+    // With a piece of their own side before it, something may well be needed of them.
+    expect(say({ ...waitingReview, heldUpBy: [{ taskId: 'data', name: data.name, daysLate: 2 }] })[0]).toBe('Client review of the design waits for Anonymised test data from the client.');
+  });
+
+  it('is the Next step only when nothing of theirs can start, and then asks for nothing', () => {
+    expect(mostUrgent(page, ME)?.taskId).toBe('data');
+    expect(mostUrgent([waitingReview, m2], ME)?.taskId).toBe('review');
+    expect(urgentSentence(en, 'en', { ...waitingReview, waiting: [{ name: 'Layla Haddad' }] }, TODAY, page)).toBe(waitingSentence(en, 'en', waitingReview, page));
+  });
+
+  it('puts no mark on their page, whatever they last said', () => {
+    expect(ownAtRisk({ ...waitingReview, owners: [{ personId: ME, name: 'Salma Rahman', confidence: 'at_risk' }] }, ME, TODAY)).toBe(false);
+  });
+
+  it('is asked for again, with its date, once the pieces before it are done', () => {
+    const free = { ...review, waiting: [{ name: 'Layla Haddad' }] };
+    expect(mostUrgent([free, data], ME)?.taskId).toBe('review');
+    expect(urgentSentence(en, 'en', free, TODAY)).toBe('Client review of the design is 10 days past its date. Layla Haddad waits on it.');
+  });
+
+  it('is not held up while it only waits for its turn', () => {
+    expect(heldUp({ ...waitingReview, due: '2027-05-23', heldUpBy: [{ taskId: 'ux', name: 'UX design', daysLate: 0 }] }, TODAY)).toBe(false);
+    expect(heldUp(waitingReview, TODAY)).toBe(true);
+    expect(heldUp({ ...waitingReview, kept: true }, TODAY)).toBe(false);
   });
 });
 

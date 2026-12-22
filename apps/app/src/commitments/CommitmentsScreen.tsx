@@ -698,7 +698,7 @@ function PartyCommitments() {
                   <View role="list" aria-label={t.m.commitments.partyGroups[relation]} style={{ gap: space[2] }}>
                     {rows.map((c) => (
                       <View key={c.taskId} role="listitem">
-                        <PartyRow c={c} myPersonId={myPersonId} links={linked.get(c.taskId)} today={party.data.today} managerName={party.data.managerName} />
+                        <PartyRow c={c} rows={commitments} myPersonId={myPersonId} links={linked.get(c.taskId)} today={party.data.today} managerName={party.data.managerName} />
                       </View>
                     ))}
                   </View>
@@ -717,7 +717,7 @@ function PartyCommitments() {
  * the reader's own side is named as theirs, so the client's late review and our late design work
  * read as one story, with both sides of the delay in view.
  */
-function LinkLines({ links }: { links: RowLinks }) {
+function LinkLines({ links, waits }: { links: RowLinks; /** What it waits for is already said, in the sentence above. */ waits: boolean }) {
   const t = useTheme();
   const item = (r: LinkedRow) =>
     r.overdue
@@ -729,8 +729,8 @@ function LinkLines({ links }: { links: RowLinks }) {
   const yours = links.waitsOn.filter((r) => r.yours);
   const others = links.waitsOn.filter((r) => !r.yours);
   const lines = [
-    others.length > 0 ? interpolate(t.m.commitments.linkWaitsOn, { items: items(others) }) : null,
-    yours.length > 0 ? interpolate(t.m.commitments.linkWaitsOnYours, { items: items(yours) }) : null,
+    others.length > 0 && !waits ? interpolate(t.m.commitments.linkWaitsOn, { items: items(others) }) : null,
+    yours.length > 0 && !waits ? interpolate(t.m.commitments.linkWaitsOnYours, { items: items(yours) }) : null,
     links.holdsUp.length > 0 ? interpolate(t.m.commitments.linkHoldsUp, { items: items(links.holdsUp) }) : null,
   ].filter((l): l is string => l !== null);
   return (
@@ -746,12 +746,15 @@ function LinkLines({ links }: { links: RowLinks }) {
 
 function PartyRow({
   c,
+  rows,
   myPersonId,
   links,
   today,
   managerName,
 }: {
   c: PartyCommitment;
+  /** Every row of the page, by which their own side's earlier work is told from the project team's. */
+  rows: readonly PartyCommitment[];
   myPersonId: string | null;
   links?: RowLinks;
   today: string;
@@ -761,6 +764,8 @@ function PartyRow({
   const t = useTheme();
   const mine = myPersonId ? c.owners.find((o) => o.personId === myPersonId) : undefined;
   const owners = names(t.locale, c.owners.map((o) => o.name));
+  // Their own side's work that earlier work holds up is told as waiting, with nothing asked of them.
+  const waits = c.relation === 'owes' && heldUp(c, today);
   return (
     <View style={{ gap: space[2], paddingVertical: space[2], paddingHorizontal: space[2] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
@@ -776,13 +781,18 @@ function PartyRow({
           interpolate(t.m.commitments.percentDone, { percent: formatPercent(t.locale, c.percentComplete / 100) }),
         ]}
       />
-      {links ? <LinkLines links={links} /> : null}
+      {waits ? (
+        <Text variant="footnote" autoDirection>
+          {waitingSentence(t.m, t.locale, c, rows)}
+        </Text>
+      ) : null}
+      {links ? <LinkLines links={links} waits={waits} /> : null}
       {c.waiting.length > 0 ? (
         <Text variant="footnote" tone="muted" autoDirection>
           {interpolate(t.m.commitments.waitingOn, { names: names(t.locale, c.waiting.map((w) => w.name)) })}
         </Text>
       ) : null}
-      {mine && !c.kept ? (
+      {mine && !c.kept && !waits ? (
         <CheckIn
           target={{
             taskId: c.taskId,

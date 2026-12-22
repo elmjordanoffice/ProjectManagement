@@ -291,7 +291,7 @@ export function nextTitle(m: Messages, locale: Locale, next: Dated | undefined, 
 }
 
 /** Plan's sentence for a client's or vendor's representative, who reads no Schedule: how many of the commitments between their side and ours are still open. */
-export function guestPlanSentence(m: Messages, locale: Locale, party: Pick<PartyData, 'commitments' | 'partyName'>): string | null {
+export function guestPlanSentence(m: Messages, locale: Locale, party: Pick<PartyData, 'commitments' | 'partyName' | 'today'>): string | null {
   const s = m.spaceHomes;
   const between = party.commitments.filter((c) => c.relation === 'owes' || c.relation === 'owed');
   const us = between.find((c) => c.relation === 'owed')?.owners[0]?.partyName;
@@ -300,8 +300,8 @@ export function guestPlanSentence(m: Messages, locale: Locale, party: Pick<Party
   const open = between.filter((c) => !c.kept);
   if (open.length === 0) return interpolate(s.planGuestDone, { sides });
   const count = pluralise(locale, open.length === 1 ? s.planGuestOne : s.planGuest, between.length, { open: formatNumber(locale, open.length), sides });
-  // The open one due soonest; one with no date yet is never the next.
-  const next = open.filter((c): c is typeof c & { due: string } => !!c.due).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name))[0];
+  // The open one due soonest from today on; one whose date has passed, or with no date yet, is never the next.
+  const next = open.filter((c): c is typeof c & { due: string } => !!c.due && c.due >= party.today).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name))[0];
   return next ? `${count} ${interpolate(s.planGuestNext, { name: next.name, date: long(locale, next.due) })}` : count;
 }
 
