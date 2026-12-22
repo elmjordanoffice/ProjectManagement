@@ -29,8 +29,8 @@ create table message_proposal (
   proposed_on date,
   -- The messages it rests on, of its own channel and in the channel's order, and the words it was made from: each
   -- its message, the words as they stood, who said them and the day; `reason` on the words a decision's reason was
-  -- taken from, and `drawn` on those of other messages that Deputy's wording holds, with which of them its title (`took`)
-  -- and its reason alone (`tookWhy`) hold; `quoted`, the part Deputy quoted, once the message was changed and the words
+  -- taken from, and `drawn` on those of other messages that Deputy's wording holds, with which of them its title
+  -- holds (`took`); `quoted`, the part Deputy quoted, once the message was changed and the words
   -- are all of it. Two that say it, one reason, and the words drawn from each of the six.
   messages uuid[] not null default '{}' check (cardinality(messages) <= 6),
   quotes jsonb not null default '[]' check (jsonb_typeof(quotes) = 'array' and jsonb_array_length(quotes) <= 9),
@@ -137,13 +137,13 @@ create policy record_link_delete on record_link for delete using (
 -- ---------------------------------------------------------------------------------------------
 -- The steps the functions below share, out of the app role's reach.
 
--- The key of a proposal: the messages it rests on and, for Deputy's, the words it quoted, folded. The same words
--- said again another day are another message, and another key.
+-- The key of a proposal: the messages it rests on and, for Deputy's, the words it quoted, folded, whatever mark each ends
+-- with. The same words said again another day are another message, and another key.
 create function app.proposal_key(p_messages uuid[], p_words text[]) returns text
 language sql immutable set search_path = pg_catalog, public, pg_temp as $$
   select encode(sha256(convert_to(
     (select string_agg(x::text, ',' order by x) from unnest(p_messages) x)
-    || coalesce(E'\n' || (select string_agg(btrim(regexp_replace(app.fold(w), '\s+', ' ', 'g')), E'\n' order by o) from unnest(p_words) with ordinality as t(w, o)), ''),
+    || coalesce(E'\n' || (select string_agg(btrim(regexp_replace(regexp_replace(app.fold(w), '[\s.!?؟,،;؛:]+$', ''), '\s+', ' ', 'g')), E'\n' order by o) from unnest(p_words) with ordinality as t(w, o)), ''),
     'UTF8')), 'hex')
 $$;
 
@@ -215,17 +215,80 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select coalesce(p_mark = app.words_mark(array[p_message]) or p_mark = (select app.words_mark(x.messages) from public.message_proposal x where x.id = p_card), false)
 $$;
 
--- The words of a text, folded, to see which of them an edit took out: what stands between spaces, marks and signs.
-create function app.words_of(t text) returns text[]
+-- The words of a text in their order, each folded: whether it is written with a capital, and the words before and after it.
+-- What stands between spaces, marks and signs is a word.
+create function app.words_in_order(t text) returns table (word text, capital boolean, word_before text, word_after text)
 language sql immutable set search_path = pg_catalog, public, pg_temp as $$
-  select array(select distinct w from regexp_split_to_table(app.fold(t), '[[:space:]\u0001-/:-@\[-`{-©«-±´¶-¸»¿×÷،؛؟٪-٭۔\u2000-\u206F\u2190-\u22FF\u25A0-\u25FF\u3000-\u303F\uFFFC]+') w where w <> '')
+  select x.w, x.c, lag(x.w) over (order by x.n), lead(x.w) over (order by x.n)
+  from (select app.fold(w) as w, left(w, 1) <> lower(left(w, 1)) as c, n
+        from regexp_split_to_table(normalize(coalesce(t, ''), NFKC), '[[:space:]\u0001-/:-@\[-`{-©«-±´¶-¸»¿×÷،؛؟٪-٭۔\u2000-\u206F\u2190-\u22FF\u25A0-\u25FF\u3000-\u303F\uFFFC]+') with ordinality as s(w, n)) x
+  where x.w <> ''
 $$;
 
--- Whether a text still holds each of some words, given as Deputy's wording was taken from them (`took`).
+-- The words of a text, to see which of them an edit took out.
+create function app.words_of(t text) returns text[]
+language sql immutable set search_path = pg_catalog, public, pg_temp as $$
+  select array(select distinct o.word from app.words_in_order(t) o)
+$$;
+
+-- Whether a text holds each of some words, given as Deputy's wording was taken from them (`took`): one with a capital with
+-- its capital, since "Will" and "Said" are people, and "will" and "said" are not.
 create function app.holds_words(t text, p_words jsonb) returns boolean
 language sql immutable set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce((select bool_and(app.words_of(w) <@ app.words_of(t)) from jsonb_array_elements_text(p_words) w), true)
+  select coalesce((select bool_and(exists (select 1 from app.words_in_order(t) o where o.word = w.word and (o.capital or not w.capital)))
+                   from jsonb_array_elements_text(p_words) x, app.words_in_order(x) w), true)
 $$;
+
+-- Whether a text still holds each of those words where it was before an edit: as often, and each time with the word before it
+-- or after it that it had. The same letters elsewhere can be another word: «حسن» is a person, and is "good".
+create function app.keeps_words(p_was text, t text, p_words jsonb) returns boolean
+language sql immutable set search_path = pg_catalog, public, pg_temp as $$
+  with looked as (select w.word, bool_or(w.capital) as capital from jsonb_array_elements_text(p_words) x, app.words_in_order(x) w group by w.word),
+    was as (select o.* from app.words_in_order(p_was) o join looked l on l.word = o.word and (o.capital or not l.capital)),
+    stands as (select o.* from app.words_in_order(t) o join looked l on l.word = o.word and (o.capital or not l.capital))
+  select app.holds_words(t, p_words)
+    and not exists (select 1 from was a where not exists (select 1 from stands b where b.word = a.word
+      and (b.word_before = a.word_before or b.word_after = a.word_after or (a.word_before is null and a.word_after is null))))
+    and not exists (select 1 from was a group by a.word having count(*) > (select count(*) from stands b where b.word = a.word))
+$$;
+
+-- What a record keeps of a message that its card was made from (section 6.4): the sentences that hold what Deputy quoted of
+-- it, and one for each word its wording took from there. Those that stood apart are told as apart.
+create function app.sentences_holding(t text, p_quoted text, p_took jsonb) returns text
+language plpgsql immutable set search_path = pg_catalog, public, pg_temp as $$
+declare
+  -- Where a sentence ends: the spaces after its mark, or a new line.
+  v_break constant text := '(?<=[.!?؟…])\s+|\s*\n\s*';
+  v_quoted constant integer := coalesce(strpos(t, p_quoted), 0);
+  v_took text[] := array(select jsonb_array_elements_text(p_took));
+  v_sentence text;
+  v_at integer := 1;
+  v_end integer;
+  v_next integer;
+  -- What is kept: the parts so far, and the one that goes on, up to where the next sentence would begin.
+  v_parts text[] := '{}';
+  v_from integer;
+  v_to integer;
+  v_goes_on integer;
+begin
+  while v_at <= length(t) loop
+    v_end := coalesce(nullif(regexp_instr(t, v_break, v_at), 0), length(t) + 1);
+    v_next := coalesce(nullif(regexp_instr(t, v_break, v_at, 1, 1), 0), v_end);
+    v_sentence := substr(t, v_at, v_end - v_at);
+    if (v_quoted > 0 and v_at < v_quoted + length(p_quoted) and v_end > v_quoted) or exists (select 1 from unnest(v_took) w where app.holds_words(v_sentence, jsonb_build_array(w))) then
+      if v_goes_on is distinct from v_at then
+        if v_from is not null then v_parts := v_parts || substr(t, v_from, v_to - v_from); end if;
+        v_from := v_at;
+      end if;
+      v_to := v_end;
+      v_goes_on := v_next;
+      v_took := array(select w from unnest(v_took) w where not app.holds_words(v_sentence, jsonb_build_array(w)));
+    end if;
+    v_at := v_next;
+  end loop;
+  if v_from is null then return coalesce(p_quoted, t); end if;
+  return array_to_string(v_parts || substr(t, v_from, v_to - v_from), ' … ');
+end $$;
 
 -- Whether a text says some words, spaces, accents and capitals aside.
 create function app.says_words(t text, p_words text) returns boolean
@@ -243,20 +306,21 @@ language sql volatile security definer set search_path = pg_catalog, public, pg_
 $$;
 
 -- Has proposals follow their messages as these stand now (sections 5.1 and 8.1): asked when a message is edited or
--- removed (`p_edited`), and when a record is taken back and its card would wait again.
+-- removed (`p_edited`, whose words were `p_was`), and when a record is taken back and its card would wait again.
 --
--- A card of Deputy's stands while the words that say the thing, and those of its reason, are still in their messages, and
--- each word its title took from another is still in that one; what its reason alone took may go, and the reason with it.
--- It then holds the words of now of each message that was changed, and says that they changed; the words that named its day
--- go, and the day with them, once no message says them, and what they say by now is for its readers to read again
--- (apps/server conversationRecords). Nobody's "that's right" outlives the words it was said of.
+-- A card of Deputy's stands while the words that say the thing, and those of a decision's reason, are still in their
+-- messages, and each word its title took from another is still in that one, where it was. It then holds the words of now of
+-- each message that was changed, and says that they changed; the words that named its day go, and the day with them, once no
+-- message says them, and what they say by now is for its readers to read again (apps/server conversationRecords). Why
+-- Deputy suggested it goes with any edit of a message that lent it a word, since it may say in words of its own what was
+-- taken out. Nobody's "that's right" outlives the words it was said of.
 --
--- A person's stands while its message does and it holds no word that was in the message and is there no longer; it then
--- takes the message's words of now, and says that they changed.
+-- A person's stands while its message does and it holds no word that was in the message and is there no longer, nor one
+-- with a capital that is there without; it then takes the message's words of now, and says that they changed.
 --
 -- One that no longer stands goes, key and all, and what Deputy read is read again (app.read_again). A record made from one
 -- stays, with the words its managers keep (section 6.4), and what its card would have waited with again goes.
-create function app.follow_messages(p_ids uuid[], p_edited uuid) returns void
+create function app.follow_messages(p_ids uuid[], p_edited uuid, p_was text) returns void
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   pr public.message_proposal;
@@ -271,13 +335,14 @@ begin
   for pr in select * from public.message_proposal x where x.id = any (p_ids) order by x.id for update loop
     if pr.origin = 'deputy' then
       with said as (
-        select t.n, t.q, x.words, app.states_it(t.q) as states,
-          x.words is not null and case when t.q ? 'took' then app.holds_words(x.words, t.q->'took') else strpos(x.words, coalesce(t.q->>'quoted', t.q->>'words')) > 0 end as stands,
-          case when t.q ? 'drawn' then strpos(x.words, t.q->>'words') = 0 else t.q ? 'quoted' or x.id is not distinct from p_edited end as changed,
+        select t.n, t.q, x.words, app.states_it(t.q) as states, x.id is not distinct from p_edited as edited,
+          x.words is not null and case when t.q ? 'took' then case when x.id is not distinct from p_edited then app.keeps_words(p_was, x.words, t.q->'took') else app.holds_words(x.words, t.q->'took') end else strpos(x.words, coalesce(t.q->>'quoted', t.q->>'words')) > 0 end as stands,
+          -- What a record kept of it may be parts that stood apart (app.sentences_holding).
+          case when t.q ? 'drawn' then exists (select 1 from unnest(string_to_array(t.q->>'words', ' … ')) part where strpos(x.words, part) = 0) else t.q ? 'quoted' or x.id is not distinct from p_edited end as changed,
           -- The part that was quoted, by which the card goes on standing and its day is read.
           case when t.q ? 'drawn' then '{}'::jsonb else jsonb_build_object('quoted', coalesce(t.q->>'quoted', t.q->>'words')) end as quoted
         from jsonb_array_elements(pr.quotes) with ordinality as t(q, n) left join public.message x on x.id = (t.q->>'messageId')::uuid)
-      select bool_and(s.stands), bool_and(app.holds_words(s.words, s.q->'tookWhy')), bool_or(s.states and app.says_words(s.words, pr.fields->>'dateWords')),
+      select bool_and(s.stands), bool_and(not (s.q ? 'drawn' and s.edited)), bool_or(s.states and app.says_words(s.words, pr.fields->>'dateWords')),
         bool_or(s.states and s.changed), bool_or(s.changed),
         -- Recorded, the words stay as they were read, until the card waits again.
         jsonb_agg(s.q || case when not s.changed then '{}'::jsonb when pr.state = 'waiting' then s.quoted || jsonb_build_object('words', s.words) else s.quoted end order by s.n)
@@ -292,7 +357,11 @@ begin
       select * into m from public.message x where x.id = pr.messages[1];
       v_stands := m.removed_at is null and not exists (
         select 1 from unnest(app.words_of(pr.quotes->0->>'words')) w
-        where w = any (app.words_of(app.jsonb_strings(pr.fields - 'waits' - 'place'))) and w <> all (app.words_of(m.words)));
+        where w = any (app.words_of(app.jsonb_strings(pr.fields - 'waits' - 'place'))) and w <> all (app.words_of(m.words)))
+        -- A capital where nothing calls for one is a name's.
+        and not exists (
+          select 1 from jsonb_path_query(pr.fields - 'waits' - 'place', '$.** ? (@.type() == "string")') f, app.words_in_order(f #>> '{}') w
+          where w.capital and w.word_before is not null and app.holds_words(pr.quotes->0->>'words', jsonb_build_array(initcap(w.word))) and not app.holds_words(m.words, jsonb_build_array(initcap(w.word))));
       if v_stands and pr.state = 'waiting' then
         v_quotes := case when m.words is null then '[]'::jsonb else jsonb_build_array(app.message_quote(m, m.words)) end;
         update public.message_proposal set quotes = v_quotes, changed = true where id = pr.id and quotes <> v_quotes;
@@ -385,10 +454,11 @@ begin
   return v_id;
 end $$;
 
--- What people made of some messages of a channel, waiting or on record, by what each is called and its day: Deputy's job
--- asks, before it saves, to tell a second promise of a message from the one they made of it. Under the channel's lock,
--- so that nobody makes another meanwhile.
-create function app.made_of(p_channel uuid, p_messages uuid[]) returns table (id uuid, kind text, messages uuid[], title text, due date)
+-- What was made of some messages of a channel, by what each is called, its day and whose it is: by people, waiting or on
+-- record, and what a card of Deputy's became, with what that card held (`card`). Deputy's job asks, before it saves, to tell
+-- a second promise of a message from the one that is there. Under the channel's lock, so that nobody makes another meanwhile.
+create function app.made_of(p_channel uuid, p_messages uuid[])
+returns table (id uuid, kind text, origin text, messages uuid[], title text, due date, owners uuid[], card jsonb)
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 #variable_conflict use_column
 declare
@@ -399,10 +469,12 @@ begin
   if not app.manages_project(c.project_id) then raise exception 'Deputy proposes for the project''s managers' using errcode = '42501'; end if;
   c := app.channel_to_write(c.project_id, p_channel);
   return query
-    select x.id, x.kind, x.messages, coalesce(t.name, d.question, x.fields->>'title', x.fields->>'question'), case when x.state = 'recorded' then t.deadline else (x.fields->>'due')::date end
+    select x.id, x.kind, x.origin, x.messages, coalesce(t.name, d.question, x.fields->>'title', x.fields->>'question'), case when x.state = 'recorded' then t.deadline else (x.fields->>'due')::date end,
+      case when t.id is not null then (select array_agg(a.person_id order by a.person_id) from public.task_assignment a where a.task_id = t.id) else array[(x.fields->>'ownerPersonId')::uuid] end,
+      case when x.origin = 'deputy' then x.fields end
     from public.message_proposal x left join public.plan_task t on x.record_type = 'plan_task' and t.id = x.record_id left join public.decision d on x.record_type = 'decision' and d.id = x.record_id
-    where x.channel_id = c.id and x.origin = 'person' and x.messages && p_messages and x.kind in ('commitment', 'task', 'decision')
-      and (x.state = 'waiting' or app.link_end_exists(x.record_type, x.record_id, null, x.project_id));
+    where x.channel_id = c.id and x.messages && p_messages and x.kind in ('commitment', 'task', 'decision')
+      and ((x.state = 'waiting' and x.origin = 'person') or (x.state = 'recorded' and app.link_end_exists(x.record_type, x.record_id, null, x.project_id)));
 end $$;
 
 -- What Deputy read, saved by its job as the manager who opened the page (section 12.2). The checks that need the
@@ -414,7 +486,11 @@ end $$;
 -- job found to be about something else that the message says (`beside`, of app.made_of).
 --
 -- `p_sent`: the mark of each message as it was sent (app.words_mark). What Deputy answered of one changed since is not
--- kept, whatever it still says, and the message is read again. `p_again`: those that were read again this time.
+-- kept, whatever it still says. Every message changed since is read again, with those that answer it, though Deputy had
+-- nothing to say of it: it may hold a promise by now. `p_again`: those that were read again this time.
+--
+-- `apart`, of a proposal: where another of the same answer rests on the same words, what this one is called by that the
+-- other is not, in digests. "Can you send the minutes and book the hall?" and "Yes, both" are two promises, with a key each.
 --
 -- Returns the kinds saved, one a row. Its ids are random and not of their time, which would say when a manager opened the
 -- page (section 10).
@@ -435,6 +511,7 @@ declare
   v_owner uuid;
   v_key text;
   v_id uuid;
+  v_changed uuid[];
 begin
   select * into c from public.conversation_channel x where x.id = p_channel and x.org_id = app.org_id();
   if c.id is null or not app.reads_channel(p_channel) then raise exception 'channel not found' using errcode = 'P0002'; end if;
@@ -444,6 +521,8 @@ begin
   if jsonb_typeof(p_proposals) <> 'array' or jsonb_array_length(p_proposals) > 5 then raise exception 'five proposals at most' using errcode = '23514'; end if;
   update public.message m set deputy_reads_again = null
   where m.channel_id = c.id and m.id = any (p_again) and coalesce(p_sent->>m.id::text, '') = app.words_mark(array[m.id]);
+  v_changed := array(select m.id from public.message m where m.channel_id = c.id and p_sent ? m.id::text and m.words is not null and p_sent->>m.id::text <> app.words_mark(array[m.id]));
+  perform app.read_again(c.id, array(select m.id from public.message m where m.channel_id = c.id and p_sent ? m.id::text and (m.id = any (v_changed) or m.reply_to = any (v_changed))), v_changed);
   for p in select x from jsonb_array_elements(p_proposals) x loop
     if p->>'kind' not in ('commitment', 'decision') or jsonb_array_length(p->'quotes') not between 1 and 2 then
       raise exception 'Deputy proposes commitments and decisions, from one message or two' using errcode = '23514';
@@ -464,8 +543,7 @@ begin
       select m.id, m.number, app.message_speaker(m) as speaker, q->>'words' as words, app.states_it(q) as states,
         strpos(m.words, q->>'words') as place, app.message_quote(m, q->>'words') || case when q ? 'reason' then '{"reason": true}'::jsonb when not q ? 'drawn' then '{}'
           -- The words it took, where they are found in the message as they will be looked for; else it stands by all it quotes of it.
-          when jsonb_array_length(q->'took') > 0 and app.holds_words(m.words, q->'took') and app.holds_words(m.words, q->'tookWhy')
-          then jsonb_build_object('drawn', true, 'took', q->'took', 'tookWhy', coalesce(q->'tookWhy', '[]')) else '{"drawn": true}' end as quote
+          when jsonb_array_length(q->'took') > 0 and app.holds_words(m.words, q->'took') then jsonb_build_object('drawn', true, 'took', q->'took') else '{"drawn": true}' end as quote
       from jsonb_array_elements(v_given) q join public.message m on m.id = (q->>'messageId')::uuid and m.channel_id = c.id
       where m.removed_at is null and length(q->>'words') > 0 and strpos(m.words, q->>'words') > 0)
     select count(*), array_agg(distinct s.id) filter (where s.states), array_agg(s.words order by s.number, s.place) filter (where s.states),
@@ -475,7 +553,7 @@ begin
     continue when v_found <> jsonb_array_length(v_given);
     v_owner := case when p->>'kind' = 'commitment' then (p->'fields'->>'ownerPersonId')::uuid end;
     continue when p->>'kind' = 'commitment' and (v_owner is null or not v_owner = any (v_speakers));
-    v_key := app.proposal_key(v_says, v_words);
+    v_key := app.proposal_key(v_says, v_words || array(select jsonb_array_elements_text(p->'apart')));
     -- The same words settled before; or a card, or a record, that people already made of one of these messages; or their setting one aside.
     continue when exists (select 1 from public.message_proposal x where x.channel_id = c.id and x.words_key = v_key and (x.kind = p->>'kind' or x.state = 'recorded'))
       or exists (select 1 from public.message_proposal x where x.channel_id = c.id and x.origin = 'person' and x.messages && v_says and app.same_thing(x.kind, p->>'kind')
@@ -543,8 +621,9 @@ end $$;
 -- Joins a record of the project to the message it came from, or to the proposal that waited on one: called in the
 -- transaction that made the record, or with one the project already held ("Link to this instead"). A manager
 -- alone. Writes the link both pages read, from each message it came from and none that only lent its card a word
--- (app.came_from), and keeps the words as they stood; the audit trail names the link by
--- its ids (app.audit_registers). Returns the proposal that keeps them.
+-- (app.came_from), and keeps the words as they stood: of what a card of Deputy's was made from, the sentences that hold what
+-- it quoted or took and no more (app.sentences_holding). The audit trail names the link by its ids (app.audit_registers).
+-- Returns the proposal that keeps them.
 --
 -- One thing never gets two records (section 6.1). Under the channel's lock: a card that waits is settled only by its
 -- own id, so by someone who was shown it; the message itself is refused by name while a card waits on it for a thing of
@@ -603,7 +682,9 @@ begin
   if v_new = 0 then raise exception 'alreadyLinked' using errcode = '22023'; end if;
   if pr.id is not null then
     update public.message_proposal set state = 'recorded', kind = p_kind, record_type = v_table, record_id = p_record, record_made = p_made, waited_as = pr.kind,
-      changed = false, press_id = p_press
+      changed = false, press_id = p_press,
+      quotes = case when pr.origin = 'deputy' then (select jsonb_agg(case when q ? 'quoted' or q ? 'took' then q || jsonb_build_object('words', app.sentences_holding(q->>'words', q->>'quoted', q->'took')) else q end order by n)
+                                                    from jsonb_array_elements(pr.quotes) with ordinality as t(q, n)) else quotes end
     where id = pr.id;
     perform app.empty_proposals(array(select x.id from public.message_proposal x
       where x.id <> pr.id and x.channel_id = pr.channel_id and x.state = 'waiting' and x.words_key = pr.words_key and app.same_thing(x.kind, p_kind)));
@@ -643,7 +724,7 @@ begin
   if pr.waited_as is not null and not exists (select 1 from public.message_proposal o where o.id <> pr.id and o.channel_id = pr.channel_id and app.same_thing(o.kind, pr.waited_as)
                                               and o.words_key = pr.words_key and (o.state = 'waiting' or (o.state = 'dismissed' and pr.origin = 'deputy'))) then
     update public.message_proposal set state = 'waiting', kind = waited_as, record_type = null, record_id = null, record_made = false, waited_as = null, press_id = null where id = pr.id;
-    perform app.follow_messages(array[pr.id], null);
+    perform app.follow_messages(array[pr.id], null, null);
   else
     delete from public.message_proposal where id = pr.id;
     -- Its words were changed while it was recorded, so there is no card to wait again: they are read again in its place.
@@ -680,7 +761,7 @@ create function app.message_proposals_follow() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
   perform app.follow_messages(array(select p.id from public.message_proposal p
-    where p.channel_id = new.channel_id and p.messages @> array[new.id] and (p.state = 'waiting' or p.waited_as is not null)), new.id);
+    where p.channel_id = new.channel_id and p.messages @> array[new.id] and (p.state = 'waiting' or p.waited_as is not null)), new.id, old.words);
   return null;
 end $$;
 create trigger message_proposals_follow after update of words, edited_at, removed_at on message
@@ -848,8 +929,8 @@ create policy message_proposal_select on message_proposal for select using (
 grant select on message_proposal to almodeer_app;
 
 revoke execute on function app.proposal_key(uuid[], text[]), app.message_speaker(public.message), app.message_quote(public.message, text),
-  app.same_thing(text, text), app.states_it(jsonb), app.says_it(public.message_proposal), app.came_from(public.message_proposal), app.words_mark(uuid[]), app.card_on(uuid, text), app.mark_stands(text, uuid, uuid), app.words_of(text),
-  app.holds_words(text, jsonb), app.says_words(text, text), app.read_again(uuid, uuid[], uuid[]), app.messages_to_read_again(uuid, integer), app.made_of(uuid, uuid[]), app.follow_messages(uuid[], uuid),
+  app.same_thing(text, text), app.states_it(jsonb), app.says_it(public.message_proposal), app.came_from(public.message_proposal), app.words_mark(uuid[]), app.card_on(uuid, text), app.mark_stands(text, uuid, uuid), app.words_in_order(text), app.words_of(text),
+  app.holds_words(text, jsonb), app.keeps_words(text, text, jsonb), app.sentences_holding(text, text, jsonb), app.says_words(text, text), app.read_again(uuid, uuid[], uuid[]), app.messages_to_read_again(uuid, integer), app.made_of(uuid, uuid[]), app.follow_messages(uuid[], uuid, text),
   app.empty_proposals(uuid[]), app.proposal_to_change(uuid), app.my_words_proposal(uuid), app.message_proposals_follow(), app.message_link_gone(),
   app.trashed_links_gone(), app.notify_proposal(), app.deputy_reads_from_here(), app.propose_record(uuid, uuid, text, jsonb, uuid, boolean, text), app.save_proposals(uuid, jsonb, jsonb, uuid[]), app.say_right(uuid),
   app.not_a_commitment(uuid), app.dismiss_proposal(uuid), app.settle_proposal(uuid, uuid, uuid, text, uuid, boolean, uuid, boolean, text), app.undo_record(uuid, uuid),

@@ -997,7 +997,7 @@ describe('writing leaves no trace', () => {
       // The steps the writing functions share are out of the app role's reach.
       for (const inner of ['announcement_stands', 'channel_to_write', 'message_to_change', 'message_words', 'save_message', 'set_message_marks', 'may_mention_record', 'notify_talk', 'keep_channel_fixed', 'keep_message_fixed', 'keep_message_file_fixed',
         'proposal_key', 'message_speaker', 'message_quote', 'empty_proposals', 'proposal_to_change', 'my_words_proposal', 'message_proposals_follow', 'message_link_gone', 'trashed_links_gone', 'notify_proposal', 'mark_stands',
-        'follow_messages', 'read_again', 'came_from', 'words_of', 'holds_words', 'says_words'])
+        'follow_messages', 'read_again', 'came_from', 'words_in_order', 'words_of', 'holds_words', 'keeps_words', 'sentences_holding', 'says_words'])
         expect([inner, (await q("select has_function_privilege('almodeer_app', oid, 'EXECUTE') as r from pg_proc where pronamespace = 'app'::regnamespace and proname = $1", [inner]))]).toEqual([inner, [{ r: false }]]);
     });
   });
@@ -1341,9 +1341,9 @@ describe('the refusals', () => {
       )[0]!.s as string;
       const raised = new Set([...source.matchAll(/raise exception '([a-z]+[A-Z][A-Za-z]*)' using errcode = '22023'/g)].map((m) => m[1]!));
       raised.delete('projectArchived');
-      // Those of turning a message into a record too, but for the three the server says before the database is asked.
+      // Those of turning a message into a record too, but for the four the server says before the database is asked.
       expect([...raised].sort()).toEqual(
-        [...CONVERSATION_REFUSALS.filter((r) => r !== 'tooManyAtOnce'), ...CONVERSATION_RECORD_REFUSALS.filter((r) => !['dueNeeded', 'reasonNeeded', 'notFromClient'].includes(r))].sort(),
+        [...CONVERSATION_REFUSALS.filter((r) => r !== 'tooManyAtOnce'), ...CONVERSATION_RECORD_REFUSALS.filter((r) => !['dueNeeded', 'questionNeeded', 'reasonNeeded', 'notFromClient'].includes(r))].sort(),
       );
     });
   });
