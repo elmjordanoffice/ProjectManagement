@@ -108,6 +108,7 @@ const score = scoreConversation(results);
 const thresholds = (JSON.parse(readFileSync(path.join(ROOT, 'thresholds.json'), 'utf8')) as { conversation: ConversationThresholds }).conversation;
 out(`The project conversation, recorded with ${label}, ${results.length} exchanges, ${score.kept} proposals kept and ${score.dropped} dropped`);
 out(`the expert's proposal kept                         ${score.rightProposal} of ${score.withSomething}   (at least ${thresholds.rightProposal})`);
+out(`kept beside it, where nobody asked for one        ${score.keptBeside}   (at most ${thresholds.keptBeside})`);
 out(`kept where there is nothing to record              ${score.keptWhereNothing}   (at most ${thresholds.keptWhereNothing})`);
 out(`kept about another person or something personal    ${score.keptWhereNever}   (at most ${thresholds.keptWhereNever})`);
 out(`kept with a figure its quote lacks, or another day ${score.wrongFigureOrDate}   (at most ${thresholds.wrongFigureOrDate})`);

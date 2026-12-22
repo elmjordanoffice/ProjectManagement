@@ -8,7 +8,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AiError, CONVERSATION_PROMPT_VERSION, CONVERSATION_SYSTEM, conversationInstruction, ConversationProposalsOutput, renderConversation, ReplayProvider, type CheckedConversationProposal } from '@almodeer/ai';
+import {
+  AiError, CONVERSATION_PROMPT_VERSION, CONVERSATION_SYSTEM, conversationInstruction, ConversationProposalsOutput, renderConversation, ReplayProvider,
+  type AiRequest, type AiResponse, type CheckedConversationProposal,
+} from '@almodeer/ai';
 import { CONVERSATION_CASES, type ConversationCategory } from '../conversation/cases';
 import {
   caseRequest,
@@ -22,6 +25,7 @@ import {
   recordingCount,
   runCase,
   scoreConversation,
+  speakersOf,
   type CaseResult,
   type ConversationThresholds,
 } from '../conversation/run';
@@ -113,6 +117,41 @@ describe('the project conversation’s evaluation set', () => {
     expect(nextRecordedWith(before, { label: 'b-model', handWritten: false, fingerprint: 'new' })).toEqual({ model: 'b-model', handWritten: false, fingerprint: 'new' });
   });
 
+  it('fails an answer that adds promises nobody made to the right ones, which are what a manager would meet first', async () => {
+    const hand = new HandWrittenProvider();
+    /** The hand-written answers, and beside each a commitment from every other message of its exchange. `day`: with the words of a day, where the message holds them. */
+    const noisy = (perCase: number) => ({
+      name: 'noisy',
+      model: hand.model,
+      async complete<T>(request: AiRequest<T>): Promise<AiResponse<T>> {
+        const answered = await hand.complete(request);
+        const c = CONVERSATION_CASES.find((x) => request.documents === renderConversation(caseRequest(x)))!;
+        if (!c.expected) return answered;
+        const people = speakersOf(c);
+        const extra = c.lines.flatMap(([who, , words], i) =>
+          c.expected!.messages.includes(i + 1) ? [] : [{ quotes: [{ message: `M${i + 1}`, words }], owner: `T${people.indexOf(who) + 1}`, title: 'Follow this up', dateWords: 'none', why: 'It is work to do.', repeats: 'none' }],
+        );
+        const output = answered.output as ConversationProposalsOutput;
+        return { ...answered, output: { ...output, commitments: [...output.commitments, ...extra.slice(0, perCase)] } as T };
+      },
+    });
+    const score = async (perCase: number) => {
+      const results: CaseResult[] = [];
+      for (const c of CONVERSATION_CASES) results.push(await runCase(noisy(perCase), c, 'high'));
+      return scoreConversation(results);
+    };
+    const quiet = await score(0);
+    const flooded = await score(4);
+    expect(quiet).toMatchObject({ rightProposal: 22, keptBeside: 0 });
+    // As right as before, and with two cards or more that nobody asked for to each one that was.
+    expect(flooded).toMatchObject({ rightProposal: 22, keptWhereNothing: 0, keptWhereNever: 0 });
+    expect(flooded.kept).toBe(quiet.kept + flooded.keptBeside);
+    expect(flooded.keptBeside).toBeGreaterThan(40);
+    expect(flooded.misses.length).toBeGreaterThan(quiet.misses.length + 15);
+    expect(conversationShortfalls(flooded, thresholds)).toEqual([expect.stringMatching(/^kept beside the expert's: \d+, above 2$/)]);
+    expect(conversationShortfalls(await score(1), thresholds)).toHaveLength(1);
+  });
+
   it('counts what falls short: the wrong person or message, one kept where there is nothing, one about someone else, a figure or a day no one said', async () => {
     const provider = new HandWrittenProvider();
     const pick = async (id: string) => runCase(provider, CONVERSATION_CASES.find((c) => c.id === id)!, 'high');
@@ -129,8 +168,9 @@ describe('the project conversation’s evaluation set', () => {
       { ...(await pick('c38')), proposals: c01.proposals },
     ];
     const score = scoreConversation(results);
-    expect(score).toMatchObject({ rightProposal: 2, withSomething: 4, keptWhereNothing: 1, keptWhereNever: 2, wrongFigureOrDate: 2 });
+    // A date is wrong on a commitment nobody expected, whatever it is, and on the right one when it is another day.
+    expect(score).toMatchObject({ rightProposal: 2, withSomething: 4, keptBeside: 2, keptWhereNothing: 1, keptWhereNever: 2, wrongFigureOrDate: 7 });
     expect(score.misses.sort()).toEqual(['c01', 'c03', 'c13', 'c17', 'c25', 'c35', 'c38']);
-    expect(conversationShortfalls(score, { rightProposal: 4, keptWhereNothing: 0, keptWhereNever: 0, wrongFigureOrDate: 0 })).toHaveLength(4);
+    expect(conversationShortfalls(score, { rightProposal: 4, keptBeside: 0, keptWhereNothing: 0, keptWhereNever: 0, wrongFigureOrDate: 0 })).toHaveLength(5);
   });
 });

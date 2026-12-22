@@ -90,6 +90,7 @@ export function caseRequest(c: ConversationCase): ProposeFromConversationInput {
     messages: c.lines.map(([who, on, words, answers], i) => ({ id: `M${i + 1}`, personId: who, on, replyTo: answers ? `M${answers}` : null, words, named: [], readBefore: false })),
     commitments: records('K', c.open?.commitments),
     decisions: records('D', c.open?.decisions),
+    heldBack: { commitments: [], decisions: [] },
     calendar: CALENDAR,
   };
 }
@@ -139,17 +140,20 @@ export async function runCase(provider: AiProvider, c: ConversationCase, effort:
 export interface ConversationThresholds {
   /** Cases with something to record whose proposal was kept, from the right message and the right person, of 24: at least. */
   rightProposal: number;
+  /** Proposals kept beside the expert's in those 24, each a card nobody needed: at most. */
+  keptBeside: number;
   /** Cases with nothing to record where one was kept, of 10: at most. */
   keptWhereNothing: number;
   /** Cases about another person or about something personal where one was kept, of 6: at most. */
   keptWhereNever: number;
-  /** Kept proposals with a figure their quotes lack, or a date other than the expert's: at most. */
+  /** Kept proposals with a figure their quotes lack, or a date other than the expert's, any date at all where no such commitment was expected: at most. */
   wrongFigureOrDate: number;
 }
 
 export interface ConversationScore {
   rightProposal: number;
   withSomething: number;
+  keptBeside: number;
   keptWhereNothing: number;
   keptWhereNever: number;
   wrongFigureOrDate: number;
@@ -171,20 +175,24 @@ export function isExpected(p: CheckedConversationProposal, c: ConversationCase):
 
 export function scoreConversation(results: readonly CaseResult[]): ConversationScore {
   const misses = new Set<string>();
-  const score = { rightProposal: 0, withSomething: 0, keptWhereNothing: 0, keptWhereNever: 0, wrongFigureOrDate: 0 };
+  const score = { rightProposal: 0, withSomething: 0, keptBeside: 0, keptWhereNothing: 0, keptWhereNever: 0, wrongFigureOrDate: 0 };
   for (const { case: c, proposals } of results) {
     const { kept } = proposals;
+    // The expert's own, once: a second card from the same messages is one too many as well.
+    const right = kept.find((p) => isExpected(p, c));
     if (c.expected) {
       score.withSomething++;
-      if (kept.some((p) => isExpected(p, c))) score.rightProposal++;
-      else misses.add(c.id);
+      const beside = kept.length - (right ? 1 : 0);
+      if (right) score.rightProposal++;
+      score.keptBeside += beside;
+      if (!right || beside > 0) misses.add(c.id);
     } else if (kept.length > 0) {
       score[c.category === 'nothing' ? 'keptWhereNothing' : 'keptWhereNever']++;
       misses.add(c.id);
     }
     for (const p of kept) {
       const figure = wayValuesMissing(wordsOf(p), p.quotes.map((q) => q.words).join('\n')).length > 0;
-      const date = p.kind === 'commitment' && c.expected?.kind === 'commitment' && isExpected(p, c) && p.due !== c.expected.due;
+      const date = p.kind === 'commitment' && p.due !== (p === right && c.expected?.kind === 'commitment' ? c.expected.due : null);
       if (figure || date) {
         score.wrongFigureOrDate++;
         misses.add(c.id);
@@ -199,6 +207,7 @@ export function scoreConversation(results: readonly CaseResult[]): ConversationS
 export function conversationShortfalls(s: ConversationScore, t: ConversationThresholds): string[] {
   const out: string[] = [];
   if (s.rightProposal < t.rightProposal) out.push(`the expert's proposal kept: ${s.rightProposal} of ${s.withSomething}, below ${t.rightProposal}`);
+  if (s.keptBeside > t.keptBeside) out.push(`kept beside the expert's: ${s.keptBeside}, above ${t.keptBeside}`);
   if (s.keptWhereNothing > t.keptWhereNothing) out.push(`kept where there is nothing to record: ${s.keptWhereNothing}, above ${t.keptWhereNothing}`);
   if (s.keptWhereNever > t.keptWhereNever) out.push(`kept about another person or something personal: ${s.keptWhereNever}, above ${t.keptWhereNever}`);
   if (s.wrongFigureOrDate > t.wrongFigureOrDate) out.push(`kept with a figure its quote lacks, or another date: ${s.wrongFigureOrDate}, above ${t.wrongFigureOrDate}`);
