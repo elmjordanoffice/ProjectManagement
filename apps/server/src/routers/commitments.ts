@@ -6,14 +6,14 @@
  */
 import { sql } from '@almodeer/db';
 import { FIXTURE_MODEL } from '@almodeer/ai';
-import { blockedChains, CONFIDENCE_LEVELS, lowNote, peopleLinks, whatMattersNow, type Confidence } from '@almodeer/domain';
+import { betweenSides, blockedChains, CONFIDENCE_LEVELS, peopleLinks, whatMattersNow } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
-import { loadCommitments, myEvidence, myPerson, projectToday } from '../commitments/load';
-import { partyCommitments } from '../commitments/party';
+import { loadCommitments, myEvidence, projectToday } from '../commitments/load';
+import { partyCommitments, partyHead, partyTerms, saidBy } from '../commitments/party';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -206,37 +206,10 @@ export const commitmentsRouter = router({
       const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       if (!today) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const { rows, links } = await partyCommitments(tx, input.projectId, today);
-      const party = (
-        await tx.execute<{ name: string }>(sql`select pa.name from party pa where pa.id = app.guest_party(${input.projectId})`)
-      ).rows[0];
-      // The project manager, whom a representative's check-in reaches: the thank-you names them.
-      // Our own side is visible to a representative, so this reads under their row-level security.
-      const manager = (
-        await tx.execute<{ name: string }>(
-          sql`select pe.name from project_member m join person pe on pe.project_id = m.project_id and pe.user_id = m.user_id
-              where m.project_id = ${input.projectId} and m.role = 'manager' limit 1`,
-        )
-      ).rows[0];
-      // Each of their own people's check-ins, oldest first: the date they last said overdue work will
-      // land, and what they said would help while their confidence is low. Row-level security shows
-      // a representative only their own party's check-ins, the same owners whose confidence they see.
-      const history = new Map<string, { confidence: Confidence; note: string | null; expectedOn: string | null }[]>();
-      if (rows.length > 0) {
-        for (const r of (
-          await tx.execute<{ task_id: string; person_id: string; confidence: Confidence; note: string | null; expected_on: string | null }>(
-            sql`select task_id, person_id, confidence, note, expected_on::text from commitment_checkin
-                where project_id = ${input.projectId} order by checked_on, created_at, id`,
-          )
-        ).rows) {
-          const key = `${r.task_id}:${r.person_id}`;
-          history.set(key, [...(history.get(key) ?? []), { confidence: r.confidence, note: r.note, expectedOn: r.expected_on }]);
-        }
-      }
+      const said = await saidBy(tx, input.projectId, rows);
       return {
         today,
-        myPersonId: await myPerson(tx, input.projectId),
-        partyName: party?.name ?? null,
-        managerName: manager?.name ?? null,
+        ...(await partyHead(tx, input.projectId)),
         links,
         commitments: rows.map((r) => ({
           taskId: r.taskId,
@@ -250,13 +223,34 @@ export const commitmentsRouter = router({
           heldUpBy: r.heldUpBy,
           forProjectTeam: r.forProjectTeam,
           relation: r.relation,
-          owners: r.owners.map((o) => {
-            const theirs = history.get(`${r.taskId}:${o.personId}`) ?? [];
-            const expectedOn = theirs.at(-1)?.expectedOn ?? null;
-            return { ...o, expectedOn, stale: r.overdue && o.confidence !== null && expectedOn === null, note: lowNote(theirs) };
-          }),
+          owners: said(r),
           waiting: r.waiting,
         })),
+      };
+    }),
+  ),
+
+  /**
+   * What a client's or vendor's side and ours owe each other, for their own Today
+   * (docs/ui/pages/roles.md section 3): what they owe, with how many pieces of our work come first; what
+   * they are owed, as it was promised; and what the contract gives them, in the clauses they may read. It
+   * names nothing of our side's work, whose it is or how late: `betweenSides` leaves it out here, on the
+   * server, and not on the page.
+   */
+  between: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      if (!today) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      const { rows, links } = await partyCommitments(tx, input.projectId, today);
+      const said = await saidBy(tx, input.projectId, rows);
+      const { youOwe, youAreOwed } = betweenSides(rows, links);
+      const row = new Map(rows.map((r) => [r.taskId, r]));
+      return {
+        today,
+        ...(await partyHead(tx, input.projectId)),
+        youOwe: youOwe.map((r) => ({ ...r, percentComplete: row.get(r.taskId)!.percent, version: row.get(r.taskId)!.version, owners: said(row.get(r.taskId)!) })),
+        youAreOwed,
+        terms: await partyTerms(tx, input.projectId),
       };
     }),
   ),
