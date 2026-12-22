@@ -143,6 +143,49 @@ describe('what gives no date, so that the sheet asks', () => {
     'حتى الخميس',
     'الأسبوع القادم يوم الخميس',
     'في اليوم التالي',
+    // The same with a comma, a bracket, a dash or a word between the day and what moves it to another week.
+    'next week, Thursday',
+    'I will send the list next week, on Thursday.',
+    'next week (Thursday)',
+    'next week - Thursday',
+    'next week – Thursday',
+    'Next week, by Tuesday',
+    'Next week: Thursday',
+    'Thursday, next week',
+    'Thursday (next week)',
+    'on Thursday, in the coming week',
+    'Thursday of the following week',
+    'On Thursday, not this week but the week after.',
+    'the Thursday after',
+    'In two weeks, on Sunday',
+    'in 2 weeks, on Sunday',
+    'in a fortnight, on Sunday',
+    'three weeks from now, on Sunday',
+    'on Thursday, next month',
+    'last week, on Thursday',
+    'سأرسل القائمة الأسبوع القادم، يوم الخميس',
+    'الأسبوع القادم، الخميس',
+    'الخميس الأسبوع القادم',
+    'الخميس، الأسبوع المقبل',
+    'الخميس (الأسبوع التالي)',
+    'الخميس من الأسبوع القادم',
+    'في الأسبوع بعد القادم، يوم الخميس',
+    'بعد أسبوعين يوم الأحد',
+    'بعد أسبوعين، يوم الأحد',
+    'يوم الأحد بعد ثلاثة أسابيع',
+    'خلال أسبوعين، يوم الأحد',
+    'الشهر القادم، يوم الخميس',
+    'الأسبوع الماضي، يوم الخميس',
+    // A weekday with a number of the month beside it, which may be another week's.
+    'Thursday the 18th',
+    'Thursday, the 18th',
+    'Thursday 18th',
+    'Thursday 18',
+    'Thursday (18)',
+    'the 18th, Thursday',
+    'الخميس 18',
+    'الخميس ١٨',
+    'الخميس الموافق 18',
     // A day to come after, not one to finish by.
     'I will not finish before Thursday.',
     "I can't send it before Thursday",
@@ -156,6 +199,40 @@ describe('what gives no date, so that the sheet asks', () => {
     'march 3 kilometres',
   ])('%s', (text) => {
     expect(said(text)).toBeNull();
+  });
+
+  it('reads the day while the week named is this one, is in another sentence, or the number beside it is an hour', () => {
+    expect(said('This week, by Thursday.')).toEqual({ on: '2027-03-11', words: 'by Thursday' });
+    expect(said('I will send it by Thursday. Next week I am at the client’s office.')).toEqual({ on: '2027-03-11', words: 'by Thursday' });
+    expect(said('سأرسلها يوم الخميس. الأسبوع القادم نراجعها.')).toEqual({ on: '2027-03-11', words: 'يوم الخميس' });
+    expect(said('On Thursday at 10.')).toEqual({ on: '2027-03-11', words: 'On Thursday' });
+    for (const text of ['by Thursday 10 am', 'by Thursday 10:30', 'by Thursday, 4pm']) expect([text, on(text)]).toEqual([text, '2027-03-11']);
+    for (const text of ['الخميس 10 صباحًا', 'الخميس، 4 مساءً']) expect([text, on(text)]).toEqual([text, '2027-03-11']);
+    expect(on('April 15th, Thursday')).toBe('2027-04-15');
+    // A date in full, or a day counted from the one it was said on, is that day whatever week is named beside it.
+    expect(on('next week, on 15 April')).toBe('2027-04-15');
+    expect(on('tomorrow, for next week’s review')).toBe('2027-03-09');
+  });
+
+  it('reads "on or before" a day as that day', () => {
+    expect(said('I will send it on or before Thursday.')).toEqual({ on: '2027-03-11', words: 'on or before Thursday' });
+    expect(on('by or before Thursday')).toBe('2027-03-11');
+    expect(on('في أو قبل يوم الخميس')).toBe('2027-03-11');
+    expect(on('يوم الخميس أو قبله')).toBe('2027-03-11');
+    expect(on('I will not send it on or before Thursday.')).toBeNull();
+  });
+
+  it('gives a message edited on a later day a date only when both days agree on it', () => {
+    const edited = (text: string, on: string) => dateSaid(text, MONDAY, calendar, on)?.on ?? null;
+    // Written on Monday, edited on Wednesday: "tomorrow" may be Tuesday or Thursday.
+    expect(edited('I will send it tomorrow.', '2027-03-10')).toBeNull();
+    expect(edited('سأرسلها غدًا.', '2027-03-10')).toBeNull();
+    expect(edited('I will send it by Thursday.', '2027-03-10')).toBe('2027-03-11');
+    expect(edited('I will send it by Tuesday.', '2027-03-10')).toBeNull();
+    expect(edited('I will send it by 15 April.', '2027-03-10')).toBe('2027-04-15');
+    expect(edited('I will send it tomorrow.', MONDAY)).toBe('2027-03-09');
+    expect(dateOfWords('I will send it tomorrow.', 'tomorrow', MONDAY, calendar, '2027-03-10')).toBeNull();
+    expect(dateOfWords('I will send it by Thursday.', 'Thursday', MONDAY, calendar, '2027-03-10')).toMatchObject({ on: '2027-03-11' });
   });
 
   it('names a day it does not read beside one it does as two', () => {

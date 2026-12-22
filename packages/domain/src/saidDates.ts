@@ -7,7 +7,8 @@
  * Whatever is outside the list gives no date, and the sheet asks. A day named in a way this list does not
  * settle ("next Thursday", "after Thursday", the weekday it was said on) is found and marked as not read, so
  * that it is never taken for the plain form inside it, and so that a message naming it beside another day is
- * known to name two.
+ * known to name two. A weekday is not read either when its sentence names another week or month, wherever in
+ * the sentence that stands: which of the two is meant is for a person to say.
  */
 import { alternatives, foldText, sourceSpan, WORD_END, WORD_START, type Folded } from './textFold';
 import { addCalendarDays, weekdayOf, type WorkCalendar } from './workCalendar';
@@ -62,8 +63,8 @@ const FORMS = new RegExp(
   'gu',
 );
 
-/** What may stand before a day and leave it read as it is; "before" and «قبل» take the working day before it. */
-const LEAD = new RegExp(`${WORD_START}(?<lead>${JOINED}(?:by|on|before|قبل|بحلول|في))?(?: ?(?:the|يوم))? ?$`, 'u');
+/** What may stand before a day and leave it read as it is; "before" and «قبل» take the working day before it, and "on or before" does not. */
+const LEAD = new RegExp(`${WORD_START}(?<lead>${JOINED}(?:(?:by|on) or before|(?:في|بحلول) او قبل|by|on|before|قبل|بحلول|في))?(?: ?(?:the|يوم))? ?$`, 'u');
 /** What before a day makes it another day than the one named, or a stretch of days. */
 const UNSETTLED_BEFORE = new RegExp(
   `${WORD_START}${JOINED}(?:next|last|this|past|previous|coming|following|every|each|after|since|until|till|from|than|between|week(?: on)?|بعد|منذ|حتي|من|كل|هذا|بين|لغايه|الاسبوع \\p{L}+)(?: (?:the|يوم))? ?$`,
@@ -71,9 +72,35 @@ const UNSETTLED_BEFORE = new RegExp(
 );
 /** What after a day does the same: "Thursday week", «الخميس القادم»، «اليوم التالي»، "Thursday's". */
 const UNSETTLED_AFTER = new RegExp(
-  `^(?:'s?${WORD_END}| (?:week|next|last|after (?:next|that)|(?:of |in )?(?:the )?(?:next|following|coming|last|previous) (?:week|month|sprint)|the week after|القادمه?|المقبله?|التاليه?|الماضيه?|السابقه?|الجايه?|بعد القادمه?|من الاسبوع|نفسه|ذاته|الاول|الثاني|الثالث|الاخير)${WORD_END})`,
+  `^(?:'s?${WORD_END}| after(?= ?(?:[.,;:!?؟)]|$))|[ (]{1,2}(?:week|next|last|after (?:next|that)|(?:of |in )?(?:the )?(?:next|following|coming|last|previous) (?:week|month|sprint)|the week after|القادمه?|المقبله?|التاليه?|الماضيه?|السابقه?|الجايه?|بعد القادمه?|من الاسبوع|نفسه|ذاته|الاول|الثاني|الثالث|الاخير)${WORD_END})`,
   'u',
 );
+const COUNT = '(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|\\d{1,2}|(?:a )?few|(?:a )?couple of|several)';
+const SPAN = '(?:weeks?|fortnights?|months?|sprints?|quarters?|years?)';
+const ARABIC_COUNT = '(?:ثلاثه?|اربعه?|خمسه?|سته?|سبعه?|ثمانيه?|ثمان|تسعه?|عشره?|\\d{1,2}|عده|بضعه?|كم)';
+/** Another week or month than the one the words were said in: "next week", "in two weeks", "the week after", «الأسبوع القادم»، «بعد أسبوعين». */
+const ANOTHER_WEEK = new RegExp(
+  WORD_START +
+    '(?:' +
+    [
+      `(?:next|following|coming|last|previous|past|another) (?:${COUNT} )?${SPAN}`,
+      `${SPAN} (?:after|later|from now|hence)`,
+      `(?:in|within|after) (?:about |another )?${COUNT} (?:more )?${SPAN}`,
+      '[وفبك]?(?:ال|لل)(?:اسبوع|شهر|سبرنت|عام|سنه|اسابيع|اشهر|شهور)(?:ين)? (?:بعد )?(?:القادم|المقبل|التالي|الاتي|الجاي|الماضي|السابق|المنصرم|الفائت)(?:ه|ين)?',
+      '[وفبك]?(?:ال|لل)(?:اسبوع|شهر)(?:ين)? (?:الذي يليه|الذي بعده|اللي بعده|بعده)',
+      `[وف]?(?:بعد|خلال|في غضون) (?:نحو |حوالي )?(?:اسبوع(?:ين)?|شهر(?:ين)?|${ARABIC_COUNT} (?:اسابيع|اسبوعا?|اشهر|شهور|شهرا?))`,
+    ].join('|') +
+    ')' +
+    WORD_END,
+  'u',
+);
+/** A number of the month beside a weekday, its month left out: "Thursday the 18th", "Thursday 18", «الخميس 18». An hour is not one: "Thursday 10 am". */
+const NUMBER_AFTER = new RegExp(
+  '^(?:[ ,(-]{1,3}(?:the )?\\d{1,2}(?:st|nd|rd|th)|[ (]{1,2}(?:(?:the|يوم|الموافق) )?\\d{1,2}|[,-] ?\\d{1,2}(?=[.,;:!?؟)]|$))' +
+    `(?!\\d|[:/.-]\\d| ?(?:am|pm|a\\.m|p\\.m|o'clock|صباحا|مساء|ظهرا|عصرا|ص|م)${WORD_END}| (?:of |من )?(?:${MONTH})${WORD_END})`,
+  'u',
+);
+const NUMBER_BEFORE = new RegExp(`${WORD_START}\\d{1,2}(?:st|nd|rd|th)[ ,(-]{1,3}(?:on )?$`, 'u');
 /** A stretch of days, or a choice of them, with a number alone at one end: "15 to 20 April", "April 15-20", «15 و20 ابريل». */
 const RANGE_BEFORE = /\d(?:st|nd|rd|th)? ?(?:-|to|and|or|الي|حتي|او|و) ?$/u;
 const RANGE_AFTER = /^ ?(?:-|to|and|or) ?\d/u;
@@ -138,6 +165,8 @@ function read(g: Groups, saidOn: string): string | null {
 interface Found {
   date: string | null;
   settled: boolean;
+  /** Its sentence names another week, which a weekday alone may be a day of. */
+  moved: boolean;
   before: boolean;
   weekday: number | null;
   from: number;
@@ -151,6 +180,7 @@ function oneDay(first: Found, second: Found): Found {
   return {
     date: date !== null && weekdayOf(date) === weekday ? date : null,
     settled: first.settled && second.settled,
+    moved: false,
     before: first.before,
     weekday: null,
     from: first.from,
@@ -165,8 +195,25 @@ function dayMeant(f: Found, saidOn: string, calendar: WorkCalendar): string | nu
   return on >= saidOn ? on : null;
 }
 
-/** Every day named in some words, in order, each read or marked as not read. */
-export function daysNamed(text: string, saidOn: string, calendar: WorkCalendar): DayNamed[] {
+/** The sentence that holds a span of the folded text. */
+function sentenceAround(source: string, from: number, to: number): string {
+  const start = [...source.slice(0, from).matchAll(/[.!?؟]+(?= )/gu)].at(-1);
+  const end = /[.!?؟](?= |$)/u.exec(source.slice(to));
+  return source.slice(start ? start.index + start[0].length : 0, end ? to + end.index : undefined);
+}
+
+/**
+ * Every day named in some words, in order, each read or marked as not read. Words edited on a later day than they
+ * were said (`editedOn`) may have been written on either, so a day is read only when both give the same one.
+ */
+export function daysNamed(text: string, saidOn: string, calendar: WorkCalendar, editedOn: string | null = null): DayNamed[] {
+  const days = daysFrom(text, saidOn, calendar);
+  if (editedOn === null || editedOn === saidOn) return days;
+  const edited = daysFrom(text, editedOn, calendar);
+  return days.map((d, i) => ({ ...d, on: d.on === edited[i]!.on ? d.on : null }));
+}
+
+function daysFrom(text: string, saidOn: string, calendar: WorkCalendar): DayNamed[] {
   const folded = foldText(text);
   const source = folded.text;
   const found: Found[] = [];
@@ -178,18 +225,21 @@ export function daysNamed(text: string, saidOn: string, calendar: WorkCalendar):
     const ahead = source.slice(0, m.index);
     const behind = source.slice(to);
     const lead = LEAD.exec(ahead)!;
-    const before = /(?:before|قبل)$/u.test(lead.groups!.lead ?? '');
+    const leading = lead.groups!.lead ?? '';
+    const last = found.at(-1);
+    const numbered = NUMBER_BEFORE.exec(ahead);
+    const beside = NUMBER_AFTER.test(behind) || (numbered !== null && numbered.index >= (last?.to ?? 0));
     const sentence = ahead.slice(ahead.search(/[^.!?؟;:]*$/u));
     const range = (g.dmD && RANGE_BEFORE.test(ahead + (m[0].startsWith('و') ? 'و' : ''))) || (g.mdD && RANGE_AFTER.test(behind));
     const day: Found = {
       date: read(g, saidOn),
-      settled: !range && !UNSETTLED_BEFORE.test(ahead) && !UNSETTLED_AFTER.test(behind) && !(before && NEGATION.test(sentence)),
-      before,
+      settled: !range && !UNSETTLED_BEFORE.test(ahead) && !UNSETTLED_AFTER.test(behind) && !(g.weekday && beside) && !(/(?:before|قبل)$/u.test(leading) && NEGATION.test(sentence)),
+      moved: ANOTHER_WEEK.test(sentenceAround(source, m.index, to)),
+      before: /^(?:before|[وف]?قبل)$/u.test(leading),
       weekday: g.weekday ? WEEKDAYS[g.weekday]! : null,
       from: lead[0].trim() === '' ? m.index : lead.index + lead[0].search(/\S/),
       to,
     };
-    const last = found.at(-1);
     if (last && (last.weekday === null) !== (day.weekday === null) && /^[ ,(]+$/.test(source.slice(last.to, day.from))) found[found.length - 1] = oneDay(last, day);
     else found.push(day);
   }
@@ -197,7 +247,7 @@ export function daysNamed(text: string, saidOn: string, calendar: WorkCalendar):
     const { start, end: last } = sourceSpan(folded, f.from, f.to);
     // The marks folding leaves out after a word's last letter are part of the word: «غداً».
     const end = last + /^[\p{M}ـ]*/u.exec(text.slice(last))![0].length;
-    return { on: f.settled ? dayMeant(f, saidOn, calendar) : null, words: text.slice(start, end), start, end };
+    return { on: f.settled && !(f.weekday !== null && f.moved) ? dayMeant(f, saidOn, calendar) : null, words: text.slice(start, end), start, end };
   });
 }
 
@@ -211,8 +261,8 @@ export interface SaidDate {
  * The one date some words name, or null: when they name none, name two, or name a day this list does not read.
  * The same day named twice is one date.
  */
-export function dateSaid(text: string, saidOn: string, calendar: WorkCalendar): SaidDate | null {
-  const days = daysNamed(text, saidOn, calendar);
+export function dateSaid(text: string, saidOn: string, calendar: WorkCalendar, editedOn: string | null = null): SaidDate | null {
+  const days = daysNamed(text, saidOn, calendar, editedOn);
   const first = days[0];
   if (!first?.on || days.some((d) => d.on !== first.on)) return null;
   return { on: first.on, words: first.words };
@@ -222,11 +272,11 @@ export function dateSaid(text: string, saidOn: string, calendar: WorkCalendar): 
  * The date that words picked out of a message name, read where they stand in it: "Thursday" picked out of "next
  * Thursday" is not read. Null when the message does not hold the words, or they do not name one day it reads.
  */
-export function dateOfWords(text: string, words: string, saidOn: string, calendar: WorkCalendar): SaidDate | null {
+export function dateOfWords(text: string, words: string, saidOn: string, calendar: WorkCalendar, editedOn: string | null = null): SaidDate | null {
   const folded = foldText(text);
   const looked = foldText(words).text;
   if (looked === '') return null;
-  const days = daysNamed(text, saidOn, calendar);
+  const days = daysNamed(text, saidOn, calendar, editedOn);
   for (let at = folded.text.indexOf(looked); at >= 0; at = folded.text.indexOf(looked, at + 1)) {
     const span = sourceSpan(folded, at, at + looked.length);
     const inside = days.filter((d) => d.start < span.end && d.end > span.start);
