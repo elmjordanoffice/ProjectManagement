@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
 import { bandPad, contentWidth, WIDE } from '@almodeer/tokens';
+import { CLEAR_OF_BAR, FrameTop } from './frame/FrameTop';
 import { Ground, type GroundRole } from './Ground';
 import { useLook } from './look';
 import { Words } from './Words';
@@ -83,7 +84,8 @@ export function Brief({ name, beside, home = false, back, end, top, children, en
   const foot = (phone ? 120 : 8) + (children && ends === 'paper' ? page.pad : 0);
   return (
     <PageArea page={page}>
-      <ScrollView ref={scrollRef} style={{ flex: 1, backgroundColor: look.c.paper }} contentContainerStyle={{ flexGrow: 1 }}>
+      <ScrollView ref={scrollRef} style={[{ flex: 1, backgroundColor: look.c.paper }, phone ? CLEAR_OF_BAR : null]} contentContainerStyle={{ flexGrow: 1 }}>
+        {phone ? <FrameTop /> : null}
         <Across onLayout={measure}>
           {!phone ? (
             <Masthead name={name} beside={beside} back={back} end={end} />
