@@ -30,20 +30,16 @@ export interface Reader extends ChannelReader {
 
 export const notFound = () => new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
 
-/** The reader of a project's team channel. Refused as not found to anyone else. */
-export async function readerOf(tx: Tx, ask: Asking, projectId: string): Promise<Reader> {
-  const r = (
-    await tx.execute<{ org_role: OrgRole; project_role: ProjectRole; person_id: string | null; archived: boolean; time_zone: string }>(
-      sql`select app.org_role() as org_role, app.project_role(p.id) as project_role, app.project_archived(p.id) as archived, p.time_zone,
-            (select m.person_id from project_member m where m.project_id = p.id and m.user_id = app.user_id()) as person_id
-          from project p where p.id = ${projectId} and app.reads_team_channel(p.id)`,
-    )
-  ).rows[0];
+/** What `app.channel_reader` gives, or `readerOf` for a project whose channel may not be there yet. */
+export type ReaderRow = { project_id: string; org_role: OrgRole; project_role: ProjectRole; person_id: string | null; archived: boolean; time_zone: string };
+
+/** The reader a row describes. Refused as not found when there is none. */
+export function asReader(ask: Asking, r: ReaderRow | undefined): Reader {
   if (!r) throw notFound();
   return {
     userId: ask.userId,
     orgId: ask.orgId,
-    projectId,
+    projectId: r.project_id,
     orgRole: r.org_role,
     projectRole: r.project_role,
     personId: r.person_id,
@@ -54,9 +50,17 @@ export async function readerOf(tx: Tx, ask: Asking, projectId: string): Promise<
   };
 }
 
-/** The project of a channel, a message or a file, for those who read it: the row is not there for anyone else. */
-export async function projectOf(tx: Tx, table: 'conversation_channel' | 'message' | 'message_file', id: string): Promise<string> {
-  const row = (await tx.execute<{ project_id: string }>(sql`select project_id from ${sql.identifier(table)} where id = ${id}`)).rows[0];
-  if (!row) throw notFound();
-  return row.project_id;
+/** The reader of a project's team channel, there or not yet written in. Refused as not found to anyone else. */
+export async function readerOf(tx: Tx, ask: Asking, projectId: string): Promise<Reader> {
+  const rows = await tx.execute<ReaderRow>(
+    sql`select p.id as project_id, app.org_role() as org_role, app.project_role(p.id) as project_role, app.project_archived(p.id) as archived, p.time_zone,
+          (select m.person_id from project_member m where m.project_id = p.id and m.user_id = app.user_id()) as person_id
+        from project p where p.id = ${projectId} and app.reads_team_channel(p.id)`,
+  );
+  return asReader(ask, rows.rows[0]);
+}
+
+/** The reader of a message's channel, or a file's. Neither row is there for anyone else. */
+export async function readerAt(tx: Tx, ask: Asking, table: 'message' | 'message_file', id: string): Promise<Reader> {
+  return asReader(ask, (await tx.execute<ReaderRow>(sql`select r.* from ${sql.identifier(table)} x, app.channel_reader(x.channel_id) r where x.id = ${id}`)).rows[0]);
 }

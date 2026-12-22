@@ -7,7 +7,7 @@
  * 10, decision E152); apps/server/test/conversation-privacy.test.ts reads every answer for it. The router is
  * a quiet one (status/afterChange.ts): the status rule does not run at a message, which would leave a time.
  */
-import { sql } from '@almodeer/db';
+import { sql, withContext } from '@almodeer/db';
 import { classifyArchiveFile } from '@almodeer/documents';
 import {
   AddSaidSchema,
@@ -29,8 +29,9 @@ import { recordable, recordCards } from '../conversation/cards';
 import { loadChannels, loadDetails, loadMarks, loadNewer, loadPage, loadReplies, mentionable, mentionedOn, readersOf, searchMessages } from '../conversation/load';
 import { conversationPaths } from '../conversation/paths';
 import { addSaid, announce, counted, editMessage, postMessage, removeMessage, setDetails } from '../conversation/post';
-import { notFound, projectOf, readerOf, type Asking } from '../conversation/reader';
-import { orgProcedure, router } from '../trpc';
+import { notFound, readerAt, readerOf, type Asking } from '../conversation/reader';
+import { inTurns } from '../conversation/turns';
+import { authedProcedure, orgProcedure, router } from '../trpc';
 
 const projectInput = z.object({ projectId: z.uuid() });
 /** A channel of the project; null is the team's, there or not yet written in. */
@@ -39,6 +40,9 @@ const messageInput = z.object({ messageId: z.uuid() });
 const fileInput = z.object({ fileId: z.uuid() });
 const numberSchema = z.number().int().min(0).max(2_147_483_647);
 const typedSchema = z.string().max(200);
+
+/** How many of the server's ten database connections the open browsers' questions about what is newer may hold at once. */
+const newerInTurn = inTurns(5);
 
 export const conversationRouter = router({
   /** The channels the reader reads, with who reads each and a dot for what is new, never a number. */
@@ -54,14 +58,22 @@ export const conversationRouter = router({
     .input(channelInput.extend({ around: z.uuid().optional(), before: numberSchema.optional(), after: numberSchema.optional() }))
     .query(({ ctx, input }) => ctx.run(async (tx) => loadPage(tx, await readerOf(tx, ctx, input.projectId), input.channelId, input))),
 
-  /** What was written, edited, removed, pinned or announced since a browser last read the channel. Asked when the live stream says something changed. */
-  newer: orgProcedure
+  /**
+   * What was written, edited, removed, pinned or announced since a browser last read the channel. Asked when
+   * the live stream says something changed, by every open browser at once, so it is one transaction, in turns
+   * with the others: whoever is not of the organisation reads no channel of it, and is answered so.
+   */
+  newer: authedProcedure
     .input(z.object({ channelId: z.uuid(), after: numberSchema, since: z.iso.datetime(), photos: z.array(z.uuid()).max(100).default([]) }))
-    .query(({ ctx, input }) => ctx.run(async (tx) => loadNewer(tx, await readerOf(tx, ctx, await projectOf(tx, 'conversation_channel', input.channelId)), input))),
+    .query(({ ctx, input }) => {
+      if (!ctx.orgId) throw new TRPCError({ code: 'BAD_REQUEST', message: 'organisationRequired' });
+      const ask: Asking = { userId: ctx.userId, orgId: ctx.orgId, config: ctx.config };
+      return newerInTurn(() => withContext(ctx.db, ask, (tx) => loadNewer(tx, ask, input)));
+    }),
 
   /** Earlier replies to a message than the page shows with it. */
   replies: orgProcedure.input(messageInput.extend({ before: numberSchema.nullable().default(null) })).query(({ ctx, input }) =>
-    ctx.run(async (tx) => loadReplies(tx, await readerOf(tx, ctx, await projectOf(tx, 'message', input.messageId)), input.messageId, input.before)),
+    ctx.run(async (tx) => loadReplies(tx, await readerAt(tx, ctx, 'message', input.messageId), input.messageId, input.before)),
   ),
 
   /** Posts a message, or a reply to one. The id is the app's own, so sending it twice keeps it once. */
@@ -76,7 +88,7 @@ export const conversationRouter = router({
 
   /** Changes the words of one's own message. */
   edit: orgProcedure.input(EditMessageSchema).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => editMessage(tx, await readerOf(tx, ctx, await projectOf(tx, 'message', input.messageId)), input)),
+    ctx.run(async (tx) => editMessage(tx, await readerAt(tx, ctx, 'message', input.messageId), input)),
   ),
 
   /** Removes a message: its writer, the person it quotes, or the project manager. Says which of them it was. */
@@ -149,7 +161,7 @@ export const conversationRouter = router({
   /** A link to a file, signed for this person for five minutes. A photo is shown unless `save` asks for the file itself; any other file is only ever downloaded. */
   fileLink: orgProcedure.input(fileInput.extend({ save: z.boolean().default(false) })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      const who = await readerOf(tx, ctx, await projectOf(tx, 'message_file', input.fileId));
+      const who = await readerAt(tx, ctx, 'message_file', input.fileId);
       return { url: who.link(conversationPaths.file(input.fileId), input.save ? { save: '1' } : {}) };
     }),
   ),

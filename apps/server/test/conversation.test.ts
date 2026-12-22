@@ -16,7 +16,7 @@ import { planId } from '../../../packages/db/seed/plan';
 import { fileNameOf } from '../src/conversation/routes';
 import { lastMinute } from '../src/conversation/post';
 import { conversationRouter } from '../src/routers/conversation';
-import { code, message } from './helpers';
+import { client, code, message, signIn } from './helpers';
 import { DAY, FILES, OTHERS, P, READERS, startConversation, USER, type Conversation, type OpenStream, type Who } from './conversation-setup';
 
 let c: Conversation;
@@ -24,7 +24,11 @@ beforeAll(async () => {
   c = await startConversation();
 }, 180_000);
 afterAll(async () => c?.close());
-beforeEach(() => c.setToday(DAY));
+beforeEach(() => {
+  c.setToday(DAY);
+  // The limit of twenty a minute is of real time, and these tests write faster than people do.
+  lastMinute['sent'].clear();
+});
 
 const refusalOf = (run: Promise<unknown>) =>
   run.then(
@@ -100,6 +104,9 @@ describe('someone who does not read the conversation', () => {
   });
 
   it('nobody signed out, and nobody of ours in the other organisation’s', async () => {
+    const ours = { channelId: ids.channel, after: 0, since: new Date().toISOString() };
+    expect(await refusalOf(client(c.built.app, null).conversation.newer.query(ours))).toEqual(['UNAUTHORIZED', 'signInRequired']);
+    expect(await refusalOf(client(c.built.app, c.cookies.hana, null).conversation.newer.query(ours))).toEqual(['BAD_REQUEST', 'organisationRequired']);
     expect((await c.upload(null, FILES.pdf, 'mine.pdf')).status).toBe(401);
     const stream = await c.stream(null);
     expect(stream.status).toBe(401);
@@ -107,6 +114,9 @@ describe('someone who does not read the conversation', () => {
     for (const who of READERS) {
       expect(await refusalOf(c.talk(who).page.query({ projectId: OTHER.project }))).toEqual(['NOT_FOUND', 'notFound']);
       expect(await refusalOf(c.talk(who).replies.query({ messageId: OTHER_TALK.announcement }))).toEqual(['NOT_FOUND', 'notFound']);
+      // What is newer is asked in one transaction, so its own rule stands alone: naming the other organisation as one's own changes nothing.
+      const newer = { channelId: OTHER_TALK.channel, after: 0, since: new Date().toISOString() };
+      for (const org of [DEMO.org, OTHER.org]) expect(await refusalOf(client(c.built.app, c.cookies[who], org).conversation.newer.query(newer))).toEqual(['NOT_FOUND', 'notFound']);
       expect(await refusalOf(c.talk(who).gotIt.mutate({ messageId: OTHER_TALK.announcement }))).toEqual(['NOT_FOUND', 'notFound']);
       expect((await c.upload(who, FILES.pdf, 'mine.pdf', { projectId: OTHER.project })).status).toBe(404);
       const theirs = await c.stream(who, OTHER.project, OTHER.org);
@@ -470,6 +480,29 @@ describe('what was said elsewhere', () => {
     expect(await c.talk('yousef').remove.mutate({ messageId: quoted.id })).toEqual({ how: 'quoted' });
     expect((await page('layla')).messages.find((x) => x.id === quoted.id)).toMatchObject({ removed: 'quoted', said: null, saidBy: null, words: null, author: 'Hana Aziz' });
   });
+
+  it('is removed by the person it quotes once they have an account, and by no one else on the team', async () => {
+    const m = await c.talk('hana').addSaid.mutate({ projectId: P, id: uuidv7(), words: 'The access form was never signed.', personId: DEMO.people.sami, where: 'phone', on: DAY });
+    // Sami Odeh is invited, and joins the team as the person already recorded.
+    const user = uuidv7();
+    const email = 'sami@sarab.example';
+    await c.owner.query('insert into auth."user" (id, name, email, email_verified) values ($1, $2, $3, true)', [user, 'Sami Odeh', email]);
+    await c.owner.query('insert into app_user (id, email, name, email_verified) values ($1, $2, $3, true)', [user, email, 'Sami Odeh']);
+    await c.owner.query("insert into membership (id, org_id, user_id, role) values (app.uuidv7(), $1, $2, 'member')", [DEMO.org, user]);
+    await c.owner.query('update person set user_id = $2 where id = $1', [DEMO.people.sami, user]);
+    await c.owner.query("insert into project_member (id, org_id, project_id, user_id, role, party_id, person_id) values (app.uuidv7(), $1, $2, $3, 'team', $4, $5)", [DEMO.org, P, user, DEMO.partyUs, DEMO.people.sami]);
+    const sami = client(c.built.app, await signIn(c.built.app, email)).conversation;
+    try {
+      expect((await sami.page.query({ projectId: P })).messages.find((x) => x.id === m.id)!.may).toEqual({ edit: false, remove: 'quoted' });
+      expect(await refusalOf(sami.edit.mutate({ messageId: m.id, words: 'Signed.' }))).toEqual(['FORBIDDEN', 'notAllowed']);
+      expect(await sami.remove.mutate({ messageId: m.id })).toEqual({ how: 'quoted' });
+      expect((await page('hana')).messages.find((x) => x.id === m.id)).toMatchObject({ removed: 'quoted', words: null, saidBy: null });
+    } finally {
+      await c.owner.query('delete from project_member where user_id = $1', [user]);
+      await c.owner.query('update person set user_id = null where id = $1', [DEMO.people.sami]);
+      await c.owner.query('delete from membership where user_id = $1', [user]);
+    }
+  });
 });
 
 describe('files', () => {
@@ -679,10 +712,15 @@ describe('the live stream', () => {
     const heard: string[] = [];
     listener.on('notification', (n) => heard.push(n.channel));
     await listener.query('listen almodeer_presence');
+    const m = await post('yousef', 'I will be at the clinic on Sunday.');
     const s = await c.stream('yousef');
     await until(() => expect(s.events).toHaveLength(1));
     await c.owner.query("update project_member set role = 'observer' where project_id = $1 and user_id = $2", [P, USER.yousef]);
     await until(() => expect(s.ended).toBe(true));
+    // What he wrote stays, under his name; the line of who reads the channel no longer holds him.
+    const left = await page('hana');
+    expect(left.messages.find((x) => x.id === m.id)).toMatchObject({ author: 'Yousef Karim', words: 'I will be at the clinic on Sunday.' });
+    expect(left.readers.map((r) => r.name)).toEqual(['Layla Haddad', 'Hana Aziz']);
     await c.owner.query("update project_member set role = 'team' where project_id = $1 and user_id = $2", [P, USER.yousef]);
     await listener.query('select 1');
     expect(heard).toEqual([]);

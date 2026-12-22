@@ -71,6 +71,35 @@ describe('the demo’s conversations', () => {
     p.day(PORTFOLIO_TODAY);
   });
 
+  it('show a task named on its own exactly as the Schedule has it, for every row of the two plans that have phases', async () => {
+    const seen = { alone: 0, phases: { not_started: 0, in_progress: 0, done: 0 }, noDate: 0 };
+    for (const [which, who] of [['qpp', 'yousef'], ['wgr', 'layla']] as const) {
+      const projectId = p.ids[which];
+      const tasks = (await p.owner.query<{ id: string }>('select id from plan_task where project_id = $1 order by id', [projectId])).rows;
+      const cards = async (ids: string[]) => (await p.api(who).conversation.previews.query({ projectId, records: ids.map((id) => ({ type: 'plan_task' as const, id })) })).records;
+      const plan = await p.api(who).plan.get.query({ projectId });
+      const onSchedule = new Map(plan.tasks.map((t) => [t.id, t]));
+      const names = new Map(plan.people.map((x) => [x.id, x.name]));
+      for (let i = 0; i < tasks.length; i += 20) {
+        const some = tasks.slice(i, i + 20);
+        const together = await cards(some.map((t) => t.id));
+        for (const [n, t] of some.entries()) {
+          const alone = (await cards([t.id]))[0]!;
+          expect([which, alone]).toEqual([which, together[n]]);
+          const row = onSchedule.get(t.id);
+          if (row) expect(alone).toMatchObject({ name: row.name, status: row.status, summary: row.summary, milestone: row.milestone, due: row.deadline ?? row.baseline?.finish ?? row.finish, owners: row.assignees.map((a) => names.get(a.personId)) });
+          if (alone.open && alone.type === 'plan_task') {
+            seen.alone++;
+            if (alone.summary) seen.phases[alone.status]++;
+            if (alone.due === null) seen.noDate++;
+          }
+        }
+      }
+    }
+    // Every kind was met: tasks with a date of their own, phases at each stage, and items of a backlog that have no date at all.
+    expect(seen).toEqual({ alone: 85, phases: { not_started: 5, in_progress: 4, done: 3 }, noDate: 18 });
+  });
+
   it('move no figure of the demo’s projects', async () => {
     expect(await figures()).toBe(before);
   });
