@@ -10,6 +10,7 @@ import { useMutation } from '@tanstack/react-query';
 import type { Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { openFileLink } from '../lib/files';
+import { asksForFile } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Segmented, Sheet, Text, useToast } from '../ui';
@@ -25,6 +26,7 @@ export function PortfolioExportSheet({ open, onClose }: { open: boolean; onClose
   const [language, setLanguage] = useState<Locale>(t.locale);
   const link = useMutation(
     trpc.portfolio.exportLink.mutationOptions({
+      meta: asksForFile,
       onSuccess: async ({ url }) => {
         await openFileLink(url);
         onClose();

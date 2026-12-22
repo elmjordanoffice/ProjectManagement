@@ -17,7 +17,7 @@ import { space } from '@almodeer/tokens';
 import { WORKING_POLL_MS } from '../commitments/data';
 import { enteredDay, parseDay } from '../lib/dates';
 import { openFileLink } from '../lib/files';
-import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { DocumentBody } from '../living/OutgoingScreen';
 import { Chip } from '../plan/TaskSheet';
 import { Notice } from '../plans/Bits';
@@ -427,7 +427,8 @@ function Document({ page, language, onLanguage }: { page: ChangePage; language: 
     try {
       await openFileLink((await client.changes.documentLink.mutate({ id: doc.id, format, language })).url);
     } catch (e) {
-      toast.error(moneyErrorText(t, e));
+      // Nothing was to be saved: without a refusal the server names, the file was not prepared, and that is all it says.
+      toast.error(errorCode(e) ? moneyErrorText(t, e) : t.m.money.exports.failed);
     }
   };
   const copy = async () => {

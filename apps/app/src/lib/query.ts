@@ -18,6 +18,12 @@ export function onSaveUnanswered(tell: (error: unknown) => void): () => void {
   return () => void unanswered.delete(tell);
 }
 
+/**
+ * For a request that saves nothing, such as the link to a file: when no answer comes, the page says in its
+ * own words what did not happen, and nobody is told to look whether something was saved.
+ */
+export const asksForFile = { saysWhy: true } as const;
+
 export const queryClient: QueryClient = new QueryClient({
   mutationCache: new MutationCache({
     onError: (error, _variables, _context, mutation) => {

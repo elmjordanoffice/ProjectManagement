@@ -6,6 +6,7 @@
  */
 import { useMutation } from '@tanstack/react-query';
 import { openFileLink } from '../lib/files';
+import { asksForFile } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -19,6 +20,7 @@ export function ExportBacklog() {
   const { project } = useSession();
   const link = useMutation(
     trpc.backlogExport.link.mutationOptions({
+      meta: asksForFile,
       onSuccess: ({ url }) => openFileLink(url),
       onError: () => toast.error(t.m.transfer.failed),
     }),

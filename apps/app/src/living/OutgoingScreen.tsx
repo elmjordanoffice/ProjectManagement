@@ -14,6 +14,7 @@ import * as Clipboard from 'expo-clipboard';
 import { formatNumber, interpolate, type Locale } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { openFileLink } from '../lib/files';
+import { asksForFile } from '../lib/query';
 import { enteredDay } from '../lib/dates';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { Notice } from '../plans/Bits';
@@ -571,6 +572,7 @@ function ExportSheet({ page, language, onClose }: { page: ManagerPage; language:
   const [format, setFormat] = useState<'docx' | 'pdf'>('docx');
   const [lang, setLang] = useState<Locale>(language);
   const exportFile = useMutation({
+    meta: asksForFile,
     mutationFn: () => client.outgoing.exportLink.mutate({ id: page.id, format, language: lang }),
     onSuccess: async ({ url }) => {
       await openFileLink(url);

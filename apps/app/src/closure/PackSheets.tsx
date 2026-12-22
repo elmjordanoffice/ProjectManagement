@@ -12,6 +12,7 @@ import { PACK_LINK_DAYS, PackReasonSchema } from '@almodeer/domain';
 import { formatDate, interpolate, isolate, packLinkLine, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { openFileLink } from '../lib/files';
+import { asksForFile } from '../lib/query';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -175,6 +176,7 @@ export function ExportSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
   const [format, setFormat] = useState<'pdf' | 'docx'>('pdf');
   const [language, setLanguage] = useState<'en' | 'ar' | 'both'>(languages.includes(t.locale as never) ? t.locale : languages[0]!);
   const download = useMutation({
+    meta: asksForFile,
     mutationFn: async () => {
       const r = await client.closurePack.exportLink.mutate({ id: pack.id, format, language });
       if (!r.ok) return r.item;

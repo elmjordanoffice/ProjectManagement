@@ -13,6 +13,7 @@ import { interpolate, pluralise, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { DetailLine } from '../commitments/DetailLine';
 import { openFileLink, pickDocument, PLAN_FILE_TYPES } from '../lib/files';
+import { asksForFile } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -84,6 +85,7 @@ export function PlanExportSheet({
 
   const link = useMutation(
     trpc.transfer.planExportLink.mutationOptions({
+      meta: asksForFile,
       onSuccess: async ({ url }) => {
         await openFileLink(url);
         onClose();

@@ -12,6 +12,7 @@ import { INTERNAL_ONLY_EXPORTS } from '@almodeer/domain';
 import { interpolate, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { openFileLink } from '../lib/files';
+import { asksForFile } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -33,6 +34,7 @@ export function ExportSheet({ open, register, onClose }: { open: boolean; regist
   const offersExternal = projectRole === 'manager' && !(INTERNAL_ONLY_EXPORTS as readonly string[]).includes(register);
   const link = useMutation(
     trpc.registerPages.exportLink.mutationOptions({
+      meta: asksForFile,
       onSuccess: async ({ url }) => {
         await openFileLink(url);
         onClose();

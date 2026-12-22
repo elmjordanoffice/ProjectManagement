@@ -14,6 +14,7 @@ import { KNOWLEDGE_KINDS, type KnowledgeKind } from '@almodeer/domain';
 import { formatDate, interpolate, reviewLine, termName } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { API_URL } from '../lib/config';
+import { asksForFile } from '../lib/query';
 import { faultOf, saveErrorText } from '../lib/readErrorText';
 import { httpStatus, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -145,7 +146,7 @@ export function LibraryItemPage() {
   const download = useMutation(
     trpc.knowledge.fileLink.mutationOptions({
       // Nothing is saved by a download, so it says only that it did not happen.
-      meta: { saysWhy: true },
+      meta: asksForFile,
       onSuccess: ({ url }) => void Linking.openURL(`${API_URL}${url}`),
       onError: () => toast.error(l.failed.download),
     }),

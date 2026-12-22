@@ -6,6 +6,7 @@ import { radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale } from '@almodeer/i18n';
 import { emptySection, isGapCheck, isRegisterPlan, PLAN_KINDS, PLAN_REGISTER, planGaps, sectionsIn, type PlanKind, type SectionDef, type SectionValue } from '@almodeer/domain';
 import { openFileLink } from '../lib/files';
+import { asksForFile } from '../lib/query';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { usePlanLive } from '../plan/data';
 import { isolate } from '../plan/format';
@@ -33,6 +34,7 @@ function ExportSheet({ open, plan, versionId, onClose }: { open: boolean; plan: 
   const [language, setLanguage] = useState<Locale>(t.locale);
   const exportFile = useMutation(
     trpc.plans.export.mutationOptions({
+      meta: asksForFile,
       onSuccess: async ({ url }) => {
         // The link is signed; the file itself is made when it is fetched, and that can still fail.
         try {
