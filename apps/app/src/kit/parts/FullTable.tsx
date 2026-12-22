@@ -9,11 +9,13 @@ import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
 import { useFootRoom } from '../Workbench';
 import type { Column, FullTableProps } from './contract';
-import { columnWidths } from './columns';
+import { columnWidths, EDGE } from './columns';
 import { nextSort, sorted, type Sort } from './sort';
 
 /** Between one column's words and the next's. */
 const PAD = 12;
+/** The rows start this much before their words, so the line of ink on the one that is open touches none of them. */
+const MARK = 8;
 
 /**
  * One row a record, a line between two rows and none down them. Its heading stays at the top. Where the columns need
@@ -29,11 +31,11 @@ export function FullTable<R>({ label, columns, rows, idOf, onOpen, chosen = null
   const by = columns.find((column) => column.id === sort?.id)?.sort;
   const shown = sort && by ? sorted(rows, by, sort.down, locale) : rows;
   const { page } = usePageWidth();
-  const { widths, slides } = columnWidths(columns.map((column) => column.width), room ?? page.width, scale);
-  const least = widths.reduce((sum, width) => sum + width, 0);
+  const { widths, slides, under } = columnWidths(columns.map((column) => column.width), room ?? page.width, scale);
+  const least = widths.reduce((sum, width) => sum + width, MARK);
   const touch = layout !== 'desktop';
   const cell = (column: Column<R>, i: number) => [
-    { width: widths[i], justifyContent: 'center' as const, paddingStart: i ? PAD : 0, paddingEnd: PAD, alignItems: column.end ? ('flex-end' as const) : ('stretch' as const) },
+    { width: widths[i]! + (i ? 0 : MARK), justifyContent: 'center' as const, paddingStart: (i ? PAD : MARK) + (i === under && !column.end ? EDGE : 0), paddingEnd: PAD, alignItems: column.end ? ('flex-end' as const) : ('stretch' as const) },
     i === 0 && slides ? web({ position: 'sticky', insetInlineStart: 0, zIndex: 2, backgroundColor: 'inherit', backgroundImage: 'inherit' }) : null,
   ];
 
@@ -68,7 +70,7 @@ export function FullTable<R>({ label, columns, rows, idOf, onOpen, chosen = null
   );
   const body = (
     <ScrollView
-      style={[{ flex: 1 }, web({ overflowX: 'auto' })]}
+      style={[{ flex: 1, marginStart: -MARK }, web({ overflowX: 'auto' })]}
       contentContainerStyle={{ width: slides ? least : '100%', paddingBottom: foot }}
       stickyHeaderIndices={[0]}
       role="table"
@@ -113,7 +115,7 @@ interface TableRowProps {
 
 /** A row is pressed anywhere, and the one that is open has a line of ink at its start. Its name is the button that says so to the keyboard and a screen reader. */
 function TableRow({ cells, styles, touch, slid, on, open }: TableRowProps) {
-  const { c, rtl } = useLook();
+  const { c } = useLook();
   const name = useRef<TargetNode>(null);
   const holds = ({ holds, end }: TableRowProps['cells'][number], first: boolean, under = false) =>
     typeof holds === 'string' || typeof holds === 'number' ? (
@@ -144,7 +146,8 @@ function TableRow({ cells, styles, touch, slid, on, open }: TableRowProps) {
       ]}
     >
       {cells.map((cell, i) => (
-        <View key={cell.id} role={i ? 'cell' : 'rowheader'} style={[styles[i], { paddingVertical: 6 }, i === 0 && on ? { boxShadow: `inset ${rtl ? -2 : 2}px 0 0 ${c.ink}` } : null]}>
+        <View key={cell.id} role={i ? 'cell' : 'rowheader'} style={[styles[i], { paddingVertical: 6 }]}>
+          {i === 0 && on ? <View aria-hidden style={{ position: 'absolute', top: 0, bottom: 0, start: 0, width: 2, backgroundColor: c.ink }} /> : null}
           {i === 0 && slid ? <Edge /> : null}
           {i === 0 && open ? (
             <Target ref={name} to={{ onPress: open }} style={{ minHeight: 24, justifyContent: 'center' }}>

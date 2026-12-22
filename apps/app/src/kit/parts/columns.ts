@@ -2,21 +2,26 @@
 
 /** The least a column of words gets before the table grows past the window instead. */
 const REST = 200;
+/** The least the first column gets where the rest slide under it: a long word. */
+const WORD = 100;
 /** Before the window's edge, where the rows go on under it: only their own lines. */
-const EDGE = 28;
+export const EDGE = 28;
 
 const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
 
 /**
  * Words are never split to save room. Where the columns need more than there is, the table slides, and those that fit
- * whole take the room, so the window's edge falls between two columns and cuts no word.
+ * whole take the room, so the window's edge falls between two columns and cuts no word. The first stays in sight while
+ * the others slide, so it gives way until the next fits beside it, or until it has half the room.
+ * `under` is the column that starts at the window's edge: it is `EDGE` wider, to keep its words from being cut there.
  */
-export function columnWidths(columns: readonly (number | 'rest')[], room: number, scale: number): { widths: number[]; slides: boolean } {
+export function columnWidths(columns: readonly (number | 'rest')[], room: number, scale: number): { widths: number[]; slides: boolean; under: number | null } {
   const own = columns.map((width) => (width === 'rest' ? REST : width) * scale);
+  if (sum(own) > room && own.length > 1) own[0] = Math.min(own[0]!, Math.max(room - EDGE - own[1]!, room / 2, WORD * scale));
   const slides = sum(own) > room;
   const past = own.findIndex((_, i) => sum(own.slice(0, i + 1)) > room - EDGE);
   const whole = slides ? Math.max(1, past) : columns.length;
-  const spare = Math.max(0, (slides ? room - EDGE : room) - sum(own.slice(0, whole)));
+  const spare = slides && whole === 1 ? 0 : Math.max(0, (slides ? room - EDGE : room) - sum(own.slice(0, whole)));
   const rest = columns.map((width, i) => width === 'rest' && i < whole);
   const takers = rest.filter(Boolean).length;
   const widths = own.map((width, i) => {
@@ -24,5 +29,5 @@ export function columnWidths(columns: readonly (number | 'rest')[], room: number
     if (takers) return rest[i] ? width + spare / takers : width;
     return slides && i === whole - 1 ? width + spare : width;
   });
-  return { widths, slides };
+  return { widths, slides, under: slides && whole < columns.length ? whole : null };
 }
