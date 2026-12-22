@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, expectAccessible, mainNav, presetLook, setLanguage, signInAs, startRegisters, trpc, trpcStatus } from './helpers';
+import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, expectAccessible, finishDesigns, mainNav, presetLook, setLanguage, signInAs, startRegisters, trpc, trpcStatus } from './helpers';
 import { moveDay } from './wadi-ghaim';
 import { resetDatabase } from '../global-setup';
 
@@ -21,7 +21,6 @@ const QAMAR = 'Qamar Health Cluster';
 const REVIEW = 'Client review of the design';
 const DEPENDENCY = 'The client’s written approval of the hosting company';
 const SDD = 'Write the solution design document';
-const UX = 'UX design and clickable prototype';
 
 /** The contract read, its facts and dates confirmed, and the dependencies confirmed, through the routes, as Layla. */
 async function prepare(request: APIRequestContext): Promise<void> {
@@ -35,21 +34,6 @@ async function prepare(request: APIRequestContext): Promise<void> {
 async function openNotHeard(page: Page): Promise<void> {
   await page.goto('/run/not-heard');
   await expect(page.getByRole('heading', { level: 1, name: 'Not heard yet' })).toBeVisible();
-}
-
-/** Marks both designs the client's review waits for as done, and gives the way to put them back as they were. */
-async function finishDesigns(request: APIRequestContext): Promise<() => Promise<void>> {
-  type Row = { id: string; name: string; version: number; status: 'not_started' | 'in_progress' | 'done'; percentComplete: number };
-  const read = async () => (await trpc<{ tasks: Row[] }>(request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.filter((t) => t.name === SDD || t.name === UX);
-  const before = await read();
-  const set = async (to: (t: Row) => { status: Row['status']; percent?: number }) =>
-    void (await trpc(request, 'plan.setProgressMany', { projectId: DEMO.project, tasks: (await read()).map((t) => ({ taskId: t.id, version: t.version, ...to(t) })) }, 'mutation'));
-  await set(() => ({ status: 'done' }));
-  return () =>
-    set((t) => {
-      const was = before.find((b) => b.id === t.id)!;
-      return { status: was.status, percent: was.percentComplete };
-    });
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -157,7 +141,7 @@ test('F7: once both designs are done, the stakeholders ring counts Qamar among t
     await page.keyboard.press('Escape');
     await expect(party).toContainText('Asked on 10 March 2027');
   } finally {
-    await putBack();
+    await putBack(page.request);
   }
 });
 

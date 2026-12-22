@@ -7,7 +7,7 @@ import { ensureAskProject } from './ask-project';
  * sections 11 and 18), on the demo with Qamar lab results app as its fixture plays it: the search
  * sheet with "All my projects" and its results, the Files group among them, and with none; an answer
  * with its quotes and sources (Q1 in English, Q9 in Arabic quoting both English sources, as Hana), in
- * "This project" too, its quotes opened on a phone, after "Helpful", and a source chip opened with the
+ * one project too, its quotes opened on a phone, after "Helpful", and a source chip opened with the
  * quoted words marked; Deputy reading, and failing; the refusals (Q6 and Q7, as Layla; Q10, the
  * forecast, as Hana); nothing found over the results Ask's search found (Q4); and a guest's search,
  * which offers no Ask. Deputy answers from the hand-written fixtures (apps/e2e/fixtures/demo-ask.ts),
@@ -45,8 +45,8 @@ async function search(page: Page, ar: boolean, words: string, all: boolean) {
   await field.fill(words);
 }
 
-/** Deputy's answer in the sheet. */
-const region = (page: Page, ar: boolean) => page.getByRole('region', { name: ar ? 'إجابة النائب' : 'Deputy’s answer' });
+/** Deputy's answer in the sheet, or what Ask found where code words the outcome. */
+const region = (page: Page, ar: boolean) => page.getByRole('region', { name: ar ? /^(إجابة النائب|نتيجة طرح السؤال)$/ : /^(Deputy’s answer|What Ask found)$/ });
 
 /** Asks the words typed and waits for the answer's checked words. */
 async function ask(page: Page, ar: boolean, words: string, all: boolean, shows: string | RegExp) {
@@ -91,7 +91,7 @@ export function askShots(): AskShot[] {
       touch: true,
       ready: async (p, ar) => {
         await search(p, ar, 'zebra crossing', true);
-        await expect(p.getByText(ar ? 'لا نتائج تطابق «zebra crossing».' : 'Nothing matches “zebra crossing”.')).toBeVisible();
+        await expect(p.getByText(ar ? /^لا يوجد سجل يضم كل هذه الكلمات في أيٍّ من مشاريعك\./ : /^No record has all of these words in any of your projects\./)).toBeVisible();
       },
     },
     { name: 'ask-answer', signedIn: true, as: 'hana', path: '/today', project, touch: true, ready: (p, ar) => answerIn(p, ar) },

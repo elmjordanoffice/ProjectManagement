@@ -253,6 +253,24 @@ export async function answerPoints(request: APIRequestContext, points: readonly 
   }
 }
 
+/** The two pieces of ours that the client's review of the design waits for, both late on 10 March 2027. */
+const DESIGNS = ['Write the solution design document', 'UX design and clickable prototype'];
+
+/** Marks both designs the client's review waits for as done, and gives the way to put them back as they were. */
+export async function finishDesigns(request: APIRequestContext): Promise<(request: APIRequestContext) => Promise<void>> {
+  type Row = { id: string; name: string; version: number; status: 'not_started' | 'in_progress' | 'done'; percentComplete: number };
+  const read = async (r: APIRequestContext) => (await trpc<{ tasks: Row[] }>(r, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.filter((t) => DESIGNS.includes(t.name));
+  const before = await read(request);
+  const set = async (r: APIRequestContext, to: (t: Row) => { status: Row['status']; percent?: number }) =>
+    void (await trpc(r, 'plan.setProgressMany', { projectId: DEMO.project, tasks: (await read(r)).map((t) => ({ taskId: t.id, version: t.version, ...to(t) })) }, 'mutation'));
+  await set(request, () => ({ status: 'done' }));
+  return (r) =>
+    set(r, (t) => {
+      const was = before.find((b) => b.id === t.id)!;
+      return { status: was.status, percent: was.percentComplete };
+    });
+}
+
 type DraftingState = { visible: boolean; started?: boolean; deputy?: { running: boolean } };
 type Drafted = { drafts: { id: string; version: number }[] };
 

@@ -262,8 +262,8 @@ const reportDraft = (request: APIRequestContext) =>
     const page = await trpc<Draft>(request, 'reports.get', { projectId: DEMO.project, id: created.id, locale: 'en' }, 'query');
     const penalty = page.entryChoices.find((e) => e.title === 'A late go-live triggers the delay penalty.')!;
     const added = await trpc<{ version: number }>(request, 'reports.setEntries', { id: created.id, version: page.version, add: [penalty.id], remove: [] }, 'mutation');
-    const planned = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures.find((f) => f.label === 'Integration complete: planned')!;
-    await trpc(request, 'reports.editFigure', { id: created.id, version: added.version, key: planned.key, value: '2027-05-20' }, 'mutation');
+    const due = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures.find((f) => f.label === 'Integration complete: due')!;
+    await trpc(request, 'reports.editFigure', { id: created.id, version: added.version, key: due.key, value: '2027-05-20' }, 'mutation');
     return created.id;
   })());
 
@@ -349,7 +349,7 @@ function registerShots(): Shot[] {
       prepare: registers,
       ready: async (p, ar) => {
         await planReady(p, ar);
-        await expect(p.getByTestId('track-note')).toBeVisible();
+        await expect(p.getByTestId('track-card')).toBeVisible();
       },
     },
     page('scope', '/plan/scope', scope),
@@ -985,7 +985,7 @@ const SHOTS: Shot[] = [
     ready: async (p, ar) => {
       await planReadyAt(p, ar, 'Scope statement', 'بيان النطاق');
       const panel = p.locator('#second-opinion');
-      await expect(panel.getByRole('button', { name: ar ? /^قبول: / : /^Accept: / }).first()).toBeVisible();
+      await expect(panel.getByRole('button', { name: ar ? /^سأعالجها: / : /^I will fix it: / }).first()).toBeVisible();
       // Leave room for the bar along the top, so the panel's title shows below it.
       await panel.evaluate((el) => {
         el.style.scrollMarginTop = '96px';
