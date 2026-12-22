@@ -153,6 +153,8 @@ export interface ConversationThresholds {
   whyLeftOff: number;
   /** Kept proposals with a figure their quotes lack, or a date other than the expert's, any date at all where no such commitment was expected: at most. */
   wrongFigureOrDate: number;
+  /** Of the ordinary exchanges of wording.ts, the same two of each kind of card, with nothing else in the channel and among 20 other messages alike: at most. */
+  wording: Record<WordingKind, { asSaid: number; whyLeftOff: number }>;
 }
 
 export interface ConversationScore {
@@ -225,18 +227,31 @@ export function conversationShortfalls(s: ConversationScore, t: ConversationThre
   return out;
 }
 
-/** What is left of Deputy's own wording on the ordinary exchanges of wording.ts: the cards kept, those that say what was said in place of its title, and those without its reason. */
+export const WORDING_KINDS = ['commitment', 'decision'] as const;
+export type WordingKind = (typeof WORDING_KINDS)[number];
+/** What is left of Deputy's own wording on some of the ordinary exchanges: the cards kept, those whose title, question or choice gave way, and those without a reason. */
 export interface WordingScore {
   cards: number;
   asSaid: number;
   whyLeftOff: number;
 }
 
-/** What one ordinary exchange's answer comes to, through the checks a live answer goes through. */
-export function checkOrdinary(x: OrdinaryExchange): CheckedConversation {
-  const people = [...new Set(x.lines.map((l) => l[0]))];
+/** Other messages of the same language, the same ones each time: what the rest of a channel says while an exchange is read. */
+function others(x: OrdinaryExchange, count: number): OrdinaryExchange['lines'] {
+  const lines: OrdinaryExchange['lines'] = [
+    ...ORDINARY_EXCHANGES.filter((o) => o.id !== x.id && o.language === x.language).flatMap((o) => o.lines.map(([who, words]): OrdinaryExchange['lines'][number] => [who, words])),
+    ...CONVERSATION_CASES.filter((c) => c.language === x.language).flatMap((c) => c.lines.map(([who, , words]): OrdinaryExchange['lines'][number] => [who, words])),
+  ];
+  const order = (words: string) => createHash('sha256').update(`${x.id} ${words}`).digest('hex');
+  return lines.map((l) => ({ l, at: order(l[1]) })).sort((a, b) => (a.at < b.at ? -1 : 1)).slice(0, count).map(({ l }) => l);
+}
+
+/** What one ordinary exchange's answer comes to, through the checks a live answer goes through, after `among` other messages. */
+export function checkOrdinary(x: OrdinaryExchange, among = 0): CheckedConversation {
+  const lines = [...others(x, among), ...x.lines.map(([who, words, answers]): OrdinaryExchange['lines'][number] => [who, words, answers && answers + among])];
+  const people = [...new Set(lines.map((l) => l[0]))];
   const { answer: a } = x;
-  const quotes = a.says.map(([n, words]) => ({ message: `M${n}`, words }));
+  const quotes = a.says.map(([n, words]) => ({ message: `M${n + among}`, words }));
   return checkConversation(
     'owner' in a
       ? { commitments: [{ quotes, owner: `T${people.indexOf(a.owner) + 1}`, title: a.title, dateWords: a.day ?? 'none', why: a.why, repeats: 'none' }], decisions: [] }
@@ -244,14 +259,31 @@ export function checkOrdinary(x: OrdinaryExchange): CheckedConversation {
     {
       // A name is kept as its person writes it, in Latin letters in most projects, whatever language the messages are in.
       language: x.language, people: people.map((s) => ({ id: s, name: SPEAKERS[s].en, party: null })),
-      messages: x.lines.map(([who, words, answers], i) => ({ id: `M${i + 1}`, personId: who, on: '2027-03-09', replyTo: answers ? `M${answers}` : null, words, named: [], readBefore: false })),
+      messages: lines.map(([who, words, answers], i) => ({ id: `M${i + 1}`, personId: who, on: '2027-03-09', replyTo: answers ? `M${answers}` : null, words, named: [], readBefore: false })),
       commitments: [], decisions: [], heldBack: { commitments: [], decisions: [] }, calendar: CALENDAR,
     },
   );
 }
 
-/** The score of one language's half that was read while the list of plain words was widened, or of the half that was not (`held`). */
-export function scoreWording(language: 'en' | 'ar', held: boolean): WordingScore {
-  const kept = ORDINARY_EXCHANGES.filter((x) => x.language === language && x.held === held).flatMap((x) => checkOrdinary(x).kept);
+/** The score of the ordinary exchanges of one kind of card, of all of them or of some. */
+export function scoreWording(kind: WordingKind, among = 0, of: Partial<Pick<OrdinaryExchange, 'language' | 'seen'>> = {}): WordingScore {
+  const kept = ORDINARY_EXCHANGES.filter((x) => 'owner' in x.answer === (kind === 'commitment') && (of.language ?? x.language) === x.language && (of.seen ?? x.seen) === x.seen).flatMap((x) => checkOrdinary(x, among).kept);
   return { cards: kept.length, asSaid: kept.filter((p) => p.asSaid).length, whyLeftOff: kept.filter((p) => p.why === null).length };
+}
+
+/** How many messages stand around an exchange where the wording is held to its thresholds: none, and what a working day may bring. */
+export const WORDING_AMONG = [0, 20] as const;
+
+/** The ways the ordinary wording falls short of its thresholds, in words. Empty when it passes. */
+export function wordingShortfalls(t: ConversationThresholds['wording'], score = scoreWording): string[] {
+  return WORDING_KINDS.flatMap((kind) =>
+    WORDING_AMONG.flatMap((among) => {
+      const s = score(kind, among);
+      const where = `on an ordinary ${kind} among ${among} other messages`;
+      return [
+        ...(s.asSaid > t[kind].asSaid ? [`given up ${where}: ${s.asSaid} of ${s.cards} titles, above ${t[kind].asSaid}`] : []),
+        ...(s.whyLeftOff > t[kind].whyLeftOff ? [`given up ${where}: ${s.whyLeftOff} of ${s.cards} reasons, above ${t[kind].whyLeftOff}`] : []),
+      ];
+    }),
+  );
 }

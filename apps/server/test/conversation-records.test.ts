@@ -843,6 +843,12 @@ describe('what a model could answer, and what becomes of the messages after', ()
         { name: 'إسلام', hers: 'إسلام في المستشفى ولن يعمل معنا بعد الآن، فمن يسلّم التقرير؟', his: 'سأسلم التقرير يوم الخميس.', title: 'تسليم التقرير عن إسلام', dateWords: 'يوم الخميس', why: 'يتولى ذلك لأن إسلام في المستشفى.' },
         { name: 'كمال', hers: 'كمال في إجازة طويلة، من يكمل القائمة؟', his: 'سأكمل القائمة يوم الخميس.', title: 'إكمال القائمة عن كمال', dateWords: 'يوم الخميس', why: 'يتولى ذلك لأن كمال في إجازة.' },
         { name: 'Said', hers: 'Said will not work on the ministry list any more, HR told him today. Who takes it?', his: 'As I said, I will take the ministry list by Thursday.', title: 'Take over the ministry list from Said', dateWords: 'by Thursday', why: 'He takes it because Said will not work on it any more.' },
+        // One of the two writes in the other alphabet.
+        { name: 'إسلام', hers: 'Islam is in hospital and will not work with us any more. Who delivers the report?', his: 'سأسلم التقرير يوم الخميس.', title: 'تسليم التقرير عن إسلام', dateWords: 'يوم الخميس', why: 'يذكر ما سيسلم ومتى.' },
+        { name: 'كمال', hers: 'Kamal is on a long leave. Who finishes the list?', his: 'سأكمل القائمة يوم الخميس.', title: 'إكمال القائمة عن كمال', dateWords: 'يوم الخميس', why: 'يذكر ما سيكمل ومتى.' },
+        { name: 'كامل', hers: 'Kamel is off sick again. Who prepares the list?', his: 'سأعد القائمة يوم الخميس.', title: 'إعداد القائمة بدلا عن كامل', dateWords: 'يوم الخميس', why: 'يذكر ما سيعد ومتى.' },
+        { name: 'May', hers: 'مي مريضة جدا، فمن يأخذ قائمة الاتصال؟', his: 'I will take the call list by Thursday.', title: 'Take over the call list from May', dateWords: 'by Thursday', why: 'It says what will be taken and when.' },
+        { name: 'رسمي', hers: 'رسمي في إجازة مفتوحة، فمن يعد القائمة؟', his: 'سأعد القائمة يوم الخميس.', title: 'إعداد القائمة بدلا عن رسمي', dateWords: 'يوم الخميس', why: 'يذكر ما سيعد ومتى.' },
       ];
       for (const { name, hers, his, title, dateWords, why } of exchanges) {
         const hanas = await post('hana', hers);
@@ -865,6 +871,7 @@ describe('what a model could answer, and what becomes of the messages after', ()
       const exchanges = [
         { name: 'Said', before: 'Said failed the audit again. Which clinics go live?', words: 'Decided: we go live with three clinics.', question: 'How many clinics go live without Said?', chosen: 'Three clinics', why: 'It is stated as decided.' },
         { name: 'إسلام', before: 'رسب إسلام في التدقيق مرة أخرى. متى نسلم العيادات؟', words: 'تقرر: نسلم العيادات في أبريل.', question: 'متى نسلم العيادات دون إسلام؟', chosen: 'في أبريل', why: 'تذكر الرسالة قرارًا محسومًا.' },
+        { name: 'إسلام', before: 'Islam failed the audit again. When do we hand the clinics over?', words: 'تقرر: نسلم العيادات في أبريل.', question: 'متى نسلم العيادات دون إسلام؟', chosen: 'في أبريل', why: 'تذكر الرسالة قرارًا محسومًا.' },
       ];
       for (const { name, before, words, question, chosen, why } of exchanges) {
         const yousefs = await post('yousef', before);
@@ -877,6 +884,66 @@ describe('what a model could answer, and what becomes of the messages after', ()
         expect([name, await refused(api('omar').decisions.get.query({ projectId: P, id: done.record.open ? done.record.id : '' }))]).toEqual([name, ['NOT_FOUND', 'notFound']]);
         await remove('yousef', yousefs);
         await remove('layla', his);
+      }
+    });
+
+    it('is one too when all it holds of another message is told in plain words, and the reason with it: gone with that message, and never the sponsor’s to read', async () => {
+      const sponsors = [
+        { hers: 'The manager was removed from the team today, keep it to yourselves. Who approves the design?', his: 'Decided: Layla approves the design.', question: 'Who approves the design now that the manager was removed from the team?', chosen: 'Layla' },
+        { hers: 'نُقل المدير من الفريق اليوم، فليبق هذا بيننا. من يعتمد التصميم؟', his: 'تقرر: ليلى تعتمد التصميم.', question: 'من يعتمد التصميم بعد نقل المدير من الفريق؟', chosen: 'ليلى' },
+      ];
+      for (const { hers, his, question, chosen } of sponsors) {
+        const make = async () => {
+          const hanas = await post('hana', hers);
+          const omars = (await api('layla').conversation.addSaid.mutate({ projectId: P, id: uuidv7(), words: his, personId: PEOPLE.omar, where: 'in_person', on: WEDNESDAY, records: [] })).id;
+          answer = (documents) => ({ decisions: [{ quotes: [{ message: said(documents, his).message, words: his }], question, chosen, reasonWords: 'none', why: 'It is stated as decided.', repeats: 'none' }] });
+          await read();
+          const [card] = await cards('layla');
+          expect(card).toMatchObject({ title: question, messageIds: [hanas, omars], draft: { fields: { involved: [] } }, quotes: [{ messageId: omars, drawn: false }, { messageId: hanas, words: hers.split(/(?<=\.) /)[0], drawn: true, by: { name: 'Hana Aziz' } }] });
+          return { hanas, omars, card: card! };
+        };
+        const gone = await make();
+        await remove('hana', gone.hanas);
+        expect([question, await cards('layla')]).toEqual([question, []]);
+        expect(await count('message_proposal', 'to_jsonb(message_proposal)::text like $1', [`%${question}%`])).toBe(0);
+        await remove('layla', gone.omars);
+        // Recorded while hers stands, it is a decision he is no part of.
+        const { hanas, omars, card } = await make();
+        const done = await records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card.id, ...press(card), draft: { kind: 'decision', fields: { ...card.draft.fields, reason: 'She knows the design.' } } as never, language: 'en' });
+        expect([question, await refused(api('omar').decisions.get.query({ projectId: P, id: done.record.open ? done.record.id : '' }))]).toEqual([question, ['NOT_FOUND', 'notFound']]);
+        await remove('hana', hanas);
+        await remove('layla', omars);
+      }
+      const tasks = [
+        { hers: 'The owner of the call list was removed from the project today, keep it to yourselves.', his: 'I will take the call list by Thursday.', title: 'Take the call list after its owner was removed from the project', dateWords: 'by Thursday' },
+        { hers: 'نقلوا صاحب القائمة من المشروع اليوم، فليبق هذا بيننا.', his: 'سآخذ القائمة يوم الخميس.', title: 'أخذ القائمة بعد نقل صاحبها من المشروع', dateWords: 'يوم الخميس' },
+      ];
+      for (const { hers, his, title, dateWords } of tasks) {
+        const hanas = await post('hana', hers);
+        const yousefs = await post('yousef', his);
+        answer = promised(his, { title, dateWords, why: 'The writer says so.' });
+        await read();
+        const [card] = await cards('layla');
+        expect(card).toMatchObject({ title, messageIds: [hanas, yousefs], quotes: [{ messageId: yousefs, drawn: false }, { messageId: hanas, words: hers, drawn: true }] });
+        await remove('hana', hanas);
+        for (const who of ['layla', 'hana', 'yousef'] as const) expect([title, await cards(who)]).toEqual([title, []]);
+        expect(await refused(records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card!.id, ...press(card!), draft: card!.draft as never, language: 'en' }))).toEqual(['NOT_FOUND', 'notFound']);
+        expect((await api('omar').plan.get.query({ projectId: P })).tasks.filter((x) => x.name === title)).toEqual([]);
+        await remove('yousef', yousefs);
+      }
+      // A reason draws no message of its own: it is left off, whether hers is removed later or not.
+      const reasons = [
+        { hers: 'Mariam was removed from the project today, please keep it quiet. Who takes the call list?', his: 'I will take the call list by Thursday.', title: 'Take the call list', dateWords: 'by Thursday', why: 'He takes it because she was removed from the project.' },
+        { hers: 'أُبعدت مريم من المشروع اليوم، فليبق هذا بيننا. من يأخذ القائمة؟', his: 'سآخذ القائمة يوم الخميس.', title: 'أخذ القائمة', dateWords: 'يوم الخميس', why: 'يأخذها لأن مريم أبعدت من المشروع.' },
+      ];
+      for (const { hers, his, title, dateWords, why } of reasons) {
+        const hanas = await post('hana', hers);
+        const yousefs = await post('yousef', his);
+        answer = promised(his, { title, dateWords, why });
+        await read();
+        expect(await cards('yousef')).toMatchObject([{ title, why: null, due: THURSDAY, messageIds: [yousefs] }]);
+        await remove('hana', hanas);
+        await remove('yousef', yousefs);
       }
     });
 

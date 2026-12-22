@@ -18,10 +18,10 @@
  * 6. it repeats no open record it was given, none held back from it, nor another proposal of the same answer.
  * The database checks again, on the messages as they stand when the proposals are saved (migration 0113).
  *
- * And every word it writes on a card stands in a message the card rests on, or is a plain word that says nothing
- * (cardWords.ts). A title, a question or a choice that takes a word from messages the card does not quote puts them
- * on the card (`drawn`), which goes when they do; one with a word that stands in none gives way to the quote's own
- * sentence. So no message's words can be read on a card that does not name it, or stay on one once it is gone.
+ * And every word it writes on a card stands in a message the card rests on, or is a plain word that no message Deputy
+ * was sent says (cardWords.ts). A title, a question or a choice that takes a word, plain or not, from messages the card
+ * does not quote puts them on the card (`drawn`), which goes when they do; one with a word that stands in none gives
+ * way. So no message's words can be read on a card that does not name it, or stay on one once it is gone.
  *
  * What it writes of a person's words is shown to that person, so it is given no title they could not read
  * themselves: such records are held back, and a proposal that says one of them again is dropped by its title.
@@ -316,7 +316,7 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
 
   /**
    * The words on a card held to those of its own messages and to the plain words of cardWords.ts. A word that another
-   * message holds more nearly puts that message on the card: of several, one that is there already, else the one the
+   * message holds more nearly, or a plain one that only another holds, puts that message on the card: of several, one that is there already, else the one the
    * quotes answer, else the nearest before them. A text with a word that stands in none, or that needs more messages
    * than a card may rest on, is null: the card then says what was said, and not what Deputy made of it.
    */
@@ -351,7 +351,7 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
     // The reason draws no message of its own: it may say what those the card rests on by now say, and no more.
     const allIds = new Set([...ownIds, ...parts.map((p) => p.messageId)]);
     const all = new Holding([...ownTexts, ...parts.map((p) => p.text)], named(allIds));
-    const says = originsOf(why, all, holdings, away(allIds)).every((w) => w.origin === 'own');
+    const says = originsOf(why, all, holdings, away(allIds), true).every((w) => w.origin === 'own');
     if (says)
       for (const { word, origin } of originsOf(why, own, holdings, away(ownIds))) {
         if (origin === 'own') continue;

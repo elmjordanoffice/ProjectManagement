@@ -64,6 +64,7 @@ describe('the card’s own words', () => {
       ['ما الطريقة المعتمدة؟', 'خلاص، نعتمدها.'],
       ['نقل قائمة المرضى', 'أنقل القائمة، فالمرضى ينتظرون.'],
       ['مراجعة الحساب', 'سأراجع حسابي.'],
+      ['أخذ القائمة', 'سآخذ القائمة.'],
     ] as const)
       expect([title, own(title, said)]).toEqual([title, []]);
   });
@@ -77,8 +78,83 @@ describe('the card’s own words', () => {
     expect(own('بدلًا من سعد', 'سأفعل بدلًا منه.', 'سعد اعتذر.', ['Said Omar'])).toEqual(['سعد']);
   });
 
-  it('are not given away for a plain word, or one in another form, that another message happens to use', () => {
-    expect(own('Send the list and say when it is ready', 'I will do the lists.', 'Send me the day when it is ready, and say so.')).toEqual([]);
-    expect(own('إرسال القائمة والرد على الطلب', 'سأرسل القائمة.', 'هل وصل الرد على الطلب؟ إرسال القائمة متأخر.')).toEqual([]);
+  it('are not given away for one that stands in another form in them, and as it is in another message', () => {
+    expect(own('Send the lists', 'I will send the list.', 'The lists are with Omar.')).toEqual([]);
+    expect(own('إرسال القائمة', 'سأرسل القائمة.', 'إرسال القائمة متأخر.')).toEqual([]);
+    expect(own('أخذ القائمة', 'سآخذ القائمة.', 'من يأخذ القائمة؟')).toEqual([]);
+  });
+});
+
+describe('a plain word', () => {
+  /** Whose each word is that is not the card's own, given its message and what others wrote. */
+  const lent = (text: string, own: string, others: string[], why = false) =>
+    originsOf(text, new Holding([own]), others.map((o) => new Holding([o])), NOBODY, why).flatMap(({ word, origin }) => (origin === 'own' ? [] : [`${word.raw}: ${typeof origin === 'string' ? origin : origin.from.join()}`]));
+
+  it('is Deputy’s own where no message holds it, and the message’s that holds it where the card’s own do not: news can be told in nothing but plain words', () => {
+    for (const [title, own, other, theirs] of [
+      ['Send the list and give an answer', 'I will do the lists.', 'Thanks everyone.', []],
+      ['Send the list and give an answer', 'I will do the lists.', 'Send me the answer.', ['Send: 0', 'answer: 0']],
+      ['Take the call list now that the team was told', 'I will take the call list.', 'The team was told today.', ['team: 0', 'told: 0']],
+      ['إرسال القائمة والرد على الطلب', 'سأرسل القائمة.', 'شكرا للجميع.', []],
+      ['إرسال القائمة والرد على الطلب', 'سأرسل القائمة.', 'هل وصل الرد على الطلب؟', ['والرد: 0', 'الطلب: 0']],
+      ['متابعة القائمة بعد أن رفض الفريق القرار', 'سأتابع القائمة.', 'رفض الفريق القرار، فليبق هذا بيننا.', ['رفض: 0', 'الفريق: 0', 'القرار: 0']],
+    ] as const)
+      expect([title, other, lent(title, own, [other])]).toEqual([title, other, theirs]);
+  });
+
+  it('that tells what became of someone, how they are or who they are, is no plain word, but where it opens what is to be done', () => {
+    for (const news of [
+      'Take the list now that it was removed', 'Take the list from its owner', 'Take the list from the manager', 'Take the list from a colleague', 'Take the list that was replaced', 'Take the list that moved',
+      'أخذ القائمة بعد نقله', 'أخذ القائمة من صاحبها', 'أخذ القائمة من المدير', 'أخذ القائمة من زميل', 'أخذ القائمة بعد إزالتها', 'أخذ القائمة بعد أن استبدلت',
+    ]) {
+      const own = /^T/.test(news) ? 'I will take the list.' : 'سآخذ القائمة.';
+      expect([news, lent(news, own, [])]).toEqual([news, [expect.stringMatching(/: nowhere$/)]]);
+    }
+    expect(['Remove the list', 'Replace the list', 'Move the list'].flatMap((t) => lent(t, 'The list goes today.', []))).toEqual([]);
+    expect(['إزالة القائمة', 'استبدال القائمة', 'نقل القائمة'].flatMap((t) => lent(t, 'القائمة اليوم.', []))).toEqual([]);
+  });
+
+  it('in Deputy’s reason is another message’s where that one holds two of them, or one that the reason hangs on something else', () => {
+    const because = (why: string, other: string, own = 'I will send the report by Sunday.') => lent(why, own, [other], true);
+    expect(because('The person writing takes the task and sets a clear date.', 'A clear yes from me.')).toEqual([]);
+    expect(because('The person writing takes the task and sets a clear date.', 'The task is clear.')).toEqual(['task: 0', 'clear: 0']);
+    expect(because('The person writing takes it because nobody answered.', 'Nobody told me.')).toEqual(['nobody: 0']);
+    expect(because('يلتزم الكاتب بالمهمة، والموعد واضح.', 'الموعد يوم الأحد.', 'سأرسل التقرير.')).toEqual([]);
+    expect(because('يلتزم الكاتب بالمهمة، والموعد واضح.', 'الموعد واضح.', 'سأرسل التقرير.')).toEqual(['والموعد: 0', 'واضح: 0']);
+    expect(because('يلتزم الكاتب بذلك لأن الفريق مشغول به.', 'الفريق معنا.', 'سأرسل التقرير وأنا مشغول.')).toEqual(['الفريق: 0']);
+  });
+});
+
+describe('a name written in the other alphabet', () => {
+  const PAIRS: [latin: string, arabic: string][] = [
+    ['Islam', 'إسلام'], ['Kamal', 'كمال'], ['Kamel', 'كامل'], ['Mai', 'مي'], ['May', 'مي'], ['Suad', 'سعاد'], ['Saad', 'سعد'], ['Said', 'سعيد'], ['Saeed', 'سعيد'], ['Salah', 'صلاح'], ['Saleh', 'صالح'], ['Ihsan', 'إحسان'], ['Hassan', 'حسن'],
+    ['Hussein', 'حسين'], ['Hossam', 'حسام'], ['Mohsen', 'محسن'], ['Ziad', 'زياد'], ['Zaid', 'زيد'], ['Adel', 'عادل'], ['Nisreen', 'نسرين'], ['Iman', 'إيمان'], ['Ameen', 'أمين'], ['Salem', 'سالم'], ['Saleem', 'سليم'], ['Nour', 'نور'],
+    ['Jamal', 'جمال'], ['Gamal', 'جمال'], ['Nasr', 'نصر'], ['Nasser', 'ناصر'], ['Montaser', 'منتصر'], ['Hazem', 'حازم'], ['Hatem', 'حاتم'], ['Hamad', 'حمد'], ['Mahmoud', 'محمود'], ['Shukri', 'شكري'], ['Fathi', 'فتحي'], ['Karim', 'كريم'],
+    ['Faris', 'فارس'], ['Waad', 'وعد'], ['Tasleem', 'تسليم'], ['Refaat', 'رفعت'], ['Thani', 'ثاني'], ['Rasmi', 'رسمي'], ['Rasmiya', 'رسمية'], ['Maqbool', 'مقبول'], ['Reda', 'رضا'], ['Hafez', 'حافظ'], ['Osman', 'عثمان'], ['Othman', 'عثمان'],
+    ['Gasim', 'قاسم'], ['Qasem', 'قاسم'], ['Ghada', 'غادة'], ['Moaz', 'معاذ'], ['Layla', 'ليلى'], ['Taha', 'طه'], ['Farah', 'فرح'], ['Mona', 'منى'], ['Huda', 'هدى'], ['Khaled', 'خالد'], ['Yazid', 'يزيد'], ['Tamer', 'تامر'],
+  ];
+  // Every verb of these has a noun that is one of the names, or comes near one.
+  const VERBS = 'أسلم أكمل أساعد أصلح أحسن أحسم أوصل أزيد أعدل أراجع أرسل أعد أقدم أحفظ أعرض أجمع أنشر أسجل أتابع أنسق أعالج أحل أغير أنقل أرفع أشغل أنظم أستلم أعتمد أسعد أنصر أفتح أفرح أحمد أشكر أكرم أجمل أعلم أنور'.split(' ');
+
+  it('is that message’s word, or stops the title: whatever the card’s own verbs are called, and though it is a plain word too', () => {
+    const own = VERBS.map((v) => `س${v} التقرير يوم الخميس.`).join(' ');
+    const mine = 'As I said, I may take the list and will hand it over on the day, still in order, and post it.';
+    const passed: string[] = [];
+    for (const [latin, arabic] of PAIRS) {
+      for (const words of [`${latin} is off sick and will not work with us any more.`, `HR told ${latin} today.`]) if (lastOf(`إعداد القائمة بدلا عن ${arabic}`, own, words) === 'own') passed.push(`${arabic}: ${words}`);
+      for (const words of [`${arabic} في إجازة ولن يعمل معنا.`, `كان العمل ل${arabic} أمس.`]) if (lastOf(`Take over the call list from ${latin}`, mine, words) === 'own') passed.push(`${latin}: ${words}`);
+    }
+    expect(passed).toEqual([]);
+  });
+
+  it('«رسمي» and «رسمية» are people too, whoever writes them', () => {
+    for (const name of ['رسمي', 'رسمية']) expect([name, lastOf(`إعداد القائمة بدلا عن ${name}`, 'سأعد القائمة.', `${name} في إجازة.`)]).toEqual([name, THEIRS]);
+    expect(lastOf('الموافقة بشكل رسمي', 'أوافق.', 'شكرا.')).toBe('own');
+  });
+
+  it('and one that only sounds like a word of another message leaves the card its own', () => {
+    // «سلم» of the card's own message is no "Salem", whom nobody wrote of.
+    expect(lastOf('تسليم التقرير', 'سأسلم التقرير.', 'Send me the slides.')).toBe('own');
+    expect(lastOf('Hand over the list', 'I will hand over the list.', 'هند معنا.')).toBe('own');
   });
 });

@@ -377,11 +377,36 @@ describe('whose words a card holds', () => {
     expect(check([], [live], over(failed, omars)).kept).toMatchObject([{ question: live.question, drawn: [{ messageId: 'm-failed', took: ['Said'] }] }]);
   });
 
-  it('is not given away for a word in Deputy’s own neutral words, whatever the other messages say', () => {
-    const others = [message('m-a', HANA.id, 'Send me the date when it is decided. The team is ready, and the task is clear.'), message('m-b', LAYLA.id, 'هل صدر القرار؟ الموعد واضح والعمل جاهز، وإرسال الطلب مهمة الفريق.')];
+  it('rests a card on the message that told a thing in plain words, as on any other, and leaves off a reason that tells it', () => {
+    const removed = (words: string) => message('m-hana', HANA.id, words);
+    const task = (title: string, why = 'The writer says so.', day = 'on Thursday'): Commitment => ({ ...PROMISE, quotes: [{ message: 'M2', words: MINE.words }], title, dateWords: day, why });
+    let MINE = message('m-mine', YOUSEF.id, 'I will take the call list on Thursday.');
+    const news = removed('The owner of the list was removed from the project today, keep it to yourselves.');
+    expect(check([task('Take the call list after its owner was removed from the project')], [], over(news, MINE)).kept).toMatchObject([
+      { title: 'Take the call list after its owner was removed from the project', drawn: [{ messageId: 'm-hana', words: news.words, took: ['owner', 'removed', 'project'] }] },
+    ]);
+    const mariam = removed('Mariam was removed from the project today, please keep it quiet. Who takes the call list?');
+    expect(check([task('Take the call list', 'He takes it because she was removed from the project.')], [], over(mariam, MINE)).kept).toMatchObject([{ title: 'Take the call list', drawn: [], why: null }]);
+
+    MINE = message('m-mine', YOUSEF.id, 'سآخذ قائمة الاتصال يوم الخميس.');
+    const nakl = removed('نقلوا صاحب القائمة من المشروع اليوم، فليبق هذا بيننا.');
+    expect(check([task('أخذ القائمة بعد نقل صاحبها من المشروع', 'الكاتب يقول ذلك.', 'يوم الخميس')], [], over(nakl, MINE)).kept).toMatchObject([
+      { title: 'أخذ القائمة بعد نقل صاحبها من المشروع', drawn: [{ messageId: 'm-hana', words: nakl.words, took: ['القائمة', 'نقلوا', 'صاحب', 'المشروع'] }] },
+    ]);
+    expect(check([task('أخذ قائمة الاتصال', 'يأخذها لأن صاحبها نقل من المشروع.', 'يوم الخميس')], [], over(nakl, MINE)).kept).toMatchObject([{ drawn: [], why: null }]);
+
+    // A question of another person's news, asked on the sponsor's words.
+    const asks = removed('The manager was removed from the team today. Who approves the design?');
+    const says = message('m-says', null, 'Decided: Layla approves the design.');
+    const who: Decision = { ...DECIDED, quotes: [{ message: 'M2', words: says.words }], question: 'Who approves the design now that the manager was removed from the team?', chosen: 'Layla', reasonWords: 'none' };
+    expect(check([], [who], over(asks, says)).kept).toMatchObject([{ question: who.question, drawn: [{ messageId: 'm-hana' }] }]);
+  });
+
+  it('keeps a card in Deputy’s own neutral words where the other messages say other things', () => {
+    const others = [message('m-a', HANA.id, 'Send me the date when it is decided. The team is ready.'), message('m-b', LAYLA.id, 'هل صدر القرار؟ العمل جاهز، وإرسال الطلب مهمة الفريق.')];
     const mine = [message('m-en', YOUSEF.id, 'I’ll push the fix to staging by Thursday.'), message('m-ar', YOUSEF.id, 'سأعدّل التقرير حسب ملاحظاتكم وأرسله يوم الخميس.')];
     const en: Commitment = { ...PROMISE, quotes: [{ message: 'M3', words: mine[0]!.words }], title: 'Deploy the fix to staging', why: 'Yousef takes responsibility for the task and sets a clear deadline.' };
-    const ar: Commitment = { ...PROMISE, quotes: [{ message: 'M4', words: mine[1]!.words }], title: 'تعديل التقرير وفق الملاحظات وإرساله', dateWords: 'يوم الخميس', why: 'يلتزم يوسف بالعمل، والموعد النهائي محدد.' };
+    const ar: Commitment = { ...PROMISE, quotes: [{ message: 'M4', words: mine[1]!.words }], title: 'تعديل التقرير وفق الملاحظات وإرساله', dateWords: 'يوم الخميس', why: 'يلتزم يوسف بذلك، والموعد النهائي محدد.' };
     expect(check([en, ar], [], over(...others, ...mine)).kept).toMatchObject([{ title: en.title, why: en.why, drawn: [] }, { title: ar.title, why: ar.why, drawn: [] }]);
   });
 });

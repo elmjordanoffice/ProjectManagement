@@ -28,8 +28,11 @@ import {
   scoreWording,
   speakersOf,
   type CaseResult,
+  WORDING_AMONG,
+  wordingShortfalls,
   type ConversationThresholds,
 } from '../conversation/run';
+import type { OrdinaryExchange } from '../conversation/wording';
 import { ROOT } from './run';
 
 const thresholds = (JSON.parse(readFileSync(path.join(ROOT, 'thresholds.json'), 'utf8')) as { conversation: ConversationThresholds }).conversation;
@@ -92,12 +95,18 @@ describe('the project conversation’s evaluation set', () => {
     expect(cards.flatMap(({ id, p }) => (p.drawn.length ? [[id, p.drawn.map((q) => q.messageId)]] : []))).toEqual([['c03', ['M3']], ['c04', ['M1', 'M2']], ['c09', ['M1']], ['c18', ['M1', 'M3']], ['c22', ['M1']]]);
   });
 
-  it('keeps most of Deputy’s own wording on exchanges and answers the list of plain words was not made for, counted apart from those it was', () => {
-    // Before the list was widened, on 22 December 2026: 9 titles and 16 reasons of the 18 English, 9 and 18 of the 18 Arabic.
-    expect((['en', 'ar'] as const).map((language) => [language, scoreWording(language, false), scoreWording(language, true)])).toEqual([
-      ['en', { cards: 9, asSaid: 1, whyLeftOff: 1 }, { cards: 8, asSaid: 1, whyLeftOff: 1 }],
-      ['ar', { cards: 9, asSaid: 0, whyLeftOff: 0 }, { cards: 9, asSaid: 2, whyLeftOff: 4 }],
+  it('keeps most of Deputy’s own wording on ordinary exchanges, commitments and decisions counted apart, alone in the channel and among other messages', () => {
+    const score = (kind: 'commitment' | 'decision', among: number, seen?: OrdinaryExchange['seen']) => scoreWording(kind, among, { seen });
+    expect(WORDING_AMONG.map((n) => [n, score('commitment', n), score('decision', n)])).toEqual([
+      [0, { cards: 29, asSaid: 1, whyLeftOff: 10 }, { cards: 24, asSaid: 5, whyLeftOff: 7 }],
+      [20, { cards: 29, asSaid: 1, whyLeftOff: 11 }, { cards: 24, asSaid: 4, whyLeftOff: 7 }],
     ]);
+    // Of those nothing was ever changed for.
+    expect([score('commitment', 0, 'counted'), score('decision', 0, 'counted')]).toEqual([{ cards: 10, asSaid: 0, whyLeftOff: 5 }, { cards: 7, asSaid: 2, whyLeftOff: 1 }]);
+    expect(wordingShortfalls(thresholds.wording)).toEqual([]);
+    // One threshold for each kind: decisions that all give way are not hidden by commitments that do not.
+    const allGiven: typeof scoreWording = (kind) => ({ cards: 10, asSaid: kind === 'decision' ? 10 : 0, whyLeftOff: 0 });
+    expect(wordingShortfalls(thresholds.wording, allGiven)).toEqual([0, 20].map((n) => `given up on an ordinary decision among ${n} other messages: 10 of 10 titles, above ${thresholds.wording.decision.asSaid}`));
   });
 
   it('finds no recording for a changed prompt or schema, and refuses to record the hand-written stand-ins again, so only a live run satisfies the guard', async () => {
@@ -195,6 +204,6 @@ describe('the project conversation’s evaluation set', () => {
     // A date is wrong on a commitment nobody expected, whatever it is, and on the right one when it is another day.
     expect(score).toMatchObject({ rightProposal: 2, withSomething: 4, keptBeside: 2, keptWhereNothing: 1, keptWhereNever: 2, asSaid: 1, whyLeftOff: 1, wrongFigureOrDate: 7 });
     expect(score.misses.sort()).toEqual(['c01', 'c03', 'c13', 'c17', 'c25', 'c35', 'c38']);
-    expect(conversationShortfalls(score, { rightProposal: 4, keptBeside: 0, keptWhereNothing: 0, keptWhereNever: 0, asSaid: 0, whyLeftOff: 0, wrongFigureOrDate: 0 })).toHaveLength(7);
+    expect(conversationShortfalls(score, { rightProposal: 4, keptBeside: 0, keptWhereNothing: 0, keptWhereNever: 0, asSaid: 0, whyLeftOff: 0, wrongFigureOrDate: 0, wording: thresholds.wording })).toHaveLength(7);
   });
 });

@@ -34,6 +34,9 @@ import {
   runCase,
   scoreConversation,
   scoreWording,
+  WORDING_AMONG,
+  WORDING_KINDS,
+  wordingShortfalls,
   type CaseResult,
   type ConversationThresholds,
 } from '../conversation/run';
@@ -117,13 +120,14 @@ out(`kept without Deputy's reason                      ${score.whyLeftOff}   (at
 out(`kept with a figure its quote lacks, or another day ${score.wrongFigureOrDate}   (at most ${thresholds.wrongFigureOrDate})`);
 if (score.misses.length) out(`fell short: ${score.misses.join(', ')}`);
 // How the checks treat ordinary wording, which no recording shows (conversation/wording.ts): hand-written, whatever was recorded.
-for (const language of ['en', 'ar'] as const)
-  for (const held of [false, true]) {
-    const w = scoreWording(language, held);
-    out(`ordinary wording, ${language}, ${held ? 'not read while the list was widened' : 'read while it was'}: ${w.asSaid} of ${w.cards} titles and ${w.whyLeftOff} of ${w.cards} reasons given up`);
+for (const kind of WORDING_KINDS)
+  for (const among of WORDING_AMONG) {
+    const w = scoreWording(kind, among);
+    const most = thresholds.wording[kind];
+    out(`ordinary ${kind}s among ${String(among).padStart(2)} other messages: ${w.asSaid} of ${w.cards} titles and ${w.whyLeftOff} of ${w.cards} reasons given up   (at most ${most.asSaid} and ${most.whyLeftOff})`);
   }
 
-const short = conversationShortfalls(score, thresholds);
+const short = [...conversationShortfalls(score, thresholds), ...wordingShortfalls(thresholds.wording)];
 if (short.length) {
   out();
   for (const s of short) out(`Below threshold: ${s}`);

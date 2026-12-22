@@ -37,6 +37,10 @@
     "keptWhereNever": 0,
     "asSaid": 3,
     "whyLeftOff": 5,
-    "wrongFigureOrDate": 0
+    "wrongFigureOrDate": 0,
+    "wording": {
+      "commitment": { "asSaid": 3, "whyLeftOff": 12 },
+      "decision": { "asSaid": 7, "whyLeftOff": 10 }
+    }
   }
 }
