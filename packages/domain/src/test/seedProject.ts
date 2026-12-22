@@ -68,7 +68,7 @@ export async function seedProject(): Promise<SeedProject> {
       owedToParty: t.owedToPartyId !== null,
     })),
     links: plan.links.map((l) => ({ ...l, lagUnit: 'd' })),
-    baseline: { savedOn: plan.baseline.savedAt, tasks: plan.baseline.tasks },
+    baseline: { savedOn: plan.baseline.savedOn, tasks: plan.baseline.tasks },
   };
   return {
     plan,

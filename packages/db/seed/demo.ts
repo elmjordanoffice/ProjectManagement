@@ -85,17 +85,20 @@ function passageId(documentId: string, ordinal: number): string {
   return `${prefix.slice(0, 8)}-${prefix.slice(8, 12)}-7${h.slice(0, 3)}-${variant}${h.slice(4, 7)}-${h.slice(7, 19)}`;
 }
 
+/** The day the demo contract says it was made, on which it and its annex were added. */
+const CONTRACT_MADE_ON = '2026-12-01';
+
 async function insertDocument(
   client: pg.Client,
-  doc: { id: string; title: string; kind: string; clauses: DemoClause[]; roles: string[]; parties: string[] },
+  doc: { id: string; title: string; kind: string; addedOn: string; clauses: DemoClause[]; roles: string[]; parties: string[] },
 ): Promise<void> {
   const { text, pageStarts, passages } = assemble(doc.clauses);
   const sha = createHash('sha256').update(text).digest('hex');
   await client.query(
     `insert into source_document (id, org_id, project_id, kind, title, language, sha256, page_count, status,
-       shared_with_roles, shared_with_parties, uploaded_by)
-     values ($1, $2, $3, $4, $5, 'en', $6, $7, 'parsed', $8::project_role[], $9::uuid[], $10)`,
-    [doc.id, DEMO.org, DEMO.project, doc.kind, doc.title, sha, pageStarts.length, doc.roles, doc.parties, DEMO.users.layla.id],
+       shared_with_roles, shared_with_parties, uploaded_by, added_on)
+     values ($1, $2, $3, $4, $5, 'en', $6, $7, 'parsed', $8::project_role[], $9::uuid[], $10, $11)`,
+    [doc.id, DEMO.org, DEMO.project, doc.kind, doc.title, sha, pageStarts.length, doc.roles, doc.parties, DEMO.users.layla.id, doc.addedOn],
   );
   await client.query('insert into document_text (document_id, org_id, text, page_starts) values ($1, $2, $3, $4)', [
     doc.id,
@@ -239,6 +242,7 @@ export async function seedDemo(ownerUrl: string): Promise<void> {
       id: DEMO.docContract,
       title: CONTRACT_TITLE,
       kind: 'contract',
+      addedOn: CONTRACT_MADE_ON,
       clauses: CONTRACT,
       roles: ['team', 'sponsor'],
       parties: [DEMO.partyClient],
@@ -247,6 +251,7 @@ export async function seedDemo(ownerUrl: string): Promise<void> {
       id: DEMO.docAnnex,
       title: ANNEX_TITLE,
       kind: 'annex',
+      addedOn: CONTRACT_MADE_ON,
       clauses: ANNEX,
       roles: ['team', 'sponsor'],
       parties: [DEMO.partyClient, DEMO.partyVendor],

@@ -9,7 +9,7 @@
  * of 31 August 2027, Sunday to Thursday with no holidays, in Riyadh. Today is pinned to Wednesday
  * 10 March 2027, as for the demo.
  */
-import { PLAN_START, planId, seedPlan } from '../../../db/seed/plan';
+import { BASELINE_SAVED_ON, PLAN_START, planId, seedPlan } from '../../../db/seed/plan';
 import { createCalendar, SAUDI_WEEK, type Calendar } from '../calendar';
 import type { MoveInput, MoveTaskInput, TaskStatus } from '../catchUp';
 import type { ConstraintType, LinkType } from '../types';
@@ -57,7 +57,7 @@ export interface SeedPlan {
   links: { id: string; predecessorId: string; successorId: string; type: LinkType; lag: number }[];
   assignments: { taskId: string; personId: string }[];
   checkins: { taskId: string; personId: string; confidence: SeedConfidence; percent: number | null; checkedOn: string }[];
-  baseline: { savedAt: string; tasks: Record<string, { start: string; finish: string; duration: number }> };
+  baseline: { savedOn: string; tasks: Record<string, { start: string; finish: string; duration: number }> };
 }
 
 /** A recording client: every query is kept with its parameters, and nothing is run. */
@@ -95,7 +95,6 @@ export async function seedPlanData(): Promise<SeedPlan> {
       altDeadlineSource: text(p[17]),
     }),
   );
-  const savedAt = /'(\d{4}-\d{2}-\d{2})T/.exec(rows.find((r) => /insert into plan_baseline/.test(r.text))!.text)![1]!;
   return {
     today: SEED_TODAY,
     startsOn: PLAN_START,
@@ -112,7 +111,7 @@ export async function seedPlanData(): Promise<SeedPlan> {
       percent: p[5] === null ? null : Number(p[5]),
       checkedOn: String(p[8]),
     })),
-    baseline: { savedAt, tasks: baseline },
+    baseline: { savedOn: BASELINE_SAVED_ON, tasks: baseline },
   };
 }
 

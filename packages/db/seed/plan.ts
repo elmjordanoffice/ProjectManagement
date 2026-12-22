@@ -15,6 +15,13 @@ import { createCalendar, SAUDI_WEEK, schedule, type ConstraintType, type LinkTyp
 
 export const PLAN_START = '2027-01-10';
 
+/**
+ * The day the story's baseline was saved, and how long before the demo's today, 10 March 2027, that is. Its
+ * time is kept that many days back, as the check-ins' are, so the project's clock reads it as that day.
+ */
+export const BASELINE_SAVED_ON = '2026-12-01';
+const BASELINE_DAYS_AGO = 99;
+
 /** The step between sibling positions (the server's POSITION_GAP). */
 const POSITION_GAP = 1024;
 
@@ -288,11 +295,12 @@ export async function seedPlan(
   );
 
   const saved = Object.fromEntries(baseline.tasks.map((t) => [t.id, { start: t.start, finish: t.finish, duration: t.duration }]));
-  await client.query("insert into plan_baseline (id, org_id, project_id, saved_by, saved_at, tasks) values (app.uuidv7(), $1, $2, $3, '2026-12-01T09:00:00Z', $4)", [
+  await client.query("insert into plan_baseline (id, org_id, project_id, saved_by, saved_at, tasks) values (app.uuidv7(), $1, $2, $3, now() - make_interval(days => $5), $4)", [
     ids.org,
     ids.project,
     ids.createdBy,
     saved,
+    BASELINE_DAYS_AGO,
   ]);
   return { baseline: saved };
 }
