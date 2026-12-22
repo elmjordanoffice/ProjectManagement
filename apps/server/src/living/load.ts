@@ -40,6 +40,7 @@ import { TRPCError } from '@trpc/server';
 import { projectToday } from '../commitments/load';
 import { calendarOf, computePlan, readPlan, todayIn, type PlanSnapshot } from '../plan/snapshot';
 import { latestRun } from '../reading/shared';
+import { sharedLoad } from '../today/shared';
 
 /**
  * The project's today, in its time zone, which every date a person enters is checked against;
@@ -269,7 +270,15 @@ export interface DueData {
   ctx: DueContext;
 }
 
-export async function loadDue(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined): Promise<DueData> {
+/**
+ * The contract calendar's rules, facts and dates as the person reads them. Within one digest of All my
+ * projects, read once and handed to each route that reads it (apps/server/src/today/shared.ts).
+ */
+export function loadDue(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined): Promise<DueData> {
+  return sharedLoad({ userId }, `due:${projectId}:${pinnedToday ?? ''}`, () => loadDueNow(tx, projectId, userId, pinnedToday));
+}
+
+async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined): Promise<DueData> {
   const plan = await readPlan(tx, projectId, userId);
   if (!plan) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
   const today = todayIn(plan.project.time_zone, pinnedToday);

@@ -17,7 +17,7 @@ import { BarActionsContext, Canvas, OfflineBanner, PageSkeleton, PageTitleContex
 import { AboutSheet } from './About';
 import { CommandPalette } from './CommandPalette';
 import { DeputyPanel, DeputySheet } from './Deputy';
-import { isLanding, PAGE_HREF, PAGES, SPACE_LOOK, sectionFor, useInOrganisation } from './nav';
+import { isLanding, namesProjectOpen, PAGE_HREF, PAGES, SPACE_LOOK, sectionFor, useInOrganisation } from './nav';
 import { spaceHomeOf } from './navOrder';
 import { NAV_BAR_HEIGHT, NavBar } from './NavBar';
 import { ShellContext, type ShellControls } from './ShellContext';
@@ -278,8 +278,10 @@ export function Shell({ children }: { children: ReactNode }) {
           {/*
             On a phone the project's name, which opens the projects and organisations to switch to, sits over Today's large title,
             and over Organisation → Projects where an owner or admin with no project lands in Today's place (docs/delivery-and-agile.md section 4.7).
+            For a person with two or more projects it sits over the homes of Plan, Run and Report too, so a space's home is never in doubt
+            about which project it shows (docs/one-today.md section 4.4).
           */}
-          {phone && (isLanding(pathname) || (!session.projectsLoading && !session.project && pathname === ORG_PAGE_HREF.projects)) ? <ContextSwitcher variant="line" /> : null}
+          {phone && (namesProjectOpen(pathname, session.held.offered) || (!session.projectsLoading && !session.project && pathname === ORG_PAGE_HREF.projects)) ? <ContextSwitcher variant="line" /> : null}
           <View style={{ width: '100%', maxWidth: pageWidth, alignSelf: 'flex-start' }}>
             <ArchivedBanner />
             {page}

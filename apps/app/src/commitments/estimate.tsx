@@ -5,12 +5,10 @@
  * will land, the old estimate answers nothing and is shown greyed as out of date; once they have
  * said, the row shows "Expected 18 Mar".
  */
-import { inProgressSince, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import type { RiskReason } from '@almodeer/domain';
+import { inProgressSince, type Locale, type Messages } from '@almodeer/i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { Status } from '../ui';
 import { dueParts } from '../plan/due';
-import { names } from '../plan/format';
 import type { DetailPart } from './DetailLine';
 import { estimateStatus, type Estimate } from './estimateWords';
 
@@ -23,27 +21,7 @@ export function EstimateStatus({ c }: { c: Estimate }) {
   return <Status tone={status.tone} label={status.label} />;
 }
 
-export interface Reasoned {
-  kept: boolean;
-  reasons: readonly RiskReason[];
-  heldUpBy: { taskId: string; name: string; owners: string[]; lateBy: number } | null;
-}
-
-/**
- * The one reason a row shows. When an earlier commitment at risk explains the delay, that is the
- * reason: "Held up by Write the solution design document (Yousef Karim, 24 days late)".
- */
-export function reasonText(locale: Locale, m: Messages, c: Reasoned, nameOf: (personId: string) => string): string | null {
-  if (c.kept) return null;
-  if (c.heldUpBy) {
-    const owners = names(locale, c.heldUpBy.owners.map(nameOf).filter(Boolean));
-    if (c.heldUpBy.lateBy > 0)
-      return interpolate(m.commitments.heldUpByLate, { name: c.heldUpBy.name, owners, late: pluralise(locale, m.commitments.lateDays, c.heldUpBy.lateBy) });
-    return owners ? interpolate(m.commitments.heldUpByWho, { name: c.heldUpBy.name, owners }) : interpolate(m.commitments.heldUpBy, { name: c.heldUpBy.name });
-  }
-  const first = c.reasons[0];
-  return first ? m.riskReasons[first] : null;
-}
+export { reasonText, type Reasoned } from './estimateWords';
 
 /**
  * "Due 18 Apr · planned 25 Apr": the agreed date and, when it differs, the plan's (UX-04). A

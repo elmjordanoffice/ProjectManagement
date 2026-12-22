@@ -13,6 +13,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTRPC } from '../lib/trpc';
 import { useDecisionLog } from '../money/data';
 import { useSession } from '../state/session';
+import { stepRan } from '../today/prepared';
 import { useTheme } from '../theme/ThemeProvider';
 import { managesRegisters, viewsOffered, type RegisterView } from './views';
 
@@ -268,7 +269,7 @@ export function useReopenGap(onDone: () => void, onError: () => void) {
 export function usePrepareRegisters() {
   const trpc = useTRPC();
   const t = useTheme();
-  const { project } = useSession();
+  const { project, me } = useSession();
   const manages = useManagesRegisters();
   const refresh = useRefreshRegisters();
   const prepare = useMutation(
@@ -283,6 +284,8 @@ export function usePrepareRegisters() {
   useEffect(() => {
     if (!project || !manages || asked.current === project.id) return;
     asked.current = project.id;
+    // Once All my projects has run it in this app session, opening the project does not run it again (docs/one-today.md section 5.5).
+    if (stepRan(me.user.id, project.id, 'drafting')) return;
     mutate({ projectId: project.id, language: t.locale });
-  }, [project, manages, mutate, t.locale]);
+  }, [project, manages, mutate, t.locale, me.user.id]);
 }

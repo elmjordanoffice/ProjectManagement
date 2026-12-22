@@ -9,6 +9,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import { freshen } from '../lib/freshen';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
+import { markStep, stepRan } from '../today/prepared';
 
 export type NotHeardLine = AppRouterOutputs['notHeard']['list']['lines'][number];
 export type PrivateReview = AppRouterOutputs['privateReview']['get'];
@@ -55,20 +56,26 @@ export function usePrivateReviews(prepare: boolean) {
   const trpc = useTRPC();
   const client = useTRPCClient();
   const qc = useQueryClient();
-  const { project, projectRole } = useSession();
+  const { project, projectRole, me } = useSession();
   const pm = projectRole === 'manager';
   const asked = useRef<string | null>(null);
   const [preparedFor, setPreparedFor] = useState<string | null>(null);
   useEffect(() => {
     if (!project || !pm || !prepare || project.archivedOn || asked.current === project.id) return;
     asked.current = project.id;
+    // Prepared once per app session, by All my projects or by this Today, whichever opened first (docs/one-today.md section 5.5).
+    if (stepRan(me.user.id, project.id, 'reviews')) {
+      setPreparedFor(project.id);
+      return;
+    }
+    markStep(me.user.id, project.id, 'reviews');
     client.privateReview.prepare
       .mutate({ projectId: project.id })
       // The list may already be on its way from "Your private reviews", read before the reviews were made.
       .then(() => freshen(qc, [trpc.privateReview.list.pathFilter()]))
       .catch(() => undefined)
       .finally(() => setPreparedFor(project.id));
-  }, [project, pm, prepare, client, qc, trpc]);
+  }, [project, pm, prepare, client, qc, trpc, me.user.id]);
   const ready = !prepare || !pm || preparedFor === project?.id || !!project?.archivedOn;
   // A project manager who has since left the role still reads the reviews they hold: the list is theirs whatever their role.
   return useQuery(trpc.privateReview.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && ready }));

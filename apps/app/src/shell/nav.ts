@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { usePathname } from 'expo-router';
+import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { agileNav, PLAN_KINDS, runsProject, type AgileNav } from '@almodeer/domain';
 import { pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { useRegisterReach } from '../registers/data';
@@ -39,9 +39,9 @@ import {
   WalletIcon,
 } from '../ui/icons';
 import type { NavBadge } from './badges';
-import { PAGE_HREF, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
+import { ALL_TODAY, PAGE_HREF, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
 
-export { isLanding, landingFor, LANDING, PAGE_HREF, PLAN_ROLES, sectionFor, type Section, type Space } from './navOrder';
+export { ALL_TODAY, isLanding, landingFor, LANDING, namesProjectOpen, PAGE_HREF, PLAN_ROLES, sectionFor, todayHref, type Section, type Space, type TodayScope } from './navOrder';
 
 export interface PageItem {
   key: Section;
@@ -149,20 +149,26 @@ function useNavFacts(): NavFacts {
   return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null, registers, readsDecisions, readsReports, agile };
 }
 
-/** The person's navigation for the current project: their spaces with their sub-pages, and every page they are offered. */
+/**
+ * The person's navigation for the current project: their spaces with their sub-pages, and every page
+ * they are offered. Today's tab and its row in the sidebar and the rail open Today in the scope last
+ * chosen, All my projects or the project open (docs/one-today.md section 4.1).
+ */
 export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
-  const { projectRole } = useSession();
+  const { projectRole, todayHref } = useSession();
   const { readsDocuments, registers, readsDecisions, readsReports, agile } = useNavFacts();
   return useMemo(() => {
-    const spaces = spacesFor(projectRole, { readsDocuments, registers, readsDecisions, readsReports, agile }).map((s) => ({
+    const offered = spacesFor(projectRole, { readsDocuments, registers, readsDecisions, readsReports, agile });
+    const spaces = offered.map((s) => ({
       key: s.key,
       ...SPACE_LOOK[s.key],
-      href: s.href,
+      href: s.key === 'today' ? todayHref : s.href,
       home: s.home,
       pages: s.pages.map((p) => PAGES[p]),
     }));
-    return { spaces, pages: spaces.flatMap((s) => (s.pages.length ? s.pages : [s.href === PAGE_HREF.sponsorHome ? PAGES.sponsorHome : PAGES.today])) };
-  }, [projectRole, readsDocuments, registers, readsDecisions, readsReports, agile]);
+    const pages = offered.flatMap((s) => (s.pages.length ? s.pages.map((p) => PAGES[p]) : [s.href === PAGE_HREF.sponsorHome ? PAGES.sponsorHome : PAGES.today]));
+    return { spaces, pages };
+  }, [projectRole, todayHref, readsDocuments, registers, readsDecisions, readsReports, agile]);
 }
 
 /**
@@ -174,6 +180,19 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
 export function useInOrganisation(): boolean {
   const pathname = usePathname();
   return pathname === ORGANISATION_HOME || pathname.startsWith(`${ORGANISATION_HOME}/`);
+}
+
+/**
+ * Whether Today is showing All my projects (docs/one-today.md section 4.1): /today/all, or for a
+ * sponsor of every project they hold, their short list at /sponsor with no project chosen. While it is,
+ * the bars read "All my projects" and the switcher and the sidebar mark it rather than the project open.
+ */
+export function useAllProjectsShown(): boolean {
+  const { held } = useSession();
+  const pathname = usePathname();
+  const { project } = useGlobalSearchParams<{ project?: string }>();
+  if (!held.offered) return false;
+  return pathname === ALL_TODAY || (held.sponsorOnly && pathname === PAGE_HREF.sponsorHome && !project);
 }
 
 /**

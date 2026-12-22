@@ -12,6 +12,7 @@ import { oneAtATime } from '../lib/inflight';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import type { useTheme } from '../theme/ThemeProvider';
+import { stepRan } from '../today/prepared';
 
 export type DatesView = AppRouterOutputs['dates']['view'];
 export type CalendarRowView = DatesView['groups']['coming_up'][number];
@@ -54,22 +55,18 @@ export function useDeliveries() {
 }
 
 /**
- * The contract's dates and paperwork waiting for the managers, counted the same way for the Overview's
- * list and its badge in the navigation. `pm`: the project manager, who alone approves documents and
- * answers for silent reviews. `queries` are the sources, so a page can say when one failed to load.
+ * What the contract's rows of "Waiting for your decision" are counted from, for the managers: the dates
+ * to set, the outgoing documents (the project manager's) and the deliveries. The domain's one rule,
+ * `todayCounts`, counts them for the Overview's list and its badge alike (decision E138). `pm`: the
+ * project manager, who alone approves documents and answers for silent reviews. `queries` are the
+ * sources, so a page can say when one failed to load.
  */
-export function useContractDecisions(pm: boolean) {
+export function useContractSources(pm: boolean) {
   const dates = useDatesView();
   const outgoing = useOutgoing('outgoing', pm);
   const deliveries = useDeliveries();
-  const unanswered = pm ? (deliveries.data?.deliveries ?? []).find((d) => d.reviewState === 'ended') : undefined;
   return {
-    counts: {
-      datesToSet: dates.data?.groups.needs_a_date.length ?? 0,
-      draftDocuments: pm ? (outgoing.data ?? []).filter((d) => d.status === 'draft').length : 0,
-      unanswered: pm ? (deliveries.data?.unansweredInTime ?? 0) : 0,
-      unansweredTask: unanswered?.task.id ?? null,
-    },
+    sources: { dates: dates.data, outgoing: pm ? outgoing.data : null, deliveries: deliveries.data },
     queries: [dates, outgoing, deliveries] as const,
     loading: dates.isLoading || outgoing.isLoading || deliveries.isLoading,
   };
@@ -118,6 +115,8 @@ export function usePrepareOnOpen(): void {
   const userId = me.user.id;
   useEffect(() => {
     if (!projectId || !manages) return;
+    // Once All my projects has run it in this app session, the project's Today does not run it again (docs/one-today.md section 5.5).
+    if (stepRan(userId, projectId, 'dates')) return;
     preparing(`${userId}:${projectId}`, () => client.dates.prepare.mutate({ projectId }))
       .then(async (r) => {
         if (r.refreshed > 0 || r.composed > 0) await refreshLiving(qc, trpc);

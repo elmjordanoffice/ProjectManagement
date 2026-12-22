@@ -1,7 +1,7 @@
 /**
  * Badges in the navigation count only what needs the person's action (docs/design-system.md,
  * "Navigation"): on Today the things that need the person today, the same list and count as Today's
- * sentence and ring (useTodayItems), and on an archived project, whose Today holds only the benefit
+ * sentence and ring (useTodayItems), or across every project while Today is scoped to All my projects, and on an archived project, whose Today holds only the benefit
  * values due to the person, those (docs/closure-and-portfolio.md section 5.8); the at-risk commitments the person owns on Commitments, facts
  * waiting for review on Documents, invitations to this project waiting to be accepted on Team, client
  * requests to check on Scope and quality, and decisions waiting for the person in Run → Decisions.
@@ -15,12 +15,12 @@ import { useCommitments, usePartyCommitments } from '../commitments/data';
 import { promptsState, useDecisionRows } from '../commitments/Today';
 import { ownAtRisk } from '../commitments/party';
 import { useTodayItems } from '../overview/useToday';
-import { useMoneyCounts } from '../money/counts';
 import { useProject, useReadingState } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { useBenefitsDue } from '../benefits/data';
 import type { Section } from './navOrder';
+import { useAllNeeds } from '../today/data';
 
 export interface NavBadge {
   count: number;
@@ -33,7 +33,7 @@ export interface NavBadge {
 export function useNavBadges(): Partial<Record<Section, NavBadge>> {
   const t = useTheme();
   const trpc = useTRPC();
-  const { project, projectRole } = useSession();
+  const { project, projectRole, held, todayScope } = useSession();
   const projectId = project?.id ?? '';
   const guest = projectRole === 'client_rep' || projectRole === 'vendor_rep';
   const details = useProject();
@@ -54,7 +54,10 @@ export function useNavBadges(): Partial<Record<Section, NavBadge>> {
 
   const archived = !!project?.archivedOn;
   const due = useBenefitsDue(archived ? projectId : null);
-  const needs = archived ? (due.data?.lines.length ?? 0) : (today.items?.length ?? 0);
+  // While Today is scoped to All my projects, its badge counts what needs the person on every one of them (docs/one-today.md section 5.4).
+  const acrossAll = held.offered && !held.sponsorOnly && todayScope === 'all';
+  const across = useAllNeeds(acrossAll);
+  const needs = acrossAll ? (across ?? 0) : archived ? (due.data?.lines.length ?? 0) : (today.items?.length ?? 0);
   set('today', needs, pluralise(t.locale, t.m.nav.badges.today, needs), true);
   const facts = reading.data?.canManage ? (reading.data.counts?.proposed ?? 0) : 0;
   set('documents', facts, pluralise(t.locale, t.m.today.facts, facts));
@@ -66,7 +69,7 @@ export function useNavBadges(): Partial<Record<Section, NavBadge>> {
   set('commitments', mineAtRisk, pluralise(t.locale, t.m.nav.badges.atRisk, mineAtRisk));
 
   // Client requests to check on Scope and quality; decisions to make (the project manager's) and to look back on in Run.
-  const money = useMoneyCounts().counts;
+  const money = decisions.counts?.money;
   if (money) {
     set('scope', money.requestsToCheck, pluralise(t.locale, t.m.money.nav.badges.requests, money.requestsToCheck));
     const waiting = (pm ? money.toDecide : 0) + money.toLookBack;

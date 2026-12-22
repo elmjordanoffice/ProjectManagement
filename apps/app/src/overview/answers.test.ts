@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { todayCounts } from '@almodeer/domain';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData, PartyData } from '../commitments/data';
 import { decisionRows } from '../commitments/decisions';
@@ -250,9 +251,22 @@ describe('the Today ring', () => {
   });
 
   it('gives Today one list by role, which its ring, its sentence and the Today badge all count', () => {
-    const contract = { datesToSet: 2, draftDocuments: 1, unanswered: 0, unansweredTask: null };
+    const counts = todayCounts({
+      manages: true,
+      pm: true,
+      reading: { counts: { proposed: 33, findingsOpen: 0, questionsOpen: 0 } },
+      plans: null,
+      commitments: null,
+      dates: { groups: { needs_a_date: [1, 2] } },
+      outgoing: [{ status: 'draft' }],
+      deliveries: { unansweredInTime: 0, deliveries: [] },
+      decisions: null,
+      changes: null,
+      drafting: null,
+      prompts: 2,
+    });
     // 33 facts and 2 dates are two rows, so two things, not 35: the badge says the same as the ring and the sentence.
-    const rows = decisionRows(en, 'en', { counts: { proposed: 33, findingsOpen: 0, questionsOpen: 0 }, plans: undefined, data: undefined, promptCount: 2, pm: true, contract });
+    const rows = decisionRows(en, 'en', counts);
     const items = todayItems(en, { role: 'manager', decisions: rows, commitments: null, party: null, deliveries: null })!;
     expect(items.map((i) => i.key)).toEqual(['row:facts', 'row:dates', 'row:documents', 'row:people']);
     expect(items.map((i) => i.target)).toEqual([{ href: '/plan/documents/review' }, { href: '/plan/contract?view=dates' }, { href: '/plan/documents?view=outgoing' }, { people: true }]);

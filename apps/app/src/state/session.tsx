@@ -1,14 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
-import type { OrgRole, ProjectRole } from '@almodeer/domain';
+import { useRouter, type Href } from 'expo-router';
+import { heldProjects, type OrgRole, type ProjectRole } from '@almodeer/domain';
 import type { AppRouterOutputs as Outputs } from '@almodeer/server/router';
 import { authClient } from '../lib/auth';
 import { local } from '../lib/local';
 import { actIn, clearLocalData } from '../lib/query';
 import { setRequestOrg, useTRPC } from '../lib/trpc';
 import { Launch } from '../shell/Launch';
-import { landingFor } from '../shell/navOrder';
+import { landingFor, todayHref, type TodayFacts, type TodayScope } from '../shell/navOrder';
 import { useTheme } from '../theme/ThemeProvider';
 
 export type Me = NonNullable<Outputs['me']['get']>;
@@ -24,8 +24,24 @@ export interface Session {
   projectsLoading: boolean;
   project: ProjectSummary | null;
   projectRole: ProjectRole | null;
-  /** Makes a project the current one and opens Today, or, with `stay`, keeps the page open (a page that already shows that project). */
+  /**
+   * Makes a project the current one and opens its Today, scoping Today to it; or, with `stay`, keeps the
+   * page open (a page that already shows that project, or a line of All my projects that opens a page of
+   * its project) and Today's scope as it was.
+   */
   setProject: (id: string, opts?: { stay?: boolean }) => void;
+  /**
+   * The projects that count towards All my projects, those the person holds a role on that are not
+   * archived, whether it is offered (two or more), and whether they are sponsor on every one of them
+   * (docs/one-today.md section 3; decisions E132 and E134).
+   */
+  held: { projects: ProjectSummary[]; offered: boolean; sponsorOnly: boolean };
+  /** Today's scope, kept on this device per organisation; All my projects the first time (docs/one-today.md section 4.2). Only Today reads it. */
+  todayScope: TodayScope;
+  /** Where Today opens: in its scope, for the project open (navOrder's todayHref). */
+  todayHref: string;
+  /** Chooses All my projects and opens it; the project open stays as it was (docs/one-today.md section 4.1). */
+  chooseAllProjects: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -42,6 +58,9 @@ export async function endSession(): Promise<void> {
   setRequestOrg(null);
   await clearLocalData();
 }
+
+/** Where Today's scope is kept on this device for an organisation, beside the project open (`project:{org}`); forgotten with the device's copy. */
+export const todayScopeKey = (orgId: string) => `todayScope:${orgId}`;
 
 /** The organisation to open: the one chosen last, else the first company, else the personal one. */
 function pickOrg(me: Me, chosen: string | null): Organisation {
@@ -118,6 +137,21 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
   const projects = useMemo(() => projectsQuery.data ?? [], [projectsQuery.data]);
   const storedProject = chosenProjects[org.id] ?? local.get(`project:${org.id}`);
   const project = projects.find((p) => p.id === storedProject) ?? projects[0] ?? null;
+  const held = useMemo(() => {
+    const h = heldProjects(projects);
+    return { projects: h.held, offered: h.offered, sponsorOnly: h.offered && h.sponsorOnly };
+  }, [projects]);
+  // Today's scope: the one last chosen on this device in this organisation, else All my projects (docs/one-today.md section 4.2).
+  const [chosenScopes, setChosenScopes] = useState<Record<string, TodayScope>>({});
+  const todayScope: TodayScope = chosenScopes[org.id] ?? (local.get(todayScopeKey(org.id)) === 'project' ? 'project' : 'all');
+  const keepScope = useCallback(
+    (scope: TodayScope) => {
+      local.set(todayScopeKey(org.id), scope);
+      setChosenScopes((chosen) => ({ ...chosen, [org.id]: scope }));
+    },
+    [org.id],
+  );
+  const facts = useMemo<TodayFacts>(() => ({ offered: held.offered, scope: todayScope, sponsorOnly: held.sponsorOnly }), [held, todayScope]);
 
   const setOrg = useCallback(
     (id: string) => {
@@ -132,11 +166,18 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
     (id: string, opts?: { stay?: boolean }) => {
       local.set(`project:${org.id}`, id);
       setChosenProjects((chosen) => ({ ...chosen, [org.id]: id }));
-      // A project chosen opens on its Today, in the role held there; the organisation's leaders land on the portfolio only on signing in.
-      if (!opts?.stay) router.replace(landingFor(projects.find((p) => p.id === id)?.myRole ?? null));
+      if (opts?.stay) return;
+      // A project chosen opens on its Today, in the role held there, and Today is scoped to it; the organisation's leaders land on the portfolio only on signing in.
+      keepScope('project');
+      router.replace(landingFor(projects.find((p) => p.id === id)?.myRole ?? null, null, { ...facts, scope: 'project' }, id));
     },
-    [org.id, router, projects],
+    [org.id, router, projects, keepScope, facts],
   );
+
+  const chooseAllProjects = useCallback(() => {
+    keepScope('all');
+    router.replace(todayHref(project?.myRole ?? null, { ...facts, scope: 'all' }, project?.id ?? null) as Href);
+  }, [keepScope, router, project, facts]);
 
   const signOut = useCallback(async () => {
     await endSession();
@@ -154,10 +195,27 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
       project,
       projectRole: project?.myRole ?? null,
       setProject,
+      held,
+      todayScope,
+      todayHref: todayHref(project?.myRole ?? null, facts, project?.id ?? null),
+      chooseAllProjects,
       signOut,
     }),
-    [me, org, setOrg, projects, projectsQuery.isPending, project, setProject, signOut],
+    [me, org, setOrg, projects, projectsQuery.isPending, project, setProject, held, todayScope, facts, chooseAllProjects, signOut],
   );
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+/**
+ * A part of the page that acts on one of the person's projects other than the one open: a sheet
+ * opened from a line of All my projects (docs/one-today.md section 4.3). Inside it every hook reads
+ * that project and the role the person holds there; the project open, which Plan, Run and Report
+ * show, does not change. A project the person no longer holds leaves the session as it is.
+ */
+export function InProject({ projectId, children }: { projectId: string | null; children: ReactNode }) {
+  const outer = useSession();
+  const project = projectId ? (outer.projects.find((p) => p.id === projectId) ?? null) : null;
+  const value = useMemo<Session>(() => (project ? { ...outer, project, projectRole: project.myRole } : outer), [outer, project]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

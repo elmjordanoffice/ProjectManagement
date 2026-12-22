@@ -82,6 +82,8 @@ const RULES: Rule[] = [
   { idea: 'package', use: 'الملف المضغوط', rejects: /حقيب/ },
   // Go-live is «التشغيل» on every page: «الإطلاق» was a second word for it (decision of 20 December 2026).
   { idea: 'go-live', use: 'التشغيل', rejects: /إطلاق/ },
+  // All my projects has one name, the one search already uses for the same projects (docs/one-today.md section 13.2).
+  { idea: 'All my projects', use: 'كل مشاريعي', rejects: /(?:جميع|كافة) مشاريعي/ },
 ];
 
 /**
@@ -167,6 +169,8 @@ describe('the Arabic glossary', () => {
       ['closure.items.failed', 'تعذّر تحميل هذا الملف.'],
       ['closure.package.body', 'ملف ZIP يضم ملف PDF للملف'],
       ['whatIf.actions.defer', 'نقل عمل إلى ما بعد الإطلاق'],
+      ['todayAll.allProjects', 'جميع مشاريعي'],
+      ['todayAll.allProjects', 'كافة مشاريعي'],
     ];
     for (const [key, value] of before) {
       expect(RULES.some((rule) => rule.rejects.test(value) && !(rule.allowed?.(key, value) ?? false)), value).toBe(true);

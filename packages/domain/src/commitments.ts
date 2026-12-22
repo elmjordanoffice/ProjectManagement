@@ -337,8 +337,8 @@ export function buildCommitments(input: {
 export const isAtRisk = (c: Commitment): boolean => !c.kept && c.reasons.length > 0;
 
 /** Most serious first: by the first reason's rank, then how much waits on it, then the soonest due. */
-export function byRisk(a: Commitment, b: Commitment): number {
-  const rank = (c: Commitment) => (c.reasons.length > 0 ? RISK_REASONS.indexOf(c.reasons[0]!) : RISK_REASONS.length);
+export function byRisk(a: Pick<Commitment, 'reasons' | 'downstream' | 'due' | 'row'>, b: Pick<Commitment, 'reasons' | 'downstream' | 'due' | 'row'>): number {
+  const rank = (c: Pick<Commitment, 'reasons'>) => (c.reasons.length > 0 ? RISK_REASONS.indexOf(c.reasons[0]!) : RISK_REASONS.length);
   return rank(a) - rank(b) || b.downstream - a.downstream || a.due.localeCompare(b.due) || a.row - b.row;
 }
 

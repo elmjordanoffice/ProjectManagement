@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Redirect, useRouter, type Href } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { identityFor, partyColor, radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
@@ -278,6 +278,14 @@ function ActiveToday() {
     setMore(true);
     setSeeking(PEOPLE_ID);
   };
+  // A row of people to talk to on All my projects opens this Today with its prompts (docs/one-today.md section 4.3).
+  const { people: askedPeople } = useLocalSearchParams<{ people?: string }>();
+  const peopleOpened = useRef(false);
+  useEffect(() => {
+    if (askedPeople !== 'open' || peopleOpened.current || role !== 'manager') return;
+    peopleOpened.current = true;
+    openPeople();
+  });
   useEffect(() => {
     if (!seeking || !isWeb || (seeking === PEOPLE_ID && !more)) return;
     const target = document.getElementById(seeking);

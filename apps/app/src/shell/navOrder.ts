@@ -234,23 +234,64 @@ export function spaceOf(section: Section): Space {
 /** Where everyone lands: Today (decisions E1 and E10). */
 export const LANDING = PAGE_HREF.today;
 
+/** Today scoped to All my projects, every project the person holds a role on (docs/one-today.md section 4.1; decision E133). */
+export const ALL_TODAY = '/today/all';
+
 /** The portfolio, Organisation → Projects (docs/closure-and-portfolio.md section 6.1). */
 export const PORTFOLIO = '/organisation/projects';
 
+/** Today's scope: All my projects, or the project open (docs/one-today.md section 4.1). Only Today reads it. */
+export type TodayScope = 'all' | 'project';
+
 /**
- * Where someone lands: Today; the sponsor's own home, which takes its place (docs/reports-and-sponsor.md
- * section 3); and for the organisation's owners, admins and portfolio leads who hold no role on the
- * project open, the portfolio, where a project's Today would hold little for them (decision E125).
+ * What decides where Today opens for a person (docs/one-today.md sections 3 and 4.2): whether All my
+ * projects is offered to them, with a role on two or more projects not archived (decision E132); the
+ * scope they last chose on this device; and whether they are sponsor on every project they hold, whose
+ * short list worst first is their All my projects (decision E134).
  */
-export function landingFor(role: ProjectRole | null, orgRole?: OrgRole | null): string {
-  if (role === 'sponsor') return PAGE_HREF.sponsorHome;
-  if (role === null && (orgRole === 'owner' || orgRole === 'admin' || orgRole === 'portfolio_lead')) return PORTFOLIO;
+export interface TodayFacts {
+  offered: boolean;
+  scope: TodayScope;
+  sponsorOnly: boolean;
+}
+
+/**
+ * Where Today opens, for the Today tab and the sidebar's and the rail's Today (docs/one-today.md section
+ * 4.1): All my projects while it is offered and chosen, which for a sponsor of every project they hold
+ * is their short list; otherwise the project open's Today, which for a sponsor is their home, named by
+ * the project when they have others to choose from, since /sponsor alone is then the short list.
+ */
+export function todayHref(role: ProjectRole | null, facts: TodayFacts | null, projectId: string | null = null): string {
+  if (facts?.offered && facts.scope === 'all') return facts.sponsorOnly ? PAGE_HREF.sponsorHome : ALL_TODAY;
+  if (role === 'sponsor') return facts?.offered && projectId ? `${PAGE_HREF.sponsorHome}?project=${projectId}` : PAGE_HREF.sponsorHome;
   return LANDING;
 }
 
-/** Whether a path is a Today: the one everyone lands on, or the sponsor's home in its place. */
+/**
+ * Where someone lands: Today, in the scope they last chose on this device, All my projects the first
+ * time (docs/one-today.md section 4.2); the sponsor's own home, which takes its place
+ * (docs/reports-and-sponsor.md section 3); and for the organisation's owners, admins and portfolio leads
+ * who hold no role on the project open, the portfolio, where a project's Today would hold little for
+ * them (decision E125), unless they hold roles on two or more projects and chose All my projects.
+ */
+export function landingFor(role: ProjectRole | null, orgRole?: OrgRole | null, today: TodayFacts | null = null, projectId: string | null = null): string {
+  if (today?.offered && today.scope === 'all') return todayHref(role, today, projectId);
+  if (role === null && (orgRole === 'owner' || orgRole === 'admin' || orgRole === 'portfolio_lead')) return PORTFOLIO;
+  return todayHref(role, today, projectId);
+}
+
+/** Whether a path is a Today: the one everyone lands on, All my projects, or the sponsor's home in its place. */
 export function isLanding(pathname: string): boolean {
-  return pathname === LANDING || pathname === PAGE_HREF.sponsorHome;
+  return pathname === LANDING || pathname === ALL_TODAY || pathname === PAGE_HREF.sponsorHome;
+}
+
+/**
+ * Whether a phone names the project open, with its switcher, over the page's large title: on Today, as
+ * it always has, and on the homes of Plan, Run and Report for a person offered All my projects, so a
+ * space's home is never in doubt about which project it shows (docs/one-today.md section 4.4).
+ */
+export function namesProjectOpen(pathname: string, offered: boolean): boolean {
+  return isLanding(pathname) || (offered && spaceHomeOf(pathname) !== null);
 }
 
 const SECTIONS = Object.keys(PAGE_HREF) as Section[];

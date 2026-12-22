@@ -126,7 +126,7 @@ export function WaitingForAnswer() {
         ) : null}
       </View>
       {answering ? (
-        <AnswerSheet
+        <DeliveryAnswerSheet
           delivery={answering.d}
           accept={answering.accept}
           onClose={() => setAnswering(null)}
@@ -140,7 +140,7 @@ export function WaitingForAnswer() {
   );
 }
 
-function AnswerSheet({ delivery, accept, onClose, onAnswered }: { delivery: WaitingDelivery; accept: boolean; onClose: () => void; onAnswered: () => void }) {
+export function DeliveryAnswerSheet({ delivery, accept, onClose, onAnswered }: { delivery: WaitingDelivery; accept: boolean; onClose: () => void; onAnswered: () => void }) {
   const t = useTheme();
   const c = t.m.acceptance.client;
   const trpc = useTRPC();

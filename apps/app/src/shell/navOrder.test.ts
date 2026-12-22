@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agileNav, type ApproachChoice, type ProjectRole } from '@almodeer/domain';
-import { isLanding, LANDING, landingFor, PAGE_HREF, currentness, pagesFor, phoneParent, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type NavRole, type Section, type Space } from './navOrder';
+import { ALL_TODAY, isLanding, LANDING, landingFor, namesProjectOpen, PAGE_HREF, currentness, pagesFor, phoneParent, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
 
 const reads = { readsDocuments: true };
 const readsNone = { readsDocuments: false };
@@ -149,6 +149,49 @@ describe('the four spaces, for each role (docs/spaces-and-registers.md section 3
       expect(landingFor('sponsor', org), org).toBe('/sponsor');
     }
     for (const org of ['member', 'guest'] as const) expect(landingFor(null, org), org).toBe('/today');
+  });
+});
+
+describe('Today across a person’s projects (docs/one-today.md sections 4.1 and 4.2)', () => {
+  const all: TodayFacts = { offered: true, scope: 'all', sponsorOnly: false };
+  const one: TodayFacts = { offered: true, scope: 'project', sponsorOnly: false };
+  const notOffered: TodayFacts = { offered: false, scope: 'all', sponsorOnly: false };
+
+  it('opens All my projects while it is offered and chosen, whatever the role on the project open', () => {
+    expect(ALL_TODAY).toBe('/today/all');
+    for (const role of ROLES) expect(todayHref(asRole(role), all, 'p1'), role).toBe('/today/all');
+    // The leaders with roles on two or more projects land there too once they chose it; with no role on the project open and no All my projects, on the portfolio.
+    expect(landingFor(null, 'owner', all)).toBe('/today/all');
+    expect(landingFor(null, 'owner', notOffered)).toBe('/organisation/projects');
+  });
+
+  it('opens the project open’s Today once a project is chosen, as before', () => {
+    for (const role of ROLES) expect(todayHref(asRole(role), one, 'p1'), role).toBe(role === 'sponsor' ? '/sponsor?project=p1' : '/today');
+    expect(landingFor('manager', 'member', one, 'p1')).toBe('/today');
+    expect(landingFor(null, 'portfolio_lead', one, 'p1')).toBe('/organisation/projects');
+  });
+
+  it('leaves Today as it was for someone with one project, whatever the scope kept', () => {
+    for (const role of ROLES) expect(todayHref(asRole(role), notOffered, 'p1'), role).toBe(role === 'sponsor' ? '/sponsor' : '/today');
+    for (const role of ROLES) expect(landingFor(asRole(role), 'member', notOffered, 'p1'), role).toBe(role === 'sponsor' ? '/sponsor' : '/today');
+  });
+
+  it('gives a sponsor of every project they hold their short list as All my projects (E134)', () => {
+    const sponsor: TodayFacts = { offered: true, scope: 'all', sponsorOnly: true };
+    expect(todayHref('sponsor', sponsor, 'p1')).toBe('/sponsor');
+    expect(landingFor('sponsor', 'member', sponsor, 'p1')).toBe('/sponsor');
+  });
+
+  it('counts All my projects as a Today, and names the project open over the spaces’ homes on a phone for those offered it', () => {
+    expect(isLanding('/today/all')).toBe(true);
+    expect(sectionFor('/today/all')).toBe('today');
+    expect(phoneParent('/today/all', spacesFor('manager', reads))).toBeNull();
+    for (const home of ['/plan', '/run', '/report']) {
+      expect(namesProjectOpen(home, true), home).toBe(true);
+      expect(namesProjectOpen(home, false), home).toBe(false);
+    }
+    expect(namesProjectOpen('/today', false)).toBe(true);
+    expect(namesProjectOpen('/plan/schedule', true)).toBe(false);
   });
 });
 

@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { byRisk, isAtRisk, MEETING_WITH, type MeetingWith } from '@almodeer/domain';
+import { byRisk, isAtRisk, MEETING_WITH, todayCounts, type MeetingWith } from '@almodeer/domain';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -28,14 +28,15 @@ import { Chip, useTaskSheet } from '../plan/TaskSheet';
 import { useCalendar, usePlan } from '../plan/data';
 import { DateField, weekStartOf } from '../plan/DatePicker';
 import { ComingUp } from '../living/ComingUp';
-import { useContractDecisions } from '../living/data';
-import { useMoneyCounts } from '../money/counts';
-import { useRegisterCounts } from '../registers/counts';
+import { useContractSources } from '../living/data';
+import { useMoneySources } from '../money/counts';
+import { useRegisterSources } from '../registers/counts';
 import { briefTitle } from './briefWords';
 import { CommitmentRow } from './CommitmentsScreen';
 import { useCommitments, type BriefListItem, type CommitmentsData, type PeoplePrompt } from './data';
 import { PreparedReports } from '../reports/PreparedReports';
 import { decisionAction, decisionRows, type DecisionRow } from './decisions';
+import { markStep, stepRan } from '../today/prepared';
 
 const AT_RISK_SHOWN = 5;
 
@@ -61,7 +62,7 @@ export function usePeoplePrompts() {
   const trpc = useTRPC();
   const client = useTRPCClient();
   const qc = useQueryClient();
-  const { project, projectRole } = useSession();
+  const { project, projectRole, me } = useSession();
   const pm = projectRole === 'manager';
   const asked = useRef<string | null>(null);
   const [refreshedFor, setRefreshedFor] = useState<string | null>(null);
@@ -69,13 +70,19 @@ export function usePeoplePrompts() {
   useEffect(() => {
     if (!project || !pm || asked.current === project.id) return;
     asked.current = project.id;
+    // Recorded once per app session, by All my projects or by this Today, whichever opened first (docs/one-today.md section 5.5).
+    if (stepRan(me.user.id, project.id, 'people')) {
+      setRefreshedFor(project.id);
+      return;
+    }
+    markStep(me.user.id, project.id, 'people');
     client.people.refresh
       .mutate({ projectId: project.id })
       // Read again even when nothing new was recorded: the navigation's badge may have read the list before the refresh.
       .then(() => qc.invalidateQueries(trpc.people.prompts.pathFilter()))
       .catch(() => undefined)
       .finally(() => setRefreshedFor(project.id));
-  }, [project, pm, client, qc, trpc]);
+  }, [project, pm, client, qc, trpc, me.user.id]);
   return promptsState(pm, prompts);
 }
 
@@ -99,31 +106,36 @@ export type PeoplePromptsState = ReturnType<typeof promptsState>;
 
 /**
  * What waits for the manager's decision, row by row, the same rows as the navigation's badge, with
- * whether every source has loaded and which failed. The Overview counts them on the Today ring.
+ * whether every source has loaded and which failed. The rows are counted by the domain's one rule,
+ * `todayCounts`, as each project's digest on All my projects is (decision E138), and `counts` is what it
+ * counted. The Overview counts the rows on the Today ring.
  */
 export function useDecisionRows(prompts: PeoplePromptsState) {
   const t = useTheme();
+  const { projectRole } = useSession();
   const commitments = useCommitments();
   const reading = useReadingState();
   const plans = usePlanList();
-  const contract = useContractDecisions(prompts.pm);
-  const money = useMoneyCounts();
-  const registers = useRegisterCounts();
+  const contract = useContractSources(prompts.pm);
+  const money = useMoneySources();
+  const registers = useRegisterSources();
   const commitmentsFailed = commitments.isError && !commitments.data;
   // A source that is not asked for (dates and deliveries for a manager only) never counts as failed.
   const failedSources = [reading, plans, ...contract.queries, ...money.queries, ...registers.queries].filter((q) => q.isError && !q.data);
-  const rows = decisionRows(t.m, t.locale, {
-    counts: reading.data?.counts,
-    plans: plans.data,
-    data: commitments.data,
-    promptCount: prompts.list.length,
+  const counts = todayCounts({
+    manages: projectRole === 'manager' || projectRole === 'co_manager',
     pm: prompts.pm,
-    contract: contract.counts,
-    money: money.counts,
-    registers: registers.counts,
+    reading: reading.data,
+    plans: plans.data,
+    commitments: commitments.data,
+    ...contract.sources,
+    ...money.sources,
+    ...registers.sources,
+    prompts: prompts.list.length,
   });
   return {
-    rows,
+    rows: decisionRows(t.m, t.locale, counts),
+    counts,
     loading: commitments.isLoading || prompts.loading || reading.isLoading || plans.isLoading || contract.loading || money.loading || registers.loading,
     failed: commitmentsFailed || prompts.failed || failedSources.length > 0,
     retry: () => {

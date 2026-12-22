@@ -233,8 +233,14 @@ export function CheckIn({
   focus,
   percentControl = true,
   askWhatHelps = false,
+  projectId,
 }: {
   target: CheckInTarget;
+  /**
+   * The commitment's project, from a line of All my projects, whose check-in sheet opens over the page
+   * without changing the project open (docs/one-today.md section 4.3); the project open otherwise.
+   */
+  projectId?: string;
   draft?: Draft;
   /** Who will see a lowered confidence; null when the person checking in is the project manager. */
   managerName: string | null;
@@ -257,7 +263,8 @@ export function CheckIn({
   const client = useTRPCClient();
   const toast = useToast();
   const refresh = useRefreshCommitments();
-  const { project } = useSession();
+  const session = useSession();
+  const project = projectId ? { id: projectId } : session.project;
   const ready = draft?.state === 'ready' ? draft : null;
   const [percent, setPercent] = useState(ready?.percent ?? target.percentComplete);
   // The percent just saved, until the plan's own value catches up, so it is not called unsaved meanwhile.
@@ -499,6 +506,7 @@ export function CheckIn({
           showPercent={showPercent}
           progress={progress}
           onSaved={() => setEditing(false)}
+          projectId={project?.id ?? null}
         />
       ) : (
         <>
@@ -593,8 +601,11 @@ function WhenWillItLand({
   showPercent,
   progress,
   onSaved,
+  projectId,
 }: {
   target: CheckInTarget;
+  /** The commitment's project, as the check-in above it has it. */
+  projectId: string | null;
   managerName: string | null;
   percent: number;
   onPercent: (value: number) => void;
@@ -609,7 +620,6 @@ function WhenWillItLand({
   const client = useTRPCClient();
   const toast = useToast();
   const refresh = useRefreshCommitments();
-  const { project } = useSession();
   const [text, setText] = useState(target.expectedOn ? day(t.locale, target.expectedOn) : '');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -617,7 +627,7 @@ function WhenWillItLand({
   const question = target.self ? t.m.commitments.whenLand : interpolate(t.m.commitments.whenLandFor, { name: target.personName });
 
   const save = async () => {
-    if (!project) return;
+    if (!projectId) return;
     const iso = parseDay(text);
     if (!iso) return setError(t.m.plan.errors.badDate);
     if (target.today && iso < target.today) return setError(t.m.commitments.expectedPast);
@@ -626,7 +636,7 @@ function WhenWillItLand({
     try {
       const p = progress();
       await client.commitments.expectLanding.mutate({
-        projectId: project.id,
+        projectId,
         taskId: target.taskId,
         personId: target.personId,
         expectedOn: iso,
