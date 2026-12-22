@@ -51,6 +51,7 @@ import type {
   BriefItemKey,
   BudgetLineOrigin,
   ChangeOrigin,
+  ChannelKind,
   ClientEmail,
   CommunicationKind,
   CostSource,
@@ -69,6 +70,9 @@ import type {
   Level,
   LinkEnd,
   LinkRelation,
+  MessageFileKind,
+  MessageOrigin,
+  MessageRecord,
   OfferAnswer,
   PlanContent,
   PlanRef,
@@ -82,6 +86,8 @@ import type {
   RaciSubjectKind,
   RegisterRef,
   RegisterTable,
+  RemovedHow,
+  SaidWhere,
   Sharing,
 } from '@almodeer/domain';
 
@@ -474,7 +480,9 @@ export type JobKind =
   | 'suggest_habit'
   // The closure pack (migration 0108): Deputy drafts its covering letter, and the worker builds its package.
   | 'draft_handover_letter'
-  | 'export_closure_pack';
+  | 'export_closure_pack'
+  // The project conversation (migration 0112): a photo's thumbnail.
+  | 'message_thumbnail';
 
 export const job = pgTable('job', {
   id: uuid('id').primaryKey(),
@@ -1826,4 +1834,106 @@ export const penaltyAnchor = pgTable('penalty_anchor', {
   setBy: uuid('set_by').notNull(),
   setAt: ts('set_at').notNull().defaultNow(),
   version: integer('version').notNull().default(1),
+});
+
+/**
+ * The project conversation (step 3g-a, migration 0112; docs/architecture.md section 3.19). Read through
+ * app.reads_channel; every write is a definer function, so the app role holds no insert, update or delete
+ * on any of these. A project's channel: the team's, made with its first message.
+ */
+export const conversationChannel = pgTable('conversation_channel', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  kind: text('kind').notNull().$type<ChannelKind>(),
+  partyId: uuid('party_id'),
+  whoWrites: text('who_writes').$type<'managers' | 'everyone'>(),
+  deputyReads: boolean('deputy_reads').notNull(),
+  teamsUrl: text('teams_url'),
+  state: text('state').notNull().default('open').$type<'open' | 'closed'>(),
+  openedBy: uuid('opened_by'),
+  openedAt: ts('opened_at'),
+  lastNumber: integer('last_number').notNull().default(0),
+});
+
+/** A message, a reply to one, or what was said elsewhere and added by hand. Removed, it keeps its place and no words. */
+export const message = pgTable('message', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  channelId: uuid('channel_id').notNull(),
+  number: integer('number').notNull(),
+  replyTo: uuid('reply_to'),
+  authorId: uuid('author_id').notNull(),
+  authorPersonId: uuid('author_person_id'),
+  words: text('words'),
+  origin: text('origin').notNull().$type<MessageOrigin>(),
+  saidByPersonId: uuid('said_by_person_id'),
+  saidWhere: text('said_where').$type<SaidWhere>(),
+  saidOn: date('said_on', { mode: 'string' }),
+  onDay: date('on_day', { mode: 'string' }).notNull(),
+  savedAt: ts('saved_at').notNull().defaultNow(),
+  editedAt: ts('edited_at'),
+  removedAt: ts('removed_at'),
+  removedHow: text('removed_how').$type<RemovedHow>(),
+  pinned: boolean('pinned').notNull().default(false),
+  announcedUntil: date('announced_until', { mode: 'string' }),
+  announcementEnded: boolean('announcement_ended').notNull().default(false),
+});
+
+/** A person a message names with "@". */
+export const messageMention = pgTable('message_mention', {
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  channelId: uuid('channel_id').notNull(),
+  messageId: uuid('message_id').notNull(),
+  personId: uuid('person_id').notNull(),
+});
+
+/** A record a message names with "#", by type and id and never by title, in the order of the marks in its words. */
+export const messageRef = pgTable('message_ref', {
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  channelId: uuid('channel_id').notNull(),
+  messageId: uuid('message_id').notNull(),
+  place: integer('place').notNull(),
+  recordType: text('record_type').notNull().$type<MessageRecord>(),
+  recordId: uuid('record_id').notNull(),
+});
+
+/** A file of a message; until it is sent, its uploader's alone. */
+export const messageFile = pgTable('message_file', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  channelId: uuid('channel_id').notNull(),
+  messageId: uuid('message_id'),
+  place: smallint('place'),
+  kind: text('kind').notNull().$type<MessageFileKind>(),
+  fileKey: text('file_key').notNull(),
+  sha256: text('sha256').notNull(),
+  fileName: text('file_name').notNull(),
+  fileSize: integer('file_size').notNull(),
+  contentType: text('content_type').notNull(),
+  thumbnailKey: text('thumbnail_key'),
+  uploadedBy: uuid('uploaded_by').notNull(),
+  uploadedAt: ts('uploaded_at').notNull().defaultNow(),
+});
+
+/** "Got it", read by the person who pressed it alone. It holds no time, and nothing counts it. */
+export const announcementRead = pgTable('announcement_read', {
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  channelId: uuid('channel_id').notNull(),
+  messageId: uuid('message_id').notNull(),
+  userId: uuid('user_id').notNull(),
+});
+
+/** Where a person left off in a channel, read by that person alone. It holds no time. */
+export const channelPlace = pgTable('channel_place', {
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  channelId: uuid('channel_id').notNull(),
+  userId: uuid('user_id').notNull(),
+  lastNumber: integer('last_number').notNull(),
 });

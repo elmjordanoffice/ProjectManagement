@@ -13,7 +13,8 @@
  * work runs in sprints (test/agile-fixture.ts): every table and function of step 3f is read and called
  * there too, and the test fails if any result holds a stand-up answer (its id or its words), a
  * retrospective note (its id or its words), a stuck line or the check-ins our people gave on the
- * stand-up. The private review is Phase 4's: no table holds one yet, and
+ * stand-up. From step 3g-a the same holds of the team channel: no word said in it, no file's name and no
+ * sign that it is there. The private review is Phase 4's: no table holds one yet, and
  * no table or function the sponsor reaches holds anything of it. The sponsor still reads their own
  * check-in on a commitment they own, and an issue drafted from Dana Yassin's check-in shows them
  * neither the check-in nor its words. Words are compared as the check-in scrub compares them
@@ -24,6 +25,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { roleUrl } from '../scripts/env';
 import { sharesWordRun } from '@almodeer/domain';
 import { planId } from '../seed/plan';
+import { CONVERSATION_TABLES } from './conversation-fixture';
 import { Conn, DEMO, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
 import { FIXTURE, SEEDED, TITLES, addObserver, insertRegisterFixture } from './registers-fixture';
 import { REPORTS, SNAPSHOT, WRITTEN, insertReportFixture } from './reports-fixture';
@@ -43,6 +45,14 @@ const forbidden = {
 };
 /** Omar's own check-in, on a task Omar owns. */
 let ownCheckin = '';
+/** The team channel (migration 0112), with what the team said in it: a message, an announcement and a file, none of which the sponsor reads (E147). */
+const TALK = {
+  channel: '',
+  message: '01a2309f-0000-7000-8000-0000000003c1',
+  announcement: '01a2309f-0000-7000-8000-0000000003c2',
+  file: '01a2309f-0000-7000-8000-0000000003c3',
+  words: ['Between us, section 5 will not be ready for the design review on Sunday.', 'Please send no draft of the design to Qamar before it is complete.', 'honest-list-of-delays.pdf'],
+};
 /** A slip decision on the will-miss check-in of Dana Yassin, naming Omar among the people who agreed. */
 const SLIP = '01a2309f-0000-7000-8000-0000000000f1';
 
@@ -101,6 +111,12 @@ beforeAll(async () => {
     DEMO.project, TODAY, evidence, SNAPSHOT.status, SNAPSHOT.since, SNAPSHOT.likely, SNAPSHOT.earliest, SNAPSHOT.latest,
     JSON.stringify([...SNAPSHOT.reasons, { key: 'owed_work_at_risk', count: 1, counting: false, from: TODAY }]),
   ]);
+  // Yousef says something in the team channel, with a file, and Layla announces.
+  await owner.query("select set_config('app.user_id', $1, true), set_config('app.today', $2, true)", [U.yousef.id, TODAY]);
+  await owner.query("select app.add_message_file($1, null, $2, 'file', $3, $4, $5, 900, 'application/pdf')", [DEMO.project, TALK.file, `${DEMO.org}/${'c'.repeat(64)}`, 'c'.repeat(64), TALK.words[2]]);
+  TALK.channel = (await owner.query("select channel_id from app.post_message($1, null, $2, $3, null, array[$4::uuid], null, null)", [DEMO.project, TALK.message, TALK.words[0], TALK.file])).rows[0].channel_id;
+  await owner.query("select set_config('app.user_id', $1, true)", [U.layla.id]);
+  await owner.query('select app.announce($1, $2, $3, null, null, null, null)', [DEMO.project, TALK.announcement, TALK.words[1]]);
   await owner.query('commit');
 
   const all = async (text: string) => (await owner.query(text)).rows;
@@ -121,6 +137,7 @@ beforeAll(async () => {
   forbidden.retroIds = (await all('select id from retro_note union all select id from retrospective')).map((r) => r.id);
   forbidden.teamWords = [
     ...(await all("select today_line as w from standup_answer where today_line is not null union all select s->>'line' from standup_answer, jsonb_array_elements(stuck) s union all select body from retro_note")).map((r) => r.w as string),
+    ...TALK.words,
   ];
   expect(forbidden.standupIds.length).toBeGreaterThan(0);
   expect(forbidden.teamWords).toEqual(expect.arrayContaining(Object.values(TEAM_WORDS)));
@@ -192,6 +209,9 @@ const WRITES = new Set([
   'set_benefit_measure', 'record_benefit_value', 'apply_benefit_import', 'undo_benefit_import', 'record_benefit_verdict',
   // Phase 5a: preparing a closure pack, picking its items, its answers, its link and its package, and the package sweep (each refuses the sponsor but the party's answer, which refuses all but the party).
   'prepare_closure_pack', 'set_pack_items', 'answer_closure_pack', 'record_pack_answer', 'make_pack_link', 'revoke_pack_link', 'request_pack_export', 'finish_pack_export', 'expire_pack_exports',
+  // Step 3g-a: writing in the team channel, one's own marks there, and the worker's sweep (each refuses the sponsor; conversation.test.ts calls them all as every role).
+  'post_message', 'add_said', 'announce', 'end_announcement', 'edit_message', 'remove_message', 'pin_message', 'got_it', 'keep_place', 'set_channel',
+  'add_message_file', 'drop_message_file', 'set_message_thumbnail', 'sweep_conversation',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -399,6 +419,13 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     pack_by_link: one('select * from app.pack_by_link($1)', [REPORTS.token]),
     pack_item_by_link: one('select * from app.pack_item_by_link($1, $2)', [REPORTS.token, project]),
     pack_document_by_link: one('select * from app.pack_document_by_link($1)', [REPORTS.token]),
+    // Step 3g-a: the team channel is not the sponsor's: a no each, no name of who reads it, and nothing found in it.
+    reads_team_channel: one('select app.reads_team_channel($1) as r', [project]),
+    reads_channel: one('select app.reads_channel($1) as r', [TALK.channel]),
+    writes_channel: one('select app.writes_channel($1) as r', [TALK.channel]),
+    my_channel_ids: one('select * from app.my_channel_ids()'),
+    channel_readers: [null, TALK.channel].map((channel) => ['select * from app.channel_readers($1, $2)', [project, channel]] as [string, unknown[]]),
+    search_messages: ['section 5', 'draft', 'delays'].map((words) => ['select * from app.search_messages($1, $2)', [project, words]] as [string, unknown[]]),
     pack_offerable: docs.map((doc) => ["select app.pack_offerable($1, $2, 'source', $3) as r", [project, DEMO.partyClient, doc]] as [string, unknown[]]),
   };
 }
@@ -424,6 +451,8 @@ describe('the sponsor reads no one else’s confidence', () => {
     for (const table of ['status_snapshot', 'report', 'report_figure', 'report_link', 'report_template']) expect([table, read[table]]).toEqual([table, []]);
     // No stand-up answer and no retrospective, of any sprint.
     for (const table of ['standup_answer', 'retrospective', 'retro_note']) expect([table, read[table]]).toEqual([table, []]);
+    // No row of the team channel.
+    for (const table of CONVERSATION_TABLES) expect([table, read[table]]).toEqual([table, []]);
     // The plan of Wadi Ghaim refill app, its sprints, releases and reviews, which hold no one's confidence.
     for (const table of ['sprint', 'release', 'board_column', 'item_state', 'sprint_review', 'review_feedback']) expect([table, read[table]!.length > 0]).toEqual([table, true]);
     // Only their own check-in, and no one's progress draft or people prompt.
@@ -475,6 +504,9 @@ describe('the sponsor reads no one else’s confidence', () => {
     for (const words of forbidden.teamWords) expect(sharesSixWords(text, words) || text.includes(words), words).toBe(false);
     // The stand-up's summary and the retrospective's notes are the team's: nothing reaches the sponsor.
     expect([results.standup_summary, results.my_retro_notes, results.flow_standup_summary]).toEqual([[], [], []]);
+    // Nor of the team channel: not that there is one, who reads it, or a word found in it.
+    expect([results.reads_team_channel, results.reads_channel, results.writes_channel]).toEqual([[{ r: false }], [{ r: false }], [{ r: false }]]);
+    expect([results.my_channel_ids, results.channel_readers, results.search_messages]).toEqual([[], [], []]);
     expect(results.status_evidence!.length + (results.wadi_ghaim as unknown[]).filter((r) => (r as Record<string, unknown>).evidence).length).toBe(0);
     expect(results.entry_checkin_source).toEqual([]);
     expect(results.decision_checkin_source).toEqual([]);
