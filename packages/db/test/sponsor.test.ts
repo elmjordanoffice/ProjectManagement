@@ -274,8 +274,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     user_visible: each('select app.user_visible($1) as r', Object.values(DEMO.users).map((u) => u.id)),
     jsonb_date: one("select app.jsonb_date('\"2027-03-10\"') as r"),
     jsonb_date_or_null: one("select app.jsonb_date_or_null('null') as r"),
-    // Project memory runs as the caller: the sponsor finds confirmed entries and shared stakeholder rows, nothing else.
-    search_memory: ['Annex', 'booking flow', 'Salma', 'Dana', 'الاستضافه'].map((words) => ['select * from app.search_memory($1, $2)', [project, words]] as [string, unknown[]]),
+    // Project memory runs as the caller: the sponsor finds confirmed entries and shared stakeholder rows, nothing else, and no message by its words.
+    search_memory: ['Annex', 'booking flow', 'Salma', 'Dana', 'الاستضافه', 'section 5', 'draft', 'delays'].map((words) => ['select * from app.search_memory($1, $2)', [project, words]] as [string, unknown[]]),
     register_draft_runs: one('select * from app.register_draft_runs($1)', [project]),
     fold: one("select app.fold('الإشعار') as r"),
     arabic_light: one("select app.arabic_light('الاستضافه') as r"),
@@ -355,7 +355,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     lesson_offers: one('select * from app.lesson_offers($1)', [project]),
     search_library: one("select * from app.search_library('hosting')"),
     // One search everywhere runs as the caller: the sponsor finds what project memory gives them, the organisation's lessons and the Library.
-    search_everywhere: ['Annex', 'booking flow', 'Salma', 'Dana', 'hosting', 'الاستضافه'].map((words) => ['select * from app.search_everywhere($1)', [words]] as [string, unknown[]]),
+    search_everywhere: ['Annex', 'booking flow', 'Salma', 'Dana', 'hosting', 'الاستضافه', 'section 5', 'draft', 'delays'].map((words) => ['select * from app.search_everywhere($1)', [words]] as [string, unknown[]]),
     wadi_ghaim: [
       ['select * from app.changes_since($1, null)', [WG.project]],
       ['select app.readiness_evidence($1) as r', [WG.project]],
@@ -513,6 +513,8 @@ describe('the sponsor reads no one else’s confidence', () => {
     // Nor of the team channel: not that there is one, who reads it, or a word found in it.
     expect([results.reads_team_channel, results.reads_channel, results.writes_channel]).toEqual([[{ r: false }], [{ r: false }], [{ r: false }]]);
     expect([results.my_channel_ids, results.channel_reader, results.channel_readers, results.people_named, results.tasks_named, results.search_messages]).toEqual([[], [], [], [], [], []]);
+    expect([...results.search_memory!, ...results.search_everywhere!].filter((r) => (r as { kind?: string }).kind === 'message')).toEqual([]);
+    expect(results.archive_items!.filter((r) => (r as { item_type?: string }).item_type === 'conversation_file')).toEqual([]);
     expect(results.status_evidence!.length + (results.wadi_ghaim as unknown[]).filter((r) => (r as Record<string, unknown>).evidence).length).toBe(0);
     expect(results.entry_checkin_source).toEqual([]);
     expect(results.decision_checkin_source).toEqual([]);

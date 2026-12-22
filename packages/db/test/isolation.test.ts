@@ -194,6 +194,10 @@ describe('tenant isolation', () => {
       named: (await q('select id from app.people_named($1, $2) union all select id from app.tasks_named($1, $3)', [OTHER.project, [OTHER.person], [OTHER.taskA]])).map((r) => r.id),
       readers: (await q('select name from app.channel_readers($1, $2)', [OTHER.project, OTHER_TALK.channel])).map((r) => r.name),
       found: (await q("select message_id, file_id from app.search_messages($1, 'secret')", [OTHER.project])).map((r) => [r.message_id, r.file_id]),
+      // By project memory and across all of one's projects, and among the archive's files (migration 0114).
+      memory: (await q("select id, label from app.search_memory($1, 'secret') where kind = 'message' order by sub, id", [OTHER.project])).map((r) => [r.id, r.label]),
+      everywhere: (await q("select id from app.search_everywhere('secret') where kind = 'message' order by id")).map((r) => r.id),
+      archive: (await q("select id from app.archive_items($1) where item_type = 'conversation_file'", [OTHER.project])).map((r) => r.id),
     });
     await app.as(OTHER.pm.id, OTHER.org, async (q) => {
       expect(await reads(q)).toEqual({
@@ -203,9 +207,12 @@ describe('tenant isolation', () => {
         named: [OTHER.person, OTHER.taskA],
         readers: ['Other PM'],
         found: [[OTHER_TALK.reply, null], [OTHER_TALK.reply, OTHER_TALK.file], [OTHER_TALK.announcement, null]],
+        memory: [[OTHER_TALK.announcement, 'Other PM'], [OTHER_TALK.reply, 'Other PM']],
+        everywhere: [OTHER_TALK.announcement, OTHER_TALK.reply],
+        archive: [OTHER_TALK.file],
       });
     });
-    const nothing = { rows: [...CONVERSATION_TABLES, 'message_proposal'].map((t) => [t, 0]), channel: { r: false, w: false, t: false }, own: [], named: [], readers: [], found: [] };
+    const nothing = { rows: [...CONVERSATION_TABLES, 'message_proposal'].map((t) => [t, 0]), channel: { r: false, w: false, t: false }, own: [], named: [], readers: [], found: [], memory: [], everywhere: [], archive: [] };
     for (const who of ['layla', 'hana', 'yousef', 'omar', 'faris', 'maha', 'noura', 'salma', 'rami'] as const) {
       await app.as(U[who].id, DEMO.org, async (q) => expect([who, await reads(q)]).toEqual([who, nothing]));
       // Nor by pointing the context at the organisation itself.

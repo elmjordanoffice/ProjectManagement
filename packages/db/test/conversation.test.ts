@@ -1,6 +1,6 @@
 /**
- * The project conversation at the database (migration 0112; docs/conversation.md sections 4, 5, 8 to 10
- * and 13; docs/architecture.md section 4.1), by direct SQL as the app role, for every role:
+ * The project conversation at the database (migrations 0112 and 0114; docs/conversation.md sections 4, 5,
+ * 7 to 10 and 13; docs/architecture.md section 4.1), by direct SQL as the app role, for every role:
  *
  * - who reads the team channel: the managers and the team members of our organisation, and no one else, a
  *   guest given any of their roles included;
@@ -9,7 +9,9 @@
  *   can read;
  * - writing and reading leave no trace anyone outside the channel can find: everything each of them may
  *   read is the same after a conversation as before it, but for the two audit rows the design allows;
- * - no function outside the step names any of its tables.
+ * - project memory finds its messages, and the archive's index holds its files, for its readers alone; a
+ *   file kept in the archive says nowhere there that it came from a conversation;
+ * - no function outside the step names any of its tables, but for the four that join it to those.
  */
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -832,8 +834,11 @@ describe('writing leaves no trace', () => {
         const all: Record<string, Record<string, unknown[]>> = {};
         for (const who of READERS) {
           await actAs(q, who.id);
-          all[who.name] = await everything(q, tables);
-          delete all[who.name]!['app.search_messages'];
+          const read = (all[who.name] = await everything(q, tables));
+          delete read['app.search_messages'];
+          // Of project memory and the archive's index, everything but the conversation's own rows, which "search and the archive" below reads.
+          for (const [name, own] of [['app.search_everywhere', '"kind":"message"'], ['app.archive_items', '"item_type":"conversation_file"']] as const)
+            read[name] = read[name]!.filter((row) => !(row as string).includes(own));
         }
         return all;
       };
@@ -931,6 +936,9 @@ describe('writing leaves no trace', () => {
         // What a message becomes (migration 0113). A link's end is read under the reader's own rules, a message's like any other's.
         'conversation_runs', 'dismiss_proposal', 'drop_quotes', 'empty_proposals', 'message_link_gone', 'message_proposals_follow', 'my_words_proposal',
         'not_a_commitment', 'notify_proposal', 'proposal_to_change', 'propose_record', 'reads_link_end', 'save_proposals', 'say_right', 'settle_proposal', 'trashed_links_gone', 'undo_record',
+        // What joins the conversation to the rest (migration 0114): project memory and the archive's index, each read as the caller; keeping one of
+        // its files in the archive; and deleting a project.
+        'search_memory', 'archive_items', 'add_archive_file', 'delete_project',
       ].sort();
       expect((await named([...CONVERSATION_TABLES, 'conversation_file_removed', 'message_proposal'])).sort()).toEqual(STEP);
       expect(await named(['announcement_read'])).toEqual(['end_announcement', 'got_it', 'remove_message', 'sweep_conversation']);
@@ -969,6 +977,166 @@ describe('writing leaves no trace', () => {
         { takes: 'p_project uuid, p_words text', gives: 'TABLE(message_id uuid, channel_id uuid, file_id uuid, rank real)' },
       ]);
     });
+  });
+});
+
+describe('search and the archive', () => {
+  const found = async (q: Query, words: string) =>
+    (await q("select kind, id, ref_id, title, body, label, state, sub from app.search_memory($1, $2) where kind = 'message'", [P, words])).map((r) => r);
+  const everywhere = async (q: Query, words: string) => (await q("select project_id, id from app.search_everywhere($1) where kind = 'message'", [words])).map((r) => [r.project_id, r.id]);
+  const inIndex = async (q: Query) => (await q("select id from app.archive_items($1) where item_type = 'conversation_file' order by created_at, id", [P])).map((r) => r.id as string);
+  const KEEP = 'select app.add_archive_file($1, $2::jsonb) as id';
+  const kept = (c: string, extra: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      fileKey: `${ORG}/${c.repeat(64)}`, sha256: c.repeat(64), fileName: 'interface-list.pdf', size: 1200, contentType: 'application/pdf', textState: 'text',
+      kind: 'deliverable', title: 'Interface list', lifecycle: 'draft', tags: [], roles: [], parties: [], ...extra,
+    });
+
+  it('project memory finds a message by its words and by a file’s name for the channel’s readers, with who said it and the day, and nobody else learns there is anything to find', async () => {
+    await inChannel(async (q) => {
+      await actAs(q, U.yousef.id);
+      const words = await post(q, `I will send the interface list ${RECORD_MARK} by Thursday.`, { records: [{ type: 'plan_task', id: planId('sdd') }] });
+      const file = await addFile(q, 'a', 'interface-list.pdf');
+      const both = await post(q, 'The interface list as it stands', { files: [file] });
+      const alone = await post(q, null, { files: [await addFile(q, 'b', 'interface-list-v2.pdf')] });
+      await actAs(q, U.hana.id);
+      const said = uuidv7();
+      await q("select * from app.add_said($1, $2, 'The interface list is what holds us up.', $3, 'phone', '2027-03-07', null, null)", [P, said, PEOPLE.khalid]);
+      const waiting = await addFile(q, 'c', 'interface-list-draft.pdf');
+      for (const who of READERS) {
+        await actAs(q, who.id);
+        const rows = await found(q, 'interface list');
+        expect([who.name, new Map(rows.map((r) => [r.id, r]))]).toEqual([
+          who.name,
+          new Map<string, unknown>([
+            // The record it names is "…": its title is read under the record's own rules, on the message itself.
+            [words.id, { kind: 'message', id: words.id, ref_id: words.channel, title: '', body: 'I will send the interface list … by Thursday.', label: 'Yousef Karim', state: null, sub: DAY }],
+            [both.id, { kind: 'message', id: both.id, ref_id: words.channel, title: '', body: 'The interface list as it stands', label: 'Yousef Karim', state: null, sub: DAY }],
+            [alone.id, { kind: 'message', id: alone.id, ref_id: words.channel, title: 'interface-list-v2.pdf', body: null, label: 'Yousef Karim', state: null, sub: DAY }],
+            [said, { kind: 'message', id: said, ref_id: words.channel, title: '', body: 'The interface list is what holds us up.', label: 'Khalid Mansour', state: null, sub: DAY }],
+          ]),
+        ]);
+        expect((await everywhere(q, 'interface list')).sort()).toEqual([words.id, both.id, alone.id, said].map((id) => [P, id]).sort());
+        // By words alone: a person's name finds the messages that say it, and nobody has said this one's.
+        expect([who.name, await found(q, 'Yousef Karim')]).toEqual([who.name, []]);
+      }
+      expect(waiting).toBeTruthy();
+      for (const who of OTHERS) {
+        await actAs(q, who.id);
+        expect([who.name, await found(q, 'interface list'), await everywhere(q, 'interface list')]).toEqual([who.name, [], []]);
+      }
+      // Removed, a message is found by nothing.
+      await actAs(q, U.yousef.id);
+      await q('select app.remove_message($1)', [alone.id]);
+      expect((await found(q, 'interface list')).map((r) => r.id).sort()).toEqual([words.id, both.id, said].sort());
+    });
+  });
+
+  it('the archive’s index holds the files of messages sent, for the channel’s readers alone, and does not say who sent them', async () => {
+    await inChannel(async (q) => {
+      await actAs(q, U.yousef.id);
+      const photo = await addFile(q, 'a', 'whiteboard.png', 'photo', 'image/png');
+      const waiting = await addFile(q, 'b', 'not sent.pdf');
+      expect(await inIndex(q)).toEqual([]);
+      const { id } = await post(q, null, { files: [photo] });
+      for (const who of READERS) {
+        await actAs(q, who.id);
+        expect([who.name, await inIndex(q)]).toEqual([who.name, [photo]]);
+      }
+      for (const who of OTHERS) {
+        await actAs(q, who.id);
+        expect([who.name, await inIndex(q)]).toEqual([who.name, []]);
+      }
+      await actAs(q, U.hana.id);
+      const [{ row }] = (await q("select row_to_json(i) as row from app.archive_items($1) i where i.item_type = 'conversation_file'", [P])) as [{ row: unknown }];
+      expect(row).toMatchObject({
+        id: photo, title: 'whiteboard.png', sub_kind: 'photo', lifecycle: 'in_conversation', dated_on: DAY, added_on: DAY, added_by_name: null, access: 'content', text_state: 'none',
+        content_type: 'image/png', size_bytes: 1200, linked_id: id, has_thumbnail: false, tags: [], description: null, file_name: 'whiteboard.png', task_id: null,
+      });
+      expect(waiting).toBeTruthy();
+      await actAs(q, U.yousef.id);
+      await q('select app.remove_message($1)', [id]);
+      expect(await inIndex(q)).toEqual([]);
+    });
+  });
+
+  it('a manager who reads the channel keeps a file of it in the archive once, and nothing the archive’s other readers get says where it came from', async () => {
+    await inChannel(async (q) => {
+      await actAs(q, U.yousef.id);
+      const file = await addFile(q, 'a', 'interface-list.pdf');
+      expect(await refusal(q, KEEP, [P, kept('a', { fromMessageFile: file })])).toMatch(/only the managers/);
+      await actAs(q, U.hana.id);
+      // Not sent yet, it is its sender's alone.
+      expect(await refusal(q, KEEP, [P, kept('a', { fromMessageFile: file })])).toBe('not found');
+      await actAs(q, U.yousef.id);
+      const { id } = await post(q, 'The list', { files: [file] });
+      // A guest given a manager's role adds files to the archive, and is told there is no such file here.
+      for (const who of [GUESTS.manager, GUESTS.coManager]) {
+        await actAs(q, who.id);
+        expect([who.name, await refusal(q, KEEP, [P, kept('a', { fromMessageFile: file })])]).toEqual([who.name, 'not found']);
+        expect([who.name, await refusal(q, KEEP, [P, kept('a', { fromMessageFile: uuidv7() })])]).toEqual([who.name, 'not found']);
+      }
+      await actAs(q, U.hana.id);
+      const copy = (await q(KEEP, [P, kept('a', { fromMessageFile: file, roles: ['sponsor'] })]))[0]!.id as string;
+      expect(await q('select kept_as from message_file where id = $1', [file])).toEqual([{ kept_as: copy }]);
+      // Whoever finds the archive's file finds it once; a team member it is not shared with still finds the conversation's.
+      for (const who of [U.layla, U.hana]) {
+        await actAs(q, who.id);
+        expect([who.name, await inIndex(q)]).toEqual([who.name, []]);
+      }
+      await actAs(q, U.yousef.id);
+      expect(await inIndex(q)).toEqual([file]);
+      // The sponsor reads the archive's file whole, and no value of it is the conversation's.
+      const ids = [file, id, ...(await q('select id from conversation_channel where project_id = $1', [P])).map((r) => r.id as string)];
+      await actAs(q, U.omar.id);
+      const [shared] = await q('select row_to_json(d)::text as row from source_document d where d.id = $1', [copy]);
+      expect(shared!.row).toContain('Interface list');
+      expect(ids.filter((x) => (shared!.row as string).includes(x))).toEqual([]);
+      await actAs(q, U.faris.id);
+      const [audit] = await q("select details::text as d from audit_event where action = 'archive.file_add' and subject_id = $1", [copy]);
+      expect(JSON.parse(audit!.d as string)).toEqual({ kind: 'deliverable', lifecycle: 'draft' });
+      // The message goes; the archive's copy stays.
+      await actAs(q, U.yousef.id);
+      await q('select app.remove_message($1)', [id]);
+      await actAs(q, U.hana.id);
+      expect(await count(q, 'select count(*) as n from source_document where id = $1', [copy])).toBe(1);
+      expect(await inIndex(q)).toEqual([]);
+    });
+  });
+
+  it('a kept file that leaves the archive is the conversation’s again, and a file of another project’s conversation cannot be kept here', async () => {
+    let file = '';
+    let copy = '';
+    try {
+      await app.commitAs(U.layla.id, ORG, async (q) => {
+        await pin(q, DAY);
+        file = await addFile(q, 'a', 'interface-list.pdf');
+        await post(q, 'The list', { files: [file] });
+        copy = (await q(KEEP, [P, kept('a', { fromMessageFile: file })]))[0]!.id as string;
+        // The app writes the link in no other way.
+        expect(await refusal(q, 'update message_file set kept_as = null where id = $1', [file])).toMatch(/permission denied/);
+      });
+      // Layla made a manager of another project of ours keeps none of this one's files there.
+      await owner.as(null, null, async (q) => {
+        await q("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, ORG]);
+        const [other, party] = [uuidv7(), uuidv7()];
+        await q("insert into project (id, org_id, name, code) values ($1, $2, 'Second project', 'SEC')", [other, ORG]);
+        await q("insert into party (id, org_id, project_id, kind, name) values ($1, $2, $3, 'internal', 'Our company')", [party, ORG, other]);
+        await q("insert into project_member (id, org_id, project_id, user_id, role, party_id) values (app.uuidv7(), $1, $2, $3, 'co_manager', $4)", [ORG, other, U.layla.id, party]);
+        expect((await q('select app.manages_project($1) as r', [other]))[0]!.r).toBe(true);
+        expect(await refusal(q, KEEP, [other, kept('a', { fromMessageFile: file })])).toBe('not found');
+      });
+      await owner.commitAs(null, null, async (q) => {
+        await q('delete from source_document where id = $1', [copy]);
+        expect(await q('select kept_as from message_file where id = $1', [file])).toEqual([{ kept_as: null }]);
+      });
+      await app.as(U.hana.id, ORG, async (q) => expect(await inIndex(q)).toEqual([file]));
+    } finally {
+      await owner.commitAs(null, null, async (q) => {
+        await q('delete from source_document where id = $1', [copy || uuidv7()]);
+        await q('delete from conversation_channel where project_id = $1', [P]);
+      });
+    }
   });
 });
 
@@ -1136,8 +1304,9 @@ describe('the channel’s settings', () => {
 describe('the refusals', () => {
   it('that the database raises by name are the ones the shared rules list, each said in words by the screens', async () => {
     await owner.as(null, null, async (q) => {
+      // Keeping a file in the archive and deleting a project refuse by the archive's own names, which its own words say.
       const source = (
-        await q("select string_agg(p.prosrc, ' ') as s from pg_proc p where p.pronamespace = 'app'::regnamespace and p.prosrc ~ '(conversation_channel|public\\.message\\M|message_file|app\\.message_|app\\.channel_to_write)' or p.proname in ('message_words', 'set_message_marks')")
+        await q("select string_agg(p.prosrc, ' ') as s from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname not in ('add_archive_file', 'delete_project') and (p.prosrc ~ '(conversation_channel|public\\.message\\M|message_file|app\\.message_|app\\.channel_to_write)' or p.proname in ('message_words', 'set_message_marks'))")
       )[0]!.s as string;
       const raised = new Set([...source.matchAll(/raise exception '([a-z]+[A-Z][A-Za-z]*)' using errcode = '22023'/g)].map((m) => m[1]!));
       raised.delete('projectArchived');
@@ -1217,10 +1386,20 @@ describe('an archived project, and a deleted one', () => {
       await q("select app.archive_project($1, 'Closed for the test.', '{}'::jsonb)", [P]);
     });
     await app.commitAs(U.faris.id, ORG, (q) => q("select set_config('app.today', '2034-03-11', true), app.request_project_deletion($1, 'Past its keeping period.')", [P]));
+    const [before] = await owner.as(null, null, (q) =>
+      q(
+        `select (select count(*)::int from message_file where project_id = $1) as talk,
+           (select count(*)::int from source_document where project_id = $1) + (select count(*)::int from task_attachment where project_id = $1) as others`,
+        [P],
+      ),
+    );
     const keys = await app.commitAs(null, null, async (q) => (await q("select file_key from app.delete_project($1, '2034-04-10')", [P])).map((r) => r.file_key));
     expect(keys).toEqual(expect.arrayContaining(['d', 'e'].map((c) => `${ORG}/${c.repeat(64)}`)));
     await owner.as(null, null, async (q) => {
       for (const table of CONVERSATION_TABLES) expect([table, await count(q, `select count(*) as n from ${table} where project_id = $1`, [P])]).toEqual([table, 0]);
+      // What stays says how many files went, the conversation’s counted with the rest.
+      expect(await q('select files from project_tombstone where project_id = $1', [P])).toEqual([{ files: (before!.others as number) + (before!.talk as number) }]);
+      expect(before!.talk).toBeGreaterThan(0);
     });
   });
 });

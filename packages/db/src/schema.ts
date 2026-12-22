@@ -1932,6 +1932,8 @@ export const messageFile = pgTable('message_file', {
   thumbnailKey: text('thumbnail_key'),
   uploadedBy: uuid('uploaded_by').notNull(),
   uploadedAt: ts('uploaded_at').notNull().defaultNow(),
+  /** The file of the archive this one was kept as (0114): written here alone, since the archive's copy may be read by people who do not read the conversation. */
+  keptAs: uuid('kept_as'),
 });
 
 /** "Got it", read by the person who pressed it alone. It holds no time, and nothing counts it. */
