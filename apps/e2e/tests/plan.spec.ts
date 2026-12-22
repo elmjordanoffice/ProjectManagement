@@ -567,8 +567,9 @@ test('Undo never reaches back into a project left by switching organisation', as
     const orgMenu = (name: RegExp) => page.getByRole('button', { name }).and(page.locator('[aria-haspopup="menu"]'));
     await orgMenu(/Sarab Systems/).click();
     await page.getByRole('menuitemradio', { name: 'Personal' }).click();
-    // Its owner, with no project there, lands on Organisation → Projects (docs/delivery-and-agile.md section 4.7).
-    await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
+    // Its owner, with no project there, lands on Organisation → Projects (docs/delivery-and-agile.md section 4.7), the
+    // portfolio since Phase 5c, which says "No project yet" (docs/closure-and-portfolio.md section 3.5).
+    await expect(page.getByRole('heading', { name: 'No project yet' })).toBeVisible();
     await orgMenu(/Personal/).click();
     await page.getByRole('menuitemradio', { name: 'Sarab Systems' }).click();
     // Plan opens on its home, and the Schedule is one click from it.

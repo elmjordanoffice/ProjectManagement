@@ -240,8 +240,12 @@ test('a vendor representative sees only what is shared with their company', asyn
   await expect(page.getByRole('heading', { name: 'Qamar Health Cluster' })).toHaveCount(0);
 });
 
-test('an organisation owner without a project role sees the project and that the contract exists, not its text', async ({ page }) => {
+test('an organisation owner without a project role lands on the portfolio, and sees the project and that the contract exists, not its text', async ({ page }) => {
   await signInAs(page, USERS.faris.email);
+  // With no project role, the owner lands on the portfolio (Phase 5c, decision E125), and opens the project's Today from there.
+  await expect(page).toHaveURL(/\/organisation\/projects$/);
+  await expect(page.getByTestId('organisation-sentence')).toHaveText('1 project: 1 at risk; 1 likely to finish after its contract date.');
+  await page.goto('/today');
   await expect(heading(page, 'Today')).toBeVisible();
   // The owner reads neither the plan nor the commitments, so the strip holds the contract's date and the stage alone.
   const status = page.getByRole('list', { name: 'Project status' });
@@ -393,12 +397,26 @@ async function signInFresh(page: Page, who: Who) {
   await page.goto('/');
 }
 
-test('everyone lands on Today, and the sidebar, each space’s home and the command palette offer each role the pages of its table, each showing content', async ({ page }) => {
+/**
+ * Signs in afresh and comes to Today. Everyone with a project role lands there (the sponsor's Today is their home);
+ * the organisation's owner, with none, lands on the portfolio, Organisation → Projects (Phase 5c, decision E125;
+ * docs/closure-and-portfolio.md section 6.1), and opens the project's Today from there.
+ */
+async function landOnToday(page: Page, who: Who) {
+  await signInFresh(page, who);
+  if (who === 'faris') {
+    await expect(page, who).toHaveURL(/\/organisation\/projects$/);
+    await expect(page.getByTestId('organisation-sentence'), who).toBeVisible();
+    await page.goto('/today');
+  }
+  await expect(heading(page, 'Today'), who).toBeVisible();
+}
+
+test('everyone lands on Today, the organisation’s owner with no project role on the portfolio, and the sidebar, each space’s home and the command palette offer each role the pages of its table, each showing content', async ({ page }) => {
   test.setTimeout(420_000);
   for (const who of WHO) {
     const spaces = SPACES[who];
-    await signInFresh(page, who);
-    await expect(heading(page, 'Today'), who).toBeVisible();
+    await landOnToday(page, who);
     // The sponsor's Today is their own home (docs/reports-and-sponsor.md section 3).
     await expect(page).toHaveURL(who === 'omar' ? /\/sponsor$/ : /\/today$/);
     const names = Object.keys(spaces) as SpaceName[];
@@ -441,8 +459,7 @@ test('on a tablet, the rail offers each role its spaces and the row under the to
   await page.setViewportSize({ width: 1024, height: 768 });
   for (const who of WHO) {
     const spaces = SPACES[who];
-    await signInFresh(page, who);
-    await expect(heading(page, 'Today'), who).toBeVisible();
+    await landOnToday(page, who);
     const names = Object.keys(spaces) as SpaceName[];
     expect(await navNames(page), who).toEqual([...names, ...knowledge(who)]);
     for (const space of names) {
@@ -649,8 +666,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   // section 3.7). A space without a home opens its one page from the tab, in one tap.
   for (const who of WHO) {
     const spaces = SPACES[who];
-    await signInFresh(page, who);
-    await expect(heading(page, 'Today'), who).toBeVisible();
+    await landOnToday(page, who);
     const names = Object.keys(spaces) as SpaceName[];
     expect(await tabs(), who).toEqual(names);
     for (const space of names) {
@@ -759,7 +775,10 @@ test('an invitation to the person’s account waits in their account menu, not o
   const ctx = await browser.newContext();
   const faris = await ctx.newPage();
   try {
+    // With no project role yet, the owner lands on the portfolio (Phase 5c, decision E125); the project's Today needs them for nothing.
     await signInAs(faris, USERS.faris.email);
+    await expect(faris).toHaveURL(/\/organisation\/projects$/);
+    await faris.goto('/today');
     await expect(heading(faris, 'Today')).toBeVisible();
     await expect(faris.getByRole('link', { name: 'Today', exact: true })).toHaveAccessibleDescription('');
     const account = faris.getByRole('button', { name: /^Faris Nasser/ });
