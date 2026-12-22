@@ -71,6 +71,12 @@ describe('the closure card and what goes in (gate items 1 and 2)', () => {
     const after = await managerView();
     expect(after.counts).toEqual({ items: 9, milestones: 1, done: 1, flags: 1 });
     expect(after.flagged).toEqual([{ id: p.qlr.files.photo, kind: 'item', title: 'The results screen at the first clinic on go-live day.' }]);
+    // The photo's own page says so to the managers; anyone else who opens a file is told of no pack.
+    const holds = async (who: Parameters<PlayedQlr['api']>[0], id: string) => (await p.api(who).archive.file.query({ id })).packs;
+    expect(await holds('hana', p.qlr.files.photo)).toEqual([{ id: pack, number: 1, party: 'Qamar Health Cluster', state: 'draft', sentOn: null, answeredOn: null }]);
+    expect(await holds('hana', p.qlr.files.hosting)).toEqual([]);
+    expect(await holds('hana', p.qlr.files.userGuide)).toHaveLength(1);
+    expect(await holds('yousef', p.qlr.files.userGuide)).toEqual([]);
   });
 });
 
@@ -269,6 +275,10 @@ describe('the answer (gate item 9, first run)', () => {
     await p.api('salma').closurePack.answer.mutate({ projectId: p.qlr.project, id: pack, accept: true, reason: null });
     const v = await managerView();
     expect([v.state, v.answer]).toEqual(['accepted', { outcome: 'signed', on: '2027-03-15', by: 'Salma Rahman', via: 'app', reason: null }]);
+    // The photo's page says how far the pack got.
+    expect((await p.api('hana').archive.file.query({ id: p.qlr.files.photo })).packs).toEqual([
+      { id: pack, number: 1, party: 'Qamar Health Cluster', state: 'accepted', sentOn: v.sentOn, answeredOn: '2027-03-15' },
+    ]);
     // Salma's own page says what the managers' says: accepted in the app, and by whom.
     const own = await get('salma');
     if (own.view !== 'shared') throw new Error('Salma reads the sent pack');
