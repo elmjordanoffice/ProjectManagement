@@ -10,7 +10,6 @@ import { isLateOrAtRisk } from '@almodeer/domain';
 import type { Commitment } from '../commitments/data';
 import { workPlace, type WorkPlace } from '../overview/answers';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
-import { agreedDate } from '../plan/due';
 import { dayNumber } from '../plan/scale';
 import { lateOrBehind } from './groups';
 
@@ -192,7 +191,7 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'>, at
         parties: partiesOf(people, x.owedToPartyId),
         phase: phaseOf(x.id),
         status: x.status,
-        due: agreedDate(x) ?? x.finish,
+        due: x.due ?? x.finish,
         late: lateOrBehind(x),
         critical: x.critical,
         waiting: waiting(x),

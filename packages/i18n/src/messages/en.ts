@@ -160,7 +160,6 @@ export const en = {
     guestPastDateOfTwo: plural({ one: '1 past its date', other: 'both past their date' }),
     starts: 'Starts',
     keyDue: '{name} due',
-    keyPlanned: 'Planned {date}',
     contractDate: 'Contract date',
     client: 'Client',
     stage: 'Management stage',
@@ -176,7 +175,7 @@ export const en = {
     greetingEvening: 'Good evening, {name}',
     daysToStart: plural({ one: 'day until the project starts', other: 'days until the project starts' }),
     daysLeft: plural({ one: 'day left', other: 'days left' }),
-    daysOver: plural({ one: 'day past the planned finish', other: 'days past the planned finish' }),
+    daysOver: plural({ one: 'day past the contract date', other: 'days past the contract date' }),
     noDates: 'The start and finish dates aren’t set yet.',
     timeUsed: '{percent} of the time used',
     addContract: 'Add the contract',
@@ -216,9 +215,11 @@ export const en = {
     markAcceptedWhy: '{task} is accepted. Mark it done in the Schedule.',
     /** The status strip under the greeting (UX-12): each part opens the page it counts. */
     statusLabel: 'Project status',
-    stripKey: '{name} due {due}, planned {planned}',
-    /** Once done: the day it was done, never the planned day (E144). */
+    /** `expected` is the finish on one line, each date with what it rests on (finishWords.ts). */
+    stripKey: '{name} due {due}: {expected}',
+    /** Once done: the day it was done, never the planned day (E144), or that it is done when no day is recorded. */
     stripKeyDone: '{name} due {due}, done {done}',
+    stripKeyDoneNoDay: '{name} due {due}, done',
     stripContract: 'Contract date {date}',
     stripStage: 'Stage: {stage}',
     stripLate: plural({ one: '1 late task', other: '{count} late tasks' }),
@@ -292,21 +293,9 @@ export const en = {
     }),
     nothingStarted: 'No commitment has started yet; the first starts on {date}.',
     noCommitments: 'No commitment has started yet.',
-    /** The milestone track's title: how far the key date sits from its contract date. */
-    trackBefore: plural({ one: '{key} is planned 1 day before its contract date.', other: '{key} is planned {count} days before its contract date.' }),
-    trackAfter: plural({ one: '{key} is planned 1 day after its contract date.', other: '{key} is planned {count} days after its contract date.' }),
-    trackOn: '{key} is planned for its contract date.',
-    trackNext: 'The next milestone, {name}, is planned for {date}.',
+    /** The milestone track's title when no milestone carries the contract's date; `expected` comes with what it rests on. Otherwise it is the project's finish (finishWords.ts). */
+    trackNext: 'The next milestone is {name}: {expected}.',
     trackEmpty: 'Add a milestone to see the timeline.',
-    /** The Schedule's own sentence, the title of its timeline: the key date's planned day and its distance from the contract date. */
-    scheduleBefore: plural({ one: '{key} is planned for {planned}, 1 day before its contract date.', other: '{key} is planned for {planned}, {count} days before its contract date.' }),
-    scheduleAfter: plural({ one: '{key} is planned for {planned}, 1 day after its contract date.', other: '{key} is planned for {planned}, {count} days after its contract date.' }),
-    scheduleOn: '{key} is planned for its contract date, {planned}.',
-    /** The muted note under the timeline, on Plan's home and the Schedule alike (docs/spaces-and-registers.md section 6.9). */
-    timelineNote: 'These are the Schedule’s planned dates.',
-    timelineMoved: 'With unfinished work moved after today, {key} lands on {moved}.',
-    /** Once the key date's milestone is done, it is drawn on the day it was done (E144). */
-    timelineDone: '{key} is drawn on the day it was done.',
     /** The same, for those who cannot add one. */
     trackNone: 'No milestones yet.',
     /** The people who need the reader: those waiting on their stuck commitments and, for the project manager alone, the people prompts. */
@@ -336,7 +325,6 @@ export const en = {
     planOwedOne: plural({ one: 'The one commitment owed to {client} is still open.', other: '1 of {count} commitments owed to {client} is still open.' }),
     planOwedDone: 'Every commitment owed to {client} is done.',
     planNothingOwed: 'Nothing is owed to {client} yet.',
-    planKey: '{key} is due {due}, and the Schedule plans it for {planned}.',
     planKeyDue: '{key} is due {due}.',
     planTeam: plural({
       one: 'The project’s contract date is {finish}, and 1 person from {parties} is on its team.',
@@ -363,9 +351,14 @@ export const en = {
     due: 'Due {date}',
     planned: 'planned {date}',
     plannedOnly: 'Planned {date}',
+    /** Not done, and the day it was planned for has passed. */
+    wasPlanned: 'was planned for {date}',
+    wasPlannedOnly: 'Was planned for {date}',
     dueSource: { deadline: 'the date in the contract', baseline: 'the agreed date', plan: 'the date in the plan' },
     dueLine: 'Due {date}, {source}',
-    finishesOn: 'The plan now finishes it {date}',
+    /** A task's own finish with unfinished work moved to after today; when no such day can be given, the day it was planned for. */
+    finishesIf: 'If the rest goes to plan, {date}',
+    finishWasPlanned: 'It was planned for {date} and is not done.',
     kept: 'Kept',
     overdue: 'Overdue',
     raisedOn: 'Raised by {name} on {date}',
@@ -783,10 +776,10 @@ export const en = {
     toOverview: 'Open Today',
     keyDue: '{name} due {date}',
     keySource: '({source})',
-    keyPlanned: 'planned {date}',
     contractDate: 'Contract date {date}',
+    /** `date` comes with what it rests on: "31 Oct 2027 if the rest goes to plan". */
     planEnds: 'Plan ends {date}',
-    planEndsIn: 'Plan ends {date}, {phase}',
+    planEndsIn: 'Plan ends with {phase}, {date}',
     nothingLate: 'Nothing late',
     late: plural({ one: '1 late task', other: '{count} late tasks' }),
     behind: plural({ one: '1 task behind', other: '{count} tasks behind' }),
@@ -1045,6 +1038,7 @@ export const en = {
       doneOn: 'Done on {date}',
       due: 'due {date}',
       planned: 'planned to finish {date}',
+      wasPlanned: 'was planned to finish {date}',
       percent: '{percent} done',
       ownerSays: 'owner says {level}',
       ownersSay: 'one owner says {level}',
@@ -1196,6 +1190,9 @@ export const en = {
     due: 'Due {date}',
     planned: 'planned {date}',
     plannedOnly: 'Planned {date}',
+    /** Not done, and the day it was planned for has passed. */
+    wasPlanned: 'was planned for {date}',
+    wasPlannedOnly: 'Was planned for {date}',
     starts: 'Starts {date}',
     markDone: 'Mark {name} done',
     reopen: 'Mark {name} not done',
@@ -2503,7 +2500,6 @@ export const en = {
     failed: 'The file couldn’t be prepared. Try again.',
     docTitle: 'Schedule',
     datesShown: 'Dates shown: {from} to {to}',
-    finishes: 'Finishes {date}',
     contractFinish: 'Contract finish {date}',
     nothingInDates: 'No tasks fall in these dates.',
     legendCritical: 'Critical path',
@@ -2794,8 +2790,8 @@ export const en = {
     effect: {
       moves: plural({ one: 'Moves 1 later task', other: 'Moves {count} later tasks' }),
       movesNone: 'Moves no other task',
-      keyStays: '{name} stays {date}',
-      keyMoves: '{name} moves to {date}',
+      keyStays: '{name} stays planned for {date}',
+      keyMoves: '{name} would be planned for {date}',
     },
   },
   /**

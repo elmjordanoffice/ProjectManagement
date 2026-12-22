@@ -16,6 +16,7 @@ import { useCommitments, usePartyCommitments } from '../commitments/data';
 import { guestPlanSentence, ownedPlanSentence, teamPlanSentence } from '../overview/answers';
 import { LoadingCard, TrackCard, WorkCard } from '../overview/TodayVisuals';
 import { usePlan, useSeesPlan } from '../plan/data';
+import { useFinish } from '../plan/finish';
 import { PlanThings } from '../registers/PlanThings';
 import { usePrepareRegisters } from '../registers/data';
 import { usePeople, useProject } from '../screens/hooks';
@@ -42,10 +43,11 @@ function usePlanSentence(): string | null | undefined {
   const people = usePeople();
   const plan = usePlan();
   const commitments = useCommitments();
+  const { finish, loading } = useFinish(plan.data?.projectId);
   if (sees) {
-    if (!plan.data || !commitments.data || !people.data) return plan.isLoading || commitments.isLoading || people.isLoading ? undefined : null;
+    if (!plan.data || !commitments.data || !people.data || loading) return plan.isLoading || commitments.isLoading || people.isLoading || loading ? undefined : null;
     const client = people.data.parties.find((p) => p.kind === 'client') ?? null;
-    return ownedPlanSentence(t.m, t.locale, { client, commitments: commitments.data.commitments, key: plan.data.keyDate });
+    return ownedPlanSentence(t.m, t.locale, { client, commitments: commitments.data.commitments, finish });
   }
   if (guest) return party.data ? guestPlanSentence(t.m, t.locale, party.data) : party.isLoading ? undefined : null;
   if (!people.data || !project.data) return people.isLoading || project.isLoading ? undefined : null;

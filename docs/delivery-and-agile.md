@@ -279,7 +279,7 @@ A new project's Schedule starts empty, unless the template gave it an outline. T
 - **Import from Microsoft Project or Excel**, as now (`docs/plan-and-tasks.md` section 3.6), and from Jira in 3f-b (section 16).
 - **Typing,** as now.
 
-On the demo, journey F5 adds First release accepted (deadline 29 April 2027, Clause 3.2), Full release accepted (1 July 2027, Clause 3.3) and Rollout complete (29 July 2027, Clause 3.4), each owed to Wadi Ghaim Pharmacies. Rollout complete's deadline is the contract date, so it is the key date (`plan.keyDate`).
+On the demo, journey F5 adds First release accepted (deadline 29 April 2027, Clause 3.2), Full release accepted (1 July 2027, Clause 3.3) and Rollout complete (29 July 2027, Clause 3.4), each owed to Wadi Ghaim Pharmacies. Rollout complete's deadline is the contract date, so it is the key date (the plan snapshot's `keyDate`).
 
 ### 4.7 The Organisation area
 

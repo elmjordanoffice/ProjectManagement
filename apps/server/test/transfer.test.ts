@@ -11,8 +11,8 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import { parseDocument, readXlsx, writeXlsx } from '@almodeer/documents';
-import { placeOf } from '@almodeer/domain';
-import { messages } from '@almodeer/i18n';
+import { finishOf, placeOf, type Finish } from '@almodeer/domain';
+import { finishLine, messages } from '@almodeer/i18n';
 import { createCalendar } from '@almodeer/schedule';
 import { OTHER, prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -91,11 +91,27 @@ describe('download links', () => {
 
 describe('the plan as a PDF', () => {
   let snapshot: PlanSnapshot;
-  const source = () => ({ snapshot, project: { name: 'Qamar patient portal', code: 'QPP', client: 'Qamar Health Cluster' }, lateWork: 0 });
+  let finish: Finish;
+  const source = () => ({ snapshot, project: { name: 'Qamar patient portal', code: 'QPP', client: 'Qamar Health Cluster' }, lateWork: 0, finish });
   const options = { language: 'en' as const, from: null, to: null, zoom: 'months' as const, critical: true, baseline: true };
 
   beforeAll(async () => {
     snapshot = (await api('layla').plan.get.query({ projectId: P })) as unknown as PlanSnapshot;
+    finish = finishOf((await api('layla').status.read.query({ projectId: P })).forecast!);
+  });
+
+  it('says when it will finish as the Schedule does, each date with what it rests on, and its end on the same basis', () => {
+    const en = renderPlanPdfHtml(source(), options);
+    expect(en).toContain(`Contract finish 31 Aug 2027 · ${finishLine('en', finish, 'medium')}`);
+    expect(en).toContain('26 Sep 2027 if the rest goes to plan, or 8 Dec 2027 at the pace so far');
+    expect(en).toContain('Plan ends with Warranty and handover, 31 Oct 2027 if the rest goes to plan');
+    const head = en.slice(0, en.indexOf('<table'));
+    expect(head).not.toContain('22 Aug');
+    const ar = renderPlanPdfHtml(source(), { ...options, language: 'ar' });
+    expect(ar).toContain(finishLine('ar', finish, 'medium'));
+    expect(ar.slice(0, ar.indexOf('<table'))).not.toContain('22 أغسطس');
+    // Someone who may not read the forecast gets the contract's date alone.
+    expect(renderPlanPdfHtml({ ...source(), finish: null }, options)).toContain('Contract finish 31 Aug 2027');
   });
 
   it('shows every task beside the timeline, in English left to right and in Arabic right to left', () => {

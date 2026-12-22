@@ -195,6 +195,8 @@ export type BriefViewItem =
       dueSource: Commitment['dueSource'];
       /** The plan's date, shown beside the agreed one when they differ. */
       finish: string;
+      /** It carries the contract's finish date, so its planned day is not said (`Commitment.key`). */
+      key: boolean;
       kept: boolean;
       overdue: boolean;
       reasons: RiskReason[];
@@ -235,6 +237,7 @@ export function briefView(composed: ComposedBrief, deputyAvailable: boolean) {
         due: c.due,
         dueSource: c.dueSource,
         finish: c.finish,
+        key: c.key,
         kept: c.kept,
         overdue: c.overdue,
         reasons: c.reasons,

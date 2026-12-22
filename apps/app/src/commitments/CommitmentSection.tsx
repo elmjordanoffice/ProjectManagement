@@ -9,19 +9,20 @@
  */
 import { View } from 'react-native';
 import { mergeChains } from '@almodeer/domain';
-import { interpolate, pluralise, waitsForText } from '@almodeer/i18n';
+import { finishLine, interpolate, pluralise, waitsForText } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Avatar, Button, Press, Status, Text, useToast } from '../ui';
 import { usePlanActions } from '../plan/actions';
 import { calendarOf, type PlanSnapshot, type PlanTask } from '../plan/data';
 import { landingPatch } from '../plan/due';
+import { useFinish } from '../plan/finish';
 import { day, names } from '../plan/format';
 import { Chip, useTaskSheet } from '../plan/TaskSheet';
 import { CheckIn } from './CheckIn';
 import { ChainView, chainOf, ConfidenceStatus } from './CommitmentsScreen';
 import { CONFIDENCE_TONE, useCommitments, useDrafts } from './data';
-import { reasonText } from './estimate';
+import { landsText, reasonText } from './estimate';
 
 /**
  * The panel's first line when earlier work holds this one up: "Held up by Write the solution design
@@ -71,6 +72,7 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
   const actions = usePlanActions();
   const toast = useToast();
   const list = useCommitments();
+  const { finish } = useFinish(snapshot.projectId);
   const data = list.data;
   const c = data?.commitments.find((x) => x.taskId === task.id);
   const me = data?.myPersonId ?? null;
@@ -88,6 +90,8 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
   const outside = data.parties.filter((p) => p.kind !== 'internal');
   const draft = drafts.data?.find((d) => d.taskId === c.taskId);
   const landing = snapshot.canEdit && c.expectedOn && !c.kept ? landingPatch(calendarOf(snapshot), task, c.expectedOn) : null;
+  // The project's own finish for the key date; a task's own, with unfinished work moved to after today, for the rest.
+  const lands = c.kept ? null : c.key && finish ? finishLine(t.locale, finish) : landsText(t.m, t.locale, task, c, data.today);
   const useLanding = async () => {
     if (!landing || !c.expectedOn) return;
     const saved = await actions.updateTask(task, landing);
@@ -104,9 +108,9 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
         <Text variant="footnote" tabular>
           {interpolate(t.m.commitments.dueLine, { date: day(t.locale, c.due), source: t.m.commitments.dueSource[c.dueSource] })}
         </Text>
-        {c.finish !== c.due && !c.kept ? (
-          <Text variant="footnote" tone="muted" tabular>
-            {interpolate(t.m.commitments.finishesOn, { date: day(t.locale, c.finish) })}
+        {lands ? (
+          <Text variant="footnote" tone="muted" tabular testID="commitment-lands">
+            {lands}
           </Text>
         ) : null}
         {c.kept
@@ -175,7 +179,6 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
                     confidence: o.confidence,
                     self,
                     checkedOn: o.checkedOn,
-                    planned: c.finish,
                     overdue: c.overdue,
                     expectedOn: o.expectedOn,
                     today: data.today,

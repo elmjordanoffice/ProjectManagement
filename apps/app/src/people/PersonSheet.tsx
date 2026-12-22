@@ -27,7 +27,7 @@ import { DetailLine } from '../commitments/DetailLine';
 import { commitmentDates, EstimateStatus } from '../commitments/estimate';
 import { usePlan, useSeesPlan, type PlanTask } from '../plan/data';
 import { day, names } from '../plan/format';
-import { agreedDate, dueParts } from '../plan/due';
+import { taskDates } from '../plan/due';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { roleLine } from './roleLine';
 
@@ -216,7 +216,7 @@ function PersonSheet({ personId, onClose }: { personId: string; onClose: () => v
   const openTasks: PlanTask[] = snapshot
     ? snapshot.tasks
         .filter((x) => !x.summary && x.status !== 'done' && x.assignees.some((a) => a.personId === personId))
-        .sort((a, b) => (agreedDate(a) ?? a.finish).localeCompare(agreedDate(b) ?? b.finish) || a.row - b.row)
+        .sort((a, b) => (a.due ?? a.finish).localeCompare(b.due ?? b.finish) || a.row - b.row)
     : [];
   const all = commitments.data?.commitments ?? [];
   const owes = all.filter((c) => !c.kept && c.owners.some((o) => o.personId === personId));
@@ -299,7 +299,7 @@ function PersonSheet({ personId, onClose }: { personId: string; onClose: () => v
                     <View key={x.id} role="listitem">
                       <LinkRow
                         label={x.name}
-                        detail={<DetailLine parts={dueParts(t.locale, t.m.tasks, agreedDate(x), x.finish, (agreedDate(x) ?? x.finish) < snapshot.today)} />}
+                        detail={<DetailLine parts={taskDates(t.locale, t.m, snapshot, x)} />}
                         onPress={() => openTask(x.id)}
                       />
                     </View>
@@ -322,7 +322,7 @@ function PersonSheet({ personId, onClose }: { personId: string; onClose: () => v
                         <View key={c.taskId} role="listitem">
                           <LinkRow
                             label={c.name}
-                            detail={<DetailLine parts={commitmentDates(t.locale, t.m, c)} />}
+                            detail={<DetailLine parts={commitmentDates(t.locale, t.m, c, commitments.data!.today)} />}
                             trailing={
                               // Their own last check-in on it, dated, or that they have not given one.
                               <EstimateStatus c={{ kept: false, confidence: own.confidence, confidenceOn: own.checkedOn, expectedOn: own.expectedOn, stale: own.stale }} />
@@ -342,7 +342,7 @@ function PersonSheet({ personId, onClose }: { personId: string; onClose: () => v
                   <View role="list" aria-label={interpolate(t.m.find.person.waitsOn, { name: person.name })}>
                     {waitsOn.map((c) => (
                       <View key={c.taskId} role="listitem">
-                        <LinkRow label={c.name} detail={<DetailLine parts={[ownersOf(c), ...commitmentDates(t.locale, t.m, c)]} />} onPress={() => openTask(c.taskId)} />
+                        <LinkRow label={c.name} detail={<DetailLine parts={[ownersOf(c), ...commitmentDates(t.locale, t.m, c, commitments.data!.today)]} />} onPress={() => openTask(c.taskId)} />
                       </View>
                     ))}
                   </View>

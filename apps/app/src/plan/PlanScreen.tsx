@@ -435,7 +435,7 @@ function PlanDesk({ snapshot, viewers, switcher }: { snapshot: PlanSnapshot; vie
         actions={switcher ? <ViewSwitch choice={switcher} /> : undefined}
       />
       {/* The Schedule's sentence as its timeline's title, the timeline and its note, above the grid (section 6.9). */}
-      {snapshot.tasks.length > 0 ? <TrackCard schedule /> : null}
+      {snapshot.tasks.length > 0 ? <TrackCard /> : null}
       {snapshot.canEdit ? <ContractMilestonesOffer /> : null}
       <Toolbar
         snapshot={snapshot}

@@ -22,10 +22,9 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, DeputyStone, IconButton, NumberInput, Press, Spinner, Tag, Text, TextField, useToast } from '../ui';
 import { MinusIcon, PlusIcon } from '../ui/icons';
 import { day, parseDay } from '../plan/format';
-import { dueParts } from '../plan/due';
 import { HandWrittenNote } from '../plans/Bits';
 import { lowersConfidence, type Draft } from './data';
-import { DetailLine } from './DetailLine';
+import { DetailLine, type DetailPart } from './DetailLine';
 
 /** Whose check-in on which commitment. */
 export interface CheckInTarget {
@@ -41,8 +40,8 @@ export interface CheckInTarget {
   self: boolean;
   /** The date of this owner's latest check-in. */
   checkedOn?: string | null;
-  /** The date the plan gives it, when it differs from the agreed date. */
-  planned?: string | null;
+  /** Its dates as its row reads them (`commitmentDates`); its due date alone when they are not given. */
+  dates?: DetailPart[];
   /** Past its due date and not done: the owner is asked when it will land instead. */
   overdue?: boolean;
   /** When the owner last said it will land. */
@@ -427,7 +426,7 @@ export function CheckIn({
       {showName && target.due ? (
         <DetailLine
           parts={[
-            ...dueParts(t.locale, t.m.commitments, target.due, target.planned ?? target.due, !!target.overdue),
+            ...(target.dates ?? [{ text: interpolate(t.m.commitments.due, { date: day(t.locale, target.due, 'short') }), late: !!target.overdue }]),
             target.self ? null : interpolate(t.m.commitments.recordFor, { name: target.personName }),
           ]}
         />

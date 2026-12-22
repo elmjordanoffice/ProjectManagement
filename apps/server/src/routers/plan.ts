@@ -225,19 +225,6 @@ export const planRouter = router({
   ),
 
   /**
-   * The date the Overview leads with: the milestone that carries the contract's finish date, and the
-   * date the plan gives it. Only for people who see the plan; anyone else gets null and sees the
-   * contract's date alone, never the internal forecast.
-   */
-  keyDate: orgProcedure.input(projectInput).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
-      const data = await readPlan(tx, input.projectId, ctx.userId);
-      if (!data) return null;
-      return computePlan(data, todayIn(data.project.time_zone, ctx.config.ALMODEER_TODAY)).snapshot.keyDate;
-    }),
-  ),
-
-  /**
    * What "Move unfinished work to after today" would change, without changing anything: the tasks
    * moved, the new forecast and the deadlines then missed. Only the project manager may move work.
    */

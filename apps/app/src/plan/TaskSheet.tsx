@@ -418,7 +418,7 @@ function Overview({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }
   const deadlineTag = task.deadlineMissed && task.deadline && !(passed && task.progress === 'late') ? task.deadline : null;
   const c = useCommitments().data?.commitments.find((x) => x.taskId === task.id) ?? null;
   // One plain sentence first: "Late: due 10 Feb, 50% done, owner says at risk" (UX-46).
-  const line = taskLine(t.locale, t.m, task, c ? { ...c, owners: c.owners.length } : null);
+  const line = taskLine(t.locale, t.m, snapshot, task, c ? { ...c, owners: c.owners.length } : null);
   const word = task.summary ? null : readyWord(task);
   return (
     <View style={{ gap: space[2] }}>
@@ -606,8 +606,11 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
     return after ? effectText(t, dateEffect(snapshot.tasks, after.tasks, task.id, snapshot.keyDate)) : null;
   };
   const slack = task.totalSlack <= 0 ? t.m.plan.noSlack : pluralise(t.locale, t.m.plan.slack, task.totalSlack);
+  // The key date is read with what each of its dates rests on, so its planned day stays inside, under the plan's own fields.
   const summary = task.milestone
-    ? day(t.locale, task.start)
+    ? task.id === snapshot.keyDate?.taskId
+      ? undefined
+      : day(t.locale, task.start)
     : [`${day(t.locale, task.start, 'short')} – ${day(t.locale, task.finish)}`, task.summary ? null : slack].filter(Boolean).join(' · ');
 
   return (
@@ -764,7 +767,7 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
   );
 }
 
-/** "Moves 3 later tasks · Go-live stays 22 Aug". */
+/** "Moves 3 later tasks · Go-live stays planned for 22 Aug 2027": where the plan puts it, never when it will happen. */
 function effectText(t: ReturnType<typeof useTheme>, effect: ReturnType<typeof dateEffect>): string {
   const e = t.m.handheld.effect;
   const parts = [effect.moved > 0 ? pluralise(t.locale, e.moves, effect.moved) : e.movesNone];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { positionIn, timeline } from './timeline';
+import { monthMarks, positionIn, timeline } from './timeline';
 
 describe('timeline', () => {
   it('counts the days until a project starts', () => {
@@ -33,5 +33,23 @@ describe('timeline', () => {
   it('places a date along the span', () => {
     expect(positionIn('2027-01-01', '2027-01-11', '2027-01-06')).toBe(0.5);
     expect(positionIn('2027-01-01', '2027-01-11', '2026-12-01')).toBe(0);
+  });
+});
+
+describe('where the months stand under the project’s track', () => {
+  it('puts each month where its first day falls, as the other marks are', () => {
+    const { months } = timeline('2027-01-10', '2027-08-31', '2027-03-10') as { months: string[] };
+    const marks = monthMarks('2027-01-10', '2027-08-31', months);
+    expect(marks.map((m) => m.month)).toEqual(['2027-01-01', '2027-02-01', '2027-03-01', '2027-04-01', '2027-05-01', '2027-06-01', '2027-07-01', '2027-08-01']);
+    for (const m of marks) expect(m.at).toBe(positionIn('2027-01-10', '2027-08-31', m.month));
+    // Today, 10 March, stands after March and before April.
+    const today = positionIn('2027-01-10', '2027-08-31', '2027-03-10');
+    expect(marks[2]!.at).toBeLessThan(today);
+    expect(marks[3]!.at).toBeGreaterThan(today);
+  });
+
+  it('leaves out a name that the next one, or the end of the track, would run into', () => {
+    expect(monthMarks('2027-01-30', '2027-06-30', ['2027-01-01', '2027-02-01', '2027-03-01']).map((m) => m.month)).toEqual(['2027-02-01', '2027-03-01']);
+    expect(monthMarks('2027-01-10', '2027-06-02', ['2027-01-01', '2027-05-01', '2027-06-01']).map((m) => m.month)).toEqual(['2027-01-01', '2027-05-01']);
   });
 });

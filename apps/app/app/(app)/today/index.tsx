@@ -3,8 +3,8 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { identityFor, partyColor, radius, space } from '@almodeer/tokens';
-import { formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
-import { byRisk, isLateOrAtRisk, STAGES, positionIn, timeline } from '@almodeer/domain';
+import { finishLine, formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { byRisk, isLateOrAtRisk, monthMarks, STAGES, positionIn, timeline } from '@almodeer/domain';
 import { useTRPC } from '../../../src/lib/trpc';
 import { usePlanList, useReadiness } from '../../../src/plans/data';
 import { readyToMove } from '../../../src/plans/readinessNext';
@@ -53,6 +53,7 @@ import { NextCard, PeopleCard, TrackCard, WorkCard } from '../../../src/overview
 import { useShowMore, useTodayItems, useTodayRing } from '../../../src/overview/useToday';
 import { useNav } from '../../../src/shell/nav';
 import { PAGE_HREF, PLAN_ROLES } from '../../../src/shell/navOrder';
+import { useFinish } from '../../../src/plan/finish';
 import { KeyDateColumn } from '../../../src/plan/KeyDate';
 import { MoveUnfinishedPrompt } from '../../../src/plan/MoveUnfinished';
 import { useTaskSheet } from '../../../src/plan/TaskSheet';
@@ -140,11 +141,13 @@ function Track({ startsOn, finishesOn, today, months }: { startsOn: string; fini
           }}
         />
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        {months.map((m) => (
-          <Text key={m} variant="caption" tone="muted">
-            {formatDate(t.locale, m, 'month')}
-          </Text>
+      <View style={{ height: 16 }}>
+        {monthMarks(startsOn, finishesOn, months).map((m) => (
+          <View key={m.month} style={{ position: 'absolute', start: `${m.at * 100}%` }}>
+            <Text variant="caption" tone="muted" numberOfLines={1}>
+              {formatDate(t.locale, m.month, 'month')}
+            </Text>
+          </View>
         ))}
       </View>
     </View>
@@ -246,6 +249,7 @@ function ActiveToday() {
   // Opening Today as a manager prepares the contract's work (a payment request for an accepted delivery), whether or not "Show more" is open.
   usePrepareOnOpen();
   const prompts = usePeoplePrompts();
+  const { finish, loading: finishLoading } = useFinish(PLAN_ROLES.includes(role as (typeof PLAN_ROLES)[number]) ? session.project?.id : undefined);
   const decisions = useDecisionRows(prompts);
   const nav = useNav();
   const shell = useShell();
@@ -360,7 +364,9 @@ function ActiveToday() {
   // The project's date, so the countdown and the plan agree on what today is.
   const today = p.today;
   const eyebrow = `${t.m.overview.title} · ${formatDate(t.locale, today, 'full')}`;
-  const span = timeline(p.startsOn, p.finishesOn, today);
+  // The days run to the contract date the plan's key date carries; a finished project has none left to count.
+  const contractOn = finish?.contract?.date ?? p.finishesOn;
+  const span = timeline(p.startsOn, contractOn, today);
   const stageIndex = STAGES.indexOf(p.phase as (typeof STAGES)[number]);
   const crowd = (people.data?.parties ?? []).flatMap((party) =>
     party.people.map((person) => ({
@@ -423,33 +429,41 @@ function ActiveToday() {
               </Text>
             ) : (
               <View style={{ gap: space[4] }}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'flex-end',
-                    gap: space[3],
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  {bigNumber(span.days)}
-                  <View style={{ paddingBottom: phone ? 6 : 10, flexShrink: 1 }}>
-                    <Text variant="headline" weight="500">
-                      {span.state === 'before'
-                        ? pluralise(t.locale, t.m.overview.daysToStart, span.days)
-                        : span.state === 'during'
-                          ? pluralise(t.locale, t.m.overview.daysLeft, span.days)
-                          : pluralise(t.locale, t.m.overview.daysOver, span.days)}
-                    </Text>
-                    {span.state === 'during' ? (
-                      <Text variant="footnote" tone="muted">
-                        {interpolate(t.m.overview.timeUsed, {
-                          percent: formatPercent(t.locale, span.fraction),
-                        })}
+                {finishLoading ? (
+                  <Skeleton width="60%" height={phone ? 52 : 68} />
+                ) : finish?.finished ? (
+                  <Text variant="headline" weight="500" testID="overview-finished">
+                    {finishLine(t.locale, finish)}
+                  </Text>
+                ) : (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'flex-end',
+                      gap: space[3],
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    {bigNumber(span.days)}
+                    <View style={{ paddingBottom: phone ? 6 : 10, flexShrink: 1 }}>
+                      <Text variant="headline" weight="500">
+                        {span.state === 'before'
+                          ? pluralise(t.locale, t.m.overview.daysToStart, span.days)
+                          : span.state === 'during'
+                            ? pluralise(t.locale, t.m.overview.daysLeft, span.days)
+                            : pluralise(t.locale, t.m.overview.daysOver, span.days)}
                       </Text>
-                    ) : null}
+                      {span.state === 'during' ? (
+                        <Text variant="footnote" tone="muted">
+                          {interpolate(t.m.overview.timeUsed, {
+                            percent: formatPercent(t.locale, span.fraction),
+                          })}
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
-                </View>
-                {phone ? null : <Track startsOn={p.startsOn!} finishesOn={p.finishesOn!} today={today} months={span.months} />}
+                )}
+                {phone || finishLoading || finish?.finished ? null : <Track startsOn={p.startsOn!} finishesOn={contractOn!} today={today} months={span.months} />}
                 <View
                   style={{
                     flexDirection: 'row',
@@ -465,7 +479,7 @@ function ActiveToday() {
                       {formatDate(t.locale, p.startsOn!, 'long')}
                     </Text>
                   </View>
-                  <KeyDateColumn projectId={p.id} finishesOn={p.finishesOn!} />
+                  <KeyDateColumn finish={finish} finishesOn={contractOn!} />
                 </View>
               </View>
             )}

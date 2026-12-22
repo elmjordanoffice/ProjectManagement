@@ -34,12 +34,12 @@ import { LEVEL_TONE } from '../ui/statusColours';
 type Sides = Brief['sides'];
 
 /** The detail lines under an item's name. */
-function itemLines(locale: Locale, m: Messages, item: BriefItem, sides: Sides): DetailPart[][] {
+function itemLines(locale: Locale, m: Messages, item: BriefItem, sides: Sides, today: string): DetailPart[][] {
   const lines: DetailPart[][] = [];
   if (item.source === 'commitment') {
     lines.push([
       names(locale, item.owners),
-      ...commitmentDates(locale, m, item),
+      ...commitmentDates(locale, m, item, today),
       interpolate(m.commitments.percentDone, { percent: formatPercent(locale, item.percentComplete / 100) }),
     ]);
     // The brief already carries the owners' names, so they read as themselves.
@@ -53,8 +53,8 @@ function itemLines(locale: Locale, m: Messages, item: BriefItem, sides: Sides): 
 }
 
 /** An item's lines and status as words, for printing and copying: the same the page shows. */
-function itemDetails(locale: Locale, m: Messages, item: BriefItem, sides: Sides): ItemDetails {
-  const lines = itemLines(locale, m, item, sides).map((parts) => parts.flatMap((p) => (!p ? [] : [typeof p === 'string' ? p : p.text])));
+function itemDetails(locale: Locale, m: Messages, item: BriefItem, sides: Sides, today: string): ItemDetails {
+  const lines = itemLines(locale, m, item, sides, today).map((parts) => parts.flatMap((p) => (!p ? [] : [typeof p === 'string' ? p : p.text])));
   const status =
     item.source === 'commitment'
       ? item.confidence || item.expectedOn
@@ -99,7 +99,7 @@ function BriefPage({ brief }: { brief: Brief }) {
   const moreRef = useRef<PressRef>(null);
   const who = briefWho(t.locale, t.m, brief);
   const phone = t.layout === 'phone';
-  const asDocument = () => briefDocument(t.locale, t.m, brief, (item) => itemDetails(t.locale, t.m, item, brief.sides));
+  const asDocument = () => briefDocument(t.locale, t.m, brief, (item) => itemDetails(t.locale, t.m, item, brief.sides, brief.today));
   const copy = async () => {
     try {
       await Clipboard.setStringAsync(briefText(asDocument()));
@@ -173,7 +173,7 @@ function BriefPage({ brief }: { brief: Brief }) {
                 <View role="list" aria-label={heading}>
                   {items.map((item) => (
                     <View key={item.ref} role="listitem">
-                      <ItemRow item={item} chosen={brief.topic && 'ref' in brief.topic ? brief.topic.ref === item.ref : false} sides={brief.sides} />
+                      <ItemRow today={brief.today} item={item} chosen={brief.topic && 'ref' in brief.topic ? brief.topic.ref === item.ref : false} sides={brief.sides} />
                     </View>
                   ))}
                 </View>
@@ -201,12 +201,12 @@ function BriefPage({ brief }: { brief: Brief }) {
   );
 }
 
-function ItemRow({ item, chosen, sides }: { item: BriefItem; chosen: boolean; sides: Sides }) {
+function ItemRow({ item, chosen, sides, today }: { item: BriefItem; chosen: boolean; sides: Sides; today: string }) {
   const t = useTheme();
   const router = useRouter();
   const sheet = useTaskSheet();
   const open = item.source === 'commitment' ? () => sheet.open(item.taskId) : item.source === 'finding' ? () => router.push('/plan/documents/review?tab=issues') : undefined;
-  const lines = itemLines(t.locale, t.m, item, sides);
+  const lines = itemLines(t.locale, t.m, item, sides, today);
   // On a phone the status goes under the words, as in the commitments list: beside them, a long
   // owner's estimate left the name a word wide.
   const phone = t.layout === 'phone';

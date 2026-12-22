@@ -2,19 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { ar, en, formatPercent } from '@almodeer/i18n';
 import { taskLine, type LineCommitment } from './taskLine';
 
+const plan = { today: '2027-03-10', keyDate: null };
 const task = {
+  id: 't1',
   status: 'in_progress' as const,
   progress: 'late' as const,
   summary: false,
   milestone: false,
   percentComplete: 50,
-  deadline: '2027-02-10',
+  due: '2027-02-10' as string | null,
+  dueSource: 'deadline' as 'deadline' | 'baseline' | 'plan' | null,
   finish: '2027-02-10',
+  doneOn: null as string | null,
   waitingOn: [] as string[],
 };
 const commitment: LineCommitment = {
-  due: '2027-02-10',
-  dueSource: 'deadline',
   kept: false,
   confidence: 'at_risk',
   confidenceOn: '2027-03-04',
@@ -25,28 +27,40 @@ const commitment: LineCommitment = {
 
 describe('taskLine (UX-46)', () => {
   it('says the state and the facts behind it in one sentence, in red for a late task', () => {
-    expect(taskLine('en', en, task, commitment)).toEqual({ tone: 'red', text: 'Late: due 10 Feb, 50% done, owner says at risk' });
+    expect(taskLine('en', en, plan, task, commitment)).toEqual({ tone: 'red', text: 'Late: due 10 Feb, 50% done, owner says at risk' });
   });
 
   it('dates an out-of-date word, and gives the date an owner now expects', () => {
-    expect(taskLine('en', en, task, { ...commitment, stale: true }).text).toBe('Late: due 10 Feb, 50% done, owner said at risk on 4 Mar');
-    expect(taskLine('en', en, task, { ...commitment, expectedOn: '2027-03-18' }).text).toBe('Late: due 10 Feb, 50% done, owner expects it 18 Mar');
-    expect(taskLine('en', en, task, { ...commitment, confidence: null, confidenceOn: null }).text).toBe('Late: due 10 Feb, 50% done, no check-in yet');
+    expect(taskLine('en', en, plan, task, { ...commitment, stale: true }).text).toBe('Late: due 10 Feb, 50% done, owner said at risk on 4 Mar');
+    expect(taskLine('en', en, plan, task, { ...commitment, expectedOn: '2027-03-18' }).text).toBe('Late: due 10 Feb, 50% done, owner expects it 18 Mar');
+    expect(taskLine('en', en, plan, task, { ...commitment, confidence: null, confidenceOn: null }).text).toBe('Late: due 10 Feb, 50% done, no check-in yet');
   });
 
   it('says "planned" for a date only the plan gives, and leaves the percent off a milestone', () => {
-    const planned = { ...task, progress: 'on_track' as const, deadline: null, finish: '2027-04-25' };
-    expect(taskLine('en', en, planned, null)).toEqual({ tone: 'ink', text: 'On track: planned to finish 25 Apr, 50% done' });
-    expect(taskLine('en', en, { ...planned, milestone: true }, null).text).toBe('On track: planned to finish 25 Apr');
+    const planned = { ...task, progress: 'on_track' as const, due: '2027-04-25', dueSource: 'plan' as const, finish: '2027-04-25' };
+    expect(taskLine('en', en, plan, planned, null)).toEqual({ tone: 'ink', text: 'On track: planned to finish 25 Apr, 50% done' });
+    expect(taskLine('en', en, plan, { ...planned, milestone: true }, null).text).toBe('On track: planned to finish 25 Apr');
   });
 
   it('calls work waiting on unfinished work waiting, in grey, and a finished task done, in green', () => {
-    expect(taskLine('en', en, { ...task, progress: 'behind', waitingOn: ['a'] }, null)).toEqual({ tone: 'grey', text: 'Waiting: due 10 Feb, 50% done' });
-    expect(taskLine('en', en, { ...task, status: 'done', progress: 'done', percentComplete: 100 }, commitment)).toEqual({ tone: 'green', text: 'Done on 10 Feb' });
+    expect(taskLine('en', en, plan, { ...task, progress: 'behind', waitingOn: ['a'] }, null)).toEqual({ tone: 'grey', text: 'Waiting: due 10 Feb, 50% done' });
+    expect(taskLine('en', en, plan, { ...task, status: 'done', progress: 'done', percentComplete: 100, doneOn: '2027-02-14' }, commitment)).toEqual({ tone: 'green', text: 'Done on 14 Feb' });
+  });
+
+  it('gives a done task the day it was done, never the day it was planned, and no day when none is recorded', () => {
+    expect(taskLine('en', en, plan, { ...task, status: 'done', progress: 'done', doneOn: null }, null).text).toBe('Done');
+    expect(taskLine('ar', ar, plan, { ...task, status: 'done', progress: 'done', doneOn: null }, null).text).not.toContain('فبراير');
+  });
+
+  it('says a planned day that has passed as what it was, and never gives the key date’s', () => {
+    const passed = { ...task, due: '2027-02-28', dueSource: 'plan' as const, finish: '2027-02-28' };
+    expect(taskLine('en', en, plan, passed, null).text).toBe('Late: was planned to finish 28 Feb, 50% done');
+    const goLive = { ...task, progress: 'on_track' as const, milestone: true, due: '2027-08-22', dueSource: 'plan' as const, finish: '2027-08-22' };
+    expect(taskLine('en', en, { ...plan, keyDate: { taskId: 't1' } as never }, goLive, null).text).not.toContain('22 Aug');
   });
 
   it('reads as one Arabic sentence', () => {
     // The percent keeps its marks for the reading direction, as formatPercent gives it.
-    expect(taskLine('ar', ar, task, commitment).text).toBe(`فات موعدها: الاستحقاق 10 فبراير، أُنجز منها ${formatPercent('ar', 0.5)}، ويرى المسؤول أنها في خطر`);
+    expect(taskLine('ar', ar, plan, task, commitment).text).toBe(`فات موعدها: الاستحقاق 10 فبراير، أُنجز منها ${formatPercent('ar', 0.5)}، ويرى المسؤول أنها في خطر`);
   });
 });

@@ -7,6 +7,7 @@
 import { Hono, type Context as HonoContext } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
+import { finishOf } from '@almodeer/domain';
 import { messages, type Locale } from '@almodeer/i18n';
 import type { Env } from '../env';
 import { log } from '../logger';
@@ -15,6 +16,7 @@ import { calendarOf, computePlan, readPlan, todayIn } from '../plan/snapshot';
 import { loadCommitments, myPerson, projectToday } from '../commitments/load';
 import { partyCommitments } from '../commitments/party';
 import type { PdfRenderer } from '../exports/render';
+import { readStatus } from '../status/view';
 import { commitmentsXlsx, partyCommitmentsSheet, teamCommitmentsSheet } from './commitmentsExport';
 import { verifyLink } from './links';
 import { PLAN_FORMATS, PLAN_MEDIA_TYPES, renderPlanPdfHtml, writePlanXlsx, ZOOMS, type PlanFormat, type Zoom } from './planExport';
@@ -83,6 +85,9 @@ export function transferRoutes({ env, db, pdf, session, orgHeader }: Deps) {
       return { snapshot, project, lateWork };
     });
     if (!found) return refuse(c, 404, 'not_found');
+    // When it is expected to finish: the status's own forecast, as this reader reads it on every page.
+    const { view } = format === 'pdf' ? await readStatus(db, { ...link.grant, pinned: env.ALMODEER_TODAY }, projectId) : { view: null };
+    const source = { ...found, finish: view?.forecast ? finishOf(view.forecast) : null };
     const m = messages(language);
     let bytes: Uint8Array<ArrayBuffer>;
     try {
@@ -90,7 +95,7 @@ export function transferRoutes({ env, db, pdf, session, orgHeader }: Deps) {
         format === 'pdf'
           ? new Uint8Array(
               await pdf.render(
-                renderPlanPdfHtml(found, {
+                renderPlanPdfHtml(source, {
                   language,
                   from: from || null,
                   to: to || null,
@@ -100,7 +105,7 @@ export function transferRoutes({ env, db, pdf, session, orgHeader }: Deps) {
                 }),
               ),
             )
-          : new Uint8Array(writePlanXlsx(found, language));
+          : new Uint8Array(writePlanXlsx(source, language));
     } catch (error) {
       log('error', 'plan.file_export_failed', { format, error: error instanceof Error ? error.name : 'unknown' });
       return refuse(c, 500, 'export_failed');

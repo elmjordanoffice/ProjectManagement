@@ -13,7 +13,7 @@ import { AvatarStack, Icon, Press, Status, Text } from '../ui';
 import { DiamondIcon } from '../ui/icons';
 import { shortName, type PlanSnapshot, type PlanTask } from '../plan/data';
 import { isolate, names, taskNames } from '../plan/format';
-import { agreedDate, dueParts } from '../plan/due';
+import { taskDates } from '../plan/due';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { DetailLine } from '../commitments/DetailLine';
 import type { CardEstimate } from './estimates';
@@ -53,8 +53,7 @@ export function TaskCard({
   const owners = task.assignees.map((a) => people.get(a.personId)).filter((n): n is string => !!n);
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x.name]));
   const waiting = task.waitingOn.map((id) => byId.get(id)).filter((n): n is string => !!n);
-  const due = agreedDate(task);
-  const dates = dueParts(t.locale, t.m.tasks, due, task.finish, task.status !== 'done' && (due ?? task.finish) < snapshot.today);
+  const dates = taskDates(t.locale, t.m, snapshot, task);
   const done = task.status === 'done';
   const width = useContext(CardWidth);
   // The line under the name is the app's own: the phase's name, isolated, and what the task waits for.

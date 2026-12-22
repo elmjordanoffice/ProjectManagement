@@ -138,6 +138,8 @@ export interface Commitment {
   name: string;
   row: number;
   milestone: boolean;
+  /** It carries the contract's finish date: when it lands is the project's finish (`finishOf`), and its untouched planned day is never said. */
+  key: boolean;
   owners: CommitmentOwner[];
   /** The lowest of the owners' latest check-ins. */
   confidence: Confidence | null;
@@ -243,6 +245,8 @@ export function buildCommitments(input: {
   checkins: readonly CheckinInput[];
   /** The project manager's person record, who waits on what nobody else does. */
   managerPersonId: string | null;
+  /** The task that carries the contract's finish date, when one does. */
+  keyTaskId?: string | null;
 }): Commitment[] {
   const { today } = input;
   const byId = new Map(input.tasks.map((t) => [t.id, t]));
@@ -310,6 +314,7 @@ export function buildCommitments(input: {
       name: t.name,
       row: t.row,
       milestone: t.milestone,
+      key: t.id === input.keyTaskId,
       owners,
       confidence,
       confidenceOn,

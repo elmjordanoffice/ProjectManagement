@@ -169,7 +169,7 @@ export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapsho
     <View style={{ gap: space[4] }}>
       <PlanFacts snapshot={snapshot} viewers={viewers} filter={filter} onFilter={setFilter} />
       {/* The Schedule's sentence as its timeline's title, the timeline and its note, above the tasks (section 6.9). */}
-      {snapshot.tasks.length > 0 ? <TrackCard schedule /> : null}
+      {snapshot.tasks.length > 0 ? <TrackCard /> : null}
       {floating}
       {snapshot.tasks.length === 0 ? (
         <EmptyState

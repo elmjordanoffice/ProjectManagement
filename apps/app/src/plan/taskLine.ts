@@ -3,18 +3,17 @@
  * place of a pile of labels (UX-46). "Late: due 10 Feb, 50% done, owner says at risk." Its dot
  * takes the state's colour from the one map of status colours (docs/design-system.md, 3.2).
  */
-import { formatPercent, interpolate, type Locale, type Messages } from '@almodeer/i18n';
+import { doneText, formatPercent, interpolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { Confidence } from '@almodeer/domain';
-import type { PlanTask } from './data';
+import type { PlanSnapshot, PlanTask } from './data';
+import { agreedDate } from './due';
 import { day } from './format';
 import { PROGRESS_TONE } from '../ui/statusColours';
 
 export { PROGRESS_TONE };
 
-/** What the commitment the task is adds: its agreed date and its owners' latest word. */
+/** What the commitment the task is adds: its owners' latest word. */
 export interface LineCommitment {
-  due: string;
-  dueSource: 'deadline' | 'baseline' | 'plan';
   kept: boolean;
   confidence: Confidence | null;
   confidenceOn: string | null;
@@ -23,19 +22,21 @@ export interface LineCommitment {
   owners: number;
 }
 
-type LineTask = Pick<PlanTask, 'status' | 'progress' | 'summary' | 'milestone' | 'percentComplete' | 'deadline' | 'finish' | 'waitingOn'>;
+type LineTask = Pick<PlanTask, 'id' | 'status' | 'progress' | 'summary' | 'milestone' | 'percentComplete' | 'due' | 'dueSource' | 'finish' | 'doneOn' | 'waitingOn'>;
 
-export function taskLine(locale: Locale, m: Messages, task: LineTask, c: LineCommitment | null): { tone: (typeof PROGRESS_TONE)[keyof typeof PROGRESS_TONE]; text: string } {
+export function taskLine(locale: Locale, m: Messages, plan: Pick<PlanSnapshot, 'today' | 'keyDate'>, task: LineTask, c: LineCommitment | null): { tone: (typeof PROGRESS_TONE)[keyof typeof PROGRESS_TONE]; text: string } {
   const w = m.task.line;
   const date = (iso: string) => day(locale, iso, 'short');
-  if (task.status === 'done') return { tone: PROGRESS_TONE.done, text: interpolate(w.doneOn, { date: date(task.finish) }) };
+  if (task.status === 'done') return { tone: PROGRESS_TONE.done, text: task.doneOn ? interpolate(w.doneOn, { date: date(task.doneOn) }) : doneText(locale, null) };
   // Waiting on unfinished work is not the owners' delay, so it is not called behind (UX-13).
   const held = task.progress === 'behind' && task.waitingOn.length > 0;
   const state = held ? m.tasks.waiting : m.plan.progress[task.progress];
   const facts: string[] = [];
-  // The agreed date when there is one: the commitment's, or the task's own deadline; else the plan's.
-  const agreed = c && c.dueSource !== 'plan' ? c.due : task.deadline;
-  facts.push(agreed ? interpolate(w.due, { date: date(agreed) }) : interpolate(w.planned, { date: date(task.finish) }));
+  // The agreed date when there is one, else the plan's: a planned day that has passed is said as what it
+  // was, and the key date's never, since its own line says when it is expected.
+  const agreed = agreedDate(task);
+  if (agreed) facts.push(interpolate(w.due, { date: date(agreed) }));
+  else if (task.id !== plan.keyDate?.taskId) facts.push(interpolate(task.finish < plan.today ? w.wasPlanned : w.planned, { date: date(task.finish) }));
   if (!task.milestone) facts.push(interpolate(w.percent, { percent: formatPercent(locale, task.percentComplete / 100) }));
   if (c && !c.kept && !task.summary) {
     if (c.expectedOn) facts.push(interpolate(w.ownerExpects, { date: date(c.expectedOn) }));

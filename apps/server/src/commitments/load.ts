@@ -140,6 +140,7 @@ export async function loadCommitments(tx: Tx, projectId: string, userId: string,
     links: snapshot.links,
     checkins,
     managerPersonId: snapshot.managerPersonId,
+    keyTaskId: snapshot.keyDate?.taskId ?? null,
   });
   return { snapshot, calendar, checkins, commitments };
 }

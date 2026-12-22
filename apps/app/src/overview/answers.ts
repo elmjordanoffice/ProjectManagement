@@ -6,11 +6,13 @@
  * thing. Kept apart from the screens so each rule can be checked on its own.
  */
 import type { WorkCounts, WorkPartKind } from '@almodeer/charts';
-import { calendarDaysBetween, countsInRing, isLateOrAtRisk, placeOf, type Place } from '@almodeer/domain';
-import { ar, en, finishedSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { countsInRing, isLateOrAtRisk, placeOf, type Finish, type Place } from '@almodeer/domain';
+import { ar, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData, PartyData } from '../commitments/data';
 import type { DecisionRow } from '../commitments/decisions';
-import { isolate, joinList } from '../plan/format';
+import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { datesOf, expectedTrack, finishTone } from '../plan/finishDates';
+import { day, isolate, joinList } from '../plan/format';
 import type { TrackMilestone } from '../visuals';
 
 const long = (locale: Locale, iso: string) => formatDate(locale, `${iso}T00:00:00Z`, 'long');
@@ -71,77 +73,42 @@ export function runSentence(m: Messages, locale: Locale, w: WorkState, waiting: 
 }
 
 /**
- * The Schedule's milestones for the track: planned date, deadline, done, late, and which carries the
- * contract's date. The key date's milestone, once done, is drawn on the day it was done (its actual finish),
- * as every screen reads a finished project (E144); the others on the Schedule's planned dates, as the note says.
+ * The Schedule's milestones as the team's track draws them, the same as the sponsor's (`milestoneDates`,
+ * docs/architecture.md section 3.19): a done one on the day it was done, an open one on the day it is
+ * expected with what that rests on, its due date, and the second date while the contract gives two.
  */
-export function trackMilestones(
-  tasks: readonly { id: string; name: string; milestone: boolean; finish: string; deadline: string | null; status: string; deadlineMissed: boolean; actualFinishOn?: string | null }[],
-  keyTaskId: string | null,
-  today: string,
-): TrackMilestone[] {
-  return tasks
-    .filter((t) => t.milestone)
-    .map((t) => {
-      const done = t.status === 'done';
-      const key = t.id === keyTaskId;
-      return { id: t.id, name: t.name, date: done && key ? (t.actualFinishOn ?? t.finish) : t.finish, due: t.deadline, done, late: !done && (t.deadlineMissed || t.finish < today), key };
-    });
+export function trackMilestones(plan: Pick<PlanSnapshot, 'today' | 'keyDate'> & { tasks: readonly PlanTask[] }, finish: Finish | null): TrackMilestone[] {
+  return expectedTrack(plan.tasks.filter((t) => t.milestone).map((t) => ({ id: t.id, name: t.name, key: t.id === plan.keyDate?.taskId, ...datesOf(t, plan, finish) })));
 }
 
 /**
- * The key date's milestone once done: the same sentence every screen gives a finished project, "Finished on
- * 3 November 2026, 34 days after its contract date, 30 September 2026." (packages/i18n `finishedSentence`).
- * Null while it is open; done with no actual finish recorded, it says so, never giving the planned day.
+ * The track's title: when the project finishes, each date with what it rests on and its distance from the
+ * contract date, or for a finished one the day it finished (`finishSentence`). When no milestone carries the
+ * contract's date, or its finish is not at hand, the next milestone and when it is expected.
  */
-function keyFinished(locale: Locale, key: { name: string; deadline: string; done?: boolean; doneOn?: string | null } | null): string | null {
-  if (!key?.done) return null;
-  const on = key.doneOn ?? null;
-  return finishedSentence(locale, { case: 'finished', key: { name: key.name }, contract: { date: key.deadline, source: null }, done: { on, days: on ? calendarDaysBetween(key.deadline, on) : null } });
-}
-
-/** The track's title: how far the key date sits from its contract date, or the next milestone when no milestone carries it. */
-export function trackTitle(m: Messages, locale: Locale, key: { name: string; deadline: string; planned: string; done?: boolean; doneOn?: string | null } | null, milestones: readonly TrackMilestone[]): string {
+export function trackTitle(m: Messages, locale: Locale, finish: Finish | null, milestones: readonly TrackMilestone[]): string {
   const s = m.todayScreen;
   if (milestones.length === 0) return s.trackEmpty;
-  const finished = keyFinished(locale, key);
-  if (finished) return finished;
-  if (key) {
-    const ahead = calendarDaysBetween(key.planned, key.deadline);
-    if (ahead > 0) return pluralise(locale, s.trackBefore, ahead, { key: key.name });
-    if (ahead < 0) return pluralise(locale, s.trackAfter, -ahead, { key: key.name });
-    return interpolate(s.trackOn, { key: key.name });
-  }
+  if (finish?.key) return finishSentence(locale, finish);
   const next = milestones.filter((x): x is TrackMilestone & { date: string } => !x.done && x.date !== null).sort((a, b) => a.date.localeCompare(b.date))[0];
-  if (next) return interpolate(s.trackNext, { name: next.name, date: long(locale, next.date) });
-  return pluralise(locale, m.visuals.milestones.summary, milestones.length, { done: formatNumber(locale, milestones.length) });
+  const expected = next ? expectedText(locale, { restToPlan: next.restToPlan ?? null, atPace: next.atPace ?? null }) : null;
+  if (next && expected) return interpolate(s.trackNext, { name: next.name, expected });
+  return pluralise(locale, m.visuals.milestones.summary, milestones.length, { done: formatNumber(locale, milestones.filter((x) => x.done).length) });
 }
 
 /**
- * The Schedule's sentence, the title of its timeline (docs/spaces-and-registers.md section 6.9): the
- * day the key date is planned for and how far that sits from its contract date. With no key date it
- * is the timeline's own title, as on Plan's home.
+ * The status strip's first fact: the contract's date and when the project is expected to finish, each date
+ * with what it rests on, coloured by the dates it names (`finishTone`); for a finished one the day it was
+ * done. The contract's date alone where no milestone carries it, or its finish is not at hand.
  */
-export function scheduleSentence(m: Messages, locale: Locale, key: { name: string; deadline: string; planned: string; done?: boolean; doneOn?: string | null } | null, milestones: readonly TrackMilestone[]): string {
-  const s = m.todayScreen;
-  if (!key || milestones.length === 0 || key.done) return trackTitle(m, locale, key, milestones);
-  const ahead = calendarDaysBetween(key.planned, key.deadline);
-  const params = { key: key.name, planned: long(locale, key.planned) };
-  if (ahead > 0) return pluralise(locale, s.scheduleBefore, ahead, params);
-  if (ahead < 0) return pluralise(locale, s.scheduleAfter, -ahead, params);
-  return interpolate(s.scheduleOn, params);
-}
-
-/**
- * The muted note under the timeline: that it draws the Schedule's planned dates, and where the key
- * date lands with unfinished work moved after today; that second sentence is left out when moving
- * changes nothing, or for a reader the move is not worked out for.
- */
-export function timelineNote(m: Messages, locale: Locale, moved: { name: string; planned: string; moved: string } | null, finished?: { name: string } | null): string {
-  const s = m.todayScreen;
-  if (finished) return `${s.timelineNote} ${interpolate(s.timelineDone, { key: finished.name })}`;
-  if (!moved || moved.moved === moved.planned) return s.timelineNote;
-  return `${s.timelineNote} ${interpolate(s.timelineMoved, { key: moved.name, moved: long(locale, moved.moved) })}`;
+export function keyDateFact(m: Messages, locale: Locale, finish: Finish | null, finishesOn: string | null): { label: string; tone?: ReturnType<typeof finishTone> } | null {
+  const o = m.overview;
+  if (!finish?.key || !finish.contract) return finishesOn ? { label: interpolate(o.stripContract, { date: day(locale, finishesOn) }) } : null;
+  const words = { name: finish.key.name, due: day(locale, finish.contract.date) };
+  const tone = finishTone(finish);
+  if (finish.finished) return { label: finish.finished.on ? interpolate(o.stripKeyDone, { ...words, done: day(locale, finish.finished.on) }) : interpolate(o.stripKeyDoneNoDay, words), tone };
+  const expected = expectedText(locale, { restToPlan: finish.restToPlan?.on ?? null, atPace: finish.oneDate ? null : (finish.atPace?.on ?? null) }, 'medium');
+  return { label: expected ? interpolate(o.stripKey, { ...words, expected }) : interpolate(m.plan.keyDue, { name: words.name, date: words.due }), tone };
 }
 
 const CLAUSE = [en, ar].map((msgs) => new RegExp(`^${msgs.plans.labels.clause.replace('{ref}', '(.+)')}$`));
@@ -324,9 +291,9 @@ export function teamPlanSentence(m: Messages, locale: Locale, finishesOn: string
 
 /**
  * Plan's sentence for those who read the Schedule (docs/spaces-and-registers.md section 3.2): how
- * many of the commitments owed to the client are still open, then the key date, due against planned.
- * How far apart the two dates are is the timeline's to say, so the sentence gives the dates and
- * stops. Null when there is neither a client nor a key date to speak of.
+ * many of the commitments owed to the client are still open, then the day the contract sets for the key
+ * date. When it is expected, or that it is done, is the timeline's to say under it. Null when there is
+ * neither a client nor a key date to speak of.
  */
 export function ownedPlanSentence(
   m: Messages,
@@ -334,26 +301,21 @@ export function ownedPlanSentence(
   input: {
     client: { id: string; name: string } | null;
     commitments: readonly Pick<Commitment, 'owedToPartyId' | 'kept'>[];
-    key: { name: string; deadline: string; planned: string } | null;
+    finish: Pick<Finish, 'key' | 'contract' | 'finished'> | null;
   },
 ): string | null {
   const s = m.spaceHomes;
-  const { client, key } = input;
+  const { client, finish } = input;
   const parts: string[] = [];
-  let owed = 0;
   if (client) {
     const name = isolate(locale, client.name);
     const toClient = input.commitments.filter((c) => c.owedToPartyId === client.id);
-    owed = toClient.length;
+    const owed = toClient.length;
     const open = toClient.filter((c) => !c.kept).length;
     if (owed === 0) parts.push(interpolate(s.planNothingOwed, { client: name }));
     else if (open === 0) parts.push(interpolate(s.planOwedDone, { client: name }));
     else parts.push(pluralise(locale, open === 1 ? s.planOwedOne : s.planOwed, owed, { open: formatNumber(locale, open), client: name }));
   }
-  if (key) {
-    const words = { key: isolate(locale, key.name), due: long(locale, key.deadline), planned: long(locale, key.planned) };
-    // With nothing owed to the client yet, the contract's date is said alone, as the pattern for that case has it.
-    parts.push(interpolate(client && owed === 0 ? s.planKeyDue : s.planKey, words));
-  }
+  if (finish?.key && finish.contract && !finish.finished) parts.push(interpolate(s.planKeyDue, { key: isolate(locale, finish.key.name), due: long(locale, finish.contract.date) }));
   return parts.length > 0 ? parts.join(' ') : null;
 }

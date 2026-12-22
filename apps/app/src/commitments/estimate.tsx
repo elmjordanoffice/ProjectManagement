@@ -21,19 +21,21 @@ export function EstimateStatus({ c }: { c: Estimate }) {
   return <Status tone={status.tone} label={status.label} />;
 }
 
-export { reasonText, troubleFlag, type Reasoned } from './estimateWords';
+export { landsText, reasonText, troubleFlag, type Reasoned } from './estimateWords';
 
 /**
- * "Due 18 Apr · planned 25 Apr": the agreed date and, when it differs, the plan's (UX-04). A
- * commitment whose date comes only from the plan has nothing agreed, so it reads "Planned". An item
+ * "Due 18 Apr · planned 25 Apr": the agreed date and, when it differs, the plan's, as `dueParts` says
+ * them on the project's day (UX-04). A commitment whose date comes only from the plan has nothing agreed,
+ * so it reads "Planned". An item
  * of continuous flow in progress with no deadline has no date at all, so it reads "In progress since
  * 3 March 2027" and is never overdue (docs/delivery-and-agile.md section 14.1).
  */
 export function commitmentDates(
   locale: Locale,
   m: Messages,
-  c: { due: string; dueSource: 'deadline' | 'baseline' | 'plan'; finish: string; overdue: boolean; kept: boolean; inProgressSince?: string | null },
+  c: { due: string; dueSource: 'deadline' | 'baseline' | 'plan'; finish: string; overdue: boolean; kept: boolean; key: boolean; inProgressSince?: string | null },
+  today: string,
 ): DetailPart[] {
   if (c.inProgressSince && !c.kept) return [inProgressSince(locale, c.inProgressSince)];
-  return dueParts(locale, m.commitments, c.dueSource === 'plan' ? null : c.due, c.kept ? c.due : c.finish, c.overdue);
+  return dueParts(locale, m.commitments, { due: c.dueSource === 'plan' ? null : c.due, planned: c.finish, today, overdue: c.overdue, done: c.kept, key: c.key });
 }

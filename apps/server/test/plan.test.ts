@@ -126,12 +126,10 @@ describe('one schedule story', () => {
     expect(p.counts.behind).toBe(p.tasks.filter((t) => !t.summary && t.progress === 'behind').length - behindAndWaiting.length);
   });
 
-  it('gives the key date to everyone who sees the plan, and nothing to anyone else', async () => {
-    for (const user of ['layla', 'omar', 'yousef'] as const) {
-      expect([user, (await (await as(user)).plan.keyDate.query({ projectId: DEMO.project }))?.planned]).toEqual([user, '2027-08-22']);
-    }
-    for (const user of ['salma', 'rami', 'faris'] as const) {
-      expect([user, await (await as(user)).plan.keyDate.query({ projectId: DEMO.project })]).toEqual([user, null]);
+  it('gives the key date to everyone who sees the plan', async () => {
+    for (const user of ['omar', 'yousef'] as const) {
+      const { keyDate } = await plan(await as(user));
+      expect([user, keyDate?.planned, keyDate?.expected]).toEqual([user, '2027-08-22', '2027-09-26']);
     }
   });
 

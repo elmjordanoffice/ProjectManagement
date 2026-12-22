@@ -47,3 +47,18 @@ export function expectedTrack(milestones: readonly (MilestoneDates & { id: strin
     key: m.key,
   }));
 }
+
+/**
+ * The colour of the project's finish, beside words that say the same: green while every date it is expected
+ * on keeps the contract date, amber once one of them is after it, red when the contract date has passed or
+ * was missed, and grey when there is no date to judge by. The untouched plan has no say in it.
+ */
+export function finishTone(f: Finish): 'green' | 'amber' | 'red' | 'grey' {
+  const contract = f.contract?.date ?? null;
+  if (contract === null) return 'grey';
+  if (f.finished) return f.finished.on === null ? 'grey' : f.finished.on > contract ? 'red' : 'green';
+  if (f.today > contract) return 'red';
+  const expected = [f.restToPlan?.on, f.atPace?.on].filter((d): d is string => !!d);
+  if (expected.length === 0) return 'grey';
+  return expected.some((d) => d > contract) ? 'amber' : 'green';
+}

@@ -14,7 +14,7 @@ import { DiamondIcon } from '../ui/icons';
 import { PROGRESS_TONE } from '../ui/statusColours';
 import { shortName, type PlanSnapshot, type PlanTask } from '../plan/data';
 import { day, names, taskNames } from '../plan/format';
-import { agreedDate, dueParts } from '../plan/due';
+import { taskDates } from '../plan/due';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { DetailLine } from '../commitments/DetailLine';
 import { behindOwnWork } from './groups';
@@ -57,7 +57,7 @@ export function TaskTable({
   const people = new Map(snapshot.people.map((p) => [p.id, p.name]));
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x.name]));
   const who = (task: PlanTask) => names(t.locale, task.assignees.map((a) => shortName(people.get(a.personId) ?? '')).filter(Boolean));
-  const due = (task: PlanTask) => agreedDate(task) ?? task.finish;
+  const due = (task: PlanTask) => task.due ?? task.finish;
   const columns: TableColumn<PlanTask>[] = [
     ...(choice
       ? [{ key: 'choose', label: w.choose, labelHidden: true, width: 48, cell: (task: PlanTask) => <ChooseBox name={task.name} choice={choice(task)} hovered /> }]
@@ -121,7 +121,7 @@ export function TaskTable({
       width: 170,
       compare: (a, b) => due(a).localeCompare(due(b)),
       cell: (task) => (
-        <DetailLine numberOfLines={2} parts={dueParts(t.locale, t.m.tasks, agreedDate(task), task.finish, task.status !== 'done' && due(task) < snapshot.today)} />
+        <DetailLine numberOfLines={2} parts={taskDates(t.locale, t.m, snapshot, task)} />
       ),
     },
     { key: 'status', label: w.status, width: 150, compare: (a, b) => STATUS_RANK[a.progress] - STATUS_RANK[b.progress], cell: (task) => <TaskStatus task={task} /> },

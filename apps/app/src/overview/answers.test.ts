@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { todayCounts } from '@almodeer/domain';
+import { todayCounts, type Finish } from '@almodeer/domain';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData, PartyData } from '../commitments/data';
 import { decisionRows } from '../commitments/decisions';
+import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { finishTone } from '../plan/finishDates';
 import {
   clauseOf,
   daysFrom,
   decisionItems,
   guestItems,
   guestPlanSentence,
+  keyDateFact,
   ownedPlanSentence,
   runSentence,
   nextTitle,
@@ -19,7 +22,6 @@ import {
   todayItems,
   todaySentence,
   trackMilestones,
-  timelineNote,
   trackTitle,
   upcoming,
   waitingOnMe,
@@ -121,36 +123,85 @@ describe('Run’s sentence', () => {
   });
 });
 
-describe('the milestone track', () => {
-  const tasks = [
-    { id: 'k', name: 'Project kick-off', milestone: true, finish: '2027-01-17', deadline: null, status: 'done', deadlineMissed: false },
-    { id: 's', name: 'Solution design accepted', milestone: true, finish: '2027-02-28', deadline: '2027-03-07', status: 'not_started', deadlineMissed: true },
-    { id: 't', name: 'Write the design', milestone: false, finish: '2027-02-20', deadline: null, status: 'in_progress', deadlineMissed: false },
-    { id: 'g', name: 'Go-live', milestone: true, finish: '2027-08-22', deadline: '2027-08-31', status: 'not_started', deadlineMissed: false },
-  ];
+/** Go-live on the demo: the contract's 31 August, 26 September if the rest goes to plan, 8 December at the pace so far. */
+const GO_LIVE: Finish = {
+  today: TODAY,
+  key: { taskId: 'g', name: 'Go-live' },
+  contract: { date: '2027-08-31', source: 'Clause 4.4' },
+  finished: null,
+  restToPlan: { on: '2027-09-26', days: 26 },
+  atPace: { on: '2027-12-08', days: 99 },
+  oneDate: false,
+  noDate: null,
+};
+const FINISHED: Finish = { ...GO_LIVE, contract: { date: '2026-09-30', source: 'Clause 4.3' }, finished: { on: '2026-11-03', days: 34 }, restToPlan: null, atPace: null };
 
-  it('takes the Schedule’s milestones with their planned dates, deadlines and the key date', () => {
-    expect(trackMilestones(tasks, 'g', TODAY)).toEqual([
-      { id: 'k', name: 'Project kick-off', date: '2027-01-17', due: null, done: true, late: false, key: false },
-      { id: 's', name: 'Solution design accepted', date: '2027-02-28', due: '2027-03-07', done: false, late: true, key: false },
-      { id: 'g', name: 'Go-live', date: '2027-08-22', due: '2027-08-31', done: false, late: false, key: true },
+describe('the milestone track', () => {
+  const task = (id: string, name: string, over: Partial<PlanTask>) =>
+    ({ id, name, milestone: true, status: 'not_started', finish: '2027-02-28', deadline: null, deadlineSource: null, altDeadline: null, expected: null, atPace: null, doneOn: null, ...over }) as PlanTask;
+  const plan = {
+    today: TODAY,
+    keyDate: { taskId: 'g' } as PlanSnapshot['keyDate'],
+    tasks: [
+      task('k', 'Project kick-off', { finish: '2027-01-17', status: 'done', doneOn: '2027-01-21' }),
+      task('s', 'Solution design accepted', { finish: '2027-02-28', deadline: '2027-03-07', deadlineSource: 'Annex B, M2', expected: '2027-04-04' }),
+      task('w', 'Write the design', { milestone: false, finish: '2027-02-20', expected: '2027-03-20' }),
+      task('u', 'Release for user acceptance testing', { finish: '2027-06-06', deadline: '2027-06-15', deadlineSource: 'Clause 4.3', altDeadline: { date: '2027-06-22', source: 'Annex B, M4' }, expected: '2027-07-11' }),
+      task('g', 'Go-live', { finish: '2027-08-22', deadline: '2027-08-31', deadlineSource: 'Clause 4.4', expected: '2027-09-26' }),
+    ],
+  };
+
+  it('draws a done milestone on the day it was done and an open one on the day it is expected, never on the untouched plan', () => {
+    const track = trackMilestones(plan, GO_LIVE);
+    expect(track.map((m) => [m.id, m.date, m.restToPlan, m.done])).toEqual([
+      ['k', '2027-01-21', null, true],
+      ['s', '2027-04-04', '2027-04-04', false],
+      ['u', '2027-07-11', '2027-07-11', false],
+      ['g', '2027-09-26', '2027-09-26', false],
     ]);
+    // Late against its due date, or expected after it; the key date also says when at the pace so far.
+    expect(track.map((m) => [m.id, m.late, m.expectedAfter])).toEqual([['k', false, false], ['s', true, false], ['u', false, true], ['g', false, true]]);
+    expect(track.find((m) => m.key)).toMatchObject({ id: 'g', atPace: '2027-12-08' });
   });
 
-  it('titles the track with how far the key date sits from its contract date', () => {
-    const milestones = trackMilestones(tasks, 'g', TODAY);
-    const key = { name: 'Go-live', deadline: '2027-08-31', planned: '2027-08-22' };
-    expect(trackTitle(en, 'en', key, milestones)).toBe('Go-live is planned 9 days before its contract date.');
-    expect(plain(trackTitle(ar, 'ar', key, milestones))).toBe('«Go-live» مخطط له قبل موعده في العقد بـ9 أيام.');
-    expect(trackTitle(en, 'en', { ...key, planned: '2027-09-02' }, milestones)).toBe('Go-live is planned 2 days after its contract date.');
-    expect(trackTitle(en, 'en', { ...key, planned: '2027-08-31' }, milestones)).toBe('Go-live is planned for its contract date.');
+  it('carries both dates while the contract gives two, and reads a release’s milestone at the pace so far', () => {
+    expect(trackMilestones(plan, GO_LIVE).find((m) => m.id === 'u')).toMatchObject({ due: '2027-06-15', other: { date: '2027-06-22' } });
+    const release = { ...plan, tasks: [task('r', 'First release accepted', { finish: '2027-04-08', deadline: '2027-04-29', expected: '2027-04-08', atPace: '2027-04-22' })] };
+    expect(trackMilestones(release, null)[0]).toMatchObject({ date: '2027-04-22', atPace: '2027-04-22', restToPlan: null, expectedAfter: false });
+  });
+
+  it('titles the track with when the key date is expected, each date with what it rests on', () => {
+    const milestones = trackMilestones(plan, GO_LIVE);
+    expect(trackTitle(en, 'en', GO_LIVE, milestones)).toBe('If the rest goes to plan, Go-live is on 26 September 2027, 26 days after its contract date, 31 August 2027. At the pace so far, it is on 8 December 2027, 99 days after it.');
+    expect(plain(trackTitle(ar, 'ar', GO_LIVE, milestones))).toBe('«Go-live» في 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة، بعد موعد العقد 31 أغسطس 2027 بـ26 يومًا. وبالوتيرة الحالية في 8 ديسمبر 2027، بعده بـ99 يومًا.');
     // Once done, the key date reads its actual finish against the contract date, never the planned day (E144).
-    expect(trackTitle(en, 'en', { ...key, done: true, doneOn: '2027-09-03' }, milestones)).toBe('Finished on 3 September 2027, 3 days after its contract date, 31 August 2027.');
-    expect(trackTitle(en, 'en', { ...key, done: true, doneOn: null }, milestones)).toBe('Go-live is done; the day it was done is not recorded.');
-    expect(timelineNote(en, 'en', null, { name: 'Go-live' })).toBe('These are the Schedule’s planned dates. Go-live is drawn on the day it was done.');
-    expect(trackTitle(en, 'en', null, milestones)).toBe('The next milestone, Solution design accepted, is planned for 28 February 2027.');
+    expect(trackTitle(en, 'en', FINISHED, milestones)).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
+    // With no key date, the next milestone and what its date rests on.
+    expect(trackTitle(en, 'en', null, milestones)).toBe('The next milestone is Solution design accepted: 4 April 2027 if the rest goes to plan.');
+    expect(plain(trackTitle(ar, 'ar', null, milestones))).toBe('المعلَم التالي «Solution design accepted»: 4 أبريل 2027 إذا سار باقي العمل وفق الخطة.');
+    expect(trackTitle(en, 'en', { ...GO_LIVE, key: null, contract: null }, milestones)).toBe('The next milestone is Solution design accepted: 4 April 2027 if the rest goes to plan.');
     expect(trackTitle(en, 'en', null, [])).toBe('Add a milestone to see the timeline.');
-    expect(trackTitle(en, 'en', null, milestones.map((x) => ({ ...x, done: true })))).toBe('3 of 3 milestones done.');
+    expect(trackTitle(en, 'en', null, milestones.map((x) => ({ ...x, done: true })))).toBe('4 of 4 milestones done.');
+    // An open milestone with no day to give is still counted as open.
+    expect(trackTitle(en, 'en', null, milestones.map((x) => ({ ...x, done: x.id === 'k', date: x.done ? x.date : null, restToPlan: null, atPace: null })))).toBe('1 of 4 milestones done.');
+  });
+
+  it('colours the key date by when it is expected, not by the untouched plan', () => {
+    expect(finishTone(GO_LIVE)).toBe('amber');
+    // The strip says both dates with what each rests on, and never the untouched plan's.
+    const { label, tone } = keyDateFact(en, 'en', GO_LIVE, '2027-08-31')!;
+    expect([label, tone]).toEqual(['Go-live due 31 Aug 2027: 26 Sep 2027 if the rest goes to plan, or 8 Dec 2027 at the pace so far', 'amber']);
+    expect(plain(keyDateFact(ar, 'ar', GO_LIVE, null)!.label)).toBe('«Go-live»: الاستحقاق 31 أغسطس 2027، والمتوقَّع 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة، أو 8 ديسمبر 2027 بالوتيرة الحالية');
+    expect(keyDateFact(en, 'en', FINISHED, '2026-09-30')).toEqual({ label: 'Go-live due 30 Sep 2026, done 3 Nov 2026', tone: 'red' });
+    expect(keyDateFact(en, 'en', null, '2027-08-31')).toEqual({ label: 'Contract date 31 Aug 2027' });
+    expect(keyDateFact(en, 'en', null, null)).toBeNull();
+    expect(finishTone({ ...GO_LIVE, restToPlan: { on: '2027-08-30', days: -1 } })).toBe('amber');
+    expect(finishTone({ ...GO_LIVE, restToPlan: { on: '2027-08-30', days: -1 }, atPace: { on: '2027-08-31', days: 0 } })).toBe('green');
+    expect(finishTone({ ...GO_LIVE, today: '2027-09-01' })).toBe('red');
+    expect(finishTone({ ...GO_LIVE, restToPlan: null, atPace: null, noDate: 'no_schedule' })).toBe('grey');
+    expect(finishTone(FINISHED)).toBe('red');
+    expect(finishTone({ ...FINISHED, finished: { on: '2026-09-30', days: 0 } })).toBe('green');
+    expect(finishTone({ ...FINISHED, finished: { on: null, days: null } })).toBe('grey');
   });
 
   it('reads the clause number from a deadline’s source in either language', () => {
@@ -290,32 +341,33 @@ describe('what is coming next', () => {
 
 describe('Plan’s sentence for those who read the Schedule', () => {
   const client = { id: 'qamar', name: 'Qamar Health Cluster' };
-  const key = { name: 'Go-live', deadline: '2027-08-31', planned: '2027-08-22' };
   // On the demo, 8 commitments are owed to Qamar Health Cluster and Project kick-off is done.
   const owed = Array.from({ length: 8 }, (_, i) => commitment(`q${i}`, { owedToPartyId: 'qamar', kept: i === 0 }));
   const others = [commitment('mine', { owedToPartyId: null }), commitment('vendor', { owedToPartyId: 'vendor' })];
 
-  it('counts the commitments owed to the client that are still open, then gives the key date due and planned', () => {
-    expect(ownedPlanSentence(en, 'en', { client, commitments: [...owed, ...others], key })).toBe(
-      '7 of 8 commitments owed to Qamar Health Cluster are still open. Go-live is due 31 August 2027, and the Schedule plans it for 22 August 2027.',
+  it('counts the commitments owed to the client that are still open, then gives the day the contract sets for the key date', () => {
+    expect(ownedPlanSentence(en, 'en', { client, commitments: [...owed, ...others], finish: GO_LIVE })).toBe(
+      '7 of 8 commitments owed to Qamar Health Cluster are still open. Go-live is due 31 August 2027.',
     );
-    expect(plain(ownedPlanSentence(ar, 'ar', { client, commitments: [...owed, ...others], key })!)).toBe(
-      '7 من أصل 8 التزامات تجاه Qamar Health Cluster لم تُنجَز بعد. موعد Go-live في العقد 31 أغسطس 2027، وفي الجدول الزمني 22 أغسطس 2027.',
+    expect(plain(ownedPlanSentence(ar, 'ar', { client, commitments: [...owed, ...others], finish: GO_LIVE })!)).toBe(
+      '7 من أصل 8 التزامات تجاه Qamar Health Cluster لم تُنجَز بعد. موعد Go-live في العقد 31 أغسطس 2027.',
     );
   });
 
   it('agrees with one open commitment, and says so when every one is done or nothing is owed yet', () => {
     const oneOpen = owed.map((c, i) => ({ ...c, kept: i !== 3 }));
-    expect(ownedPlanSentence(en, 'en', { client, commitments: oneOpen, key: null })).toBe('1 of 8 commitments owed to Qamar Health Cluster is still open.');
-    expect(plain(ownedPlanSentence(ar, 'ar', { client, commitments: oneOpen, key: null })!)).toBe('التزام واحد من أصل 8 التزامات تجاه Qamar Health Cluster لم يُنجَز بعد.');
-    expect(ownedPlanSentence(en, 'en', { client, commitments: owed.map((c) => ({ ...c, kept: true })), key: null })).toBe('Every commitment owed to Qamar Health Cluster is done.');
-    expect(ownedPlanSentence(en, 'en', { client, commitments: others, key })).toBe('Nothing is owed to Qamar Health Cluster yet. Go-live is due 31 August 2027.');
-    expect(plain(ownedPlanSentence(ar, 'ar', { client, commitments: others, key })!)).toBe('لا التزام تجاه Qamar Health Cluster حتى الآن. موعد Go-live في العقد 31 أغسطس 2027.');
+    expect(ownedPlanSentence(en, 'en', { client, commitments: oneOpen, finish: null })).toBe('1 of 8 commitments owed to Qamar Health Cluster is still open.');
+    expect(plain(ownedPlanSentence(ar, 'ar', { client, commitments: oneOpen, finish: null })!)).toBe('التزام واحد من أصل 8 التزامات تجاه Qamar Health Cluster لم يُنجَز بعد.');
+    expect(ownedPlanSentence(en, 'en', { client, commitments: owed.map((c) => ({ ...c, kept: true })), finish: null })).toBe('Every commitment owed to Qamar Health Cluster is done.');
+    expect(ownedPlanSentence(en, 'en', { client, commitments: others, finish: GO_LIVE })).toBe('Nothing is owed to Qamar Health Cluster yet. Go-live is due 31 August 2027.');
+    expect(plain(ownedPlanSentence(ar, 'ar', { client, commitments: others, finish: GO_LIVE })!)).toBe('لا التزام تجاه Qamar Health Cluster حتى الآن. موعد Go-live في العقد 31 أغسطس 2027.');
   });
 
   it('says what it can without a client or a key date, and nothing without both', () => {
-    expect(ownedPlanSentence(en, 'en', { client: null, commitments: owed, key })).toBe('Go-live is due 31 August 2027, and the Schedule plans it for 22 August 2027.');
-    expect(ownedPlanSentence(en, 'en', { client: null, commitments: owed, key: null })).toBeNull();
+    expect(ownedPlanSentence(en, 'en', { client: null, commitments: owed, finish: GO_LIVE })).toBe('Go-live is due 31 August 2027.');
+    expect(ownedPlanSentence(en, 'en', { client: null, commitments: owed, finish: null })).toBeNull();
+    // A finished project’s day is the timeline’s to say, so no due date is given as if it were still to come.
+    expect(ownedPlanSentence(en, 'en', { client: null, commitments: owed, finish: FINISHED })).toBeNull();
   });
 });
 

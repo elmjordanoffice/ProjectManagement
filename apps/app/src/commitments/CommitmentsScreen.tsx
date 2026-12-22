@@ -121,7 +121,18 @@ function OwnerNotes({ c, people }: { c: Commitment; people: ReadonlyMap<string, 
  * For the sponsor: why it is at risk by its dated reasons alone, and nothing an owner said in a
  * check-in, neither how sure they are nor what would help (docs/spaces-and-registers.md section 16).
  */
-export function CommitmentRow({ c, people, me }: { c: Commitment; people: ReadonlyMap<string, CommitmentPerson>; /** The reader, whose own earlier work is told as theirs. */ me: string | null }) {
+export function CommitmentRow({
+  c,
+  people,
+  me,
+  today,
+}: {
+  c: Commitment;
+  people: ReadonlyMap<string, CommitmentPerson>;
+  /** The reader, whose own earlier work is told as theirs. */
+  me: string | null;
+  today: string;
+}) {
   const t = useTheme();
   const sheet = useTaskSheet();
   const dated = useSession().projectRole === 'sponsor';
@@ -145,7 +156,7 @@ export function CommitmentRow({ c, people, me }: { c: Commitment; people: Readon
         {c.name}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[2], rowGap: 2 }}>
-        <DetailLine numberOfLines={1} parts={[names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? '')), ...commitmentDates(t.locale, t.m, c)]} />
+        <DetailLine numberOfLines={1} parts={[names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? '')), ...commitmentDates(t.locale, t.m, c, today)]} />
         {dated ? null : <ConfidenceStatus c={c} />}
       </View>
       {why ? (
@@ -198,7 +209,7 @@ function CommitmentTable({ rows, data, people }: { rows: Commitment[]; data: Com
     },
     { key: 'owner', label: w.owner, width: 150, compare: (a, b) => text(owners(a), owners(b)), cell: (c) => <Cell text={owners(c)} /> },
     { key: 'owedTo', label: w.owedTo, width: 150, compare: (a, b) => text(owedTo(a), owedTo(b)), cell: (c) => <Cell text={owedTo(c)} /> },
-    { key: 'due', label: w.due, width: 160, compare: (a, b) => a.due.localeCompare(b.due), cell: (c) => <DetailLine numberOfLines={2} parts={commitmentDates(t.locale, t.m, c)} /> },
+    { key: 'due', label: w.due, width: 160, compare: (a, b) => a.due.localeCompare(b.due), cell: (c) => <DetailLine numberOfLines={2} parts={commitmentDates(t.locale, t.m, c, data.today)} /> },
     { key: 'why', label: w.why, flex: 2, compare: byRisk, cell: (c) => <Cell text={why(c)} muted /> },
     ...(dated ? [] : [{ key: 'confidence', label: w.confidence, width: 180, compare: (a: Commitment, b: Commitment) => rank(a) - rank(b), cell: (c: Commitment) => <ConfidenceStatus c={c} /> }]),
   ];
@@ -224,12 +235,14 @@ export function chainOf(chains: readonly MergedChain[], c: Commitment): MergedCh
 function ChainStep({
   c,
   people,
+  today,
   root,
   here,
   line,
 }: {
   c: Commitment;
   people: ReadonlyMap<string, CommitmentPerson>;
+  today: string;
   root: boolean;
   here: boolean;
   /** A line joins this step to the next one. */
@@ -274,7 +287,7 @@ function ChainStep({
         <Text variant="body" weight={here || root ? '600' : '500'} autoDirection numberOfLines={2}>
           {c.name}
         </Text>
-        <DetailLine numberOfLines={2} parts={[owners, ...commitmentDates(t.locale, t.m, c), reason]} />
+        <DetailLine numberOfLines={2} parts={[owners, ...commitmentDates(t.locale, t.m, c, today), reason]} />
       </Press>
     </View>
   );
@@ -305,9 +318,9 @@ export function ChainView({ chain, data, current }: { chain: MergedChain; data: 
           const via = r.via.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
           return (
             <View key={r.taskId} role="listitem">
-              <ChainStep c={root} people={people} root here={root.taskId === current} line={via.length > 0} />
+              <ChainStep c={root} people={people} today={data.today} root here={root.taskId === current} line={via.length > 0} />
               {via.map((c, i) => (
-                <ChainStep key={c.taskId} c={c} people={people} root={false} here={c.taskId === current} line={i < via.length - 1} />
+                <ChainStep key={c.taskId} c={c} people={people} today={data.today} root={false} here={c.taskId === current} line={i < via.length - 1} />
               ))}
             </View>
           );
@@ -321,7 +334,7 @@ export function ChainView({ chain, data, current }: { chain: MergedChain; data: 
           <View role="list" aria-label={waiting}>
             {steps.map((c, i) => (
               <View key={c.taskId} role="listitem">
-                <ChainStep c={c} people={people} root={false} here={c.taskId === current} line={i < steps.length - 1 || chain.more > 0} />
+                <ChainStep c={c} people={people} today={data.today} root={false} here={c.taskId === current} line={i < steps.length - 1 || chain.more > 0} />
               </View>
             ))}
           </View>
@@ -495,7 +508,7 @@ function AllCommitments({ data }: { data: CommitmentsData }) {
               <View role="list" aria-label={t.m.commitments.tabs.list}>
                 {shown.map((c) => (
                   <View key={c.taskId} role="listitem">
-                    <CommitmentRow c={c} people={people} me={data.myPersonId} />
+                    <CommitmentRow c={c} people={people} me={data.myPersonId} today={data.today} />
                   </View>
                 ))}
               </View>
@@ -537,7 +550,7 @@ export function PartySides({ data, partyId, level = 3 }: { data: CommitmentsData
             <View role="list" aria-label={side.title}>
               {side.rows.map((c) => (
                 <View key={c.taskId} role="listitem">
-                  <CommitmentRow c={c} people={people} me={data.myPersonId} />
+                  <CommitmentRow c={c} people={people} me={data.myPersonId} today={data.today} />
                 </View>
               ))}
             </View>

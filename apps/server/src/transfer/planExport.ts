@@ -7,8 +7,9 @@
  * right to left.
  */
 import { writeXlsx, type WriteCell } from '@almodeer/documents';
+import type { Finish } from '@almodeer/domain';
 import { createCalendar } from '@almodeer/schedule';
-import { formatDate, formatNumber, interpolate, messages, pluralise, shortMonths, textDirection, type Locale } from '@almodeer/i18n';
+import { expectedText, finishLine, formatDate, formatNumber, interpolate, messages, pluralise, shortMonths, textDirection, type Locale } from '@almodeer/i18n';
 import type { PlanSnapshot, PlanTaskView } from '../plan/snapshot';
 import { fonts } from '../exports/render';
 
@@ -37,6 +38,8 @@ export interface PlanExportSource {
   project: { name: string; code: string; client: string | null };
   /** Unfinished tasks still planned before today: the dates then assume that work catches up. */
   lateWork: number;
+  /** When the project is expected to finish, as every page says it; null for someone who may not read it. */
+  finish: Finish | null;
 }
 
 const DAY_MS = 86_400_000;
@@ -433,9 +436,13 @@ export function renderPlanPdfHtml(source: PlanExportSource, options: PlanPdfOpti
   const d = (iso: string) => formatDate(language, iso, 'medium');
   const dir = (text: string) => textDirection(text, base);
 
+  const { phase, expected } = snapshot.planEnd;
+  const ends = expectedText(language, { restToPlan: expected, atPace: null }, 'medium');
   const meta = [
     `${m.exports.project}: ${project.name} (${project.code})${project.client ? ` · ${m.exports.client}: ${project.client}` : ''}`,
-    [interpolate(words.finishes, { date: d(snapshot.projectFinish) }), snapshot.contractFinish ? interpolate(words.contractFinish, { date: d(snapshot.contractFinish) }) : null].filter(Boolean).join(' · '),
+    // The dates in the rows are the plan's; when it will finish is said as on the Schedule, each date with what it rests on.
+    [snapshot.contractFinish ? interpolate(words.contractFinish, { date: d(snapshot.contractFinish) }) : null, source.finish ? finishLine(language, source.finish, 'medium') : null].filter(Boolean).join(' · '),
+    ...(ends ? [phase ? interpolate(m.plan.planEndsIn, { date: ends, phase }) : interpolate(m.plan.planEnds, { date: ends })] : []),
     `${interpolate(words.datesShown, { from: d(from), to: d(to) })} · ${interpolate(m.exports.exportedOn, { date: d(snapshot.today) })}`,
     ...(options.baseline && snapshot.baseline
       ? [interpolate(m.plan.baselineInfo, { date: formatDate(language, snapshot.baseline.savedOn, 'medium'), name: snapshot.baseline.savedBy ?? m.task.someone })]

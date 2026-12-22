@@ -1,18 +1,20 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { interpolate, missedCountText, pluralise } from '@almodeer/i18n';
+import { expectedText, finishLine, interpolate, missedCountText, pluralise } from '@almodeer/i18n';
 import { identityFor, radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { AvatarStack, Press, Status, Text } from '../ui';
 import type { PlanFilter, PlanSnapshot, Viewer } from './data';
+import { useFinish, finishTone } from './finish';
 import { day, names } from './format';
 import { refLabel } from '../plans/refLabel';
 
 /**
  * Key dates and counts above the plan, and who else has it open. The lead date is the milestone
- * that carries the contract's finish date, named for what it is, with the date the plan gives it;
- * the plan's own end, often a warranty or handover after it, is shown plainly beside it. The counts
+ * that carries the contract's finish date, named for what it is, with when it is expected and what each
+ * date rests on; the plan's own end, often a warranty or handover after it, is shown plainly beside it
+ * on the same basis. The counts
  * switch on the matching filter.
  */
 export function PlanFacts({
@@ -35,6 +37,9 @@ export function PlanFacts({
   const c = snapshot.counts;
   const key = snapshot.keyDate;
   const end = snapshot.planEnd;
+  const { finish } = useFinish(snapshot.projectId);
+  // The plan's own end on the same basis as the key date's: with unfinished work moved to after today.
+  const ends = expectedText(t.locale, { restToPlan: end.expected, atPace: null }, 'medium');
   return (
     <View style={{ gap: space[2] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>
@@ -65,21 +70,22 @@ export function PlanFacts({
               {interpolate(t.m.plan.keyDue, { name: key.name, date: day(t.locale, key.deadline) })}
               {/* The clause is named in the reader's language, as the plan's other source tags are (UX-70). */}
               {key.source ? ` ${interpolate(t.m.plan.keySource, { source: refLabel(t.locale, t.m, key.source) })}` : ''}
-              {' · '}
-              <Text variant="headline" tabular tone={key.late ? 'danger' : undefined}>
-                {interpolate(t.m.plan.keyPlanned, { date: day(t.locale, key.planned, 'short') })}
-              </Text>
+              {finish ? (
+                <Text variant="headline" tabular tone={finishTone(finish) === 'red' ? 'danger' : undefined}>
+                  {` · ${finishLine(t.locale, finish, 'short').replace(/\.$/, '')}`}
+                </Text>
+              ) : null}
             </Text>
           ) : snapshot.contractFinish ? (
             <Text variant="headline" tabular testID="plan-key-date">
               {interpolate(t.m.plan.contractDate, { date: day(t.locale, snapshot.contractFinish) })}
             </Text>
           ) : null}
-          <Text variant="footnote" tone="muted" tabular>
-            {end.phase
-              ? interpolate(t.m.plan.planEndsIn, { date: day(t.locale, end.finish), phase: end.phase })
-              : interpolate(t.m.plan.planEnds, { date: day(t.locale, end.finish) })}
-          </Text>
+          {ends ? (
+            <Text variant="footnote" tone="muted" tabular testID="plan-end">
+              {end.phase ? interpolate(t.m.plan.planEndsIn, { date: ends, phase: end.phase }) : interpolate(t.m.plan.planEnds, { date: ends })}
+            </Text>
+          ) : null}
           <View style={{ width: space[2] }} />
           {c.late > 0 ? (
             <CountChip tone="red" label={pluralise(t.locale, t.m.plan.late, c.late)} value="late" filter={filter} onFilter={onFilter} />

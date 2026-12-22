@@ -311,7 +311,7 @@ export function AtRisk({ data }: { data: CommitmentsData | undefined }) {
           <View role="list" aria-label={t.m.today.atRiskTitle}>
             {risky.slice(0, AT_RISK_SHOWN).map((c) => (
               <View key={c.taskId} role="listitem">
-                <CommitmentRow c={c} people={people} me={data.myPersonId} />
+                <CommitmentRow c={c} people={people} me={data.myPersonId} today={data.today} />
               </View>
             ))}
           </View>

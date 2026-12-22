@@ -2,7 +2,7 @@
  * The words of a commitment's status, kept apart from the components that show them so lists, cards
  * and printed copies can share them and they can be tested without a renderer.
  */
-import { interpolate, placeLabel, troubleLabel, troubleReason, type Locale, type Messages } from '@almodeer/i18n';
+import { expectedText, interpolate, placeLabel, troubleLabel, troubleReason, type Locale, type Messages } from '@almodeer/i18n';
 import { isOwnCause, type Confidence, type HeldUpBy, type RiskReason } from '@almodeer/domain';
 import { day } from '../plan/format';
 import { CONFIDENCE_TONE, KEPT_TONE } from '../ui/statusColours';
@@ -29,6 +29,17 @@ export function estimateStatus(locale: Locale, m: Messages, c: Estimate): { tone
 /** "Owner says: Sure · 17 Feb". Every confidence comes from a dated check-in, so the date is there. */
 export function ownerSays(locale: Locale, m: Messages, confidence: Confidence, on: string | null): string {
   return on ? interpolate(m.commitments.ownerSays, { level: m.confidence[confidence], date: day(locale, on, 'short') }) : m.confidence[confidence];
+}
+
+/**
+ * When a task's own work is expected to land, under its due date: its finish with unfinished work moved to
+ * after today, or for a milestone a release delivers, at the pace so far. A planned day that has passed is
+ * said as what it was. Null when it lands on its due date, so there is nothing to add.
+ */
+export function landsText(m: Messages, locale: Locale, task: { expected: string | null; atPace: string | null; finish: string }, c: { due: string }, today: string): string | null {
+  if (task.atPace) return expectedText(locale, { restToPlan: null, atPace: task.atPace });
+  if (task.expected) return task.expected === c.due ? null : interpolate(m.commitments.finishesIf, { date: day(locale, task.expected) });
+  return task.finish < today ? interpolate(m.commitments.finishWasPlanned, { date: day(locale, task.finish) }) : null;
 }
 
 export interface Reasoned {

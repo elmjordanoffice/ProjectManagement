@@ -190,7 +190,7 @@ describe('the Schedule’s files (section 17.1)', () => {
   it('draw the lane of sprints above the rows in the PDF, with the kind, sprint and estimate columns, and none of it for the Qamar patient portal', async () => {
     const p = await plan();
     const options = { language: 'en' as const, from: null, to: null, zoom: 'months' as const, critical: false, baseline: false };
-    const html = renderPlanPdfHtml({ snapshot: p, project: { name: 'Wadi Ghaim refill app', code: 'WGR', client: 'Wadi Ghaim Pharmacies' }, lateWork: 0 }, options);
+    const html = renderPlanPdfHtml({ snapshot: p, project: { name: 'Wadi Ghaim refill app', code: 'WGR', client: 'Wadi Ghaim Pharmacies' }, lateWork: 0, finish: null }, options);
     expect(html).toContain('class="lane"');
     expect(html).toContain('>Sprints</td>');
     expect(html).toContain('>Estimate</th>');
@@ -199,7 +199,7 @@ describe('the Schedule’s files (section 17.1)', () => {
     expect(lane.match(/<rect /g)).toHaveLength(10);
     expect(lane).toContain('>4</text>');
     const q = await plan('layla', DEMO.project);
-    const qamar = renderPlanPdfHtml({ snapshot: q, project: { name: 'Qamar patient portal', code: 'QPP', client: 'Qamar Hospital' }, lateWork: 0 }, options);
+    const qamar = renderPlanPdfHtml({ snapshot: q, project: { name: 'Qamar patient portal', code: 'QPP', client: 'Qamar Hospital' }, lateWork: 0, finish: null }, options);
     expect(qamar).not.toContain('class="lane"');
     expect(qamar).not.toContain('>Estimate<');
   });

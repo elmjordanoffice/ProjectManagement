@@ -76,7 +76,6 @@ function OurCheckIn({ taskId, onSaved }: { taskId: string; onSaved: () => void }
         confidence: owner.confidence,
         self: true,
         checkedOn: owner.checkedOn,
-        planned: c.finish,
         overdue: c.overdue,
         expectedOn: owner.expectedOn,
         today: data.today,
