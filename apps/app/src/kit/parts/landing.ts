@@ -1,0 +1,135 @@
+import { useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
+import { AccessibilityInfo, type View } from 'react-native';
+import { isWeb } from '../../ui/web';
+import type { TargetNode } from '../Target';
+import type { TextNode } from '../Words';
+import type { Land } from './contract';
+
+/**
+ * Where the keyboard goes when a press takes its own control away. A control has a key, `landing`, and what takes its
+ * place has the same one: the keyboard goes from the first to the second by itself. A page calls `land(key)` only
+ * where a press should lead somewhere else. Where nothing takes the place, it goes to the nearest heading before it.
+ * It never falls to the top of the page.
+ */
+
+type Node = TargetNode | TextNode | ComponentRef<typeof View>;
+
+/** What can be landed on, by its key, the latest last. */
+const places = new Map<string, Node[]>();
+/** Where the keyboard is on its way to, and the headings it falls back to, the nearest first. */
+let wanted: { key: string | undefined; headings: HTMLElement[]; asked: boolean } | null = null;
+let falling: ReturnType<typeof setTimeout> | undefined;
+/** How long something may take to come in the place of what went, such as an answer the server keeps. */
+const COMES = 600;
+
+const element = (node: unknown) => (isWeb ? (node as HTMLElement | null) : null);
+
+/** The headings before a control, the nearest first. */
+export function headingsBefore(node: HTMLElement | null): HTMLElement[] {
+  const found = new Set<HTMLElement>();
+  for (let part = node?.parentElement; part; part = part.parentElement) {
+    const before = Array.from(part.querySelectorAll<HTMLElement>('h1, h2, h3, [role="heading"]')).filter((h) => h.compareDocumentPosition(node!) & 4);
+    for (const heading of before.reverse()) found.add(heading);
+  }
+  return [...found];
+}
+
+/** Whether the keyboard has nowhere to be: what it stood on has gone. */
+function lost(): boolean {
+  const at = document.activeElement;
+  return !at || at === document.body || !at.isConnected;
+}
+
+/** Puts the keyboard on something. The page stays where it is, unless the keyboard is in use and would be out of sight. */
+export function putOn(node: Node | HTMLElement): void {
+  const at = element(node);
+  if (!at) {
+    AccessibilityInfo.sendAccessibilityEvent(node as Node, 'focus');
+    return;
+  }
+  if (!at.hasAttribute('tabindex') && !at.matches('a[href], button, input, textarea, select')) {
+    at.tabIndex = -1;
+    at.style.outline = 'none';
+  }
+  at.focus({ preventScroll: true });
+  if (at.matches(':focus-visible')) at.scrollIntoView({ block: 'nearest' });
+}
+
+const seen = (node: Node) => {
+  const at = element(node);
+  return !at || (at.isConnected && at.getClientRects().length > 0);
+};
+const placeOf = (key: string | undefined) => (key === undefined ? undefined : places.get(key)?.findLast(seen));
+
+function arrive(): boolean {
+  const at = placeOf(wanted?.key);
+  if (!at) return false;
+  wanted = null;
+  clearTimeout(falling);
+  putOn(at);
+  return true;
+}
+
+function want(key: string | undefined, from: HTMLElement | null, asked: boolean): void {
+  wanted = { key, headings: headingsBefore(from), asked };
+  clearTimeout(falling);
+  falling = setTimeout(() => {
+    const { headings = [] } = wanted ?? {};
+    wanted = null;
+    if (!isWeb || !lost()) return;
+    const heading = headings.find((h) => h.isConnected) ?? document.querySelector<HTMLElement>('h1, [role="heading"]');
+    if (heading) putOn(heading);
+  }, COMES);
+}
+
+/** Moves the keyboard to what has a key, as soon as the page has drawn it. */
+export const land: Land = (key) => {
+  want(key, isWeb ? (document.activeElement as HTMLElement | null) : null, true);
+  setTimeout(arrive, 0);
+};
+
+export function useLanding(): Land {
+  return land;
+}
+
+/** The key of a control, for whoever kept hold of it after it was gone. */
+const keys = new WeakMap<object, string>();
+
+/** Gives the keyboard back to what it came from, or to what stands there now. */
+export function giveBack(from: HTMLElement | null, headings: HTMLElement[]): void {
+  if (wanted?.asked || !lost()) return;
+  if (from?.isConnected) {
+    putOn(from);
+    return;
+  }
+  const now = placeOf(from ? keys.get(from) : undefined) ?? headings.find((h) => h.isConnected);
+  if (now) putOn(now);
+}
+
+/**
+ * Makes something a place the keyboard can land on. When it goes while the keyboard is on it, whatever comes with its
+ * key takes the keyboard over. `leaves` is a control that only hands its place on: "Undo" gives it back to the button.
+ */
+export function usePlace<N extends Node>(key: string | undefined, { leaves = false }: { leaves?: boolean } = {}): RefObject<N | null> {
+  const ref = useRef<N>(null);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    if (key !== undefined) {
+      keys.set(node, key);
+      if (!leaves) {
+        places.set(key, [...(places.get(key) ?? []), node]);
+        if (wanted?.key === key) arrive();
+      }
+    }
+    return () => {
+      if (key !== undefined && !leaves) {
+        const left = (places.get(key) ?? []).filter((n) => n !== node);
+        if (left.length) places.set(key, left);
+        else places.delete(key);
+      }
+      if (isWeb && element(node)?.contains(document.activeElement)) want(key, element(node), false);
+    };
+  }, [key, leaves]);
+  return ref;
+}
