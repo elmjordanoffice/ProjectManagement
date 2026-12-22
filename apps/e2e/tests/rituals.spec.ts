@@ -81,7 +81,8 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   const omar = await open(browser, 'omar', '/sponsor');
   const forSponsor = await trpc<{ status: string }>(omar.request, 'status.read', { projectId: project }, 'query');
   expect(forSponsor.status).toBe(forManager.status);
-  const rows = omar.getByTestId('sponsor-projects').getByRole('listitem');
+  // The questions they are asked across their projects stand above that list, in one of their own.
+  const rows = omar.getByTestId('sponsor-projects').getByRole('list', { name: 'Your projects', exact: true }).getByRole('listitem');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('Qamar patient portal');
   await expect(rows.nth(1)).toContainText('Wadi Ghaim refill app');
@@ -101,8 +102,8 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
   await lina.getByRole('button', { name: 'Open the stand-up', exact: true }).click();
   await expect(card).toBeFocused();
   // Nothing of Lina's is late a day before Sprint 4 ends: the strip reads as the Schedule does.
-  await expect(lina.getByTestId('status-late')).toHaveText('No late tasks');
-  await expect(lina.getByTestId('status-key-date')).toHaveText('Rollout complete due 29 Jul 2027, planned 15 Jul 2027');
+  await expect(lina.getByTestId('status-late')).toHaveText('No late tasks in the project');
+  await expect(lina.getByTestId('status-key-date')).toHaveText('Rollout complete due 29 Jul 2027: 15 Jul 2027 if the rest goes to plan');
   // Every item of Lina's in Sprint 4 is done, so the card asks only for the line for the day.
   await expect(card.getByText('Your items in this sprint are done.')).toBeVisible();
   await expect(card.getByRole('radiogroup')).toHaveCount(0);

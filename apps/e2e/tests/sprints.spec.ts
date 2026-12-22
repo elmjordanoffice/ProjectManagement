@@ -377,11 +377,10 @@ test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 
   await expect(page.getByRole('dialog').getByText('Done per sprint: 16 points.')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Refill ordering' })).toBeVisible();
-  // With work left in it, delivering is a secondary button, and its sheet says what is not done or not accepted yet.
+  // With work left in it, delivering is a secondary button, and its sheet says how many items are not finished and how many wait for the product owner, never their sum.
   await page.getByRole('button', { name: 'Mark Release 1 delivered', exact: true }).click();
   const deliver = page.getByRole('dialog', { name: 'Mark Release 1 delivered' });
-  await expect(deliver.getByText(/^\d+ items in it are not done yet\.$/)).toBeVisible();
-  await expect(deliver.getByText(/^\d+ items are not accepted by the product owner yet\.$/)).toBeVisible();
+  await expect(deliver.getByText(/^\d+ items are not finished and \d+ wait for the product owner\.$/)).toBeVisible();
   await deliver.getByRole('button', { name: 'Close', exact: true }).click();
   await page.context().close();
   // On a phone it is a labelled button on the page, never an icon alone in the navigation bar.
