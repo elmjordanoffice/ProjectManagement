@@ -109,7 +109,7 @@ describe('the seeded first snapshot and the evidence', () => {
     for (const v of [layla, omar]) {
       expect(v).toMatchObject({ status: 'at_risk', since: '2027-03-08', updated: { on: '2027-03-10' }, timeZone: 'Asia/Riyadh' });
       expect(riyadhTime(v.updated.at)).toBe('09:00');
-      expect(updatedLine('en', v.updated.at, v.timeZone, v.updated.on)).toBe('Updated 10 March 2027, 09:00');
+      expect(updatedLine('en', v.updated.at, v.timeZone, v.updated.on)).toBe('Last changed 10 March 2027, 09:00');
     }
     expect(omar.updated).toEqual(layla.updated);
     expect(omar.snapshotId).toBe(layla.snapshotId);

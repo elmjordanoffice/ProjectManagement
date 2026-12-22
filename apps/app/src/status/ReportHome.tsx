@@ -210,7 +210,7 @@ export function ReportHome() {
           <Text variant="title2" level={2} testID="report-sentence">
             {sentence}
           </Text>
-          {/* Beside the status, as on every screen that shows it: its stone, "Since", "Updated", "Why" and how it is set. */}
+          {/* Beside the status, as on every screen that shows it: its stone, "Since", "Last changed", "Why" and how it is set. */}
           {s ? <StatusLine view={s} /> : null}
         </View>
         {manages ? (

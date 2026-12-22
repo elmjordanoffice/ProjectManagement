@@ -35,10 +35,10 @@ describe('the plural forms of section 2', () => {
 describe('Knowledge → Lessons (section 3.2)', () => {
   it('answers with the lessons, their projects and those added in the last 30 days, in words when none was', () => {
     expect(both((l) => orgLessonsSentence(l, { lessons: 3, projects: 1, recent: 0 }))).toEqual([
-      '3 lessons from 1 project; none added in the last 30 days.',
-      '3 دروس من مشروع واحد، ولم يُضَف أيٌّ منها في آخر 30 يومًا.',
+      '3 lessons shared from 1 project; none added in the last 30 days.',
+      '3 دروس للمؤسسة كلها من مشروع واحد، ولم يُضَف أيٌّ منها في آخر 30 يومًا.',
     ]);
-    expect(orgLessonsSentence('ar', { lessons: 12, projects: 2, recent: 1 })).toBe('12 درسًا من مشروعين، أُضيف منها 1 في آخر 30 يومًا.');
+    expect(orgLessonsSentence('ar', { lessons: 12, projects: 2, recent: 1 })).toBe('12 درسًا للمؤسسة كلها من مشروعين، أُضيف منها 1 في آخر 30 يومًا.');
     expect(both((l) => orgLessonsSentence(l, { lessons: 0, projects: 0, recent: 0 }))).toEqual(['No lesson shared with the organisation yet.', 'لم يُشارَك أي درس مع المؤسسة بعد.']);
   });
 

@@ -13,7 +13,7 @@ export const reportingAr: typeof reportingEn = {
   status: {
     words: { on_track: 'في المسار الصحيح', at_risk: 'معرّض للخطر', off_track: 'خارج المسار', finished: 'انتهى' },
     since: 'منذ {date}',
-    updated: 'حُدِّث في {date}، {time}',
+    updated: 'آخر تغيير في {date}، {time}',
     why: 'لماذا',
     notCountingYet: 'لم تُحتسب بعد',
     countsFrom: 'يُحتسب من {date} إذا استمر.',

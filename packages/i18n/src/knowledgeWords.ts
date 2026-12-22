@@ -23,7 +23,7 @@ export function knowledgePhrase(locale: Locale, kind: keyof ReturnType<typeof wo
   return pluralise(locale, words(locale).phrases[kind], n);
 }
 
-/** Knowledge → Lessons' answer: "3 lessons from 1 project; none added in the last 30 days.", or the sentence for none. */
+/** Knowledge → Lessons' answer: "3 lessons shared from 1 project; none added in the last 30 days.", or the sentence for none. */
 export function orgLessonsSentence(locale: Locale, f: { lessons: number; projects: number; recent: number }): string {
   const w = words(locale).lessons;
   if (f.lessons === 0) return w.none;

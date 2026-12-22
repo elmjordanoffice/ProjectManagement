@@ -84,7 +84,7 @@ export function sinceLine(locale: Locale, date: string): string {
 }
 
 /**
- * "Updated 10 March 2027, 09:00": the latest snapshot's time, in the project's time zone. `day` is
+ * "Last changed 10 March 2027, 09:00": the latest snapshot's time, in the project's time zone. `day` is
  * the project's day the rule ran for, when known: the demo pins the project's day but not the clock,
  * and outside tests and the demo it is the day of `at` in the project's time zone.
  */

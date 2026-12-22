@@ -26,9 +26,10 @@ export const knowledgeEn = {
   },
 
   lessons: {
-    sentence: '{lessons} from {projects}; {recent} added in the last 30 days.',
+    /** Shared with the whole organisation: a project may hold more, which it keeps to itself. */
+    sentence: '{lessons} shared from {projects}; {recent} added in the last 30 days.',
     /** The same, with no lesson added in the last 30 days. */
-    sentenceNoneRecent: '{lessons} from {projects}; none added in the last 30 days.',
+    sentenceNoneRecent: '{lessons} shared from {projects}; none added in the last 30 days.',
     none: 'No lesson shared with the organisation yet.',
     noneHow: 'A lesson appears here once a project manager confirms it for the whole organisation.',
     bars: {

@@ -27,8 +27,8 @@ export const knowledgeAr: typeof knowledgeEn = {
   },
 
   lessons: {
-    sentence: '{lessons} من {projects}، أُضيف منها {recent} في آخر 30 يومًا.',
-    sentenceNoneRecent: '{lessons} من {projects}، ولم يُضَف أيٌّ منها في آخر 30 يومًا.',
+    sentence: '{lessons} للمؤسسة كلها من {projects}، أُضيف منها {recent} في آخر 30 يومًا.',
+    sentenceNoneRecent: '{lessons} للمؤسسة كلها من {projects}، ولم يُضَف أيٌّ منها في آخر 30 يومًا.',
     none: 'لم يُشارَك أي درس مع المؤسسة بعد.',
     noneHow: 'يظهر الدرس هنا حين يؤكّده مدير المشروع للمؤسسة كلها.',
     bars: {

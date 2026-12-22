@@ -19,7 +19,7 @@ import { SponsorHomeView } from './SponsorHome';
 import { statusTone } from './words';
 import { SponsorWaiting } from '../today/SponsorWaiting';
 
-/** One project on the short list: its colour dot and name, its status since when, its likely finish against the contract, what waits for the sponsor, and "Updated". */
+/** One project on the short list: its colour dot and name, its status since when, its likely finish against the contract, what waits for the sponsor, and "Last changed". */
 function ProjectRow({ p, onOpen }: { p: SponsorProject; onOpen: () => void }) {
   const t = useTheme();
   const s = t.m.sponsor.home.projects;

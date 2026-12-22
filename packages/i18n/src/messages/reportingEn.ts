@@ -14,7 +14,7 @@ export const reportingEn = {
     /** `finished`: the key date's milestone is done and nothing counts against the project; never "On track". */
     words: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track', finished: 'Finished' },
     since: 'Since {date}',
-    updated: 'Updated {date}, {time}',
+    updated: 'Last changed {date}, {time}',
     why: 'Why',
     notCountingYet: 'Not counting yet',
     countsFrom: 'Counts from {date} if it still holds.',

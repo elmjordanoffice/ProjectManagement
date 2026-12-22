@@ -89,8 +89,8 @@ describe('the status words', () => {
   it('say since when, and when it was updated, in the project’s time zone', () => {
     expect(sinceLine('en', '2027-03-08')).toBe('Since 8 March 2027');
     expect(sinceLine('ar', '2027-03-08')).toBe('منذ 8 مارس 2027');
-    expect(updatedLine('en', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('Updated 10 March 2027, 09:00');
-    expect(updatedLine('ar', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('حُدِّث في 10 مارس 2027، 09:00');
+    expect(updatedLine('en', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('Last changed 10 March 2027, 09:00');
+    expect(updatedLine('ar', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('آخر تغيير في 10 مارس 2027، 09:00');
     expect(atAGlanceLine('en', 'at_risk', '2027-03-08')).toBe('What the sponsor sees: At risk, since 8 March 2027.');
     expect(countsFromLine('en', '2027-03-24')).toBe('Counts from 24 March 2027 if it still holds.');
   });

@@ -101,7 +101,7 @@ describe('the sponsor’s home and Report’s words', () => {
     expect(sponsorStatusSentence('en', 'at_risk', DEMO_FORECAST)).toBe(
       'At risk. Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
     );
-    expect(updatedLine('en', '2026-12-11T06:00:00.000Z', 'Asia/Riyadh', '2027-03-10')).toBe('Updated 10 March 2027, 09:00');
+    expect(updatedLine('en', '2026-12-11T06:00:00.000Z', 'Asia/Riyadh', '2027-03-10')).toBe('Last changed 10 March 2027, 09:00');
     // A finished project's sentence is its finish alone, never "On track" with a planned date.
     const finished = { ...DEMO_FORECAST, case: 'finished' as const, key: { name: 'Go-live' }, contract: { date: '2026-09-30', source: 'Clause 4.3' }, done: { on: '2026-11-03', days: 34 } };
     expect(sponsorStatusSentence('en', 'finished', finished)).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
