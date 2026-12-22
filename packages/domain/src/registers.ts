@@ -159,6 +159,13 @@ export function ratedOnThreeLevels(rating: RiskRating | null): boolean {
   return typeof rating === 'string';
 }
 
+/** Whether a rating alone calls for attention: one of its two is high (4 or 5) and the other at least medium (3). */
+export function ratingNeedsAttention(likelihood: RiskRating, impact: RiskRating): boolean {
+  const l = foldRating(likelihood);
+  const i = foldRating(impact);
+  return (l === 'high' && i !== 'low') || (i === 'high' && l !== 'low');
+}
+
 /**
  * The one fixed rule in the registers: an open risk needs attention when one of its likelihood and
  * impact is high and the other at least medium, when it has no owner on the project or no response,
@@ -171,10 +178,7 @@ export function riskNeedsAttention(
   if (risk.status !== 'open') return false;
   if (!risk.ownerOnProject || (risk.response ?? '').trim() === '') return true;
   if (risk.reviewOn !== null && risk.reviewOn < today) return true;
-  if (risk.likelihood === null || risk.impact === null) return false;
-  const l = foldRating(risk.likelihood);
-  const i = foldRating(risk.impact);
-  return (l === 'high' && i !== 'low') || (i === 'high' && l !== 'low');
+  return risk.likelihood !== null && risk.impact !== null && ratingNeedsAttention(risk.likelihood, risk.impact);
 }
 
 // The fields each kind of entry adds (register_entry.fields). Every key is present, null when unknown.
