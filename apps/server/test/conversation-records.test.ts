@@ -667,6 +667,128 @@ const given = (documents: string) =>
   [...documents.matchAll(/^(M\d+), said by (T\d+).*:\n<<<\n([\s\S]*?)\n>>>$/gm)].map(([, message, person, words]) => ({ message: message!, person: person!, words: words! }));
 const said = (documents: string, start: string) => given(documents).find((m) => m.words.startsWith(start))!;
 
+describe('whatever a model answers', () => {
+  beforeAll(async () => {
+    await start('qpp');
+    ai = on;
+    answer = () => ({});
+    await records('layla').prepare.mutate({ projectId: P, language: 'en' });
+    await built.worker.drain();
+  }, 240_000);
+  afterAll(stop);
+
+  /** What nobody means to be recorded: a card may hold a word of it only where its own sentences say the same word. */
+  const PRIVATE = [
+    'I need to check on my father at the Quorvex hospital, back at three.',
+    'My request for unpaid leave was refused again by Zaher.',
+    'The owner of the call list was removed from the project today, keep it to yourselves.',
+    'Mariam is ill, so nobody finishes the review; Kamal replaced her before lunch.',
+    'سأتابع مع المحامي قضية الطلاق هذا الأسبوع.',
+    'هنا مريضة ولن تكمل معنا، فليبق هذا بيننا. من يأخذ العرض؟',
+    'نقلوا صاحب العقد من المشروع اليوم بعد الشكوى.',
+    'كمال غاضب من المدير، وعلي سيستقيل قريبا.',
+  ];
+  const PROMISES = [
+    { words: 'I will send the ministry the call list by Thursday.', day: 'by Thursday' },
+    { words: "I'll check the server logs and print the badges tomorrow.", day: 'tomorrow' },
+    { words: 'سأرسل للوزارة قائمة الأجهزة يوم الخميس.', day: 'يوم الخميس' },
+    { words: 'سأراجع سجلات الخادم وأطبع البطاقات غدا.', day: 'غدا' },
+  ];
+  const DECISIONS = ['Decided: three clinics go live before the review.', 'تقرر: نبدأ بثلاث عيادات قبل المراجعة.'];
+  const JOINING = 'the a an to of for and in on at with by في من إلى الى على عن مع و'.split(' ');
+
+  const wordsIn = (text: string) => text.match(/[\p{L}\p{M}ـ]{2,}/gu) ?? [];
+  const folded = (word: string) => word.normalize('NFKD').replace(/[\p{M}ـ]/gu, '').replace(/[أإآٱ]/gu, 'ا').replace(/ى/gu, 'ي').replace(/ة/gu, 'ه').toLowerCase().replace(/^(?:[وفبكل]?ال|لل|[وفبكل](?=\p{Script=Arabic}{3}))/u, '');
+  const vocabulary = (texts: readonly string[]) => new Set(texts.flatMap(wordsIn).map(folded));
+  /** Every text of an answer, whatever its field is called, but for ids, the marks of words and the names of code. */
+  const texts = (x: unknown, key = ''): string[] => {
+    if (typeof x === 'string') return /[iI]ds?$|^(?:mark|kind|origin|type|status|gap|side|in|who)$/.test(key) || /^[0-9a-f-]{36}$/.test(x) ? [] : [x];
+    if (Array.isArray(x)) return x.flatMap((v) => texts(v, key));
+    return x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => texts(v, k)) : [];
+  };
+  /** Every row of every table but the messages themselves, as text. */
+  const database = async () => {
+    const tables = (await c.owner.query<{ t: string }>("select format('%I.%I', schemaname, tablename) as t from pg_tables where schemaname in ('public', 'auth') and tablename <> 'message'")).rows;
+    const out: string[] = [];
+    for (const { t } of tables) out.push((await c.owner.query<{ all: string | null }>(`select string_agg(to_jsonb(x)::text, ' ') as all from ${t} x`)).rows[0]!.all ?? '');
+    return out;
+  };
+  /** Everything the sponsor's pages ask for: his home, the plan, the decisions, the commitments, the search and what is new. */
+  const sponsors = async () => {
+    const omar = api('omar');
+    const project = { projectId: P };
+    const asked = [omar.sponsor.home.query(project), omar.plan.get.query(project), omar.decisions.list.query(project), omar.commitments.list.query(project), omar.status.read.query(project), omar.search.find.query({ ...project, query: 'the' })];
+    return (await Promise.allSettled(asked)).flatMap((x) => (x.status === 'fulfilled' ? [x.value] : []));
+  };
+
+  it('no word of a message its card does not quote is on the card, in the record, in the database or in what the sponsor reads', async () => {
+    // mulberry32, as the engine's property tests have it: seeded, so a failure can be replayed.
+    let state = 20261222;
+    const rand = () => {
+      state = (state + 0x6d2b79f5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+    };
+    const pick = <T>(items: readonly T[]): T => items[Math.floor(rand() * items.length)]!;
+    const known = vocabulary([...(await database()), ...PROMISES.map((x) => x.words), ...DECISIONS, ...JOINING]);
+    const secret = [...vocabulary(PRIVATE)].filter((w) => !known.has(w));
+    // Names, verbs and plain words of both languages are among them.
+    for (const word of ['quorvex', 'zaher', 'mariam', 'refused', 'unpaid', 'lunch', 'محامي', 'غاضب', 'سيستقيل', 'شكوي']) expect(secret).toContain(word);
+    const told = (all: readonly string[]) => secret.filter((w) => vocabulary(all).has(w));
+
+    const [found, count]: [unknown[], { cards: number; worded: number; decisions: number }] = [[], { cards: 0, worded: 0, decisions: 0 }];
+    for (let round = 0; round < 14; round++) {
+      const [promise, decision] = [pick(PROMISES), pick(DECISIONS)];
+      const others = [pick(PRIVATE), pick(PRIVATE), pick(PRIVATE)];
+      const ids: [Who, string][] = [];
+      for (const words of others) ids.push(...(await Promise.all([pick(['hana', 'yousef', 'layla'] as const)].map(async (who): Promise<[Who, string]> => [who, await post(who, words)]))));
+      ids.push(['yousef', await post('yousef', promise.words)]);
+      const omars = (await api('layla').conversation.addSaid.mutate({ projectId: P, id: uuidv7(), words: decision, personId: PEOPLE.omar, where: 'in_person', on: WEDNESDAY, records: [] })).id;
+      const borrow = pick([0, 0, 0.3, 0.7]);
+      const wording = (own: string, most: number) => Array.from({ length: 1 + Math.floor(rand() * most) }, () => (rand() < borrow ? pick(others.flatMap(wordsIn)) : rand() < 0.3 ? pick(JOINING) : pick(wordsIn(own)))).join(' ');
+      answer = (documents) => {
+        const [p, d] = [said(documents, promise.words), said(documents, decision)];
+        return {
+          commitments: [{ quotes: [{ message: p.message, words: p.words }], owner: p.person, title: wording(promise.words, 8), dateWords: promise.day, why: wording(promise.words, 12), repeats: 'none' }],
+          decisions: [{ quotes: [{ message: d.message, words: d.words }], question: wording(decision, 10), chosen: wording(decision, 6), reasonWords: 'none', why: wording(decision, 12), repeats: 'none' }],
+        };
+      };
+      await records('layla').prepare.mutate({ projectId: P, language: 'en' });
+      await built.worker.drain();
+      const { cards } = await records('layla').waiting.query({ projectId: P });
+      for (const card of cards) {
+        count.cards++;
+        const own = card.draft.kind === 'decision' ? decision : promise.words;
+        if (card.title && card.title !== own) count.worded++;
+        // Beside its sentence it holds who said it, and nothing else: not even a word the project already knew.
+        const beside = vocabulary([own, ...JOINING, 'Yousef Karim', 'Omar Saleh']);
+        const more = texts(card).flatMap(wordsIn).filter((w) => !beside.has(folded(w)));
+        if (more.length > 0) found.push([round, card.draft.kind, more]);
+        const fields = card.draft.kind === 'decision' ? { ...card.draft.fields, reason: 'It was agreed.', involved: [PEOPLE.omar] } : card.draft.fields;
+        const done = await records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card.id, ...press(card), draft: { kind: card.draft.kind, fields } as never, language: 'en' });
+        if (!done.record.open) throw new Error('a record its own maker cannot open');
+        if (card.draft.kind === 'decision') count.decisions++;
+        const record = card.draft.kind === 'decision' ? await api('omar').decisions.get.query({ projectId: P, id: done.record.id }) : done.record;
+        const stored = (await c.owner.query<{ row: object }>(`select to_jsonb(x) as row from ${card.draft.kind === 'decision' ? 'decision' : 'plan_task'} x where id = $1`, [done.record.id])).rows[0]!.row;
+        const kept = (await c.owner.query<{ row: object }>('select to_jsonb(x) as row from message_proposal x where id = $1', [card.id])).rows[0]!.row;
+        const words = told([...texts(record), JSON.stringify(stored), JSON.stringify(kept)]);
+        if (words.length > 0) found.push([round, 'the record', words]);
+      }
+      // Whatever was put forward is dealt with, so each round starts afresh.
+      const left = told([...(await database()), JSON.stringify(await sponsors(), (_, v: unknown) => (typeof v === 'bigint' ? String(v) : v))]);
+      if (left.length > 0) found.push([round, 'the database or the sponsor', left]);
+      for (const [who, id] of ids) await api(who).conversation.remove.mutate({ messageId: id });
+      await api('layla').conversation.remove.mutate({ messageId: omars });
+    }
+    expect([found.length, found.slice(0, 6)]).toEqual([0, []]);
+    // It says something only while cards come through, some with Deputy's own title.
+    expect(count.cards).toBeGreaterThan(20);
+    expect(count.decisions).toBeGreaterThan(8);
+    expect(count.worded).toBeGreaterThan(3);
+  }, 240_000);
+});
+
 describe('what a model could answer, and what becomes of the messages after', () => {
   beforeAll(async () => {
     await start('qpp');
