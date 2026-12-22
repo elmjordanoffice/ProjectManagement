@@ -1,0 +1,31 @@
+{
+  "key": "3e732880fc9bef7ee67655f1d53dc7387f533efd92d5ad5fd43988d9a716f8b3",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.943Z",
+  "output": {
+    "commitments": [],
+    "decisions": [
+      {
+        "quotes": [
+          {
+            "message": "M4",
+            "words": "We go clinic by clinic, because one bad night would close all of them."
+          }
+        ],
+        "question": "How are the old appointments loaded?",
+        "chosen": "Clinic by clinic",
+        "reasonWords": "because one bad night would close all of them",
+        "why": "Of the ways discussed, one is stated as the one taken.",
+        "repeats": "none"
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

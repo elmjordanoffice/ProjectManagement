@@ -1,0 +1,31 @@
+{
+  "key": "0fc23f698a2900ac1b0b7ba473a9c27f1cb676d7f731a56242138b5353f0024a",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.942Z",
+  "output": {
+    "commitments": [],
+    "decisions": [
+      {
+        "quotes": [
+          {
+            "message": "M2",
+            "words": "Decided: the clinicians see the booking flow before the design review, not after it."
+          }
+        ],
+        "question": "When do the clinicians see the booking flow?",
+        "chosen": "Before the design review",
+        "reasonWords": "none",
+        "why": "It is stated as decided.",
+        "repeats": "none"
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -184,7 +184,7 @@ describe('tenant isolation', () => {
   it('the other organisation reads its own conversation of step 3g-a, and the demo organisation’s people nothing of it, by its rows, its functions or its search (so the checks above are not vacuous)', async () => {
     const rows = async (q: Query) => {
       const found: [string, number][] = [];
-      for (const table of CONVERSATION_TABLES) found.push([table, await count(q, `select count(*) as n from ${table}`)]);
+      for (const table of [...CONVERSATION_TABLES, 'message_proposal']) found.push([table, await count(q, `select count(*) as n from ${table}`)]);
       return found;
     };
     const reads = async (q: Query) => ({
@@ -197,7 +197,7 @@ describe('tenant isolation', () => {
     });
     await app.as(OTHER.pm.id, OTHER.org, async (q) => {
       expect(await reads(q)).toEqual({
-        rows: [['conversation_channel', 1], ['message', 2], ['message_mention', 1], ['message_ref', 1], ['message_file', 1], ['announcement_read', 1], ['channel_place', 1]],
+        rows: [['conversation_channel', 1], ['message', 2], ['message_mention', 1], ['message_ref', 1], ['message_file', 1], ['announcement_read', 1], ['channel_place', 1], ['message_proposal', 1]],
         channel: { r: true, w: true, t: true },
         own: [OTHER.project],
         named: [OTHER.person, OTHER.taskA],
@@ -205,7 +205,7 @@ describe('tenant isolation', () => {
         found: [[OTHER_TALK.reply, null], [OTHER_TALK.reply, OTHER_TALK.file], [OTHER_TALK.announcement, null]],
       });
     });
-    const nothing = { rows: CONVERSATION_TABLES.map((t) => [t, 0]), channel: { r: false, w: false, t: false }, own: [], named: [], readers: [], found: [] };
+    const nothing = { rows: [...CONVERSATION_TABLES, 'message_proposal'].map((t) => [t, 0]), channel: { r: false, w: false, t: false }, own: [], named: [], readers: [], found: [] };
     for (const who of ['layla', 'hana', 'yousef', 'omar', 'faris', 'maha', 'noura', 'salma', 'rami'] as const) {
       await app.as(U[who].id, DEMO.org, async (q) => expect([who, await reads(q)]).toEqual([who, nothing]));
       // Nor by pointing the context at the organisation itself.
@@ -228,10 +228,20 @@ describe('tenant isolation', () => {
       ["select app.set_channel($1, $2, '{\"deputyReads\": false}')", [OTHER.project, OTHER_TALK.channel]],
       ["select app.add_message_file($1, $2, app.uuidv7(), 'file', $3, repeat('c', 64), 'x.pdf', 1, 'application/pdf')", [OTHER.project, OTHER_TALK.channel, `${OTHER.org}/${'c'.repeat(64)}`]],
       ['select app.drop_message_file($1)', [OTHER_TALK.file]],
+      // Turning what it says into records (migration 0113).
+      ["select app.propose_record($1, $2, 'task', '{}')", [OTHER.project, OTHER_TALK.reply]],
+      ["select app.save_proposals($1, '[]')", [OTHER_TALK.channel]],
+      ['select app.say_right($1)', [OTHER_TALK.proposal]],
+      ['select app.not_a_commitment($1)', [OTHER_TALK.proposal]],
+      ['select app.dismiss_proposal($1)', [OTHER_TALK.proposal]],
+      ["select app.settle_proposal($1, $2, null, 'task', $3, false)", [OTHER.project, OTHER_TALK.reply, OTHER.taskA]],
+      ["select app.settle_proposal($1, null, $2, 'commitment', $3, false)", [OTHER.project, OTHER_TALK.proposal, OTHER.taskA]],
+      ['select app.undo_record($1, $2)', [OTHER.project, OTHER_TALK.proposal]],
+      ['select app.drop_quotes($1)', [OTHER_TALK.proposal]],
     ];
     for (const org of [DEMO.org, OTHER.org]) {
       for (const [sql, params] of calls) {
-        await app.as(U.layla.id, org, async (q) => expectDenied(q(sql, params), /^(channel|message|file) not found$/));
+        await app.as(U.layla.id, org, async (q) => expectDenied(q(sql, params), /^(channel|message|file|proposal) not found$/));
       }
     }
   });

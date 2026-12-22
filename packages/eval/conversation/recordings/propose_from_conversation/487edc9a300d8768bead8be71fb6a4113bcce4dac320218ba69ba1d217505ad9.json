@@ -1,0 +1,31 @@
+{
+  "key": "487edc9a300d8768bead8be71fb6a4113bcce4dac320218ba69ba1d217505ad9",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.948Z",
+  "output": {
+    "commitments": [],
+    "decisions": [
+      {
+        "quotes": [
+          {
+            "message": "M3",
+            "words": "اعتمدنا النقل عيادة بعد عيادة، لأن أي عطل يوقف عيادة واحدة فقط."
+          }
+        ],
+        "question": "كيف تُنقل المواعيد القديمة؟",
+        "chosen": "عيادة بعد عيادة",
+        "reasonWords": "لأن أي عطل يوقف عيادة واحدة فقط",
+        "why": "من الطريقتين المطروحتين، اعتُمدت واحدة.",
+        "repeats": "none"
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'vitest';
+import { addCalendarDays, RECORD_MARK, weekdayOf, type WorkCalendar } from '@almodeer/domain';
+import {
+  checkConversation, conversationInstruction, CONVERSATION_SYSTEM, proposeFromConversation, recordsNear, renderConversation,
+  type ConversationMessage, type ConversationProposalsOutput, type ProposeFromConversationInput,
+} from './conversation';
+import { FixtureProvider } from './fixture';
+
+/** The demo's week, Sunday to Thursday. Only a day that must be a working day asks it anything. */
+const nearest = (day: string, step: 1 | -1): string => (weekdayOf(addCalendarDays(day, step)) < 5 ? addCalendarDays(day, step) : nearest(addCalendarDays(day, step), step));
+const calendar: WorkCalendar = {
+  isWorkday: (day) => weekdayOf(day) < 5,
+  addWorkdays: (day, n) => (n === 0 ? day : calendar.addWorkdays(nearest(day, n > 0 ? 1 : -1), n - Math.sign(n))),
+  previousWorkday: (day) => nearest(day, -1),
+  nextWorkday: (day) => nearest(day, 1),
+};
+
+const YOUSEF = { id: 'p-yousef', name: 'Yousef Karim', party: 'Sarab Systems' };
+const HANA = { id: 'p-hana', name: 'Hana Aziz', party: 'Sarab Systems' };
+const message = (id: string, personId: string | null, words: string, more: Partial<ConversationMessage> = {}): ConversationMessage => ({
+  id, personId, on: '2027-03-08', replyTo: null, words, named: [], readBefore: false, ...more,
+});
+
+const MESSAGES = [
+  message('m-list', YOUSEF.id, `Section 5 of ${RECORD_MARK} is half written. I will send the interface list by Thursday.`, { named: ['Write the solution design document'] }),
+  message('m-decided', HANA.id, 'Decided: the clinicians see the booking flow before the design review, so that nothing is drawn twice.'),
+  message('m-other', HANA.id, 'Yousef will also finish section 6 by Sunday.', { replyTo: 'm-list' }),
+  message('m-ask', HANA.id, `Can the list of 12 clinics come next Thursday too? ${RECORD_MARK}`, { named: [null] }),
+  message('m-yes', YOUSEF.id, 'Yes, tomorrow.', { replyTo: 'm-ask', on: '2027-03-09' }),
+];
+const input: ProposeFromConversationInput = {
+  language: 'en',
+  people: [YOUSEF, HANA],
+  messages: MESSAGES,
+  commitments: [{ id: 'c1', title: 'Send the interface list to the vendor' }],
+  decisions: [{ id: 'd1', title: 'Which review comes first?' }],
+  calendar,
+};
+
+type Commitment = ConversationProposalsOutput['commitments'][number];
+type Decision = ConversationProposalsOutput['decisions'][number];
+const PROMISE: Commitment = {
+  quotes: [{ message: 'M1', words: 'I will send the interface list by Thursday.' }], owner: 'T1', title: 'Send the interface list', dateWords: 'by Thursday',
+  why: 'The person writing says what they will send and by when.', repeats: 'none',
+};
+const DECIDED: Decision = {
+  quotes: [{ message: 'M2', words: 'Decided: the clinicians see the booking flow before the design review' }], question: 'When do the clinicians see the booking flow?',
+  chosen: 'Before the design review', reasonWords: 'so that nothing is drawn twice', why: 'It is stated as decided.', repeats: 'none',
+};
+const check = (commitments: Commitment[], decisions: Decision[] = [], over: Partial<ProposeFromConversationInput> = {}) => checkConversation({ commitments, decisions }, { ...input, ...over });
+const dropOf = (c: Partial<Commitment>) => check([{ ...PROMISE, ...c }]).dropped;
+const decisionDrop = (d: Partial<Decision>) => check([], [{ ...DECIDED, ...d }]).dropped;
+
+describe('what Deputy reads', () => {
+  it('is the messages numbered, with who said each, its day and what it answers; people and open records by number; no id, no date read by code', () => {
+    const text = renderConversation(input);
+    expect(text).toBe(
+      [
+        'The people:',
+        'T1: Yousef Karim, Sarab Systems',
+        'T2: Hana Aziz, Sarab Systems',
+        '',
+        'Commitments already open:',
+        'K1: Send the interface list to the vendor',
+        '',
+        'Decisions already open:',
+        'D1: Which review comes first?',
+        '',
+        'The messages, the oldest first, each between its own marks:',
+        'M1, said by T1, on Monday:',
+        '<<<',
+        'Section 5 of Write the solution design document is half written. I will send the interface list by Thursday.',
+        '>>>',
+        'M2, said by T2, on Monday:',
+        '<<<',
+        'Decided: the clinicians see the booking flow before the design review, so that nothing is drawn twice.',
+        '>>>',
+        'M3, said by T2, on Monday, answering M1:',
+        '<<<',
+        'Yousef will also finish section 6 by Sunday.',
+        '>>>',
+        'M4, said by T2, on Monday:',
+        '<<<',
+        // A record not everyone in the channel may read is named as a record, and no more.
+        'Can the list of 12 clinics come next Thursday too? [a record]',
+        '>>>',
+        'M5, said by T1, on Tuesday, answering M4:',
+        '<<<',
+        'Yes, tomorrow.',
+        '>>>',
+      ].join('\n'),
+    );
+    expect(renderConversation({ ...input, messages: [message('x', null, 'I will.', { readBefore: true })] })).toContain('M1, said by someone no longer on the project, on Monday, read before:');
+    expect(conversationInstruction('ar')).toContain('every "why" in Arabic');
+    expect(CONVERSATION_SYSTEM).toContain('one person saying what another person will do');
+  });
+
+  it('holds the open records whose titles share words with a message, and no others', () => {
+    const records = [{ id: 'a', title: 'Send the interface list to the vendor' }, { id: 'b', title: 'Book the training rooms' }];
+    expect(recordsNear(MESSAGES, records).map((r) => r.id)).toEqual(['a']);
+  });
+});
+
+describe('the checks', () => {
+  it('keep a commitment of the person who said it, with the date code reads from its words, and a decision with the words that say why', () => {
+    expect(check([PROMISE], [DECIDED])).toEqual({
+      kept: [
+        {
+          kind: 'commitment', quotes: [{ messageId: 'm-list', words: 'I will send the interface list by Thursday.' }], ownerPersonId: 'p-yousef', title: 'Send the interface list',
+          dateWords: 'by Thursday', due: '2027-03-11', why: PROMISE.why,
+        },
+        {
+          kind: 'decision', quotes: [{ messageId: 'm-decided', words: 'Decided: the clinicians see the booking flow before the design review' }],
+          question: DECIDED.question, chosen: 'Before the design review', reason: 'so that nothing is drawn twice', why: DECIDED.why,
+        },
+      ],
+      dropped: [],
+    });
+  });
+
+  it('keep a commitment agreed in a reply, with both messages’ words, its day counted from the day of the answer', () => {
+    const agreed: Commitment = {
+      ...PROMISE, quotes: [{ message: 'M4', words: 'Can the list of 12 clinics come next Thursday too?' }, { message: 'M5', words: 'Yes, tomorrow.' }], title: 'Send the list of 12 clinics', dateWords: 'tomorrow',
+    };
+    expect(check([agreed]).kept).toMatchObject([{ ownerPersonId: 'p-yousef', dateWords: 'tomorrow', due: '2027-03-10', quotes: [{ messageId: 'm-ask' }, { messageId: 'm-yes', words: 'Yes, tomorrow.' }] }]);
+    // Words outside the list of forms leave the day to the person, with the words beside the question.
+    expect(check([{ ...agreed, dateWords: 'Thursday' }]).kept).toMatchObject([{ dateWords: 'Thursday', due: null }]);
+    expect(check([{ ...agreed, dateWords: 'none' }]).kept).toMatchObject([{ dateWords: null, due: null }]);
+  });
+
+  it('give a quote back in the message’s own characters, its marks included', () => {
+    const quote = { message: 'M1', words: 'Section 5 of Write the solution design document is half written.' };
+    expect(check([{ ...PROMISE, quotes: [quote, PROMISE.quotes[0]!] }]).kept[0]!.quotes[0]).toEqual({ messageId: 'm-list', words: `Section 5 of ${RECORD_MARK} is half written.` });
+  });
+
+  it('drop what names a message, a person or a record it was not given, and a quote that is not in its message word for word', () => {
+    expect(dropOf({ quotes: [{ message: 'M9', words: 'I will send the interface list by Thursday.' }] })).toEqual(['unknown_ref']);
+    expect(dropOf({ owner: 'T9' })).toEqual(['unknown_ref']);
+    expect(dropOf({ repeats: 'K9' })).toEqual(['unknown_ref']);
+    expect(dropOf({ quotes: [{ message: 'M1', words: 'I will send the interface list on Thursday.' }] })).toEqual(['quote']);
+    expect(dropOf({ quotes: [{ message: 'M2', words: 'I will send the interface list by Thursday.' }] })).toEqual(['quote']);
+    expect(dropOf({ quotes: [] })).toEqual(['quote']);
+    expect(decisionDrop({ reasonWords: 'because the clinicians asked for it' })).toEqual(['quote']);
+  });
+
+  it('drop a commitment owed by anyone but the person who said a quoted message', () => {
+    const others: Commitment = { ...PROMISE, quotes: [{ message: 'M3', words: 'Yousef will also finish section 6 by Sunday.' }], title: 'Finish section 6', dateWords: 'by Sunday' };
+    expect(check([others]).dropped).toEqual(['owner']);
+    expect(dropOf({ owner: 'T2' })).toEqual(['owner']);
+  });
+
+  it('drop date words that are in no quote, a figure no quote holds, and words too many', () => {
+    expect(dropOf({ dateWords: 'by Friday' })).toEqual(['date_words']);
+    expect(dropOf({ title: 'Send the interface list of 40 systems' })).toEqual(['unsupported_value']);
+    expect(dropOf({ title: 'Send the interface list on 11 March 2027' })).toEqual(['unsupported_value']);
+    expect(dropOf({ title: 'Send the three interface lists' })).toEqual(['unsupported_value']);
+    expect(dropOf({ title: 'Send the interface list '.repeat(4) })).toEqual(['too_long']);
+    expect(dropOf({ title: ' ' })).toEqual(['too_long']);
+    expect(dropOf({ why: 'One. Two. Three.' })).toEqual(['too_long']);
+    expect(decisionDrop({ chosen: 'Before the design review and after the second one and never in between the two' })).toEqual(['too_long']);
+  });
+
+  it('drop the first person, and words that judge, rate or blame, in English and Arabic', () => {
+    for (const title of ['I will send the interface list', 'Send your interface list', 'Send the best option list'])
+      expect([title, dropOf({ title })]).toEqual([title, ['person']]);
+    for (const why of ['Yousef is unreliable, so write it down.', 'The delay is their fault.', 'قال: سأرسل القائمة.', 'الأبطأ في الفريق.'])
+      expect([why, dropOf({ why })]).toEqual([why, ['person']]);
+    expect(dropOf({ why: 'سأل الفريق عن القائمة.' })).toEqual([]);
+  });
+
+  it('drop what repeats an open record, an earlier reading or another proposal of the same answer, and all beyond five', () => {
+    expect(dropOf({ repeats: 'K1' })).toEqual(['repeats']);
+    expect(decisionDrop({ repeats: 'D1' })).toEqual(['repeats']);
+    expect(check([PROMISE, { ...PROMISE, title: 'Share the interface list' }])).toMatchObject({ kept: [{ title: 'Send the interface list' }], dropped: ['repeats'] });
+    expect(check([PROMISE], [], { messages: MESSAGES.map((m) => ({ ...m, readBefore: m.id === 'm-list' })) }).dropped).toEqual(['repeats']);
+    const words = Array.from({ length: 7 }, (_, i) => `I will write part ${i + 1} of the guide.`);
+    const many = words.map((w, i): Commitment => ({ ...PROMISE, quotes: [{ message: `M${i + 1}`, words: w }], title: 'Write a part of the guide', dateWords: 'none' }));
+    const seven = check(many, [], { messages: words.map((w, i) => message(`w${i}`, YOUSEF.id, w)) });
+    expect([seven.kept.length, seven.dropped]).toEqual([5, ['too_many', 'too_many']]);
+  });
+});
+
+it('asks once, and gives back what the checks kept with who answered', async () => {
+  const asked: string[] = [];
+  const provider = new FixtureProvider({
+    propose_from_conversation: (request) => {
+      asked.push(`${request.promptVersion} ${request.effort}`);
+      return { commitments: [PROMISE], decisions: [{ ...DECIDED, chosen: 'In 3 weeks' }] };
+    },
+  });
+  const result = await proposeFromConversation(provider, input, { effort: 'low' });
+  expect(asked).toEqual(['propose-from-conversation-2026-12-22 low']);
+  expect([result.proposals.kept.length, result.proposals.dropped, result.model]).toEqual([1, ['unsupported_value'], 'hand-written-e2e-fixture']);
+});

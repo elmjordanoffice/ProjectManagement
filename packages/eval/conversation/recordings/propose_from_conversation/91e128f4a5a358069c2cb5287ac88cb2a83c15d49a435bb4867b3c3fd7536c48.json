@@ -1,0 +1,31 @@
+{
+  "key": "91e128f4a5a358069c2cb5287ac88cb2a83c15d49a435bb4867b3c3fd7536c48",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.922Z",
+  "output": {
+    "commitments": [
+      {
+        "quotes": [
+          {
+            "message": "M2",
+            "words": "سأرسل قائمة الواجهات يوم الخميس."
+          }
+        ],
+        "owner": "T2",
+        "title": "إرسال قائمة الواجهات",
+        "dateWords": "يوم الخميس",
+        "why": "في الرسالة ما سيُرسَل وموعده، والمتحدث هو من سيرسله.",
+        "repeats": "none"
+      }
+    ],
+    "decisions": []
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

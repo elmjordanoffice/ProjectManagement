@@ -1,0 +1,35 @@
+{
+  "key": "d7c931ce26bd3320e65e9c99023c15a5868f0ecb57e5d4762cef24e3e74783d0",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.938Z",
+  "output": {
+    "commitments": [
+      {
+        "quotes": [
+          {
+            "message": "M1",
+            "words": "Dana, could you share the new icons with Tariq by Thursday?"
+          },
+          {
+            "message": "M3",
+            "words": "حاضر، الخميس تكون عنده."
+          }
+        ],
+        "owner": "T3",
+        "title": "Share the new icons with Tariq",
+        "dateWords": "by Thursday",
+        "why": "One asked for the icons, and the other agreed.",
+        "repeats": "none"
+      }
+    ],
+    "decisions": []
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

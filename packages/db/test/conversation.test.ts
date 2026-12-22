@@ -13,7 +13,7 @@
  */
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CONVERSATION_LIMITS, CONVERSATION_REFUSALS, MESSAGE_RECORDS, ORG_ROLES, PROJECT_ROLES, RECORD_MARK, readsTeamChannel, talkEvent, uuidv7 } from '@almodeer/domain';
+import { CONVERSATION_LIMITS, CONVERSATION_RECORD_REFUSALS, CONVERSATION_REFUSALS, MESSAGE_RECORDS, ORG_ROLES, PROJECT_ROLES, RECORD_MARK, readsTeamChannel, talkEvent, uuidv7 } from '@almodeer/domain';
 import { roleUrl } from '../scripts/env';
 import { planId } from '../seed/plan';
 import { CONVERSATION_TABLES, GUESTS, addGuests } from './conversation-fixture';
@@ -928,8 +928,11 @@ describe('writing leaves no trace', () => {
         'add_message_file', 'add_said', 'announce', 'channel_reader', 'channel_readers', 'channel_to_write', 'drop_message_file', 'edit_message', 'end_announcement', 'got_it',
         'keep_message_fixed', 'keep_place', 'message_to_change', 'my_channel_ids', 'people_named', 'pin_message', 'post_message', 'reads_channel', 'remove_message', 'save_message', 'search_messages',
         'set_channel', 'set_message_marks', 'set_message_thumbnail', 'sweep_conversation', 'writes_channel',
-      ];
-      expect(await named([...CONVERSATION_TABLES, 'conversation_file_removed'])).toEqual(STEP);
+        // What a message becomes (migration 0113). A link's end is read under the reader's own rules, a message's like any other's.
+        'conversation_runs', 'dismiss_proposal', 'drop_quotes', 'empty_proposals', 'message_link_gone', 'message_proposals_follow', 'my_words_proposal',
+        'not_a_commitment', 'notify_proposal', 'proposal_to_change', 'propose_record', 'reads_link_end', 'save_proposals', 'say_right', 'settle_proposal', 'trashed_links_gone', 'undo_record',
+      ].sort();
+      expect((await named([...CONVERSATION_TABLES, 'conversation_file_removed', 'message_proposal'])).sort()).toEqual(STEP);
       expect(await named(['announcement_read'])).toEqual(['end_announcement', 'got_it', 'remove_message', 'sweep_conversation']);
       expect(await named(['channel_place'])).toEqual(['keep_place']);
       // None of those four gives anything back about it: they return nothing, how a message was removed, or files to remove.
@@ -954,7 +957,8 @@ describe('writing leaves no trace', () => {
         ),
       ).toEqual([]);
       // The steps the writing functions share are out of the app role's reach.
-      for (const inner of ['announcement_stands', 'channel_to_write', 'message_to_change', 'message_words', 'save_message', 'set_message_marks', 'may_mention_record', 'notify_talk', 'keep_channel_fixed', 'keep_message_fixed', 'keep_message_file_fixed'])
+      for (const inner of ['announcement_stands', 'channel_to_write', 'message_to_change', 'message_words', 'save_message', 'set_message_marks', 'may_mention_record', 'notify_talk', 'keep_channel_fixed', 'keep_message_fixed', 'keep_message_file_fixed',
+        'proposal_key', 'message_speaker', 'message_quote', 'empty_proposals', 'proposal_to_change', 'my_words_proposal', 'message_proposals_follow', 'message_link_gone', 'trashed_links_gone', 'notify_proposal'])
         expect([inner, (await q("select has_function_privilege('almodeer_app', oid, 'EXECUTE') as r from pg_proc where pronamespace = 'app'::regnamespace and proname = $1", [inner]))]).toEqual([inner, [{ r: false }]]);
     });
   });
@@ -1137,7 +1141,10 @@ describe('the refusals', () => {
       )[0]!.s as string;
       const raised = new Set([...source.matchAll(/raise exception '([a-z]+[A-Z][A-Za-z]*)' using errcode = '22023'/g)].map((m) => m[1]!));
       raised.delete('projectArchived');
-      expect([...raised].sort()).toEqual(CONVERSATION_REFUSALS.filter((r) => r !== 'tooManyAtOnce').sort());
+      // Those of turning a message into a record too, but for the three the server says before the database is asked.
+      expect([...raised].sort()).toEqual(
+        [...CONVERSATION_REFUSALS.filter((r) => r !== 'tooManyAtOnce'), ...CONVERSATION_RECORD_REFUSALS.filter((r) => !['dueNeeded', 'reasonNeeded', 'notFromClient'].includes(r))].sort(),
+      );
     });
   });
 });

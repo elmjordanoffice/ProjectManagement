@@ -1,0 +1,31 @@
+{
+  "key": "4d19b1796b16af0080c6e952c78bc9e474ef351d09505f56cb032f2760bc2ff5",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.949Z",
+  "output": {
+    "commitments": [],
+    "decisions": [
+      {
+        "quotes": [
+          {
+            "message": "M2",
+            "words": "حُسم الأمر: التدريب على مجموعتين وفي الصباح فقط."
+          }
+        ],
+        "question": "كيف يجري التدريب؟",
+        "chosen": "على مجموعتين وفي الصباح فقط",
+        "reasonWords": "none",
+        "why": "الرسالة تذكر أن الأمر حُسم.",
+        "repeats": "none"
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -14,10 +14,8 @@ import {
   issueOptions,
   isIsoDate,
   outcomeDraftsLesson,
-  slipLookBack,
   SPONSOR_ASKS,
   type DecisionChange,
-  type DecisionEvidence,
   type DecisionOption,
 } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
@@ -25,14 +23,14 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
-import { currentFacts, todayOf } from '../living/load';
+import { todayOf } from '../living/load';
 import { peopleOf, personRef, registerRole } from '../registers/load';
-import { composeChangeDocument, liveDocument, mustReadChange, readChangeDocs } from '../decisions/changes';
+import { liveDocument, mustReadChange, readChangeDocs } from '../decisions/changes';
 import { queueDecisionJob } from '../decisions/jobs';
-import { changedSince, listItem, mustReadDecision, optionsOf, optionView, readDecisions, readingOf, ruleDatesNow, scheduleNow, withReadableCites, type DecisionRow } from '../decisions/load';
+import { createDecision, decide } from '../decisions/record';
+import { changedSince, listItem, mustReadDecision, optionsOf, optionView, readDecisions, readingOf, scheduleNow, withReadableCites, type DecisionRow } from '../decisions/load';
 import { REGISTER_FORMATS, signRegisterLink } from '../money/links';
 import { slipFacts } from '../decisions/slips';
-import { draftMomentLessons } from '../knowledge/moments';
 import { citationsFor } from '../reading/shared';
 import { codeOptionText } from '@almodeer/i18n';
 
@@ -72,36 +70,6 @@ async function sponsorsOf(tx: Tx, projectId: string): Promise<{ personId: string
 
 /** What a question to the sponsor needs to be addressed, or asked: what is asked, to whom, and the options that follow. */
 const askInput = z.object({ personId: z.uuid(), asks: z.enum(SPONSOR_ASKS) });
-
-/**
- * The evidence kept when the project manager decides (section 10.5): the facts the options cite
- * (and, for a request, the confirmed scope facts it was read against), the contract dates they cite
- * and a request's assessment date, and the dates of the decision's task and the tasks cited.
- */
-export async function evidenceFor(tx: Tx, row: DecisionRow, userId: string, today: string, pinned: string | undefined): Promise<DecisionEvidence> {
-  const options = optionsOf(row);
-  const cites = options.flatMap((o) => o.cites ?? []);
-  const facts = await currentFacts(tx, row.project_id);
-  const factIds = new Set(cites.filter((c) => c.kind === 'fact').map((c) => c.id));
-  if (row.kind === 'request') for (const f of facts) if (f.item.kind === 'scope') factIds.add(f.id);
-  const dueIds = [...new Set(cites.filter((c) => c.kind === 'due').map((c) => c.id))];
-  const dueNow = await ruleDatesNow(tx, row.project_id, userId, pinned, dueIds);
-  const dueDates = dueIds.flatMap((id) => (dueNow.has(id) ? [{ ruleId: id, on: dueNow.get(id)! }] : []));
-  if (row.kind === 'request' && row.change_request_id) {
-    const cr = await mustReadChange(tx, row.change_request_id);
-    if (cr.assess_rule_id && cr.assess_by) dueDates.push({ ruleId: cr.assess_rule_id, on: cr.assess_by });
-  }
-  const schedule = await scheduleNow(tx, row.project_id, userId, today);
-  const taskIds = [...new Set([...(row.task_id ? [row.task_id] : []), ...cites.filter((c) => c.kind === 'task').map((c) => c.id)])];
-  return {
-    facts: facts.filter((f) => factIds.has(f.id)).slice(0, 50).map((f) => f.link),
-    dueDates: dueDates.slice(0, 50),
-    tasks: taskIds.flatMap((id) => {
-      const t = schedule.get(id);
-      return t ? [{ id, start: t.start, finish: t.finish, deadline: t.deadline }] : [];
-    }).slice(0, 50),
-  };
-}
 
 /** Each change since the decision, named for the page: a task by its name, a contract date by its rule. */
 async function namedChanges(tx: Tx, row: DecisionRow, changes: DecisionChange[]) {
@@ -267,23 +235,7 @@ export const decisionsRouter = router({
       }),
     )
     .mutation(({ ctx, input }) =>
-      ctx.run(async (tx) => {
-        await requireManager(tx, input.projectId);
-        const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
-        const own: DecisionOption[] = input.options.map((o, i) => ({ id: `manager-${i + 1}`, label: o.label, origin: 'manager', consequence: o.consequence || null }));
-        const asked = input.ask ? askOptions(input.ask.asks, own) : { options: own };
-        if ('refused' in asked) throw bad(asked.refused);
-        return (
-          await tx.execute<{ id: string; version: number }>(
-            sql`insert into decision (id, org_id, project_id, kind, question, context, task_id, involved_person_ids, decide_by, options, raised_on, created_by,
-                                      addressed_to_person_id, asks)
-                values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, 'general', ${input.question}, ${input.context || null}, ${input.taskId},
-                        ${sql.param(input.involved)}::uuid[], ${input.decideBy}, ${JSON.stringify(asked.options)}::jsonb, ${today}, app.user_id(),
-                        ${input.ask?.personId ?? null}, ${input.ask?.asks ?? null})
-                returning id, version`,
-          )
-        ).rows[0]!;
-      }),
+      ctx.run((tx) => createDecision(tx, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, input)),
     ),
 
   /**
@@ -508,37 +460,7 @@ export const decisionsRouter = router({
   decide: orgProcedure
     .input(rowInput.extend({ optionId: z.string().min(1).max(64), reason: z.string().trim().min(1).max(2000), agreedWith: people, lookBackOn: isoDate.nullable(), newDueOn: isoDate.nullable().optional(), language }))
     .mutation(({ ctx, input }) =>
-      ctx.run(async (tx) => {
-        const row = await mustReadDecision(tx, input.id);
-        await requireProjectManager(tx, row.project_id);
-        // A question asked of the sponsor is theirs to answer (sponsor.answer).
-        if (row.asked_at) throw bad('askedOfSponsor');
-        const today = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
-        if (input.lookBackOn && input.lookBackOn < today) throw bad('lookBackPast');
-        // Moving a slip's date takes the new date, and its look-back defaults to the day after (section 10.6).
-        const moving = row.kind === 'slip' && input.optionId === 'move_date';
-        const newDueOn = moving ? (input.newDueOn ?? null) : null;
-        if (moving && !newDueOn) throw bad('newDueNeeded');
-        const lookBackOn = input.lookBackOn ?? (newDueOn ? slipLookBack(newDueOn) : null);
-        const evidence = await evidenceFor(tx, row, ctx.userId, today, ctx.config.ALMODEER_TODAY);
-        const version = (
-          await tx.execute<{ v: number }>(
-            sql`select app.decide_decision(${row.id}, ${input.version}, ${input.optionId}, ${input.reason}, ${sql.param(input.agreedWith)}::uuid[], ${lookBackOn}::date,
-                                           ${newDueOn}::date, ${JSON.stringify(evidence)}::jsonb, ${today}::date) as v`,
-          )
-        ).rows[0]!.v;
-        // A slip decided drafts a lesson for the managers (docs/knowledge-and-archive.md section 13.3).
-        if (row.kind === 'slip') {
-          await draftMomentLessons(tx, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, row.project_id, today, { moment: 'slip', id: row.id });
-        }
-        let documentId: string | null = null;
-        if (row.kind === 'request' && input.optionId === 'change' && row.change_request_id) {
-          const decided = await mustReadDecision(tx, row.id);
-          const doc = await composeChangeDocument(tx, { orgId: ctx.orgId }, await mustReadChange(tx, row.change_request_id), { ...decided, reason: decided.reason! }, input.language, await peopleOf(tx, row.project_id));
-          documentId = doc.id;
-        }
-        return { version, documentId };
-      }),
+      ctx.run((tx) => decide(tx, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, input)),
     ),
 
   /**

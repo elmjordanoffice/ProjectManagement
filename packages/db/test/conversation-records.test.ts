@@ -1,0 +1,614 @@
+/**
+ * What is said in the project conversation becomes a record (migration 0113; docs/conversation.md sections 6,
+ * 8, 9, 12 and 13), at the database, by direct SQL as the app role, for every role:
+ *
+ * - who reads a proposal, and that every write of one is a function that decides who may;
+ * - what Deputy read is saved only when its words stand in the message, a commitment only when the person who
+ *   said it owes it, and the same words once;
+ * - a record's link to its message is written by one function, read by whoever reads both ends, and by nobody
+ *   else, with nothing said about there being more;
+ * - what goes when a message, a link, a task or the project goes.
+ */
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { RECORD_KINDS, RECORD_LIMITS, talkEvent, uuidv7 } from '@almodeer/domain';
+import { roleUrl } from '../scripts/env';
+import { planId } from '../seed/plan';
+import { GUESTS, addGuests } from './conversation-fixture';
+import { Conn, DEMO, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
+import { FIXTURE, OBSERVER, addObserver, insertRegisterFixture } from './registers-fixture';
+
+let app: Conn;
+let owner: Conn;
+
+const P = DEMO.project;
+const ORG = DEMO.org;
+const PEOPLE = DEMO.people;
+const DAY = '2027-03-10';
+
+beforeAll(async () => {
+  await prepareTestDatabase();
+  const c = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+  await c.connect();
+  try {
+    await insertRegisterFixture(c);
+    await addObserver(c);
+    await addGuests(c);
+  } finally {
+    await c.end();
+  }
+  app = await Conn.open('app');
+  owner = await Conn.open('owner');
+}, 120_000);
+
+afterAll(async () => {
+  await app?.close();
+  await owner?.close();
+});
+
+const OUTSIDE: { id: string; name: string }[] = [U.omar, U.salma, U.rami, OBSERVER, U.faris, U.maha, U.noura, U.lina, GUESTS.team, GUESTS.coManager, GUESTS.manager];
+
+const actAs = (q: Query, userId: string) => q("select set_config('app.user_id', $1, true)", [userId]);
+const count = async (q: Query, text: string, params?: unknown[]) => Number((await q(text, params))[0]!.n);
+
+async function refusal(q: Query, text: string, params: unknown[] = []): Promise<string | null> {
+  await q('savepoint attempt');
+  try {
+    await q(text, params);
+    await q('release savepoint attempt');
+    return null;
+  } catch (e) {
+    await q('rollback to savepoint attempt');
+    return (e as Error).message;
+  }
+}
+
+/** Runs as Layla Haddad on Wednesday 10 March 2027, and rolls back. */
+const inChannel = <T>(fn: (q: Query) => Promise<T>) =>
+  app.as(U.layla.id, ORG, async (q) => {
+    await q("select set_config('app.today', $1, true)", [DAY]);
+    return fn(q);
+  });
+
+const SAYS = 'Section 5 is half written. I will send the interface list by Thursday.';
+const PROMISE = 'I will send the interface list by Thursday.';
+
+async function post(q: Query, who: { id: string }, words: string, replyTo: string | null = null): Promise<{ id: string; channel: string }> {
+  await actAs(q, who.id);
+  const id = uuidv7();
+  const [row] = await q('select * from app.post_message($1, null, $2, $3, $4, null, null, null)', [P, id, words, replyTo]);
+  return { id, channel: row!.channel_id as string };
+}
+
+const COMMITMENT = { title: 'Send the interface list', ownerPersonId: PEOPLE.yousef, due: '2027-03-11', dateWords: 'by Thursday', waits: { who: 'manager' }, place: null };
+const DECISION = { question: 'When do the clinicians see the booking flow?', context: null, decideBy: null, taskId: null, involved: [], chosen: 'Before the design review', reason: null, decided: true };
+
+interface Read {
+  kind: 'commitment' | 'decision';
+  quotes: { messageId: string; words: string }[];
+  fields?: object;
+  why?: string;
+}
+/** What Deputy read, saved by its job as the person acting. */
+const save = (q: Query, channel: string, read: Read[]) =>
+  q('select id, kind from app.save_proposals($1, $2)', [
+    channel,
+    JSON.stringify(read.map((r) => ({ fields: r.kind === 'commitment' ? COMMITMENT : DECISION, why: 'Yousef says what they will send and when.', ...r }))),
+  ]);
+
+/** Yousef's message with the commitment Deputy read in it, waiting. */
+async function yousefsCard(q: Query): Promise<{ message: string; channel: string; proposal: string }> {
+  const m = await post(q, U.yousef, SAYS);
+  await actAs(q, U.layla.id);
+  const [saved] = await save(q, m.channel, [{ kind: 'commitment', quotes: [{ messageId: m.id, words: PROMISE }] }]);
+  return { message: m.id, channel: m.channel, proposal: saved!.id as string };
+}
+
+const propose = async (q: Query, message: string, kind: string, fields: object = { title: 'x' }): Promise<string> =>
+  (await q('select app.propose_record($1, $2, $3, $4) as id', [P, message, kind, JSON.stringify(fields)]))[0]!.id as string;
+const settle = (from: { message?: string; proposal?: string }, kind: string, record: string, made = false): [string, unknown[]] => [
+  'select app.settle_proposal($1, $2, $3, $4, $5, $6) as id',
+  [P, from.message ?? null, from.proposal ?? null, kind, record, made],
+];
+const visible = async (q: Query) => (await q('select id, state, kind from message_proposal order by id')).map((r) => [r.id, r.state, r.kind]);
+
+describe('who reads what waits', () => {
+  it('the managers read every proposal; a team member what they proposed and Deputy’s reading of their own words; nobody outside the channel any, a guest given any role of ours included', async () => {
+    await inChannel(async (q) => {
+      const mine = await yousefsCard(q);
+      const hanas = await post(q, U.hana, 'Decided: the clinicians see the booking flow before the design review.');
+      await actAs(q, U.layla.id);
+      const [decision] = await save(q, hanas.channel, [{ kind: 'decision', quotes: [{ messageId: hanas.id, words: 'Decided: the clinicians see the booking flow before the design review.' }] }]);
+      const [hanasPromise] = await save(q, hanas.channel, [
+        { kind: 'commitment', quotes: [{ messageId: hanas.id, words: 'Decided' }], fields: { ...COMMITMENT, ownerPersonId: PEOPLE.hana } },
+      ]);
+      await actAs(q, U.hana.id);
+      const byHana = await propose(q, mine.message, 'risk');
+      await actAs(q, U.yousef.id);
+      const byYousef = await propose(q, hanas.id, 'lesson');
+      const all = [mine.proposal, decision!.id, hanasPromise!.id, byHana, byYousef].sort();
+      for (const [who, ids] of [[U.layla, all], [U.hana, all], [U.yousef, [mine.proposal, byYousef].sort()]] as const) {
+        await actAs(q, who.id);
+        expect([who.name, (await visible(q)).map((r) => r[0])]).toEqual([who.name, ids]);
+      }
+      for (const who of OUTSIDE) {
+        await actAs(q, who.id);
+        expect([who.name, await visible(q), await q('select * from app.conversation_runs($1)', [mine.channel])]).toEqual([who.name, [], []]);
+      }
+      // Recorded, Deputy's reading of someone's words is the managers' alone; what a person proposed stays theirs.
+      await actAs(q, U.layla.id);
+      await q(...settle({ proposal: mine.proposal }, 'commitment', planId('his')));
+      await q(...settle({ proposal: byYousef }, 'lesson', FIXTURE.lesson));
+      await actAs(q, U.yousef.id);
+      expect((await visible(q)).map((r) => r.slice(0, 2))).toEqual([[byYousef, 'recorded']]);
+    });
+  });
+
+  it('every write is refused to all but who may: not found outside the channel, and only the managers record, set aside and take back', async () => {
+    await inChannel(async (q) => {
+      const { message, channel, proposal } = await yousefsCard(q);
+      const calls: [string, [string, unknown[]]][] = [
+        ['propose', ['select app.propose_record($1, $2, $3, $4)', [P, message, 'task', '{}']]],
+        ['save', ['select * from app.save_proposals($1, $2)', [channel, '[]']]],
+        ['right', ['select app.say_right($1)', [proposal]]],
+        ['not mine', ['select app.not_a_commitment($1)', [proposal]]],
+        ['dismiss', ['select app.dismiss_proposal($1)', [proposal]]],
+        ['record', settle({ message }, 'task', planId('sdd'))],
+        ['record the card', settle({ proposal }, 'commitment', planId('sdd'))],
+        ['undo', ['select * from app.undo_record($1, $2)', [P, proposal]]],
+        ['drop the words', ['select app.drop_quotes($1)', [proposal]]],
+      ];
+      for (const who of OUTSIDE) {
+        await actAs(q, who.id);
+        for (const [name, [sql, params]] of calls) expect([who.name, name, await refusal(q, sql, params)]).toEqual([who.name, name, expect.stringMatching(/^(message|channel|proposal) not found$/)]);
+      }
+      // The team member: their own words to mark, and their own proposals; never a record.
+      await actAs(q, U.yousef.id);
+      const answers: Record<string, string | null> = {};
+      for (const [name, [sql, params]] of calls.filter(([n]) => !['right', 'not mine'].includes(n))) answers[name] = await refusal(q, sql, params);
+      expect(answers).toEqual({
+        propose: null,
+        save: 'Deputy proposes for the project\'s managers',
+        dismiss: 'a manager dismisses a proposal, or the person who made it',
+        record: 'the project\'s managers record',
+        'record the card': 'the project\'s managers record',
+        undo: 'the project\'s managers record',
+        'drop the words': 'proposal not found',
+      });
+      // A manager is not the person whose words they are.
+      for (const who of [U.layla, U.hana]) {
+        await actAs(q, who.id);
+        for (const f of ['say_right', 'not_a_commitment']) expect([who.name, f, await refusal(q, `select app.${f}($1)`, [proposal])]).toEqual([who.name, f, 'proposal not found']);
+      }
+      // Nothing is granted beside the functions, to anyone.
+      await actAs(q, U.layla.id);
+      for (const sql of ["update message_proposal set state = 'dismissed'", 'delete from message_proposal', `insert into message_proposal (id, org_id, project_id, channel_id, kind, state, words_key) values (app.uuidv7(), '${ORG}', '${P}', '${channel}', 'task', 'dismissed', repeat('a', 64))`])
+        expect(await refusal(q, sql)).toBe('permission denied for table message_proposal');
+    });
+  });
+});
+
+describe('what a person proposes', () => {
+  it('keeps the message’s words as they stand, who said them and the day, one card at a time for a message and a kind', async () => {
+    await inChannel(async (q) => {
+      const m = await post(q, U.hana, 'The booking form should have been tested with clinicians earlier.');
+      await q("select * from app.add_said($1, $2, 'Could the portal show it?', $3, 'phone', '2027-03-08', null, null)", [P, '01a2309f-0000-7000-8000-00000000f001', PEOPLE.khalid]);
+      await actAs(q, U.yousef.id);
+      const lesson = await propose(q, m.id, 'lesson', { title: 'Test the booking form with clinicians earlier' });
+      expect(await refusal(q, 'select app.propose_record($1, $2, $3, $4)', [P, m.id, 'lesson', '{}'])).toBe('alreadyProposed');
+      const asked = await propose(q, '01a2309f-0000-7000-8000-00000000f001', 'request');
+      await actAs(q, U.hana.id);
+      expect(await refusal(q, 'select app.propose_record($1, $2, $3, $4)', [P, m.id, 'lesson', '{}'])).toBe('alreadyProposed');
+      expect(await q('select kind, state, origin, proposed_by, proposed_on::text as proposed_on, messages, quotes, fields, why, speaker_person_id from message_proposal order by id')).toEqual([
+        {
+          kind: 'lesson', state: 'waiting', origin: 'person', proposed_by: U.yousef.id, proposed_on: DAY, messages: [m.id],
+          quotes: [{ messageId: m.id, words: 'The booking form should have been tested with clinicians earlier.', personId: PEOPLE.hana, on: DAY }],
+          fields: { title: 'Test the booking form with clinicians earlier' }, why: null, speaker_person_id: null,
+        },
+        // What was said elsewhere is said by the person quoted, on the day they said it.
+        expect.objectContaining({ kind: 'request', quotes: [{ messageId: '01a2309f-0000-7000-8000-00000000f001', words: 'Could the portal show it?', personId: PEOPLE.khalid, on: '2027-03-08' }] }),
+      ]);
+      expect(await refusal(q, 'select app.propose_record($1, $2, $3, $4)', [P, m.id, 'risk', JSON.stringify({ description: 'x'.repeat(RECORD_LIMITS.fieldsLength) })])).toBe('proposalTooLong');
+      // Set aside by a manager, it holds a key and nothing else, and nobody reads it; its proposer may set aside their own.
+      await q('select app.dismiss_proposal($1)', [lesson]);
+      await actAs(q, U.yousef.id);
+      await q('select app.dismiss_proposal($1)', [asked]);
+      for (const who of [U.yousef, U.hana, U.layla]) {
+        await actAs(q, who.id);
+        expect(await visible(q)).toEqual([]);
+        expect(await refusal(q, 'select app.dismiss_proposal($1)', [lesson])).toBe('proposalSettled');
+      }
+      // A person may put it forward again.
+      expect(await refusal(q, 'select app.propose_record($1, $2, $3, $4)', [P, m.id, 'lesson', '{}'])).toBeNull();
+    });
+  });
+
+  it('set aside, a row holds its project, its kind and the key of its words, and no word, person, message or day', async () => {
+    const audit = () => owner.as(null, null, (q) => count(q, 'select count(*) as n from audit_event where org_id = $1', [ORG]));
+    const before = await audit();
+    const channel = await app.commitAs(U.layla.id, ORG, async (q) => {
+      await q("select set_config('app.today', $1, true)", [DAY]);
+      const card = await yousefsCard(q);
+      await q('select app.dismiss_proposal($1)', [card.proposal]);
+      return card.channel;
+    });
+    try {
+      await owner.as(null, null, async (q) => {
+        const [row] = await q('select * from message_proposal where project_id = $1', [P]);
+        expect(row).toEqual({
+          id: expect.any(String), org_id: ORG, project_id: P, channel_id: channel, kind: 'commitment', state: 'dismissed', words_key: expect.stringMatching(/^[0-9a-f]{64}$/),
+          origin: null, proposed_by: null, proposed_on: null, messages: [], quotes: [], fields: null, why: null, speaker_person_id: null, speaker_agreed: false,
+          record_type: null, record_id: null, record_made: false, waited_as: null,
+        });
+        expect(await refusal(q, "update message_proposal set why = 'x' where project_id = $1", [P])).toMatch(/message_proposal_emptied/);
+      });
+      expect(await audit()).toBe(before);
+    } finally {
+      await owner.commitAs(null, null, (q) => q('delete from conversation_channel where project_id = $1', [P]));
+    }
+  });
+});
+
+describe('what Deputy read', () => {
+  it('is saved only when its words stand in a message of the channel, word for word, and a commitment only when the person who said them owes it', async () => {
+    await inChannel(async (q) => {
+      const y = await post(q, U.yousef, SAYS);
+      const h = await post(q, U.hana, 'Yousef will also finish section 6 by Sunday.');
+      const gone = await post(q, U.yousef, 'I will finish section 6 on Sunday.');
+      await q('select app.remove_message($1)', [gone.id]);
+      await actAs(q, U.layla.id);
+      const one = (messageId: string, words: string, more: Partial<Read> = {}): Read => ({ kind: 'commitment', quotes: [{ messageId, words }], ...more });
+      expect(
+        await save(q, y.channel, [
+          one(y.id, 'I will send the interface list by Friday.'),
+          // Hana says what Yousef will do: that is Yousef's to say.
+          one(h.id, 'Yousef will also finish section 6 by Sunday.'),
+          one(gone.id, 'I will finish section 6 on Sunday.'),
+          one(uuidv7(), PROMISE),
+          { kind: 'decision', quotes: [{ messageId: y.id, words: 'Section 5 is half written.' }, { messageId: h.id, words: 'before Sunday' }] },
+        ]),
+      ).toEqual([]);
+      expect(await visible(q)).toEqual([]);
+      // Agreed in a reply, both messages are its words, and the person who agreed owes it.
+      const ask = await post(q, U.layla, 'Can we see the list by Sunday?');
+      const yes = await post(q, U.yousef, 'Yes, on Sunday.', ask.id);
+      await actAs(q, U.layla.id);
+      const saved = await save(q, y.channel, [one(y.id, PROMISE), { kind: 'commitment', quotes: [{ messageId: yes.id, words: 'Yes, on Sunday.' }, { messageId: ask.id, words: 'Can we see the list by Sunday?' }] }]);
+      expect(saved.map((r) => r.kind)).toEqual(['commitment', 'commitment']);
+      const [agreed] = await q('select quotes, speaker_person_id, speaker_agreed, why, messages from message_proposal where id = $1', [saved[1]!.id]);
+      expect(agreed).toEqual({
+        quotes: [
+          { messageId: ask.id, words: 'Can we see the list by Sunday?', personId: PEOPLE.layla, on: DAY },
+          { messageId: yes.id, words: 'Yes, on Sunday.', personId: PEOPLE.yousef, on: DAY },
+        ],
+        speaker_person_id: PEOPLE.yousef, speaker_agreed: false, why: 'Yousef says what they will send and when.', messages: expect.arrayContaining([ask.id, yes.id]),
+      });
+      // Only the two kinds, from one message or two, five at most.
+      for (const wrong of [[{ ...one(y.id, PROMISE), kind: 'risk' }], [{ ...one(y.id, PROMISE), quotes: [] }], Array.from({ length: 6 }, () => one(y.id, PROMISE))])
+        expect(await refusal(q, 'select * from app.save_proposals($1, $2)', [y.channel, JSON.stringify(wrong)])).toMatch(/^(Deputy proposes commitments and decisions|five proposals at most)/);
+    });
+  });
+
+  it('is not saved for the same words again, waiting, recorded, set aside or put forward by a person; nor when the channel’s switch is off', async () => {
+    await inChannel(async (q) => {
+      const { message, channel, proposal } = await yousefsCard(q);
+      const again = (kind: Read['kind'] = 'commitment', words = PROMISE) => save(q, channel, [{ kind, quotes: [{ messageId: message, words }] }]);
+      expect(await again()).toEqual([]);
+      // Spaces and accents aside, the same words are the same words; another sentence is another reading.
+      await q('select app.dismiss_proposal($1)', [proposal]);
+      expect(await again()).toEqual([]);
+      const [other] = await again('commitment', 'I will send the interface list');
+      await q(...settle({ proposal: other!.id as string }, 'task', planId('his')));
+      expect([await again('commitment', 'I will send the interface list'), await again('decision', 'I will send the interface list')]).toEqual([[], []]);
+      // A person's card, waiting or set aside, stands for the whole message.
+      const said = await post(q, U.hana, 'I will book the room, and I will print the handouts.');
+      const byHana = await propose(q, said.id, 'commitment');
+      const hanas = (words: string) => save(q, channel, [{ kind: 'commitment', quotes: [{ messageId: said.id, words }], fields: { ...COMMITMENT, ownerPersonId: PEOPLE.hana } }]);
+      await actAs(q, U.layla.id);
+      expect(await hanas('I will book the room')).toEqual([]);
+      await q('select app.dismiss_proposal($1)', [byHana]);
+      expect(await hanas('I will book the room')).toEqual([]);
+      const third = await post(q, U.yousef, 'I will call the vendor today.');
+      await actAs(q, U.layla.id);
+      await q(`select app.set_channel($1, $2, '{"deputyReads": false}')`, [P, channel]);
+      expect(await save(q, channel, [{ kind: 'commitment', quotes: [{ messageId: third.id, words: 'I will call the vendor today.' }] }])).toEqual([]);
+    });
+  });
+
+  it('reads on from the message the switch was turned on again at, and never what was written while it was off', async () => {
+    await inChannel(async (q) => {
+      const { channel } = await post(q, U.yousef, 'I will book the room.');
+      const from = async () => (await q('select deputy_reads as reads, deputy_reads_after as after, last_number as last from conversation_channel where id = $1', [channel]))[0]!;
+      const turn = (on: boolean) => q('select app.set_channel($1, $2, $3)', [P, channel, JSON.stringify({ deputyReads: on })]);
+      await actAs(q, U.layla.id);
+      // On from the start, and left on: it reads from the first message.
+      await turn(true);
+      expect(await from()).toMatchObject({ reads: true, after: 0 });
+      await turn(false);
+      await post(q, U.hana, 'Nobody reads this but us.');
+      await actAs(q, U.layla.id);
+      expect(await from()).toMatchObject({ reads: false, after: 0 });
+      await turn(true);
+      const on = await from();
+      expect(on).toEqual({ reads: true, after: on.last, last: on.last });
+      await post(q, U.hana, 'Read from here on.');
+      await actAs(q, U.layla.id);
+      expect(await from()).toEqual({ reads: true, after: on.last, last: Number(on.last) + 1 });
+      expect(await refusal(q, 'update conversation_channel set deputy_reads_after = 0')).toBe('permission denied for table conversation_channel');
+    });
+  });
+
+  it('is first the person’s whose words they are: "That’s right" marks the card, "Not a commitment" takes it from every list', async () => {
+    await inChannel(async (q) => {
+      const { proposal } = await yousefsCard(q);
+      await actAs(q, U.yousef.id);
+      await q('select app.say_right($1)', [proposal]);
+      await q('select app.say_right($1)', [proposal]);
+      await actAs(q, U.hana.id);
+      expect(await q('select speaker_agreed, state from message_proposal where id = $1', [proposal])).toEqual([{ speaker_agreed: true, state: 'waiting' }]);
+      await actAs(q, U.yousef.id);
+      await q('select app.not_a_commitment($1)', [proposal]);
+      for (const who of [U.yousef, U.layla, U.hana]) {
+        await actAs(q, who.id);
+        expect(await visible(q)).toEqual([]);
+      }
+      // A decision in their words is not theirs to mark.
+      const m = await post(q, U.yousef, 'Decided: we keep one booking form.');
+      await actAs(q, U.layla.id);
+      const [decision] = await save(q, m.channel, [{ kind: 'decision', quotes: [{ messageId: m.id, words: 'Decided: we keep one booking form.' }] }]);
+      await actAs(q, U.yousef.id);
+      expect(await refusal(q, 'select app.say_right($1)', [decision!.id])).toBe('proposal not found');
+    });
+  });
+});
+
+describe('a record and its message', () => {
+  it('are joined by a link both pages read, with the words kept as they stood, and ids alone in the audit trail', async () => {
+    await owner.as(U.layla.id, ORG, async (q) => {
+      await q("select set_config('app.today', $1, true)", [DAY]);
+      const { message, proposal } = await yousefsCard(q);
+      const audit = () => q('select action, subject_type, details from audit_event where project_id = $1 order by id', [P]);
+      const before = (await audit()).length;
+      const [settled] = await q(...settle({ proposal }, 'commitment', planId('his'), true));
+      expect(settled!.id).toBe(proposal);
+      const [link] = await q("select id, from_type, from_id, to_type, to_id, relation, created_by from record_link where from_type = 'message' and project_id = $1", [P]);
+      expect(link).toEqual({ id: expect.any(String), from_type: 'message', from_id: message, to_type: 'plan_task', to_id: planId('his'), relation: 'became', created_by: U.layla.id });
+      const written = (await audit()).slice(before);
+      expect(written.map((r) => r.action)).toEqual(['record_link.link']);
+      expect(JSON.stringify(written)).not.toMatch(/interface list|Thursday/);
+      expect((await q('select state, record_type, record_id, record_made, waited_as, quotes from message_proposal where id = $1', [proposal]))[0]).toEqual({
+        state: 'recorded', record_type: 'plan_task', record_id: planId('his'), record_made: true, waited_as: 'commitment', quotes: [{ messageId: message, words: PROMISE, personId: PEOPLE.yousef, on: DAY }],
+      });
+      expect(await refusal(q, ...settle({ proposal }, 'commitment', planId('his')))).toBe('proposalSettled');
+      // Straight from the message too, once for a message and a record.
+      await q(...settle({ message }, 'task', planId('sdd')));
+      expect(await refusal(q, ...settle({ message }, 'task', planId('sdd')))).toBe('alreadyLinked');
+      // The words can be taken off the record; the record and the link stay.
+      await q('select app.drop_quotes($1)', [proposal]);
+      expect((await q('select state, quotes from message_proposal where id = $1', [proposal]))[0]).toEqual({ state: 'recorded', quotes: [] });
+      expect(await count(q, "select count(*) as n from record_link where from_type = 'message' and from_id = $1", [message])).toBe(2);
+    });
+  });
+
+  it('only with a record of the kind asked for, confirmed and of this project; and only through that function', async () => {
+    await inChannel(async (q) => {
+      const { message } = await yousefsCard(q);
+      for (const [kind, record] of [
+        ['risk', FIXTURE.issue], ['risk', FIXTURE.setAside], ['lesson', FIXTURE.risk('testing')], ['decision', FIXTURE.requestDecision], ['decision', planId('sdd')],
+        ['task', FIXTURE.change], ['request', FIXTURE.sponsorDecision], ['task', uuidv7()], ['benefit', FIXTURE.benefit(1)],
+      ] as const)
+        expect([kind, await refusal(q, ...settle({ message }, kind, record))]).toEqual([kind, 'recordUnfit']);
+      for (const [kind, record] of [['risk', FIXTURE.risk('testing')], ['issue', FIXTURE.issue], ['lesson', FIXTURE.lesson], ['decision', FIXTURE.sponsorDecision], ['request', FIXTURE.change], ['task', planId('sdd')]] as const)
+        expect([kind, await refusal(q, ...settle({ message }, kind, record))]).toEqual([kind, null]);
+      const link = (from: string, to: string, relation: string) =>
+        refusal(q, 'insert into record_link (id, org_id, project_id, from_type, from_id, to_type, to_id, relation, created_by) values (app.uuidv7(), $1, $2, $3, $4, $5, $6, $7, $8)', [
+          ORG, P, from, from === 'message' ? message : planId('sdd'), to, to === 'message' ? message : FIXTURE.risk('annex'), relation, U.layla.id,
+        ]);
+      expect(await link('message', 'register_entry', 'became')).toBe('new row violates row-level security policy for table "record_link"');
+      expect(await link('plan_task', 'message', 'relates')).toMatch(/check constraint/);
+    });
+    // Nor by the table's owner, as anything but what the message became.
+    await owner.as(U.layla.id, ORG, async (q) => {
+      const { message } = await yousefsCard(q);
+      for (const [relation, type, id] of [['relates', 'plan_task', planId('sdd')], ['became', 'stakeholder', FIXTURE.stakeholder('salma')]])
+        expect(
+          await refusal(q, "insert into record_link (id, org_id, project_id, from_type, from_id, to_type, to_id, relation, created_by) values (app.uuidv7(), $1, $2, 'message', $3, $4, $5, $6, $7)", [ORG, P, message, type, id, relation, U.layla.id]),
+        ).toMatch(/check constraint/);
+    });
+  });
+
+  it('is told only to who reads both ends: Omar reads the risk and no link, Yousef reads it once they are named on the risk', async () => {
+    await inChannel(async (q) => {
+      const { message } = await yousefsCard(q);
+      const risk = FIXTURE.risk('integration');
+      await q(...settle({ message }, 'risk', risk));
+      const reads = async () => ({
+        risk: (await q('select id from register_entry where id = $1', [risk])).length,
+        links: await count(q, "select count(*) as n from record_link where from_type = 'message' or to_id = $1", [risk]),
+        ends: (await q('select app.reads_link_end($1, $2, $3) as r', ['message', message, P]))[0]!.r,
+      });
+      for (const who of [U.layla, U.hana]) {
+        await actAs(q, who.id);
+        expect([who.name, await reads()]).toEqual([who.name, { risk: 1, links: 1, ends: true }]);
+      }
+      await actAs(q, U.omar.id);
+      expect(await reads()).toEqual({ risk: 1, links: 0, ends: false });
+      await actAs(q, U.yousef.id);
+      expect(await reads()).toEqual({ risk: 0, links: 0, ends: true });
+      await actAs(q, U.layla.id);
+      await q('update register_entry set named_person_ids = array[$2::uuid] where id = $1', [risk, PEOPLE.yousef]);
+      await actAs(q, U.yousef.id);
+      expect(await reads()).toEqual({ risk: 1, links: 1, ends: true });
+      for (const who of [U.faris, U.maha, U.noura, U.salma, U.rami, OBSERVER, GUESTS.team]) {
+        await actAs(q, who.id);
+        expect([who.name, await reads()]).toEqual([who.name, { risk: 0, links: 0, ends: false }]);
+      }
+    });
+  });
+
+  it('taken back, a card that waited waits again as it was, and a record made at once leaves nothing; only for a task or a link to a record the project held', async () => {
+    await inChannel(async (q) => {
+      const { message, proposal } = await yousefsCard(q);
+      await q(...settle({ proposal }, 'task', planId('his'), true));
+      expect(await q('select * from app.undo_record($1, $2)', [P, proposal])).toEqual([{ record_id: planId('his'), made: true }]);
+      expect((await q('select state, kind, record_id, waited_as, fields from message_proposal where id = $1', [proposal]))[0]).toEqual({ state: 'waiting', kind: 'commitment', record_id: null, waited_as: null, fields: COMMITMENT });
+      expect(await count(q, "select count(*) as n from record_link where from_type = 'message'")).toBe(0);
+      expect(await refusal(q, 'select * from app.undo_record($1, $2)', [P, proposal])).toBe('proposalSettled');
+      const [direct] = await q(...settle({ message }, 'risk', FIXTURE.risk('testing')));
+      expect(await q('select * from app.undo_record($1, $2)', [P, direct!.id])).toEqual([{ record_id: FIXTURE.risk('testing'), made: false }]);
+      expect(await visible(q)).toEqual([[proposal, 'waiting', 'commitment']]);
+      const [made] = await q(...settle({ message }, 'risk', FIXTURE.risk('testing'), true));
+      expect(await refusal(q, 'select * from app.undo_record($1, $2)', [P, made!.id])).toBe('recordUnfit');
+      // Put forward again by a person while it was recorded, one card is enough.
+      const m = await post(q, U.hana, 'We should record this.');
+      const first = await propose(q, m.id, 'task');
+      await q(...settle({ proposal: first }, 'task', planId('sdd')));
+      const second = await propose(q, m.id, 'task');
+      await q('select * from app.undo_record($1, $2)', [P, first]);
+      expect((await visible(q)).filter((r) => r[2] === 'task')).toEqual([[second, 'waiting', 'task']]);
+    });
+  });
+});
+
+describe('Deputy’s runs', () => {
+  it('are about a channel, one for the same messages, and read only by who reads the channel: a guest made a co-manager reads none of them', async () => {
+    await inChannel(async (q) => {
+      const { channel } = await yousefsCard(q);
+      const job = (key: string) =>
+        refusal(q, "insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), $1, 'propose_from_conversation', $2, $3, $4)", [ORG, channel, U.layla.id, JSON.stringify({ key, from: 1, to: 1 })]);
+      expect(await job('1:1')).toBeNull();
+      expect(await job('1:1')).toMatch(/job_propose_from_conversation_key_idx/);
+      expect(await job('1:2')).toBeNull();
+      const log = (task: string, type: string, id: string) =>
+        refusal(q, "insert into assistant_action (id, org_id, project_id, task, subject_type, subject_id, requested_by, model, prompt_version, input_key, status, proposal, kept, dropped) values (app.uuidv7(), $1, $2, $3, $4, $5, $6, 'hand-written', 'v1', repeat('a', 64), 'succeeded', '{\"upto\": 1}', 2, 1)", [ORG, P, task, type, id, U.layla.id]);
+      expect(await log('propose_from_conversation', 'conversation_channel', channel)).toBeNull();
+      expect(await log('propose_from_conversation', 'project', P)).toMatch(/assistant_action_(3ga|channel_readers)/);
+      expect(await log('draft_registers', 'conversation_channel', channel)).toMatch(/assistant_action_3ga/);
+      const actions = () => count(q, "select count(*) as n from assistant_action where task = 'propose_from_conversation'");
+      const runs = async () => (await q('select payload from app.conversation_runs($1)', [channel])).length;
+      for (const [who, sees] of [[U.layla, [1, 2]], [U.hana, [1, 2]], [U.yousef, [0, 0]], [GUESTS.coManager, [0, 0]], [GUESTS.manager, [0, 0]], [U.omar, [0, 0]], [U.faris, [0, 0]]] as const) {
+        await actAs(q, who.id);
+        expect([who.name, [await actions(), await runs()]]).toEqual([who.name, sees]);
+      }
+    });
+  });
+
+  it('every kind a message becomes is known to the database', async () => {
+    await owner.as(null, null, async (q) => {
+      const [{ d }] = (await q("select pg_get_constraintdef(oid) as d from pg_constraint where conname = 'message_proposal_kind_check'")) as [{ d: string }];
+      expect([...d.matchAll(/'([a-z]+)'::text/g)].map((m) => m[1])).toEqual([...RECORD_KINDS]);
+    });
+  });
+});
+
+describe('what goes with what', () => {
+  it('a message removed takes what waits on it, and leaves a record with the words it was made from; an edit takes Deputy’s card when its words are gone', async () => {
+    await inChannel(async (q) => {
+      const { message, channel, proposal } = await yousefsCard(q);
+      await actAs(q, U.hana.id);
+      const byHana = await propose(q, message, 'risk');
+      const [recorded] = await q(...settle({ message }, 'task', planId('his'), true));
+      await actAs(q, U.yousef.id);
+      const edit = (words: string) => q('select app.edit_message($1, $2, null, null)', [message, words]);
+      await edit(`${SAYS} Or before.`);
+      await actAs(q, U.layla.id);
+      expect((await visible(q)).map((r) => r[0]).sort()).toEqual([proposal, byHana, recorded!.id].sort());
+      await actAs(q, U.yousef.id);
+      await edit('I will send the interface list on Sunday.');
+      await actAs(q, U.layla.id);
+      expect((await visible(q)).map((r) => r[0]).sort()).toEqual([byHana, recorded!.id].sort());
+      // Edited, a sentence is new words, and can be read again.
+      expect(await save(q, channel, [{ kind: 'commitment', quotes: [{ messageId: message, words: 'I will send the interface list on Sunday.' }] }])).toEqual([{ id: expect.any(String), kind: 'commitment' }]);
+      await actAs(q, U.yousef.id);
+      await q('select app.remove_message($1)', [message]);
+      await actAs(q, U.hana.id);
+      expect(await q('select id, state, quotes from message_proposal')).toEqual([{ id: recorded!.id, state: 'recorded', quotes: [{ messageId: message, words: SAYS, personId: PEOPLE.yousef, on: DAY }] }]);
+      expect(await count(q, "select count(*) as n from record_link where from_type = 'message' and from_id = $1", [message])).toBe(1);
+      expect(await refusal(q, 'select app.propose_record($1, $2, $3, $4)', [P, message, 'task', '{}'])).toBe('messageRemoved');
+    });
+  });
+
+  it('a link taken off by hand takes the kept words with it; a task deleted keeps them while its deletion can be undone, and no longer', async () => {
+    await inChannel(async (q) => {
+      const { message, proposal } = await yousefsCard(q);
+      await q(...settle({ message }, 'risk', FIXTURE.risk('testing')));
+      expect((await visible(q)).length).toBe(2);
+      await q("delete from record_link where from_type = 'message' and to_id = $1", [FIXTURE.risk('testing')]);
+      expect(await visible(q)).toEqual([[proposal, 'waiting', 'commitment']]);
+
+      const task = uuidv7();
+      await q("insert into plan_task (id, org_id, project_id, position, name, duration, created_by) values ($1, $2, $3, 999999, 'Send the interface list', 1, $4)", [task, ORG, P, U.layla.id]);
+      await q(...settle({ proposal }, 'commitment', task, true));
+      const [{ trash }] = (await q('select app.delete_tasks($1, $2) as trash', [P, JSON.stringify([{ id: task, version: 1 }])])) as [{ trash: string }];
+      expect(await count(q, "select count(*) as n from record_link where from_type = 'message'")).toBe(0);
+      expect(await visible(q)).toEqual([[proposal, 'recorded', 'commitment']]);
+      await q('select * from app.restore_tasks($1)', [trash]);
+      expect(await count(q, "select count(*) as n from record_link where from_type = 'message' and to_id = $1", [task])).toBe(1);
+      expect(await visible(q)).toEqual([[proposal, 'recorded', 'commitment']]);
+    });
+    // The trash is emptied a day later, by the next deletion in the organisation.
+    await owner.as(U.layla.id, ORG, async (q) => {
+      const { proposal } = await yousefsCard(q);
+      const task = uuidv7();
+      await q("insert into plan_task (id, org_id, project_id, position, name, duration, created_by) values ($1, $2, $3, 999999, 'Send the interface list', 1, $4)", [task, ORG, P, U.layla.id]);
+      await q(...settle({ proposal }, 'commitment', task, true));
+      await q('select app.delete_tasks($1, $2)', [P, JSON.stringify([{ id: task, version: 1 }])]);
+      await q("update plan_trash set deleted_at = now() - interval '2 days' where project_id = $1", [P]);
+      await q('delete from plan_trash where project_id = $1', [P]);
+      expect((await q('select state, quotes, messages from message_proposal where id = $1', [proposal]))[0]).toEqual({ state: 'dismissed', quotes: [], messages: [] });
+    });
+  });
+
+  it('live updates say that what waits changed, by ids alone', async () => {
+    const listener = new pg.Client({ connectionString: roleUrl('app', TEST_DB) });
+    await listener.connect();
+    const heard: string[] = [];
+    listener.on('notification', (n) => heard.push(n.payload ?? ''));
+    await listener.query('listen almodeer_talk');
+    try {
+      let card = { message: '', channel: '', proposal: '' };
+      await app.commitAs(U.layla.id, ORG, async (q) => void (card = await yousefsCard(q)));
+      await listener.query('select 1');
+      const event = { org: ORG, project: P, channel: card.channel };
+      expect(heard.map((h) => talkEvent(h))).toEqual([event, { ...event, proposal: true }]);
+      heard.length = 0;
+      await app.commitAs(U.yousef.id, ORG, (q) => q('select app.not_a_commitment($1)', [card.proposal]));
+      await listener.query('select 1');
+      expect(heard.map((h) => JSON.parse(h))).toEqual([{ ...event, proposal: true }]);
+    } finally {
+      await listener.end();
+      await owner.commitAs(null, null, (q) => q('delete from conversation_channel where project_id = $1', [P]));
+    }
+  });
+
+  it('an archived project takes no proposal, record, mark or undoing from anyone; deleted, it takes every row', async () => {
+    let card = { message: '', channel: '', proposal: '' };
+    let recorded = '';
+    await app.commitAs(U.layla.id, ORG, async (q) => {
+      await q("select set_config('app.today', $1, true)", [DAY]);
+      card = await yousefsCard(q);
+      recorded = (await q(...settle({ message: card.message }, 'risk', FIXTURE.risk('testing'))))[0]!.id as string;
+    });
+    await owner.commitAs(null, null, (q) => q("update project set phase = 'closing' where id = $1", [P]));
+    await app.commitAs(U.layla.id, ORG, (q) => q("select set_config('app.today', $2, true), app.archive_project($1, 'Closed for the test.', '{}'::jsonb)", [P, DAY]));
+    const writes: [{ id: string; name: string }, [string, unknown[]][]][] = [
+      [U.layla, [
+        ['select app.propose_record($1, $2, $3, $4)', [P, card.message, 'task', '{}']], ['select * from app.save_proposals($1, $2)', [card.channel, '[]']], ['select app.dismiss_proposal($1)', [card.proposal]],
+        settle({ message: card.message }, 'task', planId('sdd')), settle({ proposal: card.proposal }, 'commitment', planId('sdd')), ['select * from app.undo_record($1, $2)', [P, recorded]], ['select app.drop_quotes($1)', [recorded]],
+      ]],
+      [U.yousef, [['select app.say_right($1)', [card.proposal]], ['select app.not_a_commitment($1)', [card.proposal]], ['select app.propose_record($1, $2, $3, $4)', [P, card.message, 'task', '{}']]]],
+    ];
+    for (const [who, calls] of writes)
+      await app.as(who.id, ORG, async (q) => {
+        for (const [sql, params] of calls) expect([who.name, sql, await refusal(q, sql, params)]).toEqual([who.name, sql, 'projectArchived']);
+        expect([who.name, (await visible(q)).length]).toEqual([who.name, who === U.layla ? 2 : 1]);
+      });
+    await owner.as(null, null, async (q) => expect(await refusal(q, 'update message_proposal set project_id = project_id where project_id = $1', [P])).toBe('projectArchived'));
+    await app.commitAs(U.faris.id, ORG, (q) => q("select set_config('app.today', '2034-03-11', true), app.request_project_deletion($1, 'Past its keeping period.')", [P]));
+    await app.commitAs(null, null, (q) => q("select file_key from app.delete_project($1, '2034-04-10')", [P]));
+    await owner.as(null, null, async (q) => {
+      expect(await count(q, 'select count(*) as n from message_proposal where project_id = $1', [P])).toBe(0);
+      expect(await count(q, 'select count(*) as n from record_link where project_id = $1', [P])).toBe(0);
+    });
+  });
+});

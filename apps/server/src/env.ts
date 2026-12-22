@@ -45,6 +45,8 @@ const schema = z.object({
    * day without it, so no one there can move the shared demo's clock.
    */
   ALMODEER_DEV_CLOCK: z.enum(['0', '1']).optional(),
+  /** How long a message waits before Deputy reads it, so that an exchange in progress is not cut in two. Tests and the demo set it to 0. */
+  ALMODEER_DEPUTY_WAIT_MINUTES: z.coerce.number().int().min(0).max(60).default(5),
 });
 
 export type Env = z.infer<typeof schema> & { devSignIn: boolean };

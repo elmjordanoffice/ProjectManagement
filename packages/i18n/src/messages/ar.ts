@@ -23,6 +23,7 @@ import { portfolioAr } from './portfolioAr';
 import { benefitsAr } from './benefitsAr';
 import { closureAr } from './closureAr';
 import { conversationAr } from './conversationAr';
+import { conversationRecordsAr } from './conversationRecordsAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
 
@@ -3442,6 +3443,7 @@ export const ar: Messages = {
       rehearse_failures: 'جمع مؤشرات التمرين في طرق قد يُخفق بها المشروع',
       suggest_habit: 'اقترح عادة لمراجعتك الخاصة',
       draft_handover_letter: 'صاغ رسالة حزمة إغلاق',
+      propose_from_conversation: 'بحث في المحادثة عن التزامات وقرارات',
     },
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
     askedBy: 'بطلب من {name}',
@@ -4587,4 +4589,5 @@ export const ar: Messages = {
   benefits: benefitsAr,
   closure: closureAr,
   conversation: conversationAr,
+  conversationRecords: conversationRecordsAr,
 };

@@ -1,0 +1,35 @@
+{
+  "key": "95e35978a60d420a3dcdf12983032f6b0e9ad6377419e17faa484fec4c8551c2",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.940Z",
+  "output": {
+    "commitments": [
+      {
+        "quotes": [
+          {
+            "message": "M1",
+            "words": "ممكن ترفع آخر build على بيئة الاختبار؟"
+          },
+          {
+            "message": "M2",
+            "words": "OK, tomorrow."
+          }
+        ],
+        "owner": "T2",
+        "title": "رفع آخر build على بيئة الاختبار",
+        "dateWords": "tomorrow",
+        "why": "طُلب الرفع، وجاءت الموافقة مع اليوم.",
+        "repeats": "none"
+      }
+    ],
+    "decisions": []
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

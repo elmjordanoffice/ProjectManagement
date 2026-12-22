@@ -59,6 +59,15 @@ const QUIET_ROUTES = new Set([
   'retrospective.editNote',
   'retrospective.removeNote',
   'retrospective.toLesson',
+  // A card that waits, or leaves the lists, is no record yet; a link to a message, or the words kept with a record, changes nothing the status
+  // reads (docs/conversation.md section 10). Recording and undoing change the project's records, so they are not here.
+  'conversationRecords.propose',
+  'conversationRecords.sayRight',
+  'conversationRecords.notACommitment',
+  'conversationRecords.dismiss',
+  'conversationRecords.link',
+  'conversationRecords.dropQuotes',
+  'conversationRecords.prepare',
   'reports.setCustom',
   'reports.draftWords',
   'reports.approve',

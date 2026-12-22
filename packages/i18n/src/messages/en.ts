@@ -25,6 +25,7 @@ import { portfolioEn } from './portfolioEn';
 import { benefitsEn } from './benefitsEn';
 import { closureEn } from './closureEn';
 import { conversationEn } from './conversationEn';
+import { conversationRecordsEn } from './conversationRecordsEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -2802,6 +2803,7 @@ export const en = {
       rehearse_failures: 'Joined the rehearsal’s signs into ways to fail',
       suggest_habit: 'Suggested a habit for your private review',
       draft_handover_letter: 'Drafted a closure pack’s letter',
+      propose_from_conversation: 'Looked for commitments and decisions in the conversation',
     },
     keptDropped: 'Kept {kept}, dropped {dropped}',
     askedBy: 'Asked by {name}',
@@ -3787,6 +3789,7 @@ export const en = {
   benefits: benefitsEn,
   closure: closureEn,
   conversation: conversationEn,
+  conversationRecords: conversationRecordsEn,
 };
 
 export type Messages = typeof en;
