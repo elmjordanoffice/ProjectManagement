@@ -111,7 +111,7 @@ describe('All my projects’ lines (docs/one-today.md section 5)', () => {
       digest('qlr', 'client_rep', {
         guest: { partyName: 'Qamar Health Cluster', owes: [commitment('g1'), commitment('g2', { overdue: false, reasons: [] })], deliveries: [{ id: 'd1', taskId: 'm2', taskName: 'Milestone 2', round: 1, deliveredOn: '2027-03-01', reviewDue: '2027-03-15', version: 1 }] },
       }),
-      digest('jsc', 'sponsor', { asks: [{ id: 'a1', version: 1, asks: 'approve', question: 'Approve the hosting change?', why: null, decideBy: '2027-03-15', late: false, options: [] }] }),
+      digest('jsc', 'sponsor', { asks: [{ id: 'a1', version: 1, asks: 'approve', question: 'Approve the hosting change?', why: null, decideBy: '2027-03-15', late: false, remindedOn: null, options: [] }] }),
       digest('obs', 'observer'),
     ];
     const lines = allLines(en, 'en', digests, []);
@@ -148,7 +148,7 @@ describe('All my projects’ lines (docs/one-today.md section 5)', () => {
 
   it('orders dated lines by their date, past ones first, then undated lines by their project’s place (decision E136)', () => {
     const counts = todayCounts(sources({ reading: { counts: { proposed: 1, findingsOpen: 0, questionsOpen: 0 } } }));
-    const ask = (id: string, decideBy: string) => ({ id, version: 1, asks: 'decide' as const, question: id, why: null, decideBy, late: decideBy < TODAY, options: [] });
+    const ask = (id: string, decideBy: string) => ({ id, version: 1, asks: 'decide' as const, question: id, why: null, decideBy, late: decideBy < TODAY, remindedOn: null, options: [] });
     const lines = allLines(
       en,
       'en',
