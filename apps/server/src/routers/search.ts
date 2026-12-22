@@ -7,6 +7,10 @@
  * they could not open: a team member finds no brief and only the entries they own or are named in, a
  * client finds only the commitments on their own page, and an observer finds no task.
  *
+ * The project conversation's messages (docs/conversation.md section 7.1) stand beside the results, not
+ * among them: found by their words or a file's name by the people who read their channel, ten at most, each
+ * opening at its message. No filter, order or group here is by the person who wrote one.
+ *
  * Each kind of result has its own provider, run in the order the palette shows its groups, and each
  * is one group in the app's palette (apps/app/src/shell/paletteGroups.ts).
  */
@@ -75,7 +79,20 @@ export type SearchHit =
   | { kind: 'document'; id: string; title: string; snippet: string; sent: boolean; report: boolean; pack: boolean }
   | { kind: 'passage'; id: string; documentId: string; documentTitle: string; clauseRef: string | null; text: string };
 
-/** One result of project memory (app.search_memory), found as the caller. */
+/** A message of the project conversation, found by its words or by the name of a file it carries. */
+export interface MessageHit {
+  id: string;
+  channelId: string;
+  /** Who said it, to be shown and never searched by. */
+  by: string;
+  on: string;
+  snippet: string;
+  /** The file it was found by, when its words do not hold what was typed. */
+  file: string | null;
+}
+
+/** One result of project memory (app.search_memory), found as the caller: a record, or a message of the conversation. */
+type MessageRow = Omit<MemoryRow, 'kind'> & { kind: 'message' };
 type MemoryRow = {
   kind: 'passage' | 'comment' | 'finding' | 'decision' | 'change_request' | 'outgoing' | 'entry' | 'stakeholder';
   id: string;
@@ -102,7 +119,7 @@ interface Search {
   /** Tasks already found by name or row, which the commitments leave out. */
   seen: Set<string>;
   /** Project memory for what was typed, read once and shared by the providers that need it. */
-  memory: () => Promise<MemoryRow[]>;
+  memory: () => Promise<(MemoryRow | MessageRow)[]>;
 }
 
 type Provider = (s: Search) => Promise<SearchHit[]>;
@@ -250,7 +267,19 @@ const risks: Provider = async (s) => {
 };
 
 /** What memory found of one kind, in its order. */
-const memoryOf = async (s: Search, kind: MemoryRow['kind']) => (s.words ? (await s.memory()).filter((r) => r.kind === kind) : []);
+const memoryOf = async (s: Search, kind: MemoryRow['kind']) => (s.words ? (await s.memory()).filter((r): r is MemoryRow => r.kind === kind) : []);
+
+/** At most this many messages, like each of memory's kinds. */
+const MESSAGES = 10;
+
+const messageHit = (r: Omit<MessageRow, 'kind'>, query: string): MessageHit => ({
+  id: r.id,
+  channelId: r.ref_id ?? '',
+  by: r.label ?? '',
+  on: r.sub ?? '',
+  snippet: snippetAround(r.body ?? '', query),
+  file: r.title || null,
+});
 
 /**
  * How each kind of project memory becomes a result. The project's search and the search across all
@@ -362,7 +391,7 @@ export interface EverywhereHit {
 }
 
 export type EverywhereRow = Omit<MemoryRow, 'kind'> & {
-  kind: MemoryRow['kind'] | 'project' | 'document_title' | 'org_lesson' | 'library' | 'archive_file';
+  kind: MemoryRow['kind'] | 'message' | 'project' | 'document_title' | 'org_lesson' | 'library' | 'archive_file';
   project_id: string | null;
   project_name: string | null;
   project_code: string | null;
@@ -386,19 +415,28 @@ function otherHit(r: EverywhereRow, query: string): EverywhereResult {
   }
 }
 
+/** A message of the conversation, with the project it is in. */
+export interface EverywhereMessage {
+  project: NonNullable<EverywhereHit['project']>;
+  message: MessageHit;
+}
+
 const OTHER_KINDS: readonly string[] = ['project', 'document_title', 'org_lesson', 'library', 'archive_file'];
 
+const projectOf = (r: EverywhereRow): EverywhereHit['project'] =>
+  r.project_id ? { id: r.project_id, name: r.project_name ?? '', code: r.project_code ?? '', archived: r.archived } : null;
+
 /**
- * Rows of app.search_everywhere as results, in the order given, at most 50: a report not yet sent left
- * out, each labelled with its project. `query` gives the words that found each row, for its snippet.
+ * Rows of app.search_everywhere as results, in the order given, at most 50: a report not yet sent and the
+ * conversation's messages left out, each labelled with its project. `query` gives the words that found each row, for its snippet.
  */
 export function everywhereHits(rows: readonly EverywhereRow[], query: (r: EverywhereRow) => string): EverywhereHit[] {
   const memory = (r: EverywhereRow): r is EverywhereRow & MemoryRow => !OTHER_KINDS.includes(r.kind);
   return rows
-    .filter((r) => !memory(r) || sentOrNotReport(r))
+    .filter((r) => r.kind !== 'message' && (!memory(r) || sentOrNotReport(r)))
     .slice(0, EVERYWHERE_LIMIT)
     .map((r) => ({
-      project: r.project_id ? { id: r.project_id, name: r.project_name ?? '', code: r.project_code ?? '', archived: r.archived } : null,
+      project: projectOf(r),
       hit: memory(r) ? FROM_MEMORY[r.kind](r, query(r)) : otherHit(r, query(r)),
     }));
 }
@@ -419,7 +457,7 @@ export const searchRouter = router({
     .query(({ ctx, input }) =>
       ctx.run(async (tx) => {
         let plan: Promise<CommitmentsData | null> | null = null;
-        let memory: Promise<MemoryRow[]> | null = null;
+        let memory: Promise<(MemoryRow | MessageRow)[]> | null = null;
         const s: Search = {
           tx,
           projectId: input.projectId,
@@ -434,13 +472,14 @@ export const searchRouter = router({
           // Runs as the caller (SECURITY INVOKER): row-level security filters every row it returns.
           memory: () =>
             (memory ??= tx
-              .execute<MemoryRow>(sql`select kind, id, ref_id, title, body, label, state, sub from app.search_memory(${input.projectId}, ${input.query})`)
+              .execute<MemoryRow | MessageRow>(sql`select kind, id, ref_id, title, body, label, state, sub from app.search_memory(${input.projectId}, ${input.query})`)
               .then((r) => r.rows)),
         };
         // One connection answers one query at a time, so the providers run in turn.
         const hits: SearchHit[] = [];
         for (const provider of PROVIDERS) hits.push(...(await provider(s)));
-        return { hits };
+        const messages = s.words ? (await s.memory()).filter((r): r is MessageRow => r.kind === 'message') : [];
+        return { hits, messages: messages.slice(0, MESSAGES).map((r) => messageHit(r, s.query)) };
       }),
     ),
 
@@ -449,22 +488,23 @@ export const searchRouter = router({
    * every project the person has a role on, archived ones included and after the active ones, each
    * result labelled with its project, and the organisation's lessons and the Library; the
    * organisation's leaders without a role on a project find its name and its documents' titles only. Run as the caller (app.search_everywhere), so each record's
-   * own rules decide what is found. At most 50 results; the palette shows five to a group.
+   * own rules decide what is found. At most 50 results, and ten messages beside them; the palette shows five to a group.
    */
   everywhere: orgProcedure.input(z.object({ query: z.string().trim().max(100) })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      if (input.query.length < 2) return { hits: [] as EverywhereHit[] };
+      if (input.query.length < 2) return { hits: [] as EverywhereHit[], messages: [] as EverywhereMessage[] };
       const rows = (
         await tx.execute<EverywhereRow>(
           sql`select project_id, project_name, project_code, archived, kind, id, ref_id, title, left(body, 4000) as body, label, state, sub, rank
               from app.search_everywhere(${input.query})`,
         )
       ).rows;
-      const hits = everywhereHits(
-        rows.sort((a, b) => Number(a.archived) - Number(b.archived) || b.rank - a.rank || (a.project_name ?? '').localeCompare(b.project_name ?? '') || a.id.localeCompare(b.id)),
-        () => input.query,
-      );
-      return { hits };
+      rows.sort((a, b) => Number(a.archived) - Number(b.archived) || b.rank - a.rank || (a.project_name ?? '').localeCompare(b.project_name ?? '') || a.id.localeCompare(b.id));
+      const messages = rows
+        .filter((r) => r.kind === 'message')
+        .slice(0, MESSAGES)
+        .map((r): EverywhereMessage => ({ project: projectOf(r)!, message: messageHit(r, input.query) }));
+      return { hits: everywhereHits(rows, () => input.query), messages };
     }),
   ),
 });

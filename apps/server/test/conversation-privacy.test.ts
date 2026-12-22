@@ -5,7 +5,8 @@
  * rings, the portfolio's figures, "Not heard yet" and "Since you last looked" read as before, for everyone;
  * no table outside the conversation holds one row more or a time that moved; nothing was logged, so there is
  * nothing to count; the two audit rows the design allows hold ids alone; no answer of `conversation.*` has a
- * field that says who read, who is there or how much anyone writes; and Ask is given no message.
+ * field that says who read, who is there or how much anyone writes; and Ask is given no message, though the
+ * search beside it finds one by its words for the people who read it.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -202,8 +203,8 @@ describe('forty more messages by one person and none by another', () => {
         'message', 'messages', 'number', 'replyTo', 'authorId', 'authorPersonId', 'author', 'words', 'origin', 'said', 'saidBy', 'onDay', 'at', 'edited', 'removed', 'pinned', 'announcement', 'until', 'ended', 'people', 'records', 'files', 'edit', 'remove',
         // The page and where to read on from; `replies.count` and `replyCounts` count one message's replies.
         'me', 'place', 'onTop', 'hasOlder', 'hasNewer', 'focus', 'asOf', 'lastNumber', 'gap', 'thumbnails', 'replies', 'replyCounts', 'messageId', 'count', 'shown', 'moreFiles', 'hits', 'fileId', 'more',
-        // This reader's own marks: the messages that name them, and a dot.
-        'mentions', 'first', 'announcements', 'fresh',
+        // This reader's own marks: the messages that name them, a dot, and how many things said wait to be recorded by them, which counts no message.
+        'mentions', 'first', 'announcements', 'fresh', 'waiting',
         // The names of the answers themselves, above.
         ...Object.keys(answers),
       ].filter((k, i, all) => all.indexOf(k) === i).sort(),
@@ -258,7 +259,7 @@ describe('Ask', () => {
   }, 300_000);
   afterAll(async () => s?.close());
 
-  it('is given no message, however well its words answer the question, and neither is search', async () => {
+  it('is given no message, however well its words answer the question, though the search finds it by them for those who read it', async () => {
     const question = 'How long did Qamar take to approve hosting?';
     // Everyone who asks here reads the conversation the message is in.
     await s.api('hana').conversation.post.mutate({ projectId: P, channelId: null, id: uuidv7(), words: `Qamar took seven weeks to approve hosting. ${WORDS.join(' ')}` });
@@ -269,12 +270,17 @@ describe('Ask', () => {
       await s.built.worker.drain();
       const answered = await s.api('hana').ask.question.query({ id });
       expect(s.sent.length).toBeGreaterThan(0);
-      for (const word of WORDS) expect(json([s.sent, answered])).not.toContain(word);
+      // Nor is one among what was searched, which "Nothing in the records you can read" shows beneath it.
+      const searched = await s.api('hana').ask.results.query({ id });
+      expect(searched.hits.length).toBeGreaterThan(0);
+      for (const word of WORDS) expect(json([s.sent, answered, searched])).not.toContain(word);
     }
+    // The palette's search finds it by any of its words, in the project and across all of a person's, beside the results and never among them.
     for (const who of ['hana', 'layla', 'yousef'] as const)
       for (const word of WORDS) {
-        expect(json(await s.api(who).search.everywhere.query({ query: word }))).not.toContain(word);
-        expect(json(await s.api(who).search.find.query({ projectId: P, query: word }))).not.toContain(word);
+        const [here, everywhere] = [await s.api(who).search.find.query({ projectId: P, query: word }), await s.api(who).search.everywhere.query({ query: word })];
+        expect([who, word, here.messages.length, everywhere.messages.length]).toEqual([who, word, 1, 1]);
+        expect(json([here.hits, everywhere.hits])).not.toContain(word);
       }
   }, 60_000);
 });
