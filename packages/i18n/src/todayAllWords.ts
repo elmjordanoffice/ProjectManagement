@@ -17,7 +17,8 @@ const words = (locale: Locale) => (locale === 'ar' ? ar : en).todayAll;
 export function allTodaySentence(locale: Locale, count: number, holding: readonly string[], total: number): string {
   const w = words(locale).sentence;
   if (count === 0 || holding.length === 0) return w.none;
-  if (holding.length === 1) return pluralise(locale, w.onOne, count, { project: isolate(holding[0]!) });
+  // On an Arabic page a project's name keeps its own direction.
+  if (holding.length === 1) return pluralise(locale, w.onOne, count, { project: locale === 'ar' ? isolate(holding[0]!) : holding[0]! });
   if (holding.length >= total) return pluralise(locale, w.onAll, count);
   return pluralise(locale, w.onSome, count, { some: formatNumber(locale, holding.length), total: pluralise(locale, w.total, total) });
 }
