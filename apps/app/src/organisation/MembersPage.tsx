@@ -314,7 +314,7 @@ function MembersTable({ label, rows, listed, myRole, guest }: { label: string; r
       cell: (r) =>
         r.kind !== 'member' ? null : r.member.projects.length === 0 ? (
           <Text variant="footnote" tone="muted">
-            {seesEveryProject(r.member.role) ? w.columns.seesAll : w.columns.noProject}
+            {seesEveryProject(r.member.role) ? w.seesAll : w.columns.noProject}
           </Text>
         ) : (
           <View style={{ gap: 2 }}>

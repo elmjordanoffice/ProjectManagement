@@ -19,7 +19,7 @@ export function ReportChart({ chart, lang }: { chart: ReportChartData; lang: Loc
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.floor(e.nativeEvent.layout.width));
   const drawn = width > 0 ? reportChartSvg(chart, width - 2 * space[3], lang) : null;
   return (
-    <View onLayout={onLayout} role="img" aria-label={chart.alt} style={{ padding: space[3], borderRadius: radius.s, backgroundColor: brand.white, borderWidth: 1, borderColor: t.c.line, minHeight: 80 }}>
+    <View onLayout={onLayout} role="img" aria-label={chart.alt} testID="report-chart" style={{ padding: space[3], borderRadius: radius.s, backgroundColor: brand.white, borderWidth: 1, borderColor: t.c.line, minHeight: 80 }}>
       {drawn ? (
         <View aria-hidden>
           <SvgXml xml={drawn.svg} width={drawn.width} height={drawn.height} />

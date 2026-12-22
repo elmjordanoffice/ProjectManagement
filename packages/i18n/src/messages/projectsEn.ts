@@ -195,7 +195,7 @@ export const projectsEn = {
       waiting: 'Invited, waiting to accept',
       mayCreate: 'May create projects',
       /** The table's headings on a desktop. */
-      columns: { name: 'Name', projects: 'Projects', noProject: 'None yet', seesAll: 'No role; sees them all', more: 'Actions' },
+      columns: { name: 'Name', projects: 'Projects', noProject: 'None yet', more: 'Actions' },
       onProjects: 'On {projects}',
       noProjects: 'On no project yet',
       /** An owner, an admin or a portfolio lead with no role: they open every project all the same. */

@@ -1,0 +1,303 @@
+import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
+import { resetDatabase } from '../global-setup';
+import { confirmFacts, DEMO, ensureReading, heading, preparePlanSet, presetLook, signInAs, trpc, USERS } from './helpers';
+import { ensureKnowledge } from './knowledge-fixture';
+import { onProject } from './new-projects';
+import { approveOnPage, createReport, markSentOnPage, reportsSetUp, worded } from './report-delivery';
+import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
+
+/**
+ * What the pages of the truth-first work say (docs/architecture.md section 3.19), on a database made afresh
+ * with the demo, Wadi Ghaim refill app and Qamar lab results app with its knowledge, on Wednesday 10 March
+ * 2027, Deputy answering from the hand-written fixtures. Each journey opens a page that used to say more, or
+ * less, than its record holds, and reads what it says now. The review comes first, before the facts are confirmed.
+ */
+
+const PHONE = { width: 390, height: 844 };
+const ANSWER = 'Deputy’s answer';
+let QLR = '';
+let WGR = '';
+
+async function open(browser: Browser, who: keyof typeof USERS, at: string, opts: { phone?: boolean; locale?: 'en' | 'ar'; project?: string } = {}): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: opts.phone ? PHONE : { width: 1440, height: 900 }, hasTouch: !!opts.phone, reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  await presetLook(page, opts.locale ?? 'en', 'light');
+  await onProject(page, opts.project ?? DEMO.project);
+  await signInAs(page, USERS[who].email, at);
+  return page;
+}
+
+/** No two of these boxes share a point. */
+async function expectApart(boxes: Locator, count: number): Promise<void> {
+  await expect(boxes).toHaveCount(count);
+  const at = await Promise.all((await boxes.all()).map(async (b) => (await b.boundingBox())!));
+  for (const [i, a] of at.entries()) {
+    for (const b of at.slice(i + 1)) {
+      const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+      expect(apart, `${JSON.stringify(a)} and ${JSON.stringify(b)}`).toBe(true);
+    }
+  }
+}
+
+/** Signs a request in as someone and gives it back. */
+async function as(request: APIRequestContext, who: keyof typeof USERS): Promise<APIRequestContext> {
+  await request.post('/api/auth/dev/sign-in', { data: { email: USERS[who].email } });
+  return request;
+}
+
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(600_000);
+  resetDatabase();
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await signInAs(page, USERS.layla.email, null);
+  WGR = await ensureWadiGhaim(page.request);
+  QLR = await ensureKnowledge(page.request);
+  await moveDay(page.request, '2027-03-10');
+  await ensureReading(await as(page.request, 'layla'));
+  await ctx.close();
+});
+
+test('the review: a rejection waits for a reason someone chooses, and a finished review names what is still open', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/plan/documents/review');
+  await expect(heading(page, 'Review')).toBeVisible();
+  await page.getByRole('button', { name: 'Reject' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('radio')).toHaveCount(4);
+  await expect(sheet.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Reject' })).toBeDisabled();
+  await sheet.getByRole('radio', { name: 'It’s read wrongly' }).click();
+  await sheet.getByRole('button', { name: 'Reject' }).click();
+  await expect(sheet).toBeHidden();
+  type Item = { reviewStatus: string; rejectionReason: string | null };
+  const rejected = (await trpc<Item[]>(page.request, 'reading.items', { projectId: DEMO.project }, 'query')).filter((i) => i.reviewStatus === 'rejected');
+  expect(rejected.map((i) => i.rejectionReason)).toEqual(['wrong_reading']);
+
+  await confirmFacts(page.request);
+  await page.reload();
+  await expect(page.getByText(/4 issues and 3 questions are still open; settle them before planning\./)).toBeVisible();
+  await expect(page.getByText(/ready for planning/)).toHaveCount(0);
+  await page.context().close();
+});
+
+test('the plans: the scope’s card names what it lacks and is not full, the kickoff drafts know the work has started, and test text is never Deputy’s', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const page = await open(browser, 'layla', '/plan/plans');
+  await preparePlanSet(page.request);
+  await page.reload();
+  const tile = page.getByRole('link').filter({ hasText: '5 deliverables have no acceptance criteria' });
+  await expect(tile).toHaveCount(1);
+  const bar = tile.getByTestId('plan-written');
+  const [track, written] = await Promise.all([bar.boundingBox(), bar.locator('> *').boundingBox()]);
+  expect(written!.width).toBeLessThan(track!.width - 1);
+  await page.goto('/plan/plans/charter');
+  await expect(heading(page, 'Charter')).toBeVisible();
+  await expect(page.getByText('Written by hand for the demo').first()).toBeVisible();
+  await expect(page.getByText(/Suggested by Deputy/)).toHaveCount(0);
+
+  await page.goto('/plan/plans/kickoff');
+  await expect(page.getByText(/These drafts are for the kick-off\./)).toBeVisible();
+  await expect(page.getByText(/Approve the charter first/)).toHaveCount(0);
+  await page.context().close();
+});
+
+test('the plans as a team member reads them: the header and the sentence count the same plans, and the charter has one name', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const page = await open(browser, 'layla', '/plan/plans');
+  await preparePlanSet(page.request, { approve: ['charter'] });
+  await page.context().close();
+  const yousef = await open(browser, 'yousef', '/plan/plans');
+  const sentence = yousef.getByTestId('plans-sentence');
+  await expect(sentence).toBeVisible();
+  // The charter is named apart in the subtitle, so its count is of the plans after it.
+  const of = Number(/of (\d+)/.exec((await sentence.textContent())!)![1]);
+  await expect(yousef.getByText(new RegExp(`^The charter and (the )?${of - 1} plans? `))).toBeVisible();
+  await yousef.context().close();
+  // The approved charter has the same name among the documents as on its own page.
+  const layla = await open(browser, 'layla', '/plan/documents?view=files');
+  await expect(layla.locator('#main').getByText('Charter', { exact: true }).first()).toBeVisible();
+  await expect(layla.getByText('Project charter')).toHaveCount(0);
+  await layla.context().close();
+});
+
+test('a report: the approval page draws the charts its readers get, and a reader is never told that a summary is missing', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const page = await open(browser, 'layla', '/report/reports');
+  await reportsSetUp(page.request);
+  const steering = await createReport(page.request, 'steering_pack', { audience: 'client' });
+  await worded(page.request, steering.id);
+  await page.goto(`/report/reports/${steering.id}`);
+  const charts = page.getByTestId('report-chart');
+  await expect(charts.first()).toBeVisible();
+  const approvedWith = await charts.count();
+  await approveOnPage(page, steering.id);
+  await expect(charts).toHaveCount(approvedWith);
+  await page.getByRole('button', { name: 'Live link', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Live link' });
+  await sheet.getByRole('button', { name: 'Make the link' }).click();
+  const token = (await sheet.getByTestId('live-link-url').innerText()).split('/r/')[1]!;
+  const anon = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const reader = await anon.newPage();
+  await presetLook(reader, 'en', 'light');
+  await reader.goto(`/r/${token}`);
+  await expect(reader.getByText(/This is the approved version, and it does not change\.$/)).toBeVisible();
+  await expect(reader.getByTestId('report-chart')).toHaveCount(approvedWith);
+  await anon.close();
+
+  // A report sent without a summary: its readers see no part that tells them so.
+  const monthly = await createReport(page.request, 'monthly', { audience: 'sponsor' });
+  await worded(page.request, monthly.id);
+  const draft = await trpc<{ title: string; version: number }>(page.request, 'reports.get', { projectId: DEMO.project, id: monthly.id, locale: 'en' }, 'query');
+  await trpc(page.request, 'reports.editWords', { id: monthly.id, version: draft.version, language: 'en', summary: null, points: [] }, 'mutation');
+  await page.goto(`/report/reports/${monthly.id}`);
+  await expect(page.getByText(/^No summary yet/)).toBeVisible();
+  await approveOnPage(page, monthly.id);
+  await markSentOnPage(page, draft.title, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
+  await page.context().close();
+  const omar = await open(browser, 'omar', `/report/reports/${monthly.id}`);
+  await expect(heading(omar, draft.title)).toBeVisible();
+  await expect(omar.getByText(/No summary yet/)).toHaveCount(0);
+  await omar.context().close();
+});
+
+test('the closure pack on a phone: its signature boxes stand apart, in the app and on the link page', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const page = await open(browser, 'hana', '/report/stages', { project: QLR });
+  await page.getByTestId('closure-card').getByRole('button', { name: 'Prepare the closure pack' }).click();
+  await expect(page.getByTestId('pack-sentence')).toHaveText(/ready for approval\.$/);
+  const pack = page.url().split('/closure/')[1]!.split('?')[0]!;
+  const phone = await open(browser, 'hana', `/report/stages/closure/${pack}`, { project: QLR, phone: true });
+  await phone.getByRole('radio', { name: 'The document' }).click();
+  await expectApart(phone.getByTestId('pack-signature'), 2);
+  await phone.context().close();
+
+  await page.getByRole('button', { name: 'Approve' }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByTestId('pack-sentence')).toHaveText(/^Approved on 10 March 2027/);
+  await page.getByRole('button', { name: 'Make a link' }).click();
+  const link = page.getByRole('dialog');
+  await link.getByRole('button', { name: 'Make the link' }).click();
+  const url = (await link.getByTestId('pack-link-url').textContent())!;
+  const anon = await browser.newContext({ viewport: PHONE, hasTouch: true, reducedMotion: 'reduce' });
+  const reader = await anon.newPage();
+  await presetLook(reader, 'en', 'light');
+  await reader.goto(new URL(url).pathname);
+  await expect(reader.getByText(/This is the approved version, and it does not change\.$/)).toBeVisible();
+  await expectApart(reader.getByTestId('pack-signature'), 2);
+  await anon.close();
+  await page.context().close();
+});
+
+test('planning Sprint 5 on a phone: the two lists stand one over the other, and what may come over from Sprint 4 is named', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/run/sprint/next', { project: WGR, phone: true });
+  await expect(page.getByText('3 unfinished items from Sprint 4, 9 points, may come over when it closes.')).toBeVisible();
+  const [backlog, chosen] = [page.getByTestId('planning-backlog'), page.getByTestId('planning-chosen')];
+  await expect(backlog).toBeVisible();
+  const [a, b] = [(await backlog.boundingBox())!, (await chosen.boundingBox())!];
+  expect(a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
+  await page.context().close();
+});
+
+test('a page or a save that failed says why, where the person is looking', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/plan/decisions/01a2309e-0000-7000-8000-00000000dead');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByText(/did not save/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+
+  // The server refuses the entry: the message shows inside the sheet, over its buttons.
+  await page.goto('/plan/risks');
+  await page.getByRole('button', { name: 'Add a risk', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'Add a risk' });
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form.getByText('Write a title.')).toBeVisible();
+  await form.getByRole('textbox', { name: 'Title' }).fill('The rollout has no owner.');
+  await page.route('**/trpc/registers.create*', (route) =>
+    route.fulfill({ status: 500, json: { error: { json: { message: 'The database did not answer', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500, path: 'registers.create' } } } } }),
+  );
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form.getByRole('alert')).toBeVisible();
+  await page.unroute('**/trpc/registers.create*');
+  // Offline, a save fails at once and says that nothing was saved.
+  await page.context().setOffline(true);
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form.getByText('You’re offline. Nothing was saved.').first()).toBeVisible();
+  await page.context().setOffline(false);
+  await page.context().close();
+
+  // An address that is no page answers in the reader's language, with one way on.
+  const arabic = await open(browser, 'layla', '/no/such/page', { locale: 'ar' });
+  await expect(heading(arabic, 'لا توجد صفحة على هذا العنوان')).toBeVisible();
+  await expect(arabic.getByRole('link', { name: 'الانتقال إلى اليوم' })).toBeVisible();
+  await arabic.context().close();
+});
+
+test('search says nothing was found only once it has looked, looks across all projects from Knowledge, and a refusal is not Deputy’s answer', async ({ browser }) => {
+  const page = await open(browser, 'hana', '/knowledge', { project: QLR });
+  await expect(heading(page, 'Knowledge')).toBeVisible();
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/trpc/**search.everywhere**', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.keyboard.press('Control+k');
+  const field = page.getByRole('combobox', { name: 'Command palette' });
+  await expect(page.getByRole('radio', { name: 'All my projects' })).toBeChecked();
+  await field.fill('zebra crossing');
+  const none = page.getByText(/No record has all of these words in any of your projects\./);
+  await page.waitForTimeout(1500);
+  await expect(none).toHaveCount(0);
+  answer();
+  await expect(none).toBeVisible();
+  await field.fill('Who on the team is the slowest?');
+  await page.getByRole('button', { name: 'Ask Deputy: Who on the team is the slowest?' }).click();
+  const outcome = page.getByRole('region', { name: 'What Ask found' });
+  await expect(outcome.getByText('Almodeer does not compare or rate people.')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('region', { name: ANSWER })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Helpful', exact: true })).toHaveCount(0);
+  await page.context().close();
+});
+
+test('the organisation’s pages: a withdrawn invitation, a leader with no role, and archived projects kept until an owner deletes them', async ({ browser }) => {
+  const maha = await open(browser, 'maha', '/organisation/members');
+  await expect(maha.getByRole('row').filter({ hasText: USERS.faris.name }).getByText('No role on a project; sees them all.')).toBeVisible();
+  const made = await trpc<{ id: string }>(maha.request, 'invitations.create', { email: USERS.lina.email, orgRole: 'member', projectId: DEMO.project, projectRole: 'team' }, 'mutation');
+  await trpc(maha.request, 'invitations.revoke', { id: made.id }, 'mutation');
+  const lina = await open(browser, 'lina', `/invite/${made.id}`);
+  await expect(heading(lina, 'This invitation can’t be opened')).toBeVisible();
+  await expect(lina.getByText('You’ve been invited')).toHaveCount(0);
+  await expect(lina).not.toHaveTitle(/invited/);
+  await lina.getByRole('button', { name: 'Go to Almodeer' }).click();
+  await expect(lina).not.toHaveURL(/invite/);
+  await lina.context().close();
+
+  // Archived projects speaks of a period only once an owner or admin sets one.
+  await maha.goto('/organisation/projects?view=archived');
+  await expect(maha.getByText('Archived projects are kept until an owner deletes them.')).toBeVisible();
+  await expect(maha.getByText(/this period/)).toHaveCount(0);
+  await trpc(maha.request, 'retention.setYears', { years: 5 }, 'mutation');
+  await maha.reload();
+  await expect(maha.getByText('Archived projects are kept for 5 years; owners and admins are told when one passes it.')).toBeVisible();
+  await trpc(maha.request, 'retention.setYears', { years: null }, 'mutation');
+  await maha.context().close();
+});
+
+test('the Library in Arabic: a term has one name in the list, on its page and in search, and a check that is due says since when', async ({ browser }) => {
+  const page = await open(browser, 'hana', '/knowledge?view=library', { locale: 'ar', project: QLR });
+  const terms = page.getByRole('list', { name: 'المصطلحات' });
+  await expect(terms.getByText('التشغيل', { exact: true })).toBeVisible();
+  await expect(page.getByText('Go-live', { exact: true })).toHaveCount(0);
+  await terms.getByText('التشغيل', { exact: true }).click();
+  await expect(heading(page, 'التشغيل')).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await page.getByRole('dialog').getByRole('combobox').fill('التشغيل');
+  await expect(page.getByRole('option').filter({ hasText: 'مصطلح' })).toHaveText(/^التشغيل/);
+  await page.context().close();
+
+  // The hosting guide's check fell due on 1 March, nine days before.
+  const english = await open(browser, 'hana', '/knowledge?view=library', { project: QLR });
+  await english.getByText('Getting a hosting environment approved at Qamar Health Cluster').click();
+  await expect(english.getByText('Due for a check since 1 March 2027')).toBeVisible();
+  await expect(english.getByText(/^Review on/)).toHaveCount(0);
+  await english.context().close();
+});

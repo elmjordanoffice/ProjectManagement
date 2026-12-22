@@ -120,6 +120,9 @@ export default defineConfig({
     // starts. Projects run in the order listed, so they are two projects of the same name: `playwright test --project=closure`.
     { name: 'closure', testMatch: /\/closure-pack\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'closure', testMatch: /\/closure-answer\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // What the pages of the truth-first work say (docs/architecture.md section 3.19), on a database the file makes afresh:
+    // `playwright test --project=truth-b`.
+    { name: 'truth-b', testMatch: /\/truth-b\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting
