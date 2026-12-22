@@ -1,0 +1,247 @@
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { formatNumber, partsWords } from '@almodeer/i18n';
+import { corners } from '@almodeer/tokens';
+import { Icon, type IconComponent } from '../../ui/Icon';
+import { CheckIcon, MinusIcon, PlusIcon } from '../../ui/icons';
+import { isWeb } from '../../ui/web';
+import { edge } from '../edge';
+import { useLook } from '../look';
+import { Target } from '../Target';
+import { Words } from '../Words';
+import { Acts } from './Buttons';
+import type { AnswersProps, ChoicesProps, FilterProps, StepperProps, TriesProps } from './contract';
+import type { KeyPress } from './Floating';
+import { Gauge, useWidths } from './Gauge';
+import { moveTo } from './keys';
+import { useTell } from './tell';
+
+/** Inside a question that has been answered: what wasn't chosen has lost its ink. */
+export const Settled = createContext(false);
+
+/** A button that stays in, said on the web and in the apps alike. */
+export const pressedIn = (on: boolean) => (isWeb ? { 'aria-pressed': on } : { 'aria-selected': on }) as object;
+
+/** An answer's inner edge at each side, and the least room its second line can be read in. */
+const PAD = 18;
+const DOES = 112;
+
+/** Two to four answers of equal weight, in equal parts of one frame: beside each other, four two by two, and one under the other where one of them doesn't fit. */
+export function Answers<Id extends string>({ label, answers, chosen, onAnswer }: AnswersProps<Id>) {
+  const { c, scale } = useLook();
+  const settled = useContext(Settled);
+  const [room, setRoom] = useState(0);
+  const { widths, measure } = useWidths(answers.length);
+  const beside = answers.length === 4 ? 2 : answers.length;
+  const inside = room / beside - PAD * 2 - 2;
+  const least = answers.some((a) => a.does) ? DOES * scale : 0;
+  const fits = !widths || !room || (inside >= least && widths.every((w) => w <= inside));
+  const across = fits ? beside : 1;
+  const four = answers.length === 4 && across === 2;
+  const lines = Array.from({ length: Math.ceil(answers.length / across) }, (_, i) => answers.slice(i * across, (i + 1) * across));
+  const line = { borderColor: c.control, borderStyle: 'solid' } as const;
+  return (
+    <View role="group" aria-label={label} onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={[{ borderRadius: corners.choice, overflow: 'hidden', alignSelf: 'stretch' }, edge(c.control)]}>
+      <Gauge measure={measure} of={answers.map((a) => <Words key={a.id} weight="600" piece>{a.words}</Words>)} />
+      {lines.map((parts, i) => (
+        <View key={parts[0]!.id} style={[{ flexDirection: 'row' }, i ? { borderTopWidth: 1.5, ...line } : null]}>
+          {parts.map((answer, j) => {
+            const on = answer.id === chosen;
+            return (
+              <Target
+                key={answer.id}
+                to={{ onPress: () => onAnswer(answer.id) }}
+                ring="inside"
+                {...pressedIn(on)}
+                style={({ hovered }) => [
+                  { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: four ? 52 : 44, justifyContent: four ? 'center' : 'flex-start', paddingHorizontal: PAD, paddingTop: four ? 10 : 14, paddingBottom: four ? 10 : 15 },
+                  j ? { borderStartWidth: 1.5, ...line } : null,
+                  on ? { backgroundColor: c.ink } : hovered ? { backgroundColor: c.hover } : null,
+                ]}
+              >
+                <Words weight="600" tight tone={on ? 'paper' : settled ? 'mute' : 'ink'}>
+                  {answer.words}
+                </Words>
+                {answer.does ? (
+                  <Words as="note" tone={on ? 'paper' : 'mute'} style={{ marginTop: 2 }}>
+                    {answer.does}
+                  </Words>
+                ) : null}
+              </Target>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Things to choose one from: one stop for the keyboard, and the arrows choose between them. */
+export function Choices<Id extends string>({ label, choices, chosen, onChoose }: ChoicesProps<Id>) {
+  const { c, lift, rtl } = useLook();
+  const settled = useContext(Settled);
+  const at = Math.max(0, choices.findIndex((choice) => choice.id === chosen));
+  const keys = (e: KeyPress & { currentTarget: unknown }) => {
+    const next = moveTo(e.key, at, choices.length, rtl);
+    if (next === null) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+    onChoose(choices[next]!.id);
+  };
+  return (
+    <View role="radiogroup" aria-label={label} {...(isWeb ? ({ onKeyDown: keys } as object) : null)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+      {choices.map(({ id, words, note, date }, i) => {
+        const on = id === chosen;
+        return (
+          <Target
+            key={id}
+            to={{ onPress: () => onChoose(id) }}
+            role="radio"
+            aria-checked={on}
+            tabIndex={i === at ? 0 : -1}
+            gives
+            style={({ hovered }) => [
+              { justifyContent: 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingHorizontal: PAD, minWidth: date ? 148 : undefined, maxWidth: '100%' },
+              on ? edge(c.ink, 2) : settled ? edge(c.hair, 1) : { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift },
+              settled && !on ? null : { backgroundColor: c.raised },
+            ]}
+          >
+            <Words as={date ? 'title' : 'body'} weight="600" tight={!date} tone={settled && !on ? 'mute' : 'ink'}>
+              {words}
+            </Words>
+            {note ? (
+              <Words as="small" tone="mute">
+                {note}
+              </Words>
+            ) : null}
+            {on ? (
+              <View style={{ position: 'absolute', top: 8, end: 8 }}>
+                <Icon icon={CheckIcon} weight="bold" size={12} color={c.ink} />
+              </View>
+            ) : null}
+          </Target>
+        );
+      })}
+    </View>
+  );
+}
+
+const RING = 20;
+const RING_GAP = 12;
+
+/** Changes that a drawing beside them bends to, and the ways that move no date, which have no ring. */
+export function Tries({ label, tries, chosen, onTry, others = [] }: TriesProps) {
+  const { c, scale } = useLook();
+  const line = (first: boolean) => (first ? null : { borderTopWidth: 1, borderColor: c.hair });
+  const ring = RING * Math.min(scale, 1.3);
+  const words = (name: string, note: ReactNode, hovered = false) => (
+    <>
+      <Words weight="600" tight balance style={hovered ? { textDecorationLine: 'underline' } : undefined}>
+        {name}
+      </Words>
+      {note ? (
+        <Words as="note" tone="mute">
+          {note}
+        </Words>
+      ) : null}
+    </>
+  );
+  return (
+    <View role="list" aria-label={label}>
+      {tries.map(({ id, words: name, note }, i) => {
+        const on = id === chosen;
+        return (
+          <View key={id} role="listitem" style={line(i === 0)}>
+            <Target to={{ onPress: () => onTry(on ? null : id) }} {...pressedIn(on)} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: RING_GAP, minHeight: 52, paddingVertical: 12 }}>
+              {({ hovered }) => (
+                <>
+                  <View style={[{ width: ring, height: ring, borderRadius: ring / 2, marginTop: 1 }, on ? edge(c.ink, 6) : edge(c.control)]} />
+                  <View style={{ flex: 1, minWidth: 0 }}>{words(name, note, hovered)}</View>
+                </>
+              )}
+            </Target>
+          </View>
+        );
+      })}
+      {others.map(({ id, words: name, note, action }, i) => (
+        <View key={id} role="listitem" style={[line(i === 0 && !tries.length), { paddingTop: 12, paddingBottom: 2, paddingStart: ring + RING_GAP }]}>
+          {words(name, note)}
+          <Acts>{action}</Acts>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Views of one list, each a word with a line under the one that is on. A kind that holds nothing isn't offered. */
+export function Filter<Id extends string>({ label, kinds, chosen, onChoose }: FilterProps<Id>) {
+  const { c, locale } = useLook();
+  return (
+    <View role="group" aria-label={label} style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -13 }}>
+      {kinds
+        .filter((kind) => kind.count !== 0 || kind.id === chosen)
+        .map(({ id, words, count }) => {
+          const on = id === chosen;
+          const said = [words, count === undefined ? null : ` ${formatNumber(locale, count)}`];
+          return (
+            <Target key={id} to={{ onPress: () => onChoose(id) }} ring="inside" {...pressedIn(on)} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 13 }}>
+              {({ hovered }) => (
+                <View style={{ paddingBottom: 6, borderBottomWidth: 2, borderColor: on ? c.ink : 'transparent', marginTop: 8 }}>
+                  <Words weight={on ? '600' : '500'} tight figures tone={on || hovered ? 'ink' : 'mute'}>
+                    {said}
+                  </Words>
+                  {/* The bolder letters are wider: their room is kept, so choosing one moves none of the others. */}
+                  <Words weight="600" tight figures hidden style={{ height: 0, overflow: 'hidden' }}>
+                    {said}
+                  </Words>
+                </View>
+              )}
+            </Target>
+          );
+        })}
+    </View>
+  );
+}
+
+/** A round button of one icon. */
+export function Round({ icon, label, onPress, off = false, ringed = false, size = 16 }: { icon: IconComponent; label: string; onPress: () => void; off?: boolean; ringed?: boolean; size?: number }) {
+  const { c } = useLook();
+  return (
+    <Target
+      to={{ onPress }}
+      off={off}
+      aria-label={label}
+      style={({ hovered }) => [
+        { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: ringed ? 22 : corners.field },
+        ringed ? edge(off ? c.planned : hovered ? c.ink : c.control) : hovered ? { backgroundColor: c.hover } : null,
+      ]}
+    >
+      <Icon icon={icon} weight="bold" size={size} color={off ? c.planned : c.ink} />
+    </Target>
+  );
+}
+
+/** A step down, the word for where it stands, a step up. The word is told as it changes. */
+export function Stepper({ label, value, from, to, sayOf, onChange }: StepperProps) {
+  const { locale, rtl, scale } = useLook();
+  const tell = useTell();
+  const w = partsWords(locale);
+  const step = (by: 1 | -1) => () => {
+    onChange(value + by);
+    tell(sayOf(value + by));
+  };
+  return (
+    <View role="group" aria-label={label} style={{ gap: 4 }}>
+      <Words as="note" tone="mute">
+        {label}
+      </Words>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Round icon={MinusIcon} label={w.lower(label)} onPress={step(-1)} off={value <= from} ringed />
+        <Words as="name" align="center" style={{ minWidth: (rtl ? 92 : 108) * scale }}>
+          {sayOf(value)}
+        </Words>
+        <Round icon={PlusIcon} label={w.higher(label)} onPress={step(1)} off={value >= to} ringed />
+      </View>
+    </View>
+  );
+}
