@@ -179,6 +179,8 @@ export interface TodayAtRisk extends TodayCommitment {
   /** Past its due date with no owner's date for it. */
   stale: boolean;
   dueSource: 'deadline' | 'baseline' | 'plan';
+  /** The contract's second date while neither is settled (`Commitment.otherDue`). */
+  otherDue: string | null;
   finish: string;
   /** An item of continuous flow in progress with no deadline: the day it entered progress. */
   inProgressSince: string | null;

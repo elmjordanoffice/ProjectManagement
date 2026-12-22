@@ -11,6 +11,7 @@ const commitment: BriefItem = {
   owners: ['Dana Yassin'],
   due: '2027-03-12',
   dueSource: 'deadline',
+  otherDue: null,
   finish: '2027-03-19',
   key: false,
   kept: false,

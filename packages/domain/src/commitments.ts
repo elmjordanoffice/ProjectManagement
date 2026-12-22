@@ -55,6 +55,8 @@ export interface CommitmentTaskInput {
   start: string;
   finish: string;
   deadline: string | null;
+  /** The contract's second date for it, while the contract gives two and neither is settled. */
+  altDeadline?: string | null;
   /** The finish in the saved baseline, if there is one. */
   baselineFinish: string | null;
   percentComplete: number;
@@ -165,6 +167,8 @@ export interface Commitment {
   /** Its due date (`dueOf`). For an item of continuous flow with none (`inProgressSince`), today, so it sorts with today's work; it is shown no due date. */
   due: string;
   dueSource: DueSource;
+  /** The contract's second date for it, while it gives two and neither is settled: `due` is then never said alone. */
+  otherDue: string | null;
   /** An item of continuous flow in progress with no deadline: the day it first entered progress; it is never late. */
   inProgressSince: string | null;
   /** The plan's current start and finish. */
@@ -330,6 +334,7 @@ export function buildCommitments(input: {
       waitedOnBy: kept ? [] : stillWaiting.map((s) => s.id),
       due,
       dueSource: dueSource ?? 'plan',
+      otherDue: dueSource === 'deadline' ? (t.altDeadline ?? null) : null,
       inProgressSince: dueOn === null ? (t.inProgressSince ?? null) : null,
       start: t.start,
       finish: t.finish,

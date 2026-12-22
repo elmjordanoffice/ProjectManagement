@@ -112,6 +112,7 @@ function atRiskLine(c: Commitment, today: string, nameOf: (personId: string) => 
     expectedOn: c.expectedOn,
     stale: c.stale,
     dueSource: c.dueSource,
+    otherDue: c.otherDue,
     finish: c.finish,
     inProgressSince: c.inProgressSince,
   };

@@ -464,6 +464,10 @@ describe('exporting commitments', () => {
     const words = { done: messages('en').commitments.kept, late: 'Late', at_risk: 'At risk', on_track: 'On track', later: 'Starts later' };
     for (const x of list.commitments) expect(rows.find((r) => r[0] === x.row)![8]).toBe(words[placeOf(x, today)]);
     expect(rows.slice(1).filter((r) => r[8] === 'Late')).toHaveLength(list.commitments.filter((x) => x.overdue).length);
+    // The release's contract date is not settled: the list holds both days, and the sheet says so beside the earlier one.
+    const release = list.commitments.find((x) => x.name === 'Release for user acceptance testing')!;
+    expect([release.due, release.otherDue]).toEqual(['2027-06-15', '2027-06-22']);
+    expect(rows.find((r) => r[1] === release.name)![5]).toBe('Due 15 June or 22 June 2027; the contract gives two dates');
     const review = rows.find((r) => r[1] === 'Client review of the design')!;
     expect(review[12]).toMatch(/^Held up by two late pieces: Write the solution design document \(Yousef Karim, \d+ days\) and UX design and clickable prototype \(Dana Yassin, \d+ days\)$/);
     const ar = await rowsOf('yousef', 'ar');

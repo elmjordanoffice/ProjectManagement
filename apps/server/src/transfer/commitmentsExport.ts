@@ -6,7 +6,7 @@
  */
 import { writeXlsx, type WriteSheet } from '@almodeer/documents';
 import { hasSameOwners, isOwnCause, lowerConfidence, placeOf, type Commitment, type Confidence } from '@almodeer/domain';
-import { messages, placeLabel, troubleLabel, troubleReason, waitsForText, type Locale } from '@almodeer/i18n';
+import { contractDateText, messages, placeLabel, troubleLabel, troubleReason, waitsForText, type Locale } from '@almodeer/i18n';
 import type { PartyRow } from '../commitments/party';
 import type { PlanSnapshot } from '../plan/snapshot';
 
@@ -43,7 +43,8 @@ export function teamCommitmentsSheet(snapshot: Pick<PlanSnapshot, 'people' | 'pa
       join(language, x.owners.map((o) => nameOf(o.personId))),
       x.owedToPartyId ? (parties.get(x.owedToPartyId) ?? '') : '',
       date(x.due),
-      m.commitments.dueSource[x.dueSource],
+      // While the contract gives two dates, the column holds the earlier one and this says so.
+      x.otherDue ? contractDateText(language, { due: x.due, other: { date: x.otherDue } }, { start: true }) : m.commitments.dueSource[x.dueSource],
       date(x.finish),
       { percent: x.percentComplete / 100 },
       x.kept ? m.commitments.kept : placeLabel(language, placeOf(x, snapshot.today)),

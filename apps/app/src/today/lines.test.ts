@@ -79,7 +79,7 @@ describe('All my projects’ lines (docs/one-today.md section 5)', () => {
     const cause = (name: string, owner: string, days: number, yours = false) => ({ taskId: name, name, owners: [owner], daysLate: days, yours });
     const held = commitment('m2', { heldUp: true, reasons: ['overdue', 'held_up'], heldUpBy: [cause('Design', 'Yousef Karim', 24), cause('Prototype', 'Dana Yassin', 28)] });
     const owners = [{ name: 'Layla Haddad', confidence: null, checkedOn: null }];
-    const manager = digest('qpp', 'manager', { atRisk: [{ ...held, owners, confidence: null, confidenceOn: null, expectedOn: null, stale: false, dueSource: 'deadline', finish: '2027-03-07', inProgressSince: null }] });
+    const manager = digest('qpp', 'manager', { atRisk: [{ ...held, owners, confidence: null, confidenceOn: null, expectedOn: null, stale: false, dueSource: 'deadline', otherDue: null, finish: '2027-03-07', inProgressSince: null }] });
     const why = 'Held up by two late pieces: Design (Yousef Karim, 24 days) and Prototype (Dana Yassin, 28 days)';
     // On the project's list of late work it is one of the late.
     expect(allLines(en, 'en', [manager], []).atRisk[0]).toMatchObject({ detail: `${why} · Layla Haddad`, flag: { word: 'Late', tone: 'red' } });
@@ -185,7 +185,7 @@ describe('All my projects’ lines (docs/one-today.md section 5)', () => {
       [],
     );
     expect(lines.yours.map((l) => l.key)).toEqual(['b:commitment:b1', 'b:commitment:b2', 'a:commitment:a1']);
-    const many = digest('m', 'manager', { atRisk: Array.from({ length: 7 }, (_, i) => ({ ...commitment(`r${i}`, { row: i }), owners: [], confidence: null, confidenceOn: null, expectedOn: null, stale: false, dueSource: 'deadline' as const, finish: '2027-03-07', inProgressSince: null })) });
+    const many = digest('m', 'manager', { atRisk: Array.from({ length: 7 }, (_, i) => ({ ...commitment(`r${i}`, { row: i }), owners: [], confidence: null, confidenceOn: null, expectedOn: null, stale: false, dueSource: 'deadline' as const, otherDue: null, finish: '2027-03-07', inProgressSince: null })) });
     expect(allLines(en, 'en', [many], []).atRisk).toHaveLength(5);
   });
 

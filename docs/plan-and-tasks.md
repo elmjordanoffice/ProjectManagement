@@ -153,7 +153,7 @@ One sheet, opened from the plan, from Tasks and from the board, shows:
 - assignees, each with their load;
 - start, finish and duration;
 - scheduling mode and constraint;
-- deadline, with where the contract sets it; while the contract gives two dates, both, as "15 Jun (Clause 4.3) or 22 Jun (Annex B, M4), open with the client", until the manager keeps one. The history counts a change to either as a deadline change;
+- deadline, with where the contract sets it; while the contract gives two dates, both, as "Due 15 June 2027 (Clause 4.3) or 22 June 2027 (Annex B, M4); the contract gives two dates", until the manager keeps one. Until then no row for the task in a list, and no line of its panel, gives one of them as its date: each reads "Due 15 Jun or 22 Jun; the contract gives two dates". The history counts a change to either as a deadline change;
 - predecessors and successors, each with its type and lag;
 - % complete and status. The percent has one control, beside Status: − and + in steps of ten and quick values (25%, 50%, 75%, 100%), saved a moment after the last press as one change with one undo. Someone who may not change progress reads it as text, "In progress · 40% done". The commitment's check-in further down asks only how sure the owner is (UX-26, `docs/commitments.md` section 2);
 - notes, under their heading alone: the box has no second "Notes" label on screen, though a screen reader still names it (UX-71);

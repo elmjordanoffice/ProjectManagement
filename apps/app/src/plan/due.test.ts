@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en } from '@almodeer/i18n';
 import { SAUDI_WEEK, createCalendar } from '@almodeer/schedule';
-import { agreedDate, dueParts, landingPatch } from './due';
+import type { PlanTask } from './data';
+import { agreedDate, dueParts, landingPatch, taskDates } from './due';
 import { weekStart } from './format';
 
 const words = en.tasks;
@@ -33,6 +34,16 @@ describe('"Due" is the agreed date and "planned" is the plan’s', () => {
     expect(dueParts('en', words, { due: '2027-04-18', planned: '2027-04-18', today: TODAY, overdue: false })).toEqual([{ text: 'Due 18 Apr', late: false }]);
     expect(dueParts('en', words, { due: null, planned: '2027-04-25', today: TODAY, overdue: false })).toEqual([{ text: 'Planned 25 Apr', late: false }]);
     expect(dueParts('en', words, { due: '2027-02-28', planned: '2027-02-28', today: TODAY, overdue: true })).toEqual([{ text: 'Due 28 Feb', late: true }]);
+  });
+
+  it('gives both of the contract’s dates while neither is settled, never one of them as the date', () => {
+    const release = { due: '2027-06-15', other: '2027-06-22', planned: '2027-06-17', today: TODAY, overdue: false };
+    const plain = (parts: ReturnType<typeof dueParts>) => said(parts).map((x) => String(x).replace(/\u00a0/g, ' '));
+    expect(plain(dueParts('en', words, release))).toEqual(['Due 15 Jun or 22 Jun; the contract gives two dates', 'planned 17 Jun']);
+    expect(plain(dueParts('ar', ar.tasks, release))[0]).toBe('الاستحقاق 15 يونيو أو 22 يونيو؛ وفي العقد موعدان');
+    expect(plain(dueParts('en', words, { ...release, other: null }))[0]).toBe('Due 15 Jun');
+    const row = { id: 't', deadline: '2027-06-15', due: '2027-06-15', dueSource: 'deadline', altDeadline: { date: '2027-06-22', source: 'Annex B, M4' }, finish: '2027-06-15', status: 'not_started', late: false, doneOn: null };
+    expect(plain(taskDates('en', en, { today: TODAY, keyDate: null }, row as unknown as PlanTask))).toEqual(['Due 15 Jun or 22 Jun; the contract gives two dates']);
   });
 
   it('says a planned day that has passed with the work undone as what it was, never as if it were coming', () => {
