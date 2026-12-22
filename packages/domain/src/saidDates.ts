@@ -16,6 +16,7 @@
  * send the notes"), one that is refused ("not on Thursday"), one that names a thing («محضر اجتماع الخميس»، «اليوم
  * العالمي للصحة», "the minutes of 4 March") and one that the words after it correct are found and left to a person.
  */
+import { endsInAClause, isAnothers, isBesideIt, LATER_ON, promisesHere, promisesOwn, PUT_OFF, saysAgain, SAYS_NO, SPOKEN_VERB, SPOKEN_WILL, wasOnlyMeant } from './dayDoubted';
 import { alternatives, foldText, sourceSpan, WORD_END, WORD_START, type Folded } from './textFold';
 import { addCalendarDays, weekdayOf, type WorkCalendar } from './workCalendar';
 
@@ -26,6 +27,8 @@ export interface DayNamed {
   words: string;
   start: number;
   end: number;
+  /** Said in a sentence that promises nothing, beside one that does and names no day: "The vendor visits on Thursday. I will send the plan." */
+  aside: boolean;
 }
 
 const WEEKDAYS: Record<string, number> = {
@@ -212,7 +215,9 @@ const NO_DAY = new RegExp(
 );
 const NOT_THERE = new RegExp(`(?:${WORD_START}(?:am|is|are|be|\\p{L}+'(?:m|re|s|ll be)) (?:off|away|out|busy|unavailable|on leave|on holiday|travelling|traveling|abroad)|${WORD_START}[وفبل]?(?:ال)?(?:اجازه|عطله|مسافره?|مشغوله?|غائبه?|غايبه?)) $`, 'u');
 /** What says no and refuses nothing. */
-const NO_REFUSAL = new RegExp(`${WORD_START}(?:no (?:problem|worries|need to worry|doubt)|not only|why not|if not|لا (?:مشكله|باس|مانع|شك|تقلق|تقلقي|تقلقوا|عليك))${WORD_END}`, 'gu');
+const NO_REFUSAL = new RegExp(`${WORD_START}(?:no (?:problem|worries|need to worry|doubt|matter|excuses)|not only|why not|if not|لا (?:مشكله|باس|مانع|شك|تقلق|تقلقي|تقلقوا|عليك|محاله)|ولا يهم\\p{L}*)${WORD_END}`, 'gu');
+/** What is done without something on a day is done on it all the same: "by Sunday without fail", «الأحد بدون تأخير». */
+const WITHOUT = new RegExp(`${WORD_START}(?:without|بدون)${WORD_END}`, 'gu');
 /** Where what was refused is over, and the day belongs to what is said next. */
 const NOT_ANY_MORE = new RegExp(`[;:]|[.] |${WORD_START}(?:but|so|then|because|instead|لكن|ولكن|لكننا|لكني|بل|ثم|لذلك|لذا)${WORD_END}`, 'u');
 
@@ -225,7 +230,7 @@ const AND_ONE = new RegExp(`${WORD_START}(?:and (?:i|we|it|he|she|they)${WORD_EN
 const TO_DO =
   '(?:send|share|finish|complete|deliver|have|be|do|get|meet|go|start|begin|close|open|submit|review|write|prepare|make|build|fix|test|publish|present|hand|give|bring|call|talk|discuss|decide|update|check|sign|launch|release|move|print|book|order|run|visit|show|post|reply|answer|confirm|approve|draft|record|train|install|deploy|push|ship)';
 const TO_COME = new RegExp(
-  `${WORD_START}(?:will|\\p{L}+'ll|shall|won't|would|can|could|should|must|may|might|gonna|(?:am|is|are|\\p{L}+'(?:m|re)) (?!being )|(?:to|let's|let me|please) ${TO_DO}|س[انيت]\\p{L}{2,}|[وف]س[انيت]\\p{L}{2,}|سوف|يجب|ينبغي|يمكن|[نيت]كون|(?:ان|كي|لكي) [انيت]\\p{L}{2,}|يرجي|الرجاء)(?!\\p{L})`,
+  `${WORD_START}(?:will|\\p{L}+'ll|shall|won't|would|can|could|should|must|may|might|gonna|(?:am|is|are|\\p{L}+'(?:m|re)) (?!being )|(?:to|let's|let me|please) ${TO_DO}|س[انيت]\\p{L}{2,}|[وف]س[انيت]\\p{L}{2,}|سوف|را?ح (?=[انيت]\\p{L}{2})|[وف]?${SPOKEN_WILL}|يجب|ينبغي|يمكن|[نيت]كون|(?:ان|كي|لكي) [انيت]\\p{L}{2,}|يرجي|الرجاء)(?!\\p{L})`,
   'gu',
 );
 /** Past whatever is around them; the rest of what is past may be said of what is to come too, after "be", "get" or "the": "it will be sent on Thursday", "the signed copy". */
@@ -271,12 +276,37 @@ const DAY_OF_A_THING = new RegExp(`^ (?:(?:morning|afternoon|evening|night)(?:'s
 const OF_A_THING = new RegExp(`(?<!(?:end|close|start|beginning|morning|afternoon|evening|night|noon|course|rest)) of (?:the )?$`, 'u');
 const ARABIC_THING =
   '(?:اجتماع(?:ات)?|جلس(?:ه|ات)|لقاءات|لقاء|ورش(?:ه)?|محضر|محاضر|حفل(?:ه)?|ندوه|مكالمه|زياره|مقابله|رحله|عطل|حادث(?:ه)?|مناقش(?:ه|ات)|ملاحظات|نتائج|قرارات|احداث|مهام|اعمال|مخرجات|توصيات|مؤتمر|موتمر|تدريب|اختبار(?:ات)?)';
-const DAY_OF_AN_ARABIC_THING = new RegExp(`${WORD_START}[وفبل]?${ARABIC_THING} يوم $`, 'u');
-/** The same without «يوم»: any word with neither an article nor an ending, right before a weekday, is joined to it: «تقرير الخميس». Not a verb, nor a time of day. */
-const JOINED_TO = /(?<![\p{L}\p{N}])(\p{Script=Arabic}+) $/u;
-const ARABIC_NOUN = new RegExp(`^[وفبل]?(?:${ARABIC_THING}|تقرير|تقارير|تسليم|نسخ(?:ه)?|نشره|تحديث(?:ات)?|اطلاق|افتتاح|انتاج|ايجاز|اعلان|تنبيه|تجربه|تمرين|تصويت|اسئله|اجوبه|نص)$`, 'u');
+const DAY_OF_AN_ARABIC_THING = new RegExp(`${WORD_START}[وفبل]?${ARABIC_THING}(?: ل?يوم|(?: ال\\p{L}+)* بتاريخ) $`, 'u');
+/**
+ * The same without «يوم»: any word with neither an article nor an ending, right before a weekday, is joined to it:
+ * «تقرير الخميس»، «نسخة الأحد». Not a verb, a name, a time of day, or a word that already belongs to someone («تقريري»).
+ */
+const JOINED_TO = /(?<![\p{L}\p{N}])(?:(\p{Script=Arabic}+) )?(\p{Script=Arabic}+) $/u;
+const ARABIC_NOUN = new RegExp(
+  `^[وفبل]?(?:${ARABIC_THING}|تقرير|تقارير|تسليم|نسخ(?:ه)?|نشره|تحديث(?:ات)?|اطلاق|افتتاح|انتاج|ايجاز|اعلان|تنبيه|تجربه|تمرين|تصويت|اسئله|اجوبه|نص|موعد|نماذج|نموذج|اوراق|ترجمه|برنامج|برامج|بيان|بيانات|بنود|بند|بريد|بث|بحث|بحوث|بلاغ|بنك|بناء|لوائح|لائحه|لوحه|لجنه|لقطات|خطه|خطط|قائمه|قوائم|هدف|اهداف|حجز|حساب|حضور|حمله|حصه|حزمه)$` +
+    // Nouns told by their form: «تحليل»، «انتهاء»، «أرقام»، «توصيات».
+    '|^[وفبل]?(?:ت\\p{L}{2}ي\\p{L}|(?!احتاج|اختار|ارتاح)ا\\p{L}{2}ا\\p{L}|ا\\p{L}ت\\p{L}ا\\p{L}|ان\\p{L}{2}ا\\p{L}|است\\p{L}{1,2}ا\\p{L}|\\p{L}{3,}ات)$',
+  'u',
+);
+const DEFINITE = /^(?:[وفبكل]?ال|لل)/u;
 const STANDS_ALONE =
-  /^(?:[وفبكل]?ال|لل|س?[انيت]\p{L}{2}|\p{L}+(?:ها|هم|هما|نا|كم|ني|ا)$|[وف]?(?:يوم|مساء|صباح|ظهر|عصر|ليله|ليل|فجر|نهايه|قبل|بعد|بحلول|في|من|حتي|منذ|كل|غد|هو|هي|هذا|او|ثم|ربما|ممكن|فقط|نعم|لا|طيب|جاهزه?|متاحه?|مناسب|ماشي|عندي|معك|موعدي|موعده|لن|بين)$)/u;
+  /^(?:س?[انيت]\p{L}{2}|\p{L}+(?:ها|هم|هما|نا|كم|ني|ا)$|[وف]?(?:يوم|مساء|صباح|ظهر|عصر|ليله|ليل|فجر|نهايه|قبل|بعد|بحلول|في|من|حتي|منذ|كل|غد|هو|هي|هذا|او|ثم|ربما|ممكن|فقط|نعم|لا|طيب|ماشي|عندي|موعدي|موعده|لن|بين|هنا|هناك|خلاص|تمام|اكيد|حاضر|ابشري?|اوكي?|موافق|موافقه|يلا|زين|كويس|عادي|يعني|بس|كمان|سوا|را?ح|(?:ل|ب|مع|عن|من|في|علي|الي|عند|لدي)(?:ه|ك)|(?:جاهز|متاح|مناسب|موجود|جديد|كامل|نهائي|محدث|معدل|اولي|مختصر|مفصل|قصير|سريع|اضافي|واحد|مبكر|متاخر)ه?|مسوده|مسودات)$)/u;
+const SPOKEN = new RegExp(`^[وف]?${SPOKEN_VERB}$`, 'u');
+/** A word that ends in «ه» as written, and not «ة», ends in "it" or "his", so nothing is joined to it: «هبعته»، «موعده». Someone may write «ة» so, and then its first letter tells most verbs. */
+const OF_HIS = /^[وف]?[اينتسهحب]\p{L}+ه$/u;
+const TO_YOU = /^[وف]?[اينتسهحب]\p{L}{2,}(?<!تحري|اشترا|استهلا|اشرا)ك$/u;
+/** A name after a preposition, joined to it or not: «سأجتمع مع سلمى الأحد»، «سأتصل بخالد الأحد». */
+const WITH_SOMEONE = /^(?:مع|الي|عند|لدي|عن|من)$/u;
+const TO_SOMEONE = /^[لب]\p{L}{3,}$/u;
+
+/** Whether a day right after some Arabic words is joined to the last of them, and only names it. `raw`: that word as it was written. */
+function isJoined(before: string, raw: string): boolean {
+  const [, ahead, word] = JOINED_TO.exec(before) ?? [];
+  if (word === undefined || DEFINITE.test(word)) return false;
+  if (ARABIC_NOUN.test(word)) return true;
+  if (STANDS_ALONE.test(word) || SPOKEN.test(word) || TO_YOU.test(word) || (raw.endsWith('ه') && OF_HIS.test(word)) || (raw.endsWith('ي') && word.length > 3)) return false;
+  return word.endsWith('ه') || !((ahead !== undefined && WITH_SOMEONE.test(ahead)) || TO_SOMEONE.test(word));
+}
 /** «اليوم» beside a word with its article is a name of a day more often than today: «اليوم العالمي للصحة»، «اليوم المفتوح». */
 const NAMED_DAY = new RegExp(`^ (?!ال(?:${Object.keys(WEEKDAYS).filter((d) => d.startsWith('ال')).map((d) => d.slice(2)).join('|')}|ساعه|ظهر|عصر|مغرب|عشاء|فجر)${WORD_END})ال\\p{L}{2,}`, 'u');
 
@@ -290,6 +320,9 @@ const SAYS_WHICH = new RegExp(
   `^[ ,(]*(?:(?:no|yes|well|so|i|that|it|is|or|maybe|perhaps|possibly|even|edit|update|لا|نعم|او|ربما|حتي|تعديل|تحديث)[ ,:']+)*(?:on |by |in )?(?:the )?(?:\\d{1,2}(?:st|nd|rd|th)|\\d{1,2}(?=[ .!)]*$)|${HIGH_ORDINAL}|${LOW_ORDINAL}(?=[ .,!)]*$|,)|next (?:one|week|month)(?=[ .,!)]*$)|(?:the )?(?:week|one) after|(?:القادم|المقبل|التالي|الجاي|بعد القادم)${WORD_END}|(?:ال|لل|[وفب]ال)اسبوع (?:القادم|المقبل|التالي|الجاي|بعد القادم)[ .!)]*$)`,
   'u',
 );
+
+/** A next sentence that says of the thing itself when it is to be: "It will be next week.", «سيكون الأسبوع القادم.». */
+const SAYS_WHEN = new RegExp(`^[ ,(]*(?:(?:so|and|but|no|sorry|maybe|perhaps|then|now|well|i|we|think|guess|اذن|طيب|لكن|يعني)[ ,]+)*(?:it|that|this|which|هو|هي|سيكون|ستكون|سيصير|هيكون|حيكون|يكون|الموعد|التسليم)${WORD_END}`, 'u');
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -362,6 +395,8 @@ interface Found {
   weekday: number | null;
   /** Which sentence it stands in. */
   sentence: number;
+  /** It is what its sentence promises something by, or all that its sentence says. */
+  promised: boolean;
   from: number;
   to: number;
 }
@@ -423,13 +458,17 @@ function pastVerbs(text: string, sure: boolean): number[] {
   });
 }
 
+/** What may follow a day that stands alone: "Thursday morning, then." */
+const OF_THE_DAY = new RegExp(`${WORD_START}(?:then|please|morning|afternoon|evening|night|noon|at the latest|صباحا|مساء|ظهرا|عصرا|ان شاء الله|باذن الله|الصبح|بالليل|اذن)${WORD_END}`, 'gu');
+/** What leads to a day that something is to be done by, and not on. */
+const DEADLINE = /(?:by|before|قبل|بحلول)$/u;
+
 /**
  * Whether what stands around a day in its sentence says that it is over: the last verb before it is of the past, or,
  * where the day opens the sentence, the first verb after it. "By" and "before" name a day to come unless something was.
  */
-function isOver(before: string, after: string, leading: string): boolean {
+function isOver(before: string, after: string, deadline: boolean): boolean {
   if (/^ (?:was|were|had|did|كانت?)(?!\p{L})/u.test(after)) return true;
-  const deadline = /(?:by|before|قبل|بحلول)$/u.test(leading);
   const opens = OPENING.test(before);
   const said = before.slice(BY_THE_WAY.exec(before)?.[0].length ?? 0);
   const text = opens ? after : said.slice(SPEAKS_ANEW.exec(said)?.index ?? 0).replace(/^.*[:;]/su, '');
@@ -440,8 +479,8 @@ function isOver(before: string, after: string, leading: string): boolean {
 
 /** Whether a day is refused or doubted where it stands: "I will not send it on Thursday", "Thursday does not work". */
 function isRefused(before: string, after: string): boolean {
-  if (NO_DAY.test(after) || NOT_THERE.test(before)) return true;
   const plain = (text: string) => text.replace(NO_REFUSAL, (x) => '_'.repeat(x.length));
+  if (NO_DAY.test(plain(after)) || NOT_THERE.test(before)) return true;
   const ahead = plain(before);
   const last = [...ahead.matchAll(NEGATION)].at(-1);
   if (last) {
@@ -450,17 +489,15 @@ function isRefused(before: string, after: string): boolean {
     const anew = tail !== undefined && (OPENING.test(tail) || SPEAKS_ANEW.test(`,${tail}`) || [...tail.matchAll(TO_COME)].length > 0);
     if (!NOT_ANY_MORE.test(rest) && !anew && !(IF.test(before) ? ONE_WILL : AND_ONE).test(rest)) return true;
   }
-  const own = /^[^.,;:!?؟]*?(?= (?:but|and|so|because|if|unless|since|while|لكن|ولكن|و\p{L}+|اذا|لان) |[.,;:!?؟]|$)/u.exec(plain(after))?.[0] ?? '';
+  const own = /^[^.,;:!?؟]*?(?= (?:but|and|so|because|if|unless|since|while|لكن|ولكن|و\p{L}+|اذا|لان) |[.,;:!?؟]|$)/u.exec(plain(after).replace(WITHOUT, (x) => '_'.repeat(x.length)))?.[0] ?? '';
   return own.search(NEGATION) >= 0;
 }
 
-/** Whether a day beside a word only names it: "the minutes of 4 March", "Thursday meeting", «اجتماع الخميس»، «اليوم العالمي». */
-function namesAThing(before: string, after: string, form: { weekday: boolean; today: boolean }): boolean {
+/** Whether a day beside a word only names it: "the minutes of 4 March", "Thursday meeting", «اجتماع الخميس»، «اليوم العالمي». `raw`: the word before it, as it was written. */
+function namesAThing(before: string, after: string, form: 'weekday' | 'today' | 'tomorrow' | 'date' | null, raw: string): boolean {
   if (OF_A_THING.test(before) || DAY_OF_AN_ARABIC_THING.test(before)) return true;
-  if (form.today) return NAMED_DAY.test(after);
-  if (!form.weekday) return new RegExp(`${WORD_START}the $`, 'u').test(before) && DAY_OF_A_THING.test(after);
-  const joined = JOINED_TO.exec(before)?.[1];
-  return DAY_OF_A_THING.test(after) || (joined !== undefined && (ARABIC_NOUN.test(joined) || !STANDS_ALONE.test(joined)));
+  if (form === null) return false;
+  return isJoined(before, raw) || (form === 'today' ? NAMED_DAY.test(after) : form !== 'tomorrow' && DAY_OF_A_THING.test(after));
 }
 
 /**
@@ -489,8 +526,14 @@ function daysFrom(text: string, saidOn: string, calendar: WorkCalendar): DayName
   const sentences = sentencesOf(source).map(({ from, to }, i, all) => {
     const own = around.slice(from, to).trimEnd();
     const other = ANOTHER_WEEK.test(own) || ANOTHER_TIME.test(own) || (i > 0 && ANOTHER_WEEK.test(around.slice(all[i - 1]!.from, from))) || namesMonth(folded, text, from, own);
-    return { from, to, other, otherYear: ANOTHER_YEAR.test(own), years: [...own.matchAll(NAMED_YEAR)].map((m) => m[1]!) };
+    // What it says as one that follows a day: at another time, or of a day it names itself.
+    const words = source.slice(from, to);
+    const then = { words, elsewhen: ANOTHER_WEEK.test(words) || ANOTHER_TIME.test(words) || LATER_ON.test(words), days: forms.filter((m) => m.index >= from && m.index < to).map((m) => read(m.groups as Groups, saidOn)) };
+    return { from, to, then, other, otherYear: ANOTHER_YEAR.test(own), years: [...own.matchAll(NAMED_YEAR)].map((m) => m[1]!) };
   });
+
+  /** The word before a place, as it was written. */
+  const rawBefore = (at: number) => /(\S+)\s*$/u.exec(text.slice(0, folded.starts[at]))?.[1]?.replace(/[\p{M}ـ]/gu, '') ?? '';
 
   const found: Found[] = [];
   for (const m of forms) {
@@ -508,8 +551,14 @@ function daysFrom(text: string, saidOn: string, calendar: WorkCalendar): DayName
     const { other, otherYear, years, ...of } = sentences[sentence]!;
     // The words before the day, without the "by" or the "on" that leads to it, and those after it, each of its own sentence.
     const [before, after] = [source.slice(of.from, Math.max(of.from, lead.index)), source.slice(to, of.to)];
+    const deadline = DEADLINE.test(leading);
+    const rest = source.slice(to);
+    const later = sentences.slice(sentence + 1).map((x) => x.then);
+    const next = later[0]?.words ?? '';
     const yearless = g.weekday !== undefined || ((g.dm ?? g.md) !== undefined && !(g.dmY ?? g.mdY));
     const said = g.weekday ?? g.today ?? g.tomorrow ?? g.after;
+    // «غدًا» is said of what is done on it, and «غد» may belong to the word before it: «اجتماع غد».
+    const form = g.weekday ? 'weekday' : g.today ? 'today' : g.tomorrow && !m[0].endsWith('ا') ? 'tomorrow' : (g.dm ?? g.md) ? 'date' : null;
     const range = (g.dmD && RANGE_BEFORE.test(ahead + (m[0].startsWith('و') ? 'و' : ''))) || (g.mdD && RANGE_AFTER.test(behind));
     const day: Found = {
       date,
@@ -519,9 +568,16 @@ function daysFrom(text: string, saidOn: string, calendar: WorkCalendar): DayName
         !UNSETTLED_AFTER.test(behind) &&
         !leadsUp(AFTER_AN_EVENT) &&
         !isRefused(before, after) &&
-        !TAKEN_BACK.test(source.slice(to)) &&
-        !(sentences[sentence + 1] && SAYS_WHICH.test(source.slice(of.to, sentences[sentence + 1]!.to))) &&
-        (!(yearless || said !== undefined) || !(isOver(before, after, leading) || namesAThing(source.slice(of.from, m.index), after, { weekday: g.weekday !== undefined, today: g.today !== undefined }))),
+        !TAKEN_BACK.test(rest) &&
+        !PUT_OFF.test(rest) &&
+        !SAYS_WHICH.test(next) &&
+        !SAYS_NO.test(next) &&
+        !later.some((x, i) => (x.elsewhen || x.days.some((d) => d !== date)) && ((i === 0 && SAYS_WHEN.test(x.words)) || saysAgain(x.words, before + after))) &&
+        !(isBesideIt(next) && !deadline && !promisesHere(before)) &&
+        !wasOnlyMeant(OPENING.test(before) ? after : before) &&
+        !endsInAClause(before) &&
+        !isAnothers(before, after, deadline) &&
+        (!(yearless || said !== undefined) || !(isOver(before, after, deadline) || namesAThing(source.slice(of.from, m.index), after, form, rawBefore(m.index)))),
       moved:
         (yearless && (otherYear || years.some((y) => y !== date?.slice(0, 4)))) ||
         (said !== undefined && (DATE_AFTER.test(g.weekday ? behind : around.slice(to)) || ORDINAL_AFTER.test(behind) || leadsUp(DATE_BEFORE) || leadsUp(ORDINAL_BEFORE))) ||
@@ -529,6 +585,7 @@ function daysFrom(text: string, saidOn: string, calendar: WorkCalendar): DayName
       before: /^(?:before|[وف]?قبل)$/u.test(leading),
       weekday: g.weekday ? WEEKDAYS[g.weekday]! : g.short ? SHORT.indexOf(g.short.slice(0, 3)) : null,
       sentence,
+      promised: deadline || promisesHere(source.slice(of.from, of.to)) || (OPENING.test(before) && !/\p{L}/u.test(after.replace(OF_THE_DAY, ''))),
       from: lead[0].trim() === '' ? m.index : lead.index + lead[0].search(/\S/),
       to,
     };
@@ -541,7 +598,8 @@ function daysFrom(text: string, saidOn: string, calendar: WorkCalendar): DayName
     const end = last + /^[\p{M}ـ]*/u.exec(text.slice(last))![0].length;
     // "By Thursday (I mean 18 March)": the date beside it may be the Thursday that was meant.
     const another = f.weekday !== null && found.some((x) => x.sentence === f.sentence && x.weekday === null && x.date !== null && x.date !== f.date && weekdayOf(x.date) === f.weekday);
-    return { on: f.settled && !f.moved && !another ? dayMeant(f, saidOn, calendar) : null, words: text.slice(start, end), start, end };
+    const aside = !f.promised && sentences.some((x, i) => i !== f.sentence && promisesOwn(source.slice(x.from, x.to)) && !found.some((d) => d.sentence === i));
+    return { on: f.settled && !f.moved && !another ? dayMeant(f, saidOn, calendar) : null, words: text.slice(start, end), start, end, aside };
   });
 }
 
@@ -552,13 +610,14 @@ export interface SaidDate {
 }
 
 /**
- * The one date some words name, or null: when they name none, name two, or name a day this list does not read.
+ * The one date some words name, or null: when they name none, name two, name a day this list does not read, or name
+ * that of something else than what they promise.
  * The same day named twice is one date.
  */
 export function dateSaid(text: string, saidOn: string, calendar: WorkCalendar, editedOn: string | null = null): SaidDate | null {
   const days = daysNamed(text, saidOn, calendar, editedOn);
   const first = days[0];
-  if (!first?.on || days.some((d) => d.on !== first.on)) return null;
+  if (!first?.on || first.aside || days.some((d) => d.on !== first.on)) return null;
   return { on: first.on, words: first.words };
 }
 
@@ -601,20 +660,39 @@ export interface QuotedWords {
   editedOn: string | null;
 }
 
+/** The words of a day without what leads to them: "by Thursday" and "on Thursday" name the same one. */
+const bareDay = (words: string) => foldText(words).text.replace(/^(?:(?:by|on|before|or|the|في|او|يوم|قبل|بحلول) )+/u, '');
+
+/** Something said of a promise after its day was, by who made it or in answer to it. */
+export type SaidAfter = Omit<QuotedWords, 'quote'>;
+
+/** Whether some words say that a day given before them is not the one: they name another, put it off, or say it comes later. */
+export function movesDay(day: string, said: SaidAfter, calendar: WorkCalendar): boolean {
+  if (daysNamed(said.text, said.on, calendar, said.editedOn).some((d) => d.on !== day)) return true;
+  const { text } = foldText(said.text);
+  return [TAKEN_BACK, PUT_OFF, ANOTHER_WEEK, ANOTHER_TIME, LATER_ON].some((moves) => moves.test(text));
+}
+
 /**
- * The day something quoted is to be done by, from the words of the quotes that name it: "Thursday" picked out of "next
- * Thursday" is not read. Null when no quote holds the words, or they do not name one day this list reads. Said in two, the last is
- * counted from; it is read where it stands in its quote, whatever else the message says, and in the light of the whole
- * message, since what stands after the quote may move the day. A day before the one it was said on is none to be done by.
+ * The day something quoted is to be done by, from the words of the quotes that name it, in the order they were said:
+ * "Thursday" picked out of "next Thursday" is not read. Null when no quote holds the words, or they do not name one day
+ * this list reads. Said in two, the last is counted from; it is read where it stands in its quote, whatever else the
+ * message says, and in the light of the whole message, since what stands after the quote may move the day. What the other
+ * quotes say counts too: a day asked for is not the one promised when the answer moves it, and one that is only repeated
+ * is not read where the first says which it is. `after`: what else those who said it said of it later, which can move it
+ * too. A day before the one it was said on is none to be done by.
  */
-export function dueSaid(quotes: readonly QuotedWords[], words: string, calendar: WorkCalendar): SaidDate | null {
-  for (const q of [...quotes].reverse()) {
+export function dueSaid(quotes: readonly QuotedWords[], words: string, calendar: WorkCalendar, after: readonly SaidAfter[] = []): SaidDate | null {
+  for (let i = quotes.length - 1; i >= 0; i--) {
+    const q = quotes[i]!;
     const folded = foldText(q.text);
     const within = placesOf(folded, q.quote)[0];
     const places = within ? placesOf(folded, words).filter((p) => p.start >= within.start && p.start < within.end) : [];
     if (places.length === 0) continue;
     const date = dateAt(q.text, places, daysNamed(q.text, q.on, calendar, q.editedOn));
-    return date && date.on >= q.on ? date : null;
+    if (!date || date.on < q.on || [...quotes.slice(i + 1).filter((x) => x.text !== q.text), ...after].some((x) => movesDay(date.on, x, calendar))) return null;
+    const same = bareDay(date.words);
+    return quotes.slice(0, i).some((asked) => daysNamed(asked.text, asked.on, calendar, asked.editedOn).some((d) => d.on === null && bareDay(d.words) === same)) ? null : date;
   }
   return null;
 }

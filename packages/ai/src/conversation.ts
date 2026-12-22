@@ -324,6 +324,16 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
   const holdings = input.messages.map((m) => new Holding([readable(m).written]));
   const placeOf = new Map(input.messages.map((m, i) => [m.id, i]));
   const speaking = (ids: ReadonlySet<string>) => new Set(input.messages.filter((m) => ids.has(m.id)).map((m) => m.personId));
+  /** What those whose words are quoted said after one of them where they said it, and is not quoted itself: in the same thread, or right after their own. */
+  const saidAfter = (said: readonly Said[], from: Said): ConversationMessage[] => {
+    const own = new Set(said.map((s) => s.m.id));
+    return input.messages.slice(placeOf.get(from.m.id)! + 1).filter(
+      (m) =>
+        !own.has(m.id) &&
+        m.personId !== null &&
+        said.some((s) => s.m.personId === m.personId && (m.replyTo === s.m.id || (m.replyTo === s.m.replyTo && (m.replyTo !== null || placeOf.get(m.id) === placeOf.get(s.m.id)! + 1)))),
+    );
+  };
   /** The names of who said some messages, each named on the card beside their words; and of everyone else Deputy was told of. */
   const named = (ids: ReadonlySet<string>) => input.people.filter((p) => speaking(ids).has(p.id)).map((p) => p.name);
   const away = (ids: ReadonlySet<string>) => new Holding([], input.people.filter((p) => !speaking(ids).has(p.id)).map((p) => p.name));
@@ -403,9 +413,15 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
     let due: string | null = null;
     if (!none(c.dateWords)) {
       dateWords = oneLine(c.dateWords);
-      const said = q.said.filter((s) => foldPlain(s.text).includes(foldPlain(dateWords!)));
-      if (said.length === 0) return 'date_words';
-      const read = dueSaid(said.map((s) => ({ text: s.whole, quote: s.text, on: s.m.on, editedOn: s.m.editedOn ?? null })), dateWords, input.calendar);
+      const inOrder = [...q.said].sort((a, b) => placeOf.get(a.m.id)! - placeOf.get(b.m.id)!);
+      const named = inOrder.findLast((s) => foldPlain(s.text).includes(foldPlain(dateWords!)));
+      if (!named) return 'date_words';
+      const read = dueSaid(
+        inOrder.map((s) => ({ text: s.whole, quote: s.text, on: s.m.on, editedOn: s.m.editedOn ?? null })),
+        dateWords,
+        input.calendar,
+        saidAfter(inOrder, named).map((m) => ({ text: readable(m).written, on: m.on, editedOn: m.editedOn ?? null })),
+      );
       if (read) {
         due = read.on;
         dateWords = read.words;

@@ -600,6 +600,183 @@ describe('a day that is not one to come', () => {
     expect(on(text, WEDNESDAY)).toBe('2027-03-11');
   });
 
+  it.each([
+    'I will send it by Thursday. Update: delayed to next week.',
+    'I will send it by Thursday. No, forget it, I need longer.',
+    'I will send it by Thursday. I need another week.',
+    'I will send it by Thursday. It has been postponed.',
+    'I will send it by Thursday. Expect a delay.',
+    'I will send it by Thursday, but I may need a few more days.',
+    'I will send it by Thursday. We need two more weeks.',
+    'I will send it by Thursday. It will take longer.',
+    'I will send it by Thursday. I can’t make it.',
+    'I will send it by Thursday. It will not be ready by then.',
+    'I will send it by Thursday. Not sure I can.',
+    'I will send it by Thursday. That is too tight, let me come back to you.',
+    'I will send it by Thursday. Change of plan, the vendor is out.',
+    'I will send it by Thursday. Let’s push it.',
+    'I will send it by Thursday. It will be next week.',
+    'I will send it by Thursday. It will be Sunday.',
+    'I will send it by Thursday. I’d rather do it next week.',
+    'I will send it by Thursday. I will send it when the vendor replies.',
+    'I will send it by Thursday. No, the server is down.',
+    'I will send it by Thursday... or not.',
+    'I will send it by Thursday. That is no longer possible.',
+    'I will send it by Thursday. We got an extension.',
+    'سأرسله يوم الخميس. تأجل إلى الأسبوع القادم.',
+    'سأرسله يوم الخميس. لن أستطيع.',
+    'سأرسله يوم الخميس. تم التأجيل.',
+    'سأرسله يوم الخميس. سنؤجله.',
+    'سأرسله يوم الخميس. سيتأخر التسليم.',
+    'سأرسله يوم الخميس. أحتاج أسبوعًا آخر.',
+    'سأرسله يوم الخميس. أحتاج إلى وقت أطول.',
+    'سأرسله يوم الخميس. لن يكون جاهزًا.',
+    'سأرسله يوم الخميس. لا أظن ذلك.',
+    'سأرسله يوم الخميس. تغير الموعد.',
+    'سأرسله يوم الخميس. غيرت رأيي.',
+    'سأرسله يوم الخميس. انسوا الأمر.',
+    'سأرسله يوم الخميس. لا، المورد متأخر.',
+    'سأرسله يوم الخميس. سيكون الأسبوع القادم.',
+    'سأرسله يوم الخميس. سأرسله الأسبوع القادم.',
+    'سأرسله يوم الخميس. خليها الأسبوع الجاي.',
+    'سأرسله يوم الخميس. تم تمديد الموعد.',
+    'سأرسله يوم الخميس. لا تنتظروه.',
+    'هبعته الخميس. مش هقدر.',
+    'برسله الخميس. ما أقدر.',
+  ])('is left to the person: a day put off, or taken back for want of time, by what is said next: %s', (text) => {
+    expect(on(text, WEDNESDAY)).toBeNull();
+  });
+
+  it.each([
+    'I was going to send it on Thursday but the vendor is late, so I will send it when they answer.',
+    'I hoped to send it by Thursday, but I will need more time.',
+    'I was planning to send it on Thursday.',
+    'I wanted to send it by Thursday.',
+    'It was supposed to go out on Thursday.',
+    'The plan was to send it by Thursday.',
+    'I would have sent it by Thursday.',
+    'I would send it by Thursday if I had the data.',
+    'كنت سأرسله يوم الخميس لكن المورد تأخر.',
+    'كنت أنوي إرساله يوم الخميس.',
+    'كان من المفروض أن أرسله يوم الخميس.',
+    'كنت هبعته الخميس.',
+    'أردت أن أرسله يوم الخميس.',
+    'حاولت أن أنهيه يوم الخميس.',
+  ])('is left to the person: a day that was only meant: %s', (text) => {
+    expect(on(text, WEDNESDAY)).toBeNull();
+  });
+
+  it.each([
+    'If the vendor replies by Thursday, I will send the plan.',
+    'When the vendor replies on Thursday I will send the plan.',
+    'Provided the vendor replies by Thursday, I will send the plan.',
+    'I will send it once the review is done on Thursday.',
+    'I will send it after the vendor comes on Thursday.',
+    'I will send it early because I will be away on Thursday.',
+    'Let me check if I can send it by Thursday.',
+    'I will send the plan as the vendor visits on Thursday.',
+    'إذا رد المورد يوم الخميس، سأرسل الخطة.',
+    'إذا وصل الرد يوم الخميس سأرسل الخطة.',
+    'عندما أعود يوم الخميس سأرسل الخطة.',
+    'إن رد المورد يوم الخميس سأرسل الخطة.',
+    'لما يرد المورد الخميس هبعته.',
+    'سأرسلها بعدما يرد المورد يوم الخميس.',
+    'سأرسله مبكرًا لأني سأكون غائبًا يوم الخميس.',
+  ])('is left to the person: a day in a condition, a reason or a time that is not the promise’s own: %s', (text) => {
+    expect(on(text, WEDNESDAY)).toBeNull();
+  });
+
+  it.each([
+    'I have a dentist appointment on Thursday, I will send it after that.',
+    'I am at the ministry on Thursday, I will send it afterwards.',
+    'The vendor visits on Thursday, I will send the plan.',
+    'The vendor visits on Thursday. I will send the plan after that.',
+    'The vendor visits on Thursday. I will send the plan.',
+    'I will send the plan. The review is on Thursday.',
+    'Hana will meet the vendor on Thursday, and I will send the notes.',
+    'We have a meeting on Thursday.',
+    'On Thursday I have an appointment, I will send it after.',
+    'I will prepare the slides for the meeting on Thursday.',
+    'I will send the figures for Thursday.',
+    'عندي موعد طبيب يوم الخميس، سأرسله بعده.',
+    'المورد يزورنا يوم الخميس. سأرسل الخطة بعد ذلك.',
+    'الإطلاق يوم الخميس. سأكتب الملاحظات.',
+    'هناء ترجع يوم الخميس، سأسألها.',
+    'الخميس عندي طبيب، برسلها بعدين.',
+    'الاجتماع يوم الخميس وسأكتب المحضر.',
+    'لدينا اجتماع مع الوزارة يوم الخميس، وسأجهز العرض.',
+    'سأجهز العرض للاجتماع يوم الخميس.',
+    'سأرسل نتائج الاختبار ليوم الخميس.',
+  ])('is left to the person: the day of something else than what is promised: %s', (text) => {
+    expect(on(text, WEDNESDAY)).toBeNull();
+  });
+
+  it.each([
+    'سأرسل ملاحظات اليوم.',
+    'سأرسل محضر 15 أبريل.',
+    'سأرسل محضر اليوم.',
+    'سأرسل محضر اجتماع بتاريخ 15 أبريل.',
+    'سأرسل تقرير 15 أبريل.',
+    'سأرسل صور 15 أبريل.',
+    'سأرسل ملاحظات اجتماع غد.',
+    'سأنهي أعمال اليوم.',
+    'سأرسل نماذج الخميس.',
+    'سأرسل تعديلات الخميس.',
+    'I will send 15 April minutes.',
+  ])('is left to the person: a thing named by its day, in every form of a day: %s', (text) => {
+    expect(on(text, WEDNESDAY)).toBeNull();
+  });
+
+  it.each([
+    'هبعته الخميس.',
+    'بخلصه الخميس.',
+    'بسلمه الخميس.',
+    'هيوصلك الخميس.',
+    'حنسلمها الخميس.',
+    'راح أرسله الخميس.',
+    'برسل القائمة الخميس.',
+    'خلاص الخميس.',
+    'سأتصل بخالد الخميس.',
+    'سأجتمع مع سلمى الخميس.',
+    'سأسلم مسودة الخميس.',
+    'سأرسلها لك الخميس.',
+    'سأرسل نسخة جديدة الخميس.',
+    'سأرسل تقريري الخميس.',
+    'سأسلمه الخميس بدون تأخير.',
+    'ولا يهمك، هبعته الخميس.',
+    'I will send it by Thursday without fail.',
+    'I will send it by Thursday no matter what.',
+  ])('and an everyday promise of one is read: the verbs of speech, a name before the day, what it is done without: %s', (text) => {
+    expect(on(text, WEDNESDAY)).toBe('2027-03-11');
+  });
+
+  it.each([
+    'I will send it by Thursday. Let me know if you need it sooner.',
+    'I will send it by Thursday. I will let you know when it is sent.',
+    'I will send it by Thursday. After that we review it.',
+    'I will send it by Thursday. It is not ready yet.',
+    'I will send it by Thursday so that we do not delay the clinics.',
+    'I will send it by Thursday if the vendor replies.',
+    'I will send the plan by Thursday. Hana, can you review it?',
+    'I hoped to send it sooner, but I will send it by Thursday.',
+    'I was ill, so I will send it on Thursday.',
+    'I was hoping you could send it by Thursday.',
+    'Let me know if you can send it by Thursday.',
+    'If possible, send it by Thursday.',
+    'I will meet the vendor on Thursday and send the notes.',
+    'Thursday works, I will send it.',
+    'سأرسله يوم الخميس. بعد ذلك نراجعه.',
+    'سأنهيه يوم الخميس. هو شبه جاهز.',
+    'سأرسله يوم الخميس دون تأخير.',
+    'كنت مريضًا، وسأرسله يوم الخميس.',
+    'لو سمحت أرسلها يوم الخميس.',
+    'إذا لم يردوا سأتصل بهم يوم الخميس.',
+    'سأتصل بالوزارة يوم الخميس لتأكيد الموعد.',
+    'الخميس مناسب، سأرسله.',
+  ])('and one that what stands around it leaves alone is read: %s', (text) => {
+    expect(on(text, WEDNESDAY)).toBe('2027-03-11');
+  });
+
   it('leaves each day of a message to its own sentence', () => {
     const text = 'We met on Sunday. I will send the notes by Thursday, and not by Tuesday.';
     expect(['on Sunday', 'by Thursday', 'by Tuesday'].map((words) => dateOfWords(text, words, WEDNESDAY, calendar)?.on ?? null)).toEqual([null, '2027-03-11', null]);
@@ -671,6 +848,31 @@ describe('the day a quoted promise is to be kept by', () => {
   it('is none when the words around the quote doubt the promise', () => {
     for (const doubt of ['I am not sure ', "I don't think ", 'I doubt ', 'I cannot promise ']) expect([doubt, due('by Thursday', quoted(`${doubt}I will send the plan by Thursday.`, 'I will send the plan by Thursday'))]).toEqual([doubt, null]);
     for (const doubt of ['لست متأكدًا أني ', 'لا أظن أني ', 'أشك أني ', 'لا أعدكم بأني ']) expect([doubt, due('يوم الخميس', quoted(`${doubt}سأرسل الخطة يوم الخميس.`, 'سأرسل الخطة يوم الخميس'))]).toEqual([doubt, null]);
+  });
+
+  it.each([
+    ['Can you send it by Thursday?', 'by Thursday', ['Yes, but not before Sunday.', 'Yes, but next week.', 'Yes, once the vendor replies.', 'Yes, after the review.', 'Yes, a bit later.', 'Yes, but I need more time.', 'Yes, on Sunday.', 'Yes, at the end of the month.', 'Yes, but it may take a few more days.'], ['Yes.', 'Yes, I will send it.', 'Yes, and I will book the training hall too.', 'Yes, by Thursday.', 'Sure, I will let you know when it is sent.', 'No problem.']],
+    ['هل ترسلها يوم الخميس؟', 'يوم الخميس', ['نعم، لكن الأسبوع القادم.', 'نعم، لكن ليس قبل الأحد.', 'نعم، بعد المراجعة.', 'نعم، لما يرد المورد.', 'نعم، بس أحتاج وقتًا أطول.', 'نعم، نهاية الشهر.'], ['نعم.', 'نعم، سأرسلها.', 'نعم، وسأحجز قاعة التدريب أيضًا.', 'تمام، يوم الخميس.', 'لا مشكلة.']],
+  ])('of a request is the one asked for only while the answer leaves it there: %s', (asks, words, moved, stands) => {
+    for (const answer of moved) expect([answer, due(words, quoted(asks, asks), quoted(answer, answer))]).toEqual([answer, null]);
+    for (const answer of stands) expect([answer, due(words, quoted(asks, asks), quoted(answer, answer))]).toEqual([answer, '2027-03-11']);
+    // Whatever part of the answer Deputy quoted.
+    expect(due(words, quoted(asks, asks), quoted(moved[0]!, moved[0]!.slice(0, 3)))).toBeNull();
+  });
+
+  it('is not read from an answer that only repeats a day the request says is another', () => {
+    expect(due('by Thursday', quoted('Can you send it by Thursday next week?', 'Can you send it by Thursday next week?'), quoted('Yes, by Thursday.', 'Yes, by Thursday.'))).toBeNull();
+    expect(due('يوم الخميس', quoted('هل ترسلها يوم الخميس القادم؟', 'هل ترسلها يوم الخميس القادم؟'), quoted('نعم، يوم الخميس.', 'نعم، يوم الخميس.'))).toBeNull();
+    expect(due('by Thursday', quoted('Can you send it by Sunday?', 'Can you send it by Sunday?'), quoted('By Thursday, yes.', 'By Thursday, yes.'))).toBe('2027-03-11');
+  });
+
+  it('is moved by what the same person says of it later', () => {
+    const promise = [{ text: 'I will send it by Thursday.', quote: 'I will send it by Thursday.', on: '2027-03-10', editedOn: null }];
+    const after = (text: string, on = '2027-03-10') => dueSaid(promise, 'by Thursday', calendar, [{ text, on, editedOn: null }])?.on ?? null;
+    for (const text of ['Sorry, I meant Thursday next week.', 'Make it Sunday.', 'It is delayed.', 'قصدت الخميس القادم.', 'أحتاج يومين إضافيين.']) expect([text, after(text)]).toEqual([text, null]);
+    for (const text of ['Here is the first part.', 'By Thursday, as I said.', 'هذا الجزء الأول.']) expect([text, after(text)]).toEqual([text, '2027-03-11']);
+    // Counted from its own day: "by Thursday", said on Thursday, is another.
+    expect(after('By Thursday.', '2027-03-11')).toBeNull();
   });
 
   it('is never a day before the one it was said on', () => {

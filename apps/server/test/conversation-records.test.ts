@@ -1431,6 +1431,73 @@ describe('what a model could answer, and what becomes of the messages after', ()
     }
   });
 
+  it('fills the sheet with no day that was taken back, only meant, said of a condition or of something else, in English and Arabic; and with that of an everyday promise', async () => {
+    for (const words of [
+      'I will send it by Thursday. Update: delayed to next week.', 'I will send it by Thursday. No, forget it, I need longer.', 'I will send it by Thursday. I need another week.', 'سأرسله يوم الخميس. تأجل إلى الأسبوع القادم.', 'سأرسله يوم الخميس. لن أستطيع.',
+      'I was going to send it on Thursday but the vendor is late, so I will send it when they answer.', 'I hoped to send it by Thursday, but I will need more time.', 'كنت سأرسله يوم الخميس لكن المورد تأخر.',
+      'If the vendor replies by Thursday, I will send the plan.', 'I have a dentist appointment on Thursday, I will send it after that.', 'عندي موعد طبيب يوم الخميس، سأرسله بعده.',
+      'سأرسل ملاحظات اليوم.', 'سأرسل محضر 15 أبريل.',
+    ]) {
+      const m = await post('yousef', words);
+      expect([words, await sheet('layla', m, 'commitment')]).toMatchObject([words, { date: null, gap: 'dueNeeded', draft: { fields: { due: null, dateWords: null } } }]);
+      await remove('yousef', m);
+    }
+    for (const words of ['هبعته الأحد.', 'بخلصه الأحد.', 'بسلمه الأحد.', 'هيوصلك الأحد.', 'خلاص الأحد.', 'سأتصل بخالد الأحد.', 'سأجتمع مع سلمى الأحد.', 'سأسلم مسودة الأحد.', 'I will send it by Sunday without fail.']) {
+      const m = await post('yousef', words);
+      expect([words, (await sheet('layla', m, 'commitment')).draft.fields]).toMatchObject([words, { due: '2027-03-14' }]);
+      await remove('yousef', m);
+    }
+  });
+
+  it('gives a card the day of a request only while the answer leaves it there, in English and Arabic', async () => {
+    for (const { ask, day, title, answers } of [
+      { ask: 'Can you send the test plan by Thursday?', day: 'by Thursday', title: 'Send the test plan', answers: { 'Yes, I will send it.': THURSDAY, 'Yes, but not before Sunday.': null, 'Yes, once the vendor replies.': null } },
+      { ask: 'هل يمكنك إرسال خطة الاختبار يوم الخميس؟', day: 'يوم الخميس', title: 'إرسال خطة الاختبار', answers: { 'نعم، سأرسلها.': THURSDAY, 'نعم، لكن الأسبوع القادم.': null } },
+    ])
+      for (const [says, due] of Object.entries(answers)) {
+        const hers = await post('hana', ask);
+        const his = await post('yousef', says, hers);
+        answer = (documents) => promised(says, { title, dateWords: day, quotes: [said(documents, ask), said(documents, says)].map(({ message, words }) => ({ message, words })) })(documents);
+        await read();
+        expect([says, await cards('layla')]).toMatchObject([says, [{ title, due, dateWords: day, gap: due ? null : 'dueNeeded' }]]);
+        await forget([], hers, his);
+        expect(await cards('layla')).toEqual([]);
+      }
+  });
+
+  it('leaves the day to the person once whoever said it says another, before Deputy reads it or after, on the card, on the sheet and in one press', async () => {
+    for (const { says, day, title, moves, adds } of [
+      { says: 'I will send the test plan by Thursday.', day: 'by Thursday', title: 'Send the test plan', moves: 'Sorry, I meant Thursday next week.', adds: 'The first part is done.' },
+      { says: 'سأرسل خطة الاختبار يوم الخميس.', day: 'يوم الخميس', title: 'إرسال خطة الاختبار', moves: 'عفوا، قصدت الخميس القادم.', adds: 'انتهى الجزء الأول.' },
+    ]) {
+      const due = async () => [(await cards('layla')).map((x) => [x.due, x.dateWords, x.gap]), (await sheet('layla', m, 'commitment')).draft.fields] as const;
+      answer = promised(says, { title, dateWords: day });
+      // Said before Deputy reads the promise, in a reply to it.
+      let m = await post('yousef', says);
+      let more = await post('yousef', moves, m);
+      expect((await sheet('layla', m, 'commitment')).date).toBeNull();
+      await read();
+      expect(await due()).toMatchObject([[[null, day, 'dueNeeded']], { due: null }]);
+      await forget([], m, more);
+
+      // Said once the card waits, in the channel: right after the promise, or later in reply to it.
+      m = await post('yousef', says);
+      await read();
+      expect(await due()).toMatchObject([[[THURSDAY, day, null]], { due: THURSDAY }]);
+      more = await post('yousef', adds);
+      expect(await due()).toMatchObject([[[THURSDAY, day, null]], { due: THURSDAY }]);
+      const last = await post('yousef', moves, m);
+      expect(await due()).toMatchObject([[[null, day, 'dueNeeded']], { due: null }]);
+      const [card] = await cards('layla');
+      expect(await refused(record(card!))).toEqual(['BAD_REQUEST', 'dueNeeded']);
+      // Someone else's day is not the writer's; and with the writer's own correction gone, the day stands again.
+      await remove('yousef', last);
+      const hers = await post('hana', moves, m);
+      expect(await due()).toMatchObject([[[THURSDAY, day, null]], { due: THURSDAY }]);
+      await forget([], m, more, hers);
+    }
+  });
+
   it('reads no day from words edited on a later day, unless both days give the same', async () => {
     const env = c.env as { ALMODEER_TODAY?: string };
     const m = await post('yousef', 'I will look at it.');

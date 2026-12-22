@@ -185,6 +185,26 @@ describe('the checks', () => {
     expect(renderConversation({ ...input, messages: [message('m', YOUSEF.id, 'I will.', { editedOn: '2027-03-10' })] })).not.toContain('edited');
   });
 
+  it.each([
+    ['Can you send the interface list by Thursday?', 'by Thursday', 'Yes, I will send it.', ['Yes, but not before Sunday.', 'Yes, once the vendor replies.'], 'Sorry, I meant Thursday next week.', 'The first part is done.'],
+    ['هل يمكنك إرسال قائمة الواجهات يوم الخميس؟', 'يوم الخميس', 'نعم، سأرسلها.', ['نعم، لكن الأسبوع القادم.'], 'قصدت الخميس القادم.', 'انتهى الجزء الأول.'],
+  ])('leaves the day a request names to a person where the answer moves it, or what either of the two says of it next: %s', (ask, day, yes, moved, later, aside) => {
+    const due = (says: string, ...more: ConversationMessage[]) => {
+      const messages = [message('m-ask', HANA.id, ask), message('m-says', YOUSEF.id, says, { replyTo: 'm-ask' }), ...more];
+      // In whichever order Deputy gives its quotes.
+      const quotes = [{ message: 'M2', words: says }, { message: 'M1', words: ask }];
+      return check([{ ...PROMISE, quotes, title: 'Send the interface list', dateWords: day, why: 'It is asked for and agreed to.' }], [], { messages }).kept.map((k) => k.kind === 'commitment' && k.due);
+    };
+    expect(due(yes)).toEqual(['2027-03-11']);
+    for (const says of moved) expect([says, due(says)]).toEqual([says, [null]]);
+    // Said in the same thread, or right after their own.
+    for (const more of [message('m-3', YOUSEF.id, later, { replyTo: 'm-ask' }), message('m-3', HANA.id, later, { replyTo: 'm-ask' }), message('m-3', YOUSEF.id, later, { replyTo: 'm-says' })]) expect(due(yes, more)).toEqual([null]);
+    // Of something else, by someone else, or elsewhere in the channel.
+    const elsewhere = [message('m-3', 'p-other', later, { replyTo: 'm-ask' }), message('m-4', YOUSEF.id, later)];
+    expect(due(yes, message('m-3', YOUSEF.id, aside, { replyTo: 'm-ask' }))).toEqual(['2027-03-11']);
+    expect(due(yes, ...elsewhere)).toEqual(['2027-03-11']);
+  });
+
   it('give a quote back in the message’s own characters, its marks included', () => {
     const quote = { message: 'M1', words: 'Section 5 of Write the solution design document is half written.' };
     expect(check([{ ...PROMISE, quotes: [quote, PROMISE.quotes[0]!] }]).kept[0]!.quotes[0]).toEqual({ messageId: 'm-list', words: `Section 5 of ${RECORD_MARK} is half written.` });

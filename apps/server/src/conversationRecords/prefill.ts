@@ -16,6 +16,7 @@ import {
   draftGap,
   emptyFields,
   kindsOffered,
+  movesDay,
   RECORD_MARK,
   RecordDraftSchema,
   titleFrom,
@@ -34,7 +35,7 @@ import type { z } from 'zod';
 import { projectCalendar } from '../living/load';
 import { loadMessages, type MessageView } from '../conversation/load';
 import { notFound, type Reader } from '../conversation/reader';
-import { readingAgain, type Dated } from './due';
+import { readingAgain, saidAfter, type Dated } from './due';
 import { recordViews, type NamedPerson, type RecordView } from './load';
 import { placeNames, readOutline, usualPlace, type Outline } from './place';
 
@@ -73,7 +74,7 @@ export async function sourceOf(tx: Tx, who: Reader, about: { messageId: string |
     ).rows[0];
     if (!row) throw notFound();
     if (row.state !== 'waiting') throw bad('proposalSettled');
-    proposal = { id: row.id, kind: row.kind, origin: row.origin, fields: row.fields, quotes: row.quotes, changed: row.changed };
+    proposal = { id: row.id, kind: row.kind, origin: row.origin, fields: row.fields, messages: row.messages, quotes: row.quotes, changed: row.changed };
     // The last of the messages that say the thing, which are in the channel's order; one that only gives the reason, or lent a word, comes after them.
     messageId = row.quotes.findLast((q) => !q.reason && !q.drawn)?.messageId ?? row.messages.at(-1)!;
     restsOn = row.messages;
@@ -142,9 +143,11 @@ export interface Filled {
 async function fill(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: Outline): Promise<Filled> {
   const words = plainWords(s.message);
   const owner = s.speaker?.id ?? null;
-  const said = dateSaid(s.message.words ?? '', s.on, await projectCalendar(tx, who.projectId), s.editedOn);
-  // One before the day it was said on, as in "the minutes of 3 March 2027", is none to do anything by.
-  const date = said && said.on >= s.on ? said : null;
+  const calendar = await projectCalendar(tx, who.projectId);
+  const said = dateSaid(s.message.words ?? '', s.on, calendar, s.editedOn);
+  const later = said ? await saidAfter(tx, who.projectId, [s.message.id]) : [];
+  // One before the day it was said on, as in "the minutes of 3 March 2027", is none to do anything by; nor is one the same person moved in a later message.
+  const date = said && said.on >= s.on && !later.some((x) => movesDay(said.on, x, calendar)) ? said : null;
   const title = titleFrom(words, date?.words);
   const tasks = tasksNamed(s.message);
   const entry = { title, description: null, ownerPersonId: owner, namedPersonIds: [] };
