@@ -32,7 +32,6 @@ export type OutgoingRow = {
   approved_at: Date | null;
   /** The day of the latest approval in the project's time zone, which is the day every screen and file shows. */
   approved_on: string | null;
-  /** The approval was recorded on the real calendar's today, in the project's time zone. */
   /** The real day where the project is, which a stored approval's day is placed on the project's calendar from. */
   real_today: string;
   sent_on: string | null;
