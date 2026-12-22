@@ -188,6 +188,35 @@ export interface LessonFit {
 /** The points of section 14.1: 2 for the same client, 1 per term found up to 3, 1 for the same approach; offered from 2. */
 export const FIT_POINTS = { client: 2, term: 1, termsAtMost: 3, approach: 1, offeredFrom: 2 } as const;
 
+/** A lesson's terms: each of its tags that names no approach, then each pair of neighbouring words of its title. */
+function termsOf(lesson: Pick<MatchLesson, 'title' | 'tags'>): { term: string; run: string[] }[] {
+  const terms: { term: string; run: string[] }[] = [];
+  for (const tag of lesson.tags) {
+    if (approachOfTag(tag)) continue;
+    const run = matchWords(tag);
+    if (run.length > 0) terms.push({ term: normaliseTag(tag), run });
+  }
+  for (const pair of titlePairs(lesson.title)) terms.push({ term: pair.join(' '), run: pair });
+  return terms;
+}
+
+/**
+ * What a lesson is about in a project: the records whose titles hold one of its terms, those holding
+ * the most first, else in the order given. A lesson's page opens each of them, and warns of the first
+ * that nobody has.
+ */
+export function lessonTouches<R extends { title: string }>(lesson: Pick<MatchLesson, 'title' | 'tags'>, records: readonly R[]): R[] {
+  const terms = termsOf(lesson);
+  return records
+    .map((record) => {
+      const words = matchWords(record.title);
+      return { record, held: new Set(terms.filter((t) => holdsRun(words, t.run)).map((t) => t.run.join(' '))).size };
+    })
+    .filter((x) => x.held > 0)
+    .sort((a, b) => b.held - a.held)
+    .map((x) => x.record);
+}
+
 /** Scores one lesson for a project, with what matched. */
 export function lessonFit(lesson: MatchLesson, project: MatchProject): LessonFit {
   const why: FitReason[] = [];
@@ -199,13 +228,7 @@ export function lessonFit(lesson: MatchLesson, project: MatchProject): LessonFit
     why.push({ kind: 'client', client: ours.get(normaliseTag(client))! });
   }
   const records = project.records.map((r) => ({ record: r, words: matchWords(r.title) }));
-  const terms: { term: string; run: string[] }[] = [];
-  for (const tag of lesson.tags) {
-    if (approachOfTag(tag)) continue;
-    const run = matchWords(tag);
-    if (run.length > 0) terms.push({ term: normaliseTag(tag), run });
-  }
-  for (const pair of titlePairs(lesson.title)) terms.push({ term: pair.join(' '), run: pair });
+  const terms = termsOf(lesson);
   let termPoints = 0;
   const seen = new Set<string>();
   for (const t of terms) {

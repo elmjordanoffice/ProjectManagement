@@ -187,6 +187,13 @@ describe('lessons offered to the Qamar patient portal (section 14)', () => {
       { kind: 'term', term: 'hosting', record: { kind: 'risk', title: HOSTING_RISK } },
       { kind: 'term', term: 'approvals', record: { kind: 'dependency', title: APPROVAL_DEPENDENCY } },
     ]);
+    // What it is about here, each a way in: nobody has either, so its page asks for an owner. The other two touch no open risk or dependency.
+    const { entries } = await api('layla').registers.entries.query({ projectId: DEMO.project, view: 'raid' });
+    const of = (title: string) => entries.find((e) => e.title === title)!;
+    expect(l1.touches).toEqual(
+      [of(APPROVAL_DEPENDENCY), of(HOSTING_RISK)].map((e) => ({ entryId: e.id, kind: e.kind, label: e.label, title: e.title, owner: null, dueOn: e.dueOn, version: e.version })),
+    );
+    expect(page.offers.slice(1).map((o) => o.touches)).toEqual([[], []]);
     expect(l1.why.map((w) => (w.kind === 'approach' ? '' : fitReasonLine('en', w))).join(' ')).toBe(
       `Same client, Qamar Health Cluster. Mentions hosting, like the risk “${HOSTING_RISK.replace(/\.$/, '')}”. Mentions approvals, like the dependency “${APPROVAL_DEPENDENCY.replace(/\.$/, '')}”.`,
     );
