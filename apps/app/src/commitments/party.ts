@@ -147,3 +147,13 @@ export function linksBetween(rows: readonly PartyRow[], links: readonly { predec
   }
   return out;
 }
+
+/**
+ * What a commitment waits on that its own waiting sentence has not named: the sentence names the late
+ * pieces that hold it up, and a piece on the page that comes before it without being late is said here.
+ */
+export function waitsOnBesides(c: PartyRow, links: RowLinks, today: string): LinkedRow[] {
+  if (c.relation !== 'owes' || !heldUp(c, today)) return links.waitsOn;
+  const named = new Set(c.heldUpBy.map((h) => h.taskId));
+  return links.waitsOn.filter((r) => !named.has(r.taskId));
+}

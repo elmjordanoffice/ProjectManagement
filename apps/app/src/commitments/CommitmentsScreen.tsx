@@ -31,7 +31,7 @@ import { chainDrawing, chainSentence } from './chainDrawing';
 import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
 import { owedTo } from './owed';
-import { heldUp, linksBetween, partyDate, waitingSentence, type LinkedRow, type RowLinks } from './party';
+import { heldUp, linksBetween, partyDate, waitingSentence, waitsOnBesides, type LinkedRow, type RowLinks } from './party';
 import { ExportCommitments } from './ExportCommitments';
 import { canCheckIn, commitmentDates, EstimateStatus, reasonText, type Estimate } from './estimate';
 import {
@@ -751,7 +751,7 @@ function PartyCommitments() {
  * the reader's own side is named as theirs, so the client's late review and our late design work
  * read as one story, with both sides of the delay in view.
  */
-function LinkLines({ links, waits }: { links: RowLinks; /** What it waits for is already said, in the sentence above. */ waits: boolean }) {
+function LinkLines({ waitsOn, holdsUp }: { /** Without what the sentence above already names. */ waitsOn: LinkedRow[]; holdsUp: LinkedRow[] }) {
   const t = useTheme();
   const item = (r: LinkedRow) =>
     r.overdue
@@ -760,12 +760,12 @@ function LinkLines({ links, waits }: { links: RowLinks; /** What it waits for is
         ? interpolate(r.planned ? t.m.commitments.linkPlanned : t.m.commitments.linkDue, { name: r.name, date: day(t.locale, r.due, 'short') })
         : r.name;
   const items = (rows: LinkedRow[]) => joinList(t.locale, rows.map(item));
-  const yours = links.waitsOn.filter((r) => r.yours);
-  const others = links.waitsOn.filter((r) => !r.yours);
+  const yours = waitsOn.filter((r) => r.yours);
+  const others = waitsOn.filter((r) => !r.yours);
   const lines = [
-    others.length > 0 && !waits ? interpolate(t.m.commitments.linkWaitsOn, { items: items(others) }) : null,
-    yours.length > 0 && !waits ? interpolate(t.m.commitments.linkWaitsOnYours, { items: items(yours) }) : null,
-    links.holdsUp.length > 0 ? interpolate(t.m.commitments.linkHoldsUp, { items: items(links.holdsUp) }) : null,
+    others.length > 0 ? interpolate(t.m.commitments.linkWaitsOn, { items: items(others) }) : null,
+    yours.length > 0 ? interpolate(t.m.commitments.linkWaitsOnYours, { items: items(yours) }) : null,
+    holdsUp.length > 0 ? interpolate(t.m.commitments.linkHoldsUp, { items: items(holdsUp) }) : null,
   ].filter((l): l is string => l !== null);
   return (
     <>
@@ -820,7 +820,7 @@ function PartyRow({
           {waitingSentence(t.m, t.locale, c, rows)}
         </Text>
       ) : null}
-      {links ? <LinkLines links={links} waits={waits} /> : null}
+      {links ? <LinkLines waitsOn={waitsOnBesides(c, links, today)} holdsUp={links.holdsUp} /> : null}
       {c.waiting.length > 0 ? (
         <Text variant="footnote" tone="muted" autoDirection>
           {interpolate(t.m.commitments.waitingOn, { names: names(t.locale, c.waiting.map((w) => w.name)) })}

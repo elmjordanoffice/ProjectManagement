@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { en, ar } from '@almodeer/i18n';
-import { daysBetween, heldUp, linksBetween, mostUrgent, ownAtRisk, partyDate, urgentSentence, waitingSentence, type PartyRow } from './party';
+import { daysBetween, heldUp, linksBetween, mostUrgent, ownAtRisk, partyDate, urgentSentence, waitingSentence, waitsOnBesides, type PartyRow } from './party';
 
 const ME = 'salma';
 const TODAY = '2027-03-10';
@@ -157,5 +157,19 @@ describe('how the commitments on a guest’s page wait on one another', () => {
     const by = linksBetween([review, m2, { ...sdd, kept: true }, ux], [...links, { predecessorId: 'm2', successorId: 'booking' }]);
     expect(by.get('review')!.waitsOn.map((r) => r.taskId)).toEqual(['ux']);
     expect(by.get('m2')!.holdsUp).toEqual([]);
+  });
+
+  it('still names what a held-up commitment waits on when its waiting sentence has not named it', () => {
+    // The demo's hosting vendor: late work of ours that is not on their page holds them up, and so does the
+    // integration, which is on their page and is not late. The sentence can only say 'the project team'.
+    const hosting = row({ taskId: 'prod', name: 'Production environment ready', due: '2027-05-13', waitsToStart: true, forProjectTeam: true });
+    const integration = row({ taskId: 'his', name: 'Integrate with the hospital information system', due: '2027-05-06', relation: 'waits_on', owners: [{ personId: 'tariq', name: 'Tariq Habib', confidence: null }] });
+    const rows = [hosting, integration];
+    expect(waitingSentence(en, 'en', hosting, rows)).not.toContain(integration.name);
+    const by = linksBetween(rows, [{ predecessorId: 'his', successorId: 'prod' }]);
+    expect(waitsOnBesides(hosting, by.get('prod')!, TODAY).map((r) => r.taskId)).toEqual(['his']);
+    // What the sentence names is not said a second time.
+    const named = linksBetween([waitingReview, sdd, ux], links);
+    expect(waitsOnBesides(waitingReview, named.get('review')!, TODAY)).toEqual([]);
   });
 });
