@@ -18,6 +18,9 @@ const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - D
 /** Worked out again whenever they are read, so they keep the time they were worked out. */
 const NOT_RECORDS = ['portfolio_figures', 'project_tombstone'];
 
+/** No page shows when a project was made: it only sets the order a person's projects are listed in, and a new device opens on the first, which stays the running one. */
+const SETS_THE_ORDER = { table: 'project', column: 'created_at' };
+
 /** Rewrites kept times, in one transaction, as the database's superuser: approvals, events and snapshots refuse every change, their own times included. */
 export async function rewriteTimes(database: string, write: (db: pg.Client) => Promise<unknown>): Promise<void> {
   const url = new URL(env.superuserUrl);
@@ -53,9 +56,10 @@ export async function placeInStory(database: string, projectId: string, marks: S
         `select c.table_name as "table", array_agg(c.column_name::text order by c.ordinal_position) as columns
          from information_schema.columns c join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name and t.table_type = 'BASE TABLE'
          where c.table_schema = 'public' and c.data_type = 'timestamp with time zone' and c.is_generated = 'NEVER' and c.table_name <> all($1)
+           and not (c.table_name = $2 and c.column_name = $3)
            and (c.table_name = 'project' or exists (select 1 from information_schema.columns p where p.table_schema = c.table_schema and p.table_name = c.table_name and p.column_name = 'project_id'))
          group by c.table_name`,
-        [NOT_RECORDS],
+        [NOT_RECORDS, SETS_THE_ORDER.table, SETS_THE_ORDER.column],
       )
     ).rows;
     for (const { table, columns: times } of columns) {

@@ -16,6 +16,14 @@ afterAll(async () => {
   await l?.close();
 });
 
+describe('the lab project among a person’s projects', () => {
+  it('stands after the running one, so a new device opens on the Qamar patient portal and not on a finished project', async () => {
+    const codes = (await l.api('yousef').projects.list.query()).map((p) => p.code);
+    expect(codes[0]).toBe('QPP');
+    expect(codes).toContain(l.qlr.code);
+  });
+});
+
 describe('the lab project’s documents', () => {
   it('were each approved on or before the day they were sent, on the days of the story', async () => {
     const hana = l.api('hana');
