@@ -1,0 +1,177 @@
+import { createContext, useContext, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
+import { bandPad, contentWidth, WIDE } from '@almodeer/tokens';
+import { Ground, type GroundRole } from './Ground';
+import { useLook } from './look';
+import { Words } from './Words';
+
+/** How a page is arranged: by the width its content really gets, not by the window's. */
+export interface Page {
+  /** The content's width, in points. */
+  width: number;
+  /** Two or three columns; one below 900. Larger text counts as width taken away. */
+  wide: boolean;
+  /** Above and below a band, and between the parts of a column. */
+  pad: number;
+}
+
+const PageContext = createContext<Page | null>(null);
+
+export function usePage(): Page {
+  const page = useContext(PageContext);
+  if (!page) throw new Error('usePage outside a page frame');
+  return page;
+}
+
+/** Measures the width a page's content gets, starting from what the window should give it, so nothing jumps once it is known. */
+export function usePageWidth(): { page: Page; measure: (e: LayoutChangeEvent) => void } {
+  const look = useLook();
+  const expected = contentWidth(look.window.width, look.frame === 'railed');
+  const [measured, setMeasured] = useState<{ window: string; width: number } | null>(null);
+  const at = `${look.window.width} ${look.frame}`;
+  const width = measured?.window === at ? measured.width : expected;
+  const page = useMemo<Page>(() => ({ width, wide: width / look.scale >= WIDE, pad: bandPad[look.layout] }), [width, look.scale, look.layout]);
+  return { page, measure: (e) => setMeasured({ window: at, width: Math.floor(e.nativeEvent.layout.width) }) };
+}
+
+export function PageArea({ page, children }: { page: Page; children: ReactNode }) {
+  return <PageContext.Provider value={page}>{children}</PageContext.Provider>;
+}
+
+/** The content's own place across the window: past the bars, and no wider than the design's widest. */
+function Across({ children, onLayout }: { children: ReactNode; onLayout?: (e: LayoutChangeEvent) => void }) {
+  const { columns, dir } = useLook();
+  return (
+    <View style={{ paddingStart: columns.start, paddingEnd: columns.end, direction: dir }}>
+      <View onLayout={onLayout} style={{ width: '100%', maxWidth: columns.max, alignSelf: 'center' }}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
+export interface BriefProps {
+  /** The page's name, or a greeting. */
+  name: string;
+  /** What stands beside the name, quieter: the date. */
+  beside?: string;
+  /** One of the four spaces' own pages. On a phone the tab bar already says where the reader is, so the line is left out. */
+  home?: boolean;
+  /** The way back, before the name. */
+  back?: ReactNode;
+  /** The line's other end: the strip, or a page's small tools. */
+  end?: ReactNode;
+  /** The first part: the large thing, its picture and its action. It starts 96 from the top on every brief. */
+  top: ReactNode;
+  /** The bands under it (`Band`). */
+  children?: ReactNode;
+  /** The ground of the last band, which the page ends in. */
+  ends?: GroundRole;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+}
+
+/**
+ * A page that says one thing. Its line, its large thing and its bands stand where they stand on every other brief, so
+ * moving between pages never makes the words jump. It fills the window under the bars and scrolls.
+ */
+export function Brief({ name, beside, home = false, back, end, top, children, ends = 'paper', scrollRef }: BriefProps) {
+  const look = useLook();
+  const { page, measure } = usePageWidth();
+  const phone = look.layout === 'phone';
+  // The page's foot is clear of a phone's tab bar, and takes the last band's colour.
+  const foot = phone ? 120 : 8;
+  return (
+    <PageArea page={page}>
+      <ScrollView ref={scrollRef} style={{ flex: 1, backgroundColor: look.c.paper }} contentContainerStyle={{ flexGrow: 1 }}>
+        <Across onLayout={measure}>
+          {!phone ? (
+            <Masthead name={name} beside={beside} back={back} end={end} />
+          ) : home && !end ? (
+            <View style={{ height: 8 }} />
+          ) : (
+            <PhoneLine name={home ? undefined : name} beside={beside} back={back} end={end} />
+          )}
+          {top}
+        </Across>
+        {children}
+        <Ground of={ends} style={{ minHeight: foot, flexGrow: 1 }} />
+      </ScrollView>
+    </PageArea>
+  );
+}
+
+type LineProps = Pick<BriefProps, 'beside' | 'back' | 'end'> & { name: string | undefined };
+
+/** One height whatever stands in it, so the large thing starts at the same place on every page. */
+function Masthead({ name, beside, back, end }: LineProps) {
+  return (
+    <View style={{ minHeight: 76, paddingTop: 32, marginBottom: 20, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      {back}
+      <Words weight="600">{name}</Words>
+      {beside ? <Words tone="mute">{beside}</Words> : null}
+      {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 12 }}>{end}</View> : null}
+    </View>
+  );
+}
+
+function PhoneLine({ name, beside, back, end }: LineProps) {
+  return (
+    <View style={{ minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+        {back}
+        {name ? (
+          <Words as="note" weight="500">
+            {name}
+          </Words>
+        ) : null}
+        {beside ? (
+          <Words as="note" tone="mute">
+            {beside}
+          </Words>
+        ) : null}
+      </View>
+      {end}
+    </View>
+  );
+}
+
+/** Part of a page, the page's width across. On `quiet` it is a band that changes the subject; its marks and labels know their ground. */
+export function Band({ ground = 'paper', close = false, children }: { ground?: GroundRole; /** Straight under the part before it: nothing above. */ close?: boolean; children: ReactNode }) {
+  const { pad } = usePage();
+  return (
+    <Ground of={ground} style={{ paddingTop: close ? 0 : pad, paddingBottom: pad }}>
+      <Across>{children}</Across>
+    </Ground>
+  );
+}
+
+/** The parts of a column, a band's space apart. */
+export function Pile({ children }: { children: ReactNode }) {
+  return <View style={{ gap: usePage().pad }}>{children}</View>;
+}
+
+const ColsContext = createContext<{ width: number; gutter: number } | null>(null);
+
+/** Columns side by side, from the same twelve on every page. In one column they stand under each other, `apart` between them. */
+export function Cols({ apart, children }: { apart?: number; children: ReactNode }) {
+  const { columns } = useLook();
+  const page = usePage();
+  const cols = useMemo(() => ({ width: page.width, gutter: columns.gutter }), [page.width, columns.gutter]);
+  return (
+    <ColsContext.Provider value={cols}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: columns.gutter, rowGap: apart ?? page.pad }}>{children}</View>
+    </ColsContext.Provider>
+  );
+}
+
+/** `of` twelve columns where the page is wide, `narrow` of them where it isn't, and the whole width on a phone. */
+export function Col({ of, narrow = 12, children }: { of: number; narrow?: number; children: ReactNode }) {
+  const cols = useContext(ColsContext);
+  if (!cols) throw new Error('Col outside Cols');
+  const { layout } = useLook();
+  const { wide } = usePage();
+  const span = layout === 'phone' ? 12 : wide ? of : narrow;
+  const one = (cols.width - cols.gutter * 11) / 12;
+  // A hair less than its share, so three parts of a width never wrap for a rounding.
+  return <View style={{ width: Math.floor((one * span + cols.gutter * (span - 1)) * 10) / 10, minWidth: 0 }}>{children}</View>;
+}
