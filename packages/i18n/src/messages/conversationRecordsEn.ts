@@ -44,6 +44,8 @@ export const conversationRecordsEn = {
     reading: 'Deputy is reading what is new.',
     stopped: 'Deputy stopped before it finished. It tries again the next time this page opens.',
     keptDropped: 'Kept {kept}, dropped {dropped}',
+    /** On a card the hand-written fixtures gave, in tests and the demo: never shown when Deputy answers. */
+    handWritten: 'A demo suggestion, written by hand until Deputy is connected.',
   },
 
   /** Under one's own message, while a commitment Deputy read in it waits. */

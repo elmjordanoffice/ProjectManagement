@@ -64,6 +64,15 @@ const filled = (s: Sheet, changes: object = {}) => ({ kind: s.draft.kind, fields
 const post = async (who: Who, words: string, replyTo: string | null = null) =>
   (await api(who).conversation.post.mutate({ projectId: P, channelId: null, id: uuidv7(), words, replyTo, files: [], records: [] })).id;
 const openCommitments = async () => (await api('layla').commitments.list.query({ projectId: P })).commitments.filter((x) => !x.kept).length;
+/** What Today's work bar counts and the workload shows of Yousef, this week and the next: the figures one more task of his could move. */
+const figures = async () => {
+  const layla = api('layla');
+  const { commitments, today } = await layla.commitments.list.query({ projectId: P });
+  const starts = new Map((await layla.plan.get.query({ projectId: P })).tasks.map((x) => [x.id, x.start]));
+  const started = commitments.filter((c) => c.kept || c.percentComplete > 0 || starts.get(c.taskId)! <= today);
+  const cells = (await layla.tasks.workload.query({ projectId: P, weeks: 2 })).people.find((x) => x.personId === PEOPLE.yousef)!.cells;
+  return { started: started.length, stuck: started.filter((c) => !c.kept && c.reasons.length > 0).length, yousef: cells.map((c) => [c.assignedDays, c.percent, c.peakPercent]) };
+};
 /** Every table a record, or a message's link, could be written to. */
 const made = async () => ({
   tasks: await count('plan_task'),
@@ -189,11 +198,15 @@ describe('“Turn into…”, with Deputy off', () => {
     const before = await made();
     const open = await openCommitments();
     expect(open).toBe(24);
+    // Yousef's weeks of 7 and 14 March, as days given, percent of the week and of the fullest day.
+    expect(await figures()).toEqual({ started: 12, stuck: 8, yousef: [[5, 100, 100], [5, 100, 100]] });
     const s = await sheet('layla', M(2), 'commitment');
     const done = await records('layla').record.mutate({ projectId: P, messageId: M(2), proposalId: null, draft: filled(s, { title: 'Send the interface list' }), language: 'en' });
     expect(done).toMatchObject({ kind: 'commitment', record: { open: true, type: 'plan_task', name: 'Send the interface list', owners: ['Yousef Karim'], due: THURSDAY, overdue: false } });
     expect(await made()).toEqual({ ...before, tasks: before.tasks + 1, links: before.links + 1, proposals: before.proposals + 1 });
     expect(await openCommitments()).toBe(25);
+    // One more started, no more stuck, and one day of Yousef's holds two things.
+    expect(await figures()).toEqual({ started: 13, stuck: 8, yousef: [[6, 120, 200], [5, 100, 100]] });
 
     // The task: under Design, Yousef's, with the day as its agreed date, planned from today.
     const id = done.record.open ? done.record.id : '';
@@ -500,6 +513,53 @@ describe('Deputy, reading the team channel', () => {
     expect([(await cards('layla')).map((x) => x.draft.kind), await cards('yousef'), (await waiting('layla')).recorded]).toEqual([['decision'], [], 1]);
     await records('layla').undo.mutate({ projectId: P, ...done.undo! });
     expect((await cards('yousef')).map((x) => x.id)).toEqual([card!.id]);
+  });
+
+  it('answers with what was said and what it became: nobody’s messages are counted, and nothing says who has read', async () => {
+    const r = records('layla');
+    const [card] = await cards('layla');
+    const opened = await sheet('layla', M(2), 'commitment', card!.id);
+    const recorded = await r.record.mutate({ projectId: P, messageId: null, proposalId: card!.id, draft: card!.draft, language: 'en' });
+    const answers = {
+      waiting: await waiting('layla'),
+      prefill: opened,
+      record: recorded,
+      recorded: await r.recorded.query({ projectId: P }),
+      became: await r.became.query({ projectId: P, messageIds: played.messages }),
+      fromChannel: await r.fromChannel.query({ projectId: P, type: 'plan_task', recordId: recorded.record.open ? recorded.record.id : '' }),
+    };
+    await r.undo.mutate({ projectId: P, ...recorded.undo! });
+    const found = new Set<string>();
+    const walk = (x: unknown): void => {
+      if (Array.isArray(x)) x.forEach(walk);
+      else if (x && typeof x === 'object')
+        for (const [k, v] of Object.entries(x)) {
+          found.add(k);
+          walk(v);
+        }
+    };
+    walk(answers);
+    // Every field there is. A new one has to be read against section 10 of the design before it is added here.
+    expect([...found].sort()).toEqual(
+      [
+        // The message, as the channel itself shows it.
+        'message', 'id', 'number', 'replyTo', 'author', 'authorId', 'authorPersonId', 'words', 'origin', 'said', 'saidBy', 'onDay', 'at', 'edited', 'removed', 'pinned', 'announcement', 'people', 'records', 'files', 'edit', 'remove',
+        // A card that waits, its words with who said them, and what this reader may do with it.
+        'cards', 'proposedBy', 'proposedOn', 'title', 'draft', 'owner', 'due', 'dateWords', 'messageIds', 'quotes', 'messageId', 'by', 'on', 'name', 'why', 'speaker', 'speakerAgreed', 'gap', 'may', 'record', 'dismiss', 'say',
+        // The sheet's fields.
+        'kind', 'kinds', 'fields', 'ownerPersonId', 'place', 'in', 'phase', 'beside', 'parentId', 'afterTaskId', 'waits', 'who', 'manager', 'taskId', 'question', 'chosen', 'context', 'decided', 'decideBy', 'reason', 'involved', 'parties', 'side', 'date', 'proposal', 'alike',
+        // What it became.
+        'open', 'type', 'status', 'summary', 'milestone', 'overdue', 'owners', 'messages', 'channelId', 'kept', 'made', 'proposalId', 'mayDropQuotes', 'from', 'undo', 'version',
+        // Counts, of records by their kind and of Deputy's suggestions: none is of messages, and none is by person.
+        'counts', 'tasks', 'decisions', 'risksAndIssues', 'lessons', 'requests', 'dropped',
+        // The channel, and what Deputy did with it.
+        'today', 'archived', 'does', 'deputy', 'available', 'reads', 'handWritten', 'reading', 'running', 'failed', 'readUpTo',
+        // The names of the answers themselves, above.
+        ...Object.keys(answers),
+      ]
+        .filter((k, i, all) => all.indexOf(k) === i)
+        .sort(),
+    );
   });
 
   it('is dropped by "Not a commitment" from every list, and by Layla’s record of the decision; then nothing waits, and the same words are not put forward again', async () => {

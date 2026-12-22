@@ -240,7 +240,7 @@ describe('forty more messages by one person and none by another', () => {
 
 it('no other part of the server names one of the conversation’s tables or its functions', () => {
   const src = path.join(__dirname, '../src');
-  const own = (file: string) => file.startsWith('conversation/') || file === 'routers/conversation.ts';
+  const own = (file: string) => /^conversation(Records)?\//.test(file) || /^routers\/conversation(Records)?\.ts$/.test(file);
   const named = new RegExp(`\\b(${CONVERSATION_TABLES.filter((t) => t !== 'message').join('|')}|search_messages|channel_readers|reads_team_channel)\\b|\\b(from|join|into|update)\\s+message\\b`);
   const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
   expect(files.filter((f) => own(f) && named.test(readFileSync(path.join(src, f), 'utf8'))).length).toBeGreaterThan(3);

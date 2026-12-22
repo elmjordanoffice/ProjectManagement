@@ -59,6 +59,7 @@ export const conversationRecordsAr: typeof conversationRecordsEn = {
     reading: 'يقرأ النائب الجديد الآن.',
     stopped: 'توقف النائب قبل أن ينتهي، ويحاول مرة أخرى عند فتح هذه الصفحة في المرة القادمة.',
     keptDropped: 'أبقى {kept}، وأسقط {dropped}',
+    handWritten: 'اقتراح تجريبي مكتوب يدويًا إلى أن يُربط النائب.',
   },
 
   yours: {
