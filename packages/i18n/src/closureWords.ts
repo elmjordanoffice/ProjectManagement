@@ -4,9 +4,11 @@
  * sentence of its own, and in an Arabic line a name keeps its own direction.
  */
 import { detachWaw, setApart } from './arabicJoin';
+import { clauseLabel } from './clauseLabel';
 import { formatDate, formatMoneyMinor, formatNumber, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
+import { moneyText } from './reportingWords';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).closure;
 /** A name or a reason written in either language, kept in its own direction inside an Arabic line: as Deputy's lines read it. */
@@ -214,10 +216,12 @@ export function packAcceptance(locale: Locale, a: PackLinesInput['milestones'][n
 }
 
 /** A milestone's line: its due date and clause, the day it was done, and its acceptance. */
-export function packMilestoneLine(locale: Locale, m: PackLinesInput['milestones'][number]): string {
+export function packMilestoneLine(locale: Locale, m: PackLinesInput['milestones'][number], shown = false): string {
   const w = words(locale).document;
+  // Shown in Arabic, the clause reads in the reader's language, «البند 4.3»; Deputy reads it as its recorded evaluation read it.
+  const clause = (c: string) => (shown && locale === 'ar' ? clauseLabel(locale, c) : own(locale, c));
   const parts = [
-    m.dueOn ? (m.clause ? interpolate(w.dueUnder, { date: longDate(locale, m.dueOn), clause: own(locale, m.clause) }) : interpolate(w.due, { date: longDate(locale, m.dueOn) })) : null,
+    m.dueOn ? (m.clause ? interpolate(w.dueUnder, { date: longDate(locale, m.dueOn), clause: clause(m.clause) }) : interpolate(w.due, { date: longDate(locale, m.dueOn) })) : null,
     m.doneOn ? interpolate(w.done, { date: longDate(locale, m.doneOn) }) : w.notDone.replace(/[.]$/, ''),
     m.doneOn || m.acceptance.how !== 'none' ? packAcceptance(locale, m.acceptance).replace(/[.]$/, '') : null,
   ]
@@ -238,9 +242,10 @@ export function packItemLine(locale: Locale, i: PackItemWords, shown = false): s
 }
 
 /** A payment request's line: its number, instalment, amount, the day it was sent and whether it was paid. */
-export function packPaymentLine(locale: Locale, p: PackLinesInput['payments'][number]): string {
+export function packPaymentLine(locale: Locale, p: PackLinesInput['payments'][number], shown = false): string {
   const w = words(locale).document;
-  const money = formatMoneyMinor(locale, p.amountMinor, p.digits, p.currency);
+  // Shown in Arabic, the amount reads as every page writes money, «360,000.00 ريال»; Deputy reads it as its recorded evaluation read it.
+  const money = shown && locale === 'ar' ? moneyText(locale, BigInt(p.amountMinor), { currency: p.currency, digits: p.digits }) : formatMoneyMinor(locale, p.amountMinor, p.digits, p.currency);
   const head = interpolate(w.payment, { instalment: `${interpolate(w.paymentNumber, { n: formatNumber(locale, p.number) })}${p.instalment ? ` (${own(locale, p.instalment)})` : ''}`, amount: money, date: longDate(locale, p.sentOn) });
   return `${head}${locale === 'ar' ? '؛ ' : '; '}${inLine(locale, p.paidOn ? `${interpolate(w.paid, { date: longDate(locale, p.paidOn) })}.` : w.notPaid)}`;
 }
@@ -287,7 +292,7 @@ export function packLetterLines(locale: Locale, p: PackLinesInput, opts: { shown
   for (const m of p.milestones) {
     out.push({
       kind: 'milestone',
-      text: packMilestoneLine(locale, m),
+      text: packMilestoneLine(locale, m, shown),
       name: m.name,
       accepted: m.acceptance.how === 'app' || m.acceptance.how === 'recorded' || m.acceptance.how === 'deemed',
       done: m.doneOn !== null,
@@ -296,7 +301,7 @@ export function packLetterLines(locale: Locale, p: PackLinesInput, opts: { shown
     });
   }
   for (const i of p.items) out.push({ kind: 'item', text: packItemLine(locale, i, shown), name: packItemName(locale, i).replace(/[\u2066-\u2069]/g, ''), ...lead(packItemShownName(locale, i)) });
-  for (const pay of p.payments) out.push({ kind: 'payment', text: packPaymentLine(locale, pay), ...lead(interpolate(words(locale).document.paymentNumber, { n: formatNumber(locale, pay.number) })) });
+  for (const pay of p.payments) out.push({ kind: 'payment', text: packPaymentLine(locale, pay, shown), ...lead(interpolate(words(locale).document.paymentNumber, { n: formatNumber(locale, pay.number) })) });
   if (p.open.length === 0) out.push({ kind: 'open', text: interpolate(words(locale).document.nothingOpen, { party: own(locale, p.party.name) }) });
   else for (const l of p.open) out.push({ kind: 'open', text: packOpenLine(locale, l), ...lead(own(locale, l.text)) });
   return out.map((l, i) => ({ ref: `H${i + 1}`, ...l }));
