@@ -3,7 +3,7 @@
  * Thursday week, a party's lines beneath its own, the answers, and that no line carries a person.
  */
 import { describe, expect, it } from 'vitest';
-import { notHeardLines, notHeardMessageRecords, notHeardOnToday, type NotHeardInput } from './notHeard';
+import { lastWordFrom, notHeardLines, notHeardMessageRecords, notHeardOnToday, type NotHeardInput } from './notHeard';
 import { saudiCalendar } from './test/saudiCalendar';
 
 const cal = saudiCalendar();
@@ -174,6 +174,15 @@ describe('answers', () => {
     const input = { ...qpp('2027-03-24'), answers: [answer({})] };
     expect(notHeardLines(input).lines.some((l) => l.key === 'commitment:sdd')).toBe(false);
     expect(notHeardLines({ ...input, today: '2027-04-08' }).lines.some((l) => l.key === 'commitment:sdd')).toBe(true);
+  });
+
+  it('a day the manager heard from a party is its last word, which its line says when it returns', () => {
+    const heard = answer({ lineKey: `party:${QAMAR}`, answeredOn: '2027-03-10', quietUntil: '2027-03-24' });
+    const input = { ...qpp('2027-03-25'), answers: [heard] };
+    expect([lastWordFrom(input, QAMAR), lastWordFrom({ ...input, answers: [] }, QAMAR), lastWordFrom(input, 'party-unknown')]).toEqual(['2027-03-10', '2027-02-17', null]);
+    expect(notHeardLines(input).lines.find((l) => l.kind === 'party')).toMatchObject({ recordId: QAMAR, lastWordOn: '2027-03-10' });
+    // An ask is our word, not theirs.
+    expect(lastWordFrom({ ...input, answers: [answer({ lineKey: `party:${QAMAR}`, answer: 'asked' })] }, QAMAR)).toBe('2027-02-17');
   });
 
   it('"Not needed" closes a line until the record’s date changes', () => {

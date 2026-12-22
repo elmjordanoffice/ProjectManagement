@@ -155,6 +155,12 @@ function latestAnswers(answers: NotHeardInput['answers']): Map<string, NotHeardI
   return out;
 }
 
+/** The last day anything was recorded from a party: on its work, or that the manager heard from it. Null when nothing was. */
+export function lastWordFrom(input: Pick<NotHeardInput, 'parties' | 'answers'>, partyId: string): string | null {
+  const heard = input.answers.filter((a) => a.answer === 'heard' && a.lineKey === notHeardKey('party', partyId)).map((a) => a.answeredOn);
+  return [input.parties.find((p) => p.id === partyId)?.lastWord ?? null, ...heard].filter((d): d is string => d !== null).sort().at(-1) ?? null;
+}
+
 /** The lines, the soonest needed first; a party's lines follow its own. */
 export function notHeardLines(input: NotHeardInput): NotHeardResult {
   const T = NOT_HEARD_THRESHOLDS;
@@ -203,7 +209,7 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
     const owed = owedSoon.get(p.id);
     if (!owed) continue;
     if (p.lastWord !== null && p.lastWord > silentParty) continue;
-    raw.push({ ...blank, key: notHeardKey('party', p.id), kind: 'party', recordId: p.id, name: p.name, neededOn: owed, lastWordOn: p.lastWord, party: { id: p.id, name: p.name }, ask: 'party' });
+    raw.push({ ...blank, key: notHeardKey('party', p.id), kind: 'party', recordId: p.id, name: p.name, neededOn: owed, lastWordOn: lastWordFrom(input, p.id), party: { id: p.id, name: p.name }, ask: 'party' });
   }
 
   // Review periods ending within 3 working days with no acceptance or defect list.

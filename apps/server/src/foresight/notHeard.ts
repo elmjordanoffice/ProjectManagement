@@ -6,7 +6,7 @@
  * Ask's questions, What Deputy did or the audit trail, and no line carries a person.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { calendarView, notHeardLines, type NotHeardInput, type NotHeardResult, type OwnerFact } from '@almodeer/domain';
+import { calendarView, lastWordFrom, notHeardLines, type NotHeardInput, type NotHeardResult, type OwnerFact } from '@almodeer/domain';
 import { requireManager } from '../access';
 import { loadCommitments, myPerson } from '../commitments/load';
 import { loadDue } from '../living/load';
@@ -20,6 +20,8 @@ export interface NotHeardData {
   owners: Map<string, readonly OwnerFact[]>;
   /** The reader's own person on the project: an ask never goes to them. */
   readerPersonId: string | null;
+  /** The last day anything was recorded from each party outside our organisation. */
+  lastWords: Map<string, string | null>;
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
@@ -116,5 +118,5 @@ export async function loadNotHeard(tx: Tx, projectId: string, userId: string, pi
         sentOn: str(r.facts.sentOn),
       })),
   };
-  return { today, result: notHeardLines(input), owners, readerPersonId };
+  return { today, result: notHeardLines(input), owners, readerPersonId, lastWords: new Map(parties.map((p) => [p.id, lastWordFrom(input, p.id)])) };
 }
