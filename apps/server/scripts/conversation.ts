@@ -7,7 +7,8 @@
  *   Layla Haddad's announcement, a promise, a reply that mentions her, Sami Odeh's words added from Teams,
  *   a photo of the whiteboard (drawn by us), a decision, a message naming a task, and three more.
  * - `wgr`: one message by Lina Farouk on Wadi Ghaim refill app, so a second project has a channel.
- * - `qlr`: four messages with one file on Qamar lab results app, one of them a promise nobody has recorded.
+ * - `qlr`: four messages with one file on Qamar lab results app, one of them a promise its writer proposes as
+ *   a commitment and nobody has recorded.
  *   Played by the archive's tests and journeys alone: its file joins QLR's archive, whose figures
  *   earlier steps state, so `pnpm db:seed` leaves it out.
  * - `arabic`: four messages of the same week in Arabic on the Qamar patient portal, played by the Arabic
@@ -20,7 +21,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEMO } from '@almodeer/db';
-import { RECORD_MARK, uuidv7, type SaidWhere } from '@almodeer/domain';
+import { RECORD_MARK, RecordDraftSchema, uuidv7, type SaidWhere } from '@almodeer/domain';
 import { ORG_HEADER, type createApp } from '../src/app';
 import { conversationPaths } from '../src/conversation/paths';
 import { clientOf, signInDev } from './wadi-ghaim';
@@ -44,6 +45,8 @@ interface Said {
   file?: string;
   /** The task `RECORD_MARK` stands for in the words. */
   task?: string;
+  /** Proposed by its writer as a commitment, as the sheet fills it, so it waits for the managers. */
+  proposed?: true;
 }
 
 export const CONVERSATIONS = {
@@ -76,7 +79,7 @@ export const CONVERSATIONS = {
     messages: [
       { on: '2027-03-08', by: 'hana', words: 'Qamar asked for the notice we made for the lab desks. Does anyone still have it?' },
       { on: '2027-03-08', by: 'yousef', replyTo: 1, file: 'qlr-lab-desk-notice.png', words: 'Here it is, as the clinics printed it.' },
-      { on: '2027-03-09', by: 'yousef', words: 'I will send the list of questions the clinics still ask by Sunday.' },
+      { on: '2027-03-09', by: 'yousef', proposed: true, words: 'I will send the list of questions the clinics still ask by Sunday.' },
       { on: '2027-03-09', by: 'hana', words: 'Good. After that there is nothing left to hand over.' },
     ],
   },
@@ -104,6 +107,8 @@ export interface ConversationIds {
   channel: string;
   /** Each message's id, in the order written. */
   messages: string[];
+  /** The cards that wait to be recorded. */
+  proposals: string[];
 }
 
 /** Plays one of the conversations, each message as the person who writes it, and leaves the day at its last. */
@@ -116,11 +121,12 @@ export async function playConversation(o: ConversationOptions, which: Conversati
   const people = new Map((await first.projects.people.query({ projectId: project })).parties.flatMap((pa) => pa.people.map((pe) => [pe.name, pe.id] as const)));
 
   const ids: string[] = [];
+  const proposals: string[] = [];
   let channel = '';
   for (const m of messages) {
     o.env.ALMODEER_TODAY = m.on;
     const cookie = cookies.get(m.by)!;
-    const { conversation, plan } = clientOf(o.app, cookie);
+    const { conversation, conversationRecords, plan } = clientOf(o.app, cookie);
     const task = m.task ? (await plan.get.query({ projectId: project })).tasks.find((t) => t.name === m.task)! : null;
     const files = m.file ? [await send(o, project, cookie, m.file)] : [];
     const base = { projectId: project, id: uuidv7(), words: m.words, records: task ? [{ type: 'plan_task' as const, id: task.id }] : [] };
@@ -131,8 +137,12 @@ export async function playConversation(o: ConversationOptions, which: Conversati
         : await conversation.post.mutate({ ...base, channelId: null, replyTo: m.replyTo ? ids[m.replyTo - 1]! : null, files });
     ids.push(posted.id);
     channel = posted.channelId;
+    if (m.proposed) {
+      const { draft } = await conversationRecords.prefill.query({ projectId: project, messageId: posted.id, kind: 'commitment' });
+      proposals.push((await conversationRecords.propose.mutate({ projectId: project, messageId: posted.id, draft: RecordDraftSchema.parse(draft) })).id);
+    }
   }
-  return { project, channel, messages: ids };
+  return { project, channel, messages: ids, proposals };
 }
 
 /** Sends a file as the writing box does, before the message that carries it. */

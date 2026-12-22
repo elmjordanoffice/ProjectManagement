@@ -20,7 +20,8 @@ async function figures(): Promise<string> {
   const read = [
     await p.api('noura').portfolio.list.query(),
     ...(await Promise.all([p.ids.qpp, p.ids.wgr].flatMap((projectId) => [layla.commitments.list.query({ projectId }), layla.status.read.query({ projectId }), layla.people.prompts.query({ projectId })]))),
-    await p.api('hana').archive.items.query({ projectId: p.ids.qlr }),
+    // Its archive, without what the conversation adds beside it, which the last test here reads.
+    { ...(await p.api('hana').archive.items.query({ projectId: p.ids.qlr })), conversationFiles: null },
   ];
   return JSON.stringify(read, (_, v: unknown) => (typeof v === 'bigint' ? String(v) : v));
 }
