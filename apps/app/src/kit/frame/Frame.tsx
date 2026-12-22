@@ -7,7 +7,7 @@ import { Ground } from '../Ground';
 import { LookProvider, useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
-import type { FrameProps, InFrame, Opened, Scroller } from './contract';
+import type { ByPath, FrameProps, InFrame, Opened, Scroller } from './contract';
 import { barForm, isFolded } from './fold';
 import { PageInFrameContext, type PageInFrame } from './FrameTop';
 import { MovedContext, OpenersContext, useOpeners } from './openers';
@@ -21,7 +21,7 @@ export function Frame(props: FrameProps) {
   const { kept, onKept, opened, beside = false, onOpen, facts, byPath = null, scroller } = props;
   const { layout, touch, scale } = useLook();
   const [told, tell] = useState<InFrame | null>(null);
-  const page = told ?? byPath;
+  const page: ByPath | null = told ?? byPath;
   const own = useRef<ComponentRef<typeof ScrollView>>(null);
   const shared = page?.shared ?? false;
   // A press on a page that is read beside someone else holds for that visit, and changes nothing the person chose for the rest.
@@ -62,7 +62,7 @@ export function Frame(props: FrameProps) {
   );
 }
 
-function Inside({ facts, goLive = null, opened, beside, onOpen, projects, account, deputy, search, notice, children, page, told, tell, scroller, folded, onFold }: FrameProps & { page: InFrame | null; told: InFrame | null; tell: PageInFrame['tell']; scroller: Scroller; folded: boolean; onFold: () => void }) {
+function Inside({ facts, goLive = null, opened, beside, onOpen, projects, account, deputy, search, notice, children, page, told, tell, scroller, folded, onFold }: FrameProps & { page: ByPath | null; told: InFrame | null; tell: PageInFrame['tell']; scroller: Scroller; folded: boolean; onFold: () => void }) {
   const insets = useSafeAreaInsets();
   const { layout, window, scale, dir } = useLook();
   const phone = layout === 'phone';

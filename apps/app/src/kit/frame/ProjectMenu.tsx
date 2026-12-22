@@ -48,7 +48,7 @@ export function ProjectMenu({ open, projects, onProject, organisations, onOrgani
   const choose = (id: string) => closing({ onPress: () => onProject(id) }, onClose);
   const rest = [
     [ways.together, ways.all, ways.start],
-    [ways.settings, ways.knowledge],
+    [ways.settings, ways.organisation, ways.knowledge],
   ].map((group) => group.filter((way) => way !== null));
   return (
     <Menu of="projects" label={w.menu.projects} width={wide} onClose={onClose}>
@@ -118,7 +118,7 @@ export function ProjectMenu({ open, projects, onProject, organisations, onOrgani
           <View key={i}>
             {i > 0 || projects.length ? <MenuRule /> : null}
             {group.map((way) => (
-              <MenuRow key={way.words} words={way.words} said={way.said} icon={way.icon} to={closing(way, onClose)} chosen={way === ways.together ? ways.together?.chosen : undefined} />
+              <MenuRow key={way.words} words={way.words} said={way.said} icon={way.icon} record={way === ways.organisation} to={closing(way, onClose)} chosen={way === ways.together ? ways.together?.chosen : undefined} />
             ))}
           </View>
         ) : null,

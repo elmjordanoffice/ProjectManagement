@@ -7,7 +7,12 @@ import { Glass } from './Glass';
 import { Tab } from './Tabs';
 
 /** The tab bar's height, and how far up from the window's foot it stands. */
-export const TAB_BAR = { height: 64, up: 18 } as const;
+const TAB_BAR = { height: 64, up: 18 } as const;
+
+/** How far up a phone's page the tab bar reaches: what stands at the foot of a page stands over it. */
+export function useTabBarTop(): number {
+  return Math.max(TAB_BAR.up, useSafeAreaInsets().bottom) + TAB_BAR.height;
+}
 
 /** A phone's tab bar, with Deputy beside it. Knowledge is in the project menu, and a space's pages are reached from its home. */
 export function TabBar({ facts, opened, onOpen, scroller }: TabBarProps) {

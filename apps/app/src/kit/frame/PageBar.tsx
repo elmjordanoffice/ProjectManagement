@@ -9,13 +9,13 @@ import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import { headOf, headSaid } from './around';
-import type { FrameFacts, GoLiveDrawings, InFrame, PageBarProps } from './contract';
+import type { ByPath, FrameFacts, GoLiveDrawings, PageBarProps } from './contract';
 import { barForm } from './fold';
 import { useOpener } from './openers';
 import { MyFace, SEARCH_KEYS } from './Sidebar';
 
 /** What stands under the name at the head of a phone: go-live's words, or how many projects there are and which is open. Null where there is nothing to say. */
-export function useHeadLine(facts: FrameFacts, goLive: GoLiveDrawings | null, page: InFrame | null) {
+export function useHeadLine(facts: FrameFacts, goLive: GoLiveDrawings | null, page: ByPath | null) {
   const { locale } = useLook();
   const { around } = facts;
   const w = frameWords(locale);

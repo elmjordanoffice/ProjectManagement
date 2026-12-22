@@ -67,6 +67,9 @@ export interface InFrame {
   alone?: boolean;
 }
 
+/** What an address alone says of a page: all but its name. */
+export type ByPath = Omit<InFrame, 'name'>;
+
 /** Go-live's two small drawings, which the frame is handed: the line under the project's name, and the words of a phone's bar. */
 export interface GoLiveDrawings {
   Line: ComponentType<GoLiveProps>;
@@ -89,7 +92,7 @@ export interface FrameProps {
   beside?: boolean;
   onOpen: (what: Opened) => void;
   /** What the page's address alone says of it, for a page that doesn't say it itself (`useInFrame`). */
-  byPath?: InFrame | null;
+  byPath?: ByPath | null;
   /** A line over everything, bars and all: that there is no connection. */
   notice?: ReactNode;
   /** Whatever scrolls the page (`useScroller`), for whoever moves it from outside. */
@@ -123,7 +126,7 @@ export interface RailProps extends FrameActions {
 export interface PageBarProps extends FrameActions {
   facts: FrameFacts;
   goLive?: GoLiveDrawings | null;
-  page: InFrame | null;
+  page: ByPath | null;
 }
 export interface TabBarProps extends FrameActions {
   facts: FrameFacts;
@@ -148,7 +151,15 @@ export interface ProjectMenuProps {
   organisations: readonly { id: string; name: string }[];
   onOrganisation: (id: string) => void;
   /** Under the projects, in this order; null for whoever isn't offered it. */
-  ways: { together: (Way & { chosen: boolean }) | null; all: Way | null; start: Way | null; settings: Way | null; knowledge: Way | null };
+  ways: {
+    together: (Way & { chosen: boolean }) | null;
+    all: Way | null;
+    start: Way | null;
+    settings: Way | null;
+    /** The organisation's own area, by its name, for whoever runs it. */
+    organisation: Way | null;
+    knowledge: Way | null;
+  };
   onClose: () => void;
 }
 
@@ -163,8 +174,6 @@ export interface AccountMenuProps {
   language: Locale;
   onLanguage: (language: Locale) => void;
   settings: Way;
-  /** The organisation's own area, for whoever runs it. */
-  organisation: Way | null;
   onSignOut: () => void;
   onClose: () => void;
 }
@@ -194,6 +203,24 @@ export interface DeputyPanelProps {
   children?: ReactNode;
 }
 
+/** Something Deputy did: "Drafted a plan", who asked and what became of it, and what was kept. */
+export interface Deed {
+  id: string;
+  words: string;
+  note?: string;
+  end?: string;
+  open?: Press | null;
+}
+
+/** `DeputyDid`: what stands under "What Deputy did" in its panel. */
+export interface DeputyDidProps {
+  days: readonly { day: string; did: readonly Deed[] }[];
+  /** That there is nothing yet, or why it couldn't be read. */
+  status?: { words: string; ways?: readonly Way[] } | null;
+  /** The days before these. */
+  more?: (Press & { words: string }) | null;
+}
+
 /** Something search found: its name whole, then its state in words. */
 export interface Found {
   id: string;
@@ -220,7 +247,7 @@ export interface SearchPanelProps {
   onClose: () => void;
   words: string;
   onWords: (words: string) => void;
-  /** Where to look; null where the person has one project. */
+  /** Where to look; null where no project is open, and all of them are searched. */
   where: { id: 'here' | 'everywhere'; onChange: (id: 'here' | 'everywhere') => void } | null;
   groups: readonly FoundGroup[];
   /** Asks Deputy the words as they stand; null while Deputy is off. A question's own row stands first and is chosen. */

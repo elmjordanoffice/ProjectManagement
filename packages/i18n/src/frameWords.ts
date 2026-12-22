@@ -42,6 +42,15 @@ const en = {
     field: 'Ask about the project',
     ask: 'Ask',
     foot: 'Nothing is sent or changed until you approve it.',
+    /** Questions Deputy can answer from the records themselves, by what the open page holds. */
+    questions: {
+      contract: ['What does the contract say about delay?', 'What does the client have to do, and by when?'],
+      scope: ['What is outside the scope?', 'What did the client ask to change?'],
+      risks: ['What could delay go-live?', 'What do we depend on others for?'],
+      decisions: ['What did we decide, and why?', 'Who can agree a change to the contract?'],
+      payment: ['When does the contract say we are paid?', 'What does the contract say about extra work?'],
+      acceptance: ['How does the client accept a delivery?', 'What does the contract ask for at go-live?'],
+    },
   },
   search: {
     placeholder: 'Search, or ask a question',
@@ -50,6 +59,7 @@ const en = {
     questions: 'Your last questions',
     do: 'Do',
     every: 'Every action',
+    decide: 'Add a question to decide',
     documents: 'In the documents',
     move: 'to move',
     open: 'to open',
@@ -65,14 +75,16 @@ const en = {
     noted: 'Thank you, noted',
     sources: plural({ one: '{count} source you can read. Deputy can be wrong.', other: '{count} sources you can read. Deputy can be wrong.' }),
     source: 'Source {number}',
-    noPeople: 'Almodeer doesn’t compare people',
-    noPeopleWhy: 'It can say what is late and what waits on it, for everyone alike.',
-    late: 'What is late, and what waits on it?',
-    askLate: 'Ask what is late',
+    /** Why a question gets no answer: about a person, asking for something to be made, or beyond the records. */
+    refused: {
+      person: { words: 'Almodeer doesn’t compare people', why: 'It can say what is late and what waits on it, for everyone alike.' },
+      not_a_question: { words: 'Ask answers questions about the records', why: 'Drafts are made where they are sent from.' },
+      outside_records: { words: 'Ask answers from the records only', why: null },
+    },
   },
 };
 
-type FrameWords = typeof en;
+export type FrameWords = typeof en;
 
 const ar: FrameWords = {
   today: 'اليوم',
@@ -118,6 +130,14 @@ const ar: FrameWords = {
     field: 'سؤال عن المشروع',
     ask: 'سؤال',
     foot: 'لا يُرسل شيء ولا يتغيّر قبل موافقتك.',
+    questions: {
+      contract: ['ماذا يقول العقد عن التأخير؟', 'ما المطلوب من العميل، ومتى؟'],
+      scope: ['ما الذي يقع خارج النطاق؟', 'ما الذي طلب العميل تغييره؟'],
+      risks: ['ما الذي قد يؤخر التشغيل؟', 'ما الذي نعتمد فيه على غيرنا؟'],
+      decisions: ['ماذا قررنا، ولماذا؟', 'من يوافق على تغيير في العقد؟'],
+      payment: ['متى تُستحق الدفعات حسب العقد؟', 'ماذا يقول العقد عن العمل الإضافي؟'],
+      acceptance: ['كيف يقبل العميل التسليم؟', 'ماذا يشترط العقد عند التشغيل؟'],
+    },
   },
   search: {
     placeholder: 'بحث، أو سؤال',
@@ -126,6 +146,7 @@ const ar: FrameWords = {
     questions: 'أسئلتك الأخيرة',
     do: 'إجراءات',
     every: 'كل الإجراءات',
+    decide: 'إضافة سؤال للبتّ فيه',
     documents: 'في المستندات',
     move: 'للتنقل',
     open: 'للفتح',
@@ -146,10 +167,11 @@ const ar: FrameWords = {
       other: 'من {count} مصدر يمكنك قراءتها. وقد يخطئ النائب.',
     }),
     source: 'المصدر {number}',
-    noPeople: 'لا يقارن التطبيق بين الأشخاص',
-    noPeopleWhy: 'يمكنه أن يقول ما المتأخر وما الذي ينتظره، للجميع على السواء.',
-    late: 'ما المتأخر، وما الذي ينتظره؟',
-    askLate: 'السؤال عن المتأخر',
+    refused: {
+      person: { words: 'لا يقارن التطبيق بين الأشخاص', why: 'يمكنه أن يقول ما المتأخر وما الذي ينتظره، للجميع على السواء.' },
+      not_a_question: { words: 'هنا تُطرح الأسئلة عن السجلات', why: 'تُعدّ المسودات في الصفحة التي تُرسل منها.' },
+      outside_records: { words: 'الإجابة من السجلات وحدها', why: null },
+    },
   },
 };
 

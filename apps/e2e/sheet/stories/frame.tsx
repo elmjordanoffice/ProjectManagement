@@ -2,12 +2,13 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg from 'react-native-svg';
 import { PROJECT_LINE, projectLine, projectsCalendar } from '@almodeer/charts';
-import { dateBasis, frameWords, isolate } from '@almodeer/i18n';
+import { dateBasis, frameWords, interpolate, isolate, keptDroppedText } from '@almodeer/i18n';
 import { Shapes } from '@/drawings';
 import {
   AccountMenu,
   Band,
   Brief,
+  DeputyDid,
   DeputyPanel,
   Frame,
   opening,
@@ -173,7 +174,13 @@ function draftsOf(say: Say): Draft[] {
   ];
 }
 
-const asked = (say: Say) => [say('What is late, and what waits on it?', 'ما المتأخر، وما الذي ينتظره؟'), say('What does the contract say about delay?', 'ماذا يقول العقد عن التأخير؟')];
+const refused = (say: Say) => frameWords(say('en', 'ar') as 'en' | 'ar').search.refused.person;
+
+/** What the panel offers to ask: the project's own questions, or a page's. */
+const asked = (say: Say, about: 'project' | 'risks' = 'project') => {
+  const { contract, decisions, risks } = frameWords(say('en', 'ar') as 'en' | 'ar').deputy.questions;
+  return about === 'risks' ? risks : [contract[0]!, decisions[0]!];
+};
 
 /** Words of the page behind, so that a bar is seen over something. */
 function Behind({ is }: { is: InFrame }) {
@@ -257,6 +264,7 @@ function Whole({ facts, open = null, kept: first, is, projects, deputy, search, 
             all: only ? null : { href: '/organisation/projects', words: w.all, icon: SquaresFourIcon },
             start: only ? null : { ...nothing, words: say('New project', 'مشروع جديد'), icon: PlusIcon },
             settings: only ? null : { href: '/settings/project', words: w.settings, icon: GearSixIcon },
+            organisation: only ? null : { href: '/organisation', words: 'Sarab Systems', icon: BuildingsIcon },
             knowledge: layout === 'phone' && !only ? { href: '/knowledge', words: say('Knowledge', 'المعرفة'), icon: BookOpenTextIcon } : null,
           }}
           onClose={close}
@@ -272,7 +280,6 @@ function Whole({ facts, open = null, kept: first, is, projects, deputy, search, 
           language={locale}
           onLanguage={() => undefined}
           settings={{ href: '/settings', words: say('Settings', 'الإعدادات'), icon: GearSixIcon }}
-          organisation={invited ? { href: '/organisation', words: say('Organisation', 'المؤسسة'), icon: BuildingsIcon } : null}
           onSignOut={() => undefined}
           onClose={close}
         />
@@ -300,20 +307,24 @@ function Whole({ facts, open = null, kept: first, is, projects, deputy, search, 
 
 function Log() {
   const say = useSay();
+  const { locale, m } = useLook();
+  const log = m.deputyLog;
+  const open = { onPress: () => undefined };
+  const by = (became?: string) => [interpolate(log.askedBy, { name: isolate('Salma Haddad') }), became].filter(Boolean).join(' · ');
   return (
-    <View style={{ gap: 10 }}>
-      {[
-        [say('Answered your question about hosting', 'إجابة سؤالك عن الاستضافة'), say('Kept 1', 'اعتُمد 1')],
-        [say('Read the documents', 'قراءة المستندات'), say('Kept 40', 'اعتُمد 40')],
-      ].map(([what, kept]) => (
-        <View key={what} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-          <Words as="note">{what}</Words>
-          <Words as="note" tone="mute">
-            {kept}
-          </Words>
-        </View>
-      ))}
-    </View>
+    <DeputyDid
+      days={[
+        { day: say('Today', 'اليوم'), did: [{ id: 'question', words: log.tasks.answer_question, note: by(), end: keptDroppedText(locale, 1, 0) }] },
+        {
+          day: say('17 February 2027', '17 فبراير 2027'),
+          did: [
+            { id: 'documents', words: log.tasks.read_documents, note: by(log.waiting), end: keptDroppedText(locale, 40, 2), open },
+            { id: 'plan', words: log.tasks.draft_plan, note: by(log.outcomes.approved), end: keptDroppedText(locale, 11, 0), open },
+          ],
+        },
+      ]}
+      more={{ ...open, words: log.more }}
+    />
   );
 }
 
@@ -488,8 +499,8 @@ export default {
     }),
   }),
   account: whole({ facts: manager(), open: 'account' }),
-  deputy: whole({ facts: manager(() => ({ here: { space: 'plan', page: 'risks' } })), open: 'deputy' }),
-  'deputy-many': whole({ facts: manager(() => ({ deputy: { waiting: 14 } })), open: 'deputy', deputy: (say) => ({ drafts: Array.from({ length: 14 }, (_, i) => ({ ...draftsOf(say)[i % 4]!, id: String(i) })), questions: { about: 'page', ask: asked(say) } }) }),
+  deputy: whole({ facts: manager(() => ({ here: { space: 'plan', page: 'risks' } })), open: 'deputy', deputy: (say) => ({ questions: { about: 'page', ask: asked(say, 'risks') } }) }),
+  'deputy-many': whole({ facts: manager(() => ({ deputy: { waiting: 14 } })), open: 'deputy', deputy: (say) => ({ drafts: Array.from({ length: 14 }, (_, i) => ({ ...draftsOf(say)[i % 4]!, id: String(i) })), questions: { about: 'page', ask: asked(say, 'risks') } }) }),
   'deputy-clear': whole({ facts: manager(() => ({ deputy: { waiting: 0 } })), open: 'deputy', deputy: () => ({ drafts: [] }) }),
   'deputy-working': whole({ facts: manager(() => ({ deputy: { waiting: 1 } })), open: 'deputy', deputy: (say) => ({ drafts: draftsOf(say).slice(2).map((d, i) => (i ? { ...d, open: null } : d)) }) }),
   search: whole({ facts: manager(), open: 'search', search: (say) => ({ groups: lately(say) }) }),
@@ -503,8 +514,7 @@ export default {
     open: 'search',
     search: (say) => ({
       words: say('Who on the team is the slowest?', 'من الأبطأ في الفريق؟'),
-      answer: <SearchAnswer {...none} language="en" none={{ words: say('Almodeer doesn’t compare people', 'لا يقارن التطبيق بين الأشخاص'), why: say('It can say what is late and what waits on it, for everyone alike.', 'يمكنه أن يقول ما المتأخر وما الذي ينتظره، للجميع على السواء.'), way: { ...open, words: say('Ask what is late', 'السؤال عن المتأخر') } }} />,
-      foot: say('Answers come from the project’s records only.', 'الإجابات من سجلات المشروع فقط.'),
+      answer: <SearchAnswer {...none} language="en" none={{ words: refused(say).words, why: refused(say).why, way: { ...open, words: say('Commitments late or at risk', 'التزامات فات موعدها أو في خطر') } }} />,
     }),
   }),
   'search-nothing': whole({

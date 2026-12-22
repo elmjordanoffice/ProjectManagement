@@ -10,7 +10,7 @@ import { closing, Menu, MenuGroup, MenuRow, MenuRule } from './Menu';
 const WIDTH = 264;
 
 /** What is the person's own: how the app looks to them and in which language, their settings, and signing out. */
-export function AccountMenu({ me, address, invitation, appearance, onAppearance, language, onLanguage, settings, organisation, onSignOut, onClose }: AccountMenuProps) {
+export function AccountMenu({ me, address, invitation, appearance, onAppearance, language, onLanguage, settings, onSignOut, onClose }: AccountMenuProps) {
   const { m, locale, scale } = useLook();
   const looks = [
     ['device', frameWords(locale).menu.device],
@@ -51,7 +51,6 @@ export function AccountMenu({ me, address, invitation, appearance, onAppearance,
       </MenuGroup>
       <MenuRule />
       <MenuRow words={settings.words} icon={settings.icon} to={closing(settings, onClose)} />
-      {organisation ? <MenuRow words={organisation.words} icon={organisation.icon} to={closing(organisation, onClose)} /> : null}
       <MenuRow words={m.account.signOut} icon={SignOutIcon} directional to={{ onPress: onSignOut }} />
     </Menu>
   );
