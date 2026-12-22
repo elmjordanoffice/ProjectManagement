@@ -1,0 +1,117 @@
+/**
+ * The loads one digest shares (apps/server/src/today/shared.ts; docs/architecture.md section 3.18), on
+ * the demo on Wednesday 10 March 2027. Every seeded person's All my projects is read twice: once with
+ * every load made afresh by each route, as before the bench called for sharing, and once with the
+ * loads shared and each shared value frozen, so a route that changed what it was handed would fail.
+ * The two reads are the same, line for line. A digest that shares the status's run reads the status
+ * that run recorded.
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { TodayDigest } from '@almodeer/domain';
+import type * as Shared from '../src/today/shared';
+import { heldBy, PEOPLE, playedToday, type Person, type PlayedToday } from './today-all-setup';
+
+/** Whether loads are shared, and how many times each kind of load was made. */
+const loads = { sharing: true, made: new Map<string, number>() };
+
+/** Freezes a value and everything it holds, so any change to it throws. */
+function deepFreeze<T>(value: T, seen = new Set<unknown>()): T {
+  if (value === null || typeof value !== 'object' || seen.has(value) || ArrayBuffer.isView(value)) return value;
+  seen.add(value);
+  if (value instanceof Map) {
+    for (const [k, v] of value) {
+      deepFreeze(k, seen);
+      deepFreeze(v, seen);
+    }
+  }
+  if (value instanceof Set) for (const v of value) deepFreeze(v, seen);
+  for (const v of Object.values(value)) deepFreeze(v, seen);
+  return Object.freeze(value);
+}
+
+vi.mock('../src/today/shared', async (original) => {
+  const real = await original<typeof Shared>();
+  return {
+    ...real,
+    sharedLoad: <T,>(as: Shared.ReadAs, key: string, load: () => Promise<T>): Promise<T> => {
+      const kind = key.split(':')[0]!;
+      const counted = async () => {
+        loads.made.set(kind, (loads.made.get(kind) ?? 0) + 1);
+        return load();
+      };
+      if (!loads.sharing) return counted();
+      return real.sharedLoad(as, key, async () => deepFreeze(await counted()));
+    },
+  };
+});
+
+let p: PlayedToday;
+
+beforeAll(async () => {
+  p = await playedToday();
+}, 900_000);
+
+afterAll(async () => {
+  await p?.close();
+});
+
+const json = (x: unknown) => JSON.stringify(x, (_, v) => (typeof v === 'bigint' ? String(v) : v));
+
+/** Every person's prepare and digests, read as the app reads them. */
+async function readAll(): Promise<Map<Person, TodayDigest[]>> {
+  const out = new Map<Person, TodayDigest[]>();
+  for (const who of PEOPLE) {
+    const held = await heldBy(p, who);
+    await p.api(who).today.prepare.mutate({ projectIds: held.map((h) => h.id), language: 'en' });
+    out.set(who, await Promise.all(held.map((h) => p.api(who).today.project.query({ projectId: h.id }))));
+  }
+  return out;
+}
+
+describe('loads shared within a digest', () => {
+  it('give every seeded person the same digests as loads made afresh, though each shared value is frozen', async () => {
+    loads.sharing = false;
+    await readAll();
+    // A second read, with every opening step already run, is the one to compare: nothing in it moves.
+    const afresh = await readAll();
+    loads.sharing = true;
+    const shared = await readAll();
+    for (const who of PEOPLE) expect([who, json(shared.get(who))]).toEqual([who, json(afresh.get(who))]);
+  });
+
+  it('read the plan, the contract calendar and the status once for a project manager’s digest, where each route alone reads them several times', async () => {
+    const count = async (sharing: boolean) => {
+      loads.sharing = sharing;
+      loads.made.clear();
+      await p.api('layla').today.project.query({ projectId: p.ids.qpp });
+      return Object.fromEntries(loads.made);
+    };
+    const afresh = await count(false);
+    const shared = await count(true);
+    expect(shared).toEqual({ orgRole: 1, plan: 1, due: 1, status: 1 });
+    expect(afresh.plan).toBeGreaterThan(3);
+    expect(afresh.due).toBeGreaterThan(1);
+    expect(afresh.status).toBe(2);
+  });
+
+  it('a digest that shares the status’s run reads the status that run recorded', async () => {
+    loads.sharing = true;
+    const latest = async () =>
+      (await p.owner.query<{ status: string; since: string; at: Date }>('select status, since_on::text as since, computed_at as at from status_snapshot where project_id = $1 order by computed_at desc, id desc limit 1', [p.ids.qpp]))
+        .rows[0]!;
+    const before = await latest();
+    // A change made in the database runs nothing: the digest's own run records the next snapshot.
+    await p.owner.query(
+      'update plan_task set percent_complete = percent_complete + 1 where id = (select id from plan_task where project_id = $1 and percent_complete between 1 and 98 order by position limit 1)',
+      [p.ids.qpp],
+    );
+    const d = await p.api('layla').today.project.query({ projectId: p.ids.qpp });
+    const recorded = await latest();
+    expect(recorded.at.getTime()).toBeGreaterThan(before.at.getTime());
+    expect([d.status!.status, d.status!.since, d.status!.updated.at]).toEqual([recorded.status, recorded.since, recorded.at.toISOString()]);
+    expect(d.warning!.status).toBe(recorded.status);
+    // What the project's own status route reads now is the same snapshot.
+    const own = await p.api('layla').status.read.query({ projectId: p.ids.qpp });
+    expect([own.status, own.since, own.updated.at]).toEqual([d.status!.status, d.status!.since, d.status!.updated.at]);
+  });
+});

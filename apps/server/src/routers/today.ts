@@ -7,19 +7,34 @@
 import { GUEST_PROJECT_ROLES, type ProjectRole, type TodayArchivedDue } from '@almodeer/domain';
 import { sql } from '@almodeer/db';
 import { z } from 'zod';
-import { orgProcedure, router } from '../trpc';
+import { authedProcedure, orgProcedure, router } from '../trpc';
 import { callerFor, composeDigest, type DigestContext } from '../today/digest';
 import { oneOfFour } from '../today/limit';
+import { withSharedLoads } from '../today/shared';
 import { prepareProjects } from '../today/prepare';
 
 const digestContext = (ctx: DigestContext): DigestContext => ({ db: ctx.db, config: ctx.config, ai: ctx.ai, files: ctx.files, userId: ctx.userId, orgId: ctx.orgId });
 
+/**
+ * A route of the organisation open, run once one of the person's four places is free (limit.ts): the
+ * place is taken before the organisation's own check, so the batched request for every project holds at
+ * most four of the pool's connections at any moment, the checks included. The digest's loads are shared
+ * from that check on (today/shared.ts).
+ */
+const fourAtATime = authedProcedure
+  .use(({ ctx, next }) => {
+    const orgId = ctx.orgId;
+    // Without an organisation the check that follows refuses the request, and nothing is read to share.
+    return oneOfFour(ctx.userId, () => (orgId ? withSharedLoads({ userId: ctx.userId, orgId }, () => next()) : next()));
+  })
+  .concat(orgProcedure);
+
 export const todayRouter = router({
   /**
-   * The person's digest of one project, four of theirs at a time (limit.ts). Refused where they hold
-   * no role (`notOnProject`) and for an archived project.
+   * The person's digest of one project, four of theirs at a time. Refused where they hold no role
+   * (`notOnProject`) and for an archived project.
    */
-  project: orgProcedure.input(z.object({ projectId: z.uuid() })).query(({ ctx, input }) => oneOfFour(ctx.userId, () => composeDigest(digestContext(ctx), input.projectId))),
+  project: fourAtATime.input(z.object({ projectId: z.uuid() })).query(({ ctx, input }) => composeDigest(digestContext(ctx), input.projectId)),
 
   /**
    * The values due on the person's archived projects (decision E142): those where they hold a role on

@@ -7,6 +7,7 @@ import type { Env } from './env';
 import type { FileStore } from './files';
 import { log } from './logger';
 import { afterChange, projectsTouched } from './status/afterChange';
+import { sharedLoad } from './today/shared';
 
 export interface Context {
   db: Db;
@@ -227,10 +228,14 @@ export const orgProcedure = authedProcedure.use(async ({ ctx, next }) => {
       if (pinned) await tx.execute(sql`select set_config('app.today', ${pinned}, true)`);
       return fn(tx);
     });
-  const orgRole = await run(async (tx) => {
-    const rows = await tx.execute<{ role: OrgRole | null }>(sql`select app.org_role() as role`);
-    return rows.rows[0]?.role ?? null;
-  });
+  // Within one digest of All my projects, whose routes are called in process as the same person, the
+  // organisation's check is made once, by the digest's own request, and shared (apps/server/src/today/shared.ts).
+  const orgRole = await sharedLoad({ userId: ctx.userId, orgId }, 'orgRole', () =>
+    run(async (tx) => {
+      const rows = await tx.execute<{ role: OrgRole | null }>(sql`select app.org_role() as role`);
+      return rows.rows[0]?.role ?? null;
+    }),
+  );
   if (!orgRole) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAMember' });
   return next({ ctx: { ...ctx, orgId, orgRole, run } });
 }).use(async ({ ctx, type, path, getRawInput, next }) => {

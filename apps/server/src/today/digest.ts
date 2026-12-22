@@ -26,6 +26,7 @@ import { todayIn } from '../plan/snapshot';
 import { asksOf, milestonesOf } from '../routers/sponsor';
 import { composeSince } from '../since/compose';
 import { readStatus } from '../status/view';
+import { withSharedLoads } from './shared';
 
 type Caller = ReturnType<typeof appRouter.createCaller>;
 
@@ -168,15 +169,16 @@ async function briefsUntil(tx: Tx, projectId: string, today: string): Promise<st
 async function statusOf(ctx: DigestContext, projectId: string, finishesOn: string | null): Promise<TodayStatus | null> {
   const { view, run } = await readStatus(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, projectId);
   if (!view) return null;
-  // The milestone carrying the contract date, done: the day its progress reached 100%, as the portfolio
-  // reads it, where the person reads the plan; else the day it finished on the Schedule, as the sponsor's home reads it.
-  const done = run && view.forecast?.key ? milestonesOf(run).find((m) => m.key && m.done) : undefined;
+  // The milestone carrying the contract date, done (finished, or owed to a party and accepted, as the
+  // run's evidence holds it): the day its progress reached 100%, as the portfolio reads it, where the
+  // person reads the plan; else the day it finished on the Schedule, as the sponsor's home reads it.
   const key = view.forecast?.key?.taskId;
-  const actual =
-    done && key
-      ? await asPerson(ctx, async (tx) => (await tx.execute<{ on: string | null }>(sql`select actual_finish_on::text as on from plan_task where id = ${key}`)).rows[0]?.on ?? null)
-      : null;
-  const doneOn = done ? (actual ?? done.doneOn) : null;
+  const task = run && key ? run.read.evidence.schedule.tasks.find((t) => t.id === key) : undefined;
+  const done = !!task && (task.percentComplete >= 100 || (task.owedToParty && run!.read.evidence.accepted.includes(task.id)));
+  const actual = done
+    ? await asPerson(ctx, async (tx) => (await tx.execute<{ on: string | null }>(sql`select actual_finish_on::text as on from plan_task where id = ${key}`)).rows[0]?.on ?? null)
+    : null;
+  const doneOn = done ? (actual ?? milestonesOf(run!).find((m) => m.key)?.doneOn ?? null) : null;
   return {
     status: view.status,
     since: view.since,
@@ -206,7 +208,11 @@ async function offersOf(call: Caller, projectId: string): Promise<TodayOffers> {
  * owner, admin or portfolio lead never reaches a project's lines through it, and for an archived
  * project, whose values due come from `today.archivedDue`.
  */
-export async function composeDigest(ctx: DigestContext, projectId: string): Promise<TodayDigest> {
+export function composeDigest(ctx: DigestContext, projectId: string): Promise<TodayDigest> {
+  return withSharedLoads(ctx, () => compose(ctx, projectId));
+}
+
+async function compose(ctx: DigestContext, projectId: string): Promise<TodayDigest> {
   const pinned = ctx.config.ALMODEER_TODAY;
   const head = await asPerson(ctx, async (tx) => {
     const project = await heldProject(tx, projectId);
