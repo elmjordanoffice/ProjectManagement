@@ -102,6 +102,11 @@ describe('go-live, said', () => {
     expect(seen(slipChanged(en, { on: '2027-08-31', or: '2027-09-07' }, null, '2027-08-31').against.words)).toBe('meets both dates');
   });
 
+  it('keeps each day whole, and lets two days of different months stand on two lines', () => {
+    expect(slipDue(en, { on: '2027-06-15', or: '2027-06-22' })).toBe('15\u00A0or\u00A022\u00A0June');
+    expect(slipDue(en, { on: '2027-08-31', or: '2027-09-14' })).toBe('31\u00A0August or 14\u00A0September');
+  });
+
   it('reddens go-live’s own date and only the lateness of the others', () => {
     expect(slipLanded(en, '2027-04-13', { on: '2027-03-07' }).map((bit) => [seen(bit.words), !!bit.late])).toEqual([['13 Apr', false], [' 37 days late', true]]);
     expect(slipLanded(en, '2027-12-08', live, true).map((bit) => !!bit.late)).toEqual([true, true]);
@@ -128,6 +133,11 @@ describe('the post, said', () => {
     expect(read('en', money)).toEqual(['SAR 3.6M', 'SAR 3.91M', 'SAR 308,654 over at the cost so far', 'SAR 3.63M if the rest is on budget', '11% · SAR 406,500 spent to 28 February']);
     expect(read('en', work)).toEqual(['All of it', '10% done', 'counted at its budget', '', 'SAR 374,400 worth']);
     expect(read('ar', money)).toEqual(['3.6 مليون ريال', '3.91 مليون ريال', 'تجاوز 308,654 ريالًا بمعدل الإنفاق الحالي', '3.63 مليون ريال إن جرى الباقي وفق الميزانية', '11% · صُرف 406,500 ريال حتى 28 فبراير']);
+  });
+
+  it('lets a large sum part before its currency and nowhere else, for large text on a phone', () => {
+    expect(postLaneWords('ar', money).large.words).toBe('3.91\u00A0مليون ريال');
+    expect(postLaneWords('en', money).large.words).toBe('SAR\u00A03.91M');
   });
 
   it('says as much on a good day, and none of it is late', () => {

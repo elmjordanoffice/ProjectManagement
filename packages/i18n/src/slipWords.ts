@@ -59,9 +59,10 @@ export function slipDue(at: SlipReader, due: SlipDue, brief = false): string {
   const first = slipDay(at, due.on, brief);
   if (!due.or || due.or === due.on) return first;
   const second = slipDay(at, due.or, brief);
-  // Two days of one month name it once.
-  const short = due.on.slice(0, 7) === due.or.slice(0, 7) ? first.split(NBSP)[0]! : first;
-  return interpolate(slipWords(at.locale).either, { first: short, second }).replaceAll(' ', NBSP);
+  const { either } = slipWords(at.locale);
+  // Two days of one month name it once, and stay in one piece.
+  if (due.on.slice(0, 7) === due.or.slice(0, 7)) return interpolate(either, { first: first.split(NBSP)[0]!, second }).replaceAll(' ', NBSP);
+  return interpolate(either, { first, second });
 }
 
 /** How many days a landing is past its date: "37 days late", "7 days early", "on its date". Against two dates it gives both counts, because neither is settled. */
@@ -271,7 +272,8 @@ export function postLaneWords(locale: Locale, lane: PostLane): PostLaneWords {
   const says: SlipBit[] = [{ words: amount, strong: true, ...(over(first) ? { late: true } : {}) }, { words: ` ${pace === null ? w.plan : plan === pace ? w.both : w.pace}` }];
   return {
     ...money,
-    large: { words: slipLargeSum(locale, first, digits, currency, budget), ...(over(first) ? { late: true } : {}) },
+    // With large text on a phone its currency may take a line of its own.
+    large: { words: slipLargeSum(locale, first, digits, currency, budget).replace(/\u00A0(?=[^\d\u00A0]+$)/, ' '), ...(over(first) ? { late: true } : {}) },
     says,
     saysBrief: says,
     also,
