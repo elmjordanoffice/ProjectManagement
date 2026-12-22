@@ -27,8 +27,7 @@ export type LineOpen =
   | { kind: 'people' }
   | { kind: 'answer'; ask: SponsorQuestion }
   | { kind: 'delivery'; delivery: TodayDelivery }
-  | { kind: 'record'; benefitId: string; period: string }
-  | { kind: 'sponsorHome' };
+  | { kind: 'record'; benefitId: string; period: string };
 
 /** One line of All my projects: its project, the date it is ordered by, its words, its one button and what it opens. */
 export interface Line {
@@ -132,7 +131,8 @@ function decisionLines(m: Messages, locale: Locale, d: TodayDigest, counted: Rea
           title: delivery.taskName,
           userTitle: true,
           detail: m.acceptance.client.title,
-          action: { label: m.acceptance.client.accept, open: { kind: 'delivery', delivery } },
+          // Its sheet offers both answers, accepting it or listing what must change, as the project's Today does.
+          action: { label: m.todayAll.answerDelivery, open: { kind: 'delivery', delivery } },
           ringKey: `delivery:${delivery.id}`,
         }),
       );

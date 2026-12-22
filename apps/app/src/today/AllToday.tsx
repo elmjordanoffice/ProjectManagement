@@ -104,8 +104,7 @@ export function AllToday() {
       // The people prompts open only on their own project's Today, with their sheet (section 4.3).
       session.setProject(l.projectId, { stay: true });
       router.push(`${PAGE_HREF.today}?people=open` as Href);
-    } else if (target.kind === 'sponsorHome') router.push(`${PAGE_HREF.sponsorHome}?project=${l.projectId}` as Href);
-    else if (target.kind === 'task') tasks.open(target.taskId, l.projectId);
+    } else if (target.kind === 'task') tasks.open(target.taskId, l.projectId);
     else setOpened(l);
   };
 

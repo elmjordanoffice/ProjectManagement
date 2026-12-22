@@ -383,6 +383,13 @@ Computed again with the code that ships, and this note corrected wherever one di
 - the warning on 17 March 2027 and the values due on 2 April 2027;
 - the bench's figures, recorded in `docs/status.md` beside the numbers of section 8.2.
 
+As the app composes them on the seeded demo on 10 March 2027, once the opening steps have run (track B, 22 December 2026):
+- **Layla**: "5 things need you today, across all your projects." Waiting for your decision: QPP · 1 decision to look back on; QPP · 4 people to talk to; WGR · 1 person to talk to; WGR · Plan Sprint 5, which starts on 14 March 2027; WGR · Sprint 4 ends on 11 March 2027: record its review and retrospective. Your commitments: QPP · Solution design accepted, past its due date, 3 people waiting on it (not counted, as on her Run's home). Commitments at risk: QPP's five. Not heard yet: QPP · Nothing recorded from Qamar Health Cluster since 17 February 2027, needed by 28 February 2027, then QPP · Build secure messaging. Your projects: QPP (At risk · Likely 8 Dec 2027 · contract 31 Aug 2027 · 2 things need you), then WGR (On track · Likely 15 Jul 2027 · contract 29 Jul 2027 · 3 things need you).
+- **Hana**: "5 things need you today, across all your projects": QPP 1, QLR 2 and WGR 2; Your projects QPP, then QLR (On track · Done 3 Nov 2026 · contract 30 Sep 2026), then WGR, as item 5 has it.
+- **Yousef**: "5 things need you today, on 2 of your 3 projects": WGR's stand-up summary, Plan Sprint 5 and Sprint 4's review and retrospective, which he keeps as WGR's team lead, and his own QPP commitments at risk, Write the solution design document (2 people waiting) and Integrate with the hospital information system (1 waiting); QLR holds nothing for him.
+- **Salma**: "1 thing needs you today, on Qamar patient portal.": QPP · Client review of the design, past its due date, and QPP · Anonymised test data from the client, not yet due, which her side owes; her rows QLR (Contract date 30 Sep 2026), then QPP (Contract date 31 Aug 2027).
+- **Omar**: his short list opens with "Waiting for your decision": QPP · Approve · Needed by Monday 15 March 2027, then QPP · Escalated to you · Needed by Wednesday 24 March 2027.
+
 ## 12. What is left out, and why
 
 | Left out | Why |

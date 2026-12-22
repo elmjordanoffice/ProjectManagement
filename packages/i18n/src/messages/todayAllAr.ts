@@ -16,6 +16,7 @@ export const todayAllAr = {
   lineName: '{project}: {line}',
   peopleWait: plural({ one: 'ينتظره شخص واحد', two: 'ينتظره شخصان', few: 'ينتظره {count} أشخاص', many: 'ينتظره {count} شخصًا', other: 'ينتظره {count} شخص' }),
   chooseApproach: 'الاختيار',
+  answerDelivery: 'الإجابة',
   fromEarlier: 'من مشاريع سابقة',
   sentence: {
     none: 'لا شيء ينتظرك اليوم في أيٍّ من مشاريعك.',

@@ -23,6 +23,8 @@ export const todayAllEn = {
   peopleWait: plural({ one: '1 person waits on it', other: '{count} people wait on it' }),
   /** The button of "Choose how the work will run", which opens the project's Today where the choices are. */
   chooseApproach: 'Choose',
+  /** The button of a delivery waiting for the client's answer, whose sheet offers Accept and List defects. */
+  answerDelivery: 'Answer',
   /** The group under "Show more" that holds the lessons offered from earlier projects. */
   fromEarlier: 'From earlier projects',
   /**
