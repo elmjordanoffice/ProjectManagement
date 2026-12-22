@@ -83,7 +83,8 @@ export function GlassRow({ apart, style, ...rest }: ViewProps & { /** Between th
 
 /** The page fading out under a phone's bar. */
 export function Veil({ ground, height }: VeilProps) {
-  const { plain } = useLook();
+  const { appearance, plain } = useLook();
+  const { veil } = liquidGlass[appearance];
   const id = useId();
   if (plain) return <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, end: 0, height, backgroundColor: ground }} />;
   const whole = height + 16;
@@ -93,12 +94,12 @@ export function Veil({ ground, height }: VeilProps) {
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
             {[
-              [0.1, 0.72],
-              [0.55, 0.36],
-              [0.8, 0.09],
+              [0.1, 1],
+              [0.55, 0.5],
+              [0.8, 0.125],
               [1, 0],
-            ].map(([at, clear]) => (
-              <Stop key={at} offset={at} stopColor={ground} stopOpacity={clear} />
+            ].map(([at, part]) => (
+              <Stop key={at} offset={at} stopColor={ground} stopOpacity={veil * part!} />
             ))}
           </LinearGradient>
         </Defs>

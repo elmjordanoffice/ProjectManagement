@@ -41,6 +41,10 @@ interface Recipe {
   /** The rim, where it faces the light and where it doesn't. */
   rim: { bright: string; dim: string };
   float: string;
+  /** The shadow of the two pieces at a phone's head. The page's title stands right below them, and in dark a wide shadow would grey its middle. */
+  headFloat: string;
+  /** How far a page has faded where it passes under a phone's bar: enough for the way back to be seen, which stands on no pane. */
+  veil: number;
 }
 
 const one = (solid: string, tints: Record<GlassKind, string>): Recipe['panes'] => ({
@@ -61,6 +65,8 @@ export const liquidGlass: Record<Appearance, Recipe> = {
     line: 'rgba(29,29,31,0.13)',
     rim: { bright: 'rgba(255,255,255,1)', dim: 'rgba(255,255,255,0.18)' },
     float: '0px 1px 2px 0px rgba(29,29,31,0.08), 0px 10px 24px -8px rgba(29,29,31,0.16), 0px 26px 60px -14px rgba(29,29,31,0.22)',
+    headFloat: '0px 1px 2px 0px rgba(29,29,31,0.08), 0px 10px 24px -8px rgba(29,29,31,0.16), 0px 26px 60px -14px rgba(29,29,31,0.22)',
+    veil: 0.72,
   },
   dark: {
     panes: one('rgba(32,32,36,0.92)', { side: 'rgba(34,34,38,0.52)', tabs: 'rgba(30,30,34,0.5)', top: 'rgba(30,30,34,0.62)', panel: 'rgba(30,30,34,0.66)' }),
@@ -72,6 +78,8 @@ export const liquidGlass: Record<Appearance, Recipe> = {
     line: 'rgba(0,0,0,0.5)',
     rim: { bright: 'rgba(255,255,255,0.62)', dim: 'rgba(255,255,255,0.07)' },
     float: '0px 1px 2px 0px rgba(0,0,0,0.4), 0px 14px 30px -8px rgba(0,0,0,0.55), 0px 30px 70px -12px rgba(0,0,0,0.7)',
+    headFloat: '0px 1px 2px 0px rgba(0,0,0,0.4), 0px 4px 10px -4px rgba(0,0,0,0.55)',
+    veil: 0.9,
   },
 };
 
@@ -104,7 +112,7 @@ export function glassSheen(appearance: Appearance): string {
  * window's side to themselves, so they have neither line nor shadow: they are lit from behind, and a shadow would grey it.
  */
 export function glassEdges(kind: GlassKind, appearance: Appearance): string {
-  const { line, lit, float } = liquidGlass[appearance];
+  const { line, lit, float, headFloat } = liquidGlass[appearance];
   const apart = kind !== 'side';
   return [
     ...(apart ? [`0px 0px 0px 0.5px ${line}`] : []),
@@ -115,7 +123,7 @@ export function glassEdges(kind: GlassKind, appearance: Appearance): string {
     `inset 5px 0px 9px -7px ${lit.round}`,
     `inset -5px 0px 9px -7px ${lit.round}`,
     `inset 0px 0px 0px 1px ${lit.foot}`,
-    ...(apart ? [float] : []),
+    ...(apart ? [kind === 'top' ? headFloat : float] : []),
   ].join(', ');
 }
 

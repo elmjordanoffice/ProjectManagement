@@ -243,7 +243,7 @@ Whatever floats over a page is liquid glass. One part makes it, `apps/app/src/ki
 
 **Nothing lies in a pane but plain patches:** the place you are in, a field, and what is under a pointer.
 
-**A phone's top bar** is two pieces, one for what is open and one for search and the account, with the way back before them. The page passes under both and fades and blurs as it goes. Whatever scrolls starts below them, a heading or a table's head that stays while the page scrolls stops below them, and the focused element is scrolled clear of both bars. With larger text a piece grows with its words and the page starts lower.
+**A phone's top bar** is two pieces, one for what is open and one for search and the account, with the way back before them. The page passes under both and fades and blurs as it goes, further in dark, so that the way back, which stands on no glass of its own, is seen over anything at 3 to 1. In dark their shadow is short, because a wide one would grey the page's title right below. Whatever scrolls starts below them, a heading or a table's head that stays while the page scrolls stops below them, and the focused element is scrolled clear of both bars. With larger text a piece grows with its words and the page starts lower.
 
 **The light in the sidebar** is warm at its foot, where Deputy is, and cool at its head. It stands behind the sidebar or the rail alone and has gone out before the page's words, mirrored in Arabic.
 

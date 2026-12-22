@@ -78,9 +78,9 @@ export function GlassRow({ apart, style, ...rest }: ViewProps & { /** Between th
 
 /** The page fading and blurring under a phone's bar. */
 export function Veil({ ground, height }: VeilProps) {
-  const { plain } = useLook();
+  const { appearance, plain } = useLook();
   const across: CSSProperties = { position: 'absolute', top: 0, insetInline: 0, pointerEvents: 'none' };
   if (plain) return <div aria-hidden style={{ ...across, height, background: ground }} />;
   const fade = 'linear-gradient(#000 55%, transparent)';
-  return <div aria-hidden style={{ ...across, height: height + 16, background: `linear-gradient(${ground} 10%, transparent)`, opacity: 0.72, WebkitBackdropFilter: 'blur(6px)', backdropFilter: 'blur(6px)', WebkitMaskImage: fade, maskImage: fade }} />;
+  return <div aria-hidden data-glass="veil" style={{ ...across, height: height + 16, background: `linear-gradient(${ground} 10%, transparent)`, opacity: liquidGlass[appearance].veil, WebkitBackdropFilter: 'blur(6px)', backdropFilter: 'blur(6px)', WebkitMaskImage: fade, maskImage: fade }} />;
 }

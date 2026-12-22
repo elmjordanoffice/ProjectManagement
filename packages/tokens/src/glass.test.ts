@@ -115,6 +115,22 @@ describe.each<Appearance>(['light', 'dark'])('liquid glass, %s', (appearance) =>
     expect(glassEdges('panel', appearance)).toContain(edges);
   });
 
+  it('leaves the title below a phone’s bar as it is: the shadow there greys no word of it', () => {
+    const edges = glassEdges('top', appearance);
+    expect(edges.endsWith(recipe.headFloat)).toBe(true);
+    // Dark words lose nothing in a shadow, light ones do. The first line of a title stands 14 points below the bar.
+    const reach = [...recipe.headFloat.matchAll(/0px (\d+)px (\d+)px (-?\d+)px/g)].map(([, down, blur, spread]) => Number(down) + Number(blur) + Number(spread));
+    if (appearance === 'dark') expect(Math.max(...reach)).toBeLessThanOrEqual(14);
+  });
+
+  it('fades the page under a phone’s bar enough for the way back to be seen, which has no pane of its own', () => {
+    const c = rolesFor(appearance, false);
+    // The arrow ends 42 points down a strip of 80, which is whole for its first tenth and then thins out evenly.
+    const [r, g, b] = parseColor(c.paper);
+    const strip = `rgba(${r},${g},${b},${recipe.veil * (1 - (42 / 80 - 0.1) / 0.9)})`;
+    for (const under of beneath(appearance)) expect(contrastRatio(c.ink, over(strip, under)), under).toBeGreaterThanOrEqual(3);
+  });
+
   it('has a rim that is bright on the side of the light and across from it, and turns with the light', () => {
     const rim = glassRim(appearance);
     expect(rim.startsWith('conic-gradient(from var(--light, 318deg), ')).toBe(true);

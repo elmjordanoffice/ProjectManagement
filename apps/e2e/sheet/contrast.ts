@@ -23,6 +23,8 @@ const VIEWS: readonly { story: string; width: number; scrolled?: number }[] = [
   { story: 'glass/task', width: 1440 },
   { story: 'frame/today', width: 820 },
   { story: 'glass/long', width: 390, scrolled: 300 },
+  // A deeper page has the way back before a phone's two pieces, on the strip where the page fades.
+  { story: 'frame/plan', width: 390, scrolled: 300 },
   { story: 'frame/projects', width: 390 },
   { story: 'frame/deputy', width: 390 },
   { story: 'frame/search', width: 390 },
@@ -59,7 +61,8 @@ const contrast = (one: Colour, other: Colour) => {
 function find(page: Page): Promise<Seen[]> {
   return page.evaluate((brand) => {
     const panes = [...document.querySelectorAll<HTMLElement>('[data-glass]')].map((ground) => ground.parentElement!);
-    const paneOf = (el: Element | undefined) => panes.find((pane) => pane.contains(el ?? null));
+    // A phone's bar is a strip where the page fades, and holds two panes: what is in one belongs to that.
+    const paneOf = (el: Element | undefined) => panes.findLast((pane) => pane.contains(el ?? null));
     const numbers = (colour: string) => (colour.match(/[\d.]+/g) ?? []).map(Number);
     const solid = (colour: string) => colour.startsWith('rgb') && (numbers(colour)[3] ?? 1) > 0.95;
     const loose = document.createElement('style');
@@ -82,7 +85,7 @@ function find(page: Page): Promise<Seen[]> {
       for (let node = texts.nextNode(); node; node = texts.nextNode()) {
         const el = node.parentElement!;
         // A button that waits for something is let off, as the guidelines let it off.
-        if (!node.textContent?.trim() || el.closest('[aria-disabled=true]')) continue;
+        if (!node.textContent?.trim() || paneOf(el) !== pane || el.closest('[aria-disabled=true]')) continue;
         const range = document.createRange();
         range.selectNodeContents(node);
         word(el, range.getBoundingClientRect(), node.textContent.trim(), getComputedStyle(el).color);
@@ -91,7 +94,7 @@ function find(page: Page): Promise<Seen[]> {
       for (const mark of pane.querySelectorAll<SVGGraphicsElement>('svg :is(path, rect, circle, ellipse, line)')) {
         const { fill, stroke, strokeWidth } = getComputedStyle(mark);
         // A line as thin as a hair parts things and says nothing.
-        if (mark.closest('[aria-disabled=true], defs, mask') || (fill === 'none' && parseFloat(strokeWidth) < 1.25)) continue;
+        if (paneOf(mark) !== pane || mark.closest('[aria-disabled=true], defs, mask') || (fill === 'none' && parseFloat(strokeWidth) < 1.25)) continue;
         // The brand's orange has 3 to 1 on white and no more. Beside its words it says nothing alone; alone it is held to nearly that.
         const orange = brand.some((one) => one === fill || one === stroke);
         if (orange && (mark.closest('[aria-current]') || pane.innerText.trim())) continue;
