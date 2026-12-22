@@ -73,21 +73,35 @@ export const PAGE_HREF: Record<Section, string> = {
   sponsorHome: '/sponsor',
 };
 
+/** A page with no address in `PAGE_HREF`, which only the managers are offered: the rehearsal room (docs/foresight.md section 3.1). */
+export type Rowless = 'rehearsal';
+
 /**
- * The pages built so far in each space, in the order of its sub-pages (docs/design-system.md
- * section 8.1). Today is one page with no sub-pages. The register pages sit at their places: Scope
- * and quality and Risks and issues after Contract, Stakeholders, Budget and Decisions and lessons after
- * Team and roles, and Decisions in Run after Commitments. Work in sprints adds Backlog beside the
- * Schedule, since both answer "how will we deliver it?", and Sprint first in Run, since the sprint is
- * the first thing the team asks about, or Flow in its place in continuous flow (docs/delivery-and-agile.md
- * section 3.2).
+ * The pages of each space in their groups, which the sidebar sets a little apart where a space has many (docs/ui/house-style.md
+ * section 11): Plan holds what was agreed, how it will be done, and what may change it. Every list of a space's pages, from its
+ * home to search, is in this one order. Today is one page with no sub-pages. Work in sprints adds Backlog beside the Schedule,
+ * since both answer "how will we deliver it?", and Sprint first in Run, or Flow in its place in continuous flow
+ * (docs/delivery-and-agile.md section 3.2).
  */
-const IN_SPACE: Record<Space, readonly Section[]> = {
-  today: ['today', 'sponsorHome'],
-  plan: ['schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents'],
-  run: ['sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'notHeard'],
-  report: ['stages', 'reports', 'health', 'sponsorView'],
+const GROUPS: Record<Space, readonly (readonly (Section | Rowless)[])[]> = {
+  today: [['today', 'sponsorHome']],
+  plan: [
+    ['contract', 'scope', 'plans', 'documents'],
+    ['schedule', 'backlog', 'budget', 'stakeholders', 'team'],
+    ['risks', 'rehearsal', 'decisions', 'whatIf'],
+  ],
+  run: [['sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'notHeard']],
+  report: [['stages', 'reports', 'health', 'sponsorView']],
 };
+
+const isSection = (page: Section | Rowless): page is Section => page !== 'rehearsal';
+
+const IN_SPACE = Object.fromEntries(Object.entries(GROUPS).map(([space, groups]) => [space, groups.flat().filter(isSection)])) as Record<Space, readonly Section[]>;
+
+/** The pages a person is offered in a space, in its groups; a group that holds none of them isn't there. */
+export function groupsOf(space: Space, offered: readonly Section[], manages: boolean): (Section | Rowless)[][] {
+  return GROUPS[space].map((group) => group.filter((page) => (isSection(page) ? offered.includes(page) : manages))).filter((group) => group.length > 0);
+}
 
 /** The people without a role on this project: organisation owners, administrators and portfolio leads. */
 export type NavRole = ProjectRole | 'none';
@@ -307,12 +321,11 @@ export function spaceHomeOf(pathname: string): Space | null {
 }
 
 /**
- * Pages of a space that have no row of their own in its list: they are rows on the space's home
- * instead (docs/foresight.md section 3.1), so the sidebar's list stays as long as it is. The rehearsal
- * room is Plan's. While one is open its space is the current place, and its back link leads to the
- * space's home, or from an earlier rehearsal to the room.
+ * Pages of a space that are none of its sections: the rehearsal room, which is Plan's and the managers' alone
+ * (docs/foresight.md section 3.1). While it is open its space is the current place, and its back link leads to the space's
+ * home, or from an earlier rehearsal to the room.
  */
-const ROWLESS: readonly { href: string; space: Space; name: 'rehearsal' }[] = [{ href: '/plan/rehearsal', space: 'plan', name: 'rehearsal' }];
+const ROWLESS: readonly { href: string; space: Space; name: Rowless }[] = [{ href: '/plan/rehearsal', space: 'plan', name: 'rehearsal' }];
 
 /** The page with no row of its own that a path is, or is inside. */
 export function rowlessPlace(pathname: string): (typeof ROWLESS)[number] | null {
@@ -325,7 +338,7 @@ export type Parent =
   | { kind: 'page'; section: Section; href: string }
   | { kind: 'organisation'; href: string; page?: 'projects' }
   | { kind: 'knowledge'; href: string }
-  | { kind: 'rowless'; name: (typeof ROWLESS)[number]['name']; href: string };
+  | { kind: 'rowless'; name: Rowless; href: string };
 
 /** Where an outgoing document sits among the Documents views: Outgoing for the managers, Sent for everyone else. */
 const OUTGOING_PREFIX = `${PAGE_HREF.documents}/outgoing/`;
