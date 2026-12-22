@@ -348,6 +348,20 @@ describe('the Library (knowledge_item, section 15)', () => {
     }
   });
 
+  it('is asked about only through its function, and a guest asks nothing', async () => {
+    await app.as(U.lina.id, DEMO.org, async (q) => {
+      expect(await refusal(q, 'update knowledge_item set check_asked_by = app.user_id(), check_asked_at = now() where id = $1', [QLR.guide])).toBe('42501');
+      expect(
+        await refusal(q, "insert into knowledge_item (id, org_id, kind, title, body, keeper_id, created_by, updated_by, check_asked_by, check_asked_at) values (app.uuidv7(), $1, 'guide', 'G', 'B', $2, $2, $2, $3, now())", [
+          DEMO.org, U.lina.id, U.hana.id,
+        ]),
+      ).toBe('42501');
+      await q('select app.ask_keeper($1, true)', [QLR.guide]);
+      expect(await q('select check_asked_by from knowledge_item where id = $1', [QLR.guide])).toEqual([{ check_asked_by: U.lina.id }]);
+    });
+    for (const u of GUESTS) await app.as(u.id, DEMO.org, async (q) => expect([u.name, await refusal(q, 'select app.ask_keeper($1, true)', [QLR.guide])]).toEqual([u.name, 'P0002']));
+  });
+
   it('is handed on only to a member of the organisation, and keeps its kind and author', async () => {
     await app.as(U.hana.id, DEMO.org, async (q) => {
       expect(await refusal(q, 'update knowledge_item set keeper_id = $2, updated_by = app.user_id() where id = $1', [QLR.guide, U.salma.id])).toBe('23514');
