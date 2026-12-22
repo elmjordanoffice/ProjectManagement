@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg from 'react-native-svg';
 import { PROJECT_LINE, projectLine, projectsCalendar } from '@almodeer/charts';
-import { dateBasis, frameWords, interpolate, isolate, keptDroppedText } from '@almodeer/i18n';
+import { dateBasis, frameWords, interpolate, isolate, keptDroppedText, messages } from '@almodeer/i18n';
 import { Shapes } from '@/drawings';
 import {
   AccountMenu,
@@ -110,29 +110,51 @@ const drawings: GoLiveDrawings = { Line, Words: Said };
 
 const link = (id: string, words: string): PageLink => ({ id, words, href: `/plan/${id}` });
 
-const planPages = (say: Say) => ({
-  contract: link('contract', say('Contract', 'العقد')),
-  scope: link('scope', say('Scope', 'النطاق')),
-  plans: link('plans', say('Charter and plans', 'الميثاق والخطط')),
-  documents: link('documents', say('Documents', 'المستندات')),
-  schedule: link('schedule', say('Schedule', 'الجدول الزمني')),
-  budget: link('budget', say('Budget', 'الميزانية')),
-  stakeholders: link('stakeholders', say('Stakeholders', 'أصحاب المصلحة')),
-  team: link('team', say('Team', 'الفريق')),
-  risks: link('risks', say('Risks and issues', 'المخاطر والمشكلات')),
-  decisions: link('decisions', say('Decisions', 'القرارات')),
-  whatIf: link('whatIf', say('What if', 'ماذا لو')),
-  rehearsal: link('rehearsal', say('Rehearsal room', 'غرفة التمرين')),
-});
+/** The app's words in the story's language, so that every page here is one the app has, by its own name. */
+const wordsOf = (say: Say) => messages(say('en', 'ar') as 'en' | 'ar');
 
-type PlanPage = keyof ReturnType<typeof planPages>;
-const MANAGER: PlanPage[][] = [['contract', 'scope', 'plans', 'documents'], ['schedule', 'budget', 'stakeholders', 'team'], ['risks', 'decisions', 'whatIf', 'rehearsal']];
-const TEAM: PlanPage[][] = [['scope', 'plans', 'documents'], ['schedule', 'stakeholders', 'team'], ['risks', 'decisions']];
-const SPONSOR: PlanPage[][] = [['contract', 'scope', 'plans', 'documents'], ['schedule', 'team'], ['decisions']];
-const GUEST: PlanPage[][] = [['documents'], ['team']];
+const planPages = (say: Say) => {
+  const { nav, money, registerPages, rehearsal, whatIf } = wordsOf(say);
+  return {
+    contract: link('contract', nav.contract),
+    scope: link('scope', registerPages.pages.scope),
+    plans: link('plans', nav.plans),
+    documents: link('documents', nav.documents),
+    schedule: link('schedule', nav.plan),
+    budget: link('budget', money.nav.budget),
+    stakeholders: link('stakeholders', registerPages.pages.stakeholders),
+    team: link('team', nav.team),
+    risks: link('risks', registerPages.pages.risks),
+    rehearsal: link('rehearsal', rehearsal.title),
+    decisions: link('decisions', registerPages.pages.decisions),
+    whatIf: link('whatIf', whatIf.title),
+  };
+};
 
-function factsOf(say: Say, plan: PlanPage[][], more: Partial<FrameFacts> = {}): FrameFacts {
+/** What each has in the demo project: the pages of Plan, and of Run and Report. */
+interface Offered {
+  plan: (keyof ReturnType<typeof planPages>)[][];
+  run: ('tasks' | 'commitments' | 'decisions' | 'notHeard')[];
+  report: ('stages' | 'reports' | 'health' | 'sponsor')[];
+}
+const MANAGER: Offered = {
+  plan: [
+    ['contract', 'scope', 'plans', 'documents'],
+    ['schedule', 'budget', 'stakeholders', 'team'],
+    ['risks', 'rehearsal', 'decisions', 'whatIf'],
+  ],
+  run: ['tasks', 'commitments', 'decisions', 'notHeard'],
+  report: ['stages', 'reports', 'health', 'sponsor'],
+};
+const TEAM: Offered = { plan: [['plans', 'documents'], ['schedule', 'team'], ['decisions']], run: ['tasks', 'commitments', 'decisions'], report: ['stages'] };
+const SPONSOR: Offered = { ...TEAM, run: ['commitments', 'decisions'] };
+const GUEST: Offered = { plan: [['documents'], ['team']], run: ['commitments'], report: ['stages'] };
+
+function factsOf(say: Say, { plan, run, report }: Offered, more: Partial<FrameFacts> = {}): FrameFacts {
+  const m = wordsOf(say);
   const pages = planPages(say);
+  const running = { tasks: m.nav.tasks, commitments: m.nav.commitments, decisions: m.money.nav.decisions, notHeard: m.notHeard.title };
+  const reporting = { stages: m.nav.stages, reports: m.reports.page.title, health: m.sponsor.report.pages.health, sponsor: m.sponsor.report.pages.sponsorView };
   return {
     around: { kind: 'project', name: 'Qamar patient portal', initials: 'QP', goLive: QAMAR },
     spaces: [
@@ -143,9 +165,9 @@ function factsOf(say: Say, plan: PlanPage[][], more: Partial<FrameFacts> = {}): 
         words: say('Run', 'التنفيذ'),
         href: '/run',
         icon: KanbanIcon,
-        groups: [[link('tasks', say('Tasks', 'المهام')), link('commitments', say('Commitments', 'الالتزامات')), link('chases', say('Waiting on others', 'بانتظار الآخرين'))]],
+        groups: [run.map((id) => link(id, running[id]))],
       },
-      { id: 'report', words: say('Report', 'التقارير'), href: '/report', icon: PresentationChartIcon, groups: [[link('stages', say('Stages', 'المراحل')), link('reports', say('Reports', 'التقارير'))]] },
+      { id: 'report', words: say('Report', 'التقارير'), href: '/report', icon: PresentationChartIcon, groups: [report.map((id) => link(id, reporting[id]))] },
     ],
     others: [{ id: 'knowledge', words: say('Knowledge', 'المعرفة'), href: '/knowledge', icon: BookOpenTextIcon }],
     here: { space: 'today' },
@@ -479,7 +501,7 @@ export default {
   client: whole({
     facts: (say) => {
       const base = factsOf(say, GUEST, { me: { name: 'Salma Rahman', initials: 'SR', side: 'you' }, here: { space: 'plan' }, needs: 4, deputy: null, others: [] });
-      return { ...base, around: { kind: 'project', name: 'Qamar patient portal', initials: 'QP', goLive: { ...QAMAR, lands: { plan: null, pace: null } } }, spaces: base.spaces.slice(0, 3) };
+      return { ...base, around: { kind: 'project', name: 'Qamar patient portal', initials: 'QP', goLive: { ...QAMAR, lands: { plan: null, pace: null } } } };
     },
     projects: (say) => ({ open: 'qamar', only: true, list: projectsOf(say).slice(0, 1).map((p) => ({ ...p, state: null, goLive: { ...QAMAR, lands: { plan: null, pace: null } } })) }),
   }),
