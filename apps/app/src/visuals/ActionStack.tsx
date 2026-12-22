@@ -83,7 +83,7 @@ function ActionCardView({ card, primary }: { card: ActionCard; primary: boolean 
     <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
       <Dot color={project.color} size={8} />
       <Text variant={inline ? 'headline' : small} weight="600" tone="muted" lang="en">
-        {inline || card.eyebrow ? `${isolate(project.code)} ·` : project.code}
+        {inline || card.eyebrow ? `${t.locale === 'ar' ? isolate(project.code) : project.code} ·` : project.code}
       </Text>
     </View>
   ) : null;

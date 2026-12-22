@@ -330,7 +330,17 @@ export function AllToday() {
       ) : null}
 
       {opened && target?.kind === 'checkIn' ? (
-        <CheckInSheet projectId={opened.projectId} taskId={target.taskId} title={opened.title} onClose={() => setOpened(null)} onSaved={() => void refresh(opened.projectId)} />
+        <CheckInSheet
+          projectId={opened.projectId}
+          taskId={target.taskId}
+          title={opened.title}
+          onClose={() => {
+            // Closed before its own refetch noticed the check-in, its project's lines are asked again all the same.
+            setOpened(null);
+            void refresh(opened.projectId);
+          }}
+          onSaved={() => void refresh(opened.projectId)}
+        />
       ) : null}
       {opened && target?.kind === 'standup' ? (
         <StandupSheet
