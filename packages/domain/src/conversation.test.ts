@@ -171,6 +171,8 @@ describe('a draft', () => {
 
   it('keeps its line breaks, with one kind of line end and nothing blank around it', () => {
     expect(cleanWords('  First line\r\nsecond\rthird \n')).toBe('First line\nsecond\nthird');
+    // The database holds no null character, so a pasted one goes rather than failing the message.
+    expect(cleanWords('a\0b\0')).toBe('ab');
   });
 });
 
@@ -258,6 +260,9 @@ describe('what the routes take', () => {
 
   it('words too long still reach the rule that refuses them by name, up to a bound', () => {
     expect(EditMessageSchema.safeParse({ messageId: ids.id, words: 'x'.repeat(CONVERSATION_LIMITS.words + 1) }).success).toBe(true);
+    // A record its writer can no longer open has no type and no id to give back, so an edit keeps it by its place.
+    const kept = (records: unknown[]) => EditMessageSchema.safeParse({ messageId: ids.id, words: RECORD_MARK, records }).success;
+    expect([kept([{ keep: 0 }]), kept([{ type: 'decision', id: ids.id }]), kept([{ keep: -1 }]), kept([{ keep: CONVERSATION_LIMITS.records }]), kept([{ keep: 0, id: ids.id }])]).toEqual([true, true, false, false, false]);
     expect(EditMessageSchema.safeParse({ messageId: ids.id, words: 'x'.repeat(CONVERSATION_LIMITS.words * 5 + 1) }).success).toBe(false);
   });
 

@@ -212,9 +212,9 @@ export function announcementOnToday(m: Pick<MessageFacts, 'announcement' | 'remo
  */
 export const RECORD_MARK = '\uFFFC';
 
-/** Words as they are kept: one kind of line end, and nothing blank at either end. */
+/** Words as they are kept: one kind of line end, nothing blank at either end, and no null character, which the database cannot hold. */
 export function cleanWords(text: string): string {
-  return text.replace(/\r\n?/g, '\n').trim();
+  return text.replaceAll('\0', '').replace(/\r\n?/g, '\n').trim();
 }
 
 /** A text's length as the database counts it: characters, not the halves some are stored in. */
@@ -227,10 +227,13 @@ export interface RecordRef {
   id: string;
 }
 
+/** A record of an edited message: named by its type and id, or kept as the one its writer can no longer open, by its place among the message's marks. */
+export type NamedRecord = RecordRef | { keep: number };
+
 export interface MessageDraft {
   words: string;
   /** The records named, in the order of their marks in the words. */
-  records: readonly RecordRef[];
+  records: readonly NamedRecord[];
   /** The files waiting to be sent with it. */
   files: readonly string[];
 }
@@ -349,7 +352,18 @@ export const PostMessageSchema = z.strictObject({
   records: z.array(RecordRefSchema).max(50).default([]),
 });
 
-export const EditMessageSchema = z.strictObject({ messageId: z.uuid(), words: WordsSchema, records: z.array(RecordRefSchema).max(50).default([]) });
+/**
+ * A message's words as its writer changes them. A record it named already that the writer can no longer open
+ * reads as "A record you can't open.", with no type and no id, so it is kept by its place.
+ */
+export const EditMessageSchema = z.strictObject({
+  messageId: z.uuid(),
+  words: WordsSchema,
+  records: z
+    .array(z.union([RecordRefSchema, z.strictObject({ keep: z.number().int().min(0).max(CONVERSATION_LIMITS.records - 1) })]))
+    .max(50)
+    .default([]),
+});
 
 /** "Announce to the team". With no last day, seven days ahead. */
 export const AnnounceSchema = z.strictObject({
