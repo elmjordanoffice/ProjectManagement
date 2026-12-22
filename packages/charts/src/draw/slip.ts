@@ -2,7 +2,7 @@ import { formOf, marks, most } from '@almodeer/tokens';
 import { round } from '../geometry';
 import { monthStarts } from '../time';
 import { cornersPath, diamond, diamondPath, spanBar } from './marks';
-import { across, bend, bendAt, bendDown, down, type Shape } from './shapes';
+import { across, bend, bendAt, bendDown, dashes, down, type Shape } from './shapes';
 
 /**
  * The slip line (docs/ui/house-style.md section 6.3): the calendar runs along it and each day behind the contract is one
@@ -1025,12 +1025,12 @@ export function goLiveLine({ start, today, due, or, pace, live }: GoLiveDays, wi
       (run, x) => ({ at: Math.max(run.at, x + by), all: [...run.all, [run.at, Math.min(end, x - by)]] }),
       { at: from, all: [] },
     ).all.filter(([a, b]) => b - a >= 6);
-  const line = (from: number, end: number, by: number, look: Omit<Shape, 'd'>): Shape[] => clear(from, end, by).map(([a, b]) => ({ ...look, d: across(a, b, y) }));
-  const quiet = { line: 'planned', width: 1.5 } as const;
+  const quiet = (from: number, end: number): Shape[] => clear(from, end, 6).map(([a, b]) => ({ line: 'planned', width: 1.5, d: across(a, b, y) }));
+  const dashed = (from: number, end: number, look: Omit<Shape, 'd'>) => clear(from, end, 8).flatMap(([a, b]) => dashes(a, b, y, [5, 4], look));
   const past = at(Math.max(start, now));
   const ahead = (): Shape[] => {
-    if (pace === null || pace > due) return [...line(past, at(due), 6, quiet), ...(pace === null ? [] : line(Math.max(past, at(due)), at(pace), 8, { line: 'late', width: 2.5, dash: '5 4' }))];
-    return [...line(past + 5, at(pace), 8, { line: 'ink', width: 2, dash: '5 4' }), ...line(at(pace), at(due), 6, quiet)];
+    if (pace === null || pace > due) return [...quiet(past, at(due)), ...(pace === null ? [] : dashed(Math.max(past, at(due)), at(pace), { line: 'late', width: 2.5 }))];
+    return [...dashed(past + 5, at(pace), { line: 'ink', width: 2 }), ...quiet(at(pace), at(due))];
   };
   const met = live === null ? null : at(live);
   return {

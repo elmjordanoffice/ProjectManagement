@@ -34,6 +34,14 @@ export function down(x: number, from: number, to: number): string {
   return `M${round(x)} ${round(from)}V${round(to)}`;
 }
 
+/** A level line from end to end in whole dashes, `gap` apart or a little more: a crumb of a dash would read as a mark of its own. */
+export function dashes(from: number, to: number, y: number, [long, gap]: readonly [long: number, gap: number], look: Omit<Shape, 'd'>): Shape[] {
+  const count = Math.floor((to - from + gap) / (long + gap));
+  if (count < 1) return [];
+  const step = count > 1 ? (to - from - long) / (count - 1) : 0;
+  return [{ ...look, d: Array.from({ length: count }, (_, i) => across(to - long - i * step, to - i * step, y)).reverse().join('') }];
+}
+
 /** A box with round corners, as one path. */
 export function box(x: number, y: number, w: number, h: number, r: number): string {
   const c = round(Math.min(r, w / 2, h / 2));

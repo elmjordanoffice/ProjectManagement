@@ -1,6 +1,6 @@
 import { formOf, marks } from '@almodeer/tokens';
 import { diamond, spanBar } from './marks';
-import { across, down, type Shape } from './shapes';
+import { across, dashes, down, type Shape } from './shapes';
 
 /**
  * The post (docs/ui/house-style.md section 6.3): what we promised, as one line that time, money and work are measured to.
@@ -112,13 +112,7 @@ export function postFrame(shares: readonly PostShare[], { width, scale: k, lines
   return { width, height: narrow ? y - 11 : Math.max(y - (wide ? 22 : 24), bars.at(-1)! + 24), narrow, x0, post, top: note + 5, bars, labels };
 }
 
-/** Whole dashes only, 8 long and 4 apart, in the middle of the room they have: a crumb of a dash reads as a mark of its own. */
-function dashes(from: number, to: number, y: number, look: Omit<Shape, 'd'>): Shape[] {
-  const count = Math.floor((to - from + 4) / 12);
-  if (count < 1) return [];
-  const start = from + (to - from - (count * 12 - 4)) / 2;
-  return [{ ...look, d: Array.from({ length: count }, (_, i) => across(start + i * 12, start + i * 12 + 8, y)).join('') }];
-}
+const DASH = [8, 4] as const;
 
 export function postShapes(frame: PostFrame, shares: readonly PostShare[]): { under: Shape[]; over: Shape[] } {
   const { post, bars, top } = frame;
@@ -148,7 +142,7 @@ export function postShapes(frame: PostFrame, shares: readonly PostShare[]): { un
     const inside = lands.filter(({ x, past }) => x < post || !past);
     let at = used + CLEAR;
     for (const mark of inside) {
-      over.push(...dashes(at, mark.x - mark.r - CLEAR, y, { line: 'ink', width: marks.line.plan }));
+      over.push(...dashes(at, mark.x - mark.r - CLEAR, y, DASH, { line: 'ink', width: marks.line.plan }));
       at = Math.max(at, mark.x + mark.r + CLEAR);
     }
     const rest = inside.length ? at : used;
@@ -158,7 +152,7 @@ export function postShapes(frame: PostFrame, shares: readonly PostShare[]): { un
     if (paced?.past) {
       let start = Math.max(post + (onPost ? 9 : CLEAR), used + CLEAR);
       for (const mark of lands.filter(({ x }) => x > post)) {
-        over.push(...dashes(start, mark.x - mark.r - CLEAR, y, { line: 'late', width: 6 }));
+        over.push(...dashes(start, mark.x - mark.r - CLEAR, y, DASH, { line: 'late', width: 6 }));
         start = Math.max(start, mark.x + mark.r + CLEAR);
       }
     }

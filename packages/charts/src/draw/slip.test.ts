@@ -450,7 +450,7 @@ describe('go-live’s last step, flat', () => {
 
 describe('go-live’s small line', () => {
   const facts: GoLiveDays = { start: day('2027-01-10'), today: day('2027-03-10'), due: day('2027-08-31'), or: null, pace: day('2027-12-08'), live: null };
-  const looks = (over: Partial<GoLiveDays>) => goLiveLine({ ...facts, ...over }, 196).under.map(({ line, dash }) => `${line}${dash ? ' dashed' : ''}`);
+  const looks = (over: Partial<GoLiveDays>) => goLiveLine({ ...facts, ...over }, 196).under.map(({ line, d }) => `${line}${d.split('M').length > 2 ? ' dashed' : ''}`);
 
   it('is quiet to the contract and red past it, or ink up to it where it lands in time', () => {
     expect(looks({})).toEqual(['planned', 'late dashed']);
@@ -467,7 +467,11 @@ describe('go-live’s small line', () => {
     expect(before![0]! - 2).toBeCloseTo(1, 1);
     expect(at(facts.due) - 7).toBeCloseTo(before![0]! - 2 + (at(facts.due) - 8), 0);
     expect(after![0]! - 2).toBeCloseTo(at(facts.due) + 7, 1);
-    expect(numbers(under.at(-1)!.d)[0]).toBeCloseTo(at(day('2027-10-01')), 1);
+    const late = numbers(under.at(-1)!.d);
+    expect(late[0]).toBeCloseTo(at(day('2027-10-01')), 1);
+    expect(late.at(-1)).toBeCloseTo(at(facts.pace!), 1);
+    // Every dash of it is whole.
+    for (const [from, , to] of under.at(-1)!.d.split('M').filter(Boolean).map(numbers)) expect(to! - from!).toBeCloseTo(5, 1);
   });
 
   it('holds every diamond whole, whichever day is its last', () => {
