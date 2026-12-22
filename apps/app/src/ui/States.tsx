@@ -237,6 +237,9 @@ export function PageBack({ label, onPress, style }: { label: string; onPress: ()
  * bar, and the eyebrow and the line of purpose are left out, as an iOS screen has neither; a working
  * page's count stays, because it says what the page holds, and so does a `fact`.
  */
+/** The narrowest a page's title is set beside the corner's buttons: about a dozen characters of the large type. */
+const TITLE_AT_LEAST = 360;
+
 export function PageHeader({
   eyebrow,
   fact,
@@ -282,12 +285,14 @@ export function PageHeader({
     <View
       style={{
         flexDirection: phone ? 'column' : 'row',
+        // Where the corner's buttons would leave the title too narrow to hold a name kept whole, they go under it.
+        flexWrap: phone ? undefined : 'wrap',
         alignItems: phone ? 'stretch' : 'flex-start',
         gap: compact ? space[3] : space[4],
         marginBottom: phone ? space[4] : compact ? space[4] : space[8],
       }}
     >
-      <View style={{ flex: phone ? undefined : 1, gap: compact ? space[1] : space[2] }}>
+      <View style={{ flexGrow: phone ? undefined : 1, flexShrink: 1, flexBasis: phone ? undefined : 0, minWidth: phone ? undefined : TITLE_AT_LEAST, gap: compact ? space[1] : space[2] }}>
         {top && !phone ? <Eyebrow>{top}</Eyebrow> : null}
         <Text variant={phone ? 'largeTitle' : compact ? 'title1' : 'display'} level={1} display={!phone} autoDirection>
           {title}

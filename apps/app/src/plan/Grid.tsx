@@ -24,6 +24,7 @@ import { incomingLinks, usePlanActions, type PredecessorsEdit } from './actions'
 import { milestoneTone } from './barTone';
 import { columnsFor, type ColumnKey } from './columns';
 import { usePlan, type PlanSnapshot, type PlanTask } from './data';
+import { isDoublePress, pressedAt, type LastPress } from './doublePress';
 import { day, dayCompact, durationToFinish, parseDay, parseDuration, parsePercent } from './format';
 import { HEADER_HEIGHT, ROW_HEIGHT } from './scale';
 import { releaseLabel, sprintLabel } from '../sprints/words';
@@ -90,8 +91,6 @@ export function GridHeader({ width }: { width: number }) {
   );
 }
 
-const DOUBLE_MS = 350;
-
 /**
  * Read by screen readers, not shown: the column a cell belongs to, since the header row is drawn for
  * the eye only, and, in the phone outline, work under way today, which the row's wash shows. It is clipped, not faded out, since iOS leaves fully transparent views out of what
@@ -111,7 +110,7 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
   const { dataUpdatedAt } = usePlan();
   // The task, the links into it and the rows, as they were when the edit began.
   const [editing, setEditing] = useState<{ column: ColumnKey; base: PlanTask; began: PredecessorsEdit } | null>(null);
-  const lastPress = useRef<{ key: string; at: number } | null>(null);
+  const lastPress = useRef<LastPress>(null);
   const columns = columnsFor(width);
   const people = new Map(snapshot.people.map((p) => [p.id, p]));
   const hasChildren = new Set(snapshot.tasks.filter((x) => x.parentId).map((x) => x.parentId!));
@@ -147,9 +146,9 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
       return;
     }
     const key = `${task.id}:${column}`;
-    const now = Date.now();
-    const double = lastPress.current?.key === key && now - lastPress.current.at < DOUBLE_MS;
-    lastPress.current = { key, at: now };
+    const at = pressedAt(event);
+    const double = isDoublePress(lastPress.current, key, at);
+    lastPress.current = { key, at };
     onSelect(task.id, 'only');
     if (!double) return;
     lastPress.current = null;

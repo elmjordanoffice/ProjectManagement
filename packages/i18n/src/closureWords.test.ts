@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { setApart } from './arabicJoin';
+import { clauseLabel } from './clauseLabel';
 import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packItemShownKind, packItemShownName, packLetterLines, packLinkLine, packMilestoneLine, packSentence, packTitle, packToPartySentence, packsSummary } from './closureWords';
 import { isolate } from './format';
 import { sinceLineText } from './sinceWords';
@@ -140,6 +141,17 @@ describe('the pack’s lines, numbered for the letter', () => {
     expect(lines.map((l) => l.kind)).toEqual(['heading', 'milestone', 'item', 'item', 'item', 'payment', 'open']);
     expect(lines[1]!.text).toBe(`${isolate('Go-live')}: الاستحقاق 30 سبتمبر 2026 (${isolate('Clause 4.3')})؛ أُنجز في 3 نوفمبر 2026؛ قُبل في التطبيق في 3 نوفمبر 2026 · ${isolate('Salma Rahman')}.`);
     expect(lines[6]!.text).toBe(`لا شيء مفتوح بيننا وبين ${isolate(Q)}.`);
+  });
+
+  it('writes the clause and the money of an Arabic page in the reader’s language, and keeps the lines Deputy reads as they were recorded', () => {
+    const shown = packLetterLines('ar', pack, { shown: true });
+    expect(shown[1]!.text).toContain(`(${clauseLabel('ar', 'Clause 4.3')})`);
+    expect(shown[1]!.text).toContain('(البند 4.3)');
+    expect(shown[5]!.text).toContain('840,000.00 ريال');
+    const read = packLetterLines('ar', pack);
+    expect(read[1]!.text).toContain(`(${isolate('Clause 4.3')})`);
+    expect(read[5]!.text).toContain('SAR');
+    expect(packLetterLines('en', pack, { shown: true })[5]!.text).toBe(packLetterLines('en', pack)[5]!.text);
   });
 });
 

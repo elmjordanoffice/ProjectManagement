@@ -13,7 +13,7 @@
 import { Image, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { formatDate, formatNumber, interpolate, isolate, packItemShownKind, packItemShownName } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, packItemShownKind, packItemShownName, setApart } from '@almodeer/i18n';
 import { brand, radius, space } from '@almodeer/tokens';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { useThumbnails, fileUrl } from '../archive/data';
@@ -55,7 +55,7 @@ export function ItemsView({ pack, documentsInHeader = false }: { pack: ManagerPa
   const thumbnails = useThumbnails();
   const phone = t.layout === 'phone';
   const editable = pack.actions.edit;
-  const own = (s: string) => (t.locale === 'ar' ? isolate(s) : s);
+  const own = (s: string) => (t.locale === 'ar' ? setApart(s) : s);
   // Picking or unpicking one item, applied to the items picked now. Deputy's letter, drafted as a job just after
   // preparing, moves the pack's version, so a pick refused as changed elsewhere is applied once more to the pack
   // as it then is: the same item picked or unpicked, and every other pick as it stands.

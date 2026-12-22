@@ -395,17 +395,22 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
 
 test('S2 and R11: each role is offered only the register pages and views that hold an entry it may read', async ({ page }) => {
   test.setTimeout(180_000);
-  const planPages = async () => {
+  // A register's page is offered once its entries are known to hold one the person may read, so the list is read
+  // once the pages this role is offered have come.
+  const planPages = async (offered: readonly string[] = []) => {
     await mainNav(page).getByRole('link', { name: 'Plan', exact: true }).click();
     await expect(heading(page, 'Plan')).toBeVisible();
+    const list = page.getByRole('main').getByRole('list', { name: 'Pages in Plan' });
+    for (const name of offered) await expect(list.getByRole('link', { name, exact: true })).toBeVisible();
     return namesIn(page, 'Pages in Plan');
   };
   await switchTo(page, 'layla', '/today');
-  expect(await planPages()).toEqual(expect.arrayContaining(['Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons']));
+  const all = ['Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons'];
+  expect(await planPages(all)).toEqual(expect.arrayContaining(all));
 
   // Yousef owns a risk and a dependency, is named in the lesson and the stand-up, and holds R on two deliverables.
   await switchTo(page, 'yousef', '/today');
-  const yousef = await planPages();
+  const yousef = await planPages(['Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons']);
   expect(yousef).toEqual(expect.arrayContaining(['Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons']));
   expect(yousef).not.toContain('Scope and quality');
   await page.goto('/plan/stakeholders');
@@ -424,8 +429,8 @@ test('S2 and R11: each role is offered only the register pages and views that ho
 
   // Omar, the sponsor, reads every confirmed entry, read-only, and the stakeholders through the shared view.
   await switchTo(page, 'omar', '/today');
-  const omar = await planPages();
-  expect(omar).toEqual(expect.arrayContaining(['Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons']));
+  const omar = await planPages(all);
+  expect(omar).toEqual(expect.arrayContaining(all));
   await page.goto('/plan/stakeholders');
   await expect(answer(page, '1 person to manage closely: Salma Rahman.')).toBeVisible();
   // No assessment and no rating of our side reaches the sponsor: Hana is listed off the map, unrated.

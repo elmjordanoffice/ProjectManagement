@@ -299,6 +299,10 @@ describe('on a phone', () => {
     // An outgoing document goes back to the view that lists it, not to the sources.
     expect(phoneParent('/plan/documents/outgoing/abc', manager, true)).toEqual({ kind: 'page', section: 'documents', href: '/plan/documents?view=outgoing' });
     expect(phoneParent('/plan/documents/outgoing/abc', spacesFor('client_rep', reads), false)).toEqual({ kind: 'page', section: 'documents', href: '/plan/documents?view=sent' });
+    // A closure pack goes back to Closing for its managers, and to Reports' Sent view for the party and the sponsor who read it there.
+    expect(phoneParent('/report/stages/closure/abc', manager, true)).toEqual({ kind: 'page', section: 'stages', href: '/report/stages' });
+    expect(phoneParent('/report/stages/closure/abc', spacesFor('client_rep', reads), false)).toEqual({ kind: 'page', section: 'reports', href: '/report/reports?view=sent' });
+    expect(phoneParent('/report/stages/closure/abc', spacesFor('sponsor', reads), false)).toEqual({ kind: 'page', section: 'reports', href: '/report/reports?view=sent' });
     expect(phoneParent('/plan/documents/review', manager, true)).toEqual({ kind: 'page', section: 'documents', href: '/plan/documents' });
     expect(phoneParent('/plan/plans/charter', manager)).toEqual({ kind: 'page', section: 'plans', href: '/plan/plans' });
     expect(phoneParent('/plan/team/party', manager)).toEqual({ kind: 'page', section: 'team', href: '/plan/team' });

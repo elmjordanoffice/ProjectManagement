@@ -251,7 +251,15 @@ export function benefitShots(): BenefitShot[] {
       },
     },
     // The fixture's import undone: B1's February value withdrawn and kept in its history; B3 with no value since measuring started.
-    { name: 'benefit-withdrawn', signedIn: true, as: 'hana', path: benefit('B1'), project: undone, ready: async (p) => (await page(p), await toTop(p, 'benefit-history')) },
+    // The history is under "Show more", beneath the answer, the visual and the three blocks.
+    {
+      name: 'benefit-withdrawn',
+      signedIn: true,
+      as: 'hana',
+      path: benefit('B1'),
+      project: undone,
+      ready: async (p) => (await page(p), await p.getByTestId('benefit-show-more').click(), await toTop(p, 'benefit-history')),
+    },
     { name: 'benefit-no-value', signedIn: true, as: 'hana', path: benefit('B3'), project: undone, ready: page },
     {
       // The first import's preview: 4 rows read, 2 to keep, B4 no benefit of this project and April 2027 not ended.

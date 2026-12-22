@@ -68,7 +68,8 @@ test('PF1: Noura lands on the portfolio, reads its sentence and each finish agai
   await expect(page).toHaveURL(/stage=closing/);
   await expect(rows(page)).toHaveCount(1);
   await expect(page.getByText('Showing 1 of 3 projects.')).toBeVisible();
-  await expect(page.getByTestId('organisation-sentence')).toHaveText('1 project, on track.');
+  // The project in Closing is Qamar lab results app, finished: the sentence says so, as its row does (E144).
+  await expect(page.getByTestId('organisation-sentence')).toHaveText('1 project, finished.');
   await page.getByRole('button', { name: 'Clear the filters' }).click();
   await expect(rows(page)).toHaveCount(3);
   await page.context().close();
