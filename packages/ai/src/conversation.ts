@@ -15,25 +15,23 @@
  * 3. the words it reads a date from are in a quote; words outside the list of forms leave the date to the person;
  * 4. every number, amount and date it writes is in a quote;
  * 5. nothing in the first person, and no word that judges, rates or blames;
- * 6. it repeats no open record it was given, none held back from it, nor another proposal of the same answer: the same
- *    in name, of the same person and for the same day.
+ * 6. it repeats no open record it was given.
  * The database checks again, on the messages as they stand when the proposals are saved (migration 0113).
  *
- * And every word it writes on a card stands in a message the card rests on, or is a plain word that no message Deputy
- * was sent says (cardWords.ts). A title, a question or a choice that takes a word, plain or not, from messages the card
- * does not quote puts them on the card (`drawn`), which goes when they do; one with a word that stands in none gives
- * way: a title to the quote's own sentence, a question to one that was asked, or to the person who records it. So no message's words can be read on a card that does not name it, or stay on one once it is gone.
- *
- * What it writes of a person's words is shown to that person, so it is given no title they could not read
- * themselves: such records are held back, and a proposal that says one of them again is dropped by its title.
+ * A card then holds what was said and nothing Deputy wrote that anyone has to vouch for: the whole sentences it rests on,
+ * of one message or two, and a title or a question of Deputy's only when it is made of their own words (ownWords.ts).
+ * Else the card says the sentence itself. The reason it is asked for is kept nowhere: the quoted words are the reason.
+ * One sentence of one person is one card, however many things Deputy found in it.
  */
 import { z } from 'zod';
 import { findQuote, foldPlain } from '@almodeer/documents';
-import { alikeRecords, dueSaid, onePromise, RECORD_LIMITS, RECORD_MARK, repeatsRecord, sameTitle, titleFrom, titleWords, weekdayOf, type Promised, type WorkCalendar } from '@almodeer/domain';
+import {
+  alikeRecords, dueSaid, holdsPromise, onePromise, RECORD_LIMITS, RECORD_MARK, sentencesAround, sentencesIn, tellingWords, titleFrom, weekdayOf, type Promised, type WorkCalendar,
+} from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import { addressesReader } from './askWords';
-import { Holding, originsOf, partHolding, saysBeside, tellingWords, type Word } from './cardWords';
-import { judges, sentenceCount } from './decisions';
+import { judges } from './decisions';
+import { inOwnWords } from './ownWords';
 import { blamesOrRates, wayValuesMissing } from './rehearsal';
 import type { AiProvider, Effort, Usage } from './provider';
 
@@ -100,8 +98,6 @@ export interface ConversationRecord {
   /** Whose a commitment is, and its day, by which code tells it from another of the same name. Never sent; left out where they are not known. */
   owners?: readonly string[];
   due?: string | null;
-  /** What a decision that waits chose. Never sent. */
-  chosen?: string | null;
 }
 
 export interface ProposeFromConversationInput {
@@ -111,8 +107,6 @@ export interface ProposeFromConversationInput {
   messages: readonly ConversationMessage[];
   commitments: readonly ConversationRecord[];
   decisions: readonly ConversationRecord[];
-  /** Those that someone who speaks here may not read, and what waits already. Never sent: a proposal that repeats one is dropped. */
-  heldBack: { commitments: readonly ConversationRecord[]; decisions: readonly ConversationRecord[] };
   /** The project's working days, for reading what day some words name. Never sent. */
   calendar: WorkCalendar;
 }
@@ -147,36 +141,28 @@ export type ConversationProposalsOutput = z.infer<typeof ConversationProposalsOu
 
 export type ConversationDrop = 'unknown_ref' | 'quote' | 'owner' | 'date_words' | 'too_long' | 'unsupported_value' | 'person' | 'repeats' | 'too_many';
 
-/** A quote as it stands in its message: the message's own characters, its marks included. */
-export interface MessageQuote {
+/**
+ * Whole sentences of a message as they stand in it: the message's own characters, its marks included. `asked`: the request
+ * a promise answers, or the question a decision does; `reason`: what says why a decision was made.
+ */
+export interface CardQuote {
   messageId: string;
   words: string;
+  asked?: true;
+  reason?: true;
 }
-/** Words outside a card's quotes that Deputy's wording was taken from. `took`: each word its title, its question or its choice has from there, as the message writes it: a word with a capital is looked for with it, unless Deputy wrote it without. */
-export type DrawnQuote = MessageQuote & { took: string[] };
 interface CheckedCard {
-  quotes: MessageQuote[];
-  /** What else the card rests on: one message for each word its quotes do not hold. */
-  drawn: DrawnQuote[];
-  /** The title or the question as Deputy wrote it, to see that it says the same thing twice. Never shown: it may hold a word the card may not. */
-  wrote: string;
-  /**
-   * Where that title or question gave way, the words of it to know the same thing by when it is said again: those of the
-   * quotes, and those that no message holds. None is another message's, so that nothing of someone else's is kept by it.
-   */
-  knownBy: string[] | null;
-  /** Whether its title, its question or its choice gave way, since Deputy's held a word that stands in no message. */
+  quotes: CardQuote[];
+  /** Whether its title or its question is the sentence itself, since Deputy's held a word that is not in it. */
   asSaid: boolean;
-  /** Null when Deputy's said something the card's messages do not. */
-  why: string | null;
+  /** Those of its messages that say nothing else of its kind: what people made of one of them, whole, is this. */
+  alone: string[];
 }
 export type CheckedConversationProposal = CheckedCard &
   /** `due`: the day the words name, or null when they name none that code reads. */
   (| { kind: 'commitment'; ownerPersonId: string; title: string; dateWords: string | null; due: string | null }
-    /** `question`: null when what Deputy wrote of it gave way and what it quotes asks nothing; `chosen`: null when that stands in no message. A person then says it. */
-    | { kind: 'decision'; question: string | null; chosen: string | null; reason: ReasonGiven | null });
-/** Why a decision was made, in the words of a message: another than those that state it, it may be, and another person's. `text`: the words with each record they name by its name. */
-export type ReasonGiven = MessageQuote & { text: string };
+    /** `chosen`: null when Deputy's held a word that is not in the sentences. `reason`: the words that give it, with each record they name by its name. */
+    | { kind: 'decision'; question: string; chosen: string | null; reason: string | null });
 
 export interface CheckedConversation {
   kept: CheckedConversationProposal[];
@@ -219,12 +205,30 @@ function readable(m: ConversationMessage): { text: string; written: string; from
   return { text: withoutFence(text), written: text, from, to };
 }
 
-/** A quote as Deputy read it: its message, the message's whole words, and the part quoted. */
-interface Said {
+/** Some sentences of a message that a card rests on, by where they stand in the words as they are kept. */
+interface Part {
   m: ConversationMessage;
-  whole: string;
-  text: string;
+  start: number;
+  end: number;
+  as: 'said' | 'asked' | 'reason';
 }
+/** What Deputy read of them, as it was written. */
+function reads({ m, start, end }: Part): string {
+  const { written, from } = readable(m);
+  return written.slice(from.findIndex((at) => at >= start), from.findLastIndex((at) => at < end) + 1);
+}
+/** The same as a title may hold them: a record that not everyone may read is left out. */
+const says = (parts: readonly Part[]) => parts.map((p) => reads(p).replaceAll(A_RECORD, ' ').replace(/[ \t]{2,}/g, ' ')).join('\n');
+const meet = (a: Part, b: Part) => a.m === b.m && a.start < b.end && b.start < a.end;
+/** Some sentences with one stretch more; each sentence once. */
+function joined(parts: readonly Part[], more: Part): Part[] {
+  const [first, ...rest] = parts.filter((p) => meet(p, more));
+  if (!first) return [...parts, more];
+  const one = [first, ...rest, more].reduce((a, b) => ({ ...a, start: Math.min(a.start, b.start), end: Math.max(a.end, b.end) }));
+  return parts.filter((p) => !rest.includes(p)).map((p) => (p === first ? one : p));
+}
+/** Whether one card may rest on so many. */
+const fits = (parts: readonly Part[]) => parts.length <= RECORD_LIMITS.quotes && new Set(parts.map((p) => p.m)).size <= RECORD_LIMITS.messages;
 
 /** The refs Deputy is given: messages, people and records, numbered in the order they are given. */
 const refs = <T extends { id: string }>(letter: string, items: readonly T[]) => new Map(items.map((x, i) => [`${letter}${i + 1}`, x]));
@@ -274,228 +278,157 @@ function saysWhatItMayNot(text: string): boolean {
   return judges(text) || addressesReader(text) || blamesOrRates(text) || ARABIC_I_WILL.test(text);
 }
 
-/** Whether two choices are each something that the other is not. The same question is then decided once more, and not said again. */
-export const choseAnother = (a: string, b: string): boolean => saysBeside(a, b, a) && saysBeside(b, a, b);
-
 const none = (s: string) => /^(?:none\.?|)$/i.test(s.trim());
+const tooLong = (text: string, words: number) => text.length === 0 || text.length > 300 || text.split(' ').length > words;
+
+/**
+ * What stands in the place of Deputy's title: of what was said, the sentence that says most, and of a decision the
+ * question that it answers, where one was asked. Empty when none of them says anything.
+ */
+function sentenceOf(kind: 'commitment' | 'decision', parts: readonly Part[]): string {
+  const of = (as: Part['as']) => sentencesIn(says(parts.filter((p) => p.as === as)));
+  const [said, asked] = [of('said'), of('asked')];
+  const from = kind === 'commitment' ? [...said, ...asked] : asked.length > 0 ? asked : said;
+  const [most] = from.map((s) => ({ s, tells: tellingWords(s).size })).sort((a, b) => b.tells - a.tells);
+  return titleFrom(most?.s ?? '');
+}
+
+/** A proposal that passed, before its words are held to what it quotes. */
+type Draft = { parts: Part[]; wrote: string } & (
+  | { kind: 'commitment'; ownerPersonId: string; dateWords: string | null; due: string | null }
+  | { kind: 'decision'; chosen: string; reason: string | null }
+);
 
 /** The checks above, on every proposal of an answer. What fails is dropped, and only why is kept. */
 export function checkConversation(raw: ConversationProposalsOutput, input: ProposeFromConversationInput): CheckedConversation {
   const messages = refs('M', input.messages);
   const people = refs('T', input.people);
-  const kept: CheckedConversationProposal[] = [];
-  const dropped: ConversationDrop[] = [];
   const ref = (r: string) => r.trim().toUpperCase();
+  /** In the order they were said. */
+  const inOrder = (parts: readonly Part[]) => [...parts].sort((a, b) => input.messages.indexOf(a.m) - input.messages.indexOf(b.m) || a.start - b.start);
 
-  /** Where some words stand in a message, as they are kept and as they read; null when they do not. */
-  const inMessage = (m: ConversationMessage, words: string): { words: string; text: string; written: string } | null => {
-    const read = readable(m);
-    const at = findQuote(read.text, words);
-    return at.ok ? { words: m.words.slice(read.from[at.start]!, read.to[at.end - 1]!), text: read.written.slice(at.start, at.end), written: read.written } : null;
+  /** The whole sentences of a message that some words stand in; null when they do not stand in it word for word. */
+  const sentencesWith = (m: ConversationMessage, words: string, as: Part['as'] = 'said'): Part | null => {
+    const { text, from, to } = readable(m);
+    const at = findQuote(text, words);
+    return at.ok ? { m, ...sentencesAround(m.words, { start: from[at.start]!, end: to[at.end - 1]! }), as } : null;
   };
-
-  /** The quotes of a proposal as they stand in their messages, or why there are none. */
-  const quoted = (quotes: readonly { message: string; words: string }[]): { quotes: MessageQuote[]; said: Said[] } | ConversationDrop => {
+  /** What a proposal quotes, in the order it was said, or why there is nothing. */
+  const quoted = (quotes: readonly { message: string; words: string }[]): Part[] | ConversationDrop => {
     if (quotes.length < 1 || quotes.length > 2) return 'quote';
-    const found: MessageQuote[] = [];
-    const said: Said[] = [];
+    let parts: Part[] = [];
     for (const q of quotes) {
       const m = messages.get(ref(q.message));
       if (!m) return 'unknown_ref';
-      const at = inMessage(m, q.words);
-      if (!at) return 'quote';
-      if (!found.some((f) => f.messageId === m.id && f.words === at.words)) {
-        found.push({ messageId: m.id, words: at.words });
-        said.push({ m, whole: at.written, text: at.text });
-      }
+      const part = sentencesWith(m, q.words);
+      if (!part) return 'quote';
+      parts = joined(parts, part);
     }
     // What an earlier run read is there for its answers, and gives nothing on its own.
-    if (said.every((s) => s.m.readBefore)) return 'repeats';
-    return { quotes: found, said };
+    if (parts.every((p) => p.m.readBefore)) return 'repeats';
+    return inOrder(parts);
   };
-  /** Whether a promise can be an open one said again; a claim of Deputy's that it is one is held to it. */
-  const canBe = (r: ConversationRecord, mine: Promised) => onePromise({ owners: r.owners ?? null, due: r.due ?? null }, mine);
+  /** A claim of Deputy's that something is an open record is held to whose that is, and for when. */
   const repeats = (r: string, letter: string, records: readonly ConversationRecord[], mine: Promised = { owners: null, due: null }): ConversationDrop | null => {
     if (none(r)) return null;
     const record = refs(letter, records).get(ref(r));
-    return !record ? 'unknown_ref' : canBe(record, mine) ? 'repeats' : null;
+    return !record ? 'unknown_ref' : onePromise({ owners: record.owners ?? null, due: record.due ?? null }, mine) ? 'repeats' : null;
   };
-  /** The messages' own words, each held to look for a word of Deputy's in. */
-  const holdings = input.messages.map((m) => new Holding([readable(m).written]));
-  const placeOf = new Map(input.messages.map((m, i) => [m.id, i]));
-  const speaking = (ids: ReadonlySet<string>) => new Set(input.messages.filter((m) => ids.has(m.id)).map((m) => m.personId));
-  /** What those whose words are quoted said after one of them where they said it, and is not quoted itself: in the same thread, or right after their own. */
-  const saidAfter = (said: readonly Said[], from: Said): ConversationMessage[] => {
-    const own = new Set(said.map((s) => s.m.id));
-    return input.messages.slice(placeOf.get(from.m.id)! + 1).filter(
-      (m) =>
-        !own.has(m.id) &&
-        m.personId !== null &&
-        said.some((s) => s.m.personId === m.personId && (m.replyTo === s.m.id || (m.replyTo === s.m.replyTo && (m.replyTo !== null || placeOf.get(m.id) === placeOf.get(s.m.id)! + 1)))),
-    );
-  };
-  /** The names of who said some messages, each named on the card beside their words; and of everyone else Deputy was told of. */
-  const named = (ids: ReadonlySet<string>) => input.people.filter((p) => speaking(ids).has(p.id)).map((p) => p.name);
-  const away = (ids: ReadonlySet<string>) => new Holding([], input.people.filter((p) => !speaking(ids).has(p.id)).map((p) => p.name));
 
-  /**
-   * The words on a card held to those of its own messages and to the plain words of cardWords.ts. A word that another
-   * message holds more nearly, or a plain one that only another holds, puts that message on the card: of several, one that
-   * is there already, else the one the quotes answer, else the nearest before them. A text with a word that stands in none,
-   * or that needs more messages than a card may rest on, is null: the card then says what was said, or asks, and not what
-   * Deputy made of it.
-   */
-  const traced = (texts: readonly string[], why: string, said: readonly Said[], reason: ReasonGiven | null) => {
-    const ownIds = new Set([...said.map((s) => s.m.id), ...(reason ? [reason.messageId] : [])]);
-    const ownTexts = [...said.map((s) => s.text), ...(reason ? [reason.text] : [])];
-    const own = new Holding(ownTexts, named(ownIds));
-    const last = Math.max(...said.map((s) => placeOf.get(s.m.id)!));
-    const answered = new Set(said.flatMap((s) => (s.m.replyTo === null ? [] : [placeOf.get(s.m.replyTo)])));
-    const drawnFrom = new Map<number, Word[]>();
-    const far = (i: number) => (ownIds.has(input.messages[i]!.id) || drawnFrom.has(i) ? 0 : answered.has(i) ? 1 : i < last ? 1 + last - i : input.messages.length + i);
-
-    const origins = texts.map((t) => originsOf(t, own, holdings, away(ownIds)));
-    let stands = origins.map((words) => words.every((w) => w.origin !== 'nowhere'));
-    // Those that only one message holds first, so that a word several hold is looked for on the card before beside it.
-    const taken = origins.filter((_, i) => stands[i]).flat().flatMap(({ word, origin }) => (typeof origin === 'string' ? [] : [{ word, from: origin.from }]));
-    for (const { word, from } of taken.sort((a, b) => Number(a.from.length > 1) - Number(b.from.length > 1))) {
-      const nearest = from.reduce((a, b) => (far(b) < far(a) ? b : a));
-      drawnFrom.set(nearest, [...(drawnFrom.get(nearest) ?? []), word]);
-    }
-    if (new Set([...ownIds, ...[...drawnFrom.keys()].map((i) => input.messages[i]!.id)]).size > RECORD_LIMITS.messages) {
-      stands = origins.map((words) => words.every((w) => w.origin === 'own'));
-      drawnFrom.clear();
-    }
-    const parts = [...drawnFrom].sort(([a], [b]) => a - b).map(([i, words]) => {
-      const m = input.messages[i]!;
-      const read = readable(m);
-      const part = partHolding(read.written, words)!;
-      return { messageId: m.id, words: m.words.slice(read.from[part.start]!, read.to[part.end - 1]!), text: read.written.slice(part.start, part.end), took: part.took };
-    });
-
-    // The reason draws no message of its own: it may say what those the card rests on by now say, and no more.
-    const allIds = new Set([...ownIds, ...parts.map((p) => p.messageId)]);
-    const all = new Holding([...ownTexts, ...parts.map((p) => p.text)], named(allIds));
-    const says = originsOf(why, all, holdings, away(allIds), true).every((w) => w.origin === 'own');
-    return {
-      texts: texts.map((t, i) => (stands[i] ? t : null)),
-      drawn: parts.map(({ messageId, words, took }): DrawnQuote => ({ messageId, words, took })),
-      asSaid: !stands.every(Boolean),
-      why: says ? why : null,
-    };
-  };
-  /** What stands in the place of Deputy's wording: a sentence of the quote that says most, as the sheet is filled without Deputy. Empty when the quote is no words. */
-  const asSaid = (said: readonly Said[], holding?: string): string => titleFrom([...said].sort((a, b) => tellingWords(b.text) - tellingWords(a.text))[0]!.text, holding);
-  /** What stands in the place of a question of Deputy's: one that the quotes ask, the nearest to it of several. Null when they ask none: what was decided is no question. */
-  const askedIn = (said: readonly Said[], question: string): string | null => {
-    const near = new Set(titleWords(question));
-    const asked = said.flatMap((s) => s.text.match(/[^.!?؟…\n]+[?؟]/gu) ?? []).map((text) => ({ text, near: titleWords(text).filter((w) => near.has(w)).length }));
-    return asked.length === 0 ? null : titleFrom(asked.reduce((a, b) => (b.near >= a.near ? b : a)).text);
-  };
-  const knownBy = (wrote: string, said: readonly Said[]): string[] => {
-    const quoted = new Set(titleWords(said.map((s) => s.text).join('\n')));
-    const elsewhere = new Set(input.messages.flatMap((m) => titleWords(readable(m).written)));
-    return titleWords(wrote).filter((w) => quoted.has(w) || !elsewhere.has(w));
-  };
-  const tooLong = (text: string, words: number) => text.length === 0 || text.length > 300 || text.split(' ').length > words;
-  const whyFails = (why: string) => why.length === 0 || why.length > 400 || sentenceCount(why) > 2;
-
-  const commitment = (c: ConversationProposalsOutput['commitments'][number]): CheckedConversationProposal | ConversationDrop => {
-    const q = quoted(c.quotes);
-    if (typeof q === 'string') return q;
+  const commitment = (c: ConversationProposalsOutput['commitments'][number]): Draft | ConversationDrop => {
+    const found = quoted(c.quotes);
+    if (typeof found === 'string') return found;
     const owner = people.get(ref(c.owner));
     if (!owner) return 'unknown_ref';
-    if (!q.said.some((s) => s.m.personId === owner.id)) return 'owner';
+    const parts = found.map((p): Part => (p.m.personId === owner.id ? p : { ...p, as: 'asked' }));
+    if (parts.every((p) => p.as === 'asked')) return 'owner';
     const title = oneLine(c.title);
-    const why = oneLine(c.why);
-    if (tooLong(title, MAX_CARD_WORDS) || whyFails(why)) return 'too_long';
+    if (tooLong(title, MAX_CARD_WORDS)) return 'too_long';
     let dateWords: string | null = null;
     let due: string | null = null;
     if (!none(c.dateWords)) {
       dateWords = oneLine(c.dateWords);
-      const inOrder = [...q.said].sort((a, b) => placeOf.get(a.m.id)! - placeOf.get(b.m.id)!);
-      const named = inOrder.findLast((s) => foldPlain(s.text).includes(foldPlain(dateWords!)));
-      if (!named) return 'date_words';
-      const read = dueSaid(
-        inOrder.map((s) => ({ text: s.whole, quote: s.text, on: s.m.on, editedOn: s.m.editedOn ?? null })),
-        dateWords,
-        input.calendar,
-        saidAfter(inOrder, named).map((m) => ({ text: readable(m).written, on: m.on, editedOn: m.editedOn ?? null })),
-      );
-      if (read) {
-        due = read.on;
-        dateWords = read.words;
-      }
+      if (!parts.some((p) => foldPlain(reads(p)).includes(foldPlain(dateWords!)))) return 'date_words';
+      const read = dueSaid(parts.map((p) => ({ text: readable(p.m).written, quote: reads(p), on: p.m.on, editedOn: p.m.editedOn ?? null })), dateWords, input.calendar);
+      if (read) ({ on: due, words: dateWords } = read);
     }
-    if (wayValuesMissing(`${title}\n${why}`, q.said.map((s) => s.text).join('\n')).length > 0) return 'unsupported_value';
-    if (saysWhatItMayNot(`${title}\n${why}`)) return 'person';
-    const promised = { owners: [owner.id], due };
-    const again = repeats(c.repeats, 'K', input.commitments, promised);
-    if (again) return again;
-    if (repeatsRecord(title, input.heldBack.commitments.filter((r) => canBe(r, promised)))) return 'repeats';
-    // An open one by the same name, of the same person and for the same day is this one, though Deputy did not say so.
-    if (due !== null && repeatsRecord(title, input.commitments.filter((r) => r.owners && r.due === due && canBe(r, promised)))) return 'repeats';
-    const own = traced([title], why, q.said, null);
-    const called = own.texts[0] ?? asSaid(q.said, dateWords ?? undefined);
-    if (called === '') return 'quote';
-    return { kind: 'commitment', quotes: q.quotes, drawn: own.drawn, wrote: title, knownBy: own.texts[0] === null ? knownBy(title, q.said) : null, asSaid: own.asSaid, ownerPersonId: owner.id, title: called, dateWords, due, why: own.why };
+    if (wayValuesMissing(title, says(parts)).length > 0) return 'unsupported_value';
+    if (saysWhatItMayNot(title)) return 'person';
+    return repeats(c.repeats, 'K', input.commitments, { owners: [owner.id], due }) ?? { kind: 'commitment', parts, wrote: title, ownerPersonId: owner.id, dateWords, due };
   };
 
-  const decision = (d: ConversationProposalsOutput['decisions'][number]): CheckedConversationProposal | ConversationDrop => {
-    const q = quoted(d.quotes);
-    if (typeof q === 'string') return q;
+  const decision = (d: ConversationProposalsOutput['decisions'][number]): Draft | ConversationDrop => {
+    const found = quoted(d.quotes);
+    if (typeof found === 'string') return found;
     const again = repeats(d.repeats, 'D', input.decisions);
     if (again) return again;
     const question = oneLine(d.question);
     const chosen = oneLine(d.chosen);
-    const why = oneLine(d.why);
-    if (tooLong(question, MAX_QUESTION_WORDS) || tooLong(chosen, MAX_CARD_WORDS) || whyFails(why)) return 'too_long';
-    let reason: ReasonGiven | null = null;
+    if (tooLong(question, MAX_QUESTION_WORDS) || tooLong(chosen, MAX_CARD_WORDS)) return 'too_long';
+    // A question with what answers it says nothing was decided on its own.
+    const asks = (p: Part) => /[?؟]\s*$/u.test(reads(p));
+    let parts = found.map((p): Part => (asks(p) && !found.every(asks) ? { ...p, as: 'asked' } : p));
+    if (wayValuesMissing(`${question}\n${chosen}`, says(parts)).length > 0) return 'unsupported_value';
+    if (saysWhatItMayNot(`${question}\n${chosen}`)) return 'person';
+    let reason: string | null = null;
     if (!none(d.reasonWords)) {
-      // From a message that states the decision where one says it, else from any other given: the card then rests on that one too.
-      const stated = new Set(q.quotes.map((x) => x.messageId));
-      for (const m of [...input.messages].sort((a, b) => Number(stated.has(b.id)) - Number(stated.has(a.id)))) {
-        const at = inMessage(m, d.reasonWords);
-        if (at) {
-          reason = { messageId: m.id, words: at.words, text: at.text };
-          break;
-        }
-      }
-      if (!reason) return 'quote';
-      if (reason.text.length > RECORD_LIMITS.reason) return 'too_long';
+      // From a message that states the decision where one says it, else from any other given.
+      const near = [...found.map((p) => p.m), ...input.messages].map((m) => sentencesWith(m, d.reasonWords, 'reason')).find((p) => p !== null);
+      if (!near) return 'quote';
+      const { text, written } = readable(near.m);
+      const at = findQuote(text, d.reasonWords);
+      const words = at.ok ? written.slice(at.start, at.end) : '';
+      if (words.length > RECORD_LIMITS.reason) return 'too_long';
+      // One in a third message is left to the person, since a card rests on two at most.
+      const all = joined(parts, near);
+      if (fits(all)) [parts, reason] = [all, words];
     }
-    if (wayValuesMissing(`${question}\n${chosen}\n${why}`, q.said.map((s) => s.text).join('\n')).length > 0) return 'unsupported_value';
-    if (saysWhatItMayNot(`${question}\n${chosen}\n${why}`)) return 'person';
-    if (repeatsRecord(question, input.heldBack.decisions.filter((r) => !r.chosen || !choseAnother(chosen, r.chosen)))) return 'repeats';
-    const own = traced([question, chosen], why, q.said, reason);
-    const asked = own.texts[0] ?? askedIn(q.said, question);
-    if (asked === null && asSaid(q.said) === '') return 'quote';
-    return { kind: 'decision', quotes: q.quotes, drawn: own.drawn, wrote: question, knownBy: own.texts[0] === null ? knownBy(question, q.said) : null, asSaid: own.asSaid, question: asked, chosen: own.texts[1]!, reason, why: own.why };
+    return { kind: 'decision', parts, wrote: question, chosen, reason };
   };
 
-  /**
-   * Whether a proposal says again one that this answer gave already: of the same person, for the same day or with one
-   * that names none, and called the same; or resting on the same words, and not so that each is called by something the
-   * other is not. One answer to a request may promise two things, and both rest on it.
-   */
-  const again = (p: CheckedConversationProposal, k: CheckedConversationProposal): boolean => {
-    if (p.kind === 'commitment' && k.kind === 'commitment') {
-      if (!onePromise({ owners: [p.ownerPersonId], due: p.due }, { owners: [k.ownerPersonId], due: k.due })) return false;
-    } else if (p.kind === 'decision' && k.kind === 'decision') {
-      if (p.chosen && k.chosen && choseAnother(p.chosen, k.chosen)) return false;
-    } else return false;
-    if (sameTitle(titleWords(p.wrote), titleWords(k.wrote))) return true;
-    const bare = (q: MessageQuote) => foldPlain(q.words).replace(/[\s.!?؟…,،;؛:]+$/u, '');
-    const within = (a: MessageQuote[], b: MessageQuote[]) => a.every((q) => b.some((o) => o.messageId === q.messageId && (bare(o).includes(bare(q)) || bare(q).includes(bare(o)))));
-    const said = [...p.quotes, ...k.quotes].map((q) => q.words).join('\n');
-    return (within(p.quotes, k.quotes) || within(k.quotes, p.quotes)) && !(saysBeside(p.wrote, k.wrote, said) && saysBeside(k.wrote, p.wrote, said));
-  };
-  for (const checked of [...raw.commitments.map(commitment), ...raw.decisions.map(decision)]) {
-    if (typeof checked === 'string') dropped.push(checked);
-    else if (kept.some((k) => again(checked, k))) dropped.push('repeats');
-    else if (kept.length >= MAX_PROPOSALS) dropped.push('too_many');
-    else kept.push(checked);
+  /** One sentence of one person is one card: what a second proposal finds in it adds only what it quotes besides. */
+  const own = (c: Draft) => c.parts.filter((p) => p.as === 'said');
+  const isOne = (a: Draft, b: Draft) =>
+    a.kind === b.kind && (a.kind !== 'commitment' || b.kind !== 'commitment' || a.ownerPersonId === b.ownerPersonId) && own(a).some((p) => own(b).some((q) => meet(p, q)));
+  const cards: Draft[] = [];
+  const dropped: ConversationDrop[] = [];
+  for (const draft of [...raw.commitments.map(commitment), ...raw.decisions.map(decision)]) {
+    const first = typeof draft === 'string' ? undefined : cards.find((c) => isOne(c, draft));
+    if (typeof draft === 'string') dropped.push(draft);
+    else if (first) {
+      dropped.push('repeats');
+      const both = draft.parts.reduce(joined, first.parts);
+      if (fits(both)) first.parts = both;
+    } else if (cards.length >= MAX_PROPOSALS) dropped.push('too_many');
+    // Its words name a record that not everyone may read, and nothing else: there is nothing to call it.
+    else if (sentenceOf(draft.kind, draft.parts) === '') dropped.push('quote');
+    else cards.push(draft);
   }
+
+  /**
+   * The messages of a card that say nothing else of its kind. A second promise is known by its words; that something else
+   * was asked or decided is not, so there it is anything said besides.
+   */
+  const alone = (card: Draft): string[] => {
+    const stating = card.parts.filter((p) => p.as !== 'reason');
+    return [...new Set(stating.map((p) => p.m))]
+      .filter((m) => {
+        const rest = card.parts.reduce((text, p) => (p.m === m ? text.slice(0, p.start) + ' '.repeat(p.end - p.start) + text.slice(p.end) : text), m.words);
+        const promises = card.kind === 'commitment' && stating.some((p) => p.m === m && p.as === 'said');
+        return !cards.some((c) => c !== card && c.kind === card.kind && c.parts.some((p) => p.m === m)) && !(promises ? holdsPromise(rest) : /[\p{L}\p{N}]/u.test(rest));
+      })
+      .map((m) => m.id);
+  };
+  const kept = cards.map((card): CheckedConversationProposal => {
+    const said = says(card.parts);
+    const asSaid = !inOwnWords(card.wrote, said);
+    const called = asSaid ? sentenceOf(card.kind, card.parts) : card.wrote;
+    const quotes = inOrder(card.parts).map(({ m, start, end, as }): CardQuote => ({ messageId: m.id, words: m.words.slice(start, end), ...(as === 'said' ? {} : { [as]: true }) }));
+    const holds = { quotes, asSaid, alone: alone(card) };
+    return card.kind === 'commitment'
+      ? { kind: card.kind, ...holds, ownerPersonId: card.ownerPersonId, title: called, dateWords: card.dateWords, due: card.due }
+      : { kind: card.kind, ...holds, question: called, chosen: inOwnWords(card.chosen, said) ? card.chosen : null, reason: card.reason };
+  });
   return { kept, dropped };
 }
 

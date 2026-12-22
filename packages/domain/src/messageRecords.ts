@@ -44,10 +44,10 @@ export type CardOrigin = (typeof CARD_ORIGINS)[number];
 export const RECORD_LIMITS = {
   /** What a proposal would save, in characters, as the database holds it. */
   fieldsLength: 8192,
-  /** The messages one proposal rests on: two that say it, one that gives the reason, and those its wording was drawn from. */
-  messages: 6,
-  /** Deputy's reason: two sentences. */
-  why: 400,
+  /** The messages one proposal rests on: a promise and the request it answers, or a decision and its reason. */
+  messages: 2,
+  /** The stretches of those messages it quotes. */
+  quotes: 3,
   /** Why a decision was made. */
   reason: 2000,
   /** The title code takes from a message's first sentence, in characters. */
@@ -56,10 +56,9 @@ export const RECORD_LIMITS = {
   alike: 3,
 } as const;
 
-/** The refusals of turning a message into a record, by name, each said in words by packages/i18n. The database raises all but the first four. */
+/** The refusals of turning a message into a record, by name, each said in words by packages/i18n. The database raises all but the first three. */
 export const CONVERSATION_RECORD_REFUSALS = [
   'dueNeeded',
-  'questionNeeded',
   'reasonNeeded',
   'notFromClient',
   'alreadyProposed',
@@ -126,12 +125,11 @@ export const RECORD_FIELDS = {
   }),
   task: z.strictObject({ title: line(300), ownerPersonId: z.uuid().nullable(), due: isoDate.nullable(), dateWords: DateWordsSchema, place: PlaceSchema.nullable() }),
   /**
-   * `question`: null on a card of Deputy's that found none in the words, until a person writes it. What was chosen is kept
-   * as the decision's option. `decided` decides it at once, with the reason, when the project manager saves it; from the
-   * co-manager it is saved open.
+   * What was chosen is kept as the decision's option. `decided` decides it at once, with the reason, when the project
+   * manager saves it; from the co-manager it is saved open.
    */
   decision: z.strictObject({
-    question: lines(500),
+    question: line(500),
     context: lines(4000),
     decideBy: isoDate.nullable(),
     taskId: z.uuid().nullable(),
@@ -160,8 +158,8 @@ export const RecordDraftSchema = z.discriminatedUnion('kind', [
 ]);
 export type RecordDraft = z.infer<typeof RecordDraftSchema>;
 
-/** What a card is called: a decision by its question, null while a person has yet to write it; a request by its words; anything else by its title. */
-export function draftTitle(draft: RecordDraft): string | null {
+/** What a card is called: a decision by its question, a request by its words, anything else by its title. */
+export function draftTitle(draft: RecordDraft): string {
   if (draft.kind === 'decision') return draft.fields.question;
   if (draft.kind === 'request') return titleFrom(draft.fields.request);
   return draft.fields.title;
@@ -169,35 +167,42 @@ export function draftTitle(draft: RecordDraft): string | null {
 
 /**
  * What a draft still needs before this person can record it, or null. A commitment in the backlog takes its date
- * from its sprint. A decision answers a question, whoever records it; only the project manager decides, so only from
- * them does it need what was chosen and why.
+ * from its sprint. Only the project manager decides, so only from them does a decision need what was chosen and why.
  */
 export function draftGap(draft: RecordDraft, at: { place: RecordPlace['in']; decides: boolean }): ConversationRecordRefusal | null {
   if (draft.kind === 'commitment' && at.place === 'plan' && draft.fields.due === null) return 'dueNeeded';
-  if (draft.kind === 'decision' && draft.fields.question === null) return 'questionNeeded';
   if (draft.kind === 'decision' && at.decides && draft.fields.decided && (draft.fields.chosen === null || draft.fields.reason === null)) return 'reasonNeeded';
   return null;
 }
 
 /**
- * The words a proposal rests on, as they stood when it was made. `reason`: the words a decision's reason was taken
- * from, and `drawn`: words of other messages that Deputy's wording holds, neither of them those that say the thing.
- * `took`: which of a drawn message's words the title was taken from. `quoted`: the part that was quoted, once its message
- * was changed and the words are all it says by now, or, on a record, the sentences of it that hold that part.
+ * The words a proposal rests on, as they stood when it was made: whole sentences of a message for Deputy's, the whole
+ * message for a person's. `asked`: the request a promise answers, or the question a decision does; `reason`: the words
+ * that say why a decision was made. Neither of them is what says the thing itself.
  */
 export const QuoteSchema = z.strictObject({
   messageId: z.uuid(),
   words: z.string().min(1).max(4000),
   personId: z.uuid().nullable(),
   on: isoDate,
+  asked: z.literal(true).optional(),
   reason: z.literal(true).optional(),
-  drawn: z.literal(true).optional(),
-  quoted: z.string().optional(),
-  took: z.array(z.string()).optional(),
 });
 export type RecordQuote = z.infer<typeof QuoteSchema>;
 
 // What code fills the sheet with.
+
+/** Where a sentence ends: at the space after its mark, or at a new line. The database cuts a message the same way (app.sentences, migration 0113). */
+const SENTENCE_BREAK = /(?<=[.!?؟…])\s+|\s*\n\s*/gu;
+
+/** The sentences of a text, in their order. */
+export const sentencesIn = (text: string): string[] => text.split(SENTENCE_BREAK).filter((s) => s.trim() !== '');
+
+/** The whole sentences that a part of a text stands in, as one stretch of it. */
+export function sentencesAround(text: string, part: { start: number; end: number }): { start: number; end: number } {
+  const breaks = [...text.matchAll(SENTENCE_BREAK)].map((m) => ({ end: m.index, next: m.index + m[0].length }));
+  return { start: breaks.findLast((b) => b.next <= part.start)?.next ?? 0, end: breaks.find((b) => b.end >= part.end)?.end ?? text.length };
+}
 
 /**
  * A title from a message's own words: the sentence that holds some words, such as the date it names, else its
@@ -205,11 +210,8 @@ export type RecordQuote = z.infer<typeof QuoteSchema>;
  * something invented.
  */
 export function titleFrom(words: string, holding?: string): string {
-  const sentences = cleanWords(words)
-    .replace(/(?<![\p{L}\p{N}_])@(?=\p{L})/gu, '')
-    .split(/(?<=[.!?؟…])\s+|\n+/u)
-    .map((s) => s.replace(/\s+/gu, ' ').trim());
-  const sentence = ((holding && sentences.find((s) => s.includes(holding))) || sentences[0]!).replace(/[.!…]+$/u, '').trim();
+  const sentences = sentencesIn(cleanWords(words).replace(/(?<![\p{L}\p{N}_])@(?=\p{L})/gu, '')).map((s) => s.replace(/\s+/gu, ' ').trim());
+  const sentence = ((holding && sentences.find((s) => s.includes(holding))) || (sentences[0] ?? '')).replace(/[.!…]+$/u, '').trim();
   const letters = [...sentence];
   if (letters.length <= RECORD_LIMITS.title) return sentence;
   const cut = letters.slice(0, RECORD_LIMITS.title - 1).join('');
@@ -235,7 +237,8 @@ function bare(word: string): string {
   return word.length > 3 && word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word;
 }
 
-function telling(text: string): Set<string> {
+/** The words of a text that say what it is about, each in one form. */
+export function tellingWords(text: string): Set<string> {
   return new Set(comparedWords(text).filter((w) => w.length > 2 && !COMMON.has(w)).map(bare));
 }
 
@@ -244,10 +247,10 @@ function telling(text: string): Set<string> {
  * names first. A title shares enough when two of its telling words are in the message, or its only one is.
  */
 export function alikeRecords<T extends { id: string; title: string }>(words: string, records: readonly T[], named: ReadonlySet<string> = new Set()): T[] {
-  const said = telling(words);
+  const said = tellingWords(words);
   return records
     .map((r, at) => {
-      const title = [...telling(r.title)];
+      const title = [...tellingWords(r.title)];
       const shared = title.filter((w) => said.has(w)).length;
       const enough = shared > 0 && shared >= Math.min(2, title.length);
       return { r, at, named: named.has(r.id), shared, share: title.length ? shared / title.length : 0, enough };
@@ -258,62 +261,17 @@ export function alikeRecords<T extends { id: string; title: string }>(words: str
     .map((x) => x.r);
 }
 
-/** What a title is compared by with another that may say the same: its telling words, and its figures, each after a "#". */
-export function titleWords(title: string): string[] {
-  return [...telling(title), ...new Set(comparedWords(title).filter((w) => /^\d+$/u.test(w)).map((n) => `#${n}`))];
-}
-
-/**
- * Whether two titles say the same thing twice, by their words (`titleWords`), or by a digest of each: every telling
- * word of one is in the other, two at least, or both say the same with one. Two that each name a figure name the same
- * ones: part 1 of a guide is not part 2.
- */
-export function sameTitle(a: readonly string[], b: readonly string[]): boolean {
-  const [figures, others] = [a, b].map((words) => words.filter((w) => w.startsWith('#'))) as [string[], string[]];
-  if (figures.length > 0 && others.length > 0 && (figures.length !== others.length || figures.some((f) => !others.includes(f)))) return false;
-  const [mine, theirs] = [a, b].map((words) => new Set(words.filter((w) => !w.startsWith('#')))) as [Set<string>, Set<string>];
-  const shared = [...mine].filter((w) => theirs.has(w)).length;
-  return shared > 0 && (shared === mine.size || shared === theirs.size) && (shared >= 2 || mine.size === theirs.size);
-}
-
 /** Whose a promise is, and for when: `owners` null where nobody says whose, `due` null where it names no day. */
 export interface Promised {
   owners: readonly string[] | null;
   due: string | null;
 }
 /**
- * Whether two promises called the same can be one: of the same person, and for the same day or with a day that one of
+ * Whether a promise can be an open one said again: of the same person, and for the same day or with a day that one of
  * them leaves out. Two people may each promise their part, and one person the same again for next week.
  */
 export function onePromise(a: Promised, b: Promised): boolean {
   return (a.owners === null || b.owners === null || a.owners.some((o) => b.owners!.includes(o))) && (a.due === null || b.due === null || a.due === b.due);
-}
-
-/** Whether what Deputy read is an open record said again (section 12.2, check 6). Stricter than what is offered as alike, which a person chooses from: here nobody is asked. */
-export function repeatsRecord(title: string, records: readonly { title: string }[]): boolean {
-  const mine = titleWords(title);
-  return records.some((r) => sameTitle(mine, titleWords(r.title)));
-}
-
-/**
- * Whether what people made of a message is what Deputy read in it (section 6.1), and not another thing it says, since
- * a message can hold two promises. It is where the two are called the same. It is not where each is called by words of
- * the message that the other is not, or where theirs is for another day that the message names. Else it is where it is
- * for the same day, or called by a word of Deputy's title, or where the message says nothing besides (`alone`): people
- * give a promise a name and a day of their own.
- */
-export function madeOfTheSame(
-  made: { title: string; due: string | null },
-  read: { titles: readonly string[]; due: string | null },
-  message: { words: string; days: readonly string[]; alone: boolean },
-): boolean {
-  const theirs = titleWords(made.title);
-  if (read.titles.some((t) => sameTitle(theirs, titleWords(t)))) return true;
-  const [said, mine] = [new Set(titleWords(message.words)), new Set(read.titles.flatMap(titleWords))];
-  if (theirs.some((w) => said.has(w) && !mine.has(w)) && [...mine].some((w) => said.has(w) && !theirs.includes(w))) return false;
-  if (made.due === read.due) return true;
-  if (made.due !== null && message.days.includes(made.due)) return false;
-  return message.alone || theirs.some((w) => mine.has(w) && !w.startsWith('#'));
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateSaid, daysNamed, dueSaid } from './saidDates';
+import { bearsOn, dateSaid, daysNamed, dueSaid, holdsPromise } from './saidDates';
 import { saudiCalendar } from './test/saudiCalendar';
 
 /** The demo's week: Sunday to Thursday. */
@@ -866,17 +866,51 @@ describe('the day a quoted promise is to be kept by', () => {
     expect(due('by Thursday', quoted('Can you send it by Sunday?', 'Can you send it by Sunday?'), quoted('By Thursday, yes.', 'By Thursday, yes.'))).toBe('2027-03-11');
   });
 
-  it('is moved by what the same person says of it later', () => {
-    const promise = [{ text: 'I will send it by Thursday.', quote: 'I will send it by Thursday.', on: '2027-03-10', editedOn: null }];
-    const after = (text: string, on = '2027-03-10') => dueSaid(promise, 'by Thursday', calendar, [{ text, on, editedOn: null }])?.on ?? null;
-    for (const text of ['Sorry, I meant Thursday next week.', 'Make it Sunday.', 'It is delayed.', 'قصدت الخميس القادم.', 'أحتاج يومين إضافيين.']) expect([text, after(text)]).toEqual([text, null]);
-    for (const text of ['Here is the first part.', 'By Thursday, as I said.', 'هذا الجزء الأول.']) expect([text, after(text)]).toEqual([text, '2027-03-11']);
-    // Counted from its own day: "by Thursday", said on Thursday, is another.
-    expect(after('By Thursday.', '2027-03-11')).toBeNull();
+  it('is the one asked for beside what the answer says of something else, and none once its next sentence takes it back', () => {
+    const asks = quoted('Can you send the badge sheet by Thursday?', 'Can you send the badge sheet by Thursday?');
+    for (const more of [' I am travelling on Sunday.', ' The lift was delayed again.', ' Thanks for asking.']) expect([more, due('by Thursday', asks, quoted(`Yes, I will.${more}`, 'Yes, I will.'))]).toEqual([more, '2027-03-11']);
+    for (const more of [' Sorry, make that Sunday.', ' I need more time.', ' The badge sheet comes next week.']) expect([more, due('by Thursday', asks, quoted(`Yes, I will.${more}`, 'Yes, I will.'))]).toEqual([more, null]);
   });
 
   it('is never a day before the one it was said on', () => {
     expect(due('3 March 2027', quoted('I will send the minutes of 3 March 2027.', 'I will send the minutes of 3 March 2027.'))).toBeNull();
     expect(due('2027-03-10', quoted('I will send it on 2027-03-10.', 'I will send it on 2027-03-10.'))).toBe('2027-03-10');
+  });
+});
+
+describe('what else the same person says, beside a promise for a day', () => {
+  const bears = (promise: string, text: string, on = '2027-03-09') => bearsOn(promise, '2027-03-11', { text, on, editedOn: null }, calendar);
+
+  it.each([
+    ['I will send the interface list to Bayan by Thursday.', ['And I will call the hosting company on Sunday.', 'The stand-up is at nine on Sunday, by the way.', 'Unfortunately the lift is broken again.', 'The server delivery was delayed.', 'Can someone lend me a charger until tomorrow?', 'I am travelling on Sunday.', 'The list is long.', 'By Thursday, as I said.']],
+    ["I'll have the slides ready by Thursday.", ['Room booking I will do tomorrow.', 'I am off on Sunday by the way.']],
+    ['سأنهي فحص البيانات يوم الخميس.', ['وسأتصل بشركة الاستضافة غدا.', 'للأسف المصعد معطل.', 'سأكون في إجازة الأسبوع القادم.', 'هذا الجزء الأول.', 'البيانات كثيرة.']],
+    ['سأجهز العرض قبل يوم الخميس.', ['وحجز القاعة علي، أخلصه يوم الأحد.']],
+  ])('is nothing to it when it moves no day, or speaks of something else: %s', (promise, others) => {
+    for (const text of others) expect([text, bears(promise, text)]).toEqual([text, null]);
+  });
+
+  it.each([
+    ['I will send the food sheet by Thursday.', ['Sorry, make that Sunday.', 'Oh wait.', 'I mean Sunday.', 'Sorry, I meant Thursday next week.', 'I need more time.', 'It is delayed.', 'Sunday.', 'Next week.'], ['I will send the food sheet next week instead.', 'I need more time for the food sheet, I will send it next week.', 'I will send the food sheet by Sunday instead of Thursday.', 'I will send it next week.']],
+    ['سأرسل كشف الإيجار يوم الخميس.', ['أقصد الأحد.', 'عفوا، الأحد.', 'أحتاج يومين إضافيين.', 'لن أستطيع.', 'الأسبوع القادم.'], ['سأرسل كشف الإيجار الأسبوع القادم.', 'سأرسل كشف الإيجار يوم الأحد بدلا من الخميس.']],
+  ])('can only be about it when it says nothing of its own, and may be when it shares a word: %s', (promise, bare, shares) => {
+    for (const text of bare) expect([text, bears(promise, text)]).toEqual([text, 0]);
+    for (const text of shares) expect([text, bears(promise, text)! > 0]).toEqual([text, true]);
+  });
+
+  it('is counted from its own day: "by Thursday" said on Thursday is another', () => {
+    expect([bears('I will send it by Thursday.', 'By Thursday.'), bears('I will send it by Thursday.', 'By Thursday.', '2027-03-11')]).toEqual([null, 0]);
+  });
+
+  // The ways nobody listed are a known limit (docs/conversation.md section 6.5): the promise's own words stand beside its day.
+  it.each(["Let's say next week.", 'Better next week.', 'not this one but the next.', 'Hold on, I have to check with Hana first.', "Don't count on it though.", 'خلها الأسبوع الجاي.', 'اجعلها الأسبوع القادم.', 'قصدت الخميس القادم.'])('is missed where it takes a day back in a way that is on no list: %s', (text) => {
+    expect(bears('I will send the food sheet by Thursday.', text)).toBeNull();
+  });
+});
+
+describe('a promise among other words', () => {
+  it('is known by whoever says them speaking for themselves', () => {
+    for (const text of ['I will book the hall.', "Thanks. I'll book the hall.", 'سأحجز القاعة.', 'شكرا، وسأحجز القاعة.']) expect([text, holdsPromise(text)]).toEqual([text, true]);
+    for (const text of ['Hana will book the hall.', 'Thanks!', 'The hall is booked.', '', 'هناء ستحجز القاعة.', 'القاعة محجوزة.']) expect([text, holdsPromise(text)]).toEqual([text, false]);
   });
 });

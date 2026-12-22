@@ -17,6 +17,7 @@
  * العالمي للصحة», "the minutes of 4 March") and one that the words after it correct are found and left to a person.
  */
 import { endsInAClause, isAnothers, isBesideIt, LATER_ON, promisesHere, promisesOwn, PUT_OFF, saysAgain, SAYS_NO, SPOKEN_VERB, SPOKEN_WILL, wasOnlyMeant } from './dayDoubted';
+import { sentencesAround, sentencesIn, tellingWords } from './messageRecords';
 import { alternatives, foldText, sourceSpan, WORD_END, WORD_START, type Folded } from './textFold';
 import { addCalendarDays, weekdayOf, type WorkCalendar } from './workCalendar';
 
@@ -663,26 +664,59 @@ export interface QuotedWords {
 /** The words of a day without what leads to them: "by Thursday" and "on Thursday" name the same one. */
 const bareDay = (words: string) => foldText(words).text.replace(/^(?:(?:by|on|before|or|the|في|او|يوم|قبل|بحلول) )+/u, '');
 
-/** Something said of a promise after its day was, by who made it or in answer to it. */
-export type SaidAfter = Omit<QuotedWords, 'quote'>;
+/** Something else that was said, by who made a promise or in answer to it. */
+export type SaidElsewhere = Omit<QuotedWords, 'quote'>;
+
+/** What moves a day, beside another day. */
+const MOVES = [TAKEN_BACK, PUT_OFF, ANOTHER_WEEK, ANOTHER_TIME, LATER_ON];
 
 /** Whether some words say that a day given before them is not the one: they name another, put it off, or say it comes later. */
-export function movesDay(day: string, said: SaidAfter, calendar: WorkCalendar): boolean {
+function movesDay(day: string, said: SaidElsewhere, calendar: WorkCalendar): boolean {
   if (daysNamed(said.text, said.on, calendar, said.editedOn).some((d) => d.on !== day)) return true;
   const { text } = foldText(said.text);
-  return [TAKEN_BACK, PUT_OFF, ANOTHER_WEEK, ANOTHER_TIME, LATER_ON].some((moves) => moves.test(text));
+  return MOVES.some((moves) => moves.test(text));
 }
+
+/** The words of a sentence that say what it is about, once its days and all that moves one are taken out. */
+function besideItsDay(said: SaidElsewhere, calendar: WorkCalendar): string[] {
+  const { text } = foldText(said.text);
+  const rest = text.split('');
+  for (const moves of MOVES.map((m) => new RegExp(m.source, 'gu')))
+    // From each place on, since what a list says in one way may begin inside another: «أحتاج يومين» and «يومين إضافيين».
+    for (let m = moves.exec(text); m; m = moves.exec(text)) {
+      rest.fill(' ', m.index, m.index + m[0].length);
+      moves.lastIndex = m.index + 1;
+    }
+  const days = daysNamed(said.text, said.on, calendar).flatMap((d) => [foldText(d.words).text, bareDay(d.words)]);
+  return [...tellingWords(days.reduce((left, day) => left.replace(day, ' '), rest.join('')).replace(OF_THE_DAY, ' '))];
+}
+
+/**
+ * What another sentence of the same person does to the day of a promise. Null: nothing, since it moves no day, or is
+ * about something else ("I will call the hosting company on Sunday"). Else how many words of substance it shares with
+ * the promise; 0 where it has none of its own, and can only be about what was said just before: "Sorry, make that Sunday."
+ */
+export function bearsOn(promise: string, day: string, said: SaidElsewhere, calendar: WorkCalendar): number | null {
+  if (!movesDay(day, said, calendar)) return null;
+  const own = besideItsDay(said, calendar);
+  const promised = tellingWords(promise);
+  const shared = own.filter((w) => promised.has(w)).length;
+  return own.length === 0 || shared > 0 ? shared : null;
+}
+
+/** Whether some words hold a promise of whoever says them. */
+export const holdsPromise = (text: string): boolean => promisesOwn(foldText(text).text);
 
 /**
  * The day something quoted is to be done by, from the words of the quotes that name it, in the order they were said:
  * "Thursday" picked out of "next Thursday" is not read. Null when no quote holds the words, or they do not name one day
  * this list reads. Said in two, the last is counted from; it is read where it stands in its quote, whatever else the
  * message says, and in the light of the whole message, since what stands after the quote may move the day. What the other
- * quotes say counts too: a day asked for is not the one promised when the answer moves it, and one that is only repeated
- * is not read where the first says which it is. `after`: what else those who said it said of it later, which can move it
- * too. A day before the one it was said on is none to be done by.
+ * quotes say counts too: a day asked for is not the one promised when the answer moves it, or its next sentence does
+ * (`bearsOn`), and one that is only repeated is not read where the first says which it is. A day before the one it was
+ * said on is none to be done by.
  */
-export function dueSaid(quotes: readonly QuotedWords[], words: string, calendar: WorkCalendar, after: readonly SaidAfter[] = []): SaidDate | null {
+export function dueSaid(quotes: readonly QuotedWords[], words: string, calendar: WorkCalendar): SaidDate | null {
   for (let i = quotes.length - 1; i >= 0; i--) {
     const q = quotes[i]!;
     const folded = foldText(q.text);
@@ -690,7 +724,15 @@ export function dueSaid(quotes: readonly QuotedWords[], words: string, calendar:
     const places = within ? placesOf(folded, words).filter((p) => p.start >= within.start && p.start < within.end) : [];
     if (places.length === 0) continue;
     const date = dateAt(q.text, places, daysNamed(q.text, q.on, calendar, q.editedOn));
-    if (!date || date.on < q.on || [...quotes.slice(i + 1).filter((x) => x.text !== q.text), ...after].some((x) => movesDay(date.on, x, calendar))) return null;
+    if (!date || date.on < q.on) return null;
+    const isMoved = (x: QuotedWords): boolean => {
+      const at = placesOf(foldText(x.text), x.quote)[0];
+      const own = at ? sentencesAround(x.text, at) : { start: 0, end: x.text.length };
+      const answer = x.text.slice(own.start, own.end);
+      const others = [x.text.slice(0, own.start), x.text.slice(own.end)].flatMap(sentencesIn);
+      return movesDay(date.on, { ...x, text: answer }, calendar) || others.some((text) => bearsOn(`${q.quote}\n${answer}`, date.on, { ...x, text }, calendar) !== null);
+    };
+    if (quotes.slice(i + 1).some((x) => x.text !== q.text && isMoved(x))) return null;
     const same = bareDay(date.words);
     return quotes.slice(0, i).some((asked) => daysNamed(asked.text, asked.on, calendar, asked.editedOn).some((d) => d.on === null && bareDay(d.words) === same)) ? null : date;
   }

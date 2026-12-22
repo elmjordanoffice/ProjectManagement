@@ -91,7 +91,7 @@ function strange(text: string, quoted: readonly string[]): string[] {
 
 /** Every text a proposal holds, whatever its field is called, but for ids, days and the names of code. */
 function texts(x: unknown, key = ''): string[] {
-  if (typeof x === 'string') return /^(?:kind|due|messageId|ownerPersonId)$/.test(key) ? [] : [x];
+  if (typeof x === 'string') return /^(?:kind|due|messageId|ownerPersonId|alone)$/.test(key) ? [] : [x];
   if (Array.isArray(x)) return x.flatMap((v) => texts(v, key));
   return x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => texts(v, k)) : [];
 }
@@ -102,7 +102,7 @@ function round(seed: number) {
   const int = (lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo + 1));
   const pick = <T>(items: readonly T[]): T => items[Math.floor(rand() * items.length)]!;
   const kind = pick(['promise', 'decision'] as const);
-  const said = pick(SAID[kind]);
+  const said = pick<(typeof SAID)['promise' | 'decision'][number]>(SAID[kind]);
   const others = Array.from({ length: int(1, 6) }, () => pick(PRIVATE));
   const lines = [...others.map((words) => ({ who: int(1, 5), words })), { who: 0, words: `${said.before} ${said.words}` }].sort(() => rand() - 0.5);
   const at = lines.findIndex((l) => l.who === 0);
@@ -122,7 +122,7 @@ function round(seed: number) {
     kind === 'promise'
       ? { commitments: [{ quotes, owner: 'T1', title: compose(12), dateWords: rand() < 0.7 ? said.day : 'none', why: compose(20), repeats: 'none' }], decisions: [] }
       : { commitments: [], decisions: [{ quotes, question: compose(20), chosen: compose(12), reasonWords: from ?? 'none', why: compose(20), repeats: 'none' }] };
-  const input: ProposeFromConversationInput = { language: 'en', people: PEOPLE, messages, commitments: [], decisions: [], heldBack: { commitments: [], decisions: [] }, calendar };
+  const input: ProposeFromConversationInput = { language: 'en', people: PEOPLE, messages, commitments: [], decisions: [], calendar };
   return { raw, input, quoted: [said.words, ...(kind === 'decision' && from ? [from] : [])] };
 }
 
@@ -133,7 +133,7 @@ describe('a card of Deputy’s, whatever a model answers', () => {
       const { raw, input, quoted } = round(seed);
       for (const p of checkConversation(raw, input).kept) {
         cards.kept++;
-        if ((p.kind === 'commitment' ? p.title : p.question) !== null) cards.worded++;
+        if (!p.asSaid) cards.worded++;
         const words = texts(p).flatMap((t) => strange(t, quoted));
         if (words.length > 0) found.push(`${seed}: ${[...new Set(words)].join(' ')}`);
       }

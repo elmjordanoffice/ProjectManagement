@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alikeRecords, draftGap, draftTitle, kindsOffered, LinkMessageSchema, madeOfTheSame, onePromise, phaseUnderWay, ProposeRecordSchema, RECORD_KINDS, RecordDraftSchema, recordKindNow, RecordMessageSchema, repeatsRecord, titleFrom,
+  alikeRecords, draftGap, draftTitle, kindsOffered, LinkMessageSchema, onePromise, phaseUnderWay, ProposeRecordSchema, RECORD_KINDS, RecordDraftSchema, recordKindNow, RecordMessageSchema, sentencesAround, sentencesIn, titleFrom,
   turnsInto,
   type RecordDraft,
 } from './messageRecords';
@@ -105,70 +105,29 @@ describe('where a task goes', () => {
   });
 });
 
-describe('an open record said again', () => {
-  const open = (title: string, ...titles: string[]) => repeatsRecord(title, titles.map((t) => ({ title: t })));
-  it('is one whose telling words are all in the other’s title, or the other’s all in it', () => {
-    expect(open('Send the interface list', 'Send the interface list to the vendor')).toBe(true);
-    expect(open('Send the interface list to Dana by email', 'Interface list')).toBe(true);
-    expect(open('إرسال قائمة الواجهات', 'إرسال قائمة الواجهات إلى المورّد')).toBe(true);
-    expect(open('Rehearsal', 'The rehearsals')).toBe(true);
+describe('the sentences of a message', () => {
+  const around = (text: string, part: string) => {
+    const { start, end } = sentencesAround(text, { start: text.indexOf(part), end: text.indexOf(part) + part.length });
+    return text.slice(start, end);
+  };
+
+  it('end at a mark with a space after it, or at a new line', () => {
+    expect(sentencesIn('Thanks! Version 2.1 is out…  It works.\n\nقرأتها؟ نعم. ')).toEqual(['Thanks!', 'Version 2.1 is out…', 'It works.', 'قرأتها؟', 'نعم.']);
+    expect(sentencesIn(' \n ')).toEqual([]);
   });
-  it('is not one that shares some words with it, or its only word with a longer one', () => {
-    expect(open('Send the interface list', 'Send the clinic list')).toBe(false);
-    expect(open('Send the interface list', 'Review the interface specification')).toBe(false);
-    expect(open('Print the list', 'List the clinics that open first')).toBe(false);
-    expect(open('Send the interface list')).toBe(false);
-    expect(open('ok', 'ok')).toBe(false);
-  });
-  it('is not one that names another figure: part 1 of the guide is not part 2', () => {
-    expect(open('Write part 1 of the guide', 'Write part 2 of the guide')).toBe(false);
-    expect(open('كتابة الجزء ١ من الدليل', 'كتابة الجزء 2 من الدليل')).toBe(false);
-    expect(open('كتابة الجزء ١ من الدليل', 'كتابة الجزء 1 من الدليل')).toBe(true);
-    expect(open('Send the list of 12 clinics', 'Send the list of clinics')).toBe(true);
+
+  it('are taken whole around any part of them', () => {
+    const text = 'Section 5 is half written. I will send the list by Thursday, or so. Thanks!\nسأرسلها غدا';
+    expect(around(text, 'send the list')).toBe('I will send the list by Thursday, or so.');
+    expect(around(text, 'half written. I will')).toBe('Section 5 is half written. I will send the list by Thursday, or so.');
+    expect(around(text, 'Thanks')).toBe('Thanks!');
+    expect(around(text, 'غدا')).toBe('سأرسلها غدا');
+    expect(around(text, text)).toBe(text);
   });
 });
 
-describe('what people made of a message while Deputy read it', () => {
-  const [thursday, sunday, other] = ['2027-03-11', '2027-03-14', '2027-03-23'];
-  const two = (words: string) => ({ words, days: [thursday, sunday], alone: false });
-  it('is what Deputy read when it is called the same, or is for the same day and not called by other words of the message', () => {
-    const words = two('I will send the load test plan by Thursday. I will book the training hall by Sunday.');
-    const plan = { titles: ['Send the load test plan', 'Send the plan for the load test'], due: thursday };
-    expect(madeOfTheSame({ title: 'Load test plan', due: null }, plan, words)).toBe(true);
-    expect(madeOfTheSame({ title: 'Performance check', due: thursday }, plan, words)).toBe(true);
-    expect(madeOfTheSame({ title: 'Book the training hall', due: sunday }, plan, words)).toBe(false);
-    expect(madeOfTheSame({ title: 'Performance check', due: sunday }, plan, words)).toBe(false);
-    // Two promises for one day, or for none, are told apart by the words each is called by.
-    const both = { ...two('I will send the load test plan and book the training hall by Thursday.'), days: [thursday] };
-    expect(madeOfTheSame({ title: 'Book the training hall', due: thursday }, plan, both)).toBe(false);
-    expect(madeOfTheSame({ title: 'Book the training hall', due: null }, { ...plan, due: null }, both)).toBe(false);
-  });
-  it('and in Arabic', () => {
-    const words = two('سأرسل خطة اختبار التحميل يوم الخميس. وسأحجز قاعة التدريب يوم الأحد.');
-    const plan = { titles: ['إرسال خطة اختبار التحميل'], due: thursday };
-    expect(madeOfTheSame({ title: 'خطة اختبار التحميل', due: null }, plan, words)).toBe(true);
-    expect(madeOfTheSame({ title: 'فحص الأداء', due: thursday }, plan, words)).toBe(true);
-    expect(madeOfTheSame({ title: 'حجز قاعة التدريب', due: sunday }, plan, words)).toBe(false);
-    expect(madeOfTheSame({ title: 'حجز قاعة التدريب', due: thursday }, plan, words)).toBe(false);
-  });
-  it('is it too under a name and a day of their own, where the message holds one promise or theirs is called by a word of it', () => {
-    for (const { words, title, theirs, strange, more } of [
-      { words: 'I will send the load test plan by Thursday.', title: 'Send the load test plan', theirs: ['Load test plan to the vendor', 'Get the test plan over to the vendor'], strange: 'Vendor handover', more: 'I will send the load test plan by Thursday. The hall is booked for Sunday.' },
-      { words: 'سأرسل خطة اختبار التحميل يوم الخميس.', title: 'إرسال خطة اختبار التحميل', theirs: ['تسليم خطة الاختبار للمورد', 'خطة التحميل عند المورد'], strange: 'تسليم المورد', more: 'سأرسل خطة اختبار التحميل يوم الخميس. القاعة محجوزة يوم الأحد.' },
-    ]) {
-      const plan = { titles: [title], due: thursday };
-      const alone = { words, days: [thursday], alone: true };
-      for (const name of [...theirs, strange]) for (const due of [thursday, other, null]) expect([name, due, madeOfTheSame({ title: name, due }, plan, alone)]).toEqual([name, due, true]);
-      for (const name of theirs) expect([name, madeOfTheSame({ title: name, due: other }, plan, two(more))]).toEqual([name, true]);
-      // The message says more, and nothing ties theirs to this part of it: Deputy's card is kept.
-      expect(madeOfTheSame({ title: strange, due: other }, plan, two(more))).toBe(false);
-      expect(madeOfTheSame({ title: theirs[0]!, due: sunday }, plan, two(more))).toBe(false);
-    }
-  });
-});
-
-describe('two promises of one name', () => {
-  it('can be one when the same person made them, for the same day or with one that names none', () => {
+describe('an open promise that Deputy says is made again', () => {
+  it('can be, when the same person made it, for the same day or with one that names none', () => {
     const his = { owners: ['yousef'], due: '2027-03-11' };
     expect([his, { ...his, due: null }, { owners: null, due: '2027-03-11' }, { owners: ['hana', 'yousef'], due: null }].map((b) => onePromise(his, b))).toEqual([true, true, true, true]);
     expect([{ ...his, owners: ['hana'] }, { ...his, due: '2027-03-18' }, { owners: [], due: null }].map((b) => onePromise(his, b))).toEqual([false, false, false]);
@@ -204,10 +163,6 @@ describe('a draft', () => {
     expect(draftGap(decision, { place: 'plan', decides: true })).toBe('reasonNeeded');
     expect(draftGap(decision, { place: 'plan', decides: false })).toBeNull();
     expect(draftGap({ ...decision, fields: { ...decision.fields, decided: false } }, { place: 'plan', decides: true })).toBeNull();
-    // Whoever records it, a decision answers a question.
-    const unasked: RecordDraft = { ...decision, fields: { ...decision.fields, question: null } };
-    expect([true, false].map((decides) => draftGap(unasked, { place: 'plan', decides }))).toEqual(['questionNeeded', 'questionNeeded']);
-    expect(draftTitle(unasked)).toBeNull();
   });
 
   it('is called by its title, its question or the request’s first sentence', () => {
@@ -222,6 +177,8 @@ describe('a draft', () => {
     expect(RecordDraftSchema.safeParse({ kind: 'commitment', fields: decision.fields }).success).toBe(false);
     expect(RecordDraftSchema.safeParse({ ...commitment, fields: { ...commitment.fields, due: '2027-02-30' } }).success).toBe(false);
     expect(RecordDraftSchema.safeParse({ ...commitment, fields: { ...commitment.fields, title: '  ' } }).success).toBe(false);
+    expect(RecordDraftSchema.safeParse(decision).success).toBe(true);
+    expect(RecordDraftSchema.safeParse({ ...decision, fields: { ...decision.fields, question: null } }).success).toBe(false);
   });
 
   it('is about a message or a waiting proposal, never both or neither', () => {
