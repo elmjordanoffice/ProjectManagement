@@ -11,16 +11,8 @@ const plural = (p: Plural): Plural => p;
  */
 export const askAr: typeof askEn = {
   scopeLabel: 'البحث في',
-  scopes: { project: 'هذا المشروع', all: 'كل مشاريعي' },
+  scopes: { all: 'كل مشاريعي' },
   askAbout: 'طرح السؤال على النائب: {question}',
-  reading: plural({
-    zero: 'جارٍ قراءة السجلات التي يمكنك قراءتها…',
-    one: 'جارٍ قراءة مصدر واحد…',
-    two: 'جارٍ قراءة مصدرين…',
-    few: 'جارٍ قراءة {count} مصادر…',
-    many: 'جارٍ قراءة {count} مصدرًا…',
-    other: 'جارٍ قراءة {count} مصدر…',
-  }),
   answerLabel: 'إجابة النائب',
   quotedFrom: 'مقتبس من {source}',
   kept: plural({ one: 'أُبقيت جملة واحدة', two: 'أُبقيت جملتان', few: 'أُبقيت {count} جمل', many: 'أُبقيت {count} جملة', other: 'أُبقيت {count} جملة' }),

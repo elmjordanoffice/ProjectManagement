@@ -11,11 +11,8 @@ const plural = (p: Plural): Plural => p;
 export const askEn = {
   /** The search sheet's scope (decision E79). */
   scopeLabel: 'Search in',
-  scopes: { project: 'This project', all: 'All my projects' },
+  scopes: { all: 'All my projects' },
   askAbout: 'Ask Deputy: {question}',
-  /** While the job works, with the number of results the search found. */
-  /** With no result counted yet (a whole question typed often finds none by its own words), it says what it reads. */
-  reading: plural({ zero: 'Reading the records you can read…', one: 'Reading 1 source…', other: 'Reading {count} sources…' }),
   answerLabel: 'Deputy’s answer',
   quotedFrom: 'Quoted from {source}',
   /** "Kept 1, dropped 1": the sentences code kept and dropped. */

@@ -44,8 +44,8 @@ async function search(page: Page, ar: boolean, words: string, all: boolean) {
   await field.fill(words);
 }
 
-/** Deputy's answer. */
-const region = (page: Page, ar: boolean) => page.getByRole('region', { name: ar ? 'إجابة النائب' : 'Deputy’s answer' });
+/** Deputy's answer, or what stands in its place: nothing found, a refusal, or no answer this time. */
+const region = (page: Page, ar: boolean) => page.getByRole('region', { name: ar ? /^(إجابة النائب|نتيجة طرح السؤال)$/ : /^(Deputy’s answer|What Ask found)$/ });
 
 /** Asks the words typed and waits for the answer's checked words. */
 async function ask(page: Page, ar: boolean, words: string, all: boolean, shows: string | RegExp) {

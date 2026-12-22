@@ -16,9 +16,11 @@ import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { FileTextIcon, ListBulletsIcon } from '../ui/icons';
 import { Answer, useAnswerFoot, useQuestion } from './Answer';
+import { useOutsideProjects } from './nav';
 import { everywhereRow, GROUP_ICONS, groupLabel, type Row } from './paletteGroups';
 import { inGroups, keptFrom, PER_GROUP, remembered, type Group, type Kept, type Target } from './paletteRecent';
 import { questionRows, useActions, useOthers, usePlaces, useProjectRows } from './searchRows';
+import { LEAST_LETTERS, searchState } from './searchState';
 
 type Scope = 'project' | 'all';
 
@@ -88,9 +90,10 @@ export function Search({ first, onAdd, onClose }: {
   const [words, setWords] = useState(first ?? '');
   const typed = words.trim();
   const term = useDebounced(typed, 200);
-  // In the project while one is open, and in all of them otherwise. Until the person chooses, it follows the project.
+  // In the project on a page of its own, and in all of them on every other page. Until the person chooses, it follows the page.
   const [chosen, setChosen] = useState<Scope | null>(null);
-  const scope = chosen ?? (project ? 'project' : 'all');
+  const outside = useOutsideProjects();
+  const scope = chosen ?? (project && !outside ? 'project' : 'all');
   const everywhere = scope === 'all';
   // The groups the person asked to see whole.
   const [whole, setWhole] = useState<ReadonlySet<Group>>(new Set());
@@ -98,14 +101,14 @@ export function Search({ first, onAdd, onClose }: {
 
   // Typing the name of a kind of record ("risks", "briefs") lists all of that kind.
   const browse = (['brief', 'risk'] as const).filter((kind) => term.length >= 3 && textMatches(term, groupLabel(m, locale, kind === 'brief' ? 'briefs' : 'risks')));
-  const searches = !everywhere && !!project && (term.length >= 2 || rowNumberIn(term) !== null);
+  const searches = !everywhere && !!project && (term.length >= LEAST_LETTERS || rowNumberIn(term) !== null);
   const here = useQuery(trpc.search.find.queryOptions({ projectId: project?.id ?? '', query: term, browse }, { enabled: searches }));
-  const across = useQuery(trpc.search.everywhere.queryOptions({ query: term }, { enabled: everywhere && term.length >= 2 }));
+  const across = useQuery(trpc.search.everywhere.queryOptions({ query: term }, { enabled: everywhere && term.length >= LEAST_LETTERS }));
 
   const offered = useQuery(trpc.ask.offered.queryOptions()).data?.offered === true;
   const mine = useQuery(trpc.ask.mine.queryOptions(undefined, { enabled: offered && !typed })).data;
   const { ask, again, drop, standing, lost } = useAsking(typed, scope);
-  const question = useQuestion(standing?.id);
+  const question = useQuestion(standing?.id).data;
   const foot = useAnswerFoot(question);
   const begun = useRef(false);
   useEffect(() => {
@@ -116,7 +119,7 @@ export function Search({ first, onAdd, onClose }: {
   }, [first, ask]);
   // "Nothing in the records you can read supports an answer." stands over what the search Ask ran found (docs/knowledge-and-archive.md section 18.4).
   const unanswered = !!standing && question?.state === 'not_found';
-  const beneath = useQuery(trpc.ask.results.queryOptions({ id: standing?.id ?? '' }, { enabled: unanswered && !!standing.id })).data;
+  const beneath = useQuery(trpc.ask.results.queryOptions({ id: standing?.id ?? '' }, { enabled: unanswered && !!standing.id }));
 
   /** The way to a row's place, closing search first; what lives in another project is opened there. */
   const pressFor = useCallback(
@@ -191,28 +194,28 @@ export function Search({ first, onAdd, onClose }: {
     });
 
   const recent = lately.map((k): Row => ({ id: `recent-${k.id}`, group: 'recent', label: k.label, detail: k.detail, lang: k.lang, mark: { icon: GROUP_ICONS[k.group] ?? FileTextIcon }, target: k.target }));
-  const asked = questionRows(mine?.questions ?? [], m.ask.scopes, (q) => {
+  const asked = questionRows(mine?.questions ?? [], { project: w.here, all: m.ask.scopes.all }, (q) => {
     setWords(q.question);
     setChosen(q.scope);
     again({ id: q.id, question: q.question, scope: q.scope });
   });
   const groups = standing
-    ? grouped(unanswered ? inAll(beneath?.hits ?? []) : [], PER_GROUP.found)
+    ? grouped(unanswered ? inAll(beneath.data?.hits ?? []) : [], PER_GROUP.found)
     : typed
       ? grouped([...places, ...actions.filter((a) => textMatches(typed, a.label)), ...(everywhere ? inAll(across.data?.hits ?? []) : own), ...others], PER_GROUP.found)
       : grouped([...recent, ...asked, ...actions], PER_GROUP.offered);
 
-  // Nothing is said to be missing before the search has answered, or while the words are still being typed.
-  const looked = term === typed && !(everywhere ? across : here).isFetching;
-  const failed = (everywhere ? across : here).isError;
-  const status =
-    !typed || standing || !looked
-      ? null
-      : failed
-        ? { words: m.common.errorTitle, ways: [{ onPress: () => void (everywhere ? across : here).refetch(), words: m.common.retry }] }
-        : groups.length
-          ? null
-          : { words: interpolate(w.nothing, { words: typed }), ways: everywhere ? [] : [{ onPress: () => setChosen('all'), words: w.everywhere }] };
+  // Under an answer, only what stands beneath it is looked for.
+  const answeredBy = unanswered ? beneath : everywhere ? across : here;
+  const state = !typed || (standing && !unanswered) ? null : searchState({ typed, looked: unanswered ? typed : term, row: !everywhere && rowNumberIn(typed) !== null, answer: answeredBy });
+  const status = (() => {
+    // It says so beside whatever else is listed, since the records are missing from it.
+    if (state === 'failed') return { words: w.failed, ways: [{ onPress: () => void answeredBy.refetch(), words: m.common.retry }] };
+    if (groups.length || standing) return null;
+    if (state === 'short') return { words: w.short };
+    if (state === 'done') return { words: interpolate(w.nothing, { words: typed }), ...(everywhere ? { why: w.apart } : { ways: [{ onPress: () => setChosen('all'), words: w.everywhere }] }) };
+    return null;
+  })();
 
   return (
     <SearchPanel
@@ -238,7 +241,6 @@ export function Search({ first, onAdd, onClose }: {
           <Answer
             id={standing.id}
             lost={lost}
-            results={(everywhere ? across : here).data?.hits.length ?? 0}
             everywhere={standing.scope === 'all'}
             open={(projectId, href) => pressFor({ kind: 'href', href }, projectId)}
             onAgain={() => ask(typed)}

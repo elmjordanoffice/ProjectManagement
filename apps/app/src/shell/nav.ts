@@ -199,3 +199,14 @@ export function useAllProjectsShown(): boolean {
 export function useInKnowledge(): boolean {
   return inKnowledge(usePathname());
 }
+
+/**
+ * Whether the open page belongs to no project: the Organisation area, Knowledge, All my projects or the
+ * person's own settings. The project last opened stays chosen there, but search looks in all of them.
+ */
+export function useOutsideProjects(): boolean {
+  const organisation = useInOrganisation();
+  const knowledge = useInKnowledge();
+  const all = useAllProjectsShown();
+  return usePathname() === '/settings' || organisation || knowledge || all;
+}

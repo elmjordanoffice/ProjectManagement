@@ -94,12 +94,21 @@ function Inside({ onClose, words, onWords, where, groups, onAsk, status, answer,
   };
   const row = (r: Row) => <Result key={r.key} id={idOf(r)} row={r} words={typed} on={r === shown} onPoint={() => (touch ? undefined : setChosen({ of: words, at: rows.indexOf(r), moved: now.moved }))} />;
 
+  // What can be done about it stands straight under it, but after asking Deputy where nothing else is listed.
+  const ways = status?.ways?.length ? (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
+      {status.ways.map((way) => (
+        <Act key={way.words} to={way} words={way.words} said={way.said} />
+      ))}
+    </View>
+  ) : null;
+
   return (
     <>
       <Field words={words} onWords={onWords} onClose={onClose} onMove={move} onEnter={enter} list={rows.length ? `${base}-list` : undefined} active={id} long={!!answer} />
       {where ? (
         <View role="group" aria-label={m.ask.scopeLabel} style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 7, borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.hair }}>
-          <Scope words={m.ask.scopes.project} chosen={where.id === 'here'} onPress={() => where.onChange('here')} />
+          <Scope words={frameWords(locale).search.here} chosen={where.id === 'here'} onPress={() => where.onChange('here')} />
           <Scope words={m.ask.scopes.all} chosen={where.id === 'everywhere'} onPress={() => where.onChange('everywhere')} />
         </View>
       ) : (
@@ -111,9 +120,15 @@ function Inside({ onClose, words, onWords, where, groups, onAsk, status, answer,
           {status ? (
             <View style={{ paddingTop: 14, paddingHorizontal: 12, paddingBottom: 4 }}>
               <Words weight="600">{status.words}</Words>
+              {status.why ? (
+                <Words as="note" tone="mute">
+                  {status.why}
+                </Words>
+              ) : null}
             </View>
           ) : null}
         </View>
+        {groups.length ? ways : null}
         {rows.length ? (
           <View {...domProps({ id: `${base}-list`, role: 'listbox' })} aria-label={frameWords(locale).search.results}>
             {ask && asks ? row(ask) : null}
@@ -132,13 +147,7 @@ function Inside({ onClose, words, onWords, where, groups, onAsk, status, answer,
             {ask && !asks ? <View style={{ marginTop: groups.length ? 8 : 0 }}>{row(ask)}</View> : null}
           </View>
         ) : null}
-        {status?.ways?.length ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
-            {status.ways.map((way) => (
-              <Act key={way.words} to={way} words={way.words} said={way.said} />
-            ))}
-          </View>
-        ) : null}
+        {groups.length ? null : ways}
       </ScrollView>
       <Foot words={foot} />
     </>

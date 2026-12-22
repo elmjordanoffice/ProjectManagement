@@ -16,14 +16,15 @@ import { heardAs } from './Heard';
 const QUOTES = { en: ['“', '”'], ar: ['«', '»'] } as const;
 
 /** Deputy's answer, under the question in the field: its sentences large, each with the numbers of the records it rests on, then those records in their own words. */
-export function SearchAnswer({ reading, none, sentences, language, sources, judged, onJudge, onRemove, notice }: SearchAnswerProps) {
+export function SearchAnswer({ reading, none, sentences, language, sources, judged, onJudge, onRemove, unsaved = false, notice }: SearchAnswerProps) {
   const { c, layout, locale, m, scale } = useLook();
   const w = frameWords(locale).search;
   const phone = layout === 'phone';
   const size = (phone ? 20 : 24) * (isWeb ? Math.min(scale, 1.6) : 1);
   const line = language === 'ar' ? (phone ? 35 / 20 : 40 / 24) : phone ? 29 / 20 : 34 / 24;
   return (
-    <View role="region" aria-label={m.ask.answerLabel} {...domProps({ 'aria-live': 'polite', 'aria-busy': reading ? true : undefined })} style={{ paddingTop: phone ? 18 : 14, paddingHorizontal: 12, paddingBottom: 6 }}>
+    // Why there is no answer is in the app's own words, so it isn't said to be Deputy's.
+    <View role="region" aria-label={none ? w.outcome : m.ask.answerLabel} {...domProps({ 'aria-live': 'polite', 'aria-busy': reading ? true : undefined })} style={{ paddingTop: phone ? 18 : 14, paddingHorizontal: 12, paddingBottom: 6 }}>
       {reading ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Spinner color={c.ink} />
@@ -74,10 +75,10 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
             </>
           ) : null}
           {onRemove ? <Act to={{ onPress: onRemove }} words={w.remove} /> : null}
-          {judged ? (
+          {judged || unsaved ? (
             <View role="status" style={{ minHeight: 44, justifyContent: 'center' }}>
               <Words as="note" tone="mute">
-                {w.noted}
+                {unsaved ? w.unsaved : w.noted}
               </Words>
             </View>
           ) : null}

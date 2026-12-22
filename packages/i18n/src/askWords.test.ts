@@ -25,10 +25,6 @@ describe('Ask’s words', () => {
       'من 100 مصدر يمكنك قراءتها',
     ]);
     expect(pluralise('en', english, 1)).toBe('1 source you can read. Deputy can be wrong.');
-    expect(pluralise('en', en.ask.reading, 24)).toBe('Reading 24 sources…');
-    expect(pluralise('ar', ar.ask.reading, 24)).toBe('جارٍ قراءة 24 مصدرًا…');
-    // Nothing counted yet: what it reads, not "0 sources".
-    expect([en.ask.reading.zero, pluralise('ar', ar.ask.reading, 0)]).toEqual(['Reading the records you can read…', 'جارٍ قراءة السجلات التي يمكنك قراءتها…']);
   });
 
   it('words the refusals and nothing found as section 18 gives them', () => {

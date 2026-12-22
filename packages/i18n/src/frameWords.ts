@@ -67,12 +67,25 @@ const en = {
     /** A phone's own way out of search, which has the whole screen. */
     shut: 'Close',
     clear: 'Clear',
+    /** Where it looks: the project that is open. Every project's name for all of them is "All my projects". */
+    here: 'This project',
     nothing: 'Nothing here mentions “{words}”',
+    /** Under it, when every project was searched: what that search leaves out. */
+    apart: 'Tasks and commitments are searched in one project at a time.',
+    short: 'Write at least two letters to search the records',
+    failed: 'Search didn’t work',
     everywhere: 'Search all my projects',
     helped: 'It helped',
     wrong: 'Something is wrong',
     remove: 'Remove the question',
     noted: 'Thank you, noted',
+    unsaved: 'That wasn’t saved. Try again.',
+    /** While a question is answered. How many records it reads isn't known until Deputy has searched with words of its own, so no number is given. */
+    reading: 'Reading what was found…',
+    /** The name of the place an answer stands in, when the words there are the app's and not Deputy's: nothing found, a refusal, or no answer this time. */
+    outcome: 'What Ask found',
+    unsent: 'The question couldn’t be sent',
+    unread: 'The answer didn’t load',
     sources: plural({ one: '{count} source you can read. Deputy can be wrong.', other: '{count} sources you can read. Deputy can be wrong.' }),
     source: 'Source {number}',
     /** Why a question gets no answer: about a person, asking for something to be made, or beyond the records. */
@@ -153,12 +166,21 @@ const ar: FrameWords = {
     close: 'للإغلاق',
     shut: 'إغلاق',
     clear: 'مسح',
+    here: 'هذا المشروع',
     nothing: 'لا نتائج عن «{words}»',
+    apart: 'يجري البحث عن المهام والالتزامات في مشروع واحد في كل مرة.',
+    short: 'يلزم حرفان على الأقل للبحث في السجلات',
+    failed: 'تعذّر البحث',
     everywhere: 'البحث في كل مشاريعي',
     helped: 'إجابة مفيدة',
     wrong: 'فيها خطأ',
     remove: 'إزالة السؤال',
     noted: 'سُجّل رأيك',
+    unsaved: 'لم يُحفظ ذلك. يُرجى المحاولة مرة أخرى.',
+    reading: 'جارٍ قراءة ما عُثر عليه…',
+    outcome: 'نتيجة طرح السؤال',
+    unsent: 'تعذّر إرسال السؤال',
+    unread: 'تعذّر تحميل الإجابة',
     sources: plural({
       one: 'من مصدر واحد يمكنك قراءته. وقد يخطئ النائب.',
       two: 'من مصدرين يمكنك قراءتهما. وقد يخطئ النائب.',

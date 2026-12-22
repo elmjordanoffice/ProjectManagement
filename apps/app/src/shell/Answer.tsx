@@ -18,10 +18,10 @@ type Question = AppRouterOutputs['ask']['question'];
 /** The way to an address in one of the person's projects, or in the organisation. */
 export type Open = (projectId: string | null, href: string) => Press;
 
-/** One of the person's questions, asked again each second until it is answered. */
+/** One of the person's questions, asked for again each second until it is answered. */
 export function useQuestion(id: string | undefined) {
   const trpc = useTRPC();
-  return useQuery(trpc.ask.question.queryOptions({ id: id ?? '' }, { enabled: !!id, refetchInterval: (q) => (q.state.data?.state === 'waiting' ? 1000 : false) })).data;
+  return useQuery(trpc.ask.question.queryOptions({ id: id ?? '' }, { enabled: !!id, refetchInterval: (q) => (q.state.data?.state === 'waiting' ? 1000 : false) }));
 }
 
 /** Why a question has no answer, and where to look or what to do instead. */
@@ -65,13 +65,11 @@ function useWhere(everywhere: boolean): (source: Source) => string {
   };
 }
 
-export function Answer({ id, lost, results, everywhere, open, onAgain, onRemoved }: {
+export function Answer({ id, lost, everywhere, open, onAgain, onRemoved }: {
   /** Absent until the question is kept. */
   id: string | undefined;
   /** It couldn't be sent. */
   lost: boolean;
-  /** How many records its words find by themselves. */
-  results: number;
   everywhere: boolean;
   open: Open;
   onAgain: () => void;
@@ -80,7 +78,8 @@ export function Answer({ id, lost, results, everywhere, open, onAgain, onRemoved
   const { locale, m } = useLook();
   const trpc = useTRPC();
   const queries = useQueryClient();
-  const q = useQuestion(id);
+  const w = frameWords(locale).search;
+  const { data: q, isError: unread, refetch } = useQuestion(id);
   const judge = useMutation(trpc.ask.feedback.mutationOptions({ onSuccess: () => queries.invalidateQueries({ queryKey: trpc.ask.question.queryKey({ id: id ?? '' }) }) }));
   const remove = useMutation(
     trpc.ask.remove.mutationOptions({
@@ -92,11 +91,10 @@ export function Answer({ id, lost, results, everywhere, open, onAgain, onRemoved
   );
   const none = useNone(onAgain);
   const where = useWhere(everywhere);
-  if (lost) return <SearchAnswer none={{ words: m.ask.failed, way: { onPress: onAgain, words: m.common.retry } }} sentences={[]} language={locale} sources={[]} judged={null} />;
-  if (!id || !q || q.state === 'waiting') {
-    const reading = results === 0 && m.ask.reading.zero ? m.ask.reading.zero : pluralise(locale, m.ask.reading, Math.min(results, 24));
-    return <SearchAnswer reading={reading} sentences={[]} language={locale} sources={[]} judged={null} />;
-  }
+  const unanswered = { sentences: [], language: locale, sources: [], judged: null } as const;
+  if (lost) return <SearchAnswer {...unanswered} none={{ words: w.unsent, way: { onPress: onAgain, words: m.common.retry } }} />;
+  if (!q && unread) return <SearchAnswer {...unanswered} none={{ words: w.unread, way: { onPress: () => void refetch(), words: m.common.retry } }} />;
+  if (!q || q.state === 'waiting') return <SearchAnswer {...unanswered} reading={w.reading} />;
   const answered = q.answer?.outcome === 'answer' ? sourcesOf(q.answer.sentences) : { sentences: [], sources: [] };
   return (
     <SearchAnswer
@@ -105,8 +103,9 @@ export function Answer({ id, lost, results, everywhere, open, onAgain, onRemoved
       language={q.language}
       sources={answered.sources.map(({ source, quote, href }) => ({ quote, where: where(source), open: open(source.kind === 'org_lesson' || source.kind === 'library' ? null : source.projectId, href) }))}
       judged={q.feedback === 'helpful' ? 'helped' : q.feedback}
-      onJudge={q.answer ? (how) => judge.mutate({ id, event: how === 'helped' ? 'helpful' : 'wrong' }) : undefined}
-      onRemove={() => remove.mutate({ id })}
+      onJudge={q.answer?.outcome === 'answer' ? (how) => judge.mutate({ id: q.id, event: how === 'helped' ? 'helpful' : 'wrong' }) : undefined}
+      onRemove={() => remove.mutate({ id: q.id })}
+      unsaved={judge.isError || remove.isError}
       notice={q.handWritten ? m.ask.handWritten : null}
     />
   );

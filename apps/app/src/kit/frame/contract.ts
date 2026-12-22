@@ -252,8 +252,8 @@ export interface SearchPanelProps {
   groups: readonly FoundGroup[];
   /** Asks Deputy the words as they stand; null while Deputy is off. A question's own row stands first and is chosen. */
   onAsk: (() => void) | null;
-  /** That nothing was found, or why it couldn't be looked for. */
-  status?: { words: string; ways?: readonly Way[] } | null;
+  /** That nothing was found and what wasn't looked through, or why it couldn't be looked for. */
+  status?: { words: string; why?: string; ways?: readonly Way[] } | null;
   /** `SearchAnswer`, over what was found, and the line at its foot. */
   answer?: ReactNode;
   foot?: string;
@@ -261,7 +261,7 @@ export interface SearchPanelProps {
 
 /** Deputy's answer to a question: its sentences large, each with the records it rests on, then those records in their own words. */
 export interface SearchAnswerProps {
-  /** Still being read: "Reading 2 sources". */
+  /** Said while it is being answered. */
   reading?: string | null;
   /** Why there is no answer: nothing supports one, or it was refused. What can be asked instead stands under it. */
   none?: { words: string; why?: string; way?: Way } | null;
@@ -274,6 +274,8 @@ export interface SearchAnswerProps {
   judged: 'helped' | 'wrong' | null;
   onJudge?: (how: 'helped' | 'wrong') => void;
   onRemove?: () => void;
+  /** The last press of those two didn't reach the server. */
+  unsaved?: boolean;
   /** An answer written by hand for a test or the demo says so. */
   notice?: string | null;
 }

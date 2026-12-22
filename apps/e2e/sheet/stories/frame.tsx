@@ -528,7 +528,7 @@ export default {
   search: whole({ facts: manager(), open: 'search', search: (say) => ({ groups: lately(say) }) }),
   'search-name': whole({ facts: manager(), open: 'search', search: (say) => ({ words: 'hosting', groups: hosting(say) }) }),
   'search-question': whole({ facts: manager(), open: 'search', search: (say) => ({ words: question(say), groups: [] }) }),
-  'search-reading': whole({ facts: manager(), open: 'search', search: (say) => ({ words: question(say), answer: <SearchAnswer {...none} language="en" reading={say('Reading 2 sources', 'تجري قراءة مصدرين')} /> }) }),
+  'search-reading': whole({ facts: manager(), open: 'search', search: (say) => ({ words: question(say), answer: <SearchAnswer {...none} language="en" reading={say('Reading what was found…', 'جارٍ قراءة ما عُثر عليه…')} /> }) }),
   'search-answer': whole({ facts: manager(), open: 'search', search: (say) => ({ words: question(say), answer: answered(say, null), foot: say('2 sources you can read. Deputy can be wrong.', 'من مصدرين يمكنك قراءتهما. وقد يخطئ النائب.') }) }),
   'search-judged': whole({ facts: manager(), open: 'search', search: (say) => ({ words: question(say), answer: answered(say, 'helped'), foot: say('2 sources you can read. Deputy can be wrong.', 'من مصدرين يمكنك قراءتهما. وقد يخطئ النائب.') }) }),
   'search-refused': whole({
@@ -543,5 +543,25 @@ export default {
     facts: manager(),
     open: 'search',
     search: (say) => ({ words: 'telehealth', groups: [], status: { words: say('Nothing here mentions “telehealth”', 'لا نتائج عن «telehealth»'), ways: [{ ...open, words: say('Search all my projects', 'البحث في كل مشاريعي') }] } }),
+  }),
+  /** Every project was searched, so it says what that search leaves out; and a search that couldn't be made, beside the pages it could still find. */
+  'search-nothing-anywhere': whole({
+    facts: manager(),
+    open: 'search',
+    search: (say) => ({
+      words: 'telehealth',
+      where: { id: 'everywhere', onChange: open.onPress },
+      groups: [],
+      status: { words: say('Nothing here mentions “telehealth”', 'لا نتائج عن «telehealth»'), why: say('Tasks and commitments are searched in one project at a time.', 'يجري البحث عن المهام والالتزامات في مشروع واحد في كل مرة.') },
+    }),
+  }),
+  'search-failed': whole({
+    facts: manager(),
+    open: 'search',
+    search: (say) => ({
+      words: say('risks', 'المخاطر'),
+      groups: [{ id: 'goTo', title: say('Go to', 'انتقال'), found: [{ id: 'risks', name: say('Risks', 'المخاطر'), note: say('Plan', 'الخطة'), mark: { icon: WarningIcon }, open }] }],
+      status: { words: say('Search didn’t work', 'تعذّر البحث'), ways: [{ ...open, words: say('Try again', 'إعادة المحاولة') }] },
+    }),
   }),
 } satisfies Stories;
