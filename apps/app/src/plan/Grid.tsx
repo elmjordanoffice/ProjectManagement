@@ -19,8 +19,7 @@ import { radius, space } from '@almodeer/tokens';
 import { familyFor, useTheme } from '../theme/ThemeProvider';
 import { Avatar, Icon, IconButton, Press, Text, isWeb, useToast, web, Tooltip } from '../ui';
 import { CaretDownIcon, CaretRightIcon, ChatCircleIcon, DiamondIcon, PlusIcon, SidebarSimpleIcon } from '../ui/icons';
-import { behindOwnWork } from '../tasks/groups';
-import { todayState, todayWash } from './todayState';
+import { rowState, stateWord, todayState, todayWash } from './todayState';
 import { incomingLinks, usePlanActions, type PredecessorsEdit } from './actions';
 import { milestoneTone } from './barTone';
 import { columnsFor, type ColumnKey } from './columns';
@@ -235,15 +234,17 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
         {rows.map((task) => {
           const selected = task.id === selectedId;
           const chosen = picked.size > 1 && picked.has(task.id);
-          const accent = task.progress === 'late' ? t.c.red : behindOwnWork(task) ? t.c.amber : null;
-          const diamond = { done: t.c.ink, late: t.c.redInk, critical: t.c.ink, plain: t.c.ink }[milestoneTone(task, showCritical)];
+          const accent = task.late ? t.c.red : task.behind ? t.c.amber : null;
+          const diamond = { done: t.c.ink, late: t.c.redInk, atRisk: t.c.amberEdge, critical: t.c.ink, plain: t.c.ink }[milestoneTone(task, showCritical)];
           const detail = sprintDetail(t, snapshot, task);
           const rowLabel = detail ? interpolate(t.m.agilePlan.schedule.row, { label: interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name }), detail }) : interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name });
           // A list item cannot carry aria-selected, so a chosen row says so in its name.
           const named = chosen ? interpolate(t.m.plan.bulk.chosenRow, { label: rowLabel }) : rowLabel;
           // What the row is doing today is said in its name as well as washed across it.
           const today = todayState(task, snapshot.today);
-          const label = today ? interpolate(t.m.plan.rowLabelToday, { label: named, state: t.m.plan.todayState[today] }) : named;
+          const waits = rowState(task, snapshot.today) === 'waiting';
+          const said = today === 'underway' ? t.m.plan.todayState.underway : today || waits ? stateWord(t.m, task, snapshot.today) : null;
+          const label = said ? interpolate(t.m.plan.rowLabelToday, { label: named, state: said }) : named;
           const wash = todayWash(today, t.c);
           return (
             <View
@@ -332,6 +333,7 @@ export function sprintDetail(t: ReturnType<typeof useTheme>, snapshot: PlanSnaps
     t.m.agile.kinds[task.kind],
     sprint ? sprintLabel(t.locale, sprint) : null,
     task.estimate !== null && task.kind !== 'epic' ? pluralise(t.locale, t.m.agile.phrases.points, task.estimate) : null,
+    task.notInSprint ? pluralise(t.locale, t.m.agilePlan.schedule.epicLeft, task.notInSprint) : null,
   ].filter((x): x is string => !!x);
   return parts.join(' · ');
 }

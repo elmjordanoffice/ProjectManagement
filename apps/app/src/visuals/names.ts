@@ -99,19 +99,67 @@ export function milestoneSummary(w: Words, done: number, total: number, next?: {
   return next ? `${count} ${interpolate(dates === 'expected' ? v.nextExpected : v.next, next)}` : count;
 }
 
+/** Days of work assigned in a week, against the days the person can work in it. */
+export interface WeekDays {
+  assigned: number;
+  capacity: number;
+}
+
+/**
+ * A week's work against its working days, in the one wording every page uses: "5 of 5 working days", and,
+ * with more work than days, "10 days of work in a 5-day week". It never says free: the days a person can
+ * work are not the days they have left.
+ */
+export function weekLoad(w: Words, week: WeekDays): string {
+  const tasks = w.m.tasks;
+  const phrase = week.assigned <= week.capacity ? tasks.capacity : week.capacity === 0 ? tasks.noWorkingDays : tasks.overCapacity;
+  return pluralise(w.locale, phrase, week.assigned, { capacity: n(w, week.capacity) });
+}
+
+export interface PersonWeek {
+  name: string;
+  assigned?: number | null;
+  capacity?: number | null;
+  /** The week after, where the page shows both, as Health counts them. */
+  next?: WeekDays | null;
+  reason?: string | null;
+}
+
+/** Whether a person has more work than days this week, or next week where the page shows it. */
+export const isOver = (p: Pick<PersonWeek, 'assigned' | 'capacity' | 'next'>): boolean =>
+  (p.assigned != null && p.capacity != null && p.assigned > p.capacity) || (!!p.next && p.next.assigned > p.next.capacity);
+
+/** The word under a person's ring, always with its week: "Full this week, over next week"; null while there is room. */
+function weekWord(w: Words, state: string | null, nextOver: boolean): string | null {
+  const v = w.m.visuals.people;
+  if (state === 'over') return nextOver ? v.overBoth : v.over;
+  if (state === 'full') return nextOver ? v.fullThenOver : v.full;
+  return nextOver ? v.overNext : null;
+}
+
 /**
  * A person's name with their planned week, and a word when the week is full or over. What the
  * visual shows under the avatar (the name, that word and why they need the reader) comes first and
  * in that order, so the name read out contains the words on screen (WCAG 2.5.3); the week follows.
  */
-export function personWords(w: Words, person: { name: string; assigned?: number | null; capacity?: number | null; reason?: string | null }): { load: string | null; word: string | null; name: string } {
+export function personWords(w: Words, person: PersonWeek): { load: string | null; word: string | null; name: string } {
   const v = w.m.visuals.people;
-  const known = person.assigned != null && person.capacity != null;
-  const ring = known ? workloadRing(person.assigned!, person.capacity!) : null;
-  const load = !known ? null : ring!.state === 'none' ? v.noLoad : pluralise(w.locale, w.m.tasks.capacity, person.assigned!, { capacity: n(w, person.capacity!) });
-  const word = ring?.state === 'over' ? w.m.tasks.over : ring?.state === 'full' ? w.m.tasks.full : null;
+  const week = person.assigned != null && person.capacity != null ? { assigned: person.assigned, capacity: person.capacity } : null;
+  const said = (days: WeekDays) => (days.assigned === 0 ? v.noWork : weekLoad(w, days));
+  let load: string | null = null;
+  if (week && person.next && week.assigned + person.next.assigned > 0) load = interpolate(v.loadBoth, { load: said(week), next: said(person.next) });
+  else if (week) load = week.assigned === 0 ? v.noLoad : interpolate(v.load, { load: said(week) });
+  const word = weekWord(w, week ? workloadRing(week.assigned, week.capacity).state : null, !!person.next && person.next.assigned > person.next.capacity);
   const shown = [word, person.reason].reduce<string>((text, extra) => (extra ? interpolate(w.m.visuals.withWord, { text, word: extra }) : text), person.name);
   return { load, word, name: load ? interpolate(v.name, { name: shown, load }) : shown };
+}
+
+/** The people card's title: who waits on the reader and whom to talk to, each set with its own count. */
+export function peopleTitle(w: Words, waiting: number, talk: number): string {
+  const s = w.m.todayScreen;
+  if (waiting === 0) return pluralise(w.locale, w.m.today.people, talk);
+  const wait = pluralise(w.locale, s.peopleWaiting, waiting);
+  return talk === 0 ? wait : interpolate(s.peopleBoth, { waiting: wait, talk: pluralise(w.locale, s.peopleTalk, talk) });
 }
 
 export function chainItemName(w: Words, item: { name: string; owner: string; date?: string | null; late?: boolean }): string {

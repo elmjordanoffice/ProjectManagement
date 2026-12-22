@@ -2,7 +2,7 @@
 import { forwardRef, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { formatDate, interpolate } from '@almodeer/i18n';
+import { formatDate, interpolate, troubleLabel } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, Material, MenuItem, MenuSection, Popover, Press, Segmented, Text, Tooltip, type IconComponent, type PressRef } from '../ui';
@@ -152,6 +152,7 @@ export function Toolbar(p: ToolbarProps) {
     { value: 'all', label: t.m.tasks.filters.all },
     ...(p.snapshot.myPersonId ? [{ value: 'mine' as const, label: t.m.tasks.filters.mine }] : []),
     { value: 'late', label: t.m.tasks.filters.late },
+    ...(p.snapshot.counts.behind > 0 || p.filter === 'behind' ? [{ value: 'behind' as const, label: troubleLabel(t.locale, 'behind') }] : []),
     { value: 'critical', label: t.m.tasks.filters.critical },
   ];
   const baseline = p.snapshot.baseline;

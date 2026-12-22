@@ -10,7 +10,7 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { byRisk, datedReasons, isLateOrAtRisk, mergeChains, type MergedChain } from '@almodeer/domain';
+import { byRisk, datedReasons, isAtRisk, isLateOrAtRisk, mergeChains, type MergedChain } from '@almodeer/domain';
 import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
@@ -19,7 +19,7 @@ import { ProjectTrend } from '../status/Trend';
 import { Avatar, Button, byText, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Table, Tag, Text, useTableRoom, type TableColumn } from '../ui';
 import { ArrowRightIcon, BuildingsIcon, FunnelIcon, HandshakeIcon, LinkBreakIcon, UsersThreeIcon } from '../ui/icons';
 import { usePlan, usePlanLive, useSeesPlan } from '../plan/data';
-import { countOf, day, joinList, names, taskNames } from '../plan/format';
+import { day, joinList, names, taskNames } from '../plan/format';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { AvatarChain } from '../visuals';
 import { PersonButton } from '../people/PersonSheet';
@@ -29,7 +29,7 @@ import { useFilters } from '../tasks/useFilters';
 import { chainDrawing, chainSentence } from './chainDrawing';
 import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
-import { linksBetween, type LinkedRow, type RowLinks } from './party';
+import { heldUp, linksBetween, waitingSentence, type LinkedRow, type RowLinks } from './party';
 import { ExportCommitments } from './ExportCommitments';
 import { commitmentDates, EstimateStatus, reasonText, type Estimate } from './estimate';
 import {
@@ -378,12 +378,13 @@ function TeamCommitments() {
   if (!list.data) return <ErrorState onRetry={() => void list.refetch()} detail={list.error?.message} />;
   const data = list.data;
   const open = data.commitments.filter((c) => !c.kept).length;
-  const atRisk = data.commitments.filter(isLateOrAtRisk).length;
+  const late = data.commitments.filter((c) => c.overdue).length;
+  const atRisk = data.commitments.filter(isAtRisk).length;
 
   return (
     <View style={{ gap: space[4] }}>
       {header(
-        data.commitments.length > 0 ? [pluralise(t.locale, t.m.commitments.openCount, open), atRisk > 0 ? pluralise(t.locale, t.m.commitments.riskCount, atRisk) : null].filter(Boolean).join(' · ') : undefined,
+        data.commitments.length > 0 ? [pluralise(t.locale, t.m.commitments.openCount, open), late > 0 ? pluralise(t.locale, t.m.commitments.lateCount, late) : null, atRisk > 0 ? pluralise(t.locale, t.m.commitments.riskCount, atRisk) : null].filter(Boolean).join(' · ') : undefined,
         data.commitments.length > 0 ? <ExportCommitments /> : undefined,
       )}
       {data.commitments.length === 0 ? (
@@ -647,7 +648,7 @@ function PeopleMap({ data }: { data: CommitmentsData }) {
                   </View>
                 </PersonButton>
                 <Text variant="footnote">
-                  {[pluralise(t.locale, t.m.commitments.owes, l.owes.length), l.atRisk > 0 ? countOf(t.locale, { of: t.m.commitments.atRiskCount, ofTwo: t.m.commitments.atRiskOfTwo }, l.atRisk, l.owes.length) : null].filter(Boolean).join(' · ')}
+                  {[pluralise(t.locale, t.m.commitments.owes, l.owes.length), l.late > 0 ? pluralise(t.locale, t.m.commitments.lateCount, l.late) : null, l.atRisk > 0 ? pluralise(t.locale, t.m.commitments.riskCount, l.atRisk) : null].filter(Boolean).join(' · ')}
                 </Text>
                 <Text variant="footnote" tone="muted" autoDirection>
                   {l.waitsOn.length > 0 ? interpolate(t.m.commitments.waitsOnPeople, { names: list(l.waitsOn) }) : t.m.commitments.waitsOnNobody}

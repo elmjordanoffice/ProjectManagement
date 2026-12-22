@@ -93,7 +93,7 @@ export function PlanFacts({
             <Status tone="green" label={t.m.plan.nothingLate} />
           )}
           {c.behind > 0 ? (
-            <CountChip tone="amber" label={pluralise(t.locale, t.m.plan.behind, c.behind)} value="late" filter={filter} onFilter={onFilter} />
+            <CountChip tone="amber" label={pluralise(t.locale, t.m.plan.behind, c.behind)} value="behind" filter={filter} onFilter={onFilter} />
           ) : null}
           {c.critical > 0 ? (
             <CountChip

@@ -312,6 +312,15 @@ export interface PlanTaskView {
    * day that has passed.
    */
   expected: string | null;
+  /**
+   * The days what is left of it falls on: its planned dates while they are ahead, and, once they have passed,
+   * the days "Move unfinished work to after today" would give it, from the day the rest of it resumes for
+   * work under way. The workload counts these days, so late work still weighs on someone, on top of what the
+   * Schedule already gives them. Null once done, and for a summary.
+   */
+  left: { start: string; finish: string } | null;
+  /** An epic's items that are in no sprint yet, so have no dates and no rows here, though its progress counts them; null for any other row. */
+  notInSprint: number | null;
   /** The milestone of a release: when the release is likely to be finished at the pace so far; null for any other row, and with no forecast. */
   atPace: string | null;
   /** The day it was done (`doneDays`); null while it is not, and when no day is recorded. A summary's is its last task's. */
@@ -336,10 +345,12 @@ export interface PlanTaskView {
    */
   due: string | null;
   dueSource: DueSource | null;
-  /** Not done and past its due date; the same test as its commitment's. A summary never is: its tasks are. */
+  /** Not done and past its due date; the same test as its commitment's. A phase is late while a piece in it is. */
   late: boolean;
-  /** It has not started, and something before it still keeps it from starting (`waitingOn`). */
+  /** It has not started, and something before it still keeps it from starting (`waitingOn`). A phase waits when it has fallen back only because its pieces wait. */
   waiting: boolean;
+  /** Below its plan on its own work: not late, and nothing before it holds it up. A phase is behind while a piece in it is. */
+  behind: boolean;
   /** Everything this task waits for is done (or started, for start-to-start links). */
   ready: boolean;
   /** The tasks it still waits for. */
@@ -467,6 +478,11 @@ export function workloadScope(project: { manages: boolean; role: string | null }
 /** A backlog row of work in sprints: an epic, story or bug, or a task with a place in the backlog. */
 const isBacklogRow = (t: TaskRow) => t.kind !== 'task' || t.backlog_rank !== null;
 
+/** The backlog items under an epic, whether or not they are in a sprint yet. */
+function itemsOf(tasks: readonly TaskRow[], epicId: string): TaskRow[] {
+  return tasks.filter((t) => t.parent_id === epicId).flatMap((t) => [...(t.backlog_rank !== null && t.kind !== 'epic' ? [t] : []), ...itemsOf(tasks, t.id)]);
+}
+
 /** What the engine needs to schedule a plan whose work runs in sprints: its phases, items and sprints, and each phase's progress. */
 export function sprintPartsOf(data: PlanData, agile: NonNullable<PlanData['agile']>) {
   const phases = data.tasks.filter((t) => t.in_sprints && t.parent_id === null);
@@ -582,8 +598,6 @@ function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calen
   const shown = data.tasks.filter((t) => dated(t.id) && under(t.id));
   const tree = outline(shown.map((t) => ({ id: t.id, parentId: t.parent_id, order: t.position })));
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
-  const childrenOf = new Map(tree.map((e) => [e.id, e.childIds]));
-  const below = (id: string): string[] => (childrenOf.get(id) ?? []).flatMap((c) => [c, ...below(c)]);
   const tasks = tree.map((entry): ScheduledTask => {
     const own = engine.get(entry.id);
     const summary = entry.childIds.length > 0;
@@ -592,9 +606,10 @@ function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calen
     const row = byId.get(entry.id)!;
     const start = d.start!;
     const finish = d.finish!;
-    // An epic's progress is its items' points done of their scope; an item keeps its own.
-    const percentComplete = row.kind === 'epic' ? doneShare(below(entry.id).map((id) => byId.get(id)!).filter((t) => t.backlog_rank !== null && t.kind !== 'epic')) : row.percent_complete;
-    const done = row.status === 'done' || percentComplete >= 100;
+    // An epic's progress is its items' points done of their scope, in a sprint or not (decision E48); an item keeps its own.
+    const items = row.kind === 'epic' ? itemsOf(data.tasks, entry.id) : [];
+    const percentComplete = items.length > 0 ? doneShare(items) : row.percent_complete;
+    const done = items.length > 0 ? percentComplete >= 100 : row.status === 'done' || percentComplete >= 100;
     return {
       id: entry.id,
       summary,
@@ -721,8 +736,11 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
   }
 
   // The plan once unfinished work is moved to after today, and each release at its pace: when things are expected.
-  const moved = moveUnfinishedWork(moveInput(data, today)).after;
-  const movedFinish = new Map(moved.tasks.map((t) => [t.id, t.finish]));
+  const move = moveUnfinishedWork(moveInput(data, today));
+  const moved = move.after;
+  const movedDates = new Map(moved.tasks.map((t) => [t.id, { start: t.start, finish: t.finish }]));
+  // Where the unfinished work whose dates have passed goes; what follows it keeps its own planned dates here.
+  const caughtUp = new Map(move.edits.map((e) => [e.taskId, { start: e.how === 'resumes' ? move.from : movedDates.get(e.taskId)!.start, finish: movedDates.get(e.taskId)!.finish }]));
   const paceOf = releaseDates(data, calendar, today);
   const ahead = (on: string | null | undefined) => (on && on >= today ? on : null);
 
@@ -759,7 +777,8 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       notes: row.notes,
       start: s.start,
       finish: s.finish,
-      expected: status === 'done' ? null : ahead(sprinted?.dated.has(s.id) ? s.finish : movedFinish.get(s.id)),
+      expected: status === 'done' ? null : ahead(sprinted?.dated.has(s.id) ? s.finish : movedDates.get(s.id)?.finish),
+      left: status === 'done' || summary ? null : (caughtUp.get(s.id) ?? { start: s.start, finish: s.finish }),
       atPace: status === 'done' ? null : ahead(paceOf.get(s.id)),
       doneOn: summary || status !== 'done' ? null : (data.doneDays.get(s.id) ?? null),
       lateStart: s.lateStart,
@@ -780,6 +799,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       dueSource,
       late: !summary && isLate({ status, due }, today),
       waiting: !summary && isWaiting({ status, waitingOn }),
+      behind: false,
       ready: !summary && row.status !== 'done' && waitingOn.length === 0,
       waitingOn,
       commentCount: row.comments,
@@ -788,6 +808,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       actualFinishOn: summary ? null : (row.actual_finish_on ?? null),
       version: row.version,
       kind: row.kind,
+      notInSprint: row.kind === 'epic' && data.agile?.runs_sprints ? itemsOf(data.tasks, s.id).filter((t) => t.sprint_id === null && t.status !== 'done').length : null,
       inSprints: row.in_sprints,
       plannedSprints: row.planned_sprints,
       sprintId: sprinted?.sprintOf.get(s.id) ?? null,
@@ -803,6 +824,19 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     if (!t.summary || t.status !== 'done') continue;
     const days = (under.get(t.id) ?? []).map((c) => c.doneOn);
     if (days.length > 0 && days.every((d): d is string => d !== null)) t.doneOn = [...days].sort().at(-1)!;
+  }
+
+  // Work behind is below its plan with nothing before it to wait for (`troubleOf`). A phase says what its own
+  // pieces say: late or behind when one of them is, and otherwise waiting when it has fallen back only because
+  // its pieces wait, so its word never disagrees with the plan's counts.
+  const fallenBack = (t: PlanTaskView) => t.progress === 'behind' || t.progress === 'late';
+  for (const t of tasks) t.behind = !t.summary && t.status !== 'done' && !t.late && !t.waiting && fallenBack(t);
+  for (const t of [...tasks].reverse()) {
+    if (!t.summary || t.status === 'done') continue;
+    const pieces = under.get(t.id) ?? [];
+    t.late = pieces.some((c) => c.late);
+    t.behind = pieces.some((c) => c.behind);
+    t.waiting = !t.late && !t.behind && fallenBack(t) && pieces.some((c) => c.waiting);
   }
 
   const leaves = tasks.filter((t) => !t.summary);
@@ -870,8 +904,8 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     counts: {
       tasks: leaves.length,
       late: leaves.filter((t) => t.late).length,
-      behind: leaves.filter((t) => t.progress === 'behind' && !t.waiting && !t.late).length,
-      critical: leaves.filter((t) => t.critical).length,
+      behind: leaves.filter((t) => t.behind).length,
+      critical: leaves.filter((t) => t.critical && t.status !== 'done').length,
       datesMissed: missed.length,
       datesExpectedMissed: expectedMissed.length,
       done: leaves.filter((t) => t.status === 'done').length,

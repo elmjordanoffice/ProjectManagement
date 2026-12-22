@@ -11,7 +11,6 @@ import { API_URL } from '../lib/config';
 import { useTRPC } from '../lib/trpc';
 import { PLAN_ROLES } from '../shell/navOrder';
 import { useSession } from '../state/session';
-import { lateOrBehind } from '../tasks/groups';
 import { isWeb } from '../ui';
 import { refreshFromPlan } from './refresh';
 
@@ -19,8 +18,8 @@ export type PlanSnapshot = AppRouterOutputs['plan']['get'];
 export type PlanTask = PlanSnapshot['tasks'][number];
 export type PlanLink = PlanSnapshot['links'][number];
 export type PlanPerson = PlanSnapshot['people'][number];
-/** Which tasks the plan shows. */
-export type PlanFilter = 'all' | 'mine' | 'late' | 'critical';
+
+export { visibleRows, type PlanFilter } from './visibleRows';
 
 export interface Viewer {
   userId: string;
@@ -188,33 +187,4 @@ export function shortName(name: string): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length < 2) return name;
   return `${parts[0]} ${parts[parts.length - 1]!.charAt(0)}.`;
-}
-
-/** The rows to show: collapsed summaries hide what is under them; a filter keeps matches and their summaries. */
-export function visibleRows(tasks: PlanTask[], collapsed: Set<string>, filter: PlanFilter, myPersonId: string | null): PlanTask[] {
-  if (filter === 'all') {
-    const hidden = new Set<string>();
-    return tasks.filter((x) => {
-      if (x.parentId && (collapsed.has(x.parentId) || hidden.has(x.parentId))) {
-        hidden.add(x.id);
-        return false;
-      }
-      return true;
-    });
-  }
-  const matches = (x: PlanTask) =>
-    !x.summary &&
-    (filter === 'mine'
-      ? !!myPersonId && x.assignees.some((a) => a.personId === myPersonId)
-      : filter === 'late'
-        ? lateOrBehind(x)
-        : x.critical);
-  const byId = new Map(tasks.map((x) => [x.id, x]));
-  const keep = new Set<string>();
-  for (const x of tasks) {
-    if (!matches(x)) continue;
-    keep.add(x.id);
-    for (let p = x.parentId; p; p = byId.get(p)?.parentId ?? null) keep.add(p);
-  }
-  return tasks.filter((x) => keep.has(x.id));
 }

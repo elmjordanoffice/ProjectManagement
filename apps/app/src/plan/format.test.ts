@@ -142,20 +142,20 @@ describe('names inside a sentence (UX-49)', () => {
 });
 
 describe('a count out of a total (UX-70)', () => {
-  const words = { of: ar.commitments.atRiskCount, ofTwo: ar.commitments.atRiskOfTwo };
+  const words = { of: ar.today.yourPast, ofTwo: ar.today.yourPastOfTwo };
 
   it('says "of the two" in Arabic when the total is two, and "of them" otherwise', () => {
-    expect(countOf('ar', words, 1, 2)).toBe('واحد منهما في خطر');
-    expect(countOf('ar', words, 2, 2)).toBe('كلاهما في خطر');
-    expect(countOf('ar', words, 1, 3)).toBe('واحد منها في خطر');
-    expect(countOf('ar', words, 3, 5)).toBe('3 منها في خطر');
+    expect(countOf('ar', words, 1, 2)).toBe('واحد منهما فات موعده');
+    expect(countOf('ar', words, 2, 2)).toBe('كلاهما فات موعده');
+    expect(countOf('ar', words, 1, 3)).toBe('واحد منها فات موعده');
+    expect(countOf('ar', words, 3, 5)).toBe('3 منها فاتت مواعيدها');
   });
 
   it('reads naturally in English too', () => {
-    const english = { of: en.commitments.atRiskCount, ofTwo: en.commitments.atRiskOfTwo };
-    expect(countOf('en', english, 1, 2)).toBe('1 of them at risk');
-    expect(countOf('en', english, 2, 2)).toBe('both at risk');
-    expect(countOf('en', english, 3, 5)).toBe('3 of them at risk');
+    const english = { of: en.today.yourPast, ofTwo: en.today.yourPastOfTwo };
+    expect(countOf('en', english, 1, 2)).toBe('1 past its due date');
+    expect(countOf('en', english, 2, 2)).toBe('both past their due dates');
+    expect(countOf('en', english, 3, 5)).toBe('3 past their due dates');
   });
 });
 

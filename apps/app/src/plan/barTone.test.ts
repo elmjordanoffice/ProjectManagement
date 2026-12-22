@@ -6,8 +6,8 @@ const task = {
   critical: false,
   summary: false,
   milestone: false,
-  progress: 'on_track' as const,
-  waitingOn: [] as string[],
+  late: false,
+  behind: false,
   deadlineMissed: false,
   finish: '2027-03-20',
 };
@@ -15,7 +15,7 @@ const task = {
 describe('barTone', () => {
   it('is the plan’s tone for work on track, and done once done', () => {
     expect(barTone(task, false)).toBe('plan');
-    expect(barTone({ ...task, status: 'done', progress: 'done' }, true)).toBe('done');
+    expect(barTone({ ...task, status: 'done' }, true)).toBe('done');
   });
 
   it('is critical for a critical task only while the critical path is shown', () => {
@@ -24,35 +24,34 @@ describe('barTone', () => {
     expect(barTone({ ...task, critical: true, summary: true }, true)).toBe('plan');
   });
 
-  it('is behind for work behind on its own, not for work waiting on something unfinished', () => {
-    expect(barTone({ ...task, progress: 'behind' }, false)).toBe('behind');
-    expect(barTone({ ...task, progress: 'behind', waitingOn: ['a'] }, false)).toBe('plan');
+  it('is behind for work behind on its own, which the snapshot never says of work that waits', () => {
+    expect(barTone({ ...task, behind: true }, false)).toBe('behind');
   });
 });
 
 describe('milestoneTone', () => {
   const milestone = { ...task, milestone: true };
 
-  it('is late only while the milestone is late or past its deadline, not because it is critical', () => {
+  it('is late only while the milestone is late, and at risk while the plan finishes it after its deadline', () => {
     expect(milestoneTone({ ...milestone, critical: true }, false)).toBe('plain');
-    expect(milestoneTone({ ...milestone, progress: 'late' }, false)).toBe('late');
-    expect(milestoneTone({ ...milestone, deadlineMissed: true }, false)).toBe('late');
+    expect(milestoneTone({ ...milestone, late: true, deadlineMissed: true }, false)).toBe('late');
+    expect(milestoneTone({ ...milestone, deadlineMissed: true }, false)).toBe('atRisk');
   });
 
   it('marks a critical milestone while the critical path is shown, and a kept one done', () => {
     expect(milestoneTone({ ...milestone, critical: true }, true)).toBe('critical');
-    expect(milestoneTone({ ...milestone, critical: true, status: 'done', progress: 'done' }, true)).toBe('done');
+    expect(milestoneTone({ ...milestone, critical: true, status: 'done' }, true)).toBe('done');
   });
 });
 
 describe('lateStretch', () => {
   it('runs from a late task’s finish to today', () => {
-    expect(lateStretch({ ...task, progress: 'late', finish: '2027-02-14' }, '2027-03-10')).toEqual({ from: '2027-02-14', to: '2027-03-10' });
+    expect(lateStretch({ ...task, late: true, finish: '2027-02-14' }, '2027-03-10')).toEqual({ from: '2027-02-14', to: '2027-03-10' });
   });
 
   it('is absent for work on time, summaries and milestones', () => {
     expect(lateStretch(task, '2027-03-10')).toBeNull();
-    expect(lateStretch({ ...task, progress: 'late', summary: true, finish: '2027-02-14' }, '2027-03-10')).toBeNull();
-    expect(lateStretch({ ...task, progress: 'late', milestone: true, finish: '2027-02-14' }, '2027-03-10')).toBeNull();
+    expect(lateStretch({ ...task, late: true, summary: true, finish: '2027-02-14' }, '2027-03-10')).toBeNull();
+    expect(lateStretch({ ...task, late: true, milestone: true, finish: '2027-02-14' }, '2027-03-10')).toBeNull();
   });
 });

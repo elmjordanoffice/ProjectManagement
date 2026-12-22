@@ -156,7 +156,7 @@ export function TaskRow({
   const waiting = task.waitingOn.map((id) => byId.get(id)).filter((n): n is string => !!n);
   const dates = taskDates(t.locale, t.m, snapshot, task);
   const phone = t.layout === 'phone';
-  const detail = !task.ready && task.status !== 'done' && waiting.length > 0 ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null;
+  const detail = task.waiting && waiting.length > 0 ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null;
   return (
     <View
       role="listitem"

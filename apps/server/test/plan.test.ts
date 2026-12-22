@@ -115,6 +115,9 @@ describe('one schedule story', () => {
     const m2 = p.tasks.find((t) => t.id === planId('m2'))!;
     expect(m2).toMatchObject({ finish: '2027-02-28', deadline: '2027-03-07', deadlineMissed: true, deadlineSource: 'Annex B, M2' });
     expect(p.counts).toMatchObject({ datesMissed: 1, datesExpectedMissed: 5 });
+    // The critical path runs through two tasks already done: they hold nothing up, so the count leaves them out.
+    expect(p.tasks.filter((x) => !x.summary && x.critical)).toHaveLength(16);
+    expect(p.counts).toMatchObject({ late: 5, behind: 0, critical: 14 });
     // The contract gives two dates for the release, open with the client.
     expect(p.tasks.find((t) => t.id === planId('m4'))!).toMatchObject({
       deadline: '2027-06-15',
@@ -547,6 +550,23 @@ describe('assigning and workload', () => {
     expect(mine.scope).toBe('mine');
     expect(mine.people.map((p) => p.personId)).toEqual([DEMO.people.yousef]);
     expect((await refusal((await as('omar')).tasks.workload.query({ projectId: DEMO.project }))).code).toBe('FORBIDDEN');
+  });
+
+  it('counts late work on the days it still needs, for the part not done', async () => {
+    // Dana's prototype is half done and its fifteen planned days ended on 10 February. Its other half takes
+    // eight working days from today, Wednesday 10 March: two this week, five the next and one after it.
+    const layla = await as('layla');
+    const view = await layla.tasks.workload.query({ projectId: DEMO.project, weeks: 4 });
+    const dana = view.people.find((p) => p.name === 'Dana Yassin')!;
+    expect(dana.cells.map((c) => c.assignedDays)).toEqual([2, 5, 1, 0]);
+    const task = (await plan(layla)).tasks.find((t) => t.id === planId('ux'))!;
+    expect([task.finish, task.left]).toEqual(['2027-02-10', { start: '2027-03-10', finish: '2027-03-21' }]);
+    expect(dana.cells[0]!.taskIds).toEqual([task.id]);
+    // The days are the ones the move sheet and the forecast give, so no page disagrees about them.
+    expect(task.expected).toBe(task.left!.finish);
+    // Work whose planned days are still ahead stays on them: the Schedule has not moved it.
+    const booking = (await plan(layla)).tasks.find((t) => t.name === 'Build appointment booking')!;
+    expect(booking.left).toEqual({ start: booking.start, finish: booking.finish });
   });
 
   it('the plan says whose workload each person sees, so the app offers it only where the workload answers', async () => {

@@ -125,6 +125,14 @@ export const agilePlanAr: typeof agilePlanEn = {
       other: '{count} بند في قائمة العمل لم يُخطَّط في دورة بعد.',
     }),
     openBacklog: 'فتح قائمة العمل',
+    epicLeft: plural({
+      zero: 'كل بنودها في دورات',
+      one: 'بند واحد لم يُخطَّط في دورة بعد',
+      two: 'بندان لم يُخطَّطا في دورة بعد',
+      few: '{count} بنود لم تُخطَّط في دورة بعد',
+      many: '{count} بندًا لم يُخطَّط في دورة بعد',
+      other: '{count} بند لم يُخطَّط في دورة بعد',
+    }),
     detail: '{kind} · {sprint}',
     row: '{label}، {detail}',
     block: plural({

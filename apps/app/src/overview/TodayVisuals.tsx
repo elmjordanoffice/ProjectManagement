@@ -10,7 +10,7 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { WorkPartKind } from '@almodeer/charts';
-import { pluralise } from '@almodeer/i18n';
+import { interpolate } from '@almodeer/i18n';
 import { partyColor, space } from '@almodeer/tokens';
 import { briefTitle } from '../commitments/briefWords';
 import { useCommitments, type BriefListItem, type PeoplePrompt } from '../commitments/data';
@@ -19,13 +19,14 @@ import type { DatesView } from '../living/data';
 import { usePersonSheet } from '../people/PersonSheet';
 import { usePlan } from '../plan/data';
 import { useFinish } from '../plan/finish';
+import { day } from '../plan/format';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, Icon, Skeleton, Text } from '../ui';
 import { ArrowRightIcon, LockSimpleIcon } from '../ui/icons';
 import { MilestoneTrack, PeopleNeedingMe, TimeBlocks, WorkBar, type PersonNeed } from '../visuals';
-import { milestoneTrackEmpty } from '../visuals/names';
+import { milestoneTrackEmpty, peopleTitle } from '../visuals/names';
 import { clauseOf, daysFrom, nextTitle, runSentence, workSentence, trackMilestones, trackTitle, upcoming, waitingOnMe, workState, type Dated, type WorkState } from './answers';
 
 /** A visual on its card: the title that states its answer, the visual, and at most one link to the detail behind it. */
@@ -199,12 +200,16 @@ export function PeopleCard({ prompts, grow }: { prompts: readonly PeoplePrompt[]
   if (work === 'loading') return <LoadingCard grow={grow} />;
   const byId = new Map(data.people.map((p) => [p.id, p]));
   const cells = new Map((week.data?.people ?? []).map((p) => [p.personId, p.cells[0]]));
+  // The people Run's sentence counts, then the people prompts, as the row above them counts those.
   const need = new Map<string, { count: number; reason: string; prompted: boolean }>();
   for (const w of work.waiting) need.set(w.personId, { count: w.taskIds.length, reason: t.m.todayScreen.waitsOnYou, prompted: false });
   // People prompts are the project manager's alone; the server gives them to nobody else.
   for (const p of prompts) {
     const before = need.get(p.personId);
-    need.set(p.personId, { count: (before?.count ?? 0) + 1, reason: before?.reason ?? t.m.peoplePrompts.kinds[p.kind], prompted: !before || before.prompted });
+    const kind = t.m.peoplePrompts.kinds[p.kind];
+    // Too much work is said with its week, before anything else about the person: their ring shows this week alone.
+    const overload = p.facts.kind === 'overloaded' && p.facts.weeks[0] ? interpolate(t.m.todayScreen.reasonWeek, { reason: kind, date: day(t.locale, p.facts.weeks[0].start, 'short') }) : null;
+    need.set(p.personId, { count: (before?.count ?? 0) + 1, reason: overload ?? before?.reason ?? kind, prompted: !!overload || !before || before.prompted });
   }
   const people: PersonNeed[] = [...need.entries()].flatMap(([id, n]) => {
     const person = byId.get(id);
@@ -213,7 +218,7 @@ export function PeopleCard({ prompts, grow }: { prompts: readonly PeoplePrompt[]
     return [{ id, name: person.name, color: partyColor[person.partyKind as keyof typeof partyColor], assigned: cell?.assignedDays ?? null, capacity: cell?.capacityDays ?? null, attention: n.count, reason: n.reason }];
   });
   if (people.length === 0) return null;
-  const title = pluralise(t.locale, t.m.todayScreen.peopleTitle, people.length);
+  const title = peopleTitle(t, work.waiting.filter((w) => byId.has(w.personId)).length, new Set(prompts.filter((p) => byId.has(p.personId)).map((p) => p.personId)).size);
   // A prompt's reason is the project manager's private word, so it carries the note that says so, as the prompts do everywhere.
   const promptShown = people.some((p) => need.get(p.id)?.prompted);
   return (

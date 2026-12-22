@@ -128,7 +128,7 @@ On the Overview, for the manager and co-manager, in this order:
 
    When nothing waits: "Nothing is waiting for your decision." That is said only when everything it reads from has loaded; when something did not load, the card says so and offers to try again. "Commitments at risk" says so too, and leaves trying again to this card, so one failure has one "Try again". "Prepare for a meeting" waits for the commitments, since a brief is built from them; when they did not load, the briefs card says why the button is disabled. The rows are composed by `decisionRows` in `apps/app/src/commitments/decisions.ts`, and the Overview's badge in the navigation is their total. Phase 3a's rows (the contract's dates to set and payment requests to approve) go after the plan set's rows and before the commitments'.
 4. **Your commitments (UX-38).** Managers owe work too. When they own something still open, one line: "Your commitments: 2 open · next Train forty client staff as trainers (18 Jul)", with how many are past their due dates when any are, opening My tasks, where their check-ins are.
-5. **Commitments at risk.** The five that matter most:
+5. **Commitments late or at risk.** The five that matter most:
    - late first;
    - then those more people wait on;
    - then the soonest due.

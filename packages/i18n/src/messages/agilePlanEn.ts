@@ -116,6 +116,8 @@ export const agilePlanEn = {
     opens: 'Opens it on Run → Sprint',
     notInSprint: plural({ one: '1 backlog item is not in a sprint yet.', other: '{count} backlog items are not in a sprint yet.' }),
     openBacklog: 'Open the backlog',
+    /** After an epic's name: its items with no sprint have no row, though its progress counts them. */
+    epicLeft: plural({ one: '1 item not in a sprint yet', other: '{count} items not in a sprint yet' }),
     /** After a row's name: "Story · Sprint 4 · 5 points". */
     detail: '{kind} · {sprint}',
     row: '{label}, {detail}',

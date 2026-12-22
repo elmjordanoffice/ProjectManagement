@@ -1,43 +1,74 @@
 /**
- * What a task in the Schedule is doing today, the project's own day that the today line marks
- * (docs/plan-and-tasks.md, "Today in the Schedule"): work under way today, work that should have
- * started and has not, and a milestone due today. Each is drawn as a light wash across its row, on
- * the grid, the timeline and the phone outline, and said in words in the row too, so the colour is
- * never the only sign. Phases and work already done carry none. Work whose finish has passed keeps
- * its Late treatment alone, so no row carries two signals for the same day.
+ * What a row of the plan says of itself: one state for every page that shows a task (the Schedule's
+ * grid, timeline and phone outline, All tasks, the task's own sheet), read from the shared rules the
+ * snapshot carries (`troubleOf` in packages/domain/src/trouble.ts), so a word on a row never disagrees
+ * with a count above it.
+ *
+ * Waiting is read first: work that cannot start because something before it is unfinished is told as
+ * waiting, and nobody is told they should have started it. Then late, by the due date; then work past
+ * only its planned day; then what today asks of it. The schedule engine's own reading of progress is
+ * used only for work on none of these.
+ *
+ * Today, the project's own day that the today line marks (docs/plan-and-tasks.md, "Today in the
+ * Schedule"), is also a light wash across the row, said in words too, so the colour is never the only
+ * sign. Phases, work already done, late work and work that waits carry none.
  */
-import { behindOwnWork } from '../tasks/groups';
 import type { PlanTask } from './data';
+import { interpolate, type Messages } from '@almodeer/i18n';
+import { PROGRESS_TONE } from '../ui/statusColours';
 
-export type TodayState = 'underway' | 'notStarted' | 'dueToday';
+export type TodayState = 'underway' | 'startsToday' | 'shouldHaveStarted' | 'dueToday';
 
-type Dated = Pick<PlanTask, 'start' | 'finish' | 'status' | 'percentComplete' | 'summary' | 'milestone' | 'progress'>;
+export type RowState = 'done' | 'waiting' | 'late' | 'pastPlannedDay' | 'behind' | 'on_track' | 'not_started' | Exclude<TodayState, 'underway'>;
 
-export function todayState(task: Dated, today: string): TodayState | null {
-  if (task.summary || task.status === 'done' || task.progress === 'done' || task.progress === 'late') return null;
-  if (task.milestone) return task.finish === today ? 'dueToday' : null;
-  if (task.start > today || task.finish < today) return null;
-  return task.percentComplete > 0 || task.status === 'in_progress' ? 'underway' : 'notStarted';
+type Stated = Pick<PlanTask, 'start' | 'finish' | 'status' | 'percentComplete' | 'summary' | 'milestone' | 'progress' | 'late' | 'waiting' | 'behind'>;
+
+export function rowState(task: Stated, today: string): RowState {
+  if (task.status === 'done' || task.progress === 'done') return 'done';
+  if (task.waiting) return 'waiting';
+  if (task.late) return 'late';
+  if (task.finish < today) return 'pastPlannedDay';
+  if (task.summary) return task.behind ? 'behind' : task.progress === 'not_started' ? 'not_started' : 'on_track';
+  if (task.milestone && task.finish === today) return 'dueToday';
+  if (!task.milestone && task.percentComplete === 0 && task.status !== 'in_progress' && task.start <= today) return task.start < today ? 'shouldHaveStarted' : 'startsToday';
+  if (task.behind) return 'behind';
+  return task.progress === 'not_started' ? 'not_started' : 'on_track';
 }
 
-/** The wash a row for today takes: the today line's blue for work under way, amber for work that should have started or is due. */
+export function todayState(task: Stated, today: string): TodayState | null {
+  const state = rowState(task, today);
+  if (state === 'shouldHaveStarted' || state === 'startsToday' || state === 'dueToday') return state;
+  if (task.summary || task.milestone || (state !== 'behind' && state !== 'on_track')) return null;
+  return task.start <= today && task.finish >= today ? 'underway' : null;
+}
+
+/** The wash a row for today takes: the today line's blue for work under way or starting today, amber for work that should have started or is due. */
 export function todayWash(state: TodayState | null, c: { todayWash: string; notStartedWash: string }): string | null {
   if (state === null) return null;
-  return state === 'underway' ? c.todayWash : c.notStartedWash;
+  return state === 'underway' || state === 'startsToday' ? c.todayWash : c.notStartedWash;
 }
 
-/** The word a phone outline row says beside its dates, by what it is doing today and how it is going. */
-export type OutlineWord = { kind: 'today'; state: TodayState } | { kind: 'waiting' } | { kind: 'progress'; progress: PlanTask['progress'] };
+/** The word a row says for its state. A late piece that also waits says both: it counts among the late, and its owner cannot start it. */
+export function stateWord(m: Messages, task: Stated, today: string): string {
+  const state = rowState(task, today);
+  switch (state) {
+    case 'waiting':
+      return task.late ? interpolate(m.visuals.withWord, { text: m.plan.progress.late, word: m.plan.rowState.waiting }) : m.plan.rowState.waiting;
+    case 'pastPlannedDay':
+    case 'shouldHaveStarted':
+      return m.plan.rowState[state];
+    case 'startsToday':
+    case 'dueToday':
+      return m.plan.todayState[state];
+    default:
+      return m.plan.progress[state];
+  }
+}
 
-/**
- * "Not started yet" or "Due today" for those rows of today; "Waiting" for work held up by unfinished
- * work before it (UX-13); "Under way today" for such work once it has started, since started work is
- * not waiting and its delay is not its owners'; otherwise its progress. Under way work that is not held
- * up says its progress, and its wash and its name say it is under way.
- */
-export function outlineWord(task: Dated & Pick<PlanTask, 'waitingOn'>, today: string): OutlineWord {
-  const now = todayState(task, today);
-  if (now === 'notStarted' || now === 'dueToday') return { kind: 'today', state: now };
-  if (task.progress === 'behind' && !behindOwnWork(task)) return now === 'underway' ? { kind: 'today', state: 'underway' } : { kind: 'waiting' };
-  return { kind: 'progress', progress: task.progress };
+/** The colour beside that word: red for late work, amber for work behind, past its planned day or not started when it should have been, grey for work that waits. */
+export function stateTone(task: Stated, today: string): (typeof PROGRESS_TONE)[keyof typeof PROGRESS_TONE] {
+  const state = rowState(task, today);
+  if (task.late && state !== 'done') return PROGRESS_TONE.late;
+  if (state === 'waiting' || state === 'startsToday' || state === 'dueToday') return PROGRESS_TONE.not_started;
+  return state === 'pastPlannedDay' || state === 'shouldHaveStarted' ? PROGRESS_TONE.behind : PROGRESS_TONE[state];
 }

@@ -27,13 +27,12 @@ import {
   PlusIcon,
   UploadSimpleIcon,
 } from '../ui/icons';
-import { behindOwnWork } from '../tasks/groups';
 import { usePlanActions } from './actions';
 import { barTone, milestoneTone } from './barTone';
 import { shortName, visibleRows, type PlanSnapshot, type PlanTask, type Viewer } from './data';
 import { day } from './format';
 import { dayNumber } from './scale';
-import { PROGRESS_TONE, useTaskSheet } from './TaskSheet';
+import { useTaskSheet } from './TaskSheet';
 import { MoveUnfinishedSheet } from './MoveUnfinished';
 import { PlanExportSheet, PlanImportSheet } from './Transfer';
 import { TrackCard } from '../overview/TodayVisuals';
@@ -42,7 +41,7 @@ import { QuickAddSheet } from './QuickAdd';
 import { donePhases, todayRow, workUnder } from './outline';
 import { HIDDEN, sprintDetail } from './Grid';
 import { AddSprintsButton, laneSprints, NotInSprintLine, SprintRow, sprintRowsAt } from './SprintLane';
-import { outlineWord, todayState, todayWash } from './todayState';
+import { stateTone, stateWord, todayState, todayWash } from './todayState';
 import type { PlanViewChoice } from './planView';
 import { usePlanFilter } from './usePlanFilter';
 
@@ -355,22 +354,19 @@ function OutlineRow({
   const t = useTheme();
   // What the row is doing today: a wash across it, and its words in the row (todayState).
   const now = todayState(task, today);
-  const word = outlineWord(task, today);
   const wash = todayWash(now, t.c);
   // The timeline's colour roles (docs/design-system.md section 14.2): what remains in ink-muted, what is
   // done in ink, red only for late and amber only for behind, each beside its word. The outline never
   // shows the critical path, so a critical task is drawn like any other.
   const colour = task.milestone
-    ? { done: t.c.ink, late: t.c.redInk, critical: t.c.ink, plain: t.c.ink }[milestoneTone(task, false)]
+    ? { done: t.c.ink, late: t.c.redInk, atRisk: t.c.amberEdge, critical: t.c.ink, plain: t.c.ink }[milestoneTone(task, false)]
     : task.summary || task.status === 'done'
       ? t.c.ink
-      : task.progress === 'late'
+      : task.late
         ? t.c.redInk
         : { done: t.c.ink, behind: t.c.amberEdge, critical: t.c.inkMuted, plan: t.c.inkMuted }[barTone(task, false)];
   const dates = task.milestone ? day(t.locale, task.start) : `${day(t.locale, task.start, 'short')} – ${day(t.locale, task.finish)}`;
-  // Held up by unfinished work before it: waiting, not behind (UX-13), so no amber mark either.
-  const held = task.progress === 'behind' && !behindOwnWork(task);
-  const tone = held ? 'grey' : PROGRESS_TONE[task.progress];
+  const tone = stateTone(task, today);
   const dot = tone === 'red' ? t.c.red : tone === 'amber' ? t.c.amber : tone === 'green' ? t.c.green : tone === 'ink' ? t.c.ink : t.c.controlLine;
   return (
     <View
@@ -444,15 +440,15 @@ function OutlineRow({
               </Text>
             )}
             <Text variant="footnote" weight="600" tabular style={{ marginStart: 'auto' }}>
-              {word.kind === 'today' ? t.m.plan.todayState[word.state] : word.kind === 'waiting' ? t.m.tasks.waiting : t.m.plan.progress[word.progress]}
+              {stateWord(t.m, task, today)}
             </Text>
             {detail ? (
               <Text variant="footnote" tone="muted" style={{ flexBasis: '100%' }}>
                 {detail}
               </Text>
             ) : null}
-            {/* Work under way today is washed across its row, and said here for screen readers when its word is its progress. */}
-            {now === 'underway' && word.kind !== 'today' ? <Text style={HIDDEN}>{t.m.plan.todayState.underway}</Text> : null}
+            {/* Work under way today is washed across its row, and said here for screen readers, since its word is its progress. */}
+            {now === 'underway' ? <Text style={HIDDEN}>{t.m.plan.todayState.underway}</Text> : null}
           </View>
           <View aria-hidden style={{ height: 6, borderRadius: 3, backgroundColor: t.c.fill }}>
             <View

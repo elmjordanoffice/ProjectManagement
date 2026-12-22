@@ -57,7 +57,7 @@ export function TaskCard({
   const done = task.status === 'done';
   const width = useContext(CardWidth);
   // The line under the name is the app's own: the phase's name, isolated, and what the task waits for.
-  const why = [detail ? isolate(t.locale, detail) : null, !task.ready && !done && waiting.length > 0 ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null].filter(
+  const why = [detail ? isolate(t.locale, detail) : null, task.waiting && !done && waiting.length > 0 ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null].filter(
     (x): x is string => !!x,
   );
   return (

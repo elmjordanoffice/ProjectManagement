@@ -31,7 +31,7 @@ import { Board } from './Board';
 import { commitmentEstimates, ownEstimates } from './estimates';
 import { FilterBar, filterChoices } from './FilterBar';
 import { activeCount, filterFacts, keeps, NOBODY, NO_FILTERS, sameFilters, type Filters } from './filters';
-import { groupByDue } from './groups';
+import { groupByDue, headerCounts, myTasks } from './groups';
 import { CardGrid, TaskCard } from './TaskCard';
 import { phaseOf, TaskRow } from './TaskRow';
 import { TaskTable } from './TaskTable';
@@ -106,13 +106,15 @@ export default function TasksScreen() {
     ...(canSeeWorkload ? [{ value: 'workload' as const, label: t.m.tasks.tabs.workload }] : []),
   ];
 
+  const { count, late } = headerCounts(snapshot, view);
+
   return (
     <View style={{ gap: space[4] }}>
-      {/* A working page: the compact title and what the plan holds, so the lists start higher (UX-62). */}
+      {/* A working page: the compact title and what the view below holds, so the lists start higher (UX-62). */}
       <PageHeader
         compact
         title={t.m.tasks.title}
-        count={[pluralise(t.locale, t.m.tasks.count, snapshot.counts.tasks), snapshot.counts.late > 0 ? pluralise(t.locale, t.m.tasks.lateCount, snapshot.counts.late) : null].filter(Boolean).join(' · ')}
+        count={[pluralise(t.locale, t.m.tasks.count, count), late > 0 ? pluralise(t.locale, t.m.tasks.lateCount, late) : null].filter(Boolean).join(' · ')}
       />
       <View style={{ marginTop: -space[4] }}>
         <Segmented label={t.m.tasks.title} value={view} segments={segments} onChange={(v) => router.push(`/run/tasks?view=${v}`)} views />
@@ -125,11 +127,6 @@ export default function TasksScreen() {
       <KeptSprints shown={!!project.data?.keptSprints} />
     </View>
   );
-}
-
-/** The tasks assigned to the person, without the phases that group them. */
-function myTasks(snapshot: PlanSnapshot): PlanTask[] {
-  return snapshot.tasks.filter((x) => !x.summary && !!snapshot.myPersonId && x.assignees.some((a) => a.personId === snapshot.myPersonId));
 }
 
 function MyTasks({ snapshot, onSeeAll }: { snapshot: PlanSnapshot; onSeeAll: () => void }) {

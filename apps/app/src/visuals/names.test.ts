@@ -5,12 +5,14 @@ import { roleColour } from './colour';
 import {
   chainItemName,
   clock,
+  isOver,
   lifecycleTitle,
   milestoneExpected,
   milestoneName,
   milestoneRow,
   milestoneSummary,
   milestoneTrackEmpty,
+  peopleTitle,
   personWords,
   riskCellName,
   riskStep,
@@ -21,6 +23,7 @@ import {
   timeBlockName,
   todayRingWords,
   weekday,
+  weekLoad,
   workBarWords,
 } from './names';
 
@@ -98,18 +101,52 @@ describe('milestone names', () => {
 });
 
 describe('people', () => {
-  it('give their planned week, and a word when it is full or over', () => {
-    expect(personWords(EN, { name: 'Layla Haddad', assigned: 3, capacity: 5 })).toEqual({ load: '3 days · 5 free', word: null, name: 'Layla Haddad: 3 days · 5 free' });
-    expect(personWords(EN, { name: 'Sami Odeh', assigned: 5, capacity: 5 }).word).toBe('Full');
-    expect(personWords(EN, { name: 'Sami Odeh', assigned: 7, capacity: 5 }).name).toBe('Sami Odeh · Over capacity: 7 days · 5 free');
-    expect(personWords(AR, { name: 'Sami Odeh', assigned: 7, capacity: 5 }).word).toBe('فوق الطاقة');
+  it('give their planned week, and a word when it is full or over, always with the week it is about', () => {
+    expect(personWords(EN, { name: 'Layla Haddad', assigned: 3, capacity: 5 })).toEqual({ load: 'this week, 3 of 5 working days', word: null, name: 'Layla Haddad: this week, 3 of 5 working days' });
+    expect(personWords(EN, { name: 'Sami Odeh', assigned: 5, capacity: 5 }).word).toBe('Full this week');
+    expect(personWords(EN, { name: 'Sami Odeh', assigned: 7, capacity: 5 }).name).toBe('Sami Odeh · Over capacity this week: this week, 7 days of work in a 5-day week');
+    expect(personWords(AR, { name: 'Sami Odeh', assigned: 7, capacity: 5 }).word).toBe('فوق الطاقة هذا الأسبوع');
+    expect(personWords(EN, { name: 'Huda', assigned: 0, capacity: 5 }).load).toBe('No work this week');
   });
 
-  it('add why the person needs the reader, and work without a known week', () => {
+  it('say this week and the next where the page shows both, as Health counts them', () => {
+    const tariq = { name: 'Tariq Habib', assigned: 5, capacity: 5, next: { assigned: 9, capacity: 5 } };
+    expect(personWords(EN, tariq)).toEqual({
+      load: 'this week, 5 of 5 working days; next week, 9 days of work in a 5-day week',
+      word: 'Full this week, over next week',
+      name: 'Tariq Habib · Full this week, over next week: this week, 5 of 5 working days; next week, 9 days of work in a 5-day week',
+    });
+    expect(personWords(AR, tariq).word).toBe('ممتلئ هذا الأسبوع، وفوق الطاقة الأسبوع المقبل');
+    expect(personWords(AR, tariq).load).toBe('هذا الأسبوع 5 أيام · المتاح 5، والأسبوع المقبل 9 أيام · المتاح 5');
+    expect(personWords(EN, { ...tariq, assigned: 10 }).word).toBe('Over capacity this week and next');
+    expect(personWords(EN, { ...tariq, assigned: 2 }).word).toBe('Over capacity next week');
+    expect(personWords(EN, { ...tariq, assigned: 0 }).load).toBe('this week, no work; next week, 9 days of work in a 5-day week');
+    // The people over capacity are those Health counts: more work than days in either week.
+    const team = [tariq, { ...tariq, assigned: 10, next: { assigned: 0, capacity: 5 } }, { ...tariq, next: { assigned: 5, capacity: 5 } }, { ...tariq, next: null }];
+    expect(team.filter(isOver)).toHaveLength(2);
+  });
+
+  it('never call the days a person can work free', () => {
+    expect(weekLoad(EN, { assigned: 5, capacity: 5 })).toBe('5 of 5 working days');
+    expect(weekLoad(EN, { assigned: 10, capacity: 5 })).toBe('10 days of work in a 5-day week');
+    expect(weekLoad(EN, { assigned: 1, capacity: 0 })).toBe('1 day of work in a week with no working days');
+    expect(weekLoad(AR, { assigned: 10, capacity: 5 })).toBe('10 أيام · المتاح 5');
+    for (const assigned of [0, 1, 4.5, 5, 10]) expect(weekLoad(EN, { assigned, capacity: 5 })).not.toContain('free');
+  });
+
+  it('add why the person needs the reader', () => {
     expect(personWords(EN, { name: 'Huda', reason: 'Waits on your answer' }).name).toBe('Huda · Waits on your answer');
     // The words under the avatar come first, in their order, so the name read out holds what is on screen.
-    expect(personWords(EN, { name: 'Sami Odeh', assigned: 7, capacity: 5, reason: 'Waits on you' }).name).toBe('Sami Odeh · Over capacity · Waits on you: 7 days · 5 free');
-    expect(personWords(EN, { name: 'Huda', assigned: 0, capacity: 5 }).load).toBe('No work this week');
+    expect(personWords(EN, { name: 'Sami Odeh', assigned: 5, capacity: 5, reason: 'Waits on you' }).name).toBe('Sami Odeh · Full this week · Waits on you: this week, 5 of 5 working days');
+  });
+
+  it('title their card with its two sets, each with its own count, never one count of both', () => {
+    expect(peopleTitle(EN, 3, 4)).toBe('3 people are waiting on you; 4 to talk to');
+    expect(peopleTitle(AR, 3, 4)).toBe('ينتظرك 3 أشخاص، و4 للحديث معهم');
+    expect(peopleTitle(EN, 1, 0)).toBe('1 person is waiting on you');
+    // With nobody waiting it is the row's own words, so the two say the same.
+    expect(peopleTitle(EN, 0, 4)).toBe('4 people to talk to');
+    expect(peopleTitle(AR, 0, 2)).toBe('شخصان للحديث معهما');
   });
 });
 

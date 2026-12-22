@@ -7,6 +7,10 @@ const task = {
   id: 't1',
   status: 'in_progress' as const,
   progress: 'late' as const,
+  late: true,
+  waiting: false,
+  behind: false,
+  start: '2027-01-24',
   summary: false,
   milestone: false,
   percentComplete: 50,
@@ -14,7 +18,6 @@ const task = {
   dueSource: 'deadline' as 'deadline' | 'baseline' | 'plan' | null,
   finish: '2027-02-10',
   doneOn: null as string | null,
-  waitingOn: [] as string[],
 };
 const commitment: LineCommitment = {
   kept: false,
@@ -37,13 +40,13 @@ describe('taskLine (UX-46)', () => {
   });
 
   it('says "planned" for a date only the plan gives, and leaves the percent off a milestone', () => {
-    const planned = { ...task, progress: 'on_track' as const, due: '2027-04-25', dueSource: 'plan' as const, finish: '2027-04-25' };
+    const planned = { ...task, late: false, progress: 'on_track' as const, due: '2027-04-25', dueSource: 'plan' as const, finish: '2027-04-25' };
     expect(taskLine('en', en, plan, planned, null)).toEqual({ tone: 'ink', text: 'On track: planned to finish 25 Apr, 50% done' });
     expect(taskLine('en', en, plan, { ...planned, milestone: true }, null).text).toBe('On track: planned to finish 25 Apr');
   });
 
   it('calls work waiting on unfinished work waiting, in grey, and a finished task done, in green', () => {
-    expect(taskLine('en', en, plan, { ...task, progress: 'behind', waitingOn: ['a'] }, null)).toEqual({ tone: 'grey', text: 'Waiting: due 10 Feb, 50% done' });
+    expect(taskLine('en', en, plan, { ...task, due: '2027-03-18', progress: 'behind', late: false, waiting: true, percentComplete: 0 }, null)).toEqual({ tone: 'grey', text: 'Waiting: due 18 Mar, 0% done' });
     expect(taskLine('en', en, plan, { ...task, status: 'done', progress: 'done', percentComplete: 100, doneOn: '2027-02-14' }, commitment)).toEqual({ tone: 'green', text: 'Done on 14 Feb' });
   });
 
@@ -55,7 +58,7 @@ describe('taskLine (UX-46)', () => {
   it('says a planned day that has passed as what it was, and never gives the key date’s', () => {
     const passed = { ...task, due: '2027-02-28', dueSource: 'plan' as const, finish: '2027-02-28' };
     expect(taskLine('en', en, plan, passed, null).text).toBe('Late: was planned to finish 28 Feb, 50% done');
-    const goLive = { ...task, progress: 'on_track' as const, milestone: true, due: '2027-08-22', dueSource: 'plan' as const, finish: '2027-08-22' };
+    const goLive = { ...task, late: false, progress: 'on_track' as const, milestone: true, due: '2027-08-22', dueSource: 'plan' as const, finish: '2027-08-22' };
     expect(taskLine('en', en, { ...plan, keyDate: { taskId: 't1' } as never }, goLive, null).text).not.toContain('22 Aug');
   });
 

@@ -146,7 +146,7 @@ A failure in any of these fails the build.
    - from 3b: "{n} client requests to check", "{n} decisions to make", "{n} decisions to look back on".
 
    The rows for documents composed by code are not in Deputy's orange. Orange marks Deputy only.
-3. **Commitments at risk.** As now.
+3. **Commitments late or at risk.** As now.
 4. **Coming up** «المواعيد القادمة». Up to five dates whose reminder has started, and dates that passed unmarked. "See all" opens Contract dates.
 5. **Prepared for you.** As now. From 3b it also holds a **Reports and minutes** card for drafts waiting for approval.
 6. **The project at a glance.** As now.

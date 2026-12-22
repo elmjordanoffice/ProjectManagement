@@ -1,6 +1,6 @@
 /**
  * The one filter bar of All tasks, the Board and the Commitments list (UX-45): who, which party,
- * which phase, what status, when it is due, and four switches (late, critical, waiting, at risk)
+ * which phase, what status, when it is due, and four switches (late, critical, waiting, late or at risk)
  * that combine, so "Tariq's late work in Build" is three choices rather than a search. What is
  * chosen lives in the page's address, so a filtered list can be reloaded, shared or reached with
  * Back, and is kept apart from the router here so it can be tested on its own.
@@ -11,7 +11,6 @@ import type { Commitment } from '../commitments/data';
 import { workPlace, type WorkPlace } from '../overview/answers';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 import { dayNumber } from '../plan/scale';
-import { lateOrBehind } from './groups';
 
 export const SWITCHES = ['late', 'critical', 'waiting', 'risk'] as const;
 export type Switch = (typeof SWITCHES)[number];
@@ -50,7 +49,7 @@ export interface Filters {
 
 export const NO_FILTERS: Filters = { people: [], party: null, phase: null, status: null, due: null, switches: [], work: [], group: null };
 
-/** The address's parameters for a filter. `filter` keeps its old meaning: `?filter=risk` still opens what is at risk. */
+/** The address's parameters for a filter. `?filter=risk` opens what is late or at risk, the one set the badges count. */
 export const FILTER_KEYS = ['people', 'party', 'phase', 'status', 'due', 'filter', 'work', 'group'] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 type Params = Partial<Record<string, string | string[] | undefined>>;
@@ -169,7 +168,7 @@ export function keeps(item: Filterable, f: Filters, today: string, weekStart: nu
 
 /**
  * Reads tasks and commitments in the filter's terms, from the plan. `atRisk` holds the tasks that
- * are commitments at risk, so "At risk" means the same on All tasks as on Commitments. With `bar`, a
+ * are commitments late or at risk, so that switch means the same on All tasks as on Commitments. With `bar`, a
  * commitment's place on the work bar is read as the bar reads it (workPlace), from the commitments'
  * today and, for the sponsor, the dated reasons only.
  */
@@ -182,7 +181,6 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'>, at
     return top;
   };
   const partiesOf = (people: string[], owedTo: string | null) => [...new Set([...people.map((id) => partyOf.get(id)), owedTo].filter((p): p is string => !!p))];
-  const waiting = (x: PlanTask) => x.status !== 'done' && !x.ready;
   return {
     task(x: PlanTask): Filterable {
       const people = x.assignees.map((a) => a.personId);
@@ -192,9 +190,9 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'>, at
         phase: phaseOf(x.id),
         status: x.status,
         due: x.due ?? x.finish,
-        late: lateOrBehind(x),
-        critical: x.critical,
-        waiting: waiting(x),
+        late: x.late,
+        critical: x.critical && x.status !== 'done',
+        waiting: x.waiting,
         risk: atRisk.has(x.id),
         work: null,
       };
@@ -209,8 +207,8 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'>, at
         status: x?.status ?? (c.kept ? 'done' : 'not_started'),
         due: c.due,
         late: c.overdue,
-        critical: x?.critical ?? false,
-        waiting: x ? waiting(x) : false,
+        critical: !!x?.critical && !c.kept,
+        waiting: c.waitsToStart,
         risk: isLateOrAtRisk(c),
         work: bar ? workPlace(c, bar.today, bar.dated) : null,
       };

@@ -257,7 +257,8 @@ function chartSvg(g: Geometry, rows: PlanTaskView[], source: PlanExportSource, o
   const critical = (t: PlanTaskView) => options.critical && t.critical && !t.summary;
   // The Schedule's colour roles (docs/design-system.md section 14.2), as the screen draws them: what
   // remains in ink-muted and what is done in ink; critical work outlined in ink, so red stays for late.
-  const late = (t: PlanTaskView) => t.status !== 'done' && (t.progress === 'late' || t.deadlineMissed);
+  // Late is past its due date, as every page counts it; a milestone the plan finishes after its deadline is not late yet.
+  const late = (t: PlanTaskView) => t.late;
   const parts: string[] = [];
   // A label after its bar in time, or before it when the timeline's edge is too close; left out when neither fits.
   const beside = (text: string, before: number, after: number, y: number): string => {

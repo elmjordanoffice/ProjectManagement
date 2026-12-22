@@ -115,6 +115,19 @@ describe('the fixture as played to 10 March 2027', () => {
     expect(en.agile.backlog.openWithRelease).toContain('{release} is likely done by {likely}');
   });
 
+  it('gives an epic on the Schedule the share its backlog has, with its items in no sprint counted and said (decision E48)', async () => {
+    const plan = await t.api('layla').plan.get.query({ projectId: t.wg.project });
+    const epics = plan.tasks.filter((x) => x.kind === 'epic').map((x) => [x.name, x.status, Math.round(x.percentComplete), x.notInSprint]);
+    // The backlog says 30 of 41, 20 of 30 and 10 of 25 points; the eight items of Refill ordering that are in sprints are all done.
+    expect(epics).toEqual([
+      ['Refill ordering', 'in_progress', Math.round((100 * 30) / 41), 2],
+      ['Pharmacist review', 'in_progress', Math.round((100 * 20) / 30), 1],
+      ['Pick-up and payment', 'in_progress', Math.round((100 * 10) / 25), 3],
+    ]);
+    const page = await t.api('layla').backlog.page.query({ projectId: t.wg.project });
+    expect(epics.map(([name, , percent]) => [name, percent])).toEqual(page.epics.filter((e) => e.done > 0).map((e) => [e.name, Math.round((100 * e.done) / e.scope)]));
+  });
+
   it('has Reem Khatib’s acceptance of every item done in Sprints 1 to 3', async () => {
     const page = await t.api('layla').backlog.page.query({ projectId: t.wg.project });
     const accepted = page.groups.done.filter((i) => i.answer?.outcome === 'accepted');

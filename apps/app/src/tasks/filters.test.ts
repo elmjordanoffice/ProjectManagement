@@ -3,6 +3,7 @@ import { WORK_PARTS } from '@almodeer/charts';
 import type { Commitment } from '../commitments/data';
 import type { PlanSnapshot } from '../plan/data';
 import { workState } from '../overview/answers';
+import { visibleRows } from '../plan/visibleRows';
 import {
   activeCount,
   filterFacts,
@@ -119,6 +120,26 @@ describe('what the filter keeps', () => {
     expect(inWindow('twoWeeks', '2027-03-24', false, today, week)).toBe(false);
     expect(keeps(item({ due: '2027-03-20' }), with_({ due: 'thisWeek' }), today, week)).toBe(false);
     expect(keeps(item({ due: '2027-03-20' }), with_({ due: 'twoWeeks' }), today, week)).toBe(true);
+  });
+});
+
+describe('the Late filter', () => {
+  // Late by its due date; behind on its own work; held up behind late work; past only its planned day; done.
+  const rows = [
+    { id: 'late', late: true },
+    { id: 'lateAndWaiting', late: true, waiting: true },
+    { id: 'behind', progress: 'behind' },
+    { id: 'pastItsDay', progress: 'late' },
+    { id: 'done', status: 'done', progress: 'done' },
+  ].map((x) => ({ parentId: null, status: 'not_started', critical: false, ready: true, start: '2027-02-01', finish: '2027-03-01', due: '2027-03-20', assignees: [], waitingOn: [], late: false, waiting: false, ...x }));
+  const snapshot = { tasks: rows, people: [], counts: { late: 2 } } as unknown as PlanSnapshot;
+
+  it('keeps exactly the tasks the plan counts as late, and none only behind or past its planned day', () => {
+    const facts = filterFacts(snapshot, new Set());
+    const kept = snapshot.tasks.filter((x) => keeps(facts.task(x), with_({ switches: ['late'] }), today, week));
+    expect(kept.map((x) => x.id)).toEqual(['late', 'lateAndWaiting']);
+    expect(kept.length).toBe(snapshot.counts.late);
+    expect(visibleRows(snapshot.tasks, new Set(), 'late', null).map((x) => x.id)).toEqual(['late', 'lateAndWaiting']);
   });
 });
 

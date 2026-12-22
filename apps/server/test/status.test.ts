@@ -288,7 +288,8 @@ describe('the rings and the confidence trend stay with the managers', () => {
     expect(states('stakeholders')).toMatchObject({ owed_to_client_at_risk: 'attention', parties_quiet: 'attention' });
     expect(by.stakeholders!.noData).toBe(3);
     expect(states('resources')).toMatchObject({ unassigned: 'fine', accountability: 'no_data' });
-    expect(by.resources!.checks.find((c) => c.key === 'over_capacity')!.count).toBe(2);
+    // Sami and Tariq on the planned days, and Yousef, whose late design document still needs four days on top of the integration work.
+    expect(by.resources!.checks.find((c) => c.key === 'over_capacity')!.count).toBe(3);
     expect(by.risk!.tooLittleData).toBe(true);
   });
 

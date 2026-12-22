@@ -71,7 +71,7 @@ export const en = {
     badges: {
       /** Today's count: the things that need the person today, the same count as Today's sentence and ring. */
       today: plural({ one: '1 thing needs you today', other: '{count} things need you today' }),
-      atRisk: plural({ one: '1 of yours at risk', other: '{count} of yours at risk' }),
+      atRisk: plural({ one: '1 of yours late or at risk', other: '{count} of yours late or at risk' }),
       invitations: plural({ one: '1 invitation waiting to be accepted', other: '{count} invitations waiting to be accepted' }),
       /** Read out with a space when one of its sub-pages has a badge. */
       inSpace: 'something here needs your action',
@@ -280,8 +280,8 @@ export const en = {
       pastDate: 'See the entries',
       people: 'See who',
     },
-    /** A team member's own commitments at risk, each a card that opens it. */
-    yourAtRisk: 'Your commitments at risk',
+    /** A team member's own commitments late, held up or at risk, each a card that opens it. */
+    yourAtRisk: 'Yours late, waiting or at risk',
     /** The work bar's title: how many of the commitments planned to have started by now are late and at risk. */
     work: {
       of: plural({ one: 'Of the 1 commitment planned to have started by now, {parts}.', other: 'Of the {count} commitments planned to have started by now, {parts}.' }),
@@ -307,8 +307,13 @@ export const en = {
     /** The same, for those who cannot add one. */
     trackNone: 'No milestones yet.',
     /** The people who need the reader: those waiting on their late or at-risk commitments and, for the project manager alone, the people prompts. */
-    peopleTitle: plural({ one: '1 person needs you.', other: '{count} people need you.' }),
+    /** The people card's title, its two sets each with its own count, never one count of both. The first is Run's sentence's, the second the people prompts'. */
+    peopleWaiting: plural({ one: '1 person is waiting on you', other: '{count} people are waiting on you' }),
+    peopleBoth: '{waiting}; {talk}',
+    peopleTalk: plural({ one: '1 to talk to', other: '{count} to talk to' }),
     waitsOnYou: 'Waits on you',
+    /** An overload prompt's reason with the first week it is about: 'May have too much on, week of 14 Mar'. */
+    reasonWeek: '{reason}, week of {date}',
     seeWorkload: 'Open the workload',
     /** The next contract date or meeting brief. */
     nextTitle: 'Next: {what}, {date}.',
@@ -345,15 +350,16 @@ export const en = {
   },
   commitments: {
     title: 'Commitments',
-    /** The compact header's count (UX-62): "22 open · 5 at risk". */
+    /** The compact header's counts (UX-62): "24 open · 5 late · 3 at risk", and the same two of one person's on the people view. */
     openCount: plural({ one: '1 open', other: '{count} open' }),
+    lateCount: plural({ one: '1 late', other: '{count} late' }),
     riskCount: plural({ one: '1 at risk', other: '{count} at risk' }),
     /** "Holding others up" says what the view shows, where "Blocked chains" needed explaining (UX-56). */
     tabs: { chains: 'Holding others up', list: 'List', people: 'Who waits on whom' },
     /** What the List view is for, beside the same tasks on the Project plan and All tasks. */
     listIntro: 'Each task someone owes, with how sure its owners are and who waits on it.',
     /** The headings of the list as a table on a wide screen (UX-48). */
-    columns: { commitment: 'Commitment', owner: 'Owner', owedTo: 'Owed to', due: 'Due', why: 'Why at risk', confidence: 'Confidence' },
+    columns: { commitment: 'Commitment', owner: 'Owner', owedTo: 'Owed to', due: 'Due', why: 'Why late or at risk', confidence: 'Confidence' },
     noCheckin: 'No check-in yet',
     checkedOn: 'Checked in {date}',
     due: 'Due {date}',
@@ -385,16 +391,13 @@ export const en = {
     chainHoldsUp: plural({ one: '{name} holds up 1 commitment.', other: '{name} holds up {count} commitments.' }),
     chainsHoldUp: plural({ one: '{names} hold up 1 commitment.', other: '{names} hold up {count} commitments.' }),
     noChainsTitle: 'Nothing is holding others up',
-    noChainsBody: 'When a commitment at risk holds up others, it appears here with what waits on it.',
+    noChainsBody: 'When a commitment that is late or at risk holds up others, it appears here with what waits on it.',
     noneTitle: 'No commitments yet',
     noneBody: 'Every task in the Schedule with someone assigned is a commitment. Assign people to tasks and they appear here.',
     noMatchTitle: 'Nothing matches',
     noMatchBody: 'Try another filter.',
     peopleIntro: 'Who waits on whom, from the links in the Schedule.',
     owes: plural({ one: '1 open commitment', other: '{count} open commitments' }),
-    atRiskCount: plural({ one: '1 of them at risk', other: '{count} of them at risk' }),
-    /** The same when there are exactly two, where Arabic says "of the two" (UX-70). */
-    atRiskOfTwo: plural({ one: '1 of them at risk', other: 'both at risk' }),
     waitsOnPeople: 'Waits on {names}',
     waitedOnBy: 'Waited on by {names}',
     nobodyWaits: 'Nobody waits on them through the plan.',
@@ -530,8 +533,8 @@ export const en = {
     comingUpTitle: 'Coming up',
     comingUpNone: 'No contract date needs attention now.',
     comingUpSeeAll: 'See all contract dates',
-    atRiskTitle: 'Commitments at risk',
-    atRiskNone: 'No commitment is at risk.',
+    atRiskTitle: 'Commitments late or at risk',
+    atRiskNone: 'No commitment is late or at risk.',
     seeAll: 'See all',
     preparedTitle: 'Prepared for you',
     briefsTitle: 'Meeting briefs',
@@ -546,6 +549,7 @@ export const en = {
     yourCommitments: 'Your commitments',
     yourOpen: plural({ one: '1 open', other: '{count} open' }),
     yourPast: plural({ one: '1 past its due date', other: '{count} past their due dates' }),
+    /** The same when there are exactly two, where Arabic says "of the two" (UX-70). */
     yourPastOfTwo: plural({ one: '1 past its due date', other: 'both past their due dates' }),
     yourNext: 'next {name} ({date})',
     /** One row per plan, opening it at its second opinion (UX-23). */
@@ -791,7 +795,7 @@ export const en = {
     nothingLate: 'Nothing late',
     late: plural({ one: '1 late task', other: '{count} late tasks' }),
     behind: plural({ one: '1 task behind', other: '{count} tasks behind' }),
-    critical: plural({ one: '1 critical task', other: '{count} critical tasks' }),
+    critical: plural({ one: '1 critical task left', other: '{count} critical tasks left' }),
     noDeadlineMissed: 'No deadline missed',
     /** No contract date has passed with its work open, and none is expected to. */
     noDateMissed: 'No contract date missed',
@@ -851,7 +855,9 @@ export const en = {
     /** A row with its state today, read by screen readers. */
     rowLabelToday: '{label}, {state}',
     /** What a task is doing today, on the Schedule's rows (docs/plan-and-tasks.md, "Today in the Schedule"). */
-    todayState: { underway: 'Under way today', notStarted: 'Not started yet', dueToday: 'Due today' },
+    todayState: { underway: 'Under way today', startsToday: 'Starts today', dueToday: 'Due today' },
+    /** A row's state where it is neither a stage of the plan's progress nor one of today's: the shared words (troubleWords.ts), agreeing in Arabic with a task. */
+    rowState: { waiting: troubleEn.waiting, pastPlannedDay: troubleEn.pastPlannedDay, shouldHaveStarted: troubleEn.shouldHaveStarted },
     expand: 'Show the tasks under {name}',
     collapse: 'Hide the tasks under {name}',
     editCell: 'Edit {column} of {name}',
@@ -1011,7 +1017,7 @@ export const en = {
     needWorkday: 'Choose at least one working weekday.',
     phoneEditHint: 'Tap a task to change it. Links are drawn on a wider screen.',
     moveUnfinished: 'Move unfinished work to after today',
-    moveBody: 'Late work keeps the dates it was planned for until you move it. Nothing changes until you apply this, and you can undo it.',
+    moveBody: 'Work planned before today and not done keeps its dates until you move it. Nothing changes until you apply this, and you can undo it.',
     moveForecast: 'New forecast',
     moveNow: 'planned {before}, now {after}',
     movePlanEnd: 'Plan ends {before}, now {after}',
@@ -1031,8 +1037,8 @@ export const en = {
       other: 'Unfinished work moved to after today. {count} tasks have new dates.',
     }),
     movePrompt: plural({
-      one: '1 unfinished task is still planned before today, so the plan assumes it catches up.',
-      other: '{count} unfinished tasks are still planned before today, so the plan assumes they catch up.',
+      one: '1 task was planned before today and is not done, so the plan’s dates assume it catches up.',
+      other: '{count} tasks were planned before today and are not done, so the plan’s dates assume they catch up.',
     }),
     movePromptKey: 'Moved to after today, {name} would be planned for {date}.',
     moveReview: 'Review the move',
@@ -1191,7 +1197,7 @@ export const en = {
     count: plural({ one: '1 task', other: '{count} tasks' }),
     lateCount: plural({ one: '1 late', other: '{count} late' }),
     tabs: { mine: 'My tasks', list: 'All tasks', board: 'Board', workload: 'Workload' },
-    groups: { late: 'Late', today: 'Planned for today', thisWeek: 'This week', nextWeek: 'Next week', later: 'Later', done: 'Done recently' },
+    groups: { late: 'Late', pastPlannedDay: troubleEn.pastPlannedDay, waiting: troubleEn.waiting, today: 'Planned for today', thisWeek: 'This week', nextWeek: 'Next week', later: 'Later', done: 'Done recently' },
     ready: 'Ready',
     waiting: 'Waiting',
     waitingFor: 'Waiting for {names}',
@@ -1211,7 +1217,7 @@ export const en = {
     notOnTeamBody: 'Ask the project manager to add you to the team. Your tasks then appear here.',
     seeAll: 'See all tasks',
     /** One set of filter words for the Project plan, All tasks and the Commitments list. */
-    filters: { all: 'All', mine: 'Assigned to me', late: 'Late', risk: 'At risk', critical: 'Critical', unassigned: 'No one assigned', waiting: 'Waiting', done: 'Done' },
+    filters: { all: 'All', mine: 'Assigned to me', late: 'Late', risk: 'Late or at risk', critical: 'Critical', unassigned: 'No one assigned', waiting: 'Waiting', done: 'Done' },
     /** What All tasks is for, beside the same tasks on the Project plan and Commitments. */
     listIntro: 'Every task by phase: who does it, and whether it can start.',
     noMatchTitle: 'No tasks match',
@@ -1229,11 +1235,10 @@ export const en = {
     boardEmpty: 'No tasks here',
     workloadBody: 'Working days assigned each week, against the days each person can work. Weekends and holidays are left out.',
     workloadMine: 'Your own workload. The project manager sees the whole team’s.',
-    /** Days of work, then what is free: never "10 of 5 days" (UX-69). */
-    capacity: plural({ one: '1 day · {capacity} free', other: '{count} days · {capacity} free' }),
-    /** The same in a workload cell, on two lines so a narrow week cuts neither short. */
-    daysGiven: plural({ one: '1 day', other: '{count} days' }),
-    daysFree: '{capacity} free',
+    /** A week's work against the days the person can work (`weekLoad` in src/visuals/names.ts). More work than days is never "10 of 5" (UX-69), and capacity is never called free. */
+    capacity: plural({ one: '1 of {capacity} working days', other: '{count} of {capacity} working days' }),
+    overCapacity: plural({ one: '1 day of work in a {capacity}-day week', other: '{count} days of work in a {capacity}-day week' }),
+    noWorkingDays: plural({ one: '1 day of work in a week with no working days', other: '{count} days of work in a week with no working days' }),
     weekOf: 'Week of {date}',
     over: 'Over capacity',
     /** A week given exactly its working days; and one with less (UX-63). */
@@ -2642,7 +2647,7 @@ export const en = {
       onTheirPage: 'On your Commitments page',
       partyDetail: 'What they owe, what is owed to them, their people',
       today: 'Go to today in the plan',
-      atRisk: 'Commitments at risk',
+      atRisk: 'Commitments late or at risk',
     },
     shortcuts: {
       title: 'Keyboard shortcuts',
@@ -2860,6 +2865,15 @@ export const en = {
     people: {
       name: '{name}: {load}',
       noLoad: 'No work this week',
+      load: 'this week, {load}',
+      loadBoth: 'this week, {load}; next week, {next}',
+      noWork: 'no work',
+      /** The word under a person's ring, always with the week it is about. */
+      full: 'Full this week',
+      over: 'Over capacity this week',
+      fullThenOver: 'Full this week, over next week',
+      overBoth: 'Over capacity this week and next',
+      overNext: 'Over capacity next week',
     },
     timeBlocks: {
       allDay: 'All day',

@@ -8,6 +8,7 @@ import type { Confidence } from '@almodeer/domain';
 import type { PlanSnapshot, PlanTask } from './data';
 import { agreedDate } from './due';
 import { day } from './format';
+import { stateTone, stateWord } from './todayState';
 import { PROGRESS_TONE } from '../ui/statusColours';
 
 export { PROGRESS_TONE };
@@ -22,15 +23,13 @@ export interface LineCommitment {
   owners: number;
 }
 
-type LineTask = Pick<PlanTask, 'id' | 'status' | 'progress' | 'summary' | 'milestone' | 'percentComplete' | 'due' | 'dueSource' | 'finish' | 'doneOn' | 'waitingOn'>;
+type LineTask = Pick<PlanTask, 'id' | 'status' | 'progress' | 'summary' | 'milestone' | 'percentComplete' | 'due' | 'dueSource' | 'start' | 'finish' | 'doneOn' | 'late' | 'waiting' | 'behind'>;
 
 export function taskLine(locale: Locale, m: Messages, plan: Pick<PlanSnapshot, 'today' | 'keyDate'>, task: LineTask, c: LineCommitment | null): { tone: (typeof PROGRESS_TONE)[keyof typeof PROGRESS_TONE]; text: string } {
   const w = m.task.line;
   const date = (iso: string) => day(locale, iso, 'short');
   if (task.status === 'done') return { tone: PROGRESS_TONE.done, text: task.doneOn ? interpolate(w.doneOn, { date: date(task.doneOn) }) : doneText(locale, null) };
-  // Waiting on unfinished work is not the owners' delay, so it is not called behind (UX-13).
-  const held = task.progress === 'behind' && task.waitingOn.length > 0;
-  const state = held ? m.tasks.waiting : m.plan.progress[task.progress];
+  const state = stateWord(m, task, plan.today);
   const facts: string[] = [];
   // The agreed date when there is one, else the plan's: a planned day that has passed is said as what it
   // was, and the key date's never, since its own line says when it is expected.
@@ -44,5 +43,5 @@ export function taskLine(locale: Locale, m: Messages, plan: Pick<PlanSnapshot, '
     else if (c.stale && c.confidenceOn) facts.push(interpolate(w.ownerSaid, { level: w.levels[c.confidence], date: date(c.confidenceOn) }));
     else facts.push(interpolate(c.owners > 1 ? w.ownersSay : w.ownerSays, { level: w.levels[c.confidence] }));
   }
-  return { tone: held ? 'grey' : PROGRESS_TONE[task.progress], text: `${state}: ${facts.join(w.join)}` };
+  return { tone: stateTone(task, plan.today), text: `${state}: ${facts.join(w.join)}` };
 }

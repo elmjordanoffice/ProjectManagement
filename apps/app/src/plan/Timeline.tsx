@@ -7,15 +7,14 @@
 import { useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, View, type GestureResponderHandlers, type PanResponderInstance } from 'react-native';
 import Svg, { Defs, G, Line, Path, Pattern, Rect } from 'react-native-svg';
-import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
+import { formatDate, interpolate, placeLabel, pluralise } from '@almodeer/i18n';
 import { constraintForMove, type Calendar, type ScheduleResult } from '@almodeer/schedule';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text, domProps, useToast, web } from '../ui';
 import { usePlanActions } from './actions';
-import { behindOwnWork } from '../tasks/groups';
 import { barTone, lateStretch, milestoneTone, type BarTone } from './barTone';
-import { todayState, todayWash } from './todayState';
+import { rowState, stateWord, todayState, todayWash } from './todayState';
 import { previewSchedule, shortName, type PlanSnapshot, type PlanTask, type Preview } from './data';
 import { day as fmtDay } from './format';
 import { arrowPath, BAR_HEIGHT, dayNumber, HEADER_HEIGHT, isoOf, ROW_HEIGHT, route, ticks, type Scale } from './scale';
@@ -311,7 +310,7 @@ export function TimelineBody({
     behind: { todo: t.c.inkMuted, done: t.c.ink },
     done: { todo: t.c.ink, done: t.c.ink },
   };
-  const milestoneColours = { done: t.c.ink, late: t.c.redInk, critical: t.c.ink, plain: t.c.ink };
+  const milestoneColours = { atRisk: t.c.amberEdge, done: t.c.ink, late: t.c.redInk, critical: t.c.ink, plain: t.c.ink };
 
   return (
     <View aria-hidden {...LTR} style={{ width: scale.width, height, direction: 'ltr' }}>
@@ -423,17 +422,11 @@ export function TimelineBody({
         const tone = barColours[kind];
         const colour = tone.done;
         const late = lateStretch(task, snapshot.today) !== null;
-        const behind = task.status !== 'done' && behindOwnWork(task);
-        // Late, not started, due today and behind are said in the row as well as drawn, so no meaning rests on colour alone.
-        const today = todayState(task, snapshot.today);
-        const state =
-          late || (task.milestone && milestoneTone({ ...task, critical: w.critical }, showCritical) === 'late')
-            ? t.m.plan.progress.late
-            : today === 'notStarted' || today === 'dueToday'
-              ? t.m.plan.todayState[today]
-              : behind
-                ? t.m.plan.progress.behind
-                : null;
+        const behind = task.status !== 'done' && task.behind;
+        // Every state but on track, done and not begun is said in the row as well as drawn, so no meaning rests on colour alone.
+        const row = rowState(task, snapshot.today);
+        const landsLate = task.milestone && milestoneTone({ ...task, critical: w.critical }, showCritical) === 'atRisk';
+        const state = row !== 'on_track' && row !== 'done' && row !== 'not_started' ? stateWord(t.m, task, snapshot.today) : landsLate ? placeLabel(t.locale, 'at_risk') : null;
         const assignees = [state, task.assignees.map((a) => people.get(a.personId)?.name).filter((n): n is string => !!n).map(shortName).join(', ')].filter(Boolean).join(' · ');
         const dragging = drag?.taskId === task.id;
         const linkTarget =

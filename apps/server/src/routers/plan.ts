@@ -852,7 +852,7 @@ export const planRouter = router({
       if (!data) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
       const { snapshot, calendar } = computePlan(data, todayIn(data.project.time_zone, ctx.config.ALMODEER_TODAY));
       const view = snapshot.tasks.find((t) => t.id === task.id)!;
-      return busyDuring(snapshot, calendar, { start: view.start, finish: view.finish, exceptTaskId: task.id });
+      return busyDuring(snapshot, calendar, { ...(view.left ?? { start: view.start, finish: view.finish }), exceptTaskId: task.id });
     }),
   ),
 

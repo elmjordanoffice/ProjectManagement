@@ -9,7 +9,7 @@ import { useTRPC } from '../../../src/lib/trpc';
 import { PersonButton, usePersonSheet } from '../../../src/people/PersonSheet';
 import { roleLine } from '../../../src/people/roleLine';
 import { usePlan, useSeesPlan } from '../../../src/plan/data';
-import { PeopleNeedingMe } from '../../../src/visuals';
+import { PeopleNeedingMe, type PersonNeed } from '../../../src/visuals';
 import { ShowAsList, useShowAsList } from '../../../src/ui/ShowAsList';
 import { InviteSheet } from '../../../src/screens/InviteSheet';
 import { ResponsibilitiesView, TeamViews, useTeamViews } from '../../../src/registers/ResponsibilitiesView';
@@ -91,7 +91,7 @@ function PartyAvatars({
   kind: string;
   color: string;
   href?: string;
-  people: { id: string; name: string; color: string; assigned: number | null; capacity: number | null }[];
+  people: PersonNeed[];
   onPersonPress: (id: string) => void;
 }) {
   const t = useTheme();
@@ -180,9 +180,9 @@ function People() {
   const people = useQuery(trpc.projects.people.queryOptions({ projectId }, { enabled: !!projectId }));
   const canInvite = project.data?.can.invite ?? false;
   const invitations = useQuery(trpc.invitations.list.queryOptions({ projectId }, { enabled: !!projectId && canInvite }));
-  // The week each person on our side has planned, for those the server says may see it.
+  // This week and next, as Health counts them, for each person on our side whose week the server says the reader may see.
   const plan = usePlan();
-  const week = useQuery(trpc.tasks.workload.queryOptions({ projectId, weeks: 1 }, { enabled: !!projectId && sees && !!plan.data?.workload }));
+  const week = useQuery(trpc.tasks.workload.queryOptions({ projectId, weeks: 2 }, { enabled: !!projectId && sees && !!plan.data?.workload }));
   const [inviteOpen, setInviteOpen] = useState(false);
   const [withdrawing, setWithdrawing] = useState<{
     id: string;
@@ -222,7 +222,7 @@ function People() {
 
   const headcount = parties.reduce((n, p) => n + p.people.length, 0);
   // Workload is the week's planned days against the days each person can work; it is ours to plan, so only our side has rings.
-  const load = new Map((week.data?.people ?? []).map((p) => [p.personId, p.cells[0]]));
+  const load = new Map((week.data?.people ?? []).map((p) => [p.personId, p.cells]));
   // On a phone the list sits under the avatars; wider, it is one tap deeper.
   const view: 'glance' | 'list' = !phone && asList ? 'list' : 'glance';
   const partyLink = (party: (typeof parties)[number]) => (sees && party.kind !== 'internal' ? `/plan/team/${party.id}` : undefined);
@@ -251,8 +251,15 @@ function People() {
                 color={partyColor[party.kind]}
                 href={partyLink(party)}
                 people={party.people.map((person) => {
-                  const cell = party.kind === 'internal' ? load.get(person.id) : undefined;
-                  return { id: person.id, name: person.name, color: partyColor[party.kind], assigned: cell?.assignedDays ?? null, capacity: cell?.capacityDays ?? null };
+                  const [now, next] = party.kind === 'internal' ? (load.get(person.id) ?? []) : [];
+                  return {
+                    id: person.id,
+                    name: person.name,
+                    color: partyColor[party.kind],
+                    assigned: now?.assignedDays ?? null,
+                    capacity: now?.capacityDays ?? null,
+                    next: next ? { assigned: next.assignedDays, capacity: next.capacityDays } : null,
+                  };
                 })}
                 onPersonPress={(id) => personSheet.open(id)}
               />
