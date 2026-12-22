@@ -994,6 +994,13 @@ describe('mentions, pins and search', () => {
       expect(await refs()).toEqual([[0, task.type, task.id], [1, risk.type, risk.id]]);
       await q('select app.edit_message($1, $2, null, $3)', [id, `Only ${RECORD_MARK}`, JSON.stringify([risk])]);
       expect(await refs()).toEqual([[0, risk.type, risk.id]]);
+      // The same words around another record are a change too; the same record again is not.
+      const edited = async () => (await q('select edited_at from message where id = $1', [other.id]))[0]!.edited_at as Date | null;
+      const other = await post(q, `See ${RECORD_MARK}`, { records: [task] });
+      await q('select app.edit_message($1, $2, null, $3)', [other.id, `See ${RECORD_MARK}`, JSON.stringify([task])]);
+      expect(await edited()).toBeNull();
+      await q('select app.edit_message($1, $2, null, $3)', [other.id, `See ${RECORD_MARK}`, JSON.stringify([risk])]);
+      expect(await edited()).not.toBeNull();
       for (const [words, records] of [['No mark', [task]], [`A mark ${RECORD_MARK}`, []], [RECORD_MARK.repeat(21), Array(21).fill(task)], [RECORD_MARK, [{ type: 'plan_task', id: 'x' }]]] as [string, { type: string; id: string }[]][])
         expect([words, await refusal(q, POST, postParams(words, { records }))]).toEqual([words, 'badReferences']);
       for (const wrong of [{ type: 'plan_task', id: uuidv7() }, { type: 'plan_task', id: '01a2309f-0000-7000-8000-00000000000e' }, { type: 'people_prompt', id: planId('sdd') }])

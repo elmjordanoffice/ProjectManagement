@@ -21,6 +21,7 @@ import { failHabitJob, runHabitJob } from './foresight/habitJobs';
 import { runArchiveExport, runArchiveText, runThumbnail } from './archive/jobs';
 import { expirePackages, failHandoverLetter, runHandoverLetter, runPackExport } from './closure/jobs';
 import { deleteDueProjects, expireExports } from './archive/retention';
+import { runMessageThumbnail, sweepConversation } from './conversation/sweep';
 import type { ExportFetch } from './archive/export';
 import type { PdfRenderer } from './exports/render';
 import type { PreviewDrawer } from './archive/preview';
@@ -90,6 +91,11 @@ export class Worker {
   /** Marks closure packs' packages past their seven days expired and removes their files (docs/closure-and-portfolio.md section 4.5), with the sweep above. */
   async sweepPackages(): Promise<number> {
     return expirePackages(this.db, this.files);
+  }
+
+  /** Removes from storage the files of the conversation's removed messages, and those never sent (docs/conversation.md section 8.1), with the sweep above. */
+  async sweepConversation(): Promise<number> {
+    return sweepConversation(this.db, this.files, this.today);
   }
 
   private get today(): string | undefined {
@@ -163,6 +169,9 @@ export class Worker {
       case 'make_thumbnail':
         if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
         return runThumbnail(this.db, this.files, this.archive.preview, job);
+      case 'message_thumbnail':
+        if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
+        return runMessageThumbnail(this.db, this.files, this.archive.preview, job);
       case 'export_archive':
         if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
         return runArchiveExport(this.db, this.files, this.archive, job, this.today);
@@ -258,6 +267,7 @@ export class Worker {
         this.sweepDeletions().catch((error: unknown) => log('warn', 'archive.deletion_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
         this.sweepExports().catch((error: unknown) => log('warn', 'archive.export_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
         this.sweepPackages().catch((error: unknown) => log('warn', 'closure.package_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+        this.sweepConversation().catch((error: unknown) => log('warn', 'conversation.sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
       ]);
     };
     sweep();

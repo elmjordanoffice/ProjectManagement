@@ -65,6 +65,7 @@ import { privateReviewRouter } from './routers/privateReview';
 import { portfolioRouter } from './routers/portfolio';
 import { benefitsRouter } from './routers/benefits';
 import { closurePackRouter } from './routers/closurePack';
+import { conversationRouter } from './routers/conversation';
 
 export const appRouter = router({
   me: meRouter,
@@ -133,6 +134,7 @@ export const appRouter = router({
   portfolio: portfolioRouter,
   benefits: benefitsRouter,
   closurePack: closurePackRouter,
+  conversation: conversationRouter,
 });
 
 export type AppRouter = typeof appRouter;

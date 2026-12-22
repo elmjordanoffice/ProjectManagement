@@ -123,6 +123,8 @@ create table message (
 alter table message add foreign key (channel_id, reply_to) references message(channel_id, id) on delete cascade;
 create index message_replies_idx on message(reply_to, number) where reply_to is not null;
 create index message_pinned_idx on message(channel_id) where pinned;
+-- What was edited or removed since a browser last asked: read each time a channel changes, by everyone who has it open.
+create index message_changed_idx on message(channel_id, coalesce(removed_at, edited_at)) where coalesce(removed_at, edited_at) is not null;
 create index message_announced_idx on message(channel_id) where announced_until is not null and not announcement_ended;
 -- What a message is found by: its words as search folds them, so words removed are found no longer.
 create index message_search_idx on message using gin (app.search_vector(words)) where words is not null;
@@ -593,22 +595,24 @@ begin
   delete from public.announcement_read where message_id = m.id;
 end $$;
 
--- Changes the words of one's own message, and whom and what it names. It then reads "Edited"; the earlier
--- words are not kept.
+-- Changes the words of one's own message, and whom and what it names. It then reads "Edited", whether its
+-- words changed or a record named among them; the earlier words are not kept.
 create function app.edit_message(p_message uuid, p_words text, p_mentions uuid[], p_refs jsonb) returns void
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   m public.message := app.message_to_change(p_message);
   v_words text := app.message_words(p_words);
+  v_named jsonb := (select jsonb_agg(jsonb_build_array(r.record_type, r.record_id) order by r.place) from public.message_ref r where r.message_id = p_message);
 begin
   if m.author_id <> app.user_id() then raise exception 'only the person who wrote a message changes it' using errcode = '42501'; end if;
   if v_words is null and (m.origin <> 'app' or not exists (select 1 from public.message_file f where f.message_id = m.id)) then
     raise exception 'messageEmpty' using errcode = '22023';
   end if;
-  if v_words is distinct from m.words then
+  perform app.set_message_marks(m, v_words, p_mentions, p_refs);
+  if v_words is distinct from m.words
+     or v_named is distinct from (select jsonb_agg(jsonb_build_array(r.record_type, r.record_id) order by r.place) from public.message_ref r where r.message_id = m.id) then
     update public.message set words = v_words, edited_at = now() where id = m.id;
   end if;
-  perform app.set_message_marks(m, v_words, p_mentions, p_refs);
 end $$;
 
 -- Removes a message (E153): its words, whom and what it names and its files go now, search with them; its

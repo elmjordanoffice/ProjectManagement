@@ -20,7 +20,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
  * and logo.
  */
 // Not heard yet's answers and asks, and the private review, change nothing the status reads (docs/foresight.md sections 8 and 9).
-const QUIET_ROUTERS = ['status.', 'comments.', 'sponsor.', 'me.', 'invitations.', 'search.', 'deputy.', 'briefs.', 'drafting.', 'kickoff.', 'since.', 'customReports.', 'organisation.', 'notHeard.', 'privateReview.'];
+// Nor does the conversation: the rule run at each message would leave a time others could count (docs/conversation.md section 10).
+const QUIET_ROUTERS = ['status.', 'comments.', 'sponsor.', 'me.', 'invitations.', 'search.', 'deputy.', 'briefs.', 'drafting.', 'kickoff.', 'since.', 'customReports.', 'organisation.', 'notHeard.', 'privateReview.', 'conversation.'];
 
 /**
  * Routes of routers that also change the evidence, which change none themselves. A report's own
