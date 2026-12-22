@@ -10,8 +10,9 @@ import type { Did, Due, Person, Press, Source, Way } from '../hand';
 /** A fixed form, filled by code: its lines as the form breaks them, in the reader's language. */
 export interface Headline {
   lines: readonly string[];
-  /** The status word's stone, which stands before the last line. */
+  /** The status word's stone, and which line it stands before: the last where it isn't said. */
   stone?: StoneState;
+  stoneLine?: number;
   /** A forecast's basis, and how late it is: red only where `late`. */
   basis?: { words: string; against?: { words: string; late: boolean } } | null;
 }
@@ -21,6 +22,8 @@ export interface LargeThingProps {
   says: Headline;
   /** In a deck, every card's but the first is a heading of the second level. */
   level?: 1 | 2;
+  /** Small ways on from it, at the end of the line under it: "Show as a list". */
+  end?: ReactNode;
 }
 
 /** `Heading`: the name of a part, with the ways on from it at the end of its line, or under it on a phone. */
@@ -40,18 +43,19 @@ export type Land = (key: string) => void;
 
 /* ---------------------------------------------------------------- things to press */
 
-/** `Go`, the one orange action, and `Second`, the outlined one. */
-export type GoProps = Press & {
+/** What `Go`, the one orange action, and `Second`, the outlined one, both take. */
+export type SecondProps = Press & {
   children: string;
   /** The page's width: in a card and at the foot of a phone's first screen. */
   wide?: boolean;
   waiting?: boolean;
-  /** Why it can't be pressed yet. It stands beside the button, which keeps its place and can still be reached. */
-  notYet?: string | null;
   /** The key `useLanding` finds it by. */
   landing?: string;
 };
-export type SecondProps = Omit<GoProps, 'notYet'>;
+export type GoProps = SecondProps & {
+  /** Why it can't be pressed yet. It stands beside the button, which keeps its place and can still be reached. */
+  notYet?: string | null;
+};
 
 /** `Act`: the plain underlined action. */
 export type ActProps = Press & {
@@ -77,6 +81,12 @@ export interface SourceLinkProps {
   after?: string;
 }
 
+/** `Sources`: gives the sources under it what they open: a `SourceCard`, which a page fills from its own read. */
+export interface SourcesProps {
+  card: (at: { source: Source; onClose: () => void }) => ReactNode;
+  children: ReactNode;
+}
+
 /** `SourceCard`: the document's own words. Escape, or leaving it, gives the keyboard back. */
 export interface SourceCardProps {
   source: Source;
@@ -87,6 +97,8 @@ export interface SourceCardProps {
   /** What the app adds, such as a day that moved off a weekend. */
   note?: string | null;
   ways: readonly Way[];
+  /** Its words are still on their way. */
+  loading?: boolean;
   onClose: () => void;
 }
 
