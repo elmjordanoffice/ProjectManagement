@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { slipAr } from './messages/slipAr';
 import { slipEn } from './messages/slipEn';
-import { goLiveSaid, landedLateness, postLaneWords, postSaid, slipBasis, slipByDay, slipDay, slipDue, slipLanded, slipLargeSum, slipLateness, slipMoved, slipResult, slipRoom, slipRoomSaid, slipShare, slipSum, slipText, type PostLane, type SlipReader } from './slipWords';
+import { goLiveSaid, landedLateness, postLaneSaid, postLaneWords, postSaid, slipBasis, slipByDay, slipChanged, slipDay, slipDue, slipLanded, slipLargeSum, slipLateness, slipMoved, slipResult, slipRoom, slipRoomSaid, slipShare, slipSum, slipText, type PostLane, type SlipReader } from './slipWords';
 
 /** What a reader sees: hard spaces read as spaces. */
 const seen = (text: string) => text.replaceAll('\u00A0', ' ').replace(/[\u2066\u2068\u2069]/g, '');
@@ -90,6 +90,18 @@ describe('go-live, said', () => {
     expect([slipMoved('en', -26), slipMoved('ar', 7), slipMoved('en', 0)].map((s) => s && seen(s))).toEqual(['26 days sooner', 'أبعد بـ7 أيام', null]);
   });
 
+  it('gives a changed day by what the change did, then the day, then how it stands to the contract', () => {
+    const cell = (...[was, on]: [string | null, string]) => {
+      const { moved, date, against } = slipChanged(en, live, was, on);
+      return [moved && seen(moved), seen(date), seen(against.words), !!against.late];
+    };
+    expect(cell('2027-09-26', '2027-08-31')).toEqual(['26 days sooner', '31 August', 'on the contract’s date', false]);
+    expect(cell('2027-12-08', '2027-12-15')).toEqual(['7 days later', '15 December', '106 days late', true]);
+    expect(cell('2027-09-26', '2027-09-26')).toEqual([null, '26 September', '26 days late', true]);
+    expect(cell(null, '2027-08-24')).toEqual([null, '24 August', '7 days early', false]);
+    expect(seen(slipChanged(en, { on: '2027-08-31', or: '2027-09-07' }, null, '2027-08-31').against.words)).toBe('meets both dates');
+  });
+
   it('reddens go-live’s own date and only the lateness of the others', () => {
     expect(slipLanded(en, '2027-04-13', { on: '2027-03-07' }).map((bit) => [seen(bit.words), !!bit.late])).toEqual([['13 Apr', false], [' 37 days late', true]]);
     expect(slipLanded(en, '2027-12-08', live, true).map((bit) => !!bit.late)).toEqual([true, true]);
@@ -144,5 +156,11 @@ describe('the post, said', () => {
   it('names what it measures', () => {
     expect(postSaid('en', [time, money, work])).toBe('What we promised, and where time, money and work stand against it.');
     expect(postSaid('ar', [time, money])).toBe('ما التزمنا به، وموقع الوقت والمال منه.');
+  });
+
+  it('is heard a whole lane at a time', () => {
+    const heard = (locale: 'en' | 'ar', lane: PostLane) => seen(postLaneSaid(locale, postLaneWords(locale, lane)));
+    expect(heard('en', time)).toBe('Time. What we promised: 31 August. 25% used. 8 December, 99 days late at the pace so far. 26 September, 26 days late if the rest goes to plan.');
+    expect(heard('ar', work)).toBe('العمل. ما التزمنا به: كله. بقيمة 374,400 ريال. اكتمل 10%، محسوبًا بميزانيته.');
   });
 });

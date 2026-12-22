@@ -154,6 +154,13 @@ export function slipMoved(locale: Locale, count: number): string | null {
   return count === 0 ? null : pluralise(locale, count < 0 ? w.sooner : w.later, Math.abs(count));
 }
 
+/** A day of go-live beside the plan as it is: what the change did to it, the day, and how that stands to the contract. */
+export function slipChanged(at: SlipReader, due: SlipDue, was: string | null, on: string): { moved: string | null; date: string; against: SlipBit } {
+  const { locale } = at;
+  const against = on === due.on && !due.or ? slipWords(locale).changes.onDate : landedLateness(locale, on, due);
+  return { moved: was === null ? null : slipMoved(locale, days(was, on)), date: slipDay(at, on), against: { words: against, ...(on > due.on ? { late: true } : {}) } };
+}
+
 /* ---------------------------------------------------------------- the post */
 
 /** A currency beside a whole figure, as Arabic counts it: «60,000 ريال», «308,654 ريالًا». */
@@ -204,6 +211,8 @@ export interface PostLaneWords {
   /** Where it lands, large, with how that stands to the promise, then the other forecast. */
   large: SlipBit;
   says: SlipBit[];
+  /** On a phone the work's worth says it already. */
+  saysBrief: SlipBit[];
   also: SlipBit[];
   alsoBrief: SlipBit[];
 }
@@ -219,7 +228,7 @@ export function postLaneWords(locale: Locale, lane: PostLane): PostLaneWords {
     const counted = pluralise(locale, w.usedDays, Math.max(0, used), { whole: formatNumber(locale, whole) });
     const first = pace ?? plan;
     const time = { ...base, promise: slipDue(at, lane.due) };
-    if (!first) return { ...time, used: counted, usedBrief: counted, large: { words: w.noForecast }, says: [{ words: w.starts }] };
+    if (!first) return { ...time, used: counted, usedBrief: counted, large: { words: w.noForecast }, says: [{ words: w.starts }], saysBrief: [{ words: w.starts }] };
     const share = interpolate(w.used, { percent: slipShare(locale, whole > 0 ? used / whole : 1) });
     const late = (on: string) => on > lane.due.on;
     const says = (on: string, of: SlipBasis[]): SlipBit[] => [{ words: landedLateness(locale, on, lane.due), strong: true, ...(late(on) ? { late: true } : {}) }, { words: ` ${slipBasis(locale, of)}` }];
@@ -228,12 +237,14 @@ export function postLaneWords(locale: Locale, lane: PostLane): PostLaneWords {
       return [{ words: `${slipDay(at, on, brief)}${by}`, strong: true, ...(late(on) ? { late: true } : {}) }, { words: ` ${slipBasis(locale, ['plan'], brief)}` }];
     };
     const second = pace && plan && plan !== pace ? plan : null;
+    const against = says(first, pace ? (plan === pace ? ['plan', 'pace'] : ['pace']) : ['plan']);
     return {
       ...time,
       used: share,
       usedBrief: share,
       large: { words: slipDay(at, first), ...(late(first) ? { late: true } : {}) },
-      says: says(first, pace ? (plan === pace ? ['plan', 'pace'] : ['pace']) : ['plan']),
+      says: against,
+      saysBrief: against,
       also: second ? also(second, false) : [],
       alsoBrief: second ? also(second, true) : [],
     };
@@ -243,7 +254,7 @@ export function postLaneWords(locale: Locale, lane: PostLane): PostLaneWords {
   if (lane.kind === 'work') {
     const share = Number(BigInt(lane.done)) / Math.max(1, Number(BigInt(lane.whole)));
     const worth = interpolate(w.worth, { amount: sum(lane.done) });
-    return { ...base, promise: w.all, used: worth, usedBrief: worth, large: { words: interpolate(w.done, { percent: slipShare(locale, share) }) }, says: [{ words: w.atBudget }] };
+    return { ...base, promise: w.all, used: worth, usedBrief: worth, large: { words: interpolate(w.done, { percent: slipShare(locale, share) }) }, says: [{ words: w.atBudget }], saysBrief: [] };
   }
   const budget = BigInt(lane.budget);
   const spentTo = interpolate(w.spent, { amount: sum(lane.spent), date: formatDate(locale, lane.spentTo, 'dayMonth').replaceAll(' ', NBSP) });
@@ -251,19 +262,28 @@ export function postLaneWords(locale: Locale, lane: PostLane): PostLaneWords {
   const { plan, pace } = lane.lands;
   const first = pace ?? plan;
   const money = { ...base, promise: slipLargeSum(locale, budget, digits, currency), used: `${slipShare(locale, share)} · ${spentTo}`, usedBrief: spentTo };
-  if (first === null) return { ...money, large: { words: w.noForecast }, says: [{ words: w.starts }] };
+  if (first === null) return { ...money, large: { words: w.noForecast }, says: [{ words: w.starts }], saysBrief: [{ words: w.starts }] };
   const over = (minor: string) => BigInt(minor) > budget;
   const by = BigInt(first) - budget;
-  const against = by === 0n ? w.onIt : interpolate(by > 0n ? w.over : w.under, { amount: sum(by < 0n ? -by : by) });
+  const amount = by === 0n ? w.onIt : interpolate(by > 0n ? w.over : w.under, { amount: sum(by < 0n ? -by : by) });
   const second = pace !== null && plan !== null && plan !== pace ? plan : null;
   const also: SlipBit[] = second === null ? [] : [{ words: slipLargeSum(locale, second, digits, currency, budget), strong: true, ...(over(second) ? { late: true } : {}) }, { words: ` ${w.plan}` }];
+  const says: SlipBit[] = [{ words: amount, strong: true, ...(over(first) ? { late: true } : {}) }, { words: ` ${pace === null ? w.plan : plan === pace ? w.both : w.pace}` }];
   return {
     ...money,
     large: { words: slipLargeSum(locale, first, digits, currency, budget), ...(over(first) ? { late: true } : {}) },
-    says: [{ words: against, strong: true, ...(over(first) ? { late: true } : {}) }, { words: ` ${pace === null ? w.plan : plan === pace ? w.both : w.pace}` }],
+    says,
+    saysBrief: says,
     also,
     alsoBrief: also,
   };
+}
+
+/** One lane as a screen reader hears it: the promise, what is used of it, and where it lands. */
+export function postLaneSaid(locale: Locale, { name, promise, used, large, says, also }: PostLaneWords): string {
+  const w = slipWords(locale);
+  const lands = [`${large.words}${locale === 'ar' ? '، ' : ', '}${slipText(says)}`, ...(also.length ? [slipText(also)] : [])].join('. ');
+  return interpolate(w.post.said, { name, promise, used, lands });
 }
 
 /** What a screen reader hears for the post: what is measured. Each lane's own words follow it. */

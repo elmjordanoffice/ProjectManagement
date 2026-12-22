@@ -61,6 +61,7 @@ export const slipEn = {
     post: 'What we promised, and where {lanes} stand against it.',
   },
   list: {
+    title: 'Every contract date',
     pace: 'Where each one lands at the pace so far.',
     paceChange: 'Where each one lands at the pace so far, with the change chosen.',
     plan: 'Where each one lands if the rest goes to plan.',
@@ -91,6 +92,8 @@ export const slipEn = {
     both: 'if the rest is on budget and at the cost so far',
     noForecast: 'No forecast yet',
     starts: 'it starts after four weeks of work',
+    /** A whole lane in a sentence, for a screen reader. */
+    said: '{name}. What we promised: {promise}. {used}. {lands}.',
   },
   changes: {
     label: 'Changes tried',
