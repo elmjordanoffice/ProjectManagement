@@ -267,6 +267,8 @@ describe('the queue after step 3h’s tracks joined (migration 0095)', () => {
     'export_closure_pack',
     // Step 3g-a's conversation (migration 0112): a photo's thumbnail.
     'message_thumbnail',
+    // And what Deputy reads in it that may be a commitment or a decision (migration 0113).
+    'propose_from_conversation',
   ];
 
   it('admits every job kind of both tracks, the archive’s and Ask’s, and no other', async () => {

@@ -212,6 +212,8 @@ const WRITES = new Set([
   // Step 3g-a: writing in the team channel, one's own marks there, and the worker's sweep (each refuses the sponsor; conversation.test.ts calls them all as every role).
   'post_message', 'add_said', 'announce', 'end_announcement', 'edit_message', 'remove_message', 'pin_message', 'got_it', 'keep_place', 'set_channel',
   'add_message_file', 'drop_message_file', 'set_message_thumbnail', 'sweep_conversation',
+  // Step 3g-a: what a message becomes, proposed, marked, recorded, taken back and set aside (each refuses the sponsor; conversation-records.test.ts calls them all as every role).
+  'propose_record', 'save_proposals', 'say_right', 'not_a_commitment', 'dismiss_proposal', 'settle_proposal', 'undo_record', 'drop_quotes',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -424,6 +426,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     reads_channel: one('select app.reads_channel($1) as r', [TALK.channel]),
     writes_channel: one('select app.writes_channel($1) as r', [TALK.channel]),
     my_channel_ids: one('select * from app.my_channel_ids()'),
+    conversation_runs: one('select * from app.conversation_runs($1)', [TALK.channel]),
     channel_readers: [null, TALK.channel].map((channel) => ['select * from app.channel_readers($1, $2)', [project, channel]] as [string, unknown[]]),
     search_messages: ['section 5', 'draft', 'delays'].map((words) => ['select * from app.search_messages($1, $2)', [project, words]] as [string, unknown[]]),
     pack_offerable: docs.map((doc) => ["select app.pack_offerable($1, $2, 'source', $3) as r", [project, DEMO.partyClient, doc]] as [string, unknown[]]),

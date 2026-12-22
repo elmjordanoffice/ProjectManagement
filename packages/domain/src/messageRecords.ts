@@ -42,8 +42,8 @@ export const CARD_ORIGINS = ['deputy', 'person'] as const;
 export type CardOrigin = (typeof CARD_ORIGINS)[number];
 
 export const RECORD_LIMITS = {
-  /** What a proposal would save, as the database holds it. */
-  fieldsBytes: 8192,
+  /** What a proposal would save, in characters, as the database holds it. */
+  fieldsLength: 8192,
   /** The messages one proposal rests on. */
   messages: 3,
   /** Deputy's reason: two sentences. */

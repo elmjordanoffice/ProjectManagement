@@ -859,6 +859,7 @@ export const TENANT_TABLES = [
   'closure_pack_export',
   // Step 3g-a: the project conversation.
   ...CONVERSATION_TABLES,
+  'message_proposal',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

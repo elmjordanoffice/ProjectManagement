@@ -50,6 +50,8 @@ import type {
   Attitude,
   BriefItemKey,
   BudgetLineOrigin,
+  CardOrigin,
+  CardState,
   ChangeOrigin,
   ChannelKind,
   ClientEmail,
@@ -84,6 +86,10 @@ import type {
   QualitySubjectKind,
   RaciLetter,
   RaciSubjectKind,
+  RecordFields,
+  RecordKind,
+  RecordQuote,
+  RecordTable,
   RegisterRef,
   RegisterTable,
   RemovedHow,
@@ -481,8 +487,9 @@ export type JobKind =
   // The closure pack (migration 0108): Deputy drafts its covering letter, and the worker builds its package.
   | 'draft_handover_letter'
   | 'export_closure_pack'
-  // The project conversation (migration 0112): a photo's thumbnail.
-  | 'message_thumbnail';
+  // The project conversation: a photo's thumbnail (migration 0112), and the commitments and decisions Deputy reads in it (0113).
+  | 'message_thumbnail'
+  | 'propose_from_conversation';
 
 export const job = pgTable('job', {
   id: uuid('id').primaryKey(),
@@ -976,8 +983,12 @@ export type AssistantTask =
   | 'rehearse_failures'
   | 'suggest_habit'
   // Phase 5a (assistant_action_5a, migration 0108): a closure pack's covering letter, about the pack's document.
-  | 'draft_handover_letter';
-export type AssistantSubject = 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief' | 'decision' | 'project' | 'outgoing' | 'organisation';
+  | 'draft_handover_letter'
+  // Step 3g-a (assistant_action_3ga, migration 0113): commitments and decisions read in a project's channel, about
+  // the channel and read by its readers alone.
+  | 'propose_from_conversation';
+export type AssistantSubject =
+  | 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief' | 'decision' | 'project' | 'outgoing' | 'organisation' | 'conversation_channel';
 
 export const assistantAction = pgTable('assistant_action', {
   id: uuid('id').primaryKey(),
@@ -1300,7 +1311,8 @@ export const recordLink = pgTable('record_link', {
   id: uuid('id').primaryKey(),
   orgId: uuid('org_id').notNull(),
   projectId: uuid('project_id').notNull(),
-  fromType: text('from_type').notNull().$type<LinkEnd>(),
+  /** A message only ever became a record (migration 0113): that link is app.settle_proposal's alone to write. */
+  fromType: text('from_type').notNull().$type<LinkEnd | 'message'>(),
   fromId: uuid('from_id'),
   ...factLink('from'),
   toType: text('to_type').notNull().$type<LinkEnd>(),
@@ -1936,4 +1948,33 @@ export const channelPlace = pgTable('channel_place', {
   channelId: uuid('channel_id').notNull(),
   userId: uuid('user_id').notNull(),
   lastNumber: integer('last_number').notNull(),
+});
+
+/**
+ * A record a message was turned into, or one waiting for a manager's decision (step 3g-a, migration 0113;
+ * docs/architecture.md section 3.19): proposed by a person, or read by Deputy. Read by the managers, by the
+ * person who proposed it, and while it waits by the person whose own commitment Deputy read. Set aside, it
+ * holds a key of its words and nothing else, and nobody reads it. Every write is a definer function.
+ */
+export const messageProposal = pgTable('message_proposal', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  channelId: uuid('channel_id').notNull(),
+  kind: text('kind').notNull().$type<RecordKind>(),
+  state: text('state').notNull().$type<CardState>(),
+  wordsKey: char('words_key', { length: 64 }).notNull(),
+  origin: text('origin').$type<CardOrigin>(),
+  proposedBy: uuid('proposed_by'),
+  proposedOn: date('proposed_on', { mode: 'string' }),
+  messages: uuid('messages').array().notNull().default(sql`'{}'`),
+  quotes: jsonb('quotes').notNull().default([]).$type<RecordQuote[]>(),
+  fields: jsonb('fields').$type<RecordFields>(),
+  why: text('why'),
+  speakerPersonId: uuid('speaker_person_id'),
+  speakerAgreed: boolean('speaker_agreed').notNull().default(false),
+  recordType: text('record_type').$type<RecordTable>(),
+  recordId: uuid('record_id'),
+  recordMade: boolean('record_made').notNull().default(false),
+  waitedAs: text('waited_as').$type<RecordKind>(),
 });

@@ -11,6 +11,7 @@ export const OTHER_TALK = {
   announcement: '01a2309f-0000-7000-8000-0000000003a2',
   reply: '01a2309f-0000-7000-8000-0000000003a3',
   file: '01a2309f-0000-7000-8000-0000000003a4',
+  proposal: '01a2309f-0000-7000-8000-0000000003a5',
 } as const;
 
 export const CONVERSATION_TABLES = [
@@ -26,7 +27,7 @@ export const CONVERSATION_TABLES = [
 /**
  * One of each row for the other organisation, as the table owner writes them past row-level security: its
  * channel, an announcement its manager has pressed "Got it" on, a reply naming a person and a task, with a
- * file, and the manager's place.
+ * file, the manager's place, and a commitment Deputy read in the announcement (migration 0113).
  */
 export async function insertOtherConversation(c: pg.Client, other: { org: string; project: string; person: string; task: string; userId: string }): Promise<void> {
   const base = [other.org, other.project];
@@ -52,6 +53,11 @@ export async function insertOtherConversation(c: pg.Client, other: { org: string
   );
   await c.query('insert into announcement_read (org_id, project_id, channel_id, message_id, user_id) values ($1, $2, $3, $4, $5)', [...base, OTHER_TALK.channel, OTHER_TALK.announcement, other.userId]);
   await c.query('insert into channel_place (org_id, project_id, channel_id, user_id, last_number) values ($1, $2, $3, $4, 2)', [...base, OTHER_TALK.channel, other.userId]);
+  await c.query(
+    `insert into message_proposal (id, org_id, project_id, channel_id, kind, state, words_key, origin, proposed_on, messages, quotes, fields, why, speaker_person_id)
+     values ($1, $2, $3, $4, 'commitment', 'waiting', repeat('d', 64), 'deputy', '2027-03-10', array[$5::uuid], $6, '{"title": "Other proposal, a secret"}', 'Other reason, a secret.', $7)`,
+    [OTHER_TALK.proposal, ...base, OTHER_TALK.channel, OTHER_TALK.announcement, JSON.stringify([{ messageId: OTHER_TALK.announcement, words: 'a secret', personId: other.person, on: '2027-03-10' }]), other.person],
+  );
 }
 
 /**
