@@ -220,6 +220,22 @@ describe('forty more messages by one person and none by another', () => {
     expect(fields).toContain('search.query');
     expect(fields.filter((f) => /person|user|author|who|by$/i.test(f))).toEqual(['addSaid.personId']);
   });
+
+  it('never start the status rule, which would leave the time of a message in the status’s history', async () => {
+    const snapshots = async () => (await p.owner.query('select count(*)::int as n from status_snapshot where project_id = $1', [P])).rows[0].n as number;
+    // Seven weeks on, with a new status waiting to be recorded by whatever runs the rule next.
+    p.day('2027-04-28');
+    const before = await snapshots();
+    const [layla, yousef] = [p.api('layla').conversation, p.api('yousef').conversation];
+    const { message: posted } = await yousef.post.mutate({ projectId: P, channelId: null, id: uuidv7(), words: 'Good morning.' });
+    await yousef.edit.mutate({ messageId: posted.id, words: 'Good morning, everyone.' });
+    await layla.announce.mutate({ projectId: P, id: uuidv7(), words: 'The office is closed on Thursday.' });
+    await layla.setDetails.mutate({ projectId: P, changes: { deputyReads: false } });
+    await yousef.remove.mutate({ messageId: posted.id });
+    expect(await snapshots()).toBe(before);
+    await p.api('layla').status.read.query({ projectId: P });
+    expect(await snapshots()).toBe(before + 1);
+  });
 });
 
 it('no other part of the server names one of the conversation’s tables or its functions', () => {
