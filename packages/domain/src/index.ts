@@ -55,3 +55,5 @@ export * from './whatIfApplied';
 export * from './rehearsal';
 export * from './portfolio';
 export * from './conversation';
+export * from './saidDates';
+export * from './messageRecords';
