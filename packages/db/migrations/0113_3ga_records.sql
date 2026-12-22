@@ -443,6 +443,21 @@ end $$;
 create trigger message_proposal_talk after insert or update or delete on message_proposal for each row execute function app.notify_proposal();
 
 -- ---------------------------------------------------------------------------------------------
+-- Deputy's switch, turned on again: it reads what is written from then on, and never what was written while the
+-- top of the channel said that it was not read.
+
+alter table conversation_channel add column deputy_reads_after integer not null default 0 check (deputy_reads_after >= 0);
+create function app.deputy_reads_from_here() returns trigger
+language plpgsql set search_path = pg_catalog, public, pg_temp as $$
+begin
+  new.deputy_reads_after := old.last_number;
+  return new;
+end $$;
+create trigger conversation_channel_deputy_from before update of deputy_reads on conversation_channel
+  for each row when (new.deputy_reads and not old.deputy_reads) execute function app.deputy_reads_from_here();
+grant select (deputy_reads_after) on conversation_channel to almodeer_app;
+
+-- ---------------------------------------------------------------------------------------------
 -- Deputy's runs (section 12.1): one for the same messages, whoever of the managers opened the page.
 
 alter table job drop constraint job_kind_check;
@@ -511,7 +526,7 @@ grant select on message_proposal to almodeer_app;
 
 revoke execute on function app.proposal_key(uuid[], text[]), app.message_speaker(public.message), app.message_quote(public.message, text),
   app.empty_proposals(uuid[]), app.proposal_to_change(uuid), app.my_words_proposal(uuid), app.message_proposals_follow(), app.message_link_gone(),
-  app.trashed_links_gone(), app.notify_proposal(), app.propose_record(uuid, uuid, text, jsonb), app.save_proposals(uuid, jsonb), app.say_right(uuid),
+  app.trashed_links_gone(), app.notify_proposal(), app.deputy_reads_from_here(), app.propose_record(uuid, uuid, text, jsonb), app.save_proposals(uuid, jsonb), app.say_right(uuid),
   app.not_a_commitment(uuid), app.dismiss_proposal(uuid), app.settle_proposal(uuid, uuid, uuid, text, uuid, boolean), app.undo_record(uuid, uuid),
   app.drop_quotes(uuid), app.conversation_runs(uuid) from public;
 grant execute on function app.propose_record(uuid, uuid, text, jsonb), app.save_proposals(uuid, jsonb), app.say_right(uuid), app.not_a_commitment(uuid),

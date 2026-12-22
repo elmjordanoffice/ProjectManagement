@@ -315,6 +315,29 @@ describe('what Deputy read', () => {
     });
   });
 
+  it('reads on from the message the switch was turned on again at, and never what was written while it was off', async () => {
+    await inChannel(async (q) => {
+      const { channel } = await post(q, U.yousef, 'I will book the room.');
+      const from = async () => (await q('select deputy_reads as reads, deputy_reads_after as after, last_number as last from conversation_channel where id = $1', [channel]))[0]!;
+      const turn = (on: boolean) => q('select app.set_channel($1, $2, $3)', [P, channel, JSON.stringify({ deputyReads: on })]);
+      await actAs(q, U.layla.id);
+      // On from the start, and left on: it reads from the first message.
+      await turn(true);
+      expect(await from()).toMatchObject({ reads: true, after: 0 });
+      await turn(false);
+      await post(q, U.hana, 'Nobody reads this but us.');
+      await actAs(q, U.layla.id);
+      expect(await from()).toMatchObject({ reads: false, after: 0 });
+      await turn(true);
+      const on = await from();
+      expect(on).toEqual({ reads: true, after: on.last, last: on.last });
+      await post(q, U.hana, 'Read from here on.');
+      await actAs(q, U.layla.id);
+      expect(await from()).toEqual({ reads: true, after: on.last, last: Number(on.last) + 1 });
+      expect(await refusal(q, 'update conversation_channel set deputy_reads_after = 0')).toBe('permission denied for table conversation_channel');
+    });
+  });
+
   it('is first the person’s whose words they are: "That’s right" marks the card, "Not a commitment" takes it from every list', async () => {
     await inChannel(async (q) => {
       const { proposal } = await yousefsCard(q);

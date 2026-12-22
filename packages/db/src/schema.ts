@@ -1866,6 +1866,8 @@ export const conversationChannel = pgTable('conversation_channel', {
   openedBy: uuid('opened_by'),
   openedAt: ts('opened_at'),
   lastNumber: integer('last_number').notNull().default(0),
+  /** Deputy reads messages after this number: moved to the last one when its switch is turned on again (migration 0113). */
+  deputyReadsAfter: integer('deputy_reads_after').notNull().default(0),
 });
 
 /** A message, a reply to one, or what was said elsewhere and added by hand. Removed, it keeps its place and no words. */
