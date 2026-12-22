@@ -655,6 +655,24 @@ describe('the day a quoted promise is to be kept by', () => {
     expect(due('by tomorrow', quoted('I will send it by tomorrow.', 'I will send it by tomorrow.', '2027-03-08', '2027-03-10'))).toBeNull();
   });
 
+  it('is none when another is offered in its place, and stays when the other is the day of something else', () => {
+    const [promise, words] = ['I will send the plan by Thursday', 'by Thursday'];
+    for (const more of [' or Sunday.', '. Or maybe Sunday.', ', no, Sunday.', ' and Sunday.', ', Sunday.', '. Edit: Sunday, not Thursday.', '. Update: by Sunday.', ', or even Sunday.', '. Or maybe next week.'])
+      expect([more, due(words, quoted(promise + more, promise))]).toEqual([more, null]);
+    expect(due('Thursday', quoted('I will send the plan on Sunday or Thursday.', 'I will send the plan on Sunday or Thursday.'))).toBeNull();
+    for (const more of ['. The review is on Sunday.', '. Sunday I am away.', ', and Hana presents it on Sunday.', ', not Sunday.', ', 11 March 2027.', '. By Thursday, yes.'])
+      expect([more, due(words, quoted(promise + more, promise))]).toEqual([more, '2027-03-11']);
+    const [arabic, day] = ['سأرسل الخطة يوم الخميس', 'يوم الخميس'];
+    for (const more of [' أو الأحد.', '. أو ربما الأحد.', '، لا، الأحد.', ' والأحد.', '، الأحد.', '. تعديل: الأحد.', '. تحديث: يوم الأحد.', ' أو حتى الأحد.', '. أو ربما الأسبوع القادم.'])
+      expect([more, due(day, quoted(arabic + more, arabic))]).toEqual([more, null]);
+    for (const more of ['. المراجعة يوم الأحد.', '، وتعرضها هناء يوم الأحد.', '، ١١ مارس ٢٠٢٧.']) expect([more, due(day, quoted(arabic + more, arabic))]).toEqual([more, '2027-03-11']);
+  });
+
+  it('is none when the words around the quote doubt the promise', () => {
+    for (const doubt of ['I am not sure ', "I don't think ", 'I doubt ', 'I cannot promise ']) expect([doubt, due('by Thursday', quoted(`${doubt}I will send the plan by Thursday.`, 'I will send the plan by Thursday'))]).toEqual([doubt, null]);
+    for (const doubt of ['لست متأكدًا أني ', 'لا أظن أني ', 'أشك أني ', 'لا أعدكم بأني ']) expect([doubt, due('يوم الخميس', quoted(`${doubt}سأرسل الخطة يوم الخميس.`, 'سأرسل الخطة يوم الخميس'))]).toEqual([doubt, null]);
+  });
+
   it('is never a day before the one it was said on', () => {
     expect(due('3 March 2027', quoted('I will send the minutes of 3 March 2027.', 'I will send the minutes of 3 March 2027.'))).toBeNull();
     expect(due('2027-03-10', quoted('I will send it on 2027-03-10.', 'I will send it on 2027-03-10.'))).toBe('2027-03-10');

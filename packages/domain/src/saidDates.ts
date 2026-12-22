@@ -287,7 +287,7 @@ const TAKEN_BACK = new RegExp(
 );
 /** A next sentence that only says which: "The 18th, not the 11th.", "Next week.", «القادم». */
 const SAYS_WHICH = new RegExp(
-  `^[ ,(]*(?:(?:no|yes|well|so|i|that|it|is|لا|نعم)[ ,']*)*(?:on |by |in )?(?:the )?(?:\\d{1,2}(?:st|nd|rd|th)|\\d{1,2}(?=[ .!)]*$)|${HIGH_ORDINAL}|${LOW_ORDINAL}(?=[ .,!)]*$|,)|next (?:one|week|month)(?=[ .,!)]*$)|(?:the )?(?:week|one) after|(?:القادم|المقبل|التالي|الجاي|بعد القادم)${WORD_END}|(?:ال|لل|[وفب]ال)اسبوع (?:القادم|المقبل|التالي|الجاي|بعد القادم)[ .!)]*$)`,
+  `^[ ,(]*(?:(?:no|yes|well|so|i|that|it|is|or|maybe|perhaps|possibly|even|edit|update|لا|نعم|او|ربما|حتي|تعديل|تحديث)[ ,:']+)*(?:on |by |in )?(?:the )?(?:\\d{1,2}(?:st|nd|rd|th)|\\d{1,2}(?=[ .!)]*$)|${HIGH_ORDINAL}|${LOW_ORDINAL}(?=[ .,!)]*$|,)|next (?:one|week|month)(?=[ .,!)]*$)|(?:the )?(?:week|one) after|(?:القادم|المقبل|التالي|الجاي|بعد القادم)${WORD_END}|(?:ال|لل|[وفب]ال)اسبوع (?:القادم|المقبل|التالي|الجاي|بعد القادم)[ .!)]*$)`,
   'u',
 );
 
@@ -570,13 +570,25 @@ function placesOf(folded: Folded, words: string): { start: number; end: number }
   return places;
 }
 
-/** The one day named at the first of some places where any is, or null when that one is not read. */
-function dateAt(places: readonly { start: number; end: number }[], days: readonly DayNamed[]): SaidDate | null {
+/** The words that offer a day in place of another, or beside it: "Thursday or Sunday", "Thursday. Edit: Sunday", «الخميس، أو ربما الأحد». */
+const OFFERS = new Set('or and no nope maybe perhaps possibly even better rather edit edited update updated now و او لا ربما ممكن لعله حتي تعديل تحديث الان'.split(' '));
+
+/** Whether nothing but such words stands between two days. A sentence that ends there with none of them says something else of the next. */
+function isOffered(between: string): boolean {
+  const words = between.match(/[\p{L}\d]+/gu) ?? [];
+  return words.every((w) => OFFERS.has(w)) && (words.length > 0 || !/[.!?؟]/.test(between));
+}
+
+/** The one day named at the first of some places where any is, or null when that one is not read, or another is offered in its place. */
+function dateAt(text: string, places: readonly { start: number; end: number }[], days: readonly DayNamed[]): SaidDate | null {
   for (const span of places) {
+    const from = days.findIndex((d) => d.start < span.end && d.end > span.start);
+    if (from < 0) continue;
     const inside = days.filter((d) => d.start < span.end && d.end > span.start);
-    if (inside.length === 0) continue;
+    const around = days.slice(Math.max(0, from - 1), from + inside.length + 1);
     const first = inside[0]!;
-    return first.on && inside.every((d) => d.on === first.on) ? { on: first.on, words: first.words } : null;
+    const another = around.some((d, i) => i > 0 && d.on !== around[i - 1]!.on && isOffered(foldText(text.slice(around[i - 1]!.end, d.start)).text));
+    return first.on && !another && inside.every((d) => d.on === first.on) ? { on: first.on, words: first.words } : null;
   }
   return null;
 }
@@ -601,7 +613,7 @@ export function dueSaid(quotes: readonly QuotedWords[], words: string, calendar:
     const within = placesOf(folded, q.quote)[0];
     const places = within ? placesOf(folded, words).filter((p) => p.start >= within.start && p.start < within.end) : [];
     if (places.length === 0) continue;
-    const date = dateAt(places, daysNamed(q.text, q.on, calendar, q.editedOn));
+    const date = dateAt(q.text, places, daysNamed(q.text, q.on, calendar, q.editedOn));
     return date && date.on >= q.on ? date : null;
   }
   return null;
