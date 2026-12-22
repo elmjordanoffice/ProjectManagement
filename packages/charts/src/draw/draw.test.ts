@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bend, bendDown, box, countable, dayScale, diamond, spanBar, stone, stoneRow, stoneWidth, ticks, type StoneState } from './index';
+import { bend, bendDown, box, countable, dayScale, diamond, spanBar, stone, stoneRow, stoneWidth, ticks, wordsAt, type StoneState } from './index';
 
 const numbers = (d: string) => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
 /** The points of a path written only with absolute pairs. */
@@ -108,5 +108,15 @@ describe('a line through dates', () => {
     const line: [number, number][] = [[0, 0], [10, 6], [20, 9]];
     expect(points(bendDown(line)).map(([x, y]) => [y, x])).toEqual(points(bend(line)));
     expect(bend([[0, 0]])).toBe('');
+  });
+});
+
+describe('words while the marks travel', () => {
+  it('say what was, then nothing, then what is', () => {
+    expect(wordsAt(0)).toEqual({ arrived: false, opacity: 1 });
+    expect(wordsAt(0.1).arrived).toBe(false);
+    expect([wordsAt(0.3), wordsAt(0.6)]).toEqual([{ arrived: true, opacity: 0 }, { arrived: true, opacity: 0 }]);
+    expect(wordsAt(0.9).opacity).toBeGreaterThan(0.5);
+    expect(wordsAt(1)).toEqual({ arrived: true, opacity: 1 });
   });
 });

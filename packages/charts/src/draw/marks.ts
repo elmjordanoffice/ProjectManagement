@@ -159,3 +159,15 @@ export function spanBar(from: number, to: number, y: number, { kind = 'past', to
     ...(kind === 'forecast' ? { dash: '4 3' } : {}),
   };
 }
+
+/**
+ * What a drawing's words do while its marks travel to a change, `t` being the movement's clock from 0 to 1. Marks
+ * travel and words don't: on its way a line passes dates that neither plan holds, so what was said goes out in the
+ * first fifth, nothing is said on the way, and the new dates come in at their own places in the last third.
+ */
+export function wordsAt(t: number): { arrived: boolean; opacity: number } {
+  'worklet';
+  if (t >= 1) return { arrived: true, opacity: 1 };
+  if (t < 0.21) return { arrived: false, opacity: 1 - t / 0.21 };
+  return { arrived: true, opacity: Math.max(0, (t - 0.69) / 0.31) };
+}
