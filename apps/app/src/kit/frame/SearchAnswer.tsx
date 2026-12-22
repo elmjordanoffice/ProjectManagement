@@ -11,6 +11,7 @@ import { Target } from '../Target';
 import { Words } from '../Words';
 import { Act } from './Act';
 import type { SearchAnswerProps } from './contract';
+import { heardAs } from './Heard';
 
 const QUOTES = { en: ['“', '”'], ar: ['«', '»'] } as const;
 
@@ -108,10 +109,13 @@ function Source({ n, quote, where, open }: SearchAnswerProps['sources'][number] 
   const script: Locale = /[\u0590-\u08FF]/.test(quote) ? 'ar' : 'en';
   const [start, end] = QUOTES[script];
   const words = `${start}${quote}${end}`;
+  const from = `${interpolate(m.ask.quotedFrom, { source: where })}:`;
+  const heard = heardAs(`${from} ${words}`, from);
   return (
     <View role="listitem" style={{ borderTopWidth: 1, borderColor: c.hair }}>
-      <Target to={open} ring="inside" aria-label={`${interpolate(m.ask.quotedFrom, { source: where })}: ${words}`} style={{ flexDirection: 'row', gap: 14, paddingVertical: 12 }}>
-        <View style={{ width: 16 }}>
+      <Target to={open} ring="inside" aria-label={heard.label} style={{ flexDirection: 'row', gap: 14, paddingVertical: 12 }}>
+        {heard.words}
+        <View aria-hidden style={{ width: 16 }}>
           <Words weight="600" tone="mute">
             {n}
           </Words>
@@ -120,7 +124,7 @@ function Source({ n, quote, where, open }: SearchAnswerProps['sources'][number] 
           <Words record="whole" balance={false}>
             {words}
           </Words>
-          <Words as="note" tone="mute">
+          <Words as="note" tone="mute" hidden={heard.hidden}>
             {where}
           </Words>
         </View>

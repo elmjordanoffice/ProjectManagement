@@ -10,6 +10,7 @@ import { Target } from '../Target';
 import { Words } from '../Words';
 import type { FrameActions } from './contract';
 import { SIDE_GROWS } from './fold';
+import { heardAs } from './Heard';
 import { Keys } from './Keys';
 import { useOpener } from './openers';
 
@@ -46,11 +47,14 @@ export function DeputyButton({ form, waiting, opened, onOpen }: { form: 'row' | 
   const open = opened === 'deputy';
   const row = form === 'row';
   const size = form === 'dock' ? 64 : 52;
+  const said = spokenCount(locale, 'deputy', waiting);
+  // The round ones show no words, so they have a label.
+  const heard = heardAs(waiting ? said : null);
   return (
     <Target
       ref={opener}
       to={{ onPress: () => onOpen(open ? null : 'deputy') }}
-      aria-label={spokenCount(locale, 'deputy', waiting)}
+      aria-label={row ? heard.label : said}
       aria-expanded={open}
       gives={!row}
       {...domProps({ 'aria-keyshortcuts': DEPUTY_KEYS })}
@@ -66,7 +70,8 @@ export function DeputyButton({ form, waiting, opened, onOpen }: { form: 'row' | 
       </View>
       {row ? (
         <>
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+          {heard.words}
+          <View aria-hidden={heard.hidden} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9 }}>
             <Words tight weight="600" grows={SIDE_GROWS}>
               {frameWords(locale).deputyName}
             </Words>

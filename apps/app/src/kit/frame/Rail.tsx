@@ -7,11 +7,12 @@ import { MagnifyingGlassIcon, SidebarSimpleIcon } from '../../ui/icons';
 import { domProps } from '../../ui/web';
 import { useLook } from '../look';
 import { Target } from '../Target';
-import { HEARD, Words } from '../Words';
+import { Words } from '../Words';
 import { headSaid } from './around';
 import type { RailProps } from './contract';
 import { DeputyButton } from './DeputyButton';
 import { Glass } from './Glass';
+import { Heard } from './Heard';
 import { useOpener } from './openers';
 import { FOLD_KEYS, MyFace, SEARCH_KEYS } from './Sidebar';
 import { Tab } from './Tabs';
@@ -104,7 +105,7 @@ function Whose({ name, said }: { name: string; said: string }) {
   const { c } = useLook();
   return (
     <View style={{ width: 68, marginTop: 6, marginBottom: 4, paddingTop: 8, borderTopWidth: 1, borderColor: c.hair }}>
-      <Words style={HEARD}>{said}</Words>
+      <Heard>{said}</Heard>
       <Words record as="small" tone="mute" align="center">
         {name}
       </Words>

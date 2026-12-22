@@ -11,6 +11,7 @@ import { Words } from '../Words';
 import { headOf, headSaid } from './around';
 import type { ByPath, FrameFacts, GoLiveDrawings, PageBarProps } from './contract';
 import { barForm } from './fold';
+import { heardAs } from './Heard';
 import { useOpener } from './openers';
 import { MyFace, SEARCH_KEYS } from './Sidebar';
 
@@ -39,6 +40,7 @@ export function PageBar({ facts, goLive = null, page, opened, onOpen }: PageBarP
   const [projects, search, account] = [useOpener('projects'), useOpener('search'), useOpener('account')];
   const line = useHeadLine(facts, goLive, page);
   const head = around ? headOf(around, m) : null;
+  const heard = heardAs(around ? headSaid(around, locale, m, !!goLive && !page?.shared) : null);
   const slim = barForm({ width: window.width, scale }) === 'name';
   const back = page?.back;
   const square = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' } as const;
@@ -53,12 +55,13 @@ export function PageBar({ facts, goLive = null, page, opened, onOpen }: PageBarP
         <Target
           ref={projects}
           to={{ onPress: () => onOpen(opened === 'projects' ? null : 'projects') }}
-          aria-label={headSaid(around, locale, m, !!goLive && !page?.shared)}
+          aria-label={heard.label}
           aria-expanded={opened === 'projects'}
           {...domProps({ 'aria-haspopup': 'menu' })}
           style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {heard.words}
+          <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={{ flexShrink: 1 }}>
               <Words record={head.record} tight weight="600" grows={slim ? BAR_GROWS : undefined}>
                 {head.words}
@@ -66,7 +69,7 @@ export function PageBar({ facts, goLive = null, page, opened, onOpen }: PageBarP
             </View>
             <Icon icon={CaretDownIcon} weight="bold" size={12} color={c.ink} />
           </View>
-          {slim ? null : line}
+          {slim ? null : <View aria-hidden>{line}</View>}
         </Target>
       ) : (
         <View aria-hidden style={{ flex: 1 }}>

@@ -17,6 +17,7 @@ import { Words } from '../Words';
 import { datesOf } from './around';
 import type { ProjectChoice, ProjectMenuProps } from './contract';
 import { VERY_LARGE } from './fold';
+import { heardAs } from './Heard';
 import { closing, Menu, MenuGroup, MenuRow, MenuRule } from './Menu';
 
 const WIDE = 392;
@@ -147,25 +148,26 @@ function ProjectRow({ project, open, calendar, width, to }: { project: ProjectCh
   const dates = goLive ? datesOf(locale, goLive) : [];
   const line = goLive && calendar ? projectLine(width, goLive, calendar) : null;
   const standing = state ? (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+    <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
       <Stone state={state.stone} />
       <Words as="small" piece>
         {state.words}
       </Words>
     </View>
   ) : null;
-  const said = [name, ...(state ? [state.words] : []), ...dates.map((d) => d.words)].join(locale === 'ar' ? '، ' : ', ');
+  const heard = heardAs([name, ...(state ? [state.words] : []), ...dates.map((d) => d.words)].join(locale === 'ar' ? '، ' : ', '));
   return (
     <Target
       to={to}
       ring="inside"
       role="menuitem"
-      aria-label={said}
+      aria-label={heard.label}
       aria-checked={open}
       {...domProps({ role: 'menuitemradio' })}
       style={({ hovered }) => ({ gap: 6, paddingTop: 9, paddingBottom: 11, paddingHorizontal: 12, borderRadius: corners.field, backgroundColor: hovered || open ? c.hover : undefined })}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      {heard.words}
+      <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={{ flex: 1 }}>
           <Words record tight weight="600">
             {name}
@@ -183,7 +185,7 @@ function ProjectRow({ project, open, calendar, width, to }: { project: ProjectCh
         </View>
       ) : null}
       {dates.length ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 }}>
+        <View aria-hidden style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 }}>
           {dates.map((d) => (
             <Words key={d.basis} as="small" weight={d.late ? '500' : '400'} tone={d.late ? 'lateInk' : 'mute'}>
               {d.words}

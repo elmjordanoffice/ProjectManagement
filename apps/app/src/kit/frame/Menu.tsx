@@ -133,10 +133,9 @@ export function MenuRow({ to, words, icon, directional, end, chosen, record, sai
     <Target
       to={to}
       ring="inside"
-      role="menuitem"
       aria-label={said}
       aria-checked={chosen}
-      {...domProps({ lang: language, role: chosen === undefined ? undefined : 'menuitemradio' })}
+      {...domProps({ lang: language, role: chosen === undefined ? 'menuitem' : 'menuitemradio' })}
       style={({ hovered }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 8, paddingHorizontal: 12, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}
     >
       {icon ? <Icon icon={icon} directional={directional} color={c.ink} /> : null}

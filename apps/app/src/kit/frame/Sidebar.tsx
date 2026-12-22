@@ -10,12 +10,13 @@ import { domProps } from '../../ui/web';
 import type { Press } from '../hand';
 import { useLook } from '../look';
 import { Target } from '../Target';
-import { HEARD, Words } from '../Words';
+import { Words } from '../Words';
 import { headOf, headSaid } from './around';
 import type { FrameFacts, PageLink, SidebarProps, Space } from './contract';
 import { DeputyButton } from './DeputyButton';
 import { SIDE_GROWS } from './fold';
 import { Glass } from './Glass';
+import { Heard, heardAs } from './Heard';
 import { Keys } from './Keys';
 import { useOpener } from './openers';
 
@@ -67,17 +68,19 @@ function Head({ facts: { around }, goLive, opened, onOpen }: Pick<SidebarProps, 
   const { words, record } = headOf(around, m);
   const count = around.kind === 'project' ? null : around.count;
   const dates = around.kind === 'project' && goLive ? around.goLive : null;
+  const heard = heardAs(headSaid(around, locale, m, !!goLive));
   return (
     <Target
       ref={opener}
       to={{ onPress: () => onOpen(opened === 'projects' ? null : 'projects') }}
       ring="inside"
-      aria-label={headSaid(around, locale, m, !!goLive)}
+      aria-label={heard.label}
       aria-expanded={opened === 'projects'}
       {...domProps({ 'aria-haspopup': 'menu' })}
       style={({ hovered }) => ({ paddingTop: 10, paddingHorizontal: 10, paddingBottom: 11, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+      {heard.words}
+      <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <View style={{ flexShrink: 1 }}>
           <Words record={record} tight weight="600" grows={SIDE_GROWS}>
             {words}
@@ -86,14 +89,14 @@ function Head({ facts: { around }, goLive, opened, onOpen }: Pick<SidebarProps, 
         <Icon icon={CaretUpDownIcon} weight="bold" size={14} color={c.ink} />
       </View>
       {count === null ? null : (
-        <View style={{ marginTop: 2 }}>
+        <View aria-hidden style={{ marginTop: 2 }}>
           <Words as="small" weight="400" tone="mute">
             {pluralise(locale, frameWords(locale).projects, count)}
           </Words>
         </View>
       )}
       {dates && goLive ? (
-        <View style={{ marginTop: 12 }}>
+        <View aria-hidden style={{ marginTop: 12 }}>
           <goLive.Line {...dates} />
         </View>
       ) : null}
@@ -111,7 +114,6 @@ function Tools({ opened, onOpen, onFold }: Pick<SidebarProps, 'opened' | 'onOpen
         ref={opener}
         to={{ onPress: () => onOpen('search') }}
         aria-expanded={opened === 'search'}
-        aria-label={m.nav.search}
         {...domProps({ 'aria-haspopup': 'dialog', 'aria-keyshortcuts': SEARCH_KEYS })}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: height, paddingHorizontal: 10, borderRadius: corners.field, backgroundColor: c.hover }}
       >
@@ -148,11 +150,6 @@ function Whose({ name }: { name: string }) {
   );
 }
 
-/** Words that only a screen reader needs, because the eye has them from where a thing stands. */
-function Heard({ children }: { children: string }) {
-  return <Words style={HEARD}>{children}</Words>;
-}
-
 /** A space, and under it, while it is open, its pages in their groups. */
 function Pages({ space, facts: { here, needs } }: { space: Space; facts: FrameFacts }) {
   const { m } = useLook();
@@ -182,25 +179,29 @@ function Pages({ space, facts: { here, needs } }: { space: Space; facts: FrameFa
 
 function Row({ to, words, icon, open, on, inside, count = 0 }: { to: Press; words: string; icon: IconComponent; open: boolean; on: boolean; inside: boolean | undefined; count?: number }) {
   const { c, locale, touch } = useLook();
+  const heard = heardAs(count ? spokenCount(locale, 'today', count) : null);
   return (
     <Target
       to={to}
       ring="inside"
       aria-current={on ? (inside ? 'true' : 'page') : undefined}
-      aria-label={count ? spokenCount(locale, 'today', count) : undefined}
+      aria-label={heard.label}
       style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: touch ? 44 : 38, paddingHorizontal: 10, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}
     >
       {on ? <Here start={0} /> : null}
       <Icon icon={icon} weight={open ? 'fill' : 'regular'} color={c.ink} />
-      <View style={{ flex: 1 }}>
+      {heard.words}
+      <View aria-hidden={heard.hidden} style={{ flex: 1 }}>
         <Words tight weight={on ? '600' : '500'} grows={SIDE_GROWS}>
           {words}
         </Words>
       </View>
       {count ? (
-        <Words as="small" weight="600">
-          {count}
-        </Words>
+        <View aria-hidden>
+          <Words as="small" weight="600">
+            {count}
+          </Words>
+        </View>
       ) : null}
     </Target>
   );
@@ -229,18 +230,22 @@ function SubRow({ page, on, inside }: { page: PageLink; on: boolean; inside: boo
 function Account({ facts: { me, invited }, opened, onOpen }: Pick<SidebarProps, 'facts' | 'opened' | 'onOpen'>) {
   const { c, locale } = useLook();
   const opener = useOpener('account');
+  const heard = heardAs(invited ? `${me.name}${locale === 'ar' ? '، ' : ', '}${invited}` : null);
   return (
     <Target
       ref={opener}
       to={{ onPress: () => onOpen(opened === 'account' ? null : 'account') }}
       ring="inside"
-      aria-label={invited ? `${me.name}${locale === 'ar' ? '، ' : ', '}${invited}` : me.name}
+      aria-label={heard.label}
       aria-expanded={opened === 'account'}
       {...domProps({ 'aria-haspopup': 'menu' })}
       style={({ hovered }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4, paddingHorizontal: 8, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}
     >
-      <MyFace me={me} invited={invited} />
-      <View style={{ flex: 1 }}>
+      <View aria-hidden>
+        <MyFace me={me} invited={invited} />
+      </View>
+      {heard.words}
+      <View aria-hidden={heard.hidden} style={{ flex: 1 }}>
         <Words record as="note" weight="600" grows={SIDE_GROWS}>
           {me.name}
         </Words>

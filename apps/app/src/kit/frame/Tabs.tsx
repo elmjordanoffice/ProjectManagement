@@ -8,6 +8,7 @@ import type { Press } from '../hand';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
+import { heardAs } from './Heard';
 
 /** A space on the rail or in a phone's tab bar: its icon over its name, which stops growing before the bar would. */
 export function Tab({ to, words, icon, on, current, count = 0, line, grows = BAR_GROWS, countTop, ring, style }: {
@@ -27,12 +28,16 @@ export function Tab({ to, words, icon, on, current, count = 0, line, grows = BAR
   style: (hovered: boolean) => StyleProp<ViewStyle>;
 }) {
   const { c, locale, scale } = useLook();
+  const heard = heardAs(count ? spokenCount(locale, 'today', count) : null);
   return (
-    <Target to={to} ring={ring} aria-current={current} aria-label={count ? spokenCount(locale, 'today', count) : words} style={({ hovered }) => [{ alignItems: 'center', justifyContent: 'center' }, style(hovered)]}>
+    <Target to={to} ring={ring} aria-current={current} aria-label={heard.label} style={({ hovered }) => [{ alignItems: 'center', justifyContent: 'center' }, style(hovered)]}>
       <Icon icon={icon} size={24} weight={on ? 'fill' : 'regular'} color={on ? c.accentInk : c.mute} />
-      <Words as="small" align="center" weight={on ? '600' : '500'} tone={on ? 'accentInk' : 'mute'} grows={grows} style={{ lineHeight: line * (isWeb ? Math.min(scale, grows) : 1) }}>
-        {words}
-      </Words>
+      {heard.words}
+      <View aria-hidden={heard.hidden}>
+        <Words as="small" align="center" weight={on ? '600' : '500'} tone={on ? 'accentInk' : 'mute'} grows={grows} style={{ lineHeight: line * (isWeb ? Math.min(scale, grows) : 1) }}>
+          {words}
+        </Words>
+      </View>
       {count ? <Count top={countTop}>{count}</Count> : null}
     </Target>
   );

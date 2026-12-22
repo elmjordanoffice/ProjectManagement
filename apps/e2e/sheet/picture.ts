@@ -55,7 +55,8 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
       await page.waitForTimeout(200);
     }
   }
-  const beside = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('[role=heading],[dir]')].map((el) => Math.max(el.getBoundingClientRect().right - innerWidth, -el.getBoundingClientRect().left))));
+  // Words for a screen reader alone run on in a box that shows nothing, so they are not looked at.
+  const beside = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('[role=heading],[dir]:not([style*="clip-path"] *)')].map((el) => Math.max(el.getBoundingClientRect().right - innerWidth, -el.getBoundingClientRect().left))));
   if (beside > 1) wrong.push(`words run ${Math.round(beside)} past the window's edge`);
   if (wrong.length > 0) throw new Error(`${shot.story}, ${shot.lang}, ${shot.look}, ${shot.width}: ${wrong.join('; ')}`);
   return page;
