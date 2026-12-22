@@ -18,7 +18,7 @@ const MOST = 10;
 
 /** Deputy's panel: what it drafted and waits for a person, questions that fit the page, what it did, and the field. It drafts and finds; a person decides. */
 export function DeputyPanel({ onClose, drafts, questions, onAsk, did, how, children }: DeputyPanelProps) {
-  const { locale, m } = useLook();
+  const { c, locale, m } = useLook();
   const w = frameWords(locale).deputy;
   const [all, setAll] = useState(false);
   const ready = drafts.filter((d) => d.open);
@@ -70,7 +70,11 @@ export function DeputyPanel({ onClose, drafts, questions, onAsk, did, how, child
             </Group>
           ) : null}
           {did ? <Fold title={w.did}>{did}</Fold> : null}
-          {how ? <Row to={how} words={how.words} icon={CaretRightIcon} /> : null}
+          {how ? (
+            <View style={line(c.hair)}>
+              <Leads to={how} words={how.words} icon={CaretRightIcon} />
+            </View>
+          ) : null}
         </>
       )}
     </PanelSurface>
@@ -122,19 +126,27 @@ function DraftRow({ draft, first }: { draft: Draft; first: boolean }) {
   );
 }
 
-function Row({ to, words, icon, first = false }: { to: Press; words: string; icon: IconComponent; first?: boolean }) {
+function Row({ first = false, ...leads }: { to: Press; words: string; icon: IconComponent; first?: boolean }) {
   const { c } = useLook();
   return (
     <View role="listitem" style={first ? null : line(c.hair)}>
-      <Target to={to} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingVertical: 10 }}>
-        <View style={{ flex: 1 }}>
-          <Words tight weight="500">
-            {words}
-          </Words>
-        </View>
-        <Icon icon={icon} directional weight="bold" size={14} color={c.mute} />
-      </Target>
+      <Leads {...leads} />
     </View>
+  );
+}
+
+/** Words that lead somewhere, as wide as the panel. */
+function Leads({ to, words, icon }: { to: Press; words: string; icon: IconComponent }) {
+  const { c } = useLook();
+  return (
+    <Target to={to} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingVertical: 10 }}>
+      <View style={{ flex: 1 }}>
+        <Words tight weight="500">
+          {words}
+        </Words>
+      </View>
+      <Icon icon={icon} directional weight="bold" size={14} color={c.mute} />
+    </Target>
   );
 }
 

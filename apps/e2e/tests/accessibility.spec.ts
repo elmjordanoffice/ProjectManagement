@@ -659,7 +659,7 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
-      // The redesign's phone screens: Today with the list its ring opens, the space homes, the filter sheet and the views menu in the navigation bar.
+      // The redesign's phone screens: Today with the list its ring opens, the space homes, the filter sheet and the views menu over the page's title.
       test('Today and its ring’s list, the space homes, the filter sheet and the views menu on a phone', async ({ page }) => {
         const m = MESSAGES[locale];
         await page.setViewportSize({ width: 390, height: 844 });
@@ -681,14 +681,14 @@ for (const locale of ['en', 'ar'] as const) {
         }
         await page.goto('/run/commitments?view=list');
         await expect(heading(page, m.commitments.title)).toBeVisible();
-        const banner = page.getByRole('banner');
-        await banner.getByRole('button', { name: new RegExp(`^${m.find.filters.label}`) }).click();
+        const main = page.getByRole('main');
+        await main.getByRole('button', { name: new RegExp(`^${m.find.filters.label}`) }).click();
         const filters = page.getByRole('dialog', { name: m.find.filters.label });
         await settled(filters);
         await check(page);
         await page.keyboard.press('Escape');
         await expect(filters).toHaveCount(0);
-        await banner.locator('[aria-haspopup="menu"]').first().click();
+        await main.locator('[aria-haspopup="menu"]').first().click();
         await expect(page.getByRole('menu', { name: m.nav.views })).toBeVisible();
         await check(page);
       });

@@ -316,7 +316,7 @@ function Whole({ facts, open = null, kept: first, is, projects, deputy, search, 
             onOpen('search');
           }}
           did={<Log />}
-          how={null}
+          how={{ ...nothing, words: frameWords(locale).deputy.how }}
           {...deputy?.(say)}
         />
       }
