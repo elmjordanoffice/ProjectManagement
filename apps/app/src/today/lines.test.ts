@@ -163,6 +163,17 @@ describe('All my projects’ lines (docs/one-today.md section 5)', () => {
     expect(lines.decision.map((l) => l.key)).toEqual(['jsc:ask:past', 'jsc:ask:later', 'qpp:row:facts', 'wgr:row:facts']);
   });
 
+  it('keeps the contract dates gone by apart from those coming up, each across projects by date', () => {
+    const row = (group: string, label: string, on: string, state: string) => ({ group, label, source: 'plan', occurrence: { on, state, candidates: null, nonWorking: false, subject: null, mark: null }, rule: null }) as never;
+    const lines = allLines(en, 'en', [
+      digest('a', 'manager', { comingUp: [row('passed', 'Solution design accepted', '2027-03-07', 'passed'), row('coming_up', 'Integration complete', '2027-04-30', 'upcoming')] }),
+      digest('b', 'co_manager', { comingUp: [row('coming_up', 'First release accepted', '2027-04-29', 'upcoming')] }),
+    ], []);
+    expect(lines.passed.map((l) => [l.projectId, l.title])).toEqual([['a', 'Solution design accepted']]);
+    expect(lines.comingUp.map((l) => [l.projectId, l.title])).toEqual([['b', 'First release accepted'], ['a', 'Integration complete']]);
+    expect(lines.comingUp.every((l) => l.date! >= TODAY)).toBe(true);
+  });
+
   it('orders Your commitments by risk across projects, and the commitments at risk keep the five that matter most', () => {
     const lines = allLines(
       en,

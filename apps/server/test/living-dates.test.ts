@@ -13,12 +13,15 @@ import { confirmContract, confirmJ1Rules, fact, instalment, P, readAndConfirm, s
 let l: Living;
 let rules: J1;
 let delivery: { id: string; version: number };
+/** The calendar with every fact confirmed and before any rule is: what each clause reads as, and nothing decided. */
+let unsorted: Awaited<ReturnType<typeof page>>;
 const M2 = planId('m2');
 
 beforeAll(async () => {
   l = await startLiving();
   await readAndConfirm(l);
   await confirmContract(l);
+  unsorted = await page();
   rules = await confirmJ1Rules(l);
   const forTask = await l.api('hana').acceptance.forTask.query({ taskId: M2 });
   const pay = await instalment(l, 'Acceptance of the solution design document');
@@ -29,7 +32,8 @@ beforeAll(async () => {
 afterAll(() => stopLiving(l));
 
 type Groups = Record<string, CalendarRow[]>;
-const view = async () => (await l.api('layla').dates.view.query({ projectId: P })).groups as Groups;
+const page = () => l.api('layla').dates.view.query({ projectId: P });
+const view = async () => (await page()).groups as Groups;
 const ruleRows = (groups: Groups, ruleId: string) =>
   Object.entries(groups).flatMap(([group, rows]) => rows.filter((r) => r.rule?.id === ruleId).map((r) => ({ group, on: r.occurrence?.on ?? null, state: r.occurrence?.state ?? null, remindFrom: r.occurrence?.remindFrom ?? null })));
 const reviewRow = (groups: Groups) =>
@@ -46,6 +50,58 @@ async function everyWeek(groups: Groups) {
   ]);
   expect(ruleRows(groups, rules['4.3'])).toEqual([{ group: 'later', on: '2027-06-15', state: 'upcoming', remindFrom: '2027-06-08' }]);
 }
+
+describe('the contract’s own dates, as the plan carries them', () => {
+  const planRow = (groups: Groups, name: string) => Object.values(groups).flat().find((r) => r.source === 'plan' && r.label === name)!;
+
+  it('lists every contract date, whoever owes it, with its clause as the source', async () => {
+    const groups = await view();
+    // A task of 30 days that Bayan Hosting owes us, not a milestone we owe the client.
+    expect(planRow(groups, 'Production environment ready')).toMatchObject({ owedBy: 'other', sourceLabel: { kind: 'written', source: 'Annex B, B.5' }, occurrence: { on: '2027-05-13', candidates: null } });
+    expect(planRow(groups, 'Go-live')).toMatchObject({ owedBy: 'supplier', sourceLabel: { kind: 'written', source: 'Clause 4.4' }, occurrence: { on: '2027-08-31' } });
+    // The contract gives the kick-off no date, so its day is the plan's alone.
+    expect(planRow(groups, 'Project kick-off')).toMatchObject({ group: 'earlier', sourceLabel: { kind: 'plan', taskName: 'Project kick-off' } });
+    // The date gone by stands apart from those coming up.
+    expect(planRow(groups, 'Solution design accepted')).toMatchObject({ group: 'passed', occurrence: { on: '2027-03-07', state: 'passed' } });
+    expect(groups.coming_up!.every((r) => r.occurrence!.on! >= '2027-03-10')).toBe(true);
+  });
+
+  it('gives both dates of the testing release while the contract holds two, and one once it is settled', async () => {
+    const release = 'Release for user acceptance testing';
+    const issue = (await l.api('layla').reading.findings.query({ projectId: P })).find((f) => f.title === 'Two dates for the testing release')!;
+    expect(planRow(await view(), release)).toMatchObject({
+      issueIds: [issue.id],
+      occurrence: {
+        on: '2027-06-15', issueIds: [issue.id],
+        candidates: [{ date: '2027-06-15', clause: '4.3', document: null, nonWorking: false }, { date: '2027-06-22', clause: 'B.2', document: 'Annex B', nonWorking: false }],
+      },
+    });
+    const task = (await l.api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.name === release)!;
+    const settled = await l.api('layla').plan.updateTask.mutate({ taskId: task.id, version: task.version, altDeadline: null });
+    try {
+      expect(planRow(await view(), release)).toMatchObject({ issueIds: [], occurrence: { on: '2027-06-15', candidates: null, issueIds: [] } });
+    } finally {
+      await l.api('layla').plan.updateTask.mutate({ taskId: task.id, version: settled.version, altDeadline: task.altDeadline });
+    }
+  });
+
+  it('says what an undated clause reads as, and decides nothing by it', async () => {
+    const undated = unsorted.groups.needs_a_date.find((r) => r.label === 'Solution design document')!;
+    expect(undated).toMatchObject({ needs: 'rule', rule: null, occurrence: null });
+    expect(unsorted.reads[undated.fact!.id]).toMatchObject({ on: '2027-02-24' });
+    // A proposal is no date gone by: only the plan's own is, before and after.
+    expect(unsorted.groups.passed.map((r) => r.label)).toEqual(['Solution design accepted']);
+    // A clause that names no day, such as confidentiality, is read as none.
+    const standing = unsorted.groups.needs_a_date.find((r) => r.sourceLabel.kind === 'clause' && r.sourceLabel.clause === '13.1')!;
+    expect(unsorted.reads[standing.fact!.id]).toBeUndefined();
+  });
+
+  it('lists as instalments only the shares and amounts, and the days to pay apart', () => {
+    expect(unsorted.instalments).toHaveLength(5);
+    expect(unsorted.instalments.map((i) => i.fact.label)).not.toContain('Each valid invoice');
+    expect(unsorted.paymentPeriods).toEqual([{ id: expect.any(String), trigger: 'Each valid invoice', days: 45, clause: '8.3' }]);
+  });
+});
 
 describe('the calendar, week by week', () => {
   it('10 March: Coming up holds the 11 March report; the review of the design ends on 24 March', async () => {
@@ -118,7 +174,7 @@ describe('the calendar, week by week', () => {
     l.setToday('2027-05-05');
     const groups = await view();
     await everyWeek(groups);
-    expect(ruleRows(groups, rules['B.3']).find((r) => r.on === '2027-04-30')).toMatchObject({ group: 'coming_up', state: 'passed' });
+    expect(ruleRows(groups, rules['B.3']).find((r) => r.on === '2027-04-30')).toMatchObject({ group: 'passed', state: 'passed' });
     // Its window opens on 6 May: five working days before Thursday 13 May, the working day before Saturday 15 May.
     expect(paymentRow(groups)).toMatchObject({ group: 'later', on: '2027-05-15', state: 'upcoming', remindFrom: '2027-05-06' });
     await l.api('layla').dates.mark.mutate({ ruleId: rules['B.3'], occursOn: '2027-04-30', status: 'done' });

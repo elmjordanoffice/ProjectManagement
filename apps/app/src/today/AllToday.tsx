@@ -189,6 +189,7 @@ export function AllToday() {
 
   const rest = (
     <View style={{ gap: space[5] }} testID="all-more">
+      {lines.passed.length > 0 ? stack(t.m.dates.passed, lines.passed, false, 5) : null}
       {lines.comingUp.length > 0 ? stack(t.m.today.comingUpTitle, lines.comingUp, false, 5) : null}
       {lines.prepared.length > 0 ? stack(t.m.today.preparedTitle, lines.prepared, false, 5) : null}
       {lines.offers.some((o) => o.lesson) ? (
@@ -244,7 +245,7 @@ export function AllToday() {
       ) : null}
     </View>
   );
-  const hasMore = lines.comingUp.length + lines.prepared.length + lines.offers.length > 0 || lines.atRiskEach.length > 1 || lines.notHeardEach.length > 1;
+  const hasMore = lines.passed.length + lines.comingUp.length + lines.prepared.length + lines.offers.length > 0 || lines.atRiskEach.length > 1 || lines.notHeardEach.length > 1;
 
   const target = opened?.action?.open;
   const pending = session.me.pending;

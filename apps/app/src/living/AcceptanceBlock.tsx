@@ -143,7 +143,7 @@ function DeliverForm({ data }: { data: ForTask }) {
             ...data.rules.map((r) => ({
               value: r.id,
               label: r.label,
-              hint: [r.offset ? offsetWords(t.locale, t.m, r.offset) : null, r.clause ? sourceWords(t.m, { kind: 'clause', clause: r.clause }) : null].filter(Boolean).join(' · ') || undefined,
+              hint: [r.offset ? offsetWords(t.locale, t.m, r.offset) : null, r.clause ? sourceWords(t.locale, t.m, { kind: 'clause', clause: r.clause }) : null].filter(Boolean).join(' · ') || undefined,
             })),
             { value: NONE, label: a.noReviewRule },
           ]}
@@ -166,7 +166,7 @@ function DeliverForm({ data }: { data: ForTask }) {
               ...data.paymentTerms.map((p) => ({
                 value: p.fact.id,
                 label: p.fact.label,
-                hint: [p.clause ? sourceWords(t.m, { kind: 'clause', clause: p.clause }) : null, p.quotes[0] ? `“${isolate(p.quotes[0].quote)}”` : null].filter(Boolean).join(' · ') || undefined,
+                hint: [p.clause ? sourceWords(t.locale, t.m, { kind: 'clause', clause: p.clause }) : null, p.quotes[0] ? `“${isolate(p.quotes[0].quote)}”` : null].filter(Boolean).join(' · ') || undefined,
               })),
               { value: NONE, label: a.instalmentNone },
             ]}

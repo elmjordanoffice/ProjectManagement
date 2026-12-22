@@ -73,6 +73,8 @@ export interface AllLines {
   /** Each project's own three, and how many more it holds, for "Show more". */
   notHeardEach: { projectId: string; lines: Line[]; more: number }[];
   due: Line[];
+  /** Contract dates gone by and not marked, apart from those coming up. */
+  passed: Line[];
   comingUp: Line[];
   prepared: Line[];
   offers: ProjectOffers[];
@@ -193,6 +195,7 @@ export function allLines(m: Messages, locale: Locale, digests: readonly TodayDig
   const notHeard: Line[] = [];
   const notHeardEach: AllLines['notHeardEach'] = [];
   const due: Line[] = [];
+  const passed: Line[] = [];
   const comingUp: Line[] = [];
   const prepared: Line[] = [];
   const offers: ProjectOffers[] = [];
@@ -282,13 +285,12 @@ export function allLines(m: Messages, locale: Locale, digests: readonly TodayDig
 
     for (const row of d.comingUp) {
       const on = row.occurrence?.on ?? null;
-      comingUp.push(
+      (row.group === 'passed' ? passed : comingUp).push(
         line(id, `coming:${row.label}:${on ?? ''}`, {
           date: on,
           title: rowTitle(m, row),
           userTitle: true,
           detail: (row.occurrence && occurrenceWords(locale, m, row.occurrence)) ?? undefined,
-          flag: row.occurrence?.state === 'passed' ? { word: m.dates.passed, tone: 'red' } : undefined,
           action: { label: m.today.comingUpSeeAll, open: { kind: 'page', href: '/plan/contract?view=dates' } },
         }),
       );
@@ -326,6 +328,7 @@ export function allLines(m: Messages, locale: Locale, digests: readonly TodayDig
     notHeard: byDate(notHeard).slice(0, NOT_HEARD_SHOWN),
     notHeardEach,
     due: byDate(due),
+    passed: byDate(passed.filter((l) => l.date !== null)).slice(0, COMING_UP_SHOWN),
     comingUp: byDate(comingUp.filter((l) => l.date !== null)).slice(0, COMING_UP_SHOWN),
     prepared: byDate(prepared),
     offers: acrossOrder(offers, places),

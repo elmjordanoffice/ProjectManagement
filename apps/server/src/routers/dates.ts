@@ -26,6 +26,7 @@ import {
   type DueContext,
   type DueRule,
   type Occurrence,
+  type RuleProposal,
 } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
@@ -33,7 +34,7 @@ import { z } from 'zod';
 import { expectUpdated, requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { citationsFor } from '../reading/shared';
-import { clauseOf, currentFacts, factById, loadDue, todayOf, type LiveFact } from '../living/load';
+import { clauseOf, currentFacts, factById, loadDue, todayOf, type DueData, type LiveFact } from '../living/load';
 import { prepare, refreshReviewEnds } from '../living/prepare';
 import { composeSlips } from '../decisions/slips';
 import { exactQuote, passageOf, storeQuote } from '../living/quotes';
@@ -142,6 +143,18 @@ function preview(rule: Partial<DueRule>, ctx: DueContext): Occurrence[] {
   return next.length > 0 ? next : dated.slice(-1);
 }
 
+/** The rule the closed grammar proposes for a confirmed obligation or deliverable, counting from the contract's other dated facts. */
+function proposalFor(due: Pick<DueData, 'facts'>, fact: LiveFact): RuleProposal {
+  const anchors = due.facts
+    .filter((f) => f.id !== fact.id && (f.kind === 'milestone' || f.kind === 'deliverable'))
+    .map((f) => ({ link: f.link, title: f.link.label, date: f.date }));
+  return proposeRule({ link: fact.link, kind: fact.kind as 'obligation' | 'deliverable', fields: fact.item.fields as Record<string, unknown> }, fact.language, anchors);
+}
+
+/** A payment term that says how long there is to pay, and no share or amount. */
+const isPaymentPeriod = (f: LiveFact): boolean =>
+  f.item.kind === 'payment_term' && f.item.fields.percentage === null && f.item.fields.amount === null && f.item.fields.daysToPay !== null;
+
 async function ruleProject(tx: Tx, ruleId: string): Promise<string> {
   const row = (await tx.execute<{ project_id: string }>(sql`select project_id from due_rule where id = ${ruleId}`)).rows[0];
   if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
@@ -173,14 +186,28 @@ export const datesRouter = router({
         offCalendar: due.rows
           .filter((r) => r.status === 'off_calendar')
           .map((r) => ({ id: r.id, label: r.label, note: r.note, version: r.version, factId: due.facts.find((f) => f.key === r.fact_fact_key)?.id ?? null })),
-        // The payment terms, with their triggers, and the payment requests already composed for them.
+        // What the clause of each fact not sorted yet reads as, by the same grammar the rule sheet proposes with. It
+        // is shown beside the row as not confirmed, and is in no group and no count until a manager confirms a rule.
+        reads: Object.fromEntries(
+          due.unplaced.flatMap((u) => {
+            const fact = due.facts.find((f) => f.id === u.fact.id);
+            const read = fact && preview(proposalFor(due, fact).rule, due.ctx)[0];
+            return read ? [[u.fact.id, read] as const] : [];
+          }),
+        ) as Record<string, Occurrence>,
+        // The payment terms that are a share or an amount, with their triggers, and the payment requests already composed for them.
         instalments: due.facts
-          .filter((f) => f.kind === 'payment_term')
+          .filter((f) => f.kind === 'payment_term' && !isPaymentPeriod(f))
           .map((f) => ({
             fact: f.link,
             clause: clauseOf(f),
             requests: requests.filter((r) => r.trigger_fact_key === f.key).map((r) => ({ id: r.id, sequence: r.sequence, status: r.status, fromDelivery: r.acceptance_id !== null })),
           })),
+        // How long the contract gives to pay, which is no instalment: "45 days to pay each valid invoice".
+        paymentPeriods: due.facts.filter(isPaymentPeriod).map((f) => {
+          const { trigger, daysToPay } = f.item.fields as { trigger: string; daysToPay: number };
+          return { id: f.id, trigger, days: daysToPay, clause: clauseOf(f) };
+        }),
         setupConfirmed: setup !== undefined,
         isProjectManager,
       };
@@ -202,14 +229,7 @@ export const datesRouter = router({
       await requireManager(tx, input.projectId);
       const due = await loadDue(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
       const fact = factById(due.facts, input.factId, ['obligation', 'deliverable']);
-      const anchors = due.facts
-        .filter((f) => f.id !== fact.id && (f.kind === 'milestone' || f.kind === 'deliverable'))
-        .map((f) => ({ link: f.link, title: f.link.label, date: f.date }));
-      const proposal = proposeRule(
-        { link: fact.link, kind: fact.kind as 'obligation' | 'deliverable', fields: fact.item.fields as Record<string, unknown> },
-        fact.language,
-        anchors,
-      );
+      const proposal = proposalFor(due, fact);
       return {
         proposal,
         clause: clauseOf(fact),

@@ -9,10 +9,11 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { CALENDAR_GROUPS, type CalendarGroup, type DueMarkStatus, type DueRule, type FactLink } from '@almodeer/domain';
-import { formatNumber, interpolate } from '@almodeer/i18n';
+import { formatNumber, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { Notice } from '../plans/Bits';
+import { isolate } from '../plan/format';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -54,7 +55,7 @@ import { PaymentEventSheet } from './PaymentEventSheet';
 import { IssueNotice } from './IssueNotice';
 import { EditRuleSheet, FactRuleSheet } from './RuleSheet';
 import { markTarget } from './rules';
-import { calendarLine, fullDay, monthWords, reminderWords, rowTitle, rowWhen, sourceWords } from './words';
+import { calendarLine, fullDay, monthWords, readsAs, reminderWords, rowTitle, rowWhen, sourceWords } from './words';
 
 type Open =
   | { kind: 'fact'; factId: string; label: string; ruleId?: string; version?: number; issueIds?: readonly string[] }
@@ -87,7 +88,7 @@ export function DatesView() {
   }
   if (!view.data) return <ErrorState message={livingErrorText(t, view.error)} onRetry={() => void view.refetch()} />;
   const data = view.data;
-  const shown = CALENDAR_GROUPS.filter((g) => data.groups[g].length > 0 || (g === 'when_it_happens' && data.instalments.length > 0));
+  const shown = CALENDAR_GROUPS.filter((g) => data.groups[g].length > 0 || (g === 'when_it_happens' && hasPayment(data)));
   const empty = shown.length === 0 && data.offCalendar.length === 0;
   const pm = data.isProjectManager;
   // A repeating rule that relies on an open issue would repeat the same notice on every date: the
@@ -112,7 +113,7 @@ export function DatesView() {
       ) : (
         shown.map((g) => (
           <Group key={g} group={g} data={data}>
-            {g === 'when_it_happens' && data.instalments.length > 0 ? <Instalments data={data} onPrepare={(fact) => setOpen({ kind: 'payment', fact })} /> : null}
+            {g === 'when_it_happens' && hasPayment(data) ? <Instalments data={data} onPrepare={(fact) => setOpen({ kind: 'payment', fact })} /> : null}
             {data.groups[g].length > 0 ? <Rows group={g} data={data} noticeOn={noticeOn} onOpen={setOpen} /> : null}
           </Group>
         ))
@@ -133,6 +134,9 @@ export function DatesView() {
     </View>
   );
 }
+
+/** The payment terms sit under "When it happens": the instalments, and how long there is to pay. */
+const hasPayment = (data: DatesData) => data.instalments.length + data.paymentPeriods.length > 0;
 
 /** The calendar line, About the contract, and a date from a clause. */
 function Header({ data, onContract, onClause }: { data: DatesData; onContract: () => void; onClause: () => void }) {
@@ -238,7 +242,8 @@ function DateRow({ row, data, issueNotice, onOpen }: { row: CalendarRowView; dat
   const request = o?.subject?.kind === 'payment' ? o.subject.id : undefined;
   const rule = row.source === 'fact' || row.source === 'rule' ? row.rule : null;
   const target = markTarget(row);
-  const when = rowWhen(t.locale, t.m, row, tasks);
+  const read = row.group === 'needs_a_date' && row.fact ? data.reads[row.fact.id] : undefined;
+  const when = rowWhen(t.locale, t.m, row, tasks, read ? readsAs(t.locale, t.m, read, data.today) : null);
   const needsRule = row.group === 'needs_a_date' && !rule && row.fact;
 
   const close = (then: () => void) => () => {
@@ -282,10 +287,12 @@ function DateRow({ row, data, issueNotice, onOpen }: { row: CalendarRowView; dat
             </Text>
           ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
-            <Tag label={sourceWords(t.m, row.sourceLabel)} />
-            <Text variant="caption" tone="muted">
-              {t.m.dates.owedBy[row.owedBy]}
-            </Text>
+            <Tag label={sourceWords(t.locale, t.m, row.sourceLabel)} />
+            {row.owedBy ? (
+              <Text variant="caption" tone="muted">
+                {t.m.dates.owedBy[row.owedBy]}
+              </Text>
+            ) : null}
             {reminder ? (
               <Text variant="caption" tone={reminder.late ? 'danger' : 'muted'} weight={reminder.late ? '600' : '400'}>
                 {reminder.text}
@@ -339,72 +346,99 @@ function DateRow({ row, data, issueNotice, onOpen }: { row: CalendarRowView; dat
   );
 }
 
-/** The payment terms and what released each one; the project manager prepares a request for an event. */
+/**
+ * The instalments and what released each one, then the days the contract gives to pay, which is no
+ * instalment and takes no request; the project manager prepares a request for an event.
+ */
 function Instalments({ data, onPrepare }: { data: DatesData; onPrepare: (fact: FactLink) => void }) {
   const t = useTheme();
-  const router = useRouter();
   return (
     <Card padding={space[4]}>
       <View style={{ gap: space[3] }}>
-        <View style={{ gap: 2 }}>
-          <Text variant="headline" level={3}>
-            {t.m.dates.instalmentsTitle}
-          </Text>
-          <Text variant="footnote" tone="muted">
-            {t.m.dates.instalmentsHint}
-          </Text>
-        </View>
-        <View role="list" style={{ gap: space[3] }}>
-          {data.instalments.map((ins) => {
-            const live = ins.requests.filter((r) => r.status !== 'cancelled');
-            return (
-              <View key={ins.fact.id} role="listitem" style={{ gap: space[1], paddingTop: space[3], borderTopWidth: 1, borderTopColor: t.c.line }}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
-                  <Text variant="body" weight="500" autoDirection style={{ flexShrink: 1 }}>
-                    {ins.fact.label}
-                  </Text>
-                  <Tag label={sourceWords(t.m, { kind: 'clause', clause: ins.clause })} />
-                </View>
-                {live.map((r) => (
-                  <View key={r.id} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
-                    <Text variant="footnote" tone="muted">
-                      {interpolate(t.m.dates.requestLine, { number: String(r.sequence), status: t.m.outgoing.statuses[r.status as keyof typeof t.m.outgoing.statuses] ?? r.status })}
-                      {r.fromDelivery ? ` · ${t.m.dates.fromDelivery}` : ''}
-                    </Text>
-                    <Button
-                      label={t.m.dates.openRequest}
-                      aria-label={interpolate(t.m.common.rowAction, { action: t.m.dates.openRequest, label: ins.fact.label })}
-                      size="small"
-                      variant="quiet"
-                      icon={ArrowRightIcon}
-                      iconEnd
-                      iconDirectional
-                      onPress={() => router.push(`/plan/documents/outgoing/${r.id}`)}
-                    />
-                  </View>
-                ))}
-                {live.length === 0 && data.isProjectManager ? (
-                  data.setupConfirmed ? (
-                    <View style={{ flexDirection: 'row' }}>
-                      <Button
-                        label={t.m.dates.prepareRequest}
-                        aria-label={interpolate(t.m.common.rowAction, { action: t.m.dates.prepareRequest, label: ins.fact.label })}
-                        size="small"
-                        onPress={() => onPrepare(ins.fact)}
-                      />
-                    </View>
-                  ) : (
-                    <Text variant="footnote" tone="muted">
-                      {t.m.dates.setupFirst}
-                    </Text>
-                  )
-                ) : null}
+        {data.instalments.length > 0 ? <InstalmentList data={data} onPrepare={onPrepare} /> : null}
+        {data.paymentPeriods.length > 0 ? (
+          <View style={{ gap: space[1], paddingTop: data.instalments.length > 0 ? space[3] : 0, borderTopWidth: data.instalments.length > 0 ? 1 : 0, borderTopColor: t.c.line }}>
+            <Text variant="headline" level={3}>
+              {t.m.dates.paymentPeriodTitle}
+            </Text>
+            {data.paymentPeriods.map((p) => (
+              <View key={p.id} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
+                <Text variant="body" autoDirection style={{ flexShrink: 1 }}>
+                  {pluralise(t.locale, t.m.dates.paymentPeriod, p.days, { trigger: isolate(t.locale, p.trigger) })}
+                </Text>
+                <Tag label={sourceWords(t.locale, t.m, { kind: 'clause', clause: p.clause })} />
               </View>
-            );
-          })}
-        </View>
+            ))}
+          </View>
+        ) : null}
       </View>
     </Card>
+  );
+}
+
+function InstalmentList({ data, onPrepare }: { data: DatesData; onPrepare: (fact: FactLink) => void }) {
+  const t = useTheme();
+  const router = useRouter();
+  return (
+    <>
+      <View style={{ gap: 2 }}>
+        <Text variant="headline" level={3}>
+          {t.m.dates.instalmentsTitle}
+        </Text>
+        <Text variant="footnote" tone="muted">
+          {t.m.dates.instalmentsHint}
+        </Text>
+      </View>
+      <View role="list" style={{ gap: space[3] }}>
+        {data.instalments.map((ins) => {
+          const live = ins.requests.filter((r) => r.status !== 'cancelled');
+          return (
+            <View key={ins.fact.id} role="listitem" style={{ gap: space[1], paddingTop: space[3], borderTopWidth: 1, borderTopColor: t.c.line }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
+                <Text variant="body" weight="500" autoDirection style={{ flexShrink: 1 }}>
+                  {ins.fact.label}
+                </Text>
+                <Tag label={sourceWords(t.locale, t.m, { kind: 'clause', clause: ins.clause })} />
+              </View>
+              {live.map((r) => (
+                <View key={r.id} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
+                  <Text variant="footnote" tone="muted">
+                    {interpolate(t.m.dates.requestLine, { number: String(r.sequence), status: t.m.outgoing.statuses[r.status as keyof typeof t.m.outgoing.statuses] ?? r.status })}
+                    {r.fromDelivery ? ` · ${t.m.dates.fromDelivery}` : ''}
+                  </Text>
+                  <Button
+                    label={t.m.dates.openRequest}
+                    aria-label={interpolate(t.m.common.rowAction, { action: t.m.dates.openRequest, label: ins.fact.label })}
+                    size="small"
+                    variant="quiet"
+                    icon={ArrowRightIcon}
+                    iconEnd
+                    iconDirectional
+                    onPress={() => router.push(`/plan/documents/outgoing/${r.id}`)}
+                  />
+                </View>
+              ))}
+              {live.length === 0 && data.isProjectManager ? (
+                data.setupConfirmed ? (
+                  <View style={{ flexDirection: 'row' }}>
+                    <Button
+                      label={t.m.dates.prepareRequest}
+                      aria-label={interpolate(t.m.common.rowAction, { action: t.m.dates.prepareRequest, label: ins.fact.label })}
+                      size="small"
+                      onPress={() => onPrepare(ins.fact)}
+                    />
+                  </View>
+                ) : (
+                  <Text variant="footnote" tone="muted">
+                    {t.m.dates.setupFirst}
+                  </Text>
+                )
+              ) : null}
+            </View>
+          );
+        })}
+      </View>
+    </>
   );
 }
 

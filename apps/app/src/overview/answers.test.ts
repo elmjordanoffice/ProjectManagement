@@ -14,7 +14,10 @@ import {
   keyDateFact,
   ownedPlanSentence,
   runSentence,
+  comingItems,
   nextTitle,
+  noneThisWeek,
+  passedLine,
   ringCount,
   teamItems,
   teamPlanSentence,
@@ -368,7 +371,80 @@ describe('what is coming next', () => {
     expect(upcoming(items, TODAY).map((i) => i.id)).toEqual(['b', 'i']);
     expect(nextTitle(en, 'en', upcoming(items, TODAY)[0], TODAY)).toBe('Next: Meeting with Qamar Health Cluster, 15 March 2027.');
     expect(nextTitle(en, 'en', { id: 'x', date: TODAY, title: 'Go-live' }, TODAY)).toBe('Next: Go-live, today.');
-    expect(nextTitle(en, 'en', undefined, TODAY)).toBe('No contract date or meeting brief is coming up.');
+    expect(nextTitle(en, 'en', undefined, TODAY)).toBe('No contract date, meeting or decision is coming up.');
+  });
+
+  const on = (date: string, over: object = {}) => ({ on: date, candidates: null, nonWorking: false, state: 'upcoming', mark: null, subject: null, ...over });
+  const calendar = (groups: object) => ({ groups: { passed: [], coming_up: [], later: [], earlier: [], when_it_happens: [], always: [], needs_a_date: [], ...groups } }) as never;
+  const decision = (over: object) => ({ id: 'd', question: 'Add a second developer.', status: 'open', askedOfSponsor: true, decideBy: null, lookBackOn: null, outcome: null, ...over }) as never;
+
+  it('says a contract date is due, and leaves a meeting’s date bare', () => {
+    const due = comingItems(en, 'en', { dates: calendar({ coming_up: [{ label: 'First release accepted', source: 'plan', occurrence: on('2027-04-29') }] }), briefs: [], decisions: [] });
+    expect(nextTitle(en, 'en', upcoming(due, TODAY)[0], TODAY)).toBe('Next: First release accepted, due 29 April 2027.');
+    const arabic = comingItems(ar, 'ar', { dates: calendar({ coming_up: [{ label: 'First release accepted', source: 'plan', occurrence: on('2027-04-29') }] }), briefs: [], decisions: [] });
+    expect(plain(nextTitle(ar, 'ar', arabic[0], TODAY))).toBe('التالي: «First release accepted»، الاستحقاق 29 أبريل 2027.');
+    expect(nextTitle(en, 'en', { ...due[0]!, date: TODAY }, TODAY)).toBe('Next: First release accepted, due today.');
+  });
+
+  it('says both dates while the contract gives two', () => {
+    const two = on('2027-06-15', { candidates: [{ date: '2027-06-15', clause: '4.3', nonWorking: false }, { date: '2027-06-22', clause: 'B.2', nonWorking: false }] });
+    const items = comingItems(en, 'en', { dates: calendar({ later: [{ label: 'Release for user acceptance testing', source: 'plan', occurrence: two }] }), briefs: [], decisions: [] });
+    expect(nextTitle(en, 'en', items[0], TODAY)).toBe('Next: Release for user acceptance testing, due 15 June or 22 June 2027; the contract gives two dates.');
+  });
+
+  it('holds the decisions with a day to decide by or to look back on, each said for what it is', () => {
+    const items = comingItems(en, 'en', {
+      dates: calendar({}),
+      briefs: [],
+      decisions: [
+        decision({ id: 's', decideBy: '2027-03-15' }),
+        decision({ id: 'm', question: 'Which hosting plan?', askedOfSponsor: false, decideBy: '2027-03-16' }),
+        decision({ id: 'l', question: 'How do we run the review?', status: 'decided', decideBy: '2027-03-01', lookBackOn: '2027-03-17' }),
+        // Looked back on already, or with no day: nothing is coming.
+        decision({ id: 'x', status: 'decided', lookBackOn: '2027-03-12', outcome: 'worked' }),
+        decision({ id: 'y' }),
+      ],
+    });
+    const coming = upcoming(items, TODAY);
+    expect(coming.map((i) => i.id)).toEqual(['decision:s', 'decision:m', 'decision:l']);
+    expect(coming.map((i) => nextTitle(en, 'en', i, TODAY))).toEqual([
+      'Next: the sponsor’s answer on “Add a second developer”, by 15 March 2027.',
+      'Next: decide on “Which hosting plan?”, by 16 March 2027.',
+      'Next: look back on “How do we run the review?”, 17 March 2027.',
+    ]);
+    expect(coming.map((i) => plain(nextTitle(ar, 'ar', i, TODAY)))).toEqual([
+      'التالي: رد الراعي على «Add a second developer»، حتى 15 مارس 2027.',
+      'التالي: قرار بشأن «Which hosting plan?»، حتى 16 مارس 2027.',
+      'التالي: مراجعة القرار «How do we run the review?»، 17 مارس 2027.',
+    ]);
+  });
+
+  it('leaves out a date already met or already past', () => {
+    const items = comingItems(en, 'en', {
+      dates: calendar({
+        passed: [{ label: 'Solution design accepted', source: 'plan', occurrence: on('2027-03-07', { state: 'passed' }) }],
+        later: [{ label: 'Integration complete', source: 'plan', occurrence: on('2027-04-30', { state: 'marked', mark: { status: 'done', note: null } }) }],
+      }),
+      briefs: [],
+      decisions: [],
+    });
+    expect(items).toEqual([]);
+  });
+
+  it('says what the week holds none of only once all three were read', () => {
+    const read = { dates: calendar({}), briefs: [], decisions: [] };
+    expect(noneThisWeek(en, read)).toBe('No contract date, meeting or decision is in the next seven days.');
+    expect(noneThisWeek(ar, read)).toBe('لا موعد في العقد ولا اجتماع ولا قرار في الأيام السبعة القادمة.');
+    for (const missing of ['dates', 'briefs', 'decisions'] as const) expect(noneThisWeek(en, { ...read, [missing]: undefined })).toBeNull();
+  });
+
+  it('names a contract date gone by and not marked apart from what is coming', () => {
+    const rows = [{ label: 'Solution design accepted', source: 'plan', occurrence: on('2027-03-07', { state: 'passed' }) }];
+    expect(passedLine(en, 'en', rows as never)).toBe('Passed and not marked: Solution design accepted, due 7 March 2027.');
+    expect(plain(passedLine(ar, 'ar', rows as never)!)).toBe('فات موعده ولم يُسجَّل: «Solution design accepted»، الاستحقاق 7 مارس 2027.');
+    expect(passedLine(en, 'en', [...rows, ...rows] as never)).toBe('Passed and not marked: 2 contract dates.');
+    expect(passedLine(ar, 'ar', [...rows, ...rows] as never)).toBe('فات موعده ولم يُسجَّل: موعدان في العقد.');
+    expect(passedLine(en, 'en', [])).toBeNull();
   });
 
   it('lists the days of the time blocks from today', () => {

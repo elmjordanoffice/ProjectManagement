@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DueRule, FactLink } from '@almodeer/domain';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
-import { calendarLine, listOf, logOutcome, moneyWords, monthWords, nonWorkingWords, occurrenceWords, reminderWords, rowTitle, rowWhen, ruleWords, sourceWords, workingDaysWords } from './words';
+import { calendarLine, listOf, logOutcome, moneyWords, monthWords, nonWorkingWords, occurrenceWords, readsAs, reminderWords, rowTitle, rowWhen, ruleWords, sourceWords, workingDaysWords } from './words';
 
 const link: FactLink = { id: '00000000-0000-4000-8000-000000000001', key: 'milestone:start', hash: 'a'.repeat(64), label: 'Start Date' };
 
@@ -77,7 +77,7 @@ describe('dates in words', () => {
         { date: '2027-06-19', clause: null, nonWorking: true },
       ],
     } as never);
-    expect(words).toBe('15 June 2027 (clause 4.3) or 19 June 2027 (a Saturday, not a working day): the issue is open');
+    expect(words).toBe('15 June 2027 (clause 4.3) or 19 June 2027 (a Saturday, not a working day), not settled');
   });
 
   it('names the annex a candidate comes from, as the release reads in docs/living-plans.md 1.1', () => {
@@ -89,12 +89,12 @@ describe('dates in words', () => {
         { date: '2027-06-22', clause: 'B.2', document: 'Annex B', nonWorking: false },
       ],
     };
-    expect(occurrenceWords('en', en, release)).toBe('15 June 2027 (clause 4.3) or 22 June 2027 (Annex B, B.2): the issue is open');
+    expect(occurrenceWords('en', en, release)).toBe('15 June 2027 (clause 4.3) or 22 June 2027 (Annex B, B.2), not settled');
     const arabic = occurrenceWords('ar', ar, release)!;
     expect(arabic).toContain('(البند 4.3)');
     expect(arabic).toContain('(Annex B، B.2)');
     const unnumbered = { ...release, candidates: [release.candidates[0]!, { ...release.candidates[1]!, clause: null }] };
-    expect(occurrenceWords('en', en, unnumbered)).toBe('15 June 2027 (clause 4.3) or 22 June 2027 (Annex B): the issue is open');
+    expect(occurrenceWords('en', en, unnumbered)).toBe('15 June 2027 (clause 4.3) or 22 June 2027 (Annex B), not settled');
   });
 
   it('joins a list of clauses as each language joins one', () => {
@@ -113,13 +113,31 @@ describe('dates in words', () => {
   });
 });
 
+describe('what an undated clause reads as', () => {
+  const read = (on: string) => ({ on, candidates: null, nonWorking: false });
+
+  it('says the day it reads as, that it is not confirmed, and that it has gone by when it has', () => {
+    expect(readsAs('en', en, read('2027-02-24'), '2027-03-10')).toBe('The clause reads as 24 February 2027, already passed. Not confirmed.');
+    expect(readsAs('en', en, read('2027-04-24'), '2027-03-10')).toBe('The clause reads as 24 April 2027. Not confirmed.');
+    expect(readsAs('ar', ar, read('2027-02-24'), '2027-03-10')).toBe('بحسب قراءة البند، الموعد 24 فبراير 2027، وقد مضى. لم يؤكَّد بعد.');
+    expect(readsAs('en', en, { ...read('2027-02-24'), on: null }, '2027-03-10')).toBeNull();
+    const row = { group: 'needs_a_date', needs: 'rule', rule: null, occurrence: null } as const;
+    expect(rowWhen('en', en, row, new Map(), 'The clause reads as 24 April 2027. Not confirmed.')).toEqual({ when: 'No rule yet', rule: 'The clause reads as 24 April 2027. Not confirmed.' });
+    expect(rowWhen('en', en, row)).toEqual({ when: 'No rule yet', rule: null });
+  });
+});
+
 describe('where a date comes from', () => {
   it('names the clause, the Schedule or the person', () => {
-    expect(sourceWords(en, { kind: 'clause', clause: '5.3' } as never)).toBe('Clause 5.3');
-    expect(sourceWords(en, { kind: 'clause', clause: null } as never)).toBe('The contract');
-    expect(sourceWords(en, { kind: 'plan', taskName: 'Solution design accepted' } as never)).toBe('From the Schedule');
-    expect(sourceWords(ar, { kind: 'plan', taskName: 'Solution design accepted' } as never)).toBe('من الجدول الزمني');
-    expect(sourceWords(en, { kind: 'manager', personName: 'Layla Haddad' } as never)).toBe('Added by Layla Haddad');
+    expect(sourceWords('en', en, { kind: 'clause', clause: '5.3' } as never)).toBe('Clause 5.3');
+    expect(sourceWords('en', en, { kind: 'clause', clause: null } as never)).toBe('The contract');
+    // Where the plan's deadline was taken from, in the words it was entered with; the clause in the reader's language.
+    expect(sourceWords('en', en, { kind: 'written', source: 'Annex B, B.5' })).toBe('Annex B, B.5');
+    expect(sourceWords('en', en, { kind: 'written', source: 'Clause 4.4' })).toBe('Clause 4.4');
+    expect(sourceWords('ar', ar, { kind: 'written', source: 'Clause 4.4' })).toContain('البند');
+    expect(sourceWords('en', en, { kind: 'plan', taskName: 'Solution design accepted' } as never)).toBe('From the Schedule');
+    expect(sourceWords('ar', ar, { kind: 'plan', taskName: 'Solution design accepted' } as never)).toBe('من الجدول الزمني');
+    expect(sourceWords('en', en, { kind: 'manager', personName: 'Layla Haddad' } as never)).toBe('Added by Layla Haddad');
   });
 
   it('calls a review window after its delivery, and a payment a payment', () => {

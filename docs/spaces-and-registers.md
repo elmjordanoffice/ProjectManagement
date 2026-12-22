@@ -149,7 +149,7 @@ The rule is the same on phone, tablet and desktop, as the additions ask. On Toda
 | Space | Who | The three things, in order of priority |
 |---|---|---|
 | Today | Everyone | The role's first three cards, as section 4 lists them. The rest sit under "Show more" |
-| Plan | Project manager, co-manager | Open gap checks (section 7), those about a passed date first; drafts and proposed changes waiting to be confirmed; contract dates whose reminder has started (step 3a's "Coming up"). With no register started yet, the first thing is "Start the registers" «ابدأ السجلات» |
+| Plan | Project manager, co-manager | Open gap checks (section 7), those about a passed date first; drafts and proposed changes waiting to be confirmed; contract dates gone by and not marked, then those coming up, whose reminder has started, or the next one (step 3a's "Coming up"). With no register started yet, the first thing is "Start the registers" «ابدأ السجلات» |
 | Plan | Team member, sponsor | The next three commitments owed to another party, the soonest due first, each opening its task |
 | Plan | Client or vendor representative | The next three open commitments between their party and ours, the soonest due first, each opening it in Run → Commitments |
 | Plan | Observer; owner, admin or portfolio lead without a project role | None. The home goes straight to its sub-pages |

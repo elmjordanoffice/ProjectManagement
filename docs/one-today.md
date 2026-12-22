@@ -188,7 +188,7 @@ Each kind keeps its own rule for who gets it, from the role on the project (`doc
 | (below the three) | Private reviews ready, with the lock | The project manager | Yes, theirs alone | The milestone's date, oldest first | No |
 | (below the three) | Not heard yet, at most three | Managers | Yes: the three needed soonest across projects; "Show more" each project's three | The date the word is needed, soonest first | No |
 | (below the three) | Values due ("{benefit}: the value for {period} is due.") | A benefit's owner, any role; for a sponsor, as "Record a value · Due since {date}" | Yes, archived projects included (section 5.7) | Due since, oldest first | No |
-| Show more | Coming up: contract dates whose reminder started, and sprint dates | Managers; team for sprint dates | Yes: up to five soonest across projects | The date, soonest first | No |
+| Show more | Contract dates gone by and not marked, under their own heading; then Coming up: contract dates whose reminder started, or the next one, and sprint dates | Managers; team for sprint dates | Yes: up to five soonest across projects | The date, soonest first | No |
 | Show more | Prepared for you: meeting briefs | Managers | Briefs for meetings in the next two working days | The meeting's day, soonest first | No |
 | Show more | From earlier projects; Rehearse how the project could fail; Move unfinished work to after today | Managers | Yes, each under its own title | By the project's place | No |
 | Your projects | Since you last looked | Everyone with a project role | **As a mark only**: "Changes since your last visit" on the project's row, with no count; the lines stay on the project's Today, where opening one clears it | – | No |

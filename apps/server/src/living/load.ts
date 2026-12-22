@@ -15,6 +15,7 @@ import {
   resolveFactLink,
   type AnyItem,
   type CitedSpan,
+  type DateCandidate,
   type ContractItemKind,
   type DueAnchor,
   type DueFact,
@@ -38,7 +39,7 @@ import { sql, type Tx } from '@almodeer/db';
 import type { Calendar } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { projectToday } from '../commitments/load';
-import { calendarOf, computePlan, readPlan, todayIn, type PlanSnapshot } from '../plan/snapshot';
+import { calendarOf, computePlan, readPlan, todayIn, type PlanSnapshot, type PlanTaskView } from '../plan/snapshot';
 import { latestRun } from '../reading/shared';
 import { sharedLoad } from '../today/shared';
 
@@ -258,6 +259,48 @@ async function openIssues(tx: Tx, projectId: string): Promise<OpenIssue[]> {
   });
 }
 
+/** The clause number in a source written as "Clause 4.3"; null for an annex or a letter, which is named whole. */
+const clauseIn = (source: string | null): string | null => /^clause\s+(\S+)$/i.exec(source?.trim() ?? '')?.[1] ?? null;
+
+/**
+ * The day a plan task's contract date falls on, and both days while the contract gives two for it: the
+ * earlier is the one reminders count from, and each is named by the clause the open issue quotes, or by
+ * the source kept with the task when no open issue holds both.
+ */
+function contractDays(t: PlanTaskView, issues: readonly OpenIssue[]): Pick<ExtraDate, 'on' | 'candidates' | 'issueIds'> {
+  if (!t.deadline) return { on: t.baseline?.finish ?? t.finish };
+  if (!t.altDeadline) return { on: t.deadline };
+  const both = [
+    { date: t.deadline, source: t.deadlineSource },
+    { date: t.altDeadline.date, source: t.altDeadline.source },
+  ].sort((a, b) => a.date.localeCompare(b.date));
+  const holding = issues.filter((i) => i.kind !== 'gap' && both.every((d) => i.quoteDates.some((q) => q.date === d.date)));
+  return {
+    on: both[0]!.date,
+    candidates: both.map(({ date, source }): DateCandidate => {
+      const quoted = holding.flatMap((i) => i.quoteDates).find((q) => q.date === date);
+      if (quoted) return quoted;
+      const clause = clauseIn(source);
+      return { date, clause, document: clause ? null : source };
+    }),
+    issueIds: holding.map((i) => i.findingId),
+  };
+}
+
+/** Who owes a plan task: we do when it is owed to a party, else its owners' side; null when no one is named. */
+function owingSide(t: PlanTaskView, snapshot: PlanSnapshot): Side | null {
+  if (t.owedToPartyId && snapshot.parties.find((p) => p.id === t.owedToPartyId)?.kind !== 'internal') return 'supplier';
+  const sides = new Set(
+    t.assignees.flatMap((a) => {
+      const kind = snapshot.people.find((p) => p.id === a.personId)?.partyKind;
+      return kind ? [kind === 'client' ? 'client' : kind === 'internal' ? 'supplier' : 'other'] : [];
+    }),
+  );
+  if (sides.size === 0) return null;
+  if (sides.size === 1) return [...sides][0] as Side;
+  return sides.has('other') ? 'other' : 'both';
+}
+
 /** Everything the calendar view needs, for one project, as the caller may read it. */
 export interface DueData {
   today: string;
@@ -309,16 +352,17 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
     )
   ).rows.map((m) => ({ ruleId: m.rule_id, occursOn: m.occurs_on, status: m.status, note: m.note }));
 
-  // Milestones owed to a party follow the commitments rule: the contract deadline, else the baseline.
+  // Every contract date the plan carries, done or not, and the milestones owed to a party that the contract
+  // gives no date: those follow the commitments rule, the baseline and else the plan.
   const extra: ExtraDate[] = snapshot.tasks
-    .filter((t) => t.milestone && t.owedToPartyId)
+    .filter((t) => t.contractDate || (t.milestone && t.owedToPartyId))
     .map((t) => ({
       source: 'plan',
       id: t.id,
-      on: t.deadline ?? t.baseline?.finish ?? t.finish,
+      ...contractDays(t, issues),
       label: t.name,
-      owedBy: 'supplier',
-      sourceLabel: { kind: 'plan', taskName: t.name },
+      owedBy: owingSide(t, snapshot),
+      sourceLabel: t.deadline && t.deadlineSource ? { kind: 'written', source: t.deadlineSource } : { kind: 'plan', taskName: t.name },
       done: t.status === 'done',
       remindDays: DEFAULT_REMIND_DAYS,
     }));

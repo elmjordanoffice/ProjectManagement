@@ -7,9 +7,13 @@
  */
 import type { WorkCounts, WorkPartKind } from '@almodeer/charts';
 import { countsInRing, isLateOrAtRisk, placeOf, type Finish, type Place } from '@almodeer/domain';
-import { ar, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import type { Commitment, CommitmentsData, PartyData } from '../commitments/data';
+import { ar, contractDateText, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { briefTitle } from '../commitments/briefWords';
+import type { BriefListItem, Commitment, CommitmentsData, PartyData } from '../commitments/data';
 import type { DecisionRow } from '../commitments/decisions';
+import type { CalendarRowView, DatesView } from '../living/data';
+import { rowTitle } from '../living/words';
+import type { DecisionItem } from '../money/data';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 import { datesOf, expectedTrack, finishTone } from '../plan/finishDates';
 import { day, isolate, joinList } from '../plan/format';
@@ -270,13 +274,58 @@ export function todaySentence(m: Messages, locale: Locale, open: number, rest: {
   return rest.role === 'manages' ? m.todayScreen.noDecision : m.overview.nothingWhy;
 }
 
-/** A dated thing coming: a contract date or a meeting brief. */
+/** A dated thing coming: a contract date, a meeting, or a decision to make, to be answered by the sponsor, or to look back on. */
 export interface Dated {
   id: string;
   /** ISO date. */
   date: string;
   title: string;
+  /** What its day is; a meeting's when left out. */
+  kind?: 'due' | 'decide' | 'sponsor' | 'lookBack';
+  /** The contract's second date, while it gives two. */
+  other?: string | null;
 }
+
+/** What the card reads; a list not read yet, or that did not load, is undefined and never taken for empty. */
+export interface ComingSources {
+  dates: Pick<DatesView, 'groups'> | undefined;
+  briefs: readonly BriefListItem[] | undefined;
+  decisions: readonly Pick<DecisionItem, 'id' | 'question' | 'status' | 'askedOfSponsor' | 'decideBy' | 'lookBackOn' | 'outcome'>[] | undefined;
+}
+
+/** A contract date of the calendar as the card says it: what it is of, and the second date while the contract gives two. */
+function dueItem(m: Messages, row: CalendarRowView, id: string): Dated | null {
+  const o = row.occurrence;
+  if (!o?.on) return null;
+  return { id, date: o.on, title: rowTitle(m, row), kind: 'due', other: o.candidates?.find((c) => c.date !== o.on)?.date ?? null };
+}
+
+/** The contract's dates not yet met, the meetings with a brief, and the decisions with a day to them. */
+export function comingItems(m: Messages, locale: Locale, { dates, briefs, decisions }: ComingSources): Dated[] {
+  const rows = dates ? [...dates.groups.coming_up, ...dates.groups.later, ...dates.groups.when_it_happens] : [];
+  return [
+    ...rows.flatMap((row, i) => (row.occurrence?.mark ? [] : (dueItem(m, row, `date:${i}:${row.occurrence?.on}`) ?? []))),
+    ...(briefs ?? []).flatMap((b): Dated[] => (b.past ? [] : [{ id: `brief:${b.id}`, date: b.meetsOn, title: briefTitle(locale, m, b) }])),
+    ...(decisions ?? []).flatMap((d): Dated[] => {
+      const title = d.question.trim().replace(/[.。]$/, '');
+      if (d.status === 'open') return d.decideBy ? [{ id: `decision:${d.id}`, date: d.decideBy, title, kind: d.askedOfSponsor ? 'sponsor' : 'decide' }] : [];
+      return d.lookBackOn && d.outcome === null ? [{ id: `decision:${d.id}`, date: d.lookBackOn, title, kind: 'lookBack' }] : [];
+    }),
+  ];
+}
+
+/** What the coming week holds none of, once all three lists were read; null while any was not. */
+export const noneThisWeek = (m: Messages, { dates, briefs, decisions }: ComingSources): string | null => (dates && briefs && decisions ? m.todayScreen.nextNoneThisWeek : null);
+
+/** The contract dates gone by and not marked, apart from what is coming: the one there is by its name, or how many. */
+export function passedLine(m: Messages, locale: Locale, rows: readonly CalendarRowView[]): string | null {
+  const only = rows.length === 1 ? dueItem(m, rows[0]!, 'passed') : null;
+  if (rows.length === 0) return null;
+  const what = only ? interpolate(m.todayScreen.nextPassedOne, { what: isolate(locale, only.title), date: dueWords(locale, only) }) : pluralise(locale, m.todayScreen.nextPassedMany, rows.length);
+  return interpolate(m.todayScreen.nextPassed, { heading: m.dates.passed, what });
+}
+
+const dueWords = (locale: Locale, d: Dated): string => contractDateText(locale, { due: d.date, other: d.other ? { date: d.other } : null });
 
 /** What is dated from today on, soonest first. */
 export function upcoming<T extends Dated>(items: readonly T[], today: string): T[] {
@@ -293,8 +342,10 @@ export function daysFrom(today: string, count: number): string[] {
 export function nextTitle(m: Messages, locale: Locale, next: Dated | undefined, today: string): string {
   const s = m.todayScreen;
   if (!next) return s.nextNothing;
-  if (next.date === today) return interpolate(s.nextToday, { what: next.title });
-  return interpolate(s.nextTitle, { what: next.title, date: long(locale, next.date) });
+  const what = isolate(locale, next.title);
+  const kind = next.kind ?? 'meeting';
+  if (next.date === today) return interpolate(s.nextToday[kind], { what });
+  return interpolate(s.nextTitle[kind], { what, date: kind === 'due' ? dueWords(locale, next) : long(locale, next.date) });
 }
 
 /** Plan's sentence for a client's or vendor's representative, who reads no Schedule: how many of the commitments between their side and ours are still open. */

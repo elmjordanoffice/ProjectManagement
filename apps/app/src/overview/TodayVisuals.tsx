@@ -12,10 +12,10 @@ import { useQuery } from '@tanstack/react-query';
 import type { WorkPartKind } from '@almodeer/charts';
 import { interpolate } from '@almodeer/i18n';
 import { partyColor, space } from '@almodeer/tokens';
-import { briefTitle } from '../commitments/briefWords';
 import { useCommitments, type BriefListItem, type PeoplePrompt } from '../commitments/data';
 import { useTRPC } from '../lib/trpc';
 import type { DatesView } from '../living/data';
+import { useDecisionLog } from '../money/data';
 import { usePersonSheet } from '../people/PersonSheet';
 import { usePlan } from '../plan/data';
 import { useFinish } from '../plan/finish';
@@ -27,7 +27,7 @@ import { Button, Card, Icon, Skeleton, Text } from '../ui';
 import { ArrowRightIcon, LockSimpleIcon } from '../ui/icons';
 import { MilestoneTrack, PeopleNeedingMe, TimeBlocks, WorkBar, type PersonNeed } from '../visuals';
 import { milestoneTrackEmpty, peopleTitle } from '../visuals/names';
-import { clauseOf, daysFrom, nextTitle, runSentence, workSentence, trackMilestones, trackTitle, upcoming, waitingOnMe, workState, type Dated, type WorkState } from './answers';
+import { clauseOf, comingItems, daysFrom, nextTitle, noneThisWeek, passedLine, runSentence, workSentence, trackMilestones, trackTitle, upcoming, waitingOnMe, workState, type WorkState } from './answers';
 
 /** A visual on its card: the title that states its answer, the visual, and at most one link to the detail behind it. */
 export function VisualCard({
@@ -245,25 +245,27 @@ function PrivateNote() {
 /** How many days of the coming week the time blocks show. */
 const WEEK = 7;
 
+/** Where each thing coming opens. */
+function comingHref(id: string): Href {
+  const [kind, ...rest] = id.split(':');
+  if (kind === 'brief') return `/today/brief/${rest.join(':')}` as Href;
+  if (kind === 'decision') return `/run/decisions/${rest.join(':')}` as Href;
+  return '/plan/contract?view=dates';
+}
+
 /**
- * The next thing coming, for the managers: the contract's dates and the meeting briefs that exist,
- * as time blocks for the week from today. With nothing in that week the blocks are not drawn and
- * the title still names the next date.
+ * The next thing coming, for the managers: the contract's dates, the meetings with a brief and the
+ * decisions with a day to them, as time blocks for the week from today. With nothing in that week the
+ * blocks are not drawn and the title still names the next date. A contract date gone by and not marked
+ * is said apart, under its own words.
  */
 export function NextCard({ dates, briefs }: { dates: DatesView | undefined; briefs: readonly BriefListItem[] | undefined }) {
   const t = useTheme();
   const router = useRouter();
   const plan = usePlan();
   const today = dates?.today ?? plan.data?.today;
-  const items = useMemo(() => {
-    const out: (Dated & { href: Href })[] = [];
-    for (const [i, row] of [...(dates?.groups.coming_up ?? []), ...(dates?.groups.later ?? [])].entries()) {
-      const on = row.occurrence?.on;
-      if (on) out.push({ id: `date:${i}:${on}`, date: on, title: row.label, href: '/plan/contract?view=dates' });
-    }
-    for (const b of briefs ?? []) if (!b.past) out.push({ id: `brief:${b.id}`, date: b.meetsOn, title: briefTitle(t.locale, t.m, b), href: `/today/brief/${b.id}` });
-    return out;
-  }, [dates, briefs, t.locale, t.m]);
+  const decisions = useDecisionLog().data?.decisions;
+  const items = useMemo(() => comingItems(t.m, t.locale, { dates, briefs, decisions }), [dates, briefs, decisions, t.locale, t.m]);
   if (!today || (!dates && !briefs)) return null;
   const coming = upcoming(items, today);
   const days = daysFrom(today, WEEK);
@@ -272,7 +274,8 @@ export function NextCard({ dates, briefs }: { dates: DatesView | undefined; brie
   const daysOff = calendar ? days.filter((d) => !calendar.workingWeekdays.includes(new Date(`${d}T00:00:00Z`).getUTCDay()) || calendar.holidays.includes(d)) : [];
   const thisWeek = coming.filter((i) => i.date <= days.at(-1)!);
   const title = nextTitle(t.m, t.locale, coming[0], today);
-  const hrefs = new Map(coming.map((i) => [i.id, i.href]));
+  const none = noneThisWeek(t.m, { dates, briefs, decisions });
+  const passed = passedLine(t.m, t.locale, dates?.groups.passed ?? []);
   return (
     <VisualCard title={title} testID="next-card" more={{ label: t.m.today.comingUpSeeAll, onPress: () => router.push('/plan/contract?view=dates') }}>
       {thisWeek.length > 0 ? (
@@ -283,14 +286,16 @@ export function NextCard({ dates, briefs }: { dates: DatesView | undefined; brie
           daysOff={daysOff}
           title={title}
           skipEmptyDays
-          onItemPress={(id) => {
-            const href = hrefs.get(id);
-            if (href) router.push(href);
-          }}
+          onItemPress={(id) => router.push(comingHref(id))}
         />
-      ) : coming.length > 0 ? (
+      ) : coming.length > 0 && none ? (
         <Text variant="body" tone="muted">
-          {t.m.todayScreen.nextNoneThisWeek}
+          {none}
+        </Text>
+      ) : null}
+      {passed ? (
+        <Text variant="footnote" weight="500" tone="danger" autoDirection testID="next-passed">
+          {passed}
         </Text>
       ) : null}
     </VisualCard>

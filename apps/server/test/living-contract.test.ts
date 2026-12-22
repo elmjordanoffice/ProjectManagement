@@ -195,11 +195,13 @@ describe('the contract dates', () => {
     expect(groups.when_it_happens!.filter((r) => !r.occurrence).map((r) => r.rule!.id).sort()).toEqual([rules['7.1'], rules['10.1'], rules['11.3']].sort());
     expect(groups.always!.map((r) => r.rule!.id)).toEqual([rules['13.1']]);
     expect(groups.needs_a_date).toEqual([]);
-    // The milestones of the Project plan owed to the client, read-only, from the plan.
-    expect(groups.coming_up!.some((r) => r.source === 'plan' && r.occurrence?.subject?.id === M2 && r.occurrence.state === 'passed')).toBe(true);
+    // The contract dates the Project plan carries, read-only, from the plan; the one gone by is not coming up.
+    expect(groups.passed!.some((r) => r.source === 'plan' && r.occurrence?.subject?.id === M2 && r.occurrence.state === 'passed')).toBe(true);
     // The instalments of clause 8.2, with their triggers, under "When it happens".
     expect(all.instalments.map((i) => [i.fact.label, i.clause])).toEqual(expect.arrayContaining([['Acceptance of the solution design document', '8.2']]));
-    expect(all.instalments).toHaveLength(6);
+    // Five shares of the fee; how long there is to pay an invoice (clause 8.3) is no instalment.
+    expect(all.instalments).toHaveLength(5);
+    expect(all.paymentPeriods.map((p) => [p.days, p.clause])).toEqual([[45, '8.3']]);
   });
 
   it('keeps a rule from a clause with its sentence as a verified quote', async () => {
@@ -284,8 +286,8 @@ describe('the contract dates', () => {
       // The co-manager renames it: the dates are as they were, so 17 March, passed and unmarked, stays missed.
       version = (await l.api('hana').dates.save.mutate({ projectId: P, id: saved.id, version, rule: { ...visit, label: 'Weekly site visit' } })).version;
       expect((await dates()).slice(1, 3)).toEqual([
-        ['2027-03-10', 'coming_up', 'passed'],
-        ['2027-03-17', 'coming_up', 'passed'],
+        ['2027-03-10', 'passed', 'passed'],
+        ['2027-03-17', 'passed', 'passed'],
       ]);
       expect(await addedBy()).toEqual({ kind: 'manager', personName: 'Layla Haddad' });
       // The co-manager moves the visits to Thursdays: they confirm new dates, today, and the days before are Earlier.
