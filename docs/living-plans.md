@@ -665,7 +665,7 @@ For the 3b tasks the log also keeps the checked answer as it was shown, with cit
 
 The jobs that already exist write to it too: reading the documents, drafting and challenging plans, the kickoff drafts, progress drafts and meeting topics. Events record what became of an answer: approved, rejected, or replaced by a later answer.
 
-**What Deputy did** «ما فعله النائب», in the Deputy panel, lists the latest 50. Each shows the task in words ("Checked a client request"), a link to what it was about, the date, "Kept 4, dropped 1", what became of it, and the hand-written note for test answers. It shows no prompt text and no scores.
+**What Deputy did** «ما أنجزه النائب», in the Deputy panel, lists the latest 50. Each shows the task in words ("Checked a client request"), a link to what it was about, the date, "Kept 4, dropped 1", what became of it, and the hand-written note for test answers. It shows no prompt text and no scores.
 
 **Deputy's authority** (suggest, act after approval, act alone on routine internal items) is recorded with each action, but the setting is not shown yet. Nothing in Phase 3 acts on its own: every answer waits for the manager. The setting arrives with the first action that does something, in Phase 5.
 

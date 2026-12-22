@@ -291,6 +291,13 @@ The product has four spaces, with Deputy beside them (on a phone, a round button
 
 `docs/spaces-and-registers.md` (step 3b) sets which pages exist, their views and routes, and who may use each (its sections 3.3 to 3.6). This section is their visual design, as that note's section 3.7 says. The sub-pages below are the same lists in the same order, and a change to one is made to both.
 
+> **Where the frame now lives.** The sidebar, the rail, the phone's two bars, the menus, search and Deputy's panel are `docs/ui/house-style.md` section 11, built in `apps/app/src/kit/frame` (the parts) and `apps/app/src/shell` (what goes in them). They take the place of what 8.2, 8.3 and the first bullet of 8.4 draw. Who is offered which spaces and pages, where people land and the keyboard shortcuts stand as written below. What changed:
+> - The open space lists its pages beneath it in their groups, and the other spaces are closed. Only Today carries a count; a page's own count is on its space's home.
+> - The sub-page row is gone, and a tablet's rail no longer opens over the page: there, as on a phone, a page is its space and then its row on the space's home.
+> - The name at the head of the frame opens one menu for a person's projects, their other organisations, New project, Settings of this project and the organisation's own pages.
+> - The account menu holds the appearance, the language, Settings and Sign out. The keyboard shortcuts open from "?", from search and from Settings, and About Almodeer from Settings and from "How Deputy works".
+> - Search shows what was opened lately and the last questions asked before anything is typed, and places once something is.
+
 ### 8.1 The spaces and their sub-pages
 
 | Space | The question it answers | Its home opens with | Then at most three things |
