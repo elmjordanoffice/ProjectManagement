@@ -241,8 +241,8 @@ describe('for everyone who does not read the conversation, guests given our own 
     const sent = await c.upload('yousef', FILES.png, 'zeppelin plan.png');
     file = ((await sent.json()) as { id: string }).id;
     const posted = await c.talk('yousef').post.mutate({ projectId: P, channelId: null, id: uuidv7(), words: 'I will send the zeppelin plan by Thursday.', files: [file] });
-    const { draft } = await c.api('hana').conversationRecords.prefill.query({ projectId: P, messageId: posted.id, kind: 'task' });
-    await c.api('hana').conversationRecords.propose.mutate({ projectId: P, messageId: posted.id, draft: draft as never });
+    const { draft, mark } = await c.api('hana').conversationRecords.prefill.query({ projectId: P, messageId: posted.id, kind: 'task' });
+    await c.api('hana').conversationRecords.propose.mutate({ projectId: P, messageId: posted.id, pressId: uuidv7(), mark, draft: draft as never });
   }, 240_000);
   afterAll(async () => c?.close());
 

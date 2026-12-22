@@ -5,6 +5,10 @@
  *
  * Managers record; the database refuses anyone else, whichever way they ask. Only the project manager
  * decides, so a decision the co-manager records is saved open.
+ *
+ * One thing never gets two records: a press sent twice gives back what its first sending made, a message that is
+ * such a record already is refused by name unless the manager says this is another, and so is one whose words
+ * changed since the sheet was filled from them (`app.settle_proposal`, under the channel's lock).
  */
 import { sql, type Tx } from '@almodeer/db';
 import { draftGap, RECORD_TABLE, type ConversationRecordRefusal, type RecordDraft, type RecordKind, type RecordPlace } from '@almodeer/domain';
@@ -23,6 +27,8 @@ import { sourceOf, type Source } from './prefill';
 const refuse = (name: ConversationRecordRefusal) => new TRPCError({ code: 'BAD_REQUEST', message: name });
 
 type About = { messageId: string | null; proposalId: string | null };
+/** What each press sends: its own id, and the mark of the words the sheet was filled from. */
+type Press = { pressId: string; mark: string };
 
 export interface Recorded {
   kind: RecordKind;
@@ -32,7 +38,9 @@ export interface Recorded {
 }
 
 /** Makes the record a sheet or a card describes, and links it to the message it came from. */
-export async function recordMessage(tx: Tx, who: Reader, act: Acting & { deputy: boolean }, input: About & { draft: RecordDraft; language: 'en' | 'ar' }): Promise<Recorded> {
+export async function recordMessage(tx: Tx, who: Reader, act: Acting & { deputy: boolean }, input: About & Press & { again: boolean; draft: RecordDraft; language: 'en' | 'ar' }): Promise<Recorded> {
+  const before = await pressedBefore(tx, who, input.pressId);
+  if (before) return before;
   const s = await sourceOf(tx, who, input);
   await requireManager(tx, who.projectId);
   const { draft } = input;
@@ -40,21 +48,27 @@ export async function recordMessage(tx: Tx, who: Reader, act: Acting & { deputy:
   const gap = draftGap(draft, { place: place?.in ?? 'plan', decides: who.projectRole === 'manager' });
   if (gap) throw refuse(gap);
   const id = await make(tx, who, act, s, draft, place, input.language);
-  return settle(tx, who, input, draft.kind, id, true);
+  return settle(tx, who, input, draft.kind, id, { made: true, again: input.again });
 }
 
 /** "Link to this instead": joins the message to a record the project already holds, and makes nothing. */
-export async function linkMessage(tx: Tx, who: Reader, input: About & { kind: RecordKind; recordId: string }): Promise<Recorded> {
+export async function linkMessage(tx: Tx, who: Reader, input: About & Press & { kind: RecordKind; recordId: string }): Promise<Recorded> {
+  const before = await pressedBefore(tx, who, input.pressId);
+  if (before) return before;
   await sourceOf(tx, who, input);
   await requireManager(tx, who.projectId);
-  return settle(tx, who, input, input.kind, input.recordId, false);
+  return settle(tx, who, input, input.kind, input.recordId, { made: false, again: false });
 }
 
 /** "Propose it": puts what a message says before the managers, as the sheet holds it. */
-export async function proposeRecord(tx: Tx, who: Reader, input: { messageId: string; draft: RecordDraft }): Promise<{ id: string }> {
+export async function proposeRecord(tx: Tx, who: Reader, input: Press & { messageId: string; again: boolean; draft: RecordDraft }): Promise<{ id: string }> {
   const s = await sourceOf(tx, who, { messageId: input.messageId, proposalId: null });
   requireAsked(s, input.draft);
-  return (await tx.execute<{ id: string }>(sql`select app.propose_record(${who.projectId}, ${input.messageId}, ${input.draft.kind}, ${JSON.stringify(input.draft.fields)}::jsonb) as id`)).rows[0]!;
+  return (
+    await tx.execute<{ id: string }>(
+      sql`select app.propose_record(${who.projectId}, ${input.messageId}, ${input.draft.kind}, ${JSON.stringify(input.draft.fields)}::jsonb, ${input.pressId}, ${input.again}, ${input.mark}) as id`,
+    )
+  ).rows[0]!;
 }
 
 /**
@@ -78,13 +92,36 @@ function requireAsked(s: Source, draft: RecordDraft): void {
   if (!outside || s.speaker?.id !== draft.fields.fromPersonId) throw refuse('notFromClient');
 }
 
-/** Joins the record and the message, and says what the person sees next. */
-async function settle(tx: Tx, who: Reader, about: About, kind: RecordKind, id: string, made: boolean): Promise<Recorded> {
-  const type = RECORD_TABLE[kind];
+/**
+ * What a press made when it was first sent, for the same press sent again because its answer was lost: null the
+ * first time. Two sendings that meet wait for one another here.
+ */
+async function pressedBefore(tx: Tx, who: Reader, pressId: string): Promise<Recorded | null> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${pressId} || ':press', 0))`);
+  const row = (
+    await tx.execute<{ id: string; kind: RecordKind; record_id: string; record_made: boolean }>(
+      sql`select id, kind, record_id, record_made from message_proposal where project_id = ${who.projectId} and press_id = ${pressId} and state = 'recorded'`,
+    )
+  ).rows[0];
+  return row ? answer(tx, who, row.id, row.kind, row.record_id, row.record_made) : null;
+}
+
+/** Joins the record and the message. */
+async function settle(tx: Tx, who: Reader, about: About & Press, kind: RecordKind, id: string, { made, again }: { made: boolean; again: boolean }): Promise<Recorded> {
   const proposalId = (
-    await tx.execute<{ id: string }>(sql`select app.settle_proposal(${who.projectId}, ${about.messageId}::uuid, ${about.proposalId}::uuid, ${kind}, ${id}, ${made}) as id`)
+    await tx.execute<{ id: string }>(
+      sql`select app.settle_proposal(${who.projectId}, ${about.messageId}::uuid, ${about.proposalId}::uuid, ${kind}, ${id}, ${made}, ${about.pressId}, ${again}, ${about.mark}) as id`,
+    )
   ).rows[0]!.id;
-  const record = (await recordViews(tx, who, [{ type, id }])).get(`${type}:${id}`)!;
+  return answer(tx, who, proposalId, kind, id, made);
+}
+
+/** What the person sees next: the record, and what "Undo" sends back. */
+async function answer(tx: Tx, who: Reader, proposalId: string, kind: RecordKind, id: string, made: boolean): Promise<Recorded> {
+  const type = RECORD_TABLE[kind];
+  const record = (await recordViews(tx, who, [{ type, id }])).get(`${type}:${id}`);
+  // Deleted since, by whoever pressed or someone else.
+  if (!record) throw refuse('recordUnfit');
   const undo = !made ? { proposalId, version: null } : type === 'plan_task' ? { proposalId, version: (await taskFacts(tx, id)).version } : null;
   return { kind, record, undo };
 }

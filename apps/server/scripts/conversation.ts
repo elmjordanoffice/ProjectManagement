@@ -138,8 +138,8 @@ export async function playConversation(o: ConversationOptions, which: Conversati
     ids.push(posted.id);
     channel = posted.channelId;
     if (m.proposed) {
-      const { draft } = await conversationRecords.prefill.query({ projectId: project, messageId: posted.id, kind: 'commitment' });
-      proposals.push((await conversationRecords.propose.mutate({ projectId: project, messageId: posted.id, draft: RecordDraftSchema.parse(draft) })).id);
+      const { draft, mark } = await conversationRecords.prefill.query({ projectId: project, messageId: posted.id, kind: 'commitment' });
+      proposals.push((await conversationRecords.propose.mutate({ projectId: project, messageId: posted.id, pressId: uuidv7(), mark, draft: RecordDraftSchema.parse(draft) })).id);
     }
   }
   return { project, channel, messages: ids, proposals };

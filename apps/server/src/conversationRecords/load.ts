@@ -47,6 +47,8 @@ export interface QuoteView {
   words: string;
   by: NamedPerson | null;
   on: string;
+  /** The words a decision's reason was taken from, which may be another person's than those that state it. */
+  reason: boolean;
   people: Mentionable[];
   records: RecordCard[];
 }
@@ -67,6 +69,8 @@ export interface RecordedView {
 /** A card of "Not recorded yet". */
 export interface WaitingCard {
   id: string;
+  /** The mark of its messages' words as they are here, which recording and linking send back (`app.words_mark`). */
+  mark: string;
   origin: CardOrigin;
   /** The person who proposed it; null for Deputy's. */
   proposedBy: string | null;
@@ -80,6 +84,8 @@ export interface WaitingCard {
   dateWords: string | null;
   messageIds: string[];
   quotes: QuoteView[];
+  /** What a person proposed, whose message was changed since: its quote is the message's words of now, its fields are as they were proposed. */
+  changed: boolean;
   /** Deputy's reason, in at most two sentences. */
   why: string | null;
   /** Whose commitment Deputy read, and whether they have said that is right. */
@@ -179,6 +185,7 @@ function quoteViews(quotes: readonly RecordQuote[], messages: ReadonlyMap<string
       words: q.words,
       by: q.personId && name ? { id: q.personId, name } : null,
       on: q.on,
+      reason: q.reason ?? false,
       people: m?.people ?? [],
       records: at < 0 ? Array.from({ length: marks }, () => ({ open: false as const })) : m!.records.slice(first, first + marks),
     };
@@ -206,10 +213,11 @@ type ProposalRow = {
   record_type: RecordTable | null;
   record_id: string | null;
   record_made: boolean;
+  changed: boolean;
 };
 
 const PROPOSALS = sql`select p.id, p.kind, p.origin, p.proposed_by, p.proposed_on::text, p.messages, p.quotes, p.fields, p.why, p.speaker_person_id, p.speaker_agreed,
-  p.record_type, p.record_id, p.record_made,
+  p.record_type, p.record_id, p.record_made, p.changed,
   coalesce((select pe.name from person pe where pe.project_id = p.project_id and pe.user_id = p.proposed_by limit 1), (select u.name from app_user u where u.id = p.proposed_by)) as proposer
   from message_proposal p`;
 
@@ -220,7 +228,7 @@ async function recordedFrom(tx: Tx, who: Reader, links: readonly { type: RecordT
   for (const l of links) byRecord.set(`${l.type}:${l.id}`, [...(byRecord.get(`${l.type}:${l.id}`) ?? []), l]);
   const views = await recordViews(tx, who, links);
   const agreed = await agreedDates(tx, who, links.filter((l) => l.type === 'plan_task').map((l) => l.id));
-  const kept = (await tx.execute<ProposalRow>(sql`${PROPOSALS} where p.project_id = ${who.projectId} and p.state = 'recorded' and p.record_id = any(${uuids(links.map((l) => l.id))}) order by p.id`)).rows;
+  const kept = (await tx.execute<ProposalRow>(sql`${PROPOSALS} where p.project_id = ${who.projectId} and p.state = 'recorded' and p.record_id = any(${uuids(links.map((l) => l.id))}) order by p.proposed_on, p.id`)).rows;
   const quoted = await loadMessages(tx, who, [...new Set(kept.flatMap((p) => p.quotes.map((q) => q.messageId)))]);
   const messages = new Map(quoted.map((m) => [m.id, m]));
   const names = await namesOf(tx, who.projectId);
@@ -295,11 +303,11 @@ export async function deputyRead(tx: Tx, channelId: string): Promise<{ to: numbe
   return row ?? null;
 }
 
-export type ConversationRun = { id: string; status: 'queued' | 'running' | 'done' | 'failed'; payload: { key: string; from: number; to: number; language: 'en' | 'ar' } };
+export type ConversationRun = { status: 'queued' | 'running' | 'done' | 'failed'; payload: { key: string; from: number; to: number } };
 
-/** Deputy's runs over a channel, the latest first, whichever manager's opening asked for them. */
+/** Deputy's runs over a channel, the latest first, whichever manager's opening asked for them, which it does not say. */
 export async function conversationRuns(tx: Tx, channelId: string): Promise<ConversationRun[]> {
-  return (await tx.execute<ConversationRun>(sql`select id, status, payload from app.conversation_runs(${channelId})`)).rows;
+  return (await tx.execute<ConversationRun>(sql`select status, payload from app.conversation_runs(${channelId})`)).rows;
 }
 
 /** The team channel's row, or null while nothing was ever written in it. */
@@ -332,7 +340,12 @@ export async function waitingFor(tx: Tx, who: Reader): Promise<number> {
 export async function loadWaiting(tx: Tx, who: Reader, ai: AiSetup): Promise<Waiting> {
   const does = turnsInto(who, who.archived);
   const manages = who.projectRole !== 'team';
-  const rows = (await tx.execute<ProposalRow>(sql`${PROPOSALS} where p.project_id = ${who.projectId} and p.state = 'waiting' order by p.id`)).rows;
+  const rows = (
+    await tx.execute<ProposalRow>(
+      sql`${PROPOSALS} where p.project_id = ${who.projectId} and p.state = 'waiting' order by p.proposed_on, (select min(m.number) from message m where m.id = any(p.messages)), p.id`,
+    )
+  ).rows;
+  const marks = await wordsMarks(tx, rows);
   const messages = new Map((await loadMessages(tx, who, [...new Set(rows.flatMap((p) => p.messages))])).map((m) => [m.id, m]));
   const names = await namesOf(tx, who.projectId);
   const person = (id: string | null): NamedPerson | null => (id !== null && names.has(id) ? { id, name: names.get(id)! } : null);
@@ -343,6 +356,7 @@ export async function loadWaiting(tx: Tx, who: Reader, ai: AiSetup): Promise<Wai
     const owner = 'ownerPersonId' in draft.fields ? draft.fields.ownerPersonId : draft.kind === 'request' ? draft.fields.fromPersonId : null;
     return {
       id: p.id,
+      mark: marks.get(p.id)!,
       origin: p.origin,
       proposedBy: p.origin === 'person' ? p.proposer : null,
       proposedOn: p.proposed_on,
@@ -353,6 +367,7 @@ export async function loadWaiting(tx: Tx, who: Reader, ai: AiSetup): Promise<Wai
       dateWords: draft.kind === 'commitment' || draft.kind === 'task' ? draft.fields.dateWords : null,
       messageIds: p.messages,
       quotes: quoteViews(p.quotes, messages, names),
+      changed: p.changed,
       why: p.why,
       speaker: p.origin === 'deputy' ? person(p.speaker_person_id) : null,
       speakerAgreed: p.speaker_agreed,
@@ -391,6 +406,13 @@ export async function loadWaiting(tx: Tx, who: Reader, ai: AiSetup): Promise<Wai
         : null,
     },
   };
+}
+
+/** The mark of the words each card rests on, as they are now, by the card's id. */
+async function wordsMarks(tx: Tx, cards: readonly { id: string }[]): Promise<Map<string, string>> {
+  if (cards.length === 0) return new Map();
+  const rows = await tx.execute<{ id: string; mark: string }>(sql`select id, app.words_mark(messages) as mark from message_proposal where id = any(${uuids(cards.map((c) => c.id))})`);
+  return new Map(rows.rows.map((r) => [r.id, r.mark]));
 }
 
 async function dayOf(tx: Tx, channelId: string, number: number): Promise<string | null> {

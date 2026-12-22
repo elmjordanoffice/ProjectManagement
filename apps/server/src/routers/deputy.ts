@@ -18,7 +18,7 @@ type ActionRow = {
   task: schema.AssistantTask;
   subject_type: schema.AssistantSubject;
   subject_id: string;
-  requested_by_name: string;
+  requested_by_name: string | null;
   status: 'succeeded' | 'failed';
   error: string | null;
   kept: number;
@@ -44,7 +44,7 @@ export const deputyRouter = router({
                        else least((a.created_at at time zone p.time_zone)::date, ${today}::date) end)::text as on,
                  coalesce((select jsonb_agg(jsonb_build_object('event', e.event, 'at', e.created_at) order by e.created_at, e.id)
                            from assistant_action_event e where e.action_id = a.id), '[]'::jsonb) as events
-          from assistant_action a join app_user u on u.id = a.requested_by join project p on p.id = a.project_id
+          from assistant_action a left join app_user u on u.id = a.requested_by join project p on p.id = a.project_id
           where a.project_id = ${input.projectId} ${input.cursor ? sql`and a.id < ${input.cursor}` : sql``}
           order by a.id desc
           limit ${PAGE + 1}`)
@@ -55,7 +55,8 @@ export const deputyRouter = router({
           id: r.id,
           task: r.task,
           subject: { type: r.subject_type, id: r.subject_id },
-          requestedBy: r.requested_by_name,
+          // Empty for Deputy's reading of the conversation: nobody asks for one, and who opened the page is not held (docs/conversation.md section 10).
+          requestedBy: r.requested_by_name ?? '',
           status: r.status,
           error: r.error,
           kept: r.kept,

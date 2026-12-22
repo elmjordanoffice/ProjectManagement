@@ -7,7 +7,8 @@
  *
  * It reads nothing while the channel's switch is off, nothing written while it was off, and nothing of the
  * last minutes, so that an exchange in progress is not cut. The job and the row in What Deputy did hold ids,
- * numbers, counts and a fingerprint, never a word.
+ * numbers, counts and a fingerprint, never a word; and the row names nobody and no time, since a run says that a
+ * manager opened a page (section 10).
  */
 import { createHash } from 'node:crypto';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
@@ -24,20 +25,23 @@ import {
   type ConversationMessage,
   type ConversationRecord,
   type ProposeFromConversationInput,
+  type Usage,
 } from '@almodeer/ai';
-import { RECORD_FIELDS, type RecordFields } from '@almodeer/domain';
+import { RECORD_FIELDS, type DeputyKind, type RecordFields } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
-import { recordAction, type Sent } from '../living/actions';
+import { inputKey, type Sent } from '../living/actions';
 import { projectCalendar } from '../living/load';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import { conversationRuns, deputyRead, teamChannel, type ConversationRun } from './load';
 
-const TASK = 'propose_from_conversation';
+type JobPayload = ConversationRun['payload'] & { language: Locale };
 const asJob = (job: ClaimedJob) => ({ userId: job.requested_by, orgId: job.org_id });
 
-type MessageRow = { id: string; number: number; reply_to: string | null; person_id: string | null; words: string; on_day: string };
+type MessageRow = { id: string; number: number; reply_to: string | null; person_id: string | null; words: string; on_day: string; edited_on: string | null };
 
-const MESSAGES = sql`select m.id, m.number, m.reply_to, coalesce(m.said_by_person_id, m.author_person_id) as person_id, m.words, coalesce(m.said_on, m.on_day)::text as on_day from message m`;
+/** Words said elsewhere count from the day they were said, whenever they were added or put right. */
+const MESSAGES = sql`select m.id, m.number, m.reply_to, coalesce(m.said_by_person_id, m.author_person_id) as person_id, m.words, coalesce(m.said_on, m.on_day)::text as on_day,
+  case when m.said_on is null then m.edited_on::text end as edited_on from message m`;
 
 /** The messages of the next part: those after a number, older than the wait, up to what one run reads. */
 async function nextPart(tx: Tx, channelId: string, after: number, waitMinutes: number): Promise<MessageRow[]> {
@@ -78,11 +82,11 @@ export async function prepareConversation(
   const read = (await deputyRead(tx, channel.id))?.to ?? 0;
   const part = await nextPart(tx, channel.id, Math.max(read, channel.readsAfter), ctx.waitMinutes);
   if (part.length === 0) return { asked: false };
-  const payload: ConversationRun['payload'] = { key: fingerprint(channel.id, part), from: part[0]!.number, to: part.at(-1)!.number, language };
+  const payload: JobPayload = { key: fingerprint(channel.id, part), from: part[0]!.number, to: part.at(-1)!.number, language };
   const queued = (
     await tx.execute<{ id: string }>(
       sql`insert into job (id, org_id, kind, subject_id, requested_by, payload)
-          values (app.uuidv7(), ${ctx.orgId}, 'propose_from_conversation', ${channel.id}, app.user_id(), ${JSON.stringify(payload)}::jsonb)
+          values (gen_random_uuid(), ${ctx.orgId}, 'propose_from_conversation', ${channel.id}, app.user_id(), ${JSON.stringify(payload)}::jsonb)
           on conflict (subject_id, (payload->>'key')) where kind = 'propose_from_conversation' and status <> 'failed' do nothing
           returning id`,
     )
@@ -101,7 +105,7 @@ async function channelOf(tx: Tx, job: ClaimedJob): Promise<{ id: string; project
 }
 
 /** What Deputy is given: the part's messages as they are now, each new reply's own message when it was read before, their people, and the open records near them. */
-async function conversationInput(tx: Tx, channel: { id: string; projectId: string; readsAfter: number }, { from, to, language }: ConversationRun['payload']): Promise<ProposeFromConversationInput | null> {
+async function conversationInput(tx: Tx, channel: { id: string; projectId: string; readsAfter: number }, { from, to, language }: JobPayload): Promise<ProposeFromConversationInput | null> {
   const fresh = (await tx.execute<MessageRow>(sql`${MESSAGES} where m.channel_id = ${channel.id} and m.number between ${from} and ${to} and m.removed_at is null and m.words is not null order by m.number`)).rows;
   if (fresh.length === 0) return null;
   const parents = [...new Set(fresh.flatMap((m) => (m.reply_to ? [m.reply_to] : [])))];
@@ -127,22 +131,27 @@ async function conversationInput(tx: Tx, channel: { id: string; projectId: strin
           order by pe.name, pe.id`,
     )
   ).rows;
-  // Open commitments and decisions, and the cards already waiting, so that nothing is proposed twice.
-  const open = async (kind: 'commitment' | 'decision', query: ReturnType<typeof sql>): Promise<ConversationRecord[]> => {
-    const records = (await tx.execute<{ id: string; title: string }>(query)).rows;
-    const waiting = (
-      await tx.execute<{ id: string; title: string }>(
-        sql`select id, coalesce(fields->>'title', fields->>'question') as title from message_proposal where channel_id = ${channel.id} and state = 'waiting' and kind = ${kind} order by id`,
-      )
-    ).rows;
-    return recordsNear(rows, [...records, ...waiting]);
-  };
-  const commitments = await open(
-    'commitment',
+  // What it writes of someone's words is shown to them, so no title is sent that one of them may not read: a decision
+  // is its managers' and of those it involves, and a card is the managers' until it is recorded. What is held back is
+  // looked for in the answer, by code.
+  const readers = (
+    await tx.execute<{ id: string }>(
+      sql`select r.person_id as id from app.channel_readers(${channel.projectId}, ${channel.id}) r join project_member pm on pm.project_id = ${channel.projectId} and pm.user_id = r.user_id
+          where pm.role = 'team' and r.person_id = any(${sql.param(rows.flatMap((m) => (m.person_id ? [m.person_id] : [])))}::uuid[])`,
+    )
+  ).rows.map((r) => r.id);
+  type Title = { id: string; title: string; shown?: boolean };
+  const read = async (query: ReturnType<typeof sql>): Promise<Title[]> => (await tx.execute<Title>(query)).rows;
+  const waiting = (kind: DeputyKind) =>
+    read(sql`select id, coalesce(fields->>'title', fields->>'question') as title from message_proposal where channel_id = ${channel.id} and state = 'waiting' and app.same_thing(kind, ${kind}) order by id`);
+  const commitments = await read(
     sql`select t.id, t.name as title from plan_task t where t.project_id = ${channel.projectId} and t.status <> 'done' and exists (select 1 from task_assignment a where a.task_id = t.id)
           and not exists (select 1 from plan_task c where c.parent_id = t.id) order by t.position, t.id`,
   );
-  const decisions = await open('decision', sql`select id, question as title from decision where project_id = ${channel.projectId} and kind = 'general' and status = 'open' order by raised_on, id`);
+  const decisions = await read(
+    sql`select id, question as title, involved_person_ids || agreed_with_person_ids @> ${sql.param(readers)}::uuid[] as shown
+        from decision where project_id = ${channel.projectId} and kind = 'general' and status = 'open' order by raised_on, id`,
+  );
   return {
     language,
     people,
@@ -155,33 +164,55 @@ async function conversationInput(tx: Tx, channel: { id: string; projectId: strin
         words: m.words,
         named: marks.filter((r) => r.message_id === m.id).map((r) => r.name),
         readBefore: m.number < from,
+        editedOn: m.edited_on,
       }),
     ),
-    commitments,
-    decisions,
+    commitments: recordsNear(rows, commitments),
+    decisions: recordsNear(rows, decisions.filter((d) => d.shown)),
+    heldBack: { commitments: await waiting('commitment'), decisions: [...decisions.filter((d) => !d.shown), ...(await waiting('decision'))] },
     calendar: await projectCalendar(tx, channel.projectId),
   };
 }
 
-/** A checked proposal as its card keeps it: what the sheet would save. */
-function cardOf(p: CheckedConversationProposal, speakers: readonly string[]): { kind: string; quotes: CheckedConversationProposal['quotes']; fields: RecordFields; why: string } {
+type Card = { kind: DeputyKind; quotes: CheckedConversationProposal['quotes']; reason: CheckedConversationProposal['quotes'][number] | null; fields: RecordFields; why: string };
+
+/** A checked proposal as its card keeps it: what the sheet would save, and the words a reason was taken from, whose message the card then rests on. */
+function cardOf(p: CheckedConversationProposal, involved: readonly string[]): Card {
   if (p.kind === 'commitment') {
     const fields = { title: p.title, ownerPersonId: p.ownerPersonId, due: p.due, dateWords: p.dateWords, waits: { who: 'manager' }, place: null };
-    return { kind: p.kind, quotes: p.quotes, fields: RECORD_FIELDS.commitment.parse(fields), why: p.why };
+    return { kind: p.kind, quotes: p.quotes, reason: null, fields: RECORD_FIELDS.commitment.parse(fields), why: p.why };
   }
-  const fields = { question: p.question, context: null, decideBy: null, taskId: null, involved: speakers, chosen: p.chosen, reason: p.reason, decided: true };
-  return { kind: p.kind, quotes: p.quotes, fields: RECORD_FIELDS.decision.parse(fields), why: p.why };
+  const reason = p.reason && { messageId: p.reason.messageId, words: p.reason.words };
+  const fields = { question: p.question, context: null, decideBy: null, taskId: null, involved, chosen: p.chosen, reason: p.reason?.text ?? null, decided: true };
+  return { kind: p.kind, quotes: p.quotes, reason, fields: RECORD_FIELDS.decision.parse(fields), why: p.why };
+}
+
+/**
+ * Whom a decision's card offers as involved: the people on our side who said its words, or whom they answer. Who is
+ * involved reads the decision and its reason, so one who does not read the channel, such as a sponsor quoted in it,
+ * is offered only when every word the card holds is their own (section 9).
+ */
+function involvedIn(p: CheckedConversationProposal, messages: readonly ConversationMessage[], people: { ourSide: ReadonlySet<string>; readers: ReadonlySet<string> }): string[] {
+  const said = new Map(messages.map((m) => [m.id, m.personId]));
+  const quoted = new Set(p.quotes.map((q) => q.messageId));
+  const words = [...quoted, ...(p.kind === 'decision' && p.reason ? [p.reason.messageId] : [])];
+  const talked = messages.filter((m) => quoted.has(m.id) || (m.replyTo !== null && quoted.has(m.replyTo))).flatMap((m) => (m.personId ? [m.personId] : []));
+  return [...new Set(talked)].filter((id) => people.ourSide.has(id) && (people.readers.has(id) || words.every((m) => said.get(m) === id)));
+}
+
+type Outcome = { status: 'succeeded' | 'failed'; error: string | null; kept: number; dropped: number; usage: Usage; proposal?: unknown };
+
+/** Writes what a run did, naming nobody and no time (`app.log_conversation_run`). */
+async function logRun(tx: Tx, job: ClaimedJob, sent: Sent, outcome: Outcome): Promise<void> {
+  const row = { ...outcome, model: sent.model ?? null, promptVersion: CONVERSATION_PROMPT_VERSION, inputKey: sent.input === undefined ? null : inputKey(sent.input) };
+  await tx.execute(sql`select app.log_conversation_run(${job.id}, ${JSON.stringify(row)}::jsonb)`);
 }
 
 /** Records a run that stopped, with what it sent if it had asked. */
 export async function failConversationJob(db: Db, job: ClaimedJob, code: string, sent: Sent = {}): Promise<void> {
   await withContext(db, asJob(job), async (tx) => {
-    const channel = await channelOf(tx, job);
-    if (!channel) return;
-    await recordAction(tx, {
-      jobId: job.id, projectId: channel.projectId, task: TASK, subjectType: 'conversation_channel', subjectId: channel.id, model: sent.model ?? null,
-      promptVersion: CONVERSATION_PROMPT_VERSION, input: sent.input, status: 'failed', error: code, kept: 0, dropped: 0, usage: sent.usage ?? NO_USAGE,
-    });
+    if (!(await channelOf(tx, job))) return;
+    await logRun(tx, job, sent, { status: 'failed', error: code, kept: 0, dropped: 0, usage: sent.usage ?? NO_USAGE });
   });
 }
 
@@ -195,7 +226,7 @@ export async function runConversationJob(db: Db, ai: AiSetup, job: ClaimedJob, p
     }
     const loaded = await withContext(db, asJob(job), async (tx) => {
       const channel = await channelOf(tx, job);
-      const payload = (await tx.execute<{ payload: ConversationRun['payload'] }>(sql`select payload from job where id = ${job.id}`)).rows[0]?.payload;
+      const payload = (await tx.execute<{ payload: JobPayload }>(sql`select payload from job where id = ${job.id}`)).rows[0]?.payload;
       if (!channel || !payload) return 'gone' as const;
       // Switched off since it was asked for, or every message removed: there is nothing to read.
       const input = channel.reads && payload.from > channel.readsAfter ? await conversationInput(tx, channel, payload) : null;
@@ -210,20 +241,16 @@ export async function runConversationJob(db: Db, ai: AiSetup, job: ClaimedJob, p
     const { proposals, usage, model } = await proposeFromConversation(ai.provider, input, { effort: ai.effort });
     Object.assign(sent, { usage, model });
     await withContext(db, asJob(job), async (tx) => {
-      const said = new Map(input.messages.map((m) => [m.id, m.personId]));
-      const ourSide = new Set(
-        (await tx.execute<{ id: string }>(sql`select pe.id from person pe join party pa on pa.id = pe.party_id where pe.project_id = ${channel.projectId} and pa.kind in ('internal', 'sponsor')`)).rows.map((r) => r.id),
-      );
-      const cards = proposals.kept.map((p) => {
-        const quoted = new Set(p.quotes.map((q) => q.messageId));
-        const talked = input.messages.filter((m) => quoted.has(m.id) || (m.replyTo !== null && quoted.has(m.replyTo))).map((m) => said.get(m.id) ?? null);
-        return cardOf(p, [...new Set(talked.filter((id): id is string => id !== null && ourSide.has(id)))]);
-      });
+      const ids = async (query: ReturnType<typeof sql>) => new Set((await tx.execute<{ id: string }>(query)).rows.map((r) => r.id));
+      const people = {
+        ourSide: await ids(sql`select pe.id from person pe join party pa on pa.id = pe.party_id where pe.project_id = ${channel.projectId} and pa.kind in ('internal', 'sponsor')`),
+        readers: await ids(sql`select person_id as id from app.channel_readers(${channel.projectId}, ${channel.id}) where person_id is not null`),
+      };
+      const cards = proposals.kept.map((p) => cardOf(p, involvedIn(p, input.messages, people)));
       if (pinned) await tx.execute(sql`select set_config('app.today', ${pinned}, true)`);
       const saved = (await tx.execute<{ id: string; kind: string }>(sql`select id, kind from app.save_proposals(${channel.id}, ${JSON.stringify(cards)}::jsonb)`)).rows;
-      await recordAction(tx, {
-        jobId: job.id, projectId: channel.projectId, task: TASK, subjectType: 'conversation_channel', subjectId: channel.id, model, promptVersion: CONVERSATION_PROMPT_VERSION,
-        input: logged, status: 'succeeded', error: null, kept: saved.length, dropped: proposals.dropped.length + cards.length - saved.length, usage,
+      await logRun(tx, job, sent, {
+        status: 'succeeded', error: null, kept: saved.length, dropped: proposals.dropped.length + cards.length - saved.length, usage,
         proposal: { from: payload.from, to: payload.to, cards: saved, dropped: proposals.dropped },
       });
     });

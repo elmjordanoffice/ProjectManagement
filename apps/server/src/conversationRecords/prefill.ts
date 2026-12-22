@@ -2,7 +2,8 @@
  * What the sheet of "Turn into…" opens filled with (docs/conversation.md sections 6.1 and 12.3), by code
  * alone, Deputy on or off: the title from the message's own words, the person who said it, the date it
  * names if it names exactly one, where the task goes, and up to three records of the project that already say
- * the same thing. A card Deputy or a colleague put forward opens with what it holds.
+ * the same thing. A card Deputy or a colleague put forward opens with what it holds, and a message such a card
+ * waits on opens as the card, so that recording it settles the card and one thing never gets two records.
  *
  * Nothing filled in here says that a record comes from a conversation: the words stay with the message and,
  * once recorded, with its managers (section 6.4). A record the message names is written out by name only when
@@ -24,6 +25,7 @@ import {
   type PartyKind,
   type RECORD_FIELDS,
   type RecordKind,
+  type RecordQuote,
   type RecordTable,
   type SaidDate,
 } from '@almodeer/domain';
@@ -47,6 +49,10 @@ export interface Source {
   message: MessageView;
   speaker: Speaker | null;
   on: string;
+  /** The day its words were last edited, null when they never were, and for words said elsewhere, whose day is the one they were said on. */
+  editedOn: string | null;
+  /** The mark of the words it rests on as they are now (`app.words_mark`), which recording, linking and proposing send back. */
+  mark: string;
   proposal: { id: string; kind: RecordKind; origin: CardOrigin; fields: unknown } | null;
 }
 
@@ -57,27 +63,34 @@ export interface Source {
 export async function sourceOf(tx: Tx, who: Reader, about: { messageId: string | null; proposalId: string | null }): Promise<Source> {
   let proposal: Source['proposal'] = null;
   let messageId = about.messageId;
+  let restsOn = [messageId!];
   if (about.proposalId) {
     const row = (
-      await tx.execute<{ id: string; kind: RecordKind; origin: CardOrigin; state: string; fields: unknown; messages: string[] }>(
-        sql`select id, kind, origin, state, fields, messages from message_proposal where id = ${about.proposalId} and project_id = ${who.projectId}`,
+      await tx.execute<{ id: string; kind: RecordKind; origin: CardOrigin; state: string; fields: unknown; messages: string[]; quotes: RecordQuote[] }>(
+        sql`select id, kind, origin, state, fields, messages, quotes from message_proposal where id = ${about.proposalId} and project_id = ${who.projectId}`,
       )
     ).rows[0];
     if (!row) throw notFound();
     if (row.state !== 'waiting') throw bad('proposalSettled');
     proposal = { id: row.id, kind: row.kind, origin: row.origin, fields: row.fields };
-    messageId = row.messages.at(-1)!;
+    // The last of the messages that say the thing, which are in the channel's order; one that only gives the reason comes after them.
+    messageId = row.quotes.findLast((q) => !q.reason)?.messageId ?? row.messages.at(-1)!;
+    restsOn = row.messages;
   }
-  const mine = (await tx.execute(sql`select 1 from message where id = ${messageId} and project_id = ${who.projectId}`)).rows.length > 0;
+  const mine = (
+    await tx.execute<{ edited_on: string | null; mark: string }>(
+      sql`select case when said_on is null then edited_on::text end as edited_on, app.words_mark(${sql.param(restsOn)}::uuid[]) as mark from message where id = ${messageId} and project_id = ${who.projectId}`,
+    )
+  ).rows[0];
   const [message] = mine ? await loadMessages(tx, who, [messageId!]) : [];
-  if (!message) throw notFound();
+  if (!mine || !message) throw notFound();
   if (who.archived) throw bad('projectArchived');
   if (message.removed) throw bad('messageRemoved');
   const id = message.said?.personId ?? message.authorPersonId;
   const speaker = id
     ? ((await tx.execute<{ id: string; name: string; side: PartyKind }>(sql`select pe.id, pe.name, pa.kind as side from person pe join party pa on pa.id = pe.party_id where pe.id = ${id}`)).rows[0] ?? null)
     : null;
-  return { message, speaker, on: message.said?.on ?? message.onDay, proposal };
+  return { message, speaker, on: message.said?.on ?? message.onDay, editedOn: mine.edited_on, mark: mine.mark, proposal };
 }
 
 /** The tasks a message names, in their order. */
@@ -100,12 +113,18 @@ type FieldsIn<K extends RecordKind> = z.input<(typeof RECORD_FIELDS)[K]>;
 /** What the sheet holds before it is finished: a commitment by someone the project no longer knows has no owner yet, and a message of a photo alone no title. */
 export type SheetDraft = { [K in RecordKind]: { kind: K; fields: K extends 'commitment' ? Omit<FieldsIn<'commitment'>, 'ownerPersonId'> & { ownerPersonId: string | null } : FieldsIn<K> } }[RecordKind];
 
-/** The people on our side who answered a message, or whom it answers: offered as involved in a decision with the person who said it. */
-async function talkedWith(tx: Tx, m: MessageView): Promise<string[]> {
+/**
+ * The people on our side who answered a message, or whom it answers: offered as involved in a decision with the
+ * person who said it. Someone involved reads the decision, so one who does not read the channel, such as a
+ * sponsor quoted in it, is offered only for their own words (section 9).
+ */
+async function talkedWith(tx: Tx, who: Reader, m: MessageView): Promise<string[]> {
   const top = m.replyTo ?? m.id;
+  const speaker = m.said?.personId ?? m.authorPersonId;
   const rows = await tx.execute<{ id: string }>(
     sql`select pe.id from message x join person pe on pe.id = coalesce(x.said_by_person_id, x.author_person_id) join party pa on pa.id = pe.party_id
-        where (x.id = ${top} or x.reply_to = ${top}) and x.removed_at is null and pa.kind in ('internal', 'sponsor') group by pe.id order by min(x.number)`,
+        where (x.id = ${top} or x.reply_to = ${top}) and x.removed_at is null and pa.kind in ('internal', 'sponsor')
+          and (pe.id = ${speaker}::uuid or pe.id in (select r.person_id from app.channel_readers(${who.projectId}, x.channel_id) r)) group by pe.id order by min(x.number)`,
   );
   return rows.rows.map((r) => r.id);
 }
@@ -122,7 +141,7 @@ export interface Filled {
 async function fill(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: Outline): Promise<Filled> {
   const words = plainWords(s.message);
   const owner = s.speaker?.id ?? null;
-  const date = dateSaid(s.message.words ?? '', s.on, await projectCalendar(tx, who.projectId));
+  const date = dateSaid(s.message.words ?? '', s.on, await projectCalendar(tx, who.projectId), s.editedOn);
   const title = titleFrom(words, date?.words);
   const tasks = tasksNamed(s.message);
   const entry = { title, description: null, ownerPersonId: owner, namedPersonIds: [] };
@@ -143,7 +162,7 @@ async function fill(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: O
       return {
         draft: {
           kind,
-          fields: { question: title, context: null, decideBy: null, taskId: tasks.length === 1 ? tasks[0]! : null, involved: await talkedWith(tx, s.message), chosen: null, reason: null, decided: false },
+          fields: { question: title, context: null, decideBy: null, taskId: tasks.length === 1 ? tasks[0]! : null, involved: await talkedWith(tx, who, s.message), chosen: null, reason: null, decided: false },
         },
         date,
         place: null,
@@ -205,7 +224,10 @@ async function candidates(tx: Tx, projectId: string, kind: RecordKind): Promise<
 
 export interface Prefill extends Filled {
   message: MessageView;
+  /** The card this settles when it is saved: the one it was opened on, or the one that waits on the message for a thing of this kind. The sheet sends its id in place of the message's. */
   proposal: { id: string; kind: RecordKind; origin: CardOrigin } | null;
+  /** Sent back with whatever is pressed: a message changed since is refused by name, `messageChanged`. */
+  mark: string;
   /** What saving does for this reader: a team member proposes, a manager records. */
   does: 'record' | 'propose';
   /** The kinds this message can become. */
@@ -223,14 +245,20 @@ export interface Prefill extends Filled {
 }
 
 export async function prefill(tx: Tx, who: Reader, about: { messageId: string | null; proposalId: string | null }, kind: RecordKind): Promise<Prefill> {
-  const s = await sourceOf(tx, who, about);
+  const opened = await sourceOf(tx, who, about);
+  const card = about.messageId ? (await tx.execute<{ id: string | null }>(sql`select app.card_on(${about.messageId}, ${kind}) as id`)).rows[0]!.id : null;
+  const s = card ? await sourceOf(tx, who, { messageId: null, proposalId: card }) : opened;
   const does = turnsInto(who, who.archived)!;
   const kinds = kindsOffered(s.speaker?.side ?? null);
   if (!kinds.includes(kind)) throw bad('notFromClient');
   const outline = await readOutline(tx, who.projectId);
   const filled = kept(s, kind, outline) ?? (await fill(tx, who, s, kind, outline));
 
-  const named = new Set(s.message.records.flatMap((r) => (r.open ? [r.id] : [])));
+  // What the message became before comes first, with what it names: a second record is made knowing of the first.
+  const became = (
+    await tx.execute<{ id: string }>(sql`select l.to_id as id from record_link l where l.project_id = ${who.projectId} and l.from_type = 'message' and l.from_id = ${s.message.id}`)
+  ).rows;
+  const named = new Set([...became.map((r) => r.id), ...s.message.records.flatMap((r) => (r.open ? [r.id] : []))]);
   const alike = alikeRecords(plainWords(s.message), await candidates(tx, who.projectId, kind), named);
   const views = await recordViews(tx, who, alike);
   const parties = (
@@ -248,6 +276,7 @@ export async function prefill(tx: Tx, who: Reader, about: { messageId: string | 
     ...filled,
     message: s.message,
     proposal: s.proposal && { id: s.proposal.id, kind: s.proposal.kind, origin: s.proposal.origin },
+    mark: s.mark,
     does,
     kinds,
     speaker: s.speaker,
