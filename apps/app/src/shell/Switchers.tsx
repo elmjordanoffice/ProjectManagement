@@ -36,7 +36,7 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
   const orgs = s.me.organisations;
   const manyOrgs = orgs.length > 1;
   const manyProjects = s.projects.length > 1;
-  const settings = !!s.project && offersProjectSettings(s.projectRole);
+
   const shell = useShell();
   const access = useCreateAccess();
   // A phone has no sidebar, so its "New project" is in the project switcher.
@@ -46,6 +46,8 @@ export function ContextSwitcher({ variant }: { variant: 'crumb' | 'line' }) {
   const inOrganisation = useInOrganisation();
   const inKnowledge = useInKnowledge();
   const allShown = useAllProjectsShown();
+  // Project settings are the project open's: while Today shows All my projects, no one project is named to set.
+  const settings = !!s.project && offersProjectSettings(s.projectRole) && !allShown;
   // Above the page, only a project is named: with none, or in the Organisation area or Knowledge, which are outside any project, the page's own title says where you are.
   if (crumb && (!s.project || inOrganisation || inKnowledge)) return <View style={{ flex: 1 }} />;
   const title = allShown ? t.m.todayAll.allProjects : (s.project?.name ?? orgName(s.org));
