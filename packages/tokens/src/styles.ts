@@ -48,8 +48,18 @@ export function growthOf(name: StyleName, scale: number): number {
   return Math.min(scale, typeStyles[name].grows ?? scale);
 }
 
+/**
+ * The air Arabic's taller line holds above and below a large thing's letters. Taking it back sets both languages at the
+ * same height; a phone's large thing is small enough to keep it.
+ */
+export function leadAir(script: Script, layout: LayoutClass): number {
+  return script === 'ar' && layout !== 'phone' ? 8 : 0;
+}
+
+/** The lines a record's name may take before it is cut: two, and more when the letters are larger. */
+export function recordLines(scale: number): number {
+  return scale >= 1.6 ? 4 : scale > 1.15 ? 3 : 2;
+}
+
 /** The words of the bars at the window's edges stop growing here. On an iPhone a long press shows them large. */
 export const BAR_GROWS = 1.3;
-
-/** The families by their names in the font files, as the web asks for them; the app loads one file a weight. */
-export const faces: Record<Script, string> = { en: 'Inter', ar: 'IBM Plex Sans Arabic' };

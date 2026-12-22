@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutClass } from './shape';
-import { growthOf, styleOf, typeStyles, type StyleName } from './styles';
+import { growthOf, leadAir, recordLines, styleOf, typeStyles, type StyleName } from './styles';
 
 const names = Object.keys(typeStyles) as StyleName[];
 const sizes: LayoutClass[] = ['desktop', 'tablet', 'phone'];
@@ -31,5 +31,13 @@ describe('the six type styles', () => {
     expect(growthOf('body', 2)).toBe(2);
     expect(growthOf('lead', 1.15)).toBe(1.15);
     expect(growthOf('note', 0.85)).toBe(0.85);
+  });
+
+  it('give a record’s name two lines, and more when the letters are larger', () => {
+    expect([1, 1.15, 1.3, 1.6, 2].map(recordLines)).toEqual([2, 2, 3, 4, 4]);
+  });
+
+  it('take back the air of an Arabic large thing, so both languages stand at one height', () => {
+    expect([leadAir('ar', 'desktop'), leadAir('ar', 'tablet'), leadAir('ar', 'phone'), leadAir('en', 'desktop')]).toEqual([8, 8, 0, 0]);
   });
 });
