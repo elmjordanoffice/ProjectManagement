@@ -11,6 +11,7 @@ export const people = {
   dana: person('Dana Yassin', 'DY', 'us'),
   sami: person('Sami Odeh', 'SO', 'us'),
   tariq: person('Tariq Habib', 'TH', 'us'),
+  omar: person('Omar Saleh', 'OS', 'us'),
   salma: person('Salma Rahman', 'SR', 'client'),
   rami: person('Rami Aoun', 'RA', 'vendor'),
 };
@@ -30,17 +31,41 @@ export const clauses: Record<string, { label: [string, string]; place: string; q
   },
 };
 
-/** The work that waits on the late designs, with its due dates and who has it. */
-export const held: readonly { name: string; due: string; who: readonly (keyof typeof people)[] }[] = [
-  { name: 'Client review of the design', due: '2027-02-28', who: ['salma'] },
-  { name: 'Build secure messaging', due: '2027-03-21', who: ['sami'] },
-  { name: 'Integrate the hospital information system: patients and appointments', due: '2027-04-11', who: ['tariq', 'yousef'] },
-  { name: 'Set up the production environment at Bayan Hosting', due: '2027-05-13', who: ['rami'] },
-  { name: 'Train forty client staff as trainers', due: '2027-07-18', who: ['layla'] },
-];
-
 /** A long name in each language, as people type them. */
 export const long = {
   en: 'Data migration from the old portal: patients, appointments, messages and invoices, with a trial run on anonymised data',
   ar: 'نقل البيانات من البوابة القديمة: المرضى والمواعيد والرسائل والفواتير، مع تشغيل تجريبي على بيانات مجهولة الهوية',
 };
+
+/** The register of risks and issues, in the groups that say when each entry bites. `state` is how it stands today. */
+export const register: readonly { title: [string, string]; entries: readonly { id: string; name: string; note: [string, string]; state: 'late' | 'risk' | 'open' }[] }[] = [
+  {
+    title: ['Past the date to check', 'تجاوزت موعد المراجعة'],
+    entries: [
+      { id: 'R4', name: 'The client names its sponsor and single point of contact on time.', note: ['No owner · to check by 10 January', 'بلا مسؤول · للمراجعة بحلول 10 يناير'], state: 'late' },
+      { id: 'R5', name: 'Test environments of the hospital information system are available from the first week of the integration, with anonymised patients.', note: ['No owner · to check by 1 March', 'بلا مسؤول · للمراجعة بحلول 1 مارس'], state: 'late' },
+    ],
+  },
+  {
+    title: ['In the next month', 'خلال الشهر القادم'],
+    entries: [
+      { id: 'R1', name: 'The production environment is late because hosting is not approved.', note: ['Approval needed by 15 March', 'الاعتماد مطلوب بحلول 15 مارس'], state: 'risk' },
+      { id: 'D1', name: 'The client’s written approval of the hosting company.', note: ['No owner · needed by 15 March', 'بلا مسؤول · مطلوبة بحلول 15 مارس'], state: 'risk' },
+    ],
+  },
+  { title: ['Later', 'لاحقًا'], entries: [{ id: 'R6', name: 'The client supplies anonymised test data before testing starts.', note: ['No owner · to check by 7 June', 'بلا مسؤول · للمراجعة بحلول 7 يونيو'], state: 'risk' }] },
+  { title: ['No date', 'بلا موعد'], entries: [{ id: 'R2', name: 'Integration slips while test environments are unavailable.', note: ['No review date', 'بلا موعد للمراجعة'], state: 'open' }] },
+];
+
+/** The project's work, as the Schedule and the full table hold it. */
+export const work: readonly { id: string; name: string; who: string; due: string; plan: string; done: number; waits: string | null }[] = [
+  { id: '1', name: 'Write the solution design document', who: 'Yousef Karim', due: '2027-02-14', plan: '2027-03-17', done: 60, waits: null },
+  { id: '2', name: 'UX design and clickable prototype', who: 'Dana Yassin', due: '2027-02-10', plan: '2027-03-21', done: 50, waits: null },
+  { id: '3', name: 'Client review of the design', who: 'Salma Rahman', due: '2027-02-28', plan: '2027-04-04', done: 0, waits: 'Both designs' },
+  { id: '4', name: 'Solution design accepted', who: 'Layla Haddad', due: '2027-02-28', plan: '2027-04-04', done: 0, waits: 'Client review' },
+  { id: '5', name: 'Build secure messaging', who: 'Sami Odeh', due: '2027-03-21', plan: '2027-04-25', done: 0, waits: 'Solution design' },
+  { id: '6', name: 'Integrate the hospital information system: patients and appointments', who: 'Tariq Habib', due: '2027-04-11', plan: '2027-05-16', done: 0, waits: 'Solution design' },
+  { id: '7', name: 'Set up the production environment at Bayan Hosting', who: 'Rami Aoun', due: '2027-05-13', plan: '2027-05-30', done: 0, waits: 'Written approval' },
+  { id: '8', name: 'نقل البيانات من البوابة القديمة: المرضى والمواعيد والرسائل والفواتير', who: 'Tariq Habib', due: '2027-06-06', plan: '2027-07-11', done: 0, waits: null },
+  { id: '9', name: 'Train forty client staff as trainers', who: 'Layla Haddad', due: '2027-07-18', plan: '2027-08-22', done: 0, waits: 'Testing release' },
+];

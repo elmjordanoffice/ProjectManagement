@@ -1,11 +1,48 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { headlines, type HeadlineAt, type HeadlineSaid } from '@almodeer/i18n';
-import { Act, Answers, Choices, Done, Field, Filter, Go, Heading, LargeThing, Menu, MessageButton, Reason, Second, SourceCard, SourceLink, Sources, Stepper, Tries, useLook, Words, type MessageStep, type Source } from '@/kit';
+import { columnDate, formatPercent, headlines, type HeadlineAt, type HeadlineSaid } from '@almodeer/i18n';
+import { Face } from '@/drawings';
+import {
+  Act,
+  Answers,
+  Choices,
+  CountRow,
+  DatedRow,
+  Done,
+  Facts,
+  Field,
+  Filter,
+  FullTable,
+  Go,
+  Heading,
+  LargeThing,
+  Locked,
+  Menu,
+  MessageButton,
+  OpenList,
+  Reason,
+  RestsOn,
+  Row,
+  Rows,
+  Second,
+  SourceCard,
+  SourceLink,
+  Sources,
+  Stepper,
+  StonesKey,
+  StonesRow,
+  Sum,
+  Tries,
+  useLook,
+  Words,
+  Workbench,
+  type MessageStep,
+  type Source,
+} from '@/kit';
 import { CopyIcon, DownloadSimpleIcon, TrashIcon, UploadSimpleIcon } from '@/ui/icons';
 import { headlineExamples } from '../../../../packages/i18n/src/headlineExamples';
-import { Shelf, useSay, type Stories } from '../story';
-import { clauses, TODAY } from './partsRecords';
+import { page, Shelf, useSay, type Stories } from '../story';
+import { clauses, long, people, register, TODAY, work } from './partsRecords';
 
 /** The parts of a page, each in all its states, with the demo project's own records in them. */
 
@@ -334,6 +371,178 @@ function Fields() {
   );
 }
 
+/* ---------------------------------------------------------------- lists and tables */
+
+function Lists() {
+  const say = useSay();
+  const source = useSource();
+  const { layout } = useLook();
+  const width = { maxWidth: 620 };
+  return (
+    <WithSources>
+      <Shelf name={say('dated rows: what falls in the next two weeks', 'صفوف مؤرخة: ما يحلّ خلال أسبوعين')}>
+        <View style={width}>
+          <Rows>
+            <DatedRow today={TODAY} when={{ on: '2027-03-16' }} name="Second developer for the integration" who={[people.omar]} note={say('to approve', 'بانتظار الاعتماد')} open={{ href: '/decisions/1' }} />
+            <DatedRow today={TODAY} when={{ on: '2027-03-21' }} name="Build secure messaging" who={[people.sami]} note={say('no check-in yet', 'لا تقدير بعد')} open={{ href: '/tasks/5' }} />
+            <DatedRow today={TODAY} when={{ on: '2027-03-24' }} name={<>{say('Off track, unless go-live at the pace so far comes back to 31 August', 'خارج المسار، ما لم يرجع موعد التشغيل بالوتيرة الحالية إلى 31 أغسطس')}</>} note={say('The status the sponsor will see', 'الحالة التي سيراها الراعي')} open={{ href: '/report' }} />
+          </Rows>
+        </View>
+      </Shelf>
+      <Shelf name={say('one of them dated twice, one in another year, a source of its own, two people', 'أحدها بموعدين، وآخر في سنة أخرى، ومعه مصدره، ولشخصين')}>
+        <View style={width}>
+          <Rows>
+            <DatedRow today={TODAY} two when={{ on: '2027-04-11' }} name={long.en} who={[people.tariq, people.yousef]} note={<Words weight="600" tone="lateInk">{say('3 days late', 'متأخر 3 أيام')}</Words>} open={{ href: '/tasks/6' }} caret />
+            <DatedRow today={TODAY} two when={{ on: '2027-06-15', or: '2027-06-22' }} name="Release for user acceptance testing" note={<>{say('The contract holds both dates ', 'والموعدان كلاهما في العقد ')}<SourceLink source={source('B.2')} /></>} open={{ href: '/plan' }} />
+            <DatedRow today={TODAY} two when={{ on: '2028-02-29' }} name={long.ar} note={say('In the contract', 'في العقد')} />
+          </Rows>
+        </View>
+      </Shelf>
+      <Shelf name={say('rows: a person, a page behind this one, a plain way in', 'صفوف: شخص، وصفحة خلف هذه الصفحة، ومدخل عادي')}>
+        <View style={width}>
+          <Rows label={say('The team', 'الفريق')}>
+            <Row mark={<Face initials="YK" side="us" />} name="Yousef Karim" note={<Facts of={[say('Solution architect', 'مهندس الحلول'), say('two tasks', 'مهمتان')]} />} end={say('Tasks, risks', 'المهام والمخاطر')} open={{ href: '/people/yk' }} />
+            <Row mark={<Face initials="SR" side="client" />} name="Salma Rahman" note="Qamar Health Cluster" open={{ href: '/people/sr' }} here />
+          </Rows>
+          <Rows>
+            <Row plain name={<>{say('The client’s side of the plan', 'جانب العميل من الخطة')}</>} note={say('What each side owes the other', 'ما على كل طرف للآخر')} open={{ href: '/plan/client' }} caret />
+            <Row plain name="Hosting approval takes weeks, not days" note={<>{say('A way to fail, in the Rehearsal room ', 'سيناريو فشل، في غرفة التمرين ')}<SourceLink source={source('B.4')} /></>} open={{ href: '/rehearsal' }} caret />
+          </Rows>
+        </View>
+      </Shelf>
+      <Shelf name={say('when you have time: work with no date', 'حين يتسع الوقت: عمل بلا موعد')}>
+        <View style={width}>
+          <Rows>
+            <CountRow count={3} words={say('points to answer on the charter', 'نقاط في الميثاق بانتظار الإجابة')} open={{ href: '/charter' }} />
+            <CountRow count={13} words={say('contract dates to set', 'موعدًا في العقد ينتظر التحديد')} open={{ href: '/contract' }} />
+          </Rows>
+        </View>
+      </Shelf>
+      <Shelf name={say('stones in a row, what the plan rests on, and the key once under them', 'حالات في صف، وما تقوم عليه الخطة، ومفتاحها مرة واحدة')}>
+        <StonesRow of={['done', 'done', 'open', 'open', 'open']} words={say('2 of 5 ready', '2 من 5 جاهزة')} />
+        <View style={width}>
+          <Rows>
+            <RestsOn name={say('Contract', 'العقد')} fact={say('Three dates disagree', 'ثلاثة مواعيد متعارضة')} missing open={{ href: '/contract' }} />
+            <RestsOn name={say('Risks and issues', 'المخاطر والمشكلات')} fact={say('Two past the date to check', 'بندان تجاوزا موعد المراجعة')} missing stones={['late', 'late', 'risk', 'risk', 'risk', 'open']} open={{ href: '/risks' }} />
+            <RestsOn name={say('Team and roles', 'الفريق والأدوار')} fact={say('Every role is filled', 'كل الأدوار مشغولة')} open={{ href: '/team' }} />
+          </Rows>
+          <StonesKey
+            of={[
+              { state: 'late', words: say('past its date', 'تجاوز موعده') },
+              { state: 'risk', words: say('needs attention', 'بحاجة إلى انتباه') },
+              { state: 'open', words: say('open', 'مفتوح') },
+            ]}
+          />
+        </View>
+      </Shelf>
+      <Shelf name={say('locked, folded each time its page opens', 'مقفل، ومطوي عند كل فتح')}>
+        <Locked
+          end={
+            <>
+              <Act small href="/meeting">{say('Prepare another meeting', 'التحضير لاجتماع آخر')}</Act>
+              <Act small href="/since">{say('What changed since you last looked', 'ما تغيّر منذ آخر زيارة')}</Act>
+            </>
+          }
+        >
+          <Words style={{ marginTop: 4 }}>{say('Your ten working days would run from 22 March to 4 April, if both finish as planned.', 'أيام العمل العشرة لمراجعتكم تمتد من 22 مارس إلى 4 أبريل، إذا انتهت المهمتان كما هو مخطط.')}</Words>
+        </Locked>
+      </Shelf>
+      <Shelf name={say('a sum that can be worked out again', 'حساب يمكن إعادته')}>
+        <Sum left="60 + 20 + 9 + 10" right="99" />
+        <View style={{ width: layout === 'phone' ? 160 : 200 }}>
+          <Sum left="1,284,000 ÷ 0.92" right="1,395,652" />
+        </View>
+      </Shelf>
+    </WithSources>
+  );
+}
+
+function useRegister() {
+  const { locale } = useLook();
+  const at = locale === 'ar' ? 1 : 0;
+  const says = { late: ['past its date', 'تجاوز موعده'], risk: ['needs attention', 'بحاجة إلى انتباه'], open: ['open', 'مفتوح'] };
+  return register.map((group, i) => ({ id: `g${i}`, title: group.title[at], entries: group.entries.map((entry) => ({ ...entry, note: <Facts of={entry.note[at].split(' · ')} />, said: says[entry.state][at]! })) }));
+}
+
+/** The register as its page has it: the list on the grey, its open entry beside it. */
+function Register({ many = false }: { many?: boolean }) {
+  const say = useSay();
+  const { layout } = useLook();
+  const phone = layout === 'phone';
+  const [open, setOpen] = useState<string | null>(phone ? null : 'R1');
+  const [kind, setKind] = useState('all');
+  const groups = useRegister();
+  const entry = groups.flatMap((group) => group.entries).find((one) => one.id === open);
+  const later = many ? [{ id: 'later', title: say('Later', 'لاحقًا'), entries: Array.from({ length: 13 }, (_, i) => ({ ...groups[3]!.entries[0]!, id: `L${i}`, name: `${work[i % work.length]!.name} (${i + 1})` })) }] : [];
+  return (
+    <OpenList
+      groups={[...groups, ...later]}
+      open={open}
+      onOpen={setOpen}
+      above={
+        <>
+          <Heading size={layout === 'desktop' || phone ? 'title' : 'name'}>{say('Risks and issues', 'المخاطر والمشكلات')}</Heading>
+          <Words as="note" tone="mute" style={{ marginBottom: 8 }}>
+            {say('6 entries, 5 need attention', '6 بنود، 5 منها بحاجة إلى انتباه')}
+          </Words>
+          <Filter label={say('Show', 'عرض')} kinds={[{ id: 'all', words: say('All', 'الكل') }, { id: 'risks', words: say('Risks', 'المخاطر') }, { id: 'relied', words: say('Relied on', 'ما نعتمد عليه') }]} chosen={kind} onChoose={setKind} />
+        </>
+      }
+      below={
+        <>
+          <StonesKey of={[{ state: 'late', words: say('past its date', 'تجاوز موعده') }, { state: 'risk', words: say('needs attention', 'بحاجة إلى انتباه') }, { state: 'open', words: say('open', 'مفتوح') }]} />
+          <View style={{ marginTop: 14 }}>
+            <Act small href="/plan/risks/table">{say('Full table', 'الجدول الكامل')}</Act>
+          </View>
+        </>
+      }
+    >
+      <Words as="note" tone="mute">{say('Risk, raised today', 'خطر، سُجّل اليوم')}</Words>
+      <Words as="name" heading={2} record="whole" style={{ marginBottom: 20 }}>
+        {entry?.name ?? ''}
+      </Words>
+      <LargeThing says={headlines.risks.left({ locale: useLook().locale, today: TODAY }, { n: 5 })} />
+      <Words tone="mute" style={{ marginTop: 8 }}>
+        {say('If it takes seven weeks again, the environment lands on 13 June, not 30 May. Go-live doesn’t move.', 'إذا استغرق سبعة أسابيع مجددًا، تجهز البيئة في 13 يونيو بدلًا من 30 مايو، ولا يتغيّر موعد التشغيل.')}
+      </Words>
+      <View style={{ marginTop: 28 }}>
+        <Heading size="name">{say('Where it stands today', 'وضعه اليوم')}</Heading>
+        <View style={{ height: 12 }} />
+        <Answers label={say('Where it stands today', 'وضعه اليوم')} answers={[{ id: 'still', words: say('Still likely', 'ما زال مرجّحًا') }, { id: 'happened', words: say('Happened', 'وقع') }, { id: 'closed', words: say('Closed', 'أُغلق') }]} chosen={null} onAnswer={nothing} />
+      </View>
+    </OpenList>
+  );
+}
+
+function Table() {
+  const say = useSay();
+  const { locale } = useLook();
+  const [open, setOpen] = useState<string | null>('3');
+  return (
+    <Workbench
+      name={say('The work', 'العمل')}
+      count={say('28 tasks, 5 late', '28 مهمة، 5 متأخرة')}
+      row={<Filter label={say('Show', 'عرض')} kinds={[{ id: 'all', words: say('All', 'الكل'), count: 28 }, { id: 'late', words: say('Late', 'المتأخرة'), count: 5 }]} chosen="all" onChoose={nothing} />}
+    >
+      <FullTable
+        label={say('The work', 'العمل')}
+        rows={[...work, ...work.map((row) => ({ ...row, id: `${row.id}b` })), ...work.map((row) => ({ ...row, id: `${row.id}c` }))]}
+        idOf={(row) => row.id}
+        chosen={open}
+        onOpen={(row) => setOpen(row.id)}
+        columns={[
+          { id: 'name', title: say('Task', 'المهمة'), width: 'rest', cell: (row) => row.name, sort: (row) => row.name },
+          { id: 'who', title: say('Owner', 'المسؤول'), width: 140, cell: (row) => row.who, sort: (row) => row.who },
+          { id: 'waits', title: say('Waits on', 'بانتظار'), width: 160, cell: (row) => row.waits ?? '' },
+          { id: 'done', title: say('Done', 'المنجز'), width: 88, end: true, cell: (row) => formatPercent(locale, row.done / 100), sort: (row) => row.done },
+          { id: 'due', title: say('Due', 'الموعد'), width: 100, end: true, cell: (row) => columnDate(locale, TODAY, { on: row.due }), sort: (row) => row.due },
+          { id: 'plan', title: say('If the rest goes to plan', 'إن سار الباقي حسب الخطة'), width: 168, end: true, cell: (row) => columnDate(locale, TODAY, { on: row.plan }), sort: (row) => row.plan },
+        ]}
+      />
+    </Workbench>
+  );
+}
+
 export default {
   lead: Lead,
   forms: Forms,
@@ -341,4 +550,8 @@ export default {
   sources: SourceStory,
   judging: Judging,
   fields: Fields,
+  lists: Lists,
+  openlist: page(() => <Register />),
+  folded: page(() => <Register many />),
+  table: page(() => <Table />),
 } satisfies Stories;
