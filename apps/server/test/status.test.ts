@@ -249,6 +249,19 @@ describe('no route takes or returns the status’s makings', () => {
   });
 });
 
+describe('each project’s finish, for the project switcher', () => {
+  it('gives those who read the status its word and both dates of the line, and a guest the contract’s date alone', async () => {
+    const qamar = async (who: Who) => (await api(who).status.finishes.query()).find((f) => f.projectId === P);
+    const view = await read('layla');
+    const line = { projectId: P, contract: '2027-08-31', status: 'at_risk', since: '2027-03-08', likely: view.forecast!.likely, doneOn: null };
+    expect(line.likely).toBe('2027-12-08');
+    for (const who of ['layla', 'hana', 'yousef', 'omar', 'observer'] as const) expect([who, await qamar(who)]).toEqual([who, line]);
+    for (const who of ['salma', 'rami'] as const) {
+      expect([who, await api(who).status.finishes.query()]).toEqual([who, [{ projectId: P, contract: '2027-08-31', status: null, since: null, likely: null, doneOn: null }]]);
+    }
+  });
+});
+
 describe('the rings and the confidence trend stay with the managers', () => {
   it('the rings’ route answers Layla and Hana, and refuses Omar, Yousef, Salma, Rami and an observer', async () => {
     for (const who of ['layla', 'hana'] as const) expect((await api(who).status.health.query({ projectId: P })).rings.length).toBe(7);
