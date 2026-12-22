@@ -51,11 +51,11 @@ export const conversationRecordsAr: typeof conversationRecordsEn = {
     }),
     proposedBy: 'الاقتراح: {name}',
     suggested: 'اقتراح من النائب',
-    why: 'سبب اقتراح النائب',
     agreed: '{name}: هذا صحيح',
+    asked: 'ما يجيب عنه',
     reason: 'السبب كما قيل',
-    drawn: 'ما يشير إليه الكلام',
-    unasked: 'أي سؤال يجيب عنه هذا القرار؟',
+    saidLater: 'قيل لاحقًا، يوم {date}، وقد يغيّر الموعد.',
+    check: 'مراجعة وإضافة…',
     changed: 'تغيّرت الرسالة بعد هذا الاقتراح، وهذه كلماتها الآن.',
     dismiss: 'استبعاد',
     dismissHelp: 'يخرج من كل القوائم، ولا تُقترح الكلمات نفسها مرة أخرى.',
@@ -159,6 +159,7 @@ export const conversationRecordsAr: typeof conversationRecordsEn = {
       receivedOn: 'تاريخ الاستلام',
       request: 'ما طُلب',
     },
+    asSaid: 'هذه الجملة كما قيلت، ويمكن اختصارها.',
     dateFrom: 'من «{words}» في كلام يوم {date}',
     noDate: 'لا تحدد هذه الكلمات يومًا بعينه.',
     places: {
@@ -176,6 +177,7 @@ export const conversationRecordsAr: typeof conversationRecordsEn = {
     another: 'هذا أمر آخر',
     save: {
       plan: 'إضافة إلى الخطة',
+      planDue: 'إضافة إلى الخطة، والاستحقاق {date}',
       backlog: 'إضافة إلى قائمة العمل',
       decision: 'إضافة إلى سجل القرارات',
       register: 'إضافة إلى السجل',
@@ -209,7 +211,6 @@ export const conversationRecordsAr: typeof conversationRecordsEn = {
 
   refusals: {
     dueNeeded: 'يلزم للالتزام في الخطة يوم استحقاق.',
-    questionNeeded: 'يلزم للقرار السؤال الذي يجيب عنه.',
     reasonNeeded: 'يلزم للقرار المحسوم ما اختير وسببه.',
     notFromClient: 'طلب العميل يأتي من كلام شخص من طرف العميل أو من طرف مورّد.',
     alreadyProposed: 'لهذه الرسالة اقتراح سابق ينتظر أحد مديري المشروع.',

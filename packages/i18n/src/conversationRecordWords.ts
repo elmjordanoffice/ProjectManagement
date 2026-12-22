@@ -4,10 +4,11 @@
  * refusals. Counts are of what waits and of records, never of anyone's messages.
  */
 import { detachWaw } from './arabicJoin';
-import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
+import { formatDate, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { nameList } from './registerWords';
+import { weekdayDate } from './reportingWords';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).conversationRecords;
 const own = (locale: Locale, name: string) => (locale === 'ar' ? isolate(name) : name);
@@ -69,8 +70,40 @@ export function yourCommitmentLine(locale: Locale, s: { title: string; due: stri
   return s.due ? interpolate(w.dated, { title, date: formatDate(locale, s.due, 'full') }) : interpolate(w.undated, { title });
 }
 
-/** What a waiting card is called: a decision whose question nobody has written yet asks for it. */
-export const cardTitle = (locale: Locale, title: string | null) => (title === null ? words(locale).waiting.unasked : own(locale, title));
+/** "Thursday 11 March", with its year when it is not this one. */
+function dayWords(locale: Locale, date: string, today: string): string {
+  if (date.slice(0, 4) !== today.slice(0, 4)) return weekdayDate(locale, date);
+  const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlTag(locale), { ...options, timeZone: 'UTC' }).format(new Date(date));
+  return `${part({ weekday: 'long' })} ${part({ day: 'numeric', month: 'long' })}`;
+}
+
+type Added = { kind: RecordKindWord; inBacklog: boolean; due: string | null; today: string };
+
+/** What the sheet's button says: where the record goes, and the day it is due, so that nobody saves a day they have not read. */
+export function addButton(locale: Locale, s: Added): string {
+  const { save } = words(locale).sheet;
+  switch (s.kind) {
+    case 'commitment':
+    case 'task':
+      if (s.inBacklog) return save.backlog;
+      return s.due ? interpolate(save.planDue, { date: dayWords(locale, s.due, s.today) }) : save.plan;
+    case 'decision':
+      return save.decision;
+    case 'request':
+      return save.request;
+    default:
+      return save.register;
+  }
+}
+
+/** A waiting card's button. One press records a card that says all it would record; any other opens the sheet, with what is there. */
+export function cardButton(locale: Locale, s: Added & { needsTitle: boolean; gap: string | null }): { opensSheet: boolean; words: string } {
+  const opensSheet = s.needsTitle || s.gap !== null;
+  return { opensSheet, words: opensSheet ? words(locale).waiting.check : addButton(locale, s) };
+}
+
+/** Above what the same person said later that names a time. */
+export const saidLaterLine = (locale: Locale, on: string) => interpolate(words(locale).waiting.saidLater, { date: formatDate(locale, on, 'long') });
 
 /** The mark on the managers' card once the person has said that Deputy read them right. */
 export const speakerAgreedLine = (locale: Locale, name: string) => interpolate(words(locale).waiting.agreed, { name: own(locale, name) });

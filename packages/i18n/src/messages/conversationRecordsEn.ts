@@ -36,14 +36,15 @@ export const conversationRecordsEn = {
     today: plural({ one: '1 thing said is not recorded yet.', other: '{count} things said are not recorded yet.' }),
     proposedBy: 'Proposed by {name}',
     suggested: 'Suggested by Deputy',
-    why: 'Why Deputy suggests it',
     agreed: '{name}: that’s right',
-    /** Above the words a decision’s reason was taken from, among the words its card rests on. */
+    /** Above the request a promise agrees to, or the question a decision answers. */
+    asked: 'What it answers',
+    /** Above the words that say why a decision was made. */
     reason: 'The reason given',
-    /** Above the words of another message that Deputy’s title or question takes a word from. */
-    drawn: 'What it refers to',
-    /** In the place of a decision’s question that Deputy did not find in what was said: a person writes it. */
-    unasked: 'Which question does this decision answer?',
+    /** Above what the same person said later that names a time: the day stands or falls by whoever reads it. */
+    saidLater: 'Said later, on {date}. It may change the day.',
+    /** The button of a card that is not ready to be recorded as it reads: the sheet opens, with what is there. */
+    check: 'Check and add…',
     /** On what a person proposed, once its message is another: its words are always the message’s own of now. */
     changed: 'The message was changed after this was proposed. These are its words now.',
     dismiss: 'Dismiss',
@@ -126,6 +127,8 @@ export const conversationRecordsEn = {
       receivedOn: 'Received on',
       request: 'What was asked for',
     },
+    /** Under the title, while it is the sentence itself. */
+    asSaid: 'This is the sentence as it was said. You can shorten it.',
     /** Where the date came from. */
     dateFrom: '“{words}”, said on {date}',
     noDate: 'These words name no one day.',
@@ -146,6 +149,7 @@ export const conversationRecordsEn = {
     another: 'This is another one',
     save: {
       plan: 'Add to the plan',
+      planDue: 'Add to the plan, due {date}',
       backlog: 'Add to the backlog',
       decision: 'Add to the decision log',
       register: 'Add to the register',
@@ -181,7 +185,6 @@ export const conversationRecordsEn = {
   /** The refusals by name (`CONVERSATION_RECORD_REFUSALS` of packages/domain). The number is that file's limit. */
   refusals: {
     dueNeeded: 'A commitment in the plan needs the day it is due.',
-    questionNeeded: 'A decision needs the question it answers.',
     reasonNeeded: 'A decided decision needs what was chosen and why.',
     notFromClient: 'A client request comes from the words of someone on the client’s or a vendor’s side.',
     alreadyProposed: 'Someone has proposed this message already. It waits for a manager.',

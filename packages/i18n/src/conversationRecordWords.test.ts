@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  becameLine, cardTitle, conversationRecordRefusal, dateFromLine, deputyReadLine, fromChannelLine, cameFromChannelLine, removingRecordLine, sheetLead, speakerAgreedLine, thingsSaidLine, thingsSaidOnToday,
-  yourCommitmentLine,
+  addButton, becameLine, cardButton, conversationRecordRefusal, dateFromLine, deputyReadLine, fromChannelLine, cameFromChannelLine, removingRecordLine, saidLaterLine, sheetLead, speakerAgreedLine,
+  thingsSaidLine, thingsSaidOnToday, yourCommitmentLine,
 } from './conversationRecordWords';
 import { isolate } from './format';
 import { ar, en } from './index';
@@ -81,8 +81,23 @@ describe('the words for what is said and becomes a record', () => {
     expect(speakerAgreedLine('en', YOUSEF)).toBe('Yousef Karim: that’s right');
     expect(speakerAgreedLine('ar', YOUSEF)).toBe(`${isolate(YOUSEF)}: هذا صحيح`);
     expect(deputyReadLine('en', '2027-03-10')).toBe('Deputy read this channel up to 10 March 2027.');
-    expect([cardTitle('en', 'When do we start?'), cardTitle('en', null), cardTitle('ar', null)]).toEqual(['When do we start?', 'Which question does this decision answer?', 'أي سؤال يجيب عنه هذا القرار؟']);
-    expect([conversationRecordRefusal('en', 'questionNeeded'), conversationRecordRefusal('ar', 'questionNeeded')]).toEqual(['A decision needs the question it answers.', 'يلزم للقرار السؤال الذي يجيب عنه.']);
+  });
+
+  it('say on the button the day it records, and open the sheet for a card that does not say all it would record', () => {
+    const plan = { kind: 'commitment', inBacklog: false, due: '2027-03-11', today: '2027-03-10' } as const;
+    expect([addButton('en', plan), addButton('ar', plan)]).toEqual(['Add to the plan, due Thursday 11 March', 'إضافة إلى الخطة، والاستحقاق الخميس 11 مارس']);
+    expect(addButton('en', { ...plan, today: '2026-12-22' })).toBe('Add to the plan, due Thursday 11 March 2027');
+    expect(addButton('en', { ...plan, kind: 'task', due: null })).toBe('Add to the plan');
+    expect(addButton('en', { ...plan, inBacklog: true })).toBe('Add to the backlog');
+    expect((['decision', 'risk', 'lesson', 'request'] as const).map((kind) => addButton('en', { ...plan, kind }))).toEqual(['Add to the decision log', 'Add to the register', 'Add to the register', 'Add to the change log']);
+
+    const card = { ...plan, needsTitle: false, gap: null };
+    expect(cardButton('en', card)).toEqual({ opensSheet: false, words: 'Add to the plan, due Thursday 11 March' });
+    for (const not of [{ needsTitle: true }, { due: null, gap: 'dueNeeded' }]) {
+      expect(cardButton('en', { ...card, ...not })).toEqual({ opensSheet: true, words: 'Check and add…' });
+      expect(cardButton('ar', { ...card, ...not })).toEqual({ opensSheet: true, words: 'مراجعة وإضافة…' });
+    }
+    expect([saidLaterLine('en', '2027-03-10'), saidLaterLine('ar', '2027-03-10')]).toEqual(['Said later, on 10 March 2027. It may change the day.', 'قيل لاحقًا، يوم 10 مارس 2027، وقد يغيّر الموعد.']);
   });
 
   it('link a message and its record both ways', () => {
