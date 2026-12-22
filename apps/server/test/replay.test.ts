@@ -106,7 +106,7 @@ describe('on the seed, 10 March 2027', () => {
   it('tells the managers there are too few finished projects to compare with, and no one else (item 7)', async () => {
     const h = await health();
     expect(h.outside).toEqual({ approach: 'step_by_step', n: 0 });
-    expect(outsideLine('en', h.outside!)).toBe('Too few finished projects to compare with: 3 are needed, and the organisation has 0.');
+    expect(outsideLine('en', h.outside!)).toBe('Too few finished projects to compare with: 3 are needed, and the organisation has no other finished project.');
     await expect(api('omar').status.health.query({ projectId: P })).rejects.toThrow(/notAllowed|FORBIDDEN/);
   });
 });
@@ -115,7 +115,7 @@ describe('the second test organisation\'s finished projects (item 7)', () => {
   it('gives counts and a range from three, naming none of them', async () => {
     const h = await api('other').status.health.query({ projectId: CURRENT_PROJECT.project });
     expect(h.outside).toEqual({ approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 });
-    expect(outsideLine('en', h.outside!)).toBe("Of our 3 finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.");
+    expect(outsideLine('en', h.outside!)).toBe("Of our 3 other finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.");
     const text = JSON.stringify(h.outside);
     for (const p of FINISHED_PROJECTS) {
       expect(text).not.toContain(p.code);

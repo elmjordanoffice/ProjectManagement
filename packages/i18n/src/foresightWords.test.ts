@@ -115,17 +115,36 @@ describe('a release\'s chances (section 5.5)', () => {
 
 describe('the outside view (section 5.6)', () => {
   it('says too few below three, and gives counts and a range from three', () => {
-    expect(outsideLine('en', { approach: 'step_by_step', n: 1 })).toBe('Too few finished projects to compare with: 3 are needed, and the organisation has 1.');
-    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toBe("Of our 3 finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.");
+    expect(outsideLine('en', { approach: 'step_by_step', n: 1 })).toBe('Too few finished projects to compare with: 3 are needed, and the organisation has 1 other finished project.');
+    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toBe("Of our 3 other finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.");
     expect(outsideLine('ar', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toContain('بفارق بين 13 و 45 يومًا');
-    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 1, min: 34, max: 34 })).toBe("Of our 3 finished step-by-step projects, 1 finished after their first baseline's date, by 34 days.");
+    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 1, min: 34, max: 34 })).toBe("Of our 3 other finished step-by-step projects, 1 finished after their first baseline's date, by 34 days.");
   });
 
   it('titles its card with the answer, and says "none yet" rather than 0', () => {
-    expect(outsideCard('en', { approach: 'step_by_step', n: 0 })).toMatchObject({ title: 'Too few finished projects to compare with', body: '3 are needed, and the organisation has none finished yet.' });
-    expect(outsideCard('ar', { approach: 'step_by_step', n: 0 }).body).toBe('يلزم 3 مشاريع، ولا مشروع منتهٍ لدى المؤسسة بعد.');
-    expect(outsideCard('ar', { approach: 'step_by_step', n: 2 }).body).toBe('يلزم 3 مشاريع، ولدى المؤسسة مشروعان منتهيان.');
-    expect(outsideCard('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toMatchObject({ title: "Of our 3 finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.", body: null });
+    expect(outsideCard('en', { approach: 'step_by_step', n: 0 })).toMatchObject({ title: 'Too few finished projects to compare with', body: '3 are needed, and the organisation has no other finished project.' });
+    expect(outsideCard('ar', { approach: 'step_by_step', n: 0 }).body).toBe('يلزم 3 مشاريع، ولا مشروع منتهٍ آخر لدى المؤسسة.');
+    expect(outsideCard('ar', { approach: 'step_by_step', n: 2 }).body).toBe('يلزم 3 مشاريع، ولدى المؤسسة مشروعان منتهيان آخران.');
+    expect(outsideCard('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toMatchObject({ title: "Of our 3 other finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.", body: null });
+  });
+});
+
+describe('the project the outside view is read on', () => {
+  it('is left out of what is counted, and every line says so', () => {
+    const AGREES = /أخرى|آخر/;
+    for (const n of [0, 1, 2]) {
+      const card = outsideCard('en', { approach: 'step_by_step', n });
+      expect([card.body, outsideLine('en', { approach: 'step_by_step', n })].every((s) => /\bother\b/.test(s!)), String(n)).toBe(true);
+      expect([outsideCard('ar', { approach: 'step_by_step', n }).body, outsideLine('ar', { approach: 'step_by_step', n })].every((s) => AGREES.test(s!)), String(n)).toBe(true);
+    }
+    for (const n of [3, 5, 11, 100]) {
+      for (const over of [{ late: 0 }, { late: 1, min: 34, max: 34 }, { late: 2, min: 13, max: 45 }]) {
+        expect(outsideCard('en', { approach: 'step_by_step', n, ...over }).title).toContain(`Of our ${n} other finished`);
+        expect(outsideCard('ar', { approach: 'step_by_step', n, ...over }).title).toMatch(AGREES);
+      }
+    }
+    expect(outsideCard('en', { approach: 'flow', n: 1 }).body).toBe('3 are needed, and the organisation has 1 other finished project.');
+    expect(outsideCard('en', { approach: 'flow', n: 2 }).body).toBe('3 are needed, and the organisation has 2 other finished projects.');
   });
 });
 

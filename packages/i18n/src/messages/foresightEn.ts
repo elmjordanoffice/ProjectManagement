@@ -13,7 +13,8 @@ export const foresightEn = {
     stretchesShort: plural({ one: '1 stretch', other: '{count} stretches' }),
     sprintsClosed: plural({ one: '1 has closed', other: '{count} have closed' }),
     lastSprints: plural({ one: 'the last sprint', other: 'the last {count}' }),
-    projects: plural({ one: '1 finished {approach} project', other: '{count} finished {approach} projects' }),
+    /** The project the line is read on is not among them, so each says "other". */
+    projects: plural({ one: '1 other finished {approach} project', other: '{count} other finished {approach} projects' }),
     days: plural({ one: '1 day', other: '{count} days' }),
     daysOfWork: plural({ one: '1 day of work', other: '{count} days of work' }),
   },
@@ -86,12 +87,11 @@ export const foresightEn = {
     line: 'Of our {projects}, {late} finished after their first baseline\'s date, by {min} to {days}.',
     lineOne: 'Of our {projects}, {late} finished after their first baseline\'s date, by {days}.',
     noneLate: 'Of our {projects}, none finished after their first baseline\'s date.',
-    tooFew: 'Too few finished projects to compare with: 3 are needed, and the organisation has {n}.',
     title: 'The outside view',
     /** The card's title states its answer (docs/design-system.md section 14.5); its sentence says what is missing. */
     tooFewTitle: 'Too few finished projects to compare with',
-    tooFewBody: plural({ one: '3 are needed, and the organisation has 1.', other: '3 are needed, and the organisation has {count}.' }),
-    tooFewNone: '3 are needed, and the organisation has none finished yet.',
+    tooFewBody: plural({ one: '3 are needed, and the organisation has 1 other finished project.', other: '3 are needed, and the organisation has {count} other finished projects.' }),
+    tooFewNone: '3 are needed, and the organisation has no other finished project.',
     basis: 'From the organisation’s finished projects, against their first baselines; no project is named.',
   },
   actual: {
