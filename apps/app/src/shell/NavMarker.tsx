@@ -67,6 +67,7 @@ export function NavMarkerFill({ marker, radius, colour }: { marker: NavMarker; r
   return (
     <Animated.View
       aria-hidden
+      testID="nav-mark"
       style={[{ position: 'absolute', ...across, borderRadius: radius, ...corner, backgroundColor: colour ?? t.c.accent, pointerEvents: 'none' }, marker.style]}
     />
   );

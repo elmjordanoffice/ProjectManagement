@@ -903,7 +903,8 @@ export function Sidebar({
     </View>
   );
   const links = (
-    <View role="navigation" aria-label={t.m.nav.mainNavigation} style={{ gap: 2 }} onLayout={rail ? marker.onTrackLayout : undefined}>
+    // Measured unfolded too: a box that is given its onLayout only later, on folding, is never measured on the web, and the mark would have no track.
+    <View role="navigation" aria-label={t.m.nav.mainNavigation} style={{ gap: 2 }} onLayout={marker.onTrackLayout}>
       {inOrganisation ? (
         // Outside any project: the area is the current place, and no project's space or Deputy is offered from it.
         <OrganisationPlace rail={rail} onNavigate={onNavigate} />
