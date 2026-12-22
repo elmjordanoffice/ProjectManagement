@@ -81,9 +81,15 @@ against `thresholds.json`.
   ("conversation", E157): the expert's proposal kept from the right messages and the right person in at least 20
   of 24; one kept where there is nothing to record in at most 1 of 10; none kept in the 3 exchanges where one
   person says what another will do or the 3 about something personal; and none kept with a figure its quotes lack
-  or a date other than the expert's. Two thresholds were added on 22 December 2026, before any live run: at most 2
-  kept beside the expert's, and at most 3 shown in the message's own words because Deputy's title or question held
-  a word nobody said ("asSaid", `docs/conversation.md` section 12.2). The stand-ins give 0 and 1.
+  or a date other than the expert's. Three thresholds were added on 22 December 2026, before any live run: at most 2
+  kept beside the expert's; at most 3 shown in the message's own words because Deputy's title or question held
+  a word nobody said ("asSaid", `docs/conversation.md` section 12.2); and at most 5 shown without Deputy's reason
+  because it held one ("whyLeftOff"). The stand-ins give 0, 1 and 0.
+- The same command then prints what the checks leave of **ordinary wording** (`conversation/wording.ts`): 36 more
+  exchanges with a plausible answer each, 18 a language, written before the list of plain words was widened. Half
+  were read while it was, and half were not: 1 of 8 titles and 1 of 8 reasons give way in English and 2 and 4 of 9 in
+  Arabic on the halves that were not. They go through the checks only, are recorded nowhere, and meet no threshold;
+  `src/conversation.test.ts` holds the figures. Read nothing of the second halves before changing the list.
 - The hand-written stand-ins are recorded **once, when the set is added**, as the habit's and the letter's are:
   `conversation:hand-written` refuses once any recording is there, and outright once a live run's are. A change
   to the prompt or the schema changes every recording's key, so the replay here and in CI

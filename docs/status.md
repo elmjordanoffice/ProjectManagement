@@ -815,6 +815,8 @@ Phase 3, living plans: step 3a (contract dates and money), the interface redesig
 
 Two things remain before that part of the gate is called done: the same run once on a machine with nothing else to do, since the second number has so little to spare, and a look at the server's memory during it, which stood at 656 MB after one minute's run and at 1,045 MB after five, for a reason nobody has looked into yet.
 
+What a card of Deputy's may say, and when a day is read from what people write, was checked independently twice and corrected both times; `conversation.md` sections 6.5, 8.1 and 12.2 say how it works now and which gaps are known. On 36 ordinary exchanges written to measure it, 17 of them kept apart until the rules were done, Deputy's own title gives way to the message's sentence in 1 of 8 English and 2 of 9 Arabic cards, and its reason is left off in 1 of 8 and 4 of 9. The answers in these sets are written by hand: how a live model fares is not known until a run with the key.
+
 The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Each note also lists the honest limits that its step's report here will state once the step is built (`living-plans.md` section 16, `spaces-and-registers.md` section 19, `reports-and-sponsor.md` section 19.1 and `meetings-and-minutes.md` section 17).
 
 ## Open decisions for the owner
