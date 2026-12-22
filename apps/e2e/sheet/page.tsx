@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppRegistry, View, type RootTag } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { LookProvider, useLook } from '@/kit';
 import { local } from '@/lib/local';
@@ -26,11 +27,13 @@ export function open(tracks: Record<string, Stories>): void {
   document.documentElement.style.fontSize = `${view.text}%`;
   addEventListener('hashchange', () => location.reload());
   show(() => (
-    <ThemeProvider>
-      <LookProvider>
-        <Lettered>{'page' in story ? <story.page /> : <OnPaper of={story} />}</Lettered>
-      </LookProvider>
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <LookProvider>
+          <Lettered>{'page' in story ? <story.page /> : <OnPaper of={story} />}</Lettered>
+        </LookProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
   ));
 }
 
