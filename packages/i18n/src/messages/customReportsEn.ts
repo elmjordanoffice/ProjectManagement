@@ -22,7 +22,6 @@ export const customReportsEn = {
     failed: 'Deputy couldn’t turn this question into a report. Choose what it counts instead.',
     choose: 'Choose it yourself',
     deputyOff: 'Deputy is off for this project. Choose what the report counts.',
-    keptDropped: 'Kept {kept}, dropped {dropped}',
   },
   form: {
     title: 'Choose what the report counts',

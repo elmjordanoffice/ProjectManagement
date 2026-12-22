@@ -131,7 +131,7 @@ describe('the sponsor’s home and Report’s words', () => {
   it('the trend’s title says which way the line moves', () => {
     expect(trendTitle('en', [{ count: 0 }, { count: 0 }, { count: 1 }, { count: 1 }])).toBe('As many commitments are at risk this week as last week: 1.');
     expect(trendTitle('en', [{ count: 0 }, { count: 2 }])).toBe('More commitments are at risk this week than last week: 2.');
-    expect(trendTitle('ar', [{ count: 3 }, { count: 1 }])).toBe('الالتزامات المعرّضة للخطر هذا الأسبوع أقل منها في الأسبوع الماضي: التزام واحد.');
+    expect(trendTitle('ar', [{ count: 3 }, { count: 1 }])).toBe('الالتزامات التي في خطر هذا الأسبوع أقل منها في الأسبوع الماضي: التزام واحد.');
     expect(trendTitle('en', [{ count: 0 }, { count: 0 }])).toBe('No commitment is at risk this week or last week.');
   });
 });

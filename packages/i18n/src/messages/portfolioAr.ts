@@ -61,7 +61,7 @@ export const portfolioAr: typeof portfolioEn = {
     today: 'اليوم',
   },
   columns: {
-    late: 'متأخرة بحسب مواعيدها',
+    late: 'فات موعدها',
     attention: 'مخاطر تحتاج إلى انتباه',
     decisions: 'قرارات مفتوحة',
     none: 'لا شيء',
@@ -101,16 +101,16 @@ export const portfolioAr: typeof portfolioEn = {
     commitments: {
       name: 'الالتزامات بحسب مواعيدها',
       title: plural({
-        one: 'التزام واحد من أصل {openNoun} متأخر بحسب مواعيده؛ {behind}.',
-        two: 'التزامان من أصل {openNoun} متأخران بحسب مواعيدهما؛ {behind}.',
-        few: '{count} من أصل {openNoun} متأخرة بحسب مواعيدها؛ {behind}.',
-        many: '{count} من أصل {openNoun} متأخرة بحسب مواعيدها؛ {behind}.',
-        other: '{count} من أصل {openNoun} متأخرة بحسب مواعيدها؛ {behind}.',
+        one: 'التزام واحد من أصل {openNoun} فات موعده؛ {behind}.',
+        two: 'التزامان من أصل {openNoun} فات موعدهما؛ {behind}.',
+        few: '{count} من أصل {openNoun} فات موعدها؛ {behind}.',
+        many: '{count} من أصل {openNoun} فات موعدها؛ {behind}.',
+        other: '{count} من أصل {openNoun} فات موعدها؛ {behind}.',
       }),
-      titleNone: 'لا شيء من {openNoun} متأخر بحسب مواعيده؛ {behind}.',
+      titleNone: 'لا شيء من {openNoun} فات موعده؛ {behind}.',
       // بعد «من أصل»: «التزامين مفتوحين».
       openNoun: plural({ one: 'التزام واحد مفتوح', two: 'التزامين مفتوحين', few: '{count} التزامات مفتوحة', many: '{count} التزامًا مفتوحًا', other: '{count} التزام مفتوح' }),
-      // «متأخر عن وتيرته» as the work bar says behind, apart from «متأخر», late (Phase 5's screen review).
+      // «متأخر عن وتيرته» as the work bar says behind, apart from «فات موعده», late (Phase 5's screen review).
       behindCount: plural({
         one: 'وواحد متأخر عن وتيرته',
         two: 'واثنان متأخران عن وتيرتهما',
@@ -124,9 +124,9 @@ export const portfolioAr: typeof portfolioEn = {
       done: 'منجز',
       onTime: 'في موعده',
       behind: 'متأخر عن وتيرته',
-      late: 'متأخر',
+      late: 'فات موعده',
       part: '{word} {count}',
-      summary: 'منجز {done}، وفي موعده {onTime}، ومتأخر عن وتيرته {behind}، ومتأخر {late}، بحسب المواعيد وحدها.',
+      summary: 'منجز {done}، وفي موعده {onTime}، ومتأخر عن وتيرته {behind}، وفات موعده {late}، بحسب المواعيد وحدها.',
       basis: 'تُعدّ من مواعيد الالتزامات وحدها، لا من تقدير أي شخص.',
     },
     registers: {
@@ -244,7 +244,7 @@ export const portfolioAr: typeof portfolioEn = {
       done: 'انتهى في',
       contract: 'موعد العقد',
       open: 'التزامات مفتوحة',
-      late: 'متأخرة بحسب مواعيدها',
+      late: 'فات موعدها',
       behind: 'متأخرة عن وتيرتها',
       commitmentsDone: 'التزامات منجزة',
       risksOpen: 'مخاطر مفتوحة',

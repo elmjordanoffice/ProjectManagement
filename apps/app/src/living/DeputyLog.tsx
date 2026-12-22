@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ProjectRole } from '@almodeer/domain';
-import { formatDate, formatNumber, interpolate } from '@almodeer/i18n';
+import { formatDate, interpolate, keptDroppedText } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { HandWrittenNote } from '../plans/Bits';
@@ -120,7 +120,7 @@ function ActionRow({ action: a, onOpen }: { action: DeputyAction; onOpen?: () =>
   const router = useRouter();
   const d = t.m.deputyLog;
   const href = a.status === 'succeeded' ? hrefFor(a.subject, a.task) : null;
-  const counts = a.kept + a.dropped > 0 ? interpolate(d.keptDropped, { kept: formatNumber(t.locale, a.kept), dropped: formatNumber(t.locale, a.dropped) }) : null;
+  const counts = a.kept + a.dropped > 0 ? keptDroppedText(t.locale, a.kept, a.dropped) : null;
   // The project's day, which the server gives as a calendar date.
   const day = formatDate(t.locale, `${a.on}T00:00:00Z`, 'medium');
   const outcome = logOutcome(a);

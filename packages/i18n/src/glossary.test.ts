@@ -26,6 +26,9 @@ interface Rule {
   allowed?: (key: string, value: string) => boolean;
 }
 
+/** Facts Deputy reads in the recorded habit set, in the words they were recorded with. */
+const RECORDED_AT_RISK = new Set(['privateReview.facts.at_risk', 'privateReview.facts.at_risk_late', 'privateReview.facts.overdue_no_sign']);
+
 const RULES: Rule[] = [
   // The forecast's chances are counted from the project's own stretches; «احتمالية» reads as a stated probability (docs/foresight.md section 16.2).
   { idea: 'chances', use: 'الفرص', rejects: /احتمالي/ },
@@ -84,6 +87,27 @@ const RULES: Rule[] = [
   { idea: 'go-live', use: 'التشغيل', rejects: /إطلاق/ },
   // All my projects has one name, the one search already uses for the same projects (docs/one-today.md section 13.2).
   { idea: 'All my projects', use: 'كل مشاريعي', rejects: /(?:جميع|كافة) مشاريعي/ },
+  // One word for each fact about a date (docs/architecture.md section 3.19). «متأخر» is kept for behind the plan's pace,
+  // «متأخرة عن وتيرتها», for later than the baseline, and for what the private review caught late: other ideas.
+  {
+    idea: 'late',
+    use: 'فات موعده',
+    rejects: /متأخّ?ر(?!(?:ة|ان|تان)? (?:[^.،؛]* )?عن (?:وتير|خط الأساس))/,
+    allowed: (key) => key === 'privateReview.sections.late' || key === 'privateReview.none.late',
+  },
+  { idea: 'due date', use: 'موعد الاستحقاق', rejects: /تاريخ (?:ال)?استحقاق/ },
+  { idea: 'due line', use: 'الاستحقاق {date}', rejects: /موعد استحقاق «\{name\}» \{/ },
+  { idea: 'needed by', use: 'مطلوب بحلول', rejects: /الموعد المطلوب/ },
+  // A project's status is «معرّض للخطر»; a commitment is «في خطر». The three facts of the private review are read by
+  // Deputy in the recorded habit set, so they stay as recorded until a live run records them again.
+  {
+    idea: 'commitment at risk',
+    use: 'في خطر',
+    rejects: /معرّ?ض/,
+    allowed: (key) => key === 'reporting.status.words.at_risk' || key.startsWith('portfolio.sentence.') || RECORDED_AT_RISK.has(key),
+  },
+  // Only what a person said blocks them, from a stand-up.
+  { idea: 'stuck', use: 'متعثّر', rejects: /تعثّ?ر/, allowed: (key) => /^(?:trouble\.stuck|agile\.(?:board|standup|since)\.|rituals\.|sprints\.sprint\.things\.)/.test(key) },
 ];
 
 /**
@@ -171,9 +195,23 @@ describe('the Arabic glossary', () => {
       ['whatIf.actions.defer', 'نقل عمل إلى ما بعد الإطلاق'],
       ['todayAll.allProjects', 'جميع مشاريعي'],
       ['todayAll.allProjects', 'كافة مشاريعي'],
+      // The words for one fact about a date, before each had one (truth first).
+      ['commitments.overdue', 'متأخر'],
+      ['tasks.filters.late', 'المتأخرة'],
+      ['overview.chainLate.few', '«{name}» متأخر {count} أيام.'],
+      ['handheld.quickAdd.due', 'تاريخ الاستحقاق'],
+      ['overview.guestDue', 'موعد استحقاق «{name}» {date}.'],
+      ['notHeard.lines.party', 'لم يُسجَّل شيء من {party} منذ {date}. الموعد المطلوب {needed}.'],
+      ['sponsor.trend.none', 'لا التزام معرّضًا للخطر هذا الأسبوع ولا في الأسبوع الماضي.'],
+      ['visuals.workBar.stuck', 'متعثّر {count}'],
+      ['readiness.earlyWarning', 'إنذار مبكر بالالتزامات المتعثرة'],
     ];
     for (const [key, value] of before) {
       expect(RULES.some((rule) => rule.rejects.test(value) && !(rule.allowed?.(key, value) ?? false)), value).toBe(true);
+    }
+    // Behind the plan's pace and later than the baseline are not late, and keep their own words.
+    for (const kept of ['{count} مهمة متأخرة عن وتيرتها', 'متأخرة {count} أيام عن خط الأساس', 'وواحد متأخر عن وتيرته', 'واثنان متأخران عن وتيرتهما']) {
+      expect(RULES.find((rule) => rule.idea === 'late')!.rejects.test(kept), kept).toBe(false);
     }
     expect(opensWithCommand.test('أضف مهمة')).toBe(true);
     // The counted points of an estimate may say «نقاط»; a sentence that writes the word itself may not.

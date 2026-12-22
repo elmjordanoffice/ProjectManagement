@@ -475,7 +475,7 @@ The word always shows with its stone (`docs/design-system.md` section 3.2). The 
 
 | Reason | English | Arabic |
 |---|---|---|
-| `payment_overdue` | A payment the client owes has been overdue since {date}. | على العميل دفعة متأخرة عن موعدها منذ {date}. |
+| `payment_overdue` | A payment the client owes has been overdue since {date}. | على العميل دفعة فات موعد سدادها منذ {date}. |
 | `owed_work_at_risk` | {n} commitments owed to another party or carrying a contract date have been reported at risk for 5 working days or more. | في خطر منذ 5 أيام عمل أو أكثر، بحسب ما أُفيد: {n التزام} من الالتزامات المستحقة لطرف آخر أو التي يحدد العقد موعدها. |
 | `spent_over_budget`, for every reader outside `app.budget_summary` (team members, observers) | The costs entered are more than the whole budget. | تجاوزت التكاليف المسجّلة الميزانية كلها. |
 | `cost_forecast_over`, for the same readers | At the rate so far the work would cost more than the budget, since {date}. | منذ {date}، وبمعدل الإنفاق الحالي، تتجاوز تكلفة العمل الميزانية. |

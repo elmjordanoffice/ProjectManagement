@@ -11,6 +11,9 @@ export const shellEn = {
     tagline: 'Every project needs a manager.',
     cancel: 'Cancel',
     close: 'Close',
+    /** How much of Deputy’s draft passed code’s checks (`keptDroppedText`): the second part only when something was dropped. */
+    kept: 'Kept {kept}',
+    keptDropped: 'Kept {kept}, dropped {dropped}',
     copy: 'Copy',
     done: 'Done',
     back: 'Back',

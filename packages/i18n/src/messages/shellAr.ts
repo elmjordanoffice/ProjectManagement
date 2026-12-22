@@ -8,6 +8,8 @@ export const shellAr: typeof shellEn = {
     tagline: 'كل مشروع يحتاج مديرًا.',
     cancel: 'إلغاء',
     close: 'إغلاق',
+    kept: 'أُبقي {kept}',
+    keptDropped: 'أُبقي {kept}، وأُسقط {dropped}',
     copy: 'نسخ',
     done: 'تم',
     back: 'رجوع',

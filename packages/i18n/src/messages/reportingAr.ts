@@ -45,7 +45,7 @@ export const reportingAr: typeof reportingEn = {
     owedBack: 'أُفيد منذ {date} بأن التزامات مستحقة لطرف آخر أو يحدد العقد موعدها في خطر. ولم يُفَد بذلك عن أي منها منذ {back}، ويتوقف احتساب هذا السبب من {clears} إن بقي الأمر كذلك.',
   },
   readerReasons: {
-    payment_overdue: 'على العميل دفعة متأخرة عن موعدها منذ {date}.',
+    payment_overdue: 'على العميل دفعة فات موعد سدادها منذ {date}.',
     owed_work_at_risk: plural({
       one: 'في خطر منذ 5 أيام عمل أو أكثر، بحسب ما أُفيد: التزام واحد من الالتزامات المستحقة لطرف آخر أو التي يحدد العقد موعدها.',
       two: 'في خطر منذ 5 أيام عمل أو أكثر، بحسب ما أُفيد: التزامان من الالتزامات المستحقة لطرف آخر أو التي يحدد العقد موعدها.',
@@ -452,7 +452,7 @@ export const reportingAr: typeof reportingEn = {
     },
   },
   trend: {
-    title: 'الالتزامات المعرّضة للخطر أسبوعًا بأسبوع',
+    title: 'الالتزامات التي في خطر، أسبوعًا بأسبوع',
     tooFew: 'لا تكفي التقديرات بعد لإظهار اتجاه: {checkins} على مدى {weeks}.',
     checkins: plural({
       one: 'تقدير واحد',
@@ -535,14 +535,14 @@ export const reportingAr: typeof reportingEn = {
     notHeld: { hours: 'بساعات العمل', overtime: 'بالعمل الإضافي', salaries: 'بالرواتب', margins: 'بهوامش الربح' },
     measures: {
       tasks: 'المهام',
-      tasks_late: 'المهام المتأخرة',
+      tasks_late: 'المهام التي فات موعدها',
       working_days_late: 'أيام التأخّر',
       milestones_due: 'المعالم ذات الموعد التعاقدي',
       milestones_missed: 'المعالم التي فات موعدها',
       work_done_days: 'أيام العمل المنجزة',
       commitments: 'الالتزامات',
       commitments_overdue: 'الالتزامات التي فات موعدها',
-      commitments_at_risk: 'الالتزامات المعرّضة للخطر',
+      commitments_at_risk: 'الالتزامات التي في خطر',
       risks_open: 'المخاطر المفتوحة',
       risks_attention: 'المخاطر التي تحتاج إلى انتباه',
       risks_past_review: 'المخاطر التي فات موعد مراجعتها',
@@ -554,7 +554,7 @@ export const reportingAr: typeof reportingEn = {
       deliveries: 'التسليمات',
       amount_requested: 'المبالغ المطلوبة',
       amount_paid: 'المبالغ المدفوعة',
-      amount_overdue: 'المبالغ المتأخرة',
+      amount_overdue: 'المبالغ التي فات موعد سدادها',
       budget: 'الميزانية',
       spent: 'التكاليف المسجّلة',
       work_done_value: 'قيمة العمل المنجز',

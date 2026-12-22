@@ -112,7 +112,7 @@ const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 const STATE_WORDS: readonly RegExp[] = [
   // «قبل» alone is "before", so only the forms that cannot be read so count.
   /\baccept(?:ed|ance)\b|مقبول|قبول|يُ?قبَ?ل/iu,
-  /\blate\b|\boverdue\b|متأخر|تأخ/iu,
+  /\blate\b|\boverdue\b|متأخر|تأخ|(?:فات|يفوت|فوات)\s+موعد/iu,
   /\bon track\b|في المسار الصحيح/iu,
   /\bat risk\b|معرّض للخطر|معرض للخطر|في خطر/iu,
   /\boff track\b|خارج المسار/iu,

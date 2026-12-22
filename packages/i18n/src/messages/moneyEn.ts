@@ -255,7 +255,6 @@ export const moneyEn = {
     deputyOff: 'Deputy isn’t set up for this organisation, so options come from you.',
     deputyNever: 'Deputy never recommends an option.',
     questions: 'Worth asking first',
-    keptDropped: 'Kept {kept}, dropped {dropped}',
     handWritten: 'Hand-written test answer',
     cites: 'Cites: {list}',
     why: 'Why it is listed: {why}',

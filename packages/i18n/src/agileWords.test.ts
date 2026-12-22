@@ -83,7 +83,7 @@ describe('new projects and the approach', () => {
 
   it('says what Deputy suggests, and how many sentences were kept and dropped', () => {
     expect(both((l) => suggestionWords(l, { approach: 'mixed', kept: 2, dropped: 0 }).head!)).toEqual(['Deputy suggests: Mixed.', 'يقترح النائب: مختلط.']);
-    expect(both((l) => suggestionWords(l, { approach: 'mixed', kept: 1, dropped: 1 }).checks!)).toEqual(['Kept 1, dropped 1', 'أبقى 1، وأسقط 1']);
+    expect(both((l) => suggestionWords(l, { approach: 'mixed', kept: 1, dropped: 1 }).checks!)).toEqual(['Kept 1, dropped 1', 'أُبقي 1، وأُسقط 1']);
     expect(both((l) => suggestionWords(l, null).title)).toEqual(['Choose how the work will run.', 'اختر طريقة العمل.']);
   });
 });

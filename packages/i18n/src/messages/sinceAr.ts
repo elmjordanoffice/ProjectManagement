@@ -26,7 +26,7 @@ export const sinceAr: typeof sinceEn = {
   loadFailed: 'تعذّر تحميل ما تغيّر.',
   preview: 'منذ آخر زيارة لك، بحسب زياراتك أنت. لا تظهر هنا قائمة {name}.',
   detail: '{who} · {when}',
-  overdueSince: 'متأخر منذ {date}',
+  overdueSince: 'فات موعده منذ {date}',
   lines: {
     taskComment: 'تعليق جديد على «{task}».',
     comment: {

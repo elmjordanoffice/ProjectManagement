@@ -21,7 +21,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { audienceName, formatDate, formatNumber, interpolate, pluralise, reportKindName, type Locale, type Messages } from '@almodeer/i18n';
+import { audienceName, formatDate, interpolate, keptDroppedText, type Locale, type Messages, pluralise, reportKindName } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { HandWrittenNote, Notice } from '../plans/Bits';
@@ -298,7 +298,7 @@ function SummaryCard({
             ) : null}
             {words!.kept + words!.dropped > 0 ? (
               <Text variant="caption" tone="muted">
-                {interpolate(w.keptDropped, { kept: formatNumber(t.locale, words!.kept), dropped: formatNumber(t.locale, words!.dropped) })}
+                {keptDroppedText(t.locale, words!.kept, words!.dropped)}
               </Text>
             ) : null}
           </>

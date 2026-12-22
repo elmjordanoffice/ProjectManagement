@@ -40,7 +40,6 @@ export const projectsAr: typeof projectsEn = {
     suggests: 'يقترح النائب: {approach}.',
     suggested: 'مقترَح',
     choose: 'اختيار',
-    keptDropped: 'أبقى {kept}، وأسقط {dropped}',
     nothingKept: 'لم يجتز اقتراح النائب فحوصه، فلا اقتراح.',
     passages: 'مقاطع ذات صلة',
     noPassages: 'لا يرد في أي مقطع من العقد شيء من الكلمات المتصلة بطريقة العمل.',

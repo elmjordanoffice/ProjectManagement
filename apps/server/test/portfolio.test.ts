@@ -184,7 +184,7 @@ describe('the export (gate item 31)', () => {
       const body = rows.slice(4).filter((r) => r.some((c) => c !== ''));
       expect(body.map((r) => r[1])).toEqual(['QPP', 'QLR', 'WGR']);
       const qpp = Object.fromEntries(header.map((h, i) => [h, body[0]![i]]));
-      const late = language === 'en' ? 'Late by their dates' : 'متأخرة بحسب مواعيدها';
+      const late = language === 'en' ? 'Late by their dates' : 'فات موعدها';
       expect(qpp[late]).toBe('6');
       // Phase 5's join: closure work, the packs and the benefits by state, as counts.
       const qlr = Object.fromEntries(header.map((h, i) => [h, body[1]![i]]));

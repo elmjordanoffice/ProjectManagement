@@ -21,7 +21,6 @@ export const customReportsAr: typeof customReportsEn = {
     failed: 'تعذّر على النائب تحويل هذا السؤال إلى تقرير. اختر بدلًا من ذلك ما يعدّه.',
     choose: 'الاختيار يدويًا',
     deputyOff: 'النائب متوقف في هذا المشروع. اختر ما يعدّه التقرير.',
-    keptDropped: 'أُبقي {kept}، واستُبعد {dropped}',
   },
   form: {
     title: 'اختيار ما يعدّه التقرير',
@@ -57,7 +56,7 @@ export const customReportsAr: typeof customReportsEn = {
   },
   values: {
     tasks: plural({ zero: 'لا مهام', one: 'مهمة واحدة', two: 'مهمتان', few: '{count} مهام', many: '{count} مهمة', other: '{count} مهمة' }),
-    tasks_late: plural({ zero: 'لا مهام متأخرة', one: 'مهمة متأخرة واحدة', two: 'مهمتان متأخرتان', few: '{count} مهام متأخرة', many: '{count} مهمة متأخرة', other: '{count} مهمة متأخرة' }),
+    tasks_late: plural({ zero: 'لا مهام فات موعدها', one: 'مهمة واحدة فات موعدها', two: 'مهمتان فات موعدهما', few: '{count} مهام فات موعدها', many: '{count} مهمة فات موعدها', other: '{count} مهمة فات موعدها' }),
     working_days_late: plural({ zero: 'دون تأخّر', one: 'تأخّر بيوم عمل واحد', two: 'تأخّر بيومَي عمل', few: 'تأخّر بـ{count} أيام عمل', many: 'تأخّر بـ{count} يوم عمل', other: 'تأخّر بـ{count} يوم عمل' }),
     milestones_due: plural({
       zero: 'لا معالم لها موعد تعاقدي',
@@ -79,12 +78,12 @@ export const customReportsAr: typeof customReportsEn = {
       other: '{count} التزام فات موعده',
     }),
     commitments_at_risk: plural({
-      zero: 'لا التزامات معرّضة للخطر',
-      one: 'التزام واحد معرّض للخطر',
-      two: 'التزامان معرّضان للخطر',
-      few: '{count} التزامات معرّضة للخطر',
-      many: '{count} التزامًا معرّضًا للخطر',
-      other: '{count} التزام معرّض للخطر',
+      zero: 'لا التزامات في خطر',
+      one: 'التزام واحد في خطر',
+      two: 'التزامان في خطر',
+      few: '{count} التزامات في خطر',
+      many: '{count} التزامًا في خطر',
+      other: '{count} التزام في خطر',
     }),
     risks_open: plural({ zero: 'لا مخاطر مفتوحة', one: 'خطر واحد مفتوح', two: 'خطران مفتوحان', few: '{count} مخاطر مفتوحة', many: '{count} خطرًا مفتوحًا', other: '{count} خطر مفتوح' }),
     risks_attention: plural({
@@ -119,7 +118,7 @@ export const customReportsAr: typeof customReportsEn = {
     documents_sent: plural({ zero: 'لا مستندات مُرسَلة', one: 'مستند واحد مُرسَل', two: 'مستندان مُرسَلان', few: '{count} مستندات مُرسَلة', many: '{count} مستندًا مُرسَلًا', other: '{count} مستند مُرسَل' }),
     amount_requested: plural({ other: 'المطلوب: {amount}' }),
     amount_paid: plural({ other: 'المدفوع: {amount}' }),
-    amount_overdue: plural({ other: 'المتأخر سداده: {amount}' }),
+    amount_overdue: plural({ other: 'فات موعد سداد {amount}' }),
     budget: plural({ other: 'الميزانية: {amount}' }),
     spent: plural({ other: 'المصروف: {amount}' }),
     work_done_value: plural({ other: 'قيمة العمل المنجز: {amount}' }),

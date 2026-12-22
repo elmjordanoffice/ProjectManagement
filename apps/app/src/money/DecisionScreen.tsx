@@ -19,7 +19,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ASK_CHOICES, DECISION_OUTCOMES, SPONSOR_ASKS, type DecisionOutcome, type SponsorAsk } from '@almodeer/domain';
-import { detailLine, formatDate, formatPercent, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { detailLine, formatDate, formatPercent, interpolate, isolate, keptDroppedText, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { WORKING_POLL_MS } from '../commitments/data';
 import { parseDay } from '../lib/dates';
@@ -253,7 +253,7 @@ function Options({ page }: { page: DecisionPage }) {
                   </Text>
                 ))}
                 <Text variant="footnote" tone="muted">
-                  {[deputy.kept !== null ? interpolate(w.keptDropped, { kept: String(deputy.kept), dropped: String(deputy.dropped ?? 0) }) : null, deputy.handWritten ? w.handWritten : null, w.deputyNever].filter(Boolean).join(' · ')}
+                  {[deputy.kept !== null ? keptDroppedText(t.locale, deputy.kept, deputy.dropped ?? 0) : null, deputy.handWritten ? w.handWritten : null, w.deputyNever].filter(Boolean).join(' · ')}
                 </Text>
               </View>
             </Card>

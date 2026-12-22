@@ -13,7 +13,7 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { ReportQueryDraft } from '@almodeer/domain';
-import { interpolate, type RefusalForWords } from '@almodeer/i18n';
+import { interpolate, keptDroppedText, type RefusalForWords } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { HandWrittenNote, Notice } from '../plans/Bits';
@@ -126,7 +126,7 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
         <View style={{ gap: space[2] }}>
           {answered.handWritten ? <HandWrittenNote /> : null}
           <Text variant="footnote" tone="muted">
-            {interpolate(c.ask.keptDropped, { kept: answered.kept, dropped: answered.dropped })}
+            {keptDroppedText(t.locale, answered.kept, answered.dropped)}
           </Text>
         </View>
       ) : null}

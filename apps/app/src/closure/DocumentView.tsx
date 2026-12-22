@@ -9,7 +9,7 @@
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { interpolate } from '@almodeer/i18n';
+import { interpolate, keptDroppedText } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { Notice } from '../plans/Bits';
@@ -138,7 +138,7 @@ export function DocumentView({
                   ))}
                   {pack && letter.kept + letter.dropped > 0 ? (
                     <Text variant="footnote" tone="muted">
-                      {interpolate(w.letter.keptDropped, { kept: letter.kept, dropped: letter.dropped })}
+                      {keptDroppedText(t.locale, letter.kept, letter.dropped)}
                     </Text>
                   ) : null}
                   {pack && letter.handWritten ? (

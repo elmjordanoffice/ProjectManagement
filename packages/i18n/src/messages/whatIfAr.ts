@@ -73,7 +73,7 @@ export const whatIfAr: typeof whatIfEn = {
   page: {
     newTitle: 'سيناريو جديد',
     name: 'الاسم',
-    namePlaceholder: 'الموافقة على الاستضافة متأخرة سبعة أسابيع',
+    namePlaceholder: 'تأخّر الموافقة على الاستضافة سبعة أسابيع',
     nameNeeded: 'يلزم اسم للسيناريو قبل حفظه.',
     base: 'الحساب على أساس',
     bases: { plan: 'إن سار الباقي حسب الخطة', pace: 'بالوتيرة حتى الآن' },
@@ -289,7 +289,7 @@ export const whatIfAr: typeof whatIfEn = {
     rows: {
       keyNoName: 'نهاية الخطة',
       milestonesLate: 'معالم العقد بعد مواعيدها',
-      commitmentsLate: 'التزامات متأخرة',
+      commitmentsLate: 'التزامات تقع بعد موعدها',
       payments: 'دفعات تتحرك',
       costs: 'تكاليف إضافية',
       penaltyFull: 'غرامة التأخير بالأسابيع الكاملة',

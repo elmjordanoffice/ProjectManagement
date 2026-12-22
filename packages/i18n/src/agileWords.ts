@@ -6,6 +6,7 @@
  * names and other words written in English keep their own direction.
  */
 import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale, type Plural } from './format';
+import { keptDroppedText } from './keptWords';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { contractSource } from './reportingWords';
@@ -63,11 +64,11 @@ export function doneLineText(locale: Locale, line: 'meets_criteria'): string {
 export function suggestionWords(locale: Locale, s: { approach: ApproachWord; kept: number; dropped: number } | null): { title: string; head: string | null; checks: string | null } {
   const w = project(locale).suggestion;
   if (!s) return { title: w.title, head: null, checks: null };
-  if (s.kept === 0) return { title: w.title, head: w.nothingKept, checks: interpolate(w.keptDropped, { kept: number(locale, 0), dropped: number(locale, s.dropped) }) };
+  if (s.kept === 0) return { title: w.title, head: w.nothingKept, checks: keptDroppedText(locale, 0, s.dropped) };
   return {
     title: w.title,
     head: interpolate(w.suggests, { approach: approachName(locale, s.approach) }),
-    checks: s.dropped > 0 ? interpolate(w.keptDropped, { kept: number(locale, s.kept), dropped: number(locale, s.dropped) }) : null,
+    checks: s.dropped > 0 ? keptDroppedText(locale, s.kept, s.dropped) : null,
   };
 }
 

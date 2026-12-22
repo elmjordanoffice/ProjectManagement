@@ -44,7 +44,6 @@ export const projectsEn = {
     suggests: 'Deputy suggests: {approach}.',
     suggested: 'Suggested',
     choose: 'Choose',
-    keptDropped: 'Kept {kept}, dropped {dropped}',
     nothingKept: 'Deputy’s suggestion did not pass its checks, so nothing is suggested.',
     /** With Deputy off: the passages code found by its list of words. */
     passages: 'Passages that bear on it',

@@ -185,7 +185,6 @@ export const closureAr: typeof closureEn = {
     byCode: 'نص التطبيق',
     edited: 'التعديل: {name}',
     added: 'الإضافة: {name}',
-    keptDropped: 'أُبقي {kept}، وحُذف {dropped}',
     handWritten: 'إجابة اختبار مكتوبة يدويًا، لا من النائب',
     draft: 'صياغة الرسالة بالنائب',
     redraft: 'صياغة الرسالة مجددًا',

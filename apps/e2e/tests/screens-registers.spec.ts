@@ -206,7 +206,7 @@ test('every register opens on its sentence and its visual, with its plain list, 
     ['/plan/risks?view=raid&filter=issues', '1 open issue, not past its date.', T.booking],
     // The sponsor assumption was verified in journey R2.
     ['/plan/risks?view=raid&filter=assumptions', '3 assumptions not yet verified, 2 past their date.', T.environments],
-    ['/plan/risks?view=raid&filter=dependencies', '2 dependencies still waiting, 1 past their date.', T.interface],
+    ['/plan/risks?view=raid&filter=dependencies', '2 dependencies still waiting, 1 past its date.', T.interface],
     ['/plan/stakeholders', '1 person to manage closely: Salma Rahman.', 'Salma Rahman'],
     ['/plan/stakeholders?view=communication', 'Next: a report to Qamar Health Cluster on 11 March 2027.', T.report],
     // Deputy's letters, confirmed with the risks in journey R1, give every deliverable one person accountable.

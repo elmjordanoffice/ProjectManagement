@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
-import { detailLine, formatDate, interpolate, isolate, type Locale } from '@almodeer/i18n';
+import { detailLine, formatDate, interpolate, isolate, keptDroppedText, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { WORKING_POLL_MS } from '../commitments/data';
 import { enteredDay, parseDay } from '../lib/dates';
@@ -233,7 +233,7 @@ function Reading({ page }: { page: ChangePage }) {
               </View>
             ) : null}
             <Text variant="footnote" tone="muted">
-              {[interpolate(w.keptDropped, { kept: String(reading.kept), dropped: String(reading.dropped) }), reading.handWritten ? w.handWritten : null].filter(Boolean).join(' · ')}
+              {[keptDroppedText(t.locale, reading.kept, reading.dropped), reading.handWritten ? w.handWritten : null].filter(Boolean).join(' · ')}
             </Text>
           </View>
         </Card>

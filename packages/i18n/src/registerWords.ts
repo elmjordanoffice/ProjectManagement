@@ -39,7 +39,7 @@ export function raidSentence(w: RegisterWords, c: { total: number; attention: nu
 
 type LogKind = 'issues' | 'assumptions' | 'dependencies';
 
-/** The issue, assumption and dependency logs: how many are still open, and how many of those are past their date. */
+/** The issue, assumption and dependency logs: how many are still open, then how many of those are past their date, which is left out when none is. */
 export function logSentence(w: RegisterWords, kind: LogKind, c: { total: number; open: number; late: number }): string {
   const r = w.m.registerPages.raid;
   const words = {
@@ -50,7 +50,11 @@ export function logSentence(w: RegisterWords, kind: LogKind, c: { total: number;
   if (c.total === 0) return words.empty;
   if (c.open === 0) return words.none;
   if (c.open === 1) return c.late > 0 ? words.oneLate : words.one;
-  return pluralise(w.locale, words.many, c.open, { late: formatNumberIn(w.locale, c.late) });
+  const open = pluralise(w.locale, words.many, c.open);
+  if (c.late === 0) return interpolate(r.openLine, { open });
+  const past = r.pastDates[kind];
+  const late = c.open === 2 ? pluralise(w.locale, past.ofTwo, c.late) : c.late === c.open ? past.all : pluralise(w.locale, past.ofMore, c.late);
+  return interpolate(r.openLateLine, { open, late });
 }
 
 const formatNumberIn = (locale: Locale, n: number) => new Intl.NumberFormat(intlTag(locale)).format(n);

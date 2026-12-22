@@ -34,11 +34,31 @@ describe('the register sentences, as the demo reads them', () => {
     expect(raidSentence(EN, { total: 12, attention: 7 })).toBe('7 entries need attention.');
     expect(raidSentence(AR, { total: 12, attention: 12 })).toBe('12 بندًا تحتاج إلى انتباه.');
     expect(logSentence(EN, 'assumptions', { total: 4, open: 3, late: 2 })).toBe('3 assumptions not yet verified, 2 past their date.');
-    expect(logSentence(AR, 'assumptions', { total: 4, open: 3, late: 2 })).toBe('3 افتراضات لم يُتحقَّق منها بعد، منها 2 فات موعدها.');
+    expect(logSentence(AR, 'assumptions', { total: 4, open: 3, late: 2 })).toBe('3 افتراضات لم يُتحقَّق منها بعد، فات موعد اثنين منها.');
     expect(logSentence(EN, 'issues', { total: 1, open: 1, late: 0 })).toBe('1 open issue, not past its date.');
-    expect(logSentence(AR, 'dependencies', { total: 2, open: 2, late: 1 })).toBe('اعتماديتان ما زالتا منتظرتين، فات موعد 1 منهما.');
+    expect(logSentence(AR, 'dependencies', { total: 2, open: 2, late: 1 })).toBe('اعتماديتان ما زالتا منتظرتين، فات موعد إحداهما.');
     expect(logSentence(EN, 'dependencies', { total: 2, open: 0, late: 0 })).toBe('No dependency is still waiting.');
+    expect(logSentence(EN, 'issues', { total: 12, open: 12, late: 11 })).toBe('12 open issues, 11 past their date.');
+    expect(logSentence(AR, 'issues', { total: 12, open: 12, late: 11 })).toBe('12 مشكلةً مفتوحة، فات موعد 11 منها.');
     expect(logSentence(EN, 'issues', { total: 0, open: 0, late: 0 })).toBe('No issue recorded yet.');
+  });
+
+  it('chooses a log’s sentence by how many are past their date, and says nothing of them when none is', () => {
+    const said = (w: typeof EN | typeof AR, open: number, late: number) => logSentence(w, 'assumptions', { total: open, open, late });
+    expect([0, 1, 2].map((late) => said(AR, 2, late))).toEqual([
+      'افتراضان لم يُتحقَّق منهما بعد.',
+      'افتراضان لم يُتحقَّق منهما بعد، فات موعد أحدهما.',
+      'افتراضان لم يُتحقَّق منهما بعد، فات موعد كليهما.',
+    ]);
+    expect([0, 1, 2].map((late) => said(EN, 2, late))).toEqual(['2 assumptions not yet verified.', '2 assumptions not yet verified, 1 past its date.', '2 assumptions not yet verified, both past their date.']);
+    expect([0, 1, 4].map((late) => said(AR, 4, late))).toEqual([
+      '4 افتراضات لم يُتحقَّق منها بعد.',
+      '4 افتراضات لم يُتحقَّق منها بعد، فات موعد واحد منها.',
+      '4 افتراضات لم يُتحقَّق منها بعد، فات موعدها كلها.',
+    ]);
+    expect(said(EN, 4, 4)).toBe('4 assumptions not yet verified, all past their date.');
+    expect(logSentence(AR, 'issues', { total: 2, open: 2, late: 2 })).toBe('مشكلتان مفتوحتان، فات موعد كلتيهما.');
+    expect(logSentence(AR, 'issues', { total: 5, open: 5, late: 1 })).toBe('5 مشكلات مفتوحة، فات موعد واحدة منها.');
   });
 
   it('dates the latest lesson, and counts benefits with the deliverables they rest on', () => {

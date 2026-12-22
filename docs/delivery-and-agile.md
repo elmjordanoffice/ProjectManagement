@@ -693,7 +693,7 @@ Each chart is drawn by `packages/charts`, the same code in the app and in export
 **Its question:** "Will the sprint land?"
 - **What it counts:** at the end of each working day of the sprint, the points of the sprint's items not done (items, when any item has no estimate, section 6.3); and for today, the points not done now.
 - **Drawn as:** a line of what is left (`ink`, 2) over the sprint's working days, from the points at the start; a dashed straight line (`ink-muted`, 2, dashed 4 3) from the points at the start to nought at the end of the last day; an addition after the start as a step up on its day, labelled "+{n} added {date}" «+{n} بعد البدء · {date}»; today marked (`link`, 1.5). The axis counts working days, so a weekend is no gap. Values on the line at its start and at today.
-- **Colour:** neutral. The straight line is a reference, not a plan anyone made: Scrum work does not burn down evenly, so a line above it is not called "behind" and is not amber. After the sprint's last day, with the sprint not closed and items left, the line past the last day is red, with "Late" «متأخر», because the date has passed.
+- **Colour:** neutral. The straight line is a reference, not a plan anyone made: Scrum work does not burn down evenly, so a line above it is not called "behind" and is not amber. After the sprint's last day, with the sprint not closed and items left, the line past the last day is red, with "Late" «بعد الموعد», because the date has passed.
 - **The title** (and Run → Sprint's sentence):
 
 | Case | English | Arabic |

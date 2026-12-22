@@ -90,7 +90,6 @@ export const reportsEn = {
     editedWords: 'Edited by {name}',
     addedBy: 'Added by {name}',
     removedBy: 'Removed by {name}',
-    keptDropped: 'Kept {kept}, dropped {dropped}',
     summaryEmpty: 'No summary yet. Write one, or let Deputy draft it.',
     summaryEmptyNoDeputy: 'No summary yet. Write one for the readers.',
     writeSummary: 'Write the summary',

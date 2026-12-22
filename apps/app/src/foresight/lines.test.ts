@@ -44,7 +44,7 @@ describe('a Not heard yet line in words (docs/foresight.md section 8.2)', () => 
     expect(lineWords(en, 'en', party, false, TODAY)).toEqual({ title: null, sentence: 'Nothing recorded from Qamar Health Cluster since 17 February 2027. Needed by 28 February 2027.', overdue: true });
     expect(en.notHeard.overdue).toBe('Overdue');
     // In Arabic the party's name keeps its own direction, and "Overdue" takes no gender.
-    expect(lineWords(ar, 'ar', party, false, TODAY).sentence).toBe('لم يُسجَّل شيء من \u2068Qamar Health Cluster\u2069 منذ 17 فبراير 2027. الموعد المطلوب 28 فبراير 2027.');
+    expect(lineWords(ar, 'ar', party, false, TODAY).sentence).toBe('لم يُسجَّل شيء من \u2068Qamar Health Cluster\u2069 منذ 17 فبراير 2027. مطلوب بحلول 28 فبراير 2027.');
     expect(ar.notHeard.overdue).toBe('فات الموعد');
   });
 

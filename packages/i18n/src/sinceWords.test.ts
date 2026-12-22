@@ -60,7 +60,7 @@ describe('each line of "Since you last looked", in both languages', () => {
       'Solution design accepted was due on 7 March 2027 and is not done.',
       'كان موعد «Solution design accepted» في 7 مارس 2027، ولم يُنجَز بعد.',
     ]);
-    expect(both((l) => overdueSinceText(l, '2027-03-08'))).toEqual(['Overdue since 8 March 2027', 'متأخر منذ 8 مارس 2027']);
+    expect(both((l) => overdueSinceText(l, '2027-03-08'))).toEqual(['Overdue since 8 March 2027', 'فات موعده منذ 8 مارس 2027']);
   });
 
   it('says what the status became, and where the likely finish moved from and to', () => {

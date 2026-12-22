@@ -174,7 +174,6 @@ export const closureEn = {
     byCode: 'Almodeer’s own words',
     edited: 'Edited by {name}',
     added: 'Added by {name}',
-    keptDropped: 'Kept {kept}, dropped {dropped}',
     handWritten: 'A hand-written test answer, not from Deputy',
     draft: 'Draft the letter with Deputy',
     redraft: 'Draft the letter again',

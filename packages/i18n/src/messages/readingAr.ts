@@ -180,7 +180,7 @@ export const readingAr: typeof readingEn = {
   },
   itemFields: {
     scope: { statement: 'ما يشمله', boundary: 'داخل النطاق أم خارجه' },
-    deliverable: { title: 'المُخرَج', description: 'ما يجب أن يتضمنه', dueDate: 'تاريخ الاستحقاق', dueRule: 'موعد استحقاقه' },
+    deliverable: { title: 'المُخرَج', description: 'ما يجب أن يتضمنه', dueDate: 'موعد الاستحقاق', dueRule: 'موعد استحقاقه' },
     acceptance_criterion: { deliverable: 'ينطبق على', criterion: 'ما يجب أن يتحقق', measurable: 'يمكن التحقق منه دون اجتهاد' },
     milestone: { title: 'المعلَم', date: 'التاريخ', dateRule: 'الموعد' },
     payment_term: { trigger: 'تستحق عند', amount: 'المبلغ', currency: 'العملة', percentage: 'النسبة من الأتعاب (%)', daysToPay: 'مهلة السداد بالأيام' },

@@ -120,7 +120,7 @@ export const agileAr: typeof agileEn = {
     notStarted: 'يبدأ الرسم حين تبدأ الدورة.',
     noItems: 'لا بند في هذه الدورة بعد.',
     added: '+{amount} بعد البدء · {date}',
-    late: 'متأخر',
+    late: 'بعد الموعد',
     textStart: 'الدورة {number}: بدأت بـ{start}',
     textAdded: 'ما أُضيف في {date}: {added}',
     textLeft: 'المتبقي في {today}: {left}',

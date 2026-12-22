@@ -326,7 +326,7 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
 
   // A duplicate of the hosting approval, confirmed by mistake, is set aside with its reason: it leaves the
   // dependency log, the RAID log, their sentences and visuals, and the export.
-  const sentence = '2 dependencies still waiting, 1 past their date.';
+  const sentence = '2 dependencies still waiting, 1 past its date.';
   const answer = (text: string) => page.getByRole('heading', { level: 2, name: text });
   await expect(answer(sentence)).toBeVisible();
   const [approval] = (await entries(page.request, 'dependencies')).filter((e) => e.title === APPROVAL);
@@ -338,7 +338,7 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
     'mutation',
   );
   await page.reload();
-  await expect(answer('3 dependencies still waiting, 1 past their date.')).toBeVisible();
+  await expect(answer('3 dependencies still waiting, 1 past its date.')).toBeVisible();
   await page.getByRole('list', { name: 'Dependency log' }).getByRole('button', { name: new RegExp(`^${escape(duplicate)}`) }).click();
   await page.getByRole('dialog', { name: new RegExp(`${escape(duplicate)}$`) }).getByRole('button', { name: 'Set aside', exact: true }).click();
   const reason = page.getByRole('dialog', { name: 'Set this entry aside' });

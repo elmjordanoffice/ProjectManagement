@@ -28,6 +28,7 @@ export * from './portfolioWords';
 export * from './benefitWords';
 export * from './closureWords';
 export * from './todayAllWords';
+export * from './keptWords';
 export * from './names';
 export * from './troubleWords';
 export * from './finishWords';

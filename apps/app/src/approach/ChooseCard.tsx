@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { APPROACH_CHOICES, type ApproachChoice } from '@almodeer/domain';
-import { approachLine, approachName, interpolate, suggestionWords } from '@almodeer/i18n';
+import { approachLine, approachName, interpolate, keptDroppedText, suggestionWords } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { HandWrittenNote } from '../plans/Bits';
@@ -93,7 +93,7 @@ function Suggestion({ data, onOpen }: { data: ApproachView; onOpen: (p: Shown) =
           {latest.handWritten ? <HandWrittenNote /> : null}
         </View>
       ) : latest?.state === 'nothing_kept' ? (
-        <Text variant="body">{`${t.m.projects.suggestion.nothingKept} ${interpolate(t.m.projects.suggestion.keptDropped, { kept: 0, dropped: latest.dropped })}`}</Text>
+        <Text variant="body">{`${t.m.projects.suggestion.nothingKept} ${keptDroppedText(t.locale, 0, latest.dropped)}`}</Text>
       ) : s?.pending ? (
         <Text variant="body" tone="muted">
           {w.suggesting}

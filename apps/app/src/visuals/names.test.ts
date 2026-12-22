@@ -42,8 +42,8 @@ describe('the work bar’s words', () => {
     const words = workBarWords(EN, demo);
     expect(words.summary).toBe('Done 4, moving 0, stuck 8: 6 late and 2 at risk. 16 start later.');
     expect([words.done, words.moving, words.stuck, words.stuckDetail, words.later]).toEqual(['Done 4', 'Moving 0', 'Stuck 8', '6 late, 2 at risk', '16 start later']);
-    expect(workBarWords(AR, demo).summary).toBe('أُنجز 4، ويتقدّم 0، وتعثّر 8: متأخر 6، وفي خطر 2. و16 تبدأ لاحقًا.');
-    expect(workBarWords(AR, demo).stuck).toBe('متعثّر 8');
+    expect(workBarWords(AR, demo).summary).toBe('أُنجز 4، ويتقدّم 0، و8 فات موعدها أو في خطر: فات موعد 6، و2 في خطر. و16 تبدأ لاحقًا.');
+    expect(workBarWords(AR, demo).stuck).toBe('فات موعدها أو في خطر: 8');
   });
 
   it('leaves out what starts later when nothing does, and picks the plural for one', () => {

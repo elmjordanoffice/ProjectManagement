@@ -185,7 +185,7 @@ test('C8: the sponsor’s home, on a phone: the status as Layla sees it, the not
   );
   await expect(home.getByTestId('status-note-body')).toHaveText(NOTE);
   // The milestone track follows the status and its note, and is titled by the milestone that matters most.
-  await expect(home.getByTestId('sponsor-milestones-title')).toHaveText('Solution design accepted is late, now expected on 4 April 2027.');
+  await expect(home.getByTestId('sponsor-milestones-title')).toHaveText('Solution design accepted is late, now expected on 4 April 2027 if the rest goes to plan.');
   await expect(home.getByTestId('sponsor-risks-none')).toHaveText('No risk confirmed yet. Risks show here once the project manager confirms them in the risk register.');
   // The same words of the rule as on Layla's screen, and the same status on Layla's Today.
   expect(await ruleWords(omar)).toBe(laylaRule);
@@ -329,10 +329,10 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   const schedule = layla.getByTestId('ring-schedule');
   // Our contract duties have data from journey J1, and none is overdue; dependencies still have none.
   await expect(schedule).toContainText('Schedule · 4 need attention · 1 without data');
-  await expect(schedule).toContainText('1 contract date missed:');
+  await expect(schedule).toContainText('1 contract date already missed:');
   await expect(schedule.getByRole('button', { name: /^Solution design accepted, due 7 March 2027/ })).toBeVisible();
-  await expect(schedule).toContainText('5 contract dates expected to be missed, with unfinished work moved after today:');
-  await expect(schedule.getByRole('button', { name: /^Go-live lands on 26 September 2027/ })).toBeVisible();
+  await expect(schedule).toContainText('5 contract dates expected to be missed:');
+  await expect(schedule.getByRole('button', { name: /^Go-live is expected on 26 September 2027 if the rest goes to plan/ })).toBeVisible();
   await expect(schedule.getByRole('button', { name: `${UX}, which Dana Yassin said was at risk on 4 March 2027` })).toBeVisible();
   await expect(schedule).toContainText('The likely finish, 8 December 2027, is after the contract date, 31 August 2027');
   await expect(layla.getByTestId('ring-finance')).toContainText('Finance · 1 needs attention');
@@ -340,7 +340,7 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   await expect(layla.getByTestId('ring-risk')).toContainText('Risk · Too little data');
   await expect(layla.getByTestId('ring-risk')).toContainText('Confirm the risk register to see this.');
   // An item behind a reason opens what it names.
-  await schedule.getByRole('button', { name: /^Go-live lands on/ }).click();
+  await schedule.getByRole('button', { name: /^Go-live is expected on/ }).click();
   const task = layla.getByRole('dialog', { name: /Go-live/ });
   await expect(task).toBeVisible();
   await task.getByRole('button', { name: 'Close', exact: true }).click();

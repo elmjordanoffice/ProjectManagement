@@ -65,6 +65,11 @@ describe('the checks on a report’s words (section 14)', () => {
     expect(say('Solution design accepted is late.', ['E2'])).not.toBeNull();
     expect(say('Project kick-off was accepted on 17 January 2027.', ['E1'])).toBeNull();
     expect(say('The project is on track.', ['E1'])).toBeNull();
+    // The pages' Arabic for late is «فات موعده»: it holds a claim to the same proof, and proves one.
+    const lines = [...INPUT.lines, { ref: 'E9', text: 'قبول تصميم الحل: الاستحقاق 7 مارس 2027. فات موعده.' }];
+    const sayAr = (text: string, refs: string[]) => checkReportWords({ summary: { text, refs }, points: [], slides: [] }, { ...INPUT, lines }).summary;
+    expect(sayAr('فات موعد اكتمال التكامل.', ['E3'])).toBeNull();
+    expect(sayAr('قبول تصميم الحل متأخر.', ['E9'])).not.toBeNull();
   });
 
   it('reads Eastern Arabic digits and Arabic month names, and drops an Arabic point with a date not in its lines', () => {

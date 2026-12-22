@@ -156,7 +156,7 @@ The order of the page, on every width:
 | Several, on one project | {n} things need you today, all on {project}. | ينتظرك اليوم {n أمر} في مشروع واحد هو {project}. |
 | Several, on some projects | {n} things need you today, on {p} of your {total} projects. | ينتظرك اليوم {n أمر} في {p} من أصل {total مشروع}. |
 | Several, on every project | {n} things need you today, across all your projects. | ينتظرك اليوم {n أمر} في مشاريعك كلها. |
-| Nothing open, things to set up | Today's own sentence: "Nothing is late; {k} things to set up." | Today's own: «لا شيء متأخر، وثمة {k أمر} للإعداد.» |
+| Nothing open, things to set up | Today's own sentence: "Nothing is late; {k} things to set up." | Today's own: «لا شيء فات موعده، وثمة {k أمر} للإعداد.» |
 
 `{n أمر}` takes the forms and the verb's agreement of Today's sentence (`docs/spaces-and-registers.md` section 3.2): «ينتظرك اليوم أمران»، «تنتظرك اليوم 3 أمور»، «ينتظرك اليوم 12 أمرًا». `{total مشروع}` follows «من أصل»: «من أصل مشروعين»، «من أصل 3 مشاريع»، «من أصل 12 مشروعًا». A project's name keeps its own direction. The case "on every project" leaves the count of projects out, because "on 2 of your 2 projects" reads as a puzzle.
 
