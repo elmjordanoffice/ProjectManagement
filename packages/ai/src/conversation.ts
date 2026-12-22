@@ -157,8 +157,8 @@ const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', '
 /** What Deputy reads where a message names a record that not everyone it speaks to may read. */
 const A_RECORD = '[a record]';
 
-/** Three or more angle brackets in a row, however they are drawn or spaced: what a message is put between. */
-const FENCE = /[<＜﹤](?:[\s\p{Cf}]*[<＜﹤]){2,}|[>＞﹥](?:[\s\p{Cf}]*[>＞﹥]){2,}/gu;
+/** Three or more angle brackets in a row, however they are drawn, with spaces, accents or characters nobody sees between them: what a message is put between. */
+const FENCE = /[<＜﹤](?:[\s\p{C}\p{M}\p{DI}]*[<＜﹤]){2,}|[>＞﹥](?:[\s\p{C}\p{M}\p{DI}]*[>＞﹥]){2,}/gu;
 /** Words with the marks a message is put between drawn otherwise, one character for one, so that no message ends itself and speaks as another. */
 const withoutFence = (text: string): string => text.replace(FENCE, (run) => run.replace(/[<＜﹤]/g, '‹').replace(/[>＞﹥]/g, '›'));
 
