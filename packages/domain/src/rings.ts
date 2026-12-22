@@ -301,7 +301,8 @@ export function resourceChecks(r: RingRecords): RingCheck[] {
   const unassigned = r.tasks.unassigned.map((t): RingItem => ({ kind: 'task', id: t.id, name: t.name }));
   const gaps = r.accountability.gaps.map((g): RingItem => ({ kind: 'row', id: g.id, name: g.name, gap: g.gap }));
   return [
-    countCheck('over_capacity', r.overCapacity, 'late'),
+    // A full week is no date missed: it needs attention, and what it makes late is counted where it is late.
+    countCheck('over_capacity', r.overCapacity, 'attention'),
     check('unassigned', r.tasks.count === 0 ? null : unassigned, 'attention'),
     check('accountability', r.accountability.rows === 0 ? null : gaps, 'attention'),
   ];
@@ -329,7 +330,7 @@ export function riskChecks(r: RingRecords): RingCheck[] {
       .filter((i) => !i.ownerOnProject || (i.reviewOn !== null && i.reviewOn < r.today))
       .map((i): RingItem => ({ kind: 'entry', id: i.id, name: i.title, date: i.reviewOn, issue: i.reviewOn !== null && i.reviewOn < r.today ? 'past_review' : 'no_owner' }));
   const issueCheck = check('issues', issueItems, issueItems?.some((i) => i.issue === 'past_review') ? 'late' : 'attention');
-  return [check('risks_incomplete', incomplete, 'attention'), check('risks_past_review', pastReview, 'late'), check('assumptions_unverified', assumptions, 'attention'), issueCheck];
+  return [check('risks_incomplete', incomplete, 'attention'), check('risks_past_review', pastReview, 'late'), check('assumptions_unverified', assumptions, assumptions?.some((a) => a.date !== null) ? 'late' : 'attention'), issueCheck];
 }
 
 const CHECKS_OF: Record<RingDomain, (r: RingRecords) => RingCheck[]> = {
