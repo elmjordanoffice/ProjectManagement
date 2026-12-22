@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RISK_REASONS, type RiskReason } from './commitments';
 import {
   acrossOrder,
+  countsInRing,
   heldProjects,
   projectPlaceOf,
   placeOrder,
@@ -10,6 +11,7 @@ import {
   sprintMomentKey,
   todayCounts,
   waitingRows,
+  WAITING_ROW_KINDS,
   type TodayCommitment,
   type TodayCountSources,
   type TodayCounts,
@@ -78,11 +80,11 @@ describe('todayCounts: the one rule behind "Waiting for your decision" (E138)', 
         decisions: {
           today: TODAY,
           decisions: [
-            { id: 'd1', status: 'open', kind: 'general', askedOfSponsor: false, lookBackOn: null, outcome: null },
-            { id: 'd2', status: 'open', kind: 'general', askedOfSponsor: true, lookBackOn: null, outcome: null },
-            { id: 'd3', status: 'open', kind: 'slip', askedOfSponsor: false, lookBackOn: null, outcome: null },
-            { id: 'd4', status: 'decided', kind: 'general', askedOfSponsor: false, lookBackOn: '2027-03-01', outcome: null },
-            { id: 'd5', status: 'decided', kind: 'general', askedOfSponsor: false, lookBackOn: '2027-03-11', outcome: null },
+            { id: 'd1', status: 'open', kind: 'general', askedOfSponsor: false, decideBy: null, lookBackOn: null, outcome: null },
+            { id: 'd2', status: 'open', kind: 'general', askedOfSponsor: true, decideBy: null, lookBackOn: null, outcome: null },
+            { id: 'd3', status: 'open', kind: 'slip', askedOfSponsor: false, decideBy: null, lookBackOn: null, outcome: null },
+            { id: 'd4', status: 'decided', kind: 'general', askedOfSponsor: false, decideBy: null, lookBackOn: '2027-03-01', outcome: null },
+            { id: 'd5', status: 'decided', kind: 'general', askedOfSponsor: false, decideBy: null, lookBackOn: '2027-03-11', outcome: null },
           ],
         },
         changes: { log: [{ status: 'assessing' }, { status: 'decided' }] },
@@ -236,7 +238,14 @@ describe('ringKeys: what each project counts in the ring, as its own Today does 
         moments: { cards: [{ kind: 'close_sprint', number: 4 }, { kind: 'standup' }], sprint: 4 },
       }),
     );
-    expect(keys).toEqual(['row:facts', 'row:people', 'sponsorWarning:2027-03-24:off_track', 'sprint:close_sprint:4', 'sprint:standup:4']);
+    expect(keys).toEqual(['row:facts', 'sponsorWarning:2027-03-24:off_track', 'sprint:close_sprint:4', 'sprint:standup:4']);
+  });
+
+  it('shows the people to talk to and never counts them: their row is there, with no key in the ring', () => {
+    const counts = todayCounts(sources({ prompts: 4 }))!;
+    expect(waitingRows(counts)).toEqual([{ key: 'people', kind: 'people', count: 4 }]);
+    expect(ringKeys(digest('manager', { counts }))).toEqual([]);
+    expect(WAITING_ROW_KINDS.filter((kind) => !countsInRing(kind))).toEqual(['people']);
   });
 
   it('counts a team member’s own commitments at risk until they check in today', () => {

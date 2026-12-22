@@ -233,11 +233,13 @@ describe('the Today ring', () => {
     // 33 facts and 2 dates are two rows, so two things, not 35: the badge says the same as the ring and the sentence.
     const rows = decisionRows(en, 'en', counts);
     const items = todayItems(en, { role: 'manager', decisions: rows, commitments: null, party: null, deliveries: null })!;
-    expect(items.map((i) => i.key)).toEqual(['row:facts', 'row:dates', 'row:documents', 'row:people']);
-    expect(items.map((i) => i.target)).toEqual([{ href: '/plan/documents/review' }, { href: '/plan/contract?view=dates' }, { href: '/plan/documents?view=outgoing' }, { people: true }]);
+    // The people to talk to are a row of the card, and are not counted among the things that need the person.
+    expect(rows.map((r) => r.key)).toContain('people');
+    expect(items.map((i) => i.key)).toEqual(['row:facts', 'row:dates', 'row:documents']);
+    expect(items.map((i) => i.target)).toEqual([{ href: '/plan/documents/review' }, { href: '/plan/contract?view=dates' }, { href: '/plan/documents?view=outgoing' }]);
     const ring = ringCount(null, items.map((i) => i.key), TODAY);
     expect(ring.total - ring.handled).toBe(items.length);
-    expect(todaySentence(en, 'en', items.length)).toBe('4 things need you today.');
+    expect(todaySentence(en, 'en', items.length)).toBe('3 things need you today.');
     // A row with no page or task to open is listed with nothing to press.
     expect(decisionItems([{ key: 'unanswered', kind: 'unanswered', count: 1, label: 'x' }])[0]!.target).toBeNull();
     // Nothing is counted until every source has loaded, and nothing for a role Today counts nothing for.

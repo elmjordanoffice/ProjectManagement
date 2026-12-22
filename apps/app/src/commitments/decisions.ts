@@ -2,8 +2,9 @@
  * What waits for the manager's decision (docs/commitments.md section 6), row by row, in words. What
  * each row counts is the domain's one rule (`todayCounts` and `waitingRows` in packages/domain), which
  * a project's own Today and its digest on All my projects both use (decision E138); the words and
- * where each row opens are the app's. The Overview lists these rows, and the Overview's badge in the
- * navigation is their total, so the two always agree.
+ * where each row opens are the app's. The Overview lists these rows; its sentence, its ring and its
+ * badge in the navigation count one for each, but for the people to talk to, who are shown and never
+ * counted (`countsInRing`).
  */
 import type { Href } from 'expo-router';
 import { waitingRows, WAITING_ROW_KINDS, type TodayCounts, type WaitingRow, type WaitingRowKind } from '@almodeer/domain';

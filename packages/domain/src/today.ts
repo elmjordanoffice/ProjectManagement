@@ -19,8 +19,8 @@ import type { Finish } from './finish';
 import type { FitReason, OfferAnswer } from './lessons';
 import type { NotHeardLine } from './notHeard';
 import type { PlanKind } from './plans';
-import type { SponsorAsk } from './decisions';
-import { toLookBackOn, type DecisionOption, type DecisionOutcome, type DecisionStatus } from './registers';
+import { decisionCounts, type SponsorAsk } from './decisions';
+import type { DecisionOption, DecisionOutcome, DecisionStatus } from './registers';
 import type { ProjectRole } from './roles';
 import type { SprintCard } from './sprintMoments';
 import type { ProjectStatus, ShownStatus, StatusReasonView } from './status';
@@ -97,7 +97,7 @@ export interface TodayCounts {
   registers: { drafts: number; draftsIn: RegisterDraftPlace | null; pastDate: number; pastDateIn: PastDatePlace | null } | null;
   /** Open commitments an owner says will miss. */
   willMiss: number;
-  /** The project manager's people prompts, as a count: the prompts themselves never leave their project's Today. */
+  /** The project manager's people prompts, as a count, shown and never counted: the prompts themselves never leave their project's Today. */
   people: number;
 }
 
@@ -394,7 +394,7 @@ export interface TodayCountSources {
   decisions:
     | {
         today: string;
-        decisions: readonly { id: string; status: DecisionStatus; kind: string; askedOfSponsor: boolean; lookBackOn: string | null; outcome: DecisionOutcome | null }[];
+        decisions: readonly { id: string; status: DecisionStatus; kind: string; askedOfSponsor: boolean; decideBy: string | null; lookBackOn: string | null; outcome: DecisionOutcome | null }[];
       }
     | null
     | undefined;
@@ -442,10 +442,9 @@ export function todayCounts(s: TodayCountSources): TodayCounts | null {
     money: decisions
       ? {
           requestsToCheck: (s.changes?.log ?? []).filter((c) => c.status === 'assessing').length,
-          // A request's decision is counted as a request to check, and a slip as a commitment that will miss, not again as a decision to make;
-          // a question asked of the sponsor is theirs to answer.
-          toDecide: decisions.decisions.filter((d) => d.status === 'open' && d.kind === 'general' && !d.askedOfSponsor).length,
-          toLookBack: decisions.decisions.filter((d) => toLookBackOn(d, decisions.today)).length,
+          // A request's decision is counted as a request to check, and a slip as a commitment that will miss, not again as a decision to make.
+          toDecide: decisionCounts(decisions.decisions.filter((d) => d.kind === 'general'), decisions.today).toMake,
+          toLookBack: decisionCounts(decisions.decisions, decisions.today).toLookBack,
           slips: decisions.decisions.filter((d) => d.status === 'open' && d.kind === 'slip').map((d) => d.id),
         }
       : null,
@@ -483,6 +482,12 @@ export const WAITING_ROW_KINDS = [
   'people',
 ] as const;
 export type WaitingRowKind = (typeof WAITING_ROW_KINDS)[number];
+
+/**
+ * Whether a row is one thing that needs the person, in the ring, the page's sentence and every badge.
+ * The people to talk to are shown and never counted: talking to someone is not a task with an end.
+ */
+export const countsInRing = (kind: WaitingRowKind): boolean => kind !== 'people';
 
 /** A row of "Waiting for your decision" without its words: its key, what it counts, and how many. */
 export interface WaitingRow {
@@ -546,7 +551,7 @@ export function sprintMomentKey(card: SprintCard, sprint: number | null): string
 /**
  * The keys of what one project's digest counts in the Today ring, as that project's Today counts them
  * (docs/spaces-and-registers.md section 4; docs/one-today.md section 5.4): the managers' rows of
- * "Waiting for your decision", the warning and the Scrum moments; a team member's own commitments at
+ * "Waiting for your decision" but the people to talk to, the warning and the Scrum moments; a team member's own commitments at
  * risk not checked in on today, and their moments; a client's deliveries waiting for an answer and
  * their side's late commitments that can start, not checked in on today, and their moments; a sponsor's
  * questions waiting. Nothing for an observer. The ring across projects is the sum, each project's keys
@@ -557,7 +562,7 @@ export function ringKeys(d: TodayDigest): string[] {
   switch (d.role) {
     case 'manager':
     case 'co_manager': {
-      const rows = d.counts ? waitingRows(d.counts).map((r) => `row:${r.key}`) : [];
+      const rows = d.counts ? waitingRows(d.counts).filter((r) => countsInRing(r.kind)).map((r) => `row:${r.key}`) : [];
       const warned = d.warning?.worse ? [`sponsorWarning:${d.warning.worse.on}:${d.warning.worse.status}`] : [];
       return [...rows, ...warned, ...moments];
     }

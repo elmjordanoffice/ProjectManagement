@@ -18,7 +18,7 @@ import {
 } from './decisions';
 
 const TODAY = '2027-03-10';
-const d = (over: Partial<LoggedDecision> & { id: string }): LoggedDecision => ({ status: 'open', decideBy: null, lookBackOn: null, outcome: null, ...over });
+const d = (over: Partial<LoggedDecision> & { id: string }): LoggedDecision => ({ status: 'open', askedOfSponsor: false, decideBy: null, lookBackOn: null, outcome: null, ...over });
 
 describe('the change log', () => {
   it('reads a request status from its decision and its document, never stored', () => {
@@ -67,9 +67,12 @@ describe('the decision log', () => {
     d({ id: 'later', status: 'decided', lookBackOn: '2027-04-01' }),
   ];
 
-  it('counts decisions to make, those past their date, and those to look back on; on the demo, none to make and 1 to look back on', () => {
-    expect(decisionCounts(LOG, TODAY)).toEqual({ open: 2, late: 1, lookBack: 1 });
-    expect(decisionCounts([LOG[0]!], TODAY)).toEqual({ open: 0, late: 0, lookBack: 1 });
+  it('counts the decisions to make apart from those the sponsor was asked, those past their date, and those to look back on', () => {
+    expect(decisionCounts(LOG, TODAY)).toEqual({ toMake: 2, withSponsor: 0, toLookBack: 1, late: 1 });
+    // Asked of the sponsor, an open decision is theirs to answer, past its date or not; as the demo's two are.
+    const asked = LOG.map((x) => ({ ...x, askedOfSponsor: x.status === 'open' }));
+    expect(decisionCounts(asked, TODAY)).toEqual({ toMake: 0, withSponsor: 2, toLookBack: 1, late: 0 });
+    expect(decisionCounts([LOG[0]!], TODAY)).toEqual({ toMake: 0, withSponsor: 0, toLookBack: 1, late: 0 });
   });
 
   it('filters the log', () => {

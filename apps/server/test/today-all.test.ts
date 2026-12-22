@@ -140,7 +140,8 @@ async function asToday(who: Person, projectId: string, role: ProjectRole): Promi
     const top = notHeard.lines.filter((l) => l.parentKey === null).slice(0, 3);
     out.notHeard = { keys: top.map((l) => l.key), more: notHeard.lines.length - top.length };
     if (pm) out.reviews = (await api.privateReview.list.query({ projectId })).filter((r) => !r.read).map((r) => r.id);
-    out.ring = [...out.rows.map((r) => `row:${r.key}`), ...(out.warning ? [out.warning] : []), ...out.moments];
+    // The people to talk to are a row of the card, and never one of the things that need the manager.
+    out.ring = [...out.rows.filter((r) => r.key !== 'people').map((r) => `row:${r.key}`), ...(out.warning ? [out.warning] : []), ...out.moments];
   }
   if (role === 'team' && list) {
     // Today's own commitments at risk, and its ring: those not checked in on today.

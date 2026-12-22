@@ -239,6 +239,8 @@ export function changeRequestGaps(content: Pick<ChangeRequestContent, 'change' |
 export interface LoggedDecision {
   id: string;
   status: DecisionStatus;
+  /** The project manager asked the sponsor, whose answer it waits for while it is open. */
+  askedOfSponsor: boolean;
   decideBy: string | null;
   lookBackOn: string | null;
   outcome: DecisionOutcome | null;
@@ -248,12 +250,26 @@ export function pastDecideBy(d: Pick<LoggedDecision, 'status' | 'decideBy'>, tod
   return d.status === 'open' && d.decideBy !== null && d.decideBy < today;
 }
 
-/** Decisions to make, those of them past their "decide by" date, and decided ones to look back on. */
-export function decisionCounts(decisions: readonly LoggedDecision[], today: string): { open: number; late: number; lookBack: number } {
+export interface DecisionCounts {
+  /** Open, and the project manager's to make. */
+  toMake: number;
+  /** Open, and waiting for the sponsor's answer: shown, and never counted as something the project manager must do. */
+  withSponsor: number;
+  /** Decided, with the day to look back on it come. */
+  toLookBack: number;
+  /** Those to make that are past their "decide by" date. */
+  late: number;
+}
+
+/** How many decisions stand where, for the decision log, "Waiting for your decision" and every badge (docs/architecture.md section 3.19). */
+export function decisionCounts(decisions: readonly Omit<LoggedDecision, 'id'>[], today: string): DecisionCounts {
+  const open = decisions.filter((d) => d.status === 'open');
+  const toMake = open.filter((d) => !d.askedOfSponsor);
   return {
-    open: decisions.filter((d) => d.status === 'open').length,
-    late: decisions.filter((d) => pastDecideBy(d, today)).length,
-    lookBack: decisions.filter((d) => toLookBackOn(d, today)).length,
+    toMake: toMake.length,
+    withSponsor: open.length - toMake.length,
+    toLookBack: decisions.filter((d) => toLookBackOn(d, today)).length,
+    late: toMake.filter((d) => pastDecideBy(d, today)).length,
   };
 }
 

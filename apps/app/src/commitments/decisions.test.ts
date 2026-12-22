@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { todayCounts, type TodayCountSources } from '@almodeer/domain';
+import { countsInRing, todayCounts, type TodayCountSources } from '@almodeer/domain';
 import { ar, en, type Locale, type Messages } from '@almodeer/i18n';
 import { DECISION_KINDS, decisionAction, decisionRows } from './decisions';
 
@@ -31,8 +31,8 @@ function contract(datesToSet: number, draftDocuments: number, unanswered: number
 
 /** The logs' sources: client requests being assessed, open decisions to make and decided ones whose look-back date has come, and open slips. */
 function logs(requests: number, toDecide: number, toLookBack: number, slips: string[] = []) {
-  const open = (id: string, kind: string) => ({ id, status: 'open' as const, kind, askedOfSponsor: false, lookBackOn: null, outcome: null });
-  const looked = (id: string) => ({ id, status: 'decided' as const, kind: 'general', askedOfSponsor: false, lookBackOn: TODAY, outcome: null });
+  const open = (id: string, kind: string) => ({ id, status: 'open' as const, kind, askedOfSponsor: false, decideBy: null, lookBackOn: null, outcome: null });
+  const looked = (id: string) => ({ id, status: 'decided' as const, kind: 'general', askedOfSponsor: false, decideBy: null, lookBackOn: TODAY, outcome: null });
   return {
     changes: { log: Array.from({ length: requests }, () => ({ status: 'assessing' })) },
     decisions: {
@@ -97,8 +97,8 @@ describe('what waits for the manager’s decision', () => {
     const list = rows({ plans: plans(plan('charter', { status: 'succeeded', open: 0, stale: false })), prompts: 3, ...contract(2, 1, 1) });
     expect(list.map((r) => r.key)).toEqual(['approve', 'dates', 'documents', 'unanswered', 'people']);
     expect(list.find((r) => r.key === 'unanswered')).toMatchObject({ count: 1, task: 'task-m2' });
-    // Each row is one thing that needs the manager: Today's ring, its sentence and the badge in the navigation count rows.
-    expect(list).toHaveLength(5);
+    // Each row but the people's is one thing that needs the manager: Today's ring, its sentence and the badge in the navigation count rows.
+    expect(list.filter((r) => countsInRing(r.kind))).toHaveLength(4);
     expect(rows({ ...contract(0, 0, 0) })).toEqual([]);
   });
 

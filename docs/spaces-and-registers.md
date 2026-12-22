@@ -451,7 +451,7 @@ On a phone, the people prompts row in "Prepared for you" opens "Show more" when 
 - "{n} drafts to confirm" «{n مسودة} للتأكيد», for register drafts and proposed changes (section 8);
 - "{n} entries past their date" «{n بند} فات موعدها», for the risks, issues and dependencies of section 7.2. Decisions and client requests have rows of their own, so they are not counted here again.
 
-Each row opens the list it counts, filtered to what it counts. The rows only the project manager acts on now stay theirs; the co-manager sees the rest. "Drafts to confirm" opens the register that holds them when they are all drafts of one register, else Plan's home at its "Drafts to confirm", which lists each register's drafts, opening that register, and the proposed changes themselves, each opening its sheet to apply or set aside. "Entries past their date" opens the risk register, the issue log or the dependency log when they are all of one kind, else the RAID log, which lists what needs attention first. Both are counted by the server for the managers only (`drafting.state`).
+Each row opens the list it counts, filtered to what it counts. The rows only the project manager acts on now stay theirs; the co-manager sees the rest. The people to talk to are shown among them and never counted: talking to someone is not a task with an end, so the row carries its own number and no page adds it to what needs the person (`countsInRing` in `packages/domain/src/today.ts`). A decision asked of the sponsor is theirs to answer, so it is no decision to make here (`decisionCounts` in `packages/domain/src/decisions.ts`). "Drafts to confirm" opens the register that holds them when they are all drafts of one register, else Plan's home at its "Drafts to confirm", which lists each register's drafts, opening that register, and the proposed changes themselves, each opening its sheet to apply or set aside. "Entries past their date" opens the risk register, the issue log or the dependency log when they are all of one kind, else the RAID log, which lists what needs attention first. Both are counted by the server for the managers only (`drafting.state`).
 
 **The ring.** A ring beside the Today sentence that fills as today's items are handled. Its drawing, sizes and middle label are `docs/design-system.md` section 14.4.
 
@@ -459,7 +459,7 @@ Each row opens the list it counts, filtered to what it counts. The rows only the
 
 | Who | Counts as one item | Handled when |
 |---|---|---|
-| Project manager, co-manager | Each row of "Waiting for your decision" that is theirs to act on, whatever its number | The row is empty |
+| Project manager, co-manager | Each row of "Waiting for your decision" that is theirs to act on, whatever its number, but the people to talk to, who are shown and not counted | The row is empty |
 | Team member | Each of their own open commitments that is late or at risk for any reason | They record a check-in on it today, at any level, or it is done |
 | Client representative | Each delivery waiting for their answer, and each of their side's commitments that is late and can start | They answer, or record a check-in on it today |
 | Vendor representative | Each of their side's commitments that is late and can start | They record a check-in on it today |

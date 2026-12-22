@@ -34,7 +34,8 @@ export function DecisionsList({ log, shown, space: where, emptyText, onExport }:
   const w = t.m.money.decisions;
   const [table, setTable] = useState(false);
   const all = log.decisions;
-  const sentence = decisionSentence(t.locale, decisionCounts(all, log.today), all.length);
+  const counts = decisionCounts(all, log.today);
+  const sentence = decisionSentence(t.locale, { open: counts.toMake, late: counts.late, lookBack: counts.toLookBack }, all.length);
   // The line draws every date the sentence counts, whichever view lists the decisions beneath it.
   const marks = decisionMarks(all, log.today);
   const byId = new Map(all.map((d) => [d.id, d]));

@@ -296,8 +296,7 @@ function ActiveToday() {
   });
   // A row of the Today ring's list opens what its card opens.
   const openItem = (target: TodayTarget) => {
-    if ('people' in target) openPeople();
-    else if ('task' in target) sheet.open(target.task);
+    if ('task' in target) sheet.open(target.task);
     else if ('href' in target) router.push(target.href as Href);
     else setSeeking(target.seek);
   };

@@ -212,7 +212,7 @@ export function decisionsFile(decisions: readonly (DecisionListItem & { allOptio
   const dir = dirOf(language);
   const day = (iso: string | null) => (iso ? formatDate(language, iso, 'medium') : '');
   const counts = decisionCounts(decisions, today);
-  const sentence = decisionSentence(language, counts, decisions.length);
+  const sentence = decisionSentence(language, { open: counts.toMake, late: counts.late, lookBack: counts.toLookBack }, decisions.length);
   const marks = decisionMarks(decisions, today);
   const line = layoutDateLine({ marks: marks.map((k) => ({ id: k.id, on: k.on, filled: k.decided, late: k.late })), today, width: PAGE_WIDTH, dir });
   const svg = dateLineSvg(line, { today: d.today, late: d.late, ticks: line.ticks.map((t) => formatDate(language, new Date(t.day * 86_400_000).toISOString().slice(0, 10), 'month')), title: sentence }, dir);

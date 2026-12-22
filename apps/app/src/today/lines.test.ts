@@ -68,11 +68,11 @@ describe('All my projects’ lines (docs/one-today.md section 5)', () => {
     const lines = allLines(en, 'en', [d], []);
     // The same composer the project's Today runs, on the same counts.
     const own = todayItems(en, { role: 'manager', decisions: decisionRows(en, 'en', counts), commitments: null, party: null, deliveries: null })!;
-    expect(lines.decision.map((l) => l.ringKey)).toEqual(own.map((i) => i.key));
+    expect(lines.decision.flatMap((l) => l.ringKey ?? [])).toEqual(own.map((i) => i.key));
     expect(lines.decision.map((l) => l.title)).toEqual(['33 facts to review', '2 issues to settle', '1 date to set', '2 people to talk to']);
-    expect(lines.decision.map((l) => l.key)).toEqual(own.map((i) => `qpp:${i.key}`));
-    // The people prompts' row opens its own project's Today, where they are.
-    expect(lines.decision.at(-1)!.action!.open).toEqual({ kind: 'people' });
+    expect(lines.decision.map((l) => l.key)).toEqual([...own.map((i) => `qpp:${i.key}`), 'qpp:row:people']);
+    // The people prompts' row opens its own project's Today, where they are, and counts nowhere.
+    expect(lines.decision.at(-1)).toMatchObject({ action: { open: { kind: 'people' } }, ringKey: undefined });
   });
 
   it('tells the owner of work held up that it waits, and for what, never that it is late; the managers read who holds it up', () => {

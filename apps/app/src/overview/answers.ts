@@ -6,7 +6,7 @@
  * thing. Kept apart from the screens so each rule can be checked on its own.
  */
 import type { WorkCounts, WorkPartKind } from '@almodeer/charts';
-import { calendarDaysBetween, isLateOrAtRisk, placeOf, type Place } from '@almodeer/domain';
+import { calendarDaysBetween, countsInRing, isLateOrAtRisk, placeOf, type Place } from '@almodeer/domain';
 import { ar, en, finishedSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData, PartyData } from '../commitments/data';
 import type { DecisionRow } from '../commitments/decisions';
@@ -165,7 +165,7 @@ export function waitingOnMe(data: Pick<CommitmentsData, 'mine'>, stuckIds: Reado
 }
 
 /** Where one of Today's items opens: a page, a task's sheet, the people prompts, or a part of Today itself. */
-export type TodayTarget = { href: string } | { task: string } | { people: true } | { seek: string };
+export type TodayTarget = { href: string } | { task: string } | { seek: string };
 
 /** One thing that needs the person today: the key the ring keeps for it, its words and where it opens, if anywhere. */
 export interface TodayItem {
@@ -178,14 +178,16 @@ export interface TodayItem {
 /** Where the client's deliveries waiting for their answer sit on Today, so an item can bring them into view. */
 export const WAITING_ID = 'waiting-for-your-answer';
 
-/** The managers' items: each row of "Waiting for your decision", opening where its card opens. */
+/** The managers' items: each row of "Waiting for your decision" that counts (`countsInRing`), opening where its card opens. */
 export function decisionItems(rows: readonly DecisionRow[]): TodayItem[] {
-  return rows.map((r) => ({
-    key: `row:${r.key}`,
-    label: r.label,
-    detail: r.hint,
-    target: r.opens === 'people' ? { people: true } : r.task ? { task: r.task } : r.href ? { href: r.href as string } : null,
-  }));
+  return rows
+    .filter((r) => countsInRing(r.kind))
+    .map((r) => ({
+      key: `row:${r.key}`,
+      label: r.label,
+      detail: r.hint,
+      target: r.task ? { task: r.task } : r.href ? { href: r.href as string } : null,
+    }));
 }
 
 /**
