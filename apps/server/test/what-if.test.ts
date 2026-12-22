@@ -149,6 +149,37 @@ describe('the plan as it is, and the four fixture scenarios (section 14.4)', () 
   });
 });
 
+describe('every kept change’s dates, on both bases, in one answer', () => {
+  it('gives the plan as it is and each change its dates, counts and moved tasks, the same as its own page does', async () => {
+    const all = await layla().whatIf.dates.query({ projectId: P });
+    expect([all.paced, all.planAsIs.key.dates, all.planAsIs.missed, all.planAsIs.late, all.planAsIs.moved]).toEqual([true, { earliest: '2027-09-26', likely: '2027-12-08' }, { plan: 6, pace: 6 }, { plan: 24, pace: 24 }, []]);
+    const of = (key: WhatIfKey) => all.kept.find((k) => k.id === ids[key])!;
+    const read = (key: WhatIfKey) => [of(key).dates.key.dates.earliest, of(key).dates.key.dates.likely, of(key).dates.missed.plan, of(key).dates.late.plan, of(key).dates.moved.length, of(key).dates.deferred.length, of(key).facts?.facts.kind];
+    expect(read('overlap')).toEqual(['2027-08-31', '2027-11-03', 3, 21, 14, 0, 'overlap']);
+    expect(read('holidays')).toEqual(['2027-10-03', '2027-12-15', 6, 24, 17, 0, 'daysOff']);
+    expect(read('hosting')).toEqual(['2027-09-26', '2027-12-08', 6, 24, 1, 0, 'arrivesLate']);
+    expect(read('messaging')).toEqual(['2027-09-26', '2027-12-08', 6, 23, 0, 1, 'defer']);
+    // Back on their dates only if the rest goes to plan: at the pace so far each still lands late.
+    expect([of('overlap').dates.backOnDates.plan.map((c) => c.name).sort(), of('overlap').dates.backOnDates.pace]).toEqual([['Go-live', 'Release for user acceptance testing', 'User acceptance testing complete'], []]);
+    for (const key of Object.keys(scenarios) as WhatIfKey[]) {
+      const { result } = await layla().whatIf.get.query({ projectId: P, id: ids[key] });
+      expect(of(key).dates.milestones).toEqual(result.milestones);
+      expect(of(key).dates.late.plan).toBe(result.commitments.late.length);
+    }
+  });
+
+  it('starts the build once the design is this share done, counted from today: half of it is done, and the rest is due by 21 March', async () => {
+    const start = async (percent: number) => {
+      const r = await layla().whatIf.workOut.query({ projectId: P, base: 'plan', changes: [{ ...(scenarios.overlap.changes[0] as Extract<WhatIfChange, { kind: 'overlap' }>), percent }] });
+      return [r.tasks.find((t) => t.name === 'Build appointment booking')!.start, r.key.dates.earliest, r.key.dates.likely];
+    };
+    expect(await start(50)).toEqual(['2027-03-10', '2027-08-31', '2027-11-03']);
+    expect(await start(60)).toEqual(['2027-03-14', '2027-09-02', '2027-11-08']);
+    expect(await start(90)).toEqual(['2027-03-21', '2027-09-09', '2027-11-17']);
+    expect(await start(100)).toEqual(['2027-03-22', '2027-09-12', '2027-11-18']);
+  });
+});
+
 describe('penalties, read both ways (gate item 12)', () => {
   it('asks once which date the penalty counts from, then reads both figures at the likely and earliest dates', async () => {
     // Holding the approval moves no milestone owed to Qamar Health Cluster, so nothing is asked; the days off move Go-live.
@@ -265,6 +296,7 @@ describe('who may use it (gate item 13)', () => {
     const id = ids.hosting;
     const calls: (() => Promise<unknown>)[] = [
       () => api.whatIf.list.query({ projectId: P }),
+      () => api.whatIf.dates.query({ projectId: P }),
       () => api.whatIf.get.query({ projectId: P, id: null }),
       () => api.whatIf.get.query({ projectId: P, id }),
       () => api.whatIf.workOut.query({ projectId: P, changes: [], base: 'plan' }),

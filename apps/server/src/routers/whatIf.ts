@@ -8,6 +8,8 @@
 import { sql, type Tx } from '@almodeer/db';
 import {
   APPLIES_TO_SCHEDULE,
+  changeDates,
+  changeFacts,
   compareFacts,
   planAsIsWithSchedule,
   scheduleEdits,
@@ -164,6 +166,28 @@ export const whatIfRouter = router({
           const result = applied.get(r.id)?.result ?? workOutScenario(plan, r.changes, r.base, asIs, { chances: false });
           return { ...viewOf(r, fingerprint), headline: result.headline, key: result.key, late: result.commitments.late.length };
         }),
+      };
+    }),
+  ),
+
+  /**
+   * Every change kept and not applied, with all its dates on both bases, beside the plan as it is, in one
+   * answer (packages/domain/src/whatIfDates.ts): what the drawing on Plan bends to, what Side by side sets
+   * next to each other and what Today names, so no page works a date out again. An applied one is in the
+   * plan already. `facts` is what its short name is made of (`changeShortName`).
+   */
+  dates: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const { plan, fingerprint } = await contextOf(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, { chances: false });
+      const asIs = workOutPlanAsIs(plan);
+      const datesOf = (changes: WhatIfChange[]) => changeDates(plan, changes, workOutScenario(plan, changes, 'plan', asIs, { chances: false }));
+      const rows = (await readScenarios(tx, input.projectId)).filter((r) => r.state !== 'applied');
+      return {
+        today: plan.today,
+        /** Whether there is a pace to give a second date by. */
+        paced: plan.pace !== null,
+        planAsIs: datesOf([]),
+        kept: rows.map((r) => ({ ...viewOf(r, fingerprint), facts: changeFacts(plan, r.changes), dates: datesOf(r.changes) })),
       };
     }),
   ),
