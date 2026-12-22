@@ -213,7 +213,8 @@ export function forecastShots(): ForecastShot[] {
     {
       name: 'forecast-sponsor',
       signedIn: true,
-      path: '/sponsor',
+      // The Qamar patient portal's home by name: Omar also sponsors Qamar lab results app, which a shot before may have opened.
+      path: `/sponsor?project=${DEMO.project}`,
       as: 'omar',
       ready: async (page) => {
         await expect(page.getByTestId('sponsor-chances')).toBeVisible();
