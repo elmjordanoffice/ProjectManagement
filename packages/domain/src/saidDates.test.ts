@@ -903,8 +903,18 @@ describe('what else the same person says, beside a promise for a day', () => {
   });
 
   // The ways nobody listed are a known limit (docs/conversation.md section 6.5): the promise's own words stand beside its day.
-  it.each(["Let's say next week.", 'Better next week.', 'not this one but the next.', 'Hold on, I have to check with Hana first.', "Don't count on it though.", 'خلها الأسبوع الجاي.', 'اجعلها الأسبوع القادم.', 'قصدت الخميس القادم.'])('is missed where it takes a day back in a way that is on no list: %s', (text) => {
+  it.each(["Let's say next week.", 'Better next week.', 'not this one but the next.', 'Hold on, I have to check with Hana first.', "Don't count on it though.", 'Maybe Sunday.', 'خلها الأسبوع الجاي.', 'اجعلها الأسبوع القادم.', 'قصدت الخميس القادم.'])('is missed where it takes a day back in a way that is on no list: %s', (text) => {
     expect(bears('I will send the food sheet by Thursday.', text)).toBeNull();
+  });
+});
+
+describe('a day that is read though it should be asked for, which is a known limit too', () => {
+  it.each([
+    ['Maybe I will send it by Thursday.', 'by Thursday'],
+    ['ربما أرسله يوم الخميس.', 'يوم الخميس'],
+    ['I will send it and Hana will check it on Thursday.', 'on Thursday'],
+  ])('%s', (text, words) => {
+    expect(dateOfWords(text, words, MONDAY, calendar)).toEqual({ on: '2027-03-11', words });
   });
 });
 
