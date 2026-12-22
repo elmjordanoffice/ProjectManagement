@@ -165,7 +165,7 @@ export const sponsorEn = {
   /** Report → Health (sections 5 to 7). */
   health: {
     reasonsHeading: 'Why each ring reads as it does',
-    noReasons: 'Every check with data is fine.',
+    noReasons: 'No check with data needs attention.',
     budgetHeading: 'Budget against work done',
     forecastHeading: 'Finish forecast',
     checkFine: 'Fine',

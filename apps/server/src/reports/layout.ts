@@ -10,7 +10,7 @@
  */
 import { benefitLine } from '../benefits/report';
 import { createHash } from 'node:crypto';
-import { MEASURE_INFO, NO_VALUE, REPORT_KINDS, shownStatus, type Dimension, type Measure, type ProjectStatus } from '@almodeer/domain';
+import { calendarDaysBetween, MEASURE_INFO, NO_VALUE, REPORT_KINDS, shownStatus, type Dimension, type Measure, type ProjectStatus } from '@almodeer/domain';
 import {
   audienceName,
   budgetWords,
@@ -544,17 +544,19 @@ function blockFigures(locale: Locale, block: ContentBlock, shown: Shown): LaidFi
 
 function forecastOf(block: Extract<ContentBlock, { key: 'status' }>, shown: Shown): ForecastForWords {
   const f = block.forecast;
+  const contract = shown.date(block.figures.contractDate);
+  const likely = shown.date(block.figures.likely);
   return {
     case: f.case,
     key: f.keyName ? { name: f.keyName } : null,
-    contract: shown.date(block.figures.contractDate) ? { date: shown.date(block.figures.contractDate)!, source: f.contractSource } : null,
+    contract: contract ? { date: contract, source: f.contractSource } : null,
     earliest: shown.date(block.figures.earliest),
-    likely: shown.date(block.figures.likely),
+    likely,
     pace: f.pace,
     remaining: f.remaining,
     needed: f.needed,
     baselineSavedOn: f.baselineSavedOn,
-    against: f.against,
+    against: f.against && f.against.days === undefined && contract && likely ? { ...f.against, days: calendarDaysBetween(contract, likely) } : f.against ? { ...f.against, days: f.against.days ?? null } : null,
     oneDate: f.oneDate,
     done: f.done ?? null,
   };

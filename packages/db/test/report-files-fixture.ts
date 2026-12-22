@@ -143,7 +143,7 @@ function budgetChart(language: 'en' | 'ar') {
       earned: ar ? 'عمل قيمته 374,400.00 ريال' : 'SAR 374,400.00 of work done',
       budget: ar ? 'الميزانية 3,600,000.00 ريال' : 'Budget SAR 3,600,000.00',
       forecast: ar ? 'بمعدل الإنفاق الحالي: 3,908,653.85 ريال' : 'At the rate so far: SAR 3,908,653.85',
-      over: ar ? 'تتجاوز الميزانية بمبلغ 308,653.85 ريال' : 'Over budget by SAR 308,653.85',
+      over: ar ? 'يُرجَّح تجاوز الميزانية بمبلغ 308,653.85 ريال بالوتيرة الحالية' : 'Likely to go over by SAR 308,653.85 at the pace so far',
     },
   };
 }

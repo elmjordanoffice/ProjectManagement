@@ -104,7 +104,6 @@ interface Plan {
   /** Each task's finish with unfinished work moved after today (section 6.1). */
   moved: Map<string, string>;
   late: ReturnType<typeof lateTasks>;
-  calendar: ReturnType<typeof computePlan>['calendar'];
 }
 
 /** Reads what each measure of the query counts, as the reader may read it. */
@@ -123,10 +122,10 @@ export async function loadFacts(tx: Tx, ctx: ReaderContext, query: Pick<ReportQu
     if (plan !== undefined) return plan;
     const data = await readPlan(tx, ctx.projectId, ctx.userId);
     if (!data) return (plan = null);
-    const { snapshot, calendar } = computePlan(data, ctx.today);
+    const { snapshot } = computePlan(data, ctx.today);
     const move = moveUnfinishedWork(moveInput(data, ctx.today));
-    const late = data.baseline ? lateTasks(snapshot.tasks, data.baseline.tasks, move, calendar) : [];
-    plan = { data, snapshot, moved: new Map(move.after.tasks.map((t) => [t.id, t.finish])), late, calendar };
+    const moved = new Map(move.after.tasks.map((t) => [t.id, t.finish]));
+    plan = { data, snapshot, moved, late: data.baseline ? lateTasks(snapshot.tasks, moved) : [] };
     for (const t of snapshot.tasks) if (t.summary && t.parentId === null) names.set(t.id, t.name);
     return plan;
   };
@@ -180,12 +179,13 @@ function scheduleFacts(measure: Measure, p: Plan, partyBy: PartyBy, keyOf: (id: 
     case 'working_days_late':
       return p.late.flatMap((l) => {
         const t = byId.get(l.taskId);
-        return t ? [{ value: measure === 'tasks_late' ? 1 : l.workingDaysLate, date: l.baselineFinish, by: by(t, owners(t)), item: item(t) }] : [];
+        return t ? [{ value: measure === 'tasks_late' ? 1 : l.daysLate, date: l.due, by: by(t, owners(t)), item: item(t) }] : [];
       });
     case 'milestones_due':
     case 'milestones_missed': {
       const due = tasks.filter((t) => t.milestone && t.deadline);
-      const finish = (t: PlanSnapshot['tasks'][number]) => (t.status === 'done' ? t.finish : (p.moved.get(t.id) ?? t.finish));
+      // A done milestone is measured on the day it was done; with none recorded, nothing says it missed.
+      const finish = (t: PlanSnapshot['tasks'][number]) => (t.status === 'done' ? (t.doneOn ?? '') : (p.moved.get(t.id) ?? t.finish));
       return due
         .filter((t) => measure === 'milestones_due' || finish(t) > t.deadline!)
         .map((t) => ({ value: 1, date: t.deadline, by: by(t, partyBy([t.owedToPartyId ? keyOf(t.owedToPartyId) : OURS])), item: item(t) }));

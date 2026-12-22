@@ -109,14 +109,14 @@ describe('budget against work done with the forecast to completion', () => {
   });
 
   it('draws 12-thick bars with labels beneath on a phone width and 16-thick bars elsewhere', () => {
-    const words = { spent: 'SAR 406,500.00 spent', earned: 'SAR 374,400.00 of work done', budget: 'Budget SAR 3,600,000.00', forecast: 'At the rate so far: SAR 3,908,653.85', over: 'Over budget by SAR 308,653.85' };
+    const words = { spent: 'SAR 406,500.00 spent', earned: 'SAR 374,400.00 of work done', budget: 'Budget SAR 3,600,000.00', forecast: 'At the rate so far: SAR 3,908,653.85', over: 'Likely to go over by SAR 308,653.85 at the pace so far' };
     const input = { plannedMinor: '360000000', spentMinor: '40650000', earnedMinor: '37440000', forecastMinor: '390865385', words, title: 'Budget', dir: 'ltr' as const };
     const phone = budgetForecastSvg({ ...input, width: 470 });
     const tablet = budgetForecastSvg({ ...input, width: 640 });
     expect(phone.svg).toContain('height="12"');
     expect(tablet.svg).toContain('height="16"');
     expect(tablet.svg).toContain('stroke-dasharray="4 3"');
-    expect(tablet.svg).toContain('>Over budget by SAR 308,653.85<');
+    expect(tablet.svg).toContain('>Likely to go over by SAR 308,653.85 at the pace so far<');
     expect(budgetForecastSvg({ ...input, width: 640 })).toEqual(tablet);
   });
 });

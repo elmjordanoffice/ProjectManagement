@@ -156,7 +156,7 @@ export const reportingAr: typeof reportingEn = {
   budget: {
     sentence: 'أُنفق {spent} مقابل عمل قيمته {earned}. وبمعدل الإنفاق الحالي ستبلغ التكلفة {forecast}، والميزانية {budget}.',
     sentenceAsBudgeted: 'أُنفق {spent} مقابل عمل قيمته {earned}، والميزانية {budget}.',
-    overBy: 'تتجاوز الميزانية بمبلغ {amount}',
+    overBy: 'يُرجَّح تجاوز الميزانية بمبلغ {amount} بالوتيرة الحالية',
     forecastOver: 'بمعدل الإنفاق الحالي ستبلغ التكلفة {forecast}، فتتجاوز الميزانية بمبلغ {over}.',
     forecastWithin: 'بمعدل الإنفاق الحالي ستبلغ التكلفة {forecast}، في حدود الميزانية البالغة {budget}.',
     asBudgeted: '{amount} إذا جرى الباقي وفق الميزانية',
@@ -172,6 +172,7 @@ export const reportingAr: typeof reportingEn = {
     page: 'صحة المشروع',
     domains: { governance: 'الحوكمة', scope: 'النطاق', schedule: 'الجدول الزمني', finance: 'المالية', stakeholders: 'أصحاب المصلحة', resources: 'الموارد', risk: 'المخاطر' },
     allFine: 'كلها سليمة',
+    nothingNeedsAttention: 'لا شيء بحاجة إلى انتباه',
     needAttention: plural({
       one: 'بحاجة إلى انتباه: فحص واحد',
       two: 'بحاجة إلى انتباه: فحصان',
@@ -407,11 +408,11 @@ export const reportingAr: typeof reportingEn = {
       },
       risks_incomplete: {
         heading: plural({
-          one: 'مخاطر تحتاج إلى انتباه وينقصها مسؤول أو استجابة أو موعد مراجعة: خطر واحد',
-          two: 'مخاطر تحتاج إلى انتباه وينقصها مسؤول أو استجابة أو موعد مراجعة: خطران',
-          few: 'مخاطر تحتاج إلى انتباه وينقصها مسؤول أو استجابة أو موعد مراجعة: {count} مخاطر',
-          many: 'مخاطر تحتاج إلى انتباه وينقصها مسؤول أو استجابة أو موعد مراجعة: {count} خطرًا',
-          other: 'مخاطر تحتاج إلى انتباه وينقصها مسؤول أو استجابة أو موعد مراجعة: {count} خطر',
+          one: 'مخاطر مفتوحة ينقصها مسؤول أو استجابة أو موعد مراجعة: خطر واحد',
+          two: 'مخاطر مفتوحة ينقصها مسؤول أو استجابة أو موعد مراجعة: خطران',
+          few: 'مخاطر مفتوحة ينقصها مسؤول أو استجابة أو موعد مراجعة: {count} مخاطر',
+          many: 'مخاطر مفتوحة ينقصها مسؤول أو استجابة أو موعد مراجعة: {count} خطرًا',
+          other: 'مخاطر مفتوحة ينقصها مسؤول أو استجابة أو موعد مراجعة: {count} خطر',
         }),
         item: '«{name}»: {lacks}',
         lacks: { owner: 'بلا مسؤول', response: 'بلا استجابة', review_date: 'بلا موعد مراجعة' },
@@ -477,6 +478,7 @@ export const reportingAr: typeof reportingEn = {
       many: '{count} يوم عمل',
       other: '{count} يوم عمل',
     }),
+    days: plural({ one: 'يوم واحد', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
     daysOfWork: plural({
       one: 'يوم عمل واحد',
       two: 'يومَي عمل',

@@ -64,7 +64,7 @@ const DEMO_FORECAST: ForecastForWords = {
   remaining: 142,
   needed: 195,
   baselineSavedOn: '2026-12-01',
-  against: { side: 'after', workingDays: 71 },
+  against: { side: 'after', days: 99, workingDays: 71 },
   oneDate: false,
 };
 

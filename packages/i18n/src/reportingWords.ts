@@ -296,7 +296,7 @@ export interface ForecastForWords {
   needed: number | null;
   baselineSavedOn: string | null;
   /** How far the finish falls from the contract date: `days` in calendar days, as every distance in time is said. */
-  against: { side: 'before' | 'on' | 'after'; days?: number | null; workingDays: number | null } | null;
+  against: { side: 'before' | 'on' | 'after'; days: number | null; workingDays: number | null } | null;
   oneDate: boolean;
   /** Once the key date's milestone is done: the day it was done and the calendar days from the contract date (packages/domain `FinishForecast.done`). */
   done?: { on: string | null; days: number | null } | null;
@@ -305,7 +305,7 @@ export interface ForecastForWords {
 /** Whether the reader can act on a missing piece: the managers are told what to do; everyone else, the sponsor included, what is missing. */
 export type ForecastReader = 'manager' | 'other';
 
-const days = (locale: Locale, n: number, phrase: 'workingDays' | 'daysOfWork') => pluralise(locale, words(locale).phrases[phrase], n);
+const days = (locale: Locale, n: number, phrase: 'days' | 'workingDays' | 'daysOfWork') => pluralise(locale, words(locale).phrases[phrase], n);
 
 /** The line that stands for the forecast when it has too little data; null when it has a range. */
 function tooLittle(locale: Locale, f: ForecastForWords, reader: ForecastReader): string | null {
@@ -354,7 +354,7 @@ export function forecastTitle(locale: Locale, f: ForecastForWords, reader: Forec
   return interpolate(f.against ? t[f.against.side] : t.noContract, { likely });
 }
 
-/** The sentence under the band: the range against the contract date, or one date with the working days between. */
+/** The sentence under the band: the range against the contract date, or one date with the calendar days between. */
 export function forecastSentence(locale: Locale, f: ForecastForWords, reader: ForecastReader): string {
   const w = words(locale).forecast;
   const missing = tooLittle(locale, f, reader);
@@ -365,7 +365,7 @@ export function forecastSentence(locale: Locale, f: ForecastForWords, reader: Fo
   const contract = dueText(locale, f.contract.date, f.contract.source);
   if (!f.oneDate) return interpolate(w.sentence.range, { likely, earliest: longDate(locale, f.earliest!), contract });
   if (f.against.side === 'on') return f.contract.source ? interpolate(w.sentence.on, { likely, source: contractSource(locale, f.contract.source) }) : interpolate(w.sentence.onPlain, { likely });
-  return interpolate(w.sentence[f.against.side], { likely, contract, days: days(locale, f.against.workingDays ?? 0, 'workingDays') });
+  return interpolate(w.sentence[f.against.side], { likely, contract, days: days(locale, Math.abs(f.against.days ?? 0), 'days') });
 }
 
 /** "Likely to miss the contract date", beside the red part of the band. */
@@ -441,6 +441,9 @@ export function budgetWords(
   const w = words(locale).budget;
   const amount = (minor: bigint) => moneyText(locale, minor, money);
   const costsTo = b.costsTo ? interpolate(w.costsTo, { date: longDate(locale, b.costsTo) }) : null;
+  // Money spent past the budget is over it; a forecast past it is only likely to be.
+  const over = b.overMinor && b.overMinor > 0n ? b.overMinor : null;
+  const overBy = b.spentMinor > b.plannedMinor ? interpolate(all(locale).money.budget.overBy, { amount: amount(b.spentMinor - b.plannedMinor) }) : over ? interpolate(w.overBy, { amount: amount(over) }) : null;
   const none = { forecastLine: null, overBy: null, asBudgeted: null, rate: null, costsTo };
   if (b.case === 'no_lines') return { sentence: reader === 'manager' ? w.noLinesManagers : w.noLinesSponsor, ...none, costsTo: null };
   if (b.case === 'no_costs') return { sentence: w.noCosts, ...none };
@@ -450,14 +453,13 @@ export function budgetWords(
   const one = locale === 'ar' ? currencyWord : amount(10n ** BigInt(money.digits));
   const rate = b.rateMinor !== null ? interpolate(w.rate, { one, rate: amount(b.rateMinor) }) : null;
   const plain = interpolate(w.sentenceAsBudgeted, { spent: amount(b.spentMinor), earned: amount(b.earnedMinor), budget: amount(b.plannedMinor) });
-  if (b.case === 'too_early') return { sentence: `${plain} ${w.tooEarly}`, forecastLine: null, overBy: null, asBudgeted, rate, costsTo };
-  const over = b.overMinor && b.overMinor > 0n ? b.overMinor : null;
+  if (b.case === 'too_early') return { sentence: `${plain} ${w.tooEarly}`, forecastLine: null, overBy, asBudgeted, rate, costsTo };
   return {
     sentence: interpolate(w.sentence, { spent: amount(b.spentMinor), earned: amount(b.earnedMinor), forecast: amount(b.atRateMinor!), budget: amount(b.plannedMinor) }),
     forecastLine: over
       ? interpolate(w.forecastOver, { forecast: amount(b.atRateMinor!), over: amount(over) })
       : interpolate(w.forecastWithin, { forecast: amount(b.atRateMinor!), budget: amount(b.plannedMinor) }),
-    overBy: b.overMinor && b.overMinor > 0n ? interpolate(w.overBy, { amount: amount(b.overMinor) }) : null,
+    overBy,
     asBudgeted,
     rate,
     costsTo,
@@ -474,7 +476,7 @@ export function ringTitle(locale: Locale, domain: RingDomainWord): string {
   return words(locale).rings.domains[domain];
 }
 
-/** The words under a ring: "All fine", "4 need attention · 2 without data", or "Too little data". */
+/** The words under a ring: "All fine" when every check has data and none needs attention, "Nothing needs attention · 2 without data", "4 need attention · 2 without data", or "Too little data". */
 export function ringState(locale: Locale, ring: { attention: number; noData: number; tooLittleData: boolean }): string {
   return ringStateParts(locale, ring).join(' · ');
 }
@@ -482,7 +484,7 @@ export function ringState(locale: Locale, ring: { attention: number; noData: num
 function ringStateParts(locale: Locale, ring: { attention: number; noData: number; tooLittleData: boolean }): string[] {
   const w = words(locale).rings;
   if (ring.tooLittleData) return [w.tooLittleData];
-  const first = ring.attention === 0 ? w.allFine : pluralise(locale, w.needAttention, ring.attention);
+  const first = ring.attention > 0 ? pluralise(locale, w.needAttention, ring.attention) : ring.noData === 0 ? w.allFine : w.nothingNeedsAttention;
   return ring.noData === 0 ? [first] : [first, pluralise(locale, w.withoutData, ring.noData)];
 }
 
@@ -544,7 +546,8 @@ const contractDueText = (locale: Locale, i: CheckItem) => contractDateText(local
 
 function checkItem(locale: Locale, key: ListedCheck, i: CheckItem, money: { currency: string; digits: number }): string {
   const c = words(locale).rings.checks;
-  const name = own(locale, i.name);
+  // A name typed as a sentence loses its full stop inside the line; the record keeps it as typed.
+  const name = own(locale, i.name.trim().replace(/(?<![.])[.。]$/u, ''));
   const date = i.date ? longDate(locale, i.date) : '';
   switch (key) {
     case 'decisions_late':

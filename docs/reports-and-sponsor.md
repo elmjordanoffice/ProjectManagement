@@ -66,6 +66,7 @@ A failure in any of these fails the build.
   | `{n فحص}`, checks in one ring | فحص واحد | فحصان | 3 فحوص | – | – |
   | `{n أمر}`, things waiting | أمر واحد | أمران | 3 أمور | 12 أمرًا | 100 أمر |
   | `{n التزام}`, commitments | التزام واحد | التزامان | 3 التزامات | 12 التزامًا | 100 التزام |
+  | `{n يوم}`, calendar days, after «بـ» | يوم واحد | يومين | 3 أيام | 12 يومًا | 100 يوم |
   | `{n يوم عمل}`, working days, after «بـ» or «إلى» | يوم عمل واحد | يومَي عمل | 3 أيام عمل | 12 يوم عمل | 100 يوم عمل؛ 36.5 يوم عمل |
 - **Privacy.** The sponsor never reads anyone else's confidence, a people prompt or the private review. Costs carry no person. Nothing ranks or scores people: no ring, report or custom report counts by person. Logs hold no report text, and audit rows hold ids only.
 - **No new service.** Postgres, the existing job queue and its worker, and the existing headless Chromium. No scheduler service and no email.
@@ -161,7 +162,7 @@ One ring per performance domain, in the fixed order of `docs/pmi-alignment.md` s
 ### 5.1 How a ring is read
 
 - **One segment per check.** Each check below is one segment. A fine check is ink; one that needs attention is amber; one that is late or over is red; one with no data is a dashed outline (`docs/design-system.md` section 14.4).
-- **The words under the ring** give the domain and its state: "All fine" «كلها سليمة» or "{n} need attention" «بحاجة إلى انتباه: {n فحص}», with "· {m} without data" «· بلا بيانات: {m فحص}» when some checks have none. Colour is never the only signal.
+- **The words under the ring** give the domain and its state: "All fine" «كلها سليمة», only when every check has data, "Nothing needs attention" «لا شيء بحاجة إلى انتباه» when some have none, or "{n} need attention" «بحاجة إلى انتباه: {n فحص}», with "· {m} without data" «· بلا بيانات: {m فحص}» when some checks have none. Colour is never the only signal.
 - **No score.** A ring shows which checks pass, never a number out of 100.
 - **Its reasons** are listed under the rings, grouped by domain, in words: "1 contract date already missed: Solution design accepted, due 7 March 2027 (Annex B, M2)." Each reason opens the items behind it.
 - **The rings explain; the status rule decides.** No ring feeds the status. The rule of section 9 uses its own, fewer, reasons, so the sponsor's status never rests on a check the sponsor cannot read.
@@ -196,7 +197,7 @@ Every source exists by the end of step 3b, or step 3a where named.
 | Resources | People over capacity this week or next | – | Any | No one assigned | Workload (UX-52, UX-63) |
 | Resources | Unfinished tasks with no one assigned | Any | – | No task | Schedule |
 | Resources | Deliverables with no one, or two people, accountable | Any | – | No responsibility matrix row | Gap checks `no_accountable` and `two_accountable` (3b) |
-| Risk | Risks that need attention with no owner, no response or no review date | Any | – | No risk confirmed | Risk register (3b), including `risk_without_owner` |
+| Risk | Open risks that lack an owner, a response or a review date, the test the gap checks of `docs/spaces-and-registers.md` read too | Any | – | No risk confirmed | Risk register (3b), including `risk_without_owner` |
 | Risk | Risks past their review date | – | Any | As above | Risk register (3b) |
 | Risk | Assumptions past their verify-by date, or with none | Any | – | No assumption confirmed | Gap check `assumption_unconfirmed` (3b) |
 | Risk | Issues with no owner, or past their review date | No owner | Past its review date | No issue confirmed | Issue log (3b) |
@@ -225,11 +226,11 @@ The **schedule** ring reads "4 need attention · 2 without data":
 - red: the likely finish, 8 December 2027, is after the contract date;
 - without data: dependencies, because none is confirmed yet, and our contract duties, because the seed confirms no contract rule.
 
-The **finance** ring reads "1 needs attention": the forecast at the rate so far is above the budget (section 7.5). No line is over its budget, nothing is accepted yet and no payment is due.
+The **finance** ring reads "1 needs attention": the forecast at the rate so far is above the budget (section 7.5). No line has spent more than its budget so far, nothing is accepted yet and no payment is due.
 
 The other rings, on the seed:
 - **governance** reads "All fine": the one seeded decision is decided (`docs/living-plans.md` section 15), and the two questions for Omar are not past their "decide by" dates, 15 and 24 March 2027;
-- **scope** reads "All fine · 2 without data": no client request is late, and no deliverable or quality check is confirmed yet;
+- **scope** reads "Nothing needs attention · 2 without data": no client request is late, and no deliverable or quality check is confirmed yet;
 - **stakeholders** needs attention for Solution design accepted, which is owed to Qamar Health Cluster and overdue; its other checks have no data until the journeys confirm a report rule, the communication plan and the stakeholder register;
 - **resources** reads the Schedule and the workload; its accountability check has no data until the responsibility matrix is confirmed;
 - **risk** reads "Too little data" until the risk register is confirmed.
@@ -278,9 +279,9 @@ The likely date is the one at the pace so far, because nothing yet shows that th
 | Case | English | Arabic |
 |---|---|---|
 | Range | Likely to finish on {likely}; {earliest} if the rest goes to plan. The contract date is {contract} ({source}). | موعد الانتهاء المتوقَّع {likely}، أو {earliest} إذا سار باقي العمل وفق الخطة. وموعد العقد {contract} ({source}). |
-| One date (pace 1), before the contract date | Likely to finish on {likely}, {n} working days before the contract date, {contract} ({source}). | موعد الانتهاء المتوقَّع {likely}، أي قبل موعد العقد {contract} ({source}) بـ{n يوم عمل}. |
+| One date (pace 1), before the contract date | Likely to finish on {likely}, {n} days before the contract date, {contract} ({source}). | موعد الانتهاء المتوقَّع {likely}، أي قبل موعد العقد {contract} ({source}) بـ{n يوم}. |
 | One date (pace 1), on the contract date | Likely to finish on {likely}, the contract date ({source}). | موعد الانتهاء المتوقَّع {likely}، وهو موعد العقد ({source}). |
-| One date (pace 1), after the contract date | Likely to finish on {likely}, {n} working days after the contract date, {contract} ({source}). | موعد الانتهاء المتوقَّع {likely}، أي بعد موعد العقد {contract} ({source}) بـ{n يوم عمل}. |
+| One date (pace 1), after the contract date | Likely to finish on {likely}, {n} days after the contract date, {contract} ({source}). | موعد الانتهاء المتوقَّع {likely}، أي بعد موعد العقد {contract} ({source}) بـ{n يوم}. |
 
 **The visual** is the finish forecast of `docs/design-system.md` section 14.4: the contract date as a reference line labelled with its date and clause, the band from the earliest to the latest date, and the likely date as an ink dot. The part of the band past the contract date is amber; when the likely date is past it, the dot and that part are red, with "Likely to miss the contract date" «يُرجَّح أن يفوت موعد العقد».
 
@@ -368,7 +369,7 @@ In earned-value terms, these are the estimate at completion with the remaining w
 ### 7.3 What the reader sees
 
 - **The sentence:** "SAR {spent} spent for work worth SAR {earned}. At the rate so far the work will cost SAR {forecast}, against a budget of SAR {budget}." «أُنفق {spent} ريال مقابل عمل قيمته {earned} ريال. وبمعدل الإنفاق الحالي ستبلغ التكلفة {forecast} ريال، والميزانية {budget} ريال.»
-- **The visual** is budget against work done (`docs/design-system.md` section 14.4): spent in ink, work done in `ink-muted`, the forecast as a dashed continuation of spending, the budget as the scale. The gap where spending runs ahead of work done is neutral and said in words; it turns amber only while the status rule counts a budget reason (section 9.2). The part of the forecast past the budget is red, with "Over budget by SAR {amount}" «تتجاوز الميزانية بمبلغ {amount} ريال». On desktop the two measures are lines over time, drawn from status snapshots once there are two on different days; until then desktop draws the two bars.
+- **The visual** is budget against work done (`docs/design-system.md` section 14.4): spent in ink, work done in `ink-muted`, the forecast as a dashed continuation of spending, the budget as the scale. The gap where spending runs ahead of work done is neutral and said in words; it turns amber only while the status rule counts a budget reason (section 9.2). The part of the forecast past the budget is red, with "Likely to go over by SAR {amount} at the pace so far" «يُرجَّح تجاوز الميزانية بمبلغ {amount} ريال بالوتيرة الحالية»: a forecast is not money spent. "Over budget by SAR {amount}" «تجاوز الميزانية بـ{amount} ريال» is said only when what is spent is above the budget. On Plan → Budget, while the forecast is over and no line is, the line that drives it most stands under it: "No line has spent more than its budget so far. {line} has spent SAR {amount} more than its work is worth." On desktop the two measures are lines over time, drawn from status snapshots once there are two on different days; until then desktop draws the two bars.
 - **On Plan → Budget,** whose title is step 3b's sentence of what is spent and what the work done is worth, the line under the bars gives the forecast's answer alone, so the two never repeat each other: "At the rate so far the work will cost SAR {forecast}, SAR {amount} over the budget." «بمعدل الإنفاق الحالي ستبلغ التكلفة {forecast} ريال، فتتجاوز الميزانية بمبلغ {amount} ريال.», or "…, within the budget of SAR {budget}." «…، في حدود الميزانية البالغة {budget} ريال.»
 - **The detail:** "SAR {as budgeted} if the rest goes as budgeted" «{as budgeted} ريال إذا جرى الباقي وفق الميزانية»; "SAR 1.00 of work has cost SAR {rate}" «كلّف كل ريال من العمل {rate} ريال»; "Costs entered up to {date}" «التكاليف مسجّلة حتى {date}».
 - **Amounts** appear exactly as elsewhere in the product (SAR 406,500.00), never shortened.
@@ -390,7 +391,7 @@ From step 3b's seeded lines and costs (`docs/spaces-and-registers.md` section 18
 - if the rest goes as budgeted: SAR 3,632,100.00, which is SAR 32,100.00 over the budget;
 - at the rate so far: SAR 3,908,653.85, which is SAR 308,653.85 over the budget.
 
-Layla and Omar read: "SAR 406,500.00 spent for work worth SAR 374,400.00. At the rate so far the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00." The forecast past the budget is red, with "Over budget by SAR 308,653.85".
+Layla and Omar read: "SAR 406,500.00 spent for work worth SAR 374,400.00. At the rate so far the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00." The forecast past the budget is red, with "Likely to go over by SAR 308,653.85 at the pace so far". Plan → Budget adds "No line has spent more than its budget so far. Design has spent SAR 33,600.00 more than its work is worth."
 
 After journey R5 imports SAR 64,000.00 on Build and integrate, spent is SAR 470,500.00 and the forecast at the rate so far becomes SAR 4,524,038.46.
 
@@ -969,8 +970,8 @@ The project manager asks in words, such as "show delays by vendor this quarter",
 | Measure | What it counts | Its date, for week, month, quarter and the period | Readers |
 |---|---|---|---|
 | `tasks` | Tasks that are not summaries | The task's finish on the Schedule | Those who read the Schedule |
-| `tasks_late` | Tasks that finish after their baseline finish. A done task's finish is its finish on the Schedule; an unfinished task's is its finish with unfinished work moved after today (section 6.1). Needs a baseline | The baseline finish | Same |
-| `working_days_late` | For the same tasks, the working days from the baseline finish to that finish, summed | The baseline finish | Same |
+| `tasks_late` | Tasks that finish after their due date: the contract's deadline, else the finish in the saved baseline (`packages/domain/src/trouble.ts`). A done task's finish is the day it was done, and one with no day recorded is not measured; an unfinished task's is its finish with unfinished work moved after today (section 6.1). Needs a baseline | The due date | Same |
+| `working_days_late`, named "Days late" «أيام التأخّر» | For the same tasks, the calendar days from the due date to that finish, summed: the number the status and Health give. The key is the one saved reports hold | The due date | Same |
 | `milestones_due` | Milestones with a contract deadline | The deadline | Same |
 | `milestones_missed` | Of those, the ones that finish after the deadline, by the same finish as `tasks_late` | The deadline | Same |
 | `work_done_days` | Days of work done: percent complete times duration | None | Same |
@@ -1030,7 +1031,7 @@ The project manager asks in words, such as "show delays by vendor this quarter",
 
 **Periods:** this or last week, month, quarter or year; a named month, quarter or year ("March 2027", "Q1 2027"); or from and to dates in the form. A named month or year counts only when it is written in the request.
 
-**On the demo:** "show delays by vendor this quarter" becomes `tasks_late` and `working_days_late` by `party`, filtered by `party_kind` vendor, for Q1 2027. No task a vendor owns has its baseline finish in that quarter, so it reads "Nothing to show for this period." Asked for this year, it shows Bayan Hosting with 1 task late by 25 working days: Production environment ready, baseline finish 25 April 2027, expected 30 May 2027. Layla saves "Open risks by attention" (`risks_open` by `attention`). Yousef opens it and sees only the risks they own or are named in: "The production environment is late because hosting is not approved." is counted, and "Scope disputes because Annex A is missing." is not. "Open risks by party" is refused: "Open risks cannot be grouped by party." "Show each person's overtime" is refused: "Almodeer does not report on individual people, and holds no overtime."
+**On the demo:** "show delays by vendor this quarter" becomes `tasks_late` and `working_days_late` by `party`, filtered by `party_kind` vendor, for Q1 2027. No task a vendor owns is due in that quarter, so it reads "Nothing to show for this period." Asked for this year, it shows Bayan Hosting with 1 task late by 17 days: Production environment ready, due 13 May 2027 (Annex B, B.5), expected 30 May 2027. Layla saves "Open risks by attention" (`risks_open` by `attention`). Yousef opens it and sees only the risks they own or are named in: "The production environment is late because hosting is not approved." is counted, and "Scope disputes because Annex A is missing." is not. "Open risks by party" is refused: "Open risks cannot be grouped by party." "Show each person's overtime" is refused: "Almodeer does not report on individual people, and holds no overtime."
 
 ## 13. Since you last looked
 

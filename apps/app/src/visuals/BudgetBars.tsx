@@ -7,7 +7,7 @@
  * forecast at its end and the work done at the end of its bar (layoutBudgetChart, which a report's
  * files draw from too). With the forecast to completion (docs/reports-and-sponsor.md section 7.3),
  * spending continues as a dashed outline up to the forecast, its part past the budget red, with
- * "Over budget by" in words under the forecast's amount. Lines over time need status snapshots on two different days; until the
+ * "Likely to go over by" in words under the forecast's amount. Lines over time need status snapshots on two different days; until the
  * history holds them, every drawing shows the two bars.
  */
 import { View } from 'react-native';
@@ -23,7 +23,7 @@ export interface BudgetBarsWords {
   spent: string;
   earned: string;
   budget: string;
-  /** "Over budget by {amount}", when spending, or the forecast to completion, is beyond the budget. */
+  /** "Over budget by {amount}" when spending is beyond the budget, or "Likely to go over by {amount} at the pace so far" when only the forecast is. */
   over: string | null;
   /** "Forecast {amount}", when the forecast to completion is drawn. */
   forecast?: string | null;

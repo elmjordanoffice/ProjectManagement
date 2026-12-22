@@ -188,7 +188,7 @@ export const sponsorAr: typeof sponsorEn = {
   },
   health: {
     reasonsHeading: 'أسباب ما تُظهره كل حلقة',
-    noReasons: 'كل فحص له بيانات سليم.',
+    noReasons: 'لا فحص له بيانات بحاجة إلى انتباه.',
     budgetHeading: 'الميزانية مقابل العمل المنجز',
     forecastHeading: 'توقّع موعد الانتهاء',
     checkFine: 'سليم',

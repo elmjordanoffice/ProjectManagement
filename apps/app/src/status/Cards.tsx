@@ -274,7 +274,7 @@ export function BudgetCard({
             earned: interpolate(b.earnedLabel, { amount: amount(f.earnedMinor) }),
             budget: interpolate(b.budgetLabel, { amount: amount(f.plannedMinor) }),
             forecast: f.case === 'forecast' && f.atRateMinor !== null ? interpolate(v.budgetForecast, { amount: amount(f.atRateMinor) }) : null,
-            over: w.overBy ?? (f.spentMinor > f.plannedMinor ? interpolate(b.overBy, { amount: amount(f.spentMinor - f.plannedMinor) }) : null),
+            over: w.overBy,
             summary,
           }}
           onSpent={onSpent}

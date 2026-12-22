@@ -81,8 +81,21 @@ describe('the day something was done', () => {
     expect(en).toBe('Go-live: done on 3 November 2026. Accepted.');
     expect(ar).toContain('أُنجز في 3 نوفمبر 2026.');
     // The plan as it was made, untouched by the work, would have finished in April.
-    expect(JSON.stringify(page.laid)).not.toMatch(/30 April|30 أبريل|2026-04-30/);
+    expect(JSON.stringify(page.laid)).not.toMatch(/30 April 2026|30 أبريل 2026|2026-04-30/);
     await hana.reports.cancel.mutate({ id, version: page.version });
+  });
+
+  it('is what a custom report measures lateness by, in calendar days: the 34 its status sentence gives', async () => {
+    const late = async (period: unknown) => {
+      const query = { measures: ['tasks_late', 'working_days_late'], dimensions: ['phase'], filters: [], period, sort: null };
+      const outcome = await p.api('hana').customReports.run.query({ projectId: p.ids.qlr, query: query as never });
+      if (!outcome.ok) throw new Error(JSON.stringify(outcome.refusals));
+      return outcome.result.rows.map((r) => ({ values: r.values, tasks: r.items[0]!.map((i) => i.label) }));
+    };
+    // Both dated by the contract for 30 September 2026: go-live on 3 November, 34 days, and the release on 28 October, 28 days.
+    expect(await late({ kind: 'month', year: 2026, month: 9 })).toEqual([{ values: [2, 62], tasks: ['Release to patients', 'Go-live'] }]);
+    const status = await p.api('hana').status.read.query({ projectId: p.ids.qlr });
+    expect(status.forecast).toMatchObject({ done: { on: '2026-11-03', days: 34 } });
   });
 
   it('is none in all four when none is recorded, and never the planned day', async () => {

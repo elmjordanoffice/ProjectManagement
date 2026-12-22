@@ -58,7 +58,9 @@ export const moneyEn = {
     currency: { SAR: 'SAR' },
     figure: '{currency} {amount}',
     overLines: plural({ one: '1 line is over its budget.', other: '{count} lines are over their budget.' }),
-    noneOver: 'No line is over its budget.',
+    noneOver: 'No line has spent more than its budget so far.',
+    /** Beside a forecast above the budget: the line whose spending runs furthest ahead of its work. */
+    driver: '{line} has spent {amount} more than its work is worth.',
     noLines: 'Add budget lines to track spending.',
     workDoneRule: 'Work done is worth what the budget set aside for it: a line half done is worth half its budget.',
     noPerson: 'Costs are by line, never by person.',
