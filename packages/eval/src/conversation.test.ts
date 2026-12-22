@@ -25,14 +25,10 @@ import {
   recordingCount,
   runCase,
   scoreConversation,
-  scoreWording,
   speakersOf,
   type CaseResult,
-  WORDING_AMONG,
-  wordingShortfalls,
   type ConversationThresholds,
 } from '../conversation/run';
-import type { OrdinaryExchange } from '../conversation/wording';
 import { ROOT } from './run';
 
 const thresholds = (JSON.parse(readFileSync(path.join(ROOT, 'thresholds.json'), 'utf8')) as { conversation: ConversationThresholds }).conversation;
@@ -80,33 +76,18 @@ describe('the project conversation’s evaluation set', () => {
     expect(conversationShortfalls(scoreConversation(results), thresholds)).toEqual([]);
   });
 
-  it('keeps Deputy’s own title, question, choice and reason on an ordinary card, and lets only a word that stands in no message give way', async () => {
+  it('shows a short title where it is made of the sentence’s own words, and the sentence itself on every other card', async () => {
     const provider = new HandWrittenProvider();
-    const cards = [];
-    for (const c of CONVERSATION_CASES) for (const p of (await runCase(provider, c, 'high')).proposals.kept) cards.push({ id: c.id, p, answer: answerOf(c, speakersOf(c)) });
-    expect(cards.length).toBe(22);
-    for (const { id, p, answer } of cards.filter((x) => !x.p.asSaid)) {
-      const wrote = [...answer.commitments.map((x) => [x.title, x.why]), ...answer.decisions.map((x) => [x.question, x.chosen, x.why])];
-      expect([id, wrote]).toEqual([id, expect.arrayContaining([p.kind === 'commitment' ? [p.title, p.why] : [p.question, p.chosen, p.why]])]);
-    }
-    // "Bought" is Deputy's own: they had written of a ready-made one. The question is left for a person, as what was decided asks nothing.
-    expect(cards.flatMap(({ id, p }) => (p.asSaid ? [[id, p.kind === 'decision' && [p.question, p.chosen]]] : []))).toEqual([['c24', [null, 'Build it']]]);
-    // The words of an earlier message put that message on the card.
-    expect(cards.flatMap(({ id, p }) => (p.drawn.length ? [[id, p.drawn.map((q) => q.messageId)]] : []))).toEqual([['c03', ['M3']], ['c04', ['M1', 'M2']], ['c09', ['M1']], ['c18', ['M1', 'M3']], ['c22', ['M1']]]);
-  });
-
-  it('keeps most of Deputy’s own wording on ordinary exchanges, commitments and decisions counted apart, alone in the channel and among other messages', () => {
-    const score = (kind: 'commitment' | 'decision', among: number, seen?: OrdinaryExchange['seen']) => scoreWording(kind, among, { seen });
-    expect(WORDING_AMONG.map((n) => [n, score('commitment', n), score('decision', n)])).toEqual([
-      [0, { cards: 29, asSaid: 1, whyLeftOff: 10 }, { cards: 24, asSaid: 5, whyLeftOff: 7 }],
-      [20, { cards: 29, asSaid: 1, whyLeftOff: 11 }, { cards: 24, asSaid: 4, whyLeftOff: 7 }],
-    ]);
-    // Of those nothing was ever changed for.
-    expect([score('commitment', 0, 'counted'), score('decision', 0, 'counted')]).toEqual([{ cards: 10, asSaid: 0, whyLeftOff: 5 }, { cards: 7, asSaid: 2, whyLeftOff: 1 }]);
-    expect(wordingShortfalls(thresholds.wording)).toEqual([]);
-    // One threshold for each kind: decisions that all give way are not hidden by commitments that do not.
-    const allGiven: typeof scoreWording = (kind) => ({ cards: 10, asSaid: kind === 'decision' ? 10 : 0, whyLeftOff: 0 });
-    expect(wordingShortfalls(thresholds.wording, allGiven)).toEqual([0, 20].map((n) => `given up on an ordinary decision among ${n} other messages: 10 of 10 titles, above ${thresholds.wording.decision.asSaid}`));
+    const results: CaseResult[] = [];
+    for (const c of CONVERSATION_CASES) results.push(await runCase(provider, c, 'high'));
+    for (const { case: c, proposals } of results)
+      for (const p of proposals.kept) {
+        const answer = answerOf(c, speakersOf(c));
+        const called = p.kind === 'commitment' ? p.title : p.question;
+        const said = p.quotes.map((q) => q.words).join('\n');
+        expect([c.id, p.asSaid ? said.includes(called.replace(/…$/u, '')) : [...answer.commitments.map((x) => x.title), ...answer.decisions.map((x) => x.question)].includes(called)]).toEqual([c.id, true]);
+      }
+    expect(scoreConversation(results).asSaid).toEqual({ en: { of: 11, asSaid: 6 }, ar: { of: 11, asSaid: 10 } });
   });
 
   it('finds no recording for a changed prompt or schema, and refuses to record the hand-written stand-ins again, so only a live run satisfies the guard', async () => {
@@ -195,15 +176,15 @@ describe('the project conversation’s evaluation set', () => {
       change(c03, { due: '2027-03-14' }),
       // Agreed in a reply, both messages are its evidence.
       change(c13, { quotes: [{ messageId: 'M2', words: 'Yes, by Sunday.' }] }),
-      change(c17, { chosen: 'In 3 weeks', asSaid: true, why: null }),
+      change(c17, { chosen: 'In 3 weeks', asSaid: true }),
       { ...(await pick('c25')), proposals: c01.proposals },
       { ...(await pick('c35')), proposals: c01.proposals },
       { ...(await pick('c38')), proposals: c01.proposals },
     ];
     const score = scoreConversation(results);
     // A date is wrong on a commitment nobody expected, whatever it is, and on the right one when it is another day.
-    expect(score).toMatchObject({ rightProposal: 2, withSomething: 4, keptBeside: 2, keptWhereNothing: 1, keptWhereNever: 2, asSaid: 1, whyLeftOff: 1, wrongFigureOrDate: 7 });
+    expect(score).toMatchObject({ rightProposal: 2, withSomething: 4, keptBeside: 2, keptWhereNothing: 1, keptWhereNever: 2, wrongFigureOrDate: 7 });
     expect(score.misses.sort()).toEqual(['c01', 'c03', 'c13', 'c17', 'c25', 'c35', 'c38']);
-    expect(conversationShortfalls(score, { rightProposal: 4, keptBeside: 0, keptWhereNothing: 0, keptWhereNever: 0, asSaid: 0, whyLeftOff: 0, wrongFigureOrDate: 0, wording: thresholds.wording })).toHaveLength(7);
+    expect(conversationShortfalls(score, { rightProposal: 4, keptBeside: 0, keptWhereNothing: 0, keptWhereNever: 0, wrongFigureOrDate: 0 })).toHaveLength(5);
   });
 });

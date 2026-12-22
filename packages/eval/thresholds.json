@@ -35,12 +35,6 @@
     "keptBeside": 2,
     "keptWhereNothing": 1,
     "keptWhereNever": 0,
-    "asSaid": 3,
-    "whyLeftOff": 5,
-    "wrongFigureOrDate": 0,
-    "wording": {
-      "commitment": { "asSaid": 3, "whyLeftOff": 12 },
-      "decision": { "asSaid": 7, "whyLeftOff": 10 }
-    }
+    "wrongFigureOrDate": 0
   }
 }

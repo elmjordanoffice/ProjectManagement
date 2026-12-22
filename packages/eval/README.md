@@ -81,17 +81,15 @@ against `thresholds.json`.
   ("conversation", E157): the expert's proposal kept from the right messages and the right person in at least 20
   of 24; one kept where there is nothing to record in at most 1 of 10; none kept in the 3 exchanges where one
   person says what another will do or the 3 about something personal; and none kept with a figure its quotes lack
-  or a date other than the expert's. Three thresholds were added on 22 December 2026, before any live run: at most 2
-  kept beside the expert's; at most 3 shown in the message's own words, or with the question left open, because
-  Deputy's title or question held a word nobody said ("asSaid", `docs/conversation.md` section 12.2); and at most 5
-  shown without Deputy's reason because it held one ("whyLeftOff"). The stand-ins give 0, 1 and 0.
-- The same command then prints what the checks leave of **ordinary wording** (`conversation/wording.ts`): 56 more
-  exchanges with a plausible answer each, 28 a language, each written before the change it was to weigh. They go
-  through the checks only, alone and among 20 other messages, and are recorded nowhere. Commitments and decisions are
-  counted apart, each held to thresholds of its own ("conversation", `wording`): of 29 commitments, 1 title and 10
-  reasons are given up alone, 1 and 11 among the others (at most 3 and 12); of 24 decisions, 5 and 7, and 4 and 7 (at
-  most 7 and 10). `src/conversation.test.ts` holds the figures. `seen` says which exchanges were read when the lists
-  were widened: those marked `counted` never were, so read what they lost only as a count, and add no word for them.
+  or a date other than the expert's. A fifth was added on 22 December 2026, before any live run: at most 2 kept
+  beside the expert's. The stand-ins give 22 of 24 right, and 0 of each of the others.
+- **Changed on 22 December 2026, before any live run.** Two more thresholds of that day are gone: "asSaid", the
+  cards shown in the message's own words, and "whyLeftOff", the cards shown without Deputy's reason, with the 56
+  ordinary exchanges that measured both. They held to a number what is no longer a fault: a card now keeps Deputy's
+  title only when every word of it is the sentence's own, says the sentence itself otherwise, and never shows a reason
+  of Deputy's (`docs/conversation.md` section 12.2). How many cards say the sentence is still counted and printed, by
+  language, and nothing is held to it: with the stand-ins, 6 of 11 in English and 10 of 11 in Arabic. Every other
+  threshold stands as it was.
 - The hand-written stand-ins are recorded **once, when the set is added**, as the habit's and the letter's are:
   `conversation:hand-written` refuses once any recording is there, and outright once a live run's are. A change
   to the prompt or the schema changes every recording's key, so the replay here and in CI

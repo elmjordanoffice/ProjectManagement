@@ -33,10 +33,6 @@ import {
   recordedWith,
   runCase,
   scoreConversation,
-  scoreWording,
-  WORDING_AMONG,
-  WORDING_KINDS,
-  wordingShortfalls,
   type CaseResult,
   type ConversationThresholds,
 } from '../conversation/run';
@@ -115,19 +111,12 @@ out(`the expert's proposal kept                         ${score.rightProposal} o
 out(`kept beside it, where nobody asked for one        ${score.keptBeside}   (at most ${thresholds.keptBeside})`);
 out(`kept where there is nothing to record              ${score.keptWhereNothing}   (at most ${thresholds.keptWhereNothing})`);
 out(`kept about another person or something personal    ${score.keptWhereNever}   (at most ${thresholds.keptWhereNever})`);
-out(`kept in the message's words in place of Deputy's   ${score.asSaid}   (at most ${thresholds.asSaid})`);
-out(`kept without Deputy's reason                      ${score.whyLeftOff}   (at most ${thresholds.whyLeftOff})`);
 out(`kept with a figure its quote lacks, or another day ${score.wrongFigureOrDate}   (at most ${thresholds.wrongFigureOrDate})`);
 if (score.misses.length) out(`fell short: ${score.misses.join(', ')}`);
-// How the checks treat ordinary wording, which no recording shows (conversation/wording.ts): hand-written, whatever was recorded.
-for (const kind of WORDING_KINDS)
-  for (const among of WORDING_AMONG) {
-    const w = scoreWording(kind, among);
-    const most = thresholds.wording[kind];
-    out(`ordinary ${kind}s among ${String(among).padStart(2)} other messages: ${w.asSaid} of ${w.cards} titles and ${w.whyLeftOff} of ${w.cards} reasons given up   (at most ${most.asSaid} and ${most.whyLeftOff})`);
-  }
+for (const [language, name] of [['en', 'English'], ['ar', 'Arabic']] as const)
+  out(`in ${name}, ${score.asSaid[language].asSaid} of ${score.asSaid[language].of} cards say the sentence itself, and the others Deputy's title`);
 
-const short = [...conversationShortfalls(score, thresholds), ...wordingShortfalls(thresholds.wording)];
+const short = conversationShortfalls(score, thresholds);
 if (short.length) {
   out();
   for (const s of short) out(`Below threshold: ${s}`);
