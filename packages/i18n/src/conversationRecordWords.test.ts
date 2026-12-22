@@ -75,7 +75,9 @@ describe('the words for what is said and becomes a record', () => {
   });
 
   it('put what Deputy read before the person who said it, and their word before the managers', () => {
-    expect(yourCommitmentLine('en', { title: 'Send the interface list', due: '2027-03-11' })).toBe('Deputy read this as your commitment: Send the interface list, by Thursday, 11 March 2027.');
+    expect(yourCommitmentLine('en', { title: 'Send the interface list', due: '2027-03-11' })).toBe('Deputy read this as your commitment: Send the interface list, due Thursday, 11 March 2027.');
+    // Called by the sentence itself, it does not say "by Thursday" twice.
+    expect(yourCommitmentLine('en', { title: 'I will send the interface list by Thursday', due: '2027-03-11' })).toBe('Deputy read this as your commitment: I will send the interface list by Thursday, due Thursday, 11 March 2027.');
     expect(yourCommitmentLine('en', { title: 'Send the interface list', due: null })).toBe('Deputy read this as your commitment: Send the interface list.');
     expect(yourCommitmentLine('ar', { title: 'إرسال قائمة الواجهات', due: null })).toBe(`قرأ النائب في هذا الكلام التزامًا عليك: ${isolate('إرسال قائمة الواجهات')}.`);
     expect(speakerAgreedLine('en', YOUSEF)).toBe('Yousef Karim: that’s right');

@@ -59,7 +59,7 @@ export const conversationRecordsEn = {
 
   /** Under one's own message, while a commitment Deputy read in it waits. */
   yours: {
-    dated: 'Deputy read this as your commitment: {title}, by {date}.',
+    dated: 'Deputy read this as your commitment: {title}, due {date}.',
     undated: 'Deputy read this as your commitment: {title}.',
     right: 'That’s right',
     not: 'Not a commitment',
