@@ -16,7 +16,7 @@
  *    scenario), each date's likely date is worked out as step 3c works out its likely date; and when
  *    the finish forecast has chances, the scenario's Schedule is replayed at the pace of each of the
  *    project's own four-week stretches (packages/domain/src/replay.ts), m of k by the contract date.
- * 5. The results: the key date and each contract milestone, the commitments that land after their due
+ * 5. The results: the key date and each contract date, the commitments that land after their due
  *    dates, the payments whose milestones move with when they fall due, typed extra costs, the delay
  *    penalty read both ways, and what else moves (the critical path, register dates, contract duties).
  *
@@ -26,6 +26,7 @@ import { z } from 'zod';
 import { createCalendar, moveUnfinishedWork, wouldCreateCycle, type Calendar, type MoveInput, type MoveResult, type MoveTaskInput } from '@almodeer/schedule';
 import { keyTaskOf, moveInputOf, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { chancesReplayed, replayFinish, type FinishChances } from './replay';
+import { contractDatesOf } from './status';
 import { addCalendarDays } from './workCalendar';
 
 /** At most this many scenarios are kept per project, and this many compared (E95). */
@@ -140,11 +141,14 @@ export interface TwoDates {
   likely: string | null;
 }
 
+/** A date the contract sets (`isContractDate` in status.ts), whatever the length of its work, with when it is reached in a scenario and in the plan as it is. */
 export interface WhatIfMilestone {
   taskId: string;
   name: string;
+  /** The earlier of the two while the contract gives two and neither is settled. */
   deadline: string;
   source: string | null;
+  other: { date: string; source: string | null } | null;
   owedToParty: boolean;
   dates: TwoDates;
   asIs: TwoDates;
@@ -489,7 +493,7 @@ export function workOutScenario(
   const two = (w: Worked, date: string): TwoDates => ({ earliest: date, likely: likelyOf(date, today, w.calendar, plan.pace) });
   const finishIn = (w: Worked, taskId: string) => w.dates.get(taskId)?.finish ?? null;
 
-  // 1. The key date and the contract's milestones.
+  // 1. The key date and the contract's dates, whatever the length of their work.
   const keyTask = now.keyId ? plan.schedule.tasks.find((t) => t.id === now.keyId)! : null;
   const keyDates = two(now, now.keyEarliest);
   const asIsKeyEarliest = now.keyId && asIs.dates.has(now.keyId) ? asIs.dates.get(now.keyId)!.finish : asIs.keyEarliest;
@@ -509,16 +513,22 @@ export function workOutScenario(
       : null;
 
   const milestones: WhatIfMilestone[] = plan.schedule.tasks
-    .filter((t) => !parents.has(t.id) && t.duration === 0 && t.deadline && t.deadlineSource && !now.removed.has(t.id))
-    .map((t) => ({
-      taskId: t.id,
-      name: t.name,
-      deadline: t.deadline!,
-      source: t.deadlineSource,
-      owedToParty: t.owedToParty,
-      dates: two(now, finishIn(now, t.id)!),
-      asIs: two(asIs, finishIn(asIs, t.id)!),
-    }))
+    .flatMap((t) => {
+      const [first, second] = contractDatesOf({ ...t, summary: parents.has(t.id) }, t.id === now.keyId);
+      if (!first || now.removed.has(t.id)) return [];
+      return [
+        {
+          taskId: t.id,
+          name: t.name,
+          deadline: first.date,
+          source: first.source,
+          other: second ?? null,
+          owedToParty: t.owedToParty,
+          dates: two(now, finishIn(now, t.id)!),
+          asIs: two(asIs, finishIn(asIs, t.id)!),
+        },
+      ];
+    })
     .sort((a, b) => a.deadline.localeCompare(b.deadline) || a.name.localeCompare(b.name));
 
   // 2. Commitments: assigned, unfinished leaf tasks; due on their deadline, their baseline's finish, or the plan's finish as it is.

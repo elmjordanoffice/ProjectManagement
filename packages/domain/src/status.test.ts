@@ -1,9 +1,12 @@
-import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
+import { createCalendar, moveUnfinishedWork, SAUDI_WEEK } from '@almodeer/schedule';
 import { describe, expect, it } from 'vitest';
-import type { ScheduleEvidence, ScheduleTaskEvidence } from './forecast';
+import { moveInputOf, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import {
+  contractDates,
+  contractDatesOf,
   evidenceText,
   foreseeStatus,
+  isContractDate,
   projectStatus,
   shownStatus,
   snapshotChanged,
@@ -105,6 +108,39 @@ function readDaily(evidenceOn: (day: string) => StatusEvidence, from: string, to
 }
 
 const keys = (r: StatusResult, list: 'reasons' | 'building' = 'reasons') => r[list].map((x) => x.key);
+
+describe('a contract date', () => {
+  const dated = { deadline: '2027-06-15', deadlineSource: 'Clause 4.3', summary: false };
+  it('is a deadline with a source on a task with none under it, whatever its length; the key date needs no source', () => {
+    expect(isContractDate(dated)).toBe(true);
+    expect(isContractDate({ ...dated, summary: true })).toBe(false);
+    expect(isContractDate({ ...dated, deadlineSource: null })).toBe(false);
+    expect(isContractDate({ ...dated, deadlineSource: null }, true)).toBe(true);
+    expect(isContractDate({ ...dated, deadline: null })).toBe(false);
+  });
+
+  it('keeps both dates while the contract gives two, the earlier first, and one when they agree', () => {
+    const two = { ...dated, deadline: '2027-06-22', deadlineSource: 'Annex B, M4', altDeadline: '2027-06-15', altDeadlineSource: 'Clause 4.3' };
+    expect(contractDatesOf(two)).toEqual([
+      { date: '2027-06-15', source: 'Clause 4.3' },
+      { date: '2027-06-22', source: 'Annex B, M4' },
+    ]);
+    expect(contractDatesOf({ ...two, altDeadline: '2027-06-22' })).toHaveLength(1);
+    // A second date with no source is a note, not the contract's.
+    expect(contractDatesOf({ ...two, altDeadlineSource: null })).toEqual([{ date: '2027-06-22', source: 'Annex B, M4' }]);
+  });
+
+  it('is read with its second date, the earlier counting', () => {
+    const evidence = jabalSahr({}, [
+      task('phase', 0, { name: 'Phase', deadline: '2027-03-01', deadlineSource: 'Clause 3' }),
+      task('load', 5, { parentId: 'phase', name: 'Load the clinic list', deadline: '2027-03-14', deadlineSource: 'Clause 3.2', altDeadline: '2027-03-10', altDeadlineSource: 'Annex A' }),
+    ]);
+    const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, '2027-03-08'));
+    expect(contractDates(evidence, { key: null }, moved)).toEqual([
+      expect.objectContaining({ taskId: 'load', due: '2027-03-10', source: 'Annex A', other: { date: '2027-03-14', source: 'Clause 3.2' } }),
+    ]);
+  });
+});
 
 describe('the rule as written', () => {
   it('has three statuses and eight reasons, each with what it counts and how long it must hold (section 9.2)', () => {

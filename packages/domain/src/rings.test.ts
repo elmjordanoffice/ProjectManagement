@@ -200,7 +200,7 @@ describe('the seeded patient portal on 10 March 2027 (section 5.4)', () => {
     expect([s.attention, s.noData]).toEqual([4, 2]);
     expect(states(s)).toEqual({ dates_missed: 'late', dates_expected_missed: 'attention', critical_at_risk: 'attention', finish_after_contract: 'late', dependencies_late: 'no_data', duties_late: 'no_data' });
     const items = (key: string) => s.checks.find((c) => c.key === key)!.items;
-    expect(items('dates_missed')).toEqual([{ kind: 'task', id: planId('m2'), name: 'Solution design accepted', date: '2027-03-07', source: 'Annex B, M2', expected: '2027-04-04' }]);
+    expect(items('dates_missed')).toEqual([{ kind: 'task', id: planId('m2'), name: 'Solution design accepted', date: '2027-03-07', source: 'Annex B, M2', other: null, expected: '2027-04-04' }]);
     expect(items('dates_expected_missed').map((i) => [i.name, i.expected, i.date, i.source])).toEqual([
       ['Integration complete', '2027-05-30', '2027-04-30', 'Annex B, M3'],
       ['Production environment ready', '2027-05-30', '2027-05-13', 'Annex B, B.5'],
@@ -208,6 +208,8 @@ describe('the seeded patient portal on 10 March 2027 (section 5.4)', () => {
       ['User acceptance testing complete', '2027-08-29', '2027-08-03', 'Annex B, M5'],
       ['Go-live', '2027-09-26', '2027-08-31', 'Clause 4.4'],
     ]);
+    // The contract gives two dates for the release: the earlier counts, and the second stays beside it.
+    expect(items('dates_expected_missed').filter((i) => i.other).map((i) => [i.name, i.other])).toEqual([['Release for user acceptance testing', { date: '2027-06-22', source: 'Annex B, M4' }]]);
     expect(items('critical_at_risk')).toEqual([{ kind: 'task', id: planId('ux'), name: 'UX design and clickable prototype', owners: [{ name: 'Dana Yassin', confidence: 'at_risk', on: '2027-03-04' }] }]);
     expect(items('finish_after_contract')).toEqual([{ kind: 'forecast', id: planId('m6'), name: 'Go-live', date: '2027-08-31', source: 'Clause 4.4', expected: '2027-12-08' }]);
   });

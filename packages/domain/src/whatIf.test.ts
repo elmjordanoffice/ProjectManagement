@@ -146,6 +146,19 @@ describe('working out a scenario (section 6.3)', () => {
     expect(r.commitments.late.map((c) => c.name)).toEqual(['Client review', 'Build']);
   });
 
+  it('holds every date the contract sets, whatever the length of its work, with both dates while the contract gives two', () => {
+    const p = plan();
+    const tasks = p.schedule.tasks.map((t) =>
+      t.id === T.build ? { ...t, deadline: '2027-03-11', deadlineSource: 'Annex B', altDeadline: '2027-03-04', altDeadlineSource: 'Clause 4.2' } : t.id === T.extra ? { ...t, deadline: '2027-02-04' } : t,
+    );
+    const r = workOutScenario(plan({ schedule: { ...p.schedule, tasks } }), [], 'plan');
+    // Build is 20 days long and dated by the contract; Messaging's date is the project's own.
+    expect(r.milestones.map((x) => [x.name, x.deadline, x.source, x.other])).toEqual([
+      ['Build', '2027-03-04', 'Clause 4.2', { date: '2027-03-11', source: 'Annex B' }],
+      ['Go-live', '2027-03-25', 'Clause 4.4', null],
+    ]);
+  });
+
   it('holds a task until a dependency arrives, and runs two tasks side by side', () => {
     const p = plan();
     const held = workOutScenario(p, [{ kind: 'dependency', entryId: T.approval, on: '2027-03-01' }], 'plan');

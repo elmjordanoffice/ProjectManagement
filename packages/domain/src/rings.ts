@@ -82,7 +82,9 @@ export interface RingItem {
   date?: string | null;
   /** Where the contract sets the date. */
   source?: string | null;
-  /** For a date the Schedule expects to miss: the date it lands on with unfinished work moved after today. */
+  /** For a contract date: the second date the contract gives for it, until the two are settled. */
+  other?: { date: string; source: string | null } | null;
+  /** For a contract date: when it is expected if the rest goes to plan, unfinished work moved to after today. */
   expected?: string | null;
   /** For critical-path work at risk: each owner whose latest answer is at risk or will miss, with that answer and its day. */
   owners?: { name: string; confidence: Confidence; on: string }[];
@@ -233,7 +235,7 @@ export function scopeChecks(r: RingRecords): RingCheck[] {
 
 export function scheduleChecks(r: RingRecords): RingCheck[] {
   const dated = r.contractDates.length > 0;
-  const dateItem = (d: ContractDate): RingItem => ({ kind: 'task', id: d.taskId, name: d.name, date: d.due, source: d.source, expected: d.expected });
+  const dateItem = (d: ContractDate): RingItem => ({ kind: 'task', id: d.taskId, name: d.name, date: d.due, source: d.source, other: d.other, expected: d.expected });
   const missed = r.contractDates.filter((d) => !d.met && d.due < r.today).map(dateItem).sort(byDate);
   const expected = r.contractDates.filter((d) => !d.met && d.due >= r.today && d.expected > d.due).map(dateItem).sort(byDate);
   const critical = new Set(r.criticalPath);

@@ -93,6 +93,8 @@ describe('the plan as it is, and the four fixture scenarios (section 14.4)', () 
     expect(r.milestones.map((m) => [m.name, m.deadline, m.source, m.dates.earliest, m.dates.likely])).toEqual([
       ['Solution design accepted', '2027-03-07', 'Annex B, M2', '2027-04-04', '2027-04-13'],
       ['Integration complete', '2027-04-30', 'Annex B, M3', '2027-05-30', '2027-06-29'],
+      // A date the contract sets, though its work takes days: it was left out while only milestones were read.
+      ['Production environment ready', '2027-05-13', 'Annex B, B.5', '2027-06-13', '2027-07-18'],
       ['Release for user acceptance testing', '2027-06-15', 'Clause 4.3', '2027-07-11', '2027-08-25'],
       ['User acceptance testing complete', '2027-08-03', 'Annex B, M5', '2027-08-29', '2027-11-01'],
       ['Go-live', '2027-08-31', 'Clause 4.4', '2027-09-26', '2027-12-08'],

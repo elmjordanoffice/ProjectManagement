@@ -399,9 +399,11 @@ function confidenceHeld(cal: Calendar, counts: StatusEvidence['confidence'], day
 export interface ContractDate {
   taskId: string;
   name: string;
-  /** The earlier of the two dates while both are open with the client. */
+  /** The earlier of the two dates while both are open with the client: the one that counts. */
   due: string;
   source: string | null;
+  /** The second date the contract gives for it, and where, until the two are settled; null otherwise. */
+  other: { date: string; source: string | null } | null;
   owedToParty: boolean;
   /** The key date: the milestone due on the project's finish date, which has its own reason. */
   key: boolean;
@@ -414,31 +416,52 @@ export interface ContractDate {
   expected: string;
 }
 
+/** What says whether a task carries a contract date: its deadline and where the contract sets it, and a second one still open. */
+export interface DatedTask {
+  deadline: string | null;
+  deadlineSource: string | null;
+  altDeadline?: string | null;
+  altDeadlineSource?: string | null;
+  /** It has tasks under it. */
+  summary: boolean;
+}
+
+/** The dates the contract gives for a task, the earlier first: one, or two until they are settled. `key`: the key date is the contract's finish date, whether or not its milestone names a clause. */
+export function contractDatesOf(t: DatedTask, key = false): { date: string; source: string | null }[] {
+  if (t.summary) return [];
+  const dates = [
+    t.deadline && (t.deadlineSource || key) ? { date: t.deadline, source: t.deadlineSource } : null,
+    t.altDeadline && t.altDeadlineSource ? { date: t.altDeadline, source: t.altDeadlineSource } : null,
+  ].filter((d): d is { date: string; source: string | null } => d !== null);
+  dates.sort((a, b) => a.date.localeCompare(b.date));
+  return dates.length === 2 && dates[0]!.date === dates[1]!.date ? [dates[0]!] : dates;
+}
+
+/** A contract date: a task with none under it whose deadline names where the contract sets it, whatever its length; and the key date. */
+export const isContractDate = (t: DatedTask, key = false): boolean => contractDatesOf(t, key).length > 0;
+
 /**
- * Every Schedule deadline with a source, and the key date: the dates the contract sets. While two
- * dates are open as an issue, the earlier one counts, as step 3a's reminder does.
+ * The dates the contract sets (`isContractDate`), each with its second date while two are open as an
+ * issue. The earlier one counts, as the reminder does.
  */
 export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accepted'>, forecast: Pick<FinishForecast, 'key'>, moved: { before: { tasks: readonly { id: string; percentComplete: number }[] }; after: { tasks: readonly { id: string; finish: string }[] } }): ContractDate[] {
   const accepted = new Set(evidence.accepted);
   const percent = new Map(moved.before.tasks.map((t) => [t.id, t.percentComplete]));
   const expected = new Map(moved.after.tasks.map((t) => [t.id, t.finish]));
+  const parents = new Set(evidence.schedule.tasks.map((t) => t.parentId));
   const out: ContractDate[] = [];
   for (const t of evidence.schedule.tasks) {
     const key = forecast.key?.taskId === t.id;
-    // The key date is the contract's finish date, whether or not the milestone names its clause.
-    const dates = [
-      t.deadline && (t.deadlineSource || key) ? { due: t.deadline, source: t.deadlineSource } : null,
-      t.altDeadline && t.altDeadlineSource ? { due: t.altDeadline, source: t.altDeadlineSource } : null,
-    ].filter((d): d is { due: string; source: string | null } => d !== null);
-    if (dates.length === 0 || !expected.has(t.id)) continue;
-    const first = dates.sort((a, b) => a.due.localeCompare(b.due))[0]!;
+    const [first, second] = contractDatesOf({ ...t, summary: parents.has(t.id) }, key);
+    if (!first || !expected.has(t.id)) continue;
     const done = (percent.get(t.id) ?? t.percentComplete) >= 100;
     const isAccepted = t.owedToParty && accepted.has(t.id);
     out.push({
       taskId: t.id,
       name: t.name,
-      due: first.due,
+      due: first.date,
       source: first.source,
+      other: second ?? null,
       owedToParty: t.owedToParty,
       key,
       done,
