@@ -283,9 +283,9 @@ describe('the rings and the confidence trend stay with the managers', () => {
     ]);
     expect(by.finance!.attention).toBe(1);
     expect(states('finance')).toMatchObject({ forecast_over: 'late', lines_over: 'fine' });
-    // From Phase 4b, Qamar Health Cluster, silent since 17 February 2027 while it owes the design review, is a party gone quiet (docs/foresight.md section 8.5).
-    expect(by.stakeholders!.attention).toBe(2);
-    expect(states('stakeholders')).toMatchObject({ owed_to_client_at_risk: 'attention', parties_quiet: 'attention' });
+    // Qamar Health Cluster has been silent since 17 February 2027, but the review it owes waits for our two late designs, so it has not gone quiet (docs/foresight.md section 8.2).
+    expect(by.stakeholders!.attention).toBe(1);
+    expect(states('stakeholders')).toMatchObject({ owed_to_client_at_risk: 'attention', parties_quiet: 'fine' });
     expect(by.stakeholders!.noData).toBe(3);
     expect(states('resources')).toMatchObject({ unassigned: 'fine', accountability: 'no_data' });
     expect(by.resources!.checks.find((c) => c.key === 'over_capacity')!.count).toBe(2);

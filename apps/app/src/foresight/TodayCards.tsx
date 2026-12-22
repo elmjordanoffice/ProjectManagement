@@ -8,6 +8,7 @@
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { interpolate, pluralise } from '@almodeer/i18n';
+import { notHeardMoreThanToday, notHeardOnToday } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { useCommitments } from '../commitments/data';
 import { useTaskSheet } from '../plan/TaskSheet';
@@ -26,10 +27,9 @@ export function NotHeardTodayCard() {
   const router = useRouter();
   const { managing, query } = useNotHeard();
   if (!managing || !query.data) return null;
-  const top = query.data.lines.filter((l) => l.parentKey === null);
-  if (top.length === 0) return null;
-  const shown = top.slice(0, 3);
-  const more = query.data.lines.length - shown.length;
+  const shown = notHeardOnToday(query.data.lines);
+  if (shown.length === 0) return null;
+  const more = notHeardMoreThanToday(query.data.lines);
   return (
     <Card padding={space[5]}>
       <View style={{ gap: space[3] }}>

@@ -15,7 +15,7 @@
  * words of its lines (`TodayDigest`). A commitment says how many wait on it, never who; the people
  * prompts are a count; the only person's id is the reader's own, for a check-in from a line.
  */
-import { byRisk, calendarDaysBetween, finishOf, isLateOrAtRisk, isOwnCause, todayCounts, type Commitment, type ProjectRole, type TodayAtRisk, type TodayBrief, type TodayCommitment, type TodayDigest, type TodayOffers, type TodayStatus } from '@almodeer/domain';
+import { byRisk, calendarDaysBetween, finishOf, isLateOrAtRisk, isOwnCause, notHeardMoreThanToday, notHeardOnToday, todayCounts, type Commitment, type ProjectRole, type TodayAtRisk, type TodayBrief, type TodayCommitment, type TodayDigest, type TodayOffers, type TodayStatus } from '@almodeer/domain';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { createCalendar } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
@@ -271,9 +271,7 @@ async function compose(ctx: DigestContext, projectId: string): Promise<TodayDige
     digest.own = managersOwn(list, nameOf);
     digest.atRisk = list.commitments.filter(isLateOrAtRisk).sort(byRisk).slice(0, AT_RISK_SHOWN).map((c) => atRiskLine(c, today, nameOf));
     const notHeard = await call.notHeard.list({ projectId });
-    const top = notHeard.lines.filter((l) => l.parentKey === null);
-    const shown = top.slice(0, 3);
-    digest.notHeard = { lines: shown, more: notHeard.lines.length - shown.length };
+    digest.notHeard = { lines: notHeardOnToday(notHeard.lines), more: notHeardMoreThanToday(notHeard.lines) };
     if (pm) digest.reviews = (await call.privateReview.list({ projectId })).filter((r) => !r.read).map((r) => ({ id: r.id, milestone: r.milestone, milestoneOn: r.milestoneOn }));
     digest.comingUp = (await call.dates.comingUp({ projectId })).rows;
     const until = await asPerson(ctx, (tx) => briefsUntil(tx, projectId, today));

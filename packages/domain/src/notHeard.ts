@@ -66,6 +66,8 @@ export interface NotHeardInput {
     partyId: string | null;
     owners: readonly OwnerFact[];
     lastCheckin: string | null;
+    /** Held up by late work before it (`isHeldUp`, trouble.ts): it cannot start, so no word on it is expected yet. */
+    heldUp: boolean;
   }[];
   /** Parties outside our organisation and the last word recorded from each. */
   parties: readonly { id: string; name: string; lastWord: string | null }[];
@@ -168,16 +170,18 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
   const raw: Omit<NotHeardLine, 'asked' | 'parentKey' | 'messageId'>[] = [];
   const blank = { party: null, due: null, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null } as const;
 
-  // Commitments: due soon or overdue, the owners' last check-in 10 working days old or more, or none since it started.
+  // Commitments: due soon or overdue, the owners' last check-in 10 working days old or more, or none since it
+  // started. Work held up by something late cannot start: its owner is asked nothing, and its party owes it to no one yet.
   const dueSoon = ahead(T.commitmentDueWithin);
   const silentCommitment = ago(T.commitmentSilentFor);
   const owedSoon = new Map<string, string>();
-  for (const c of input.commitments) {
+  const expected = input.commitments.filter((c) => !c.heldUp);
+  for (const c of expected) {
     if (c.due > ahead(T.partyOwesWithin) || !c.partyId) continue;
     const was = owedSoon.get(c.partyId);
     if (!was || c.due < was) owedSoon.set(c.partyId, c.due);
   }
-  for (const c of input.commitments) {
+  for (const c of expected) {
     if (c.due > dueSoon) continue;
     const lastWord = c.lastCheckin ?? (c.start <= today ? c.start : null);
     if (lastWord === null || lastWord > silentCommitment) continue;
@@ -327,10 +331,23 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
   return { lines: ordered };
 }
 
-/** Today's lines: at most three, the soonest needed, standing alone or a party's own line. */
-export function notHeardOnToday(result: NotHeardResult): NotHeardLine[] {
-  return result.lines.filter((l) => l.parentKey === null).slice(0, NOT_HEARD_ON_TODAY);
+type Placed = Pick<NotHeardLine, 'parentKey'>;
+
+/** The lines standing alone, a party's own among them: a party's records sit beneath its line and are not counted again. */
+export function notHeardAlone<L extends Placed>(lines: readonly L[]): L[] {
+  return lines.filter((l) => l.parentKey === null);
 }
+
+/** How many things are waiting for word, as the page's sentence, Today's card and All my projects say it. */
+export const notHeardCount = (lines: readonly Placed[]): number => notHeardAlone(lines).length;
+
+/** Today's lines: at most three, the soonest needed, standing alone or a party's own line. */
+export function notHeardOnToday<L extends Placed>(lines: readonly L[]): L[] {
+  return notHeardAlone(lines).slice(0, NOT_HEARD_ON_TODAY);
+}
+
+/** How many more the page holds than Today shows. */
+export const notHeardMoreThanToday = (lines: readonly Placed[]): number => notHeardCount(lines) - notHeardOnToday(lines).length;
 
 /** The records a message to a party names: the line itself, or a party line's records beneath it. */
 export function notHeardMessageRecords(result: NotHeardResult, key: string): NotHeardLine[] {

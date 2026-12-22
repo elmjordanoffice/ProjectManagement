@@ -3,7 +3,7 @@
  * Thursday week, a party's lines beneath its own, the answers, and that no line carries a person.
  */
 import { describe, expect, it } from 'vitest';
-import { notHeardLines, notHeardMessageRecords, notHeardOnToday, type NotHeardInput } from './notHeard';
+import { notHeardCount, notHeardLines, notHeardMessageRecords, notHeardMoreThanToday, notHeardOnToday, type NotHeardInput } from './notHeard';
 import { saudiCalendar } from './test/saudiCalendar';
 
 const cal = saudiCalendar();
@@ -33,9 +33,9 @@ const qpp = (today = TODAY): NotHeardInput =>
   base({
     today,
     commitments: [
-      { taskId: 'review', name: 'Client review of the design', due: '2027-03-07', start: '2027-02-21', partyId: QAMAR, owners: [salma], lastCheckin: '2027-02-17' },
-      { taskId: 'sdd', name: 'Write the solution design document', due: '2027-03-14', start: '2027-01-26', partyId: null, owners: [yousef], lastCheckin: '2027-03-02' },
-      { taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', start: '2027-03-07', partyId: null, owners: [{ personId: 'p-layla', ourSide: true, hasAccount: true }], lastCheckin: null },
+      { taskId: 'review', name: 'Client review of the design', due: '2027-03-07', start: '2027-02-21', partyId: QAMAR, owners: [salma], lastCheckin: '2027-02-17', heldUp: false },
+      { taskId: 'sdd', name: 'Write the solution design document', due: '2027-03-14', start: '2027-01-26', partyId: null, owners: [yousef], lastCheckin: '2027-03-02', heldUp: false },
+      { taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', start: '2027-03-07', partyId: null, owners: [{ personId: 'p-layla', ourSide: true, hasAccount: true }], lastCheckin: null, heldUp: false },
     ],
     parties: [
       { id: QAMAR, name: 'Qamar Health Cluster', lastWord: '2027-02-17' },
@@ -115,7 +115,7 @@ describe('the lines', () => {
 
   it('counts every threshold the same way: a silence of N working days or more shows, one day less does not', () => {
     // Ten working days before Wednesday 10 March 2027 is Wednesday 24 February; fifteen is Wednesday 17 February.
-    const commitment = (lastCheckin: string) => ({ taskId: `c-${lastCheckin}`, name: lastCheckin, due: '2027-03-14', start: '2027-01-26', partyId: null, owners: [yousef], lastCheckin });
+    const commitment = (lastCheckin: string) => ({ taskId: `c-${lastCheckin}`, name: lastCheckin, due: '2027-03-14', start: '2027-01-26', partyId: null, owners: [yousef], lastCheckin, heldUp: false });
     const { lines } = notHeardLines(
       base({
         commitments: [commitment('2027-02-24'), commitment('2027-02-25')],
@@ -130,7 +130,7 @@ describe('the lines', () => {
 
   it('shows the project manager’s own commitments as anyone’s, and asks only someone other than the reader', () => {
     const layla = { personId: 'p-layla', ourSide: true, hasAccount: true };
-    const own = { taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', start: '2027-02-21', partyId: null, owners: [layla], lastCheckin: null };
+    const own = { taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', start: '2027-02-21', partyId: null, owners: [layla], lastCheckin: null, heldUp: false };
     const read = (reader: string) => notHeardLines(base({ readerPersonId: reader, commitments: [own] })).lines;
     expect(read('p-layla').map((l) => [l.key, l.ask])).toEqual([['commitment:m2', null]]);
     // The co-manager reading may ask the project manager for word.
@@ -140,7 +140,7 @@ describe('the lines', () => {
   it('offers a party’s word only for a client or vendor with a name: a sponsor’s or partner’s work asks its owner on our side, or no one', () => {
     const sponsorParty = 'party-sponsor';
     const sponsorPerson = { personId: 'p-sponsor', ourSide: false, hasAccount: true };
-    const work = (taskId: string, owners: (typeof yousef)[]) => ({ taskId, name: taskId, due: '2027-03-14', start: '2027-01-26', partyId: sponsorParty, owners, lastCheckin: '2027-02-01' });
+    const work = (taskId: string, owners: (typeof yousef)[]) => ({ taskId, name: taskId, due: '2027-03-14', start: '2027-01-26', partyId: sponsorParty, owners, lastCheckin: '2027-02-01', heldUp: false });
     const { lines } = notHeardLines(base({ commitments: [work('alone', [sponsorPerson]), work('shared', [sponsorPerson, yousef])] }));
     expect(lines.map((l) => [l.key, l.party, l.ask])).toEqual([
       ['commitment:alone', null, null],
@@ -148,11 +148,31 @@ describe('the lines', () => {
     ]);
   });
 
+  it('asks no one for word on work that waits for something late, and counts none of it in what a party owes soon', () => {
+    const input = qpp();
+    const held = { ...input, commitments: input.commitments.map((c) => (c.taskId === 'review' ? { ...c, heldUp: true } : c)) };
+    const { lines } = notHeardLines(held);
+    // The client cannot start its review: it owes nothing it could give, so its duty and the dependency stand alone.
+    expect(lines.map((l) => [l.key, l.parentKey])).toEqual([
+      ['duty:rule-52:2027-02-07', null],
+      ['dependency:dep', null],
+    ]);
+  });
+
+  it('counts the lines standing alone once, with a party’s records under its one line', () => {
+    const result = notHeardLines(qpp());
+    expect(result.lines).toHaveLength(4);
+    expect(notHeardCount(result.lines)).toBe(1);
+    expect(notHeardMoreThanToday(result.lines)).toBe(0);
+    const later = notHeardLines(qpp('2027-03-24'));
+    expect(notHeardMoreThanToday(later.lines)).toBe(notHeardCount(later.lines) - notHeardOnToday(later.lines).length);
+  });
+
   it('carries no person: no line holds an owner’s id, and Today shows the three soonest standing alone', () => {
     const result = notHeardLines(qpp('2027-03-24'));
     expect(JSON.stringify(result)).not.toMatch(/p-yousef|p-salma|p-layla/);
-    expect(notHeardOnToday(result).every((l) => l.parentKey === null)).toBe(true);
-    expect(notHeardOnToday(result).length).toBeLessThanOrEqual(3);
+    expect(notHeardOnToday(result.lines).every((l) => l.parentKey === null)).toBe(true);
+    expect(notHeardOnToday(result.lines).length).toBeLessThanOrEqual(3);
   });
 });
 

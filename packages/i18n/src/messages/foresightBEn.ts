@@ -16,7 +16,7 @@ export const notHeardEn = {
   }),
   explainer: 'Records we expected word on by now: commitments, parties, review periods, replies, dependencies, contract duties and risks. It reads only the dates on records, never what anyone opened or when they signed in.',
   emptyTitle: 'Nothing is waiting for word',
-  emptyBody: 'Every record we expected news on has had some. Lines appear here when a date nears and nothing has been recorded.',
+  emptyBody: 'Every record we expected news on has had some, or its line has your answer. Work that waits for something late is not listed, because it cannot start yet. Lines appear here when a date nears and nothing has been recorded.',
   loading: 'Reading the records’ dates…',
   /**
    * Each line is its record's name, then what has not been heard, with the date it is needed by: the

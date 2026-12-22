@@ -2,13 +2,15 @@
  * Not heard yet through the routes (docs/foresight.md section 1.2, items 21 to 25): QPP's lines on
  * 10 March 2027 once the contract is read and its rules confirmed, as journey J1 confirms them, with the
  * dependency on the client's written approval of the hosting company confirmed as the registers'
- * fixture drafts it (written here by us, as demo data); Yousef's line on 24 March and the ask that
- * reaches him; the message to Qamar Health Cluster that reaches no one until Layla approves it and
+ * fixture drafts it (written here by us, as demo data), where work that waits for something late is not
+ * asked about; Yousef's line on 24 March and the ask that reaches him; the client's review once both
+ * designs are done; the message to Qamar Health Cluster that reaches no one until Layla approves it and
  * marks it sent; "We heard" and "Not needed"; who is refused; that no response carries a person; and
  * the stakeholders ring's "Parties gone quiet".
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
+import { notHeardCount, notHeardMoreThanToday, notHeardOnToday } from '@almodeer/domain';
 import { planId } from '../../../packages/db/seed/plan';
 import { code } from './helpers';
 import { confirmContract, confirmJ1Rules, P, readAndConfirm, startLiving, stopLiving, type J1, type Living } from './living-setup';
@@ -34,30 +36,28 @@ afterAll(() => stopLiving(l));
 
 /** Each line as [kind, record, needed on, last word, under its party or alone], in the order the list gives them. */
 type Line = [string, string, string, string | null, 'alone' | 'under'];
+// The client's two duties stand alone: its review waits for our two late designs, so it owes nothing it could give yet.
+const DUTIES: Line[] = [
+  ['duty', 'Name a project sponsor and a single point of contact', '2027-01-17', null, 'alone'],
+  ['duty', 'Give access to test environments of the hospital information system', '2027-02-07', null, 'alone'],
+];
+const LINES_10_MARCH: Line[] = [...DUTIES, ['dependency', DEPENDENCY, '2027-03-15', '2027-02-24', 'alone']];
+const LINES_24_MARCH: Line[] = [
+  ...DUTIES,
+  ['commitment', 'UX design and clickable prototype', '2027-02-10', '2027-03-04', 'alone'],
+  ['commitment', 'Write the solution design document', '2027-02-14', '2027-03-02', 'alone'],
+  ['reply', 'Add a second developer to the integration with the hospital information system for eight weeks.', '2027-03-15', '2027-03-09', 'alone'],
+  ['dependency', DEPENDENCY, '2027-03-15', '2027-02-24', 'alone'],
+  ['reply', 'Ask Qamar for the interface specification of the hospital information system.', '2027-03-23', '2027-03-09', 'alone'],
+];
+/** Once both designs are done, the client's review can start and its silence counts; what waits for the review still waits. */
 const CLIENT_LINES: Line[] = [
   ['party', 'Qamar Health Cluster', '2027-02-28', '2027-02-17', 'alone'],
   ['duty', 'Name a project sponsor and a single point of contact', '2027-01-17', null, 'under'],
   ['duty', 'Give access to test environments of the hospital information system', '2027-02-07', null, 'under'],
   ['commitment', 'Client review of the design', '2027-02-28', '2027-02-17', 'under'],
 ];
-const LINES_10_MARCH: Line[] = [
-  ...CLIENT_LINES,
-  ['dependency', DEPENDENCY, '2027-03-15', '2027-02-24', 'alone'],
-  ['commitment', 'Build secure messaging', '2027-03-21', null, 'alone'],
-];
-const LINES_24_MARCH: Line[] = [
-  ['commitment', 'UX design and clickable prototype', '2027-02-10', '2027-03-04', 'alone'],
-  ['commitment', 'Write the solution design document', '2027-02-14', '2027-03-02', 'alone'],
-  ['commitment', 'Set up development and test environments', '2027-02-21', '2027-03-01', 'alone'],
-  ...CLIENT_LINES,
-  // Layla's own milestone: the radar filters by no person.
-  ['commitment', 'Solution design accepted', '2027-03-07', null, 'alone'],
-  ['reply', 'Add a second developer to the integration with the hospital information system for eight weeks.', '2027-03-15', '2027-03-09', 'alone'],
-  ['dependency', DEPENDENCY, '2027-03-15', '2027-02-24', 'alone'],
-  ['commitment', 'Build secure messaging', '2027-03-21', null, 'alone'],
-  ['reply', 'Ask Qamar for the interface specification of the hospital information system.', '2027-03-23', '2027-03-09', 'alone'],
-  ['commitment', 'Build appointment booking', '2027-04-11', null, 'alone'],
-];
+const said = (x: { kind: string; name: string; neededOn: string; lastWordOn: string | null; parentKey: string | null }): Line => [x.kind, x.name, x.neededOn, x.lastWordOn, x.parentKey === null ? 'alone' : 'under'];
 
 /** Every person's id and name on the project but the reader's, none of which a response may hold. */
 async function peopleWords(): Promise<string[]> {
@@ -67,16 +67,15 @@ async function peopleWords(): Promise<string[]> {
 }
 
 describe('on 10 March 2027', () => {
-  it('reads the lines, the soonest needed first, each naming a record, and the client’s records beneath its line', async () => {
+  it('reads the lines, the soonest needed first, each naming a record, and asks no one for work that waits for something late', async () => {
     l.setToday('2027-03-10');
     const { lines } = await l.api('layla').notHeard.list.query({ projectId: P });
-    const party = lines.find((x) => x.key === `party:${QAMAR}`)!;
-    expect(party).toMatchObject({ kind: 'party', name: 'Qamar Health Cluster', lastWordOn: '2027-02-17', parentKey: null });
-    const under = lines.filter((x) => x.parentKey === party.key);
-    expect(under.find((x) => x.recordId === planId('review'))).toMatchObject({ kind: 'commitment', name: 'Client review of the design', lastWordOn: '2027-02-17' });
+    // Both designs are late, so the client's review, the milestone after it and the build cannot start: none is asked about.
+    for (const key of ['review', 'm2', 'messaging'] as const) expect([key, lines.some((x) => x.recordId === planId(key))]).toEqual([key, false]);
+    expect(lines.some((x) => x.kind === 'party')).toBe(false);
     // Owned on our side, the dependency stands alone.
     expect(lines.find((x) => x.kind === 'dependency')).toMatchObject({ name: DEPENDENCY, neededOn: '2027-03-15', lastWordOn: '2027-02-24', parentKey: null });
-    expect(under.find((x) => x.kind === 'duty' && x.recordId === rules['5.2'])).toMatchObject({ neededOn: '2027-02-07', clause: '5.2' });
+    expect(lines.find((x) => x.kind === 'duty' && x.recordId === rules['5.2'])).toMatchObject({ neededOn: '2027-02-07', clause: '5.2' });
     // Yousef's check-in on 2 March is six working days old: no line yet.
     expect(lines.some((x) => x.recordId === planId('sdd'))).toBe(false);
     // Soonest needed first, among the lines standing alone.
@@ -86,7 +85,7 @@ describe('on 10 March 2027', () => {
 
   it('lists, as section 14.4 gives them, the lines of 10 March 2027', async () => {
     const { lines } = await l.api('layla').notHeard.list.query({ projectId: P });
-    expect(lines.map((x) => [x.kind, x.name, x.neededOn, x.lastWordOn, x.parentKey === null ? 'alone' : 'under'])).toEqual(LINES_10_MARCH);
+    expect(lines.map(said)).toEqual(LINES_10_MARCH);
   });
 
   it('holds no person, and the co-manager reads the same lines', async () => {
@@ -103,22 +102,27 @@ describe('on 10 March 2027', () => {
     }
   });
 
-  it('counts Qamar Health Cluster in the stakeholders ring’s "Parties gone quiet", for the managers', async () => {
+  it('counts no party gone quiet in the stakeholders ring while the client can owe nothing yet', async () => {
     const health = await l.api('layla').status.health.query({ projectId: P });
     const check = health.rings.find((r) => r.domain === 'stakeholders')!.checks.find((c) => c.key === 'parties_quiet')!;
-    expect(check).toMatchObject({ state: 'attention', count: 1, items: [{ kind: 'party', id: QAMAR, name: 'Qamar Health Cluster', date: '2027-02-17' }] });
+    expect(check).toMatchObject({ state: 'fine', count: 0 });
   });
 });
 
 describe('on 24 March 2027', () => {
-  it('lists, as section 14.4 gives them, the lines of 24 March 2027, Layla’s own milestone among them', async () => {
+  it('lists, as section 14.4 gives them, the lines of 24 March 2027', async () => {
     l.setToday('2027-03-24');
     const { lines } = await l.api('layla').notHeard.list.query({ projectId: P });
-    expect(lines.map((x) => [x.kind, x.name, x.neededOn, x.lastWordOn, x.parentKey === null ? 'alone' : 'under'])).toEqual(LINES_24_MARCH);
-    // Layla reads her own milestone's line, so no one is asked; Hana may ask her.
-    const own = `commitment:${planId('m2')}`;
-    expect(lines.find((x) => x.key === own)!.ask).toBeNull();
-    expect((await l.api('hana').notHeard.list.query({ projectId: P })).lines.find((x) => x.key === own)!.ask).toBe('owner');
+    expect(lines.map(said)).toEqual(LINES_24_MARCH);
+  });
+
+  it('counts the same things on the page, on Today with its "more", and on All my projects', async () => {
+    const { lines } = await l.api('layla').notHeard.list.query({ projectId: P });
+    const digest = await l.api('layla').today.project.query({ projectId: P });
+    expect(notHeardCount(lines)).toBe(7);
+    expect(notHeardOnToday(lines).length + notHeardMoreThanToday(lines)).toBe(7);
+    expect(digest.notHeard!.lines.map((x) => x.key)).toEqual(notHeardOnToday(lines).map((x) => x.key));
+    expect(digest.notHeard!.lines.length + digest.notHeard!.more).toBe(7);
   });
 
   it('Yousef’s line appears; Layla asks for word; Yousef reads it once beside the commitment; his check-in clears both', async () => {
@@ -137,6 +141,22 @@ describe('on 24 March 2027', () => {
     await l.api('yousef').commitments.checkIn.mutate({ projectId: P, taskId: planId('sdd'), personId: DEMO.people.yousef, confidence: 'likely', percent: 70 });
     expect(await l.api('yousef').notHeard.mine.query({ projectId: P })).toEqual([]);
     expect((await l.api('layla').notHeard.list.query({ projectId: P })).lines.some((x) => x.key === key)).toBe(false);
+  });
+
+  it('asks about the client’s review once both of our designs are done, and counts its records under one line', async () => {
+    const tasks = (await l.api('layla').plan.get.query({ projectId: P })).tasks.filter((t) => t.id === planId('sdd') || t.id === planId('ux'));
+    await l.api('layla').plan.setProgressMany.mutate({ projectId: P, tasks: tasks.map((t) => ({ taskId: t.id, version: t.version, status: 'done' as const })) });
+    const { lines } = await l.api('layla').notHeard.list.query({ projectId: P });
+    const at = lines.findIndex((x) => x.kind === 'party');
+    expect(lines.slice(at, at + 4).map(said)).toEqual(CLIENT_LINES);
+    // The environments waited for the design document too.
+    expect(lines.slice(0, at).map((x) => x.name)).toEqual(['Set up development and test environments']);
+    const digest = await l.api('layla').today.project.query({ projectId: P });
+    expect(digest.notHeard!.lines.length + digest.notHeard!.more).toBe(notHeardCount(lines));
+    expect(notHeardCount(lines)).toBe(lines.length - 3);
+    const health = await l.api('layla').status.health.query({ projectId: P });
+    const check = health.rings.find((x) => x.domain === 'stakeholders')!.checks.find((c) => c.key === 'parties_quiet')!;
+    expect(check).toMatchObject({ state: 'attention', count: 1, items: [{ kind: 'party', id: QAMAR, name: 'Qamar Health Cluster', date: '2027-02-17' }] });
   });
 
   it('a message to Qamar Health Cluster names its records, reaches no one until approved and sent, then reads "Asked on"', async () => {
