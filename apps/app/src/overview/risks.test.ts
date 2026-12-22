@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { emptyFields, type RegisterKind } from '@almodeer/domain';
+import { ar, en, openRisksSentence } from '@almodeer/i18n';
+import { mapRisks } from '../registers/compute';
 import type { Entry } from '../registers/data';
-import { todayRisks } from './risks';
+import { issueLines, todayRisks } from './risks';
 
 const owner = { id: 'p-yousef', name: 'Yousef Karim', onProject: true };
 
@@ -64,6 +66,19 @@ describe('the risks and issues on the managers’ Today (docs/spaces-and-registe
     expect(r.top).toEqual([]);
     expect(r.open.map((e) => e.id)).toEqual(['integration']);
     expect(r.issues).toEqual({ open: 1, late: 1 });
+  });
+
+  it('titles the map with every risk on it, and says which list holds no issue', () => {
+    const entries = [risk('testing', 4, 4, { needsAttention: true }), risk('integration', 3, 3)];
+    const r = todayRisks(entries);
+    const title = openRisksSentence({ m: en, locale: 'en' }, { total: 2, open: r.open.length, attention: r.attention.length });
+    expect(title).toBe('2 risks are open; 1 needs attention.');
+    // The title's first number is the map's own count.
+    expect(mapRisks(r.open, 5).placed).toHaveLength(2);
+    // With nothing in the log, beside the contract's own open issues, each line names its list.
+    expect(issueLines(en, 'en', { log: r.issues, contract: 4 })).toEqual({ log: { text: 'The issue log has no open issue.', open: false }, contract: { text: '4 open contract issues', open: true } });
+    expect(issueLines(ar, 'ar', { log: r.issues, contract: 0 })).toEqual({ log: { text: 'لا مشكلة مفتوحة في سجل المشكلات.', open: false }, contract: { text: 'لا مسائل مفتوحة في العقد.', open: false } });
+    expect(issueLines(en, 'en', { log: { open: 1, late: 1 }, contract: undefined })).toEqual({ log: { text: '1 open issue, past its date.', open: true }, contract: null });
   });
 
   it('reads nothing from an empty register', () => {

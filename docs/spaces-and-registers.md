@@ -446,7 +446,7 @@ The layouts and widths are those of `docs/design-system.md` section 5. The sideb
 
 On a phone, the people prompts row in "Prepared for you" opens "Show more" when it is shut, and its sheet when it is open, as it does now.
 
-**"Risks and issues" reads the live register.** The card now reads the approved risk register plan (UX-51 step 1). In this step it reads the confirmed entries of `register_entry` instead (UX-51 step 2): the three open risks that most need attention (section 6.2), each with its owner and early sign, then the open issues of the issue log and the open issues of the contract. It stays the managers' only, as now.
+**"Risks and issues" reads the live register.** The card now reads the approved risk register plan (UX-51 step 1). In this step it reads the confirmed entries of `register_entry` instead (UX-51 step 2): the three open risks that most need attention (section 6.2), each with its owner and early sign, then the open issues of the issue log and the open issues of the contract. The map draws every open risk, so its title counts them all and then those that need attention: "2 risks are open; 1 needs attention." «خطران مفتوحان؛ أحدهما يحتاج إلى انتباه.» Each line on issues names the list it read, "The issue log has no open issue." beside "4 open contract issues", so neither speaks for the other. It stays the managers' only, as now.
 
 **New rows in "Waiting for your decision".** This step adds these rows and no others:
 - from the old 3b: "{n} client requests to check" «{n طلب} من العميل بانتظار التحقق», "{n} decisions to make" «{n قرار} بانتظار البتّ», "{n} decisions to look back on" «{n قرار} للمراجعة»;

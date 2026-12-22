@@ -11,6 +11,7 @@ import {
   nameList,
   nextMessageTitle,
   raidSentence,
+  openRisksSentence,
   risksSentence,
   stakeholdersSentence,
 } from './registerWords';
@@ -26,6 +27,20 @@ describe('the register sentences, as the demo reads them', () => {
     expect(risksSentence(AR, { total: 5, attention: 1 })).toBe('خطر واحد يحتاج إلى انتباه.');
     expect(risksSentence(AR, { total: 5, attention: 2 })).toBe('خطران يحتاجان إلى انتباه.');
     expect(risksSentence(EN, { total: 5, attention: 0 })).toBe('No risk needs attention.');
+    // Over a map of every open risk, the title says how many are open as well.
+    expect(openRisksSentence(EN, { total: 3, open: 2, attention: 1 })).toBe('2 risks are open; 1 needs attention.');
+    expect(openRisksSentence(EN, { total: 3, open: 3, attention: 2 })).toBe('3 risks are open; 2 need attention.');
+    expect(openRisksSentence(EN, { total: 3, open: 3, attention: 3 })).toBe('3 risks are open; all need attention.');
+    expect(openRisksSentence(EN, { total: 1, open: 1, attention: 1 })).toBe('1 risk is open, and it needs attention.');
+    expect(openRisksSentence(EN, { total: 2, open: 2, attention: 0 })).toBe('2 risks are open; none needs attention.');
+    expect(openRisksSentence(EN, { total: 1, open: 1, attention: 0 })).toBe('1 risk is open; it needs no attention now.');
+    expect(openRisksSentence(EN, { total: 2, open: 0, attention: 0 })).toBe('No risk is open.');
+    expect(openRisksSentence(EN, { total: 0, open: 0, attention: 0 })).toBe('No risk confirmed yet.');
+    expect(openRisksSentence(AR, { total: 3, open: 2, attention: 1 })).toBe('خطران مفتوحان؛ أحدهما يحتاج إلى انتباه.');
+    expect(openRisksSentence(AR, { total: 3, open: 2, attention: 2 })).toBe('خطران مفتوحان؛ كلاهما يحتاج إلى انتباه.');
+    expect(openRisksSentence(AR, { total: 5, open: 5, attention: 1 })).toBe('5 مخاطر مفتوحة؛ واحد منها يحتاج إلى انتباه.');
+    expect(openRisksSentence(AR, { total: 5, open: 5, attention: 2 })).toBe('5 مخاطر مفتوحة؛ اثنان منها يحتاجان إلى انتباه.');
+    expect(openRisksSentence(AR, { total: 5, open: 5, attention: 3 })).toBe('5 مخاطر مفتوحة؛ 3 منها تحتاج إلى انتباه.');
     expect(risksSentence(EN, { total: 0, attention: 0 })).toBe('No risk confirmed yet.');
     expect(risksSentence(AR, { total: 0, attention: 0 })).toBe('لم يُؤكَّد أي خطر بعد.');
   });

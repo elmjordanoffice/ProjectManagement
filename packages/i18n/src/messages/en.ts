@@ -2304,6 +2304,15 @@ export const en = {
     risks: {
       sentence: plural({ one: '1 risk needs attention.', other: '{count} risks need attention.' }),
       none: 'No risk needs attention.',
+      /** Over a map of every open risk: how many are on it, then how many of them need attention. */
+      open: {
+        none: 'No risk is open.',
+        one: '1 risk is open; it needs no attention now.',
+        oneAttention: '1 risk is open, and it needs attention.',
+        many: plural({ other: '{count} risks are open' }),
+        line: '{open}; {attention}.',
+        attention: { none: 'none needs attention', noneOfTwo: 'none needs attention', all: 'all need attention', ofTwo: plural({ one: '1 needs attention', other: 'both need attention' }), ofMore: plural({ one: '1 needs attention', other: '{count} need attention' }) },
+      },
       empty: 'No risk confirmed yet.',
       emptyHow: 'Risks appear here once a manager adds or confirms one.',
       cellTitle: plural({ one: '1 risk in this cell', other: '{count} risks in this cell' }),
@@ -2331,7 +2340,7 @@ export const en = {
       issues: plural({ other: '{count} open issues' }),
       issuesOne: '1 open issue, not past its date.',
       issuesOneLate: '1 open issue, past its date.',
-      issuesNone: 'No issue is open.',
+      issuesNone: 'The issue log has no open issue.',
       issuesEmpty: 'No issue recorded yet.',
       /** For the managers, when the log is empty but the contract reading has open issues listed below it. */
       issuesEmptyReading: plural({ one: 'No issue in the log yet. The contract reading has 1 open issue, below.', other: 'No issue in the log yet. The contract reading has {count} open issues, below.' }),
