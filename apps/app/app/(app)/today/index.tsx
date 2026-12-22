@@ -380,9 +380,12 @@ function ActiveToday() {
     (manages && (reading.isLoading || plans.isLoading || briefs.isLoading || readiness.isLoading || contractWork.loading)) ||
     (guest && guestHome.query.isLoading);
   const action = step.action;
+  // The step's "Try again" reads again whatever Today could not read, so the cards after it offer no second one.
+  const retryAbove = step.rule === 'failed' && !stepLoading;
   const readAgain = () => {
     for (const q of [commitments, briefs, readiness, reading, documents, plans, guestHome.query]) if (unread(q)) void q.refetch();
     contractWork.retry();
+    decisions.retry();
   };
   const go = action ? () => ('retry' in action.target ? readAgain() : 'task' in action.target ? sheet.open(action.target.task) : router.push(action.target.href)) : null;
 
@@ -710,7 +713,7 @@ function ActiveToday() {
   ) : null;
   // What follows the Next step, by role: what waits for the managers' decision, or a team member's own commitments at risk.
   const second = manages ? (
-    <DecisionCards decisions={decisions} onPeople={openPeople} primary={!stepHasButton} />
+    <DecisionCards decisions={decisions} onPeople={openPeople} primary={!stepHasButton} retryAbove={retryAbove} />
   ) : ownCards.length > 0 ? (
     <View style={{ gap: space[3] }}>
       <View style={{ minHeight: 36, justifyContent: 'center' }}>
@@ -756,7 +759,7 @@ function ActiveToday() {
   const since = <SinceList projectId={p.id} />;
   // The rest of each role's Overview, under "Show more"; observers and people with no project role have the project at a glance alone, so it shows at once.
   const rest = manages ? (
-    <ManagerMore glance={glance} prompts={prompts} since={since} />
+    <ManagerMore glance={glance} prompts={prompts} since={since} retryAbove={retryAbove} />
   ) : p.myRole !== null && p.myRole !== 'observer' ? (
     <View style={{ gap: space[6] }}>
       {since}

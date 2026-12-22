@@ -153,9 +153,10 @@ export function useDecisionRows(prompts: PeoplePromptsState) {
  * "Waiting for your decision" as a stack of cards, each row with its one button: a row that opens a
  * page links to it, one that opens a task (a delivery left unanswered) opens its sheet, and the
  * people prompts are brought into view on Today itself. `primary`: whether the first card's button
- * is the screen's main action, when the Next step above it has none.
+ * is the screen's main action, when the Next step above it has none. `retryAbove`: whether the Next step
+ * offers to read everything again, so that one failure has one "Try again".
  */
-export function DecisionCards({ decisions, onPeople, primary }: { decisions: ReturnType<typeof useDecisionRows>; onPeople: () => void; primary: boolean }) {
+export function DecisionCards({ decisions, onPeople, primary, retryAbove }: { decisions: ReturnType<typeof useDecisionRows>; onPeople: () => void; primary: boolean; retryAbove: boolean }) {
   const t = useTheme();
   const router = useRouter();
   const sheet = useTaskSheet();
@@ -179,7 +180,7 @@ export function DecisionCards({ decisions, onPeople, primary }: { decisions: Ret
       {/* "Nothing is waiting" is said only when every source loaded. */}
       {failed ? (
         <Card padding={space[2]}>
-          <ErrorState onRetry={retry} detail={why} />
+          <ErrorState onRetry={retryAbove ? undefined : retry} detail={why} />
         </Card>
       ) : loading ? (
         <Card padding={space[4]}>
@@ -205,7 +206,7 @@ export function DecisionCards({ decisions, onPeople, primary }: { decisions: Ret
  * them (`since`), the risks and issues, the project at a glance, and what was prepared for them. On a
  * tablet what was prepared and the people prompts sit side by side (UX-53).
  */
-export function ManagerMore({ glance, prompts, since }: { glance?: ReactNode; prompts: PeoplePromptsState; since?: ReactNode }) {
+export function ManagerMore({ glance, prompts, since, retryAbove }: { glance?: ReactNode; prompts: PeoplePromptsState; since?: ReactNode; /** The Next step offers to read everything again. */ retryAbove: boolean }) {
   const t = useTheme();
   const trpc = useTRPC();
   const { project } = useSession();
@@ -217,7 +218,7 @@ export function ManagerMore({ glance, prompts, since }: { glance?: ReactNode; pr
     <View style={{ gap: space[3] }}>
       <SectionTitle title={t.m.today.preparedTitle} />
       <PreparedReports />
-      <Briefs briefs={briefs.data ?? []} failed={briefs.isError && !briefs.data} why={briefs.error?.message} onRetry={() => void briefs.refetch()} data={data} commitmentsFailed={commitmentsFailed} />
+      <Briefs briefs={briefs.data ?? []} failed={briefs.isError && !briefs.data} why={briefs.error?.message} onRetry={retryAbove ? undefined : () => void briefs.refetch()} data={data} commitmentsFailed={commitmentsFailed} />
     </View>
   );
   const people = prompts.pm && data && prompts.list.length > 0 ? <PeoplePrompts prompts={prompts.list} data={data} /> : null;
@@ -359,7 +360,7 @@ function Briefs({
   briefs: BriefListItem[];
   failed: boolean;
   why?: string;
-  onRetry: () => void;
+  onRetry?: () => void;
   data: CommitmentsData | undefined;
   /** A brief is built from the commitments, so preparing one waits for them; this says why. */
   commitmentsFailed: boolean;
