@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber, isoOfDay } from '../../time';
-import { crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
+import { broken, crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
 import { layWait, type WaitData } from './index';
 
 const d = dayNumber;
@@ -39,6 +39,7 @@ describe('the wait', () => {
     const all = setWords(laid.places, room);
     expect(outside(all, width, laid.height)).toEqual([]);
     expect(overlapping(all)).toEqual([]);
+    expect(broken(laid.places, words, room)).toEqual([]);
     expect(crossed(all, laid.over, 3)).toEqual([]);
     expect(crossed(all.filter((w) => !w.key.startsWith('month')), laid.under)).toEqual([]);
   });

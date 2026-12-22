@@ -134,7 +134,8 @@ export function HowFar({ rows }: HowFarProps) {
             {say.date(land.on)}
           </Words>
           {/* One landing has how late it is under its own date in the contract. */}
-          {two ? ` ${stands.words}` : ''}
+          {two ? ' ' : ''}
+          {two ? <Words piece>{stands.words}</Words> : null}
         </Words>
         <Quiet align={side}>{moved === 0 ? land.words : [say.moved(moved), land.words].filter(Boolean).join(say.comma)}</Quiet>
       </View>

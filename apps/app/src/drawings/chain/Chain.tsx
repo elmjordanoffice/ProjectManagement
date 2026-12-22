@@ -152,7 +152,7 @@ export function Chain(props: ChainProps) {
           const at = places.findIndex((r) => r.id === id);
           const only = say.alone(places[at]?.alone ?? 0, at, places.length);
           return (
-            <Words as="note" tone="mute">
+            <Words as="note" tone="mute" balance>
               <Words weight="600" tone="ink">
                 {only.count}
               </Words>

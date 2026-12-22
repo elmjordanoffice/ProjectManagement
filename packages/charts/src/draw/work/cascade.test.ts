@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber, isoOfDay } from '../../time';
-import { crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
+import { broken, crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
 import { layCascade, layMoves, pathAt, seenAt, shapesAt, wayOf, type CascadeData, type CascadeLaid, type CascadeRow } from './index';
 
 const d = dayNumber;
@@ -47,6 +47,7 @@ const span = (path: string) => {
 describe('the cascade', () => {
   it.each([[1064, 1], [700, 1], [480, 1], [479, 1], [350, 1], [320, 1], [1064, 2], [700, 2], [350, 2]])('keeps its words apart, whole and clear of its marks at %i and text %i', (width, scale) => {
     const { laid, room } = lay(width, data, scale);
+    expect(broken(laid.places, words(width / scale < 236), room)).toEqual([]);
     for (const state of ['now', 'tried']) {
       const all = setWords(laid.places.filter((p) => !p.key.startsWith(state === 'now' ? 'tried:' : 'now:') || (state === 'tried' && !laid.places.some((q) => q.key === p.key.replace('now:', 'tried:')))), room);
       expect(outside(all, width, laid.height)).toEqual([]);
@@ -146,6 +147,17 @@ describe('the cascade', () => {
       expect(months.every((m) => m.silent)).toBe(true);
     }
   });
+
+  it('keeps a month’s name whole and off the next one where its letters come out wider than expected', () => {
+    for (const [width, scale] of [[1064, 1], [700, 2], [350, 1], [350, 2]] as const) {
+      const wide = (key: string): Said => (key.startsWith('month') ? [{ text: `${monthName(d(key.slice(6)))}mm`, size: 13, line: 18 }] : words(false)(key));
+      const { laid, room } = settle(width, scale, wide, (r) => layCascade(r, data));
+      const months = setWords(laid.places.filter((p) => p.key.startsWith('month:')), room);
+      expect(broken(laid.places.filter((p) => p.key.startsWith('month:')), wide, room)).toEqual([]);
+      expect(overlapping(months)).toEqual([]);
+      expect(outside(months, width, laid.height)).toEqual([]);
+    }
+  });
 });
 
 describe('marks that travel', () => {
@@ -180,6 +192,7 @@ describe('work that moves', () => {
     expect(outside(all, width, laid.height)).toEqual([]);
     expect(overlapping(all)).toEqual([]);
     expect(crossed(all, laid.over, 3)).toEqual([]);
+    expect(broken(laid.places, say, room)).toEqual([]);
     expect(crossed(all.filter((w) => !w.key.startsWith('month')), laid.under)).toEqual([]);
   });
 

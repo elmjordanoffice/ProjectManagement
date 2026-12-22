@@ -74,7 +74,7 @@ export const monthKey = (day: number): string => `month:${isoOfDay(day)}`;
  */
 export function monthAxis(room: WorkRoom, days: DayScale, from: number, to: number, y: number, monthName: (day: number) => string, { edge = Infinity, lines }: { edge?: number; lines?: number } = {}): Months {
   // A calendar that opens on the first of a month names that month too.
-  const all = monthStarts(from - 1, to - 1).map((day) => ({ day, x: days.at(day), w: Math.ceil(estimateTextWidth(monthName(day), 13 * room.scale)) }));
+  const all = monthStarts(from - 1, to - 1).map((day) => ({ day, x: days.at(day), w: room.sizeOf(monthKey(day))?.width ?? estimateTextWidth(monthName(day), 13 * room.scale) }));
   const fits = (each: number) => all.every((m, i) => i % each !== 0 || i + each >= all.length || m.x + 5 + m.w + 8 <= all[i + each]!.x);
   const each = [1, 2, 3, 4].find(fits) ?? 6;
   const shown = all.filter((m, i) => i % each === 0 && m.x + 5 + m.w <= edge);
@@ -83,7 +83,7 @@ export function monthAxis(room: WorkRoom, days: DayScale, from: number, to: numb
       { d: down(m.x, y + 3, y + 15 * room.scale), line: 'planned', width: 1 } as const,
       ...(lines === undefined ? [] : [{ d: down(m.x, lines, y + 3), line: 'hair', width: marks.line.hair } as const]),
     ]),
-    places: shown.map((m) => ({ key: monthKey(m.day), s: m.x + 5, y, w: m.w + 10, silent: true })),
+    places: shown.map((m) => ({ key: monthKey(m.day), s: m.x + 5, y, w: 130 * room.scale, silent: true })),
   };
 }
 

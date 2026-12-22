@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../../time';
-import { crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
+import { broken, crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
 import { dayOnRuler, layRating, layRuler, rulerCentre, rulerPitch, weekStart, withinRuler, type RatingPlace, type RulerData } from './index';
 
 const d = dayNumber;
@@ -21,6 +21,7 @@ describe('the day ruler', () => {
       const all = setWords(laid.places, room);
       expect(outside(all, width, laid.height)).toEqual([]);
       expect(overlapping(all)).toEqual([]);
+      expect(broken(laid.places, say, room)).toEqual([]);
       expect(crossed(all, [...laid.shapes, ...(laid.hand ? [laid.hand] : [])])).toEqual([]);
     }
   });
@@ -32,6 +33,15 @@ describe('the day ruler', () => {
     expect(laid.hand).toBeNull();
     const given = lay(660, { value: d('2027-04-13') }).laid;
     expect(pieces(given.hand!.d)[0]![0]).toBe(330);
+  });
+
+  it('says every date in view with large text too, on a line under today’s, and is as tall wherever it stands', () => {
+    const heights = [null, d('2027-03-16'), d('2027-04-01'), data.last].map((value) => {
+      const { laid } = lay(350, { value }, 2);
+      if (value === null || value === d('2027-03-16')) expect(laid.places.map((p) => p.key)).toContain('note:0');
+      return laid.height;
+    });
+    expect(new Set(heights).size).toBe(1);
   });
 
   it('shows no day before today or after the last', () => {

@@ -63,7 +63,10 @@ export function layRuler(room: WorkRoom, data: RulerData): RulerLaid {
   const middle = w / 2;
   const centre = rulerCentre(room, data);
   const at = (day: number) => middle + (day - centre) * pitch;
-  const y = s + 8 + 34;
+  // Large text gives the dates that matter a line of their own under today's word, whatever is in view, so that the
+  // ruler never changes its height while the days are moved.
+  const lines = k >= 1.5 && data.notes.length > 0 ? 2 : 1;
+  const y = lines * s + 8 + 34;
   const reach = Math.ceil(middle / pitch) + 1;
   const days = Array.from({ length: reach * 2 + 1 }, (_, i) => centre - reach + i).filter((day) => day >= data.today && day <= data.last && at(day) >= 1 && at(day) <= w - 1);
   const shapes: Shape[] = [];
@@ -87,15 +90,16 @@ export function layRuler(room: WorkRoom, data: RulerData): RulerLaid {
   places.push(...months.map((day): WorkPlace => ({ key: monthKey(day), s: Math.max(0, at(day)), y: y + 9 + s, w: 70 * k, silent: true })));
 
   // Today's word and the dates that matter share one line, each as near its own day as the one before it allows.
-  let free = 0;
+  const free = [0, 0];
   const heads = [...(days.includes(data.today) ? [{ key: 'today', day: data.today }] : []), ...data.notes.map((day, i) => ({ key: `note:${i}`, day })).filter(({ day }) => days.includes(day))].sort((a, b) => a.day - b.day);
   for (const { key, day } of heads) {
     const { width } = size(key);
-    const s0 = Math.max(free, Math.min(at(day), w - width));
+    const line = key === 'today' ? 0 : lines - 1;
+    const s0 = Math.max(free[line]!, Math.min(at(day), w - width));
     // Where there is no room left its day still stands taller, and the words are said by the slider.
     if (s0 + width > w) continue;
-    places.push({ key, s: Math.max(0, s0), y: 0, w: Math.min(w, 320 * k) });
-    free = s0 + width + 10;
+    places.push({ key, s: Math.max(0, s0), y: line * s, w: Math.min(w, 320 * k) });
+    free[line] = s0 + width + 10;
   }
   return { height: y + 9 + 2 * s, shapes, hand: data.value === null ? null : { d: down(middle, y - 34, y + 2), line: 'ink', width: 4, round: true }, places, numbers, months };
 }

@@ -117,6 +117,20 @@ export function overlapping(words: readonly Set[]): string[] {
   return words.flatMap((a, i) => words.slice(i + 1).filter((b) => a.left < b.right - 0.01 && b.left < a.right - 0.01 && a.top < b.bottom - 0.01 && b.top < a.bottom - 0.01).map((b) => `${a.key} × ${b.key}`));
 }
 
+/** Words too long for the width they may take, which would be broken in their middle. */
+export function broken(places: readonly WorkPlace[], words: (key: string) => Said, room: WorkRoom): string[] {
+  return places.flatMap((p) => {
+    const said = words(p.key);
+    const lines = typeof said === 'string' ? [{ text: said }] : said;
+    return lines.flatMap(({ text, size: letters = 14 }: { text: string; size?: number }) =>
+      text
+        .split(' ')
+        .filter((word) => estimateTextWidth(word, letters * room.scale) > Math.min(p.w, room.width))
+        .map((word) => `${p.key}: ${word}`),
+    );
+  });
+}
+
 /** Words past an edge of the drawing. A name may stand 1 above its face's top, where its letters look level with it. */
 export function outside(words: readonly Set[], width: number, height: number): string[] {
   return words.filter((w) => w.left < -0.01 || w.right > width + 0.01 || w.top < -1.01 || w.bottom > height + 1).map((w) => `${w.key} ${Math.round(w.left)}–${Math.round(w.right)} of ${width}, ${Math.round(w.top)}–${Math.round(w.bottom)} of ${Math.round(height)}`);

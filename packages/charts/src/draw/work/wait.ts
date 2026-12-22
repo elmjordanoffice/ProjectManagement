@@ -50,10 +50,13 @@ export function layWait(room: WorkRoom, data: WaitData): WaitLaid {
   const due = size('due');
   const dueLeft = Math.max(0, Math.min(dueX, w - due.width / 2) - due.width / 2);
   const drop = dueLeft < now + size('today').width + 10 ? n + 4 : 0;
-  const dueMid = drop > 0 ? dueLeft + due.width / 2 : Math.max(now + 10 + due.width / 2, Math.min(dueX, w - due.width / 2));
+  // It stands clear of the today line wherever that leaves it enough room; where it doesn't, the line starts under it.
+  const beside = w - now - 10 >= 130 * k;
+  const dueFrom = beside ? now + 10 : 0;
+  const dueMid = Math.max(dueFrom + due.width / 2, Math.min(dueX, w - due.width / 2));
   const head = drop + due.height + 11;
   const top = head + 21;
-  places.push({ key: 'due', s: dueMid, y: drop, w: w - (drop > 0 ? 0 : now + 10), a: 'mid' });
+  places.push({ key: 'due', s: dueMid, y: drop, w: w - dueFrom, a: 'mid' });
 
   let y = top;
   const lands: { x: number; bar: number }[] = [];
@@ -73,13 +76,20 @@ export function layWait(room: WorkRoom, data: WaitData): WaitLaid {
     const bar = y + words.height + (meets ? 32 + s : 15);
     const below = bar + 11;
     const texts: { key: string; x: number; w: number; a: 'start' | 'mid' }[] = [];
+    // What happens before the work is said under its own part of the row, beside the work's length. Where that part is
+    // too short for a long word, it takes a line of its own under the whole row, and the rest comes after it.
+    const lead = r.idle ? { key: `idle:${r.id}`, over: r.idle } : r.wait ? { key: `wait:${r.id}`, over: r.wait } : null;
+    const part = lead ? X.at(lead.over[1]) - X.at(lead.over[0]) - 8 : 0;
+    const alone = lead !== null && part < 90 * k;
+    const after = below + (alone ? size(lead.key).height : 0);
+    if (alone) places.push({ key: lead.key, s: from, y: below, w: w - from });
     if (r.idle) {
       over.push({ d: across(X.at(r.idle[0]), work - 5, bar), line: 'planned', width: 1.5, dash: '1.5 4', round: true });
-      texts.push({ key: `idle:${r.id}`, x: X.at(r.idle[0]), w: work - X.at(r.idle[0]) - 8, a: 'start' });
+      if (!alone) texts.push({ key: `idle:${r.id}`, x: X.at(r.idle[0]), w: part, a: 'start' });
     }
     if (r.wait) {
       over.push(livedBar(X.at(r.wait[0]), X.at(r.wait[1]) - 3, bar));
-      texts.push({ key: `wait:${r.id}`, x: (X.at(r.wait[0]) + X.at(r.wait[1])) / 2, w: X.at(r.wait[1]) - X.at(r.wait[0]) - 8, a: 'mid' });
+      if (!alone) texts.push({ key: `wait:${r.id}`, x: (X.at(r.wait[0]) + X.at(r.wait[1])) / 2, w: part, a: 'mid' });
     }
     if (r.idle || r.wait) over.push({ d: down(from, bar - 10, bar + 10), ...post });
     // Only the part past the date is red, and it is as long as the days it says.
@@ -89,25 +99,25 @@ export function layWait(room: WorkRoom, data: WaitData): WaitLaid {
 
     // The work's length stands under the whole of its bar and never before it; the landing under its diamond, on the next line where the two would meet.
     const length = size(`work:${r.id}`).width;
-    const middle = Math.max((work + land) / 2, r.idle || r.wait ? work + length / 2 : 0);
+    const middle = Math.max((work + land) / 2, lead && !alone ? work + length / 2 : length / 2);
     texts.push({ key: `work:${r.id}`, x: Math.min(middle, w - length / 2), w: 200 * k, a: 'mid' });
     const landing = size(`lands:${r.id}`);
     const landX = Math.min(land, w - landing.width / 2);
     const lower = landX - landing.width / 2 < middle + length / 2 + 10 ? s : 0;
-    texts.forEach((t) => places.push({ key: t.key, s: t.x, y: below, w: t.w, a: t.a }));
-    places.push({ key: `lands:${r.id}`, s: landX, y: below + lower, w: 200 * k, a: 'mid' });
+    texts.forEach((t) => places.push({ key: t.key, s: t.x, y: after, w: t.w, a: t.a }));
+    places.push({ key: `lands:${r.id}`, s: landX, y: after + lower, w: 200 * k, a: 'mid' });
     lands.push({ x: land, bar });
     if (bracket) {
       const by = bar - 24;
       over.push({ d: `M${lands[0]!.x} ${by + 6}V${by}H${land}V${by + 6}`, line: 'ink', width: 1.25 });
       places.push({ key: 'saves', s: saved, y: by - s - 6, w: 200 * k, a: 'mid' });
     }
-    y = below + Math.max(lower + landing.height, ...texts.map((t) => size(t.key).height)) + (phone ? 20 : 18);
+    y = after + Math.max(lower + landing.height, ...texts.map((t) => size(t.key).height)) + (phone ? 20 : 18);
   });
 
   const base = y - 6;
   const months = monthAxis(room, X, first, end, base, data.monthName, { edge: w });
-  const today = todayMark(room, now, n + 4, base - 4, { a: 'start', wordY: 0 });
+  const today = todayMark(room, now, drop > 0 && !beside ? head : n + 4, base - 4, { a: 'start', wordY: 0 });
   // One post through every row. Where the first row's own words reach it, it waits until they are past.
   const clear = answered + size(`head:${data.rows[0]?.id}`).width < dueX - 6;
   const posts: Shape[] = lands.map((l, i) => ({ d: down(dueX, i === 0 && clear ? head + 6 : l.bar - 13, l.bar + 9), ...post }));

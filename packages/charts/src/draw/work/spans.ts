@@ -70,12 +70,14 @@ export function layCountdown(room: WorkRoom, data: CountdownData): SpansLaid & {
   // Two dates that stand close share the room between them, so neither one's words lie on the other's.
   const xs = data.notes.map(at);
   const wide = Math.min((phone ? 122 : 270) * k, ...xs.slice(1).map((x, i) => x - xs[i]! - 8));
+  // Never narrower than a long word, whatever the days between them.
+  const least = Math.min(90 * k, w / data.notes.length - 8);
   const today = size('today').width;
   const [, ...dates] = apart([today / 2, ...xs], [today, ...data.notes.map((_, i) => size(`on:${i}`).width)], w);
   const words = apart(xs, data.notes.map((_, i) => size(`note:${i}`).width), w);
   data.notes.forEach((_, i) => {
     shapes.push({ d: down(xs[i]!, y - 24, y), line: 'planned', width: 1 }, ...diamond('promised', xs[i]!, y - 33, { r: 7.5 }));
-    places.push({ key: `on:${i}`, s: dates[i]!, y: 0, w: 130 * k, a: 'mid' }, { key: `note:${i}`, s: words[i]!, y: y + 9 + s, w: Math.max(wide, 70 * k), a: 'mid' });
+    places.push({ key: `on:${i}`, s: dates[i]!, y: 0, w: 130 * k, a: 'mid' }, { key: `note:${i}`, s: words[i]!, y: y + 9 + s, w: Math.max(wide, least), a: 'mid' });
   });
   return { height: y + 11 + s + Math.max(0, ...data.notes.map((_, i) => size(`note:${i}`).height)), shapes, places, numbers };
 }

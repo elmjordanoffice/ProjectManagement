@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
+import { broken, crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
 import { CHAIN_REACH, chainForm, heldBy, layChain, type ChainData, type ChainLaid } from './index';
 
 const LATE = { document: { id: 'document', days: 24, alone: 2 }, design: { id: 'design', days: 28, alone: 0 } };
@@ -38,6 +38,7 @@ const lay = (width: number, data: ChainData, scale = 1) => settle(width, scale, 
 const shapes = (laid: ChainLaid) => laid.lanes.flatMap((l) => l.shapes);
 /** Faces are measured by the drawing's own marks, so their words are left out of the laws of words. */
 const said = ({ laid, room }: ReturnType<typeof lay>) => setWords(laid.places.filter((p) => !p.key.startsWith('face:')), room);
+const split = (width: number, { laid, room }: ReturnType<typeof lay>, data: ChainData) => broken(laid.places.filter((p) => !p.key.startsWith('face:')), wordsAt(chainForm({ width, scale: room.scale }, data.then.length) === 0), room);
 const faces = (laid: ChainLaid) => laid.places.filter((p) => p.key.startsWith('face:'));
 
 const WIDTHS = [1240, 1064, 960, 900, 700, 600, 599, 390, 350, 320];
@@ -60,6 +61,7 @@ describe('the chain', () => {
     expect(outside(all, width, drawn.laid.height)).toEqual([]);
     expect(overlapping(all)).toEqual([]);
     expect(crossed(all, shapes(drawn.laid), 3)).toEqual([]);
+    expect(split(width, drawn, data)).toEqual([]);
   });
 
   it.each([1064, 700, 350])('holds in %i with the text at twice its size', (width) => {
@@ -69,6 +71,7 @@ describe('the chain', () => {
       expect(outside(all, width, drawn.laid.height)).toEqual([]);
       expect(overlapping(all)).toEqual([]);
       expect(crossed(all, shapes(drawn.laid), 3)).toEqual([]);
+      expect(split(width, drawn, data)).toEqual([]);
     }
   });
 

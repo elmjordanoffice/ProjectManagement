@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../../time';
-import { crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
+import { broken, crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
 import { layCountdown, layHowFar, layTwoWaits } from './index';
 
 const d = dayNumber;
@@ -45,6 +45,7 @@ describe('days to a date', () => {
     expect(outside(all, width, laid.height)).toEqual([]);
     expect(overlapping(all)).toEqual([]);
     expect(crossed(all, laid.shapes)).toEqual([]);
+    expect(broken(laid.places, say, room)).toEqual([]);
   });
 
   it('gives each day one tick, days off lowest, and a diamond to the days that matter', () => {
@@ -88,6 +89,7 @@ describe('how far from a date', () => {
       expect(outside(all, width, laid.height)).toEqual([]);
       expect(overlapping(all)).toEqual([]);
       expect(crossed(all, laid.shapes)).toEqual([]);
+      expect(broken(laid.places, say, room)).toEqual([]);
     }
   });
 
