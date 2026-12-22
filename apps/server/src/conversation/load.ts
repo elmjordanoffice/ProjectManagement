@@ -287,8 +287,8 @@ export interface ChannelPage {
   /** The message the page was opened at, and the one it replies to. */
   focus: { messageId: string; replyTo: string | null } | null;
   pinned: string[];
-  /** What the next `newer` is asked with. A message saved while this page was read may come again there, and never goes missing. */
-  since: string;
+  /** When this was read: what the next `newer` is asked with. A message saved while this page was read may come again there, and never goes missing. */
+  asOf: string;
   lastNumber: number;
 }
 
@@ -354,7 +354,7 @@ export async function loadPage(tx: Tx, who: Reader, channelId: string | null, at
     hasNewer,
     focus,
     pinned: c?.pinned ?? [],
-    since: iso(c?.at ?? (await tx.execute<{ at: string }>(sql`select now() as at`)).rows[0]!.at),
+    asOf: iso(c?.at ?? (await tx.execute<{ at: string }>(sql`select now() as at`)).rows[0]!.at),
     lastNumber: c?.last_number ?? 0,
   };
 }
@@ -372,8 +372,8 @@ export interface NewerThan {
   channelId: string;
   /** The newest number the browser holds. */
   after: number;
-  /** The `since` of its last answer, for what was edited or removed after it. */
-  since: string;
+  /** The `asOf` of its last answer, for what was edited or removed after it. */
+  asOf: string;
   /** Photos it shows with no thumbnail yet. */
   photos?: readonly string[];
 }
@@ -391,7 +391,7 @@ export interface ChannelNews {
   pinned: string[];
   channel: ChannelView;
   archived: boolean;
-  since: string;
+  asOf: string;
   lastNumber: number;
 }
 
@@ -407,7 +407,7 @@ export async function loadNewer(tx: Tx, ask: Asking, o: NewerThan): Promise<Chan
         (select ${COLUMNS} from message m where m.channel_id = ${o.channelId} and m.number > ${o.after} order by m.number limit ${NEWER_AT_MOST + 1})
         union all
         (select ${COLUMNS} from message m where m.channel_id = ${o.channelId} and m.number <= ${o.after}
-           and coalesce(m.removed_at, m.edited_at) > ${o.since}::timestamptz - ${OVERLAP}::interval
+           and coalesce(m.removed_at, m.edited_at) > ${o.asOf}::timestamptz - ${OVERLAP}::interval
          order by coalesce(m.removed_at, m.edited_at) desc limit ${NEWER_AT_MOST + 1}))
       select r.*, ${CHANNEL},
         (select coalesce(json_agg(n order by n.number), '[]') from n) as news,
@@ -437,7 +437,7 @@ export async function loadNewer(tx: Tx, ask: Asking, o: NewerThan): Promise<Chan
     pinned: c.pinned,
     channel: channelView(who, c),
     archived: who.archived,
-    since: iso(c.at),
+    asOf: iso(c.at),
     lastNumber: Math.max(o.after, c.last_number, ...c.news.map((r) => r.number)),
   };
 }

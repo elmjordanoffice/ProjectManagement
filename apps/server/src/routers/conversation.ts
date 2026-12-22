@@ -64,7 +64,7 @@ export const conversationRouter = router({
    * with the others: whoever is not of the organisation reads no channel of it, and is answered so.
    */
   newer: authedProcedure
-    .input(z.object({ channelId: z.uuid(), after: numberSchema, since: z.iso.datetime(), photos: z.array(z.uuid()).max(100).default([]) }))
+    .input(z.object({ channelId: z.uuid(), after: numberSchema, asOf: z.iso.datetime(), photos: z.array(z.uuid()).max(100).default([]) }))
     .query(({ ctx, input }) => {
       if (!ctx.orgId) throw new TRPCError({ code: 'BAD_REQUEST', message: 'organisationRequired' });
       const ask: Asking = { userId: ctx.userId, orgId: ctx.orgId, config: ctx.config };

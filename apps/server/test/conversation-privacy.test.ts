@@ -174,7 +174,7 @@ describe('forty more messages by one person and none by another', () => {
     const answers = {
       channels: await t.channels.query({ projectId: P }),
       page,
-      newer: await t.newer.query({ channelId, after: 0, since: new Date(0).toISOString() }),
+      newer: await t.newer.query({ channelId, after: 0, asOf: new Date(0).toISOString() }),
       replies: await t.replies.query({ messageId: page.messages.find((m) => m.replies.count > 0)!.id }),
       details: await t.details.query({ projectId: P }),
       mentionable: await t.mentionable.query({ projectId: P }),
@@ -201,7 +201,7 @@ describe('forty more messages by one person and none by another', () => {
         // A message.
         'message', 'messages', 'number', 'replyTo', 'authorId', 'authorPersonId', 'author', 'words', 'origin', 'said', 'saidBy', 'onDay', 'at', 'edited', 'removed', 'pinned', 'announcement', 'until', 'ended', 'people', 'records', 'files', 'edit', 'remove',
         // The page and where to read on from; `replies.count` and `replyCounts` count one message's replies.
-        'me', 'place', 'onTop', 'hasOlder', 'hasNewer', 'focus', 'since', 'lastNumber', 'gap', 'thumbnails', 'replies', 'replyCounts', 'messageId', 'count', 'shown', 'moreFiles', 'hits', 'fileId', 'more',
+        'me', 'place', 'onTop', 'hasOlder', 'hasNewer', 'focus', 'asOf', 'lastNumber', 'gap', 'thumbnails', 'replies', 'replyCounts', 'messageId', 'count', 'shown', 'moreFiles', 'hits', 'fileId', 'more',
         // This reader's own marks: the messages that name them, and a dot.
         'mentions', 'first', 'announcements', 'fresh',
         // The names of the answers themselves, above.
@@ -211,7 +211,7 @@ describe('forty more messages by one person and none by another', () => {
     // One's own marks are the only ones: Hana's "Got it" and place are in nothing Layla reads.
     await p.api('hana').conversation.keepPlace.mutate({ channelId, number: 5 });
     const again = await t.page.query({ projectId: P });
-    expect(json({ ...again, since: '' })).toBe(json({ ...(await t.page.query({ projectId: P })), since: '' }));
+    expect(json({ ...again, asOf: '' })).toBe(json({ ...(await t.page.query({ projectId: P })), asOf: '' }));
     expect(answers.channels.channels[0]!.readers).toHaveLength(3);
   });
 

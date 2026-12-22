@@ -150,7 +150,7 @@ async function freePort(): Promise<number> {
 /** One person's browser with the channel open: one live stream, and one question at a time about what is newer. */
 class Browser {
   private after = 0;
-  private since = '';
+  private asOf = '';
   private asking = false;
   private again = false;
   /** Photos it shows with no thumbnail yet. */
@@ -171,7 +171,7 @@ class Browser {
   async open(): Promise<void> {
     const page = await this.api.conversation.page.query({ projectId: P });
     this.after = page.lastNumber;
-    this.since = page.since;
+    this.asOf = page.asOf;
     const res = await fetch(`${this.base}/api/projects/${P}/conversation/events?org=${DEMO.org}`, { headers: { cookie: this.cookie }, signal: this.closing.signal });
     if (res.status !== 200) throw new Error(`A stream was refused: ${res.status}`);
     const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
@@ -197,11 +197,11 @@ class Browser {
       this.again = false;
       this.asked++;
       try {
-        const news = await this.api.conversation.newer.query({ channelId, after: this.after, since: this.since, photos: this.photos });
+        const news = await this.api.conversation.newer.query({ channelId, after: this.after, asOf: this.asOf, photos: this.photos });
         if (news.gap) this.failed++;
         for (const m of news.messages) if (m.number > this.after) this.holds(this, m.id);
         this.after = Math.max(this.after, news.lastNumber);
-        this.since = news.since;
+        this.asOf = news.asOf;
         const drawn = new Set(news.thumbnails.map((t) => t.fileId));
         const waiting = news.messages.flatMap((m) => m.files.filter((f) => f.kind === 'photo' && !f.thumbnail).map((f) => f.id));
         this.photos = [...new Set([...this.photos, ...waiting])].filter((id) => !drawn.has(id)).slice(-100);

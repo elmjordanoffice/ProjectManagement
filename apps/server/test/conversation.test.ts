@@ -62,7 +62,7 @@ describe('someone who does not read the conversation', () => {
     return {
       channels: () => t.channels.query({ projectId: P }),
       page: () => t.page.query({ projectId: P }),
-      newer: () => t.newer.query({ channelId: ids.channel, after: 0, since: new Date().toISOString() }),
+      newer: () => t.newer.query({ channelId: ids.channel, after: 0, asOf: new Date().toISOString() }),
       replies: () => t.replies.query({ messageId: ids.message }),
       post: () => t.post.mutate({ ...words, channelId: null }),
       addSaid: () => t.addSaid.mutate({ ...words, personId: DEMO.people.sami, where: 'phone', on: DAY }),
@@ -104,7 +104,7 @@ describe('someone who does not read the conversation', () => {
   });
 
   it('nobody signed out, and nobody of ours in the other organisation’s', async () => {
-    const ours = { channelId: ids.channel, after: 0, since: new Date().toISOString() };
+    const ours = { channelId: ids.channel, after: 0, asOf: new Date().toISOString() };
     expect(await refusalOf(client(c.built.app, null).conversation.newer.query(ours))).toEqual(['UNAUTHORIZED', 'signInRequired']);
     expect(await refusalOf(client(c.built.app, c.cookies.hana, null).conversation.newer.query(ours))).toEqual(['BAD_REQUEST', 'organisationRequired']);
     expect((await c.upload(null, FILES.pdf, 'mine.pdf')).status).toBe(401);
@@ -115,7 +115,7 @@ describe('someone who does not read the conversation', () => {
       expect(await refusalOf(c.talk(who).page.query({ projectId: OTHER.project }))).toEqual(['NOT_FOUND', 'notFound']);
       expect(await refusalOf(c.talk(who).replies.query({ messageId: OTHER_TALK.announcement }))).toEqual(['NOT_FOUND', 'notFound']);
       // What is newer is asked in one transaction, so its own rule stands alone: naming the other organisation as one's own changes nothing.
-      const newer = { channelId: OTHER_TALK.channel, after: 0, since: new Date().toISOString() };
+      const newer = { channelId: OTHER_TALK.channel, after: 0, asOf: new Date().toISOString() };
       for (const org of [DEMO.org, OTHER.org]) expect(await refusalOf(client(c.built.app, c.cookies[who], org).conversation.newer.query(newer))).toEqual(['NOT_FOUND', 'notFound']);
       expect(await refusalOf(c.talk(who).gotIt.mutate({ messageId: OTHER_TALK.announcement }))).toEqual(['NOT_FOUND', 'notFound']);
       expect((await c.upload(who, FILES.pdf, 'mine.pdf', { projectId: OTHER.project })).status).toBe(404);
@@ -246,12 +246,12 @@ describe('posting, replying and reading', () => {
     const old = seen.messages.find((m) => m.authorId === USER.yousef && m.words)!;
     const sent = await post('yousef', 'Something new.', { replyTo: old.id });
     await c.talk('yousef').edit.mutate({ messageId: old.id, words: 'Changed since.' });
-    const news = await c.talk('hana').newer.query({ channelId: seen.channel.id!, after: seen.lastNumber, since: seen.since });
+    const news = await c.talk('hana').newer.query({ channelId: seen.channel.id!, after: seen.lastNumber, asOf: seen.asOf });
     // Changes of the minute before are given again: the browser holds them by id. One removed a moment ago is among them.
     expect(news.messages.filter((m) => !m.removed).map((m) => [m.id, m.words, m.edited])).toEqual([[old.id, 'Changed since.', true], [sent.id, 'Something new.', false]]);
     expect(news.replyCounts).toEqual([{ messageId: old.id, count: expect.any(Number) as number }]);
     expect([news.gap, news.lastNumber]).toEqual([false, sent.number]);
-    const again = await c.talk('hana').newer.query({ channelId: seen.channel.id!, after: news.lastNumber, since: new Date(Date.now() + 120_000).toISOString() });
+    const again = await c.talk('hana').newer.query({ channelId: seen.channel.id!, after: news.lastNumber, asOf: new Date(Date.now() + 120_000).toISOString() });
     expect(again.messages).toEqual([]);
 
     await c.owner.query(
@@ -260,7 +260,7 @@ describe('posting, replying and reading', () => {
       [DEMO.org, P, seen.channel.id, sent.number, USER.yousef, DEMO.people.yousef, DAY],
     );
     await c.owner.query('update conversation_channel set last_number = $2 where id = $1', [seen.channel.id, sent.number + 201]);
-    const gap = await c.talk('hana').newer.query({ channelId: seen.channel.id!, after: sent.number, since: seen.since });
+    const gap = await c.talk('hana').newer.query({ channelId: seen.channel.id!, after: sent.number, asOf: seen.asOf });
     expect([gap.gap, gap.messages.length]).toEqual([true, 0]);
     await c.owner.query("delete from message where channel_id = $1 and words like 'Flood %'", [seen.channel.id]);
   });
@@ -349,7 +349,7 @@ describe('announcements and "Got it"', () => {
     await c.talk('yousef').gotIt.mutate({ messageId: a.id });
     expect([await top('yousef'), await today('yousef'), await today('hana')]).toEqual([[], [], [a.id]]);
     // Nobody else's page says anything of it: not the project manager's who announced it.
-    const same = (x: Awaited<ReturnType<typeof page>>) => ({ ...x, since: '' });
+    const same = (x: Awaited<ReturnType<typeof page>>) => ({ ...x, asOf: '' });
     expect(same(await page('layla'))).toEqual(same(before.layla));
     expect(same(await page('hana'))).toEqual(same(before.hana));
 
@@ -547,7 +547,7 @@ describe('files', () => {
     expect(sent.message.files[0]!.thumbnail).toBeNull();
     const seen = await page('hana');
     await c.built.worker.drain();
-    const news = await c.talk('hana').newer.query({ channelId: sent.channelId, after: seen.lastNumber, since: seen.since, photos: [f.id] });
+    const news = await c.talk('hana').newer.query({ channelId: sent.channelId, after: seen.lastNumber, asOf: seen.asOf, photos: [f.id] });
     expect(news.thumbnails.map((t) => t.fileId)).toEqual([f.id]);
     const picture = await c.follow(news.thumbnails[0]!.thumbnail);
     expect([picture.status, picture.headers.get('content-type'), picture.headers.get('content-disposition')]).toEqual([200, 'image/png', 'inline']);
