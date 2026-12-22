@@ -1,0 +1,147 @@
+import { formOf, most } from '@almodeer/tokens';
+import { diamond, spanBar, type DiamondState } from '../marks';
+import { across, dayScale, down, type Shape } from '../shapes';
+import { fewRows, monthAxis, sizeIn, todayEnds, todayMark, trace, type WorkPlace, type WorkRoom } from './room';
+import type { Moving } from './travel';
+
+/** A first and a last day. */
+export type Stretch = readonly [number, number];
+
+export interface CascadeRow {
+  id: string;
+  /** Its place in the Schedule. A milestone has none: its date is `due`. */
+  planned: Stretch | null;
+  due: { on: number; or: number | null } | null;
+  lands: Stretch;
+  /** With the change on; null where the change doesn't reach it. */
+  tried: Stretch | null;
+  drives?: boolean | undefined;
+}
+
+export interface CascadeData {
+  today: number;
+  over: Stretch;
+  rows: readonly CascadeRow[];
+  monthName: (day: number) => string;
+}
+
+/**
+ * The cascade (docs/ui/house-style.md 6.3). One layout for both states: the words of both are measured, and the wider
+ * and the taller of the two are used from the start, so that a tried change moves marks and dates and never the
+ * drawing. The keys of its words: `name:<id>`, `now:<id>`, `tried:<id>`, `today`, `more` and the months.
+ */
+export interface CascadeLaid {
+  /** `name over bar` on a narrow drawing, and with large text on one the dates go under the bar too, on one line. */
+  form: 'columns' | 'stacked' | 'under';
+  height: number;
+  /** What the words may cover. */
+  under: Shape[];
+  today: Shape[];
+  rows: { id: string; marks: Moving[] }[];
+  /** How many rows are left for the list. */
+  left: number;
+  places: WorkPlace[];
+}
+
+/** Under this the dates no longer have room beside the names. */
+const DATES_UNDER = 236;
+/** What a dash keeps clear of a diamond. */
+const CLEAR = 4;
+const LANDING = 7;
+const PLACE = 6;
+
+const still = (shape: Shape, seen: Moving['seen'] = [1, 1]): Moving => ({ shape, to: shape.d, seen });
+/** The same mark in two places. */
+const moving = (now: readonly Shape[], tried: readonly Shape[], seen: Moving['seen'] = [1, 1], turn?: number): Moving[] =>
+  now.map((shape, i) => ({ shape, to: tried[i]!.d, seen, ...(turn === undefined ? {} : { turn }) }));
+
+export function layCascade(room: WorkRoom, data: CascadeData): CascadeLaid {
+  const { width: w, scale: k, small } = room;
+  const size = sizeIn(room);
+  const phone = formOf('cascade', w, k) === 0;
+  const under = w / k < DATES_UNDER;
+  const { shown, left } = fewRows(data.rows, { all: most.rows, kept: phone ? most.phoneRows : most.rows });
+  const places: WorkPlace[] = [];
+
+  const said = shown.flatMap((r) => [size(`now:${r.id}`), size(`tried:${r.id}`)]);
+  const endW = Math.ceil(Math.max(0, ...said.map((s) => s.width))) + 4;
+  const nameW = phone ? 0 : Math.min(240 * k, w * 0.36);
+  const side = under ? w : w - endW - 12;
+  const X = dayScale(data.over[0], data.over[1], nameW + (phone ? 1 : 14), under ? w - 10 : w - endW - (phone ? 12 : 18));
+
+  const top = small + 10;
+  const tall = shown.map((r) => ({ name: size(`name:${r.id}`).height, said: Math.max(size(`now:${r.id}`).height, size(`tried:${r.id}`).height) }));
+  let y = top;
+  const rows = shown.map((r, i) => {
+    const { name, said: words } = tall[i]!;
+    const start = y;
+    const h = under ? name + 28 + words + 18 : phone ? Math.max(name + 24, words) + 10 : Math.max(50, words + 6, name + 20);
+    y += h;
+    const middle = phone ? start + name + 14 : start + h / 2;
+    // The words of both states take the room of the widest, and grow from one edge.
+    const dates = under ? { s: 0, y: middle + 14, w } : { s: w - endW, y: phone ? start : middle, w: Math.min(w * 0.6, 280 * k), mid: !phone };
+    places.push(phone ? { key: `name:${r.id}`, s: 0, y: start, w: side } : { key: `name:${r.id}`, s: 0, y: middle, w: nameW, mid: true }, { key: `now:${r.id}`, ...dates });
+    if (r.tried) places.push({ key: `tried:${r.id}`, ...dates });
+    return { id: r.id, marks: r.planned ? taskMarks(r, r.planned, X.at, middle) : dateMarks(r, X.at, middle) };
+  });
+  const more = left > 0 ? Math.max(44, size('more').height + 12) : 0;
+  if (left > 0) places.push({ key: 'more', s: 0, y: y + more / 2, w: nameW || w, mid: true });
+  const base = y + more - (phone && more === 0 ? 8 : 0);
+
+  const months = monthAxis(room, X, data.over[0], data.over[1], base, data.monthName, { edge: X.at(data.over[1]) + 6, ...(phone ? {} : { lines: top }) });
+  const now = X.at(data.today);
+  const line = phone ? todayEnds(room, now, base, months.places) : todayMark(room, now, top - 4, base - 4);
+  return {
+    form: under ? 'under' : phone ? 'stacked' : 'columns',
+    height: base + small,
+    under: months.shapes,
+    today: 'shape' in line ? [line.shape] : line.shapes,
+    rows,
+    left,
+    places: [...months.places, line.place, ...places],
+  };
+}
+
+/** A task: its old place dotted, its new one a dashed bar, and a grey line back to the place a tried change took it from. */
+function taskMarks(r: CascadeRow, [from, to]: Stretch, at: (day: number) => number, y: number): Moving[] {
+  const ends = [r.lands, r.tried ?? r.lands] as const;
+  const [was, will] = ends.map(([a, b]) => ({ a: at(a), b: at(b + 1) })) as [{ a: number; b: number }, { a: number; b: number }];
+  const old = ends.map(([a]) => trace(at(from), Math.min(at(to + 1), at(a) - 3), y));
+  const bar = [was, will].map(({ a, b }) => spanBar(a, b, y, { kind: 'forecast', height: 11 }));
+  const back = was.b - will.b > 2 ? [{ shape: { d: across(was.b, was.b, y), line: 'planned', width: 1.25 } as const, to: across(will.b + 2, was.b, y), seen: [0, 1] as const }, still({ d: down(was.b, y - 5, y + 5), line: 'planned', width: 1.25 }, [0, 1])] : [];
+  return [...back, ...moving([old[0]!], [old[1]!]), ...moving([bar[0]!], [bar[1]!])];
+}
+
+/** A date the contract sets: the place it has left in eight dots, and where it lands in four corners, red while that is past its date. */
+function dateMarks(r: CascadeRow, at: (day: number) => number, y: number): Moving[] {
+  const now = r.lands[1];
+  const tried = (r.tried ?? r.lands)[1];
+  const corners = (day: number, tone: 'ink' | 'late') => diamond('forecast', at(day), y, { r: LANDING, tone });
+  const place = (state: DiamondState, day: number, size: number) => diamond(state, at(day), y, { r: size });
+  const back: Moving[] =
+    now - tried > 1
+      ? [
+          { shape: { d: across(at(now) - PLACE - CLEAR, at(now) - PLACE - CLEAR, y), line: 'planned', width: 1.25 }, to: across(Math.min(at(tried) + LANDING + CLEAR, at(now) - PLACE - CLEAR), at(now) - PLACE - CLEAR, y), seen: [0, 1] },
+          ...place('left', now, PLACE).map((shape) => still(shape, [0, 1])),
+        ]
+      : [];
+  if (!r.due) return [...back, ...moving(corners(now, 'ink'), corners(tried, 'ink'))];
+
+  const { on, or } = r.due;
+  // Where the contract holds two dates both places are drawn, small enough to be told apart.
+  const last = or ?? on;
+  const radius = or === null ? PLACE : Math.min(5, (at(or) - at(on)) / 2 + 0.2);
+  const old = (day: number) => trace(at(last) + radius + CLEAR, at(day) - LANDING - CLEAR, y);
+  const second: Moving[] =
+    or === null ? [] : [...place('left', or, radius).map((s) => still(s, [now > or ? 1 : 0, tried > or ? 1 : 0])), ...place('promised', or, radius).map((s) => still(s, [now > or ? 0 : 1, tried > or ? 0 : 1]))];
+  const first = place('left', on, radius).map((s) => still(s, [now === on ? 0 : 1, tried === on ? 0 : 1]));
+  const isLate = [now > on, tried > on] as const;
+  const landing =
+    isLate[0] === isLate[1]
+      ? moving(corners(now, isLate[0] ? 'late' : 'ink'), corners(tried, isLate[0] ? 'late' : 'ink'))
+      : (() => {
+          const turn = (on + 0.5 - now) / (tried - now);
+          return [...moving(corners(now, 'late'), corners(tried, 'late'), isLate[0] ? [1, 0] : [0, 1], turn), ...moving(corners(now, 'ink'), corners(tried, 'ink'), isLate[0] ? [0, 1] : [1, 0], turn)];
+        })();
+  return [...back, ...moving([old(now)], [old(tried)]), ...second, ...first, ...landing];
+}
