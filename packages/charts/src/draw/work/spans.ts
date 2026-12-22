@@ -105,7 +105,7 @@ export function layHowFar(room: WorkRoom, data: HowFarData): SpansLaid {
     if (count <= 0) return;
     const [a, b] = [at(from) + clear[0] + 4, at(to) - clear[1] - 4];
     if (b > a) shapes.push(dashes(a, b, foot, tone));
-    shapes.push(canCount(count, pitch) ? ticks(count, at(from) + pitch / 2 - marks.tick.width / 2, foot - 12, { pitch, tone }) : spanBar(at(from), at(to), foot - 18, { tone, height: marks.bar.thick }));
+    shapes.push(canCount(count, pitch) ? ticks(count, at(from) + pitch / 2 - marks.tick.width / 2, foot - 12, { kind: 'forecast', pitch, tone }) : spanBar(at(from), at(to), foot - 18, { tone, height: marks.bar.thick }));
   };
 
   data.rows.forEach((r, i) => {
@@ -133,14 +133,22 @@ export function layHowFar(room: WorkRoom, data: HowFarData): SpansLaid {
     // A landing that the next row shares is said there.
     const own = data.rows[i + 1]?.lands[0] !== one;
     const by = size(`by:${r.id}`);
-    places.push({ key: `by:${r.id}`, s: Math.max(0, Math.min(Math.min(x, at(one)) - 7, w - by.width)), y: lower, w: 220 * k });
-    if (own) {
-      const beside = right(Math.max(one, r.due), lands.width);
-      // Where a short row leaves no room for both, the landing takes the next line.
-      const below = Math.min(x, at(one)) - 7 + by.width + 12 > beside - lands.width ? by.height : 0;
-      places.push({ key: `lands:${r.id}`, s: beside, y: lower + below, w: Math.min(w, 240 * k), a: 'end' });
-      y = lower + below + Math.max(by.height, lands.height) + 18;
-    } else y = lower + by.height + 18;
+    // How late it is stands under the date it is counted from, and the landing under its own mark, whichever comes first.
+    const early = one < r.due;
+    const [first, second] = early ? [at(one), lands.width] : [x, by.width];
+    const start = { s: Math.max(0, Math.min(first - 7, w - second)), y: lower };
+    if (!own) {
+      places.push({ key: `by:${r.id}`, ...start, w: 220 * k });
+      y = lower + by.height + 18;
+      return;
+    }
+    const [other, height] = early ? [by, lands.height] : [lands, by.height];
+    const beside = right(Math.max(one, r.due), other.width);
+    // Where a short row leaves no room for both, the second takes the next line.
+    const below = start.s + second + 12 > beside - other.width ? height : 0;
+    const end = { s: beside, y: lower + below, w: Math.min(w, 240 * k), a: 'end' as const };
+    places.push(early ? { key: `lands:${r.id}`, ...start, w: Math.min(w, 240 * k) } : { key: `by:${r.id}`, ...start, w: 220 * k }, early ? { key: `by:${r.id}`, ...end } : { key: `lands:${r.id}`, ...end });
+    y = lower + Math.max(height, below + other.height) + 18;
   });
   return { height: Math.max(0, y - 18), shapes, places };
 }

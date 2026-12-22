@@ -62,12 +62,14 @@ export function layWait(room: WorkRoom, data: WaitData): WaitLaid {
     const work = X.at(r.work[0]);
     const from = X.at(starts[i]!);
     const words = size(`head:${r.id}`);
-    places.push({ key: `head:${r.id}`, s: from, y, w: (phone ? w : Math.max(land, w * 0.7)) - from });
-    // The bracket stands over the last landing. Where the row's own words reach under what it says, the row stands lower.
+    // The bracket stands over the last landing. The row's own words keep clear of what it says, on two lines if they must;
+    // where that leaves them too little room, the row stands lower.
     const bracket = data.saves && i > 0 && i + 1 === data.rows.length;
     const half = size('saves').width / 2;
     const saved = Math.min((lands[0]?.x ?? 0) / 2 + land / 2, w - half);
-    const meets = bracket && from + words.width + 8 > saved - half;
+    const free = saved - half - 8 - from;
+    places.push({ key: `head:${r.id}`, s: from, y, w: bracket && free >= 190 * k ? free : (phone ? w : Math.max(land, w * 0.7)) - from });
+    const meets = bracket && words.width > free;
     const bar = y + words.height + (meets ? 32 + s : 15);
     const below = bar + 11;
     const texts: { key: string; x: number; w: number; a: 'start' | 'mid' }[] = [];

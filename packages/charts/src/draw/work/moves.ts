@@ -39,13 +39,13 @@ export function layMoves(room: WorkRoom, data: MovesData): MovesLaid {
   for (const r of shown) {
     const h = size(`name:${r.id}`).height;
     // On a phone a name stands nearer to its own bar than to the one above it.
-    const middle = names ? y + Math.max(30, h + 10) / 2 : y + h + 7;
+    const middle = names ? y + Math.max(30, h + 10) / 2 : y + h + 6;
     places.push(names ? { key: `name:${r.id}`, s: 0, y: middle, w: nameW, mid: true } : { key: `name:${r.id}`, s: 0, y, w });
     const old = { a: X.at(r.planned[0]), b: X.at(r.planned[1] + 1) };
     const next = { a: X.at(r.moves[0]), b: X.at(r.moves[1] + 1) };
     if (r.milestone) over.push(trace(old.a + 9, next.a - 9.5, middle), ...diamond('left', old.a, middle, { r: 5 }), ...diamond('promised', next.a, middle, { r: 5.5 }));
     else over.push(trace(old.a, Math.min(old.b, next.a - 3), middle), spanBar(next.a, next.b, middle, { kind: 'plan', height: 9 }));
-    y += names ? Math.max(30, h + 10) : h + 19;
+    y += names ? Math.max(30, h + 10) : h + 18;
   }
   const more = left > 0 ? Math.max(44, size('more').height + 12) : 0;
   if (left > 0) places.push({ key: 'more', s: 0, y: y + more / 2, w: nameW || w, mid: true });

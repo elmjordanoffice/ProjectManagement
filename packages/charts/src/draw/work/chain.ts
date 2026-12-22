@@ -108,7 +108,8 @@ function lying(room: WorkRoom, data: ChainData, form: 1 | 2): ChainLaid {
   const textAt = start + FACE + 14;
   const now = wide ? frame.now : width - 6;
   const { longest, per } = dayOf(late, now - textAt - 24 - 160 * k);
-  const textW = now - textAt - Math.max(longest * per, ...late.map((r) => size(r.days === null ? `done:${r.id}` : `late:${r.id}`).width + (r.days === null ? 30 : 0))) - 24;
+  // A name stands 24 from the days, and 10 from the words under them.
+  const textW = now - textAt - Math.max(longest * per + 24, ...late.map((r) => (r.days === null ? size(`done:${r.id}`).width + 54 : size(`late:${r.id}`).width + 14)));
 
   const places: ChainLaid['places'] = [];
   const lanes: Lane[] = [];

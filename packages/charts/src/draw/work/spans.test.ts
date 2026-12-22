@@ -99,6 +99,18 @@ describe('how far from a date', () => {
     expect(ticks[0]!.at(-1)![0]).toBeCloseTo(ticks[1]!.at(-1)![0], 1);
   });
 
+  it('puts an early landing’s words under its own mark, and how early it is under the date', () => {
+    const early = { rows: [{ id: 'live', due: d('2027-08-31'), lands: [d('2027-08-22')] }] };
+    for (const width of [552, 350, 200]) {
+      const { laid, room } = settle(width, 1, (key) => (key.startsWith('lands') ? [{ text: '22 August' }, { text: 'if the rest goes to plan', size: 13 }] : key.startsWith('by') ? '9 days early' : '31 August in the contract'), (r) => layHowFar(r, early));
+      const all = setWords(laid.places, room);
+      expect(outside(all, width, laid.height)).toEqual([]);
+      expect(overlapping(all)).toEqual([]);
+      expect(all.find((w) => w.key === 'lands:live')!.left).toBeCloseTo(0, 0);
+      expect(laid.places.find((p) => p.key === 'by:live')!.a).toBe('end');
+    }
+  });
+
   it('keeps its ticks and its dashes clear of the diamonds, and every dash whole', () => {
     const { laid } = settle(500, 1, say, (r) => layHowFar(r, live));
     const foot = pieces(laid.shapes.find((s) => s.dash)!.d)[0]!;

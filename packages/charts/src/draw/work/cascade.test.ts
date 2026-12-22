@@ -95,6 +95,14 @@ describe('the cascade', () => {
     expect(dots(1)).toBe(1);
   });
 
+  it('leaves out a place that a landing stands on, where the two could not be told apart', () => {
+    // Seven days are 18 on a page and 8 on a phone: the landing of 15 June covers 22 June there.
+    const diamonds = (width: number, p: number) => marksOf(lay(width).laid, 'release', p).filter((s) => s.line === 'ink' && !s.dash).length;
+    expect(diamonds(1064, 1)).toBeGreaterThan(diamonds(350, 1));
+    const [corners] = [marksOf(lay(350).laid, 'release', 1).filter((s) => s.line === 'ink')];
+    expect(corners.map((s) => span(s.d)).every(([a, b]) => b - a <= 15)).toBe(true);
+  });
+
   it('keeps the place a tried change left, with a line back to it that stays clear of the diamonds', () => {
     const { laid } = lay(1064);
     const back = marksOf(laid, 'live', 1).find((s) => s.width === 1.25)!;

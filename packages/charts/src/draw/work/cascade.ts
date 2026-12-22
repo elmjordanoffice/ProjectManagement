@@ -118,6 +118,8 @@ function dateMarks(r: CascadeRow, at: (day: number) => number, y: number): Movin
   const tried = (r.tried ?? r.lands)[1];
   const corners = (day: number, tone: 'ink' | 'late') => diamond('forecast', at(day), y, { r: LANDING, tone });
   const place = (state: DiamondState, day: number, size: number) => diamond(state, at(day), y, { r: size });
+  /** Whether a landing stands so close to a place that the two can't be told apart. Then only the landing is drawn. */
+  const covers = (landing: number, day: number, size: number) => Math.abs(at(landing) - at(day)) < LANDING + size;
   const back: Moving[] =
     now - tried > 1
       ? [
@@ -131,10 +133,11 @@ function dateMarks(r: CascadeRow, at: (day: number) => number, y: number): Movin
   // Where the contract holds two dates both places are drawn, small enough to be told apart.
   const last = or ?? on;
   const radius = or === null ? PLACE : Math.min(5, (at(or) - at(on)) / 2 + 0.2);
+  const seen = (day: number, when: (landing: number) => boolean) => [now, tried].map((landing) => (when(landing) && !covers(landing, day, radius) ? 1 : 0)) as [number, number];
   const old = (day: number) => trace(at(last) + radius + CLEAR, at(day) - LANDING - CLEAR, y);
   const second: Moving[] =
-    or === null ? [] : [...place('left', or, radius).map((s) => still(s, [now > or ? 1 : 0, tried > or ? 1 : 0])), ...place('promised', or, radius).map((s) => still(s, [now > or ? 0 : 1, tried > or ? 0 : 1]))];
-  const first = place('left', on, radius).map((s) => still(s, [now === on ? 0 : 1, tried === on ? 0 : 1]));
+    or === null ? [] : [...place('left', or, radius).map((s) => still(s, seen(or, (day) => day > or))), ...place('promised', or, radius).map((s) => still(s, seen(or, (day) => day <= or)))];
+  const first = place('left', on, radius).map((s) => still(s, seen(on, () => true)));
   const isLate = [now > on, tried > on] as const;
   const landing =
     isLate[0] === isLate[1]
