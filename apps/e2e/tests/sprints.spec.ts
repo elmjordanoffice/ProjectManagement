@@ -187,6 +187,8 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and the command palet
   await tablet.context().close();
   const phone = await open(browser, 'omar', '/sponsor', { phone: true });
   await mainNav(phone).getByRole('link', { name: 'Plan', exact: true }).click();
+  // Read once the project's details have come, as above.
+  await expect(phone.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Backlog', exact: true })).toBeVisible();
   expect(agileIn(await namesIn(phone.getByRole('list', { name: 'Pages in Plan' }), 'link'))).toEqual(['Backlog']);
   await mainNav(phone).getByRole('link', { name: 'Run', exact: true }).click();
   const runRows = await namesIn(phone.getByRole('list', { name: 'Pages in Run' }), 'link');
