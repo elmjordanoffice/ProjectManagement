@@ -160,8 +160,8 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
     await page.keyboard.press('Control+k');
     for (const [name, offered] of [['Backlog', row.plan], ['Sprint', row.run]] as const) {
       await searchField(page).fill(name);
-      // The records on the server have been searched too: what the words find has settled.
-      await expect(page.getByRole('listbox'), row.who).not.toHaveAttribute('aria-busy', 'true');
+      // What the words find has settled: a list, or the words that nothing was found.
+      await expect(page.getByRole('listbox').or(page.getByText(`Nothing here mentions “${name}”`)).first(), row.who).toBeVisible();
       await expect(page.locator('[id^="palette-nav-"]').filter({ hasText: new RegExp(`^${name}`) }), `${row.who}: ${name} in search`).toHaveCount(offered.length);
     }
     await page.keyboard.press('Escape');

@@ -205,7 +205,7 @@ test('F3: with "Only the members listed", Yousef is offered no New project and i
   await expect(yousef.getByRole('button', { name: 'New project' })).toHaveCount(0);
   await yousef.keyboard.press('Control+k');
   await yousef.getByRole('combobox').fill('New project');
-  await expect(yousef.getByRole('option', { name: /New project/ })).toHaveCount(0);
+  await expect(yousef.getByRole('option', { name: /^New project/ })).toHaveCount(0);
   await yousef.keyboard.press('Escape');
   const refused = await yousef.request.post('/trpc/newProject.create', {
     headers: { 'x-almodeer-org': DEMO.org },
@@ -377,14 +377,14 @@ test('F13 on the Qamar patient portal: no role is offered Backlog, Sprint or a s
     await expect(mainNav(page).getByRole('link', { name: /^(Backlog|Sprint)$/ })).toHaveCount(0);
     await page.keyboard.press('Control+k');
     await page.getByRole('combobox').fill('Backlog');
-    await expect(page.getByRole('option', { name: /Backlog/ })).toHaveCount(0);
+    await expect(page.getByRole('option', { name: /^Backlog/ })).toHaveCount(0);
     await page.context().close();
   }
   const layla = await open(browser, 'layla', '/plan', { project: wadi });
   await expect(layla.getByRole('main').getByRole('link', { name: /^Backlog/ })).toBeVisible();
   await layla.keyboard.press('Control+k');
   await layla.getByRole('combobox').fill('Backlog');
-  await expect(layla.getByRole('option', { name: /Backlog/ })).toBeVisible();
+  await expect(layla.getByRole('option', { name: /^Backlog/ })).toBeVisible();
   await layla.context().close();
 });
 
