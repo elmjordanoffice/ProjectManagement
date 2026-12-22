@@ -11,7 +11,7 @@
  * before.
  */
 import { useMemo, useRef, useState } from 'react';
-import { isAtRisk } from '@almodeer/domain';
+import { isLateOrAtRisk } from '@almodeer/domain';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { interpolate, pluralise } from '@almodeer/i18n';
@@ -167,7 +167,7 @@ function MyTasks({ snapshot, onSeeAll }: { snapshot: PlanSnapshot; onSeeAll: () 
 function useTaskFilter(snapshot: PlanSnapshot, page: Exclude<FilterPage, 'commitments'>) {
   const state = useFilters(page);
   const commitments = useCommitments().data;
-  const atRisk = useMemo(() => new Set((commitments?.commitments ?? []).filter(isAtRisk).map((c) => c.taskId)), [commitments]);
+  const atRisk = useMemo(() => new Set((commitments?.commitments ?? []).filter(isLateOrAtRisk).map((c) => c.taskId)), [commitments]);
   const facts = useMemo(() => filterFacts(snapshot, atRisk), [snapshot, atRisk]);
   const weekStart = snapshot.calendar.workingWeekdays.includes(0) ? 0 : 1;
   const all = snapshot.tasks.filter((x) => !x.summary);

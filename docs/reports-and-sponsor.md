@@ -972,7 +972,7 @@ The project manager asks in words, such as "show delays by vendor this quarter",
 | `work_done_days` | Days of work done: percent complete times duration | None | Same |
 | `commitments` | Commitments | The due date | Those who read commitments |
 | `commitments_overdue` | Unfinished commitments past their due date | The due date | Same |
-| `commitments_at_risk` | Commitments whose owner's latest check-in is at risk or will miss | The due date | Not the sponsor |
+| `commitments_at_risk` | Unfinished commitments that are not late and have a reason to be at risk (`docs/commitments.md` section 4) | The due date | Not the sponsor |
 | `risks_open` | Confirmed risks not closed | The day it was confirmed | As the risk register |
 | `risks_attention` | Open risks that need attention | The day it was confirmed | Same |
 | `risks_past_review` | Open risks past their review date | The review date | Same |

@@ -8,14 +8,14 @@ import { Hono, type Context as HonoContext } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { messages, type Locale } from '@almodeer/i18n';
-import type { Confidence } from '@almodeer/domain';
 import type { Env } from '../env';
 import { log } from '../logger';
 import { lateWorkIn } from '../plan/catchUp';
 import { calendarOf, computePlan, readPlan, todayIn } from '../plan/snapshot';
-import { loadCommitments, projectToday } from '../commitments/load';
+import { loadCommitments, myPerson, projectToday } from '../commitments/load';
+import { partyCommitments } from '../commitments/party';
 import type { PdfRenderer } from '../exports/render';
-import { commitmentsXlsx, partyCommitmentsSheet, teamCommitmentsSheet, type PartyCommitmentRow } from './commitmentsExport';
+import { commitmentsXlsx, partyCommitmentsSheet, teamCommitmentsSheet } from './commitmentsExport';
 import { verifyLink } from './links';
 import { PLAN_FORMATS, PLAN_MEDIA_TYPES, renderPlanPdfHtml, writePlanXlsx, ZOOMS, type PlanFormat, type Zoom } from './planExport';
 import { MAX_IMPORT_BYTES, readPlanFile } from './planImport';
@@ -123,17 +123,13 @@ export function transferRoutes({ env, db, pdf, session, orgHeader }: Deps) {
       if (!project) return undefined;
       // The team gets every commitment, as their page shows them.
       const team = await loadCommitments(tx, projectId, link.grant.userId, env.ALMODEER_TODAY);
-      if (team) return { project, sheet: teamCommitmentsSheet(team.snapshot, team.commitments, language) };
+      if (team) return { project, sheet: teamCommitmentsSheet(team.snapshot, team.commitments, language, await myPerson(tx, projectId)) };
       // A client's or vendor's representative gets their own side only; row-level security returns nothing to anyone else.
       const role = (await tx.execute<{ role: string | null }>(sql`select app.project_role(${projectId})::text as role`)).rows[0]?.role;
       if (role !== 'client_rep' && role !== 'vendor_rep') return undefined;
       const today = await projectToday(tx, projectId, env.ALMODEER_TODAY);
       if (!today) return undefined;
-      const rows = (
-        await tx.execute<Omit<PartyCommitmentRow, 'owners'> & { task_id: string; owners: { personId: string; name: string; partyName: string; confidence: Confidence | null; checkedOn: string | null }[] }>(
-          sql`select task_id, name, due::text, percent, status, relation, owners, waiting from app.my_party_commitments(${projectId})`,
-        )
-      ).rows;
+      const { rows } = await partyCommitments(tx, projectId, today);
       const expected = new Map(
         (
           await tx.execute<{ task_id: string; person_id: string; expected_on: string | null }>(
@@ -142,8 +138,8 @@ export function transferRoutes({ env, db, pdf, session, orgHeader }: Deps) {
           )
         ).rows.map((r) => [`${r.task_id}:${r.person_id}`, r.expected_on]),
       );
-      const withExpected = rows.map((r) => ({ ...r, owners: r.owners.map((o) => ({ ...o, expectedOn: expected.get(`${r.task_id}:${o.personId}`) ?? null })) }));
-      return { project, sheet: partyCommitmentsSheet(withExpected, today, language) };
+      const withExpected = rows.map((r) => ({ ...r, owners: r.owners.map((o) => ({ ...o, expectedOn: expected.get(`${r.taskId}:${o.personId}`) ?? null })) }));
+      return { project, sheet: partyCommitmentsSheet(withExpected, language) };
     });
     if (!result) return refuse(c, 404, 'not_found');
     const m = messages(language);

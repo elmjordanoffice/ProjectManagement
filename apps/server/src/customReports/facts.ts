@@ -12,6 +12,7 @@ import {
   buildCommitments,
   CHANGE_STATUSES,
   changeStatus,
+  isAtRisk,
   latestOf,
   lateTasks,
   MEASURE_INFO,
@@ -206,8 +207,8 @@ async function commitmentFacts(tx: Tx, measure: Measure, p: Plan, ctx: ReaderCon
   const status = new Map(p.snapshot.tasks.map((t) => [t.id, t.status]));
   return list
     .filter((c) => {
-      if (measure === 'commitments_overdue') return c.overdue && !c.kept;
-      if (measure === 'commitments_at_risk') return !c.kept && c.owners.some((o) => o.confidence === 'at_risk' || o.confidence === 'will_miss');
+      if (measure === 'commitments_overdue') return c.overdue;
+      if (measure === 'commitments_at_risk') return isAtRisk(c);
       return true;
     })
     .map((c) => {

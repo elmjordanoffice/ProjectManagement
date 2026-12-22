@@ -5,11 +5,10 @@
  * person is added that the page does not show: no scores and no counts of what anyone did.
  */
 import { writeXlsx, type WriteSheet } from '@almodeer/documents';
-import { lowerConfidence, type Commitment, type Confidence } from '@almodeer/domain';
-import { interpolate, messages, pluralise, type Locale } from '@almodeer/i18n';
+import { isOwnCause, lowerConfidence, placeOf, type Commitment, type Confidence } from '@almodeer/domain';
+import { messages, placeLabel, troubleLabel, troubleReason, waitsForText, type Locale } from '@almodeer/i18n';
+import type { PartyRow } from '../commitments/party';
 import type { PlanSnapshot } from '../plan/snapshot';
-
-type State = 'kept' | 'overdue' | 'atRisk' | 'open';
 
 const join = (language: Locale, items: string[]) => items.filter(Boolean).join(language === 'ar' ? '، ' : ', ');
 const date = (iso: string | null | undefined) => (iso ? { date: iso } : null);
@@ -20,23 +19,19 @@ function says(language: Locale, confidence: Confidence | null, stale: boolean): 
   return stale ? `${m.confidence[confidence]} · ${m.commitments.outOfDate}` : m.confidence[confidence];
 }
 
-/** Every commitment the team sees, in the order of their due dates. */
-export function teamCommitmentsSheet(snapshot: PlanSnapshot, commitments: readonly Commitment[], language: Locale): WriteSheet {
+/**
+ * Every commitment the team sees, in the order of their due dates, each in the one place the pages count it
+ * in (`placeOf`) with the reason they show. `me`: the reader, whose own earlier work is told as theirs.
+ */
+export function teamCommitmentsSheet(snapshot: Pick<PlanSnapshot, 'people' | 'parties' | 'today'>, commitments: readonly Commitment[], language: Locale, me: string | null = null): WriteSheet {
   const m = messages(language);
   const c = m.transfer.commitmentColumns;
   const names = new Map(snapshot.people.map((p) => [p.id, p.name]));
   const parties = new Map(snapshot.parties.map((p) => [p.id, p.name]));
   const nameOf = (id: string) => names.get(id) ?? '';
-  const state = (x: Commitment): State => (x.kept ? 'kept' : x.overdue ? 'overdue' : x.reasons.length > 0 ? 'atRisk' : 'open');
-  // The reason the list shows: an earlier late commitment when one explains the delay, otherwise the most serious.
   const reason = (x: Commitment): string => {
-    if (x.kept) return '';
-    if (x.heldUpBy) {
-      const owners = join(language, x.heldUpBy.owners.map(nameOf));
-      if (x.heldUpBy.lateBy > 0) return interpolate(m.commitments.heldUpByLate, { name: x.heldUpBy.name, owners, late: pluralise(language, m.commitments.lateDays, x.heldUpBy.lateBy) });
-      return owners ? interpolate(m.commitments.heldUpByWho, { name: x.heldUpBy.name, owners }) : interpolate(m.commitments.heldUpBy, { name: x.heldUpBy.name });
-    }
-    return x.reasons[0] ? m.riskReasons[x.reasons[0]] : '';
+    const owners = x.owners.map((o) => o.personId);
+    return troubleReason(language, { ...x, heldUpBy: x.heldUpBy.map((h) => ({ ...h, owners: h.owners.map(nameOf).filter(Boolean), yours: isOwnCause(h, owners, me) })) }) ?? '';
   };
   const rows = [...commitments]
     .sort((a, b) => a.due.localeCompare(b.due) || a.row - b.row)
@@ -49,7 +44,7 @@ export function teamCommitmentsSheet(snapshot: PlanSnapshot, commitments: readon
       m.commitments.dueSource[x.dueSource],
       date(x.finish),
       { percent: x.percentComplete / 100 },
-      m.transfer.states[state(x)],
+      x.kept ? m.commitments.kept : placeLabel(language, placeOf(x, snapshot.today)),
       says(language, x.confidence, x.stale),
       date(x.confidenceOn),
       date(x.expectedOn),
@@ -64,26 +59,17 @@ export function teamCommitmentsSheet(snapshot: PlanSnapshot, commitments: readon
   };
 }
 
-export interface PartyCommitmentRow {
-  name: string;
-  due: string | null;
-  percent: number;
-  status: 'not_started' | 'in_progress' | 'done';
-  relation: 'owes' | 'owed' | 'waits_on';
-  owners: { personId: string; name: string; partyName: string; confidence: Confidence | null; checkedOn: string | null; expectedOn: string | null }[];
-  waiting: { personId: string; name: string }[];
-}
+/** A row of their page, with the date each owner last said it will land. */
+export type PartyCommitmentRow = Omit<PartyRow, 'owners' | 'taskId' | 'version'> & { owners: (PartyRow['owners'][number] & { expectedOn: string | null })[] };
 
 const RELATIONS = ['owes', 'owed', 'waits_on'] as const;
 
-/** A representative's own side only, in the three groups of their page. */
-export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], today: string, language: Locale): WriteSheet {
+/** A representative's own side only, in the three groups of their page. What cannot start yet waits, and is never told as late. */
+export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], language: Locale): WriteSheet {
   const m = messages(language);
   const c = m.transfer.commitmentColumns;
   const ordered = RELATIONS.flatMap((relation) => rows.filter((r) => r.relation === relation).sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.name.localeCompare(b.name)));
   const body = ordered.map((r) => {
-    const kept = r.status === 'done';
-    const overdue = !kept && r.due !== null && r.due < today;
     // The least sure owner speaks for a shared commitment, as on the page.
     const lowest = r.owners.reduce<Confidence | null>((acc, o) => lowerConfidence(acc, o.confidence), null);
     const speaker = r.owners.find((o) => o.confidence === lowest) ?? null;
@@ -94,17 +80,18 @@ export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], today
       join(language, r.owners.map((o) => (o.partyName ? `${o.name} (${o.partyName})` : o.name))),
       date(r.due),
       { percent: r.percent / 100 },
-      m.transfer.states[kept ? 'kept' : overdue ? 'overdue' : 'open'],
-      says(language, lowest, overdue && lowest !== null && expected === null),
+      r.kept ? m.commitments.kept : r.overdue ? placeLabel(language, 'late') : troubleLabel(language, r.waitsToStart ? 'waiting' : 'open'),
+      says(language, lowest, r.overdue && lowest !== null && expected === null),
       date(speaker?.checkedOn),
       date(expected),
+      (r.kept ? null : waitsForText(language, r.heldUpBy.map((h) => h.name), r.forProjectTeam)) ?? '',
       join(language, r.waiting.map((w) => w.name)),
     ];
   });
   return {
     name: m.transfer.commitmentsSheet,
-    rows: [[c.name, c.group, c.owners, c.due, c.percent, c.state, c.says, c.saidOn, c.expected, c.waiting], ...body],
-    widths: [44, 26, 34, 13, 10, 12, 22, 13, 13, 28],
+    rows: [[c.name, c.group, c.owners, c.due, c.percent, c.state, c.says, c.saidOn, c.expected, c.waitsFor, c.waiting], ...body],
+    widths: [44, 26, 34, 13, 10, 12, 22, 13, 13, 44, 28],
     rtl: language === 'ar',
   };
 }

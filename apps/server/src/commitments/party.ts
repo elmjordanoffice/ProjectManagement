@@ -1,0 +1,54 @@
+/**
+ * The commitments between a client's or vendor's side and ours, as their own page may show them: the rows
+ * of `app.my_party_commitments` and, for each, whether it can start (`partyWaitOf` over
+ * `app.my_party_links`). Their page, their spreadsheet, their search and One Today all read them here, so
+ * work that waits for earlier work is told as waiting on every one of them, never as late.
+ */
+import { sql, type Tx } from '@almodeer/db';
+import { partyWaitOf, type Confidence, type PartyWait } from '@almodeer/domain';
+
+export interface PartyRow extends PartyWait {
+  taskId: string;
+  name: string;
+  due: string | null;
+  percent: number;
+  status: 'not_started' | 'in_progress' | 'done';
+  relation: 'owes' | 'owed' | 'waits_on';
+  owners: { personId: string; name: string; partyName: string; confidence: Confidence | null; checkedOn: string | null }[];
+  waiting: { personId: string; name: string }[];
+  version: number;
+  kept: boolean;
+  /** Past its due date, not done, and able to start. */
+  overdue: boolean;
+}
+
+/** The rows, and the links between them: which row comes before which, and nothing more of the plan. */
+export async function partyCommitments(tx: Tx, projectId: string, today: string): Promise<{ rows: PartyRow[]; links: { predecessorId: string; successorId: string }[] }> {
+  const rows = (
+    await tx.execute<{
+      task_id: string;
+      name: string;
+      due: string | null;
+      percent: number;
+      status: PartyRow['status'];
+      relation: PartyRow['relation'];
+      owners: PartyRow['owners'];
+      waiting: PartyRow['waiting'];
+      version: number;
+    }>(sql`select task_id, name, due::text, percent, status, relation, owners, waiting, version from app.my_party_commitments(${projectId})`)
+  ).rows;
+  const links = (
+    await tx.execute<{ predecessor_id: string; successor_id: string; holds: boolean; late_behind: boolean }>(
+      sql`select predecessor_id, successor_id, holds, late_behind from app.my_party_links(${projectId})`,
+    )
+  ).rows.map((l) => ({ predecessorId: l.predecessor_id, successorId: l.successor_id, holds: l.holds, lateBehind: l.late_behind }));
+  const byId = new Map(rows.map((r) => [r.task_id, { name: r.name, due: r.due, kept: r.status === 'done' }]));
+  return {
+    rows: rows.map(({ task_id, ...r }) => {
+      const wait = partyWaitOf(task_id, byId, links, today);
+      const kept = r.status === 'done';
+      return { ...r, taskId: task_id, ...wait, kept, overdue: !kept && !wait.waitsToStart && r.due !== null && r.due < today };
+    }),
+    links: links.map((l) => ({ predecessorId: l.predecessorId, successorId: l.successorId })),
+  };
+}

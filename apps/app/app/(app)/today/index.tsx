@@ -4,7 +4,7 @@ import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-route
 import { useQuery } from '@tanstack/react-query';
 import { identityFor, partyColor, radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
-import { byRisk, STAGES, positionIn, timeline } from '@almodeer/domain';
+import { byRisk, isLateOrAtRisk, STAGES, positionIn, timeline } from '@almodeer/domain';
 import { useTRPC } from '../../../src/lib/trpc';
 import { usePlanList, useReadiness } from '../../../src/plans/data';
 import { readyToMove } from '../../../src/plans/readinessNext';
@@ -40,11 +40,11 @@ import { useRehearsalOffer } from '../../../src/rehearsal/data';
 import { DecisionCards, ManagerMore, PEOPLE_ID, PeoplePromptsSheet, useDecisionRows, usePeoplePrompts } from '../../../src/commitments/Today';
 import { GuestSections, useGuestHome } from '../../../src/commitments/GuestHome';
 import { useCommitments } from '../../../src/commitments/data';
-import { reasonText } from '../../../src/commitments/estimate';
+import { reasonText, troubleFlag } from '../../../src/commitments/estimate';
 import { useDatesView, useDeliveries, useOutgoing, usePrepareOnOpen } from '../../../src/living/data';
 import { livingNext } from '../../../src/living/rules';
 import { WaitingForAnswer } from '../../../src/living/WaitingForAnswer';
-import { stuckAs, todaySentence, type TodayTarget } from '../../../src/overview/answers';
+import { todaySentence, type TodayTarget } from '../../../src/overview/answers';
 import { contractOpened } from '../../../src/overview/contractOpened';
 import { nextStep, setupStep, type NextStep } from '../../../src/overview/nextStep';
 import { StatusStrip } from '../../../src/overview/StatusStrip';
@@ -611,7 +611,7 @@ function ActiveToday() {
   const ownAtRisk =
     p.myRole === 'team' && commitments.data
       ? commitments.data.commitments
-          .filter((c) => !c.kept && c.reasons.length > 0 && c.taskId !== stepTask && c.owners.some((o) => o.personId === me))
+          .filter((c) => isLateOrAtRisk(c) && c.taskId !== stepTask && c.owners.some((o) => o.personId === me))
           .sort(byRisk)
       : [];
   const nameOf = new Map((commitments.data?.people ?? []).map((x) => [x.id, x.name]));
@@ -619,8 +619,8 @@ function ActiveToday() {
     key: c.taskId,
     title: c.name,
     userTitle: true,
-    detail: reasonText(t.locale, t.m, c, (id) => nameOf.get(id) ?? '') ?? undefined,
-    flag: stuckAs(c) === 'late' ? { word: t.m.visuals.late, tone: 'red' } : { word: t.m.confidence.at_risk, tone: 'amber' },
+    detail: reasonText(t.locale, c, (id) => nameOf.get(id) ?? '', me ?? null) ?? undefined,
+    flag: troubleFlag(t.locale, c, true),
     action: { label: t.m.overview.openTask, onPress: () => sheet.open(c.taskId) },
     onOpen: () => sheet.open(c.taskId),
     opens: 'button',

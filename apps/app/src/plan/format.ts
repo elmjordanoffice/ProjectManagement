@@ -1,5 +1,5 @@
 /** Reading and writing the plan's dates, lengths and links the way people type them. */
-import { formatDate, formatPercent, FSI, interpolate, intlTag, PDI, pluralise, shortMonths, type Locale, type Messages, type Plural } from '@almodeer/i18n';
+import { formatDate, formatPercent, FSI, interpolate, intlTag, joinList, PDI, pluralise, shortMonths, type Locale, type Messages, type Plural } from '@almodeer/i18n';
 import { parsePredecessors, type Calendar, type PredecessorParse } from '@almodeer/schedule';
 import { westernDigits } from '../lib/dates';
 import type { PlanLink } from './data';
@@ -132,45 +132,8 @@ export function linkCode(row: number, link: Pick<PlanLink, 'type' | 'lag' | 'lag
   return `${row}${type}${lag}`;
 }
 
-const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
-const LTR_LETTER = /[A-Za-z\u00C0-\u024F]/;
-const NBSP = '\u00A0';
-
-/**
- * Keeps a name's own direction apart from the sentence around it where the two differ: an English
- * name on an Arabic page, or an Arabic name on an English one (UX-49). A name in the page's own
- * direction needs no marks and gets none.
- */
-export function isolate(locale: Locale, text: string): string {
-  return (locale === 'ar' ? LTR_LETTER : RTL_LETTER).test(text) ? `${FSI}${text}${PDI}` : text;
-}
-
-/** A person's name in a sentence. On an Arabic page it also stays on one line, so "Rami Aoun" never splits. */
-export function personName(locale: Locale, name: string): string {
-  return isolate(locale, locale === 'ar' ? name.replace(/ +/g, NBSP) : name);
-}
-
-/**
- * Joins items the language's way: "A, B and C", or "A, B or C" for a choice. Arabic writes
- * "A، B وC": "و" attaches to a quoted name («A» و«B») and takes a space before a bare Latin one,
- * and a choice between items is joined with "أم".
- */
-export function joinList(locale: Locale, items: string[], kind: 'and' | 'or' = 'and'): string {
-  if (items.length < 2) return items.join('');
-  if (locale === 'ar') {
-    const head = items.slice(0, -1).join('، ');
-    const last = items[items.length - 1]!;
-    if (kind === 'or') return `${head} أم ${last}`;
-    return `${head} و${new RegExp(`^${FSI}?[A-Za-z0-9]`).test(last) ? ' ' : ''}${last}`;
-  }
-  if (typeof Intl.ListFormat === 'function') return new Intl.ListFormat(intlTag(locale), { style: 'long', type: kind === 'or' ? 'disjunction' : 'conjunction' }).format(items);
-  return `${items.slice(0, -1).join(', ')} ${kind === 'or' ? 'or' : 'and'} ${items[items.length - 1]}`;
-}
-
-/** People's names in a sentence: "Layla, Omar and Sara". */
-export function names(locale: Locale, list: string[]): string {
-  return joinList(locale, list.map((name) => personName(locale, name)));
-}
+// Names and lists are written one way on a page and in a file (packages/i18n/src/names.ts).
+export { isolateName as isolate, joinList, names, personName } from '@almodeer/i18n';
 
 /** A task or commitment named inside a sentence: quoted «…» and isolated on an Arabic page, as it is in English. */
 export function taskName(locale: Locale, name: string): string {

@@ -4,7 +4,7 @@
  * row-level security, so a person sees only what the plan shows them.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { buildCommitments, flowItemIsCommitment, type CheckinInput, type Commitment, type CommitmentTaskInput, type Confidence } from '@almodeer/domain';
+import { buildCommitments, flowItemIsCommitment, waitingOnOf, type CheckinInput, type Commitment, type CommitmentTaskInput, type Confidence } from '@almodeer/domain';
 import type { Calendar } from '@almodeer/schedule';
 import { computePlan, readPlan, todayIn, type PlanData, type PlanSnapshot } from '../plan/snapshot';
 
@@ -72,6 +72,7 @@ export function commitmentTasks(snapshot: PlanSnapshot): CommitmentTaskInput[] {
     progress: t.progress,
     critical: t.critical,
     totalSlack: t.totalSlack,
+    waitingOn: t.waitingOn,
     assignees: t.assignees.map((a) => a.personId),
     owedToPartyId: t.owedToPartyId,
     notes: t.notes,
@@ -97,6 +98,7 @@ export async function flowCommitmentTasks(tx: Tx, data: PlanData, today: string)
       )
     ).rows.map((r) => [r.task_id, r.since] as const),
   );
+  const status = new Map(data.tasks.map((t) => [t.id, t.status]));
   return items.map((t) => {
     const from = since.get(t.id) ?? today;
     return {
@@ -114,6 +116,10 @@ export async function flowCommitmentTasks(tx: Tx, data: PlanData, today: string)
       progress: t.status === 'done' ? 'done' : 'on_track',
       critical: false,
       totalSlack: 0,
+      waitingOn: waitingOnOf(
+        data.links.filter((l) => l.successor_id === t.id).map((l) => ({ predecessorId: l.predecessor_id, type: l.type })),
+        (id) => status.get(id),
+      ),
       assignees: owners.get(t.id) ?? [],
       owedToPartyId: t.owed_to_party_id,
       notes: t.notes,

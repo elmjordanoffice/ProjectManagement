@@ -10,7 +10,7 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { byRisk, isAtRisk, mergeChains, type MergedChain } from '@almodeer/domain';
+import { byRisk, datedReasons, isLateOrAtRisk, mergeChains, type MergedChain } from '@almodeer/domain';
 import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
@@ -26,7 +26,6 @@ import { PersonButton } from '../people/PersonSheet';
 import { FilterBar, filterChoices } from '../tasks/FilterBar';
 import { filterFacts, keeps, NO_FILTERS } from '../tasks/filters';
 import { useFilters } from '../tasks/useFilters';
-import { datedReasons } from '../overview/answers';
 import { chainDrawing, chainSentence } from './chainDrawing';
 import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
@@ -92,9 +91,9 @@ export function ConfidenceStatus({ c }: { c: Estimate }) {
 
 
 /** Why a commitment is at risk, and who raised it, in a line; nothing once it is kept. */
-function whyText(t: ReturnType<typeof useTheme>, c: Commitment, people: ReadonlyMap<string, CommitmentPerson>): string | null {
+function whyText(t: ReturnType<typeof useTheme>, c: Commitment, people: ReadonlyMap<string, CommitmentPerson>, me: string | null): string | null {
   if (c.kept) return null;
-  const reason = reasonText(t.locale, t.m, c, (id) => people.get(id)?.name ?? '');
+  const reason = reasonText(t.locale, c, (id) => people.get(id)?.name ?? '', me);
   const by = raised(c, people);
   return [reason, by ? interpolate(t.m.commitments.raisedOn, { name: by.name, date: day(t.locale, by.on, 'short') }) : null].filter(Boolean).join(' · ') || null;
 }
@@ -122,12 +121,12 @@ function OwnerNotes({ c, people }: { c: Commitment; people: ReadonlyMap<string, 
  * For the sponsor: why it is at risk by its dated reasons alone, and nothing an owner said in a
  * check-in, neither how sure they are nor what would help (docs/spaces-and-registers.md section 16).
  */
-export function CommitmentRow({ c, people }: { c: Commitment; people: ReadonlyMap<string, CommitmentPerson> }) {
+export function CommitmentRow({ c, people, me }: { c: Commitment; people: ReadonlyMap<string, CommitmentPerson>; /** The reader, whose own earlier work is told as theirs. */ me: string | null }) {
   const t = useTheme();
   const sheet = useTaskSheet();
   const dated = useSession().projectRole === 'sponsor';
   const first = dated && !c.kept ? datedReasons(c.reasons)[0] : undefined;
-  const why = dated ? (first ? t.m.riskReasons[first] : null) : whyText(t, c, people);
+  const why = dated ? (first ? t.m.riskReasons[first] : null) : whyText(t, c, people, me);
   return (
     <Press
       role="button"
@@ -170,7 +169,7 @@ function CommitmentTable({ rows, data, people }: { rows: Commitment[]; data: Com
   const sheet = useTaskSheet();
   const dated = useSession().projectRole === 'sponsor';
   const why = (c: Commitment) => {
-    if (!dated) return whyText(t, c, people) ?? '';
+    if (!dated) return whyText(t, c, people, data.myPersonId) ?? '';
     const first = c.kept ? undefined : datedReasons(c.reasons)[0];
     return first ? t.m.riskReasons[first] : '';
   };
@@ -238,7 +237,7 @@ function ChainStep({
 }) {
   const t = useTheme();
   const sheet = useTaskSheet();
-  const reason = root ? reasonText(t.locale, t.m, c, (pid) => people.get(pid)?.name ?? '') : null;
+  const reason = root ? reasonText(t.locale, c, (pid) => people.get(pid)?.name ?? '') : null;
   const owners = names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? ''));
   return (
     <View style={{ flexDirection: 'row', gap: space[3] }}>
@@ -366,7 +365,7 @@ function TeamCommitments() {
   if (!list.data) return <ErrorState onRetry={() => void list.refetch()} detail={list.error?.message} />;
   const data = list.data;
   const open = data.commitments.filter((c) => !c.kept).length;
-  const atRisk = data.commitments.filter(isAtRisk).length;
+  const atRisk = data.commitments.filter(isLateOrAtRisk).length;
 
   return (
     <View style={{ gap: space[4] }}>
@@ -449,7 +448,7 @@ function AllCommitments({ data }: { data: CommitmentsData }) {
   const { projectRole } = useSession();
   const people = useMemo(() => new Map(data.people.map((p) => [p.id, p])), [data.people]);
   // The list opens on what is at risk while anything is, and on everything otherwise, until the person chooses.
-  const state = useFilters('commitments', data.commitments.some(isAtRisk) ? { ...NO_FILTERS, switches: ['risk'] } : NO_FILTERS);
+  const state = useFilters('commitments', data.commitments.some(isLateOrAtRisk) ? { ...NO_FILTERS, switches: ['risk'] } : NO_FILTERS);
   const snapshot = plan.data;
   // Read as the work bar reads them, so a part of the bar opens exactly the commitments it counts.
   const dated = projectRole === 'sponsor';
@@ -496,7 +495,7 @@ function AllCommitments({ data }: { data: CommitmentsData }) {
               <View role="list" aria-label={t.m.commitments.tabs.list}>
                 {shown.map((c) => (
                   <View key={c.taskId} role="listitem">
-                    <CommitmentRow c={c} people={people} />
+                    <CommitmentRow c={c} people={people} me={data.myPersonId} />
                   </View>
                 ))}
               </View>
@@ -538,7 +537,7 @@ export function PartySides({ data, partyId, level = 3 }: { data: CommitmentsData
             <View role="list" aria-label={side.title}>
               {side.rows.map((c) => (
                 <View key={c.taskId} role="listitem">
-                  <CommitmentRow c={c} people={people} />
+                  <CommitmentRow c={c} people={people} me={data.myPersonId} />
                 </View>
               ))}
             </View>

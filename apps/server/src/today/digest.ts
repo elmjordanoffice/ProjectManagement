@@ -15,7 +15,7 @@
  * words of its lines (`TodayDigest`). A commitment says how many wait on it, never who; the people
  * prompts are a count; the only person's id is the reader's own, for a check-in from a line.
  */
-import { byRisk, isAtRisk, todayCounts, type Commitment, type ProjectRole, type TodayAtRisk, type TodayBrief, type TodayCommitment, type TodayDigest, type TodayOffers, type TodayStatus } from '@almodeer/domain';
+import { byRisk, calendarDaysBetween, isLateOrAtRisk, isOwnCause, todayCounts, type Commitment, type ProjectRole, type TodayAtRisk, type TodayBrief, type TodayCommitment, type TodayDigest, type TodayOffers, type TodayStatus } from '@almodeer/domain';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { createCalendar } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
@@ -79,8 +79,6 @@ export const notOnProject = () => new TRPCError({ code: 'FORBIDDEN', message: 'n
 const MANAGERS: readonly ProjectRole[] = ['manager', 'co_manager'];
 const GUESTS: readonly ProjectRole[] = ['client_rep', 'vendor_rep'];
 
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-
 /** How many people wait on a commitment, other than the reader: those on the work linked after it. Never who. */
 function waitingOn(c: Pick<Commitment, 'waiting' | 'waitingSource'>, me: string | null): number {
   return c.waitingSource === 'linked' ? c.waiting.filter((p) => p !== me).length : 0;
@@ -95,7 +93,9 @@ function commitmentLine(c: Commitment, me: string | null, today: string, nameOf:
     overdue: c.overdue,
     lateBy: c.lateBy,
     reasons: [...c.reasons],
-    heldUpBy: c.heldUpBy ? { taskId: c.heldUpBy.taskId, name: c.heldUpBy.name, owners: c.heldUpBy.owners.map(nameOf).filter(Boolean), lateBy: c.heldUpBy.lateBy } : null,
+    heldUp: c.heldUp,
+    heldUpBy: c.heldUpBy.map((h) => ({ ...h, owners: h.owners.map(nameOf).filter(Boolean), yours: isOwnCause(h, c.owners.map((o) => o.personId), me) })),
+    forProjectTeam: false,
     waiting: waitingOn(c, me),
     downstream: c.downstream,
     row: c.row,
@@ -117,28 +117,27 @@ function atRiskLine(c: Commitment, today: string, nameOf: (personId: string) => 
   };
 }
 
-/** The commitments at risk that matter most on Today: five, most serious first. */
+/** The commitments late or at risk that matter most on Today: five, most serious first. */
 const AT_RISK_SHOWN = 5;
 
 /**
- * A manager's own stuck commitments that others wait on, as Run's home names them: theirs, started
- * (done, under way, or planned to start by today), at risk, and waited on by someone through the work
- * linked after it. The plan's start dates are read only when one of them has no progress yet.
+ * A manager's own commitments late or at risk that others wait on, as Run's home names them: theirs, and
+ * waited on by someone through the work linked after it.
  */
-async function managersOwn(call: Caller, projectId: string, list: Awaited<ReturnType<Caller['commitments']['list']>>, nameOf: (id: string) => string): Promise<TodayCommitment[]> {
+function managersOwn(list: Awaited<ReturnType<Caller['commitments']['list']>>, nameOf: (id: string) => string): TodayCommitment[] {
   const me = list.myPersonId;
   if (!me || !list.mine) return [];
   const waited = new Set(list.mine.waitingOnMe.flatMap((w) => w.taskIds));
-  const stuck = list.commitments.filter((c) => !c.kept && c.reasons.length > 0 && waited.has(c.taskId) && c.owners.some((o) => o.personId === me));
-  let starts = new Map<string, string>();
-  if (stuck.some((c) => c.percentComplete <= 0)) starts = new Map((await call.plan.get({ projectId })).tasks.map((t) => [t.id, t.start]));
-  return stuck
-    .filter((c) => c.percentComplete > 0 || (starts.get(c.taskId) ?? '9999-12-31') <= list.today)
+  return list.commitments
+    .filter((c) => isLateOrAtRisk(c) && waited.has(c.taskId) && c.owners.some((o) => o.personId === me))
     .sort(byRisk)
     .map((c) => commitmentLine(c, me, list.today, nameOf));
 }
 
-/** A client's or vendor's side, as their guest home reads it through their party: what their side owes and has not kept. */
+/**
+ * A client's or vendor's side, as their guest home reads it through their party: what their side owes and
+ * has not kept. One that cannot start yet says what it waits for, as far as their page tells, and is not late.
+ */
 function guestOwes(party: Awaited<ReturnType<Caller['commitments']['party']>>): TodayCommitment[] {
   return party.commitments
     .filter((c) => c.relation === 'owes' && !c.kept)
@@ -148,9 +147,11 @@ function guestOwes(party: Awaited<ReturnType<Caller['commitments']['party']>>): 
       name: c.name,
       due: c.due,
       overdue: c.overdue,
-      lateBy: c.overdue && c.due ? daysBetween(c.due, party.today) : 0,
+      lateBy: c.overdue && c.due ? calendarDaysBetween(c.due, party.today) : 0,
       reasons: c.overdue ? ['overdue' as const] : [],
-      heldUpBy: null,
+      heldUp: c.waitsToStart,
+      heldUpBy: c.heldUpBy.map((h) => ({ ...h, owners: [], yours: false })),
+      forProjectTeam: c.forProjectTeam,
       waiting: c.waiting.length,
       downstream: 0,
       row: i,
@@ -276,8 +277,8 @@ async function compose(ctx: DigestContext, projectId: string): Promise<TodayDige
     digest.warning = await call.status.warning({ projectId });
     const approach = await call.approach.get({ projectId });
     digest.chooseApproach = !!approach.asks && !!approach.suggestion;
-    digest.own = await managersOwn(call, projectId, list, nameOf);
-    digest.atRisk = list.commitments.filter(isAtRisk).sort(byRisk).slice(0, AT_RISK_SHOWN).map((c) => atRiskLine(c, today, nameOf));
+    digest.own = managersOwn(list, nameOf);
+    digest.atRisk = list.commitments.filter(isLateOrAtRisk).sort(byRisk).slice(0, AT_RISK_SHOWN).map((c) => atRiskLine(c, today, nameOf));
     const notHeard = await call.notHeard.list({ projectId });
     const top = notHeard.lines.filter((l) => l.parentKey === null);
     const shown = top.slice(0, 3);
@@ -292,9 +293,9 @@ async function compose(ctx: DigestContext, projectId: string): Promise<TodayDige
   }
 
   if (role === 'team' && list) {
-    // A team member's own commitments at risk, most serious first: their Today's first things and its ring's items.
+    // A team member's own commitments late or at risk, most serious first: their Today's first things and its ring's items.
     digest.own = list.commitments
-      .filter((c) => !c.kept && c.reasons.length > 0 && c.owners.some((o) => o.personId === list.myPersonId))
+      .filter((c) => isLateOrAtRisk(c) && c.owners.some((o) => o.personId === list.myPersonId))
       .sort(byRisk)
       .map((c) => commitmentLine(c, list.myPersonId, today, nameOf));
   }

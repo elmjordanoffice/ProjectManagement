@@ -136,7 +136,7 @@ describe('other roles find only what they may open', () => {
   it('a client representative finds no task, only the commitments on their own page', async () => {
     const hits = await find('salma', 'review');
     expect(of(hits, 'task')).toEqual([]);
-    expect(of(hits, 'commitment')).toEqual([expect.objectContaining({ name: 'Client review of the design', opensTask: false, overdue: true })]);
+    expect(of(hits, 'commitment')).toEqual([expect.objectContaining({ name: 'Client review of the design', opensTask: false, overdue: false })]);
     // Their side's work and what is owed to them, never our internal tasks.
     expect(of(await find('salma', 'booking'), 'commitment')).toEqual([]);
   });

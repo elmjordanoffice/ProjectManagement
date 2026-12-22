@@ -44,7 +44,9 @@ const commitment = (taskId: string, over: Partial<TodayCommitment> = {}): TodayC
   overdue: true,
   lateBy: 3,
   reasons: ['overdue'],
-  heldUpBy: null,
+  heldUp: false,
+  heldUpBy: [],
+  forProjectTeam: false,
   waiting: 0,
   downstream: 0,
   row: 1,
@@ -73,6 +75,24 @@ describe('All my projects’ lines (docs/one-today.md section 5)', () => {
     expect(lines.decision.at(-1)!.action!.open).toEqual({ kind: 'people' });
   });
 
+  it('tells the owner of work held up that it waits, and for what, never that it is late; the managers read who holds it up', () => {
+    const cause = (name: string, owner: string, days: number, yours = false) => ({ taskId: name, name, owners: [owner], daysLate: days, yours });
+    const held = commitment('m2', { heldUp: true, reasons: ['overdue', 'held_up'], heldUpBy: [cause('Design', 'Yousef Karim', 24), cause('Prototype', 'Dana Yassin', 28)] });
+    const owners = [{ name: 'Layla Haddad', confidence: null, checkedOn: null }];
+    const manager = digest('qpp', 'manager', { atRisk: [{ ...held, owners, confidence: null, confidenceOn: null, expectedOn: null, stale: false, dueSource: 'deadline', finish: '2027-03-07', inProgressSince: null }] });
+    const why = 'Held up by two late pieces: Design (Yousef Karim, 24 days) and Prototype (Dana Yassin, 28 days)';
+    // On the project's list of late work it is one of the late.
+    expect(allLines(en, 'en', [manager], []).atRisk[0]).toMatchObject({ detail: `${why} · Layla Haddad`, flag: { word: 'Late', tone: 'red' } });
+    expect(allLines(en, 'en', [digest('wgr', 'team', { own: [held] })], []).yours[0]).toMatchObject({ detail: why, flag: { word: 'Waiting', tone: 'amber' } });
+    const own = commitment('b', { heldUp: true, overdue: false, reasons: ['held_up'], heldUpBy: [cause('Design', 'Yousef Karim', 24, true)] });
+    expect(allLines(en, 'en', [digest('wgr', 'team', { own: [own] })], []).yours[0]!.detail).toBe('Waits for your own Design (24 days late)');
+    // A client reads the pieces of their own page and "the project team", and nothing is asked of them.
+    const theirs = { ...held, overdue: false, reasons: [], heldUpBy: [{ ...cause('Design', '', 24), owners: [] }], forProjectTeam: true };
+    const guest = digest('qlr', 'client_rep', { guest: { partyName: 'Qamar Health Cluster', owes: [theirs], deliveries: [] } });
+    expect(allLines(en, 'en', [guest], []).yours[0]).toMatchObject({ detail: 'Waits for Design and the project team', flag: { word: 'Waiting', tone: 'amber' }, ringKey: undefined });
+    expect(ringKeys(guest)).toEqual([]);
+  });
+
   it('counts in the ring exactly what each project’s Today counts, for every role (decision E141)', () => {
     const cards = [{ kind: 'standup' as const, sprint: 3, items: 2 }, { kind: 'plan_sprint' as const, number: 4 }] as never[];
     const digests = [
@@ -99,8 +119,8 @@ describe('All my projects’ lines (docs/one-today.md section 5)', () => {
       today: TODAY,
       myPersonId: 'me',
       commitments: [
-        { taskId: 't1', name: 'Task t1', kept: false, reasons: ['overdue'], owners: [{ personId: 'me', checkedOn: null }] },
-        { taskId: 't2', name: 'Task t2', kept: false, reasons: ['overdue'], owners: [{ personId: 'me', checkedOn: TODAY }] },
+        { taskId: 't1', name: 'Task t1', kept: false, overdue: true, reasons: ['overdue'], owners: [{ personId: 'me', checkedOn: null }] },
+        { taskId: 't2', name: 'Task t2', kept: false, overdue: true, reasons: ['overdue'], owners: [{ personId: 'me', checkedOn: TODAY }] },
       ],
     } as never);
     expect(lines.yours.filter((l) => l.projectId === 'wgr' && l.ringKey?.startsWith('commitment:')).map((l) => l.ringKey)).toEqual(team.map((i) => i.key));

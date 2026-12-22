@@ -20,6 +20,7 @@ import {
   type BriefSection,
   type Commitment,
   type MeetingWith,
+  type HeldUpBy,
   type RiskReason,
   type TopicRule,
 } from '@almodeer/domain';
@@ -197,8 +198,10 @@ export type BriefViewItem =
       kept: boolean;
       overdue: boolean;
       reasons: RiskReason[];
-      /** What holds it up, with its owners' names. */
-      heldUpBy: { taskId: string; name: string; owners: string[]; lateBy: number } | null;
+      /** It cannot start until earlier work is done. */
+      heldUp: boolean;
+      /** The pieces that hold it up, with their owners' names. */
+      heldUpBy: HeldUpBy[];
       confidence: Commitment['confidence'];
       confidenceOn: string | null;
       expectedOn: string | null;
@@ -235,7 +238,8 @@ export function briefView(composed: ComposedBrief, deputyAvailable: boolean) {
         kept: c.kept,
         overdue: c.overdue,
         reasons: c.reasons,
-        heldUpBy: c.heldUpBy ? { ...c.heldUpBy, owners: c.heldUpBy.owners.map((id) => nameOf.get(id) ?? '') } : null,
+        heldUp: c.heldUp,
+        heldUpBy: c.heldUpBy.map((h) => ({ ...h, owners: h.owners.map((id) => nameOf.get(id) ?? '') })),
         confidence: c.confidence,
         confidenceOn: c.confidenceOn,
         expectedOn: c.expectedOn,

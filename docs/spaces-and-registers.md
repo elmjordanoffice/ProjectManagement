@@ -460,9 +460,9 @@ Each row opens the list it counts, filtered to what it counts. The rows only the
 | Who | Counts as one item | Handled when |
 |---|---|---|
 | Project manager, co-manager | Each row of "Waiting for your decision" that is theirs to act on, whatever its number | The row is empty |
-| Team member | Each of their own open commitments that is at risk for any reason | They record a check-in on it today, at any level, or it is done |
-| Client representative | Each delivery waiting for their answer, and each of their side's commitments past its date | They answer, or record a check-in on it today |
-| Vendor representative | Each of their side's commitments past its date | They record a check-in on it today |
+| Team member | Each of their own open commitments that is late or at risk for any reason | They record a check-in on it today, at any level, or it is done |
+| Client representative | Each delivery waiting for their answer, and each of their side's commitments that is late and can start | They answer, or record a check-in on it today |
+| Vendor representative | Each of their side's commitments that is late and can start | They record a check-in on it today |
 | Sponsor, observer, roles without a project role | Nothing in this step | – |
 | From step 3c, project manager, co-manager | The sponsor-change warning, while it shows | Its cause is gone |
 

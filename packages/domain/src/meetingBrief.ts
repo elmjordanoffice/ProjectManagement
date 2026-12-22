@@ -3,7 +3,8 @@
  * the sponsor, the team or a vendor. Composed by code from current data, so it is never stale and
  * never invents an item. Deputy only chooses which item is the difficult one.
  */
-import { byRisk, isAtRisk, type Commitment, type MeetingWith } from './commitments';
+import { byRisk, type Commitment, type MeetingWith } from './commitments';
+import { isLateOrAtRisk } from './trouble';
 import type { FindingKind, OBLIGATION_KINDS, Severity, Side } from './contract';
 import type { PartyKind } from './project';
 
@@ -105,7 +106,7 @@ export function composeBrief(input: {
     case 'team': {
       waitingAll = open.filter((c) => theyWait(c) && !ownedByThem(c));
       const soon = plusDays(input.today, 14);
-      theyOwe = open.filter((c) => ownedByThem(c) && (isAtRisk(c) || c.due <= soon));
+      theyOwe = open.filter((c) => ownedByThem(c) && (isLateOrAtRisk(c) || c.due <= soon));
       decisionFindings = [...input.findings];
       decisionCommitments = open.filter((c) => c.reasons.includes('will_miss'));
       break;
@@ -159,18 +160,18 @@ export type TopicRule = (typeof TOPIC_RULES)[number];
  * The difficult topic chosen by rule, when Deputy is not set up: the most overdue item they are
  * waiting for, else the most at risk of what they are waiting for, else an item they owe that holds
  * us up, else the most serious open issue. Each rule names why, so the page never calls an item
- * overdue when it is not.
+ * overdue when it is not. Work of theirs that is itself held up is never the topic: they cannot do it yet.
  */
 export function ruleTopic(brief: BriefContent, commitments: readonly Commitment[]): { ref: string; rule: TopicRule } | null {
   const index = new Map(commitments.map((c) => [c.taskId, c]));
   const of = (item: BriefItem) => (item.source === 'commitment' ? index.get(item.taskId) : undefined);
-  const owedToThem = [...brief.sections.waiting, ...brief.sections.owe].filter((i) => of(i) && isAtRisk(of(i)!)).sort((a, b) => byRisk(of(a)!, of(b)!));
+  const owedToThem = [...brief.sections.waiting, ...brief.sections.owe].filter((i) => of(i) && isLateOrAtRisk(of(i)!)).sort((a, b) => byRisk(of(a)!, of(b)!));
   const late = owedToThem.filter((i) => of(i)!.overdue).sort((a, b) => of(a)!.due.localeCompare(of(b)!.due));
   if (late[0]) return { ref: late[0].ref, rule: 'owed_late' };
   if (owedToThem[0]) return { ref: owedToThem[0].ref, rule: 'owed_at_risk' };
   const blocking = brief.sections.theyOwe.find((i) => {
     const c = of(i);
-    return !!c && isAtRisk(c) && c.downstream > 0;
+    return !!c && isLateOrAtRisk(c) && !c.heldUp && c.downstream > 0;
   });
   if (blocking) return { ref: blocking.ref, rule: 'they_block' };
   const issue = brief.sections.decisions[0];

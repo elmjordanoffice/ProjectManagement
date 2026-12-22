@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { byRisk, isAtRisk, MEETING_WITH, todayCounts, type MeetingWith } from '@almodeer/domain';
+import { byRisk, isLateOrAtRisk, MEETING_WITH, todayCounts, type MeetingWith } from '@almodeer/domain';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -293,7 +293,7 @@ export function AtRisk({ data }: { data: CommitmentsData | undefined }) {
   const t = useTheme();
   const router = useRouter();
   const people = new Map((data?.people ?? []).map((p) => [p.id, p]));
-  const risky = (data?.commitments ?? []).filter(isAtRisk).sort(byRisk);
+  const risky = (data?.commitments ?? []).filter(isLateOrAtRisk).sort(byRisk);
   return (
     <View style={{ gap: space[3] }}>
       <SectionTitle
@@ -311,7 +311,7 @@ export function AtRisk({ data }: { data: CommitmentsData | undefined }) {
           <View role="list" aria-label={t.m.today.atRiskTitle}>
             {risky.slice(0, AT_RISK_SHOWN).map((c) => (
               <View key={c.taskId} role="listitem">
-                <CommitmentRow c={c} people={people} />
+                <CommitmentRow c={c} people={people} me={data.myPersonId} />
               </View>
             ))}
           </View>

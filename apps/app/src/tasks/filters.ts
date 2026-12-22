@@ -6,7 +6,7 @@
  * Back, and is kept apart from the router here so it can be tested on its own.
  */
 import { WORK_PARTS, type WorkPartKind } from '@almodeer/charts';
-import { isAtRisk } from '@almodeer/domain';
+import { isLateOrAtRisk } from '@almodeer/domain';
 import type { Commitment } from '../commitments/data';
 import { workPlace, type WorkPlace } from '../overview/answers';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
@@ -171,11 +171,10 @@ export function keeps(item: Filterable, f: Filters, today: string, weekStart: nu
 /**
  * Reads tasks and commitments in the filter's terms, from the plan. `atRisk` holds the tasks that
  * are commitments at risk, so "At risk" means the same on All tasks as on Commitments. With `bar`, a
- * commitment's place on the work bar is read as the bar reads it (workPlace), from the plan's start
- * dates, the commitments' today and, for the sponsor, the dated reasons only.
+ * commitment's place on the work bar is read as the bar reads it (workPlace), from the commitments'
+ * today and, for the sponsor, the dated reasons only.
  */
 export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'>, atRisk: ReadonlySet<string>, bar?: { today: string; dated: boolean }) {
-  const starts = new Map(snapshot.tasks.map((x) => [x.id, x.start]));
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x]));
   const partyOf = new Map(snapshot.people.map((p) => [p.id, p.partyId]));
   const phaseOf = (id: string): string | null => {
@@ -213,8 +212,8 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'>, at
         late: c.overdue,
         critical: x?.critical ?? false,
         waiting: x ? waiting(x) : false,
-        risk: isAtRisk(c),
-        work: bar ? workPlace(c, starts, bar.today, bar.dated) : null,
+        risk: isLateOrAtRisk(c),
+        work: bar ? workPlace(c, bar.today, bar.dated) : null,
       };
     },
   };

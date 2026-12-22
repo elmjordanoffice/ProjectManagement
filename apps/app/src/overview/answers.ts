@@ -6,62 +6,23 @@
  * thing. Kept apart from the screens so each rule can be checked on its own.
  */
 import type { WorkCounts, WorkPartKind } from '@almodeer/charts';
-import type { RiskReason } from '@almodeer/domain';
+import { calendarDaysBetween, isLateOrAtRisk, placeOf, type Place } from '@almodeer/domain';
 import { ar, en, finishedSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData, PartyData } from '../commitments/data';
 import type { DecisionRow } from '../commitments/decisions';
 import { isolate, joinList } from '../plan/format';
 import type { TrackMilestone } from '../visuals';
 
-/** The reasons that make a stuck commitment late, in red; the others make it at risk, in amber. */
-const LATE: readonly RiskReason[] = ['overdue', 'will_miss', 'lands_late'];
-/**
- * The reasons the plan dates on its own; the sponsor reads no owner's check-in, so only these count
- * for them (docs/design-system.md section 14.5: overdue, lands late and behind).
- */
-export const DATED: readonly RiskReason[] = ['overdue', 'lands_late', 'behind'];
-
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 const long = (locale: Locale, iso: string) => formatDate(locale, `${iso}T00:00:00Z`, 'long');
-
-/** Started: done, planned to start on or before today, or with progress above 0. */
-export function hasStarted(c: Pick<Commitment, 'taskId' | 'kept' | 'percentComplete'>, starts: ReadonlyMap<string, string>, today: string): boolean {
-  if (c.kept || c.percentComplete > 0) return true;
-  const start = starts.get(c.taskId);
-  return start !== undefined && start <= today;
-}
-
-/** The reasons that come from an owner's check-in, which never reach the sponsor (docs/spaces-and-registers.md section 16). */
-const FROM_CHECK_IN: readonly RiskReason[] = ['will_miss', 'at_risk'];
-
-/**
- * The reasons the sponsor may be shown: the dated ones, overdue, lands late and behind. A commitment
- * behind only because work it waits for is late is called held up instead of behind
- * (packages/domain), so held up counts as behind, but only when no owner's mark is among the
- * reasons: with one, held up may stand for that mark rather than for the dates, and is left out.
- */
-export function datedReasons(reasons: readonly RiskReason[]): RiskReason[] {
-  const marked = reasons.some((r) => FROM_CHECK_IN.includes(r));
-  return reasons.filter((r) => DATED.includes(r) || (r === 'held_up' && !marked));
-}
-
-/** A started commitment that is not done and at risk, late or at risk by its most serious reason. `dated`: for the sponsor. */
-export function stuckAs(c: Pick<Commitment, 'kept' | 'reasons'>, dated = false): 'late' | 'atRisk' | null {
-  if (c.kept) return null;
-  const reasons = dated ? datedReasons(c.reasons) : c.reasons;
-  if (reasons.length === 0) return null;
-  return reasons.some((r) => LATE.includes(r)) ? 'late' : 'atRisk';
-}
 
 /** Where a commitment sits on the work bar: one of its parts, or among those that start later. */
 export type WorkPlace = WorkPartKind | 'later';
 
-/** The one rule the work bar counts by, and its parts open by: not started, done, stuck as late or at risk, or moving. */
-export function workPlace(c: Pick<Commitment, 'taskId' | 'kept' | 'percentComplete' | 'reasons'>, starts: ReadonlyMap<string, string>, today: string, dated = false): WorkPlace {
-  if (!hasStarted(c, starts, today)) return 'later';
-  if (c.kept) return 'done';
-  return stuckAs(c, dated) ?? 'moving';
-}
+/** The bar's part for each place the one rule gives (`placeOf`, packages/domain/src/trouble.ts). */
+const PART: Record<Place, WorkPlace> = { done: 'done', late: 'late', at_risk: 'atRisk', on_track: 'moving', later: 'later' };
+
+/** The rule the work bar counts by, and its parts open by. `dated`: for the sponsor, by the dated reasons alone. */
+export const workPlace = (c: Pick<Commitment, 'kept' | 'overdue' | 'percentComplete' | 'reasons' | 'start'>, today: string, dated = false): WorkPlace => PART[placeOf(c, today, dated)];
 
 export interface WorkState {
   counts: Required<WorkCounts>;
@@ -69,21 +30,20 @@ export interface WorkState {
   stuck: number;
   /** The first start among the commitments not started yet, for "the first starts on {date}". */
   firstStart: string | null;
-  /** Which commitments are stuck, so a screen can say who waits on them. */
+  /** Which commitments are late or at risk, so a screen can say who waits on them. */
   stuckIds: Set<string>;
 }
 
-/** The work bar's counts: done, moving, then stuck as late and at risk, and how many start later. */
-export function workState(commitments: readonly Commitment[], starts: ReadonlyMap<string, string>, today: string, dated = false): WorkState {
+/** The work bar's counts: done, on track, late, at risk, and how many start later. */
+export function workState(commitments: readonly Commitment[], today: string, dated = false): WorkState {
   const counts = { done: 0, moving: 0, late: 0, atRisk: 0, later: 0 };
   const stuckIds = new Set<string>();
   let firstStart: string | null = null;
   for (const c of commitments) {
-    const place = workPlace(c, starts, today, dated);
+    const place = workPlace(c, today, dated);
     counts[place] += 1;
     if (place === 'late' || place === 'atRisk') stuckIds.add(c.taskId);
-    const start = starts.get(c.taskId);
-    if (place === 'later' && start && (firstStart === null || start < firstStart)) firstStart = start;
+    if (place === 'later' && (firstStart === null || c.start < firstStart)) firstStart = c.start;
   }
   return { counts, started: counts.done + counts.moving + counts.late + counts.atRisk, stuck: counts.late + counts.atRisk, firstStart, stuckIds };
 }
@@ -137,7 +97,7 @@ export function trackMilestones(
 function keyFinished(locale: Locale, key: { name: string; deadline: string; done?: boolean; doneOn?: string | null } | null): string | null {
   if (!key?.done) return null;
   const on = key.doneOn ?? null;
-  return finishedSentence(locale, { case: 'finished', key: { name: key.name }, contract: { date: key.deadline, source: null }, done: { on, days: on ? daysBetween(key.deadline, on) : null } });
+  return finishedSentence(locale, { case: 'finished', key: { name: key.name }, contract: { date: key.deadline, source: null }, done: { on, days: on ? calendarDaysBetween(key.deadline, on) : null } });
 }
 
 /** The track's title: how far the key date sits from its contract date, or the next milestone when no milestone carries it. */
@@ -147,7 +107,7 @@ export function trackTitle(m: Messages, locale: Locale, key: { name: string; dea
   const finished = keyFinished(locale, key);
   if (finished) return finished;
   if (key) {
-    const ahead = daysBetween(key.planned, key.deadline);
+    const ahead = calendarDaysBetween(key.planned, key.deadline);
     if (ahead > 0) return pluralise(locale, s.trackBefore, ahead, { key: key.name });
     if (ahead < 0) return pluralise(locale, s.trackAfter, -ahead, { key: key.name });
     return interpolate(s.trackOn, { key: key.name });
@@ -165,7 +125,7 @@ export function trackTitle(m: Messages, locale: Locale, key: { name: string; dea
 export function scheduleSentence(m: Messages, locale: Locale, key: { name: string; deadline: string; planned: string; done?: boolean; doneOn?: string | null } | null, milestones: readonly TrackMilestone[]): string {
   const s = m.todayScreen;
   if (!key || milestones.length === 0 || key.done) return trackTitle(m, locale, key, milestones);
-  const ahead = daysBetween(key.planned, key.deadline);
+  const ahead = calendarDaysBetween(key.planned, key.deadline);
   const params = { key: key.name, planned: long(locale, key.planned) };
   if (ahead > 0) return pluralise(locale, s.scheduleBefore, ahead, params);
   if (ahead < 0) return pluralise(locale, s.scheduleAfter, -ahead, params);
@@ -229,24 +189,25 @@ export function decisionItems(rows: readonly DecisionRow[]): TodayItem[] {
 }
 
 /**
- * A team member's items on the Today ring: each of their own open commitments at risk, until they
+ * A team member's items on the Today ring: each of their own open commitments late or at risk, until they
  * record a check-in on it today or it is done (docs/spaces-and-registers.md section 4).
  */
 export function teamItems(m: Messages, data: Pick<CommitmentsData, 'commitments' | 'myPersonId' | 'today'>): TodayItem[] {
   const me = data.myPersonId;
   if (!me) return [];
   return data.commitments
-    .filter((c) => !c.kept && c.reasons.length > 0)
+    .filter(isLateOrAtRisk)
     .filter((c) => {
       const mine = c.owners.find((o) => o.personId === me);
       return mine !== undefined && mine.checkedOn !== data.today;
     })
-    .map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: m.riskReasons[c.reasons[0]!], target: { task: c.taskId } }));
+    .map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: c.heldUp ? m.riskReasons.held_up : m.riskReasons[c.reasons[0]!], target: { task: c.taskId } }));
 }
 
 /**
  * A client's or vendor's items: each delivery waiting for their answer, and each of their side's
- * commitments past its date until someone on their side records a check-in on it today.
+ * late commitments until someone on their side records a check-in on it today. One that waits for earlier
+ * work is not late to them (`partyWaitOf`), so nothing is asked of them.
  */
 export function guestItems(m: Messages, party: Pick<PartyData, 'commitments' | 'today'>, deliveries: readonly { id: string; taskName: string }[]): TodayItem[] {
   const owed = party.commitments.filter((c) => c.relation === 'owes' && !c.kept && c.overdue && !c.owners.some((o) => o.checkedOn === party.today));

@@ -21,7 +21,7 @@ export function EstimateStatus({ c }: { c: Estimate }) {
   return <Status tone={status.tone} label={status.label} />;
 }
 
-export { reasonText, type Reasoned } from './estimateWords';
+export { reasonText, troubleFlag, type Reasoned } from './estimateWords';
 
 /**
  * "Due 18 Apr · planned 25 Apr": the agreed date and, when it differs, the plan's (UX-04). A

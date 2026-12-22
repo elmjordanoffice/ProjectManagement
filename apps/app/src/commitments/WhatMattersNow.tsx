@@ -154,7 +154,7 @@ export function WhatMattersNow() {
   const draftFor = new Map((drafts.data ?? []).map((d) => [d.taskId, d]));
   const focus = new Set(mine.focus);
   const next = mine.next ? index.get(mine.next) : undefined;
-  const nextReason = next ? reasonText(t.locale, t.m, next, nameOf) : null;
+  const nextReason = next ? reasonText(t.locale, next, nameOf, me) : null;
   const open = mine.mine.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
   const iWaitOn = mine.iWaitOn.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
   if (asking.current.projectId !== (project?.id ?? null)) asking.current = { projectId: project?.id ?? null, ids: new Set() };

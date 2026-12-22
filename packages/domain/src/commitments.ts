@@ -3,6 +3,8 @@
  * seen as a promise: who owes it, who waits on it, by when, and how sure its owners are. These are
  * the words the product, the database and Deputy share.
  */
+import { calendarDaysBetween } from './forecast';
+import { heldBackBy, isAtRisk, isLateOrAtRisk, troubleOf, type DueSource } from './trouble';
 
 /** An owner's own estimate that a commitment lands on its due date, from most to least sure. */
 export const CONFIDENCE_LEVELS = ['sure', 'likely', 'at_risk', 'will_miss'] as const;
@@ -20,11 +22,12 @@ export const PEOPLE_PROMPT_STATUSES = ['open', 'talked', 'not_now'] as const;
 export type PeoplePromptStatus = (typeof PEOPLE_PROMPT_STATUSES)[number];
 
 /**
- * Why a commitment is at risk, the most serious first. `waiting` is only ever a step in a chain.
- * `held_up`: an earlier commitment at risk explains the delay, so the reason names that one rather
- * than calling this one behind. `stuck_today`: an item in a sprint whose owner said on today's
- * stand-up that something holds it up (docs/delivery-and-agile.md section 17.2); like `at_risk` it
- * comes from the owner and never reaches the sponsor.
+ * Why a commitment is late or at risk, the most serious first (packages/domain/src/trouble.ts holds the
+ * rules). `overdue` is the reason of a late one and never of one at risk. `held_up`: it cannot start
+ * until earlier work is done, and that is why it is late or will be, so nothing is asked of its owner
+ * (`heldUpBy` names the work). `stuck_today`: an item in a sprint whose owner said on today's stand-up
+ * that something blocks it (docs/delivery-and-agile.md section 17.2); like `at_risk` it comes from the
+ * owner and never reaches the sponsor.
  */
 export const RISK_REASONS = ['overdue', 'will_miss', 'lands_late', 'at_risk', 'stuck_today', 'held_up', 'behind'] as const;
 export type RiskReason = (typeof RISK_REASONS)[number];
@@ -59,13 +62,15 @@ export interface CommitmentTaskInput {
   progress: TaskProgress;
   critical: boolean;
   totalSlack: number;
+  /** The pieces that still keep it from starting (`waitingOnOf`), in the plan's order, with an owner or without. */
+  waitingOn: string[];
   /** Person ids. */
   assignees: string[];
   owedToPartyId: string | null;
   notes: string | null;
   /**
    * An item of continuous flow in progress with no deadline (docs/delivery-and-agile.md section 14.1):
-   * the day it first entered progress. It is due today, so it is never overdue, and reads "In progress
+   * the day it first entered progress. It has no due date, so it is never late, and reads "In progress
    * since {date}".
    */
   inProgressSince?: string | null;
@@ -105,7 +110,8 @@ export interface CommitmentOwner {
   expectedOn: string | null;
   /**
    * The owner's confidence no longer answers anything: the due date has passed and they have not
-   * said when it will land. Shown greyed as out of date rather than as a live estimate.
+   * said when it will land. Shown greyed as out of date rather than as a live estimate. Never while the
+   * work is held up: its owner cannot say more until it can start.
    */
   stale: boolean;
   /**
@@ -115,6 +121,16 @@ export interface CommitmentOwner {
   note: string | null;
   /** Who recorded the owner's latest check-in, when that was not the owner: the manager, "as told to" them. */
   recordedBy: string | null;
+}
+
+/** A piece of work that explains why a later one cannot start, and nothing before it explains in turn. */
+export interface HeldUpBy {
+  taskId: string;
+  name: string;
+  /** Every owner of it, as person ids; none when nobody is assigned to it. */
+  owners: string[];
+  /** Calendar days from its due date to today; 0 when it is at risk and not late. */
+  daysLate: number;
 }
 
 export interface Commitment {
@@ -129,7 +145,7 @@ export interface Commitment {
   confidenceOn: string | null;
   /** The latest date an owner expects the overdue work to land, once one has said. */
   expectedOn: string | null;
-  /** Past its due date with no owner's date for it: the confidence shown is out of date. */
+  /** Past its due date, able to start, and no owner's date for it: the confidence shown is out of date. */
   stale: boolean;
   /** People who wait on it: those on the unfinished tasks that wait for it, or the project manager. */
   waiting: string[];
@@ -144,21 +160,32 @@ export interface Commitment {
   waitsOn: string[];
   /** Unfinished commitments that wait for this one. */
   waitedOnBy: string[];
+  /** Its due date (`dueOf`). For an item of continuous flow with none (`inProgressSince`), today, so it sorts with today's work; it is shown no due date. */
   due: string;
-  dueSource: 'deadline' | 'baseline' | 'plan';
-  /** An item of continuous flow in progress with no deadline: the day it first entered progress; it is never overdue. */
+  dueSource: DueSource;
+  /** An item of continuous flow in progress with no deadline: the day it first entered progress; it is never late. */
   inProgressSince: string | null;
-  /** The plan's current finish. */
+  /** The plan's current start and finish. */
+  start: string;
   finish: string;
   kept: boolean;
+  /** Late (`isLate`): not done and past its due date. */
   overdue: boolean;
-  /** Calendar days late: past the due date by today if overdue, else how late the plan lands it. */
+  /** Calendar days: how late it is when late, else how late the plan lands it. */
   lateBy: number;
+  /** It cannot start yet: work before it is not done, or not started where they start together (`isWaiting`). */
+  waitsToStart: boolean;
+  /** It waits, and that is why it is late or will be: nothing is asked of its owner until it can start (`troubleOf`). */
+  heldUp: boolean;
   reasons: RiskReason[];
-  /** The root of a blocked chain this commitment sits in, if something it waits on is at risk. */
+  /** The root of a blocked chain this commitment sits in, if something it waits on is late or at risk. */
   blockedBy: string | null;
-  /** For a commitment at risk because of that root: the root, its owners and how late it is. */
-  heldUpBy: { taskId: string; name: string; owners: string[]; lateBy: number } | null;
+  /**
+   * Who holds it up, when it is held up: in the plan's order, every late or at-risk piece before it that
+   * nothing earlier explains, with an owner or without. Empty when it is held up by work that is itself
+   * on track.
+   */
+  heldUpBy: HeldUpBy[];
   /** How many unfinished commitments wait on it, directly or further on. */
   downstream: number;
   critical: boolean;
@@ -206,11 +233,6 @@ export function lowNote(history: readonly Pick<CheckinInput, 'confidence' | 'not
   return note;
 }
 
-/** Calendar days from one ISO date to a later one. */
-function daysFrom(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-}
-
 /** Links through which a task waits for another to finish or start: the rule My tasks uses. */
 const WAITS = new Set(['FS', 'SS']);
 
@@ -234,14 +256,16 @@ export function buildCommitments(input: {
     predecessors.set(l.successorId, [...(predecessors.get(l.successorId) ?? []), l.predecessorId]);
   }
 
+  // Late, waiting and held up are read of every piece of the plan, with an owner or without: work nobody is assigned to holds up what follows it too.
+  const work = input.tasks.filter((t) => !t.summary);
+  const trouble = troubleOf(work, today);
+
   const list: Commitment[] = [];
   for (const t of input.tasks) {
     if (!isCommitment(t)) continue;
     const kept = t.status === 'done';
-    const since = !t.deadline ? (t.inProgressSince ?? null) : null;
-    const due = since ? today : (t.deadline ?? t.baselineFinish ?? t.finish);
-    const dueSource = t.deadline ? 'deadline' : t.baselineFinish ? 'baseline' : 'plan';
-    const overdue = !kept && due < today;
+    const { due: dueOn, dueSource, late: overdue, daysLate, landsLateBy, waiting: waitsToStart, heldUp, behind } = trouble.get(t.id)!;
+    const due = dueOn ?? today;
     const owners: CommitmentOwner[] = t.assignees.map((personId) => {
       const key = `${t.id}:${personId}`;
       const l = history.get(key)?.at(-1) ?? null;
@@ -252,7 +276,7 @@ export function buildCommitments(input: {
         checkedOn: l?.checkedOn ?? null,
         raisedOn: l && LOW.includes(l.confidence) ? raisedOn(history.get(key) ?? []) : null,
         expectedOn,
-        stale: overdue && l !== null && expectedOn === null,
+        stale: overdue && !heldUp && l !== null && expectedOn === null,
         note: lowNote(history.get(key) ?? []),
         recordedBy: l?.recordedBy ?? null,
       };
@@ -276,9 +300,10 @@ export function buildCommitments(input: {
     if (!kept) {
       if (overdue) reasons.push('overdue');
       if (owners.some((o) => o.confidence === 'will_miss')) reasons.push('will_miss');
-      if (!overdue && t.finish > due) reasons.push('lands_late');
+      if (landsLateBy > 0) reasons.push('lands_late');
       if (owners.some((o) => o.confidence === 'at_risk')) reasons.push('at_risk');
-      if (!overdue && (t.progress === 'behind' || t.progress === 'late')) reasons.push('behind');
+      if (heldUp) reasons.push('held_up');
+      if (behind) reasons.push('behind');
     }
     list.push({
       taskId: t.id,
@@ -289,7 +314,7 @@ export function buildCommitments(input: {
       confidence,
       confidenceOn,
       expectedOn,
-      stale: overdue && confidence !== null && expectedOn === null,
+      stale: overdue && !heldUp && confidence !== null && expectedOn === null,
       waiting: [...waitingSet],
       waitingSource,
       owedToPartyId: t.owedToPartyId,
@@ -299,15 +324,18 @@ export function buildCommitments(input: {
       }),
       waitedOnBy: kept ? [] : stillWaiting.map((s) => s.id),
       due,
-      dueSource,
-      inProgressSince: since,
+      dueSource: dueSource ?? 'plan',
+      inProgressSince: dueOn === null ? (t.inProgressSince ?? null) : null,
+      start: t.start,
       finish: t.finish,
       kept,
       overdue,
-      lateBy: kept ? 0 : overdue ? daysFrom(due, today) : t.finish > due ? daysFrom(due, t.finish) : 0,
+      lateBy: overdue ? daysLate : landsLateBy,
+      waitsToStart,
+      heldUp,
       reasons,
       blockedBy: null,
-      heldUpBy: null,
+      heldUpBy: [],
       downstream: 0,
       critical: t.critical,
       slack: t.totalSlack,
@@ -322,19 +350,81 @@ export function buildCommitments(input: {
   for (const root of chainRoots(list)) {
     for (const id of downstreamOf(index, root.taskId)) index.get(id)!.blockedBy ??= root.taskId;
   }
-  // A commitment at risk only because what it waits for is late is held up, not behind: its reason
-  // names the root, so the manager chases the right person and its owners are not blamed.
+  // What holds up a commitment is named, every piece of it, so the manager chases the right people and
+  // the commitment's own owners are not blamed.
+  const pieces = new Map(work.map((t) => [t.id, t]));
+  const troubled = (id: string) => {
+    const c = index.get(id);
+    const t = trouble.get(id);
+    return c ? isLateOrAtRisk(c) : !!t && (t.late || t.landsLateBy > 0 || t.heldUp || t.behind);
+  };
   for (const c of list) {
-    if (!c.blockedBy || !isAtRisk(c)) continue;
-    const root = index.get(c.blockedBy)!;
-    c.heldUpBy = { taskId: root.taskId, name: root.name, owners: root.owners.map((o) => o.personId), lateBy: root.lateBy };
-    const reasons: RiskReason[] = [...c.reasons.filter((r) => r !== 'behind'), 'held_up'];
-    c.reasons = reasons.sort((a, b) => RISK_REASONS.indexOf(a) - RISK_REASONS.indexOf(b));
+    if (!c.heldUp) continue;
+    const before = heldBackBy(c.taskId, pieces).filter(troubled);
+    c.heldUpBy = before
+      .filter((id) => !heldBackBy(id, pieces).some(troubled))
+      .map((id) => pieces.get(id)!)
+      .sort((a, b) => a.row - b.row)
+      .map((t) => ({ taskId: t.id, name: t.name, owners: [...t.assignees], daysLate: trouble.get(t.id)!.daysLate }));
   }
   return list;
 }
 
-export const isAtRisk = (c: Commitment): boolean => !c.kept && c.reasons.length > 0;
+/**
+ * Whether what holds a row up is the reader's own earlier work: they own both, and nobody owns the
+ * earlier piece who does not own the row. It is then told as "Waits for your own ...", never as somebody
+ * holding them up.
+ */
+export const isOwnCause = (cause: Pick<HeldUpBy, 'owners'>, owners: readonly string[], me: string | null): boolean =>
+  me !== null && cause.owners.includes(me) && cause.owners.every((id) => owners.includes(id));
+
+/** A link between two rows of a client's or vendor's page, as `app.my_party_links` answers it. */
+export interface PartyLink {
+  predecessorId: string;
+  successorId: string;
+  /** The earlier row keeps the later one from starting. */
+  holds: boolean;
+  /** Something late that is not on their page keeps the earlier row itself from starting. */
+  lateBehind: boolean;
+}
+
+/** What a row of a client's or vendor's page waits for, in what they may read of it. */
+export interface PartyWait {
+  /** It cannot start until earlier work is done, so it is never told as late. */
+  waitsToStart: boolean;
+  /** The rows of their own page that hold it up, by name: the late ones nothing earlier explains, or with none late, the rows it waits for. */
+  heldUpBy: { taskId: string; name: string; daysLate: number }[];
+  /** Something else before it is late: "the project team", never which, whose or how many. */
+  forProjectTeam: boolean;
+}
+
+/** `heldUpBy` for a client's or vendor's page, from its own rows and the links between them alone. */
+export function partyWaitOf(taskId: string, rows: ReadonlyMap<string, { name: string; due: string | null; kept: boolean }>, links: readonly PartyLink[], today: string): PartyWait {
+  const into = (id: string) => links.filter((l) => l.holds && l.successorId === id);
+  const behind = (id: string) => {
+    const seen = new Set<string>();
+    const queue = into(id).map((l) => l.predecessorId);
+    while (queue.length > 0) {
+      const next = queue.shift()!;
+      if (seen.has(next) || next === id) continue;
+      seen.add(next);
+      queue.push(...into(next).map((l) => l.predecessorId));
+    }
+    return [...seen];
+  };
+  const lateBy = (id: string) => {
+    const r = rows.get(id);
+    return r && !r.kept && r.due !== null && r.due < today ? calendarDaysBetween(r.due, today) : 0;
+  };
+  const direct = into(taskId);
+  if (direct.length === 0) return { waitsToStart: false, heldUpBy: [], forProjectTeam: false };
+  const forProjectTeam = direct.some((l) => l.lateBehind);
+  const explained = (id: string) => behind(id).some((b) => lateBy(b) > 0) || links.some((l) => l.holds && l.predecessorId === id && l.lateBehind);
+  const late = behind(taskId).filter((id) => lateBy(id) > 0 && !explained(id));
+  const named = late.length > 0 || forProjectTeam ? late : direct.map((l) => l.predecessorId);
+  const byDue = (a: string, b: string) => (rows.get(a)!.due ?? '9999-12-31').localeCompare(rows.get(b)!.due ?? '9999-12-31') || rows.get(a)!.name.localeCompare(rows.get(b)!.name);
+  return { waitsToStart: true, heldUpBy: named.sort(byDue).map((id) => ({ taskId: id, name: rows.get(id)!.name, daysLate: lateBy(id) })), forProjectTeam };
+}
 
 /** Most serious first: by the first reason's rank, then how much waits on it, then the soonest due. */
 export function byRisk(a: Pick<Commitment, 'reasons' | 'downstream' | 'due' | 'row'>, b: Pick<Commitment, 'reasons' | 'downstream' | 'due' | 'row'>): number {
@@ -355,12 +445,12 @@ function downstreamOf(index: ReadonlyMap<string, Commitment>, from: string): str
   return [...seen];
 }
 
-/** Commitments at risk that nothing earlier explains: nothing they wait on, directly or further back, is at risk. */
+/** Commitments late or at risk that nothing earlier explains: nothing they wait on, directly or further back, is late or at risk. */
 function chainRoots(list: readonly Commitment[]): Commitment[] {
   const index = new Map(list.map((c) => [c.taskId, c]));
-  const atRisk = list.filter(isAtRisk);
-  const explained = new Set(atRisk.flatMap((c) => downstreamOf(index, c.taskId)));
-  return atRisk.filter((c) => !explained.has(c.taskId)).sort(byRisk);
+  const inTrouble = list.filter(isLateOrAtRisk);
+  const explained = new Set(inTrouble.flatMap((c) => downstreamOf(index, c.taskId)));
+  return inTrouble.filter((c) => !explained.has(c.taskId)).sort(byRisk);
 }
 
 export interface Chain {
@@ -374,7 +464,7 @@ export interface Chain {
 
 const MAX_STEPS = 6;
 
-/** Blocked chains: each root at risk with something waiting on it, following the critical path first, then the least slack. */
+/** Blocked chains: each root late or at risk with something waiting on it, following the critical path first, then the least slack. */
 export function blockedChains(list: readonly Commitment[]): Chain[] {
   const index = new Map(list.map((c) => [c.taskId, c]));
   return chainRoots(list)
@@ -400,7 +490,7 @@ export function blockedChains(list: readonly Commitment[]): Chain[] {
  * meet, then the shared path once. A chain that meets no other stays as it is.
  */
 export interface MergedChain {
-  /** Where it is held up: each root at risk, then the steps from it to the shared path. */
+  /** Where it is held up: each root late or at risk, then the steps from it to the shared path. */
   roots: { taskId: string; via: string[] }[];
   /** The path the roots hold up, shown once. */
   steps: string[];
@@ -501,11 +591,11 @@ export const CHECK_IN_SOON_DAYS = 28;
 export const CHECK_IN_AGE_DAYS = 14;
 
 /**
- * Whether an owner's check-in on a commitment is wanted today, and why: it is overdue, they said it
+ * Whether an owner's check-in on a commitment is wanted today, and why: it is late, they said it
  * is at risk or will miss, it is due within four weeks, someone else waits on it now, or their last
  * answer is two weeks old. Anything else can wait under "Later commitments", where it can still be
  * answered, so the daily check-in asks only what needs a word now. Null for a commitment they do
- * not own, or one already kept.
+ * not own, one already kept, or one held up: nothing is asked of its owner until it can start.
  *
  * In a linked plan almost everything has someone further along it, so waiting counts only for work
  * that can move now: under way, or with nothing unfinished before it. Work months off that cannot
@@ -514,12 +604,12 @@ export const CHECK_IN_AGE_DAYS = 14;
  */
 export function checkInReason(c: Commitment, personId: string, today: string): CheckInReason | null {
   const owner = c.owners.find((o) => o.personId === personId);
-  if (!owner || c.kept) return null;
+  if (!owner || c.kept || c.heldUp) return null;
   if (c.overdue) return 'overdue';
   if (owner.confidence === 'at_risk' || owner.confidence === 'will_miss') return 'low';
-  if (daysFrom(today, c.due) <= CHECK_IN_SOON_DAYS) return 'soon';
+  if (calendarDaysBetween(today, c.due) <= CHECK_IN_SOON_DAYS) return 'soon';
   if (linkedWait(c, personId) && (c.waitsOn.length === 0 || c.percentComplete > 0)) return 'waited_on';
-  if (owner.checkedOn && daysFrom(owner.checkedOn, today) >= CHECK_IN_AGE_DAYS) return 'quiet';
+  if (owner.checkedOn && calendarDaysBetween(owner.checkedOn, today) >= CHECK_IN_AGE_DAYS) return 'quiet';
   return null;
 }
 
@@ -531,17 +621,19 @@ export interface PersonLinks {
   waitedOnBy: string[];
   /** People they wait on. */
   waitsOn: string[];
-  /** Their open commitments at risk. */
+  /** Their late commitments. */
+  late: number;
+  /** Their open commitments at risk, the late ones apart. */
   atRisk: number;
 }
 
 /** Who waits on whom, person by person. Only people with an open commitment or someone waiting on them appear. */
 export function peopleLinks(list: readonly Commitment[]): PersonLinks[] {
   const index = new Map(list.map((c) => [c.taskId, c]));
-  const people = new Map<string, { owes: Set<string>; waitedOnBy: Set<string>; waitsOn: Set<string>; atRisk: number }>();
+  const people = new Map<string, { owes: Set<string>; waitedOnBy: Set<string>; waitsOn: Set<string>; late: number; atRisk: number }>();
   const get = (id: string) => {
     let p = people.get(id);
-    if (!p) people.set(id, (p = { owes: new Set(), waitedOnBy: new Set(), waitsOn: new Set(), atRisk: 0 }));
+    if (!p) people.set(id, (p = { owes: new Set(), waitedOnBy: new Set(), waitsOn: new Set(), late: 0, atRisk: 0 }));
     return p;
   };
   for (const c of list) {
@@ -549,6 +641,7 @@ export function peopleLinks(list: readonly Commitment[]): PersonLinks[] {
     for (const o of c.owners) {
       const p = get(o.personId);
       p.owes.add(c.taskId);
+      if (c.overdue) p.late += 1;
       if (isAtRisk(c)) p.atRisk += 1;
       if (c.waitingSource === 'linked') for (const w of c.waiting) if (w !== o.personId) p.waitedOnBy.add(w);
       for (const id of c.waitsOn) for (const up of index.get(id)?.owners ?? []) if (up.personId !== o.personId) p.waitsOn.add(up.personId);
@@ -564,6 +657,7 @@ export function peopleLinks(list: readonly Commitment[]): PersonLinks[] {
     owes: [...p.owes],
     waitedOnBy: [...p.waitedOnBy],
     waitsOn: [...p.waitsOn],
+    late: p.late,
     atRisk: p.atRisk,
   }));
 }

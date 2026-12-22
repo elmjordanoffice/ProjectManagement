@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DESIGN_REVIEW } from '../../db/seed/registers';
 import { budgetForecast } from './budgetForecast';
 import { buildCommitments } from './commitments';
+import { waitingOnOf } from './trouble';
 import { calendarFor, finishForecast, moveInputOf } from './forecast';
 import { healthRings, ringsNeedingAttention, RING_CHECKS, RING_DOMAINS, type Ring, type RingRecords } from './rings';
 import { contractDates } from './status';
@@ -170,7 +171,7 @@ function seedRecords(seed: SeedProject): RingRecords {
     today: plan.today,
     tasks: moved.before.tasks.map((s, i) => {
       const t = plan.tasks.find((x) => x.id === s.id)!;
-      return { id: s.id, name: t.name, row: i + 1, summary: s.summary, milestone: s.milestone, start: s.start, finish: s.finish, deadline: t.deadline, baselineFinish: plan.baseline.tasks[s.id]?.finish ?? null, percentComplete: s.percentComplete, status: t.status, progress: s.progress, critical: s.critical, totalSlack: s.totalSlack, assignees: assignees(s.id), owedToPartyId: t.owedToPartyId, notes: null };
+      return { id: s.id, name: t.name, row: i + 1, summary: s.summary, milestone: s.milestone, start: s.start, finish: s.finish, deadline: t.deadline, baselineFinish: plan.baseline.tasks[s.id]?.finish ?? null, percentComplete: s.percentComplete, status: t.status, progress: s.progress, critical: s.critical, totalSlack: s.totalSlack, waitingOn: waitingOnOf(plan.links.filter((l) => l.successorId === s.id), (id) => plan.tasks.find((x) => x.id === id)?.status), assignees: assignees(s.id), owedToPartyId: t.owedToPartyId, notes: null };
     }),
     links: plan.links,
     checkins: plan.checkins.map((k, i) => ({ id: `c${i}`, taskId: k.taskId, personId: k.personId, confidence: k.confidence, percent: k.percent, note: null, noteSource: null, checkedOn: k.checkedOn, createdAt: `${k.checkedOn}T09:00:00Z`, recordedBy: null })),

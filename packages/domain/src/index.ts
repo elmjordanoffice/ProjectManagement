@@ -9,6 +9,7 @@ export * from './plans';
 export * from './planCompose';
 export * from './readiness';
 export * from './commitments';
+export * from './trouble';
 export * from './meetingBrief';
 export * from './peopleSignals';
 export * from './notHeard';

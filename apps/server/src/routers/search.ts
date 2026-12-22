@@ -17,13 +17,13 @@ import {
   rowNumberIn,
   snippetAround,
   textMatches,
-  type Confidence,
   type MeetingWith,
   type RegisterKind,
 } from '@almodeer/domain';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { loadCommitments, projectToday, type CommitmentsData } from '../commitments/load';
+import { partyCommitments } from '../commitments/party';
 
 export const SEARCH_KINDS = ['task', 'commitment', 'brief', 'risk', 'entry', 'decision', 'stakeholder', 'request', 'issue', 'comment', 'document', 'passage'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
@@ -168,27 +168,20 @@ const commitments: Provider = async (s) => {
   }
   // A client's or vendor's representative: the commitments between their side and ours, as their page shows them.
   const today = await s.today();
-  const rows = (
-    await s.tx.execute<{
-      task_id: string;
-      name: string;
-      due: string | null;
-      status: 'not_started' | 'in_progress' | 'done';
-      owners: { name: string; confidence: Confidence | null }[];
-    }>(sql`select task_id, name, due::text, status, owners from app.my_party_commitments(${s.projectId})`)
-  ).rows;
+  if (!today) return [];
+  const { rows } = await partyCommitments(s.tx, s.projectId, today);
   return rows
     .map((r) => ({ r, owners: r.owners.map((o) => o.name) }))
     .filter(({ r, owners }) => textMatches(s.query, r.name, ...owners))
-    .sort((a, b) => Number(a.r.status === 'done') - Number(b.r.status === 'done') || (a.r.due ?? '9999').localeCompare(b.r.due ?? '9999'))
+    .sort((a, b) => Number(a.r.kept) - Number(b.r.kept) || (a.r.due ?? '9999').localeCompare(b.r.due ?? '9999'))
     .slice(0, LIMIT.commitment)
     .map(({ r, owners }) => ({
       kind: 'commitment' as const,
-      id: r.task_id,
+      id: r.taskId,
       name: r.name,
       due: r.due,
-      kept: r.status === 'done',
-      overdue: r.status !== 'done' && !!r.due && !!today && r.due < today,
+      kept: r.kept,
+      overdue: r.overdue,
       owners,
       owedTo: null,
       opensTask: false,

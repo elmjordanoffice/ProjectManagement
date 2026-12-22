@@ -8,7 +8,7 @@
  * A page with nothing waiting has no badge, so a badge is never a fixed number people learn to ignore.
  */
 import { useQuery } from '@tanstack/react-query';
-import { isAtRisk } from '@almodeer/domain';
+import { isLateOrAtRisk } from '@almodeer/domain';
 import { pluralise } from '@almodeer/i18n';
 import { useTRPC } from '../lib/trpc';
 import { useCommitments, usePartyCommitments } from '../commitments/data';
@@ -65,7 +65,7 @@ export function useNavBadges(): Partial<Record<Section, NavBadge>> {
   const me = commitments.data?.myPersonId;
   const mineAtRisk = guest
     ? (party.data?.commitments ?? []).filter((c) => ownAtRisk(c, party.data?.myPersonId ?? null)).length
-    : (commitments.data?.commitments ?? []).filter((c) => isAtRisk(c) && !!me && c.owners.some((o) => o.personId === me)).length;
+    : (commitments.data?.commitments ?? []).filter((c) => isLateOrAtRisk(c) && !!me && c.owners.some((o) => o.personId === me)).length;
   set('commitments', mineAtRisk, pluralise(t.locale, t.m.nav.badges.atRisk, mineAtRisk));
 
   // Client requests to check on Scope and quality; decisions to make (the project manager's) and to look back on in Run.

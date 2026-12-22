@@ -11,6 +11,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import { parseDocument, readXlsx, writeXlsx } from '@almodeer/documents';
+import { placeOf } from '@almodeer/domain';
 import { messages } from '@almodeer/i18n';
 import { createCalendar } from '@almodeer/schedule';
 import { OTHER, prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
@@ -442,6 +443,13 @@ describe('exporting commitments', () => {
     const c = messages('en').transfer.commitmentColumns;
     expect(rows[0]).toEqual([c.row, c.name, c.owners, c.owedTo, c.due, c.dueFrom, c.planned, c.percent, c.state, c.says, c.saidOn, c.expected, c.reason, c.waiting]);
     expect(rows.slice(1).map((r) => r[1]).sort()).toEqual(list.commitments.map((x) => x.name).sort());
+    // Each sits in the one place the pages count it in, and a held-up row names what holds it up.
+    const today = (await api('yousef').plan.get.query({ projectId: P })).today;
+    const words = { done: messages('en').commitments.kept, late: 'Late', at_risk: 'At risk', on_track: 'On track', later: 'Starts later' };
+    for (const x of list.commitments) expect(rows.find((r) => r[0] === x.row)![8]).toBe(words[placeOf(x, today)]);
+    expect(rows.slice(1).filter((r) => r[8] === 'Late')).toHaveLength(list.commitments.filter((x) => x.overdue).length);
+    const review = rows.find((r) => r[1] === 'Client review of the design')!;
+    expect(review[12]).toMatch(/^Held up by two late pieces: Write the solution design document \(Yousef Karim, \d+ days\) and UX design and clickable prototype \(Dana Yassin, \d+ days\)$/);
     const ar = await rowsOf('yousef', 'ar');
     expect(ar[0]![1]).toBe(messages('ar').transfer.commitmentColumns.name);
   });
@@ -452,7 +460,15 @@ describe('exporting commitments', () => {
       const rows = await rowsOf(who);
       expect(rows[0]![1]).toBe(messages('en').transfer.commitmentColumns.group);
       expect(rows.slice(1).map((r) => r[0]).sort()).toEqual(party.commitments.map((x) => x.name).sort());
+      // What cannot start yet waits, and is never told as late.
+      for (const x of party.commitments) {
+        const row = rows.find((r) => r[0] === x.name)!;
+        expect(row[5]).toBe(x.kept ? messages('en').commitments.kept : x.overdue ? 'Late' : x.waitsToStart ? 'Waiting' : 'Open');
+        expect(row[9] ?? '').toMatch(x.kept || !x.waitsToStart ? /^$/ : /^Waits for /);
+      }
     }
+    const review = (await rowsOf('salma')).find((r) => r[0] === 'Client review of the design')!;
+    expect(review.slice(5, 6).concat(review.slice(9, 10))).toEqual(['Waiting', 'Waits for UX design and clickable prototype and Write the solution design document']);
     const team = await api('layla').commitments.list.query({ projectId: P });
     const salma = (await rowsOf('salma')).slice(1).map((r) => r[0]);
     expect(salma.length).toBeLessThan(team.commitments.length);

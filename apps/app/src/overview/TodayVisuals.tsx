@@ -103,8 +103,7 @@ export function useWork(): { state: WorkState; waiting: { personId: string; task
   const snapshot = plan.data;
   return useMemo(() => {
     if (!data || !snapshot) return commitments.isLoading || plan.isLoading ? 'loading' : null;
-    const starts = new Map(snapshot.tasks.map((t) => [t.id, t.start]));
-    const state = workState(data.commitments, starts, data.today, projectRole === 'sponsor');
+    const state = workState(data.commitments, data.today, projectRole === 'sponsor');
     return { state, waiting: waitingOnMe(data, state.stuckIds) };
   }, [data, snapshot, commitments.isLoading, plan.isLoading, projectRole]);
 }

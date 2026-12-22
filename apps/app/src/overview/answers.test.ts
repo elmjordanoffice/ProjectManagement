@@ -5,18 +5,14 @@ import type { Commitment, CommitmentsData, PartyData } from '../commitments/data
 import { decisionRows } from '../commitments/decisions';
 import {
   clauseOf,
-  DATED,
-  datedReasons,
   daysFrom,
   decisionItems,
   guestItems,
   guestPlanSentence,
-  hasStarted,
   ownedPlanSentence,
   runSentence,
   nextTitle,
   ringCount,
-  stuckAs,
   stuckSentence,
   teamItems,
   teamPlanSentence,
@@ -36,68 +32,37 @@ const TODAY = '2027-03-10';
 const plain = (s: string) => s.replaceAll(FSI, '').replaceAll(PDI, '');
 
 function commitment(taskId: string, over: Partial<Commitment> = {}): Commitment {
-  return { taskId, name: taskId, kept: false, reasons: [], percentComplete: 0, owners: [], owedToPartyId: null, ...over } as Commitment;
+  return { taskId, name: taskId, kept: false, overdue: false, heldUp: false, heldUpBy: [], reasons: [], percentComplete: 0, owners: [], owedToPartyId: null, start: '2027-03-01', ...over } as Commitment;
 }
 
-/** The demo at 10 March 2027: 4 done, none moving, 6 late, 2 at risk (both behind), 16 starting later. */
-function demo(): { list: Commitment[]; starts: Map<string, string> } {
+/** The demo at 10 March 2027: 4 done, none on track, 5 late, 3 at risk (one landing late, two held up), 16 starting later. */
+function demo(): Commitment[] {
   const list: Commitment[] = [];
-  const starts = new Map<string, string>();
-  const add = (id: string, start: string, over: Partial<Commitment> = {}) => {
-    list.push(commitment(id, over));
-    starts.set(id, start);
-  };
-  for (let i = 0; i < 4; i++) add(`done${i}`, '2027-01-10', { kept: true, percentComplete: 100 });
-  for (let i = 0; i < 5; i++) add(`overdue${i}`, '2027-02-01', { reasons: ['overdue'] });
-  add('landsLate', '2027-03-01', { reasons: ['lands_late'] });
-  add('behind0', '2027-03-01', { reasons: ['behind'] });
-  add('behind1', '2027-03-01', { reasons: ['held_up'] });
-  for (let i = 0; i < 16; i++) add(`later${i}`, `2027-04-${String(10 + i).padStart(2, '0')}`);
-  return { list, starts };
+  for (let i = 0; i < 4; i++) list.push(commitment(`done${i}`, { kept: true, percentComplete: 100 }));
+  for (let i = 0; i < 5; i++) list.push(commitment(`overdue${i}`, { reasons: ['overdue'], overdue: true }));
+  list.push(commitment('landsLate', { reasons: ['lands_late', 'held_up'] }));
+  list.push(commitment('heldUp0', { reasons: ['held_up'] }), commitment('heldUp1', { reasons: ['held_up'], start: '2027-03-21' }));
+  for (let i = 0; i < 16; i++) list.push(commitment(`later${i}`, { start: `2027-04-${String(10 + i).padStart(2, '0')}` }));
+  return list;
 }
 
 describe('the work bar’s counts', () => {
-  it('counts the demo as the design note does', () => {
-    const { list, starts } = demo();
-    const w = workState(list, starts, TODAY);
-    expect(w.counts).toEqual({ done: 4, moving: 0, late: 6, atRisk: 2, later: 16 });
+  it('counts each commitment once, in the place the one rule gives it (`placeOf`)', () => {
+    const w = workState(demo(), TODAY);
+    // Landing late is at risk until its due date passes; only work past its due date is late.
+    expect(w.counts).toEqual({ done: 4, moving: 0, late: 5, atRisk: 3, later: 16 });
     expect(w.started).toBe(12);
     expect(w.stuck).toBe(8);
     expect(w.firstStart).toBe('2027-04-10');
-    expect(w.stuckIds.has('behind0')).toBe(true);
+    expect(w.stuckIds.has('heldUp1')).toBe(true);
+    expect(workPlace(commitment('a', { reasons: ['will_miss'] }), TODAY)).toBe('atRisk');
   });
 
-  it('counts as started what is done, due to start, or has progress', () => {
-    const starts = new Map([['a', '2027-04-01']]);
-    expect(hasStarted(commitment('a'), starts, TODAY)).toBe(false);
-    expect(hasStarted(commitment('a', { percentComplete: 10 }), starts, TODAY)).toBe(true);
-    expect(hasStarted(commitment('a', { kept: true }), starts, TODAY)).toBe(true);
-    expect(hasStarted(commitment('b'), starts, TODAY)).toBe(false);
-  });
-
-  it('colours a stuck commitment by its most serious reason, and for the sponsor by the dated reasons only', () => {
-    expect(stuckAs(commitment('a', { reasons: ['at_risk', 'behind'] }))).toBe('atRisk');
-    expect(stuckAs(commitment('a', { reasons: ['will_miss'] }))).toBe('late');
-    expect(stuckAs(commitment('a', { reasons: ['will_miss'] }), true)).toBeNull();
-    expect(stuckAs(commitment('a', { reasons: ['at_risk', 'behind'] }), true)).toBe('atRisk');
-    expect(stuckAs(commitment('a', { reasons: ['overdue', 'at_risk'] }), true)).toBe('late');
-    expect(stuckAs(commitment('a', { kept: true, reasons: ['overdue'] }))).toBeNull();
-  });
-
-  it('counts for the sponsor only the reasons the plan dates on its own: overdue, lands late and behind', () => {
-    expect(DATED).toEqual(['overdue', 'lands_late', 'behind']);
-    // Held up is behind named by the late work it waits for (packages/domain), so it counts for the sponsor too…
-    expect(datedReasons(['held_up'])).toEqual(['held_up']);
-    expect(stuckAs(commitment('a', { reasons: ['held_up'] }), true)).toBe('atRisk');
-    expect(stuckAs(commitment('a', { reasons: ['lands_late', 'held_up'] }), true)).toBe('late');
-    // …but not beside an owner's mark, which it may stand for: no check-in reaches the sponsor (section 16).
-    expect(datedReasons(['at_risk', 'held_up'])).toEqual([]);
-    expect(stuckAs(commitment('a', { reasons: ['at_risk', 'held_up'] }), true)).toBeNull();
-    expect(stuckAs(commitment('a', { reasons: ['at_risk', 'held_up'] }))).toBe('atRisk');
-    const { list, starts } = demo();
-    // On the demo the sponsor's count matches the managers': 8 stuck, 6 late and 2 at risk (docs/spaces-and-registers.md section 3.2).
-    expect(workState(list, starts, TODAY, true).counts).toEqual({ done: 4, moving: 0, late: 6, atRisk: 2, later: 16 });
-    expect(workPlace(list.find((c) => c.taskId === 'behind1')!, starts, TODAY, true)).toBe('atRisk');
+  it('counts for the sponsor by the dated reasons alone', () => {
+    // On the demo the sponsor's count matches the managers' (docs/spaces-and-registers.md section 3.2).
+    expect(workState(demo(), TODAY, true).counts).toEqual({ done: 4, moving: 0, late: 5, atRisk: 3, later: 16 });
+    expect(workPlace(commitment('a', { reasons: ['will_miss'] }), TODAY, true)).toBe('moving');
+    expect(workPlace(commitment('a', { reasons: ['at_risk', 'behind'] }), TODAY, true)).toBe('atRisk');
   });
 });
 
@@ -211,9 +176,9 @@ describe('the Today ring', () => {
       today: TODAY,
       myPersonId: 'me',
       commitments: [
-        commitment('a', { reasons: ['overdue'], owners: [owner('me', '2027-03-01')] }),
+        commitment('a', { reasons: ['overdue'], overdue: true, owners: [owner('me', '2027-03-01')] }),
         commitment('b', { reasons: ['at_risk'], owners: [owner('me', TODAY)] }),
-        commitment('c', { reasons: ['overdue'], owners: [owner('someone', null)] }),
+        commitment('c', { reasons: ['overdue'], overdue: true, owners: [owner('someone', null)] }),
         commitment('d', { owners: [owner('me', null)] }),
         commitment('e', { kept: true, reasons: [], owners: [owner('me', null)] }),
       ],

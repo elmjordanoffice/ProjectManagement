@@ -32,6 +32,7 @@ function task(id: string, over: Partial<CommitmentTaskInput> = {}): CommitmentTa
     progress: 'on_track',
     critical: false,
     totalSlack: 0,
+    waitingOn: [],
     assignees: ['p1'],
     owedToPartyId: null,
     notes: null,

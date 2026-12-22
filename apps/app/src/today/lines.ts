@@ -6,14 +6,13 @@
  * on its own (lines.test.ts).
  */
 import { acrossOrder, ringKeys, riskFirst, type SponsorQuestion, type TodayArchivedDue, type TodayCommitment, type TodayDelivery, type TodayDigest, type TodayLessonOffer, type TodayPlace } from '@almodeer/domain';
-import { askCaption, benefitDueCaption, benefitDueLine, interpolate, pluralise, suggestionWords, type Locale, type Messages } from '@almodeer/i18n';
+import { askCaption, benefitDueCaption, benefitDueLine, interpolate, pluralise, suggestionWords, troubleReason, waitsForText, type Locale, type Messages } from '@almodeer/i18n';
 import { briefTitle } from '../commitments/briefWords';
 import { decisionAction, decisionRows } from '../commitments/decisions';
-import { reasonText } from '../commitments/estimateWords';
+import { troubleFlag } from '../commitments/estimateWords';
 import { askNote, lineWords } from '../foresight/lines';
 import { milestoneInSentence } from '../foresight/reviewNames';
 import { occurrenceWords, rowTitle } from '../living/words';
-import { stuckAs } from '../overview/answers';
 import { momentButton, sprintCardItems } from '../rituals/todayItems';
 import { PAGE_HREF } from '../shell/navOrder';
 import { warningText } from '../status/words';
@@ -88,9 +87,11 @@ const COMING_UP_SHOWN = 5;
 const line = (projectId: string, key: string, rest: Omit<Line, 'key' | 'projectId'>): Line => ({ key: `${projectId}:${key}`, projectId, ...rest });
 
 /** A commitment's reason in words, with the names its project's Today gives the work that holds it up. */
-const reasonOf = (m: Messages, locale: Locale, c: TodayCommitment) => reasonText(locale, m, { ...c, kept: false }, (name) => name);
+const reasonOf = (locale: Locale, c: TodayCommitment) => troubleReason(locale, { ...c, kept: false });
 
-const flagOf = (m: Messages, c: TodayCommitment): Line['flag'] => (stuckAs({ kept: false, reasons: c.reasons }) === 'late' ? { word: m.visuals.late, tone: 'red' } : { word: m.confidence.at_risk, tone: 'amber' });
+/** A guest's: what it waits for, by the names on their own page alone, or that its date has passed; nothing else is told them. */
+const guestReason = (m: Messages, locale: Locale, c: TodayCommitment) =>
+  c.heldUp ? waitsForText(locale, c.heldUpBy.map((h) => h.name), c.forProjectTeam) : c.overdue ? m.riskReasons.overdue : null;
 
 /** What waits for the person's decision on one project: the managers' rows, choosing how the work runs, the Scrum moments of those who keep the sprint, the sponsor's questions and a client's deliveries. */
 function decisionLines(m: Messages, locale: Locale, d: TodayDigest, counted: ReadonlySet<string>): Line[] {
@@ -143,14 +144,14 @@ function decisionLines(m: Messages, locale: Locale, d: TodayDigest, counted: Rea
 
 /** A commitment of the person's own, or their side's, with its one-tap check-in or the list it is on. */
 function ownLine(m: Messages, locale: Locale, d: TodayDigest, c: TodayCommitment, guest: boolean): Line {
-  const reason = guest ? (c.overdue ? m.riskReasons.overdue : null) : reasonOf(m, locale, c);
+  const reason = guest ? guestReason(m, locale, c) : reasonOf(locale, c);
   const waiting = c.waiting > 0 ? pluralise(locale, m.todayAll.peopleWait, c.waiting) : null;
   return line(d.project.id, `commitment:${c.taskId}`, {
     date: c.due,
     title: c.name,
     userTitle: true,
     detail: [reason, waiting].filter(Boolean).join(' · ') || undefined,
-    flag: guest ? (c.overdue ? { word: m.visuals.late, tone: 'red' } : undefined) : flagOf(m, c),
+    flag: guest && !c.overdue && !c.heldUp ? undefined : troubleFlag(locale, c, true),
     action: { label: m.notHeard.checkInNow, open: { kind: 'checkIn', taskId: c.taskId } },
     ringKey: `commitment:${c.taskId}`,
   });
@@ -220,8 +221,8 @@ export function allLines(m: Messages, locale: Locale, digests: readonly TodayDig
         date: c.due,
         title: c.name,
         userTitle: true,
-        detail: [reasonOf(m, locale, c), c.owners.length > 0 ? c.owners.map((o) => o.name).join(locale === 'ar' ? '، ' : ', ') : null].filter(Boolean).join(' · ') || undefined,
-        flag: flagOf(m, c),
+        detail: [reasonOf(locale, c), c.owners.length > 0 ? c.owners.map((o) => o.name).join(locale === 'ar' ? '، ' : ', ') : null].filter(Boolean).join(' · ') || undefined,
+        flag: troubleFlag(locale, c),
         action: { label: m.overview.openTask, open: { kind: 'task', taskId: c.taskId } },
       }),
       risk: c as TodayCommitment,

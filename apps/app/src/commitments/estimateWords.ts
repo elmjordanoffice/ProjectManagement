@@ -2,9 +2,9 @@
  * The words of a commitment's status, kept apart from the components that show them so lists, cards
  * and printed copies can share them and they can be tested without a renderer.
  */
-import { interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import type { Confidence, RiskReason } from '@almodeer/domain';
-import { day, names } from '../plan/format';
+import { interpolate, placeLabel, troubleLabel, troubleReason, type Locale, type Messages } from '@almodeer/i18n';
+import { isOwnCause, type Confidence, type HeldUpBy, type RiskReason } from '@almodeer/domain';
+import { day } from '../plan/format';
 import { CONFIDENCE_TONE, KEPT_TONE } from '../ui/statusColours';
 
 export interface Estimate {
@@ -33,22 +33,34 @@ export function ownerSays(locale: Locale, m: Messages, confidence: Confidence, o
 
 export interface Reasoned {
   kept: boolean;
+  /** It cannot start until earlier work is done (`troubleOf`, packages/domain). */
+  heldUp: boolean;
   reasons: readonly RiskReason[];
-  heldUpBy: { taskId: string; name: string; owners: string[]; lateBy: number } | null;
+  /** The pieces that hold it up; `owners` as ids, or as names where they are already found. */
+  heldUpBy: readonly HeldUpBy[];
+  /** Its own owners, by which the reader's own earlier work is told apart from somebody else's. */
+  owners?: readonly { personId: string }[];
 }
 
 /**
- * The one reason a row shows. When an earlier commitment at risk explains the delay, that is the
- * reason: "Held up by Write the solution design document (Yousef Karim, 24 days late)".
+ * The one reason a row shows, worded once for every page and file (`troubleReason`, packages/i18n). When
+ * earlier work holds it up, that is the reason and it names every piece: "Held up by two late pieces: UX
+ * design and clickable prototype (Dana Yassin, 28 days) and Write the solution design document (Yousef
+ * Karim, 24 days)". `me`: the reader, whose own earlier work reads "Waits for your own ...".
  */
-export function reasonText(locale: Locale, m: Messages, c: Reasoned, nameOf: (personId: string) => string): string | null {
-  if (c.kept) return null;
-  if (c.heldUpBy) {
-    const owners = names(locale, c.heldUpBy.owners.map(nameOf).filter(Boolean));
-    if (c.heldUpBy.lateBy > 0)
-      return interpolate(m.commitments.heldUpByLate, { name: c.heldUpBy.name, owners, late: pluralise(locale, m.commitments.lateDays, c.heldUpBy.lateBy) });
-    return owners ? interpolate(m.commitments.heldUpByWho, { name: c.heldUpBy.name, owners }) : interpolate(m.commitments.heldUpBy, { name: c.heldUpBy.name });
-  }
-  const first = c.reasons[0];
-  return first ? m.riskReasons[first] : null;
+export function reasonText(locale: Locale, c: Reasoned, nameOf: (personId: string) => string, me: string | null = null): string | null {
+  const owners = (c.owners ?? []).map((o) => o.personId);
+  return troubleReason(locale, {
+    ...c,
+    heldUpBy: c.heldUpBy.map((h) => ({ name: h.name, owners: h.owners.map(nameOf).filter(Boolean), daysLate: h.daysLate, yours: isOwnCause(h, owners, me) })),
+  });
+}
+
+/**
+ * The mark beside a commitment on a list of trouble: late in red, at risk in amber. `own`: on its owner's
+ * own list, work held up by earlier work is told as waiting and never as late.
+ */
+export function troubleFlag(locale: Locale, c: { overdue: boolean; heldUp: boolean }, own = false): { word: string; tone: 'red' | 'amber' } {
+  if (own && c.heldUp) return { word: troubleLabel(locale, 'waiting'), tone: 'amber' };
+  return c.overdue ? { word: placeLabel(locale, 'late'), tone: 'red' } : { word: placeLabel(locale, 'at_risk'), tone: 'amber' };
 }

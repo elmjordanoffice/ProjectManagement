@@ -5,7 +5,7 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import { sharedLoad } from '../today/shared';
-import type { PartyKind } from '@almodeer/domain';
+import { isLate, dueOf, isWaiting, waitingOnOf, type DueSource, type PartyKind } from '@almodeer/domain';
 import {
   createCalendar,
   formatPredecessors,
@@ -276,6 +276,17 @@ export interface PlanTaskView {
   baseline: { start: string; finish: string; duration: number } | null;
   /** Working days later (positive) or earlier than the baseline. */
   variance: { startDays: number; finishDays: number } | null;
+  /**
+   * When it is due (`dueOf` in packages/domain/src/trouble.ts): the contract's deadline, else its finish
+   * in the saved baseline, else its planned finish, and where that comes from. A summary is due when the
+   * contract says, or not at all.
+   */
+  due: string | null;
+  dueSource: DueSource | null;
+  /** Not done and past its due date; the same test as its commitment's. A summary never is: its tasks are. */
+  late: boolean;
+  /** It has not started, and something before it still keeps it from starting (`waitingOn`). */
+  waiting: boolean;
   /** Everything this task waits for is done (or started, for start-to-start links). */
   ready: boolean;
   /** The tasks it still waits for. */
@@ -359,7 +370,10 @@ export interface PlanSnapshot {
   keyDate: { taskId: string; name: string; deadline: string; source: string | null; planned: string; late: boolean; doneOn: string | null } | null;
   /** Where the plan's own work ends, and the top-level phase that ends last there. */
   planEnd: { finish: string; phase: string | null };
-  /** Waiting tasks are not counted as behind: what they wait for is (UX-13). */
+  /**
+   * `late`: past the due date, as `isLate` tells it. `behind`: less done than planned on work that is
+   * neither waiting nor late (UX-13): what a waiting task waits for is counted, not the task.
+   */
   counts: { tasks: number; late: number; behind: number; critical: number; deadlinesMissed: number; done: number };
   /**
    * Work in sprints (docs/delivery-and-agile.md section 17.1), on a project whose work runs in sprints;
@@ -607,20 +621,12 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     const row = byId.get(s.id)!;
     const summary = parents.has(s.id);
     const links = (incoming.get(s.id) ?? []).filter((l) => !parents.has(l.predecessor_id) && !summary);
-    // Finish-to-start waits for the work before to be done; start-to-start waits for it to start.
-    // Finish-to-finish and start-to-finish limit the end, not the start, so they never hold a task back.
-    const waitingOn = links
-      .filter((l) => {
-        const before = byId.get(l.predecessor_id);
-        if (!before) return false;
-        if (l.type === 'FS') return before.status !== 'done';
-        if (l.type === 'SS') return before.status === 'not_started';
-        return false;
-      })
-      .map((l) => l.predecessor_id)
+    const waitingOn = waitingOnOf(links.map((l) => ({ predecessorId: l.predecessor_id, type: l.type })), (id) => byId.get(id)?.status)
       // In the plan's own order, so the task named first is the same every time (links made at once have no order of their own).
       .sort((a, b) => (planOrder.get(a) ?? 0) - (planOrder.get(b) ?? 0));
     const saved = data.baseline?.tasks[s.id] ?? null;
+    const status = summary ? (s.percentComplete >= 100 ? 'done' : s.percentComplete > 0 ? 'in_progress' : 'not_started') : row.status;
+    const { due, dueSource } = summary && !row.deadline ? { due: null, dueSource: null } : dueOf({ deadline: row.deadline, baselineFinish: saved?.finish ?? null, finish: s.finish });
     return {
       id: s.id,
       parentId: row.parent_id,
@@ -638,7 +644,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       deadlineSource: row.deadline ? row.deadline_source : null,
       altDeadline: row.alt_deadline ? { date: row.alt_deadline, source: row.alt_deadline_source } : null,
       percentComplete: s.percentComplete,
-      status: summary ? (s.percentComplete >= 100 ? 'done' : s.percentComplete > 0 ? 'in_progress' : 'not_started') : row.status,
+      status,
       notes: row.notes,
       start: s.start,
       finish: s.finish,
@@ -656,6 +662,10 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       assignees: summary ? [] : (assigned.get(s.id) ?? []),
       baseline: saved,
       variance: saved ? variance(s, saved, calendar) : null,
+      due,
+      dueSource,
+      late: !summary && isLate({ status, due }, today),
+      waiting: !summary && isWaiting({ status, waitingOn }),
       ready: !summary && row.status !== 'done' && waitingOn.length === 0,
       waitingOn,
       commentCount: row.comments,
@@ -727,8 +737,8 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     planEnd: { finish: result.projectFinish, phase: lastPhase?.name ?? null },
     counts: {
       tasks: leaves.length,
-      late: leaves.filter((t) => t.progress === 'late').length,
-      behind: leaves.filter((t) => t.progress === 'behind' && t.waitingOn.length === 0).length,
+      late: leaves.filter((t) => t.late).length,
+      behind: leaves.filter((t) => t.progress === 'behind' && !t.waiting && !t.late).length,
       critical: leaves.filter((t) => t.critical).length,
       deadlinesMissed: tasks.filter((t) => t.deadlineMissed).length,
       done: leaves.filter((t) => t.status === 'done').length,

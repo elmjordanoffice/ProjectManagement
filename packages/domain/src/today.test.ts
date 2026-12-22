@@ -4,7 +4,7 @@ import type { ProjectStatus } from './status';
 import {
   acrossOrder,
   heldProjects,
-  placeOf,
+  projectPlaceOf,
   placeOrder,
   riskFirst,
   ringKeys,
@@ -217,7 +217,9 @@ const commitment = (taskId: string, over: Partial<TodayCommitment> = {}): TodayC
   overdue: true,
   lateBy: 9,
   reasons: ['overdue'],
-  heldUpBy: null,
+  heldUp: false,
+  heldUpBy: [],
+  forProjectTeam: false,
   waiting: 0,
   downstream: 0,
   row: 1,
@@ -343,13 +345,13 @@ describe('acrossOrder on generated lines (gate item 5)', () => {
 
   it('places a digest by the contract date its status reads, or the project’s own for a guest', () => {
     const status = { status: 'at_risk' as ProjectStatus, since: TODAY, updated: { on: TODAY, at: TODAY }, likely: '2027-12-08', contract: '2027-08-31', doneOn: null };
-    expect(placeOf(digest('manager', { status, project: { id: 'qpp', name: 'Q', code: 'QPP', identity: 0, finishesOn: '2027-09-01' } }))).toEqual({
+    expect(projectPlaceOf(digest('manager', { status, project: { id: 'qpp', name: 'Q', code: 'QPP', identity: 0, finishesOn: '2027-09-01' } }))).toEqual({
       projectId: 'qpp',
       status: 'at_risk',
       contract: '2027-08-31',
       name: 'Q',
     });
-    expect(placeOf(digest('client_rep', { project: { id: 'qpp', name: 'Q', code: 'QPP', identity: 0, finishesOn: '2027-09-01' } })).contract).toBe('2027-09-01');
+    expect(projectPlaceOf(digest('client_rep', { project: { id: 'qpp', name: 'Q', code: 'QPP', identity: 0, finishesOn: '2027-09-01' } })).contract).toBe('2027-09-01');
   });
 });
 

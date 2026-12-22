@@ -15,13 +15,13 @@ import { createPool, DEMO } from '@almodeer/db';
 import {
   byRisk,
   heldProjects,
-  isAtRisk,
+  isLateOrAtRisk,
   placeOf,
   placeOrder,
+  projectPlaceOf,
   ringKeys,
   sprintMomentKey,
   waitingRows,
-  type Commitment,
   type ProjectRole,
   type TodayDigest,
 } from '@almodeer/domain';
@@ -131,13 +131,11 @@ async function asToday(who: Person, projectId: string, role: ProjectRole): Promi
     out.rows = await rowsAsToday(api, projectId, pm);
     const w = await api.status.warning.query({ projectId });
     out.warning = w?.worse ? `sponsorWarning:${w.worse.on}:${w.worse.status}` : null;
-    // Run's home: the reader's own stuck commitments (started and at risk) that someone waits on through linked work.
-    const starts = new Map((await api.plan.get.query({ projectId })).tasks.map((t) => [t.id, t.start]));
-    const started = (c: Commitment) => c.kept || c.percentComplete > 0 || (starts.get(c.taskId) ?? '9999-12-31') <= list.today;
-    const stuck = new Set(list.commitments.filter((c) => started(c) && !c.kept && c.reasons.length > 0).map((c) => c.taskId));
+    // Run's home: the reader's own commitments late or at risk that someone waits on through linked work.
+    const stuck = new Set(list.commitments.filter((c) => ['late', 'at_risk'].includes(placeOf(c, list.today))).map((c) => c.taskId));
     const waited = new Set((list.mine?.waitingOnMe ?? []).flatMap((x) => x.taskIds.filter((id) => stuck.has(id))));
     out.own = list.commitments.filter((c) => waited.has(c.taskId)).sort(byRisk).map((c) => c.taskId);
-    out.atRisk = list.commitments.filter(isAtRisk).sort(byRisk).slice(0, 5).map((c) => c.taskId);
+    out.atRisk = list.commitments.filter(isLateOrAtRisk).sort(byRisk).slice(0, 5).map((c) => c.taskId);
     const notHeard = await api.notHeard.list.query({ projectId });
     const top = notHeard.lines.filter((l) => l.parentKey === null).slice(0, 3);
     out.notHeard = { keys: top.map((l) => l.key), more: notHeard.lines.length - top.length };
@@ -235,7 +233,7 @@ describe('what the demo holds (gate items 5, 8 to 10, 13, 17 and 19)', () => {
     const row = (d: TodayDigest) => [d.project.code, d.status?.status ?? null, d.status?.doneOn ? `done ${d.status.doneOn}` : `likely ${d.status?.likely ?? null}`, d.status?.contract ?? null];
     const ordered = (who: Person) => {
       const byId = new Map(digests.get(who)!.map((d) => [d.project.id, d]));
-      return placeOrder(digests.get(who)!.map(placeOf)).map((x) => byId.get(x.projectId)!);
+      return placeOrder(digests.get(who)!.map(projectPlaceOf)).map((x) => byId.get(x.projectId)!);
     };
     expect(ordered('hana').map(row)).toEqual([
       ['QPP', 'at_risk', 'likely 2027-12-08', '2027-08-31'],
@@ -258,7 +256,10 @@ describe('what the demo holds (gate items 5, 8 to 10, 13, 17 and 19)', () => {
     expect(yousef.personId).not.toBeNull();
     expect(ringKeys(yousef)).toContain(`commitment:${yousef.own[0]!.taskId}`);
     const salma = digestOf('salma', 'QPP').guest!;
-    expect(salma.owes.filter((c) => c.overdue).map((c) => [c.name, c.due])).toEqual([['Client review of the design', '2027-02-28']]);
+    // Her review waits for two late pieces of ours, both on her page: it is told as waiting, is not late to her, and gives her ring no key.
+    expect(salma.owes.map((c) => [c.name, c.due, c.overdue, c.heldUp])).toContainEqual(['Client review of the design', '2027-02-28', false, true]);
+    expect(salma.owes.filter((c) => c.overdue)).toEqual([]);
+    expect(ringKeys(digestOf('salma', 'QPP')).filter((k) => k.startsWith('commitment:'))).toEqual([]);
     // A manager's own commitments are not counted in their ring, as on Today.
     expect(ringKeys(digestOf('layla', 'QPP')).filter((k) => k.startsWith('commitment:'))).toEqual([]);
   });

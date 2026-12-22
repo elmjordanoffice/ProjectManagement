@@ -43,7 +43,7 @@ function itemLines(locale: Locale, m: Messages, item: BriefItem, sides: Sides): 
       interpolate(m.commitments.percentDone, { percent: formatPercent(locale, item.percentComplete / 100) }),
     ]);
     // The brief already carries the owners' names, so they read as themselves.
-    const reason = reasonText(locale, m, item, (name) => name);
+    const reason = reasonText(locale, { ...item, owners: [] }, (name) => name);
     if (reason) lines.push([reason]);
   } else if (item.source === 'obligation') {
     lines.push([interpolate(m.brief.owedBy, { side: owedBySide(locale, m, item.owedBy, sides) })]);

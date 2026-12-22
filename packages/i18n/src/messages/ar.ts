@@ -28,6 +28,7 @@ import { projectsAr } from './projectsAr';
 import { plansAr } from './plansAr';
 import { readingAr } from './readingAr';
 import { shellAr } from './shellAr';
+import { troubleAr } from './troubleAr';
 
 /**
  * Every user-facing string in Arabic (Modern Standard Arabic). Written to read naturally, not
@@ -718,10 +719,6 @@ export const ar: Messages = {
     owedToTeam: 'فريق المشروع',
     owedToHelp: 'اختر طرفًا من خارج الفريق إن كان هذا مستحقًا له، كالعميل في المعالم.',
     sectionTitle: 'الالتزام',
-    heldUpBy: 'معطّل بسبب «{name}»',
-    heldUpByWho: 'معطّل بسبب «{name}» ({owners})',
-    heldUpByLate: 'معطّل بسبب «{name}» ({owners}، {late})',
-    lateDays: { zero: 'دون تأخير', one: 'متأخر يومًا واحدًا', two: 'متأخر يومين', few: 'متأخر {count} أيام', many: 'متأخر {count} يومًا', other: 'متأخر {count} يوم' },
     ownerSays: 'تقدير المسؤول: {level} · {date}',
     outOfDate: 'تقدير قديم',
     outOfDateLabel: 'قدّر المسؤول {level} في {date} قبل موعد الاستحقاق، وهو تقدير قديم',
@@ -758,15 +755,8 @@ export const ar: Messages = {
     ownerNote: '{name}: «{note}»',
   },
   confidence: { sure: 'مؤكد', likely: 'مرجّح', at_risk: 'في خطر', will_miss: 'سيتأخر' },
-  riskReasons: {
-    overdue: 'فات موعده',
-    will_miss: 'المسؤول عنه يتوقع أن يفوته الموعد',
-    lands_late: 'ينتهي في الخطة بعد موعد استحقاقه',
-    at_risk: 'المسؤول عنه يراه في خطر',
-    stuck_today: 'المسؤول عنه ذكر في الوقفة اليومية أن شيئًا يعيقه',
-    held_up: 'التزام سابق ينتظره متأخر',
-    behind: 'المنجز أقل مما تتوقعه الخطة حتى الآن',
-  },
+  /** Why a commitment is late or at risk, worded with the rest of these rules (troubleWords.ts). */
+  riskReasons: troubleAr.reasons,
   now: {
     title: 'ما يهم الآن',
     next: 'التالي',
@@ -3225,10 +3215,10 @@ export const ar: Messages = {
       says: 'تقدير المسؤول',
       saidOn: 'تاريخ التقدير',
       expected: 'الموعد المتوقع',
-      reason: 'سبب الخطر',
+      reason: 'سبب التأخر أو الخطر',
+      waitsFor: 'ما ينتظره',
       waiting: 'من ينتظره',
     },
-    states: { kept: 'أُنجز', overdue: 'متأخر', atRisk: 'معرّض للخطر', open: 'مفتوح' },
     print: 'طباعة أو حفظ بصيغة PDF',
     copyText: 'نسخ كنص',
     copied: 'نُسخت الإحاطة كنص.',

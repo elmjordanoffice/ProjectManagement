@@ -118,6 +118,16 @@ export interface TodayMoments {
   sprint: number | null;
 }
 
+/** A piece that holds a commitment up, as a line names it. */
+export interface TodayCause {
+  taskId: string;
+  name: string;
+  owners: string[];
+  daysLate: number;
+  /** The reader's own earlier work (`isOwnCause`). */
+  yours: boolean;
+}
+
 /**
  * A commitment as a line names it: what it is, when it is due, why it is at risk and how many people
  * wait on it. Never who owns it or waits on it, except where its project's Today names them in its
@@ -129,12 +139,19 @@ export interface TodayCommitment {
   /** Its due date; null for a guest's commitment the plan has not dated. */
   due: string | null;
   overdue: boolean;
-  /** Calendar days late: past the due date by today if overdue, else how late the plan lands it. */
+  /** Calendar days: how late it is when late, else how late the plan lands it. */
   lateBy: number;
-  /** Why it is at risk, the most serious first; for a guest's commitment, overdue alone, as their home says. */
+  /** Why it is late or at risk, the most serious first; for a guest's commitment, overdue alone, and only when it can start. */
   reasons: RiskReason[];
-  /** The earlier commitment at risk that holds it up, with its owners' names and how late it is. */
-  heldUpBy: { taskId: string; name: string; owners: string[]; lateBy: number } | null;
+  /** It cannot start until earlier work is done, and nothing is asked of its owner until it can (`troubleOf`; for a guest, `partyWaitOf`). */
+  heldUp: boolean;
+  /**
+   * The pieces that hold it up, with their owners' names and how late each is. For a guest, the rows of
+   * their own page alone, without owners.
+   */
+  heldUpBy: TodayCause[];
+  /** For a guest: something else before it is late, which their page words as "the project team". */
+  forProjectTeam: boolean;
   /** How many people wait on it. Never who. */
   waiting: number;
   /** How many unfinished commitments wait on it, further on too, as `byRisk` weighs it. */
@@ -528,7 +545,7 @@ export function sprintMomentKey(card: SprintCard, sprint: number | null): string
  * (docs/spaces-and-registers.md section 4; docs/one-today.md section 5.4): the managers' rows of
  * "Waiting for your decision", the warning and the Scrum moments; a team member's own commitments at
  * risk not checked in on today, and their moments; a client's deliveries waiting for an answer and
- * their side's commitments past their date not checked in on today, and their moments; a sponsor's
+ * their side's late commitments that can start, not checked in on today, and their moments; a sponsor's
  * questions waiting. Nothing for an observer. The ring across projects is the sum, each project's keys
  * kept under that project.
  */
@@ -546,7 +563,7 @@ export function ringKeys(d: TodayDigest): string[] {
     case 'client_rep':
     case 'vendor_rep': {
       const deliveries = d.role === 'client_rep' ? (d.guest?.deliveries ?? []).map((x) => `delivery:${x.id}`) : [];
-      const owed = (d.guest?.owes ?? []).filter((c) => c.overdue && !c.checkedToday).map((c) => `commitment:${c.taskId}`);
+      const owed = (d.guest?.owes ?? []).filter((c) => c.overdue && !c.heldUp && !c.checkedToday).map((c) => `commitment:${c.taskId}`);
       return [...deliveries, ...owed, ...moments];
     }
     case 'sponsor':
@@ -569,7 +586,7 @@ export interface TodayPlace {
 }
 
 /** The place a digest gives its project: the status's contract date where the person reads one, else the project's own. */
-export function placeOf(d: Pick<TodayDigest, 'project' | 'status'>): TodayPlace {
+export function projectPlaceOf(d: Pick<TodayDigest, 'project' | 'status'>): TodayPlace {
   return { projectId: d.project.id, status: d.status?.status ?? null, contract: d.status?.contract ?? d.project.finishesOn, name: d.project.name };
 }
 

@@ -28,6 +28,7 @@ import { todayAllEn } from './todayAllEn';
 import { plansEn } from './plansEn';
 import { readingEn } from './readingEn';
 import { shellEn } from './shellEn';
+import { troubleEn } from './troubleEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -445,10 +446,6 @@ export const en = {
     owedToTeam: 'The project team',
     owedToHelp: 'Choose a party outside the team when it is owed this, such as the client for a milestone.',
     sectionTitle: 'Commitment',
-    heldUpBy: 'Held up by {name}',
-    heldUpByWho: 'Held up by {name} ({owners})',
-    heldUpByLate: 'Held up by {name} ({owners}, {late})',
-    lateDays: plural({ one: '1 day late', other: '{count} days late' }),
     ownerSays: 'Owner says: {level} · {date}',
     outOfDate: 'Out of date',
     outOfDateLabel: 'Owner said {level} on {date}, before it was due: out of date',
@@ -489,15 +486,8 @@ export const en = {
     ownerNote: '{name}: “{note}”',
   },
   confidence: { sure: 'Sure', likely: 'Likely', at_risk: 'At risk', will_miss: 'Will miss' },
-  riskReasons: {
-    overdue: 'Past its due date',
-    will_miss: 'Its owner says it will miss its date',
-    lands_late: 'On the plan it finishes after it is due',
-    at_risk: 'Its owner says it is at risk',
-    stuck_today: 'Its owner said on today’s stand-up that something holds it up',
-    held_up: 'An earlier commitment it waits for is late',
-    behind: 'Less is done than the plan expects by now',
-  },
+  /** Why a commitment is late or at risk, worded with the rest of these rules (troubleWords.ts). */
+  riskReasons: troubleEn.reasons,
   now: {
     title: 'What matters now',
     next: 'Next',
@@ -2612,10 +2602,10 @@ export const en = {
       says: 'Owner says',
       saidOn: 'Said on',
       expected: 'Expected',
-      reason: 'Why at risk',
+      reason: 'Why late or at risk',
+      waitsFor: 'Waits for',
       waiting: 'Waiting on it',
     },
-    states: { kept: 'Kept', overdue: 'Overdue', atRisk: 'At risk', open: 'Open' },
     print: 'Print or save as PDF',
     copyText: 'Copy as text',
     copied: 'The brief is copied as text.',
