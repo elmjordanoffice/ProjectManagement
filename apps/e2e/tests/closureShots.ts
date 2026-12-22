@@ -208,11 +208,17 @@ async function archivedQlr(request: APIRequestContext): Promise<{ qlr: string; p
 
 const at = (level: Level) => async (request: APIRequestContext) => (await packAt(request, level)).qlr;
 const pagePath = (level: Level, suffix = '') => async (request: APIRequestContext) => `/report/stages/closure/${(await packAt(request, level)).pack}${suffix}`;
-/** A new pack link for Pack 1, made as Hana, for the link's own page. */
+/**
+ * A pack link for Pack 1, made as Hana once in a run for the link's own page; every later variant opens the same
+ * link, so the archive check lists the one link a manager made rather than one for each shot taken.
+ */
+let linkOnce: string | null = null;
 const linkPath = async (request: APIRequestContext) => {
+  if (linkOnce) return linkOnce;
   const { pack } = await packAt(request, 'sent');
   const made = await trpc<{ ok: boolean; url: string }>(request, 'closurePack.makeLink', { id: pack, days: 30 }, 'mutation');
-  return new URL(made.url).pathname;
+  linkOnce = new URL(made.url).pathname;
+  return linkOnce;
 };
 const stoppedLinkPath = async (request: APIRequestContext) => {
   const { pack } = await packAt(request, 'returned');
