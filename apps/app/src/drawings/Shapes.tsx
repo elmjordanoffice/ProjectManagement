@@ -7,7 +7,7 @@ import { useLook } from '../kit/look';
 export function Shapes({ of }: { of: readonly Shape[] }) {
   const { c } = useLook();
   const ground = useGround();
-  return of.map(({ d, fill, line, width, dash, round }, i) => (
+  return of.map(({ d, fill, line, width, dash, round, opacity }, i) => (
     <Path
       key={i}
       d={d}
@@ -17,6 +17,7 @@ export function Shapes({ of }: { of: readonly Shape[] }) {
       strokeDasharray={dash}
       strokeLinecap={round ? 'round' : 'butt'}
       strokeLinejoin="round"
+      opacity={opacity}
     />
   ));
 }

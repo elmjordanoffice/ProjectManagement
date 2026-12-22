@@ -11,6 +11,7 @@ export function clamp(value: number, min: number, max: number): number {
 
 /** Rounds to hundredths, so paths and positions compare and serialise the same everywhere. */
 export function round(value: number): number {
+  'worklet';
   return Math.round(value * 100) / 100 + 0;
 }
 

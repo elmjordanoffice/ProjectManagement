@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bend, bendDown, box, countable, dayScale, diamond, spanBar, stone, stoneRow, stoneWidth, ticks, wordsAt, type StoneState } from './index';
+import { bend, bendAt, bendDown, box, countable, dayScale, diamond, spanBar, stone, stoneRow, stoneWidth, ticks, wordsAt, type StoneState } from './index';
 
 const numbers = (d: string) => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
 /** The points of a path written only with absolute pairs. */
@@ -108,6 +108,15 @@ describe('a line through dates', () => {
     const line: [number, number][] = [[0, 0], [10, 6], [20, 9]];
     expect(points(bendDown(line)).map(([x, y]) => [y, x])).toEqual(points(bend(line)));
     expect(bend([[0, 0]])).toBe('');
+  });
+
+  it('says where it stands between its points, so that words can keep clear of it', () => {
+    const line: [number, number][] = [[0, 0], [10, 40], [20, 40], [30, 10]];
+    expect([0, 10, 15, 30].map((x) => bendAt(line, x))).toEqual([0, 40, 40, 10]);
+    expect(bendAt([[0, 0], [10, 20]], 5)).toBeCloseTo(10, 6);
+    for (let x = 0; x < 10; x += 1) expect(bendAt(line, x)!).toBeLessThan(bendAt(line, x + 1)!);
+    expect([bendAt(line, -1), bendAt(line, 31)]).toEqual([null, null]);
+    expect(bendAt([[4, 2], [4, 9]], 4)).toBe(9);
   });
 });
 

@@ -79,6 +79,7 @@ export type DiamondState = 'met' | 'promised' | 'forecast' | 'left';
 
 /** A diamond with softened corners. */
 export function diamondPath(x: number, y: number, r: number): string {
+  'worklet';
   const q = r * 0.26;
   const b = q * 0.2;
   const at = (dx: number, dy: number) => `${round(x + dx)} ${round(y + dy)}`;
@@ -89,7 +90,8 @@ export function diamondPath(x: number, y: number, r: number): string {
  * Four whole corners with one gap in the middle of each side, so the shape holds at 12 points. A dash pattern can't do
  * it, because its gaps fall anywhere, on a corner too.
  */
-function cornersPath(x: number, y: number, r: number): string {
+export function cornersPath(x: number, y: number, r: number): string {
+  'worklet';
   const q = r * 0.13;
   const b = q * 0.1;
   const far = (r - r * 0.27) / 2;
@@ -105,6 +107,7 @@ function cornersPath(x: number, y: number, r: number): string {
 
 /** The place a milestone has left: a dot on each corner and one in the middle of each side. */
 function dotsPath(x: number, y: number, r: number): string {
+  'worklet';
   const ring = [[0, -1], [0.5, -0.5], [1, 0], [0.5, 0.5], [0, 1], [-0.5, 0.5], [-1, 0], [-0.5, -0.5]] as const;
   return ring.map(([a, b]) => `M${round(x + a * r)} ${round(y + b * r)}h.01`).join('');
 }
