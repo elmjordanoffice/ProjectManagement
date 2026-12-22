@@ -165,21 +165,21 @@ test('C8: the sponsor’s home, on a phone: the status as Layla sees it, the not
   await layla.getByRole('textbox', { name: 'A note beside the status' }).fill(NOTE);
   await layla.getByRole('button', { name: 'Add the note', exact: true }).click();
   await expect(layla.getByTestId('status-note-body')).toHaveText(NOTE);
-  await expect(layla.getByTestId('status-updated')).toHaveText('Updated 10 March 2027, 09:00');
+  await expect(layla.getByTestId('status-updated')).toHaveText('Last changed 10 March 2027, 09:00');
   const laylaRule = await ruleWords(layla);
 
   // Omar lands on their own home, in place of Today, on a 390-wide phone.
   const omar = await open(browser, 'omar', '/', { phone: true });
   await expect(omar).toHaveURL(/\/sponsor$/);
   const home = omar.getByTestId('sponsor-home');
-  const order = ['Status', 'Milestones done and next', 'Budget spent against work done', 'The top three risks', 'What Layla Haddad needs from you'];
+  const order = ['Status', 'Milestones done and next', 'Budget spent against work done', 'The top risks', 'What Layla Haddad needs from you'];
   for (const name of order) await expect(home.getByRole('heading', { level: 2, name, exact: true })).toBeAttached();
   const tops: number[] = [];
   for (const name of order) tops.push((await home.getByRole('heading', { level: 2, name, exact: true }).boundingBox())!.y);
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
   await expect(home.getByTestId('status-word')).toHaveText('At risk');
   await expect(home.getByTestId('status-since')).toHaveText('Since 8 March 2027');
-  await expect(home.getByTestId('status-updated')).toHaveText('Updated 10 March 2027, 09:00');
+  await expect(home.getByTestId('status-updated')).toHaveText('Last changed 10 March 2027, 09:00');
   await expect(home.getByTestId('status-sentence')).toHaveText(
     'At risk. Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
   );
@@ -274,7 +274,7 @@ test('C8: the sponsor’s home, on a phone: the status as Layla sees it, the not
   const salma = await open(browser, 'salma', '/');
   const read = await trpcStatus(salma.request, 'comments.list', { projectId: DEMO.project, subjectType: 'status_snapshot', subjectId: status.snapshotId }, 'query');
   if (read === 200) {
-    expect(await trpc(salma.request, 'comments.list', { projectId: DEMO.project, subjectType: 'status_snapshot', subjectId: status.snapshotId }, 'query')).toEqual({ canWrite: false, comments: [], timeZone: null });
+    expect(await trpc(salma.request, 'comments.list', { projectId: DEMO.project, subjectType: 'status_snapshot', subjectId: status.snapshotId }, 'query')).toEqual({ canWrite: false, comments: [] });
   } else refused(read);
   await Promise.all([layla, omar, salma].map((p) => p.context().close()));
 });
