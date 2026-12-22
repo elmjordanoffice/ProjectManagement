@@ -76,7 +76,8 @@ async function prepareOnOpening(page: Page, path: string): Promise<{ drafted: nu
 async function gapChecks(page: Page): Promise<Locator> {
   await page.goto('/plan');
   const things = page.getByTestId('plan-things');
-  await expect(things.getByRole('list', { name: /^\d+ gaps? to look at$/ })).toBeVisible();
+  // The list is named by what it holds, the kinds of gap and the records they are in.
+  await expect(things.getByRole('list', { name: /^\d+ kinds? of gap in \d+ records?$/ })).toBeVisible();
   const more = things.getByRole('button', { name: /^Show \d+ more$/ });
   if ((await more.count()) > 0) await more.click();
   return things;
@@ -115,20 +116,23 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s home, and 
   await expect(things.getByText(/^\d+ assumptions are past their verify-by date/)).toHaveCount(0);
   await expect(things.getByText(`No date is set to verify the assumption “${ANNEX}”`)).toHaveCount(0);
 
-  // Confirmed, the two whose verify-by date has passed and the one with no date are one grouped line.
+  // Confirmed, the one whose verify-by date has passed and the one with no date are one grouped line. The
+  // third rests on work that is done, so it is asked whether it held instead of being called late.
   await confirmRegisters(page.request, ['assumptions']);
   things = await gapChecks(page);
-  await expect(things.getByText('3 assumptions are past their verify-by date or have none, 2 of them past it.')).toBeVisible();
-  await things.getByRole('button', { name: 'Show the 3 assumptions' }).click();
-  await expect(things.getByText(new RegExp(`^The assumption “${SPONSOR.replace('.', '\\.')}” was to be verified by .+, and it is still open\\.$`))).toBeVisible();
+  const two = '2 assumptions are past their verify-by date or have none, 1 of them past it.';
+  const held = `The work that rests on this assumption is done. Did it hold? “${SPONSOR}”`;
+  await expect(things.getByText(two)).toBeVisible();
+  await expect(things.getByText(held)).toBeVisible();
+  await things.getByRole('button', { name: 'Show the 2 assumptions' }).click();
   await expect(things.getByText(`No date is set to verify the assumption “${ANNEX}”`)).toBeVisible();
 
-  // Verifying the sponsor assumption clears its check.
+  // Verifying the sponsor assumption answers its question, and the other two stay.
   const sponsor = (await entries(page.request, 'assumptions')).find((e) => e.title === SPONSOR)!;
   await trpc(page.request, 'registers.setStatus', { entryId: sponsor.id, version: sponsor.version, status: 'confirmed', reviewed: false, reviewOn: null, note: null }, 'mutation');
   things = await gapChecks(page);
-  const two = '2 assumptions are past their verify-by date or have none, 1 of them past it.';
   await expect(things.getByText(two)).toBeVisible();
+  await expect(things.getByText(held)).toHaveCount(0);
 
   // The Annex A check is dismissed with a reason, which shows under Dismissed; the other stays open.
   await dismiss(page, things, two, ANNEX_REASON, [/^The assumption “Test environments/]);
@@ -143,7 +147,7 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s home, and 
   const annexEntry = (await entries(page.request, 'assumptions')).find((e) => e.title === ANNEX)!;
   await correct(page.request, annexEntry, { confirmBy: '2027-03-05' });
   things = await gapChecks(page);
-  await expect(things.getByText('2 assumptions are past their verify-by date or have none, 2 of them past it.')).toBeVisible();
+  await expect(things.getByText('2 assumptions are past their verify-by date.')).toBeVisible();
   await things.getByRole('button', { name: 'Show the 2 assumptions' }).click();
   await expect(things.getByText(new RegExp(`^Dismissed before, by Layla Haddad on .+: ${ANNEX_REASON.replace('.', '\\.')}$`))).toBeVisible();
   // It has left Dismissed, which now holds nothing.

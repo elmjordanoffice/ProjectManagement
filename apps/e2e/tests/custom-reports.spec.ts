@@ -52,15 +52,15 @@ test('C7: Layla asks in words, reads the late vendor task as a table and bars, a
 
   await ask(page, 'show delays by vendor this quarter');
   await expect(answer(page)).toHaveText('Nothing to show for this period.');
-  await expect(page.getByText(/Late tasks and working days late by party · Kind of party: Vendor · This quarter/)).toBeVisible();
+  await expect(page.getByText(/Late tasks and days late by party · Kind of party: Vendor · This quarter/)).toBeVisible();
   await expect(page.getByText(/written by hand for the demo/).first()).toBeVisible();
 
   await ask(page, 'show delays by vendor this year');
-  await expect(answer(page)).toHaveText('Bayan Hosting: 1 late task, late by 25 working days.');
+  await expect(answer(page)).toHaveText('Bayan Hosting: 1 late task, late by 17 days.');
   // The bar is labelled with its value, and the table holds both figures.
   await expect(page.getByText('Bayan Hosting: 1 late task', { exact: true })).toBeVisible();
-  const row = page.getByRole('table', { name: 'Bayan Hosting: 1 late task, late by 25 working days.' }).getByRole('row').filter({ hasText: 'Bayan Hosting' });
-  await expect(row.getByRole('cell')).toHaveText(['Bayan Hosting', '1', '25']);
+  const row = page.getByRole('table', { name: 'Bayan Hosting: 1 late task, late by 17 days.' }).getByRole('row').filter({ hasText: 'Bayan Hosting' });
+  await expect(row.getByRole('cell')).toHaveText(['Bayan Hosting', '1', '17']);
   // The figure opens the task behind it.
   await row.click();
   const behind = page.getByRole('dialog', { name: 'Behind this figure' });
