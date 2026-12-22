@@ -143,9 +143,10 @@ describe('“Turn into…”, with Deputy off', () => {
       expect(task.place).toEqual({ in: 'plan', phase: 'Build and integrate', beside: 'Set up development and test environments' });
       expect(task.draft.fields).toMatchObject({ title: 'This is what holds messaging up: Set up development and test environments', due: null });
       const alike = async (n: number, kind: RecordKind) =>
-        (await sheet('layla', M(n), kind)).alike.map((a) => [a.kind, a.record.open && 'name' in a.record ? a.record.name : a.record.open && 'title' in a.record ? a.record.title : null]);
+        (await sheet('layla', M(n), kind)).alike.map((a) => [a.kind, !a.record.open ? null : 'name' in a.record ? a.record.name : 'question' in a.record ? a.record.question : 'title' in a.record ? a.record.title : null]);
       expect((await alike(7, 'task'))[0]).toEqual(['task', 'Set up development and test environments']);
-      expect(await alike(4, 'commitment')).toContainEqual(['commitment', 'Set up development and test environments']);
+      expect((await alike(4, 'commitment')).sort()).toEqual([['commitment', 'Anonymised test data from the client'], ['commitment', 'Set up development and test environments']]);
+      expect(await alike(6, 'decision')).toEqual([['decision', 'How do we run the client’s design review?']]);
       expect(await alike(4, 'risk')).toEqual([['risk', 'Integration slips while test environments are unavailable.']]);
     });
 
