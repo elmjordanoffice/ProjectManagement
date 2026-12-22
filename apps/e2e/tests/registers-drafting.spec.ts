@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, answerPoints, confirmRegisters, expectAccessible, exportFrom, heading, preparePlanSet, setLanguage, sheetWords, signInAs, startRegisters, trpc, waitingForDecision } from './helpers';
+import { DEMO, USERS, answerPoints, confirmRegisters, expectAccessible, exportFrom, heading, preparePlanSet, searchField, setLanguage, sheetWords, signInAs, startRegisters, trpc, waitingForDecision } from './helpers';
 
 /**
  * Step 3b's drafting, gap checks, memory and the plans drawn from the registers
@@ -206,13 +206,13 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   await expectAccessible(page);
   // The Deputy panel lists the same: each register with drafts, opening it, and the proposed changes.
   await page.getByRole('button', { name: /^Deputy/ }).click();
-  const work = page.getByRole('complementary', { name: 'Deputy' }).getByRole('list', { name: 'Waiting for you from Deputy' });
-  const changes = work.getByRole('listitem').filter({ has: page.getByRole('heading', { name: '2 proposed changes', exact: true }) });
+  const work = page.getByRole('complementary', { name: 'Deputy' }).getByRole('list', { name: 'Drafted for you' });
+  const changes = work.getByRole('listitem').filter({ has: page.getByText('2 proposed changes', { exact: true }) });
   await expect(changes).toContainText('A proposed change edits a confirmed entry.');
-  const issues = work.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Issues', exact: true }) });
+  const issues = work.getByRole('listitem').filter({ has: page.getByText('Issues', { exact: true }) });
   await expect(issues).toContainText(/\d+ drafts? waits? for you to confirm, correct or set aside/);
   await expectAccessible(page);
-  await issues.getByRole('button', { name: 'Open the register', exact: true }).click();
+  await issues.getByRole('link').click();
   await expect(page).toHaveURL(/\/plan\/risks\?view=raid&filter=issues$/);
   await expect(page.getByRole('list', { name: 'Drafts to confirm' }).getByRole('button', { name: new RegExp(`^${escape(BOOKING)}`) })).toBeVisible();
 
@@ -358,7 +358,7 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
 });
 
 /**
- * Opens the command palette and types: returns the hits the server answered with, once it has, so
+ * Opens search and types: returns the hits the server answered with, once it has, so
  * what is missing is missing from the answer and not only from the screen.
  */
 async function find(page: Page, words: string): Promise<string> {
@@ -368,13 +368,13 @@ async function find(page: Page, words: string): Promise<string> {
   // The app batches the queries it asks at once into one request, "/trpc/a,b,…", so search may come anywhere in the list.
   const asks = (url: string) => new URL(url).pathname.replace(/^\/trpc\//, '').split(',').includes('search.find');
   const answered = page.waitForResponse((r) => r.url().includes('/trpc/') && asks(r.url()) && decodeURIComponent(r.url()).includes(`"query":"${words}"`));
-  await page.getByRole('combobox', { name: 'Command palette' }).fill(words);
+  await searchField(page).fill(words);
   const response = await answered;
   expect(response.ok()).toBe(true);
   return response.text();
 }
 
-/** The palette's rows of one kind of result. */
+/** Search's rows of one kind of result. */
 const rows = (page: Page, kind: string) => page.locator(`[id^="palette-${kind}-"]`);
 
 test('R8: project memory finds the risk about Annex A, its issue and the contract’s passages for Layla, an Arabic decision however its hamza and ta marbuta are typed, and only what each person may read', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, mainNav, presetLook, signInAs, USERS } from './helpers';
+import { expectAccessible, mainNav, presetLook, projectButton, signInAs, USERS } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
@@ -13,7 +13,7 @@ import { ensureWadiGhaim } from './wadi-ghaim';
  * projects", the sentence across her projects and the ring, each line led by its project's code and
  * read aloud with its name, and Your projects worst first. A QPP line opens its page in QPP, and the
  * Today tab returns to All my projects; a WGR line makes WGR the project open, in her role there.
- * Choosing QPP in the switcher opens QPP's Today, where she lands next time, and choosing All my
+ * Choosing QPP in the project's menu opens QPP's Today, where she lands next time, and choosing All my
  * projects again brings her back. Every line of every seeded person with two or more projects opens
  * without a refusal. Lina Farouk, Rami Aoun and Reem Khatib, with one project each, see their Today as
  * before, and /today/all opens it; the organisation's leaders with no project role land on the
@@ -65,8 +65,8 @@ test.beforeAll(async ({ browser }) => {
 test('T1: Layla lands on All my projects on a fresh browser and reads what needs her on QPP and WGR', async ({ browser }) => {
   const page = await open(browser, 'layla', '/');
   const sentence = await allReady(page);
-  // The bar above the page reads All my projects, with no colour dot; the switcher opens from it.
-  await expect(page.getByRole('button', { name: /^All my projects, / })).toBeVisible();
+  // The head of the sidebar reads All my projects; the project's menu opens from it.
+  await expect(projectButton(page, 'All my projects')).toBeVisible();
   await expect(sentence).toHaveText(/^\d+ things need you today, across all your projects\.$/);
   // The ring is QPP's ring and WGR's added together: it counts as many things as the sentence.
   const count = Number((await sentence.innerText()).match(/^(\d+)/)![1]);
@@ -103,40 +103,39 @@ test('T1: a line opens its project in Layla’s role there, and the Today tab re
   // A QPP line that opens a page opens it in QPP.
   await page.getByRole('link', { name: /^Qamar patient portal: 1 decision to look back on/ }).click();
   await expect(page).toHaveURL(/\/run\/decisions\?view=lookback$/);
-  await expect(page.getByRole('button', { name: /^Qamar patient portal, / })).toBeVisible();
+  await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
   await mainNav(page).getByRole('link', { name: /^Today/ }).click();
   await allReady(page);
   // A WGR line makes WGR the project open, so Plan, Run and Report show WGR; Today keeps its scope.
   await showAllLines(page);
   await page.getByRole('button', { name: /^Wadi Ghaim refill app: \d+ (person|people) to talk to/ }).click();
   await expect(page).toHaveURL(/\/today\?people=open$/);
-  await expect(page.getByRole('button', { name: /^Wadi Ghaim refill app, / })).toBeVisible();
+  await expect(projectButton(page, 'Wadi Ghaim refill app')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'People to talk to' })).toBeVisible();
   await expect(mainNav(page).getByRole('link', { name: /^Today/ })).toHaveAttribute('href', '/today/all');
   await mainNav(page).getByRole('link', { name: /^Plan/ }).click();
-  await expect(page.getByRole('button', { name: /^Wadi Ghaim refill app, / })).toBeVisible();
+  await expect(projectButton(page, 'Wadi Ghaim refill app')).toBeVisible();
   await page.context().close();
 });
 
 test('T1: choosing QPP opens its own Today, where Layla lands next time, and All my projects brings her back', async ({ browser }) => {
   const page = await open(browser, 'layla', '/today/all');
   await allReady(page);
-  await page.getByRole('button', { name: /^All my projects, / }).click();
-  const menu = page.getByRole('menu');
-  // All my projects is the first choice of the Projects group, marked while it shows.
-  await expect(menu.getByRole('menuitemradio').first()).toHaveAccessibleName('All my projects');
+  await projectButton(page, 'All my projects').click();
+  const menu = page.getByRole('menu', { name: 'Projects' });
+  // All my projects is under the projects, marked while it shows, and none of them is.
+  await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveCount(1);
   await expect(menu.getByRole('menuitemradio', { name: 'All my projects' })).toHaveAttribute('aria-checked', 'true');
-  await menu.getByRole('menuitemradio', { name: 'Qamar patient portal' }).click();
+  await menu.getByRole('menuitemradio', { name: /^Qamar patient portal/ }).click();
   await expect(page).toHaveURL(/\/today$/);
   await expect(page.getByTestId('next-step')).toBeVisible();
   // Her next sign-in on this browser lands on QPP's Today, as she left it.
   await signInAs(page, USERS.layla.email, '/');
   await expect(page).toHaveURL(/\/today$/);
-  await page.getByRole('button', { name: /^Qamar patient portal, / }).click();
+  await projectButton(page, 'Qamar patient portal').click();
   await page.getByRole('menuitemradio', { name: 'All my projects' }).click();
   await allReady(page);
-  // The sidebar's projects list and the palette offer it too.
-  await expect(page.getByRole('button', { name: 'All my projects', exact: true })).toHaveAttribute('aria-current', 'true');
+  // Search offers it too.
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox').fill('All my');
   await expect(page.getByRole('option', { name: /All my projects/ })).toBeVisible();
@@ -207,7 +206,7 @@ test('T1: Hana’s and Salma’s projects in their order; Lina, Rami and Reem se
   for (const who of ['lina', 'rami', 'reem'] as const) {
     const page = await open(browser, who, '/');
     await expect(page, who).toHaveURL(/\/today$/);
-    await expect(page.getByRole('button', { name: 'All my projects', exact: true }), who).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^All my projects/ }), who).toHaveCount(0);
     await page.goto('/today/all');
     await expect(page, who).toHaveURL(/\/today$/);
     await page.context().close();
@@ -215,30 +214,30 @@ test('T1: Hana’s and Salma’s projects in their order; Lina, Rami and Reem se
   for (const who of ['faris', 'maha', 'noura'] as const) {
     const page = await open(browser, who, '/');
     await expect(page, who).toHaveURL(/\/organisation\/projects$/);
-    await expect(page.getByRole('button', { name: 'All my projects', exact: true }), who).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^All my projects/ }), who).toHaveCount(0);
     await page.context().close();
   }
 });
 
-test('T3: on a phone, the line over the large title opens the switcher with All my projects first, and Plan’s home names the project open', async ({ browser }) => {
+test('T3: on a phone, the bar’s All my projects opens the project’s menu, and Plan’s home names the project open', async ({ browser }) => {
   const page = await open(browser, 'layla', '/today/all', { phone: true });
   await allReady(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
   // The sentence, the ring and the first card fit the first screen.
   const first = page.getByTestId('all-decision').getByRole('listitem').first();
   await expect(first).toBeInViewport();
-  const line = page.getByRole('button', { name: /^All my projects, / });
-  const box = (await line.boundingBox())!;
+  const button = projectButton(page, 'All my projects');
+  const box = (await button.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);
-  await line.click();
-  await expect(page.getByRole('menuitemradio').first()).toHaveAccessibleName('All my projects');
+  await button.click();
+  await expect(page.getByRole('menuitemradio', { name: 'All my projects' })).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
   // Your projects is an inset grouped list; a row opens that project's Today.
   await expect(projectRows(page)).toHaveCount(2);
   await expectAccessible(page);
   await mainNav(page).getByRole('link', { name: /^Plan/ }).click();
   await expect(page).toHaveURL(/\/plan$/);
-  await expect(page.getByRole('button', { name: /^Qamar patient portal, / })).toBeVisible();
+  await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
   await page.context().close();
 });
 

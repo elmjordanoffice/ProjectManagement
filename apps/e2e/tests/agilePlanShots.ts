@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, trpc, USERS } from './helpers';
+import { DEMO, projectButton, trpc, USERS } from './helpers';
 import { confirmMilestones, WADI_CONTRACT_PATH } from './new-projects';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
@@ -164,10 +164,8 @@ export function agilePlanShots(): AgilePlanShot[] {
       path: '/today',
       project: wadi,
       ready: async (p, ar) => {
-        if (phoneSized(p)) {
-          await p.getByRole('button', { name: ar ? /, (المؤسسات والمشاريع|المشاريع)$/ : /, (Organisations and projects|Projects)$/ }).first().click();
-          await p.getByRole('menuitem', { name: ar ? 'مشروع جديد' : 'New project' }).click();
-        } else await p.getByRole('button', { name: ar ? 'مشروع جديد' : 'New project', exact: true }).click();
+        await projectButton(p, 'Wadi Ghaim refill app').click();
+        await p.getByRole('menuitem', { name: ar ? 'مشروع جديد' : 'New project' }).click();
         const sheet = p.getByRole('dialog', { name: ar ? 'مشروع جديد' : 'New project' });
         await sheet.getByRole('radio', { name: ar ? /^مختلط/ : /^Mixed\./ }).click();
         const chooser = p.waitForEvent('filechooser');

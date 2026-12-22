@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { isolate } from '@almodeer/i18n';
 import { linkMadeDaysAgo } from './database-clock';
-import { DEMO, USERS, expectAccessible, presetLook, setLook, signInAs, trpc } from './helpers';
+import { DEMO, USERS, expectAccessible, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
 import { ANNEX, TEMPLATE, approveOnPage, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
 
 /**
@@ -203,9 +203,9 @@ test('C4: the report templates and the logo read in both languages and appearanc
 test('the report templates and the logo are offered to the organisation’s owners and admins alone', async ({ page }) => {
   await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email);
-  await page.getByRole('button', { name: /^Layla Haddad/ }).click();
-  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Organisation' })).toHaveCount(0);
+  await projectButton(page, 'Qamar patient portal').click();
+  await expect(page.getByRole('menuitem', { name: 'Settings of this project' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Sarab Systems' })).toHaveCount(0);
   const res = await page.request.get(`/trpc/organisation.settings?input=${encodeURIComponent(JSON.stringify({}))}`, { headers: { 'x-almodeer-org': DEMO.org } });
   expect(res.status()).toBe(403);
 });

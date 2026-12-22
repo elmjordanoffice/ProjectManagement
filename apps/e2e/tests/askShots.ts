@@ -4,11 +4,10 @@ import { ensureAskProject } from './ask-project';
 
 /**
  * The screenshot matrix's shots of one search everywhere and Ask (docs/knowledge-and-archive.md
- * sections 11 and 18), on the demo with Qamar lab results app as its fixture plays it: the search
- * sheet with "All my projects" and its results, the Files group among them, and with none; an answer
- * with its quotes and sources (Q1 in English, Q9 in Arabic quoting both English sources, as Hana), in
- * "This project" too, its quotes opened on a phone, after "Helpful", and a source chip opened with the
- * quoted words marked; Deputy reading, and failing; the refusals (Q6 and Q7, as Layla; Q10, the
+ * sections 11 and 18), on the demo with Qamar lab results app as its fixture plays it: search
+ * with "All my projects" and its results, the files among them, and with none; an answer with its
+ * sources in their own words (Q1 in English, Q9 in Arabic quoting both English sources, as Hana), in
+ * "This project" too, after "It helped", and a source opened with the quoted words marked; Deputy reading, and failing; the refusals (Q6 and Q7, as Layla; Q10, the
  * forecast, as Hana); nothing found over the results Ask's search found (Q4); and a guest's search,
  * which offers no Ask. Deputy answers from the hand-written fixtures (apps/e2e/fixtures/demo-ask.ts),
  * and every answer they give says it is a demo written by hand. The tablet is shot as a touch screen.
@@ -35,32 +34,26 @@ const Q9_SAYS = 'ويذكر الدرس المسجَّل في ذلك المشرو
 /** Hana's two-source answer, in English or in Arabic. */
 const answerIn = (p: Page, ar: boolean, all = true) => (ar ? ask(p, ar, Q9, all, Q9_SAYS) : ask(p, ar, Q1, all, Q1_SAYS));
 
-/** Opens the search sheet over Today, chooses the scope and types the words. */
+/** Opens search over Today, chooses the scope and types the words. */
 async function search(page: Page, ar: boolean, words: string, all: boolean) {
   await expect(page.getByRole('heading', { level: 1, name: ar ? /^اليوم/ : /^Today/ })).toBeVisible();
   await page.keyboard.press('Control+k');
   const field = page.getByRole('combobox');
   await expect(field).toBeVisible();
-  if (all) await page.getByRole('radio', { name: ar ? 'كل مشاريعي' : 'All my projects' }).click();
+  if (all) await page.getByRole('button', { name: ar ? 'كل مشاريعي' : 'All my projects', exact: true }).click();
   await field.fill(words);
 }
 
-/** Deputy's answer in the sheet. */
+/** Deputy's answer. */
 const region = (page: Page, ar: boolean) => page.getByRole('region', { name: ar ? 'إجابة النائب' : 'Deputy’s answer' });
 
 /** Asks the words typed and waits for the answer's checked words. */
 async function ask(page: Page, ar: boolean, words: string, all: boolean, shows: string | RegExp) {
   await search(page, ar, words, all);
-  await page.getByRole('button', { name: new RegExp(ar ? '^طرح السؤال على النائب' : '^Ask Deputy') }).click();
+  await page.getByRole('option', { name: new RegExp(ar ? '^طرح السؤال على النائب' : '^Ask Deputy') }).click();
   await expect(region(page, ar).getByText(shows)).toBeVisible({ timeout: 20_000 });
   // The pointer leaves "Ask", so the shot shows it at rest rather than hovered.
   await page.mouse.move(0, 0);
-}
-
-/** On a phone each quote is folded under its sentence: opens the first sentence's. */
-async function openFirstQuote(page: Page, ar: boolean) {
-  const show = region(page, ar).getByRole('button', { name: ar ? /^عرض الاقتباس/ : /^Show the quote/ }).first();
-  if (await show.isVisible()) await show.click();
 }
 
 const project = (request: APIRequestContext) => ensureAskProject(request);
@@ -91,7 +84,7 @@ export function askShots(): AskShot[] {
       touch: true,
       ready: async (p, ar) => {
         await search(p, ar, 'zebra crossing', true);
-        await expect(p.getByText(ar ? 'لا نتائج تطابق «zebra crossing».' : 'Nothing matches “zebra crossing”.')).toBeVisible();
+        await expect(p.getByText(ar ? 'لا نتائج عن «zebra crossing»' : 'Nothing here mentions “zebra crossing”')).toBeVisible();
       },
     },
     { name: 'ask-answer', signedIn: true, as: 'hana', path: '/today', project, touch: true, ready: (p, ar) => answerIn(p, ar) },
@@ -112,25 +105,12 @@ export function askShots(): AskShot[] {
       project,
       touch: true,
       ready: async (p, ar) => {
-        // The answer is held back on its way to the page, so the sheet shows Deputy reading, as it does while the job works.
+        // The answer is held back on its way to the page, so search shows Deputy reading, as it does while the job works.
         await p.route(/\/trpc\/[^?]*ask\.question/, () => undefined);
         await search(p, ar, ar ? Q9 : Q1, true);
-        await p.getByRole('button', { name: new RegExp(ar ? '^طرح السؤال على النائب' : '^Ask Deputy') }).click();
+        await p.getByRole('option', { name: new RegExp(ar ? '^طرح السؤال على النائب' : '^Ask Deputy') }).click();
         await expect(region(p, ar).getByText(ar ? /^جارٍ/ : /^Reading/)).toBeVisible();
         await p.mouse.move(0, 0);
-      },
-    },
-    {
-      name: 'ask-quote-open',
-      signedIn: true,
-      as: 'hana',
-      path: '/today',
-      project,
-      touch: true,
-      ready: async (p, ar) => {
-        await answerIn(p, ar);
-        await openFirstQuote(p, ar);
-        await expect(region(p, ar).getByRole('link').first()).toBeVisible();
       },
     },
     {
@@ -142,8 +122,8 @@ export function askShots(): AskShot[] {
       touch: true,
       ready: async (p, ar) => {
         await answerIn(p, ar);
-        await region(p, ar).getByRole('button', { name: ar ? 'مفيد' : 'Helpful' }).click();
-        await expect(region(p, ar).getByText(ar ? 'حُفظ في سجل ما فعله النائب.' : 'Kept on What Deputy did.')).toBeVisible();
+        await region(p, ar).getByRole('button', { name: ar ? 'إجابة مفيدة' : 'It helped' }).click();
+        await expect(region(p, ar).getByText(ar ? 'سُجّل رأيك' : 'Thank you, noted')).toBeVisible();
         await p.mouse.move(0, 0);
       },
     },
@@ -156,7 +136,6 @@ export function askShots(): AskShot[] {
       touch: true,
       ready: async (p, ar) => {
         await answerIn(p, ar);
-        await openFirstQuote(p, ar);
         await region(p, ar).getByRole('link', { name: ar ? /^مقتبس من \u2068?المادة 4\.1/ : /^Quoted from Clause 4\.1/ }).click();
         await expect(p).toHaveURL(/\/plan\/documents\/.+passage=.+quote=approve/);
         const marked = p.locator('[id^="passage-"]').filter({ hasText: 'The Customer shall approve the hosting environment' });
@@ -165,14 +144,14 @@ export function askShots(): AskShot[] {
       },
     },
     { name: 'ask-failed', signedIn: true, as: 'hana', path: '/today', project, touch: true, ready: (p, ar) => ask(p, ar, Q11, true, ar ? /^تعذّر على النائب الإجابة/ : /^Deputy couldn’t answer/) },
-    { name: 'ask-refused', signedIn: true, as: 'layla', path: '/today', touch: true, ready: (p, ar) => ask(p, ar, Q6, false, ar ? 'لا يقارن تطبيق «المدير» بين الأشخاص ولا يقيّمهم.' : 'Almodeer does not compare or rate people.') },
+    { name: 'ask-refused', signedIn: true, as: 'layla', path: '/today', touch: true, ready: (p, ar) => ask(p, ar, Q6, false, ar ? 'لا يقارن التطبيق بين الأشخاص' : 'Almodeer doesn’t compare people') },
     {
       name: 'ask-refused-draft',
       signedIn: true,
       as: 'layla',
       path: '/today',
       touch: true,
-      ready: (p, ar) => ask(p, ar, Q7, false, ar ? /^طرح السؤال للإجابة من السجلات فقط/ : /^Ask answers questions about the records/),
+      ready: (p, ar) => ask(p, ar, Q7, false, ar ? 'هنا تُطرح الأسئلة عن السجلات' : 'Ask answers questions about the records'),
     },
     {
       name: 'ask-refused-outside',
@@ -181,7 +160,7 @@ export function askShots(): AskShot[] {
       path: '/today',
       project,
       touch: true,
-      ready: (p, ar) => ask(p, ar, Q10, false, ar ? /^الإجابة من السجلات فقط\. موعد الانتهاء المرجّح في/ : /^Ask answers from the records only\. The likely finish is on/),
+      ready: (p, ar) => ask(p, ar, Q10, false, ar ? 'الإجابة من السجلات وحدها' : 'Ask answers from the records only'),
     },
     {
       name: 'ask-nothing-found',
@@ -212,7 +191,7 @@ export function askShots(): AskShot[] {
         // Words that find the guest's own places: a search with results, and no Ask beneath it.
         await field.fill(ar ? 'التقارير' : 'Report');
         await expect(p.locator('[id^="palette-"][role="option"]').first()).toBeVisible();
-        await expect(p.getByRole('button', { name: new RegExp(ar ? '^طرح السؤال على النائب' : '^Ask Deputy') })).toHaveCount(0);
+        await expect(p.getByRole('option', { name: new RegExp(ar ? '^طرح السؤال على النائب' : '^Ask Deputy') })).toHaveCount(0);
       },
     },
   ];

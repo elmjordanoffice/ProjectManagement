@@ -191,7 +191,7 @@ const answer = (page: Page, sentence: string | RegExp) => page.getByRole('headin
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const row = (page: Page, title: string) => page.getByRole('button', { name: new RegExp(`^${escape(title)}`) }).first();
 /** The names of a list's links or buttons, in order. */
-const namesIn = async (page: Page, list: string, role: 'link' | 'button' = 'link') => (await page.getByRole('list', { name: list }).getByRole(role).allInnerTexts()).map((t) => t.split('\n')[0]!.trim());
+const namesIn = async (page: Page, list: string, role: 'link' | 'button' = 'link') => (await page.getByRole('main').getByRole('list', { name: list }).getByRole(role).allInnerTexts()).map((t) => t.split('\n')[0]!.trim());
 
 test('every register opens on its sentence and its visual, with its plain list, and the full table one tap away', async ({ page }) => {
   test.setTimeout(180_000);

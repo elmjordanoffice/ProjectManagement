@@ -210,8 +210,8 @@ test.describe('on a phone', () => {
         locale === 'en' ? { nav: 'Main navigation', deputy: 'Deputy', first: 'Today', last: 'Report' } : { nav: 'التنقل الرئيسي', deputy: 'النائب', first: 'اليوم', last: 'التقارير' };
       try {
         const nav = page.getByRole('navigation', { name: words.nav });
-        const deputy = (await nav.getByRole('button', { name: words.deputy, exact: true }).boundingBox())!;
-        const first = (await nav.getByRole('link', { name: words.first, exact: true }).boundingBox())!;
+        const deputy = (await page.getByRole('button', { name: new RegExp(`^${words.deputy}`) }).boundingBox())!;
+        const first = (await nav.getByRole('link', { name: new RegExp(`^${words.first}`) }).boundingBox())!;
         const last = (await nav.getByRole('link', { name: words.last, exact: true }).boundingBox())!;
         expect(deputy.height).toBeGreaterThanOrEqual(44);
         expect(Math.abs(deputy.width - deputy.height)).toBeLessThanOrEqual(1);

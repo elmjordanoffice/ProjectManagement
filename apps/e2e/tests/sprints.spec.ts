@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, signInAs, trpc, USERS } from './helpers';
+import { DEMO, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 
@@ -128,7 +128,7 @@ const F13: { who: keyof typeof USERS; plan: string[]; run: string[]; views: stri
   { who: 'faris', plan: [], run: [], views: [] },
 ];
 
-test('F13: on Wadi Ghaim, the sidebar, each space’s home and the command palette offer each role Backlog and Sprint as section 3.4 sets', async ({ browser }) => {
+test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each role Backlog and Sprint as section 3.4 sets', async ({ browser }) => {
   test.setTimeout(300_000);
   for (const row of F13) {
     const page = await open(browser, row.who, '/plan');
@@ -156,10 +156,14 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and the command palet
       // The sidebar shows Run's pages once Plan's have folded away.
       await expect.poll(async () => agileIn(await namesIn(mainNav(page), 'link')), { message: `${row.who}: sidebar under Run` }).toEqual(row.run);
     }
-    // The command palette goes to the same pages and no others.
+    // Search goes to the same pages and no others.
     await page.keyboard.press('Control+k');
-    const goTo = (await page.locator('[id^="palette-nav-"]').allInnerTexts()).map((text) => text.split('\n').map((x) => x.trim()).filter(Boolean)[0]!);
-    expect(agileIn(goTo), `${row.who}: palette`).toEqual([...row.plan, ...row.run]);
+    for (const [name, offered] of [['Backlog', row.plan], ['Sprint', row.run]] as const) {
+      await searchField(page).fill(name);
+      // The records on the server have been searched too: what the words find has settled.
+      await expect(page.getByRole('listbox'), row.who).not.toHaveAttribute('aria-busy', 'true');
+      await expect(page.locator('[id^="palette-nav-"]').filter({ hasText: new RegExp(`^${name}`) }), `${row.who}: ${name} in search`).toHaveCount(offered.length);
+    }
     await page.keyboard.press('Escape');
     // Run → Sprint's views, as each role is offered them; anyone not offered Sprint finds no page there.
     if (row.views.length) {
@@ -179,10 +183,12 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and the command palet
     await page.context().close();
   }
 
-  // On a tablet the rail and the row of Plan's pages agree; on a phone the tab bar's Plan and Run open homes that list them.
+  // On a tablet the rail's Plan, and on a phone the tab bar's Plan and Run, open homes that list them.
   const tablet = await open(browser, 'reem', '/plan/backlog', { tablet: true });
   await expect(heading(tablet, 'Backlog')).toBeVisible();
-  expect(agileIn(await namesIn(tablet.getByRole('navigation', { name: 'Pages in Plan' }), 'link'))).toEqual(['Backlog']);
+  await mainNav(tablet).getByRole('link', { name: 'Plan', exact: true }).click();
+  await expect(tablet.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Backlog', exact: true })).toBeVisible();
+  expect(agileIn(await namesIn(tablet.getByRole('list', { name: 'Pages in Plan' }), 'link'))).toEqual(['Backlog']);
   await expect(mainNav(tablet).getByRole('link', { name: 'Sprint', exact: true })).toHaveCount(0);
   await tablet.context().close();
   const phone = await open(browser, 'omar', '/sponsor', { phone: true });

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, presetLook, signInAs, USERS } from './helpers';
+import { expectAccessible, presetLook, projectButton, signInAs, USERS } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
@@ -81,8 +81,8 @@ test('T2: Yousef records a check-in on QPP in place, the ring fills, and QPP’s
   await page.keyboard.press('Escape');
   await expect(page.getByRole('img', { name: `1 of ${before} handled today` })).toBeVisible({ timeout: 20_000 });
   // QPP's own Today counts it handled too.
-  await page.getByRole('button', { name: /^All my projects, / }).click();
-  await page.getByRole('menuitemradio', { name: 'Qamar patient portal' }).click();
+  await projectButton(page, 'All my projects').click();
+  await page.getByRole('menuitemradio', { name: /^Qamar patient portal/ }).click();
   await expect(page).toHaveURL(/\/today$/);
   await expect(page.getByRole('button', { name: /^1 of \d+ handled today$/ }).or(page.getByRole('img', { name: /^1 of \d+ handled today$/ }))).toBeVisible({ timeout: 20_000 });
   await page.context().close();
@@ -127,6 +127,6 @@ test('T2: Salma’s lines are her side’s, on QPP and QLR, and her check-in ope
   await yours.getByRole('button', { name: 'Qamar patient portal: Say how sure you are, Client review of the design' }).click();
   await expect(page.getByRole('dialog', { name: 'Client review of the design' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'All my projects', exact: true })).toBeVisible();
+  await expect(projectButton(page, 'All my projects')).toBeVisible();
   await page.context().close();
 });

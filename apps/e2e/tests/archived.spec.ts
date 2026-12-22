@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { expectAccessible, presetLook, signInAs, trpc, trpcRefusal, USERS } from './helpers';
+import { expectAccessible, presetLook, projectButton, searchField, signInAs, trpc, trpcRefusal, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge } from './knowledge-fixture';
 import { qamarLabId } from './qamar-lab';
@@ -13,7 +13,7 @@ import { moveDay } from './wadi-ghaim';
  * - H8: Hana archives QLR from the archive check: the banner in every space and no main action; Today
  *   says nothing needs anyone; Salma's project list holds no QLR.
  * - H9: Yousef and Omar read QLR read-only; the user guide still previews; a direct write as Hana is
- *   refused; QLR sits under Archived in the project switcher; Yousef's search for "released", with
+ *   refused; QLR sits under Finished in the project’s menu; Yousef's search for "released", with
  *   "All my projects", finds the user guide under QLR, marked Archived.
  * - H10: Hana restores QLR with a reason, Salma not ticked; Hana adds a tag; Salma still has no QLR;
  *   Hana archives it again, and the history keeps both.
@@ -66,7 +66,7 @@ test('H8: Hana archives QLR: every space says so, offers no main action, and Sal
   expect(await qamarLabId(salma.request)).toBeNull();
 });
 
-test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sits under Archived in the switcher and in search', async ({ browser }) => {
+test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sits under Finished in the project’s menu, and is marked in search', async ({ browser }) => {
   for (const who of ['yousef', 'omar'] as const) {
     const page = await open(browser, who, '/plan/documents');
     await expect(page.getByRole('status').filter({ hasText: /files you can read/ })).toBeVisible();
@@ -78,12 +78,12 @@ test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sit
   const yousef = await open(browser, 'yousef', '/today');
   await expect(yousef.getByText('This project was archived on 10 March 2027. Nothing here needs you.')).toBeVisible();
   await yousef.keyboard.press('Control+k');
-  const field = yousef.getByRole('combobox', { name: 'Command palette' });
+  const field = searchField(yousef);
   await expect(field).toBeVisible();
-  await yousef.getByRole('radio', { name: 'All my projects' }).click();
+  await yousef.getByRole('button', { name: 'All my projects', exact: true }).click();
   await field.fill('released');
   // Archived projects' results come after the active ones': the Qamar patient portal's passages on "release" fill the group's first five.
-  await yousef.getByRole('option').filter({ hasText: 'Show more in Passages' }).click();
+  await yousef.getByRole('group', { name: 'In the documents' }).getByRole('option', { name: /^Show \d+ more$/ }).click();
   const guide = yousef.getByRole('option').filter({ hasText: 'Results are released after the doctor reviews them.' }).filter({ hasText: 'User guide' });
   await expect(guide.first()).toContainText('Qamar lab results app · Archived');
   await expectAccessible(yousef);
@@ -91,10 +91,10 @@ test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sit
   const hana = await open(browser, 'hana', '/plan/documents');
   const refusal = await trpcRefusal(hana.request, 'plan.addTask', { projectId: QLR, name: 'One more' }, 'mutation');
   expect(refusal.message).toBe('projectArchived');
-  // From another project, QLR sits under Archived, folded until opened.
-  await hana.getByRole('button', { name: 'Qamar patient portal QPP' }).click();
-  await hana.getByRole('button', { name: /^Archived \(1\)/ }).click();
-  await expect(hana.getByRole('button', { name: 'Qamar lab results app QLR' })).toBeVisible();
+  // QLR sits under Finished, folded until opened.
+  await projectButton(hana, 'Qamar lab results app').click();
+  await hana.getByRole('menuitem', { name: /^Finished/ }).click();
+  await expect(hana.getByRole('menuitemradio', { name: /^Qamar lab results app/ })).toBeVisible();
 });
 
 test('H10: Hana restores QLR with a reason, Salma unticked, adds a tag, and archives it again', async ({ browser }) => {

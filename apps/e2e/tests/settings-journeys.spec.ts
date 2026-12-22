@@ -1,10 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, searchField, signInAs, trpc } from './helpers';
 
 /**
  * Project settings and the person's own Settings (UX-59). Project settings opens from the project's
- * name and the palette for the project manager and co-manager; only the project manager changes the
+ * name and search for the project manager and co-manager; only the project manager changes the
  * details. Settings opens from the account menu and holds the profile, language and appearance, and
  * the keyboard shortcuts.
  */
@@ -22,10 +22,6 @@ async function restore(request: APIRequestContext, calendar: Calendar) {
   }
   const { version } = await trpc<{ version: number }>(request, 'projects.get', { projectId: DEMO.project }, 'query');
   await trpc(request, 'projects.updateDetails', { projectId: DEMO.project, version, ...SEEDED }, 'mutation');
-}
-
-function palette(page: Page) {
-  return page.getByRole('combobox', { name: 'Command palette' });
 }
 
 async function noSeriousViolations(page: Page) {
@@ -49,8 +45,8 @@ test('the project manager opens Project settings from the project’s name, chan
   await expect(heading(page, 'Today')).toBeVisible();
   const calendar = await calendarOf(page.request);
   try {
-    await page.getByRole('button', { name: /^Qamar patient portal, / }).click();
-    await page.getByRole('menuitem', { name: 'Project settings' }).click();
+    await page.getByRole('button', { name: /^Qamar patient portal/ }).click();
+    await page.getByRole('menuitem', { name: 'Settings of this project' }).click();
     await expect(page).toHaveURL(/\/settings\/project$/);
     await expect(heading(page, 'Project settings')).toBeVisible();
     await expect(page).toHaveTitle('Project settings · Qamar patient portal · Almodeer');
@@ -106,25 +102,25 @@ test('the project manager opens Project settings from the project’s name, chan
   }
 });
 
-test('the palette finds Project settings and Settings, the one way to language and appearance there', async ({ page }) => {
+test('search finds Project settings and Settings, the one way to language and appearance there', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
   await expect(heading(page, 'Today')).toBeVisible();
   await page.keyboard.press('Control+k');
-  await palette(page).fill('settings');
+  await searchField(page).fill('settings');
   await expect(page.getByRole('option', { name: /^Project settings/ })).toBeVisible();
   await expect(page.getByRole('option', { name: /^Settings/ })).toBeVisible();
   // The four language and appearance actions are gone; typing what they changed finds Settings.
-  await palette(page).fill('dark');
+  await searchField(page).fill('dark');
   await expect(page.getByRole('option')).toHaveCount(1);
   await expect(page.getByRole('option', { name: /^Settings/ })).toBeVisible();
-  await palette(page).fill('working days');
+  await searchField(page).fill('working days');
   await page.getByRole('option', { name: /^Project settings/ }).click();
   await expect(heading(page, 'Project settings')).toBeVisible();
 });
 
 test('the co-manager reads the details and changes the working days; a team member is not offered Project settings', async ({ page }) => {
   await signInAs(page, USERS.hana.email, '/today');
-  await expect(page.getByRole('button', { name: /^Qamar patient portal, / })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Qamar patient portal/ })).toBeVisible();
   await page.goto('/settings/project');
   await expect(heading(page, 'Project settings')).toBeVisible();
   const details = page.getByTestId('settings-details');
@@ -141,15 +137,18 @@ test('the co-manager reads the details and changes the working days; a team memb
   });
   expect(refused.status()).toBe(403);
 
-  // A team member sees the project's name alone, and the palette offers only their own Settings.
+  // A team member's project menu holds the project alone, and search offers only their own Settings.
   // Their pages read in English here, whatever an earlier journey left on their account.
   await signInAs(page, USERS.yousef.email, null);
   await trpc(page.request, 'me.updatePreferences', { locale: 'en' }, 'mutation');
   await page.goto('/run/tasks');
   await expect(heading(page, 'Tasks')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Qamar patient portal, / })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Qamar patient portal/ }).click();
+  await expect(page.getByRole('menu', { name: 'Projects' }).getByRole('menuitemradio', { name: /^Qamar patient portal/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('menuitem', { name: 'Settings of this project' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Control+k');
-  await palette(page).fill('settings');
+  await searchField(page).fill('settings');
   await expect(page.getByRole('option', { name: /^Settings/ })).toBeVisible();
   await expect(page.getByRole('option', { name: /^Project settings/ })).toHaveCount(0);
 });
@@ -157,8 +156,8 @@ test('the co-manager reads the details and changes the working days; a team memb
 test('on a phone the project’s name over Today’s title opens Project settings', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAs(page, USERS.layla.email, '/today');
-  await page.getByRole('button', { name: /^Qamar patient portal, / }).click();
-  await page.getByRole('menuitem', { name: 'Project settings' }).click();
+  await page.getByRole('button', { name: /^Qamar patient portal/ }).click();
+  await page.getByRole('menuitem', { name: 'Settings of this project' }).click();
   await expect(heading(page, 'Project settings')).toBeVisible();
   await expect(page.getByTestId('settings-details').getByRole('textbox', { name: 'Project name' })).toBeVisible();
 });

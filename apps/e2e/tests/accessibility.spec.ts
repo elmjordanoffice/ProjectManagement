@@ -1,4 +1,4 @@
-import { ar, en, formatDate, interpolate, isolate } from '@almodeer/i18n';
+import { ar, en, formatDate, frameWords, interpolate, isolate } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -217,7 +217,7 @@ for (const locale of ['en', 'ar'] as const) {
 
       // What helps people find work (UX-17, UX-18, UX-34, UX-45). Names are matched loosely because in
       // Arabic a Latin name is wrapped in direction marks.
-      test('the palette’s results, the shortcuts sheet, a person’s sheet, a party’s page and the filter menu', async ({ page }) => {
+      test('search’s results, the shortcuts sheet, a person’s sheet, a party’s page and the filter menu', async ({ page }) => {
         const en = locale === 'en';
         await signInAs(page, USERS.layla.email, '/plan/team');
         await expect(heading(page, en ? 'Team and roles' : 'الفريق والأدوار')).toBeVisible();
@@ -227,7 +227,7 @@ for (const locale of ['en', 'ar'] as const) {
         await settled(page.getByRole('listbox'));
         await check(page);
         await page.keyboard.press('Escape');
-        // "?" opens nothing over another panel, and the palette is one until it has faded out.
+        // "?" opens nothing over another panel, and search is one until it has gone.
         await expect(page.locator('[aria-modal="true"]')).toHaveCount(0);
 
         await page.keyboard.press('?');
@@ -310,12 +310,17 @@ for (const locale of ['en', 'ar'] as const) {
         await signInAs(page, USERS.layla.email, '/plan/plans/scope');
         await expect(heading(page, en ? 'Scope statement' : 'بيان النطاق')).toBeVisible();
         await page.getByRole('button', { name: en ? /^Deputy/ : /^النائب/ }).click();
-        const work = page.getByRole('list', { name: en ? 'Waiting for you from Deputy' : 'ما ينتظرك من النائب' });
+        const work = page.getByRole('list', { name: frameWords(locale).deputy.drafted });
         await expect(work.getByRole('listitem').first()).toBeVisible();
         await settled(work);
         await check(page);
-        await page.getByRole('button', { name: en ? 'How Deputy works' : 'كيف يعمل النائب' }).click();
+        await page.getByRole('button', { name: frameWords(locale).deputy.how }).click();
+        const about = page.getByRole('dialog', { name: m.about.title });
+        await expect(about).toBeVisible();
+        await settled(about);
         await check(page);
+        await page.keyboard.press('Escape');
+        await expect(about).toHaveCount(0);
         await page.getByRole('button', { name: en ? 'Close Deputy' : 'إغلاق النائب' }).click();
         // The journeys before these filled every gap Almodeer's checks find, so the point to answer is Deputy's.
         await page.getByRole('button', { name: new RegExp(`^${MESSAGES[locale].secondOpinion.adjust}: `) }).first().click();
@@ -608,7 +613,9 @@ for (const locale of ['en', 'ar'] as const) {
         await signInAs(page, USERS.layla.email, '/today');
         await expect(heading(page, locale === 'en' ? 'Today' : 'اليوم')).toBeVisible();
         await page.keyboard.press('Control+j');
-        await expect(page.getByRole('region', { name: m.deputyLog.title }).getByRole('listitem').first()).toBeVisible();
+        const panel = page.getByRole('complementary', { name: frameWords(locale).deputyName });
+        await panel.getByRole('button', { name: frameWords(locale).deputy.did }).click();
+        await expect(panel.getByRole('list', { name: frameWords(locale).today }).getByRole('listitem').first()).toBeVisible();
         await check(page);
       });
 
@@ -632,17 +639,17 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
-      test('the labelled rail and the sub-page row on a tablet, the open sidebar over it, and the phone tab bar with the main action', async ({ page }) => {
+      test('the labelled rail and a space’s home on a tablet, and the phone tab bar with the main action', async ({ page }) => {
         const en = locale === 'en';
         const pagesInPlan = interpolate(m.nav.pagesIn, { space: m.nav.spaces.plan });
         await page.setViewportSize({ width: 1024, height: 768 });
         await signInAs(page, USERS.layla.email, '/plan/documents');
-        await expect(page.getByRole('navigation', { name: m.nav.mainNavigation })).toBeVisible();
-        await expect(page.getByRole('navigation', { name: pagesInPlan })).toBeVisible();
+        const plan = page.getByRole('navigation', { name: m.nav.mainNavigation }).getByRole('link', { name: m.nav.spaces.plan, exact: true });
+        await expect(plan).toHaveAttribute('aria-current', 'true');
         await check(page);
-        // The rail opens to the full sidebar, with each space's chevron and its list of pages.
-        await page.getByRole('button', { name: m.shell.expandSidebar }).click();
-        await expect(page.getByRole('list', { name: pagesInPlan })).toBeVisible();
+        // The rail holds the spaces, and a space's own screen its pages.
+        await plan.click();
+        await expect(page.getByRole('main').getByRole('list', { name: pagesInPlan })).toBeVisible();
         await check(page);
         await page.setViewportSize({ width: 390, height: 844 });
         // Documents opens on the archive's Files, whose main action is Add a file; the contract reading's is Add a document.
