@@ -187,6 +187,7 @@ export interface PackLinesInput {
     name: string;
     dueOn: string | null;
     clause: string | null;
+    done?: boolean;
     doneOn: string | null;
     acceptance: { how: 'app' | 'deemed' | 'recorded' | 'delivered' | 'none'; on: string | null; by: string | null; clause: string | null };
   }[];
@@ -218,8 +219,8 @@ export function packMilestoneLine(locale: Locale, m: PackLinesInput['milestones'
   const w = words(locale).document;
   const parts = [
     m.dueOn ? (m.clause ? interpolate(w.dueUnder, { date: longDate(locale, m.dueOn), clause: own(locale, m.clause) }) : interpolate(w.due, { date: longDate(locale, m.dueOn) })) : null,
-    m.doneOn ? interpolate(w.done, { date: longDate(locale, m.doneOn) }) : w.notDone.replace(/[.]$/, ''),
-    m.doneOn || m.acceptance.how !== 'none' ? packAcceptance(locale, m.acceptance).replace(/[.]$/, '') : null,
+    m.doneOn ? interpolate(w.done, { date: longDate(locale, m.doneOn) }) : m.done ? w.doneNoDate : w.notDone.replace(/[.]$/, ''),
+    m.doneOn || m.done || m.acceptance.how !== 'none' ? packAcceptance(locale, m.acceptance).replace(/[.]$/, '') : null,
   ]
     .filter((x): x is string => Boolean(x))
     // A part of the line, not a sentence of its own.
@@ -290,7 +291,7 @@ export function packLetterLines(locale: Locale, p: PackLinesInput, opts: { shown
       text: packMilestoneLine(locale, m),
       name: m.name,
       accepted: m.acceptance.how === 'app' || m.acceptance.how === 'recorded' || m.acceptance.how === 'deemed',
-      done: m.doneOn !== null,
+      done: m.done ?? m.doneOn !== null,
       delivered: m.acceptance.how !== 'none',
       ...lead(own(locale, m.name)),
     });

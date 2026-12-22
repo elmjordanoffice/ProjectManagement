@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { setApart } from './arabicJoin';
-import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packItemShownKind, packItemShownName, packLetterLines, packLinkLine, packSentence, packTitle, packToPartySentence, packsSummary } from './closureWords';
+import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packItemShownKind, packItemShownName, packLetterLines, packLinkLine, packMilestoneLine, packSentence, packTitle, packToPartySentence, packsSummary } from './closureWords';
 import { isolate } from './format';
 import { sinceLineText } from './sinceWords';
 
@@ -47,6 +47,14 @@ describe('the closure pack’s words', () => {
       'Returned on 15 March 2027 · Qamar Health Cluster: The user guide has no Arabic edition.',
     );
     expect(packSentence('en', { state: 'approved', approvedOn: '2027-03-10' })).toBe('Approved on 10 March 2027; export it or make a link, send it, then mark it sent.');
+  });
+
+  it('says a milestone is done with no day when none is recorded, never the day it was planned for', () => {
+    const line = { name: 'Go-live', dueOn: '2026-09-30', clause: 'Clause 4.3', done: true, acceptance: { how: 'none' as const, on: null, by: null, clause: null } };
+    expect(packMilestoneLine('en', { ...line, doneOn: null })).toBe('Go-live: due 30 September 2026 (Clause 4.3); done; no acceptance recorded.');
+    expect(packMilestoneLine('en', { ...line, doneOn: '2026-11-03' })).toBe('Go-live: due 30 September 2026 (Clause 4.3); done on 3 November 2026; no acceptance recorded.');
+    expect(packMilestoneLine('en', { ...line, done: false, doneOn: null })).toBe('Go-live: due 30 September 2026 (Clause 4.3); not done yet.');
+    expect(packMilestoneLine('ar', { ...line, doneOn: null })).toContain('أُنجز');
   });
 
   it('writes code’s own letter in either language', () => {

@@ -14,6 +14,7 @@ import { ClosurePackContent, occurrences, packItemType, packOffer, type PackItem
 import { codeLetter, packItemName, packLetterLines, type Locale } from '@almodeer/i18n';
 import { createHash } from 'node:crypto';
 import { loadDue } from '../living/load';
+import { doneDays } from '../status/doneDays';
 
 export type PackLanguage = 'en' | 'ar' | 'both';
 export const languagesOf = (l: PackLanguage): Locale[] => (l === 'both' ? ['en', 'ar'] : [l]);
@@ -288,13 +289,13 @@ function contentItems(rows: Awaited<ReturnType<typeof packItemRows>>): PackItem[
 
 /** The milestones owed to the party, each with its due date and clause, the day it was done, and its acceptance as step 3a records it. */
 async function milestonesOf(tx: Tx, projectId: string, partyId: string): Promise<ClosurePackContent['milestones']> {
+  const days = await doneDays(tx, projectId);
   const rows = (
     await tx.execute<{
       id: string;
       name: string;
       deadline: string | null;
       deadline_source: string | null;
-      done_on: string | null;
       status: 'delivered' | 'defects' | 'accepted' | 'deemed' | null;
       accepted_on: string | null;
       evidence: string | null;
@@ -304,7 +305,7 @@ async function milestonesOf(tx: Tx, projectId: string, partyId: string): Promise
       deemed_label: string | null;
       delivered_on: string | null;
     }>(
-      sql`select t.id, t.name, t.deadline::text, t.deadline_source, t.actual_finish_on::text as done_on,
+      sql`select t.id, t.name, t.deadline::text, t.deadline_source,
                  a.status::text as status, a.accepted_on::text, a.evidence::text as evidence, ua.name as answered_by, ur.name as recorded_by,
                  a.deemed_on::text, a.deemed_fact_label as deemed_label, a.delivered_on::text
           from plan_task t left join acceptance a on a.task_id = t.id
@@ -320,7 +321,7 @@ async function milestonesOf(tx: Tx, projectId: string, partyId: string): Promise
     else if (r.status === 'deemed') acceptance = { how: 'deemed', on: r.deemed_on ?? r.accepted_on, by: null, clause: r.deemed_label };
     else if (r.status === 'delivered' || r.status === 'defects') acceptance = { how: 'delivered', on: r.delivered_on, by: null, clause: null };
     else acceptance = { how: 'none', on: null, by: null, clause: null };
-    return { id: r.id, name: r.name, dueOn: r.deadline, clause: r.deadline_source, doneOn: r.done_on, acceptance };
+    return { id: r.id, name: r.name, dueOn: r.deadline, clause: r.deadline_source, done: days.has(r.id), doneOn: days.get(r.id) ?? null, acceptance };
   });
 }
 

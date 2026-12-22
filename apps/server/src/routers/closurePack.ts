@@ -17,7 +17,7 @@ import { randomBytes } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { sql, type Tx } from '@almodeer/db';
-import { ClosurePackContent, dayOnCalendar, isIsoDate, PACK_LINK_DAYS, PackReasonSchema, packFlags, packLive, SHARE_ROLES, type PackItem, type RoleRefusal } from '@almodeer/domain';
+import { ClosurePackContent, dayOnCalendar, isIsoDate, PACK_LINK_DAYS, PackReasonSchema, packFlags, packLive, packMilestoneDone, SHARE_ROLES, type PackItem, type RoleRefusal } from '@almodeer/domain';
 import { packTitle, type Locale } from '@almodeer/i18n';
 import { requireManager, requireProjectManager } from '../access';
 import { orgProcedure, publicProcedure, router } from '../trpc';
@@ -132,7 +132,7 @@ async function packsOf(tx: Tx, projectId: string) {
       signedCopy: r.signed_copy,
       items: r.items,
       milestones: content.success ? content.data.milestones.length : 0,
-      done: content.success ? content.data.milestones.filter((m) => m.doneOn !== null).length : 0,
+      done: content.success ? content.data.milestones.filter(packMilestoneDone).length : 0,
       flags: content.success ? packFlags(content.data).length : 0,
     };
   });
@@ -196,7 +196,7 @@ export const closurePackRouter = router({
           signedCopy: false,
           items: p.content.items.length,
           milestones: p.content.milestones.length,
-          done: p.content.milestones.filter((m) => m.doneOn !== null).length,
+          done: p.content.milestones.filter(packMilestoneDone).length,
           flags: 0,
         })),
       };
@@ -272,7 +272,7 @@ export const closurePackRouter = router({
         today,
         archived: isArchived,
         // `done`: the milestones done, so a pack with no item and none done is never called ready.
-        counts: { items: pack.content.items.length, milestones: pack.content.milestones.length, done: pack.content.milestones.filter((m) => m.doneOn !== null).length, flags: flags.length },
+        counts: { items: pack.content.items.length, milestones: pack.content.milestones.length, done: pack.content.milestones.filter(packMilestoneDone).length, flags: flags.length },
         flagged: flags.map((f) => {
           const item = pack.content.items.find((i) => i.id === f.id);
           const line = pack.content.open.find((l) => l.id === f.id);

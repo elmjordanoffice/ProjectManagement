@@ -116,6 +116,8 @@ export const closureEn = {
     due: 'Due {date}',
     dueUnder: 'Due {date} ({clause})',
     done: 'Done on {date}',
+    /** Done, with no day recorded: none is made up. */
+    doneNoDate: 'Done',
     notDone: 'Not done yet.',
     acceptance: {
       app: 'Accepted in Almodeer on {date} · {name}',

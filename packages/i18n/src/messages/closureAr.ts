@@ -129,6 +129,7 @@ export const closureAr: typeof closureEn = {
     due: 'الاستحقاق {date}',
     dueUnder: 'الاستحقاق {date} ({clause})',
     done: 'أُنجز في {date}',
+    doneNoDate: 'أُنجز',
     notDone: 'لم يُنجز بعد.',
     acceptance: {
       app: 'قُبل في التطبيق في {date} · {name}',

@@ -10,10 +10,12 @@
  *
  * The evidence stays on the server: nothing here is returned by a route.
  */
-import { ALL_DATES, occurrences, type AgileEvidence, type DueRule, type ItemKind, type ScheduleEvidence, type SprintTotals, type StatusEvidence } from '@almodeer/domain';
+import { ALL_DATES, occurrences, type AgileEvidence, type DueRule, type ItemKind, type ScheduleEvidence, type StatusEvidence } from '@almodeer/domain';
 import type { ConstraintType, LinkType, SprintState } from '@almodeer/schedule';
 import { sql, type Tx } from '@almodeer/db';
+import { sprintTotals, tenthsOf } from '../agile/totals';
 import { loadDue } from '../living/load';
+import { doneDays } from './doneDays';
 
 /** A dated rule of the contract (a duty, a report or a meeting), with its marks, as the evidence holds it. */
 export interface EvidenceDuty {
@@ -102,15 +104,6 @@ export interface RawAgileEvidence {
   finished?: { id: string; on: string }[];
 }
 
-/** Points as whole tenths, as the agile modules count them: 2.5 points is 25. */
-export const tenthsOf = (points: number | string | null): number | null => (points === null ? null : Math.round(Number(points) * 10));
-
-/** What a sprint recorded at its start or its close: points only when no item lacked an estimate. */
-export function sprintTotals(items: number | null, points: number | string | null, unestimated: number | null): SprintTotals | null {
-  if (items === null) return null;
-  return { items, pointsTenths: (unestimated ?? 0) > 0 ? null : tenthsOf(points ?? 0) };
-}
-
 /** The agile evidence as the rule reads it, with each release's name as the project holds it (empty for "Release {n}" in the reader's language). */
 export function agileEvidenceOf(raw: RawAgileEvidence, approach: 'agile' | 'hybrid', releaseNames: ReadonlyMap<string, string>): AgileEvidence {
   return {
@@ -180,18 +173,8 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
   const names = new Map(
     (await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where project_id = ${projectId}`)).rows.map((r) => [r.id, r.name]),
   );
-  // The day each done task was done: its actual finish from the progress history; failing that, the day its
-  // latest acceptance was recorded (accepted, or counted as accepted), else the day it was delivered. Never a
-  // planned date. It moves no reason: the forecast reads it once the key date's milestone is done.
-  const finished = new Map(
-    (
-      await tx.execute<{ id: string; on: string | null }>(
-        sql`select t.id, coalesce(t.actual_finish_on,
-                   (select coalesce(a.accepted_on, a.deemed_on, a.delivered_on) from acceptance a where a.task_id = t.id order by a.round desc, a.id desc limit 1))::text as on
-            from plan_task t where t.project_id = ${projectId} and (t.status = 'done' or t.percent_complete >= 100)`,
-      )
-    ).rows.map((r) => [r.id, r.on]),
-  );
+  // The day each done task was done. It moves no reason: the forecast reads it once the key date's milestone is done.
+  const finished = await doneDays(tx, projectId);
   const outside = new Set(raw.parties.filter((p) => !OUR_SIDE.has(p.kind)).map((p) => p.id));
   const schedule: ScheduleEvidence = {
     startsOn: raw.project.startsOn,

@@ -81,10 +81,16 @@ export const PackMilestone = z.object({
   name: z.string().min(1).max(300),
   dueOn: day.nullable(),
   clause: z.string().max(200).nullable(),
+  /** Whether it is done; a pack kept before this was recorded says so by its day alone. */
+  done: z.boolean().optional(),
+  /** The day it was done; null while it is not, and when no day is recorded. */
   doneOn: day.nullable(),
   acceptance: PackAcceptance,
 });
 export type PackMilestone = z.infer<typeof PackMilestone>;
+
+/** Whether a pack's milestone is done, with or without a day recorded for it. */
+export const packMilestoneDone = (m: Pick<PackMilestone, 'done' | 'doneOn'>): boolean => m.done ?? m.doneOn !== null;
 
 export const PackItem = z.object({
   type: z.enum(PACK_ITEM_TYPES),
