@@ -226,7 +226,8 @@ export function MessageSheet({ id, items, dates, manages, onClose }: { id: strin
             <Line label={p.form.named} value={item.named.map((n) => personWord(w, n)).join(t.locale === 'ar' ? '، ' : ', ') || null} />
             <Line label={c.language} value={item.language ? cp.languages[item.language] : null} />
             <Line label={c.obligation} value={item.obligation} />
-            <Line label={c.nextDate} value={known?.nextOn ? formatDate(t.locale, known.nextOn, 'long') : manages && messageRhythm(item.frequency) === null ? cp.undated : null} />
+            {/* A message with a rhythm goes out on it, and a notice when something happens: neither is waiting for a date. */}
+            <Line label={c.nextDate} value={known?.nextOn ? formatDate(t.locale, known.nextOn, 'long') : known && !known.notice && messageRhythm(item.frequency) === null ? cp.undated : null} />
             <Line label={p.form.sharing} value={p.sharing[item.sharing]} />
           </View>
           {item.state === 'confirmed' && manages ? (
