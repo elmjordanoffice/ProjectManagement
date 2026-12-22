@@ -95,7 +95,8 @@ export function ProjectRows({ rows }: { rows: readonly ProjectRow[] }) {
               key={row.project.id}
               title={d.project.name}
               subtitle={rowLines(t, d, row.open)}
-              subtitleLines={3}
+              // Its finish, then since when and what needs the person, whole even in a tablet's narrow column.
+              subtitleLines={5}
               leading={<Dot color={projectIdentity(d.project.identity)} size={10} />}
               // The status's stone with its word, as the sponsor's list draws it; a guest reads none.
               trailing={status ? <Status tone={statusTone(status.shown)} label={projectStatusWord(t.locale, status.shown)} /> : undefined}

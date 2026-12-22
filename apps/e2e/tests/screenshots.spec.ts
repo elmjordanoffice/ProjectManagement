@@ -44,6 +44,7 @@ import { foresightBShots } from './foresightBShots';
 import { portfolioArchivedShots, portfolioShots } from './portfolioShots';
 import { benefitEndShots, benefitReportShots, benefitShots } from './benefitShots';
 import { closureShots } from './closureShots';
+import { todayAllShots } from './todayAllShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -1191,6 +1192,8 @@ const SHOTS: Shot[] = [
   ...portfolioShots(),
   // Phase 5b's benefits on Qamar lab results app, before the archive's shots archive it (docs/closure-and-portfolio.md section 5).
   ...benefitShots(),
+  // One Today across a person's projects, on the three projects as `pnpm db:seed` leaves them, before the archive's shots archive Qamar lab results app.
+  ...todayAllShots(),
   // The archive (step 3h-a) last of all: its fixture adds Qamar lab results app, which no shot before shows, and its last shots archive it.
   ...archiveShots(),
   // Phase 5's join: the Archived view with Qamar lab results app's benefits, once the archive's shots have archived it.

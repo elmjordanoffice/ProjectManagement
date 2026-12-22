@@ -202,7 +202,20 @@ export function AllToday() {
                 <InProject projectId={o.projectId}>
                   <OfferCard offer={o.lesson} heading={interpolate(t.m.knowledge.offers.card, { project: own(t.locale, o.lesson.projectName) })} />
                 </InProject>
-                {o.more > 0 ? <Text variant="footnote" tone="muted">{pluralise(t.locale, t.m.knowledge.phrases.more, o.more)}</Text> : null}
+                {o.more > 0 ? (
+                  // The rest are on the project's Decisions and lessons, as its Today leads to them.
+                  <View style={{ alignItems: 'flex-start' }}>
+                    <Button
+                      label={pluralise(t.locale, t.m.knowledge.phrases.more, o.more)}
+                      variant="quiet"
+                      size="small"
+                      onPress={() => {
+                        session.setProject(o.projectId, { stay: true });
+                        router.push('/plan/decisions?view=from-others' as Href);
+                      }}
+                    />
+                  </View>
+                ) : null}
               </View>
             ) : null,
           )}
@@ -262,7 +275,8 @@ export function AllToday() {
           ) : (
             <View style={{ gap: space[2] }}>
               <Text variant="caption" weight="600" tone="muted" level={1} style={t.locale === 'en' ? { textTransform: 'uppercase', letterSpacing: 0.9 } : undefined}>
-                {`${t.m.overview.title} · ${day ? formatDate(t.locale, day, 'full') : formatDate(t.locale, now, 'full', 'local')}`}
+                {/* The projects' day, once their lines have come; never the device's, which the demo's pinned day can differ from. */}
+                {day ? `${t.m.overview.title} · ${formatDate(t.locale, day, 'full')}` : t.m.overview.title}
               </Text>
               <Text variant="display" display autoDirection>
                 {interpolate(greetingFor(now.getHours(), t.m), { name: firstName })}

@@ -120,6 +120,11 @@ export default defineConfig({
     // starts. Projects run in the order listed, so they are two projects of the same name: `playwright test --project=closure`.
     { name: 'closure', testMatch: /\/closure-pack\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'closure', testMatch: /\/closure-answer\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // One Today across a person's projects (docs/one-today.md section 11.3): T1 and T3 (today-all.spec.ts), then T2 (today-all-roles.spec.ts).
+    // Each file makes the database afresh with the seed, Wadi Ghaim refill app and Qamar lab results app with its knowledge and benefits,
+    // as `pnpm db:seed` leaves them. Projects run in the order listed, so they are two projects of the same name: `playwright test --project=today-all`.
+    { name: 'today-all', testMatch: /\/today-all\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'today-all', testMatch: /\/today-all-roles\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting
