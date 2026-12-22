@@ -12,6 +12,7 @@ import {
   buildCommitments,
   CHANGE_STATUSES,
   changeStatus,
+  entryNeedsAttention,
   isAtRisk,
   latestOf,
   lateTasks,
@@ -31,7 +32,6 @@ import { moveUnfinishedWork } from '@almodeer/schedule';
 import { commitmentTasks, readCheckins } from '../commitments/load';
 import { projectDaySql } from '../plan/clock';
 import { computePlan, moveInput, readPlan, type PlanData, type PlanSnapshot } from '../plan/snapshot';
-import { needsAttention } from '../registers/exportLayout';
 import { entryView, peopleOf, readEntries, type RegisterRole } from '../registers/load';
 import { loadBudget } from '../budget/load';
 
@@ -231,7 +231,7 @@ async function entryFacts(tx: Tx, measure: Measure, ctx: ReaderContext): Promise
     .map((row) => entryView(row, people, ctx.role, me, ctx.today))
     .filter((e) => e.open)
     .flatMap((e) => {
-      const attention = kind === 'risk' ? e.needsAttention === true : needsAttention(e);
+      const attention = kind === 'risk' ? e.needsAttention === true : entryNeedsAttention(e);
       const item: ReportItem = { type: 'entry', id: e.id, label: e.label ? `${e.label} ${e.title}` : e.title };
       const fact = { value: 1, by: { attention: [attention ? 'yes' : 'no'] }, item };
       if (measure === 'risks_past_review') return e.reviewOn && e.reviewOn < ctx.today ? [{ ...fact, date: e.reviewOn }] : [];

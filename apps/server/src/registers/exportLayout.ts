@@ -57,9 +57,6 @@ import {
 import type { AppRouterOutputs } from '../router';
 import type { RegisterExport } from './exportNames';
 
-/** The one rule for which entries need attention (packages/domain registers.ts), under the name the custom reports read it by. */
-export { entryNeedsAttention as needsAttention } from '@almodeer/domain';
-
 type Out = AppRouterOutputs;
 export type Entries = Out['registers']['entries'];
 export type Links = Out['registerPages']['links']['links'];
