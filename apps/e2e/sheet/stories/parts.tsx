@@ -126,7 +126,7 @@ function Lead() {
         <LargeThing says={headlines.today.waits(at, { held: 19, late: 2 })} />
       </Shelf>
       <Shelf name={say('two short lines stand on one, off a phone', 'سطران قصيران على سطر واحد خارج الهاتف')}>
-        <LargeThing says={headlines.today.more(at)} />
+        <LargeThing says={headlines.today.clear(at)} />
       </Shelf>
       <Shelf name={say('a forecast, with its basis and the ways on', 'توقّع وأساسه')}>
         <LargeThing
@@ -491,7 +491,7 @@ function Register({ many = false }: { many?: boolean }) {
   const [kind, setKind] = useState('all');
   const groups = useRegister();
   const entry = groups.flatMap((group) => group.entries).find((one) => one.id === open);
-  const later = many ? [{ id: 'later', title: say('Later', 'لاحقًا'), entries: Array.from({ length: 13 }, (_, i) => ({ ...groups[3]!.entries[0]!, id: `L${i}`, name: `${work[i % work.length]!.name} (${i + 1})` })) }] : [];
+  const later = many ? [{ id: 'later', title: say('Closed', 'مغلقة'), entries: Array.from({ length: 13 }, (_, i) => ({ ...groups[3]!.entries[0]!, id: `L${i}`, name: `${work[i % work.length]!.name} (${i + 1})` })) }] : [];
   return (
     <OpenList
       groups={[...groups, ...later]}
@@ -586,10 +586,10 @@ function Strips() {
         <View style={{ minHeight: 44 }}>
           <Strip matters={left} />
         </View>
-        <View style={{ flexDirection: 'row', gap: 24 }}>
+        <Acts>
           {left.length ? <Act small onPress={() => setGone([...gone, left[0]!.id])}>{say('Settle the first', 'حسم الأول')}</Act> : null}
           <Act small onPress={() => setGone([])}>{say('Start again', 'من البداية')}</Act>
-        </View>
+        </Acts>
       </Shelf>
       <Shelf name={say('one', 'أمر واحد')}>
         <Strip matters={matters.slice(0, 1)} />
