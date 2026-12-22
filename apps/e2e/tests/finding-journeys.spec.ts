@@ -26,7 +26,7 @@ test('the command palette finds a task by name or row number, opens it in the ta
 
   // An empty box offers the common actions, each one the server would allow.
   await page.keyboard.press('Control+k');
-  for (const action of ['Add task', 'Add milestone', 'Prepare for a meeting', 'Add a document', 'Go to today in the plan', 'My tasks', 'Board', 'Workload', 'Commitments at risk', 'Keyboard shortcuts']) {
+  for (const action of ['Add task', 'Add milestone', 'Prepare for a meeting', 'Add a document', 'Go to today in the plan', 'My tasks', 'Board', 'Workload', 'Commitments late or at risk', 'Keyboard shortcuts']) {
     await expect(page.getByRole('option', { name: new RegExp(`^${action}`) })).toBeVisible();
   }
   await expect(page.getByRole('option', { name: /^Recent/ })).toHaveCount(0);
@@ -64,10 +64,10 @@ test('the palette finds risks, briefs, plan sections, people and parties; a pers
 
   // Typing the word for a kind lists that kind.
   await page.keyboard.press('Control+k');
-  await palette(page).fill('commitments at');
-  await page.getByRole('option', { name: /^Commitments at risk/ }).click();
+  await palette(page).fill('commitments late');
+  await page.getByRole('option', { name: /^Commitments late or at risk/ }).click();
   await expect(page).toHaveURL(/\/run\/commitments\?view=list&filter=risk/);
-  await expect(page.getByRole('switch', { name: 'At risk', checked: true })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Late or at risk', checked: true })).toBeVisible();
 
   // A person opens their sheet: facts only.
   await page.keyboard.press('Control+k');
@@ -98,7 +98,7 @@ test('the palette offers a client representative only their own commitments and 
   await signInAs(page, USERS.salma.email, '/today');
   await expect(heading(page, 'Today')).toBeVisible();
   await page.keyboard.press('Control+k');
-  await expect(page.getByRole('option', { name: /^Commitments at risk/ })).toHaveCount(0);
+  await expect(page.getByRole('option', { name: /^Commitments late or at risk/ })).toHaveCount(0);
   await expect(page.getByRole('option', { name: /^Add task/ })).toHaveCount(0);
   await expect(page.getByRole('option', { name: /^Prepare for a meeting/ })).toHaveCount(0);
   await palette(page).fill('anonymised');
@@ -134,7 +134,7 @@ test('every keyboard shortcut is on one sheet, opened with ? or from the palette
   // Typing a question mark in a field types it, and opens nothing.
   await page.keyboard.press('Control+k');
   await palette(page).fill('what?');
-  await expect(page.getByText('Nothing matches “what?”.')).toBeVisible();
+  await expect(page.getByText('No record has all of these words in Qamar patient portal. Ask may still find an answer.')).toBeVisible();
   await expect(sheet).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(palette(page)).toHaveCount(0);
@@ -248,7 +248,7 @@ test('All tasks filters combine, live in the address, come back on the next visi
   const plan = await planOf(page);
   const yousef = plan.people.find((p) => p.name === USERS.yousef.name)!.id;
   const bar = page.getByRole('group', { name: 'Filters' });
-  await expect(bar.getByRole('switch')).toHaveText(['Late', 'Critical', 'Waiting', 'At risk']);
+  await expect(bar.getByRole('switch')).toHaveText(['Late', 'Critical', 'Waiting', 'Late or at risk']);
 
   // Person (several may be chosen) and a switch together.
   await bar.getByRole('button', { name: 'Person' }).click();
@@ -261,7 +261,7 @@ test('All tasks filters combine, live in the address, come back on the next visi
   await expect(menu).toHaveCount(0);
   await expect(bar.getByRole('button', { name: `Person: ${USERS.yousef.name}` })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`people=${yousef}`));
-  await bar.getByRole('switch', { name: 'Late' }).click();
+  await bar.getByRole('switch', { name: 'Late', exact: true }).click();
   await expect(page).toHaveURL(/filter=late/);
   await expect(page.getByText(SDD).first()).toBeVisible();
   await expect(page.getByText(/^Showing \d+ of \d+$/)).toBeVisible();
@@ -271,10 +271,10 @@ test('All tasks filters combine, live in the address, come back on the next visi
 
   // A reload keeps the filter; so does coming back to the page without one in the address.
   await page.reload();
-  await expect(bar.getByRole('switch', { name: 'Late', checked: true })).toBeVisible();
+  await expect(bar.getByRole('switch', { name: 'Late', exact: true, checked: true })).toBeVisible();
   await page.goto('/today');
   await page.goto('/run/tasks?view=list');
-  await expect(bar.getByRole('switch', { name: 'Late', checked: true })).toBeVisible();
+  await expect(bar.getByRole('switch', { name: 'Late', exact: true, checked: true })).toBeVisible();
   await expect(page).toHaveURL(/filter=late/);
 
   // Saved as a view, kept on this device, and shown again with one press.
@@ -285,10 +285,10 @@ test('All tasks filters combine, live in the address, come back on the next visi
   await expect(page.getByText('Saved “Yousef late”.')).toBeVisible();
   await bar.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page).not.toHaveURL(/filter=/);
-  await expect(bar.getByRole('switch', { name: 'Late', checked: false })).toBeVisible();
+  await expect(bar.getByRole('switch', { name: 'Late', exact: true, checked: false })).toBeVisible();
   const views = page.getByRole('list', { name: 'Saved views' });
   await views.getByRole('button', { name: 'Yousef late', exact: true }).click();
-  await expect(bar.getByRole('switch', { name: 'Late', checked: true })).toBeVisible();
+  await expect(bar.getByRole('switch', { name: 'Late', exact: true, checked: true })).toBeVisible();
   await expect(views.getByRole('button', { name: 'Yousef late', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await views.getByRole('button', { name: 'Remove the saved view Yousef late' }).click();
   await expect(views).toHaveCount(0);
@@ -332,14 +332,14 @@ test('the Board groups by person or phase, and Back returns to the view before',
   await expect(page).toHaveURL(/group=phase/);
 });
 
-test('the Commitments list opens on what is at risk; switches combine and every view has its own last filter', async ({ page }) => {
+test('the Commitments list opens on what is late or at risk; switches combine and every view has its own last filter', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/commitments?view=list');
   const bar = page.getByRole('group', { name: 'Filters' });
-  await expect(bar.getByRole('switch', { name: 'At risk', checked: true })).toBeVisible();
+  await expect(bar.getByRole('switch', { name: 'Late or at risk', checked: true })).toBeVisible();
   // On a wide screen the list is a table (UX-48); its rows sit under the row of headings.
   const rows = page.getByRole('table', { name: 'List' }).getByRole('rowgroup').getByRole('row');
   const atRisk = await rows.count();
-  await bar.getByRole('switch', { name: 'Late' }).click();
+  await bar.getByRole('switch', { name: 'Late', exact: true }).click();
   await expect(page).toHaveURL(/filter=late(,|%2C)risk/);
   await expect.poll(() => rows.count()).toBeLessThanOrEqual(atRisk);
   await bar.getByRole('button', { name: 'Party' }).click();
@@ -348,9 +348,9 @@ test('the Commitments list opens on what is at risk; switches combine and every 
 
   // All tasks keeps its own filter: none was chosen there.
   await page.goto('/run/tasks?view=list');
-  await expect(page.getByRole('group', { name: 'Filters' }).getByRole('switch', { name: 'Late', checked: false })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Filters' }).getByRole('switch', { name: 'Late', exact: true, checked: false })).toBeVisible();
   await page.goto('/run/commitments?view=list');
   await expect(bar.getByRole('button', { name: 'Party: Qamar Health Cluster' })).toBeVisible();
-  await expect(bar.getByRole('switch', { name: 'Late', checked: true })).toBeVisible();
+  await expect(bar.getByRole('switch', { name: 'Late', exact: true, checked: true })).toBeVisible();
   await expect(page.getByRole('button', { name: new RegExp(BOOKING) })).toHaveCount(0);
 });

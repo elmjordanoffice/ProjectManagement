@@ -140,7 +140,7 @@ test.describe('on a phone', () => {
     await panel.getByRole('button', { name: /^Start: / }).click();
     const picker = page.getByRole('dialog', { name: 'Start' });
     await picker.getByRole('button', { name: /^\+1 week, / }).click();
-    await expect(picker.getByTestId('date-effect')).toHaveText(/^Moves \d+ later tasks · Go-live (stays|moves to) /);
+    await expect(picker.getByTestId('date-effect')).toHaveText(/^Moves \d+ later tasks · Go-live (stays|would be) planned for /);
     await picker.getByRole('button', { name: 'Cancel' }).click();
     await expect(picker).toHaveCount(0);
 
@@ -158,8 +158,8 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('group', { name: 'Filters' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Filters' });
-    await sheet.getByRole('switch', { name: 'Late' }).click();
-    await expect(sheet.getByRole('switch', { name: 'Late' })).toHaveAttribute('aria-checked', 'true');
+    await sheet.getByRole('switch', { name: 'Late', exact: true }).click();
+    await expect(sheet.getByRole('switch', { name: 'Late', exact: true })).toHaveAttribute('aria-checked', 'true');
     await sheet.getByRole('button', { name: 'Done' }).click();
     await expect(sheet).toHaveCount(0);
     // The bar's button says how many are on, and the page what they keep, with a way to clear them.
@@ -184,7 +184,7 @@ test.describe('on a phone', () => {
     await signInAs(page, USERS.layla.email, '/run/tasks?view=workload');
     await page.getByRole('radiogroup', { name: 'Week' }).getByRole('radio', { name: 'Week of 14 Mar 2027' }).click();
     const people = page.getByRole('list', { name: 'Week of 14 Mar 2027' }).getByRole('button');
-    await expect(people.filter({ hasText: 'Tariq Habib' })).toHaveAccessibleName(/^Tariq Habib( [^%]+)? 180% 9 days · 5 free$/);
+    await expect(people.filter({ hasText: 'Tariq Habib' })).toHaveAccessibleName(/^Tariq Habib( [^%]+)? 180% 9 days of work in a 5-day week$/);
     // Each row shows its load on a line of its own: a percent, or Full at exactly 100%.
     const percents = (await people.allInnerTexts()).map((text) => {
       const shown = /^(\d+)%$|^(Full)$/m.exec(text);
