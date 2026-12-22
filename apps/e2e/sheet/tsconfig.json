@@ -1,0 +1,17 @@
+{
+  "extends": "../../app/tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@/*": ["../../app/src/*"],
+      "react": ["../../app/node_modules/@types/react"],
+      "react/*": ["../../app/node_modules/@types/react/*"],
+      "react-native": ["../../app/node_modules/react-native/types_generated/index.d.ts"],
+      "react-native-reanimated": ["../../app/node_modules/react-native-reanimated"],
+      "react-native-svg": ["../../app/node_modules/react-native-svg"],
+      "expo-font": ["../../app/node_modules/expo-font"],
+      "@almodeer/*": ["../../app/node_modules/@almodeer/*"]
+    }
+  },
+  "include": ["*.ts", "*.tsx", "stories/*.tsx"]
+}
