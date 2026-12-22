@@ -15,6 +15,9 @@ import { Words, type TextNode } from '../Words';
 import type { ActProps, DoneProps, GoProps, SecondProps } from './contract';
 import { usePlace } from './landing';
 
+/** Whether these actions stand beside each other. Each is then on the middle of their line; alone in a column, it is as wide as its words. */
+const Beside = createContext(false);
+
 /** Whether these parts stand in the panel. */
 export const InPanel = createContext(false);
 
@@ -52,6 +55,7 @@ export function Second(props: SecondProps) {
 
 function Button({ look, children, wide = false, waiting = false, notYet, landing, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
   const { c, layout } = useLook();
+  const beside = useContext(Beside);
   const why = useId();
   const node = usePlace<TargetNode>(landing);
   const button = (
@@ -74,7 +78,7 @@ function Button({ look, children, wide = false, waiting = false, notYet, landing
           alignItems: 'center',
           justifyContent: 'center',
           gap: 8,
-          alignSelf: wide ? 'stretch' : 'flex-start',
+          alignSelf: wide ? 'stretch' : beside ? 'auto' : 'flex-start',
           maxWidth: '100%',
           zIndex: 2,
         },
@@ -121,6 +125,7 @@ export function Act({ children, small = false, opens, said, landing, leaves, wai
   waiting?: boolean;
 }) {
   const { c, rtl } = useLook();
+  const beside = useContext(Beside);
   const node = usePlace<TargetNode>(landing, { leaves });
   return (
     <Target
@@ -130,7 +135,7 @@ export function Act({ children, small = false, opens, said, landing, leaves, wai
       aria-busy={waiting || undefined}
       aria-expanded={opens?.open}
       {...domProps({ 'aria-controls': opens?.open ? opens.id : undefined })}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: 'flex-start', zIndex: 2 }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside ? 'auto' : 'flex-start', zIndex: 2 }}
     >
       {({ hovered }) => (
         <>
@@ -159,9 +164,13 @@ export function WayOut({ way, small }: { way: Way; small?: boolean }) {
   );
 }
 
-/** Small actions beside each other, 24 apart. They take lines of their own where a line is too narrow. */
+/** Actions beside each other, 24 apart. They take lines of their own where a line is too narrow. */
 export function Acts({ centred = false, children }: { centred?: boolean; children: ReactNode }) {
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: centred ? 'center' : 'flex-start', columnGap: 24, rowGap: 4, maxWidth: '100%' }}>{children}</View>;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: centred ? 'center' : 'flex-start', columnGap: 24, rowGap: 8, maxWidth: '100%' }}>
+      <Beside.Provider value>{children}</Beside.Provider>
+    </View>
+  );
 }
 
 /** What a press did, in the place of the button, with the way back. The keyboard lands on the words, which reads them. */

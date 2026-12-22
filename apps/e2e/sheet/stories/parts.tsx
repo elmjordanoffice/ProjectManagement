@@ -161,8 +161,6 @@ function Lead() {
 
 /* ---------------------------------------------------------------- things to press */
 
-const row = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 12 } as const;
-
 function Buttons() {
   const say = useSay();
   const [step, setStep] = useState<MessageStep>('none');
@@ -174,18 +172,18 @@ function Buttons() {
   return (
     <>
       <Shelf name={say('the one action, the second, the plain', 'الفعل الأول والثاني والعادي')}>
-        <View style={row}>
+        <Acts>
           <Go onPress={nothing}>{say('Move 24 tasks', 'نقل 24 مهمة')}</Go>
           <Second onPress={nothing}>{say('Brief for the call', 'إحاطة المكالمة')}</Second>
           <Act href="/tasks">{say('Open the tasks', 'فتح المهمتين')}</Act>
           <Act small onPress={nothing}>{say('Show as a list', 'عرضها كقائمة')}</Act>
-        </View>
+        </Acts>
       </Shelf>
       <Shelf name={say('waiting', 'بانتظار الرد')}>
-        <View style={row}>
+        <Acts>
           <Go onPress={nothing} waiting>{say('Move 24 tasks', 'نقل 24 مهمة')}</Go>
           <Second onPress={nothing} waiting>{say('Save', 'حفظ')}</Second>
-        </View>
+        </Acts>
       </Shelf>
       <Shelf name={say('can’t be pressed yet, with its reason', 'لا يمكن ضغطه بعد، مع السبب')}>
         <Go onPress={nothing} notYet={say('Choose what it is first', 'يُختار نوع التغيير أولًا')}>{say('Add the change', 'إضافة التغيير')}</Go>
