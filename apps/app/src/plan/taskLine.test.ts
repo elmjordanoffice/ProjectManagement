@@ -16,6 +16,8 @@ const task = {
   percentComplete: 50,
   due: '2027-02-10' as string | null,
   dueSource: 'deadline' as 'deadline' | 'baseline' | 'plan' | null,
+  deadline: '2027-02-10' as string | null,
+  altDeadline: null as { date: string; source: string | null } | null,
   finish: '2027-02-10',
   doneOn: null as string | null,
 };
@@ -62,6 +64,13 @@ describe('taskLine (UX-46)', () => {
     expect(taskLine('en', en, plan, passed, null).text).toBe('Late: was planned to finish 28 Feb, 50% done');
     const goLive = { ...task, late: false, progress: 'on_track' as const, milestone: true, due: '2027-08-22', dueSource: 'plan' as const, finish: '2027-08-22' };
     expect(taskLine('en', en, { ...plan, keyDate: { taskId: 't1' } as never }, goLive, null).text).not.toContain('22 Aug');
+  });
+
+  it('gives both of the contract’s dates while neither is settled, as the panel’s own question does', () => {
+    const release = { ...task, late: false, waiting: true, progress: 'on_track' as const, milestone: true, due: '2027-06-15', deadline: '2027-06-15', altDeadline: { date: '2027-06-22', source: 'Annex B, M4' } };
+    expect(taskLine('en', en, plan, release, null).text.replace(/\u00a0/g, ' ')).toBe('Waiting: due 15 Jun or 22 Jun; the contract gives two dates');
+    expect(taskLine('en', en, plan, { ...release, altDeadline: null }, null).text).toBe('Waiting: due 15 Jun');
+    expect(taskLine('ar', ar, plan, release, null).text.replace(/\u00a0/g, ' ')).toContain('22 يونيو');
   });
 
   it('reads as one Arabic sentence', () => {

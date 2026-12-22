@@ -8,13 +8,13 @@
  * only how sure the owner is.
  */
 import { View } from 'react-native';
-import { finishLine, interpolate, pluralise, waitsForText } from '@almodeer/i18n';
+import { contractDateText, finishLine, interpolate, pluralise, waitsForText } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Avatar, Button, Press, Status, Text, useToast } from '../ui';
 import { usePlanActions } from '../plan/actions';
 import { calendarOf, type PlanSnapshot, type PlanTask } from '../plan/data';
-import { landingPatch } from '../plan/due';
+import { landingPatch, openContractDates } from '../plan/due';
 import { useFinish } from '../plan/finish';
 import { day, names } from '../plan/format';
 import { Chip, useTaskSheet } from '../plan/TaskSheet';
@@ -90,6 +90,7 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
   const landing = snapshot.canEdit && c.expectedOn && !c.kept ? landingPatch(calendarOf(snapshot), task, c.expectedOn) : null;
   // The project's own finish for the key date; a task's own, with unfinished work moved to after today, for the rest.
   const lands = c.kept ? null : c.key && finish ? finishLine(t.locale, finish) : landsText(t.m, t.locale, task, c, data.today);
+  const twoDates = c.kept ? null : openContractDates(task);
   const useLanding = async () => {
     if (!landing || !c.expectedOn) return;
     const saved = await actions.updateTask(task, landing);
@@ -104,7 +105,8 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
       <View style={{ gap: space[1] }}>
         <ConfidenceStatus c={c} people={people} />
         <Text variant="footnote" tabular>
-          {interpolate(t.m.commitments.dueLine, { date: day(t.locale, c.due), source: t.m.commitments.dueSource[c.dueSource] })}
+          {/* While the contract gives two dates, neither is called its date: the question is settled below, under When. */}
+          {twoDates ? contractDateText(t.locale, twoDates, { start: true }) : interpolate(t.m.commitments.dueLine, { date: day(t.locale, c.due), source: t.m.commitments.dueSource[c.dueSource] })}
         </Text>
         {lands ? (
           <Text variant="footnote" tone="muted" tabular testID="commitment-lands">
