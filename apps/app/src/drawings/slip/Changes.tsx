@@ -232,6 +232,8 @@ function Rows({ options, bases, at, radio, ends, under }: FormProps) {
   const words = slipWords(locale);
   const w = words.changes;
   const [ring, gap, dates] = [RING * Math.min(scale, 1.3), ends ? 14 : 12, DATES * scale];
+  /** The ring is level with the first line of the name, at any size of text. */
+  const level = (22 * scale - ring) / 2;
   const both = dates * bases.length + gap * (bases.length - 1);
   return (
     <>
@@ -251,7 +253,7 @@ function Rows({ options, bases, at, radio, ends, under }: FormProps) {
           <Target {...radio(i)} style={{ flexDirection: 'row', alignItems: 'flex-start', gap, minHeight: 52, paddingVertical: 12 }}>
             {({ hovered }) => (
               <>
-                <View style={{ width: ring, height: ring, marginTop: 1, borderRadius: ring / 2, borderWidth: i === at ? ring * 0.3 : 1.5, borderColor: i === at ? c.ink : c.control }} />
+                <View style={{ width: ring, height: ring, marginTop: level, borderRadius: ring / 2, borderWidth: i === at ? ring * 0.3 : 1.5, borderColor: i === at ? c.ink : c.control }} />
                 <View style={{ flex: 1, minWidth: 0, paddingEnd: ends ? 20 : 0 }}>
                   <Name option={option} as="body" hovered={hovered} />
                   {ends ? null : option.stays ? (
