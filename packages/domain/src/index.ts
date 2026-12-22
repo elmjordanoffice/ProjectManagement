@@ -57,3 +57,5 @@ export * from './whatIfApplied';
 export * from './rehearsal';
 export * from './portfolio';
 export * from './today';
+export * from './openQuestions';
+export * from './matters';
