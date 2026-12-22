@@ -203,7 +203,7 @@ describe('the Arabic glossary', () => {
       ['overview.guestDue', 'موعد استحقاق «{name}» {date}.'],
       ['notHeard.lines.party', 'لم يُسجَّل شيء من {party} منذ {date}. الموعد المطلوب {needed}.'],
       ['sponsor.trend.none', 'لا التزام معرّضًا للخطر هذا الأسبوع ولا في الأسبوع الماضي.'],
-      ['visuals.workBar.stuck', 'متعثّر {count}'],
+      ['visuals.workBar.trouble', 'متعثّر {late}'],
       ['readiness.earlyWarning', 'إنذار مبكر بالالتزامات المتعثرة'],
     ];
     for (const [key, value] of before) {

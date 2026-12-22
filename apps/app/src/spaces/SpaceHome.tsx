@@ -4,7 +4,7 @@
  * grouped list, each with its icon, its line and anything there that needs the person, and a chevron
  * to open it. Where the space's visual is the answer, the visual's title is the space's sentence, so
  * the sentence is said once: Plan's timeline is titled with the commitments owed to the client and
- * the key date, and Run's work bar with how many started commitments are stuck and who waits on the
+ * the key date, and Run's work bar with how many commitments are late and at risk and who waits on the
  * person. A role that reads neither the Schedule nor the commitments gets the one sentence it may read,
  * and the pages.
  */

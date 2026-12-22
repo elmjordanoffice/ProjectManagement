@@ -131,7 +131,7 @@ describe('a part of the work bar opening the commitments list', () => {
     tasks.push({ id, parentId: null, status: over.kept ? 'done' : 'not_started', critical: false, ready: true, start });
   };
   for (let i = 0; i < 4; i++) add(`done${i}`, '2027-01-10', { kept: true, percentComplete: 100 });
-  add('moving', '2027-03-01', { percentComplete: 40 });
+  add('onTrack', '2027-03-01', { percentComplete: 40 });
   add('notYetProgressed', '2027-03-08');
   for (let i = 0; i < 5; i++) add(`overdue${i}`, '2027-02-01', { reasons: ['overdue'], overdue: true });
   add('landsLate', '2027-03-01', { reasons: ['lands_late'] });
@@ -154,14 +154,14 @@ describe('a part of the work bar opening the commitments list', () => {
       const stuck = commitments.filter((c) => keeps(facts.commitment(c), with_({ work: ['late', 'atRisk'] }), today, week));
       expect(stuck.length).toBe(counts.late + counts.atRisk);
     }
-    expect(workState(commitments, today).counts).toEqual({ done: 4, moving: 2, late: 5, atRisk: 6, later: 3 });
+    expect(workState(commitments, today).counts).toEqual({ done: 4, onTrack: 2, late: 5, atRisk: 6, later: 3 });
     // The sponsor reads no owner's mark (will miss, at risk): those two count by their dates, on track.
-    expect(workState(commitments, today, true).counts).toEqual({ done: 4, moving: 4, late: 5, atRisk: 4, later: 3 });
+    expect(workState(commitments, today, true).counts).toEqual({ done: 4, onTrack: 4, late: 5, atRisk: 4, later: 3 });
   });
 
   it('keeps no task that is not a commitment, and nothing that starts later', () => {
     const facts = filterFacts(snapshot, new Set(), { today, dated: false });
-    expect(keeps(item(), with_({ work: ['moving'] }), today, week)).toBe(false);
+    expect(keeps(item(), with_({ work: ['onTrack'] }), today, week)).toBe(false);
     expect(keeps(facts.commitment(commitments.find((c) => c.taskId === 'later0')!), with_({ work: ['atRisk'] }), today, week)).toBe(false);
     // Work at risk is at risk whenever it is planned to start: it is not hidden among the work to come.
     expect(keeps(facts.commitment(commitments.find((c) => c.taskId === 'laterButAtRisk')!), with_({ work: ['atRisk'] }), today, week)).toBe(true);

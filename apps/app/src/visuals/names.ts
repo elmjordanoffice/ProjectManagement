@@ -20,32 +20,29 @@ export function todayRingWords(w: Words, handled: number, total: number): { valu
 
 export interface WorkBarWords {
   done: string;
-  moving: string;
-  stuck: string;
-  stuckDetail: string;
+  onTrack: string;
+  /** The late and the at-risk parts together: "5 late, 3 at risk". */
+  trouble: string;
   late: string;
   atRisk: string;
   later: string | null;
-  /** "Done 4, moving 0, stuck 8: 6 late and 2 at risk. 16 start later." */
+  /** "Done 4, on track 0, late 5, at risk 3. 16 start later." */
   summary: string;
 }
 
 export function workBarWords(w: Words, counts: WorkCounts): WorkBarWords {
   const v = w.m.visuals.workBar;
-  const stuck = counts.late + counts.atRisk;
   const later = counts.later ?? 0;
   const main = interpolate(v.summary, {
     done: n(w, counts.done),
-    moving: n(w, counts.moving),
-    stuck: n(w, stuck),
+    onTrack: n(w, counts.onTrack),
     late: n(w, counts.late),
     atRisk: n(w, counts.atRisk),
   });
   return {
     done: interpolate(v.done, { count: n(w, counts.done) }),
-    moving: interpolate(v.moving, { count: n(w, counts.moving) }),
-    stuck: interpolate(v.stuck, { count: n(w, stuck) }),
-    stuckDetail: interpolate(v.stuckDetail, { late: n(w, counts.late), atRisk: n(w, counts.atRisk) }),
+    onTrack: interpolate(v.onTrack, { count: n(w, counts.onTrack) }),
+    trouble: interpolate(v.trouble, { late: n(w, counts.late), atRisk: n(w, counts.atRisk) }),
     late: interpolate(v.latePart, { count: n(w, counts.late) }),
     atRisk: interpolate(v.atRiskPart, { count: n(w, counts.atRisk) }),
     later: later > 0 ? pluralise(w.locale, v.later, later) : null,

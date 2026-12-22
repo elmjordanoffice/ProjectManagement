@@ -21,7 +21,7 @@ const long = (locale: Locale, iso: string) => formatDate(locale, `${iso}T00:00:0
 export type WorkPlace = WorkPartKind | 'later';
 
 /** The bar's part for each place the one rule gives (`placeOf`, packages/domain/src/trouble.ts). */
-const PART: Record<Place, WorkPlace> = { done: 'done', late: 'late', at_risk: 'atRisk', on_track: 'moving', later: 'later' };
+const PART: Record<Place, WorkPlace> = { done: 'done', late: 'late', at_risk: 'atRisk', on_track: 'onTrack', later: 'later' };
 
 /** The rule the work bar counts by, and its parts open by. `dated`: for the sponsor, by the dated reasons alone. */
 export const workPlace = (c: Pick<Commitment, 'kept' | 'overdue' | 'percentComplete' | 'reasons' | 'start'>, today: string, dated = false): WorkPlace => PART[placeOf(c, today, dated)];
@@ -29,47 +29,65 @@ export const workPlace = (c: Pick<Commitment, 'kept' | 'overdue' | 'percentCompl
 export interface WorkState {
   counts: Required<WorkCounts>;
   started: number;
-  stuck: number;
+  /** Late and at risk together. */
+  trouble: number;
+  /** Those of them at risk that have not begun and are planned to start later. */
+  ahead: number;
   /** The first start among the commitments not started yet, for "the first starts on {date}". */
   firstStart: string | null;
   /** Which commitments are late or at risk, so a screen can say who waits on them. */
-  stuckIds: Set<string>;
+  troubleIds: Set<string>;
 }
 
 /** The work bar's counts: done, on track, late, at risk, and how many start later. */
 export function workState(commitments: readonly Commitment[], today: string, dated = false): WorkState {
-  const counts = { done: 0, moving: 0, late: 0, atRisk: 0, later: 0 };
-  const stuckIds = new Set<string>();
+  const counts = { done: 0, onTrack: 0, late: 0, atRisk: 0, later: 0 };
+  const troubleIds = new Set<string>();
+  let ahead = 0;
   let firstStart: string | null = null;
   for (const c of commitments) {
     const place = workPlace(c, today, dated);
     counts[place] += 1;
-    if (place === 'late' || place === 'atRisk') stuckIds.add(c.taskId);
+    if (place === 'late' || place === 'atRisk') troubleIds.add(c.taskId);
+    if (place === 'atRisk' && c.percentComplete === 0 && c.start > today) ahead += 1;
     if (place === 'later' && (firstStart === null || c.start < firstStart)) firstStart = c.start;
   }
-  return { counts, started: counts.done + counts.moving + counts.late + counts.atRisk, stuck: counts.late + counts.atRisk, firstStart, stuckIds };
-}
-
-/** How many of the commitments that have started are stuck: the work bar's title on Today. */
-export function stuckSentence(m: Messages, locale: Locale, w: WorkState): string {
-  const s = m.todayScreen;
-  const n = (x: number) => formatNumber(locale, x);
-  if (w.started === 0) return w.firstStart ? interpolate(s.nothingStarted, { date: long(locale, w.firstStart) }) : s.noCommitments;
-  // The verb agrees with the part counted: "1 of the 12 … is stuck", "8 of the 12 … are stuck".
-  if (w.stuck === 0) return pluralise(locale, w.counts.moving === 1 ? s.movingOne : s.moving, w.started, { moving: n(w.counts.moving) });
-  return pluralise(locale, w.stuck === 1 ? s.stuckOne : s.stuck, w.started, { stuck: n(w.stuck) });
+  return { counts, started: counts.done + counts.onTrack + counts.late + counts.atRisk, trouble: counts.late + counts.atRisk, ahead, firstStart, troubleIds };
 }
 
 /**
- * Run's sentence (docs/spaces-and-registers.md section 3.2): how many of the commitments that have
- * started are stuck, then how many people wait on the reader's own stuck commitments. With nobody
- * waiting the second clause is left out, so the sponsor, who owns nothing, and anyone else nobody
- * waits on read the stuck count alone.
+ * The work bar's title: how many of the commitments planned to have started by now are late and how many at
+ * risk, or that they are on track, or that all are done. One at risk that is planned to start later is said
+ * on its own, since it is not among them.
+ */
+export function workSentence(m: Messages, locale: Locale, w: WorkState): string {
+  const s = m.todayScreen;
+  const { done, onTrack, late, later } = w.counts;
+  const atRisk = w.counts.atRisk - w.ahead;
+  const begun = done + onTrack + late + atRisk;
+  const said = (): string => {
+    if (begun === 0) return w.firstStart ? interpolate(s.nothingStarted, { date: long(locale, w.firstStart) }) : s.noCommitments;
+    if (done === begun) return pluralise(locale, later + w.ahead > 0 ? s.work.startedDone : s.work.allDone, done);
+    if (begun === 1) return s.work.one[late ? 'late' : atRisk ? 'atRisk' : 'onTrack'];
+    const lateText = pluralise(locale, s.work.late, late);
+    let parts = pluralise(locale, s.work.onTrack, onTrack);
+    if (late && atRisk) parts = pluralise(locale, s.work.lateAndRisk, atRisk, { late: lateText });
+    else if (late) parts = lateText;
+    else if (atRisk) parts = pluralise(locale, s.work.atRisk, atRisk);
+    return pluralise(locale, s.work.of, begun, { parts });
+  };
+  return w.ahead > 0 ? `${said()} ${pluralise(locale, s.work.ahead, w.ahead)}` : said();
+}
+
+/**
+ * Run's sentence (docs/spaces-and-registers.md section 3.2): the work bar's title, then how many people
+ * wait on the reader's own late or at-risk commitments. With nobody waiting the second clause is left out,
+ * so the sponsor, who owns nothing, and anyone else nobody waits on read the first part alone.
  */
 export function runSentence(m: Messages, locale: Locale, w: WorkState, waiting: number): string {
-  const stuck = stuckSentence(m, locale, w);
-  if (w.stuck === 0 || waiting === 0) return stuck;
-  return pluralise(locale, m.spaceHomes.runWaiting, waiting, { sentence: stuck.replace(/[.。]$/, '') });
+  const work = workSentence(m, locale, w);
+  if (waiting === 0) return work;
+  return pluralise(locale, m.spaceHomes.runWaiting, waiting, { sentence: work.replace(/[.。]$/, '') });
 }
 
 /**
@@ -123,10 +141,15 @@ export function clauseOf(source: string | null | undefined): string | null {
   return null;
 }
 
-/** The people waiting on the reader's own stuck commitments, each once, with the stuck commitments they wait on. */
-export function waitingOnMe(data: Pick<CommitmentsData, 'mine'>, stuckIds: ReadonlySet<string>): { personId: string; taskIds: string[] }[] {
+/**
+ * The people waiting on the reader's own late or at-risk commitments, each once, with the ones they wait
+ * on. A commitment of the reader's that is itself held up is left out: whoever comes after it waits for
+ * the work that holds it up, and the people who own that work are the ones to act.
+ */
+export function waitingOnMe(data: Pick<CommitmentsData, 'mine' | 'commitments'>, troubleIds: ReadonlySet<string>): { personId: string; taskIds: string[] }[] {
+  const heldUp = new Set(data.commitments.filter((c) => c.heldUp).map((c) => c.taskId));
   return (data.mine?.waitingOnMe ?? []).flatMap((w) => {
-    const taskIds = w.taskIds.filter((id) => stuckIds.has(id));
+    const taskIds = w.taskIds.filter((id) => troubleIds.has(id) && !heldUp.has(id));
     return taskIds.length > 0 ? [{ personId: w.personId, taskIds }] : [];
   });
 }

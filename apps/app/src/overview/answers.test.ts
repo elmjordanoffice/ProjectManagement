@@ -16,7 +16,6 @@ import {
   runSentence,
   nextTitle,
   ringCount,
-  stuckSentence,
   teamItems,
   teamPlanSentence,
   todayItems,
@@ -26,7 +25,9 @@ import {
   upcoming,
   waitingOnMe,
   workPlace,
+  workSentence,
   workState,
+  type WorkState,
   WAITING_ID,
 } from './answers';
 
@@ -52,74 +53,81 @@ describe('the work bar’s counts', () => {
   it('counts each commitment once, in the place the one rule gives it (`placeOf`)', () => {
     const w = workState(demo(), TODAY);
     // Landing late is at risk until its due date passes; only work past its due date is late.
-    expect(w.counts).toEqual({ done: 4, moving: 0, late: 5, atRisk: 3, later: 16 });
+    expect(w.counts).toEqual({ done: 4, onTrack: 0, late: 5, atRisk: 3, later: 16 });
     expect(w.started).toBe(12);
-    expect(w.stuck).toBe(8);
+    expect(w.trouble).toBe(8);
     expect(w.firstStart).toBe('2027-04-10');
-    expect(w.stuckIds.has('heldUp1')).toBe(true);
+    expect(w.troubleIds.has('heldUp1')).toBe(true);
     expect(workPlace(commitment('a', { reasons: ['will_miss'] }), TODAY)).toBe('atRisk');
   });
 
   it('counts for the sponsor by the dated reasons alone', () => {
     // On the demo the sponsor's count matches the managers' (docs/spaces-and-registers.md section 3.2).
-    expect(workState(demo(), TODAY, true).counts).toEqual({ done: 4, moving: 0, late: 5, atRisk: 3, later: 16 });
-    expect(workPlace(commitment('a', { reasons: ['will_miss'] }), TODAY, true)).toBe('moving');
+    expect(workState(demo(), TODAY, true).counts).toEqual({ done: 4, onTrack: 0, late: 5, atRisk: 3, later: 16 });
+    expect(workPlace(commitment('a', { reasons: ['will_miss'] }), TODAY, true)).toBe('onTrack');
     expect(workPlace(commitment('a', { reasons: ['at_risk', 'behind'] }), TODAY, true)).toBe('atRisk');
   });
 });
 
+/** The bar's counts as `workState` gives them. */
+const work = (late: number, atRisk: number, done = 0, onTrack = 0, later = 0, ahead = 0): WorkState => ({
+  counts: { done, onTrack, late, atRisk, later },
+  started: done + onTrack + late + atRisk,
+  trouble: late + atRisk,
+  ahead,
+  firstStart: later > 0 ? '2027-04-01' : null,
+  troubleIds: new Set<string>(),
+});
+
 describe('the work bar’s title', () => {
-  const state = (late: number, atRisk: number, done = 0, moving = 0, later = 0) => ({
-    counts: { done, moving, late, atRisk, later },
-    started: done + moving + late + atRisk,
-    stuck: late + atRisk,
-    firstStart: later > 0 ? '2027-04-01' : null,
-    stuckIds: new Set<string>(),
+  it('says how many of those planned to have started by now are late and at risk, as the demo does', () => {
+    expect(workSentence(en, 'en', workState(demo().filter((c) => c.taskId !== 'heldUp1').concat(commitment('heldUp1', { reasons: ['held_up'], start: '2027-02-22' })), TODAY))).toBe(
+      'Of the 12 commitments planned to have started by now, 5 are late and 3 at risk.',
+    );
+    expect(workSentence(ar, 'ar', work(5, 3, 4, 0, 16))).toBe('من بين 12 التزامًا كان مخططًا أن تبدأ حتى اليوم، فات موعد 5، و3 في خطر.');
+    expect(workSentence(en, 'en', work(1, 1, 10))).toBe('Of the 12 commitments planned to have started by now, 1 is late and 1 at risk.');
+    expect(workSentence(ar, 'ar', work(1, 2, 0))).toBe('من بين 3 التزامات كان مخططًا أن تبدأ حتى اليوم، فات موعد واحد، واثنان في خطر.');
+    expect(workSentence(en, 'en', work(2, 0, 10))).toBe('Of the 12 commitments planned to have started by now, 2 are late.');
+    expect(workSentence(en, 'en', work(0, 1, 11))).toBe('Of the 12 commitments planned to have started by now, 1 is at risk.');
+    expect(workSentence(en, 'en', work(0, 0, 2, 3))).toBe('Of the 5 commitments planned to have started by now, 3 are on track and none is late or at risk.');
+    expect(workSentence(ar, 'ar', work(0, 0, 4, 1))).toBe('من بين 5 التزامات كان مخططًا أن تبدأ حتى اليوم، واحد في موعده، ولا شيء منها فات موعده أو في خطر.');
+    expect(workSentence(en, 'en', work(1, 0))).toBe('The one commitment planned to have started by now is late.');
+    expect(workSentence(ar, 'ar', work(0, 1))).toBe('الالتزام الوحيد الذي كان مخططًا أن يبدأ حتى اليوم في خطر.');
   });
 
-  it('counts the stuck among the commitments that have started, in both languages', () => {
-    expect(stuckSentence(en, 'en', state(6, 2, 4))).toBe('8 of the 12 commitments that have started are stuck.');
-    expect(stuckSentence(ar, 'ar', state(6, 2, 4))).toBe('8 من أصل 12 التزامًا بدأ العمل عليها فات موعدها أو في خطر.');
-    expect(stuckSentence(ar, 'ar', state(1, 0, 1))).toBe('التزام واحد من أصل التزامين بدأ العمل عليهما فات موعده أو في خطر.');
-    expect(stuckSentence(en, 'en', state(0, 0, 2, 3))).toBe('3 of the 5 commitments that have started are moving, and none is stuck.');
-    expect(stuckSentence(en, 'en', state(0, 0, 0, 0, 2))).toBe('No commitment has started yet; the first starts on 1 April 2027.');
-    expect(stuckSentence(en, 'en', state(0, 0))).toBe('No commitment has started yet.');
+  it('says that all are done when they are, and that those started are done when others start later', () => {
+    expect(workSentence(en, 'en', work(0, 0, 5))).toBe('All 5 commitments are done.');
+    expect(workSentence(ar, 'ar', work(0, 0, 5))).toBe('أُنجزت كل الالتزامات، وعددها 5.');
+    expect(workSentence(en, 'en', work(0, 0, 5, 0, 2))).toBe('The 5 that have started are done.');
+    expect(workSentence(ar, 'ar', work(0, 0, 2, 0, 2))).toBe('أُنجز الالتزامان اللذان بدآ.');
+    expect(workSentence(en, 'en', work(0, 0, 0, 0, 2))).toBe('No commitment has started yet; the first starts on 1 April 2027.');
+    expect(workSentence(en, 'en', work(0, 0))).toBe('No commitment has started yet.');
   });
 
-  it('agrees the verb with the part counted: one stuck or moving is singular, in both languages', () => {
-    expect(stuckSentence(en, 'en', state(1, 0, 11))).toBe('1 of the 12 commitments that have started is stuck.');
-    expect(stuckSentence(en, 'en', state(0, 1))).toBe('The one commitment that has started is stuck.');
-    expect(stuckSentence(en, 'en', state(0, 0, 4, 1))).toBe('1 of the 5 commitments that have started is moving, and none is stuck.');
-    expect(stuckSentence(en, 'en', state(0, 0, 0, 1))).toBe('The one commitment that has started is moving, and it is not stuck.');
-    expect(stuckSentence(en, 'en', state(1, 1, 10))).toBe('2 of the 12 commitments that have started are stuck.');
-    expect(stuckSentence(ar, 'ar', state(1, 0, 11))).toBe('التزام واحد من أصل 12 التزامًا بدأ العمل عليها فات موعده أو في خطر.');
-    expect(stuckSentence(ar, 'ar', state(0, 0, 4, 1))).toBe('يتقدّم التزام واحد من أصل 5 التزامات بدأ العمل عليها، ولا شيء منها فات موعده أو في خطر.');
-    expect(stuckSentence(ar, 'ar', state(0, 1))).toBe('الالتزام الوحيد الذي بدأ العمل عليه فات موعده أو في خطر.');
+  it('never counts one at risk that starts later among those planned to have started', () => {
+    // The demo's own list has none; here Build secure messaging would start on 21 March.
+    const w = workState(demo(), TODAY);
+    expect(w.ahead).toBe(1);
+    expect(workSentence(en, 'en', w)).toBe('Of the 11 commitments planned to have started by now, 5 are late and 2 at risk. 1 more, not due to start yet, is at risk.');
+    expect(workSentence(ar, 'ar', w)).toBe('من بين 11 التزامًا كان مخططًا أن تبدأ حتى اليوم، فات موعد 5، واثنان في خطر. وواحد آخر لم يحن بدؤه في خطر.');
+  });
+
+  it('calls nothing stuck or moving: those words are not the bar’s', () => {
+    const say = (value: unknown): string[] => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(say) : []);
+    for (const m of [en, ar]) for (const text of say([m.todayScreen.work, m.visuals.workBar, m.spaceHomes.runWaiting, m.find.filters.parts])) expect(text).not.toMatch(/stuck|moving|تعثّ?ر|يتقدّم/i);
   });
 });
 
 describe('Run’s sentence', () => {
-  const state = (late: number, atRisk: number, done = 0, moving = 0) => ({
-    counts: { done, moving, late, atRisk, later: 0 },
-    started: done + moving + late + atRisk,
-    stuck: late + atRisk,
-    firstStart: null,
-    stuckIds: new Set<string>(),
-  });
-
-  it('goes on to the people waiting on the reader, as docs/spaces-and-registers.md section 3.2 says it for Layla', () => {
-    expect(runSentence(en, 'en', state(6, 2, 4), 3)).toBe('8 of the 12 commitments that have started are stuck, and 3 people are waiting on you.');
-    expect(runSentence(ar, 'ar', state(6, 2, 4), 3)).toBe('8 من أصل 12 التزامًا بدأ العمل عليها فات موعدها أو في خطر، وينتظرك 3 أشخاص.');
-    expect(runSentence(en, 'en', state(1, 0, 11), 1)).toBe('1 of the 12 commitments that have started is stuck, and 1 person is waiting on you.');
-    expect(runSentence(ar, 'ar', state(6, 2, 4), 2)).toBe('8 من أصل 12 التزامًا بدأ العمل عليها فات موعدها أو في خطر، وينتظرك شخصان.');
-    expect(runSentence(ar, 'ar', state(6, 2, 4), 12)).toBe('8 من أصل 12 التزامًا بدأ العمل عليها فات موعدها أو في خطر، وينتظرك 12 شخصًا.');
+  it('goes on to the people waiting on the reader, as docs/spaces-and-registers.md section 3.2 says it', () => {
+    expect(runSentence(en, 'en', work(5, 3, 4, 0, 16), 3)).toBe('Of the 12 commitments planned to have started by now, 5 are late and 3 at risk, and 3 people are waiting on you.');
+    expect(runSentence(ar, 'ar', work(5, 3, 4, 0, 16), 3)).toBe('من بين 12 التزامًا كان مخططًا أن تبدأ حتى اليوم، فات موعد 5، و3 في خطر، وينتظرك 3 أشخاص.');
+    expect(runSentence(en, 'en', work(1, 0, 11), 1)).toBe('Of the 12 commitments planned to have started by now, 1 is late, and 1 person is waiting on you.');
+    expect(runSentence(ar, 'ar', work(5, 3, 4), 2)).toBe('من بين 12 التزامًا كان مخططًا أن تبدأ حتى اليوم، فات موعد 5، و3 في خطر، وينتظرك شخصان.');
   });
 
   it('leaves the second clause out when nobody waits on the reader, as for Hana and the sponsor', () => {
-    expect(runSentence(en, 'en', state(6, 2, 4), 0)).toBe('8 of the 12 commitments that have started are stuck.');
-    expect(runSentence(ar, 'ar', state(6, 2, 4), 0)).toBe('8 من أصل 12 التزامًا بدأ العمل عليها فات موعدها أو في خطر.');
-    // With nothing stuck nobody waits on a stuck commitment, so the moving sentence stands alone.
-    expect(runSentence(en, 'en', state(0, 0, 2, 3), 2)).toBe('3 of the 5 commitments that have started are moving, and none is stuck.');
+    expect(runSentence(en, 'en', work(5, 3, 4), 0)).toBe('Of the 12 commitments planned to have started by now, 5 are late and 3 at risk.');
   });
 });
 
@@ -214,9 +222,17 @@ describe('the milestone track', () => {
 
 describe('who waits on the reader', () => {
   it('keeps the people waiting on the reader’s stuck commitments, with those commitments', () => {
-    const data = { mine: { waitingOnMe: [{ personId: 'tariq', taskIds: ['sdd', 'golive'] }, { personId: 'lina', taskIds: ['golive'] }] } } as unknown as CommitmentsData;
+    const mine = { waitingOnMe: [{ personId: 'tariq', taskIds: ['sdd', 'golive'] }, { personId: 'lina', taskIds: ['golive'] }] };
+    const data = { mine, commitments: [commitment('sdd', { overdue: true }), commitment('golive')] } as unknown as CommitmentsData;
     expect(waitingOnMe(data, new Set(['sdd']))).toEqual([{ personId: 'tariq', taskIds: ['sdd'] }]);
-    expect(waitingOnMe({ mine: null } as unknown as CommitmentsData, new Set(['sdd']))).toEqual([]);
+    expect(waitingOnMe({ mine: null, commitments: [] } as unknown as CommitmentsData, new Set(['sdd']))).toEqual([]);
+  });
+
+  it('leaves out a commitment of theirs that is itself held up, so the owner of what holds it up is never said to wait', () => {
+    // Layla's milestone waits for Yousef's document. Sami, Yousef and Tariq come after it, and none of them waits for Layla.
+    const mine = { waitingOnMe: [{ personId: 'sami', taskIds: ['sda'] }, { personId: 'yousef', taskIds: ['sda'] }, { personId: 'tariq', taskIds: ['sda', 'own'] }] };
+    const data = { mine, commitments: [commitment('sda', { overdue: true, heldUp: true }), commitment('own', { overdue: true })] } as unknown as CommitmentsData;
+    expect(waitingOnMe(data, new Set(['sda', 'own']))).toEqual([{ personId: 'tariq', taskIds: ['own'] }]);
   });
 });
 

@@ -26,7 +26,7 @@ import { Button, Card, Icon, Skeleton, Text } from '../ui';
 import { ArrowRightIcon, LockSimpleIcon } from '../ui/icons';
 import { MilestoneTrack, PeopleNeedingMe, TimeBlocks, WorkBar, type PersonNeed } from '../visuals';
 import { milestoneTrackEmpty } from '../visuals/names';
-import { clauseOf, daysFrom, nextTitle, runSentence, stuckSentence, trackMilestones, trackTitle, upcoming, waitingOnMe, workState, type Dated, type WorkState } from './answers';
+import { clauseOf, daysFrom, nextTitle, runSentence, workSentence, trackMilestones, trackTitle, upcoming, waitingOnMe, workState, type Dated, type WorkState } from './answers';
 
 /** A visual on its card: the title that states its answer, the visual, and at most one link to the detail behind it. */
 export function VisualCard({
@@ -105,7 +105,7 @@ export function useWork(): { state: WorkState; waiting: { personId: string; task
   return useMemo(() => {
     if (!data || !snapshot) return commitments.isLoading || plan.isLoading ? 'loading' : null;
     const state = workState(data.commitments, data.today, projectRole === 'sponsor');
-    return { state, waiting: waitingOnMe(data, state.stuckIds) };
+    return { state, waiting: waitingOnMe(data, state.troubleIds) };
   }, [data, snapshot, commitments.isLoading, plan.isLoading, projectRole]);
 }
 
@@ -118,9 +118,9 @@ export function partList(...parts: WorkPartKind[]): Href {
 }
 
 /**
- * The work bar, titled with how many of the commitments that have started are stuck: its answer on
+ * The work bar, titled with how many of the commitments planned to have started are late and at risk: its answer on
  * Today. On Run's home (`answer`) its title is Run's sentence, which goes on to the people waiting on
- * the reader's own stuck commitments, so the space's answer is said once.
+ * the reader's own, so the space's answer is said once.
  */
 export function WorkCard({ grow, answer, since }: { grow?: boolean; answer?: boolean; since?: ReactNode }) {
   const t = useTheme();
@@ -129,7 +129,7 @@ export function WorkCard({ grow, answer, since }: { grow?: boolean; answer?: boo
   if (work === 'loading') return <LoadingCard grow={grow} />;
   if (!work) return null;
   const { state } = work;
-  const title = answer ? runSentence(t.m, t.locale, state, work.waiting.length) : stuckSentence(t.m, t.locale, state);
+  const title = answer ? runSentence(t.m, t.locale, state, work.waiting.length) : workSentence(t.m, t.locale, state);
   return (
     <VisualCard title={title} testID="work-card" grow={grow} moved={since}>
       {state.started > 0 ? <WorkBar counts={state.counts} title={title} onPartPress={(kind) => router.push(partList(kind))} /> : null}
@@ -176,7 +176,7 @@ export function TrackCard({ answer, since }: { answer?: string; since?: ReactNod
 }
 
 /**
- * The people who need the reader: those waiting on the reader's stuck commitments and, for the
+ * The people who need the reader: those waiting on the reader's late or at-risk commitments and, for the
  * project manager alone, the people their prompts are about, each in a ring of their planned week
  * where the reader sees it. A person opens their sheet; the managers find everyone in the Workload.
  */

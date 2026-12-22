@@ -15,6 +15,7 @@ import { corner, radius, space } from '@almodeer/tokens';
 import { usePlan, useSeesPlan } from '../plan/data';
 import { useFinish } from '../plan/finish';
 import { useNav } from '../shell/nav';
+import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, PressLink, Status, Text } from '../ui';
 import { CaretRightIcon } from '../ui/icons';
@@ -97,11 +98,12 @@ export function StatusStrip({ projectId, finishesOn, stage }: { projectId: strin
   const o = t.m.overview;
   const sees = useSeesPlan();
   const nav = useNav();
+  const role = useSession().projectRole;
   const { finish } = useFinish(sees ? projectId : undefined);
   const plan = usePlan();
   const work = useWork();
   const late = plan.data?.counts.late;
-  const stuck = work && work !== 'loading' ? work.state.counts : null;
+  const counts = work && work !== 'loading' ? work.state.counts : null;
   const opens = (section: string) => nav.pages.some((n) => n.key === section);
 
   const facts: { testID: string; label: string; tone?: Tone; href?: Href }[] = [];
@@ -109,10 +111,11 @@ export function StatusStrip({ projectId, finishesOn, stage }: { projectId: strin
   if (key) facts.push({ testID: 'status-key-date', ...key, href: finish?.key && opens('schedule') ? '/plan/schedule' : undefined });
   facts.push({ testID: 'status-stage', label: interpolate(o.stripStage, { stage: t.m.stages[stage] }), href: opens('stages') ? '/report/stages' : undefined });
   if (sees && late !== undefined) {
-    facts.push(late > 0 ? { testID: 'status-late', label: pluralise(t.locale, o.stripLate, late), tone: 'red', href: '/plan/schedule?filter=late' } : { testID: 'status-late', label: o.stripNoLate, tone: 'green' });
+    const [some, none] = role === 'team' ? [o.stripLateProject, o.stripNoLateProject] : [o.stripLate, o.stripNoLate];
+    facts.push(late > 0 ? { testID: 'status-late', label: pluralise(t.locale, some, late), tone: 'red', href: '/plan/schedule?filter=late' } : { testID: 'status-late', label: none, tone: 'green' });
   }
-  if (sees && stuck) {
-    const { late: lateCount, atRisk } = stuck;
+  if (sees && counts) {
+    const { late: lateCount, atRisk } = counts;
     facts.push(
       lateCount > 0
         ? {
@@ -123,7 +126,7 @@ export function StatusStrip({ projectId, finishesOn, stage }: { projectId: strin
           }
         : atRisk > 0
           ? { testID: 'status-commitments', label: pluralise(t.locale, o.stripAtRisk, atRisk), tone: 'amber', href: partList('atRisk') }
-          : { testID: 'status-commitments', label: o.stripNoStuck, tone: 'green' },
+          : { testID: 'status-commitments', label: o.stripNoTrouble, tone: 'green' },
     );
   }
 

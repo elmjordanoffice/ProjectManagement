@@ -24,7 +24,7 @@ The visuals come from section 14.4, drawn by one shared set of components (14.6,
 | Visual | Answers | Built in the redesign | With its step |
 |---|---|---|---|
 | Today ring and the stack of action cards | What should I do today? | Yes | |
-| Work bar: done, moving, stuck | What is the status? | Yes, from the commitments | |
+| Work bar: done, on track, late, at risk | What is the status? | Yes, from the commitments | |
 | Milestone track: done, now, upcoming, with the contract date | Are we on track? | Yes, from the Schedule and contract dates | The finish forecast, 3c |
 | People: avatars with a workload ring, attention first and larger | Who needs me? | Yes, from Workload and the people prompts | |
 | Time blocks for the day or week | What is coming next? | Yes, for contract dates and meeting briefs | Meetings, 3d |

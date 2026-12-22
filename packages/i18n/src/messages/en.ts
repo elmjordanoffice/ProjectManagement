@@ -224,11 +224,14 @@ export const en = {
     stripStage: 'Stage: {stage}',
     stripLate: plural({ one: '1 late task', other: '{count} late tasks' }),
     stripNoLate: 'No late tasks',
-    /** The stuck commitments in the work bar's words and colours: late, then at risk. */
+    /** The same for a team member, whose page is otherwise about their own work. */
+    stripLateProject: plural({ one: '1 late task in the project', other: '{count} late tasks in the project' }),
+    stripNoLateProject: 'No late tasks in the project',
+    /** The commitments late and at risk, in the work bar's words and colours. */
     stripAtRisk: plural({ one: '1 commitment at risk', other: '{count} commitments at risk' }),
     stripLateOnly: plural({ one: '1 commitment late', other: '{count} commitments late' }),
     stripLateAndRisk: plural({ one: '1 commitment late, {atRisk} at risk', other: '{count} commitments late, {atRisk} at risk' }),
-    stripNoStuck: 'No commitment late or at risk',
+    stripNoTrouble: 'No commitment late or at risk',
     stageReadyTile: 'Ready to move to {stage}',
     /** Next steps from the delivery itself, ranked above the setup work (UX-10). */
     ownMilestoneWhy: plural({ one: '{name} is yours and is 1 day past its due date.', other: '{name} is yours and is {count} days past its due date.' }),
@@ -279,18 +282,23 @@ export const en = {
     },
     /** A team member's own commitments at risk, each a card that opens it. */
     yourAtRisk: 'Your commitments at risk',
-    /** How many of the commitments that have started are stuck: the work bar's title. */
-    stuck: plural({ one: '{stuck} of the 1 commitment that has started is stuck.', other: '{stuck} of the {count} commitments that have started are stuck.' }),
-    /** One stuck, so the verb agrees with it. */
-    stuckOne: plural({ one: 'The one commitment that has started is stuck.', other: '1 of the {count} commitments that have started is stuck.' }),
-    moving: plural({
-      one: '{moving} of the 1 commitment that has started is moving, and none is stuck.',
-      other: '{moving} of the {count} commitments that have started are moving, and none is stuck.',
-    }),
-    movingOne: plural({
-      one: 'The one commitment that has started is moving, and it is not stuck.',
-      other: '1 of the {count} commitments that have started is moving, and none is stuck.',
-    }),
+    /** The work bar's title: how many of the commitments planned to have started by now are late and at risk. */
+    work: {
+      of: plural({ one: 'Of the 1 commitment planned to have started by now, {parts}.', other: 'Of the {count} commitments planned to have started by now, {parts}.' }),
+      one: {
+        late: 'The one commitment planned to have started by now is late.',
+        atRisk: 'The one commitment planned to have started by now is at risk.',
+        onTrack: 'The one commitment planned to have started by now is on track.',
+      },
+      late: plural({ one: '1 is late', other: '{count} are late' }),
+      atRisk: plural({ one: '1 is at risk', other: '{count} are at risk' }),
+      lateAndRisk: plural({ one: '{late} and 1 at risk', other: '{late} and {count} at risk' }),
+      onTrack: plural({ one: '1 is on track and none is late or at risk', other: '{count} are on track and none is late or at risk' }),
+      allDone: plural({ one: 'The one commitment is done.', other: 'All {count} commitments are done.' }),
+      startedDone: plural({ one: 'The one that has started is done.', other: 'The {count} that have started are done.' }),
+      /** Those at risk that the plan starts later, said on their own: they are not among the ones planned to have started. */
+      ahead: plural({ one: '1 more, not due to start yet, is at risk.', other: '{count} more, not due to start yet, are at risk.' }),
+    },
     nothingStarted: 'No commitment has started yet; the first starts on {date}.',
     noCommitments: 'No commitment has started yet.',
     /** The milestone track's title when no milestone carries the contract's date; `expected` comes with what it rests on. Otherwise it is the project's finish (finishWords.ts). */
@@ -298,7 +306,7 @@ export const en = {
     trackEmpty: 'Add a milestone to see the timeline.',
     /** The same, for those who cannot add one. */
     trackNone: 'No milestones yet.',
-    /** The people who need the reader: those waiting on their stuck commitments and, for the project manager alone, the people prompts. */
+    /** The people who need the reader: those waiting on their late or at-risk commitments and, for the project manager alone, the people prompts. */
     peopleTitle: plural({ one: '1 person needs you.', other: '{count} people need you.' }),
     waitsOnYou: 'Waits on you',
     seeWorkload: 'Open the workload',
@@ -332,7 +340,7 @@ export const en = {
     }),
     planTeamNoDate: plural({ one: '1 person from {parties} is on the team.', other: '{count} people from {parties} are on the team.' }),
     parties: plural({ one: '1 party', other: '{count} parties' }),
-    /** Run's sentence for those who read the work bar: the stuck count, then the people waiting on the reader's own stuck commitments. */
+    /** Run's sentence for those who read the work bar: the work bar's title, then the people waiting on the reader's own late or at-risk commitments. */
     runWaiting: plural({ one: '{sentence}, and 1 person is waiting on you.', other: '{sentence}, and {count} people are waiting on you.' }),
   },
   commitments: {
@@ -2695,7 +2703,7 @@ export const en = {
       on: plural({ one: 'Filters, 1 on', other: 'Filters, {count} on' }),
       /** The parts of the work bar a list was opened from: it keeps the commitments that part counts. */
       workPart: 'Work bar: {parts}',
-      parts: { done: 'Done', moving: 'Moving', late: 'Late', atRisk: 'At risk' },
+      parts: { done: 'Done', onTrack: 'On track', late: 'Late', atRisk: 'At risk' },
     },
     person: {
       role: 'Role',
@@ -2814,14 +2822,13 @@ export const en = {
     },
     workBar: {
       done: 'Done {count}',
-      moving: 'Moving {count}',
-      stuck: 'Stuck {count}',
-      stuckDetail: '{late} late, {atRisk} at risk',
-      /** The two stuck parts, each named for screen readers and on hover. */
+      onTrack: 'On track {count}',
+      trouble: '{late} late, {atRisk} at risk',
+      /** The late and the at-risk part, each named for screen readers and on hover. */
       latePart: 'Late {count}',
       atRiskPart: 'At risk {count}',
       later: plural({ one: '1 starts later', other: '{count} start later' }),
-      summary: 'Done {done}, moving {moving}, stuck {stuck}: {late} late and {atRisk} at risk.',
+      summary: 'Done {done}, on track {onTrack}, late {late}, at risk {atRisk}.',
       summaryLater: plural({ one: '1 starts later.', other: '{count} start later.' }),
       empty: 'No commitment has started yet. The bar fills as work starts.',
     },

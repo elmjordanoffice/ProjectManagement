@@ -1,28 +1,27 @@
 /**
  * The work bar (docs/design-system.md section 14.4): one stacked bar of the commitments that have
- * started, done in ink, moving in muted ink, then stuck in two parts, red for the late and amber
- * for those at risk, in that order from the start side. Parts meet square with a 2 px gap; only the
+ * started, done in ink, on track in muted ink, then red for the late and amber for those at risk, in that order from the start side. Parts meet square with a 2 px gap; only the
  * bar's two outer ends are rounded, which a renderer draws by clipping the parts to `outline`.
  */
 import { round } from './geometry';
 import { barRadius, MARK, type Dir, type Role } from './sizes';
 
-export type WorkPartKind = 'done' | 'moving' | 'late' | 'atRisk';
-/** The labels: the two stuck parts share one. `later` sits beside the bar as text, not as a part. */
-export type WorkLabelGroup = 'done' | 'moving' | 'stuck' | 'later';
+export type WorkPartKind = 'done' | 'onTrack' | 'late' | 'atRisk';
+/** The labels: the late and the at-risk parts share one, `trouble`. `later` sits beside the bar as text, not as a part. */
+export type WorkLabelGroup = 'done' | 'onTrack' | 'trouble' | 'later';
 
 export interface WorkCounts {
   done: number;
-  moving: number;
+  onTrack: number;
   late: number;
   atRisk: number;
   /** Commitments that start later. */
   later?: number;
 }
 
-export const WORK_PART_ROLE: Record<WorkPartKind, Role> = { done: 'ink', moving: 'inkMuted', late: 'red', atRisk: 'amber' };
+export const WORK_PART_ROLE: Record<WorkPartKind, Role> = { done: 'ink', onTrack: 'inkMuted', late: 'red', atRisk: 'amber' };
 
-export const WORK_PARTS: readonly WorkPartKind[] = ['done', 'moving', 'late', 'atRisk'];
+export const WORK_PARTS: readonly WorkPartKind[] = ['done', 'onTrack', 'late', 'atRisk'];
 const ORDER = WORK_PARTS;
 
 export interface WorkPart {
@@ -52,14 +51,15 @@ export interface WorkBarLayout {
   parts: WorkPart[];
   labels: WorkLabel[];
   started: number;
-  stuck: number;
+  /** Late and at risk together. */
+  trouble: number;
   /** Lines of labels beside the bar. */
   besideLines: number;
 }
 
 /**
  * Widths in proportion to the counts, with every part that holds something at least `min` wide so
- * one stuck commitment among a hundred still shows. When even the minimums do not fit, parts share
+ * one late commitment among a hundred still shows. When even the minimums do not fit, parts share
  * the width equally.
  */
 export function proportionalWidths(counts: readonly number[], available: number, min: number): number[] {
@@ -91,7 +91,7 @@ export function layoutWorkBar({
   counts: WorkCounts;
   width: number;
   thickness: number;
-  /** How wide each label is (the stuck label as wide as its wider line). */
+  /** How wide each label is. */
   labelWidths?: Partial<Record<WorkLabelGroup, number>>;
   /** The narrowest a part that holds something may be. */
   min?: number;
@@ -111,8 +111,8 @@ export function layoutWorkBar({
     cursor += w + MARK.gap;
     parts.push({ kind, count: values[i] ?? 0, role: WORK_PART_ROLE[kind], x: round(dir === 'rtl' ? width - x - w : x), width: round(w) });
   });
-  const [done = 0, moving = 0, late = 0, atRisk = 0] = values;
-  const stuck = late + atRisk;
+  const [done = 0, onTrack = 0, late = 0, atRisk = 0] = values;
+  const trouble = late + atRisk;
   const span = (kinds: WorkPartKind[]) => {
     const ps = parts.filter((p) => kinds.includes(p.kind));
     if (ps.length === 0) return null;
@@ -122,8 +122,8 @@ export function layoutWorkBar({
   };
   const groups: { group: WorkLabelGroup; count: number; span: { start: number; end: number } | null }[] = [
     { group: 'done', count: done, span: span(['done']) },
-    { group: 'moving', count: moving, span: span(['moving']) },
-    { group: 'stuck', count: stuck, span: span(['late', 'atRisk']) },
+    { group: 'onTrack', count: onTrack, span: span(['onTrack']) },
+    { group: 'trouble', count: trouble, span: span(['late', 'atRisk']) },
   ];
   const labels: WorkLabel[] = [];
   const beside: { group: WorkLabelGroup; count: number; width: number }[] = [];
@@ -154,8 +154,8 @@ export function layoutWorkBar({
     outline: { x: 0, width, radius: barRadius(thickness) },
     parts,
     labels,
-    started: done + moving + stuck,
-    stuck,
+    started: done + onTrack + trouble,
+    trouble,
     besideLines: beside.length > 0 ? line + 1 : 0,
   };
 }
