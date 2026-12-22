@@ -223,7 +223,7 @@ function Typed({ label, today, last, onGive }: { label: string; today: string; l
               setWrong(null);
             }}
             onSubmitEditing={save}
-            submitBehavior="submit"
+            blurOnSubmit={false}
             autoFocus
             autoCorrect={false}
             onFocus={() => setOn(true)}

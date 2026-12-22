@@ -172,10 +172,10 @@ function lying(room: WorkRoom, data: ChainData, form: 1 | 2): ChainLaid {
       const gap = Math.min(12, (next - out) / (data.early + 1));
       const x = out + (next - out - data.early * gap) / 2;
       draw('early', canCount(data.early, gap) ? ticks(data.early, x, y + 11, { pitch: gap }) : spanBar(x, x + data.early * gap, y, { height: marks.bar.thick }), ...diamond('promised', x + data.early * gap + 5, y, { r: 6.5 }));
-      put('early', { key: 'early', s: (out + next) / 2, y: y - 26 - room.note, w: Math.max(next - out, 130 * k), a: 'mid' });
     } else if (!final || waits) draw(t.id, { d: across(out, next, y), ...wireOf(t.done) });
     put(t.id, { key: `face:${t.id}`, s: xs[i]!, y: y - FACE / 2, w: FACE });
     put(t.id, { key: `step:${t.id}`, s: xs[i]!, y: y + 34, w: pitch - 14 - (wide || i > 0 ? 0 : start) });
+    if (final && data.early) put('early', { key: 'early', s: (out + next) / 2, y: y - 26 - room.note, w: Math.max(next - out, 130 * k), a: 'mid' });
   });
 
   // What waits, and under it the ones that wait on one late task alone, unless that task has a line of its own for them.

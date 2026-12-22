@@ -124,6 +124,13 @@ describe('the chain', () => {
     expect(faces(lay(700, today).laid)[0]!.s).toBeGreaterThanOrEqual(CHAIN_REACH);
   });
 
+  it('says what was done before how early it was', () => {
+    for (const width of [1064, 700, 350]) {
+      const said = lay(width, good).laid.places.map((p) => p.key);
+      expect(said.indexOf('early')).toBeGreaterThan(said.indexOf(`step:${THEN[THEN.length - 1]!.id}`));
+    }
+  });
+
   it('is solid once the work is done, and counts the days it was early to the diamond of its date', () => {
     for (const width of [1064, 700, 350]) {
       const { laid } = lay(width, good);
