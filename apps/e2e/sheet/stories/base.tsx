@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { down, across, spanBar } from '@almodeer/charts';
+import { isolate } from '@almodeer/i18n';
 import { corners, marks, roles, typeStyles, type Role, type StyleName } from '@almodeer/tokens';
 import { Diamond, Drawing, Face, Shapes, Stone, Stones, Tick, type Label } from '@/drawings';
 import { Band, Brief, Col, Cols, edge, Ground, Paper, Part, useLook, Words, Workbench } from '@/kit';
@@ -88,7 +89,7 @@ function WordsStory() {
       </Shelf>
       <Shelf name={say('words inside words, and the tones', 'كلمات داخل كلمات، ودرجاتها')}>
         <Words tone="mute">
-          {say('Go-live at the pace so far. ', 'الإطلاق بالوتيرة الحالية. ')}
+          {say('Go-live at the pace so far. ', 'موعد التشغيل بالوتيرة الحالية. ')}
           <Words weight="600" tone="lateInk" piece>
             {say('99 days late', 'متأخر 99 يومًا')}
           </Words>
@@ -115,7 +116,7 @@ function Colour() {
             {role}
           </Words>
           <Words as="small" tone="mute">
-            {c[role]}
+            {isolate(c[role])}
           </Words>
         </View>
       ))}
@@ -233,9 +234,9 @@ function PlanBrief() {
   const say = useSay();
   const { layout } = useLook();
   const groups: [string, [string, string, boolean?][]][] = [
-    [say('What we promised', 'ما التزمنا به'), [[say('Contract', 'العقد'), say('13 dates to set', '13 موعدًا ينتظر التحديد')], [say('Documents', 'المستندات'), say('Annex A is missing', 'الملحق A غير موجود')]]],
-    [say('How we get there', 'كيف نصل إليه'), [[say('Schedule', 'الجدول الزمني'), say('28 tasks, 4 done, 5 past their planned finish', '28 مهمة: أُنجزت 4، و5 تجاوزت موعد انتهائها المخطط')], [say('Budget', 'الميزانية'), say('SAR 308,654 over, at the cost so far', 'زيادة 308,654 ريالًا بالتكلفة الحالية')]]],
-    [say('What could change it', 'ما قد يغيّره'), [[say('Risks and issues', 'المخاطر والمشكلات'), say('5 of 6 need attention', '5 من 6 تحتاج إلى متابعة'), true]]],
+    [say('What we promised', 'ما التزمنا به'), [[say('Contract', 'العقد'), say('13 dates to set', '13 موعدًا ينتظر التحديد')], [say('Documents', 'المستندات'), say('Annex A is missing', 'الملحق A مفقود')]]],
+    [say('How we get there', 'كيف نصل إليه'), [[say('Schedule', 'الجدول الزمني'), say('28 tasks, 4 done, 5 past their planned finish', '28 مهمة: أُنجزت 4، و5 تجاوزت موعد انتهائها المخطط')], [say('Budget', 'الميزانية'), say('SAR 308,654 over, at the cost so far', 'تجاوز 308,654 ريالًا بمعدل الإنفاق الحالي')]]],
+    [say('What could change it', 'ما قد يغيّره'), [[say('Risks and issues', 'المخاطر والمشكلات'), say('5 of 6 need attention', '5 من 6 بحاجة إلى انتباه'), true]]],
   ];
   return (
     <Brief
@@ -248,7 +249,7 @@ function PlanBrief() {
             {say('8 December', '8 ديسمبر')}
           </Words>
           <Words tone="mute" style={{ marginTop: 8 }}>
-            {say('Go-live at the pace so far. ', 'الإطلاق بالوتيرة الحالية. ')}
+            {say('Go-live at the pace so far. ', 'موعد التشغيل بالوتيرة الحالية. ')}
             <Words weight="600" tone="lateInk" piece>
               {say('99 days late', 'متأخر 99 يومًا')}
             </Words>
