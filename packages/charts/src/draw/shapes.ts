@@ -70,12 +70,12 @@ function pieces(points: readonly At[]): Piece[] {
     const from = points[i]!;
     return { from, to, run: to[0] - from[0], slope: (to[1] - from[1]) / (to[0] - from[0] || 1e-6) };
   });
-  // The tangent at each point: flat where the line turns, else the two slopes weighed by their lengths.
+  // The tangent at each point: flat where the line turns and where two points share a place, else the two slopes weighed by their lengths.
   const tangents = points.map((_, i) => {
     const before = steps[i - 1];
     const after = steps[i];
     if (!before || !after) return (before ?? after)?.slope ?? 0;
-    if (before.slope * after.slope <= 0) return 0;
+    if (before.slope * after.slope <= 0 || before.run === 0 || after.run === 0) return 0;
     return (3 * (before.run + after.run)) / ((2 * after.run + before.run) / before.slope + (after.run + 2 * before.run) / after.slope);
   });
   return steps.map(({ from, to, run }, i) => ({ from, to, run, hold: [from[1] + (tangents[i]! * run) / 3, to[1] - (tangents[i + 1]! * run) / 3] }));
@@ -101,13 +101,16 @@ export function bendDown(points: readonly At[]): string {
   return `M${round(start[1])} ${round(start[0])}${all.map(put).join('')}`;
 }
 
-/** Where that line stands at a place along it, so that words can keep clear of it. Nothing before its first point or after its last. */
-export function bendAt(points: readonly At[], along: number): number | null {
-  const piece = pieces(points).find(({ from, to }) => along >= from[0] && along <= to[0]);
-  if (!piece) return null;
-  const { from, to, run, hold } = piece;
-  // The points that hold a piece stand at even thirds, so the way along it is the curve's own parameter.
-  const t = run > 0 ? (along - from[0]) / run : 1;
-  const u = 1 - t;
-  return u * u * u * from[1] + 3 * u * u * t * hold[0] + 3 * u * t * t * hold[1] + t * t * t * to[1];
+/** Says where that line stands at a place along it, so that words can keep clear of it. Nothing before its first point or after its last. */
+export function bendAt(points: readonly At[]): (along: number) => number | null {
+  const all = pieces(points);
+  return (along) => {
+    const piece = all.find(({ from, to }) => along >= from[0] && along <= to[0]);
+    if (!piece) return null;
+    const { from, to, run, hold } = piece;
+    // The points that hold a piece stand at even thirds, so the way along it is the curve's own parameter.
+    const t = run > 0 ? (along - from[0]) / run : 1;
+    const u = 1 - t;
+    return u * u * u * from[1] + 3 * u * u * t * hold[0] + 3 * u * t * t * hold[1] + t * t * t * to[1];
+  };
 }

@@ -104,6 +104,12 @@ describe('a line through dates', () => {
     expect(Math.min(...values)).toBe(0);
   });
 
+  it('goes straight down where several points share a place', () => {
+    const line: [number, number][] = [[0, 0], [10, 39], [10, 31], [10, 5], [20, 7]];
+    expect(bend(line)).not.toContain('NaN');
+    expect(points(bend(line)).every(([, value]) => value >= 0 && value <= 39)).toBe(true);
+  });
+
   it('is the same line standing up', () => {
     const line: [number, number][] = [[0, 0], [10, 6], [20, 9]];
     expect(points(bendDown(line)).map(([x, y]) => [y, x])).toEqual(points(bend(line)));
@@ -112,11 +118,11 @@ describe('a line through dates', () => {
 
   it('says where it stands between its points, so that words can keep clear of it', () => {
     const line: [number, number][] = [[0, 0], [10, 40], [20, 40], [30, 10]];
-    expect([0, 10, 15, 30].map((x) => bendAt(line, x))).toEqual([0, 40, 40, 10]);
-    expect(bendAt([[0, 0], [10, 20]], 5)).toBeCloseTo(10, 6);
-    for (let x = 0; x < 10; x += 1) expect(bendAt(line, x)!).toBeLessThan(bendAt(line, x + 1)!);
-    expect([bendAt(line, -1), bendAt(line, 31)]).toEqual([null, null]);
-    expect(bendAt([[4, 2], [4, 9]], 4)).toBe(9);
+    expect([0, 10, 15, 30].map(bendAt(line))).toEqual([0, 40, 40, 10]);
+    expect(bendAt([[0, 0], [10, 20]])(5)).toBeCloseTo(10, 6);
+    for (let x = 0; x < 10; x += 1) expect(bendAt(line)(x)!).toBeLessThan(bendAt(line)(x + 1)!);
+    expect([-1, 31].map(bendAt(line))).toEqual([null, null]);
+    expect(bendAt([[4, 2], [4, 9]])(4)).toBe(9);
   });
 });
 
