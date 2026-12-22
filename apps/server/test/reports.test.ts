@@ -177,9 +177,11 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     const shared = Object.keys(a).filter((k) => k in b);
     expect(shared).toContain(`milestones.${planId('m2').replace(/-/g, '_')}.due`);
     for (const k of shared) expect(a[k]).toBe(b[k]);
-    const words = async (id: string) => (await get(id)).words.en?.summary?.text ?? '';
-    expect(await words(client.id)).toContain('Project kick-off was completed on 21 January 2027.');
-    expect(await words(team.id)).not.toBe(await words(client.id));
+    const points = async (id: string) => (await get(id)).words.en!.points.map((p) => p.text);
+    const owes = 'This report sets out what each side owes the other.';
+    expect(await points(client.id)).toContain(owes);
+    expect(await points(team.id)).toContain('Integration complete is the next milestone, due on 30 April 2027.');
+    expect(await points(team.id)).not.toContain(owes);
   });
 });
 
@@ -311,23 +313,27 @@ describe('the audience’s flags and approval (section 12.5)', { timeout: 60_000
 });
 
 describe('Deputy’s words (section 14)', { timeout: 60_000 }, () => {
-  it('words the client progress report in both languages, each run checked on its own: Kept 3, dropped 1 in Arabic', async () => {
+  it('words the client progress report in both languages, each run checked on its own: a sentence with a day its lines do not give is dropped', async () => {
     const { id, drafting } = await create({ kind: 'client_progress', language: 'both' });
     expect(drafting).toBe(true);
     await l.built.worker.drain();
     const page = await get(id);
-    expect(page.words.en).toMatchObject({ kept: 3, dropped: 0, handWritten: true, stale: false });
-    expect(page.words.en?.summary).toMatchObject({ text: 'Project kick-off was completed on 21 January 2027. Solution design accepted was due on 7 March 2027 and is not yet accepted.', origin: 'deputy' });
-    expect(page.words.ar).toMatchObject({ kept: 3, dropped: 1, handWritten: true });
+    // The hand-written summary says that kick-off was done on 17 January, the day it was planned for. Its line says 21 January,
+    // the day it was done, so the check drops the summary in both languages, and one Arabic point beside it.
+    expect(page.words.en).toMatchObject({ summary: null, kept: 2, dropped: 1, handWritten: true, stale: false });
+    expect(page.words.en?.points[0]).toMatchObject({ text: 'Integration complete is the next milestone, due on 30 April 2027.', origin: 'deputy' });
+    expect(page.words.ar).toMatchObject({ summary: null, kept: 2, dropped: 2, handWritten: true });
     expect(page.words.ar?.points.map((p) => p.text)).not.toContain('يُتوقَّع قبول التصميم في 21 مارس 2027.');
     // What Deputy did names the report, with no text in the log.
     const action = (await l.owner.query("select task, subject_type, subject_id, kept, dropped from assistant_action where subject_id = $1", [id])).rows[0];
-    expect(action).toEqual({ task: 'draft_report', subject_type: 'outgoing', subject_id: id, kept: 6, dropped: 1 });
+    expect(action).toEqual({ task: 'draft_report', subject_type: 'outgoing', subject_id: id, kept: 4, dropped: 3 });
+    expect(l.logs.join('')).not.toContain('Integration complete is the next milestone');
     expect(l.logs.join('')).not.toContain('Project kick-off was completed');
     // A manager's edit marks the words as theirs; a part added is marked so.
-    await l.api('hana').reports.editWords.mutate({ id, version: page.version, language: 'en', summary: 'Kick-off is done and the design is with Qamar.', points: [...page.words.en!.points.map((p) => p.text), 'Hana adds a point.'] });
+    await l.api('hana').reports.editWords.mutate({ id, version: page.version, language: 'en', summary: 'Kick-off is done and the design is with Qamar.', points: ['Integration is next, due on 30 April 2027.', ...page.words.en!.points.slice(1).map((p) => p.text), 'Hana adds a point.'] });
     const after = await get(id);
-    expect(after.words.en?.summary).toMatchObject({ origin: 'edited', by: 'Hana Aziz' });
+    expect(after.words.en?.points[0]).toMatchObject({ origin: 'edited', by: 'Hana Aziz' });
+    expect(after.words.en?.summary).toMatchObject({ origin: 'added', by: 'Hana Aziz' });
     expect(after.words.en?.points.at(-1)).toMatchObject({ origin: 'added', by: 'Hana Aziz' });
     // Composed again with other figures, Deputy's words offer "Draft again".
     await l.api('hana').reports.editFigure.mutate({ id, version: after.version, key: `milestones.${planId('m3').replace(/-/g, '_')}.due`, value: '2027-05-20' });
