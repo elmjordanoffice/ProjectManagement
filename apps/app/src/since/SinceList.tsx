@@ -58,9 +58,13 @@ export function SinceList({ projectId, space: which = 'today', previewOf, open, 
   const s = t.m.since;
   const input = { projectId, space: which };
   const list = useQuery(trpc.since.list.queryOptions(input));
-  // The first visit stays said for as long as the list is on screen, though a fetch again finds the visit made.
+  // The first visit stays said for as long as the list is on screen, though a fetch again finds the visit made. Only an
+  // answer fetched while the list is on screen fixes it: the offline copy of the first visit's answer, shown until the
+  // fetch comes back (it can be a second behind, src/lib/query.ts), says so meanwhile and never fixes it, or a later
+  // visit would go on saying it is the first once its lines are opened.
   const [first, setFirst] = useState(false);
-  if (list.data?.firstVisit && !first) setFirst(true);
+  if (list.data?.firstVisit && list.isFetchedAfterMount && !first) setFirst(true);
+  const saysFirst = first || (!!list.data?.firstVisit && !list.isFetchedAfterMount);
   const [all, setAll] = useState(false);
   // Lines opened here leave at once, before the server answers.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
@@ -120,7 +124,7 @@ export function SinceList({ projectId, space: which = 'today', previewOf, open, 
           </View>
         ) : lines.length === 0 ? (
           <Text variant="body" tone="muted" style={{ padding: space[3] }} testID="since-empty">
-            {first ? s.firstVisit : s.nothingNew}
+            {saysFirst ? s.firstVisit : s.nothingNew}
           </Text>
         ) : (
           <View role="list" aria-label={s.title} style={{ borderRadius: radius.m, ...corner, overflow: 'hidden' }}>
