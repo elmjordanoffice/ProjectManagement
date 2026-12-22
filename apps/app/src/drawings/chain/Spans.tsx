@@ -2,20 +2,25 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber, isoOfDay, layCountdown, layHowFar, layTwoWaits } from '@almodeer/charts';
 import { formOf } from '@almodeer/tokens';
+import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
 import type { CountdownProps, HowFarProps, TwoWaitsProps } from './contract';
 import { placed, useChainWords, useWorkRoom } from './shared';
 
+/** Between some words and their source: a space, which grows with them. */
+const GAP = 4;
+
 /** The days left over what it took last time, on one scale, each with its source after its words. */
 export function TwoWaits({ items }: TwoWaitsProps) {
+  const { scale } = useLook();
   const roomOf = useWorkRoom();
   const byId = new Map(items.map((item) => [item.id, item]));
   const words = (key: string): ReactNode => {
     const { long, words: rest, source } = byId.get(key)!;
     return (
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 4 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: GAP * scale }}>
         <Words as="note">
           <Words weight="600">{long}</Words>
           {` ${rest}`}
@@ -91,6 +96,7 @@ export function Figure({ of }: { of: number }) {
 
 /** A red tick a day from a date in the contract to where it lands. */
 export function HowFar({ rows }: HowFarProps) {
+  const { scale } = useLook();
   // The year is said of a date that isn't in the first one's.
   const say = useChainWords(rows[0]?.due ?? '');
   const roomOf = useWorkRoom();
@@ -105,7 +111,7 @@ export function HowFar({ rows }: HowFarProps) {
     if (kind === 'due') {
       const source = typeof r.source === 'string' ? <Quiet>{r.source}</Quiet> : r.source;
       return (
-        <View style={two ? { alignItems: 'flex-start' } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 4 }}>
+        <View style={two ? { alignItems: 'flex-start' } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: GAP * scale }}>
           <Words as="note" weight="600" piece>
             {say.date(r.due)}
           </Words>
@@ -155,7 +161,7 @@ export function HowFar({ rows }: HowFarProps) {
 
 function Quiet({ align = 'start', children }: { align?: 'start' | 'end'; children: string }) {
   return (
-    <Words as="small" tone="mute" align={align}>
+    <Words as="small" tone="mute" align={align} balance>
       {children}
     </Words>
   );
