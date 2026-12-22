@@ -1,4 +1,5 @@
 export * from './format';
+export * from './lines';
 export * from './clauseLabel';
 export * from './arabicJoin';
 export * from './registerWords';

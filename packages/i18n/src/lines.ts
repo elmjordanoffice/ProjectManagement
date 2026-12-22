@@ -1,0 +1,81 @@
+/**
+ * How a line of words is set in the new look (docs/ui/house-style.md sections 4 and 14): what never parts at the end of
+ * a line, and which parts of it are written in the other language and so stand apart in their own letters.
+ */
+import { ISOLATE_END, ISOLATE_START, splitIsolates, textDirection, direction, type Locale } from './format';
+
+const NBSP = '\u00A0';
+const WORD_JOINER = '\u2060';
+
+const MONTHS =
+  'January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec|' +
+  'يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر';
+const UNITS =
+  'working days?|days?|weeks?|months?|years?|hours?|minutes?|million|' +
+  'أيام عمل|يوم عمل|يومًا|يوم|أيام|أسبوعًا|أسبوع|أسابيع|شهرًا|شهر|أشهر|سنة|سنوات|ساعة|ساعات|دقيقة|دقائق|مليون ريال|مليون|ريال';
+/** What the word after it must not begin inside: «يوم» is a unit, the «يوم» of «يومي» is not. */
+const WORD_END = '(?![A-Za-z\\u0621-\\u064A])';
+
+const DATE = new RegExp(`(\\d) (${MONTHS})${WORD_END}(?: (\\d{4}))?`, 'g');
+const MONTH_AND_YEAR = new RegExp(`(${MONTHS}) (\\d{4})(?!\\d)`, 'g');
+const AMOUNT = new RegExp(`(\\d) (${UNITS})${WORD_END}`, 'g');
+const REFERENCE = /(Clause|Annex|البند|الملحق|SAR|USD|AED) (?=[\dA-Z])/g;
+const PART_OF_ANNEX = /((?:Annex|الملحق)\u00A0[A-Z][,،]) (?=[\dA-Z]|البند)/g;
+const EITHER = /(\d) (or|أو) (?=\d)/g;
+
+/**
+ * A line with what belongs together held together: a number and its unit, a day, its month and its year, a currency and
+ * its amount, a clause and its number, two numbers that are one doubt, and the hyphen of "go-live". Every line a person
+ * reads goes through it, so a date never ends one line and starts the next.
+ */
+export function keepTogether(text: string): string {
+  return text
+    .replace(DATE, (_, day: string, month: string, year?: string) => `${day}${NBSP}${month}${year ? NBSP + year : ''}`)
+    .replace(MONTH_AND_YEAR, `$1${NBSP}$2`)
+    .replace(EITHER, `$1${NBSP}$2${NBSP}`)
+    .replace(AMOUNT, (_, figure: string, unit: string) => `${figure}${NBSP}${unit.replaceAll(' ', NBSP)}`)
+    .replace(REFERENCE, `$1${NBSP}`)
+    .replace(PART_OF_ANNEX, `$1${NBSP}`)
+    .replace(/(go)-(live)/gi, `$1-${WORD_JOINER}$2`);
+}
+
+const LATIN = 'A-Za-z\\u00C0-\\u024F';
+const ARABIC = '\\u0621-\\u065F\\u066E-\\u06D3\\u06FA-\\u06FF\\u0750-\\u077F\\uFB50-\\uFDFF\\uFE70-\\uFEFC';
+/** Words of one alphabet: a word holds a letter of it, and numbers or an "&" count only between two such words, so a date after a name stays the sentence's own. */
+const wordsIn = (letters: string) => {
+  const word = `[\\d${letters}]*[${letters}](?:[\\d${letters}.'’&/+@\\u2060-]*[\\d${letters}])?`;
+  return new RegExp(`${word}(?:[ \\u00A0]+(?:[\\d&–-]+[ \\u00A0]+)*${word})*`, 'g');
+};
+const OTHER: Record<Locale, RegExp> = { ar: wordsIn(LATIN), en: wordsIn(ARABIC) };
+
+export interface ScriptRun {
+  text: string;
+  /** The letters it is set in. */
+  script: Locale;
+  /** Whether it stands apart from the line, keeping its own direction. */
+  apart: boolean;
+}
+
+/**
+ * A line in the reader's language, taken apart where it changes to the other one: a client's English name in an Arabic
+ * sentence. Each such part keeps its own letters and direction. A part isolated already (`isolate`, `isolateName`)
+ * stands apart as it was given, without its marks, since how it is held apart is up to whoever draws it.
+ */
+export function scriptRuns(locale: Locale, text: string): ScriptRun[] {
+  const other: Locale = locale === 'ar' ? 'en' : 'ar';
+  return splitIsolates(text).flatMap(({ text: part, isolated }): ScriptRun[] => {
+    if (isolated) {
+      const plain = part.replaceAll(ISOLATE_START, '').replaceAll(ISOLATE_END, '');
+      return plain ? [{ text: plain, script: textDirection(plain, direction(locale)) === 'rtl' ? 'ar' : 'en', apart: true }] : [];
+    }
+    const runs: ScriptRun[] = [];
+    let from = 0;
+    for (const found of part.matchAll(OTHER[locale])) {
+      if (found.index > from) runs.push({ text: part.slice(from, found.index), script: locale, apart: false });
+      runs.push({ text: found[0], script: other, apart: true });
+      from = found.index + found[0].length;
+    }
+    if (from < part.length) runs.push({ text: part.slice(from), script: locale, apart: false });
+    return runs;
+  });
+}
