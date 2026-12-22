@@ -70,12 +70,14 @@ function pieces(points: readonly At[]): Piece[] {
     const from = points[i]!;
     return { from, to, run: to[0] - from[0], slope: (to[1] - from[1]) / (to[0] - from[0] || 1e-6) };
   });
-  // The tangent at each point: flat where the line turns and where two points share a place, else the two slopes weighed by their lengths.
+  // The tangent at each point: flat where the line turns, else the two slopes weighed by their lengths. Where two points share
+  // a place the line goes straight from one to the other, and leaves them as steeply as it may without passing the next.
   const tangents = points.map((_, i) => {
     const before = steps[i - 1];
     const after = steps[i];
     if (!before || !after) return (before ?? after)?.slope ?? 0;
-    if (before.slope * after.slope <= 0 || before.run === 0 || after.run === 0) return 0;
+    if (before.slope * after.slope <= 0) return 0;
+    if (before.run === 0 || after.run === 0) return before.run === after.run ? 0 : 3 * (before.run === 0 ? after : before).slope;
     return (3 * (before.run + after.run)) / ((2 * after.run + before.run) / before.slope + (after.run + 2 * before.run) / after.slope);
   });
   return steps.map(({ from, to, run }, i) => ({ from, to, run, hold: [from[1] + (tangents[i]! * run) / 3, to[1] - (tangents[i + 1]! * run) / 3] }));

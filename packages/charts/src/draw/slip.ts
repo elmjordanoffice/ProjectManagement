@@ -201,10 +201,11 @@ export interface SlipMarks {
   laneLate: string;
   laneInk: string;
 }
-const noMarks = (): SlipMarks => {
+/** Nothing on its way. */
+export function noMarks(): SlipMarks {
   'worklet';
   return { strands: '', plan: '', paceLate: '', paceInk: '', planGround: '', planMarks: '', paceGround: '', paceLateMarks: '', paceInkMarks: '', laneLate: '', laneInk: '' };
-};
+}
 
 /** How each of them is drawn. */
 export const SLIP_LOOK: Record<keyof SlipMarks, Omit<Shape, 'd'>> = {
@@ -378,13 +379,16 @@ export function lying(facts: SlipFacts, room: SlipRoom, pen: SlipPen): Lying {
   const top = 22 * k + (flags.length + 1) * step + (own.early ? own.early * drop + 2 * lines.small : 0);
 
   // No date's words pass the drawing's edge: the calendar is only as wide as the longest of them allows.
-  const inline = (day: { on: number; of: SlipOf[] }) => Math.min(pen.width({ is: 'end', ...day, block: false, early: false }) + 6, width * 0.46);
+  const inline = ({ on, of }: { on: number; of: SlipOf[] }) => Math.min(pen.width({ is: 'end', on, of, block: false, early: false }) + 6, width * 0.46);
   const crowded = own.late * drop < 3 * lines.name;
   const needs = crowded ? Math.max(...sets.flatMap((set) => endDays(facts, set)).map(inline)) + 44 * k : inline({ on: live.on, of: ['due'] }) + 18;
   const x0 = 3;
   const fits = (space: number, day: number) => x0 + ((width - space - x0) * (to - from)) / Math.max(1, day - from);
   const flagWidth = (i: number) => Math.min(pen.width({ is: 'flag', i }), FLAG * k) + 18;
-  const end = Math.max(width / 2, Math.min(width - (wide ? 160 : 122) * k, fits(needs, live.on), ...flags.map((i) => fits(flagWidth(i), open[i]!.on))));
+  // What a day of go-live rests on stands whole under it.
+  const under = ({ on, of }: { on: number; of: SlipOf[] }) => Math.min(pen.width({ is: 'end', on, of, block: true, early: false }) + BESIDE + 2, width * 0.3);
+  const rests = sets.flatMap((set) => endDays(facts, set)).map((day) => fits(under(day), day.on));
+  const end = Math.max(width / 2, Math.min(width - (wide ? 160 : 122) * k, fits(needs, live.on), ...rests, ...flags.map((i) => fits(flagWidth(i), open[i]!.on))));
   const per = (end - x0) / (to - from);
 
   const frame = { x0, from, per, top, drop, width, lines, flagsEnd };
@@ -486,7 +490,7 @@ export function lyingStill(frame: Lying, facts: SlipFacts, shown: number, pen: S
   const over: Shape[] = [];
   const past = Math.min(facts.today, firstDue);
   // The contract is whole from its first open date to go-live, the missed ones included.
-  under.push({ ...CONTRACT, d: across(at(Math.min(past, live.on)), at(live.on), top) });
+  under.push({ ...CONTRACT, d: across(at(Math.min(past, live.on)), at(live.on) - 8, top) });
   flagRows(frame).forEach(({ i, y }) => under.push({ d: down(at(frame.dues[i]!), y - 6, top - 7), line: 'planned', width: 1 }));
 
   const { now } = lyingPoints(frame, []);
@@ -594,7 +598,7 @@ export function lyingWords(frame: Lying, facts: SlipFacts, told: number, pen: Sl
   const onMark = ([x0, y0, x1, y1]: Box) => diamonds.some(([x, y]) => x > x0 - 7 && x < x1 + 7 && y > y0 - 7 && y < y1 + 7);
   const onWords = ([x0, y0, x1, y1]: Box) => taken.some((o) => x1 > o[0] && x0 < o[2] && y1 > o[1] && y0 < o[3]);
   const free = (boxes: readonly Box[], clearOfTrace: boolean) =>
-    boxes.every((box) => box[0] >= 0 && box[2] <= width && !onWords(box) && !onMark(box) && !crosses(contract, box, 3) && !crosses(past, box, 5) && !crosses(drawn.plan, box, 3) && !crosses(drawn.pace, box, 4) && !(clearOfTrace && old && crosses(old, box, 5)));
+    boxes.every((box) => box[0] >= 0 && box[2] <= width && !onWords(box) && !onMark(box) && !crosses(contract, box, 2) && !crosses(past, box, 3) && !crosses(drawn.plan, box, 2) && !crosses(drawn.pace, box, 2.5) && !(clearOfTrace && old && crosses(old, box, 2)));
 
   facts.open.forEach((date, i) => {
     const on = set.open[i]![1] ?? set.open[i]![0];
@@ -608,21 +612,23 @@ export function lyingWords(frame: Lying, facts: SlipFacts, told: number, pen: Sl
     const bothW = pen.width({ is: 'landed', i, on, part: 'both' }) + PATCH * 2;
     const half = Math.max(dateW!, lateW!) / 2;
     // Words never stand on the Today line: a landing close to it says itself on the far side.
-    const aside = (reach: number) => (Math.abs(x - tx) < reach + 4 ? tx + (x < tx ? -1 : 1) * (reach + 6) : x);
+    const aside = (reach: number, shift: number) => (Math.abs(x + shift - tx) < reach + 4 ? tx + (x < tx ? -1 : 1) * (reach + 6) : x + shift);
     // They clear the plan's diamond too, where it stands in their way.
     const by = plan[i] && Math.abs(plan[i]![0] - x) < half + 10 ? plan[i]![1] : y;
     const over = (tall: number) => (by < y && by > y - 19 - tall ? by : y) - 11 - tall;
     const under = (tall: number) => (by > y && by < y + 19 + tall ? by : y) + 11;
+    // Where the line falls away close under a mark, its words stand a little to the side that the line has left; over a mark, to the other.
+    const shifts = (side: typeof over) => [0, 10, 20].map((by) => (side === under ? -by : by) * k);
     const sides = rises ? [over, under] : [under, over];
-    const two = (side: (tall: number) => number) => {
-      const [cx, ty] = [aside(half), side(2 * s)];
+    const two = (side: typeof over, shift: number) => {
+      const [cx, ty] = [aside(half, shift), side(2 * s)];
       return { boxes: [[cx - dateW! / 2, ty, cx + dateW! / 2, ty + s], [cx - lateW! / 2, ty + s, cx + lateW! / 2, ty + 2 * s]] as Box[], cx, ty, both: false };
     };
-    const one = (side: (tall: number) => number) => {
-      const [cx, ty] = [aside(bothW / 2), side(s)];
+    const one = (side: typeof over, shift: number) => {
+      const [cx, ty] = [aside(bothW / 2, shift), side(s)];
       return { boxes: [[cx - bothW / 2, ty, cx + bothW / 2, ty + s]] as Box[], cx, ty, both: true };
     };
-    const tries = sides.flatMap((side) => [two(side), one(side)]);
+    const tries = sides.flatMap((side) => [two, one].flatMap((set) => shifts(side).map((shift) => set(side, shift))));
     // Where dates stand closer than their words, a landing's words give way to the ones before them; its name and date are in the list.
     const found = tries.find((o) => free(o.boxes, true)) ?? tries.find((o) => free(o.boxes, false));
     if (!found) return;
@@ -639,7 +645,7 @@ export function lyingWords(frame: Lying, facts: SlipFacts, told: number, pen: Sl
     const [x, y] = [at(on), belowAt(frame, on - goLiveOf(facts).on)];
     const w = pen.width({ is: 'old', on }) + PATCH * 2;
     const box: Box = [x + BESIDE, y - lines.name / 2, x + BESIDE + w, y - lines.name / 2 + 2 * note];
-    if (x + BESIDE + w <= width + PATCH * 2 && !onWords(box) && !onMark(box) && !crosses(drawn.pace, box, 4)) labels.push({ key: 'old', piece: { is: 'old', on }, s: x + BESIDE, y: y - lines.name / 2, w, lands: true });
+    if (x + BESIDE + w <= width + PATCH * 2 && !onWords(box) && !onMark(box) && !crosses(drawn.pace, box, 2.5)) labels.push({ key: 'old', piece: { is: 'old', on }, s: x + BESIDE, y: y - lines.name / 2, w, lands: true });
   }
   facts.apart.forEach((_, i) => {
     const { piece, ...place } = laneWords(frame, facts, set, i);
