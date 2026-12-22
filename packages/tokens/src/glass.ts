@@ -88,10 +88,10 @@ export const glassBend: Record<GlassKind, { parting: number } | null> = {
   panel: null,
 };
 
-/** The `backdrop-filter` of a pane. `bend` is the `url()` of the filter that bends what is behind at the edge, where there is one. */
-export function glassFilter(kind: GlassKind, appearance: Appearance, bend?: string | null): string {
+/** The `backdrop-filter` of a pane. `through` is the `url()` of a filter that the blur goes through, where there is one. */
+export function glassFilter(kind: GlassKind, appearance: Appearance, through?: string | null): string {
   const { panes, saturate, contrast, brightness } = liquidGlass[appearance];
-  return [`blur(${panes[kind].blur}px)`, ...(bend ? [bend] : []), `saturate(${saturate})`, `contrast(${contrast})`, `brightness(${brightness})`].join(' ');
+  return [`blur(${panes[kind].blur}px)`, ...(through ? [through] : []), `saturate(${saturate})`, `contrast(${contrast})`, `brightness(${brightness})`].join(' ');
 }
 
 /** The light on a pane's upper third, laid over its tint. */

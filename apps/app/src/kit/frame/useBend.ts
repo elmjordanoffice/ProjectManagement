@@ -64,6 +64,21 @@ function filter(size: PaneSize) {
 
 const made = shelf(filter, ({ node }) => node.remove());
 
+const WHOLE = 'whole';
+
+/**
+ * What a blur as wide as a panel's goes through where nothing bends it, as a `url()`. Chromium's thins out near the edges of
+ * a pane on a dense screen, and the page would show through there as it is: this makes every point of it solid again.
+ */
+export function useWhole(on: boolean): string | null {
+  const needed = on && bends;
+  useLayoutEffect(() => {
+    if (!needed || document.getElementById(WHOLE)) return;
+    filters().append(element('filter', { id: WHOLE, 'color-interpolation-filters': 'sRGB', x: 0, y: 0, width: 1, height: 1 }, element('feColorMatrix', { type: 'matrix', values: '1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0 1' })));
+  }, [needed]);
+  return needed ? `url(#${WHOLE})` : null;
+}
+
 /** The bend for an element, as the `url()` its `backdrop-filter` asks for: null where there is none, or none yet. */
 export function useBend(ref: RefObject<HTMLElement | null>, corner: number, parting: number | null): string | null {
   const [url, setUrl] = useState<string | null>(null);

@@ -5,7 +5,7 @@ import { useLook } from '../look';
 import type { PaneProps, VeilProps } from './GlassPane';
 import { GrowthContext } from './growth';
 import { followed } from './light';
-import { useBend } from './useBend';
+import { useBend, useWhole } from './useBend';
 
 /** How wide the rim is that faces the light. */
 const RIM = 1.25;
@@ -22,7 +22,9 @@ export function Pane({ kind, radius, stands, round, style, inner, children, ...r
   const words = useRef<ComponentRef<typeof View>>(null);
   const rim = useRef<HTMLDivElement>(null);
   const edged = stands !== 'whole';
-  const bend = useBend(ground, radius, edged && !plain ? (glassBend[kind]?.parting ?? null) : null);
+  const bends = glassBend[kind];
+  const bend = useBend(ground, radius, edged && !plain ? (bends?.parting ?? null) : null);
+  const whole = useWhole(!bends && !plain);
 
   useLayoutEffect(() => {
     if (!grows) return;
@@ -33,12 +35,9 @@ export function Pane({ kind, radius, stands, round, style, inner, children, ...r
 
   // A sheet's glass goes on under the window's foot, so that no edge of it is seen there.
   const layer: CSSProperties = { position: 'absolute', inset: 0, bottom: stands === 'foot' ? -radius : 0, borderRadius: edged ? radius : 0, pointerEvents: 'none' };
-  const behind = plain ? undefined : glassFilter(kind, appearance, bend);
-  // A wide blur thins out towards the window's edges and what is behind would show there as it is, so what covers the whole window blurs it once before.
-  const first = edged || plain ? undefined : 'blur(8px)';
+  const behind = plain ? undefined : glassFilter(kind, appearance, bend ?? whole);
   return (
     <View {...rest} style={[round, style]}>
-      {first ? <div aria-hidden style={{ ...layer, WebkitBackdropFilter: first, backdropFilter: first }} /> : null}
       <div
         ref={ground}
         aria-hidden
