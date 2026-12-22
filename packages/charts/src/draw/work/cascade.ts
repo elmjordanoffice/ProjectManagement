@@ -31,8 +31,11 @@ export interface CascadeData {
  * drawing. The keys of its words: `name:<id>`, `now:<id>`, `tried:<id>`, `today`, `more` and the months.
  */
 export interface CascadeLaid {
-  /** `name over bar` on a narrow drawing, and with large text on one the dates go under the bar too, on one line. */
-  form: 'columns' | 'stacked' | 'under';
+  /**
+   * How a row's date is said: on lines as long as they come, in short lines one under the other where the marks need the
+   * room, or on one line under the bar with large text on a narrow drawing.
+   */
+  dates: 'long' | 'stacked' | 'under';
   height: number;
   /** What the words may cover. */
   under: Shape[];
@@ -45,6 +48,8 @@ export interface CascadeLaid {
 
 /** Under this the dates no longer have room beside the names. */
 const DATES_UNDER = 236;
+/** Under this long dates would leave the marks too little to be told apart in. */
+const DATES_LONG = 600;
 /** What a dash keeps clear of a diamond. */
 const CLEAR = 4;
 const LANDING = 7;
@@ -92,7 +97,7 @@ export function layCascade(room: WorkRoom, data: CascadeData): CascadeLaid {
   const now = X.at(data.today);
   const line = phone ? todayEnds(room, now, base, months.places) : todayMark(room, now, top - 4, base - 4);
   return {
-    form: under ? 'under' : phone ? 'stacked' : 'columns',
+    dates: under ? 'under' : w / k < DATES_LONG ? 'stacked' : 'long',
     height: base + small,
     under: months.shapes,
     today: 'shape' in line ? [line.shape] : line.shapes,

@@ -25,18 +25,22 @@ const ROWS = [
 ];
 const data: CascadeData = { today: TODAY, over: [d('2027-02-01'), d('2027-10-04')], rows: ROWS, monthName };
 const NAMES: Record<string, string> = { review: 'Client review of the design', accepted: 'Solution design accepted', booking: 'Build appointment booking for outpatient clinics, laboratories and radiology', release: 'Release for user acceptance testing', live: 'Go-live' };
+/** The words a drawing so wide is given, its width counted in the reader's own text. */
 const words =
-  (under: boolean) =>
+  (across: number) =>
   (key: string): Said => {
     const [kind, id] = key.split(':');
+    const under = across < 236;
+    const short = !under && across < 600;
     if (kind === 'name') return NAMES[id!] ?? 'Integrate with the hospital information system';
     if (kind === 'month') return [{ text: monthName(d(id!)), size: 13, line: 18 }];
     if (kind === 'today') return [{ text: 'Today', size: 13, line: 18 }];
     if (kind === 'more') return '4 more tasks';
+    if (kind === 'tried' && short) return [{ text: '15 Jun' }, { text: 'meets both dates' }, { text: 'was 11 Jul' }];
     if (kind === 'tried') return under ? '15 Jun meets both dates was 11 Jul' : [{ text: '15 June, was 11 Jul' }, { text: 'meets both dates' }];
     return under ? '11 Jul 19 or 26 days late' : [{ text: '11 July' }, { text: '19 or 26 days late' }];
   };
-const lay = (width: number, of: CascadeData = data, scale = 1) => settle(width, scale, words(width / scale < 236), (room) => layCascade(room, of));
+const lay = (width: number, of: CascadeData = data, scale = 1) => settle(width, scale, words(width / scale), (room) => layCascade(room, of));
 const over = (laid: CascadeLaid, p: number) => laid.rows.flatMap((r) => shapesAt(r.marks, p));
 const marksOf = (laid: CascadeLaid, id: string, p: number) => shapesAt(laid.rows.find((r) => r.id === id)!.marks, p);
 const span = (path: string) => {
@@ -47,7 +51,7 @@ const span = (path: string) => {
 describe('the cascade', () => {
   it.each([[1064, 1], [700, 1], [480, 1], [479, 1], [350, 1], [320, 1], [1064, 2], [700, 2], [350, 2]])('keeps its words apart, whole and clear of its marks at %i and text %i', (width, scale) => {
     const { laid, room } = lay(width, data, scale);
-    expect(broken(laid.places, words(width / scale < 236), room)).toEqual([]);
+    expect(broken(laid.places, words(width / scale), room)).toEqual([]);
     for (const state of ['now', 'tried']) {
       const all = setWords(laid.places.filter((p) => !p.key.startsWith(state === 'now' ? 'tried:' : 'now:') || (state === 'tried' && !laid.places.some((q) => q.key === p.key.replace('now:', 'tried:')))), room);
       expect(outside(all, width, laid.height)).toEqual([]);
@@ -58,9 +62,15 @@ describe('the cascade', () => {
     }
   });
 
+  it('says its dates in short lines where long ones would leave the marks no room to be told apart', () => {
+    expect([1064, 600, 599, 480, 350, 235].map((width) => lay(width).laid.dates)).toEqual(['long', 'long', 'stacked', 'stacked', 'stacked', 'under']);
+    // Go-live lands 26 days after its date, and both are drawn at every width.
+    for (const width of [600, 480, 350]) expect(marksOf(lay(width).laid, 'live', 0).length).toBeGreaterThanOrEqual(2);
+  });
+
   it('is one layout for both states: only marks and dates change', () => {
     const { laid } = lay(1064);
-    const { laid: without } = settle(1064, 1, words(false), (room) => layCascade(room, { ...data, rows: ROWS.map((r) => ({ ...r, tried: null })) }));
+    const { laid: without } = settle(1064, 1, words(1064), (room) => layCascade(room, { ...data, rows: ROWS.map((r) => ({ ...r, tried: null })) }));
     expect(laid.places.filter((p) => p.key.startsWith('name'))).toHaveLength(5);
     for (const row of ROWS.filter((r) => r.tried)) {
       const [now, tried] = ['now', 'tried'].map((k) => laid.places.find((p) => p.key === `${k}:${row.id}`)!);
@@ -150,7 +160,7 @@ describe('the cascade', () => {
 
   it('keeps a month’s name whole and off the next one where its letters come out wider than expected', () => {
     for (const [width, scale] of [[1064, 1], [700, 2], [350, 1], [350, 2]] as const) {
-      const wide = (key: string): Said => (key.startsWith('month') ? [{ text: `${monthName(d(key.slice(6)))}mm`, size: 13, line: 18 }] : words(false)(key));
+      const wide = (key: string): Said => (key.startsWith('month') ? [{ text: `${monthName(d(key.slice(6)))}mm`, size: 13, line: 18 }] : words(1064)(key));
       const { laid, room } = settle(width, scale, wide, (r) => layCascade(r, data));
       const months = setWords(laid.places.filter((p) => p.key.startsWith('month:')), room);
       expect(broken(laid.places.filter((p) => p.key.startsWith('month:')), wide, room)).toEqual([]);
@@ -184,7 +194,7 @@ describe('work that moves', () => {
     { id: 'signed', planned: ['2027-02-18', '2027-02-18'], moves: ['2027-03-25', '2027-03-25'], milestone: true },
     { id: 'booking', planned: ['2027-03-01', '2027-04-11'], moves: ['2027-04-05', '2027-05-16'] },
   ].map((r) => ({ id: r.id, planned: [d(r.planned[0]!), d(r.planned[1]!)] as const, moves: [d(r.moves[0]!), d(r.moves[1]!)] as const, milestone: r.milestone ?? false }));
-  const say = (key: string): Said => (key.startsWith('month') || key === 'today' ? words(false)(key) : key === 'more' ? '16 more tasks' : 'Integrate with the hospital information system and its test environments');
+  const say = (key: string): Said => (key.startsWith('month') || key === 'today' ? words(1064)(key) : key === 'more' ? '16 more tasks' : 'Integrate with the hospital information system and its test environments');
 
   it.each([[1064, 1], [520, 1], [440, 1], [350, 1], [700, 2], [350, 2]])('keeps its words apart and clear of its marks at %i and text %i', (width, scale) => {
     const { laid, room } = settle(width, scale, say, (r) => layMoves(r, { today: TODAY, rows, monthName }));

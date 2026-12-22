@@ -62,7 +62,7 @@ export function Cascade({ today, over, rows, tried, onList }: CascadeProps) {
             const { on, stands, was } = saysOf(say, row, state);
             const date = (
               <Words weight="600" piece>
-                {say.date(on, laid.form !== 'columns')}
+                {say.date(on, laid.dates !== 'long')}
               </Words>
             );
             const how = stands && (
@@ -75,7 +75,7 @@ export function Cascade({ today, over, rows, tried, onList }: CascadeProps) {
                 {say.was(was)}
               </Words>
             );
-            if (laid.form === 'under')
+            if (laid.dates === 'under')
               return (
                 <Words as="note">
                   {date} {how}
@@ -83,7 +83,7 @@ export function Cascade({ today, over, rows, tried, onList }: CascadeProps) {
                   {before}
                 </Words>
               );
-            if (laid.form === 'stacked') return [date, how, before].map((line, i) => (line ? <Words key={i} as="note">{line}</Words> : null));
+            if (laid.dates === 'stacked') return [date, how, before].map((line, i) => (line ? <Words key={i} as="note">{line}</Words> : null));
             return (
               <>
                 <Words as="note">
