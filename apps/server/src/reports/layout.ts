@@ -14,7 +14,9 @@ import { MEASURE_INFO, NO_VALUE, REPORT_KINDS, shownStatus, type Dimension, type
 import {
   audienceName,
   budgetWords,
+  contractDateText,
   contractSource,
+  expectedText,
   forecastSentence,
   forecastTitle,
   formatDate,
@@ -33,6 +35,8 @@ import {
   sponsorStatusSentence,
   sprintName,
   updatedLine,
+  waitsForText,
+  type DateLength,
   type ForecastForWords,
   type Locale,
   type ProjectStatusWord,
@@ -42,7 +46,7 @@ import {
 import type { ReportChart } from '../exports/reportCharts';
 import { agileFigureLabel, agileName, releasesLines, sprintsLines, velocityLines } from './agileLayout';
 import { contentRule, flagOf, holdsFlaggedPart } from './compose';
-import { computedOnly, isListBlock, type ContentBlock, type CustomTable, type ListBlock, type ContentBlockKey, type ContentRow, type FigureSource, type FigureUnit, type FigureValue, type ReportContent, type StoredReasonWords } from './content';
+import { composedDay, computedOnly, isListBlock, type ContentBlock, type CustomTable, type ListBlock, type ContentBlockKey, type ContentRow, type FigureSource, type FigureUnit, type FigureValue, type ReportContent, type StoredReasonWords } from './content';
 
 /** A figure row as stored, with who edited it by hand. */
 export interface FigureRow {
@@ -90,6 +94,12 @@ export interface LaidBlock {
   lines: LaidLine[];
   /** Said when the block has nothing to list. */
   empty: string | null;
+  /**
+   * The block is not in the copy its readers get, heading and all: it would list only what is marked safe
+   * for them, and nothing is. To say so would tell them that something is held back, so only the managers'
+   * draft does (`draftNotes`).
+   */
+  leftOut?: true;
   figures: LaidFigure[];
   chart: ReportChart | null;
   /** More charts after the first: one for each release of a block of releases. */
@@ -122,14 +132,12 @@ export interface LayoutContext {
   locale: Locale;
   /** The report's title, as its document holds it. */
   title: string;
-  /** Today, for the visuals' today line. */
-  today: string;
   /** Lines under the title: who prepared and approved it. */
   meta?: string[];
 }
 
 const words = (locale: Locale) => messages(locale).reports;
-const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
+export const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 const day = (locale: Locale, iso: string) => formatDate(locale, iso, 'long');
 
 /** A figure's value in words. */
@@ -244,7 +252,19 @@ function labelOf(locale: Locale, role: string, name: string | null): string {
 
 /** Joins a row's sentences, each with its record's source, as "{text} ({source})": a clause named in the report's own language, «البند 4.4». */
 const withSource = (locale: Locale, text: string, source: string | null | undefined) => (source ? interpolate(words(locale).lines.source, { text, source: contractSource(locale, source) }) : text);
+const startOf = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const sentences = (...parts: (string | null | false | undefined)[]) => parts.filter((p): p is string => !!p).join(' ');
+
+/** A row's due date in words, with where the contract sets it, and both dates while the contract gives two: "due 15 June 2027 (Clause 6.2) or 22 June 2027 (Annex B, M7); the contract gives two dates". Null with none. */
+function dueText(locale: Locale, r: ContentRow, shown: Shown, options: { role?: 'due' | 'contract'; length?: DateLength; sources?: boolean } = {}): string | null {
+  const due = shown.date(r.figures[options.role ?? 'due']);
+  if (!due) return null;
+  const other = shown.date(r.figures.other);
+  return contractDateText(locale, { due, source: r.source ?? null, other: other ? { date: other, source: r.otherSource ?? null } : null }, { sources: options.sources ?? true, length: options.length });
+}
+
+/** When a row's work is expected, each date with what it rests on; null when the report gives none, as a client's does not. */
+const expectedOf = (locale: Locale, r: ContentRow, shown: Shown): string | null => expectedText(locale, { restToPlan: shown.date(r.figures.expected), atPace: shown.date(r.figures.atPace) });
 
 function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: ReportContent, today: string): LaidLine[] {
   const l = words(locale).lines;
@@ -253,41 +273,48 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
   switch (block.key) {
     case 'milestones':
       return block.rows.map((r) => {
-        const head = r.figures.done
+        const due = dueText(locale, r, shown);
+        const expected = expectedOf(locale, r, shown);
+        // A report stored with planned dates keeps the line it was sent with.
+        const asSent = !r.figures.planned || r.figures.done ? null : due ? interpolate(l.asSent.milestoneOpen, { name: name(r), due: withSource(locale, shown.text(r.figures.due), r.source), planned: shown.text(r.figures.planned) }) : interpolate(l.asSent.milestonePlanned, { name: name(r), planned: shown.text(r.figures.planned) });
+        const head = asSent
+          ? asSent
+          : r.figures.done
           ? interpolate(l.milestoneDone, { name: name(r), done: shown.text(r.figures.done) })
-          : r.figures.due
-            ? interpolate(l.milestoneOpen, { name: name(r), due: withSource(locale, shown.text(r.figures.due), r.source), planned: shown.text(r.figures.planned) })
-            : interpolate(l.milestonePlanned, { name: name(r), planned: shown.text(r.figures.planned) });
-        return line(r, sentences(head, r.tags.includes('late') && l.late, r.tags.includes('accepted') && l.accepted, r.tags.includes('deemed') && l.deemed), { measure: 'task', taskId: r.id });
+          : r.tags.includes('done')
+            ? interpolate(l.milestoneDoneNoDate, { name: name(r) })
+            : due
+              ? interpolate(l.milestoneOpen, { name: name(r), due })
+              : expected
+                ? interpolate(l.expectedNoDue, { name: name(r), expected })
+                : interpolate(l.milestoneOpenNoDate, { name: name(r) });
+        const later = !r.tags.includes('done') && due && expected ? interpolate(l.expectedOn, { expected }) : null;
+        return line(r, sentences(head, r.tags.includes('late') && l.late, later, r.tags.includes('accepted') && l.accepted, r.tags.includes('deemed') && l.deemed), { measure: 'task', taskId: r.id });
       });
     case 'milestones_expected':
-      return block.rows.map((r) =>
-        line(
-          r,
-          sentences(
-            r.figures.due
-              ? interpolate(l.expected, { name: name(r), expected: shown.text(r.figures.expected), due: withSource(locale, shown.text(r.figures.due), r.source) })
-              : interpolate(l.expectedNoDue, { name: name(r), expected: shown.text(r.figures.expected) }),
-            r.tags.includes('expected_after') && l.expectedAfter,
-          ),
-          { measure: 'task', taskId: r.id },
-        ),
-      );
+      return block.rows.map((r) => {
+        const due = dueText(locale, r, shown);
+        const expected = expectedOf(locale, r, shown) ?? '–';
+        return line(r, sentences(interpolate(l.expectedNoDue, { name: name(r), expected }), due && interpolate(l.dueOn, { due: startOf(due) }), r.tags.includes('expected_after') && l.expectedAfter), { measure: 'task', taskId: r.id });
+      });
     case 'milestone':
-      return block.rows.map((r) =>
-        line(
+      return block.rows.map((r) => {
+        const expected = expectedOf(locale, r, shown);
+        const contract = shown.date(r.figures.other) ? dueText(locale, r, shown, { role: 'contract' }) : null;
+        return line(
           r,
           sentences(
             interpolate(l.milestone, { name: name(r) }),
             r.figures.baseline && interpolate(l.milestoneBaseline, { date: shown.text(r.figures.baseline) }),
-            r.figures.contract && interpolate(l.milestoneContract, { date: withSource(locale, shown.text(r.figures.contract), r.source) }),
-            r.figures.done ? interpolate(l.milestoneDoneOn, { date: shown.text(r.figures.done) }) : l.milestoneNotDone,
+            contract ? interpolate(l.dueOn, { due: startOf(contract) }) : r.figures.contract && interpolate(l.milestoneContract, { date: withSource(locale, shown.text(r.figures.contract), r.source) }),
+            r.figures.done ? interpolate(l.milestoneDoneOn, { date: shown.text(r.figures.done) }) : r.tags.includes('done') ? l.milestoneDoneAlone : l.milestoneNotDone,
+            expected && interpolate(l.expectedOn, { expected }),
             r.tags.includes('accepted') && l.accepted,
             r.tags.includes('deemed') && l.deemed,
           ),
           { measure: 'task', taskId: r.id },
-        ),
-      );
+        );
+      });
     case 'risks':
       return block.rows.map((r) => {
         const like = r.tags.find((x) => x.startsWith('likelihood_'))?.slice('likelihood_'.length) as keyof typeof l.ratings | undefined;
@@ -320,7 +347,11 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
       });
     case 'we_owe':
     case 'you_owe':
-      return block.rows.map((r) => line(r, sentences(interpolate(l.owe, { name: name(r), due: withSource(locale, shown.text(r.figures.due), r.source) }), r.tags.includes('overdue') && l.overdue), null));
+      return block.rows.map((r) => {
+        // Work that waits for earlier work: a client reads their own pieces by name and anything else as the project team's.
+        const waits = r.tags.includes('waits') ? waitsForText(locale, (r.waitsFor ?? []).map((n) => own(locale, n)), r.tags.includes('waits_for_team')) : null;
+        return line(r, sentences(interpolate(l.owe, { name: name(r), due: dueText(locale, r, shown) ?? '–' }), waits && `${waits}.`, r.tags.includes('late') && l.late, r.tags.includes('overdue') && l.overdue), null);
+      });
     case 'deliveries':
       return block.rows.map((r) => {
         const state = (r.tags[0] ?? 'delivered') as keyof typeof l.deliveryStates;
@@ -346,7 +377,10 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
         ),
       );
     case 'coming_up':
-      return block.rows.map((r) => line(r, interpolate(l.comingUp, { name: name(r), on: withSource(locale, shown.text(r.figures.on), r.source) }), null));
+      return block.rows.map((r) => {
+        const on = dueText(locale, r, shown) ?? expectedOf(locale, r, shown) ?? withSource(locale, shown.text(r.figures.on), r.source);
+        return line(r, interpolate(l.comingUp, { name: name(r), on }), null);
+      });
     case 'needs_from_sponsor':
       return block.rows.map((r) => {
         const asks = l.asks[(r.tags[0] ?? 'decide') as keyof typeof l.asks] ?? l.asks.decide;
@@ -357,7 +391,10 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
         return line(r, text, { measure: 'decision', decisionId: r.id });
       });
     case 'follow_ups':
-      return block.rows.map((r) => line(r, interpolate(l.followUp, { name: name(r), finish: shown.text(r.figures.finish) }), { measure: 'task', taskId: r.id }));
+      return block.rows.map((r) => {
+        const expected = expectedOf(locale, r, shown);
+        return line(r, r.figures.finish ? interpolate(l.asSent.followUp, { name: name(r), finish: shown.text(r.figures.finish) }) : expected ? interpolate(l.expectedNoDue, { name: name(r), expected }) : interpolate(l.milestoneOpenNoDate, { name: name(r) }), { measure: 'task', taskId: r.id });
+      });
   }
 }
 
@@ -464,7 +501,8 @@ function blockFigures(locale: Locale, block: ContentBlock, shown: Shown): LaidFi
   } else if (block.key === 'work') {
     push(block.figures.done, 'workDoneCount', null);
     push(block.figures.next, 'workNextCount', null);
-    for (const r of [...block.done, ...block.next]) push(r.figures.finish, 'finish', r.name);
+    for (const r of block.done) push(r.figures.finish, 'finish', r.name);
+    for (const r of block.next) for (const [role, key] of Object.entries(r.figures)) push(key, role, r.name);
   } else if (block.key === 'changed_since') {
     for (const r of block.rows) push(r.figures.on, 'on', r.name);
   } else if (block.key === 'custom') {
@@ -563,7 +601,8 @@ function statusLines(
           likely: forecast.likely,
           contract: forecast.contract?.date ?? null,
           words: {
-            today: messages(locale).visuals.today,
+            // A report is read on many days, so its drawings name the day it was composed, never "Today".
+            today: day(locale, block.computedOn),
             contract: forecast.contract ? (forecast.contract.source ? interpolate(c.contract, { date: day(locale, forecast.contract.date), source: contractSource(locale, forecast.contract.source) }) : day(locale, forecast.contract.date)) : null,
             likely: forecast.likely ? interpolate(c.likely, { date: day(locale, forecast.likely) }) : null,
             earliest: interpolate(c.earliest, { date: day(locale, forecast.earliest) }),
@@ -621,14 +660,21 @@ function budgetLines(locale: Locale, block: Extract<ContentBlock, { key: 'budget
 }
 
 function milestoneChart(locale: Locale, block: ListBlock, shown: Shown, content: ReportContent, today: string): ReportChart | null {
-  if (block.rows.length === 0) return null;
   const l = words(locale).lines;
   const short = (iso: string) => formatDate(locale, iso, 'medium');
-  const marks = block.rows.map((r) => {
-    const date = shown.date(r.figures.done) ?? shown.date(r.figures.due) ?? shown.date(r.figures.planned) ?? today;
+  // Each on the day it was done, else its due date, else the day it is expected. One with no date has no place on the track.
+  const marks = block.rows.flatMap((r) => {
+    const done = r.tags.includes('done');
+    const due = shown.date(r.figures.due);
+    const other = shown.date(r.figures.other);
+    const expected = shown.date(r.figures.expected) ?? shown.date(r.figures.atPace);
+    const date = done ? shown.date(r.figures.done) : (due ?? expected);
+    if (!date) return [];
     const late = r.tags.includes('late');
-    return { id: r.id, name: r.name, date, done: r.tags.includes('done'), late, dateText: late ? `${short(date)} · ${messages(locale).visuals.late}` : short(date) };
+    const dated = done ? short(date) : !due ? expectedOf(locale, r, shown)! : other ? interpolate(words(locale).charts.twoDates, { first: short(date < other ? date : other), second: short(date < other ? other : date) }) : short(date);
+    return [{ id: r.id, name: r.name, date, done, late, dateText: late ? `${dated} · ${messages(locale).visuals.late}` : dated }];
   });
+  if (marks.length === 0) return null;
   const lines = rowLines(locale, block, shown, content, today);
   return {
     kind: 'milestones',
@@ -637,13 +683,17 @@ function milestoneChart(locale: Locale, block: ListBlock, shown: Shown, content:
     today,
     contractDate: null,
     milestones: marks,
-    words: { today: messages(locale).visuals.today, contract: null },
+    words: { today: day(locale, today), contract: null },
   };
 }
 
-/** A report's content laid out in words in one language. */
+/** The lists that hold, for a client or the team, only the register entries marked safe to share outside. */
+const SAFE_ONLY: readonly ContentBlockKey[] = ['risks', 'issues', 'benefits'];
+
+/** A report's content laid out in words in one language, as of the day it was composed, so it reads the same whenever it is opened. */
 export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidReport {
   const { locale } = ctx;
+  const today = composedDay(content);
   const budget = content.blocks.find((b): b is Extract<ContentBlock, { key: 'budget' }> => b.key === 'budget');
   const money = budget ? { currency: budget.currency, digits: budget.digits } : { currency: 'SAR', digits: 2 };
   const shown = new Shown(content, locale, money);
@@ -686,7 +736,7 @@ export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidRe
         return { ...base, lines, chart };
       }
       case 'releases': {
-        const { lines, charts } = releasesLines(locale, block, shown);
+        const { lines, charts } = releasesLines(locale, block, shown, today);
         return { ...base, lines, chart: charts[0] ?? null, moreCharts: charts.slice(1) };
       }
       case 'velocity': {
@@ -697,8 +747,16 @@ export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidRe
         const l = w.lines;
         const lines: LaidLine[] = [
           { text: interpolate(l.workLead, { done: shown.text(block.figures.done), next: shown.text(block.figures.next) }), recordId: null, source: { measure: 'tasks', taskIds: block.done.map((r) => r.id) }, flagged: false },
-          ...block.done.map((r) => ({ text: interpolate(l.workDone, { name: own(locale, r.name), finish: shown.text(r.figures.finish) }), recordId: r.id, source: { measure: 'task', taskId: r.id } as FigureSource, flagged: false })),
-          ...block.next.map((r) => ({ text: interpolate(l.workNext, { name: own(locale, r.name), finish: shown.text(r.figures.finish) }), recordId: r.id, source: { measure: 'task', taskId: r.id } as FigureSource, flagged: false })),
+          ...block.done.map((r) => ({ text: r.figures.finish ? interpolate(l.workDone, { name: own(locale, r.name), finish: shown.text(r.figures.finish) }) : interpolate(l.milestoneDoneNoDate, { name: own(locale, r.name) }), recordId: r.id, source: { measure: 'task', taskId: r.id } as FigureSource, flagged: false })),
+          ...block.next.map((r) => {
+            const expected = expectedOf(locale, r, shown);
+            return {
+              text: sentences(interpolate(l.workNext, { name: own(locale, r.name), due: shown.text(r.figures.due ?? r.figures.finish) }), expected && interpolate(l.expectedOn, { expected })),
+              recordId: r.id,
+              source: { measure: 'task', taskId: r.id } as FigureSource,
+              flagged: false,
+            };
+          }),
         ];
         return { ...base, lines };
       }
@@ -727,10 +785,10 @@ export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidRe
       }
       default: {
         if (!isListBlock(block)) return { ...base, lines: [] };
-        const lines = rowLines(locale, block, shown, content, ctx.today);
-        const empty = lines.length > 0 ? null : block.key === 'risks' && content.audience === 'client' ? w.report.noSafeRisk : w.report.nothing;
-        const chart = block.key === 'milestones' ? milestoneChart(locale, block, shown, content, ctx.today) : null;
-        return { ...base, lines, empty, chart };
+        const lines = rowLines(locale, block, shown, content, today);
+        if (lines.length === 0 && flag !== null && SAFE_ONLY.includes(block.key)) return { ...base, lines, leftOut: true };
+        const chart = block.key === 'milestones' ? milestoneChart(locale, block, shown, content, today) : null;
+        return { ...base, lines, empty: lines.length > 0 ? null : w.report.nothing, chart };
       }
     }
   });
@@ -755,6 +813,9 @@ export function outsideCopy(laid: LaidReport): LaidReport {
   };
 }
 
+/** A report without the blocks its readers do not get (`leftOut`): what every page of it shows. */
+export const withoutLeftOut = (laid: LaidReport): LaidReport => ({ ...laid, blocks: laid.blocks.filter((b) => !b.leftOut) });
+
 /** What Deputy reads: each block's lines, numbered E1…, leaving out what is flagged and not included on purpose. */
 export interface DeputyLines {
   lines: { ref: string; text: string }[];
@@ -769,7 +830,7 @@ export function deputyLines(content: ReportContent, laid: LaidReport): DeputyLin
   const slides: { key: string; heading: string }[] = [];
   for (const block of laid.blocks) {
     if (block.key === 'summary') continue;
-    if (block.flag && !included.has(block.key)) continue;
+    if (block.leftOut || (block.flag && !included.has(block.key))) continue;
     for (const line of block.lines) {
       if (line.flagged && !(line.recordId && included.has(line.recordId))) continue;
       lines.push({ ref: `E${lines.length + 1}`, text: line.text });

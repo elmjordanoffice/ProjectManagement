@@ -8,7 +8,7 @@ import type { ReleasesBlock } from './content';
 
 /** The names of the periods a release chart's marks give, from the first chart the lines draw. */
 function periods(locale: 'en' | 'ar', flow: boolean): string[] {
-  const chart = releasesLines(locale, block(flow), shown).charts[0]!;
+  const chart = releasesLines(locale, block(flow), shown, '2027-03-10').charts[0]!;
   if (chart.kind !== 'burnup') throw new Error('a release draws its progress');
   return (chart.words.sprints ?? []).map((s) => s.name);
 }

@@ -72,6 +72,19 @@ describe('the day something was done', () => {
     expect(said.pack).toContain('done on 3 November 2026');
   });
 
+  it('is the same in a report, which never gives the planned day of what is done', async () => {
+    const hana = p.api('hana');
+    const { id } = await hana.reports.create.mutate({ projectId: p.ids.qlr, language: 'both', kind: 'milestone_closure', audience: 'sponsor', milestoneTaskId: null });
+    const page = await hana.reports.get.query({ projectId: p.ids.qlr, id, locale: 'en' });
+    if (page.view !== 'manager') throw new Error('Hana manages the lab results app');
+    const [en, ar] = page.laid.map((laid) => laid.blocks.find((b) => b.key === 'milestones')!.lines.map((l) => l.text).find((l) => l.includes('Go-live'))!);
+    expect(en).toBe('Go-live: done on 3 November 2026. Accepted.');
+    expect(ar).toContain('أُنجز في 3 نوفمبر 2026.');
+    // The plan as it was made, untouched by the work, would have finished in April.
+    expect(JSON.stringify(page.laid)).not.toMatch(/30 April|30 أبريل|2026-04-30/);
+    await hana.reports.cancel.mutate({ id, version: page.version });
+  });
+
   it('is none in all four when none is recorded, and never the planned day', async () => {
     const goLive = (await p.owner.query<{ id: string; done: string }>("select id, actual_finish_on::text as done from plan_task where project_id = $1 and name = 'Go-live'", [p.ids.qlr])).rows[0]!;
     const accepted = (await p.owner.query<{ id: string; on: string }>('select id, accepted_on::text as on from acceptance where task_id = $1', [goLive.id])).rows[0]!;

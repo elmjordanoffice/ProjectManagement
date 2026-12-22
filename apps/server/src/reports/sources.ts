@@ -130,11 +130,10 @@ export interface ReportSources {
   /** Who composes it, by name: "Prepared by". */
   preparedBy: string;
   parties: { id: string; name: string; kind: string }[];
+  /** The Schedule, each task with the day it was done (`doneOn`), its due date, and when it is expected if the rest goes to plan. */
   plan: PlanSnapshot;
   schedule: ScheduleEvidence;
-  /** Each task's finish with unfinished work moved after today (section 6.1). */
-  moved: Map<string, string>;
-  /** The dates the contract sets on the Schedule, with where their work stands. */
+  /** The dates the contract sets on the Schedule, with where their work stands and the second date while two are open. */
   dates: ContractDate[];
   status: StatusSource | null;
   /** The budget as `app.budget_summary` gives it to the reader; null for every reader it gives nothing, team members and observers among them. */
@@ -290,7 +289,6 @@ export async function loadSources(
   const preparedBy = (await tx.execute<{ name: string }>(sql`select name from app_user where id = app.user_id()`)).rows[0]?.name ?? '';
   const schedule = scheduleEvidenceOf(data, today);
   const moved = moveUnfinishedWork(moveInputOf(schedule, today, calendarOf(data.project)));
-  const movedFinish = new Map(moved.after.tasks.map((t) => [t.id, t.finish]));
 
   const budgetRow = (
     await tx.execute<{ currency: string; budget_minor: string; spent_minor: string; work_done_minor: string; costs_to: string | null; lines: number; costs: number }>(
@@ -428,7 +426,6 @@ export async function loadSources(
     parties: data.parties.map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
     plan: due.snapshot,
     schedule,
-    moved: movedFinish,
     dates: contractDates({ schedule, accepted: acceptances.filter((a) => a.status === 'accepted' || a.status === 'deemed').map((a) => a.taskId) }, { key: null }, moved).map((d) => ({
       ...d,
       key: d.due === project.finishes_on,

@@ -79,7 +79,7 @@ function lineParts(block: ContentBlock, laid: readonly LaidBlock[], layouts: rea
   const lines = laid[0]!.lines.length;
   if (block.key === 'milestones') {
     // Done milestones fill one field and those still to come another; the lines follow the rows.
-    const done = block.rows.filter((r) => r.figures.done).length;
+    const done = block.rows.filter((r) => r.tags.includes('done')).length;
     const parts: ReportContentPart[] = [];
     if (done > 0) parts.push({ type: 'list', items: at(0, done), field: 'milestones.done' });
     if (lines > done) parts.push({ type: 'list', items: at(done, lines), field: 'milestones.next' });
@@ -139,13 +139,14 @@ export function titleIn(content: ReportContent, title: string, locale: Locale): 
 }
 
 /** The stored content of a report: what code composed, with its words in each of its languages. */
-export function freezeContent(content: ReportContent, ctx: { title: string; today: string }): StoredContent {
+export function freezeContent(content: ReportContent, ctx: { title: string }): StoredContent {
   const languages = languagesOf(content.language);
-  const layouts = languages.map((locale) => layoutReport(content, { locale, title: titleIn(content, ctx.title, locale), today: ctx.today }));
+  const layouts = languages.map((locale) => layoutReport(content, { locale, title: titleIn(content, ctx.title, locale) }));
 
   const blocks = content.blocks.map((block, b) => {
     const laid = layouts.map((l) => l.blocks[b]!);
-    if (block.key === 'heading') return { ...block, parts: [] };
+    // Left out of the copy its readers get: no heading and no word of it (`LaidBlock.leftOut`).
+    if (block.key === 'heading' || laid[0]!.leftOut) return { ...block, parts: [] };
     if (block.key === 'summary') {
       const parts = summaryParts(content, layouts);
       return parts.length > 0 ? { ...block, heading: wordsOf(layouts, (_l, i) => laid[i]!.heading)!, parts } : { ...block, parts };

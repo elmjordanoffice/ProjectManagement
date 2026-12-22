@@ -149,7 +149,7 @@ export class Worker {
       case 'prepare_report':
         return runPrepareReport(this.db, this.ai(), job, this.today);
       case 'draft_report':
-        return runDraftReport(this.db, this.ai(), job, this.today);
+        return runDraftReport(this.db, this.ai(), job);
       case 'suggest_approach':
         return runApproachJob(this.db, this.ai(), job);
       case 'answer_question':

@@ -65,8 +65,8 @@ export const DEMO_REPORTS = {
         const summary = cited([
           {
             text: ar
-              ? 'أُنجز Project kick-off في 17 يناير 2027. وكان موعد Solution design accepted في 7 مارس 2027، ولم يُقبَل بعد.'
-              : 'Project kick-off was completed on 17 January 2027. Solution design accepted was due on 7 March 2027 and is not yet accepted.',
+              ? 'أُنجز Project kick-off في 21 يناير 2027. وكان موعد Solution design accepted في 7 مارس 2027، ولم يُقبَل بعد.'
+              : 'Project kick-off was completed on 21 January 2027. Solution design accepted was due on 7 March 2027 and is not yet accepted.',
             refs: [kickoff, design],
           },
         ])[0] ?? { text: '', refs: [] };
@@ -87,7 +87,7 @@ export const DEMO_REPORTS = {
       case 'milestone_closure':
         return {
           summary: cited([{ text: ar ? 'يعرض هذا التقرير المعالم وما يتبعها.' : 'This report sets out the milestones and what follows them.', refs: [first] }])[0]!,
-          points: cited([{ text: ar ? 'أُنجز Project kick-off في 17 يناير 2027.' : 'Project kick-off was completed on 17 January 2027.', refs: [kickoff] }]),
+          points: cited([{ text: ar ? 'أُنجز Project kick-off في 21 يناير 2027.' : 'Project kick-off was completed on 21 January 2027.', refs: [kickoff] }]),
           slides: [],
         };
       default:

@@ -6,9 +6,8 @@
  * sentence and nothing else. The page reads in English or Arabic, right to left in Arabic; a report
  * in both languages shows the version in the language chosen.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Image, ScrollView, View, type LayoutChangeEvent } from 'react-native';
-import { SvgXml } from 'react-native-svg';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Image, ScrollView, View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { formatDate, interpolate, type Locale } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
@@ -17,8 +16,8 @@ import { useTRPCClient } from '../../lib/trpc';
 import { isolate, personName } from '../../plan/format';
 import { Launch } from '../../shell/Launch';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Card, Segmented, Spinner, Text, useDocumentTitle } from '../../ui';
-import { reportChartSvg } from './chartSvg';
+import { Card, Segmented, Text, useDocumentTitle } from '../../ui';
+import { ReportChart } from './ReportChart';
 
 type Opened = AppRouterOutputs['liveLink']['open'];
 type Shown = Extract<Opened, { available: true }>;
@@ -256,23 +255,11 @@ function Line({ label, lang, children }: { label: string; lang: Locale; children
   );
 }
 
-/** The chart drawn at the width the page gives it, on white as in the report's files, named by its text equivalent. */
+/** The report's chart with its text equivalent under it. */
 function ChartView({ chart, lang }: { chart: Extract<Block, { type: 'chart' }>['chart']; lang: Locale }) {
-  const t = useTheme();
-  const [width, setWidth] = useState(0);
-  const onLayout = (e: LayoutChangeEvent) => setWidth(Math.floor(e.nativeEvent.layout.width));
-  const drawn = width > 0 ? reportChartSvg(chart, width - 2 * space[3], lang) : null;
   return (
-    <View onLayout={onLayout} style={{ gap: space[2] }}>
-      <View role="img" aria-label={chart.alt} style={{ padding: space[3], borderRadius: radius.s, backgroundColor: brand.white, borderWidth: 1, borderColor: t.c.line, minHeight: 80 }}>
-        {drawn ? (
-          <View aria-hidden>
-            <SvgXml xml={drawn.svg} width={drawn.width} height={drawn.height} />
-          </View>
-        ) : (
-          <Spinner />
-        )}
-      </View>
+    <View style={{ gap: space[2] }}>
+      <ReportChart chart={chart} lang={lang} />
       <Text variant="footnote" tone="muted" lang={lang} autoDirection>
         {chart.alt}
       </Text>
