@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Appearance } from './color';
 import { contrastRatio, over, parseColor } from './contrast';
-import { GLASS_KINDS, glassEdges, glassFilter, glassRim, glassSheen, liquidGlass, litAction } from './glass';
+import { GLASS_KINDS, glassBend, glassEdges, glassFilter, glassRim, glassSheen, liquidGlass, litAction } from './glass';
 import { roles, rolesFor, type Role } from './roles';
 
 /** What may pass beneath a pane: the page's grounds, a face or a dark picture, the action, a client's face. */
@@ -116,6 +116,14 @@ describe.each<Appearance>(['light', 'dark'])('liquid glass, %s', (appearance) =>
     const rim = glassRim(appearance);
     expect(rim.startsWith('conic-gradient(from var(--light, 318deg), ')).toBe(true);
     expect(rim.split(recipe.rim.bright)).toHaveLength(4);
+  });
+});
+
+describe('the bend', () => {
+  it('is where it can be seen: in a phone’s bars with a trace of colour, in the sidebar without, and not under a panel, which is blurred too far', () => {
+    expect(glassBend).toEqual({ side: { parting: 0 }, tabs: { parting: 0.13 }, top: { parting: 0.13 }, panel: null });
+    // A panel is the one that blurs further than its edge would bend.
+    expect(GLASS_KINDS.filter((kind) => liquidGlass.light.panes[kind].blur > 20)).toEqual(['panel']);
   });
 });
 

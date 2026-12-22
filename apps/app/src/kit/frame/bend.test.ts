@@ -15,15 +15,15 @@ describe('where glass bends what is behind it', () => {
 
 describe('the bend of a pane', () => {
   it('reaches in as far as its corner is round, and no further than its middle', () => {
-    expect(bendOf({ width: 236, height: 876, corner: 22 }).reach).toBeCloseTo(23.1);
-    expect(bendOf({ width: 300, height: 64, corner: 32 }).reach).toBe(32);
+    expect(bendOf({ width: 236, height: 876, corner: 22, parting: 0 }).reach).toBeCloseTo(23.1);
+    expect(bendOf({ width: 300, height: 64, corner: 32, parting: 0.13 }).reach).toBe(32);
     // A corner that is hardly round still bends a little way in.
-    expect(bendOf({ width: 300, height: 300, corner: 0 }).reach).toBeCloseTo(14.7);
+    expect(bendOf({ width: 300, height: 300, corner: 0, parting: 0 }).reach).toBeCloseTo(14.7);
   });
 
   it('is weaker where it has less room to happen in', () => {
-    expect(bendOf({ width: 300, height: 64, corner: 32 }).strength).toBe(62);
-    expect(bendOf({ width: 236, height: 876, corner: 22 }).strength).toBeCloseTo((62 * 23.1) / 30);
+    expect(bendOf({ width: 300, height: 64, corner: 32, parting: 0.13 }).strength).toBe(62);
+    expect(bendOf({ width: 236, height: 876, corner: 22, parting: 0 }).strength).toBeCloseTo((62 * 23.1) / 30);
   });
 });
 
@@ -35,7 +35,7 @@ const pull = (size: PaneSize, x: number, y: number) => {
 };
 
 describe('its map', () => {
-  const bar = { width: 236, height: 876, corner: 22 };
+  const bar = { width: 236, height: 876, corner: 22, parting: 0 };
 
   it('covers the pane', () => {
     const map = bendMap(bar);
@@ -74,9 +74,9 @@ describe('its map', () => {
 });
 
 describe('panes of one size and corner', () => {
-  const size = (width: number): PaneSize => ({ width, height: 64, corner: 32 });
+  const size = (width: number): PaneSize => ({ width, height: 64, corner: 32, parting: 0.13 });
 
-  it('share one filter, whatever their kind', () => {
+  it('share one filter', () => {
     const make = vi.fn((s: PaneSize) => bendKey(s));
     const drop = vi.fn();
     const bends = shelf(make, drop, 0);
@@ -88,8 +88,8 @@ describe('panes of one size and corner', () => {
     expect(drop).toHaveBeenCalledTimes(1);
   });
 
-  it('are told apart by width, height and corner', () => {
-    expect(new Set([size(300), size(301), { ...size(300), height: 65 }, { ...size(300), corner: 26 }].map(bendKey)).size).toBe(4);
+  it('are told apart by width, height, corner, and how far their kind parts the colours', () => {
+    expect(new Set([size(300), size(301), { ...size(300), height: 65 }, { ...size(300), corner: 26 }, { ...size(300), parting: 0 }].map(bendKey)).size).toBe(5);
   });
 
   it('are kept a while after the last of them has gone, so a menu that opens again builds nothing', () => {

@@ -7,6 +7,8 @@ export interface PaneSize {
   width: number;
   height: number;
   corner: number;
+  /** How much more red is pulled than green, and blue less. At 0 they are pulled as one. */
+  parting: number;
 }
 
 /** How far the edge pulls, in points, on a pane with room for it. */
@@ -16,8 +18,6 @@ const ROOM = 30;
 const FALL = 2.4;
 /** A corner that is hardly round bends as if it were this round. */
 const LEAST = 14;
-/** Red is pulled this much more than green, and blue this much less, which leaves a trace of colour. */
-export const PARTING = 0.13;
 /** A map with more points than this is drawn at half its size: it is smooth, and the filter stretches it. */
 const FINE = 40_000;
 
@@ -26,9 +26,9 @@ export function canBend(agent: string): boolean {
   return /Chrome\/\d/.test(agent);
 }
 
-/** Panes with the same key share one filter. Their kind makes no difference to it. */
-export function bendKey({ width, height, corner }: PaneSize): string {
-  return `${width}x${height}r${corner}`;
+/** Panes with the same key share one filter. */
+export function bendKey({ width, height, corner, parting }: PaneSize): string {
+  return `${width}x${height}r${corner}p${Math.round(parting * 100)}`;
 }
 
 /** How far in from its edge a pane bends, and how strongly. */

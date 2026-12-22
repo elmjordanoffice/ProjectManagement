@@ -75,6 +75,19 @@ export const liquidGlass: Record<Appearance, Recipe> = {
   },
 };
 
+/**
+ * Which panes bend what is behind them at their edge, on the web, and how far its three colours part there: red is pulled
+ * that much more than green, and blue that much less. The bend is worth drawing where it is seen. A phone's bars have it
+ * whole. Only light passes under the sidebar, so its colours are pulled as one, at a third of the work. A panel blurs so
+ * widely that a bend moves nothing anyone sees, and it would be the dearest of all to draw while a page scrolls beside it.
+ */
+export const glassBend: Record<GlassKind, { parting: number } | null> = {
+  side: { parting: 0 },
+  tabs: { parting: 0.13 },
+  top: { parting: 0.13 },
+  panel: null,
+};
+
 /** The `backdrop-filter` of a pane. `bend` is the `url()` of the filter that bends what is behind at the edge, where there is one. */
 export function glassFilter(kind: GlassKind, appearance: Appearance, bend?: string | null): string {
   const { panes, saturate, contrast, brightness } = liquidGlass[appearance];

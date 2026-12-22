@@ -33,7 +33,7 @@ export function TabBar({ facts, opened, onOpen, scroller }: TabBarProps) {
               current={top ? 'page' : on ? 'true' : undefined}
               count={space.id === 'today' ? needs : 0}
               line={arabic ? 19 : 16}
-              countTop={6 - PAD}
+              countTop={6}
               ring="inside"
               lit
               style={() => ({ flex: 1, borderRadius: TAB_BAR.height / 2 - PAD, gap: arabic ? 0 : 2 })}

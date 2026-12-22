@@ -6,7 +6,7 @@ import { Band, Brief, Glass, useLook, Words, type GlassProps } from '@/kit';
 import { AskField } from '@/kit/frame/AskField';
 import { PanelSurface } from '@/kit/frame/PanelSurface';
 import { Button } from '@/ui/Button';
-import { page, Shelf, useSay, type Stories } from '../story';
+import { Shelf, useSay, type Stories } from '../story';
 import { manager, whole } from './frame';
 
 /** What liquid glass is made for: a task's panel over its page, the longest page a phone scrolls under its bars, and the one lit button. */
@@ -37,9 +37,9 @@ function TaskLine() {
             </>
           ),
           labels: [
-            { key: 'today', s: width, y: 0, w: 120, a: 'end', words: <Words as="small" weight="600" tone="today">{say('Today', 'اليوم')}</Words> },
-            { key: 'began', s: 0, y: 54, w: due - 8, words: <Words as="small" tone="mute">{say('Started 2 Feb', 'بدأت 2 فبراير')}</Words> },
-            { key: 'due', s: due, y: 54, w: 160, words: <Words as="small" weight="600">{say('Due 14 Feb', 'الموعد 14 فبراير')}</Words> },
+            { key: 'today', s: width, y: 0, w: 120, a: 'end', silent: true, words: <Words as="small" weight="600" tone="today" grows={1.2}>{say('Today', 'اليوم')}</Words> },
+            { key: 'began', s: 0, y: 54, w: due - 8, silent: true, words: <Words as="small" tone="mute" grows={1.2}>{say('Started 2 Feb', 'بدأت 2 فبراير')}</Words> },
+            { key: 'due', s: due, y: 54, w: 160, silent: true, words: <Words as="small" weight="600" grows={1.2}>{say('Due 14 Feb', 'الموعد 14 فبراير')}</Words> },
           ],
         };
       }}
@@ -60,9 +60,11 @@ function Fact({ name, note, end, mark, tone = 'mute' }: { name: string; note: st
           {note}
         </Words>
       </View>
-      <Words as="note" tone={tone}>
-        {end}
-      </Words>
+      <View style={{ maxWidth: '40%' }}>
+        <Words as="note" align="end" tone={tone}>
+          {end}
+        </Words>
+      </View>
     </View>
   );
 }
@@ -152,7 +154,7 @@ function Buttons() {
   );
 }
 
-/** Every kind of pane side by side over stripes, which show how each one bends and evens out what is behind it. */
+/** Every kind of pane side by side over squares, which show how each one bends and evens out what is behind it. */
 function Kinds() {
   const { c } = useLook();
   const say = useSay();
@@ -164,9 +166,9 @@ function Kinds() {
   ];
   return (
     <View>
-      <View aria-hidden style={{ position: 'absolute', inset: 0, flexDirection: 'row' }}>
-        {[c.ink, c.accent, c.paper, c.today, c.late, c.faceClient, c.paper, c.ink].map((colour, i) => (
-          <View key={i} style={{ flex: 1, backgroundColor: colour }} />
+      <View aria-hidden style={{ position: 'absolute', inset: 0, flexDirection: 'row', flexWrap: 'wrap', overflow: 'hidden' }}>
+        {Array.from({ length: 400 }, (_, i) => (
+          <View key={i} style={{ width: 40, height: 40, backgroundColor: [c.ink, c.accent, c.paper, c.today, c.paper, c.late, c.faceClient][(i * 3) % 7] }} />
         ))}
       </View>
       <View style={{ padding: 24, gap: 24 }}>

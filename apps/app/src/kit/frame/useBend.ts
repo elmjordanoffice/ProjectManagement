@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
-import { bendKey, bendMap, bendOf, canBend, PARTING, shelf, type PaneSize } from './bend';
+import { bendKey, bendMap, bendOf, canBend, shelf, type PaneSize } from './bend';
 
 /** How long a pane keeps its size before it is bent again. While it changes it has no bend. */
 const SETTLED = 140;
@@ -35,23 +35,25 @@ function picture(size: PaneSize): string {
 
 const ONLY = { red: '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0', green: '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0', blue: '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0' };
 
-/** The filter of a size and corner: each of the three colours is pulled in by the map a little more or less than the next, and they are laid over one another again. */
+/** What pulls the picture in by the map: at once, or each of its three colours a little more or less than the next, laid over one another again. */
+function pulls(strength: number, parting: number): Element[] {
+  const pull = (more: number, result: string) => element('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: (strength * more).toFixed(1), xChannelSelector: 'R', yChannelSelector: 'G', result });
+  if (!parting) return [pull(1, 'pulled')];
+  const colours = ([['red', 1 + parting], ['green', 1], ['blue', 1 - parting]] as const).flatMap(([colour, more]) => [pull(more, `${colour}-all`), element('feColorMatrix', { in: `${colour}-all`, type: 'matrix', values: ONLY[colour], result: colour })]);
+  return [...colours, element('feBlend', { in: 'red', in2: 'green', mode: 'screen', result: 'warm' }), element('feBlend', { in: 'warm', in2: 'blue', mode: 'screen' })];
+}
+
+/** The filter of a size, a corner and a parting. */
 function filter(size: PaneSize) {
   const id = `bend-${bendKey(size)}`;
   const { strength } = bendOf(size);
   const href = picture(size);
   const box = { x: 0, y: 0, width: size.width, height: size.height };
-  const pulled = ([['red', 1 + PARTING], ['green', 1], ['blue', 1 - PARTING]] as const).flatMap(([colour, more]) => [
-    element('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: (strength * more).toFixed(1), xChannelSelector: 'R', yChannelSelector: 'G', result: `${colour}-all` }),
-    element('feColorMatrix', { in: `${colour}-all`, type: 'matrix', values: ONLY[colour], result: colour }),
-  ]);
   const node = element(
     'filter',
     { id, 'color-interpolation-filters': 'sRGB', filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', ...box },
     element('feImage', { ...box, href, preserveAspectRatio: 'none', result: 'map' }),
-    ...pulled,
-    element('feBlend', { in: 'red', in2: 'green', mode: 'screen', result: 'warm' }),
-    element('feBlend', { in: 'warm', in2: 'blue', mode: 'screen' }),
+    ...pulls(strength, size.parting),
   );
   filters().append(node);
   // A filter whose map isn't there yet would push everything aside, so a pane waits for it.
@@ -63,12 +65,12 @@ function filter(size: PaneSize) {
 const made = shelf(filter, ({ node }) => node.remove());
 
 /** The bend for an element, as the `url()` its `backdrop-filter` asks for: null where there is none, or none yet. */
-export function useBend(ref: RefObject<HTMLElement | null>, corner: number, on: boolean): string | null {
+export function useBend(ref: RefObject<HTMLElement | null>, corner: number, parting: number | null): string | null {
   const [url, setUrl] = useState<string | null>(null);
-  const bent = on && bends;
+  const bent = parting !== null && bends;
   useLayoutEffect(() => {
     const node = ref.current;
-    if (!bent || !node) return;
+    if (parting === null || !bends || !node) return;
     let size: PaneSize | null = null;
     let later: ReturnType<typeof setTimeout> | undefined;
     let live = true;
@@ -78,7 +80,7 @@ export function useBend(ref: RefObject<HTMLElement | null>, corner: number, on: 
     };
     const build = (width: number, height: number) => {
       put();
-      const now: PaneSize = { width, height, corner: Math.min(corner, width / 2, height / 2) };
+      const now: PaneSize = { width, height, corner: Math.min(corner, width / 2, height / 2), parting };
       size = now;
       const bend = made.take(now);
       void bend.ready.then(() => {
@@ -108,6 +110,6 @@ export function useBend(ref: RefObject<HTMLElement | null>, corner: number, on: 
       put();
       setUrl(null);
     };
-  }, [ref, corner, bent]);
+  }, [ref, corner, parting]);
   return bent ? url : null;
 }

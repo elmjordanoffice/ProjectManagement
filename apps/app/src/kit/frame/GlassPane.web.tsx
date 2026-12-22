@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, type ComponentRef, type CSSProperties } from 'react';
 import { View, type ViewProps } from 'react-native';
-import { glassEdges, glassFilter, glassRim, glassSheen, liquidGlass } from '@almodeer/tokens';
+import { glassBend, glassEdges, glassFilter, glassRim, glassSheen, liquidGlass } from '@almodeer/tokens';
 import { useLook } from '../look';
 import type { PaneProps, VeilProps } from './GlassPane';
 import { GrowthContext } from './growth';
@@ -22,7 +22,7 @@ export function Pane({ kind, radius, stands, round, style, inner, children, ...r
   const words = useRef<ComponentRef<typeof View>>(null);
   const rim = useRef<HTMLDivElement>(null);
   const edged = stands !== 'whole';
-  const bend = useBend(ground, radius, edged && !plain);
+  const bend = useBend(ground, radius, edged && !plain ? (glassBend[kind]?.parting ?? null) : null);
 
   useLayoutEffect(() => {
     if (!grows) return;

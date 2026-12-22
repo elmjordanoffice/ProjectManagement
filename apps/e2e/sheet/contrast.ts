@@ -177,8 +177,8 @@ interface Read {
 async function read(browser: Browser, reader: Page, sheet: string, view: (typeof VIEWS)[number], lang: View['lang'], look: View['look']): Promise<Read[]> {
   const page = await openStory(browser, sheet, { ...view, lang, look, text: 100, still: true, sharp: false, height: view.width === 390 ? 844 : view.width === 820 ? 1180 : 900 });
   await page.evaluate((to) => {
-    const longest = [...document.querySelectorAll<HTMLElement>('main *')].sort((a, b) => b.scrollHeight - b.clientHeight - (a.scrollHeight - a.clientHeight))[0];
-    longest?.scrollTo(0, to);
+    const page = [...document.querySelectorAll<HTMLElement>('main *')].find((one) => /auto|scroll/.test(getComputedStyle(one).overflowY) && one.scrollHeight > one.clientHeight);
+    if (page) page.scrollTop = to;
   }, view.scrolled ?? 0);
   // What grows shows itself in 150 milliseconds.
   await page.waitForTimeout(250);
