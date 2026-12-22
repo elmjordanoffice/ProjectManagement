@@ -113,6 +113,8 @@ export interface WhatIfPlan {
   money: { currency: string; digits: number; forecastMinor: string | null } | null;
   /** Budget lines, for a typed extra cost. */
   lines: readonly { id: string; name: string; plannedMinor: string }[];
+  /** What of the money the records are too few for, and why. */
+  unread?: WhatIfUnread;
   /** Confirmed delay penalties with their rate, base and cap read from the contract, and the milestone a manager named to count from. */
   penalties: readonly WhatIfPenalty[];
   /** The contract's dated duties that follow a task's start or finish. */
@@ -135,6 +137,19 @@ export interface WhatIfPenalty {
   anchorTaskId: string | null;
 }
 
+/**
+ * What of the money could not be worked out, each with its reason, so that nothing is said of it: "no
+ * payment moves" holds only when every instalment was compared.
+ */
+export interface WhatIfUnread {
+  /** `fee`: the contract's fee is not confirmed; `terms`: no payment term is confirmed; null when the instalments were worked out. */
+  payments: 'fee' | 'terms' | null;
+  /** The instalments the records give no milestone or no share of the fee for, by the contract's own words. */
+  instalments: readonly string[];
+  /** `fee`: the contract's fee is not confirmed; `none`: no delay penalty is confirmed that can be read by the week; null when one was worked out. */
+  penalties: 'fee' | 'none' | null;
+}
+
 /** A date worked out two ways: if the rest goes to plan, and at the pace so far. */
 export interface TwoDates {
   earliest: string;
@@ -150,6 +165,8 @@ export interface WhatIfMilestone {
   source: string | null;
   other: { date: string; source: string | null } | null;
   owedToParty: boolean;
+  /** Its work is done: its dates are the day it was done, and it is counted with none still to come. */
+  done: boolean;
   dates: TwoDates;
   asIs: TwoDates;
 }
@@ -202,8 +219,8 @@ export interface WhatIfResult {
    * stretches; null when the forecast has no chances to give.
    */
   chances: { now: FinishChances; asIs: FinishChances } | null;
-  /** The headline date (the base's), its distance from the plan as it is in working days (positive: later). */
-  headline: { date: string; asIs: string; workingDays: number } | null;
+  /** The headline date (the base's), and the plan as it is on the same basis. */
+  headline: { date: string; asIs: string } | null;
   milestones: WhatIfMilestone[];
   commitments: { late: WhatIfCommitment[]; backOnDates: WhatIfCommitment[]; asIsLate: number };
   money: {
@@ -213,6 +230,8 @@ export interface WhatIfResult {
     forecastMinor: string | null;
     withCostsMinor: string | null;
     penalties: WhatIfPenaltyResult[];
+    /** Missing from a scenario applied before it was kept: what was compared is then not known. */
+    unread?: WhatIfUnread;
   };
   moves: {
     critical: { added: { taskId: string; name: string }[]; removed: { taskId: string; name: string }[] };
@@ -501,10 +520,7 @@ export function workOutScenario(
   const pick = (d: TwoDates) => (base === 'pace' ? d.likely : d.earliest);
   const headDate = pick(keyDates);
   const headAsIs = pick(keyAsIs);
-  const headline =
-    headDate && headAsIs
-      ? { date: headDate, asIs: headAsIs, workingDays: headDate >= headAsIs ? asIs.calendar.workdaysBetween(headAsIs, headDate) : -asIs.calendar.workdaysBetween(headDate, headAsIs) }
-      : null;
+  const headline = headDate && headAsIs ? { date: headDate, asIs: headAsIs } : null;
 
   // The chances: the project's own stretches, the past a scenario does not change, each replayed on the scenario's Schedule.
   const chances =
@@ -524,6 +540,7 @@ export function workOutScenario(
           source: first.source,
           other: second ?? null,
           owedToParty: t.owedToParty,
+          done: t.status === 'done',
           dates: two(now, finishIn(now, t.id)!),
           asIs: two(asIs, finishIn(asIs, t.id)!),
         },
@@ -635,7 +652,7 @@ export function workOutScenario(
     headline,
     milestones,
     commitments: { late, backOnDates, asIsLate },
-    money: { payments, costs, forecastMinor, withCostsMinor, penalties },
+    money: { payments, costs, forecastMinor, withCostsMinor, penalties, unread: plan.unread },
     moves: {
       critical: {
         added: now.critical.filter((t) => !asIsCritical.has(t)).map(named),

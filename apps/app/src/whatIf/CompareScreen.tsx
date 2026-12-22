@@ -240,7 +240,7 @@ export default function CompareScreen() {
       result: s.result,
     })),
   ];
-  const groups = compareGroups(m, t.locale, columns, { money: c.money, calendar: c.calendar });
+  const groups = compareGroups(m, t.locale, columns, { money: c.money });
   const key = c.planAsIs.key;
   const sentence = compareSentence(m, t.locale, key.name, c.scenarios.map((s) => ({ name: s.scenario.name, result: s.result })));
   const phone = t.layout === 'phone';

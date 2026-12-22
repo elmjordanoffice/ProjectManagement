@@ -154,7 +154,7 @@ export default function WhatIfScreen() {
                       {/* Only an applied scenario carries a mark: it is the one that changed the plan. */}
                       {s.state === 'applied' ? <Tag label={m.states.appliedTag} /> : null}
                     </View>
-                    <Text variant="footnote">{firstSentence(m, t.locale, { key: s.key, headline: s.headline, late: s.late })}</Text>
+                    <Text variant="footnote">{firstSentence(m, t.locale, { key: s.key, base: s.base, headline: s.headline, late: s.late })}</Text>
                     <Text variant="caption" tone="muted" tabular>
                       {factsLine(t, s)}
                     </Text>

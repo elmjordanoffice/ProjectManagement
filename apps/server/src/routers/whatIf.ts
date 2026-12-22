@@ -9,7 +9,6 @@ import { sql, type Tx } from '@almodeer/db';
 import {
   APPLIES_TO_SCHEDULE,
   compareFacts,
-  planAsIsWithSchedule,
   scheduleEdits,
   WHAT_IF_BASES,
   WHAT_IF_LIMITS,
@@ -150,14 +149,15 @@ export const whatIfRouter = router({
     ctx.run(async (tx) => {
       // The list shows each scenario's first sentence, never its chances: none is replayed here.
       const { plan, fingerprint } = await contextOf(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, { chances: false });
-      // The plan as it is plans the rest from today; the Schedule's own key date is named beside it.
-      const { asIs, result: planAsIs, scheduled } = planAsIsWithSchedule(plan, { chances: false });
+      // The plan as it is plans the rest from today; the plan's untouched date is never given as when the key date will be (docs/architecture.md section 3.19).
+      const asIs = workOutPlanAsIs(plan);
+      const planAsIs = workOutScenario(plan, [], 'plan', asIs, { chances: false });
       const rows = await readScenarios(tx, input.projectId);
       // An applied scenario reads as it was applied, never worked out again.
       const applied = await readApplied(tx, input.projectId);
       return {
         today: plan.today,
-        planAsIs: { key: planAsIs.key, headline: planAsIs.headline, scheduled },
+        planAsIs: { key: planAsIs.key },
         limit: WHAT_IF_LIMITS.kept,
         kept: counted(rows),
         scenarios: rows.map((r) => {
@@ -250,8 +250,6 @@ export const whatIfRouter = router({
       return {
         today: plan.today,
         money: plan.money,
-        // The working days each date moves are counted on the project's calendar, as a scenario's first sentence counts them.
-        calendar: plan.schedule.calendar,
         planAsIs: workOutScenario(plan, [], 'plan', asIs),
         scenarios,
         facts: compareFacts(scenarios.map((s) => ({ id: s.scenario.id, result: s.result }))),
