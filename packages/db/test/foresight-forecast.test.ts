@@ -79,11 +79,30 @@ describe('app.outside_view answers the managers alone (E92)', () => {
   });
 });
 
+describe('how late the finished projects were is counted in calendar days', () => {
+  it('gives the range from the first baseline\'s finish to the day it was done, so one finished 34 days late gives 34', async () => {
+    await owner.query('begin');
+    try {
+      // Three finished projects of the same approach: on their first baseline's date, 10 and 34 calendar days after it.
+      for (const [i, done] of ['2026-09-30', '2026-10-10', '2026-11-03'].entries()) {
+        const id = async () => (await owner.query('select app.uuidv7() as id')).rows[0].id as string;
+        const [project, key] = [await id(), await id()];
+        await owner.query("insert into project (id, org_id, name, code, phase, starts_on, finishes_on) values ($1, $2, $3, $3, 'closing', '2026-05-03', '2026-09-30')", [project, DEMO.org, `LT${'ABC'[i]}`]);
+        await owner.query("insert into plan_task (id, org_id, project_id, position, name, duration, deadline, percent_complete, status, created_by) values ($1, $2, $3, 0, 'Go-live', 0, '2026-09-30', 100, 'done', $4)", [key, DEMO.org, project, U.layla.id]);
+        await owner.query('update plan_task set actual_start_on = $2, actual_finish_on = $2 where id = $1', [key, done]);
+        await owner.query("insert into plan_baseline (id, org_id, project_id, saved_by, saved_at, tasks) values (app.uuidv7(), $1, $2, $3, '2026-05-03', $4)", [DEMO.org, project, U.layla.id, { [key]: { start: '2026-09-30', finish: '2026-09-30', duration: 0 } }]);
+      }
+      await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
+      expect((await owner.query('select app.outside_view($1) as v', [DEMO.project])).rows[0].v).toEqual({ approach: 'step_by_step', n: 3, late: 2, min: 10, max: 34 });
+    } finally {
+      await owner.query('rollback');
+    }
+  });
+});
+
 describe('the outside view\'s helpers stay the database\'s own', () => {
   it('refuses them to the app role', async () => {
-    for (const sql of ['select app.approach_key($1)', "select app.workdays_between('2027-01-03', '2027-01-10', '{0,1,2,3,4}', '{}') where $1::uuid is not null"]) {
-      await expect(app.as(U.layla.id, DEMO.org, (q) => q(sql, [DEMO.project]))).rejects.toThrow(/permission denied/);
-    }
+    await expect(app.as(U.layla.id, DEMO.org, (q) => q('select app.approach_key($1)', [DEMO.project]))).rejects.toThrow(/permission denied/);
   });
 });
 

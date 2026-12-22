@@ -116,15 +116,16 @@ describe('a release\'s chances (section 5.5)', () => {
 describe('the outside view (section 5.6)', () => {
   it('says too few below three, and gives counts and a range from three', () => {
     expect(outsideLine('en', { approach: 'step_by_step', n: 1 })).toBe('Too few finished projects to compare with: 3 are needed, and the organisation has 1.');
-    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 3, min: 9, max: 31 })).toBe("Of our 3 finished step-by-step projects, 3 finished after their first baseline's date, by 9 to 31 working days.");
-    expect(outsideLine('ar', { approach: 'step_by_step', n: 3, late: 3, min: 9, max: 31 })).toContain('بفارق بين 9 و 31 يوم عمل');
+    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toBe("Of our 3 finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.");
+    expect(outsideLine('ar', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toContain('بفارق بين 13 و 45 يومًا');
+    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 1, min: 34, max: 34 })).toBe("Of our 3 finished step-by-step projects, 1 finished after their first baseline's date, by 34 days.");
   });
 
   it('titles its card with the answer, and says "none yet" rather than 0', () => {
     expect(outsideCard('en', { approach: 'step_by_step', n: 0 })).toMatchObject({ title: 'Too few finished projects to compare with', body: '3 are needed, and the organisation has none finished yet.' });
     expect(outsideCard('ar', { approach: 'step_by_step', n: 0 }).body).toBe('يلزم 3 مشاريع، ولا مشروع منتهٍ لدى المؤسسة بعد.');
     expect(outsideCard('ar', { approach: 'step_by_step', n: 2 }).body).toBe('يلزم 3 مشاريع، ولدى المؤسسة مشروعان منتهيان.');
-    expect(outsideCard('en', { approach: 'step_by_step', n: 3, late: 3, min: 9, max: 31 })).toMatchObject({ title: "Of our 3 finished step-by-step projects, 3 finished after their first baseline's date, by 9 to 31 working days.", body: null });
+    expect(outsideCard('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toMatchObject({ title: "Of our 3 finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.", body: null });
   });
 });
 

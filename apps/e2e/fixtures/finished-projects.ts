@@ -2,8 +2,8 @@
  * Three finished step-by-step projects in the second test organisation, the one `isolation.test.ts`
  * uses (docs/foresight.md sections 5.6 and 14.2): hand-written fixture data, labelled as such, with codes
  * only (FPA, FPB, FPC: a project's code is letters only), never in the demo organisation. Each is in Closing with its key date's milestone
- * done, and finished 9, 17 and 31 working days after its first baseline's date, so the outside view of
- * that organisation reads "3 finished after their first baseline's date, by 9 to 31 working days".
+ * done, and finished 13, 25 and 45 calendar days after its first baseline's date, so the outside view of
+ * that organisation reads "3 finished after their first baseline's date, by 13 to 45 days".
  */
 type Query = (text: string, params?: unknown[]) => Promise<unknown>;
 
@@ -23,7 +23,7 @@ export const CURRENT_PROJECT = { code: 'FPD', project: '01a2309f-0000-7000-8000-
 /**
  * Inserts the three as the table owner, with their first baselines and the actual finish of each key
  * date. On the Sunday-to-Thursday week, each started 60 working days before its planned date and finished
- * 9, 31 and 17 working days after it.
+ * 13, 45 and 25 calendar days after it.
  */
 export async function insertFinishedProjects(q: Query): Promise<void> {
   const c = CURRENT_PROJECT;

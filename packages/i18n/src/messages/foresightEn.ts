@@ -14,7 +14,7 @@ export const foresightEn = {
     sprintsClosed: plural({ one: '1 has closed', other: '{count} have closed' }),
     lastSprints: plural({ one: 'the last sprint', other: 'the last {count}' }),
     projects: plural({ one: '1 finished {approach} project', other: '{count} finished {approach} projects' }),
-    workingDays: plural({ one: '1 working day', other: '{count} working days' }),
+    days: plural({ one: '1 day', other: '{count} days' }),
     daysOfWork: plural({ one: '1 day of work', other: '{count} days of work' }),
   },
   approach: { step_by_step: 'step-by-step', sprints: 'sprints', mixed: 'mixed', flow: 'continuous flow' },
@@ -83,7 +83,7 @@ export const foresightEn = {
     dot: 'A stretch from {from} to {to}: {date}',
   },
   outside: {
-    line: 'Of our {projects}, {late} finished after their first baseline\'s date, by {min} to {max} working days.',
+    line: 'Of our {projects}, {late} finished after their first baseline\'s date, by {min} to {days}.',
     lineOne: 'Of our {projects}, {late} finished after their first baseline\'s date, by {days}.',
     noneLate: 'Of our {projects}, none finished after their first baseline\'s date.',
     tooFew: 'Too few finished projects to compare with: 3 are needed, and the organisation has {n}.',

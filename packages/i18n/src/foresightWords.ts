@@ -202,8 +202,10 @@ export function outsideLine(locale: Locale, o: OutsideView): string {
   const projects = pluralise(locale, words(locale).phrases.projects, o.n, { approach: words(locale).approach[o.approach] });
   if (o.late === 0) return interpolate(w.noneLate, { projects });
   const late = formatNumber(locale, o.late);
-  if (o.min === o.max) return interpolate(w.lineOne, { projects, late, days: pluralise(locale, words(locale).phrases.workingDays, o.min ?? 0) });
-  return interpolate(w.line, { projects, late, min: formatNumber(locale, o.min ?? 0), max: formatNumber(locale, o.max ?? 0) });
+  // How late a project was is counted in calendar days, as lateness is everywhere (migration 0118).
+  const days = pluralise(locale, words(locale).phrases.days, o.max ?? 0);
+  if (o.min === o.max) return interpolate(w.lineOne, { projects, late, days });
+  return interpolate(w.line, { projects, late, min: formatNumber(locale, o.min ?? 0), days });
 }
 
 /**

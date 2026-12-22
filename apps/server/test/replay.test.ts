@@ -114,8 +114,8 @@ describe('on the seed, 10 March 2027', () => {
 describe('the second test organisation\'s finished projects (item 7)', () => {
   it('gives counts and a range from three, naming none of them', async () => {
     const h = await api('other').status.health.query({ projectId: CURRENT_PROJECT.project });
-    expect(h.outside).toEqual({ approach: 'step_by_step', n: 3, late: 3, min: 9, max: 31 });
-    expect(outsideLine('en', h.outside!)).toBe("Of our 3 finished step-by-step projects, 3 finished after their first baseline's date, by 9 to 31 working days.");
+    expect(h.outside).toEqual({ approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 });
+    expect(outsideLine('en', h.outside!)).toBe("Of our 3 finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.");
     const text = JSON.stringify(h.outside);
     for (const p of FINISHED_PROJECTS) {
       expect(text).not.toContain(p.code);

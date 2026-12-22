@@ -27,7 +27,7 @@ export const foresightAr: typeof foresightEn = {
       many: '{count} مشروعًا منتهيًا سارت {approach}',
       other: '{count} مشروع منتهٍ سارت {approach}',
     }),
-    workingDays: plural({ one: 'يوم عمل واحد', two: 'يوما عمل', few: '{count} أيام عمل', many: '{count} يوم عمل', other: '{count} يوم عمل' }),
+    days: plural({ one: 'يوم واحد', two: 'يومان', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
     daysOfWork: plural({ one: 'يوم عمل واحد', two: 'يوما عمل', few: '{count} أيام عمل', many: '{count} يوم عمل', other: '{count} يوم عمل' }),
   },
   approach: { step_by_step: 'خطوة بخطوة', sprints: 'على دورات', mixed: 'بنهج مختلط', flow: 'بتدفق مستمر' },
@@ -99,7 +99,7 @@ export const foresightAr: typeof foresightEn = {
     dot: 'فترة من {from} إلى {to}: {date}',
   },
   outside: {
-    line: 'من {projects}، انتهى {late} بعد موعد خط الأساس الأول، بفارق بين {min} و {max} يوم عمل.',
+    line: 'من {projects}، انتهى {late} بعد موعد خط الأساس الأول، بفارق بين {min} و {days}.',
     lineOne: 'من {projects}، انتهى {late} بعد موعد خط الأساس الأول، بفارق {days}.',
     noneLate: 'من {projects}، لم ينتهِ أيٌّ منها بعد موعد خط الأساس الأول.',
     tooFew: 'المشاريع المنتهية أقل من أن تُقارَن: يلزم 3 مشاريع، ولدى المؤسسة {n}.',
