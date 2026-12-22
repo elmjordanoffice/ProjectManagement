@@ -53,7 +53,7 @@ This step adds no new fictional organisation, person or project (section 11).
 16. **A guest sees their own side only.** Salma's lines are those her guest home shows her on QPP and on QLR, and nothing else: no status, likely date, readiness, register entry or our side's work. A direct call to `today.project` for WGR as Salma, or for any project as someone who holds no role on it, Faris included, is refused (section 7).
 17. **Not heard yet, the soonest first.** Layla's and Hana's All my projects show the three Not heard yet lines needed soonest across their projects, each with its project's code; "Show more" shows each project's own three, each opening that project's Run → Not heard yet. On the seed the first is "QPP · Nothing recorded from Qamar Health Cluster since 17 February 2027.", needed by 28 February 2027 (worked out again at build, section 11.4). Yousef, Omar and Salma have no Not heard yet lines (decision E102).
 18. **Since you last looked, as a mark only.** A server test changes a WGR task's date as Hana. Layla's Your projects marks WGR's row "Changes since your last visit" «تغييرات منذ زيارتك الأخيرة», with no count; pressing it opens WGR's Today at its list. Opening All my projects starts no "Since you last looked" list and clears no line: a project Layla has never opened has no mark, and its first visit still reads "Nothing yet. From now on, this lists what changes between your visits." (section 5.1; decision E140).
-19. **Offers under "Show more".** Under "Show more", "From earlier projects" «من مشاريع سابقة» holds "QPP · Hosting approval took seven weeks, not ten working days." for Layla, as QPP's Today offers it (`docs/knowledge-and-archive.md` section 1, item 18); answering it there answers it on QPP. Yousef has no such card.
+19. **Offers under "Show more".** Under "Show more", "From earlier projects" «من مشاريع سابقة» holds "QPP · Training clinic staff in groups of eight worked." for Layla, the first of the three lessons QPP's Today offers her, with "2 more", among them "Hosting approval took seven weeks, not ten working days." (`docs/knowledge-and-archive.md` section 1, item 18; worked out again at build, section 11.4); answering it there answers it on QPP. Yousef has no such card.
 20. **What opening prepares, once.** Layla opens All my projects: the page shows at once from what is stored; then, once per project for the app's session, the steps each project's Today runs on opening run as Layla, one project at a time, and the people prompts and private reviews appear once theirs have run. Opening QPP's Today afterwards runs none of them again. A server test finds `today.prepare` as Yousef or Omar runs no manager's step (section 5.5; decision E140).
 21. **Phone, tablet and desktop.** On a 390-wide phone: the large title "Today" with "All my projects" over it; the sentence and the ring; the three cards; Your projects as an inset grouped list; every control at least 44 points; and, for a person with two or more projects, the homes of Plan, Run and Report name the project open above their large title, with its switcher. On a tablet the cards and Your projects sit side by side; on a desktop the bar above the page reads "All my projects" (section 4.4).
 22. **Fast enough for ten projects.** The bench of section 8 measures, on the development machine, ten projects the size of QPP held by one project manager, and four times as many for 25, and meets every number of section 8.2; the figures are recorded in `docs/status.md`. Opening All my projects sends one HTTP request for every project's lines.
@@ -300,6 +300,22 @@ Measured by `apps/server/scripts/bench-today.ts` on the development machine, as 
 
 If the bench misses a number, the slowest sources move first from calls in process to shared loaders that read in one transaction per project; then, if still needed, a cache of digests on the server keyed by person, project and the project's last change. Either is recorded in `docs/architecture.md` section 3.18 with the figures that called for it.
 
+**Measured at build** (22 December 2026, the development machine: four cores shared by the server, Postgres and the bench; `apps/server/scripts/bench-today.ts`, copies of QPP of 28 tasks and 32 assignments each). The first run missed the project manager's digest (611 ms at the 95th percentile), ten projects (3.2 s) and the connections (ten at once, the organisation's check of each batched call taken outside the four). So the slowest sources moved to loads shared within each digest, and the person's place among their four is taken before the organisation's check (`docs/architecture.md` section 3.18.1). Then:
+
+| Measure | Number to meet | Measured |
+|---|---|---|
+| One project's digest, as its project manager, warm | 400 ms p95 | 275 ms median, 375 ms p95 |
+| One project's digest, as a team member, warm | 200 ms p95 | 122 ms median, 189 ms p95 |
+| All my projects, 10 projects, the one request, warm | 1.5 s p95 | 1.68 s median, **1.86 s p95: missed** |
+| All my projects, 10 projects, cold | 2.5 s | 1.80 s median, 2.12 s p95 |
+| All my projects, 25 projects, warm | 4 s | 3.97 s median, **4.60 s p95: missed** |
+| HTTP requests on opening | 1 for every project's lines | 1 |
+| Database connections held by one person's All my projects | At most 4 | 4 |
+| `today.prepare` for 10 projects | Within 5 s | 3.68 s median, 3.84 s at most |
+| A later visit, from the device's copy; after a check-in, one request | 300 ms; 1 | The app's to measure (track B) |
+
+Ten projects warm misses by about 0.36 s at the 95th percentile, twenty-five by about 0.6 s. What is left of a digest is mostly reading (`app.not_heard` about 66 ms of a manager's digest, the status's evidence about 40 ms) and one process's thread working out every digest's schedule and status. The second step above, a cache of digests on the server, is not built: the project has no "last change" to key it by without a column or function this step does not add (section 9.1), and a cache keyed by less would show a line already handled. Whether to accept these figures, add that key in a later step, or move the heaviest reads is the owner's to decide.
+
 ## 9. The data model and routes
 
 ### 9.1 No table
@@ -321,7 +337,7 @@ No table, column, function or migration is added. The scope is kept on the devic
   - `today.archivedDue()`, a query: values due on the person's archived projects (section 5.7).
   - `today.prepare({ projectIds, language })`, a mutation: the opening steps of section 5.5 for the projects named, one at a time, as the person; for each project only the steps its role runs on its own Today; returns the projects where something was recorded, so the app asks those digests again.
 - `apps/server/src/today/digest.ts` composes a digest by calling the routes each project's Today calls through `appRouter.createCaller` with the person's own context, as `apps/server/src/registers/exportRoutes.ts` does, and reducing their answers with `todayCounts` and the domain's rules: `commitments.list` or `commitments.party`, `reading.state`, `plans.list`, `dates.view`, `outgoing.list`, `acceptance.forProject` and `acceptance.waiting`, `decisions.list`, `changes.list`, `drafting.state`, `people.prompts`, `status.read`, `status.warning`, `sprintMoments.today`, `notHeard.list` and `notHeard.mine`, `privateReview.list`, `benefits.due`, `briefs.list`, `dates.comingUp`, `lessons.offers`, `rehearsal.offer`, `approach.get` and `plan.moveUnfinishedPreview`, each only for the roles whose Today asks it.
-- `apps/server/src/today/limit.ts`: at most four digests at once for one person in one server process.
+- `apps/server/src/today/limit.ts`: at most four digests at once for one person in one server process, the place taken before the organisation's check. `apps/server/src/today/shared.ts`: within one digest, the loads its routes make of the same project as the same person (the organisation's check, the plan, the contract calendar, the status's run) made once (section 8.2; `docs/architecture.md` section 3.18.1).
 - **"Since you last looked" without a visit.** The mark reads the person's own `last_seen` row for the project's Today and whether the window holds a line newer than `seen_at` and not opened, through `composeSince` (`apps/server/src/since/compose.ts`) with a new read-only option that does not call `app.visit_seen`; with no row, there is no mark.
 - `apps/server/src/routers/sponsor.ts`: `sponsor.projects` returns each project's questions (it already reads them to count them) and the values due of benefits the sponsor owns.
 
@@ -381,6 +397,15 @@ Computed again with the code that ships, and this note corrected wherever one di
 - the warning on 17 March 2027 and the values due on 2 April 2027;
 - the bench's figures, recorded in `docs/status.md` beside the numbers of section 8.2.
 
+Worked out by the server's digests on 22 December 2026 (track A; the app's lines are track B's to check at the join):
+- **What the ring counts on 10 March 2027**, the opening steps run: Layla 8 things, on both her projects (QPP 5: facts to review, issues, questions, a decision to look back on, people to talk to; WGR 3: people to talk to, plan sprint 5, the review and retrospective of sprint 4), so "8 things need you today, across all your projects."; Hana 8, on all three (QPP 4, WGR 2, QLR 2: dates to set, a decision to look back on); Yousef 5, on 2 of his 3 (QPP 2: his own commitments at risk; WGR 3: the stand-up's summary, plan sprint 5, the review and retrospective), so "5 things need you today, on 2 of your 3 projects."; Omar's short list, 2 questions on QPP; Salma 1, on QPP ("Client review of the design"), so "1 thing needs you today, on Qamar patient portal.". Lina, Rami and Reem, with one project each, are not offered All my projects.
+- **Your projects:** Hana's QPP (At risk, likely 8 December 2027, contract 31 August 2027), QLR (On track, done 3 November 2026, contract 30 September 2026), WGR (On track, likely 15 July 2027, contract 29 July 2027); Layla's QPP, WGR; Yousef's and Omar's QPP, QLR, WGR; Salma's QLR, QPP, by the contract date. As item 5 says.
+- **Item 8:** Layla's QPP "Solution design accepted", due 7 March 2027, three waiting; Yousef's "Write the solution design document", due 14 February 2027, counted in his ring; Salma's "Client review of the design", due 28 February 2027. As the item says.
+- **Item 17:** the first Not heard yet line across Layla's projects is QPP's Qamar Health Cluster, last word 17 February 2027, needed by 28 February 2027. As the item says.
+- **Item 19:** QPP's first lesson offered is "Training clinic staff in groups of eight worked.", with two more; corrected above.
+- **Items 11 and 12:** on 17 March 2027, "From Wednesday 24 March 2027, Omar Saleh will see Off track unless the likely finish comes back to 31 August 2027 or earlier."; on 2 April 2027, Hana's "Clinic staff print fewer results: the value for March 2027 is due." and Omar's "Record a value · Due since 1 April 2027" for "Fewer calls to clinics asking for results.". As the items say.
+- **The bench:** section 8.2.
+
 ## 12. What is left out, and why
 
 | Left out | Why |
@@ -402,7 +427,7 @@ Computed again with the code that ships, and this note corrected wherever one di
 - A digest calls each route in its own transaction, so a project's lines are read a few milliseconds apart rather than at one instant; a line changed in between shows as it was a moment earlier until the next read.
 - The work a project's Today prepares on opening runs once per project per app session; a payment request composed for an acceptance shows once its project's step has run, as it does on the project's Today.
 - The ring is each device's own, as now: a row emptied on a laptop counts as handled on the phone only as gone.
-- With many projects the first visit waits for every project's digest, four at a time; the bench's figures say how long.
+- With many projects the first visit waits for every project's digest, four at a time: on the development machine, about 1.7 s for ten projects and 4 s for twenty-five (section 8.2).
 
 ## 13. Words
 
