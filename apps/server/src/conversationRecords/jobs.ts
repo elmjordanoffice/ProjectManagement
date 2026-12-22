@@ -23,7 +23,6 @@ import {
   type AiSetup,
   type CheckedConversationProposal,
   type ConversationMessage,
-  type ConversationRecord,
   type ProposeFromConversationInput,
   type Usage,
 } from '@almodeer/ai';
