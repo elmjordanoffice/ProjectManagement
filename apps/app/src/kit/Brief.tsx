@@ -1,7 +1,8 @@
 import { createContext, useContext, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
 import { bandPad, contentWidth, WIDE } from '@almodeer/tokens';
-import { CLEAR_OF_BAR, FrameTop, useScroller } from './frame/FrameTop';
+import { FrameTop, useScroller } from './frame/FrameTop';
+import { useKeptClear } from './frame/room';
 import { Ground, type GroundRole } from './Ground';
 import { useLook } from './look';
 import { Words } from './Words';
@@ -79,13 +80,14 @@ export function Brief({ name, beside, home = false, back, end, top, children, en
   const look = useLook();
   const { page, measure } = usePageWidth();
   const scroller = useScroller(scrollRef);
+  const kept = useKeptClear();
   const phone = look.layout === 'phone';
   // The page's foot is clear of a phone's tab bar, and takes the last band's colour. A band brings the space above it, so
   // what is under the last one, where it has no colour of its own to end in, is the foot's.
   const foot = (phone ? 120 : 8) + (children && ends === 'paper' ? page.pad : 0);
   return (
     <PageArea page={page}>
-      <ScrollView ref={scroller} style={[{ flex: 1, backgroundColor: look.c.paper }, phone ? CLEAR_OF_BAR : null]} contentContainerStyle={{ flexGrow: 1 }}>
+      <ScrollView ref={scroller} style={[{ flex: 1, backgroundColor: look.c.paper }, kept]} contentContainerStyle={{ flexGrow: 1 }}>
         {phone ? <FrameTop /> : null}
         <Across onLayout={measure}>
           {!phone ? (

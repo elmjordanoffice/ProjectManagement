@@ -42,8 +42,8 @@ export type Step = (typeof steps)[number];
 export const corners = { field: 12, choice: 16, card: 22, sheet: 28, full: 999 } as const;
 
 /**
- * The two heights, as `boxShadow`. `lift` is a thing to pick up or choose; `float` is a bar, a menu or
- * Deputy. Nothing else has a shadow.
+ * The two heights, as `boxShadow`. `lift` is a thing to pick up or choose; `float` is what floats where it isn't
+ * glass: glass casts its own. Nothing else has a shadow.
  */
 export const heights: Record<Appearance, { lift: string; float: string }> = {
   light: {
@@ -55,9 +55,6 @@ export const heights: Record<Appearance, { lift: string; float: string }> = {
     float: '0px 0px 0px 1px rgba(255,255,255,0.08), 0px 20px 50px 0px rgba(0,0,0,0.62)',
   },
 };
-
-/** The glass of the sidebar, the rail and the tab bar. Nothing else is glass. */
-export const barGlass = { blur: 28, saturate: 160 } as const;
 
 /** Movement, in milliseconds. Every one can be interrupted. */
 export const movement = {

@@ -127,6 +127,9 @@ export interface PageBarProps extends FrameActions {
   facts: FrameFacts;
   goLive?: GoLiveDrawings | null;
   page: ByPath | null;
+  /** How tall the bar is, and what it says once it has been measured: the page starts under it. */
+  height: number;
+  onHeight: (height: number) => void;
 }
 export interface TabBarProps extends FrameActions {
   facts: FrameFacts;

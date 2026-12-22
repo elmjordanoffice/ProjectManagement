@@ -1,15 +1,15 @@
 import { useContext, useEffect, useRef, type ReactNode } from 'react';
 import { Modal, ScrollView, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { corner, corners } from '@almodeer/tokens';
+import { corners } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { XIcon } from '../../ui/icons';
 import { domProps, isWeb, web } from '../../ui/web';
-import { Ground } from '../Ground';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words, type TextNode } from '../Words';
 import { VERY_LARGE } from './fold';
+import { Glass } from './Glass';
 import { Grown } from './Grown';
 import { MovedContext } from './openers';
 
@@ -23,7 +23,7 @@ export const PANEL_WIDTH = 420;
  * never in a field, so nobody finds a keyboard over what they came to read.
  */
 export function PanelSurface({ title, mark, close, onClose, foot, children }: { title: string; mark?: ReactNode; close: string; onClose: () => void; foot?: ReactNode; children: ReactNode }) {
-  const { c, float, layout, rtl, dir, scale, window } = useLook();
+  const { c, layout, rtl, dir, scale, window } = useLook();
   const insets = useSafeAreaInsets();
   const heading = useRef<TextNode>(null);
   const surface = useRef<TargetNode>(null);
@@ -46,20 +46,23 @@ export function PanelSurface({ title, mark, close, onClose, foot, children }: { 
     return () => node?.removeEventListener('keydown', leave);
   }, [over, onClose]);
   const place: ViewStyle = phone
-    ? { start: 0, end: 0, bottom: 0, height: window.height * 0.78, borderTopStartRadius: corners.sheet, borderTopEndRadius: corners.sheet }
-    : { top: EDGE, bottom: EDGE, end: EDGE, width: layout === 'tablet' ? 460 : PANEL_WIDTH, maxWidth: window.width - EDGE * 2, borderRadius: corners.card };
+    ? { start: 0, end: 0, bottom: 0, height: window.height * 0.78 }
+    : { top: EDGE, bottom: EDGE, end: EDGE, width: layout === 'tablet' ? 460 : PANEL_WIDTH, maxWidth: window.width - EDGE * 2 };
   const panel = (
     <Grown
       ref={surface}
       how={phone ? 'foot' : 'button'}
       from={rtl ? 'right bottom' : 'left bottom'}
-      style={{ position: 'absolute', zIndex: 30, ...place, ...corner, boxShadow: `0px 0px 0px 1px ${c.glassEdge}, ${float}` }}
+      style={{ position: 'absolute', zIndex: 30, ...place }}
     >
-      <Ground
-        of="raised"
+      <Glass
+        kind="panel"
+        radius={phone ? corners.sheet : corners.card}
+        stands={phone ? 'foot' : undefined}
         role={over ? undefined : 'complementary'}
         aria-label={over ? undefined : title}
-        style={{ flex: 1, padding: PAD, paddingTop: phone ? PAD + 4 : PAD, paddingBottom: PAD + (phone ? insets.bottom : 0), gap: 14, overflow: 'hidden', borderRadius: phone ? 0 : corners.card, borderTopStartRadius: phone ? corners.sheet : corners.card, borderTopEndRadius: phone ? corners.sheet : corners.card, ...corner }}
+        style={{ flex: 1 }}
+        inner={{ padding: PAD, paddingTop: phone ? PAD + 4 : PAD, paddingBottom: PAD + (phone ? insets.bottom : 0), gap: 14 }}
       >
         {phone ? (
           <View aria-hidden style={{ position: 'absolute', top: 8, start: 0, end: 0, alignItems: 'center' }}>
@@ -86,7 +89,7 @@ export function PanelSurface({ title, mark, close, onClose, foot, children }: { 
           {loose ? <View style={{ marginTop: 26 }}>{foot}</View> : null}
         </ScrollView>
         {loose ? null : foot}
-      </Ground>
+      </Glass>
     </Grown>
   );
   if (!over) return panel;

@@ -11,7 +11,7 @@ import { Words } from '../Words';
 import { heardAs } from './Heard';
 
 /** A space on the rail or in a phone's tab bar: its icon over its name, which stops growing before the bar would. */
-export function Tab({ to, words, icon, on, current, count = 0, line, grows = BAR_GROWS, countTop, ring, style }: {
+export function Tab({ to, words, icon, on, current, count = 0, line, grows = BAR_GROWS, countTop, ring, lit = false, style }: {
   to: Press;
   words: string;
   icon: IconComponent;
@@ -25,16 +25,18 @@ export function Tab({ to, words, icon, on, current, count = 0, line, grows = BAR
   grows?: number;
   countTop: number;
   ring: 'inside' | 'around';
+  /** The place you are in is a lit patch with its icon in the brand's orange and its name in ink. Without it, both are in the orange of words. */
+  lit?: boolean;
   style: (hovered: boolean) => StyleProp<ViewStyle>;
 }) {
   const { c, locale, scale } = useLook();
   const heard = heardAs(count ? spokenCount(locale, 'today', count) : null);
   return (
-    <Target to={to} ring={ring} aria-current={current} aria-label={heard.label} style={({ hovered }) => [{ alignItems: 'center', justifyContent: 'center' }, style(hovered)]}>
-      <Icon icon={icon} size={24} weight={on ? 'fill' : 'regular'} color={on ? c.accentInk : c.mute} />
+    <Target to={to} ring={ring} aria-current={current} aria-label={heard.label} style={({ hovered }) => [{ alignItems: 'center', justifyContent: 'center', backgroundColor: lit && on ? c.here : undefined }, style(hovered)]}>
+      <Icon icon={icon} size={24} weight={on ? 'fill' : 'regular'} color={!on ? c.mute : lit ? c.accent : c.accentInk} />
       {heard.words}
       <View aria-hidden={heard.hidden}>
-        <Words as="small" align="center" weight={on ? '600' : '500'} tone={on ? 'accentInk' : 'mute'} grows={grows} style={{ lineHeight: line * (isWeb ? Math.min(scale, grows) : 1) }}>
+        <Words as="small" align="center" weight={on ? '600' : '500'} tone={!on ? 'mute' : lit ? 'ink' : 'accentInk'} grows={grows} style={{ lineHeight: line * (isWeb ? Math.min(scale, grows) : 1) }}>
           {words}
         </Words>
       </View>

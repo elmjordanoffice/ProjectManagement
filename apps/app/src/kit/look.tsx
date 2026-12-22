@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import type { Locale, Messages } from '@almodeer/i18n';
-import { columns, focusWidth, frameOf, growthOf, heights, rolesFor, styleOf, type Frame, type LayoutClass, type Roles, type StyleName, type StyleWeight } from '@almodeer/tokens';
+import { columns, focusWidth, frameOf, growthOf, heights, rolesFor, styleOf, type Frame, type GlassKind, type LayoutClass, type Roles, type StyleName, type StyleWeight } from '@almodeer/tokens';
 import { lookFamily } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
 import { useTextScale } from './textScale';
@@ -24,7 +24,7 @@ export interface Look {
   c: Roles;
   /** The `boxShadow` of a thing to pick up or choose. */
   lift: string;
-  /** The `boxShadow` of a bar, a menu or Deputy. Nothing else has a shadow. */
+  /** The `boxShadow` of what floats without being glass. Glass casts its own, and nothing else has a shadow. */
   float: string;
   appearance: 'light' | 'dark';
   /** The window's class: it picks the frame and the type. How a page is arranged follows its content's own width (`usePage`). */
@@ -39,8 +39,10 @@ export interface Look {
   touch: boolean;
   /** Less motion asked for: a movement becomes a short fade, or its end. */
   still: boolean;
-  /** Less transparency asked for: glass is `glassPlain`. */
+  /** Less transparency or more contrast asked for, or a browser that can't blur: whatever floats stands on `glassPlain`. */
   plain: boolean;
+  /** More contrast asked for. */
+  firm: boolean;
   /** The keyboard is in use, so focus shows. */
   keyboard: boolean;
   focusRing: number;
@@ -53,6 +55,9 @@ export interface Look {
 }
 
 const LookContext = createContext<Look | null>(null);
+
+/** A browser too old to blur what is behind an element. */
+const NO_BLUR = Platform.OS === 'web' && typeof CSS !== 'undefined' && !CSS.supports('backdrop-filter', 'blur(1px)') && !CSS.supports('-webkit-backdrop-filter', 'blur(1px)');
 
 /**
  * Gives the parts under it the new look. The app's root holds one; the frame round a page holds another, which says
@@ -80,7 +85,8 @@ export function LookProvider({ railed = false, children }: { railed?: boolean; c
       scale,
       touch,
       still: reduceMotion,
-      plain: reduceTransparency || moreContrast,
+      plain: reduceTransparency || moreContrast || NO_BLUR,
+      firm: moreContrast,
       keyboard,
       focusRing: focusWidth(moreContrast),
       letters: (name, { weight, script = locale, grows = Infinity } = {}) => {
@@ -93,6 +99,13 @@ export function LookProvider({ railed = false, children }: { railed?: boolean; c
     };
   }, [locale, dir, isRTL, m, appearance, layout, width, height, touch, keyboard, moreContrast, reduceMotion, reduceTransparency, scale, railed]);
   return <LookContext.Provider value={look}>{children}</LookContext.Provider>;
+}
+
+/** Inside a pane of glass every part takes the colours that are read on it, without being told. */
+export function OnGlass({ kind, children }: { kind: GlassKind; children: ReactNode }) {
+  const look = useLook();
+  const inside = useMemo<Look>(() => ({ ...look, c: rolesFor(look.appearance, look.firm, kind) }), [look, kind]);
+  return <LookContext.Provider value={inside}>{children}</LookContext.Provider>;
 }
 
 export function useLook(): Look {

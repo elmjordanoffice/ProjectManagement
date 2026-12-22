@@ -61,22 +61,20 @@ describe.each<[Appearance, 2 | 3]>([
     expect(contrastRatio(c.mute, c.fill)).toBeGreaterThanOrEqual(WORDS);
   });
 
-  it('the words of the bars are read on their glass, over the page and with no blur to help', () => {
-    for (const beneath of grounds(c)) for (const words of [c.ink, c.mute, c.accentInk]) expect(contrastRatio(words, over(c.glass, beneath))).toBeGreaterThanOrEqual(WORDS);
-    // Without a blur what passes beneath keeps its shape, so the plain glass is held over the strongest thing on a page.
+  it('the words of what floats are read on its plain ground', () => {
+    // Without a blur what passes beneath keeps its shape, so the plain ground is held over the strongest thing on a page.
     for (const words of [c.ink, c.mute, c.accentInk]) expect(contrastRatio(words, over(c.glassPlain, c.ink))).toBeGreaterThanOrEqual(WORDS);
   });
 
-  it('more contrast asked for darkens the second line, draws every line at 3 to 1, makes the bars solid and the focus ring 3 wide', () => {
+  it('more contrast asked for darkens the second line, draws every line at 3 to 1, makes what floats solid and the focus ring 3 wide', () => {
     const firm = rolesFor(appearance, true);
     expect(least(firm, 'mute')).toBeGreaterThanOrEqual(7);
     expect(least(firm, 'hair')).toBeGreaterThanOrEqual(MARK);
-    expect(firm.glass).toBe(c.raised);
     expect(firm.glassPlain).toBe(c.raised);
     expect([focusWidth(), focusWidth(true)]).toEqual([2, 3]);
     // Nothing else changes, so a mark keeps its colour.
     const same = (Object.keys(c) as Role[]).filter((role) => firm[role] === c[role]);
-    expect(same).toHaveLength(Object.keys(c).length - 4);
+    expect(same).toHaveLength(Object.keys(c).length - 3);
     expect(rolesFor(appearance)).toEqual(c);
   });
 });

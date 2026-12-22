@@ -4,6 +4,8 @@ import type { StyleName } from '@almodeer/tokens';
 import { web } from '../ui/web';
 import { PageArea, usePageWidth } from './Brief';
 import { useScroller } from './frame/FrameTop';
+import { PIECE, TOP_BAR, TopBar } from './frame/TopBar';
+import { useKeptClear } from './frame/room';
 import { Ground } from './Ground';
 import { useLook } from './look';
 import { settleNotes, type NotePlace } from './notes';
@@ -61,6 +63,8 @@ export function Paper({ name, state, steps, back, end, outline, above, below, fo
   const { c, columns, dir, layout, lift } = useLook();
   const { page, measure } = usePageWidth();
   const scroller = useScroller();
+  const kept = useKeptClear();
+  const [bar, setBar] = useState(TOP_BAR);
   const [notes, setNotes] = useState<Record<string, NotePlace>>({});
   const phone = layout === 'phone';
   const inside = INSIDE[layout];
@@ -83,7 +87,7 @@ export function Paper({ name, state, steps, back, end, outline, above, below, fo
   );
 
   const line = phone ? (
-    <PhoneBar name={name} state={state} back={back} end={end} />
+    <TopBar back={back} head={<PaperHead name={name} state={state} />} end={end} height={bar} onHeight={setBar} />
   ) : (
     <Ground of="quiet" style={web({ position: 'sticky', top: -20, zIndex: 12 })}>
       <View style={{ paddingStart: columns.start, paddingEnd: columns.end, direction: dir }}>
@@ -108,7 +112,7 @@ export function Paper({ name, state, steps, back, end, outline, above, below, fo
     <PageArea page={page}>
       <Ground of="quiet" style={{ flex: 1, direction: dir }}>
         {phone ? line : null}
-        <ScrollView ref={scroller} stickyHeaderIndices={phone || Platform.OS === 'web' ? undefined : [0]} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: phone ? (foot ? 120 : 40) : 96 }}>
+        <ScrollView ref={scroller} stickyHeaderIndices={phone || Platform.OS === 'web' ? undefined : [0]} style={[{ flex: 1 }, kept, phone ? web({ scrollPaddingTop: bar + 16 }) : null]} contentContainerStyle={{ paddingTop: phone ? bar : 0, paddingBottom: phone ? (foot ? 120 : 40) : 96 }}>
           {phone ? null : line}
           <View style={phone ? null : { marginTop: 20, paddingStart: columns.start, paddingEnd: columns.end }}>
             <View onLayout={phone ? undefined : measure}>
@@ -138,22 +142,19 @@ export function Paper({ name, state, steps, back, end, outline, above, below, fo
   );
 }
 
-/** A paper on a phone is a page of its own: the way back, its name and its state stand in one bar. */
-function PhoneBar({ name, state, back, end }: Pick<PaperProps, 'name' | 'state' | 'back' | 'end'>) {
+/** A paper on a phone is a page of its own, so its name and its state stand where the project's do on another. */
+function PaperHead({ name, state }: Pick<PaperProps, 'name' | 'state'>) {
+  const { letters } = useLook();
   return (
-    <View style={{ minHeight: 56, paddingVertical: 4, paddingStart: 20, paddingEnd: 10, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      {back}
-      <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }}>
-        <Words weight="600" heading={1} landing balance={false} style={{ lineHeight: 21 }}>
-          {name}
+    <View style={{ minHeight: PIECE, justifyContent: 'center', paddingVertical: 4, paddingHorizontal: 18 }}>
+      <Words weight="600" heading={1} landing balance={false} style={{ lineHeight: letters('body').fontSize * 1.3125 }}>
+        {name}
+      </Words>
+      {state ? (
+        <Words as="small" tone="mute">
+          {state}
         </Words>
-        {state ? (
-          <Words as="small" tone="mute">
-            {state}
-          </Words>
-        ) : null}
-      </View>
-      {end}
+      ) : null}
     </View>
   );
 }

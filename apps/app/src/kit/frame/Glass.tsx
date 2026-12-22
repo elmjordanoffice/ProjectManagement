@@ -1,36 +1,46 @@
-import { Platform, View, type ViewProps } from 'react-native';
-import { BlurView } from 'expo-blur';
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { barGlass, corner } from '@almodeer/tokens';
-import { isWeb, web } from '../../ui/web';
-import { useLook } from '../look';
+import type { ReactNode, Ref } from 'react';
+import { StyleSheet, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
+import { corner, type GlassKind } from '@almodeer/tokens';
+import { GlassGround } from '../Ground';
+import { OnGlass } from '../look';
+import type { TargetNode } from '../Target';
+import { Pane } from './GlassPane';
+
+export { GlassRow, Veil } from './GlassPane';
+
+export interface GlassProps extends Omit<ViewProps, 'ref'> {
+  /** What floats: it sets the tint, the blur and the colours of the words. */
+  kind: GlassKind;
+  radius: number;
+  /** A sheet stands on the window's foot, so it is round at its head alone. What covers the `whole` window has no edge. */
+  stands?: 'foot' | 'whole';
+  /** Where the pane stands and how large it is. How its content lies is `inner`. */
+  style?: StyleProp<ViewStyle>;
+  inner?: StyleProp<ViewStyle>;
+  children?: ReactNode;
+  ref?: Ref<TargetNode>;
+}
 
 /**
- * The ground of a bar that floats over a page: the sidebar, the rail and a phone's tab bar. Glass where what is behind it
- * can be blurred; where it can't, or where the reader asks for less transparency, a plain ground that nothing shows through.
+ * A pane of liquid glass, the ground of whatever floats over a page and the one place that makes it: bars, menus, panels,
+ * sheets and search. On an iPhone, an iPad and a Mac it is the system's own; on the web it is ours; on Android, and wherever
+ * less transparency or more contrast is asked for, a ground nothing has to be blurred for.
+ *
+ * Everything inside takes the colours that are read on glass. No pane goes in another: what is lit inside one, the place you
+ * are in or a field, is a patch of `here` or `field`. Nothing round a pane may be half clear, clipped or masked, or there is
+ * nothing behind it to show.
  */
-export function Glass({ radius, style, children, ...rest }: ViewProps & { radius: number }) {
-  const { c, float, plain, appearance } = useLook();
-  const system = Platform.OS === 'ios' && !plain;
-  const blurred = isWeb && !plain;
-  const blur = `blur(${barGlass.blur}px) saturate(${barGlass.saturate / 100})`;
+export function Glass({ kind, radius, stands, inner, children, ...rest }: GlassProps) {
+  const round: ViewStyle = stands === 'whole' ? {} : stands === 'foot' ? { borderTopStartRadius: radius, borderTopEndRadius: radius, ...corner } : { borderRadius: radius, ...corner };
+  // What scrolls is cut at the pane's edge. A phone's bars hold what may stand over theirs: a number, a dot.
+  const cut: ViewStyle | null = kind === 'side' || kind === 'panel' ? { overflow: 'hidden', ...round } : null;
   return (
-    <View
-      {...rest}
-      style={[
-        { borderRadius: radius, ...corner, boxShadow: `0px 0px 0px 1px ${c.glassEdge}, ${float}`, backgroundColor: blurred ? c.glass : system ? undefined : c.glassPlain },
-        blurred ? web({ backdropFilter: blur, WebkitBackdropFilter: blur }) : null,
-        style,
-      ]}
-    >
-      {system ? <SystemGlass radius={radius} tint={appearance} /> : null}
-      {children}
-    </View>
+    <Pane {...rest} kind={kind} radius={radius} stands={stands} round={round} inner={[styles.inner, cut, inner]}>
+      <OnGlass kind={kind}>
+        <GlassGround>{children}</GlassGround>
+      </OnGlass>
+    </Pane>
   );
 }
 
-/** The system's own glass, or its blur on an iOS that has none. */
-function SystemGlass({ radius, tint }: { radius: number; tint: 'light' | 'dark' }) {
-  const fill = { position: 'absolute', inset: 0, borderRadius: radius, ...corner, overflow: 'hidden' } as const;
-  return isLiquidGlassAvailable() ? <GlassView style={fill} colorScheme={tint} /> : <BlurView style={fill} intensity={80} tint={tint === 'dark' ? 'systemMaterialDark' : 'systemMaterialLight'} />;
-}
+const styles = StyleSheet.create({ inner: { flexGrow: 1, flexShrink: 1, minHeight: 0, minWidth: 0 } });

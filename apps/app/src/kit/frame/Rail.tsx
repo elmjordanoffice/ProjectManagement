@@ -18,6 +18,9 @@ import { FOLD_KEYS, MyFace, SEARCH_KEYS } from './Sidebar';
 import { Tab } from './Tabs';
 import { Tile } from './Tile';
 
+/** How wide the rail is. */
+export const RAIL = 84;
+
 const NAME_LINE = 17;
 /** The rail is narrow, and its longest name, Knowledge, has to stay inside it. */
 const RAIL_GROWS = 1.15;
@@ -28,7 +31,7 @@ export function Rail({ facts, opened, onOpen, onUnfold }: RailProps) {
   const { around, spaces, others, here, needs, deputy, me, invited } = facts;
   const [projects, search, account] = [useOpener('projects'), useOpener('search'), useOpener('account')];
   return (
-    <Glass role="navigation" aria-label={m.nav.mainNavigation} radius={corners.card} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: 84, overflow: 'hidden' }}>
+    <Glass role="navigation" aria-label={m.nav.mainNavigation} kind="side" radius={corners.card} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: RAIL }}>
       <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', gap: 4, paddingVertical: 10, paddingHorizontal: 8 }}>
         <Target
           ref={projects}

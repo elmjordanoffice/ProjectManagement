@@ -1,19 +1,7 @@
-import { createContext, useCallback, useContext, useLayoutEffect, type ComponentRef, type ReactNode, type Ref, type RefCallback } from 'react';
-import { View, type ScrollView, type ViewStyle } from 'react-native';
-import { web } from '../../ui/web';
-import type { InFrame, Scroller } from './contract';
-
-/** What the page tells the frame, and what the frame leaves to the page. */
-export interface PageInFrame {
-  /** What the page said of itself; null for one that said nothing. */
-  page: InFrame | null;
-  tell: (page: InFrame | null) => void;
-  /** The line a phone's bar has no room for: it stands at the head of the page and goes with it. */
-  line: ReactNode;
-  scroller: Scroller;
-}
-
-export const PageInFrameContext = createContext<PageInFrame>({ page: null, tell: () => undefined, line: null, scroller: { current: null } });
+import { useCallback, useContext, useLayoutEffect, useMemo, type ComponentRef, type ReactNode, type Ref, type RefCallback } from 'react';
+import { View, type ScrollView } from 'react-native';
+import type { InFrame } from './contract';
+import { PageInFrameContext, useClearOfHead, type PageInFrame } from './room';
 
 /** A page of the new look says its name, the space above it on a phone, and whether it is read beside someone else. */
 export function useInFrame({ name, back, shared, quiet, alone }: InFrame): void {
@@ -51,11 +39,22 @@ export function useScroller(own?: Ref<ComponentRef<typeof ScrollView>>): RefCall
   );
 }
 
-/** At the head of whatever scrolls on a phone: go-live's line, where the bar over it has room for the project's name alone. */
+/** At the head of whatever scrolls on a phone: the room the page's bar stands over, and go-live's line where the bar has room for the project's name alone. */
 export function FrameTop({ inset = 20 }: { inset?: number }) {
   const { line } = useContext(PageInFrameContext);
-  return line ? <View style={{ paddingHorizontal: inset, paddingBottom: 8 }}>{line}</View> : null;
+  const room = useClearOfHead();
+  return line || room ? <View style={{ paddingTop: room, paddingHorizontal: inset, paddingBottom: line ? 8 : 0 }}>{line}</View> : null;
 }
 
-/** What the keyboard is on is never left under a phone's tab bar: the web scrolls it clear, and the apps do it themselves. */
-export const CLEAR_OF_BAR = web({ scrollPaddingTop: 16, scrollPaddingBottom: 102 }) as ViewStyle;
+/** Something stands over a page and doesn't scroll with it: the two start under a phone's bar, and `add` more of the page passes under what floats there. */
+export function UnderTheBar({ held, add = 0, children }: { /** It stands there now. */ held: boolean; add?: number; children: ReactNode }) {
+  const frame = useContext(PageInFrameContext);
+  const { covered, inset } = frame;
+  useClearOfHead(held);
+  const under = useMemo<PageInFrame>(() => (held ? { ...frame, covered: add, inset: 0 } : add ? { ...frame, covered: covered + add } : frame), [held, add, frame, covered]);
+  return (
+    <PageInFrameContext.Provider value={under}>
+      <View style={{ flex: 1, minHeight: 0, paddingTop: held ? Math.max(covered, inset) : 0 }}>{children}</View>
+    </PageInFrameContext.Provider>
+  );
+}

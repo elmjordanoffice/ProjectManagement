@@ -22,7 +22,7 @@ export function AskField({ label, ask, onAsk }: { label: string; ask: string; on
   return (
     <View
       style={[
-        { flexDirection: 'row', alignItems: 'flex-end', minHeight: 52, paddingVertical: 4, paddingStart: 14, paddingEnd: 4, borderRadius: corners.field, ...corner, backgroundColor: c.paper },
+        { flexDirection: 'row', alignItems: 'flex-end', minHeight: 52, paddingVertical: 4, paddingStart: 14, paddingEnd: 4, borderRadius: corners.field, ...corner, backgroundColor: c.field },
         on ? edge(keyboard ? c.focus : c.ink, focusRing) : edge(c.control),
       ]}
     >

@@ -1,0 +1,139 @@
+import type { Appearance } from './color';
+
+/**
+ * Liquid glass, the ground of whatever floats over a page: bars, menus, panels, sheets and search. Pages, tables, documents
+ * and drawings are solid, and no pane lies in another: what is lit inside one is a plain patch (`here` and `field` of the
+ * roles). `apps/app/src/kit/frame/Glass.tsx` is the one part that makes it.
+ */
+export const GLASS_KINDS = ['side', 'tabs', 'top', 'panel'] as const;
+export type GlassKind =
+  /** The sidebar and the rail. */
+  | 'side'
+  /** A phone's tab bar, and Deputy's button beside it. */
+  | 'tabs'
+  /** The two pieces at the head of a phone. */
+  | 'top'
+  /** Menus, cards that open from a mark, panels, sheets and search. */
+  | 'panel';
+
+interface Recipe {
+  panes: Record<
+    GlassKind,
+    {
+      /** The colour laid over what is behind, once it is blurred and evened out. */
+      tint: string;
+      /** How far what is behind is blurred, in points. */
+      blur: number;
+      /** The colour where nothing can be blurred: thick enough to read on, thin enough to tell that something is behind. */
+      solid: string;
+    }
+  >;
+  /** What is behind, evened out so that words are read whatever it is, and its colour strengthened so that it still shows. */
+  saturate: number;
+  contrast: number;
+  brightness: number;
+  /** The light on the pane's upper third. */
+  sheen: number;
+  /** The light along its edges: at the head, round it, and at the foot. */
+  lit: { head: string; round: string; foot: string };
+  /** The line that parts it from a page of its own colour. */
+  line: string;
+  /** The rim, where it faces the light and where it doesn't. */
+  rim: { bright: string; dim: string };
+  float: string;
+}
+
+const one = (solid: string, tints: Record<GlassKind, string>): Recipe['panes'] => ({
+  side: { tint: tints.side, blur: 14, solid },
+  tabs: { tint: tints.tabs, blur: 9, solid },
+  top: { tint: tints.top, blur: 14, solid },
+  panel: { tint: tints.panel, blur: 26, solid },
+});
+
+export const liquidGlass: Record<Appearance, Recipe> = {
+  light: {
+    panes: one('rgba(250,250,252,0.9)', { side: 'rgba(255,255,255,0.48)', tabs: 'rgba(255,255,255,0.46)', top: 'rgba(255,255,255,0.6)', panel: 'rgba(255,255,255,0.7)' }),
+    saturate: 2.9,
+    contrast: 0.5,
+    brightness: 1.32,
+    sheen: 0.28,
+    lit: { head: 'rgba(255,255,255,0.95)', round: 'rgba(255,255,255,0.75)', foot: 'rgba(255,255,255,0.55)' },
+    line: 'rgba(29,29,31,0.13)',
+    rim: { bright: 'rgba(255,255,255,1)', dim: 'rgba(255,255,255,0.18)' },
+    float: '0px 1px 2px 0px rgba(29,29,31,0.08), 0px 10px 24px -8px rgba(29,29,31,0.16), 0px 26px 60px -14px rgba(29,29,31,0.22)',
+  },
+  dark: {
+    panes: one('rgba(32,32,36,0.92)', { side: 'rgba(34,34,38,0.52)', tabs: 'rgba(30,30,34,0.5)', top: 'rgba(30,30,34,0.62)', panel: 'rgba(30,30,34,0.66)' }),
+    saturate: 2.6,
+    contrast: 0.5,
+    brightness: 0.5,
+    sheen: 0.07,
+    lit: { head: 'rgba(255,255,255,0.34)', round: 'rgba(255,255,255,0.14)', foot: 'rgba(255,255,255,0.1)' },
+    line: 'rgba(0,0,0,0.5)',
+    rim: { bright: 'rgba(255,255,255,0.62)', dim: 'rgba(255,255,255,0.07)' },
+    float: '0px 1px 2px 0px rgba(0,0,0,0.4), 0px 14px 30px -8px rgba(0,0,0,0.55), 0px 30px 70px -12px rgba(0,0,0,0.7)',
+  },
+};
+
+/** The `backdrop-filter` of a pane. `bend` is the `url()` of the filter that bends what is behind at the edge, where there is one. */
+export function glassFilter(kind: GlassKind, appearance: Appearance, bend?: string | null): string {
+  const { panes, saturate, contrast, brightness } = liquidGlass[appearance];
+  return [`blur(${panes[kind].blur}px)`, ...(bend ? [bend] : []), `saturate(${saturate})`, `contrast(${contrast})`, `brightness(${brightness})`].join(' ');
+}
+
+/** The light on a pane's upper third, laid over its tint. */
+export function glassSheen(appearance: Appearance): string {
+  return `linear-gradient(180deg, rgba(255,255,255,${liquidGlass[appearance].sheen}) 0%, rgba(255,255,255,0) 34%)`;
+}
+
+/**
+ * The `boxShadow` of a pane: its line, the light along its edges, and the shadow it casts. The sidebar and the rail have the
+ * window's side to themselves, so they have neither line nor shadow: they are lit from behind, and a shadow would grey it.
+ */
+export function glassEdges(kind: GlassKind, appearance: Appearance): string {
+  const { line, lit, float } = liquidGlass[appearance];
+  const apart = kind !== 'side';
+  return [
+    ...(apart ? [`0px 0px 0px 0.5px ${line}`] : []),
+    `inset 0px 1.5px 1px -0.5px ${lit.head}`,
+    `inset 0px 14px 18px -16px ${lit.round}`,
+    `inset 0px -1px 0.5px 0px ${lit.foot}`,
+    `inset 0px -16px 22px -18px ${lit.round}`,
+    `inset 5px 0px 9px -7px ${lit.round}`,
+    `inset -5px 0px 9px -7px ${lit.round}`,
+    `inset 0px 0px 0px 1px ${lit.foot}`,
+    ...(apart ? [float] : []),
+  ].join(', ');
+}
+
+/** Where the light stands while no pointer turns it: up and to the left, in degrees round from the top. */
+export const LIGHT = 318;
+
+/** The rim, bright where it faces the light and across from it. Setting `--light` on the pane turns it. */
+export function glassRim(appearance: Appearance): string {
+  const { bright, dim } = liquidGlass[appearance].rim;
+  return `conic-gradient(from var(--light, ${LIGHT}deg), ${bright} 0deg, ${dim} 62deg, ${dim} 128deg, ${bright} 180deg, ${dim} 242deg, ${dim} 304deg, ${bright} 360deg)`;
+}
+
+/**
+ * The light behind Deputy's stone where it has a pane to itself. It has no word beside it, and white under it keeps its
+ * orange as clear over dark content as over a page. In dark the pane is dark by itself.
+ */
+export const stoneLight: Record<Appearance, string | undefined> = {
+  light: 'radial-gradient(circle closest-side, rgba(255,255,255,0.94) 60%, rgba(255,255,255,0) 100%)',
+  dark: undefined,
+};
+
+/** The one main action: the brand's orange with a lit edge and no gloss, the same in light and dark. */
+export const litAction = {
+  ground: 'linear-gradient(180deg, #FF6A29 0%, #FF5F1A 60%)',
+  /** Under a pointer, and while it is pressed. */
+  held: 'linear-gradient(180deg, #F85E1C 0%, #F25415 60%)',
+  edges: [
+    'inset 0px 1px 0.5px 0px rgba(255,255,255,0.55)',
+    'inset 0px -1px 0.5px 0px rgba(255,255,255,0.2)',
+    'inset 0px 0px 0px 0.5px rgba(150,50,0,0.12)',
+    '0px 1px 2px 0px rgba(120,40,0,0.14)',
+    '0px 8px 18px -10px rgba(255,95,26,0.42)',
+  ].join(', '),
+} as const;

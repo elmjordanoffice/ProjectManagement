@@ -9,12 +9,14 @@ import { Target } from '../Target';
 import { Words } from '../Words';
 import type { ByPath, FrameProps, InFrame, Opened, Scroller } from './contract';
 import { barForm, isFolded } from './fold';
-import { PageInFrameContext, type PageInFrame } from './FrameTop';
 import { MovedContext, OpenersContext, useOpeners } from './openers';
 import { PageBar, useHeadLine } from './PageBar';
 import { Rail } from './Rail';
+import { PageInFrameContext, type PageInFrame } from './room';
 import { Sidebar } from './Sidebar';
+import { SideLight } from './SideLight';
 import { TabBar } from './TabBar';
+import { TOP_BAR } from './TopBar';
 
 /** The page in its sidebar, its rail or its two bars, by the window's class and the person's own fold; and over it what its buttons open. */
 export function Frame(props: FrameProps) {
@@ -72,24 +74,34 @@ function Inside({ facts, goLive = null, opened, beside, onOpen, projects, accoun
   const moved = useKeyboardBack(opened, openers);
   const line = useHeadLine(facts, goLive, page);
   const apart = phone && barForm({ width: window.width, scale }) === 'name';
-  const inFrame = useMemo<PageInFrame>(() => ({ page: told, tell, line: apart ? line : null, scroller }), [told, tell, apart, line, scroller]);
+  // A line over everything keeps clear of the window's top itself; without one, a phone's page starts there and passes under the bar.
+  const inset = phone && !notice ? insets.top : 0;
+  const [bar, setBar] = useState(TOP_BAR + inset);
+  const covered = phone && !bare ? bar : 0;
+  const [cleared, setCleared] = useState(0);
+  const clears = useCallback(() => {
+    setCleared((n) => n + 1);
+    return () => setCleared((n) => n - 1);
+  }, []);
+  const inFrame = useMemo<PageInFrame>(() => ({ page: told, tell, line: apart ? line : null, scroller, covered, inset, clears }), [told, tell, apart, line, scroller, covered, inset, clears]);
   const bars = { facts, opened, onOpen };
   return (
     <OpenersContext.Provider value={openers}>
       <MovedContext.Provider value={moved}>
-        <Ground of={phone && page?.quiet ? 'quiet' : 'paper'} style={{ flex: 1, direction: dir, paddingTop: insets.top }}>
+        <Ground of={phone && page?.quiet ? 'quiet' : 'paper'} style={{ flex: 1, direction: dir, paddingTop: insets.top - inset }}>
           <SkipLink />
           {notice}
           <View style={{ flex: 1, minHeight: 0 }}>
-            {phone ? (
-              bare ? null : <PageBar {...bars} goLive={goLive} page={page} />
-            ) : folded ? (
-              <Rail {...bars} onUnfold={layout === 'desktop' ? onFold : undefined} />
-            ) : (
-              <Sidebar {...bars} goLive={goLive} onFold={onFold} />
-            )}
             <PageInFrameContext.Provider value={inFrame}>
-              <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={[{ flex: 1, minWidth: 0, minHeight: 0 }, web({ outlineStyle: 'none' })]}>
+              {phone ? (
+                bare ? null : <PageBar {...bars} goLive={goLive} page={page} height={bar} onHeight={setBar} />
+              ) : (
+                <>
+                  <SideLight />
+                  {folded ? <Rail {...bars} onUnfold={layout === 'desktop' ? onFold : undefined} /> : <Sidebar {...bars} goLive={goLive} onFold={onFold} />}
+                </>
+              )}
+              <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={[{ flex: 1, minWidth: 0, minHeight: 0, paddingTop: cleared ? 0 : covered }, web({ outlineStyle: 'none' })]}>
                 {children}
               </View>
             </PageInFrameContext.Provider>

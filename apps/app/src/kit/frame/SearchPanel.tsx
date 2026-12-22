@@ -1,20 +1,20 @@
 import { useEffect, useId, useRef, useState, type ComponentRef } from 'react';
 import { Modal, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { corner, corners } from '@almodeer/tokens';
+import { corners } from '@almodeer/tokens';
 import { asksSomething, frameWords, interpolate } from '@almodeer/i18n';
 import { Face, Stone } from '../../drawings/marks';
 import { DeputyStone } from '../../ui/DeputyStone';
 import { Icon } from '../../ui/Icon';
 import { CaretRightIcon, ListBulletsIcon, MagnifyingGlassIcon, XIcon } from '../../ui/icons';
 import { domProps, isWeb, web } from '../../ui/web';
-import { Ground } from '../Ground';
 import type { Press } from '../hand';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import { Act } from './Act';
 import type { Found, SearchPanelProps } from './contract';
+import { Glass } from './Glass';
 import { Grown } from './Grown';
 import { Marked, MarkedNote } from './Marked';
 
@@ -32,25 +32,23 @@ type Row = { key: string; open: Press } & ({ found: Found } | { more: string } |
  */
 export function SearchPanel(props: SearchPanelProps) {
   const { onClose } = props;
-  const { c, float, layout, dir, m, window } = useLook();
+  const { c, layout, dir, m, window } = useLook();
   const insets = useSafeAreaInsets();
   const phone = layout === 'phone';
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} {...domProps({ 'aria-label': m.nav.search })}>
       <View style={{ flex: 1, direction: dir, alignItems: 'center' }}>
+        <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={onClose} style={{ position: 'absolute', inset: 0, backgroundColor: c.scrim }} />
         {phone ? (
-          <Ground of="paper" style={{ position: 'absolute', inset: 0, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+          <Glass kind="panel" radius={0} stands="whole" style={{ position: 'absolute', inset: 0 }} inner={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
             <Inside {...props} />
-          </Ground>
+          </Glass>
         ) : (
-          <>
-            <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={onClose} style={{ position: 'absolute', inset: 0, backgroundColor: c.scrim }} />
-            <Grown how="menu" from="center top" style={{ marginTop: TOP, width: WIDTH, maxWidth: window.width - 48 }}>
-              <Ground of="raised" style={{ maxHeight: window.height - TOP - 16, borderRadius: corners.card, ...corner, boxShadow: `0px 0px 0px 1px ${c.glassEdge}, ${float}`, overflow: 'hidden' }}>
-                <Inside {...props} />
-              </Ground>
-            </Grown>
-          </>
+          <Grown how="menu" from="center top" style={{ marginTop: TOP, width: WIDTH, maxWidth: window.width - 48 }}>
+            <Glass kind="panel" radius={corners.card} style={{ maxHeight: window.height - TOP - 16 }}>
+              <Inside {...props} />
+            </Glass>
+          </Grown>
         )}
       </View>
     </Modal>
@@ -265,7 +263,7 @@ function Result({ id, row, words, on, onPoint }: { id: string; row: Row; words: 
       aria-selected={on}
       onHoverIn={onPoint}
       {...domProps({ id })}
-      style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'flex-start', gap: 14, minHeight: 48, paddingVertical: 10, paddingHorizontal: 12, borderRadius: corners.choice, backgroundColor: on ? c.fill : hovered ? c.hover : undefined })}
+      style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'flex-start', gap: 14, minHeight: 48, paddingVertical: 10, paddingHorizontal: 12, borderRadius: corners.choice, backgroundColor: on ? c.here : hovered ? c.hover : undefined })}
     >
       <View style={{ width: MARK, minHeight: letters('body').fontSize * 1.5, alignItems: 'center', justifyContent: 'center' }}>
         <Mark of={'ask' in row ? 'deputy' : 'more' in row ? 'more' : row.found.mark} />

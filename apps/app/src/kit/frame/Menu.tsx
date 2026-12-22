@@ -1,16 +1,16 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Modal, ScrollView, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { corner, corners } from '@almodeer/tokens';
+import { corners } from '@almodeer/tokens';
 import { Icon, type IconComponent } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
 import { firstStop, menuKey, type MenuKeyEvent } from '../../ui/menuKeys';
 import { domProps, isWeb, web } from '../../ui/web';
-import { Ground } from '../Ground';
 import type { Press } from '../hand';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
+import { Glass } from './Glass';
 import { Grown } from './Grown';
 import { useOpener } from './openers';
 
@@ -29,7 +29,7 @@ interface Box {
  * name; each grows from its button. The keyboard goes to what is chosen, else to the first row, and back to the button.
  */
 export function Menu({ of, label, width, onClose, children }: { of: 'projects' | 'account'; label: string; width: number; onClose: () => void; children: ReactNode }) {
-  const { c, float, rtl, dir, frame, layout, window, touch } = useLook();
+  const { rtl, dir, frame, layout, window, touch } = useLook();
   const insets = useSafeAreaInsets();
   const opener = useOpener(of);
   const [button, setButton] = useState<Box | null>(null);
@@ -81,11 +81,11 @@ export function Menu({ of, label, width, onClose, children }: { of: 'projects' |
         {/* A press anywhere else closes it. It is not a control, so nothing puts the keyboard on it. */}
         <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={onClose} style={{ position: 'absolute', inset: 0 }} />
         <Grown ref={surface} how="menu" from={`${side} ${of === 'projects' || phone ? 'top' : 'bottom'}`} style={{ position: 'absolute', width: most, ...place }} {...((isWeb ? { onKeyDown: leave } : {}) as object)}>
-          <Ground of="raised" role="menu" aria-label={label} style={{ maxHeight: height, borderRadius: corners.card, ...corner, boxShadow: `0px 0px 0px 1px ${c.glassEdge}, ${float}`, overflow: 'hidden' }}>
+          <Glass kind="panel" radius={corners.card} role="menu" aria-label={label} style={{ maxHeight: height }}>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 8 }} style={web({ overscrollBehavior: 'contain' })}>
               {children}
             </ScrollView>
-          </Ground>
+          </Glass>
         </Grown>
       </View>
     </Modal>
