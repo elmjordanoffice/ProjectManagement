@@ -11,10 +11,11 @@ import { Linking, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { KNOWLEDGE_KINDS, type KnowledgeKind } from '@almodeer/domain';
-import { formatDate, interpolate } from '@almodeer/i18n';
+import { formatDate, interpolate, reviewLine, termName } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { API_URL } from '../lib/config';
-import { errorCode, useTRPC } from '../lib/trpc';
+import { faultOf, saveErrorText } from '../lib/readErrorText';
+import { httpStatus, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ConfirmDialog, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Tag, Text, useToast } from '../ui';
@@ -119,8 +120,9 @@ export function LibraryItemPage() {
   const [retiring, setRetiring] = useState(false);
   const [handing, setHanding] = useState(false);
   const [keeper, setKeeper] = useState<string | null>(null);
-  const failed = (e: unknown) => toast.error(errorCode(e) === 'CONFLICT' ? l.changed : l.saveError);
-  const stillRight = useMutation(trpc.knowledge.stillRight.mutationOptions({ onSuccess: () => refresh(), onError: failed }));
+  /** Each step says itself what did not happen; a refusal and a lost connection have their own words. */
+  const failed = (what: string) => (e: unknown) => toast.error(httpStatus(e) === 409 ? l.changed : faultOf(e) === 'ours' ? what : saveErrorText(t, e));
+  const stillRight = useMutation(trpc.knowledge.stillRight.mutationOptions({ onSuccess: () => refresh(), onError: failed(l.failed.check) }));
   const retire = useMutation(
     trpc.knowledge.retire.mutationOptions({
       onSuccess: async () => {
@@ -128,7 +130,7 @@ export function LibraryItemPage() {
         await refresh();
         router.replace(LIBRARY as Href);
       },
-      onError: failed,
+      onError: failed(l.failed.retire),
     }),
   );
   const handOn = useMutation(
@@ -137,28 +139,31 @@ export function LibraryItemPage() {
         setHanding(false);
         await refresh();
       },
-      onError: failed,
+      onError: failed(l.failed.handOn),
     }),
   );
   const download = useMutation(
     trpc.knowledge.fileLink.mutationOptions({
+      // Nothing is saved by a download, so it says only that it did not happen.
+      meta: { saysWhy: true },
       onSuccess: ({ url }) => void Linking.openURL(`${API_URL}${url}`),
-      onError: failed,
+      onError: () => toast.error(l.failed.download),
     }),
   );
   if (!reads) return <EmptyState icon={BookOpenTextIcon} title={k.title} body={k.guestsOnly} />;
   if (detail.isPending) return <PageSkeleton rows={4} />;
-  if (!detail.data) return <ErrorState message={k.loadError} onRetry={() => void detail.refetch()} />;
+  if (!detail.data) return <ErrorState message={k.loadError} onRetry={() => void detail.refetch()} detail={detail.error?.message} />;
   const d = detail.data;
   const i = d.item;
   const f = i.fields as Record<string, unknown>;
   const s = (key: string) => (typeof f[key] === 'string' ? (f[key] as string) : null);
   const phone = t.layout === 'phone';
+  const name = termName(t.locale, i);
   const reviewed = i.kind === 'guide' || i.kind === 'contact' || i.kind === 'client_question';
   return (
     <View style={{ width: '100%', gap: space[5] }}>
       <PageBack label={k.views.library} onPress={() => router.push(LIBRARY as Href)} />
-      <PageHeader title={i.title} fact={l.kind[i.kind]} factUnder />
+      <PageHeader title={name} fact={l.kind[i.kind]} factUnder />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
         <Tag label={l.kind[i.kind]} />
         {i.due ? <Tag label={l.due} outline /> : null}
@@ -206,7 +211,7 @@ export function LibraryItemPage() {
         </Text>
         {reviewed && i.reviewOn ? (
           <Text variant="footnote" tone="muted">
-            {interpolate(l.reviewLine, { date: formatDate(t.locale, i.reviewOn, 'long') })}
+            {reviewLine(t.locale, { reviewOn: i.reviewOn, due: i.due })}
           </Text>
         ) : null}
         {i.lastCheckedOn ? (
@@ -252,7 +257,7 @@ export function LibraryItemPage() {
       <ConfirmDialog
         open={retiring}
         title={l.retire}
-        body={interpolate(l.retireConfirm, { title: i.title })}
+        body={interpolate(l.retireConfirm, { title: name })}
         confirmLabel={l.retire}
         busy={retire.isPending}
         onConfirm={() => retire.mutate({ id: i.id, version: i.version })}

@@ -25,6 +25,7 @@ import {
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { projectToday } from '../commitments/load';
+import { todayIn } from '../plan/snapshot';
 import { orgProcedure, router } from '../trpc';
 import { prepareReviews } from '../foresight/privateReview';
 import { queueHabit } from '../foresight/habitJobs';
@@ -50,6 +51,7 @@ type ReviewRow = {
   suggestion: HabitSuggestion | null;
   manages: boolean;
   on_project: boolean;
+  milestone_open: boolean;
 };
 
 /** The suggestion as its holder reads it: its state, and once done its habit, reasoning and the facts it cites by name. */
@@ -121,7 +123,8 @@ export const privateReviewRouter = router({
           sql`select r.id, r.project_id, r.milestone_task_id, r.occasion, r.prepared_on::text, r.milestone_on::text, r.period_from::text, r.period_to::text,
                      r.facts, r.habits_offered, r.habit_key, r.habit_own, r.own_words, r.read_at,
                      coalesce(p.archived_at is not null, false) as archived, p.id is not null as on_project,
-                     r.suggestion, coalesce(p.id is not null and app.is_project_manager(r.project_id), false) as manages
+                     r.suggestion, coalesce(p.id is not null and app.is_project_manager(r.project_id), false) as manages,
+                     coalesce((select m.status <> 'done' from plan_task m where m.id = r.milestone_task_id), false) as milestone_open
               from private_review r left join project p on p.id = r.project_id where r.id = ${input.id}`,
         )
       ).rows[0];
@@ -143,6 +146,10 @@ export const privateReviewRouter = router({
         suggestion: suggestionView(r.suggestion, r.facts),
         /** Whether its holder still sees the project, so its decisions open; not, once they have left it. */
         onProject: r.on_project,
+        /** The milestone is still not done: the review was kept as it was the day it was prepared. False once done, and when it is no longer seen. */
+        milestoneOpen: r.milestone_open,
+        /** The project's day, for a look-back date that has come since; UTC's once the project is no longer seen. */
+        today: (await projectToday(tx, r.project_id, ctx.config.ALMODEER_TODAY)) ?? todayIn('UTC', ctx.config.ALMODEER_TODAY),
       };
     }),
   ),

@@ -129,7 +129,7 @@ test.describe('accessibility of the new screens', () => {
         await sheet.getByRole('radio', { name: new RegExp(`^${m.money.ask.asks.approve}`) }).click();
         await sheet.getByRole('button', { name: m.money.ask.prepare, exact: true }).click();
         await expect(sheet).toHaveCount(0);
-        await expect(section).toContainText(interpolate(m.money.ask.prepared, { name: omar, asks: m.money.ask.asks.approve }));
+        await expect(section).toContainText(interpolate(m.money.ask.prepared.approve, { name: omar }));
         await expect(page.getByTestId('comment-thread')).toBeVisible();
         await expectAccessible(page);
         const prepared = await trpc<{ decision: { version: number } }>(page.request, 'decisions.get', { projectId: DEMO.project, id: decision.id }, 'query');

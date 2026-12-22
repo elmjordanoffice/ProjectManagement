@@ -7,12 +7,29 @@ import { forgetKept } from './kept';
 import { kv } from './kv';
 import { local } from './local';
 import { rereadAfterConflict } from './conflict';
+import { faultOf } from './readErrorText';
 import { httpStatus, setRequestOrg } from './trpc';
 
+/** Told when a save got no answer: the toasts say so, whatever the page that made it says itself. */
+const unanswered = new Set<(error: unknown) => void>();
+
+export function onSaveUnanswered(tell: (error: unknown) => void): () => void {
+  unanswered.add(tell);
+  return () => void unanswered.delete(tell);
+}
+
 export const queryClient: QueryClient = new QueryClient({
-  // A change refused because someone changed the record meanwhile reads the pages on screen again.
-  mutationCache: new MutationCache({ onError: (error) => void rereadAfterConflict(queryClient, error) }),
+  mutationCache: new MutationCache({
+    onError: (error, _variables, _context, mutation) => {
+      // A change refused because someone changed the record meanwhile reads the pages on screen again.
+      void rereadAfterConflict(queryClient, error);
+      if (faultOf(error) === 'unreachable' && !mutation.meta?.saysWhy) unanswered.forEach((tell) => tell(error));
+    },
+  }),
   defaultOptions: {
+    // A save made offline fails at once and says so. Waiting for the connection, it would spin without a word and then
+    // run by itself, unseen.
+    mutations: { networkMode: 'always' },
     queries: {
       staleTime: 30_000,
       gcTime: 7 * 24 * 60 * 60 * 1000,

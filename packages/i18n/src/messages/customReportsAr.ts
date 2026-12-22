@@ -57,7 +57,7 @@ export const customReportsAr: typeof customReportsEn = {
   values: {
     tasks: plural({ zero: 'لا مهام', one: 'مهمة واحدة', two: 'مهمتان', few: '{count} مهام', many: '{count} مهمة', other: '{count} مهمة' }),
     tasks_late: plural({ zero: 'لا مهام فات موعدها', one: 'مهمة واحدة فات موعدها', two: 'مهمتان فات موعدهما', few: '{count} مهام فات موعدها', many: '{count} مهمة فات موعدها', other: '{count} مهمة فات موعدها' }),
-    working_days_late: plural({ zero: 'دون تأخّر', one: 'تأخّر بيوم عمل واحد', two: 'تأخّر بيومَي عمل', few: 'تأخّر بـ{count} أيام عمل', many: 'تأخّر بـ{count} يوم عمل', other: 'تأخّر بـ{count} يوم عمل' }),
+    working_days_late: plural({ zero: 'دون تأخّر', one: 'تأخّر بيوم واحد', two: 'تأخّر بيومين', few: 'تأخّر بـ{count} أيام', many: 'تأخّر بـ{count} يومًا', other: 'تأخّر بـ{count} يوم' }),
     milestones_due: plural({
       zero: 'لا معالم لها موعد تعاقدي',
       one: 'معلَم واحد له موعد تعاقدي',

@@ -26,7 +26,8 @@ export type ReportRow = {
   approved_hash: string | null;
   approved_by_name: string | null;
   approved_on: string | null;
-  approved_today: boolean | null;
+  /** The real day where the project is, which a stored approval's day is placed on the project's calendar from. */
+  real_today: string;
   sent_on: string | null;
   created_by_name: string | null;
   period_from: string | null;
@@ -49,7 +50,7 @@ export async function readReport(tx: Tx, id: string): Promise<ReportRow | undefi
                  (select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) as approved_hash,
                  au.name as approved_by_name,
                  (o.approved_at at time zone pr.time_zone)::date::text as approved_on,
-                 (o.approved_at at time zone pr.time_zone)::date = (now() at time zone pr.time_zone)::date as approved_today,
+                 (now() at time zone pr.time_zone)::date::text as real_today,
                  o.sent_on::text, cu.name as created_by_name, o.period_from::text, o.period_to::text, o.occurs_on::text,
                  o.to_party_id, pa.name as to_party_name, r.kind, r.audience, r.template_id, o.version, pr.time_zone
           from outgoing o

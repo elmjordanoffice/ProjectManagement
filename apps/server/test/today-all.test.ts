@@ -137,8 +137,9 @@ async function asToday(who: Person, projectId: string, role: ProjectRole): Promi
     out.own = list.commitments.filter((c) => waited.has(c.taskId)).sort(byRisk).map((c) => c.taskId);
     out.atRisk = list.commitments.filter(isLateOrAtRisk).sort(byRisk).slice(0, 5).map((c) => c.taskId);
     const notHeard = await api.notHeard.list.query({ projectId });
-    const top = notHeard.lines.filter((l) => l.parentKey === null).slice(0, 3);
-    out.notHeard = { keys: top.map((l) => l.key), more: notHeard.lines.length - top.length };
+    // A party's records sit under its one line, so "more" counts the lines standing alone, as the page's sentence does.
+    const alone = notHeard.lines.filter((l) => l.parentKey === null);
+    out.notHeard = { keys: alone.slice(0, 3).map((l) => l.key), more: Math.max(0, alone.length - 3) };
     if (pm) out.reviews = (await api.privateReview.list.query({ projectId })).filter((r) => !r.read).map((r) => r.id);
     // The people to talk to are a row of the card, and never one of the things that need the manager.
     out.ring = [...out.rows.filter((r) => r.key !== 'people').map((r) => `row:${r.key}`), ...(out.warning ? [out.warning] : []), ...out.moments];
@@ -301,9 +302,9 @@ describe('what the demo holds (gate items 5, 8 to 10, 13, 17 and 19)', () => {
     expect(digestOf('hana', 'QPP').reviews).toEqual([]);
   });
 
-  it('Not heard yet, the soonest first: QPP’s client, needed by 28 February 2027 (item 17)', () => {
-    const first = (who: Person) => digests.get(who)!.flatMap((d) => (d.notHeard?.lines ?? []).map((l) => ({ code: d.project.code, ...l }))).sort((a, b) => a.neededOn.localeCompare(b.neededOn))[0];
-    expect(first('layla')).toMatchObject({ code: 'QPP', kind: 'party', name: 'Qamar Health Cluster', neededOn: '2027-02-28', lastWordOn: '2027-02-17' });
+  it('Not heard yet asks about nothing on the seed: what the client owes QPP waits for two designs of ours that are late (item 17)', () => {
+    const lines = (who: Person) => digests.get(who)!.flatMap((d) => (d.notHeard?.lines ?? []).map((l) => [d.project.code, l.kind, l.name]));
+    expect(lines('layla')).toEqual([]);
     for (const who of ['yousef', 'omar', 'salma'] as const) expect([who, digests.get(who)!.map((d) => d.notHeard)]).toEqual([who, digests.get(who)!.map(() => null)]);
   });
 

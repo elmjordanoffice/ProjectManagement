@@ -47,7 +47,7 @@ export function LessonPage() {
   const lesson = useOrgLesson(params.id ?? null);
   if (!reads) return <EmptyState icon={BookOpenTextIcon} title={k.title} body={k.guestsOnly} />;
   if (lesson.isPending) return <PageSkeleton rows={4} />;
-  if (!lesson.data) return <ErrorState message={k.loadError} onRetry={() => void lesson.refetch()} />;
+  if (!lesson.data) return <ErrorState message={k.loadError} onRetry={() => void lesson.refetch()} detail={lesson.error?.message} />;
   const { lesson: l, readsInProject } = lesson.data;
   const cost = costLines(t.locale, l.costOrSaving);
   const openInProject = () => {

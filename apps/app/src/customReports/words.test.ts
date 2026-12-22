@@ -17,11 +17,11 @@ const delays: RunResult = {
     period: year,
     measures: [
       { measure: 'tasks_late', unit: 'count', withheld: false },
-      { measure: 'working_days_late', unit: 'working_days', withheld: false },
+      { measure: 'working_days_late', unit: 'calendar_days', withheld: false },
     ],
     dimensions: ['party'],
-    rows: [{ keys: ['vendor-id'], values: [1, 25], items: [[{ type: 'task', id: 't', label: 'Production environment ready' }], [{ type: 'task', id: 't', label: 'Production environment ready' }]] }],
-    totals: [1, 25],
+    rows: [{ keys: ['vendor-id'], values: [1, 17], items: [[{ type: 'task', id: 't', label: 'Production environment ready' }], [{ type: 'task', id: 't', label: 'Production environment ready' }]] }],
+    totals: [1, 17],
     totalItems: [[{ type: 'task', id: 't', label: 'Production environment ready' }], [{ type: 'task', id: 't', label: 'Production environment ready' }]],
     chart: 'sorted_bars',
     empty: false,
@@ -33,7 +33,7 @@ const delays: RunResult = {
 
 describe('what a report counts, in words', () => {
   it('names the measures, the grouping, each filter and the period with its days', () => {
-    expect(describeQuery(EN, delays.query, names, year)).toBe('Late tasks and working days late by party · Kind of party: Vendor · This year (1 January 2027 to 31 December 2027)');
+    expect(describeQuery(EN, delays.query, names, year)).toBe('Late tasks and days late by party · Kind of party: Vendor · This year (1 January 2027 to 31 December 2027)');
     expect(plain(describeQuery(AR, delays.query, names, year))).toBe('المهام التي فات موعدها وأيام التأخّر حسب الطرف · نوع الطرف: المورّد · هذا العام (من 1 يناير 2027 إلى 31 ديسمبر 2027)');
     const history = { measures: ['documents_sent'], dimensions: [], filters: [{ name: 'party', values: ['client-id'] }], period: { kind: 'month' as const, year: 2027, month: 3 }, sort: null };
     expect(describeQuery(EN, history, names, { from: '2027-03-01', to: '2027-03-31' })).toBe('Documents sent · Party: Qamar Health Cluster · March 2027');
@@ -56,9 +56,9 @@ describe('what a report counts, in words', () => {
 
   it('says each value with its measure, with Arabic plural forms, and amounts as money', () => {
     expect(valueText(EN, 'tasks_late', 1, money)).toBe('1 late task');
-    expect(valueText(EN, 'working_days_late', 25, money)).toBe('late by 25 working days');
+    expect(valueText(EN, 'working_days_late', 17, money)).toBe('late by 17 days');
     expect([1, 2, 3, 11, 100].map((n) => valueText(AR, 'tasks_late', n, money))).toEqual(['مهمة واحدة فات موعدها', 'مهمتان فات موعدهما', '3 مهام فات موعدها', '11 مهمة فات موعدها', '100 مهمة فات موعدها']);
-    expect([1, 2, 3, 25].map((n) => valueText(AR, 'working_days_late', n, money))).toEqual(['تأخّر بيوم عمل واحد', 'تأخّر بيومَي عمل', 'تأخّر بـ3 أيام عمل', 'تأخّر بـ25 يوم عمل']);
+    expect([1, 2, 3, 25].map((n) => valueText(AR, 'working_days_late', n, money))).toEqual(['تأخّر بيوم واحد', 'تأخّر بيومين', 'تأخّر بـ3 أيام', 'تأخّر بـ25 يومًا']);
     expect(valueText(AR, 'risks_open', 0, money)).toBe('لا مخاطر مفتوحة');
     expect(valueText(EN, 'amount_requested', 96000000, money)).toBe('SAR 960,000.00 requested');
     expect(cellText(EN, 'budget', 360000000, money)).toBe('SAR 3,600,000.00');
@@ -68,9 +68,9 @@ describe('what a report counts, in words', () => {
 });
 
 describe('the answer a result’s title states', () => {
-  it('Bayan Hosting: 1 late task, late by 25 working days', () => {
-    expect(answerSentence(EN, delays)).toBe('Bayan Hosting: 1 late task, late by 25 working days.');
-    expect(plain(answerSentence(AR, delays))).toBe('Bayan Hosting: مهمة واحدة فات موعدها، تأخّر بـ25 يوم عمل.');
+  it('Bayan Hosting: 1 late task, late by 17 days', () => {
+    expect(answerSentence(EN, delays)).toBe('Bayan Hosting: 1 late task, late by 17 days.');
+    expect(plain(answerSentence(AR, delays))).toBe('Bayan Hosting: مهمة واحدة فات موعدها، تأخّر بـ17 يومًا.');
   });
 
   it('the most of several groups, the totals with none, and nothing to show for an empty period', () => {

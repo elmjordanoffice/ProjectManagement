@@ -17,6 +17,7 @@
  */
 import { View } from 'react-native';
 import Svg, { Circle, Line, Polygon, Rect } from 'react-native-svg';
+import { datedCommitments } from '@almodeer/domain';
 import { finishRowWords, formatDate, formatNumber, intlTag, projectStatusWord } from '@almodeer/i18n';
 import { isoOfDay, layoutFinishBars, layoutFinishRows, MARK, STROKE, type Dir, type Drawing } from '@almodeer/charts';
 import { projectIdentity, space } from '@almodeer/tokens';
@@ -118,7 +119,7 @@ function Wide({ rows, today, width, drawing, dir, onOpen }: { rows: readonly Por
   const todayBox = { x: Math.min(Math.max(0, layout.today - todayWidth / 2), trackWidth - todayWidth), width: todayWidth };
   // Nought reads "None", as the column's heading counts what needs a look.
   const n = (x: number | undefined) => (x === undefined ? '' : x === 0 ? p.columns.none : formatNumber(t.locale, x));
-  const counts = (r: PortfolioRow) => (r.counts ? [r.counts.commitmentsOverdue + r.counts.commitmentsLandLate, r.counts.risksNeedAttention, r.counts.decisionsOpen] : null);
+  const counts = (r: PortfolioRow) => (r.counts ? [datedCommitments(r.counts).late, r.counts.risksNeedAttention, r.counts.decisionsOpen] : null);
   return (
     <View style={{ gap: space[1] }}>
       {/* Today, named above the rows; on a desktop, the columns' headings beside it. */}

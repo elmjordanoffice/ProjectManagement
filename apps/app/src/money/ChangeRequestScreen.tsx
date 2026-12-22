@@ -55,7 +55,7 @@ export default function ChangeRequestScreen() {
     return (
       <View>
         {back}
-        <ErrorState message={moneyErrorText(t, page.error)} onRetry={() => void page.refetch()} />
+        <ErrorState notFound={c.notFound} onRetry={() => void page.refetch()} detail={page.error?.message} />
       </View>
     );
   }

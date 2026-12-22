@@ -12,6 +12,7 @@ import {
   burndownTitle,
   burndownUnderLine,
   columnLimitText,
+  comingOverText,
   comingUpText,
   countedInItemsText,
   countPhrase,
@@ -20,6 +21,7 @@ import {
   momentWarningText,
   moveQuestion,
   releaseForecastLines,
+  releaseLeftText,
   releaseNameOf,
   releaseMethod,
   releaseMilestoneLine,
@@ -78,7 +80,10 @@ describe('new projects and the approach', () => {
     expect(both((l) => approachName(l, 'sprints'))).toEqual(['Sprints', 'دورات قصيرة']);
     expect(both((l) => approachName(l, 'mixed'))).toEqual(['Mixed', 'مختلط']);
     expect(both((l) => approachLine(l, 'mixed'))).toEqual(['Phases and contract milestones outside; sprints inside the phases you choose.', 'مراحل ومعالم العقد في الإطار، ودورات قصيرة داخل المراحل التي تختارها.']);
-    expect(both((l) => templateWords(l, 'blank').line)).toEqual(['Start with an empty Schedule.', 'ابدأ بجدول زمني فارغ.']);
+    // Every built-in template starts with an empty Schedule; what is Blank's own is that it sets no way of working.
+    expect(both((l) => templateWords(l, 'blank').line)).toEqual(['Choose how the work runs in the next step.', 'تُختار طريقة العمل في الخطوة التالية.']);
+    // The others are named by the way of working they set, in the words used for it everywhere.
+    for (const way of ['step_by_step', 'sprints', 'mixed', 'flow'] as const) expect(both((l) => templateWords(l, way).name)).toEqual(both((l) => approachName(l, way)));
   });
 
   it('says what Deputy suggests, and how many sentences were kept and dropped', () => {
@@ -168,6 +173,26 @@ describe('done per sprint and the releases', () => {
       'First release accepted · Release 1, 60 of 96 points · likely 22 Apr · due 29 Apr',
       'First release accepted · Release 1، أُنجز 60 من 96 نقطة · المتوقَّع 22 أبريل · موعده 29 أبريل',
     ]);
+  });
+});
+
+describe('what a release and the next sprint are still waiting for', () => {
+  it('says what is not finished and what waits for the product owner apart, and leaves a zero part out', () => {
+    expect(releaseLeftText('en', { notDone: 9, waiting: 4 })).toBe('9 items are not finished and 4 wait for the product owner.');
+    expect(releaseLeftText('en', { notDone: 1, waiting: 1 })).toBe('1 item is not finished and 1 waits for the product owner.');
+    expect(releaseLeftText('en', { notDone: 2, waiting: 0 })).toBe('2 items are not finished.');
+    expect(releaseLeftText('en', { notDone: 0, waiting: 1 })).toBe('1 item waits for the product owner.');
+    expect(releaseLeftText('en', { notDone: 0, waiting: 0 })).toBeNull();
+    expect(releaseLeftText('ar', { notDone: 9, waiting: 4 })).toBe('9 بنود لم تكتمل، و 4 بنود تنتظر مالك المنتج.');
+    expect(releaseLeftText('ar', { notDone: 2, waiting: 1 })).toBe('بندان لم يكتملا، وبند واحد ينتظر مالك المنتج.');
+    expect(releaseLeftText('ar', { notDone: 0, waiting: 2 })).toBe('بندان ينتظران مالك المنتج.');
+  });
+
+  it('names what may come over when the sprint before closes, in points only when every item has an estimate', () => {
+    expect(comingOverText('en', { from: 4, items: 3, unit: 'points', amount: 9 })).toBe('3 unfinished items from Sprint 4, 9 points, may come over when it closes.');
+    expect(comingOverText('en', { from: 4, items: 1, unit: 'items', amount: 1 })).toBe('1 unfinished item from Sprint 4 may come over when it closes.');
+    expect(comingOverText('ar', { from: 4, items: 3, unit: 'points', amount: 9 })).toBe('قد تنتقل 3 بنود لم تكتمل من الدورة 4، بمجموع 9 نقاط، عند إغلاقها.');
+    expect(comingOverText('ar', { from: 4, items: 2, unit: 'items', amount: 2 })).toBe('قد ينتقل بندان لم يكتملا من الدورة 4 عند إغلاقها.');
   });
 });
 

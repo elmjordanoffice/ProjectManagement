@@ -71,7 +71,7 @@ export const archiveEn = {
     addedBy: 'Added by',
     anyone: 'Anyone',
     words: 'Words',
-    wordsHint: 'Titles, descriptions, tags and the words inside files that were read',
+    wordsHint: 'Titles, descriptions, tags and file names',
     clear: 'Clear the filters',
     noMatch: 'No file matches these filters.',
   },
@@ -93,15 +93,6 @@ export const archiveEn = {
   sizeKb: '{size} KB',
   sizeMb: '{size} MB',
   outgoingLabels: { payment_request: 'Payment request {n}', change_request: 'CR-{n}', report: 'Report', minutes: 'Minutes', closure_pack: 'Closure pack {n}' },
-  planNames: {
-    charter: 'Project charter',
-    scope: 'Scope statement',
-    schedule: 'Schedule baseline',
-    stakeholders: 'Stakeholder register',
-    responsibilities: 'Responsibility matrix',
-    risks: 'Risk register',
-    communication: 'Communication plan',
-  },
 
   file: {
     question: 'Is this the right file, and the latest?',
@@ -343,6 +334,10 @@ export const archiveEn = {
     question: 'Which archived projects need a decision?',
     sentence: plural({ one: '1 project archived, and it is past the keeping period.', other: '{count} projects archived; {past} past the keeping period.' }),
     sentenceNone: plural({ one: '1 project archived, and it is not past the keeping period.', other: '{count} projects archived; none past the keeping period.' }),
+    /** With no keeping period set, no sentence speaks of one. */
+    sentenceKept: plural({ one: '1 project archived, kept until an owner deletes it.', other: '{count} projects archived, each kept until an owner deletes it.' }),
+    keptFor: 'Archived projects are kept for {period}; owners and admins are told when one passes it.',
+    keptUntilOwner: 'Archived projects are kept until an owner deletes them.',
     empty: 'No project is archived.',
     keepUntil: 'Kept until {date}',
     keptUntilDeleted: 'Kept until deleted',

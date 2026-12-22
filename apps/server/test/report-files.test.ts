@@ -170,6 +170,36 @@ describe('the nine files of the approved client progress report (C2)', { timeout
   });
 });
 
+describe('a section with nothing its readers may read', { timeout: 120_000 }, () => {
+  it('is in no copy of a client’s report, heading and all: only the manager’s draft says that no risk is marked safe', async () => {
+    // Two risks on the project, neither marked safe to share outside.
+    await run("update register_entry set sharing = 'internal' where project_id = $1 and kind = 'risk'", [DEMO.project]);
+    try {
+      expect((await run("select count(*)::int as n from register_entry where project_id = $1 and kind = 'risk' and state = 'confirmed' and status = 'open'", [DEMO.project])).rows[0].n).toBeGreaterThanOrEqual(2);
+      const { id } = await api('layla').reports.create.mutate({ projectId: DEMO.project, kind: 'client_progress', language: 'both', milestoneTaskId: null });
+      const draft = await api('layla').reports.get.query({ projectId: DEMO.project, id, locale: 'en' });
+      if (draft.view !== 'manager') throw new Error('Layla manages the portal');
+      expect(draft.notes.blocks.find((n) => n.block === 'risks')!.notes).toEqual(['No risk is marked safe to share outside, so this section is not in the report.']);
+      await api('layla').reports.approve.mutate({ id, version: draft.version, includeOnPurpose: true });
+      const said: string[] = [];
+      const { url } = await api('layla').reportDelivery.makeLink.mutate({ id, days: 7 });
+      const page = await api(null).liveLink.open.mutate({ token: url.split('/').at(-1)! });
+      said.push(JSON.stringify(page.available ? page.versions : null));
+      said.push(readDocxLayout((await download((await linkFor(id, 'docx', 'both')).url)).bytes).paragraphs.map((x) => x.text).join('\n'));
+      said.push(JSON.stringify(await readPdf((await download((await linkFor(id, 'pdf', 'en')).url)).bytes)));
+      const approved = await api('layla').reports.get.query({ projectId: DEMO.project, id, locale: 'en' });
+      said.push(JSON.stringify('laid' in approved ? approved.laid : null));
+      for (const text of said) {
+        expect(text).toContain('Integration complete');
+        expect(text).not.toMatch(/\brisks?\b|المخاطر|لا خطر/i);
+      }
+      await api('layla').reports.reopen.mutate({ id, version: approved.view === 'manager' ? approved.version : 0 });
+    } finally {
+      await run("update register_entry set sharing = 'external_safe' where id = $1", [FIXTURE.risk('annex')]);
+    }
+  });
+});
+
 describe('export needs the latest approval to match', { timeout: 120_000 }, () => {
   it('refuses a draft, and nobody but the managers signs a link', async () => {
     await expect(linkFor(REPORT_FILES.draft, 'pdf', 'en')).rejects.toSatisfy((e) => message(e) === 'notApproved');

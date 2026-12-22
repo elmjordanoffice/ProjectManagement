@@ -407,7 +407,7 @@ async function statusLines(r: Reading): Promise<SinceLine[]> {
         before,
         id: lineId(`status:${s.snapshot_id ?? `${iso(s.updated_at)}:${s.status}`}`),
         at: iso(s.updated_at),
-        // Dated on the day the rule ran for, as the status block dates its "Updated" line.
+        // Dated on the day the rule ran for, as the status block dates its "Last changed" line.
         day: s.computed_on,
         who: null,
         opens: { status: true },

@@ -61,7 +61,7 @@ export const reportDeliveryEn = {
     pmOnly: 'Only the project manager makes and revokes live links.',
   },
   page: {
-    approved: 'Approved by {name} on {date}. This is the version that was sent, and it does not change.',
+    approved: 'Approved by {name} on {date}. This is the approved version, and it does not change.',
     unavailable: 'This link has expired or is no longer available. Ask {organisation} for a new one.',
     unavailableUnknown: 'This link has expired or is no longer available. Ask whoever sent it for a new one.',
     version: 'Language of the report',
@@ -177,7 +177,7 @@ export const reportDeliveryAr: typeof reportDeliveryEn = {
     pmOnly: 'مدير المشروع وحده يُنشئ الروابط الحية ويلغيها.',
   },
   page: {
-    approved: 'الاعتماد: {name}، في {date}. هذه هي النسخة التي أُرسلت، ولا تتغير.',
+    approved: 'الاعتماد: {name}، في {date}. هذه هي النسخة المعتمدة، ولا تتغير.',
     unavailable: 'انتهت صلاحية هذا الرابط أو لم يعد متاحًا. ويمكن طلب رابط جديد من {organisation}.',
     unavailableUnknown: 'انتهت صلاحية هذا الرابط أو لم يعد متاحًا. ويمكن طلب رابط جديد ممن أرسله.',
     version: 'لغة التقرير',

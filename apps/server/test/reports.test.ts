@@ -13,7 +13,7 @@ import { planId } from '../../../packages/db/seed/plan';
 import { FIXTURE, OBSERVER, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
 import { audienceMayCarry } from '../src/exports/reportFields';
 import { client as clientFor, code, message, signIn } from './helpers';
-import { confirmProposed, fact, P, readAndConfirm, startLiving, stopLiving, type Living } from './living-setup';
+import { confirmProposed, fact, P, readAndConfirm, startLiving, stopLiving, TODAY, type Living } from './living-setup';
 
 let l: Living;
 let observer: ReturnType<typeof clientFor>;
@@ -69,7 +69,7 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     // A report with the status words the sentences a template fills beside its figures: the status with the likely finish, and its time.
     if (blocks.includes('status')) {
       expect(stored.fields?.['status.sentence']?.en).toMatch(/^At risk\. Likely to finish on /);
-      expect(stored.fields?.['status.updated']?.en).toMatch(/^Updated 10 March 2027, \d\d:\d\d$/);
+      expect(stored.fields?.['status.updated']?.en).toMatch(/^Last changed 10 March 2027, \d\d:\d\d$/);
     } else expect(stored.fields ?? {}).toEqual({});
     // Each figure as shown is written into the content as its row has it, so approval's figure check holds.
     const rows = (await l.owner.query('select key from report_figure where report_id = $1 order by key', [id])).rows.map((r) => r.key);
@@ -77,17 +77,70 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     expect(shown).toEqual(rows);
   });
 
-  it('gives a client report the milestones owed to the client, with due and planned dates but no expected date', async () => {
+  it('gives a client report the milestones owed to the client by the day each was done or is due, and tells only the manager when one is now expected', async () => {
     const { id } = await create({ kind: 'client_progress' });
     const page = await get(id);
     const milestones = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!;
+    // Kick-off is done on the day it was done, 21 January, not the 17 January it was planned for; an open one has its due date alone.
     expect(milestones.lines.map((x) => x.text)).toEqual([
-      expect.stringContaining('Project kick-off: done on 17 January 2027.'),
-      expect.stringMatching(/^Solution design accepted: due 7 March 2027 \(Annex B, M2\), planned .+\. Late\.$/),
-      expect.stringMatching(/^Integration complete: due 30 April 2027 \(Annex B, M3\), planned /),
+      'Project kick-off: done on 21 January 2027.',
+      'Solution design accepted: due 7 March 2027 (Annex B, M2). Late.',
+      'Integration complete: due 30 April 2027 (Annex B, M3).',
     ]);
-    expect(JSON.stringify(page.laid)).not.toContain('expected');
+    // Neither the planned 25 April nor the expected 30 May is in what the client gets: what is laid out, what is stored and what its words read.
+    const stored = JSON.stringify((await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content);
+    for (const text of [JSON.stringify(page.laid), stored]) expect(text).not.toMatch(/25 April|30 May|2027-04-25|2027-05-30|expected|planned/i);
     expect(page.party).toBe('Qamar Health Cluster');
+    // The manager reads beside the draft that it is now expected after its due date, in the interface's language, and that the client does not.
+    expect(page.notes.blocks.find((n) => n.block === 'milestones')!.notes).toEqual([
+      'Solution design accepted is due 7 March 2027 and is now expected 4 April 2027 if the rest goes to plan.',
+      'Integration complete is due 30 April 2027 and is now expected 30 May 2027 if the rest goes to plan.',
+      'This note is not in the report.',
+    ]);
+    expect((await get(id, 'ar')).notes.blocks.find((n) => n.block === 'milestones')!.notes.at(-1)).toBe('هذه الملاحظة ليست في التقرير.');
+  });
+
+  it('tells a client that their work waits, never that it is late, and names nothing of ours that holds it up', async () => {
+    const { id } = await create({ kind: 'client_progress', language: 'both' });
+    const [en, ar] = (await get(id)).laid.map((laid) => laid.blocks.find((b) => b.key === 'you_owe')!.lines.map((x) => x.text).find((x) => x.includes('Client review of the design'))!);
+    expect(en).toBe('Client review of the design: due 28 February 2027. Waits for the project team.');
+    expect(ar).toContain('ينتظر فريق المشروع.');
+  });
+
+  it('gives both dates of the testing release while the contract gives two, to the client and in the manager’s note', async () => {
+    const { id } = await create({ kind: 'milestone_closure', audience: 'client', milestoneTaskId: planId('m4') });
+    const page = await get(id);
+    const [line] = page.laid[0]!.blocks.find((b) => b.key === 'milestone')!.lines;
+    expect(line!.text).toContain('Due 15 June 2027 (Clause 4.3) or 22 June 2027 (Annex B, M4); the contract gives two dates.');
+    expect(page.notes.blocks.find((n) => n.block === 'milestone')!.notes).toContain('The contract gives two dates for Release for user acceptance testing, 15 June 2027 and 22 June 2027, and the report gives both.');
+  });
+
+  it('gives our own side and the sponsor when each open milestone is expected, with what the date rests on', async () => {
+    const { id } = await create({ kind: 'milestone_closure', audience: 'sponsor' });
+    const lines = (await get(id)).laid[0]!.blocks.find((b) => b.key === 'milestones')!.lines.map((x) => x.text);
+    expect(lines).toContain('Integration complete: due 30 April 2027 (Annex B, M3). Expected 30 May 2027 if the rest goes to plan.');
+    expect(lines).toContain('Go-live: due 31 August 2027 (Clause 4.4). Expected 26 September 2027 if the rest goes to plan, or 8 December 2027 at the pace so far.');
+  });
+
+  it('reads the same a month after it was composed, words and drawings alike, for the manager and for whoever it was shared with', async () => {
+    const { id } = await create({ kind: 'weekly_status', audience: 'sponsor' });
+    const version = (await l.api('layla').reports.approve.mutate({ id, version: (await get(id)).version, includeOnPurpose: true })).version;
+    await l.owner.query('begin');
+    await l.owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+    await l.owner.query("select app.mark_outgoing_sent($1, $2, '2027-03-10', array['sponsor']::project_role[], null, null, $3)", [id, version, JSON.stringify([{ name: 'Omar Saleh', party: 'Sarab Systems' }])]);
+    await l.owner.query('commit');
+    const read = async () => [(await get(id)).laid, (await l.api('omar').reports.get.query({ projectId: P, id, locale: 'en' })).laid];
+    const now = await read();
+    const charts = now.flatMap((laid) => laid[0]!.blocks.flatMap((b) => (b.chart ? [b.chart] : [])));
+    expect(charts.length).toBeGreaterThan(0);
+    // A drawing marks the day it speaks from by its date: "Today" would be another day whenever it is read.
+    expect(charts.map((c) => ('words' in c && 'today' in c.words ? c.words.today : null)).filter((x) => x !== null)).toEqual(charts.filter((c) => 'words' in c && 'today' in c.words).map(() => '10 March 2027'));
+    l.setToday('2027-04-10');
+    try {
+      expect(await read()).toEqual(now);
+    } finally {
+      l.setToday(TODAY);
+    }
   });
 
   it('names a date’s clause in the report’s own language, and any other source as the contract has it', async () => {
@@ -124,9 +177,11 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     const shared = Object.keys(a).filter((k) => k in b);
     expect(shared).toContain(`milestones.${planId('m2').replace(/-/g, '_')}.due`);
     for (const k of shared) expect(a[k]).toBe(b[k]);
-    const words = async (id: string) => (await get(id)).words.en?.summary?.text ?? '';
-    expect(await words(client.id)).toContain('Project kick-off was completed on 17 January 2027.');
-    expect(await words(team.id)).not.toBe(await words(client.id));
+    const points = async (id: string) => (await get(id)).words.en!.points.map((p) => p.text);
+    const owes = 'This report sets out what each side owes the other.';
+    expect(await points(client.id)).toContain(owes);
+    expect(await points(team.id)).toContain('Integration complete is the next milestone, due on 30 April 2027.');
+    expect(await points(team.id)).not.toContain(owes);
   });
 });
 
@@ -134,13 +189,13 @@ describe('hand edits (section 12.4)', { timeout: 60_000 }, () => {
   it('shows a figure Hana changes as edited by hand, with the value Almodeer computed, and keeps it through Compose again', async () => {
     const { id } = await create({ kind: 'monthly' }, 'hana');
     let page = await get(id, 'en', 'hana');
-    const key = `milestones.${planId('m3').replace(/-/g, '_')}.planned`;
+    const key = `milestones.${planId('m3').replace(/-/g, '_')}.due`;
     const before = page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)!;
     const version = (await l.api('hana').reports.editFigure.mutate({ id, version: page.version, key, value: '2027-05-20' })).version;
     page = await get(id, 'en', 'hana');
     const edited = page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)!;
     expect(edited).toMatchObject({ value: '20 May 2027', edited: { by: 'Hana Aziz' }, computedText: before.value });
-    expect(page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.lines.some((x) => x.text.includes('planned 20 May 2027'))).toBe(true);
+    expect(page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.lines.some((x) => x.text.includes('due 20 May 2027'))).toBe(true);
     const again = await l.api('hana').reports.composeAgain.mutate({ id, version });
     page = await get(id, 'en', 'hana');
     expect(page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)).toMatchObject({ value: '20 May 2027', edited: { by: 'Hana Aziz' } });
@@ -258,26 +313,30 @@ describe('the audience’s flags and approval (section 12.5)', { timeout: 60_000
 });
 
 describe('Deputy’s words (section 14)', { timeout: 60_000 }, () => {
-  it('words the client progress report in both languages, each run checked on its own: Kept 3, dropped 1 in Arabic', async () => {
+  it('words the client progress report in both languages, each run checked on its own: a sentence with a day its lines do not give is dropped', async () => {
     const { id, drafting } = await create({ kind: 'client_progress', language: 'both' });
     expect(drafting).toBe(true);
     await l.built.worker.drain();
     const page = await get(id);
-    expect(page.words.en).toMatchObject({ kept: 3, dropped: 0, handWritten: true, stale: false });
-    expect(page.words.en?.summary).toMatchObject({ text: 'Project kick-off was completed on 17 January 2027. Solution design accepted was due on 7 March 2027 and is not yet accepted.', origin: 'deputy' });
-    expect(page.words.ar).toMatchObject({ kept: 3, dropped: 1, handWritten: true });
+    // The hand-written summary says that kick-off was done on 17 January, the day it was planned for. Its line says 21 January,
+    // the day it was done, so the check drops the summary in both languages, and one Arabic point beside it.
+    expect(page.words.en).toMatchObject({ summary: null, kept: 2, dropped: 1, handWritten: true, stale: false });
+    expect(page.words.en?.points[0]).toMatchObject({ text: 'Integration complete is the next milestone, due on 30 April 2027.', origin: 'deputy' });
+    expect(page.words.ar).toMatchObject({ summary: null, kept: 2, dropped: 2, handWritten: true });
     expect(page.words.ar?.points.map((p) => p.text)).not.toContain('يُتوقَّع قبول التصميم في 21 مارس 2027.');
     // What Deputy did names the report, with no text in the log.
     const action = (await l.owner.query("select task, subject_type, subject_id, kept, dropped from assistant_action where subject_id = $1", [id])).rows[0];
-    expect(action).toEqual({ task: 'draft_report', subject_type: 'outgoing', subject_id: id, kept: 6, dropped: 1 });
+    expect(action).toEqual({ task: 'draft_report', subject_type: 'outgoing', subject_id: id, kept: 4, dropped: 3 });
+    expect(l.logs.join('')).not.toContain('Integration complete is the next milestone');
     expect(l.logs.join('')).not.toContain('Project kick-off was completed');
     // A manager's edit marks the words as theirs; a part added is marked so.
-    await l.api('hana').reports.editWords.mutate({ id, version: page.version, language: 'en', summary: 'Kick-off is done and the design is with Qamar.', points: [...page.words.en!.points.map((p) => p.text), 'Hana adds a point.'] });
+    await l.api('hana').reports.editWords.mutate({ id, version: page.version, language: 'en', summary: 'Kick-off is done and the design is with Qamar.', points: ['Integration is next, due on 30 April 2027.', ...page.words.en!.points.slice(1).map((p) => p.text), 'Hana adds a point.'] });
     const after = await get(id);
-    expect(after.words.en?.summary).toMatchObject({ origin: 'edited', by: 'Hana Aziz' });
+    expect(after.words.en?.points[0]).toMatchObject({ origin: 'edited', by: 'Hana Aziz' });
+    expect(after.words.en?.summary).toMatchObject({ origin: 'added', by: 'Hana Aziz' });
     expect(after.words.en?.points.at(-1)).toMatchObject({ origin: 'added', by: 'Hana Aziz' });
     // Composed again with other figures, Deputy's words offer "Draft again".
-    await l.api('hana').reports.editFigure.mutate({ id, version: after.version, key: `milestones.${planId('m3').replace(/-/g, '_')}.planned`, value: '2027-05-20' });
+    await l.api('hana').reports.editFigure.mutate({ id, version: after.version, key: `milestones.${planId('m3').replace(/-/g, '_')}.due`, value: '2027-05-20' });
     expect((await get(id)).words.ar?.stale).toBe(true);
   });
 
@@ -344,24 +403,24 @@ describe('the copy a client’s representative reads in the app (sections 12.4 a
   it('is what their files carry: no value computed beside a figure edited by hand, no editor’s name and no source', async () => {
     const { id } = await create({ kind: 'client_progress' });
     let page = await get(id, 'en', 'hana');
-    const planned = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures.find((f) => f.key.endsWith('.planned'))!;
-    let v = (await l.api('hana').reports.editFigure.mutate({ id, version: page.version, key: planned.key, value: '2027-05-20' })).version;
+    const due = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures.filter((f) => f.key.endsWith('.due')).at(-1)!;
+    let v = (await l.api('hana').reports.editFigure.mutate({ id, version: page.version, key: due.key, value: '2027-05-20' })).version;
     v = (await l.api('hana').reports.editWords.mutate({ id, version: v, language: 'en', summary: 'The design review is with Qamar Health Cluster.', points: [] })).version;
     page = await get(id);
-    expect(page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === planned.key)).toMatchObject({ edited: { by: 'Hana Aziz' }, computedText: planned.value });
+    expect(page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === due.key)).toMatchObject({ edited: { by: 'Hana Aziz' }, computedText: due.value });
     v = (await l.api('layla').reports.approve.mutate({ id, version: page.version, includeOnPurpose: true })).version;
     const salma = (await l.api('layla').reportDelivery.sendOptions.query({ id })).recipients.find((r) => r.name === 'Salma Rahman')!.pick;
     await l.api('layla').reportDelivery.markSent.mutate({ id, version: v, sentOn: '2027-03-10', share: [], recipients: [salma] });
     const shared = await l.api('salma').reports.get.query({ projectId: P, id, locale: 'en' });
     if (shared.view !== 'shared') throw new Error('Expected the shared copy');
     const figures = shared.laid.flatMap((laid) => laid.blocks.flatMap((b) => b.figures));
-    expect(figures.find((f) => f.key === planned.key)).toMatchObject({ value: '20 May 2027', computedText: '20 May 2027', edited: null, source: null, editable: false });
+    expect(figures.find((f) => f.key === due.key)).toMatchObject({ value: '20 May 2027', computedText: '20 May 2027', edited: null, source: null, editable: false });
     expect(figures.every((f) => f.edited === null && f.source === null && f.computedText === f.value)).toBe(true);
     expect(shared.laid.flatMap((laid) => laid.blocks.flatMap((b) => b.lines)).every((x) => x.source === null)).toBe(true);
     expect(shared.words.en?.summary).toEqual(expect.objectContaining({ text: 'The design review is with Qamar Health Cluster.', origin: null, by: null }));
     expect(JSON.stringify([shared.laid, shared.words])).not.toContain('Hana Aziz');
     // The managers' history copy keeps both values and who edited it.
-    expect((await get(id)).laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === planned.key)).toMatchObject({ edited: { by: 'Hana Aziz' } });
+    expect((await get(id)).laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === due.key)).toMatchObject({ edited: { by: 'Hana Aziz' } });
   });
 });
 

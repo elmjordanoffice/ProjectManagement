@@ -5,6 +5,7 @@
  * points says points, and one counted in items says items (decision E48). In an Arabic sentence,
  * names and other words written in English keep their own direction.
  */
+import { detachWaw } from './arabicJoin';
 import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale, type Plural } from './format';
 import { keptDroppedText } from './keptWords';
 import { ar } from './messages/ar';
@@ -347,10 +348,23 @@ function flowMethod(locale: Locale, r: ReleaseForWords, f: NonNullable<ReleaseFo
   };
 }
 
-/** "Mark Release 1 delivered", and "{n} items are not accepted by the product owner yet." when some are not. */
-export function deliveryWords(locale: Locale, releaseNumber: number, notAccepted: number): { action: string; flag: string | null } {
-  const w = words(locale).release;
-  return { action: interpolate(w.markDelivered, { number: number(locale, releaseNumber) }), flag: notAccepted > 0 ? pluralise(locale, w.notAccepted, notAccepted) : null };
+/** "Mark Release 1 delivered". */
+export const markDeliveredText = (locale: Locale, releaseNumber: number): string => interpolate(words(locale).release.markDelivered, { number: number(locale, releaseNumber) });
+
+/** "9 items are not finished and 4 wait for the product owner.", a zero part left out; null when neither holds. */
+export function releaseLeftText(locale: Locale, left: { notDone: number; waiting: number }): string | null {
+  const w = words(locale).release.left;
+  const notDone = left.notDone > 0 ? pluralise(locale, w.notDone, left.notDone) : null;
+  if (notDone && left.waiting > 0) return detachWaw(interpolate(w.both, { notDone, waiting: pluralise(locale, w.alsoWaiting, left.waiting) }));
+  const part = notDone ?? (left.waiting > 0 ? pluralise(locale, w.waiting, left.waiting) : null);
+  return part ? interpolate(w.one, { part }) : null;
+}
+
+/** "3 unfinished items from Sprint 4, 9 points, may come over when it closes." */
+export function comingOverText(locale: Locale, c: { from: number; items: number; unit: CountUnitWord; amount: number }): string {
+  const w = words(locale).sprint;
+  const params = { number: number(locale, c.from) };
+  return c.unit === 'points' ? pluralise(locale, w.comingOverPoints, c.items, { ...params, points: amountPhrase(locale, 'points', c.amount, 'of') }) : pluralise(locale, w.comingOver, c.items, params);
 }
 
 // ---------------------------------------------------------------------------------------------

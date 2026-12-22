@@ -11,7 +11,6 @@ import { TRPCError } from '@trpc/server';
 import type { ReportAudience, ReportKind } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { composeReport, defaultBlocks, periodFor, type ComposeRequest } from './compose';
-import { todayOf } from '../living/load';
 import { computedOnly, parseContent, type ContentBlockKey, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReportContent } from './content';
 import { freezeContent } from './frozen';
 import { reportTitle, type FigureRow } from './layout';
@@ -148,12 +147,12 @@ async function previousDate(tx: Tx, r: NewReport, date: string): Promise<string 
 
 /**
  * Writes a document's content, keeping its figures as their rows say, with its words in each of its
- * languages as they read on the project's today.
+ * languages as they read on the day it was composed.
  */
-async function writeContent(tx: Tx, id: string, version: number, content: ReportContent, rows: readonly FigureRow[], pinnedToday: string | undefined): Promise<number> {
-  const doc = (await tx.execute<{ title: string; project_id: string }>(sql`select title, project_id from outgoing where id = ${id}`)).rows[0];
+async function writeContent(tx: Tx, id: string, version: number, content: ReportContent, rows: readonly FigureRow[]): Promise<number> {
+  const doc = (await tx.execute<{ title: string }>(sql`select title from outgoing where id = ${id}`)).rows[0];
   if (!doc) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-  const full = freezeContent({ ...content, figures: contentFigures(rows) }, { title: doc.title, today: await todayOf(tx, doc.project_id, pinnedToday) });
+  const full = freezeContent({ ...content, figures: contentFigures(rows) }, { title: doc.title });
   const updated = (
     await tx.execute<{ version: number }>(
       sql`update outgoing set content = ${JSON.stringify(full)}::jsonb, updated_at = now(), version = version + 1
@@ -198,6 +197,7 @@ export async function createReport(tx: Tx, userId: string, pinnedToday: string |
     language: r.language,
     period,
     date,
+    composedOn: sources.today,
     milestoneTaskId: r.milestoneTaskId,
     blocks: composition.blocks,
     figures: {},
@@ -217,7 +217,7 @@ export async function createReport(tx: Tx, userId: string, pinnedToday: string |
                        values (${id}, app.org_id(), ${r.projectId}, ${r.kind}::report_kind, ${r.audience}::report_audience, ${r.rule?.templateId ?? null}::uuid,
                                ${r.rule?.communicationItemId ?? null}::uuid)`);
   const rows = await writeFigures(tx, { id, projectId: r.projectId }, composition.figures);
-  await writeContent(tx, id, 1, content, rows, pinnedToday);
+  await writeContent(tx, id, 1, content, rows);
   return { id, sources };
 }
 
@@ -233,7 +233,7 @@ export async function composeAgain(tx: Tx, userId: string, pinnedToday: string |
   const added = c.entries.filter((e) => !composedEntries.has(e));
   const composition = composeReport(sources, requestOf(report, c.blocks.map((b) => b.key), added));
   const rows = await writeFigures(tx, { id: report.id, projectId: report.project_id }, composition.figures);
-  return writeContent(tx, report.id, version, { ...c, blocks: composition.blocks, entries: composition.entries }, rows, pinnedToday);
+  return writeContent(tx, report.id, version, { ...c, composedOn: sources.today, blocks: composition.blocks, entries: composition.entries }, rows);
 }
 
 /** The saved custom reports a report holds as its `custom` block, in order. */
@@ -268,9 +268,8 @@ export async function recompose(
     tx,
     report.id,
     version,
-    { ...kept, ...agile, blocks: composition.blocks, entries: composition.entries, removed: change.removed, includedOnPurpose: change.includedOnPurpose },
+    { ...kept, ...agile, composedOn: sources.today, blocks: composition.blocks, entries: composition.entries, removed: change.removed, includedOnPurpose: change.includedOnPurpose },
     rows,
-    pinnedToday,
   );
 }
 
@@ -278,14 +277,14 @@ export async function recompose(
  * A manager changes one figure by hand, or takes the computed value back (null). The status, its
  * "since" day and the forecast's dates are never edited by hand (`computedOnly`).
  */
-export async function editFigure(tx: Tx, pinnedToday: string | undefined, report: ReportRow, version: number, key: string, value: FigureValue | null): Promise<number> {
+export async function editFigure(tx: Tx, report: ReportRow, version: number, key: string, value: FigureValue | null): Promise<number> {
   const figure = (await readFigures(tx, report.id)).find((f) => f.key === key);
   if (!figure) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
   if (value !== null && computedOnly(figure.source)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'notEditable' });
   if (value !== null && !fitsUnit(figure.unit, value)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'badValue' });
   const edited = value === null || JSON.stringify(value) === JSON.stringify(figure.computed) ? null : value;
   await tx.execute(sql`update report_figure set edited = ${edited === null ? null : JSON.stringify(edited)}::jsonb, updated_at = now() where id = ${figure.id}`);
-  return writeContent(tx, report.id, version, report.content, await readFigures(tx, report.id), pinnedToday);
+  return writeContent(tx, report.id, version, report.content, await readFigures(tx, report.id));
 }
 
 /** Whether a value can stand for a figure of its unit when typed by hand: a calendar date, an amount in whole minor units, a count, or text. A status never is. */
@@ -307,21 +306,21 @@ export function fitsUnit(unit: FigureUnit, value: FigureValue): boolean {
 }
 
 /** Writes a draft's words, as they stand. */
-export async function writeWords(tx: Tx, pinnedToday: string | undefined, report: ReportRow, version: number, words: ReportContent['words']): Promise<number> {
-  return writeContent(tx, report.id, version, { ...report.content, words }, await readFigures(tx, report.id), pinnedToday);
+export async function writeWords(tx: Tx, report: ReportRow, version: number, words: ReportContent['words']): Promise<number> {
+  return writeContent(tx, report.id, version, { ...report.content, words }, await readFigures(tx, report.id));
 }
 
 /**
  * Writes the content as the project manager approves it, just before approving: what they include
- * on purpose, the organisation's logo file, and the words as they read on the day, so the
- * fingerprint covers each of them.
+ * on purpose, the organisation's logo file, and the words as they read on the day it was composed, so
+ * the fingerprint covers each of them.
  */
-export async function readyForApproval(tx: Tx, pinnedToday: string | undefined, report: ReportRow, version: number, included: string[]): Promise<number> {
+export async function readyForApproval(tx: Tx, report: ReportRow, version: number, included: string[]): Promise<number> {
   const org = (
     await tx.execute<{ logo_key: string | null; logo_sha256: string | null; logo_type: 'image/png' | 'image/jpeg' | null }>(
       sql`select logo_key, logo_sha256, logo_type from organisation where id = app.org_id()`,
     )
   ).rows[0];
   const logo = org?.logo_key && org.logo_sha256 && org.logo_type ? { key: org.logo_key, sha256: org.logo_sha256, type: org.logo_type } : null;
-  return writeContent(tx, report.id, version, { ...report.content, includedOnPurpose: included, logo }, await readFigures(tx, report.id), pinnedToday);
+  return writeContent(tx, report.id, version, { ...report.content, includedOnPurpose: included, logo }, await readFigures(tx, report.id));
 }

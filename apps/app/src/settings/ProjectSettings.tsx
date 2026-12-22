@@ -12,6 +12,7 @@ import { space } from '@almodeer/tokens';
 import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import type { DeliveryApproach, DeputyAuthority } from '@almodeer/domain';
 import { HowTheWorkRuns } from '../approach/HowTheWorkRuns';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { CalendarSheet } from '../plan/CalendarSheet';
 import { DateField, weekStartOf } from '../plan/DatePicker';
@@ -76,7 +77,7 @@ function DetailsEditor({ project, snapshot }: { project: Project; snapshot: Plan
           await refresh();
           toast.error(ps.changedElsewhere);
         } else if (code === 'notAllowed') toast.error(ps.pmOnly);
-        else toast.error(t.m.common.errorBody);
+        else toast.error(saveErrorText(t, e));
       },
     }),
   );
@@ -214,7 +215,7 @@ function SaveAsTemplate({ projectId }: { projectId: string }) {
         toast.success(`${interpolate(w.saved, { name: input.name })} ${ps.templateFound}`);
         close();
       },
-      onError: (e) => toast.error(errorCode(e) === 'notAllowed' ? ps.templateManagersOnly : t.m.common.errorBody),
+      onError: (e) => toast.error(errorCode(e) === 'notAllowed' ? ps.templateManagersOnly : saveErrorText(t, e)),
     }),
   );
   return (

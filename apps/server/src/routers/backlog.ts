@@ -45,6 +45,7 @@ import {
   velocityChartOf,
   velocityOf,
   type AgileData,
+  releaseLeftOf,
 } from '../agile/load';
 import { orderFor, placeFor } from '../agile/order';
 import { presenter, sprintRef, stuckToday } from '../agile/present';
@@ -176,7 +177,7 @@ export const backlogRouter = router({
           version: r.version,
           forecast: forecasts.find((f) => f.releaseId === r.id)!,
           items: items.filter((i) => i.releaseId === r.id).length,
-          notAccepted: items.filter((i) => i.releaseId === r.id && data.answers.get(i.id)?.outcome !== 'accepted').length,
+          left: releaseLeftOf(data, r.id),
         })),
         velocity,
         velocityChart: velocityChartOf(velocity),

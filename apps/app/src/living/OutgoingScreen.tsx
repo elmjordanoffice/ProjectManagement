@@ -74,7 +74,7 @@ export default function OutgoingScreen() {
     return (
       <View>
         {back}
-        <ErrorState message={livingErrorText(t, page.error)} onRetry={() => void page.refetch()} />
+        <ErrorState onRetry={() => void page.refetch()} detail={page.error?.message} />
       </View>
     );
   }

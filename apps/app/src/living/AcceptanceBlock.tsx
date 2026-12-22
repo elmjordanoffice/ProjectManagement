@@ -77,7 +77,7 @@ export function AcceptanceBlock({ taskId }: { taskId: string }) {
       </View>
     );
   }
-  if (!data.data) return <ErrorState message={livingErrorText(t, data.error)} onRetry={() => void data.refetch()} />;
+  if (!data.data) return <ErrorState onRetry={() => void data.refetch()} detail={data.error?.message} />;
   const d = data.data;
   return (
     <View style={{ gap: space[3] }}>

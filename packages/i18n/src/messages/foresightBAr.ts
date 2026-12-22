@@ -21,7 +21,7 @@ export const notHeardAr: typeof notHeardEn = {
   }),
   explainer: 'سجلات توقّعنا خبرًا عنها حتى الآن: الالتزامات والأطراف وفترات المراجعة والردود والاعتماديات وواجبات العقد والمخاطر. لا يقرأ إلا تواريخ السجلات، ولا يقرأ أبدًا ما فتحه أحد أو متى دخل.',
   emptyTitle: 'لا شيء ينتظر خبرًا',
-  emptyBody: 'وصلنا خبر عن كل سجلّ توقّعنا خبرًا عنه. تظهر هنا السطور حين يقترب موعد ولم يُسجَّل شيء.',
+  emptyBody: 'وصلنا خبر عن كل سجلّ توقّعنا خبرًا عنه، أو سُجّلت الإجابة عن سطره. ولا يُدرَج العمل الذي ينتظر عملًا فات موعده لأنه لا يمكن أن يبدأ بعد. تظهر هنا السطور حين يقترب موعد ولم يُسجَّل شيء.',
   loading: 'قراءة تواريخ السجلات…',
   lines: {
     commitment: 'لا تقدير منذ {date}. الاستحقاق {due}.',
@@ -103,7 +103,9 @@ export const privateReviewAr: typeof privateReviewEn = {
   listPassed: 'لم يُنجز بحلول موعده، {date}',
   open: 'فتح مراجعتك',
   sentenceDone: 'منذ {last}، أُنجز «{milestone}» في {date}.',
-  sentencePassed: 'منذ {last}، فات موعد «{milestone}» في {date}.',
+  sentencePassed: 'منذ {last}، كان استحقاق «{milestone}» في {date}، ولم يُنجز بعد.',
+  /** تبقى المراجعة كما أُعدّت: فإذا أُنجز المعلَم لاحقًا، أو لم يعد المشروع ظاهرًا، لا تقول إلا ما كان صحيحًا يومها. */
+  sentencePassedThen: 'منذ {last}، كان استحقاق «{milestone}» في {date}، ولم يُنجز في موعده.',
   sentenceClosing: 'منذ {last}، بلغ المشروع إغلاقه في {date}.',
   projectStart: 'بدء المشروع',
   onlyYou: 'لا يرى هذه المراجعة أحد غيرك، أيًّا كان دوره، ولا يمكن تصديرها أو طباعتها أو مشاركتها.',
@@ -151,6 +153,7 @@ export const privateReviewAr: typeof privateReviewEn = {
   outcomeUnnamed: 'سُجّل ما آل إليه في {date}.',
   noOutcome: 'لم يُسجَّل ما آل إليه بعد.',
   lookBack: 'مراجعته في {date}.',
+  lookBackPassed: 'كان موعد مراجعته {date}، ولم يُسجَّل ما آل إليه.',
   recordOutcome: 'تسجيل ما آل إليه',
   habits: {
     raise_duty_as_risk: 'تسجيل التزام العميل خطرًا في يوم نشوئه.',

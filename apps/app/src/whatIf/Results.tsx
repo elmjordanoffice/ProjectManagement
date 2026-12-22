@@ -21,7 +21,7 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, Divider, RadioGroup, Text, useToast } from '../ui';
 import { useRefreshWhatIf, whatIfErrorText } from './data';
-import { amount, dateIn, lateBy, nameIn, say } from './words';
+import { amount, dateIn, lateBy, nameIn, paymentsNote, say } from './words';
 
 /** How many lines a list shows before "Show all". */
 const SHOWN = 5;
@@ -421,18 +421,18 @@ export function Results({ plan, result, readOnly = false }: { plan: ResultsPlan;
         <Text variant="footnote" weight="600">
           {r.payments}
         </Text>
-        {result.money.payments.length === 0 ? (
-          <Text variant="footnote" tone="muted">
-            {r.noPayment}
+        {result.money.payments.map((p, i) => (
+          <Fragment key={p.id}>
+            {i > 0 ? <Divider /> : null}
+            <Payment plan={plan} p={p} />
+          </Fragment>
+        ))}
+        {/* What does not move, only as far as it was compared, and what could not be. */}
+        {paymentsNote(t.m.whatIf, t.locale, result.money).map((line) => (
+          <Text key={line} variant="footnote" tone="muted" autoDirection testID="payments-note">
+            {line}
           </Text>
-        ) : (
-          result.money.payments.map((p, i) => (
-            <Fragment key={p.id}>
-              {i > 0 ? <Divider /> : null}
-              <Payment plan={plan} p={p} />
-            </Fragment>
-          ))
-        )}
+        ))}
         {result.money.costs.length > 0 ? (
           <View style={{ gap: space[1], marginTop: space[2] }}>
             <Text variant="footnote" weight="600">

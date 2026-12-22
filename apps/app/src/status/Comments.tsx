@@ -11,7 +11,8 @@ import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { commentMeta, commentReaders, interpolate, pluralise, type CommentSubject } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
-import { errorCode, useTRPCClient } from '../lib/trpc';
+import { saveErrorText } from '../lib/readErrorText';
+import { useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Text, TextField, useToast } from '../ui';
 import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
@@ -50,7 +51,7 @@ export function useCommentThread(target: CommentTarget | null): { toggle: ReactN
       setReplyTo(null);
       await refresh();
     },
-    onError: (e) => toast.error(errorCode(e) === 'notAllowed' ? t.m.common.notAllowed : t.m.common.errorBody),
+    onError: (e) => toast.error(saveErrorText(t, e)),
   });
   if (!target || !thread.data || !thread.data.canWrite) return { toggle: null, panel: null };
   const comments = thread.data.comments;

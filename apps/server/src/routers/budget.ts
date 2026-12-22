@@ -27,6 +27,7 @@ import { orgProcedure, router } from '../trpc';
 import { financeBytes, financeFileInput, readFinanceSheet, type FinanceFile } from '../budget/import';
 import { loadBudget } from '../budget/load';
 import { todayOf } from '../living/load';
+import { projectDaySql } from '../plan/clock';
 import { REGISTER_FORMATS, signRegisterLink } from '../money/links';
 import { readBudgetSummary } from './status';
 
@@ -96,7 +97,7 @@ export const budgetRouter = router({
       const { sheet, rows } = await readImport(tx, { files: ctx.files, orgId: ctx.orgId, today }, input.projectId, input.file, input.mapping);
       const before = (
         await tx.execute<{ imported_on: string; name: string }>(
-          sql`select least((i.imported_at at time zone p.time_zone)::date, ${today}::date)::text as imported_on, u.name
+          sql`select ${projectDaySql('i.imported_at', today)} as imported_on, u.name
               from cost_import i join app_user u on u.id = i.imported_by join project p on p.id = i.project_id
               where i.project_id = ${input.projectId} and i.sha256 = ${input.file.sha256} order by i.imported_at desc limit 1`,
         )

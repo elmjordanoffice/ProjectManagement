@@ -131,7 +131,6 @@ export function referencesOf(input: Pick<ReportQueryInput, 'parties' | 'phases' 
 
 const DATED: Record<string, string> = {
   schedule_finish: "the task's finish on the Schedule",
-  baseline_finish: 'the baseline finish',
   deadline: 'the contract deadline',
   due: 'the due date',
   confirmed: 'the day it was confirmed',

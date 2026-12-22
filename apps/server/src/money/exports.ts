@@ -18,7 +18,7 @@ import {
   partsBarSvg,
   type Dir,
 } from '@almodeer/charts';
-import { changeParts, decisionCounts, decisionMarks, minorToDecimal, type ChangeStatus } from '@almodeer/domain';
+import { changeParts, decisionCounts, decisionMarks, sponsorAsked, minorToDecimal, type ChangeStatus } from '@almodeer/domain';
 import type { WriteSheet, WriteValue } from '@almodeer/documents';
 import { budgetSentence as budgetWords, changeSentence as changeWords, decisionSentence, budgetAmount, codeOptionText, decisionQuestion, formatDate, interpolate, messages, type Locale } from '@almodeer/i18n';
 import type { ExportDoc } from '../exports/render';
@@ -211,8 +211,9 @@ export function decisionsFile(decisions: readonly (DecisionListItem & { allOptio
   const head = header(h, 'decisions', language);
   const dir = dirOf(language);
   const day = (iso: string | null) => (iso ? formatDate(language, iso, 'medium') : '');
-  const counts = decisionCounts(decisions, today);
-  const sentence = decisionSentence(language, { open: counts.toMake, late: counts.late, lookBack: counts.toLookBack }, decisions.length);
+  // A file is read by whoever it is given to, so each decision is said to wait for its person by name or role, never for "you".
+  const asked = sponsorAsked(decisions);
+  const sentence = decisionSentence(language, decisionCounts(decisions, today), { decides: false, sponsor: asked && { ...asked, me: false } }, decisions.length);
   const marks = decisionMarks(decisions, today);
   const line = layoutDateLine({ marks: marks.map((k) => ({ id: k.id, on: k.on, filled: k.decided, late: k.late })), today, width: PAGE_WIDTH, dir });
   const svg = dateLineSvg(line, { today: d.today, late: d.late, ticks: line.ticks.map((t) => formatDate(language, new Date(t.day * 86_400_000).toISOString().slice(0, 10), 'month')), title: sentence }, dir);

@@ -3,19 +3,20 @@
  * 18.4 and 18.5): on a lightly tinted panel under Deputy's mark, so it never reads as a record, each
  * sentence, then the words it rests on, each quote in a quiet block with its source chip (folded under
  * its sentence on a phone, opened with one tap); how many sources the quotes come from, "Kept 1,
- * dropped 1" when code dropped a sentence, and "Helpful" and "Something is wrong". Nothing found and
- * the refusals are worded by code. While the job works it says how many sources it is reading. An
- * answer the hand-written fixtures gave says so, quietly; one Deputy gave never does.
+ * dropped 1" when code dropped a sentence, and "Helpful" and "Something is wrong". Nothing found, the
+ * refusals and no answer this time are worded by code, so they stand under neither Deputy's mark nor its
+ * wash, and nobody is asked whether they helped. An answer the hand-written fixtures gave says so, quietly; one Deputy gave never does.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
-import { askKeptDropped, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { askKeptDropped, interpolate, isolate, pluralise, termName } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { readErrorText, saveErrorText } from '../lib/readErrorText';
 import { useTRPC } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, DeputyStone, Icon, Press, Spinner, Text, domProps, type IconComponent } from '../ui';
+import { Button, DeputyStone, Icon, Press, Spinner, Text, domProps, useToast, type IconComponent } from '../ui';
 import { BooksIcon, CaretDownIcon, CaretUpIcon, FileTextIcon, FlagIcon, ArrowsClockwiseIcon, EnvelopeSimpleIcon, InfoIcon, ListChecksIcon, ThumbsDownIcon, ThumbsUpIcon, TrashIcon } from '../ui/icons';
 import { day } from '../plan/format';
 import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
@@ -65,25 +66,31 @@ const SOURCE_ICONS: Record<Source['kind'], IconComponent> = {
   library: BooksIcon,
 };
 
-export function AskAnswer({ id, results, scope, onOpen, onRemoved }: { id: string; results: number; scope: 'project' | 'all'; onOpen: (target: SourceTarget) => void; onRemoved: () => void }) {
+export function AskAnswer({ id, scope, onOpen, onRemoved }: { id: string; scope: 'project' | 'all'; onOpen: (target: SourceTarget) => void; onRemoved: () => void }) {
   const t = useTheme();
   const m = t.m;
   const trpc = useTRPC();
   const queries = useQueryClient();
+  const toast = useToast();
   const question = useQuery(trpc.ask.question.queryOptions({ id }, { refetchInterval: (q) => (q.state.data?.state === 'waiting' ? 1000 : false) }));
   const refresh = () => queries.invalidateQueries({ queryKey: trpc.ask.question.queryKey({ id }) });
-  const feedback = useMutation(trpc.ask.feedback.mutationOptions({ onSuccess: refresh }));
+  const onError = (error: unknown) => toast.error(saveErrorText(t, error));
+  const feedback = useMutation(trpc.ask.feedback.mutationOptions({ onSuccess: refresh, onError }));
   const remove = useMutation(
     trpc.ask.remove.mutationOptions({
       onSuccess: () => {
         void queries.invalidateQueries({ queryKey: trpc.ask.mine.queryKey() });
         onRemoved();
       },
+      onError,
     }),
   );
   const q = question.data;
-  const waiting = !q || q.state === 'waiting';
+  const unread = !q && question.isError ? readErrorText(t, question.error) : null;
+  const waiting = q ? q.state === 'waiting' : !unread;
   const a = q?.answer ?? null;
+  // Deputy's own words, or its work on them; everything else here is worded by code.
+  const deputys = waiting || a?.outcome === 'answer';
   const phone = t.layout === 'phone';
   // On a phone the quotes are folded under their sentence until opened (section 3.4).
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
@@ -100,7 +107,8 @@ export function AskAnswer({ id, results, scope, onOpen, onRemoved }: { id: strin
           ? m.memory.entryKinds[(source.sub ?? 'lesson') as RegisterKind]
           : m.ask.sourceKinds[source.kind];
     // In Arabic each part is set apart, so two English names side by side keep their order and a long chip loses its last part to the ellipsis.
-    return [what, source.title, source.kind !== 'passage' && source.date ? day(t.locale, source.date, 'short') : null, scope === 'all' ? source.projectName : null, source.archived ? m.ask.archived : null]
+    const name = source.kind === 'library' ? termName(t.locale, { kind: source.sub ?? '', title: source.title, fields: { ...source.fields } }) : source.title;
+    return [what, name, source.kind !== 'passage' && source.date ? day(t.locale, source.date, 'short') : null, scope === 'all' ? source.projectName : null, source.archived ? m.ask.archived : null]
       .filter((part): part is string => !!part)
       .map((part) => (t.locale === 'ar' ? isolate(part) : part))
       .join(' · ');
@@ -109,23 +117,29 @@ export function AskAnswer({ id, results, scope, onOpen, onRemoved }: { id: strin
   return (
     <View
       role="region"
-      aria-label={m.ask.answerLabel}
+      aria-label={deputys ? m.ask.answerLabel : m.ask.outcomeLabel}
       {...domProps({ 'aria-live': 'polite', 'aria-busy': waiting || undefined })}
       // Deputy's words on a light wash of its orange, so they never read as a record.
       style={{ gap: space[3], padding: space[4], borderRadius: radius.l - 6, backgroundColor: t.c.surface }}
     >
-      <View aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: radius.l - 6, backgroundColor: DEPUTY_WASH[t.appearance] }} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-        <DeputyStone size={12} />
-        <Text variant="footnote" weight="600">
-          {m.ask.answerLabel}
-        </Text>
-      </View>
+      {deputys ? (
+        <>
+          <View aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: radius.l - 6, backgroundColor: DEPUTY_WASH[t.appearance] }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            <DeputyStone size={12} />
+            <Text variant="footnote" weight="600">
+              {m.ask.answerLabel}
+            </Text>
+          </View>
+        </>
+      ) : null}
       {waiting ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
           <Spinner />
-          <Text variant="body">{results === 0 && m.ask.reading.zero ? m.ask.reading.zero : pluralise(t.locale, m.ask.reading, Math.min(results, 24))}</Text>
+          <Text variant="body">{m.ask.reading}</Text>
         </View>
+      ) : unread || !q ? (
+        <Text variant="body">{[unread?.title, unread?.body].filter(Boolean).join('. ')}</Text>
       ) : q.state === 'failed' ? (
         <Text variant="body">{m.ask.failed}</Text>
       ) : !a || a.outcome === 'not_found' ? (
@@ -187,7 +201,7 @@ export function AskAnswer({ id, results, scope, onOpen, onRemoved }: { id: strin
           })}
         </View>
       )}
-      {!waiting && a ? (
+      {!waiting && q && a ? (
         <View style={{ gap: space[2] }}>
           {a.outcome === 'answer' ? (
             <Text variant="footnote" tone="muted">
@@ -195,10 +209,14 @@ export function AskAnswer({ id, results, scope, onOpen, onRemoved }: { id: strin
             </Text>
           ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
-            <Button size="small" variant="secondary" icon={ThumbsUpIcon} label={m.ask.helpful} aria-pressed={q.feedback === 'helpful'} onPress={() => feedback.mutate({ id, event: 'helpful' })} />
-            <Button size="small" variant="secondary" icon={ThumbsDownIcon} label={m.ask.wrong} aria-pressed={q.feedback === 'wrong'} onPress={() => feedback.mutate({ id, event: 'wrong' })} />
+            {a.outcome === 'answer' ? (
+              <>
+                <Button size="small" variant="secondary" icon={ThumbsUpIcon} label={m.ask.helpful} aria-pressed={q.feedback === 'helpful'} onPress={() => feedback.mutate({ id, event: 'helpful' })} />
+                <Button size="small" variant="secondary" icon={ThumbsDownIcon} label={m.ask.wrong} aria-pressed={q.feedback === 'wrong'} onPress={() => feedback.mutate({ id, event: 'wrong' })} />
+              </>
+            ) : null}
             <Button size="small" variant="quiet" icon={TrashIcon} label={m.ask.removeShort} aria-label={interpolate(m.ask.remove, { question: q.question })} onPress={() => remove.mutate({ id })} />
-            {q.feedback ? (
+            {q.feedback && a.outcome === 'answer' ? (
               <Text variant="caption" tone="muted">
                 {m.ask.feedbackKept}
               </Text>

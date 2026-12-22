@@ -15,7 +15,7 @@ export const sponsorAr: typeof sponsorEn = {
       status: 'الحالة',
       milestones: 'ما أُنجز من المعالم وما يليها',
       budget: 'المصروف من الميزانية مقابل العمل المنجز',
-      risks: 'أهم ثلاثة مخاطر',
+      risks: 'أهم المخاطر',
       needs: 'ما يحتاجه منك مدير المشروع، {name}',
       needsNoName: 'ما يحتاجه منك مدير المشروع',
     },
@@ -102,8 +102,10 @@ export const sponsorAr: typeof sponsorEn = {
     },
     projects: {
       title: 'مشاريعك',
-      likely: 'المتوقَّع {likely} · العقد {contract}',
-      likelyNoContract: 'المتوقَّع {likely}',
+      likely: 'المتوقَّع {date} بالوتيرة الحالية',
+      restToPlan: 'إذا سار باقي العمل وفق الخطة: {date}',
+      tooEarly: 'من السابق لأوانه تحديد موعد الانتهاء',
+      contract: 'العقد {date}',
       waiting: plural({
         one: 'ما ينتظرك: أمر واحد',
         two: 'ما ينتظرك: أمران',
@@ -176,7 +178,7 @@ export const sponsorAr: typeof sponsorEn = {
     pages: { health: 'صحة المشروع', sponsorView: 'ما يراه الراعي' },
     pageLines: {
       health: 'حلقات الصحة السبع، وتوقّع موعد الانتهاء، والميزانية مقابل العمل المنجز.',
-      sponsorView: 'الصفحة الرئيسية للراعي كما يراها تمامًا.',
+      sponsorView: 'الصفحة الرئيسية للراعي كما يراها، مع مكان لملاحظتك بجانب الحالة.',
     },
     things: { forecast: 'توقّع موعد الانتهاء', budget: 'الميزانية مقابل العمل المنجز' },
     seeHealth: 'فتح صحة المشروع',
@@ -186,7 +188,7 @@ export const sponsorAr: typeof sponsorEn = {
   },
   health: {
     reasonsHeading: 'أسباب ما تُظهره كل حلقة',
-    noReasons: 'كل فحص له بيانات سليم.',
+    noReasons: 'لا فحص له بيانات بحاجة إلى انتباه.',
     budgetHeading: 'الميزانية مقابل العمل المنجز',
     forecastHeading: 'توقّع موعد الانتهاء',
     checkFine: 'سليم',

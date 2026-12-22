@@ -176,7 +176,7 @@ export function releaseChancesLine(locale: Locale, c: ReleaseChancesForWords, re
   return c.nothing > 0 ? `${line} ${pluralise(locale, w.nothing, c.nothing)}` : line;
 }
 
-/** The outside view as `app.outside_view` returns it: counts and a range, never a project. */
+/** The outside view as `app.outside_view` returns it: counts and a range, never a project. The project it is read on is not counted. */
 export interface OutsideView {
   approach: 'step_by_step' | 'sprints' | 'mixed' | 'flow';
   n: number;
@@ -198,7 +198,10 @@ export function outsideCard(locale: Locale, o: OutsideView): { title: string; bo
 /** The outside view's line (section 5.6), for the managers. */
 export function outsideLine(locale: Locale, o: OutsideView): string {
   const w = words(locale).outside;
-  if (o.n < 3 || o.late === undefined) return interpolate(w.tooFew, { n: formatNumber(locale, o.n) });
+  if (o.n < 3 || o.late === undefined) {
+    const few = outsideCard(locale, o);
+    return `${few.title}: ${few.body}`;
+  }
   const projects = pluralise(locale, words(locale).phrases.projects, o.n, { approach: words(locale).approach[o.approach] });
   if (o.late === 0) return interpolate(w.noneLate, { projects });
   const late = formatNumber(locale, o.late);

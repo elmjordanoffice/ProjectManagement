@@ -20,7 +20,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HABIT_KEYS, habitRecords, numberedFacts, OWN_HABIT_MAX, OWN_WORDS_MAX, type HabitKey, type ReviewFact } from '@almodeer/domain';
-import { formatDate, formatNumber, interpolate, isolate, pluralise, reviewDecisionLine, reviewFactSentence, type Locale } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, isolate, pluralise, reviewDecisionShown, reviewFactSentence, reviewPassedSentence, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
@@ -329,11 +329,11 @@ function ReviewBody({ review }: { review: PrivateReview }) {
 
   const f = review.facts;
   const last = f.from === f.milestone.on ? w.projectStart : long(t.locale, f.from);
-  const sentence = interpolate(f.milestone.occasion === 'done' ? w.sentenceDone : f.milestone.occasion === 'passed' ? w.sentencePassed : w.sentenceClosing, {
-    last,
-    milestone: milestoneInSentence(t.locale, f.milestone),
-    date: long(t.locale, f.milestone.on),
-  });
+  const milestone = milestoneInSentence(t.locale, f.milestone);
+  const sentence =
+    f.milestone.occasion === 'passed'
+      ? reviewPassedSentence(t.locale, { last, milestone, on: f.milestone.on, stillOpen: review.milestoneOpen })
+      : interpolate(f.milestone.occasion === 'done' ? w.sentenceDone : w.sentenceClosing, { last, milestone, date: long(t.locale, f.milestone.on) });
   const lastHabit = f.lastHabit ? (f.lastHabit.key ? w.habits[f.lastHabit.key] : f.lastHabit.own) : null;
   const bearing = f.lastHabit ? [...f.early, ...f.late].filter((x) => f.lastHabit!.bearing.includes(x.id)) : [];
   const valid = chosen !== 'own' || (own.trim().length > 0 && own.trim().length <= OWN_HABIT_MAX);
@@ -430,7 +430,7 @@ function ReviewBody({ review }: { review: PrivateReview }) {
                     {decisionName(t.locale, { name: d.question, on: d.decidedOn })}
                   </Text>
                   <Text variant="body" tone="muted">
-                    {reviewDecisionLine(t.locale, d)}
+                    {reviewDecisionShown(t.locale, d, review.today)}
                   </Text>
                   {/* Its decisions open only while its holder still sees the project. */}
                   {!d.outcomeOn && !review.archived && review.onProject ? (

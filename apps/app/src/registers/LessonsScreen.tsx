@@ -40,7 +40,7 @@ export function LessonsScreen({ offered }: { offered: readonly RegisterView[] })
   const [table, setTable] = useState(false);
   const [exporting, setExporting] = useState(false);
   if (entries.isPending) return <PageSkeleton rows={3} />;
-  if (!entries.data) return <ErrorState message={p.loadError} onRetry={() => void entries.refetch()} />;
+  if (!entries.data) return <ErrorState message={p.loadError} onRetry={() => void entries.refetch()} detail={entries.error?.message} />;
   const lessons = [...entries.data.entries].sort((a, b) => b.raisedOn.localeCompare(a.raisedOn));
   const today = entries.data.today ?? '';
   const latest = lessons[0]?.raisedOn ?? null;

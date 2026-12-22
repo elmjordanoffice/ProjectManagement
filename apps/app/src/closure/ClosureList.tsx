@@ -40,7 +40,7 @@ export function ClosureListScreen() {
     return (
       <View>
         {back}
-        <ErrorState message={w.card.failed} onRetry={() => void list.refetch()} />
+        <ErrorState message={w.card.failed} onRetry={() => void list.refetch()} detail={list.error?.message} />
       </View>
     );
   }

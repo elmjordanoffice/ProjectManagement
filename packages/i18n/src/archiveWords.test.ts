@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { archiveCheckSentence, archiveGapLine, archivePhrase, archivedBanner, archivedProjectsSentence, fileSentence, filesSentence } from './archiveWords';
+import { archiveCheckSentence, archiveGapLine, archivePhrase, archivedBanner, archivedProjectsSentence, fileSentence, filesSentence, keepingLine } from './archiveWords';
 import { archiveAr } from './messages/archiveAr';
 import { archiveEn } from './messages/archiveEn';
 
@@ -32,15 +32,23 @@ describe('the archive’s words', () => {
     expect(archiveCheckSentence('en', { met: 10, total: 10, gaps: 0 })).toBe('All 10 checks are in place.');
     expect(archiveGapLine('en', 'signed_copy_missing', [{ label: 'CR-2' }])).toBe('CR-2 is signed, but its signed copy is not in the archive.');
     expect(archivedBanner('en', { on: '2027-03-10', by: 'Hana Aziz' })).toEqual({ readOnly: 'Read-only.', rest: 'Archived on 10 March 2027 · Hana Aziz.' });
-    expect(archivedProjectsSentence('en', { count: 1, past: 1 })).toBe('1 project archived, and it is past the keeping period.');
-    expect(archivedProjectsSentence('en', { count: 1, past: 0 })).toBe('1 project archived, and it is not past the keeping period.');
-    expect(archivedProjectsSentence('en', { count: 3, past: 0 })).toBe('3 projects archived; none past the keeping period.');
+    // A keeping period is spoken of only where the organisation has set one.
+    expect(archivedProjectsSentence('en', { count: 1, past: 0, years: null })).toBe('1 project archived, kept until an owner deletes it.');
+    expect(archivedProjectsSentence('en', { count: 3, past: 0, years: null })).toBe('3 projects archived, each kept until an owner deletes it.');
+    expect(keepingLine('en', null)).toBe('Archived projects are kept until an owner deletes them.');
+    expect(keepingLine('en', 5)).toBe('Archived projects are kept for 5 years; owners and admins are told when one passes it.');
+    expect(archivedProjectsSentence('en', { count: 1, past: 1, years: 5 })).toBe('1 project archived, and it is past the keeping period.');
+    expect(archivedProjectsSentence('en', { count: 1, past: 0, years: 5 })).toBe('1 project archived, and it is not past the keeping period.');
+    expect(archivedProjectsSentence('en', { count: 3, past: 0, years: 5 })).toBe('3 projects archived; none past the keeping period.');
   });
 
   it('agrees the Arabic adjective with the count of archived projects', () => {
-    expect(archivedProjectsSentence('ar', { count: 1, past: 0 })).toBe('مشروع واحد مؤرشف، ولم يتجاوز مدة الحفظ.');
-    expect(archivedProjectsSentence('ar', { count: 3, past: 0 })).toBe('3 مشاريع مؤرشفة، لم يتجاوز أيٌّ منها مدة الحفظ.');
-    expect(archivedProjectsSentence('ar', { count: 3, past: 1 })).toBe('3 مشاريع مؤرشفة، تجاوز 1 منها مدة الحفظ.');
+    expect(archivedProjectsSentence('ar', { count: 2, past: 0, years: null })).toBe('مشروعان مؤرشفان، محفوظان إلى أن يحذفهما أحد المالكين.');
+    expect(keepingLine('ar', null)).toBe('تُحفظ المشاريع المؤرشفة إلى أن يحذفها أحد المالكين.');
+    expect(keepingLine('ar', 5)).toBe('تُحفظ المشاريع المؤرشفة 5 سنوات، ويُبلَّغ المالكون والمسؤولون حين يتجاوزها أحدها.');
+    expect(archivedProjectsSentence('ar', { count: 1, past: 0, years: 5 })).toBe('مشروع واحد مؤرشف، ولم يتجاوز مدة الحفظ.');
+    expect(archivedProjectsSentence('ar', { count: 3, past: 0, years: 5 })).toBe('3 مشاريع مؤرشفة، لم يتجاوز أيٌّ منها مدة الحفظ.');
+    expect(archivedProjectsSentence('ar', { count: 3, past: 1, years: 5 })).toBe('3 مشاريع مؤرشفة، تجاوز 1 منها مدة الحفظ.');
   });
 
   it('never calls a document’s version «إصدار», which is a release', () => {

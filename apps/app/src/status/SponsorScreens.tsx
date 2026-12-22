@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
-import { finishedSentence, formatDate, formatNumber, interpolate, pluralise, projectStatusWord, sinceLine, updatedLine } from '@almodeer/i18n';
+import { formatNumber, interpolate, pluralise, projectStatusWord, sinceLine, sponsorFinishLine, updatedLine } from '@almodeer/i18n';
 import { projectIdentity, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -19,17 +19,16 @@ import { SponsorHomeView } from './SponsorHome';
 import { statusTone } from './words';
 import { SponsorWaiting } from '../today/SponsorWaiting';
 
-/** One project on the short list: its colour dot and name, its status since when, its likely finish against the contract, what waits for the sponsor, and "Updated". */
+/** One project on the short list: its colour dot and name, its status since when, its likely finish against the contract, what waits for the sponsor, and "Last changed". */
 function ProjectRow({ p, onOpen }: { p: SponsorProject; onOpen: () => void }) {
   const t = useTheme();
   const s = t.m.sponsor.home.projects;
-  const date = (d: string) => formatDate(t.locale, d, 'long');
   // A finished project's line is its finish, as every screen says it; never a likely date.
-  const finished = p.finished ? finishedSentence(t.locale, { case: 'finished', key: null, contract: p.contract ? { date: p.contract, source: null } : null, done: p.finished }) : null;
+  const finished = p.finish?.finished?.on ? sponsorFinishLine(t.locale, p.finish) : null;
   const lines = [
     // A finished project's sentence starts with its word ("Finished on …"), so the word is not said twice.
     p.shown === 'finished' ? (finished ? null : projectStatusWord(t.locale, p.shown)) : `${projectStatusWord(t.locale, p.shown)} · ${sinceLine(t.locale, p.since)}`,
-    finished ?? (p.likely ? (p.contract ? interpolate(s.likely, { likely: date(p.likely), contract: date(p.contract) }) : interpolate(s.likelyNoContract, { likely: date(p.likely) })) : null),
+    finished ?? (p.finish && !p.finish.finished ? sponsorFinishLine(t.locale, p.finish) : null),
     p.waiting > 0 ? pluralise(t.locale, s.waiting, p.waiting) : null,
     updatedLine(t.locale, p.updated.at, p.timeZone, p.updated.on),
   ].filter((x): x is string => !!x);
@@ -114,7 +113,7 @@ export function SponsorScreen() {
   );
 }
 
-/** Report → What the sponsor sees: the sponsor's home exactly as the sponsor sees it, with their buttons inert. */
+/** Report → What the sponsor sees: the sponsor's home as the sponsor reads it, with their buttons inert and a place for the managers' note beside the status. */
 export function SponsorPreviewScreen() {
   const t = useTheme();
   const { project, projectRole } = useSession();

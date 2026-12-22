@@ -59,7 +59,7 @@ export const customReportsEn = {
   values: {
     tasks: plural({ one: '1 task', other: '{count} tasks' }),
     tasks_late: plural({ one: '1 late task', other: '{count} late tasks' }),
-    working_days_late: plural({ one: 'late by 1 working day', other: 'late by {count} working days' }),
+    working_days_late: plural({ one: 'late by 1 day', other: 'late by {count} days' }),
     milestones_due: plural({ one: '1 milestone with a contract deadline', other: '{count} milestones with a contract deadline' }),
     milestones_missed: plural({ one: '1 milestone missed', other: '{count} milestones missed' }),
     work_done_days: plural({ one: '1 day of work done', other: '{count} days of work done' }),

@@ -6,7 +6,7 @@
  * Release 1's 60 of 96 points, likely done by 22 April 2027, and Release 2's 3 June 2027.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { burndownTitle, burndownUnderLine, en, releaseName, releaseTitle, velocityTitle } from '@almodeer/i18n';
+import { burndownTitle, burndownUnderLine, comingOverText, en, releaseLeftText, releaseName, releaseTitle, velocityTitle } from '@almodeer/i18n';
 import { playedWadiGhaim, type Played } from './wadi-ghaim-setup';
 
 let t: Played;
@@ -95,6 +95,20 @@ describe('the fixture as played to 10 March 2027', () => {
       ['in_review', 1, 3, 'under'],
       ['done', 4, null, 'none'],
     ]);
+  });
+
+  it('counts Release 1’s items not finished apart from those waiting for the product owner: 9 and 4, never 13', async () => {
+    const page = await t.api('layla').releases.get.query({ projectId: t.wg.project, number: 1 });
+    expect(page.left).toEqual({ notDone: 9, waiting: 4 });
+    expect((await t.api('layla').backlog.page.query({ projectId: t.wg.project })).releases[0]!.left).toEqual({ notDone: 9, waiting: 4 });
+    expect(await t.api('layla').releases.deliverSheet.query({ projectId: t.wg.project, releaseId: page.release.id })).toMatchObject({ left: { notDone: 9, waiting: 4 } });
+    expect(releaseLeftText('en', page.left)).toBe('9 items are not finished and 4 wait for the product owner.');
+  });
+
+  it('says in planning what may come over from the sprint that runs: 3 items, 9 points', async () => {
+    const planning = await t.api('layla').sprints.planning.query({ projectId: t.wg.project });
+    expect(planning.comingOver).toEqual({ from: 4, items: 3, unit: 'points', amount: 9 });
+    expect(comingOverText('en', planning.comingOver!)).toBe('3 unfinished items from Sprint 4, 9 points, may come over when it closes.');
   });
 
   it('keeps the backlog’s order, Release 1 shared with Wadi Ghaim Pharmacies, and the build pipeline in no release and unshared', async () => {

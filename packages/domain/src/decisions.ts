@@ -11,6 +11,8 @@ import { isIsoDate } from './contract';
 import { resolveFactLink, type CurrentFact } from './factLink';
 import { toLookBackOn, type DecisionEvidence, type DecisionKind, type DecisionOption, type DecisionOutcome, type DecisionStatus } from './registers';
 import type { OutgoingOutcome, OutgoingStatus } from './outgoing';
+import type { HeldUpBy } from './commitments';
+import { addCalendarDays } from './workCalendar';
 
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
 
@@ -273,6 +275,21 @@ export function decisionCounts(decisions: readonly Omit<LoggedDecision, 'id'>[],
   };
 }
 
+/** Who was asked the questions still waiting for a sponsor's answer: their name when one person was, and none when more than one were. Null when nothing waits. */
+export function sponsorAsked(decisions: readonly { status: DecisionStatus; askedOf: { name: string; me: boolean } | null }[]): { name: string | null; me: boolean } | null {
+  const asked = decisions.filter((d) => d.status === 'open').flatMap((d) => d.askedOf ?? []);
+  if (asked.length === 0) return null;
+  return { name: asked.every((a) => a.name === asked[0]!.name) ? asked[0]!.name : null, me: asked.every((a) => a.me) };
+}
+
+/** The log's order: the open ones first, by the day to decide by and then by when they were raised, those with no day last; then the decided ones as they were raised. */
+export function decisionsInOrder<T extends Pick<LoggedDecision, 'status' | 'decideBy'> & { raisedOn: string }>(decisions: readonly T[]): T[] {
+  const open = decisions.filter((d) => d.status === 'open');
+  const none = '9999-12-31';
+  open.sort((a, b) => (a.decideBy ?? none).localeCompare(b.decideBy ?? none) || a.raisedOn.localeCompare(b.raisedOn));
+  return [...open, ...decisions.filter((d) => d.status !== 'open')];
+}
+
 export const DECISION_FILTERS = ['open', 'lookback', 'decided'] as const;
 export type DecisionFilter = (typeof DECISION_FILTERS)[number];
 
@@ -308,16 +325,23 @@ export type DecisionChange =
   | { kind: 'fact'; label: string; state: 'changed' | 'gone' }
   | { kind: 'due'; ruleId: string; from: string; to: string | null }
   | { kind: 'task'; taskId: string; field: 'start' | 'finish' | 'deadline'; from: string | null; to: string | null }
-  | { kind: 'taskGone'; taskId: string };
+  | { kind: 'taskGone'; taskId: string }
+  /** The date the task has today passed after the decision, and the task is not done; with the late or at-risk work that holds it up. */
+  | { kind: 'passed'; taskId: string; field: 'finish' | 'deadline'; on: string; heldUpBy: HeldUpBy[] }
+  /** Work before the task became late after the decision, and holds it up. */
+  | { kind: 'heldUp'; taskId: string; heldUpBy: HeldUpBy[] };
 
 export interface EvidenceNow {
   facts: readonly CurrentFact[];
   /** Each rule's date today, by rule id; a rule missing from the map is stopped or gone. */
   dueDates: ReadonlyMap<string, string>;
-  tasks: ReadonlyMap<string, { start: string | null; finish: string | null; deadline: string | null }>;
+  tasks: ReadonlyMap<string, { start: string | null; finish: string | null; deadline: string | null; done: boolean; heldUpBy: readonly HeldUpBy[] }>;
+  today: string;
+  /** The day it was decided: what had passed by then was known, and is no change. */
+  decidedOn: string;
 }
 
-/** Compares the evidence kept when the decision was made with the evidence today. */
+/** Compares the evidence kept when the decision was made with the evidence today, and with today itself: a date can pass without being moved. */
 export function changesSince(kept: DecisionEvidence, now: EvidenceNow): DecisionChange[] {
   const out: DecisionChange[] = [];
   for (const link of kept.facts) {
@@ -337,6 +361,12 @@ export function changesSince(kept: DecisionEvidence, now: EvidenceNow): Decision
     for (const field of ['start', 'finish', 'deadline'] as const) {
       if (current[field] !== task[field]) out.push({ kind: 'task', taskId: task.id, field, from: task[field], to: current[field] });
     }
+    if (current.done) continue;
+    const field = (['finish', 'deadline'] as const).find((f) => current[f] !== null && current[f]! < now.today && current[f]! >= now.decidedOn);
+    // Late since the decision: the day it was due came on that day or after.
+    const lateSince = current.heldUpBy.filter((h) => h.daysLate > 0 && addCalendarDays(now.today, -h.daysLate) >= now.decidedOn);
+    if (field) out.push({ kind: 'passed', taskId: task.id, field, on: current[field]!, heldUpBy: [...current.heldUpBy] });
+    else if (lateSince.length > 0) out.push({ kind: 'heldUp', taskId: task.id, heldUpBy: lateSince });
   }
   return out;
 }

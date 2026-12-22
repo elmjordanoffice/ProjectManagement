@@ -13,7 +13,7 @@ import { sql } from '@almodeer/db';
 import { isIsoDate } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { agileFacts, backlogItems, forbidUnless, forecastsOf, loadAgile, releaseChartOf, requireSprints } from '../agile/load';
+import { agileFacts, backlogItems, forbidUnless, forecastsOf, loadAgile, releaseChartOf, releaseLeftOf, requireSprints } from '../agile/load';
 import { presenter } from '../agile/present';
 import { currentFacts, readRules, todayOf } from '../living/load';
 import { reviewEnds } from './acceptance';
@@ -47,7 +47,7 @@ export const releasesRouter = router({
         /** Its progress and forecast as packages/charts draws it, the same as in an exported report. */
         chart: releaseChartOf(data, forecast),
         groups: byEpic,
-        notAccepted: items.filter((i) => i.answer?.outcome !== 'accepted').length,
+        left: releaseLeftOf(data, release.id),
       };
     }),
   ),
@@ -87,22 +87,20 @@ export const releasesRouter = router({
   ),
 
   /**
-   * The delivery sheet (section 8.3): how many of the release's items the product owner has not accepted
-   * yet, which can be delivered anyway, and the contract's delivery rules that start the review window.
+   * The delivery sheet (section 8.3): how many of the release's items are not finished and how many
+   * wait for the product owner, which can be delivered anyway, and the contract's delivery rules that start the review window.
    */
   deliverSheet: orgProcedure.input(projectInput.extend({ releaseId: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const data = await loadAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const release = data.releases.find((r) => r.id === input.releaseId);
       if (!release) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-      const items = backlogItems(data).filter((i) => i.releaseId === release.id);
       const rules = data.facts.manages
         ? (await readRules(tx, input.projectId)).filter((r) => r.status === 'active' && r.mode === 'on_event' && r.event_kind === 'delivery' && r.offset_unit !== 'hours')
         : [];
       return {
         today: data.today,
-        notAccepted: items.filter((i) => data.answers.get(i.id)?.outcome !== 'accepted').length,
-        items: items.length,
+        left: releaseLeftOf(data, release.id),
         owedToParty: release.milestone?.owedToParty ?? null,
         rules: rules.map((r) => ({ id: r.id, label: r.label })),
       };

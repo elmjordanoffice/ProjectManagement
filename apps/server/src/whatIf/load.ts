@@ -114,14 +114,20 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
     ]),
   );
   const payments: WhatIfPlan['payments'][number][] = [];
-  for (const f of facts.filter((x) => x.kind === 'payment_term')) {
+  // Those the records give no milestone or no share for are named, so that silence is never read as "it does not move".
+  const uncompared: string[] = [];
+  // A term with no share and no amount, such as the days allowed to pay an invoice, is no instalment.
+  const terms = facts.filter((x) => x.kind === 'payment_term' && (num(x.fields.percentage) !== null || num(x.fields.amount) !== null));
+  for (const f of fee === null ? [] : terms) {
     const percentage = num(f.fields.percentage);
     const trigger = str(f.fields.trigger);
-    if (fee === null || percentage === null || !trigger) continue;
-    const said = trigger.toLowerCase();
+    const said = trigger?.toLowerCase() ?? '';
     const taskId = released.get(f.id) ?? milestones.find((m) => said === m.name.toLowerCase() || said.includes(m.name.toLowerCase()))?.id;
-    if (!taskId) continue;
-    payments.push({ id: f.id, label: trigger, clause: clauseOf(f.clauses, 'first'), amountMinor: percentOf(fee, percentage).minor.toString(), taskId });
+    if (percentage === null || !trigger || !taskId) {
+      uncompared.push(trigger ?? clauseOf(f.clauses, 'first') ?? '');
+      continue;
+    }
+    payments.push({ id: f.id, label: trigger, clause: clauseOf(f.clauses, 'first'), amountMinor: percentOf(fee!, percentage).minor.toString(), taskId });
   }
 
   // The confirmed delay penalties: a rate per week of the total fee, with its cap, counted from the milestone a manager named.
@@ -130,7 +136,8 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
   );
   const owedToClient = schedule.tasks.filter((t) => t.duration === 0 && t.deadline && t.owedToParty).map((t) => t.id);
   const penalties: WhatIfPlan['penalties'][number][] = [];
-  for (const f of facts.filter((x) => x.kind === 'penalty' && x.fields.kind === 'delay' && x.fields.ratePer === 'week')) {
+  const delays = facts.filter((x) => x.kind === 'penalty' && x.fields.kind === 'delay' && x.fields.ratePer === 'week');
+  for (const f of delays) {
     const rate = num(f.fields.ratePercent);
     const base = str(f.fields.rateBase)?.toLowerCase() ?? '';
     if (fee === null || rate === null || !base.includes('fee')) continue;
@@ -189,6 +196,11 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
     assumptions,
     clientDuties,
     payments,
+    unread: {
+      payments: terms.length === 0 ? 'terms' : fee === null ? 'fee' : null,
+      instalments: uncompared,
+      penalties: penalties.length > 0 ? null : delays.length > 0 && fee === null ? 'fee' : 'none',
+    },
     payPeriod,
     money: currency && digits !== null ? { currency, digits, forecastMinor } : null,
     lines: lines.map((l) => ({ id: l.id, name: l.name, plannedMinor: l.planned_minor })),

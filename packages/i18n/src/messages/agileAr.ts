@@ -97,6 +97,20 @@ export const agileAr: typeof agileEn = {
     runsInSprints: 'تُنفَّذ في دورات',
     addPhaseInSprints: 'إضافة مرحلة تُنفَّذ في دورات',
     plannedSprints: 'الدورات المخطَّطة: {count}',
+    comingOver: plural({
+      one: 'قد ينتقل بند واحد لم يكتمل من الدورة {number} عند إغلاقها.',
+      two: 'قد ينتقل بندان لم يكتملا من الدورة {number} عند إغلاقها.',
+      few: 'قد تنتقل {count} بنود لم تكتمل من الدورة {number} عند إغلاقها.',
+      many: 'قد ينتقل {count} بندًا لم يكتمل من الدورة {number} عند إغلاقها.',
+      other: 'قد ينتقل {count} بند لم يكتمل من الدورة {number} عند إغلاقها.',
+    }),
+    comingOverPoints: plural({
+      one: 'قد ينتقل بند واحد لم يكتمل من الدورة {number}، بتقدير {points}، عند إغلاقها.',
+      two: 'قد ينتقل بندان لم يكتملا من الدورة {number}، بمجموع {points}، عند إغلاقها.',
+      few: 'قد تنتقل {count} بنود لم تكتمل من الدورة {number}، بمجموع {points}، عند إغلاقها.',
+      many: 'قد ينتقل {count} بندًا لم يكتمل من الدورة {number}، بمجموع {points}، عند إغلاقها.',
+      other: 'قد ينتقل {count} بند لم يكتمل من الدورة {number}، بمجموع {points}، عند إغلاقها.',
+    }),
     closeFirst: 'أغلق الدورة {number} أولًا، لتنتقل بنودها غير المنجزة معها.',
   },
 
@@ -171,13 +185,25 @@ export const agileAr: typeof agileEn = {
     likelyOn: 'المتوقَّع {date}',
     plannedOn: 'المخطَّط {date}',
     markDelivered: 'تسجيل تسليم الإصدار {number}',
-    notAccepted: plural({
-      one: 'بنود لم يقبلها مالك المنتج بعد: بند واحد.',
-      two: 'بنود لم يقبلها مالك المنتج بعد: بندان.',
-      few: 'بنود لم يقبلها مالك المنتج بعد: {count} بنود.',
-      many: 'بنود لم يقبلها مالك المنتج بعد: {count} بندًا.',
-      other: 'بنود لم يقبلها مالك المنتج بعد: {count} بند.',
-    }),
+    left: {
+      notDone: plural({ one: 'بند واحد لم يكتمل', two: 'بندان لم يكتملا', few: '{count} بنود لم تكتمل', many: '{count} بندًا لم يكتمل', other: '{count} بند لم يكتمل' }),
+      waiting: plural({
+        one: 'بند واحد ينتظر مالك المنتج',
+        two: 'بندان ينتظران مالك المنتج',
+        few: '{count} بنود تنتظر مالك المنتج',
+        many: '{count} بندًا ينتظر مالك المنتج',
+        other: '{count} بند ينتظر مالك المنتج',
+      }),
+      alsoWaiting: plural({
+        one: 'بند واحد ينتظر مالك المنتج',
+        two: 'بندان ينتظران مالك المنتج',
+        few: '{count} بنود تنتظر مالك المنتج',
+        many: '{count} بندًا ينتظر مالك المنتج',
+        other: '{count} بند ينتظر مالك المنتج',
+      }),
+      both: '{notDone}، و{waiting}.',
+      one: '{part}.',
+    },
     method: {
       title: 'كيف يُحسب هذا التوقّع',
       points: {

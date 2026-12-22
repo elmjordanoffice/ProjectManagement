@@ -13,7 +13,7 @@ export const sponsorEn = {
       status: 'Status',
       milestones: 'Milestones done and next',
       budget: 'Budget spent against work done',
-      risks: 'The top three risks',
+      risks: 'The top risks',
       needs: 'What {name} needs from you',
       needsNoName: 'What the project manager needs from you',
     },
@@ -90,8 +90,11 @@ export const sponsorEn = {
     /** A sponsor of several projects: the short list, worst first. */
     projects: {
       title: 'Your projects',
-      likely: 'Likely {likely} · contract {contract}',
-      likelyNoContract: 'Likely {likely}',
+      likely: 'Likely {date}, at the pace so far',
+      /** With no pace measured: a date that is not called likely. */
+      restToPlan: 'If the rest goes to plan, {date}',
+      tooEarly: 'Too early to say when it will finish',
+      contract: 'contract {date}',
       waiting: plural({ one: '1 thing needs you', other: '{count} things need you' }),
       none: 'You are not the sponsor of any project yet.',
       open: 'Open {name}',
@@ -150,7 +153,7 @@ export const sponsorEn = {
     pages: { health: 'Health', sponsorView: 'What the sponsor sees' },
     pageLines: {
       health: 'The seven health rings, the finish forecast and budget against work done.',
-      sponsorView: 'The sponsor’s home, exactly as the sponsor sees it.',
+      sponsorView: 'The sponsor’s home as they see it, with a place for your note beside the status.',
     },
     things: { forecast: 'Finish forecast', budget: 'Budget against work done' },
     seeHealth: 'Open Health',
@@ -162,7 +165,7 @@ export const sponsorEn = {
   /** Report → Health (sections 5 to 7). */
   health: {
     reasonsHeading: 'Why each ring reads as it does',
-    noReasons: 'Every check with data is fine.',
+    noReasons: 'No check with data needs attention.',
     budgetHeading: 'Budget against work done',
     forecastHeading: 'Finish forecast',
     checkFine: 'Fine',

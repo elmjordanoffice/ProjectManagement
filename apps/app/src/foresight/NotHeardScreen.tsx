@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { notHeardAlone, notHeardCount } from '@almodeer/domain';
 import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { errorCode } from '../lib/trpc';
@@ -46,8 +47,10 @@ export function NotHeardScreen() {
   const all = query.data.lines;
   // Opened from "Parties gone quiet": that party's line and the records beneath it.
   const party = params.party ? `party:${params.party}` : null;
-  const lines = party ? all.filter((l) => l.key === party || l.parentKey === party) : all;
-  const top = lines.filter((l) => l.parentKey === null);
+  // A party with no line any more filters nothing: the page never says that nothing waits while other lines do.
+  const only = party && all.some((l) => l.key === party) ? party : null;
+  const lines = only ? all.filter((l) => l.key === only || l.parentKey === only) : all;
+  const top = notHeardAlone(lines);
   const under = (key: string) => lines.filter((l) => l.parentKey === key);
 
   const ask = async (l: NotHeardLine) => {
@@ -114,7 +117,7 @@ export function NotHeardScreen() {
     );
   };
 
-  const sentence = lines.length === 0 ? w.emptyTitle : pluralise(t.locale, w.sentence, lines.length);
+  const sentence = lines.length === 0 ? w.emptyTitle : pluralise(t.locale, w.sentence, notHeardCount(lines));
   const answered = answering ? lineWords(t.m, t.locale, answering.line, answering.line.parentKey !== null, today) : null;
   return (
     <View>
@@ -134,7 +137,7 @@ export function NotHeardScreen() {
           ))}
         </View>
       )}
-      {party ? <Button variant="quiet" label={w.actions.showAll} onPress={() => router.setParams({ party: undefined })} /> : null}
+      {only ? <Button variant="quiet" label={w.actions.showAll} onPress={() => router.setParams({ party: undefined })} /> : null}
       <Sheet
         open={answering !== null}
         onClose={() => setAnswering(null)}

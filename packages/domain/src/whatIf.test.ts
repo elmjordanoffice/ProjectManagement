@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { compareFacts, penaltyAt, scheduleEdits, WhatIfChange, WhatIfChanges, workOutPlanAsIs, workOutScenario, type WhatIfPlan } from './whatIf';
+import { calendarDaysBetween } from './forecast';
+import { compareFacts, penaltyAt, scheduleEdits, WhatIfChange, WhatIfChanges, workOutPlanAsIs, workOutScenario, type WhatIfPlan, type WhatIfResult } from './whatIf';
 import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
 import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { finishChances, type ProgressHistory } from './replay';
@@ -124,12 +125,34 @@ describe('the changes (section 6.2)', () => {
   });
 });
 
+/** How far a scenario moves the key date from the plan as it is, in calendar days. */
+const movedBy = (r: WhatIfResult) => calendarDaysBetween(r.headline!.asIs, r.headline!.date);
+
+describe('what of the money could not be compared', () => {
+  const unread = { payments: null, instalments: [], penalties: null };
+
+  it('is said with its reason, so an empty list of payments is never read as "no payment moves"', () => {
+    const none = plan({ payments: [], penalties: [], unread: { payments: 'fee', instalments: [], penalties: 'fee' } });
+    expect(workOutScenario(none, [], 'plan').money).toMatchObject({ payments: [], unread: { payments: 'fee', instalments: [], penalties: 'fee' } });
+    expect(workOutScenario(plan({ unread }), [], 'plan').money).toMatchObject({ payments: [], unread });
+  });
+});
+
+describe('the dates the contract sets', () => {
+  it('says which are done, so a date met late is not counted with those still to come', () => {
+    const p = plan();
+    const done = plan({ schedule: { ...p.schedule, tasks: p.schedule.tasks.map((t) => (t.id === T.golive ? { ...t, status: 'done', percentComplete: 100, actualStart: '2027-01-02', actualFinish: '2027-01-02' } : t)) } });
+    expect(workOutScenario(p, [], 'plan').milestones.map((m) => m.done)).toEqual([false]);
+    expect(workOutScenario(done, [], 'plan').milestones.map((m) => m.done)).toEqual([true]);
+  });
+});
+
 describe('working out a scenario (section 6.3)', () => {
   it('reads the plan as it is with no change: nothing later, nothing moved', () => {
     const p = plan();
     const r = workOutScenario(p, [], 'plan');
     expect(r.key.name).toBe('Go-live');
-    expect(r.headline).toEqual({ date: r.key.asIs.earliest, asIs: r.key.asIs.earliest, workingDays: 0 });
+    expect(r.headline).toEqual({ date: r.key.asIs.earliest, asIs: r.key.asIs.earliest });
     expect(r.money.payments).toEqual([]);
     expect(r.tasks.every((t) => t.start === t.asIsStart && t.finish === t.asIsFinish)).toBe(true);
   });
@@ -138,7 +161,7 @@ describe('working out a scenario (section 6.3)', () => {
     const p = plan();
     const asIs = workOutPlanAsIs(p);
     const r = workOutScenario(p, [{ kind: 'duration', taskId: T.review, days: 15 }], 'plan', asIs);
-    expect(r.headline?.workingDays).toBe(5);
+    expect(movedBy(r)).toBe(7);
     expect(r.milestones[0]).toMatchObject({ name: 'Go-live', deadline: '2027-03-25', source: 'Clause 4.4' });
     expect(r.money.payments).toHaveLength(1);
     expect(r.money.payments[0]!.dueOn!.earliest).toBe(new Date(Date.parse(r.money.payments[0]!.on.earliest) + 45 * 86_400_000).toISOString().slice(0, 10));
@@ -164,10 +187,10 @@ describe('working out a scenario (section 6.3)', () => {
     const held = workOutScenario(p, [{ kind: 'dependency', entryId: T.approval, on: '2027-03-01' }], 'plan');
     expect(held.tasks.find((t) => t.taskId === T.build)!.start).toBe('2027-03-01');
     const side = workOutScenario(p, [{ kind: 'overlap', linkId: L.reviewBuild, fromTaskId: T.review, percent: 50 }], 'plan');
-    expect(side.headline!.workingDays).toBe(-5);
+    expect(movedBy(side)).toBe(-7);
     // From work before the link: the build starts when the design is half done, not waiting for the review.
     const early = workOutScenario(p, [{ kind: 'overlap', linkId: L.reviewBuild, fromTaskId: T.design, percent: 50 }], 'plan');
-    expect(early.headline!.workingDays).toBe(-15);
+    expect(movedBy(early)).toBe(-21);
     // Never from work after the task: that would loop.
     expect(scheduleEdits(p, [{ kind: 'overlap', linkId: L.designReview, fromTaskId: T.build, percent: 50 }]).skipped).toEqual([0]);
   });
@@ -175,7 +198,7 @@ describe('working out a scenario (section 6.3)', () => {
   it('adds days off to the calendar copy, and moves work after go-live out of the network', () => {
     const p = plan();
     const off = workOutScenario(p, [{ kind: 'daysOff', from: '2027-01-10', to: '2027-01-14' }], 'plan');
-    expect(off.headline!.workingDays).toBe(5);
+    expect(movedBy(off)).toBe(7);
     const deferred = workOutScenario(p, [{ kind: 'defer', taskId: T.extra }], 'plan');
     expect(deferred.tasks.find((t) => t.taskId === T.extra)).toMatchObject({ start: deferred.tasks.find((t) => t.taskId === T.extra)!.asIsStart });
   });

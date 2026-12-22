@@ -195,6 +195,11 @@ describe('Jabal Sahr clinics booking in continuous flow (gate item 25)', () => {
     await expect(api('omar').retrospective.flowGet.query({ projectId: J, number: 1 })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
   });
 
+  it('saved as a template, it is offered as continuous flow, never as sprints, to a member who may create a project', async () => {
+    const { id } = await api('layla').projects.saveAsTemplate.mutate({ projectId: J, name: 'Support, item by item', line: null });
+    expect((await api('layla').newProject.setup.query()).templates).toEqual([{ id, name: 'Support, item by item', line: null, approach: 'flow' }]);
+  });
+
   it('makes an owned item in progress with no deadline a commitment, "In progress since" its day and never overdue', async () => {
     day('2027-04-11');
     const list = await api('layla').commitments.list.query({ projectId: J });

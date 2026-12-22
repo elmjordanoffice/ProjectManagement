@@ -105,7 +105,7 @@ export default function WhatIfScreen() {
     return (
       <View testID="what-if-error">
         <PageHeader title={m.title} />
-        <ErrorState message={whatIfErrorText(t, list.error, m.errors.list)} onRetry={() => void list.refetch()} />
+        <ErrorState message={m.errors.list} notFound={t.m.whatIf.page.notFound} notAllowed={t.m.whatIf.errors.notAllowed} onRetry={() => void list.refetch()} detail={list.error?.message} />
       </View>
     );
   }
@@ -154,7 +154,7 @@ export default function WhatIfScreen() {
                       {/* Only an applied scenario carries a mark: it is the one that changed the plan. */}
                       {s.state === 'applied' ? <Tag label={m.states.appliedTag} /> : null}
                     </View>
-                    <Text variant="footnote">{firstSentence(m, t.locale, { key: s.key, headline: s.headline, late: s.late })}</Text>
+                    <Text variant="footnote">{firstSentence(m, t.locale, { key: s.key, base: s.base, headline: s.headline, late: s.late })}</Text>
                     <Text variant="caption" tone="muted" tabular>
                       {factsLine(t, s)}
                     </Text>

@@ -13,17 +13,22 @@
 import { sql, type Tx } from '@almodeer/db';
 import {
   entryLabel,
+  entryWords,
   matchRank,
+  phrasesOf,
   rowNumberIn,
   snippetAround,
+  snippetOf,
   textMatches,
   type MeetingWith,
   type RegisterKind,
+  type WrittenWords,
 } from '@almodeer/domain';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { loadCommitments, projectToday, type CommitmentsData } from '../commitments/load';
 import { partyCommitments } from '../commitments/party';
+import { termFields, type TermFields } from '../knowledge/terms';
 
 export const SEARCH_KINDS = ['task', 'commitment', 'brief', 'risk', 'entry', 'decision', 'stakeholder', 'request', 'issue', 'comment', 'document', 'passage'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
@@ -66,7 +71,7 @@ export type SearchHit =
     }
   | { kind: 'brief'; id: string; meetsOn: string; with: MeetingWith; partyName: string | null; title: string | null; past: boolean }
   | { kind: 'risk'; id: string; label: string | null; risk: string; owner: string; sign: string; draft: boolean }
-  | { kind: 'entry'; id: string; entryKind: RegisterKind; label: string | null; title: string; snippet: string; draft: boolean }
+  | { kind: 'entry'; id: string; entryKind: RegisterKind; label: string | null; title: string; snippet: string; /** The field the snippet is from, when it is not the description or the note. */ field: string | null; draft: boolean }
   | { kind: 'decision'; id: string; question: string; decisionKind: string; snippet: string; decided: boolean }
   | { kind: 'stakeholder'; id: string; name: string; party: string; role: string | null; draft: boolean }
   | { kind: 'request'; id: string; label: string; snippet: string }
@@ -245,20 +250,53 @@ const risks: Provider = async (s) => {
 /** What memory found of one kind, in its order. */
 const memoryOf = async (s: Search, kind: MemoryRow['kind']) => (s.words ? (await s.memory()).filter((r) => r.kind === kind) : []);
 
+/** The words of the records found, by id: what a result shows of an entry or a document, since what is searched holds their keys, dates and ids too. */
+type Written = ReadonlyMap<string, WrittenWords[]>;
+
+/** Reads, as the caller, the words of the entries and documents among what was found. */
+async function writtenIn(tx: Tx, rows: readonly { kind: string; id: string; project_id: string | null }[]): Promise<Written> {
+  const written = new Map<string, WrittenWords[]>();
+  const ids = (kind: string) => rows.filter((r) => r.kind === kind).map((r) => r.id);
+  const entries = ids('entry');
+  if (entries.length > 0) {
+    const read = await tx.execute<{ id: string; kind: RegisterKind; description: string | null; note: string | null; fields: Record<string, unknown> }>(
+      sql`select id, kind, description, note, fields from register_entry where id = any(${sql.param(entries)}::uuid[])`,
+    );
+    for (const e of read.rows) written.set(e.id, entryWords(e));
+  }
+  const documents = ids('outgoing');
+  if (documents.length > 0) {
+    const projects = [...new Set(rows.flatMap((r) => (r.kind === 'outgoing' && r.project_id ? [r.project_id] : [])))];
+    // The managers read every document; anyone else what was shared with them, as they read it.
+    const read = await tx.execute<{ id: string; content: unknown }>(
+      sql`select id, content from outgoing where id = any(${sql.param(documents)}::uuid[])
+          union all
+          select s.id, s.content from unnest(${sql.param(projects)}::uuid[]) p, app.shared_outgoing(p) s
+          where not app.manages_project(p) and s.id = any(${sql.param(documents)}::uuid[])`,
+    );
+    for (const d of read.rows) written.set(d.id, phrasesOf(d.content).map((text) => ({ field: null, text })));
+  }
+  return written;
+}
+
 /**
  * How each kind of project memory becomes a result. The project's search and the search across all
  * a person's projects share them, so a result reads the same in both.
  */
-const FROM_MEMORY: { [K in MemoryRow['kind']]: (r: MemoryRow, query: string) => SearchHit } = {
-  entry: (r, query) => {
+const FROM_MEMORY: { [K in MemoryRow['kind']]: (r: MemoryRow, query: string, written: Written) => SearchHit } = {
+  entry: (r, query, written) => {
     const kind = r.sub as RegisterKind;
+    const words = written.get(r.id) ?? [];
+    // Found by its title alone, it shows how its description or its note begins.
+    const shown = snippetOf(words, query) ?? words.find((w) => w.field === null);
     return {
       kind: 'entry',
       id: r.id,
       entryKind: kind,
       label: entryLabel(kind, r.label === null ? null : Number(r.label)),
       title: r.title,
-      snippet: snippetAround(r.body ?? '', query),
+      snippet: shown ? snippetAround(shown.text, query) : '',
+      field: shown?.field ?? null,
       draft: r.state === 'draft',
     };
   },
@@ -268,11 +306,11 @@ const FROM_MEMORY: { [K in MemoryRow['kind']]: (r: MemoryRow, query: string) => 
   change_request: (r, query) => ({ kind: 'request', id: r.id, label: `CR${r.label ?? ''}`, snippet: snippetAround(r.body ?? '', query) }),
   finding: (r, query) => ({ kind: 'issue', id: r.id, title: r.title, snippet: snippetAround(r.body ?? '', query) }),
   comment: (r, query) => ({ kind: 'comment', id: r.id, taskId: r.ref_id ?? '', task: r.title, snippet: snippetAround(r.body ?? '', query), on: r.sub ?? '' }),
-  outgoing: (r, query) => ({
+  outgoing: (r, query, written) => ({
     kind: 'document',
     id: r.id,
     title: r.title,
-    snippet: snippetAround(r.body ?? '', query),
+    snippet: snippetOf(written.get(r.id) ?? [], query)?.text ?? '',
     sent: r.state === 'sent',
     report: r.sub === 'report',
     pack: r.sub === 'closure_pack',
@@ -287,27 +325,30 @@ const FROM_MEMORY: { [K in MemoryRow['kind']]: (r: MemoryRow, query: string) => 
  */
 const sentOrNotReport = (r: MemoryRow) => r.kind !== 'outgoing' || (r.sub !== 'report' && r.sub !== 'closure_pack') || r.state === 'sent';
 
-/** What memory found of one kind, as results, in its order. */
-const memoryHits = async (s: Search, kind: MemoryRow['kind'], keep: (r: MemoryRow) => boolean = () => true) =>
-  (await memoryOf(s, kind)).filter(keep).map((r) => FROM_MEMORY[kind](r, s.query));
+/** What memory found of one kind, as results, in its order, at most `most`. */
+const memoryHits = async (s: Search, kind: MemoryRow['kind'], most: number, keep: (r: MemoryRow) => boolean = () => true) => {
+  const found = (await memoryOf(s, kind)).filter(keep).slice(0, most);
+  const written = await writtenIn(s.tx, found.map((r) => ({ ...r, project_id: s.projectId })));
+  return found.map((r) => FROM_MEMORY[kind](r, s.query, written));
+};
 
 /** The other register entries: assumptions, issues, dependencies, lessons and benefits. */
-const entries: Provider = async (s) => (await memoryHits(s, 'entry', (r) => r.sub !== 'risk')).slice(0, LIMIT.entry);
+const entries: Provider = async (s) => memoryHits(s, 'entry', LIMIT.entry, (r) => r.sub !== 'risk');
 
-const decisions: Provider = async (s) => (await memoryHits(s, 'decision')).slice(0, LIMIT.decision);
+const decisions: Provider = async (s) => memoryHits(s, 'decision', LIMIT.decision);
 
 /** Stakeholders: the managers' rows, and for the sponsor the shared rows; nobody else finds any. */
-const stakeholders: Provider = async (s) => (await memoryHits(s, 'stakeholder')).slice(0, LIMIT.stakeholder);
+const stakeholders: Provider = async (s) => memoryHits(s, 'stakeholder', LIMIT.stakeholder);
 
-const requests: Provider = async (s) => (await memoryHits(s, 'change_request')).slice(0, LIMIT.request);
+const requests: Provider = async (s) => memoryHits(s, 'change_request', LIMIT.request);
 
 /** Issues from the contract reading, for the managers. */
-const issues: Provider = async (s) => (await memoryHits(s, 'finding')).slice(0, LIMIT.issue);
+const issues: Provider = async (s) => memoryHits(s, 'finding', LIMIT.issue);
 
-const comments: Provider = async (s) => (await memoryHits(s, 'comment')).slice(0, LIMIT.comment);
+const comments: Provider = async (s) => memoryHits(s, 'comment', LIMIT.comment);
 
 /** Documents that leave the project: every one for the managers, those sent and shared with them for anyone else. */
-const documents: Provider = async (s) => (await memoryHits(s, 'outgoing', sentOrNotReport)).slice(0, LIMIT.document);
+const documents: Provider = async (s) => memoryHits(s, 'outgoing', LIMIT.document, sentOrNotReport);
 
 /**
  * Contract passages by words they contain, and by the words project memory finds once folded and
@@ -344,7 +385,7 @@ export type EverywhereResult =
   | { kind: 'title'; id: string; title: string; documentKind: string }
   /** The organisation's copy of another project's lesson, with no owner and no person named. */
   | { kind: 'orgLesson'; id: string; title: string; snippet: string; recordedOn: string | null }
-  | { kind: 'library'; id: string; title: string; libraryKind: string; snippet: string }
+  | { kind: 'library'; id: string; title: string; libraryKind: string; /** A term's own names, in both languages. */ fields: TermFields | null; snippet: string }
   /** A file in the archive, found by its title, description, kind or tags (its text is passages); its current version only. */
   | { kind: 'archiveFile'; id: string; title: string; fileKind: string; lifecycle: string | null; snippet: string };
 
@@ -364,14 +405,14 @@ export type EverywhereRow = Omit<MemoryRow, 'kind'> & {
 };
 
 /** A result of the search across all a person's projects that is not project memory. */
-function otherHit(r: EverywhereRow, query: string): EverywhereResult {
+function otherHit(r: EverywhereRow, query: string, terms: ReadonlyMap<string, TermFields>): EverywhereResult {
   switch (r.kind) {
     case 'project':
       return { kind: 'project', id: r.id, name: r.title, code: r.label ?? '' };
     case 'org_lesson':
       return { kind: 'orgLesson', id: r.id, title: r.title, snippet: snippetAround(r.body ?? '', query), recordedOn: r.sub };
     case 'library':
-      return { kind: 'library', id: r.id, title: r.title, libraryKind: r.sub ?? 'guide', snippet: snippetAround(r.body ?? '', query) };
+      return { kind: 'library', id: r.id, title: r.title, libraryKind: r.sub ?? 'guide', fields: terms.get(r.id) ?? null, snippet: snippetAround(r.body ?? '', query) };
     case 'archive_file':
       return { kind: 'archiveFile', id: r.id, title: r.title, fileKind: r.sub ?? 'other', lifecycle: r.state, snippet: snippetAround(r.body ?? '', query) };
     default:
@@ -385,15 +426,15 @@ const OTHER_KINDS: readonly string[] = ['project', 'document_title', 'org_lesson
  * Rows of app.search_everywhere as results, in the order given, at most 50: a report not yet sent left
  * out, each labelled with its project. `query` gives the words that found each row, for its snippet.
  */
-export function everywhereHits(rows: readonly EverywhereRow[], query: (r: EverywhereRow) => string): EverywhereHit[] {
+export async function everywhereHits(tx: Tx, rows: readonly EverywhereRow[], query: (r: EverywhereRow) => string): Promise<EverywhereHit[]> {
   const memory = (r: EverywhereRow): r is EverywhereRow & MemoryRow => !OTHER_KINDS.includes(r.kind);
-  return rows
-    .filter((r) => !memory(r) || sentOrNotReport(r))
-    .slice(0, EVERYWHERE_LIMIT)
-    .map((r) => ({
-      project: r.project_id ? { id: r.project_id, name: r.project_name ?? '', code: r.project_code ?? '', archived: r.archived } : null,
-      hit: memory(r) ? FROM_MEMORY[r.kind](r, query(r)) : otherHit(r, query(r)),
-    }));
+  const found = rows.filter((r) => !memory(r) || sentOrNotReport(r)).slice(0, EVERYWHERE_LIMIT);
+  const written = await writtenIn(tx, found);
+  const terms = await termFields(tx, found.filter((r) => r.kind === 'library' && r.sub === 'term').map((r) => r.id));
+  return found.map((r) => ({
+    project: r.project_id ? { id: r.project_id, name: r.project_name ?? '', code: r.project_code ?? '', archived: r.archived } : null,
+    hit: memory(r) ? FROM_MEMORY[r.kind](r, query(r), written) : otherHit(r, query(r), terms),
+  }));
 }
 
 /** In the order the palette shows them. Tasks come before commitments, which leave out the tasks already found. */
@@ -453,7 +494,8 @@ export const searchRouter = router({
               from app.search_everywhere(${input.query})`,
         )
       ).rows;
-      const hits = everywhereHits(
+      const hits = await everywhereHits(
+        tx,
         rows.sort((a, b) => Number(a.archived) - Number(b.archived) || b.rank - a.rank || (a.project_name ?? '').localeCompare(b.project_name ?? '') || a.id.localeCompare(b.id)),
         () => input.query,
       );

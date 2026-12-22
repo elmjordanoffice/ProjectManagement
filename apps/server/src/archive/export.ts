@@ -139,7 +139,7 @@ export async function buildArchiveExport(
   };
 
   const index: { n: number; title: string; kind: string; stage: string; lifecycle: string; date: string; version: string; by: string; sha: string; path: string }[] = [];
-  const planName = (k: string) => (m.planNames as Record<string, string>)[k] ?? k;
+  const planName = (k: string) => (messages(lang).planKinds as Record<string, string>)[k] ?? k;
   const outgoingName = (r: ArchiveItemRow) => {
     const label = interpolate((m.outgoingLabels as Record<string, string>)[r.sub_kind ?? ''] ?? '{n}', { n: r.label ?? '' });
     return r.title ? `${label}: ${r.title}` : label;

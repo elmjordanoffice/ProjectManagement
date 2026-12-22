@@ -23,10 +23,22 @@ export const shellEn = {
     loading: 'Loading',
     details: 'Details',
     errorTitle: 'This didn’t load',
+    /** Only when the server could not be reached: `readErrorText` chooses between these three. */
     errorBody: 'Check your connection and try again.',
-    offline: 'You’re offline. Pages you’ve already opened stay readable.',
+    errorOurs: 'Something went wrong on our side. Try again in a moment.',
+    errorAgain: 'Try again in a moment.',
+    offline: 'You’re offline. Pages you’ve already opened stay readable. Changes can’t be saved until you’re back online.',
+    saveOffline: 'You’re offline. Nothing was saved.',
+    saveUnanswered: 'No answer came back. Check your connection, then look whether this was saved.',
+    titleNeeded: 'Write a title.',
     notAllowed: 'Your role doesn’t allow this.',
     notFound: 'This isn’t here, or it isn’t shared with you.',
+  },
+  /** An address that is no page of Almodeer. */
+  unknownPage: {
+    title: 'There is no page at this address',
+    body: 'The link may be old, or mistyped.',
+    open: 'Go to Today',
   },
   invitation: {
     title: 'You’ve been invited',
@@ -36,7 +48,9 @@ export const shellEn = {
     notFound: 'This invitation isn’t for this account, or it has expired or been withdrawn.',
     unconfirmed: 'Your sign-in didn’t confirm that {email} is yours, so invitations sent to it can’t be opened. Ask the person who invited you to send the invitation to another address, one your Google or Microsoft sign-in confirms.',
     staysGuest: 'You take part in this organisation for a client or vendor, so you can’t join it as a member. Ask {name} to invite you as a representative of your own organisation.',
-    openProject: 'Open the project',
+    /** An invitation that names no one here, has ended or was withdrawn: the page claims no invitation, and leads nowhere in particular. */
+    cannotOpen: 'This invitation can’t be opened',
+    toApp: 'Go to Almodeer',
   },
   palette: {
     label: 'Command palette',
@@ -46,7 +60,13 @@ export const shellEn = {
     people: 'People',
     passages: 'Passages',
     actions: 'Actions',
-    noResults: 'Nothing matches “{query}”.',
+    /** With nothing in the list, once the records were searched: where, what that search leaves out, and Ask while it is offered. */
+    none: 'No record has all of these words in {scope}.',
+    anyProject: 'any of your projects',
+    tasksApart: 'Tasks and commitments are searched in one project at a time.',
+    askMay: 'Ask may still find an answer.',
+    tooShort: 'Write at least two letters to search the records.',
+    failed: 'Search didn’t work. Try again.',
     hint: '↑↓ to move · ↵ to open · esc to close',
     projects: 'Switch project',
     organisations: 'Switch organisation',
@@ -80,6 +100,7 @@ export const shellEn = {
     saveName: 'Save name',
     nameSaved: 'Name saved.',
     nameNeeded: 'Write your name.',
+    nameRefused: 'This name could not be used. Write it in up to 200 characters.',
     look: 'Language and appearance',
     lookBody: 'Saved to your account, so your other devices open the same way.',
     shortcuts: 'Keyboard shortcuts',

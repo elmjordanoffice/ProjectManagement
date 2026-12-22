@@ -123,6 +123,9 @@ export default defineConfig({
     // One answer to each question on Today, Plan and Run (docs/architecture.md section 3.19): TA1 to TA6 on a database made afresh with
     // the seed, Wadi Ghaim refill app and Qamar lab results app with its knowledge: `playwright test --project=truth-a`.
     { name: 'truth-a', testMatch: /\/truth-a\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // What the pages of the truth-first work say (docs/architecture.md section 3.19), on a database the file makes afresh:
+    // `playwright test --project=truth-b`.
+    { name: 'truth-b', testMatch: /\/truth-b\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting

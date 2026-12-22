@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
-import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
+import { formatDate, interpolate, pluralise, type Messages } from '@almodeer/i18n';
 import { GAP_CELLS, isGapCheck, type ChallengeResponse, type PlanCheckCode, type PlanContent, type PlanKind } from '@almodeer/domain';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
@@ -74,6 +74,12 @@ function Part({ label, text, strong }: { label: string; text: string | null; str
 /** A check that names a gap in the plan is answered by filling the gap, not by promising to (UX-58). */
 const fixesGap = (point: Point) => point.origin === 'check' && isGapCheck(point.code);
 
+/** The answer kept with a point: a gap accepted is one that was filled in; anything else accepted is a promise to fix it. */
+function answerLabel(m: Messages, point: Point): string {
+  const s = m.secondOpinion;
+  return point.response === 'accepted' && fixesGap(point) ? s.filledIn : s.responses[point.response];
+}
+
 /** One point of the second opinion and the manager's answer to it. */
 function PointView({
   kind,
@@ -98,7 +104,7 @@ function PointView({
     <View role="group" aria-label={title} style={{ gap: space[3], paddingVertical: space[4] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
         <SectionLink kind={kind} point={point} />
-        <Status tone={RESPONSE_TONE[point.response]} label={s.responses[point.response]} />
+        <Status tone={RESPONSE_TONE[point.response]} label={answerLabel(t.m, point)} />
       </View>
       {isCheck ? (
         <View style={{ gap: space[2] }}>
@@ -126,7 +132,7 @@ function PointView({
         <View style={{ gap: 2 }}>
           {point.respondedBy && point.respondedOn ? (
             <Text variant="footnote" tone="muted">
-              {interpolate(s.answered, { response: s.responses[point.response], name: point.respondedBy, date: formatDate(t.locale, point.respondedOn) })}
+              {interpolate(s.answered, { response: answerLabel(t.m, point), name: point.respondedBy, date: formatDate(t.locale, point.respondedOn) })}
             </Text>
           ) : null}
           {point.reason ? <LabelledText label={s.reasonLabel} text={point.reason} tone="primary" /> : null}
@@ -208,7 +214,7 @@ function CheckGroup({
                 {nameOf(p)}
               </Text>
             </Press>
-            {p.response !== 'open' ? <Status tone={RESPONSE_TONE[p.response]} label={s.responses[p.response]} /> : null}
+            {p.response !== 'open' ? <Status tone={RESPONSE_TONE[p.response]} label={answerLabel(t.m, p)} /> : null}
             {canAnswer && gap && p.response === 'open' ? (
               <Button label={s.fixNow} variant="secondary" onPress={() => onFix(p)} disabled={busy} aria-label={`${s.fixNow}: ${nameOf(p)}`} />
             ) : null}

@@ -14,7 +14,7 @@ export const reportingEn = {
     /** `finished`: the key date's milestone is done and nothing counts against the project; never "On track". */
     words: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track', finished: 'Finished' },
     since: 'Since {date}',
-    updated: 'Updated {date}, {time}',
+    updated: 'Last changed {date}, {time}',
     why: 'Why',
     notCountingYet: 'Not counting yet',
     countsFrom: 'Counts from {date} if it still holds.',
@@ -161,7 +161,8 @@ export const reportingEn = {
   budget: {
     sentence: '{spent} spent for work worth {earned}. At the rate so far the work will cost {forecast}, against a budget of {budget}.',
     sentenceAsBudgeted: '{spent} spent for work worth {earned}, against a budget of {budget}.',
-    overBy: 'Over budget by {amount}',
+    /** A forecast above the budget: likely, and not spent. Money spent past it reads the Budget page's own "Over budget by". */
+    overBy: 'Likely to go over by {amount} at the pace so far',
     /** The forecast's answer alone, under the bars of Plan → Budget, whose title already gives what is spent and what the work done is worth. */
     forecastOver: 'At the rate so far the work will cost {forecast}, {over} over the budget.',
     forecastWithin: 'At the rate so far the work will cost {forecast}, within the budget of {budget}.',
@@ -179,7 +180,9 @@ export const reportingEn = {
     title: 'Health rings',
     page: 'Project health',
     domains: { governance: 'Governance', scope: 'Scope', schedule: 'Schedule', finance: 'Finance', stakeholders: 'Stakeholders', resources: 'Resources', risk: 'Risk' },
+    /** Only when every check has data. */
     allFine: 'All fine',
+    nothingNeedsAttention: 'Nothing needs attention',
     needAttention: plural({ one: '1 needs attention', other: '{count} need attention' }),
     withoutData: plural({ one: '1 without data', other: '{count} without data' }),
     tooLittleData: 'Too little data',
@@ -240,7 +243,7 @@ export const reportingEn = {
         two: '{name}: two people accountable',
       },
       risks_incomplete: {
-        heading: plural({ one: '1 risk that needs attention lacks an owner, a response or a review date', other: '{count} risks that need attention lack an owner, a response or a review date' }),
+        heading: plural({ one: '1 open risk lacks an owner, a response or a review date', other: '{count} open risks lack an owner, a response or a review date' }),
         item: '{name}: {lacks}',
         lacks: { owner: 'no owner', response: 'no response', review_date: 'no review date' },
         lacksJoin: ', ',
@@ -268,6 +271,8 @@ export const reportingEn = {
   /** Counted phrases the sentences above use. */
   phrases: {
     workingDays: plural({ one: '1 working day', other: '{count} working days' }),
+    /** How far a day falls from another: calendar days. */
+    days: plural({ one: '1 day', other: '{count} days' }),
     daysOfWork: plural({ one: '1 day of work', other: '{count} days of work' }),
   },
   /** The six ready-made reports and their audiences (section 12.2). */
@@ -326,7 +331,7 @@ export const reportingEn = {
     measures: {
       tasks: 'Tasks',
       tasks_late: 'Late tasks',
-      working_days_late: 'Working days late',
+      working_days_late: 'Days late',
       milestones_due: 'Milestones with a contract deadline',
       milestones_missed: 'Milestones missed',
       work_done_days: 'Days of work done',

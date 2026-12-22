@@ -141,6 +141,8 @@ export const closureEn = {
     removeLine: 'Remove from the pack: {text}',
     removedBy: 'Removed by {name}',
     restore: 'Put it back',
+    /** For the managers alone, on a section whose every line they took out: the party's copy has no such section. */
+    takenOut: 'Every line here was taken out, so this section is not in the pack.',
     certificate: '{party} confirms receipt of the items listed in section 3 and accepts the milestones listed in section 2, apart from any noted below.',
     answerBy: 'Please answer by {due}.',
     exceptions: 'Exceptions',
@@ -168,8 +170,8 @@ export const closureEn = {
   },
   letter: {
     title: 'The covering letter',
-    code: 'This pack sets out what was delivered to {party} by {org} under {agreement}, the acceptance recorded for each milestone, and the files handed over. Please review it, sign the certificate in section 6 and return it by {date}.',
-    codeNoAgreement: 'This pack sets out what was delivered to {party} by {org}, the acceptance recorded for each milestone, and the files handed over. Please review it, sign the certificate in section 6 and return it by {date}.',
+    code: 'This pack sets out what was delivered to {party} by {org} under {agreement}, the acceptance recorded for each milestone, and the files handed over. Please review it, sign the certificate at the end and return it by {date}.',
+    codeNoAgreement: 'This pack sets out what was delivered to {party} by {org}, the acceptance recorded for each milestone, and the files handed over. Please review it, sign the certificate at the end and return it by {date}.',
     byDeputy: 'Drafted by Deputy',
     byCode: 'Almodeer’s own words',
     edited: 'Edited by {name}',
@@ -303,7 +305,7 @@ export const closureEn = {
   linkPage: {
     question: 'What was handed over to us?',
     title: 'Handover and acceptance from {org} to {party}.',
-    approved: 'Approved by {name} on {date}. This is the version that was sent, and it does not change.',
+    approved: 'Approved by {name} on {date}. This is the approved version, and it does not change.',
     pdf: 'Download the pack as PDF',
     /** One download of the pack's PDF, its language chosen beside it. */
     pdfOne: 'Download the pack (PDF)',

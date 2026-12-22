@@ -104,6 +104,21 @@ describe('drafting the plan set', () => {
     expect(run).toEqual({ model: 'test-fixture', prompt_version: 'plan-draft-2026-12-06/charter', input_tokens: 1000 });
   });
 
+  it('Stages gives what the scope’s draft lacks, the number Health and the plan’s own tile give, to those who may read the draft', async () => {
+    const criteria = async (who: 'layla' | 'omar') => {
+      const r = await api(who).readiness.get.query({ projectId: P });
+      if (!r.visible) throw new Error('hidden');
+      return r.lists.find((l) => l.stage === 'planning')!.items.find((i) => i.key === 'acceptanceCriteria');
+    };
+    const list = await api('layla').plans.list.query({ projectId: P });
+    const tile = list.visible ? list.plans.find((x) => x.kind === 'scope')!.current!.summary : null;
+    const health = await api('layla').status.health.query({ projectId: P });
+    const check = health.rings.find((r) => r.domain === 'scope')!.checks.find((c) => c.key === 'no_criteria')!;
+    expect([tile!.deliverablesWithoutAcceptance, check.count]).toEqual([1, 1]);
+    expect(await criteria('layla')).toMatchObject({ status: 'missing', reason: 'scope_draft_without_acceptance', count: 1, plan: 'scope' });
+    expect(await criteria('omar')).toMatchObject({ status: 'missing', reason: 'plan_not_approved', count: null, plan: 'scope' });
+  });
+
   it('records the runs, never the words: no plan text in a run or the audit trail', async () => {
     const runs = JSON.stringify((await owner.query('select * from plan_run where project_id = $1', [P])).rows);
     expect(runs).not.toContain('Qamar Health a patient portal');

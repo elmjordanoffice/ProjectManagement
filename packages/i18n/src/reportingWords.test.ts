@@ -5,7 +5,7 @@ import { validateQuery } from '../../domain/src/reportCatalogue';
 import { foreseeStatus, projectStatus, STATUS_HOLDS, STATUS_RULE, type StatusEvidence } from '../../domain/src/status';
 import { planId, seedEvidence, seedProject } from '../../domain/src/test/seedProject';
 import { ISOLATE_END, ISOLATE_START } from './format';
-import { ar, en } from './index';
+import { ar, budgetDriverText, en } from './index';
 import {
   atAGlanceLine,
   betterLine,
@@ -89,8 +89,8 @@ describe('the status words', () => {
   it('say since when, and when it was updated, in the project’s time zone', () => {
     expect(sinceLine('en', '2027-03-08')).toBe('Since 8 March 2027');
     expect(sinceLine('ar', '2027-03-08')).toBe('منذ 8 مارس 2027');
-    expect(updatedLine('en', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('Updated 10 March 2027, 09:00');
-    expect(updatedLine('ar', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('حُدِّث في 10 مارس 2027، 09:00');
+    expect(updatedLine('en', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('Last changed 10 March 2027, 09:00');
+    expect(updatedLine('ar', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('آخر تغيير في 10 مارس 2027، 09:00');
     expect(atAGlanceLine('en', 'at_risk', '2027-03-08')).toBe('What the sponsor sees: At risk, since 8 March 2027.');
     expect(countsFromLine('en', '2027-03-24')).toBe('Counts from 24 March 2027 if it still holds.');
   });
@@ -139,17 +139,32 @@ describe('the seeded patient portal on 10 March 2027', () => {
       remaining: 0,
       needed: null,
       baselineSavedOn: '2026-03-01',
-      against: { side: 'after' as const, workingDays: 24 },
+      against: { side: 'after' as const, days: 34, workingDays: 24 },
       oneDate: true,
       done: { on: '2026-11-03', days: 34 },
     };
     expect(forecastSentence('en', f, 'other')).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
     expect(forecastTitle('en', f, 'manager')).toBe('Finished on 3 November 2026, after its contract date.');
     expect(plain(forecastSentence('ar', f, 'other'))).toBe('انتهى في 3 نوفمبر 2026، بعد موعد العقد 30 سبتمبر 2026 بـ34 يومًا.');
-    expect(forecastSentence('en', { ...f, against: { side: 'before', workingDays: 1 }, done: { on: '2026-09-29', days: -1 } }, 'other')).toBe('Finished on 29 September 2026, 1 day before its contract date, 30 September 2026.');
+    expect(forecastSentence('en', { ...f, against: { side: 'before', days: 1, workingDays: 1 }, done: { on: '2026-09-29', days: -1 } }, 'other')).toBe('Finished on 29 September 2026, 1 day before its contract date, 30 September 2026.');
     expect(forecastSentence('en', { ...f, likely: null, earliest: null, against: null, done: { on: null, days: null } }, 'other')).toBe('Go-live is done; the day it was done is not recorded.');
     expect(atAGlanceLine('en', 'finished', '2026-11-10', f)).toBe('What the sponsor sees: Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
     expect(projectStatusWord('ar', 'finished')).toBe('انتهى');
+  });
+
+  it('counts how far a likely finish falls from its contract date in calendar days, as every lateness is counted', () => {
+    const f = { case: 'range' as const, key: { name: 'Go-live' }, contract: { date: '2027-08-31', source: 'Clause 4.4' }, earliest: '2027-12-08', likely: '2027-12-08', pace: null, remaining: 1, needed: 1, baselineSavedOn: null, against: { side: 'after' as const, days: 99, workingDays: 71 }, oneDate: true };
+    expect(forecastSentence('en', f, 'other')).toBe('Likely to finish on 8 December 2027, 99 days after the contract date, 31 August 2027 (Clause 4.4).');
+    expect(forecastSentence('en', { ...f, likely: '2027-08-30', against: { side: 'before', days: -1, workingDays: 1 } }, 'other')).toBe('Likely to finish on 30 August 2027, 1 day before the contract date, 31 August 2027 (Clause 4.4).');
+    expect(plain(forecastSentence('ar', f, 'other'))).toBe('موعد الانتهاء المتوقَّع 8 ديسمبر 2027، أي بعد موعد العقد 31 أغسطس 2027 (البند 4.4) بـ99 يومًا.');
+    expect(plain(forecastSentence('ar', { ...f, against: { side: 'after', days: 2, workingDays: 2 } }, 'other'))).toContain('بـيومين.');
+  });
+
+  it('says "working days" of amounts of work and of a reason that must hold, never of how late something is', () => {
+    const strings = (x: unknown): string[] => (typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap(strings) : []);
+    for (const s of [en.reporting, en.foresight, en.customReports].flatMap(strings)) expect(s).not.toMatch(/working days? (late|early|earlier|later|before|after)\b|\blate by [^.]*working day/i);
+    for (const s of [ar.reporting, ar.foresight, ar.customReports].flatMap(strings)) expect(s).not.toMatch(/(تأخّر|التأخّر)[^.،]*(أيام|يوم|يوما|يومَي) عمل/);
+    expect([en.reporting.custom.measures.working_days_late, ar.reporting.custom.measures.working_days_late]).toEqual(['Days late', 'أيام التأخّر']);
   });
 
   it('reads the budget of section 7.5', async () => {
@@ -158,7 +173,7 @@ describe('the seeded patient portal on 10 March 2027', () => {
     expect(w).toEqual({
       sentence: 'SAR 406,500.00 spent for work worth SAR 374,400.00. At the rate so far the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.',
       forecastLine: 'At the rate so far the work will cost SAR 3,908,653.85, SAR 308,653.85 over the budget.',
-      overBy: 'Over budget by SAR 308,653.85',
+      overBy: 'Likely to go over by SAR 308,653.85 at the pace so far',
       asBudgeted: 'SAR 3,632,100.00 if the rest goes as budgeted',
       rate: 'SAR 1.00 of work has cost SAR 1.09',
       costsTo: 'Costs entered up to 28 February 2027',
@@ -167,6 +182,28 @@ describe('the seeded patient portal on 10 March 2027', () => {
     expect(budgetWords('ar', budgetForecast({ ...seed.budget, digits: 2 }), SAR, 'sponsor').sentence).toBe(
       'أُنفق 406,500.00 ريال مقابل عمل قيمته 374,400.00 ريال. وبمعدل الإنفاق الحالي ستبلغ التكلفة 3,908,653.85 ريال، والميزانية 3,600,000.00 ريال.',
     );
+  });
+
+  it('calls money over the budget only when it is spent: a forecast above it is likely, not done', async () => {
+    const seed = await seedProject();
+    const f = budgetForecast({ ...seed.budget, digits: 2 });
+    expect(budgetWords('ar', f, SAR, 'manager').overBy).toBe('يُرجَّح تجاوز الميزانية بمبلغ 308,653.85 ريال بالوتيرة الحالية');
+    const spent = { ...f, spentMinor: f.plannedMinor + 1_000_000n };
+    expect(budgetWords('en', spent, SAR, 'manager').overBy).toBe('Over budget by SAR 10,000.00');
+    expect(budgetWords('ar', spent, SAR, 'manager').overBy).toBe('تجاوز الميزانية بـ10,000.00 ريال');
+    // Money spent past the budget is said even when it is too early to forecast.
+    expect(budgetWords('en', { ...spent, case: 'too_early', atRateMinor: null, overMinor: null }, SAR, 'sponsor').overBy).toBe('Over budget by SAR 10,000.00');
+    expect(budgetWords('en', { ...f, overMinor: null }, SAR, 'manager').overBy).toBeNull();
+  });
+
+  it('names the line whose spending runs furthest ahead of its work, and says no line is over only when none is', () => {
+    const line = (name: string, plannedMinor: number, spentMinor: number, earnedMinor: number) => ({ name, plannedMinor: String(plannedMinor), spentMinor: String(spentMinor), earnedMinor: String(earnedMinor) });
+    const lines = [line('Start-up', 12_000_000, 11_850_000, 12_000_000), line('Design', 48_000_000, 28_800_000, 25_440_000)];
+    const riyals = { currency: 'SAR', digits: 2 };
+    expect(budgetDriverText('en', lines, riyals)).toBe('No line has spent more than its budget so far. Design has spent SAR 33,600.00 more than its work is worth.');
+    expect(plain(budgetDriverText('ar', lines, riyals)!)).toBe('لم يتجاوز الإنفاق على أي بند ميزانيته حتى الآن. أكبر فرق في بند «Design»: زاد المُنفَق عليه على قيمة عمله بمبلغ 33,600.00 ريال.');
+    expect(budgetDriverText('en', [line('Design', 20_000_000, 28_800_000, 25_440_000)], riyals)).toBe('Design has spent SAR 33,600.00 more than its work is worth.');
+    expect(budgetDriverText('en', [lines[0]!], riyals)).toBeNull();
   });
 
   it('warns the managers on 17 March 2027 of Off track on Wednesday 24 March (section 10)', async () => {
@@ -287,6 +324,16 @@ describe('the rings’ words (section 5)', () => {
     expect(checkReason('en', { key: 'dates_missed', state: 'fine', count: 0, items: [] }, SAR)).toBeNull();
   });
 
+  it('ends a name once, whether it was typed with a full stop or not', () => {
+    const risk = { key: 'risks_incomplete' as const, state: 'attention' as const, count: 1, items: [{ name: 'The hosting is not approved.', lacks: ['owner' as const] }] };
+    expect(checkReason('en', risk, SAR)!.line).toBe('1 open risk lacks an owner, a response or a review date: The hosting is not approved: no owner.');
+    expect(plain(checkReason('ar', { ...risk, items: [{ ...risk.items[0]!, name: 'لم تُعتمد الاستضافة.' }] }, SAR)!.items[0]!)).toMatch(/^«لم تُعتمد الاستضافة»/);
+    const review = { key: 'risks_past_review' as const, state: 'late' as const, count: 1, items: [{ name: 'The hosting is not approved.', date: '2027-03-01' }] };
+    expect(checkReason('en', review, SAR)!.line).toBe('1 risk past its review date: The hosting is not approved, to review by 1 March 2027.');
+    // A name that ends its line gives one stop, and an ellipsis someone typed stays.
+    expect(checkReason('en', { key: 'no_criteria', state: 'attention', count: 1, items: [{ name: 'Clinic list.' }] }, SAR)!.line).toBe('1 deliverable with no acceptance criteria: Clinic list.');
+  });
+
   it('names where the contract sets a date in the reader’s words: a clause as their language says it, any other source as the contract has it', () => {
     expect(contractSource('en', 'Clause 4.4')).toBe('Clause 4.4');
     expect(contractSource('ar', 'Clause 4.4')).toBe('البند 4.4');
@@ -300,7 +347,11 @@ describe('the rings’ words (section 5)', () => {
   it('read under the ring as the demo’s schedule and finance rings do', () => {
     expect(ringState('en', { attention: 4, noData: 2, tooLittleData: false })).toBe('4 need attention · 2 without data');
     expect(ringState('en', { attention: 1, noData: 0, tooLittleData: false })).toBe('1 needs attention');
-    expect(ringState('en', { attention: 0, noData: 2, tooLittleData: false })).toBe('All fine · 2 without data');
+    // "All fine" is said only of a ring whose every check has data.
+    expect(ringState('en', { attention: 0, noData: 2, tooLittleData: false })).toBe('Nothing needs attention · 2 without data');
+    expect(ringState('ar', { attention: 0, noData: 2, tooLittleData: false })).toBe('لا شيء بحاجة إلى انتباه · بلا بيانات: فحصان');
+    expect([ringState('en', { attention: 0, noData: 0, tooLittleData: false }), ringState('ar', { attention: 0, noData: 0, tooLittleData: false })]).toEqual(['All fine', 'كلها سليمة']);
+    expect([en.sponsor.health.noReasons, ar.sponsor.health.noReasons]).toEqual(['No check with data needs attention.', 'لا فحص له بيانات بحاجة إلى انتباه.']);
     expect(ringState('en', { attention: 0, noData: 4, tooLittleData: true })).toBe('Too little data');
     expect(ringState('ar', { attention: 4, noData: 2, tooLittleData: false })).toBe('بحاجة إلى انتباه: 4 فحوص · بلا بيانات: فحصان');
     // Under the ring, what has no data takes a line of its own, and no count is parted from its word.

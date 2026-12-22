@@ -75,7 +75,7 @@ function Preview({ file, onAnother, onDone }: { file: StoredValuesFile; onAnothe
     onError: (e) => toast.error(errorCode(e) === 'reasonRequired' ? t.m.benefits.record.refusals.reasonRequired : i.errors.failed),
   });
   if (preview.isPending) return <PageSkeleton rows={4} />;
-  if (!preview.data) return <ErrorState message={i.errors.failed} onRetry={() => void preview.refetch()} />;
+  if (!preview.data) return <ErrorState message={i.errors.failed} onRetry={() => void preview.refetch()} detail={preview.error?.message} />;
   const p = preview.data;
   const adding = p.keep + (correct ? p.correct : 0);
   return (

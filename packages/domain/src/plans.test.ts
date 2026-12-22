@@ -113,7 +113,7 @@ describe('composing a plan from what the project holds', () => {
   it('takes the schedule’s milestones from the Project plan, or from the contract when the plan is empty', () => {
     const fromContract = composePlan('schedule', brief, words, newId);
     expect(table(fromContract, 'milestones').rows.map((r) => [r.origin, r.cells])).toEqual([['contract', { milestone: 'Go-live', contract: '2027-08-31', planned: '' }]]);
-    const fromPlan = composePlan('schedule', { ...brief, milestones: [{ name: 'Go-live', deadline: '2027-08-31', planned: '2027-09-26' }] }, words, newId);
+    const fromPlan = composePlan('schedule', { ...brief, milestones: [{ name: 'Go-live', deadline: '2027-08-31', source: 'Clause 4.4', other: null, planned: '2027-09-26', done: false }] }, words, newId);
     expect(table(fromPlan, 'milestones').rows.map((r) => [r.origin, r.cells])).toEqual([['plan', { milestone: 'Go-live', contract: '2027-08-31', planned: '2027-09-26' }]]);
   });
 
@@ -133,7 +133,7 @@ describe('checking a plan', () => {
     expect(codes).toContain('deliverables:deliverable_without_acceptance:Release');
     expect(codes).not.toContain('deliverables:deliverable_without_acceptance:Design document');
 
-    const schedule = composePlan('schedule', { ...brief, milestones: [{ name: 'Go-live', deadline: '2027-08-31', planned: '2027-09-26' }] }, words, newId);
+    const schedule = composePlan('schedule', { ...brief, milestones: [{ name: 'Go-live', deadline: '2027-08-31', source: 'Clause 4.4', other: null, planned: '2027-09-26', done: false }] }, words, newId);
     expect(checkPlan('schedule', schedule).map((c) => c.code)).toContain('milestone_late');
     expect(summarisePlan('schedule', schedule)).toMatchObject({ milestonesLate: 1, bufferDescribed: false });
   });
@@ -208,8 +208,26 @@ describe('readiness', () => {
     const gaps = (e: Parameters<typeof evidence>[0]) => assessReadiness('initiating', evidence(e), []).find((i) => i.key === 'gapsRaised');
     const read = { reading: { finished: true, proposed: 0, confirmed: 30 } };
     expect(gaps({ ...read, dateConflicts: 0 })).toMatchObject({ status: 'ready', reason: 'issues_settled' });
-    expect(gaps({ ...read, dateConflicts: 1 })).toMatchObject({ status: 'missing', reason: 'issues_open', count: 1 });
-    expect(gaps({ ...read, findings: { open: 2, total: 4 }, dateConflicts: 1 })).toMatchObject({ reason: 'issues_open', count: 3 });
+    expect(gaps({ ...read, dateConflicts: 1 })).toMatchObject({ status: 'missing', reason: 'issues_open', count: 1, questions: 0 });
+    // The second date comes from an issue the reading raised, so the two are one matter, counted once.
+    expect(gaps({ ...read, findings: { open: 1, total: 4 }, dateConflicts: 1 })).toMatchObject({ reason: 'issues_open', count: 1, questions: 0 });
+    expect(gaps({ ...read, findings: { open: 1, total: 4 }, dateConflicts: 2 })).toMatchObject({ reason: 'issues_open', count: 2, questions: 0 });
+  });
+
+  it('gives open issues and open questions apart, never as one total', () => {
+    const gaps = assessReadiness('initiating', evidence({ findings: { open: 4, total: 4 }, questions: { open: 3, total: 3 }, dateConflicts: 1 }), []).find((i) => i.key === 'gapsRaised');
+    expect(gaps).toMatchObject({ status: 'missing', reason: 'issues_open', count: 4, questions: 3 });
+    const questions = assessReadiness('initiating', evidence({ questions: { open: 3, total: 3 } }), []).find((i) => i.key === 'gapsRaised');
+    expect(questions).toMatchObject({ status: 'missing', reason: 'issues_open', count: 0, questions: 3 });
+  });
+
+  it('says what a scope still in draft lacks, and not only that it waits to be approved', () => {
+    const scope = { ...summarisePlan('scope', composePlan('scope', brief, words, newId)), deliverablesWithoutAcceptance: 5 };
+    const item = (over: Partial<ReadinessEvidence>) => assessReadiness('planning', evidence(over), []).find((i) => i.key === 'acceptanceCriteria');
+    expect(item({ draftScope: scope })).toMatchObject({ status: 'missing', reason: 'scope_draft_without_acceptance', count: 5, plan: 'scope' });
+    expect(item({ draftScope: { ...scope, deliverablesWithoutAcceptance: 0 } })).toMatchObject({ reason: 'plan_not_approved', count: null, plan: 'scope' });
+    expect(item({})).toMatchObject({ reason: 'plan_not_approved', plan: 'scope' });
+    expect(item({ approved: { scope: { ...scope, deliverablesWithoutAcceptance: 0 } }, draftScope: scope })).toMatchObject({ status: 'ready' });
   });
 
   it('leaves what Almodeer cannot see to the manager, and lets any item be marked as not applying, with a note', () => {

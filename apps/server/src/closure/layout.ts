@@ -34,7 +34,11 @@ export interface PackDocView {
   language: Locale;
   title: string;
   meta: string[];
-  sections: { key: PackSectionKey; heading: string; lines: PackDocLine[]; empty: string | null }[];
+  /**
+   * `takenOut`: the managers took out every line of it, so the party's copy has no such section, heading
+   * and all, and only the managers see it, with the lines they took out.
+   */
+  sections: { key: PackSectionKey; heading: string; lines: PackDocLine[]; empty: string | null; takenOut: boolean }[];
   letter: {
     sentences: { text: string; origin: 'deputy' | 'code' | 'edited' | 'added'; by: string | null; refs: string[] }[];
     kept: number;
@@ -88,6 +92,9 @@ export function layoutPack(content: ClosurePackContent, locale: Locale, opts: { 
         )),
     ...(opts.outside ? [] : content.open.filter((l) => removed.has(l.id)).map((l) => removedLine(l.id, l.text, removed.get(l.id)!))),
   ];
+  // "Nothing is still open" and "No payment request was sent" are said only of the records, never of what was taken out.
+  const takenOut = new Set<PackSectionKey>([...(content.payments.length > 0 && shownPayments.length === 0 ? (['payments'] as const) : []), ...(content.open.length > 0 && shownOpen.length === 0 ? (['open'] as const) : [])]);
+  const inPack = SECTIONS.filter((key) => !takenOut.has(key));
   const party = content.party.name;
   const apart = (text: string) => (locale === 'ar' ? setApart(text) : text);
   const letter = content.letter[locale] ?? { sentences: [], kept: 0, dropped: 0, handWritten: false, linesKey: null };
@@ -102,14 +109,16 @@ export function layoutPack(content: ClosurePackContent, locale: Locale, opts: { 
       interpolate(w.packNumbered, { k: formatNumber(locale, content.number), date: date(locale, content.preparedOn) }),
       interpolate(w.preparedBy, { name: apart(content.preparedBy) }),
     ],
-    sections: SECTIONS.map((key) => ({
+    sections: (opts.outside ? inPack : SECTIONS).map((key) => ({
       key,
-      heading: `${formatNumber(locale, SECTIONS.indexOf(key) + 1)}. ${w.sections[key]}`,
+      // Numbered as the party's copy numbers them; one that is not in it has no number.
+      heading: takenOut.has(key) ? w.sections[key] : `${formatNumber(locale, inPack.indexOf(key) + 1)}. ${w.sections[key]}`,
+      takenOut: takenOut.has(key),
       lines: key === 'delivered' ? delivered : key === 'handed' ? handed : key === 'payments' ? payments : key === 'open' ? open : [],
       empty:
-        key === 'payments' && shownPayments.length === 0
+        key === 'payments' && content.payments.length === 0
           ? interpolate(w.noPayments, { party: apart(party) })
-          : key === 'open' && shownOpen.length === 0
+          : key === 'open' && content.open.length === 0
             ? interpolate(w.nothingOpen, { party: apart(party) })
             : key === 'handed' && content.items.length === 0
               ? m.items.empty
@@ -140,15 +149,16 @@ export function packExportDoc(content: ClosurePackContent, locale: Locale): Expo
   const m = messages(locale);
   const w = m.closure.document;
   const cols = m.closure.package.columns;
-  const section = (key: PackSectionKey) => view.sections.find((s) => s.key === key)!;
+  const section = (key: PackSectionKey) => view.sections.find((s) => s.key === key);
   const list = (key: PackSectionKey): ExportBlock[] => {
     const s = section(key);
+    if (!s) return [];
     if (s.lines.length === 0) return s.empty ? [{ type: 'paragraph', text: s.empty, sources: null }] : [];
     return [{ type: 'list', items: s.lines.map((l) => ({ text: l.text, sources: null })) }];
   };
   const items: ExportBlock[] =
     content.items.length === 0
-      ? [{ type: 'paragraph', text: section('handed').empty ?? '', sources: null }]
+      ? [{ type: 'paragraph', text: section('handed')?.empty ?? '', sources: null }]
       : [
           {
             type: 'table',
@@ -164,32 +174,29 @@ export function packExportDoc(content: ClosurePackContent, locale: Locale): Expo
             ]),
           },
         ];
-  const heading = (key: PackSectionKey) => section(key).heading;
+  const blocksOf: Record<PackSectionKey, ExportBlock[]> = {
+    summary: view.letter.sentences.map((s) => ({ type: 'paragraph' as const, text: s.text, sources: null })),
+    delivered: list('delivered'),
+    handed: items,
+    payments: list('payments'),
+    open: list('open'),
+    certificate: [
+      { type: 'paragraph', text: view.certificate.answerBy, sources: null },
+      { type: 'paragraph', text: view.certificate.text, sources: null },
+      {
+        type: 'signatures',
+        parties: [
+          { heading: view.certificate.forParty, lines: [w.exceptions, w.name, w.role, w.signature, w.date] },
+          { heading: view.certificate.handedFor, lines: [view.certificate.manager ? `${w.name}: ${view.certificate.manager}` : w.name, w.signature, w.date] },
+        ],
+      },
+    ],
+  };
   return {
     language: locale,
     title: view.title,
     meta: view.meta,
-    sections: [
-      { heading: heading('summary'), blocks: view.letter.sentences.map((s) => ({ type: 'paragraph' as const, text: s.text, sources: null })) },
-      { heading: heading('delivered'), blocks: list('delivered') },
-      { heading: heading('handed'), blocks: items },
-      { heading: heading('payments'), blocks: list('payments') },
-      { heading: heading('open'), blocks: list('open') },
-      {
-        heading: heading('certificate'),
-        blocks: [
-          { type: 'paragraph', text: view.certificate.answerBy, sources: null },
-          { type: 'paragraph', text: view.certificate.text, sources: null },
-          {
-            type: 'signatures',
-            parties: [
-              { heading: view.certificate.forParty, lines: [w.exceptions, w.name, w.role, w.signature, w.date] },
-              { heading: view.certificate.handedFor, lines: [view.certificate.manager ? `${w.name}: ${view.certificate.manager}` : w.name, w.signature, w.date] },
-            ],
-          },
-        ],
-      },
-    ],
+    sections: view.sections.map((s) => ({ heading: s.heading, blocks: blocksOf[s.key] })),
     footer: m.exports.preparedWith,
     landscape: false,
   };

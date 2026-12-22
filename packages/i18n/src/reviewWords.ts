@@ -65,7 +65,11 @@ export function reviewOutcomeLine(locale: Locale, d: Pick<ReviewDecisionForWords
   return d.outcome ? interpolate(w.outcome, { date: long(locale, d.outcomeOn), outcome: d.outcome }) : interpolate(w.outcomeUnnamed, { date: long(locale, d.outcomeOn) });
 }
 
-/** A decision of the period: when it was taken, how it turned out or that nothing is recorded yet, and its look-back date. */
+/**
+ * A decision of the period, as Deputy reads it: when it was taken, how it turned out or that nothing is
+ * recorded yet, and its look-back date. The words stay as the recorded evaluation read them; the page reads
+ * `reviewDecisionShown`, which knows what day it is.
+ */
 export function reviewDecisionLine(locale: Locale, d: ReviewDecisionForWords): string {
   const w = words(locale);
   return [
@@ -75,6 +79,19 @@ export function reviewDecisionLine(locale: Locale, d: ReviewDecisionForWords): s
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+/** A decision of the period on the review's page: once its look-back date has come, it says so and that nothing is recorded, never to look ahead to it. */
+export function reviewDecisionShown(locale: Locale, d: ReviewDecisionForWords, today: string): string {
+  if (d.outcomeOn || !d.lookBackOn || d.lookBackOn > today) return reviewDecisionLine(locale, d);
+  const w = words(locale);
+  return `${interpolate(w.decision, { date: long(locale, d.decidedOn) })} ${interpolate(w.lookBackPassed, { date: long(locale, d.lookBackOn) })}`;
+}
+
+/** The answer-first sentence of a review prepared because a milestone's date passed with it not done. `stillOpen`: it is not done today either. */
+export function reviewPassedSentence(locale: Locale, r: { last: string; milestone: string; on: string; stillOpen: boolean }): string {
+  const w = words(locale);
+  return interpolate(r.stillOpen ? w.sentencePassed : w.sentencePassedThen, { last: r.last, milestone: r.milestone, date: long(locale, r.on) });
 }
 
 /**

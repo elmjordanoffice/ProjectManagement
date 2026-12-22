@@ -63,7 +63,7 @@ export async function askSetup(): Promise<AskSetup> {
   const off: AiSetup = { available: false, reason: 'off', effort: 'high' };
   let ai: AiSetup = off;
   const built = createApp(env, pools, { ai: () => ai });
-  const qlr = await playQamarLab({ app: built.app, env, drain: () => built.worker.drain(), deputy: (yes) => (ai = yes ? on : off) });
+  const qlr = await playQamarLab({ app: built.app, env, database: TEST_DB, drain: () => built.worker.drain(), deputy: (yes) => (ai = yes ? on : off) });
   await playKnowledge({ app: built.app, env });
   env.ALMODEER_TODAY = QLR_TODAY;
   ai = on;

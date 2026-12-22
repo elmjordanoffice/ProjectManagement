@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
-import { agileReadinessReasonText, releaseName, formatDate, formatNumber, handoverMetLine, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { agileReadinessReasonText, releaseName, formatDate, formatNumber, handoverMetLine, interpolate, openIssuesText, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { STAGES, type ReadinessItem, type Stage } from '@almodeer/domain';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -49,6 +49,7 @@ export function reasonText(m: Messages, locale: Locale, item: ReadinessItem): st
     const release = item.release && /^\d+$/.test(item.release) ? releaseName(locale, Number(item.release)) : (item.release ?? null);
     return agileReadinessReasonText(locale, { reason: item.reason as AgileReason, count: item.count, release });
   }
+  if (item.reason === 'issues_open') return openIssuesText(locale, { issues: item.count ?? 0, questions: item.questions ?? 0 });
   // Handover met from a closure pack names the party and the day (docs/closure-and-portfolio.md section 4.8).
   if (item.reason === 'handover_met' && item.handover) return handoverMetLine(locale, item.handover);
   const message = m.readinessReasons[item.reason as keyof Messages['readinessReasons']];

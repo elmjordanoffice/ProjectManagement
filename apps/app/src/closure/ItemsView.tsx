@@ -102,7 +102,7 @@ export function ItemsView({ pack, documentsInHeader = false }: { pack: ManagerPa
         )}
       </View>
     );
-  if (!offers.data) return <ErrorState message={w.failed} onRetry={() => void offers.refetch()} />;
+  if (!offers.data) return <ErrorState message={w.failed} onRetry={() => void offers.refetch()} detail={offers.error?.message} />;
   const list = offers.data.offers;
   if (list.length === 0) {
     // The empty state states what is there. The way to Documents is the page's main action when nothing is ready to

@@ -14,6 +14,7 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import { fitItems, type AskItem } from '@almodeer/ai';
+import { termFields, type TermFields } from '../knowledge/terms';
 
 /** What a row of the evidence is, as the answer's source chip shows it. */
 export const ASK_SOURCE_KINDS = ['passage', 'entry', 'decision', 'change_request', 'outgoing', 'org_lesson', 'library'] as const;
@@ -32,6 +33,8 @@ export interface AskSource {
   projectName: string | null;
   archived: boolean;
   title: string;
+  /** A term's own names, so its chip reads in the asker's language; left out for anything else. What Deputy reads keeps the title. */
+  fields?: TermFields;
   /** A passage's clause, an entry's or change request's number. */
   label: string | null;
   date: string | null;
@@ -169,6 +172,7 @@ export async function buildEvidence(tx: Tx, scope: { projectId: string | null },
   const items = fitItems(candidates);
   const byId = new Map(ordered.map((f) => [f.id, f]));
   const sources = new Map<string, AskSource>();
+  const names = await termFields(tx, items.flatMap((it) => (byId.get(it.id)!.kind === 'library' && byId.get(it.id)!.sub === 'term' ? [it.id] : [])));
   for (const it of items) {
     const f = byId.get(it.id)!;
     sources.set(it.ref, {
@@ -180,6 +184,7 @@ export async function buildEvidence(tx: Tx, scope: { projectId: string | null },
       projectName: f.project_name,
       archived: f.archived,
       title: f.title,
+      ...(names.has(f.id) ? { fields: names.get(f.id)! } : {}),
       label: f.label,
       date: it.date,
     });

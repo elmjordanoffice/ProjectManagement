@@ -11,8 +11,9 @@
  * - questions are the asker's alone and gone after seven days; What Deputy did keeps ids only.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEMO } from '@almodeer/db';
+import { DEMO, withContext } from '@almodeer/db';
 import { TITLES } from '../../../packages/db/test/registers-fixture';
+import { buildEvidence } from '../src/ask/evidence';
 import { expireQuestions } from '../src/ask/jobs';
 import { askSetup, type AskSetup, type Who } from './ask-setup';
 import { code, message } from './helpers';
@@ -71,6 +72,14 @@ describe('Ask with its sources', () => {
         quotes: [{ quote: 'return the signed acceptance certificate within ten working days of each delivery', source: expect.objectContaining({ kind: 'passage', label: '6.2' }) }],
       },
     ]);
+  });
+
+  it('gives a term’s chip both its names, and Deputy the title it always read', async () => {
+    const { items, sources } = await withContext(s.db, { userId: DEMO.users.hana.id, orgId: DEMO.org }, (tx) => buildEvidence(tx, { projectId: null }, 'متى يكون التشغيل؟', ['التشغيل']));
+    const term = [...sources.entries()].find(([, x]) => x.sub === 'term')!;
+    expect(term[1]).toMatchObject({ kind: 'library', title: 'Go-live', fields: { english: 'Go-live', arabic: 'التشغيل' } });
+    expect(items.find((i) => i.ref === term[0])!.title).toBe('Go-live');
+    for (const x of sources.values()) if (x.sub !== 'term') expect(x).not.toHaveProperty('fields');
   });
 
   it('says when nothing supports an answer, and drops a sentence whose quote is not in its source', async () => {

@@ -9,10 +9,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
-import type { OrgRole } from '@almodeer/domain';
+import { seesEveryProject, type OrgRole } from '@almodeer/domain';
 import { interpolate, isolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ConfirmDialog, ErrorState, MoreActions, PageSkeleton, RadioGroup, Sheet, Switch, Table, Tag, Text, TextField, useTableRoom, useToast, type TableColumn } from '../ui';
@@ -32,7 +33,7 @@ function refusal(t: Theme, e: unknown): string {
   const code = errorCode(e);
   if (code === 'lastOwner' || code === 'alreadyMember' || code === 'alreadyInvited' || code === 'notYourself') return w[code];
   if (code === 'notAllowed') return w.ownerOnly;
-  return t.m.common.errorBody;
+  return saveErrorText(t, e);
 }
 
 function useRefreshMembers() {
@@ -241,7 +242,7 @@ function MemberCard({ member, listed, myRole, guest }: { member: Member; listed:
               {t.m.orgRoles[member.role]}
             </Text>
             <Text variant="footnote" tone="muted" autoDirection>
-              {projects ? interpolate(w.onProjects, { projects }) : w.noProjects}
+              {projects ? interpolate(w.onProjects, { projects }) : seesEveryProject(member.role) ? w.seesAll : w.noProjects}
             </Text>
           </View>
           <MemberMore member={member} myRole={myRole} guest={guest} />
@@ -313,7 +314,7 @@ function MembersTable({ label, rows, listed, myRole, guest }: { label: string; r
       cell: (r) =>
         r.kind !== 'member' ? null : r.member.projects.length === 0 ? (
           <Text variant="footnote" tone="muted">
-            {w.columns.noProject}
+            {seesEveryProject(r.member.role) ? w.seesAll : w.columns.noProject}
           </Text>
         ) : (
           <View style={{ gap: 2 }}>
@@ -374,7 +375,7 @@ export function MembersPage() {
       {members.isPending ? (
         <PageSkeleton rows={4} />
       ) : !data ? (
-        <ErrorState onRetry={() => void members.refetch()} />
+        <ErrorState onRetry={() => void members.refetch()} detail={members.error?.message} />
       ) : table.wide ? (
         <View style={{ gap: space[3] }} onLayout={table.onLayout}>
           <MembersTable

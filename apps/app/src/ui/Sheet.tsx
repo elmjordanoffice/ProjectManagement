@@ -8,6 +8,7 @@ import { Button, IconButton } from './Button';
 import { Press } from './Press';
 import { XIcon } from './icons';
 import { Text } from './Text';
+import { SheetToasts } from './Toast';
 import { domProps, isWeb } from './web';
 
 /** Open sheets, the latest last, each with what to call when another opens over it or closes. */
@@ -203,6 +204,7 @@ export function Sheet({
             </View>
           ) : null}
         </Panel>
+        <SheetToasts open={open} />
       </View>
     </Modal>
   );
@@ -321,10 +323,13 @@ export function ConfirmDialog({
   busy,
   onConfirm,
   onCancel,
+  children,
 }: {
   open: boolean;
   title: string;
   body?: string;
+  /** Under the words, what the confirmation is about: a list of what stays open, say. */
+  children?: ReactNode;
   confirmLabel: string;
   destructive?: boolean;
   busy?: boolean;
@@ -346,6 +351,8 @@ export function ConfirmDialog({
           <Button label={confirmLabel} variant={destructive ? 'destructive' : 'primary'} onPress={onConfirm} loading={busy} block={phone} />
         </>
       }
-    />
+    >
+      {children}
+    </Sheet>
   );
 }

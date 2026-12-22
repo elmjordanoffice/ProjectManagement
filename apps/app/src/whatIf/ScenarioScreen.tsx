@@ -60,7 +60,7 @@ export default function ScenarioScreen() {
       <View testID="what-if-error">
         {back}
         <PageHeader title={t.m.whatIf.page.question} />
-        <ErrorState message={whatIfErrorText(t, page.error, t.m.whatIf.errors.scenario)} onRetry={() => void page.refetch()} />
+        <ErrorState message={t.m.whatIf.errors.scenario} notFound={t.m.whatIf.page.notFound} notAllowed={t.m.whatIf.errors.notAllowed} onRetry={() => void page.refetch()} detail={page.error?.message} />
       </View>
     );
   }

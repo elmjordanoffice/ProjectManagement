@@ -80,7 +80,8 @@ export type ChangeDocRow = {
   status: OutgoingStatus;
   approved_by_name: string | null;
   approved_on: string | null;
-  approved_today: boolean | null;
+  /** The real day where the project is, which a stored approval's day is placed on the project's calendar from. */
+  real_today: string;
   approved_hash: string | null;
   sent_on: string | null;
   shared_with_roles: string[];
@@ -97,7 +98,7 @@ export async function readChangeDocs(tx: Tx, where: { projectId: string } | { id
       sql`select o.id, o.project_id, o.change_request_id, o.decision_id, o.sequence, o.title, o.language, o.to_party_id, pa.name as to_party_name,
                  o.content, o.content_hash, o.status, u.name as approved_by_name,
                  (o.approved_at at time zone pr.time_zone)::date::text as approved_on,
-                 (o.approved_at at time zone pr.time_zone)::date = (now() at time zone pr.time_zone)::date as approved_today,
+                 (now() at time zone pr.time_zone)::date::text as real_today,
                  (select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) as approved_hash,
                  o.sent_on::text, o.shared_with_roles::text[], o.outcome, o.outcome_on::text, o.version
           from outgoing o join party pa on pa.id = o.to_party_id join project pr on pr.id = o.project_id left join app_user u on u.id = o.approved_by

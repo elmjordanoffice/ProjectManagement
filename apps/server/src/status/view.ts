@@ -63,7 +63,7 @@ export interface StatusView {
    */
   shown: ShownStatus;
   since: string;
-  /** "Updated": the project's day the rule ran for, and the moment it was recorded. */
+  /** "Last changed": the project's day the rule ran for, and the moment it was recorded. */
   updated: { on: string; at: string };
   timeZone: string;
   /** The snapshot a comment on the status is about; null for the leaders, who read no comment. */
@@ -208,7 +208,7 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
   const clock = clockIn(timeZone, pinned);
   const currency = project.currency.trim();
   const at = new Date(row.updated_at).toISOString();
-  // The project's day the snapshot was computed for, which the pipeline's run knows; screens name "Updated" on it.
+  // The project's day the snapshot was computed for, which the pipeline's run knows; screens name "Last changed" on it.
   const on = run?.snapshot && run.snapshot.computedAt === at ? run.snapshot.computedOn : projectDayOf(clock, at);
   const base = { projectId, reader, status: row.status, shown: shownStatus(row.status, run?.result.forecast.case === 'finished'), since: row.since_on, updated: { on, at }, timeZone, money: { currency, digits: currencyDigits(currency) } };
   // "How this status is set": version 2 on a project whose work runs in sprints, version 1 otherwise (docs/delivery-and-agile.md section 17.3).

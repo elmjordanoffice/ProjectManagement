@@ -6,6 +6,8 @@
 import { countsInRing, decisionCounts, ringKeys, waitingRows, type TodayDigest } from '@almodeer/domain';
 import { contractDateText, expectedText, finishLine, milestonesTitle, sinceLineText } from '@almodeer/i18n';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TEST_DB } from '../../../packages/db/test/harness';
+import { rewriteTimes } from '../scripts/story-days';
 import { playedToday, type Person, type PlayedToday } from './today-all-setup';
 
 const TODAY = '2027-03-10';
@@ -30,6 +32,15 @@ describe('a finished project', () => {
   it('is said to have finished on its day since the person last looked, with no likely date', async () => {
     const hana = p.api('hana');
     await hana.since.list.query({ projectId: p.ids.qlr, space: 'today' });
+    // The list reaches back 30 days and the project finished four months before the demo's day, so its own snapshots
+    // are read as if it had closed today.
+    await rewriteTimes(TEST_DB, (db) =>
+      db.query(
+        `update status_snapshot set computed_at = computed_at + (now() - (select max(computed_at) from status_snapshot where project_id = $1 and computed_at < now() - interval '60 days'))
+         where project_id = $1 and computed_at < now() - interval '60 days'`,
+        [p.ids.qlr],
+      ),
+    );
     // Hana last looked before the snapshot that holds the finish was recorded.
     const first = (await p.owner.query<{ at: Date }>('select min(computed_at) as at from status_snapshot where project_id = $1 and likely_on = $2 and computed_on >= $2', [p.ids.qlr, '2026-11-03'])).rows[0]!;
     await p.owner.query("update last_seen set seen_at = $2::timestamptz - interval '1 second' where project_id = $1", [p.ids.qlr, first.at]);
@@ -70,6 +81,32 @@ describe('the day something was done', () => {
     const said = await goLiveDone();
     expect(said).toMatchObject({ status: { on: '2026-11-03', days: 34 }, today: { on: '2026-11-03', days: 34 }, keyDate: '2026-11-03', task: '2026-11-03' });
     expect(said.pack).toContain('done on 3 November 2026');
+  });
+
+  it('is the same in a report, which never gives the planned day of what is done', async () => {
+    const hana = p.api('hana');
+    const { id } = await hana.reports.create.mutate({ projectId: p.ids.qlr, language: 'both', kind: 'milestone_closure', audience: 'sponsor', milestoneTaskId: null });
+    const page = await hana.reports.get.query({ projectId: p.ids.qlr, id, locale: 'en' });
+    if (page.view !== 'manager') throw new Error('Hana manages the lab results app');
+    const [en, ar] = page.laid.map((laid) => laid.blocks.find((b) => b.key === 'milestones')!.lines.map((l) => l.text).find((l) => l.includes('Go-live'))!);
+    expect(en).toBe('Go-live: done on 3 November 2026. Accepted.');
+    expect(ar).toContain('أُنجز في 3 نوفمبر 2026.');
+    // The plan as it was made, untouched by the work, would have finished in April.
+    expect(JSON.stringify(page.laid)).not.toMatch(/30 April 2026|30 أبريل 2026|2026-04-30/);
+    await hana.reports.cancel.mutate({ id, version: page.version });
+  });
+
+  it('is what a custom report measures lateness by, in calendar days: the 34 its status sentence gives', async () => {
+    const late = async (period: unknown) => {
+      const query = { measures: ['tasks_late', 'working_days_late'], dimensions: ['phase'], filters: [], period, sort: null };
+      const outcome = await p.api('hana').customReports.run.query({ projectId: p.ids.qlr, query: query as never });
+      if (!outcome.ok) throw new Error(JSON.stringify(outcome.refusals));
+      return outcome.result.rows.map((r) => ({ values: r.values, tasks: r.items[0]!.map((i) => i.label) }));
+    };
+    // Both dated by the contract for 30 September 2026: go-live on 3 November, 34 days, and the release on 28 October, 28 days.
+    expect(await late({ kind: 'month', year: 2026, month: 9 })).toEqual([{ values: [2, 62], tasks: ['Release to patients', 'Go-live'] }]);
+    const status = await p.api('hana').status.read.query({ projectId: p.ids.qlr });
+    expect(status.forecast).toMatchObject({ done: { on: '2026-11-03', days: 34 } });
   });
 
   it('is none in all four when none is recorded, and never the planned day', async () => {

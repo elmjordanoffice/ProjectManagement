@@ -1,0 +1,77 @@
+/**
+ * Why something did not load, in the person's words: the record is not there, it is not theirs to read,
+ * the server could not be reached, or the fault is ours. Every page's error state reads this, so a fault of
+ * ours never tells the person to check a connection that works, and nothing asks them to try again for a
+ * record that is not there. `saveErrorText` is its counterpart for a save.
+ */
+import { onlineManager } from '@tanstack/react-query';
+import type { Messages } from '@almodeer/i18n';
+import { errorCode } from './trpc';
+
+type Words = { m: Messages };
+
+export type Fault = 'notFound' | 'notAllowed' | 'unreachable' | 'ours' | 'unknown';
+
+/** What browsers and phones say when a request got no answer at all. */
+const NO_ANSWER = /failed to fetch|load failed|networkerror|network request failed/i;
+
+/** The one word the server names a refusal with. A fault of ours comes as a sentence. */
+const NAMED = /^[a-z][a-zA-Z]+$/;
+
+/** The server's refusal of an address that names nothing, such as an id with a letter missing: a list of what did not fit. */
+const malformed = (message: string) => /^\s*\[\s*\{/.test(message);
+
+/** Why a request failed, from the error itself or from the message a page passes on as its detail. */
+export function faultOf(error: unknown): Fault {
+  const message = typeof error === 'string' ? error : error instanceof Error ? error.message : '';
+  const code = errorCode(error) ?? message;
+  if (code === 'notFound' || code === 'NOT_FOUND' || malformed(message)) return 'notFound';
+  if (code === 'notAllowed' || code === 'notAMember' || code === 'FORBIDDEN') return 'notAllowed';
+  if (!onlineManager.isOnline() || NO_ANSWER.test(message)) return 'unreachable';
+  // A refusal the server names, such as `signInRequired`, is no fault of ours, and only the page knows its words.
+  if (!message || code === 'UNAUTHORIZED' || NAMED.test(message)) return 'unknown';
+  return 'ours';
+}
+
+export interface ReadError {
+  fault: Fault;
+  title: string;
+  body: string | null;
+  /** Whether asking again could bring another answer. */
+  again: boolean;
+}
+
+/** What a page that did not load says, and whether it offers to try again. */
+export function readErrorText(t: Words, error: unknown): ReadError {
+  const w = t.m.common;
+  const fault = faultOf(error);
+  switch (fault) {
+    case 'notFound':
+      return { fault, title: w.notFound, body: null, again: false };
+    case 'notAllowed':
+      return { fault, title: w.notAllowed, body: null, again: false };
+    case 'unreachable':
+      return { fault, title: w.errorTitle, body: w.errorBody, again: true };
+    case 'ours':
+      return { fault, title: w.errorTitle, body: w.errorOurs, again: true };
+    case 'unknown':
+      return { fault, title: w.errorTitle, body: w.errorAgain, again: true };
+  }
+}
+
+/**
+ * Why a save failed, where a page has no words of its own for it. A save made offline never left the device;
+ * one whose answer was lost on the way may have been kept, so the person is asked to look.
+ */
+export function saveErrorText(t: Words, error: unknown): string {
+  switch (faultOf(error)) {
+    case 'notFound':
+      return t.m.common.notFound;
+    case 'notAllowed':
+      return t.m.common.notAllowed;
+    case 'unreachable':
+      return onlineManager.isOnline() ? t.m.common.saveUnanswered : t.m.common.saveOffline;
+    default:
+      return t.m.plan.errors.generic;
+  }
+}

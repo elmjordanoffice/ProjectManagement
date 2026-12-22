@@ -205,6 +205,18 @@ export function useInKnowledge(): boolean {
 }
 
 /**
+ * Whether the open page belongs to no project: the Organisation area, Knowledge, All my projects or the
+ * person's own settings. The project last opened stays chosen there, so the search sheet looks in all of
+ * them rather than in one the page does not name.
+ */
+export function useOutsideProjects(): boolean {
+  const organisation = useInOrganisation();
+  const knowledge = useInKnowledge();
+  const all = useAllProjectsShown();
+  return usePathname() === '/settings' || organisation || knowledge || all;
+}
+
+/**
  * Where the person is: the open path, the page it belongs to and that page's space, the space whose
  * home is open, or the space of a page with no row of its own (the rehearsal room is Plan's).
  */

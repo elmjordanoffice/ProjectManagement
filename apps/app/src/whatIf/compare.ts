@@ -1,14 +1,13 @@
 /**
  * Compare's table (docs/foresight.md section 6.6): the same rows in the same order for every option,
  * the plan as it is first, each row read at one date basis and grouped under it, so a figure is always
- * read the same way: if the rest goes to plan (the key date, milestones and commitments late, the
+ * read the same way: if the rest goes to plan (the key date, the contract's dates and the commitments that land after their days, the
  * instalments that move and the penalty both ways), at the pace so far (the key date and the penalty
  * both ways), and the money no date moves (typed costs). Beside each scenario's figure, how far it is
- * from the plan as it is: "+5 working days", "3 fewer". Apart from React so it can be checked on its own.
+ * from the plan as it is: "7 days later", "3 fewer". Apart from React so it can be checked on its own.
  */
-import { formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import type { PenaltyReading, WhatIfPlan, WhatIfResult } from '@almodeer/domain';
-import { createCalendar } from '@almodeer/schedule';
+import { formatNumber, interpolate, missedCountText, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { calendarDaysBetween, type PenaltyReading, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
 import { day } from '../plan/format';
 import { amount, lateBy, nameIn, say } from './words';
 
@@ -49,25 +48,22 @@ export function compareGroups(
   m: M,
   locale: Locale,
   columns: readonly CompareColumn[],
-  project: Pick<WhatIfPlan, 'money'> & { calendar: { workingWeekdays: readonly number[]; holidays: readonly string[] } },
+  project: Pick<WhatIfPlan, 'money'>,
 ): CompareGroup[] {
   const c = m.compare;
   const rows = c.rows;
-  const calendar = createCalendar({ workingWeekdays: project.calendar.workingWeekdays, holidays: project.calendar.holidays });
   const d = (iso: string) => day(locale, iso, 'medium');
   const money = (minor: string) => amount(locale, project, minor);
   const asIs = columns[0]!.result;
   const contract = asIs.key.contract;
   const keyName = asIs.key.name ? nameIn(asIs.key.name) : rows.keyNoName;
-  const workingDays = (n: number) => pluralise(locale, m.phrases.workingDays, n);
 
-  /** A date beside the plan as it is's: later or earlier by working days, as a scenario's first sentence counts them. */
+  /** A date beside the plan as it is's: later or earlier in calendar days, as a scenario's first sentence counts them. */
   const dateDiff = (date: string | null, was: string | null, i: number): string | null => {
     if (i === 0 || !date || !was) return null;
-    if (date === was) return c.sameDay;
-    const n = date > was ? calendar.workdaysBetween(was, date) : calendar.workdaysBetween(date, was);
+    const n = calendarDaysBetween(was, date);
     if (n === 0) return c.sameDay;
-    return say(locale, date > was ? c.later : c.earlier, { days: workingDays(n) });
+    return say(locale, n > 0 ? c.later : c.earlier, { days: pluralise(locale, m.results.calendarDays, Math.abs(n)) });
   };
   const countDiff = (n: number, was: number, i: number): string | null => {
     if (i === 0) return null;
@@ -82,12 +78,22 @@ export function compareGroups(
   const penaltyOf = (r: WhatIfResult) => r.money.penalties.find((p) => p.anchor) ?? null;
   const penaltyCell = (r: WhatIfResult, at: 'earliest' | 'likely', minor: 'fullMinor' | 'partMinor'): CompareCell => {
     const p = penaltyOf(r);
-    if (!p) return cell([c.penaltyNotAsked]);
+    if (!p) return cell([r.money.unread?.penalties ? c.penaltyUnread[r.money.unread.penalties] : c.penaltyNotAsked]);
     if (at === 'likely' && !r.key.dates.likely) return cell([c.tooEarly]);
     const reading: PenaltyReading | null = p.readings[at];
     return cell([reading ? money(reading[minor]) : c.noPenalty]);
   };
-  const lateMilestones = (r: WhatIfResult) => r.milestones.filter((x) => x.dates.earliest > x.deadline).length;
+  /** The contract's dates still open that fall after their day, as Health counts them: those already missed, and those expected to be. */
+  const afterTheirDay = (r: WhatIfResult) => {
+    const after = r.milestones.filter((x) => !x.done && x.dates.earliest > x.deadline);
+    const missed = after.filter((x) => x.deadline < r.today).length;
+    return { total: after.length, missed, expected: after.length - missed };
+  };
+  const paymentsCell = (r: WhatIfResult): string[] => {
+    if (r.money.unread?.payments) return [c.paymentsUnread[r.money.unread.payments]];
+    if (r.money.payments.length === 0) return [r.money.unread && r.money.unread.instalments.length === 0 ? c.none : c.noneCompared];
+    return r.money.payments.map((p) => say(locale, c.paymentCell, { milestone: nameIn(p.milestone), date: d(p.on.earliest) }));
+  };
 
   const ifPlan: CompareRow[] = [
     { key: 'key', label: keyName, cells: columns.map((col, i) => dateCell(col.result.key.dates.earliest, asIs.key.dates.earliest, i)) },
@@ -95,8 +101,9 @@ export function compareGroups(
       key: 'milestonesLate',
       label: rows.milestonesLate,
       cells: columns.map((col, i) => {
-        const n = lateMilestones(col.result);
-        return cell([n === 0 ? c.none : formatNumber(locale, n)], countDiff(n, lateMilestones(asIs), i));
+        const n = afterTheirDay(col.result);
+        const parts = [n.missed > 0 ? missedCountText(locale, 'missed', n.missed) : null, n.expected > 0 ? missedCountText(locale, 'expected', n.expected) : null].filter((x) => x !== null);
+        return cell(n.total === 0 ? [c.none] : [formatNumber(locale, n.total), ...parts], countDiff(n.total, afterTheirDay(asIs).total, i));
       }),
     },
     {
@@ -110,9 +117,7 @@ export function compareGroups(
     {
       key: 'payments',
       label: rows.payments,
-      cells: columns.map((col) =>
-        cell(col.result.money.payments.length === 0 ? [c.none] : col.result.money.payments.map((p) => say(locale, c.paymentCell, { milestone: nameIn(p.milestone), date: d(p.on.earliest) }))),
-      ),
+      cells: columns.map((col) => cell(paymentsCell(col.result))),
     },
     { key: 'penaltyFull', label: rows.penaltyFull, cells: columns.map((col) => penaltyCell(col.result, 'earliest', 'fullMinor')) },
     { key: 'penaltyPart', label: rows.penaltyPart, cells: columns.map((col) => penaltyCell(col.result, 'earliest', 'partMinor')) },

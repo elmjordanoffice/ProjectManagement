@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
 import {
   askCaption,
   commentReaders,
@@ -12,10 +14,41 @@ import {
   reportStatusSentence,
   reportsLine,
   riskLines,
+  sponsorFinishLine,
   sponsorStatusSentence,
   trendTitle,
 } from './sponsorWords';
 import { updatedLine, type ForecastForWords } from './reportingWords';
+
+describe('the sponsor’s list of projects', () => {
+  const contract = { date: '2027-08-31', source: 'Clause 4.4' };
+  const open = { key: { name: 'Go-live' }, contract, finished: null, oneDate: false, noDate: null };
+
+  it('says "likely" only of a date at the pace so far, and each date with what it rests on', () => {
+    const range = { ...open, restToPlan: { on: '2027-09-26', days: 26 }, atPace: { on: '2027-12-08', days: 99 } };
+    expect(sponsorFinishLine('en', range)).toBe('Likely 8 December 2027, at the pace so far · contract 31 August 2027');
+    expect(sponsorFinishLine('ar', range)).toBe('المتوقَّع 8 ديسمبر 2027 بالوتيرة الحالية · العقد 31 أغسطس 2027');
+    const earliest = { ...open, restToPlan: { on: '2027-09-26', days: 26 }, atPace: null, noDate: 'no_baseline' as const };
+    expect(sponsorFinishLine('en', earliest)).toBe('If the rest goes to plan, 26 September 2027 · contract 31 August 2027');
+    expect(sponsorFinishLine('ar', earliest)).toBe('إذا سار باقي العمل وفق الخطة: 26 سبتمبر 2027 · العقد 31 أغسطس 2027');
+    expect(sponsorFinishLine('en', { ...earliest, contract: null })).toBe('If the rest goes to plan, 26 September 2027');
+  });
+
+  it('gives no date when none can be given, and a finished project’s day alone', () => {
+    const none = { ...open, restToPlan: null, atPace: null, noDate: 'no_schedule' as const };
+    expect(sponsorFinishLine('en', none)).toBe('Too early to say when it will finish · contract 31 August 2027');
+    expect(sponsorFinishLine('ar', none)).toBe('من السابق لأوانه تحديد موعد الانتهاء · العقد 31 أغسطس 2027');
+    expect(sponsorFinishLine('en', { ...none, contract: { date: '2026-09-30', source: null }, finished: { on: '2026-11-03', days: 34 }, noDate: null })).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026');
+  });
+});
+
+describe('the sponsor’s pages’ titles', () => {
+  it('claim no number of risks and no exactness', () => {
+    expect([en.sponsor.home.blocks.risks, ar.sponsor.home.blocks.risks]).toEqual(['The top risks', 'أهم المخاطر']);
+    expect(en.sponsor.report.pageLines.sponsorView).toBe('The sponsor’s home as they see it, with a place for your note beside the status.');
+    expect(ar.sponsor.report.pageLines.sponsorView).toBe('الصفحة الرئيسية للراعي كما يراها، مع مكان لملاحظتك بجانب الحالة.');
+  });
+});
 
 /** The text as read, without the marks that keep a name's own direction in Arabic. */
 const plain = (s: string) => s.replaceAll(FSI, '').replaceAll(PDI, '');
@@ -31,7 +64,7 @@ const DEMO_FORECAST: ForecastForWords = {
   remaining: 142,
   needed: 195,
   baselineSavedOn: '2026-12-01',
-  against: { side: 'after', workingDays: 71 },
+  against: { side: 'after', days: 99, workingDays: 71 },
   oneDate: false,
 };
 
@@ -68,7 +101,7 @@ describe('the sponsor’s home and Report’s words', () => {
     expect(sponsorStatusSentence('en', 'at_risk', DEMO_FORECAST)).toBe(
       'At risk. Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
     );
-    expect(updatedLine('en', '2026-12-11T06:00:00.000Z', 'Asia/Riyadh', '2027-03-10')).toBe('Updated 10 March 2027, 09:00');
+    expect(updatedLine('en', '2026-12-11T06:00:00.000Z', 'Asia/Riyadh', '2027-03-10')).toBe('Last changed 10 March 2027, 09:00');
     // A finished project's sentence is its finish alone, never "On track" with a planned date.
     const finished = { ...DEMO_FORECAST, case: 'finished' as const, key: { name: 'Go-live' }, contract: { date: '2026-09-30', source: 'Clause 4.3' }, done: { on: '2026-11-03', days: 34 } };
     expect(sponsorStatusSentence('en', 'finished', finished)).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');

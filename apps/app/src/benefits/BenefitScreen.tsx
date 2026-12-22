@@ -253,7 +253,7 @@ export default function BenefitScreen() {
             <EmptyState icon={LockSimpleIcon} title={bp.notFound} body={bp.refusedBody} />
           </View>
         ) : (
-          <ErrorState message={bp.loadError} onRetry={() => void page.refetch()} />
+          <ErrorState message={bp.loadError} onRetry={() => void page.refetch()} detail={page.error?.message} />
         )}
       </View>
     );

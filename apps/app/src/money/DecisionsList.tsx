@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { decisionSentence, formatDate, interpolate, pluralise } from '@almodeer/i18n';
-import { decisionCounts, decisionMarks, inDecisionFilter, type DecisionFilter } from '@almodeer/domain';
+import { decisionCounts, decisionMarks, inDecisionFilter, sponsorAsked, type DecisionFilter } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { AnswerCard } from '../registers/Page';
 import { FullTable, type FullColumn } from '../registers/FullTable';
@@ -34,8 +34,7 @@ export function DecisionsList({ log, shown, space: where, emptyText, onExport }:
   const w = t.m.money.decisions;
   const [table, setTable] = useState(false);
   const all = log.decisions;
-  const counts = decisionCounts(all, log.today);
-  const sentence = decisionSentence(t.locale, { open: counts.toMake, late: counts.late, lookBack: counts.toLookBack }, all.length);
+  const sentence = decisionSentence(t.locale, decisionCounts(all, log.today), { decides: log.canDecide, sponsor: sponsorAsked(all) }, all.length);
   // The line draws every date the sentence counts, whichever view lists the decisions beneath it.
   const marks = decisionMarks(all, log.today);
   const byId = new Map(all.map((d) => [d.id, d]));

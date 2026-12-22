@@ -12,6 +12,7 @@ import {
   BUILT_IN_TEMPLATES,
   PROJECT_ROLES,
   TEMPLATE_SETTINGS,
+  approachOf,
   itemTitle,
   type BuiltInTemplate,
   type DeliveryApproach,
@@ -100,7 +101,7 @@ export const newProjectRouter = router({
 
   /**
    * What the New project sheet offers: the organisation's name for our side, its active templates by
-   * name, line and approach, whether Deputy is on, the codes in use that the person can see, and, for
+   * name, line and how the work will run, whether Deputy is on, the codes in use that the person can see, and, for
    * an owner or admin, the members they may name the project manager.
    */
   setup: orgProcedure.query(({ ctx }) =>
@@ -108,8 +109,10 @@ export const newProjectRouter = router({
       if (!(await canCreate(tx))) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
       const organisation = (await tx.execute<{ name: string }>(sql`select name from organisation where id = app.org_id()`)).rows[0]!.name;
       const templates = (
-        await tx.execute<{ id: string; name: string; line: string | null; approach: DeliveryApproach }>(sql`select id, name, line, approach from app.project_templates()`)
-      ).rows;
+        await tx.execute<{ id: string; name: string; line: string | null; approach: DeliveryApproach; cadence: 'sprints' | 'flow' | null; made_at: string }>(
+          sql`select id, name, line, approach, cadence, made_at::text from app.project_templates()`,
+        )
+      ).rows.map((t) => ({ id: t.id, name: t.name, line: t.line, approach: approachOf({ approach: t.approach, chosenAt: t.made_at, cadence: t.cadence }).choice }));
       const codes = (await tx.execute<{ code: string }>(sql`select code from project`)).rows.map((r) => r.code);
       const namesManager = ctx.orgRole === 'owner' || ctx.orgRole === 'admin';
       const members = namesManager

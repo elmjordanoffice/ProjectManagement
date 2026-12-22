@@ -32,7 +32,6 @@ export function useOrganisationFiles() {
 
 /** Waits for the organisation's files, then shows what `children` makes of them. */
 export function WithOrganisationFiles({ children }: { children: (settings: Settings) => ReactNode }) {
-  const t = useTheme();
   const settings = useOrganisationFiles();
   if (settings.isPending) {
     return (
@@ -42,7 +41,7 @@ export function WithOrganisationFiles({ children }: { children: (settings: Setti
       </View>
     );
   }
-  if (!settings.data) return <ErrorState message={deliveryErrorText(t, settings.error)} onRetry={() => void settings.refetch()} />;
+  if (!settings.data) return <ErrorState onRetry={() => void settings.refetch()} detail={settings.error?.message} />;
   return <>{children(settings.data)}</>;
 }
 

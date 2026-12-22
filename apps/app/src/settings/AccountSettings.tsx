@@ -7,7 +7,8 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { space } from '@almodeer/tokens';
-import { useTRPC } from '../lib/trpc';
+import { saveErrorText } from '../lib/readErrorText';
+import { httpStatus, useTRPC } from '../lib/trpc';
 import { useShell } from '../shell/ShellContext';
 import { useSession } from '../state/session';
 import { useTheme, type AppearancePref } from '../theme/ThemeProvider';
@@ -28,11 +29,13 @@ function Profile() {
   useEffect(() => setName(me.user.name), [me.user.name]);
   const save = useMutation(
     trpc.me.updateProfile.mutationOptions({
+      meta: { saysWhy: true },
       onSuccess: async () => {
         await qc.invalidateQueries(trpc.me.get.queryFilter());
         toast.success(s.nameSaved);
       },
-      onError: () => setError(t.m.common.errorBody),
+      // Only a name the server will not take is the name's fault.
+      onError: (e) => (httpStatus(e) === 400 ? setError(s.nameRefused) : undefined),
     }),
   );
   const changed = name.trim() !== me.user.name;
@@ -59,6 +62,13 @@ function Profile() {
         error={error}
       />
       <Fact label={s.email} value={me.user.email} lang="en" help={s.emailHelp} />
+      {save.error && httpStatus(save.error) !== 400 && !save.isPending ? (
+        <View role="alert">
+          <Text variant="footnote" tone="danger">
+            {saveErrorText(t, save.error)}
+          </Text>
+        </View>
+      ) : null}
       <View style={{ alignItems: 'flex-start' }}>
         <Button label={s.saveName} variant="primary" disabled={!changed} loading={save.isPending} onPress={submit} />
       </View>
