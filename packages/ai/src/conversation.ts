@@ -15,12 +15,15 @@
  * 3. the words it reads a date from are in a quote; words outside the list of forms leave the date to the person;
  * 4. every number, amount and date it writes is in a quote;
  * 5. nothing in the first person, and no word that judges, rates or blames;
- * 6. it repeats no open record it was given, nor another proposal of the same answer.
+ * 6. it repeats no open record it was given, none held back from it, nor another proposal of the same answer.
  * The database checks again, on the messages as they stand when the proposals are saved (migration 0113).
+ *
+ * What it writes of a person's words is shown to that person, so it is given no title they could not read
+ * themselves: such records are held back, and a proposal that says one of them again is dropped by its title.
  */
 import { z } from 'zod';
 import { findQuote, foldPlain } from '@almodeer/documents';
-import { alikeRecords, dateOfWords, RECORD_MARK, weekdayOf, type WorkCalendar } from '@almodeer/domain';
+import { alikeRecords, dateOfWords, RECORD_LIMITS, RECORD_MARK, repeatsRecord, weekdayOf, type WorkCalendar } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import { addressesReader } from './askWords';
 import { judges, sentenceCount } from './decisions';
@@ -79,6 +82,8 @@ export interface ConversationMessage {
   named: readonly (string | null)[];
   /** Read by an earlier run, and given again only for what answers it. */
   readBefore: boolean;
+  /** The day the words were last edited, for reading what day they name. Never sent. */
+  editedOn?: string | null;
 }
 
 /** An open commitment or decision of the project, which a proposal must not repeat. */
@@ -94,6 +99,8 @@ export interface ProposeFromConversationInput {
   messages: readonly ConversationMessage[];
   commitments: readonly ConversationRecord[];
   decisions: readonly ConversationRecord[];
+  /** Those that someone who speaks here may not read, and what waits already. Never sent: a proposal that repeats one is dropped. */
+  heldBack: { commitments: readonly ConversationRecord[]; decisions: readonly ConversationRecord[] };
   /** The project's working days, for reading what day some words name. Never sent. */
   calendar: WorkCalendar;
 }
@@ -136,7 +143,9 @@ export interface MessageQuote {
 export type CheckedConversationProposal =
   /** `due`: the day the words name, or null when they name none that code reads. */
   | { kind: 'commitment'; quotes: MessageQuote[]; ownerPersonId: string; title: string; dateWords: string | null; due: string | null; why: string }
-  | { kind: 'decision'; quotes: MessageQuote[]; question: string; chosen: string; reason: string | null; why: string };
+  | { kind: 'decision'; quotes: MessageQuote[]; question: string; chosen: string; reason: ReasonGiven | null; why: string };
+/** Why a decision was made, in the words of a message: another than those that state it, it may be, and another person's. `text`: the words with each record they name by its name. */
+export type ReasonGiven = MessageQuote & { text: string };
 
 export interface CheckedConversation {
   kept: CheckedConversationProposal[];
@@ -148,8 +157,13 @@ const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', '
 /** What Deputy reads where a message names a record that not everyone it speaks to may read. */
 const A_RECORD = '[a record]';
 
-/** A message's words as Deputy reads them, and where each character stands in the words as they are kept. */
-function readable(m: ConversationMessage): { text: string; from: number[]; to: number[] } {
+/** Three or more angle brackets in a row, however they are drawn or spaced: what a message is put between. */
+const FENCE = /[<＜﹤](?:[\s\p{Cf}]*[<＜﹤]){2,}|[>＞﹥](?:[\s\p{Cf}]*[>＞﹥]){2,}/gu;
+/** Words with the marks a message is put between drawn otherwise, one character for one, so that no message ends itself and speaks as another. */
+const withoutFence = (text: string): string => text.replace(FENCE, (run) => run.replace(/[<＜﹤]/g, '‹').replace(/[>＞﹥]/g, '›'));
+
+/** A message's words as Deputy reads them (`text`), the same words as they were written (`written`), and where each character stands in the words as they are kept. */
+function readable(m: ConversationMessage): { text: string; written: string; from: number[]; to: number[] } {
   let text = '';
   const from: number[] = [];
   const to: number[] = [];
@@ -163,7 +177,7 @@ function readable(m: ConversationMessage): { text: string; from: number[]; to: n
     }
     text += shown;
   }
-  return { text, from, to };
+  return { text: withoutFence(text), written: text, from, to };
 }
 
 /** A quote as Deputy read it: its message, the message's whole words, and the part quoted. */
@@ -232,6 +246,13 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
   const seen = new Set<string>();
   const ref = (r: string) => r.trim().toUpperCase();
 
+  /** Where some words stand in a message, as they are kept and as they read; null when they do not. */
+  const inMessage = (m: ConversationMessage, words: string): { words: string; text: string; written: string } | null => {
+    const read = readable(m);
+    const at = findQuote(read.text, words);
+    return at.ok ? { words: m.words.slice(read.from[at.start]!, read.to[at.end - 1]!), text: read.written.slice(at.start, at.end), written: read.written } : null;
+  };
+
   /** The quotes of a proposal as they stand in their messages, or why there are none. */
   const quoted = (quotes: readonly { message: string; words: string }[]): { quotes: MessageQuote[]; said: Said[] } | ConversationDrop => {
     if (quotes.length < 1 || quotes.length > 2) return 'quote';
@@ -240,13 +261,11 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
     for (const q of quotes) {
       const m = messages.get(ref(q.message));
       if (!m) return 'unknown_ref';
-      const read = readable(m);
-      const at = findQuote(read.text, q.words);
-      if (!at.ok) return 'quote';
-      const words = m.words.slice(read.from[at.start]!, read.to[at.end - 1]!);
-      if (!found.some((f) => f.messageId === m.id && f.words === words)) {
-        found.push({ messageId: m.id, words });
-        said.push({ m, whole: read.text, text: read.text.slice(at.start, at.end) });
+      const at = inMessage(m, q.words);
+      if (!at) return 'quote';
+      if (!found.some((f) => f.messageId === m.id && f.words === at.words)) {
+        found.push({ messageId: m.id, words: at.words });
+        said.push({ m, whole: at.written, text: at.text });
       }
     }
     // What an earlier run read is there for its answers, and gives nothing on its own.
@@ -278,7 +297,7 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
       // Said again in the answer, the same words are counted from the answer's day; and they are read where they
       // stand in the whole message, so that "Thursday" cut out of "next Thursday" is not taken for this one.
       const last = said.at(-1)!;
-      const read = dateOfWords(last.whole, dateWords, last.m.on, input.calendar);
+      const read = dateOfWords(last.whole, dateWords, last.m.on, input.calendar, last.m.editedOn);
       if (read) {
         due = read.on;
         dateWords = read.words;
@@ -286,6 +305,7 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
     }
     if (wayValuesMissing(`${title}\n${why}`, q.said.map((s) => s.text).join('\n')).length > 0) return 'unsupported_value';
     if (saysWhatItMayNot(`${title}\n${why}`)) return 'person';
+    if (repeatsRecord(title, input.heldBack.commitments)) return 'repeats';
     return { kind: 'commitment', quotes: q.quotes, ownerPersonId: owner.id, title, dateWords, due, why };
   };
 
@@ -298,15 +318,23 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
     const chosen = oneLine(d.chosen);
     const why = oneLine(d.why);
     if (tooLong(question, MAX_QUESTION_WORDS) || tooLong(chosen, MAX_CARD_WORDS) || whyFails(why)) return 'too_long';
-    let reason: string | null = null;
+    let reason: ReasonGiven | null = null;
     if (!none(d.reasonWords)) {
-      const from = input.messages.map((m) => readable(m).text).find((text) => findQuote(text, d.reasonWords).ok);
-      if (from === undefined) return 'quote';
-      const at = findQuote(from, d.reasonWords);
-      if (at.ok) reason = from.slice(at.start, at.end);
+      // From a message that states the decision where one says it, else from any other given: the card then rests on that one too.
+      const stated = new Set(q.quotes.map((x) => x.messageId));
+      for (const m of [...input.messages].sort((a, b) => Number(stated.has(b.id)) - Number(stated.has(a.id)))) {
+        const at = inMessage(m, d.reasonWords);
+        if (at) {
+          reason = { messageId: m.id, words: at.words, text: at.text };
+          break;
+        }
+      }
+      if (!reason) return 'quote';
+      if (reason.text.length > RECORD_LIMITS.reason) return 'too_long';
     }
     if (wayValuesMissing(`${question}\n${chosen}\n${why}`, q.said.map((s) => s.text).join('\n')).length > 0) return 'unsupported_value';
     if (saysWhatItMayNot(`${question}\n${chosen}\n${why}`)) return 'person';
+    if (repeatsRecord(question, input.heldBack.decisions)) return 'repeats';
     return { kind: 'decision', quotes: q.quotes, question, chosen, reason, why };
   };
 
