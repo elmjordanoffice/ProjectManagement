@@ -28,7 +28,7 @@
  */
 import { z } from 'zod';
 import { findQuote, foldPlain } from '@almodeer/documents';
-import { alikeRecords, dateOfWords, RECORD_LIMITS, RECORD_MARK, repeatsRecord, sameTitle, titleFrom, titleWords, weekdayOf, type WorkCalendar } from '@almodeer/domain';
+import { alikeRecords, dueSaid, RECORD_LIMITS, RECORD_MARK, repeatsRecord, sameTitle, titleFrom, titleWords, weekdayOf, type WorkCalendar } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import { addressesReader } from './askWords';
 import { Holding, originsOf, partHolding, tellingWords, type Word } from './cardWords';
@@ -383,10 +383,7 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
       dateWords = oneLine(c.dateWords);
       const said = q.said.filter((s) => foldPlain(s.text).includes(foldPlain(dateWords!)));
       if (said.length === 0) return 'date_words';
-      // Said again in the answer, the same words are counted from the answer's day; and they are read where they
-      // stand in the whole message, so that "Thursday" cut out of "next Thursday" is not taken for this one.
-      const last = said.at(-1)!;
-      const read = dateOfWords(last.whole, dateWords, last.m.on, input.calendar, last.m.editedOn);
+      const read = dueSaid(said.map((s) => ({ text: s.whole, quote: s.text, on: s.m.on, editedOn: s.m.editedOn ?? null })), dateWords, input.calendar);
       if (read) {
         due = read.on;
         dateWords = read.words;

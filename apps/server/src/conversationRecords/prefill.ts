@@ -141,7 +141,9 @@ export interface Filled {
 async function fill(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: Outline): Promise<Filled> {
   const words = plainWords(s.message);
   const owner = s.speaker?.id ?? null;
-  const date = dateSaid(s.message.words ?? '', s.on, await projectCalendar(tx, who.projectId), s.editedOn);
+  const said = dateSaid(s.message.words ?? '', s.on, await projectCalendar(tx, who.projectId), s.editedOn);
+  // One before the day it was said on, as in "the minutes of 3 March 2027", is none to do anything by.
+  const date = said && said.on >= s.on ? said : null;
   const title = titleFrom(words, date?.words);
   const tasks = tasksNamed(s.message);
   const entry = { title, description: null, ownerPersonId: owner, namedPersonIds: [] };

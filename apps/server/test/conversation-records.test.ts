@@ -926,6 +926,18 @@ describe('what a model could answer, and what becomes of the messages after', ()
     });
   });
 
+  it('fills the sheet with no day the writer did not say: a number in words, a day gone, one refused, one that names a thing', async () => {
+    for (const words of [
+      'I will send the test plan on Thursday the eighteenth.', 'سأرسل الخطة يوم الخميس الثامن عشر.', 'سأرسل الخطة في اليوم العاشر من الشهر.', 'سأجهز عرض اليوم العالمي للصحة.',
+      'I met the vendor on Thursday and will send the notes.', 'We met on Thursday. I will send the notes.', 'As we agreed on Thursday, I will send the test plan.', 'كما اتفقنا يوم الخميس، سأرسل الخطة.',
+      'I will send the report, but not on Thursday.', 'I will send the minutes of 4 March.', 'I will send the minutes of 3 March 2027.',
+    ]) {
+      const m = await post('yousef', words);
+      expect([words, await sheet('layla', m, 'commitment')]).toMatchObject([words, { date: null, gap: 'dueNeeded', draft: { fields: { due: null, dateWords: null } } }]);
+      await remove('yousef', m);
+    }
+  });
+
   it('reads no day from words edited on a later day, unless both days give the same', async () => {
     const env = c.env as { ALMODEER_TODAY?: string };
     const m = await post('yousef', 'I will look at it.');
