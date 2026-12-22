@@ -34,6 +34,7 @@ import type { z } from 'zod';
 import { projectCalendar } from '../living/load';
 import { loadMessages, type MessageView } from '../conversation/load';
 import { notFound, type Reader } from '../conversation/reader';
+import { readingAgain, type Dated } from './due';
 import { recordViews, type NamedPerson, type RecordView } from './load';
 import { placeNames, readOutline, usualPlace, type Outline } from './place';
 
@@ -53,7 +54,7 @@ export interface Source {
   editedOn: string | null;
   /** The mark of the words it rests on as they are now (`app.words_mark`), which recording, linking and proposing send back. */
   mark: string;
-  proposal: { id: string; kind: RecordKind; origin: CardOrigin; fields: unknown } | null;
+  proposal: ({ id: string; kind: RecordKind; fields: unknown } & Dated) | null;
 }
 
 /**
@@ -66,13 +67,13 @@ export async function sourceOf(tx: Tx, who: Reader, about: { messageId: string |
   let restsOn = [messageId!];
   if (about.proposalId) {
     const row = (
-      await tx.execute<{ id: string; kind: RecordKind; origin: CardOrigin; state: string; fields: unknown; messages: string[]; quotes: RecordQuote[] }>(
-        sql`select id, kind, origin, state, fields, messages, quotes from message_proposal where id = ${about.proposalId} and project_id = ${who.projectId}`,
+      await tx.execute<{ id: string; kind: RecordKind; origin: CardOrigin; state: string; fields: unknown; messages: string[]; quotes: RecordQuote[]; changed: boolean }>(
+        sql`select id, kind, origin, state, fields, messages, quotes, changed from message_proposal where id = ${about.proposalId} and project_id = ${who.projectId}`,
       )
     ).rows[0];
     if (!row) throw notFound();
     if (row.state !== 'waiting') throw bad('proposalSettled');
-    proposal = { id: row.id, kind: row.kind, origin: row.origin, fields: row.fields };
+    proposal = { id: row.id, kind: row.kind, origin: row.origin, fields: row.fields, quotes: row.quotes, changed: row.changed };
     // The last of the messages that say the thing, which are in the channel's order; one that only gives the reason, or lent a word, comes after them.
     messageId = row.quotes.findLast((q) => !q.reason && !q.drawn)?.messageId ?? row.messages.at(-1)!;
     restsOn = row.messages;
@@ -180,10 +181,10 @@ async function fill(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: O
   }
 }
 
-/** A card's own fields as the sheet's, with the place code gives a task that names none; null for a kind it does not wait as. */
-function kept(s: Source, kind: RecordKind, outline: Outline): Filled | null {
+/** A card's own fields as the sheet's, with the place code gives a task that names none, and its day while its words still give it; null for a kind it does not wait as. */
+async function kept(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: Outline): Promise<Filled | null> {
   if (!s.proposal || s.proposal.kind !== kind) return null;
-  const draft = RecordDraftSchema.parse({ kind, fields: s.proposal.fields });
+  const draft = (await readingAgain(tx, who.projectId, [s.proposal]))(s.proposal, RecordDraftSchema.parse({ kind, fields: s.proposal.fields }));
   if (draft.kind !== 'commitment' && draft.kind !== 'task') return { draft, date: null, place: null };
   const place = draft.fields.place ?? usualPlace(outline, tasksNamed(s.message));
   const { due, dateWords } = draft.fields;
@@ -258,7 +259,7 @@ export async function prefill(tx: Tx, who: Reader, about: { messageId: string | 
   const kinds = kindsOffered(s.speaker?.side ?? null);
   if (!kinds.includes(kind)) throw bad('notFromClient');
   const outline = await readOutline(tx, who.projectId);
-  const filled = kept(s, kind, outline) ?? (await fill(tx, who, s, kind, outline));
+  const filled = (await kept(tx, who, s, kind, outline)) ?? (await fill(tx, who, s, kind, outline));
 
   // What the message became before comes first, with what it names: a second record is made knowing of the first.
   const became = (

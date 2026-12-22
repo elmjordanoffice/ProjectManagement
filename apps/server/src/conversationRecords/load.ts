@@ -27,6 +27,7 @@ import {
 import { openRecords, type OpenRecord, type RecordCard } from '../conversation/cards';
 import { loadMessages, type MessageView } from '../conversation/load';
 import type { Reader } from '../conversation/reader';
+import { readingAgain } from './due';
 import { readOutline, usualPlace } from './place';
 
 const uuids = (ids: readonly string[]) => sql`${sql.param([...ids])}::uuid[]`;
@@ -82,11 +83,11 @@ export interface WaitingCard {
   owner: NamedPerson | null;
   /** When it is due, or to be decided by. */
   due: string | null;
-  /** The words that date was read from. */
+  /** The words that date was read from; with no date, words that name a day which is left to the person. */
   dateWords: string | null;
   messageIds: string[];
   quotes: QuoteView[];
-  /** What a person proposed, whose message was changed since: its quote is the message's words of now, its fields are as they were proposed. */
+  /** One of its messages was changed since it was made: that quote is the message's words of now, and its date stays only while they still give it. Its other fields are as they were. */
   changed: boolean;
   /** Deputy's reason, in at most two sentences. */
   why: string | null;
@@ -294,13 +295,13 @@ export async function loadFromChannel(tx: Tx, who: Reader, record: { type: Recor
   return made ? { messages: made.messages, kept: made.kept, mayDropQuotes: turnsInto(who, who.archived) === 'record' } : null;
 }
 
-/** The number up to which Deputy has read a channel, and what came of its last part, as its log says it. */
+/** The number up to which Deputy has read a channel, and what came of its last part, and of what it read again since, as its log says it. */
 export async function deputyRead(tx: Tx, channelId: string): Promise<{ to: number; kept: number; dropped: number; model: string | null } | null> {
   const row = (
     await tx.execute<{ to: number; kept: number; dropped: number; model: string | null }>(
-      sql`select (a.proposal->>'to')::int as to, a.kept, a.dropped, a.model from assistant_action a
+      sql`select (a.proposal->>'to')::int as to, sum(a.kept)::int as kept, sum(a.dropped)::int as dropped, max(a.model) as model from assistant_action a
           where a.task = 'propose_from_conversation' and a.subject_type = 'conversation_channel' and a.subject_id = ${channelId} and a.status = 'succeeded'
-          order by (a.proposal->>'to')::int desc, a.id desc limit 1`,
+          group by 1 order by 1 desc limit 1`,
     )
   ).rows[0];
   return row ?? null;
@@ -353,8 +354,9 @@ export async function loadWaiting(tx: Tx, who: Reader, ai: AiSetup): Promise<Wai
   const names = await namesOf(tx, who.projectId);
   const person = (id: string | null): NamedPerson | null => (id !== null && names.has(id) ? { id, name: names.get(id)! } : null);
   const outline = rows.length > 0 ? await readOutline(tx, who.projectId) : null;
+  const datedNow = await readingAgain(tx, who.projectId, rows);
   const cards = rows.map((p): WaitingCard => {
-    const draft = RecordDraftSchema.parse({ kind: p.kind, fields: p.fields });
+    const draft = datedNow(p, RecordDraftSchema.parse({ kind: p.kind, fields: p.fields }));
     const placed = draft.kind === 'commitment' || draft.kind === 'task' ? (draft.fields.place ?? usualPlace(outline!, [])) : null;
     const owner = 'ownerPersonId' in draft.fields ? draft.fields.ownerPersonId : draft.kind === 'request' ? draft.fields.fromPersonId : null;
     return {

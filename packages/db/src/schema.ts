@@ -1977,6 +1977,8 @@ export const messageProposal = pgTable('message_proposal', {
   quotes: jsonb('quotes').notNull().default([]).$type<RecordQuote[]>(),
   fields: jsonb('fields').$type<RecordFields>(),
   why: text('why'),
+  /** Digests, for Deputy's job alone to compare: never given in an answer. */
+  titleKey: text('title_key').array(),
   speakerPersonId: uuid('speaker_person_id'),
   speakerAgreed: boolean('speaker_agreed').notNull().default(false),
   recordType: text('record_type').$type<RecordTable>(),
