@@ -7,9 +7,14 @@
  * failover can take the database host away without closing it. Presence (who has the plan open) is
  * shared between server instances on `almodeer_presence`, so it is right however many servers run.
  * Each browser's stream is held open by holdOpen, which a database outage does not end either.
+ *
+ * The same connection hears `almodeer_talk` for the project conversation (migration 0112; docs/conversation.md
+ * section 5.7): which channel changed, for a second set of subscribers that have no presence. Who has the
+ * conversation open is announced to no one, on this server or any other.
  */
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
+import { talkEvent, type TalkEvent } from '@almodeer/domain';
 import { log } from './logger';
 
 export interface Viewer {
@@ -25,6 +30,18 @@ interface Subscriber {
   viewer: Viewer;
   send: Send;
 }
+
+/** Someone with a project's conversation open. `hear` is given null when changes may have been missed, so everything is asked for again. */
+interface TalkSubscriber {
+  orgId: string;
+  hear: (change: TalkEvent | null) => void;
+}
+
+/**
+ * While a channel is busy, its open browsers are told of a change at once and then at most this often, with
+ * whatever changed in between told together: each telling is a request from every one of them.
+ */
+const TALK_WAIT_MS = 500;
 
 /** How often each instance repeats who it has, and how long another instance's word lasts. */
 const ANNOUNCE_MS = 30_000;
@@ -107,6 +124,10 @@ const answers = (client: pg.PoolClient, text: string, ms: number): Promise<boole
 export class PlanEvents {
   private readonly instance = randomUUID();
   private readonly subscribers = new Map<string, Set<Subscriber>>();
+  /** project → who has its conversation open on this server. */
+  private readonly talkers = new Map<string, Set<TalkSubscriber>>();
+  /** Channels told of a change less than talkWaitMs ago, with the last change since, if any. */
+  private readonly told = new Map<string, { next: TalkEvent | null; timer: NodeJS.Timeout }>();
   /** project → instance → who it has open there, and when it said so. */
   private readonly remote = new Map<string, Map<string, { viewers: Viewer[]; at: number }>>();
   /** The listening connection, and how to hand it back to the pool exactly once. */
@@ -127,11 +148,12 @@ export class PlanEvents {
     private readonly pool: pg.Pool,
     private readonly reconnect: Reconnect = RECONNECT,
     private readonly check: ListenerCheck = LISTENER_CHECK,
+    private readonly talkWaitMs: number = TALK_WAIT_MS,
   ) {
     this.retryMs = reconnect.firstMs;
   }
 
-  /** Starts listening when the first plan opens, so a server nobody watches holds no connection. */
+  /** Starts listening when the first plan or conversation opens, so a server nobody watches holds no connection. */
   private ensureListening(): Promise<void> {
     if (this.listener || this.stopped) return Promise.resolve();
     this.connecting ??= this.connect().finally(() => {
@@ -160,6 +182,7 @@ export class PlanEvents {
     });
     try {
       await ask(client, 'listen almodeer_plan', this.check.timeoutMs);
+      await ask(client, 'listen almodeer_talk', this.check.timeoutMs);
       await ask(client, 'listen almodeer_presence', this.check.timeoutMs);
       // The connection can drop in the same read as the answer to LISTEN. Its error handler has then
       // already run and, with no listener yet, scheduled nothing, so this attempt counts as failed.
@@ -186,6 +209,7 @@ export class PlanEvents {
         for (const s of set) s.send('plan', { at: Date.now() });
         this.announce(projectId);
       }
+      for (const set of this.talkers.values()) for (const s of set) s.hear(null);
     }
   }
 
@@ -219,9 +243,9 @@ export class PlanEvents {
     }, this.check.everyMs);
   }
 
-  /** Tries to listen again while anyone has a plan open, until the database answers. */
+  /** Tries to listen again while anyone has a plan or a conversation open, until the database answers. */
   private scheduleRetry() {
-    if (this.stopped || this.retry || this.subscribers.size === 0) return;
+    if (this.stopped || this.retry || (this.subscribers.size === 0 && this.talkers.size === 0)) return;
     const wait = this.retryMs;
     this.retryMs = Math.min(wait * 2, this.reconnect.maxMs);
     this.retry = setTimeout(() => {
@@ -235,6 +259,11 @@ export class PlanEvents {
 
   private onNotification(channel: string, payload: string | undefined) {
     if (!payload) return;
+    if (channel === 'almodeer_talk') {
+      const change = talkEvent(payload);
+      if (change) this.onTalk(change);
+      return;
+    }
     let message: { org?: string; project?: string; instance?: string; viewers?: Viewer[] };
     try {
       message = JSON.parse(payload) as typeof message;
@@ -251,6 +280,27 @@ export class PlanEvents {
       this.remote.set(message.project, byInstance);
       this.pushPresence(message.project);
     }
+  }
+
+  /** Tells the open conversations of a project at once, or, while the channel is busy, with what else changes before the wait is over. */
+  private onTalk(change: TalkEvent) {
+    if (!this.talkers.has(change.project)) return;
+    const key = `${change.channel}:${change.proposal === true}`;
+    const waiting = this.told.get(key);
+    if (waiting) waiting.next = change;
+    else this.tell(key, change);
+  }
+
+  private tell(key: string, change: TalkEvent) {
+    for (const s of this.talkers.get(change.project) ?? []) if (s.orgId === change.org) s.hear(change);
+    const waiting: { next: TalkEvent | null; timer: NodeJS.Timeout } = {
+      next: null,
+      timer: setTimeout(() => {
+        this.told.delete(key);
+        if (waiting.next) this.tell(key, waiting.next);
+      }, this.talkWaitMs),
+    };
+    this.told.set(key, waiting);
   }
 
   /** Who has the plan open, on every server, each person once. */
@@ -313,6 +363,22 @@ export class PlanEvents {
     };
   }
 
+  /**
+   * Starts telling someone which of a project's channels changed; the returned function stops it. Unlike a
+   * plan's, it announces nothing about them, here or to another server.
+   */
+  async subscribeTalk(orgId: string, projectId: string, hear: TalkSubscriber['hear']): Promise<() => void> {
+    await this.ensureListening();
+    const subscriber: TalkSubscriber = { orgId, hear };
+    const set = this.talkers.get(projectId) ?? new Set<TalkSubscriber>();
+    set.add(subscriber);
+    this.talkers.set(projectId, set);
+    return () => {
+      set.delete(subscriber);
+      if (set.size === 0 && this.talkers.get(projectId) === set) this.talkers.delete(projectId);
+    };
+  }
+
   private subscribersOf(projectId: string): Set<Subscriber> {
     let set = this.subscribers.get(projectId);
     if (!set) {
@@ -330,6 +396,8 @@ export class PlanEvents {
     this.retry = null;
     if (this.nextCheck) clearTimeout(this.nextCheck);
     this.nextCheck = null;
+    for (const waiting of this.told.values()) clearTimeout(waiting.timer);
+    this.told.clear();
     await this.connecting?.catch(() => undefined);
     const listener = this.listener;
     this.listener = null;

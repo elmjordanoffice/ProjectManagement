@@ -9,6 +9,7 @@
 import { EventEmitter } from 'node:events';
 import type pg from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { TalkEvent } from '@almodeer/domain';
 import { holdOpen, PlanEvents } from './live';
 
 const ORG = 'org-1';
@@ -164,6 +165,71 @@ describe('when the listening connection drops', () => {
     seen.length = 0;
     changed(pool.clients[2]!);
     expect(seen).toEqual(['plan']);
+  });
+});
+
+describe('a project’s conversation', () => {
+  const talk = (client: FakeClient, over: Record<string, unknown> = {}) =>
+    client.emit('notification', { channel: 'almodeer_talk', payload: JSON.stringify({ org: ORG, project: PROJECT, channel: 'channel-1', ...over }) });
+
+  it('is heard by those of its own project and organisation who have it open, and nobody is told that they do', async () => {
+    const pool = new FakePool();
+    const said = vi.spyOn(pool, 'query');
+    hub = new PlanEvents(pool as unknown as pg.Pool, undefined, undefined, 10);
+    const heard: (TalkEvent | null)[] = [];
+    const elsewhere: unknown[] = [];
+    const plan: string[] = [];
+    const leave = await hub.subscribeTalk(ORG, PROJECT, (e) => heard.push(e));
+    await hub.subscribeTalk('org-2', PROJECT, (e) => elsewhere.push(e));
+    await hub.subscribeTalk(ORG, 'project-2', (e) => elsewhere.push(e));
+    expect(pool.clients).toHaveLength(1);
+    expect(said).not.toHaveBeenCalled();
+    await hub.subscribe(ORG, PROJECT, { userId: 'a', name: 'A' }, (event) => plan.push(event));
+    plan.length = 0;
+    talk(pool.clients[0]!);
+    expect(heard).toEqual([{ org: ORG, project: PROJECT, channel: 'channel-1' }]);
+    expect(elsewhere).toEqual([]);
+    // An open plan hears nothing of it, and neither does anyone of what is not a change of a channel.
+    expect(plan).toEqual([]);
+    pool.clients[0]!.emit('notification', { channel: 'almodeer_talk', payload: 'not json' });
+    talk(pool.clients[0]!, { channel: undefined });
+    expect(heard).toHaveLength(1);
+    leave();
+    talk(pool.clients[0]!, { channel: 'channel-2' });
+    expect(heard).toHaveLength(1);
+  });
+
+  it('tells of the first change at once, of the rest together once the wait is over, and of each channel for itself', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const pool = new FakePool();
+    hub = new PlanEvents(pool as unknown as pg.Pool, undefined, undefined, 500);
+    const heard: string[] = [];
+    await hub.subscribeTalk(ORG, PROJECT, (e) => heard.push(e ? `${e.channel}${e.proposal ? ' proposal' : ''}` : 'all'));
+    for (let i = 0; i < 5; i++) talk(pool.clients[0]!);
+    talk(pool.clients[0]!, { channel: 'channel-2' });
+    talk(pool.clients[0]!, { proposal: true });
+    expect(heard).toEqual(['channel-1', 'channel-2', 'channel-1 proposal']);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(heard).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(heard.slice(3)).toEqual(['channel-1']);
+    // Quiet again for a whole wait: the next change is told at once.
+    await vi.advanceTimersByTimeAsync(500);
+    talk(pool.clients[0]!);
+    expect(heard.slice(4)).toEqual(['channel-1']);
+  });
+
+  it('is asked for again in full when the connection dropped, and keeps the server listening with no plan open', async () => {
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const pool = new FakePool();
+    hub = new PlanEvents(pool as unknown as pg.Pool, { firstMs: 10, maxMs: 40 }, undefined, 10);
+    const heard: (TalkEvent | null)[] = [];
+    await hub.subscribeTalk(ORG, PROJECT, (e) => heard.push(e));
+    pool.refuse = 2;
+    pool.clients[0]!.emit('error', dropped());
+    await vi.waitFor(() => expect(heard).toEqual([null]), { timeout: 3000, interval: 10 });
+    talk(pool.clients.at(-1)!);
+    expect(heard).toHaveLength(2);
   });
 });
 
