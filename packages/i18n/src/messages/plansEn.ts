@@ -4,12 +4,13 @@ const plural = (p: Plural): Plural => p;
 
 /** The Charter and plans pages, the second opinion, the kickoff, and the Stages page with its readiness, in English. `plansAr.ts` has exactly the same shape; `en.ts` spreads it in, so its keys are the messages' own. */
 export const plansEn = {
+  /** What each stage is for. Aims, never a claim that they are met: the readiness list says what is. */
   stageSummaries: {
-    initiating: 'The contract is understood and the right people are known.',
-    planning: 'Every deliverable has a plan, an owner and a way to be accepted.',
-    executing: 'Work is delivered, commitments are kept and every change goes through a change request.',
-    closing: 'The work is accepted, paid for and handed over, and the lessons are written down.',
-    monitoring: 'Slips are seen early and requests are checked against the contract.',
+    initiating: 'The contract is to be understood and the right people are to be known.',
+    planning: 'Every deliverable is to have a plan, an owner and a way to be accepted.',
+    executing: 'Work is to be delivered, commitments are to be kept and every change is to go through a change request.',
+    closing: 'The work is to be accepted, paid for and handed over, and the lessons are to be written down.',
+    monitoring: 'Slips are to be seen early and requests are to be checked against the contract.',
   },
   readiness: {
     contractUnderstood: 'The contract read and understood',
@@ -42,12 +43,13 @@ export const plansEn = {
     /** A stage's readiness beside it on the lifecycle track. */
     readyCount: '{ready} of {total} ready',
     now: 'Now',
-    done: 'Done',
+    /** A stage behind the current one: the project moved on from it, whatever was ready in it. */
+    done: 'Passed',
     ahead: 'Ahead',
     /** Keeping on course, the band beneath the stages it runs alongside, when it is chosen. */
     band: 'Runs alongside Planning and Delivering.',
     readyTitle: 'What a strong project manager has ready',
-    readyNote: 'Almodeer checks the first two stages against the project itself, and from delivery on it checks the acceptance evidence and the payments claimed. The rest are confirmed by the project manager until Almodeer can see their evidence.',
+    readyNote: 'Almodeer checks the items it can see in the project; the project manager confirms the rest.',
     /** Report's sentence, until step 3c the Stages page's own (docs/spaces-and-registers.md section 3.2). */
     reportSentence: 'The project is in {stage}: {ready} of {total} readiness items are ready.',
     reportSentenceStage: 'The project is in {stage}.',
@@ -485,6 +487,13 @@ export const plansEn = {
     redraftEmailTitle: 'Draft the email again',
     redraftBody: 'Deputy’s new draft replaces this one, with any changes you made. The current text isn’t kept.',
   },
+  /** The reading's open issues and open questions, counted apart: a question often asks about an issue, and nothing yet says which. */
+  openCounts: {
+    issues: plural({ one: '1 issue', other: '{count} issues' }),
+    questions: plural({ one: '1 question', other: '{count} questions' }),
+    both: '{issues} and {questions}',
+    stillOpen: plural({ one: '{what} is still open.', other: '{what} are still open.' }),
+  },
   readinessReasons: {
     rehearsal_held: 'A rehearsal is held, and each of its ways or signs answered.',
     rehearsal_not_held: 'Not held yet: rehearse the project and answer each way or sign.',
@@ -498,9 +507,10 @@ export const plansEn = {
     purpose_stated: 'Stated in the approved charter.',
     sponsor_missing: 'No one on the team is the sponsor.',
     sponsor_named: 'The sponsor is on the team.',
-    issues_open: plural({ one: '1 issue or question is still open.', other: '{count} issues and questions are still open.' }),
     issues_settled: 'Every issue and question is settled.',
     email_sent: 'Raised in the first email to the client.',
+    /** The scope statement is still a draft, and its deliverables lack criteria: both are said. */
+    scope_draft_without_acceptance: plural({ one: '1 deliverable has no acceptance criteria, and {plan} is not approved yet.', other: '{count} deliverables have no acceptance criteria, and {plan} is not approved yet.' }),
     deliverables_without_acceptance: plural({ one: '1 deliverable has no acceptance criteria.', other: '{count} deliverables have no acceptance criteria.' }),
     acceptance_complete: 'Every deliverable in the approved scope has acceptance criteria.',
     milestones_late: plural({ one: '1 milestone is planned after the contract’s date.', other: '{count} milestones are planned after the contract’s date.' }),

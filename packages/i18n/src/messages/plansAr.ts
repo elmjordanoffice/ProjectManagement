@@ -3,11 +3,11 @@ import type { plansEn } from './plansEn';
 /** The Charter and plans pages, the second opinion, the kickoff, and the Stages page with its readiness, in Arabic. The same shape as `plansEn.ts`. */
 export const plansAr: typeof plansEn = {
   stageSummaries: {
-    initiating: 'فهمُ العقد ومعرفة الأشخاص المعنيين.',
-    planning: 'لكل مُخرَج خطة ومسؤول وطريقة واضحة لقبوله.',
-    executing: 'تسليم العمل والوفاء بالالتزامات، وكل تغيير يمرّ بطلب تغيير معتمد.',
-    closing: 'قبول العمل وتحصيل مستحقاته وتسليمه وتدوين الدروس المستفادة.',
-    monitoring: 'رصد التأخر مبكرًا ومطابقة الطلبات مع العقد.',
+    initiating: 'المطلوب: فهمُ العقد ومعرفة الأشخاص المعنيين.',
+    planning: 'المطلوب: خطة ومسؤول وطريقة واضحة للقبول لكل مُخرَج.',
+    executing: 'المطلوب: تسليم العمل والوفاء بالالتزامات، وأن يمرّ كل تغيير بطلب تغيير معتمد.',
+    closing: 'المطلوب: قبول العمل وتحصيل مستحقاته وتسليمه وتدوين الدروس المستفادة.',
+    monitoring: 'المطلوب: رصد التأخر مبكرًا ومطابقة الطلبات مع العقد.',
   },
   readiness: {
     contractUnderstood: 'قراءة العقد وفهمه',
@@ -39,11 +39,11 @@ export const plansAr: typeof plansEn = {
     intro: 'أين يقف المشروع، وما يُجهّزه مدير المشروع المتمكّن في كل مرحلة.',
     readyCount: '{ready} من {total} جاهزة',
     now: 'الآن',
-    done: 'مكتملة',
+    done: 'سابقة',
     ahead: 'قادمة',
     band: 'يرافق مرحلتَي التخطيط والتسليم.',
     readyTitle: 'ما يُجهّزه مدير المشروع المتمكّن',
-    readyNote: 'تُفحص بنود المرحلتين الأوليين آليًا في المشروع نفسه، ومنذ بدء التسليم تُفحص إثباتات القبول والدفعات المطالَب بها. أما البقية فيؤكدها مدير المشروع إلى أن تتوفر أدلتها.',
+    readyNote: 'تُفحص آليًا البنود التي يظهر دليلها في المشروع، ويؤكد مدير المشروع البقية.',
     reportSentence: 'المشروع في مرحلة {stage}، وبنود الجاهزية المكتملة {ready} من أصل {total}.',
     reportSentenceStage: 'المشروع في مرحلة {stage}.',
     statuses: { ready: 'جاهز', missing: 'لم يكتمل', not_applicable: 'لا ينطبق' },
@@ -598,6 +598,12 @@ export const plansAr: typeof plansEn = {
     redraftEmailTitle: 'إعادة صياغة الرسالة',
     redraftBody: 'تحلّ صياغة النائب الجديدة محل هذه المسودة، بما فيها أي تعديلات أجريتها، ولا يُحتفظ بالنص الحالي.',
   },
+  openCounts: {
+    issues: { one: 'مسألة واحدة', two: 'مسألتان', few: '{count} مسائل', many: '{count} مسألة', other: '{count} مسألة' },
+    questions: { one: 'سؤال واحد', two: 'سؤالان', few: '{count} أسئلة', many: '{count} سؤالًا', other: '{count} سؤال' },
+    both: '{issues} و{questions}',
+    stillOpen: { other: 'ما زال مفتوحًا: {what}.' },
+  },
   readinessReasons: {
     rehearsal_held: 'جرى تمرين، وأُجيب عن كل طريقة فيه أو كل مؤشر.',
     rehearsal_not_held: 'لم يُجرَ بعد: التمرين على المشروع والإجابة عن كل طريقة أو مؤشر.',
@@ -625,16 +631,15 @@ export const plansAr: typeof plansEn = {
     purpose_stated: 'مذكورة في الميثاق المعتمد.',
     sponsor_missing: 'لا أحد في الفريق بصفة الراعي.',
     sponsor_named: 'الراعي ضمن الفريق.',
-    issues_open: {
-      zero: 'لا مسائل ولا أسئلة مفتوحة.',
-      one: 'ما زالت مسألة أو سؤال واحد مفتوحًا.',
-      two: 'ما زال بندان بين مسألة وسؤال مفتوحين.',
-      few: 'ما زالت {count} مسائل وأسئلة مفتوحة.',
-      many: 'ما زالت {count} مسألة وسؤالًا مفتوحة.',
-      other: 'ما زالت {count} مسألة وسؤال مفتوحة.',
-    },
     issues_settled: 'حُسمت كل المسائل والأسئلة.',
     email_sent: 'عُرضت في الرسالة الأولى إلى العميل.',
+    scope_draft_without_acceptance: {
+      one: 'مُخرَج واحد بلا معايير قبول، ولم يصدر اعتماد {plan} بعد.',
+      two: 'مُخرَجان بلا معايير قبول، ولم يصدر اعتماد {plan} بعد.',
+      few: '{count} مُخرَجات بلا معايير قبول، ولم يصدر اعتماد {plan} بعد.',
+      many: '{count} مُخرَجًا بلا معايير قبول، ولم يصدر اعتماد {plan} بعد.',
+      other: '{count} مُخرَج بلا معايير قبول، ولم يصدر اعتماد {plan} بعد.',
+    },
     deliverables_without_acceptance: {
       zero: 'لكل مُخرَج معايير قبول.',
       one: 'مُخرَج واحد بلا معايير قبول.',
