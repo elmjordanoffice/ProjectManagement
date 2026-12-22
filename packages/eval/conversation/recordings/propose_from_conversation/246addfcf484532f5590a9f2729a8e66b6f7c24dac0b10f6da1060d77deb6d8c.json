@@ -1,0 +1,31 @@
+{
+  "key": "246addfcf484532f5590a9f2729a8e66b6f7c24dac0b10f6da1060d77deb6d8c",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.916Z",
+  "output": {
+    "commitments": [
+      {
+        "quotes": [
+          {
+            "message": "M4",
+            "words": "I’ll create both accounts before Sunday."
+          }
+        ],
+        "owner": "T2",
+        "title": "Create the pharmacist and pharmacy assistant accounts",
+        "dateWords": "before Sunday",
+        "why": "The writer takes on creating the accounts and says by when.",
+        "repeats": "none"
+      }
+    ],
+    "decisions": []
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

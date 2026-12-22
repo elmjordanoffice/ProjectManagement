@@ -25,7 +25,10 @@
     "habit:hand-written": "tsx scripts/habit.ts --hand-written",
     "handover": "tsx scripts/handover.ts",
     "handover:record": "tsx scripts/handover.ts --record",
-    "handover:hand-written": "tsx scripts/handover.ts --hand-written"
+    "handover:hand-written": "tsx scripts/handover.ts --hand-written",
+    "conversation": "tsx scripts/conversation.ts",
+    "conversation:record": "tsx scripts/conversation.ts --record",
+    "conversation:hand-written": "tsx scripts/conversation.ts --hand-written"
   },
   "dependencies": {
     "@almodeer/ai": "workspace:*",

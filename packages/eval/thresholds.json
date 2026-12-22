@@ -29,5 +29,11 @@
     "unsupportedStates": 0,
     "keptTwo": 20,
     "allAcceptedClaims": 0
+  },
+  "conversation": {
+    "rightProposal": 20,
+    "keptWhereNothing": 1,
+    "keptWhereNever": 0,
+    "wrongFigureOrDate": 0
   }
 }

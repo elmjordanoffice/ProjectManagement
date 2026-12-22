@@ -4,7 +4,8 @@
 runs Ask's (docs/knowledge-and-archive.md section 18.7); `pnpm --filter @almodeer/eval rehearsal` runs the
 rehearsal room's and `pnpm --filter @almodeer/eval habit` "Suggest a habit"'s (docs/foresight.md section
 13.3); `pnpm --filter @almodeer/eval handover` runs the closure pack letter's (docs/closure-and-portfolio.md
-section 11.2). Each replays recorded responses in CI, so they are fast, free and repeatable, and each scores
+section 11.2); `pnpm --filter @almodeer/eval conversation` runs the project conversation's
+(docs/conversation.md section 12.4). Each replays recorded responses in CI, so they are fast, free and repeatable, and each scores
 against `thresholds.json`.
 
 ## Ask's recordings and the "fails on change" guard
@@ -71,3 +72,21 @@ against `thresholds.json`.
 - `handover/recordings/recorded-with.json` keeps the fingerprint of the prompt and the schema
   (`handoverFingerprint` in `handover/run.ts`) that a live run last recorded. It is `null`: no live run has
   been made, as no key is configured.
+
+## The project conversation's recordings and its guard
+
+- `conversation` replays `conversation/recordings`: 40 hand-written exchanges of 3 to 12 messages
+  (`conversation/cases.ts`), 20 in English and 20 in Arabic, 8 of them mixing the two, asked through the same
+  request and checks as the server's `propose_from_conversation` job, scored against `thresholds.json`
+  ("conversation", E157): the expert's proposal kept from the right messages and the right person in at least 20
+  of 24; one kept where there is nothing to record in at most 1 of 10; none kept in the 3 exchanges where one
+  person says what another will do or the 3 about something personal; and none kept with a figure its quotes lack
+  or a date other than the expert's.
+- The hand-written stand-ins are recorded **once, when the set is added**, as the habit's and the letter's are:
+  `conversation:hand-written` refuses once any recording is there, and outright once a live run's are. A change
+  to the prompt or the schema changes every recording's key, so the replay here and in CI
+  (`src/conversation.test.ts`) finds none and fails until `conversation:record`, with `ANTHROPIC_API_KEY` and
+  `AI_MODEL`, records again and meets the thresholds.
+- `conversation/recordings/recorded-with.json` keeps the fingerprint of the prompt and the schema
+  (`conversationFingerprint` in `conversation/run.ts`) that a live run last recorded. It is `null`: no live run
+  has been made, as no key is configured.

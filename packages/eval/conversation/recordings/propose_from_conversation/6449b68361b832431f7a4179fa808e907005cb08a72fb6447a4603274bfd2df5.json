@@ -1,0 +1,31 @@
+{
+  "key": "6449b68361b832431f7a4179fa808e907005cb08a72fb6447a4603274bfd2df5",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.950Z",
+  "output": {
+    "commitments": [],
+    "decisions": [
+      {
+        "quotes": [
+          {
+            "message": "M3",
+            "words": "Decision: we build our own calendar"
+          }
+        ],
+        "question": "Is the calendar built or bought?",
+        "chosen": "Build it",
+        "reasonWords": "الجاهز لا يدعم الاتجاه من اليمين",
+        "why": "الرسالة تذكر القرار صراحة.",
+        "repeats": "none"
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}
