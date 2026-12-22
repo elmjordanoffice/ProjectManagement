@@ -171,6 +171,8 @@ test('the closure pack on a phone: its signature boxes stand apart, in the app a
   await expectApart(phone.getByTestId('pack-signature'), 2);
   await phone.context().close();
 
+  // Deputy's covering letter goes into the draft first: an approval of the draft as it stood before it is refused.
+  await expect(page.getByText(/^Kept \d+, dropped \d+$/)).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Approve' }).first().click();
   await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
   await expect(page.getByTestId('pack-sentence')).toHaveText(/^Approved on 10 March 2027/);
