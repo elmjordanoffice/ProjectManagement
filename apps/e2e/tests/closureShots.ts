@@ -75,6 +75,8 @@ async function withPhoto(request: APIRequestContext, qlr: string, id: string): P
 }
 
 async function approve(request: APIRequestContext, qlr: string, id: string): Promise<void> {
+  // A pack prepared from another has its letter drafted as a job, which moves its version: approve once it is done.
+  await expect.poll(async () => (await trpc<Pack>(request, 'closurePack.get', { projectId: qlr, id }, 'query')).letter?.drafting, { timeout: 30_000 }).not.toBe(true);
   const pack = await trpc<Pack>(request, 'closurePack.get', { projectId: qlr, id }, 'query');
   if (pack.state === 'draft') await trpc(request, 'closurePack.approve', { id, version: pack.version, includeOnPurpose: true }, 'mutation');
 }
