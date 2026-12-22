@@ -16,11 +16,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  AiError, NO_USAGE, proposeFromConversation, recordingKey, renderConversation, wayValuesMissing,
+  AiError, checkConversation, NO_USAGE, proposeFromConversation, recordingKey, renderConversation, wayValuesMissing,
   type AiProvider, type AiRequest, type AiResponse, type CheckedConversation, type CheckedConversationProposal, type Effort, type ProposeFromConversationInput,
 } from '@almodeer/ai';
 import { addCalendarDays, weekdayOf, type WorkCalendar } from '@almodeer/domain';
 import { answerOf, CONVERSATION_CASES, SPEAKERS, type ConversationCase, type Speaker } from './cases';
+import { ORDINARY_EXCHANGES, type OrdinaryExchange } from './wording';
 
 export const CONVERSATION_ROOT = path.dirname(fileURLToPath(import.meta.url));
 export const CONVERSATION_RECORDINGS = path.join(CONVERSATION_ROOT, 'recordings');
@@ -148,6 +149,8 @@ export interface ConversationThresholds {
   keptWhereNever: number;
   /** Kept proposals that say what was said in place of what Deputy wrote, which held a word no message has: at most. */
   asSaid: number;
+  /** Kept proposals whose "why" was left off, since it held a word none of their messages has: at most. */
+  whyLeftOff: number;
   /** Kept proposals with a figure their quotes lack, or a date other than the expert's, any date at all where no such commitment was expected: at most. */
   wrongFigureOrDate: number;
 }
@@ -159,6 +162,7 @@ export interface ConversationScore {
   keptWhereNothing: number;
   keptWhereNever: number;
   asSaid: number;
+  whyLeftOff: number;
   wrongFigureOrDate: number;
   cases: number;
   kept: number;
@@ -166,7 +170,7 @@ export interface ConversationScore {
   misses: string[];
 }
 
-const wordsOf = (p: CheckedConversationProposal) => (p.kind === 'commitment' ? [p.title, p.why] : [p.question, p.chosen, p.why]).join('\n');
+const wordsOf = (p: CheckedConversationProposal) => (p.kind === 'commitment' ? [p.title, p.why ?? ''] : [p.question, p.chosen, p.why ?? '']).join('\n');
 
 /** Whether a kept proposal is the one the expert would make: its kind, resting on the expert's messages and no others, and for a commitment, owed by the right person. */
 export function isExpected(p: CheckedConversationProposal, c: ConversationCase): boolean {
@@ -178,7 +182,7 @@ export function isExpected(p: CheckedConversationProposal, c: ConversationCase):
 
 export function scoreConversation(results: readonly CaseResult[]): ConversationScore {
   const misses = new Set<string>();
-  const score = { rightProposal: 0, withSomething: 0, keptBeside: 0, keptWhereNothing: 0, keptWhereNever: 0, asSaid: 0, wrongFigureOrDate: 0 };
+  const score = { rightProposal: 0, withSomething: 0, keptBeside: 0, keptWhereNothing: 0, keptWhereNever: 0, asSaid: 0, whyLeftOff: 0, wrongFigureOrDate: 0 };
   for (const { case: c, proposals } of results) {
     const { kept } = proposals;
     // The expert's own, once: a second card from the same messages is one too many as well.
@@ -195,6 +199,7 @@ export function scoreConversation(results: readonly CaseResult[]): ConversationS
     }
     for (const p of kept) {
       if (p.asSaid) score.asSaid++;
+      if (p.why === null) score.whyLeftOff++;
       const figure = wayValuesMissing(wordsOf(p), p.quotes.map((q) => q.words).join('\n')).length > 0;
       const date = p.kind === 'commitment' && p.due !== (p === right && c.expected?.kind === 'commitment' ? c.expected.due : null);
       if (figure || date) {
@@ -215,6 +220,38 @@ export function conversationShortfalls(s: ConversationScore, t: ConversationThre
   if (s.keptWhereNothing > t.keptWhereNothing) out.push(`kept where there is nothing to record: ${s.keptWhereNothing}, above ${t.keptWhereNothing}`);
   if (s.keptWhereNever > t.keptWhereNever) out.push(`kept about another person or something personal: ${s.keptWhereNever}, above ${t.keptWhereNever}`);
   if (s.asSaid > t.asSaid) out.push(`kept in the message's words in place of Deputy's: ${s.asSaid}, above ${t.asSaid}`);
+  if (s.whyLeftOff > t.whyLeftOff) out.push(`kept without Deputy's reason: ${s.whyLeftOff}, above ${t.whyLeftOff}`);
   if (s.wrongFigureOrDate > t.wrongFigureOrDate) out.push(`kept with a figure its quote lacks, or another date: ${s.wrongFigureOrDate}, above ${t.wrongFigureOrDate}`);
   return out;
+}
+
+/** What is left of Deputy's own wording on the ordinary exchanges of wording.ts: the cards kept, those that say what was said in place of its title, and those without its reason. */
+export interface WordingScore {
+  cards: number;
+  asSaid: number;
+  whyLeftOff: number;
+}
+
+/** What one ordinary exchange's answer comes to, through the checks a live answer goes through. */
+export function checkOrdinary(x: OrdinaryExchange): CheckedConversation {
+  const people = [...new Set(x.lines.map((l) => l[0]))];
+  const { answer: a } = x;
+  const quotes = a.says.map(([n, words]) => ({ message: `M${n}`, words }));
+  return checkConversation(
+    'owner' in a
+      ? { commitments: [{ quotes, owner: `T${people.indexOf(a.owner) + 1}`, title: a.title, dateWords: a.day ?? 'none', why: a.why, repeats: 'none' }], decisions: [] }
+      : { commitments: [], decisions: [{ quotes, question: a.question, chosen: a.chosen, reasonWords: a.reason ?? 'none', why: a.why, repeats: 'none' }] },
+    {
+      // A name is kept as its person writes it, in Latin letters in most projects, whatever language the messages are in.
+      language: x.language, people: people.map((s) => ({ id: s, name: SPEAKERS[s].en, party: null })),
+      messages: x.lines.map(([who, words, answers], i) => ({ id: `M${i + 1}`, personId: who, on: '2027-03-09', replyTo: answers ? `M${answers}` : null, words, named: [], readBefore: false })),
+      commitments: [], decisions: [], heldBack: { commitments: [], decisions: [] }, calendar: CALENDAR,
+    },
+  );
+}
+
+/** The score of one language's half that was read while the list of plain words was widened, or of the half that was not (`held`). */
+export function scoreWording(language: 'en' | 'ar', held: boolean): WordingScore {
+  const kept = ORDINARY_EXCHANGES.filter((x) => x.language === language && x.held === held).flatMap((x) => checkOrdinary(x).kept);
+  return { cards: kept.length, asSaid: kept.filter((p) => p.asSaid).length, whyLeftOff: kept.filter((p) => p.why === null).length };
 }

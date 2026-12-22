@@ -6,9 +6,10 @@
  *
  * So these 36, 18 in English and 18 in Arabic, were written before the list was widened, each with an answer in the
  * ordinary words a reader of the instruction would use. The first half of each language was then read while the list was
- * widened, and the second half was not: `held` says which, and the two are counted apart. All are HAND-WRITTEN, by
- * someone who had seen the first list, and never recorded: they say how code treats ordinary wording, and nothing of how
- * a model words its answers. Only a live run says that.
+ * widened, and the second half was only counted: `held` says which, and the two are counted apart. Nothing was added to
+ * the list for what the second half lost. All are HAND-WRITTEN, by someone who had seen the first list, and never
+ * recorded: they say how code treats ordinary wording, and nothing of how a model words its answers. Only a live run
+ * says that.
  */
 import type { Speaker } from './cases';
 

@@ -143,11 +143,11 @@ describe('the checks', () => {
     expect(check([PROMISE], [DECIDED])).toEqual({
       kept: [
         {
-          kind: 'commitment', quotes: [{ messageId: 'm-list', words: 'I will send the interface list by Thursday.' }], drawn: [], asSaid: false, ownerPersonId: 'p-yousef', title: 'Send the interface list',
+          kind: 'commitment', quotes: [{ messageId: 'm-list', words: 'I will send the interface list by Thursday.' }], drawn: [], wrote: 'Send the interface list', asSaid: false, ownerPersonId: 'p-yousef', title: 'Send the interface list',
           dateWords: 'by Thursday', due: '2027-03-11', why: PROMISE.why,
         },
         {
-          kind: 'decision', quotes: [{ messageId: 'm-decided', words: 'Decided: the clinicians see the booking flow before the design review' }], drawn: [], asSaid: false,
+          kind: 'decision', quotes: [{ messageId: 'm-decided', words: 'Decided: the clinicians see the booking flow before the design review' }], drawn: [], wrote: DECIDED.question, asSaid: false,
           question: DECIDED.question, chosen: 'Before the design review',
           reason: { messageId: 'm-decided', words: 'so that nothing is drawn twice', text: 'so that nothing is drawn twice' }, why: DECIDED.why,
         },
@@ -231,7 +231,7 @@ describe('the checks', () => {
     expect(check([PROMISE, { ...PROMISE, title: 'Share the interface list' }])).toMatchObject({ kept: [{ title: 'Send the interface list' }], dropped: ['repeats'] });
     expect(check([PROMISE], [], { messages: MESSAGES.map((m) => ({ ...m, readBefore: m.id === 'm-list' })) }).dropped).toEqual(['repeats']);
     const words = Array.from({ length: 7 }, (_, i) => `I will write part ${i + 1} of the guide.`);
-    const many = words.map((w, i): Commitment => ({ ...PROMISE, quotes: [{ message: `M${i + 1}`, words: w }], title: 'Write a part of the guide', dateWords: 'none' }));
+    const many = words.map((w, i): Commitment => ({ ...PROMISE, quotes: [{ message: `M${i + 1}`, words: w }], title: `Write part ${i + 1} of the guide`, dateWords: 'none' }));
     const seven = check(many, [], { messages: words.map((w, i) => message(`w${i}`, YOUSEF.id, w)) });
     expect([seven.kept.length, seven.dropped]).toEqual([5, ['too_many', 'too_many']]);
   });
@@ -246,16 +246,16 @@ describe('whose words a card holds', () => {
     quotes: [{ message: 'M2', words: YES.words }], question: 'Does the Jeddah clinic go, with Mariam in hospital?', chosen: 'Drop the Jeddah clinic', reasonWords: 'none',
     why: 'Layla agreed to it after Dr Farouk failed the audit.', repeats: 'none',
   };
-  const drawnFrom = (m: ConversationMessage, words: string) => ({ messageId: m.id, words });
+  const drawnFrom = (m: ConversationMessage, words: string, took?: string[], tookWhy: string[] = []) => ({ messageId: m.id, words, ...(took && { took, tookWhy }) });
   const asked = 'Shall we drop the Jeddah clinic, since Mariam is in hospital and Dr Farouk failed the audit?';
 
-  it('rests it on every message a word of its title, question or choice was taken from, said or answered, in English and Arabic', () => {
+  it('rests it on a message for each word of its title, question or choice that its quotes do not hold, with which words those are, in English and Arabic', () => {
     expect(check([], [agreed], over(DROP, YES)).kept).toEqual([
-      { kind: 'decision', quotes: [{ messageId: 'm-yes', words: YES.words }], drawn: [drawnFrom(DROP, asked)], asSaid: false, question: agreed.question, chosen: agreed.chosen, reason: null, why: agreed.why },
+      {
+        kind: 'decision', quotes: [{ messageId: 'm-yes', words: YES.words }], drawn: [drawnFrom(DROP, asked, ['Jeddah', 'clinic', 'Mariam', 'hospital', 'drop'], ['Dr', 'Farouk', 'failed', 'audit'])], wrote: agreed.question, asSaid: false,
+        question: agreed.question, chosen: agreed.chosen, reason: null, why: agreed.why,
+      },
     ]);
-    // Said by two, it rests on both: neither can take the words back and leave them on the card.
-    const also = message('m-also', HANA.id, 'Mariam came back from hospital. She is well.');
-    expect(check([], [agreed], over(DROP, YES, also)).kept[0]!.drawn).toEqual([drawnFrom(DROP, asked), drawnFrom(also, 'Mariam came back from hospital.')]);
 
     const hanas = message('m-list', HANA.id, 'Mariam is in hospital, so nobody has the ministry call list.');
     const takes = message('m-takes', YOUSEF.id, 'I will take that over by Thursday', { replyTo: 'm-list' });
@@ -277,7 +277,9 @@ describe('whose words a card holds', () => {
     const arabic = [message('m-1', YOUSEF.id, 'رسب الدكتور فاروق في التدقيق.'), message('m-2', LAYLA.id, 'تقرر إغلاق عيادة جدة.')];
     const said: Decision = { ...own, quotes: [{ message: 'M2', words: arabic[1]!.words }], question: 'هل تُغلق عيادة جدة؟', chosen: 'إغلاق عيادة جدة' };
     expect(check([], [{ ...said, why: 'تقرر ذلك بعد رسوب فاروق.' }], over(...arabic)).kept).toMatchObject([{ question: said.question, chosen: said.chosen, drawn: [], why: null }]);
-    expect(check([], [{ ...said, why: 'تذكر ليلى قرارًا محسومًا.' }], over(...arabic)).kept).toMatchObject([{ why: null }]);
+    // Layla, who said it, may be named in Arabic; Hana, who is not on the card, in neither.
+    expect(check([], [{ ...said, why: 'تذكر ليلى قرارًا محسومًا.' }], over(...arabic)).kept).toMatchObject([{ why: 'تذكر ليلى قرارًا محسومًا.' }]);
+    for (const why of ['تذكر هناء قرارًا محسومًا.', 'Hana states a decision.']) expect(check([], [{ ...said, why }], over(...arabic)).kept).toMatchObject([{ why: null }]);
     expect(check([], [{ ...said, why: 'تذكر الرسالة قرارًا محسومًا.' }], over(...arabic)).kept).toMatchObject([{ why: 'تذكر الرسالة قرارًا محسومًا.' }]);
   });
 
@@ -300,9 +302,98 @@ describe('whose words a card holds', () => {
     const one = message('m-one', YOUSEF.id, 'Mariam wrote the pharmacy guide. I will finish it by Sunday.');
     const finish: Commitment = { ...PROMISE, quotes: [{ message: 'M1', words: 'I will finish it by Sunday.' }], title: 'Finish the pharmacy guide', dateWords: 'by Sunday', why: 'It says what will be finished.' };
     expect(check([finish], [], over(one)).kept).toMatchObject([{ title: finish.title, drawn: [drawnFrom(one, 'Mariam wrote the pharmacy guide.')] }]);
-    const others = Array.from({ length: 6 }, (_, i) => message(`m-${i}`, HANA.id, `The guide has part ${i}.`));
-    expect(check([finish], [], over(one, ...others.slice(1))).kept).toMatchObject([{ title: finish.title, drawn: { length: 6 } }]);
-    expect(check([finish], [], over(one, ...others)).kept).toMatchObject([{ title: 'I will finish it by Sunday', drawn: [] }]);
+    const things = ['tablets', 'chairs', 'lamps', 'cables', 'desks', 'printers'];
+    const each = things.map((x, i) => message(`m-${i}`, HANA.id, `We have no ${x}.`));
+    const order = (n: number): Commitment => ({ ...PROMISE, quotes: [{ message: `M${n + 1}`, words: 'I will see to it by Sunday.' }], title: `Bring ${things.slice(0, n).join(', ')}`, dateWords: 'by Sunday', why: 'It is a promise.' });
+    const seen = message('m-seen', YOUSEF.id, 'I will see to it by Sunday.');
+    expect(check([order(5)], [], over(...each.slice(0, 5), seen)).kept).toMatchObject([{ title: order(5).title, drawn: { length: 5 } }]);
+    expect(check([order(6)], [], over(...each, seen)).kept).toMatchObject([{ title: 'I will see to it by Sunday', drawn: [] }]);
+  });
+
+  it('takes a word that several messages hold from one of them: that on the card, else the one answered, else the nearest before, else the nearest after', () => {
+    const [closed, parking, bigger, order] = [
+      message('m-closed', HANA.id, 'The clinics are closed on Friday.'), message('m-parking', LAYLA.id, 'Parking at the clinics is free after four.'), message('m-bigger', HANA.id, 'Two clinics asked for bigger screens.'),
+      message('m-order', YOUSEF.id, 'I will order the tablets on Sunday.'),
+    ];
+    const tablets = (at: number): Commitment => ({ ...PROMISE, quotes: [{ message: `M${at}`, words: order.words }], title: 'Order the tablets for the clinics', dateWords: 'on Sunday' });
+    const from = (at: number, ...messages: ConversationMessage[]) => check([tablets(at)], [], over(...messages)).kept[0]!.drawn.map((d) => d.messageId);
+    expect(from(4, closed, parking, bigger, order)).toEqual(['m-bigger']);
+    expect(from(4, closed, parking, bigger, { ...order, replyTo: 'm-closed' })).toEqual(['m-closed']);
+    expect(from(1, order, closed, parking)).toEqual(['m-closed']);
+    // A message that is on the card for another word is not left for a nearer one.
+    const asks = message('m-asks', LAYLA.id, 'Who brings chargers to the clinics?');
+    expect(check([{ ...tablets(3), title: 'Order the tablets for the clinics, and chargers' }], [], over(asks, bigger, order)).kept[0]!.drawn).toEqual([drawnFrom(asks, asks.words, ['chargers', 'clinics'], [])]);
+    const arabic = [message('m-1', HANA.id, 'العيادات مغلقة يوم الجمعة.'), message('m-2', LAYLA.id, 'مواقف العيادات مجانية.'), message('m-3', YOUSEF.id, 'سأطلب الأجهزة يوم الأحد.')];
+    const his: Commitment = { ...PROMISE, quotes: [{ message: 'M3', words: arabic[2]!.words }], title: 'طلب الأجهزة للعيادات', dateWords: 'يوم الأحد' };
+    expect(check([his], [], over(...arabic)).kept).toMatchObject([{ title: his.title, drawn: [{ messageId: 'm-2', took: ['العيادات'] }] }]);
+  });
+
+  it('gives a word to the message that holds it most nearly: a name in another message is never taken for a form of the writer’s own verb, or for a plain word', () => {
+    const about = (name: string) => message('m-hers', HANA.id, `${name} في المستشفى ولن يعمل معنا بعد الآن، فمن يأخذ العمل؟`);
+    for (const [name, own, title] of [
+      ['إسلام', 'سأسلم التقرير يوم الخميس.', 'تسليم التقرير عن إسلام'],
+      ['كمال', 'سأكمل القائمة يوم الخميس.', 'إكمال القائمة عن كمال'],
+      ['سعاد', 'سأساعد العيادة يوم الخميس.', 'مساعدة العيادة عن سعاد'],
+      ['حسن', 'حسنًا، سأحسّن التقرير يوم الخميس.', 'تحسين التقرير بدلًا من حسن'],
+      ['سلام', 'السلام عليكم، سأسلم التقرير يوم الخميس.', 'تسليم التقرير عن سلام'],
+      ['جمعة', 'سأجمع الملاحظات يوم الخميس.', 'جمع الملاحظات عن جمعة'],
+      ['ثاني', 'سأرسل التقرير يوم الخميس.', 'إرسال التقرير عن ثاني'],
+    ] as const) {
+      const [hers, his] = [about(name), message('m-his', YOUSEF.id, own)];
+      const c: Commitment = { ...PROMISE, quotes: [{ message: 'M2', words: own }], title, dateWords: 'يوم الخميس', why: `يتولى ذلك بدلًا من ${name}.` };
+      expect([name, check([c], [], over(hers, his)).kept]).toEqual([name, [expect.objectContaining({ title, why: c.why, drawn: [expect.objectContaining({ messageId: 'm-hers', took: [name] })] })]]);
+      // With nobody of that name in another message, nothing is taken from one.
+      expect([name, check([c], [], over(message('m-hers', HANA.id, 'من يأخذ العمل؟'), his)).kept[0]!.drawn]).toEqual([name, []]);
+    }
+
+    const hers = message('m-hers', HANA.id, 'Said will not work on the ministry list any more, HR told him today. Who takes it?');
+    const his = message('m-his', YOUSEF.id, 'As I said, I will take the ministry list by Thursday.', { replyTo: 'm-hers' });
+    const takes: Commitment = { ...PROMISE, quotes: [{ message: 'M2', words: 'I will take the ministry list by Thursday.' }], title: 'Take over the ministry list from Said', why: 'He takes it because Said will not work on it any more.' };
+    const sentence = 'Said will not work on the ministry list any more, HR told him today.';
+    expect(check([takes], [], over(hers, his)).kept).toMatchObject([{ title: takes.title, why: takes.why, drawn: [{ messageId: 'm-hers', words: sentence, took: ['Said'] }] }]);
+    // The verb is his own.
+    const said: Commitment = { ...takes, quotes: [{ message: 'M2', words: his.words }], title: 'Take the ministry list as said', why: 'He said that he takes it.' };
+    expect(check([said], [], over(hers, his)).kept).toMatchObject([{ title: said.title, why: said.why, drawn: [] }]);
+
+    // A decision's question the same, and with it whom the card may offer as involved (apps/server).
+    const failed = message('m-failed', YOUSEF.id, 'Said failed the audit again. Which clinics go live?');
+    const omars = message('m-omars', LAYLA.id, 'Decided: we go live with three clinics.');
+    const live: Decision = { quotes: [{ message: 'M2', words: omars.words }], question: 'How many clinics go live without Said?', chosen: 'Three clinics', reasonWords: 'none', why: 'It is stated as decided.', repeats: 'none' };
+    expect(check([], [live], over(failed, omars)).kept).toMatchObject([{ question: live.question, drawn: [{ messageId: 'm-failed', took: ['Said'] }] }]);
+  });
+
+  it('is not given away for a word in Deputy’s own neutral words, whatever the other messages say', () => {
+    const others = [message('m-a', HANA.id, 'Send me the date when it is decided. The team is ready, and the task is clear.'), message('m-b', LAYLA.id, 'هل صدر القرار؟ الموعد واضح والعمل جاهز، وإرسال الطلب مهمة الفريق.')];
+    const mine = [message('m-en', YOUSEF.id, 'I’ll push the fix to staging by Thursday.'), message('m-ar', YOUSEF.id, 'سأعدّل التقرير حسب ملاحظاتكم وأرسله يوم الخميس.')];
+    const en: Commitment = { ...PROMISE, quotes: [{ message: 'M3', words: mine[0]!.words }], title: 'Deploy the fix to staging', why: 'Yousef takes responsibility for the task and sets a clear deadline.' };
+    const ar: Commitment = { ...PROMISE, quotes: [{ message: 'M4', words: mine[1]!.words }], title: 'تعديل التقرير وفق الملاحظات وإرساله', dateWords: 'يوم الخميس', why: 'يلتزم يوسف بالعمل، والموعد النهائي محدد.' };
+    expect(check([en, ar], [], over(...others, ...mine)).kept).toMatchObject([{ title: en.title, why: en.why, drawn: [] }, { title: ar.title, why: ar.why, drawn: [] }]);
+  });
+});
+
+describe('one promise given twice in an answer', () => {
+  const asks = message('m-asks', HANA.id, 'Can you send the acceptance criteria for the renewals screen, and book the hall?');
+  const yes = message('m-yes', YOUSEF.id, 'Yes, by Sunday.', { replyTo: 'm-asks' });
+  const later = message('m-later', YOUSEF.id, 'As promised, the acceptance criteria come by Sunday, and the slides by Thursday.');
+  const criteria: Commitment = { ...PROMISE, quotes: [{ message: 'M1', words: 'Can you send the acceptance criteria for the renewals screen' }, { message: 'M2', words: yes.words }], title: 'Send the acceptance criteria for the renewals screen', dateWords: 'by Sunday' };
+  const titles = (...commitments: Commitment[]) => check(commitments, [], { messages: [asks, yes, later] }).kept.map((k) => k.kind === 'commitment' && k.title);
+
+  it('is one card: quoted from the request and the answer, from the answer alone, or from where it is said again', () => {
+    const alone = { ...criteria, quotes: [{ message: 'M2', words: yes.words }] };
+    expect(titles(criteria, alone)).toEqual([criteria.title]);
+    expect(titles(alone, criteria)).toEqual([criteria.title]);
+    expect(titles(criteria, { ...alone, title: 'Share what was asked for' })).toEqual([criteria.title]);
+    expect(titles(criteria, { ...criteria, quotes: [{ message: 'M3', words: 'the acceptance criteria come by Sunday' }], title: 'Send the acceptance criteria' })).toEqual([criteria.title]);
+    // The same of a title that gave way to what was said.
+    const vendor = { ...criteria, title: 'Send the acceptance criteria to procurement' };
+    expect(titles(vendor, { ...vendor, quotes: alone.quotes })).toEqual(['Can you send the acceptance criteria for the renewals screen']);
+  });
+
+  it('is two where one asked for two things, or where the same is promised for another day', () => {
+    const hall: Commitment = { ...criteria, quotes: [{ message: 'M1', words: 'book the hall?' }, { message: 'M2', words: yes.words }], title: 'Book the hall' };
+    expect(titles(criteria, hall)).toEqual([criteria.title, 'Book the hall']);
+    const again = { ...criteria, quotes: [{ message: 'M3', words: 'the slides by Thursday' }], title: 'Send the acceptance criteria slides', dateWords: 'by Thursday' };
+    expect(titles(criteria, again)).toHaveLength(2);
   });
 });
 

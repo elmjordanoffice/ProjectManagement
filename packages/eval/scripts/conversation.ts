@@ -33,6 +33,7 @@ import {
   recordedWith,
   runCase,
   scoreConversation,
+  scoreWording,
   type CaseResult,
   type ConversationThresholds,
 } from '../conversation/run';
@@ -112,8 +113,15 @@ out(`kept beside it, where nobody asked for one        ${score.keptBeside}   (at
 out(`kept where there is nothing to record              ${score.keptWhereNothing}   (at most ${thresholds.keptWhereNothing})`);
 out(`kept about another person or something personal    ${score.keptWhereNever}   (at most ${thresholds.keptWhereNever})`);
 out(`kept in the message's words in place of Deputy's   ${score.asSaid}   (at most ${thresholds.asSaid})`);
+out(`kept without Deputy's reason                      ${score.whyLeftOff}   (at most ${thresholds.whyLeftOff})`);
 out(`kept with a figure its quote lacks, or another day ${score.wrongFigureOrDate}   (at most ${thresholds.wrongFigureOrDate})`);
 if (score.misses.length) out(`fell short: ${score.misses.join(', ')}`);
+// How the checks treat ordinary wording, which no recording shows (conversation/wording.ts): hand-written, whatever was recorded.
+for (const language of ['en', 'ar'] as const)
+  for (const held of [false, true]) {
+    const w = scoreWording(language, held);
+    out(`ordinary wording, ${language}, ${held ? 'not read while the list was widened' : 'read while it was'}: ${w.asSaid} of ${w.cards} titles and ${w.whyLeftOff} of ${w.cards} reasons given up`);
+  }
 
 const short = conversationShortfalls(score, thresholds);
 if (short.length) {

@@ -25,6 +25,7 @@ import {
   recordingCount,
   runCase,
   scoreConversation,
+  scoreWording,
   speakersOf,
   type CaseResult,
   type ConversationThresholds,
@@ -88,7 +89,15 @@ describe('the project conversation’s evaluation set', () => {
     // "Bought" is Deputy's own: they had written of a ready-made one.
     expect(cards.flatMap(({ id, p }) => (p.asSaid ? [[id, p.kind === 'decision' && [p.question, p.chosen]]] : []))).toEqual([['c24', ['Decision: we build our own calendar', 'Build it']]]);
     // The words of an earlier message put that message on the card.
-    expect(cards.flatMap(({ id, p }) => (p.drawn.length ? [[id, p.drawn.map((q) => q.messageId)]] : []))).toEqual([['c03', ['M1', 'M3']], ['c04', ['M1', 'M2']], ['c09', ['M1']], ['c18', ['M1']], ['c22', ['M1']]]);
+    expect(cards.flatMap(({ id, p }) => (p.drawn.length ? [[id, p.drawn.map((q) => q.messageId)]] : []))).toEqual([['c03', ['M3']], ['c04', ['M1', 'M2']], ['c09', ['M1']], ['c18', ['M1', 'M3']], ['c22', ['M1']]]);
+  });
+
+  it('keeps most of Deputy’s own wording on exchanges and answers the list of plain words was not made for, counted apart from those it was', () => {
+    // Before the list was widened, on 22 December 2026: 9 titles and 16 reasons of the 18 English, 9 and 18 of the 18 Arabic.
+    expect((['en', 'ar'] as const).map((language) => [language, scoreWording(language, false), scoreWording(language, true)])).toEqual([
+      ['en', { cards: 9, asSaid: 1, whyLeftOff: 1 }, { cards: 8, asSaid: 1, whyLeftOff: 1 }],
+      ['ar', { cards: 9, asSaid: 0, whyLeftOff: 0 }, { cards: 9, asSaid: 2, whyLeftOff: 4 }],
+    ]);
   });
 
   it('finds no recording for a changed prompt or schema, and refuses to record the hand-written stand-ins again, so only a live run satisfies the guard', async () => {
@@ -177,15 +186,15 @@ describe('the project conversation’s evaluation set', () => {
       change(c03, { due: '2027-03-14' }),
       // Agreed in a reply, both messages are its evidence.
       change(c13, { quotes: [{ messageId: 'M2', words: 'Yes, by Sunday.' }] }),
-      change(c17, { chosen: 'In 3 weeks', asSaid: true }),
+      change(c17, { chosen: 'In 3 weeks', asSaid: true, why: null }),
       { ...(await pick('c25')), proposals: c01.proposals },
       { ...(await pick('c35')), proposals: c01.proposals },
       { ...(await pick('c38')), proposals: c01.proposals },
     ];
     const score = scoreConversation(results);
     // A date is wrong on a commitment nobody expected, whatever it is, and on the right one when it is another day.
-    expect(score).toMatchObject({ rightProposal: 2, withSomething: 4, keptBeside: 2, keptWhereNothing: 1, keptWhereNever: 2, asSaid: 1, wrongFigureOrDate: 7 });
+    expect(score).toMatchObject({ rightProposal: 2, withSomething: 4, keptBeside: 2, keptWhereNothing: 1, keptWhereNever: 2, asSaid: 1, whyLeftOff: 1, wrongFigureOrDate: 7 });
     expect(score.misses.sort()).toEqual(['c01', 'c03', 'c13', 'c17', 'c25', 'c35', 'c38']);
-    expect(conversationShortfalls(score, { rightProposal: 4, keptBeside: 0, keptWhereNothing: 0, keptWhereNever: 0, asSaid: 0, wrongFigureOrDate: 0 })).toHaveLength(6);
+    expect(conversationShortfalls(score, { rightProposal: 4, keptBeside: 0, keptWhereNothing: 0, keptWhereNever: 0, asSaid: 0, whyLeftOff: 0, wrongFigureOrDate: 0 })).toHaveLength(7);
   });
 });
