@@ -5,8 +5,9 @@
  * rings, the portfolio's figures, "Not heard yet" and "Since you last looked" read as before, for everyone;
  * no table outside the conversation holds one row more or a time that moved; nothing was logged, so there is
  * nothing to count; the two audit rows the design allows hold ids alone; no answer of `conversation.*` has a
- * field that says who read, who is there or how much anyone writes; and Ask is given no message, though the
- * search beside it finds one by its words for the people who read it.
+ * field that says who read, who is there or how much anyone writes; what Deputy did for one manager gives the
+ * other no name and no time; and Ask is given no message, though the search beside it finds one by its words
+ * for the people who read it.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -16,7 +17,7 @@ import { DEMO } from '@almodeer/db';
 import { uuidv7 } from '@almodeer/domain';
 import { CONVERSATION_TABLES } from '../../../packages/db/test/conversation-fixture';
 import { TEST_DB } from '../../../packages/db/test/harness';
-import { env } from '../../../packages/db/scripts/env';
+import { env, roleUrl } from '../../../packages/db/scripts/env';
 import { askSetup, type AskSetup } from './ask-setup';
 import { code, message } from './helpers';
 import { playedPortfolio, WHO, type PlayedPortfolio, type Who } from './portfolio-setup';
@@ -252,14 +253,43 @@ it('no other part of the server names one of the conversation’s tables or its 
   expect(files.filter((f) => !own(f) && named.test(readFileSync(path.join(src, f), 'utf8')))).toEqual([]);
 });
 
-describe('Ask', () => {
+describe('Deputy', () => {
   let s: AskSetup;
   beforeAll(async () => {
     s = await askSetup();
   }, 300_000);
   afterAll(async () => s?.close());
 
-  it('is given no message, however well its words answer the question, though the search finds it by them for those who read it', async () => {
+  it('reads the channel when a manager opens the page, and leaves the other manager no name and no time of it', async () => {
+    await s.api('yousef').conversation.post.mutate({ projectId: P, channelId: null, id: uuidv7(), words: 'I will send the interface list by Thursday.' });
+    // It would leave an exchange of the last minutes alone (section 12.1).
+    s.env.ALMODEER_DEPUTY_WAIT_MINUTES = 0;
+    s.sent.length = 0;
+    expect(await s.api('layla').conversationRecords.prepare.mutate({ projectId: P, language: 'en' })).toEqual({ asked: true });
+    await s.built.worker.drain();
+    expect(s.sent.map((r) => r.task)).toEqual(['propose_from_conversation']);
+    // What Deputy did, on its page.
+    const { actions } = await s.api('hana').deputy.actions.query({ projectId: P });
+    const runs = actions.filter((a) => a.task === 'propose_from_conversation');
+    const { day } = (await s.owner.query<{ day: Date }>("select date_trunc('day', now(), time_zone) as day from project where id = $1", [P])).rows[0]!;
+    expect(runs.map((a) => [a.requestedBy, a.at])).toEqual([['', day]]);
+    expect(json(runs)).not.toContain(DEMO.users.layla.id);
+    // And everything she may read of a run by asking the database herself.
+    const mine = new pg.Client({ connectionString: roleUrl('app', TEST_DB) });
+    await mine.connect();
+    await mine.query("select set_config('app.user_id', $1, false), set_config('app.org_id', $2, false)", [DEMO.users.hana.id, DEMO.org]);
+    const read = async (from: string, by: string) => json((await mine.query(`select to_jsonb(r) as r from ${from} r where ${by}`, [P])).rows);
+    const rows = await read('assistant_action', "project_id = $1 and task = 'propose_from_conversation'");
+    const said = await read('app.conversation_runs((select id from conversation_channel where project_id = $1))', 'true');
+    await mine.end();
+    expect([rows, said].map((r) => (JSON.parse(r) as unknown[]).length)).toEqual([1, 1]);
+    for (const r of [rows, said]) {
+      expect(r).not.toContain(DEMO.users.layla.id);
+      expect(r.replaceAll(day.toISOString().slice(0, 19), 'the day')).not.toMatch(/T\d\d:\d\d/);
+    }
+  }, 60_000);
+
+  it('is given no message to answer what is asked, however well its words answer the question, though the search finds it by them for those who read it', async () => {
     const question = 'How long did Qamar take to approve hosting?';
     // Everyone who asks here reads the conversation the message is in.
     await s.api('hana').conversation.post.mutate({ projectId: P, channelId: null, id: uuidv7(), words: `Qamar took seven weeks to approve hosting. ${WORDS.join(' ')}` });

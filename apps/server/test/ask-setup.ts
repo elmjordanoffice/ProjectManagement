@@ -25,6 +25,8 @@ export type Who = (typeof PEOPLE)[number] | 'observer';
 
 export interface AskSetup {
   built: ReturnType<typeof createApp>;
+  /** The server's own settings, which a test may change. */
+  env: ReturnType<typeof loadEnv>;
   /** The worker's own connection, with no one signed in, as the sweep runs. */
   db: Db;
   owner: pg.Client;
@@ -73,6 +75,7 @@ export async function askSetup(): Promise<AskSetup> {
   const api = (who: Who) => client(built.app, cookies.get(who)!);
   return {
     built,
+    env,
     db: createDb(pools.app),
     owner,
     qlr,
