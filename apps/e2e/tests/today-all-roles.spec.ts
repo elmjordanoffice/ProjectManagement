@@ -60,7 +60,7 @@ test('T2: Hana’s QPP and WGR lines are a co-manager’s, her QLR lines a proje
   // A QLR line opens as its project manager; a QPP line as co-manager.
   await today.getByRole('link', { name: /^Qamar lab results app: \d+ dates? to set/ }).click();
   await expect(page).toHaveURL(/\/plan\/contract\?view=dates$/);
-  await expect(page.getByRole('button', { name: /^Qamar lab results app, / })).toBeVisible();
+  await expect(projectButton(page, 'Qamar lab results app')).toBeVisible();
   await page.context().close();
 });
 
