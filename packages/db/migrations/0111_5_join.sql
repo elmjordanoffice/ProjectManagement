@@ -10,9 +10,11 @@
 --   for the organisation's owners, admins and portfolio leads (E130). The rules of each state are those of
 --   packages/domain/src/benefits.ts (`benefitState`), and packages/db/test/benefits.test.ts holds the two equal.
 --   It returns counts per project: no benefit's title, value, owner or date.
--- - When measuring starts is worked out once: `app.benefit_key_milestone` and `app.benefit_start_day` hold the
---   rule of migration 0109 without asking who reads, for the definer functions that count; 0109's
---   `app.benefit_start_milestone` and `app.benefit_started_on` call them for those who read the plan, as before.
+-- - When measuring starts is worked out once: `app.benefit_key_milestone`, `app.milestone_done_day` and
+--   `app.benefit_start_day` hold the rule of migration 0109 without asking who reads, for the definer functions
+--   that count; 0109's `app.benefit_start_milestone`, `app.milestone_done_on` and `app.benefit_started_on` call
+--   them for those who read the plan, as before. A milestone's done day is its recorded evidence (its actual
+--   finish, else its acceptance's day, else its delivery's), as the review of Phase 5 (finding 4) fixed 0109.
 -- - "Since you last looked" gains the party's answer to a closure pack (section 4.8), for the managers and, when
 --   the pack was shared with them, the sponsor: `app.changes_since` reads it from the audit trail as the others.
 -- - A project's identity colour is kept with the project (docs/design-system.md section 3.5), so it is the same
@@ -48,15 +50,35 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   order by t.position desc, t.id desc limit 1
 $$;
 
--- The day measuring started, by the project's today: the milestone's done day once it is done (its actual
--- finish in the progress history), or the measure's own date once it has come; null before. Internal, as above.
+-- The day a milestone was done, by recorded evidence alone (migration 0109's `app.milestone_done_on`, as the
+-- review of Phase 5 fixed it): its actual finish in the progress history; for one done before that history
+-- began, the day its acceptance was recorded, or counted, else the day it was delivered. Null while none is
+-- recorded: a day is never made up. Internal, as above.
+create function app.milestone_done_day(p_task uuid) returns date
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(t.actual_finish_on,
+    case when t.status = 'done' then (
+      select coalesce(case when a.status in ('accepted', 'deemed') then coalesce(a.accepted_on, a.deemed_on) end, a.delivered_on)
+      from public.acceptance a where a.task_id = t.id) end)
+  from public.plan_task t where t.id = p_task
+$$;
+
+-- 0109's, for whoever reads the Schedule, now through the rule above.
+create or replace function app.milestone_done_on(p_task uuid) returns date
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select app.milestone_done_day(t.id) from public.plan_task t where t.id = p_task and t.org_id = app.org_id() and app.sees_plan(t.project_id)
+$$;
+
+-- The day measuring started, by the project's today: the milestone's done day once it is done, by the evidence
+-- above, or the measure's own date once it has come; null before. Internal, as above.
 create function app.benefit_start_day(p_project uuid, p_fields jsonb) returns date
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select case
     when p_fields->'measureFrom' ? 'date' then
       case when (p_fields->'measureFrom'->>'date')::date <= app.project_day(p_project) then (p_fields->'measureFrom'->>'date')::date end
-    else (select t.actual_finish_on from public.plan_task t
-          where t.project_id = p_project and t.actual_finish_on <= app.project_day(p_project)
+    else (select d.on_day from public.plan_task t
+          cross join lateral (select app.milestone_done_day(t.id) as on_day) d
+          where t.project_id = p_project and d.on_day <= app.project_day(p_project)
             and t.id = coalesce((p_fields->'measureFrom'->>'milestone')::uuid, app.benefit_key_milestone(p_project)))
   end
 $$;
@@ -72,7 +94,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   select app.benefit_start_day(p_project, p_fields) where app.sees_plan(p_project)
 $$;
 
-revoke execute on function app.benefit_key_milestone(uuid), app.benefit_start_day(uuid, jsonb) from public;
+revoke execute on function app.benefit_key_milestone(uuid), app.milestone_done_day(uuid), app.benefit_start_day(uuid, jsonb) from public;
 
 -- ---------------------------------------------------------------------------------------------
 -- Benefits across the organisation (section 6.6; E130).

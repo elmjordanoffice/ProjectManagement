@@ -281,8 +281,9 @@ describe('what the portfolio’s functions read, from the catalogue', () => {
         for (const m of src.matchAll(/app\.(\w+)\s*\(/g)) queue.push(m[1]!);
       }
     });
-    // What counting reads in turn: the leaders' check, each project's today, and when each benefit's measuring started.
-    expect([...sources.keys()].sort()).toEqual(['benefit_key_milestone', 'benefit_start_day', 'leads_organisation', 'org_id', 'org_role', 'portfolio_benefits', 'project_day', 'user_id'].sort());
+    // What counting reads in turn: the leaders' check, each project's today, and when each benefit's measuring started,
+    // from its milestone's recorded done day (its actual finish, else its acceptance's or delivery's day).
+    expect([...sources.keys()].sort()).toEqual(['benefit_key_milestone', 'benefit_start_day', 'leads_organisation', 'milestone_done_day', 'org_id', 'org_role', 'portfolio_benefits', 'project_day', 'user_id'].sort());
     for (const [name, src] of sources) for (const table of NEVER) expect([name, table, new RegExp(`\\b${table}\\b`).test(src)]).toEqual([name, table, false]);
   });
 
