@@ -249,10 +249,13 @@ interface SetUp {
   deputy?: (say: Say) => Partial<Parameters<typeof DeputyPanel>[0]>;
   search?: (say: Say) => Partial<SearchPanelProps>;
   invited?: boolean;
+  /** What stands where Deputy's panel does, and the page behind it all. */
+  panel?: ReactNode;
+  behind?: ReactNode;
 }
 
 /** The whole frame, working by hand: every button opens what it opens in the app. */
-function Whole({ facts, open = null, kept: first, is, projects, deputy, search, invited }: SetUp) {
+function Whole({ facts, open = null, kept: first, is, projects, deputy, search, invited, panel, behind }: SetUp) {
   const say = useSay();
   const { layout, locale, appearance } = useLook();
   const [standing, setStanding] = useState<Standing>(() => opening({ over: null, deputy: false }, open, layout));
@@ -306,7 +309,7 @@ function Whole({ facts, open = null, kept: first, is, projects, deputy, search, 
           onClose={close}
         />
       }
-      deputy={
+      deputy={panel ?? (
         <DeputyPanel
           onClose={close}
           drafts={draftsOf(say)}
@@ -319,10 +322,10 @@ function Whole({ facts, open = null, kept: first, is, projects, deputy, search, 
           how={null}
           {...deputy?.(say)}
         />
-      }
+      )}
       search={<SearchPanel groups={[]} onAsk={() => undefined} {...given} onClose={close} words={words} onWords={setWords} where={{ id: where, onChange: setWhere }} />}
     >
-      <Behind is={{ name: say('Today', 'اليوم'), ...is }} />
+      {behind ?? <Behind is={{ name: say('Today', 'اليوم'), ...is }} />}
     </Frame>
   );
 }
@@ -350,8 +353,8 @@ function Log() {
   );
 }
 
-const whole = (set: SetUp) => page(() => <Whole {...set} />);
-const manager = (more: (say: Say) => Partial<FrameFacts> = () => ({})) => (say: Say) => factsOf(say, MANAGER, more(say));
+export const whole = (set: SetUp) => page(() => <Whole {...set} />);
+export const manager = (more: (say: Say) => Partial<FrameFacts> = () => ({})) => (say: Say) => factsOf(say, MANAGER, more(say));
 
 const everyProject = (say: Say): Partial<FrameFacts> => {
   const facts = factsOf(say, MANAGER);

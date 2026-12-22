@@ -6,8 +6,8 @@
  *   node sheet/picture.ts base/type --all                 both languages, light and dark, the three widths
  *
  * Each option takes several values, split by commas. `--contrast` asks for more contrast, `--still` for less motion,
- * `--height 900` keeps the window's height, and `--to` names a folder other than sheet/dist/pictures. A story name
- * that ends in `/` takes every story of that track. An error in a story ends the run with that error.
+ * `--plain` for less transparency, `--height 900` keeps the window's height, and `--to` names a folder other than
+ * sheet/dist/pictures. A story name that ends in `/` takes every story of that track. An error in a story ends the run with that error.
  */
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -22,6 +22,10 @@ export interface Shot extends View {
   height?: number;
   contrast?: boolean;
   still?: boolean;
+  /** Less transparency asked for. */
+  plain?: boolean;
+  /** Off where only its colours are read: a phone's picture is then no sharper than a desktop's. */
+  sharp?: boolean;
 }
 
 /** Letters come out the same on every machine: the app's fonts, no hinting, no colour at their edges. */
@@ -38,8 +42,12 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
     contrast: shot.contrast ? 'more' : 'no-preference',
     hasTouch: shot.width < 1100,
     // A phone's picture is twice as sharp, as the design's own pictures are.
-    deviceScaleFactor: shot.width < 700 ? 2 : 1,
+    deviceScaleFactor: shot.width < 700 && shot.sharp !== false ? 2 : 1,
   });
+  if (shot.plain) {
+    const features = { 'prefers-reduced-transparency': 'reduce', 'prefers-reduced-motion': shot.still ? 'reduce' : 'no-preference', 'prefers-contrast': shot.contrast ? 'more' : 'no-preference' };
+    await (await page.context().newCDPSession(page)).send('Emulation.setEmulatedMedia', { features: Object.entries(features).map(([name, value]) => ({ name, value })) });
+  }
   const wrong: string[] = [];
   page.on('pageerror', (error) => wrong.push(error.message));
   page.on('console', (message) => {
@@ -82,6 +90,7 @@ async function main() {
       height: { type: 'string' },
       contrast: { type: 'boolean', default: false },
       still: { type: 'boolean', default: false },
+      plain: { type: 'boolean', default: false },
       all: { type: 'boolean', default: false },
       to: { type: 'string', default: path.join(out, 'pictures') },
     },
@@ -107,8 +116,8 @@ async function main() {
         for (const look of looks)
           for (const width of widths)
             for (const text of texts) {
-              const page = await openStory(browser, sheet, { story, lang, look, width, text, contrast: values.contrast, still: values.still, ...(values.height ? { height: Number(values.height) } : {}) });
-              const name = [story.replace('/', '-'), width, lang, look, text === 100 ? '' : text, values.contrast ? 'contrast' : ''].filter(Boolean).join('-');
+              const page = await openStory(browser, sheet, { story, lang, look, width, text, contrast: values.contrast, still: values.still, plain: values.plain, ...(values.height ? { height: Number(values.height) } : {}) });
+              const name = [story.replace('/', '-'), width, lang, look, text === 100 ? '' : text, values.contrast ? 'contrast' : '', values.plain ? 'plain' : ''].filter(Boolean).join('-');
               const file = path.join(values.to, `${name}.png`);
               await page.screenshot({ path: file });
               await page.close();
