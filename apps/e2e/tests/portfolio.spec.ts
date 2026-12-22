@@ -123,7 +123,8 @@ test('PF2: Qamar lab results app’s page, in Closing: closure work and its pack
   await rows(page).nth(1).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Qamar lab results app' })).toBeVisible();
   await expect(page.getByTestId('portfolio-project-sentence')).toHaveText(
-    'On track since 10 November 2026. Finished on 3 November 2026, after its contract date, 30 September 2026.',
+    // A finished project reads its done day against its contract date, never "On track" (E144).
+    'Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.',
     { timeout: 30_000 },
   );
   const closure = page.getByTestId('portfolio-closure');
