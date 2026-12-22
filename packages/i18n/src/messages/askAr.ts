@@ -11,19 +11,15 @@ const plural = (p: Plural): Plural => p;
  */
 export const askAr: typeof askEn = {
   scopeLabel: 'البحث في',
-  scopes: { project: 'هذا المشروع', all: 'كل مشاريعي' },
+  scopes: { project: 'في {project}', all: 'كل مشاريعي' },
+  foundIn: '{field}: {words}',
   ask: 'طرح السؤال',
   askHint: 'يجيب النائب عن الكلمات المكتوبة مرة واحدة، من السجلات التي يمكنك قراءتها.',
   askAbout: 'طرح السؤال على النائب: {question}',
-  reading: plural({
-    zero: 'جارٍ قراءة السجلات التي يمكنك قراءتها…',
-    one: 'جارٍ قراءة مصدر واحد…',
-    two: 'جارٍ قراءة مصدرين…',
-    few: 'جارٍ قراءة {count} مصادر…',
-    many: 'جارٍ قراءة {count} مصدرًا…',
-    other: 'جارٍ قراءة {count} مصدر…',
-  }),
+  notAsked: 'تعذّر إرسال السؤال. يُرجى المحاولة مرة أخرى بعد قليل.',
+  reading: 'جارٍ قراءة ما عُثر عليه…',
   answerLabel: 'إجابة النائب',
+  outcomeLabel: 'نتيجة طرح السؤال',
   quotedFrom: 'مقتبس من {source}',
   fromSources: plural({
     zero: 'لا مصادر يمكنك قراءتها. يُرجى مراجعة الاقتباسات، فقد يخطئ النائب.',

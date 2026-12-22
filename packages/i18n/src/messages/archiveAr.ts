@@ -70,7 +70,7 @@ export const archiveAr: typeof archiveEn = {
     addedBy: 'أضافه',
     anyone: 'أي شخص',
     words: 'كلمات',
-    wordsHint: 'العناوين والأوصاف والوسوم والكلمات داخل الملفات المقروءة',
+    wordsHint: 'العناوين والأوصاف والوسوم وأسماء الملفات',
     clear: 'مسح عوامل التصفية',
     noMatch: 'لا ملف يطابق عوامل التصفية هذه.',
   },

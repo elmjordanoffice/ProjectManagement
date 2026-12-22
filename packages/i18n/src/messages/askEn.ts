@@ -11,15 +11,19 @@ const plural = (p: Plural): Plural => p;
 export const askEn = {
   /** The search sheet's scope (decision E79). */
   scopeLabel: 'Search in',
-  scopes: { project: 'This project', all: 'All my projects' },
+  scopes: { project: 'In {project}', all: 'All my projects' },
+  /** The words of a record a result was found by, with the field they were written in. */
+  foundIn: '{field}: {words}',
   /** Below the field, for members while Deputy is on. */
   ask: 'Ask',
   askHint: 'Deputy answers the words typed, once, from the records you can read.',
   askAbout: 'Ask Deputy: {question}',
-  /** While the job works, with the number of results the search found. */
-  /** With no result counted yet (a whole question typed often finds none by its own words), it says what it reads. */
-  reading: plural({ zero: 'Reading the records you can read…', one: 'Reading 1 source…', other: 'Reading {count} sources…' }),
+  notAsked: 'The question could not be sent. Try again in a moment.',
+  /** While the job works. How many sources it reads is not known until it has searched with its own terms, so no number is given. */
+  reading: 'Reading what was found…',
   answerLabel: 'Deputy’s answer',
+  /** The name of the panel when code words the outcome: nothing found, a refusal, or no answer this time. */
+  outcomeLabel: 'What Ask found',
   quotedFrom: 'Quoted from {source}',
   /** Beneath an answer: how many sources its quotes come from, all of them the asker's own to read. */
   fromSources: plural({

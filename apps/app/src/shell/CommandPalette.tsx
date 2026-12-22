@@ -19,7 +19,7 @@ import { useProject } from '../screens/hooks';
 import { offersProjectSettings } from '../settings/projectDetails';
 import { useSession } from '../state/session';
 import { familyFor, useTheme } from '../theme/ThemeProvider';
-import { Button, Icon, Material, Press, Segmented, Text, domProps, isWeb, web } from '../ui';
+import { Button, Icon, Material, Press, Segmented, SheetToasts, Text, domProps, isWeb, web } from '../ui';
 import {
   BuildingsIcon,
   CalendarCheckIcon,
@@ -42,8 +42,9 @@ import {
   UserPlusIcon,
   WarningCircleIcon,
 } from '../ui/icons';
-import { PAGE_HREF, useNav } from './nav';
+import { PAGE_HREF, useNav, useOutsideProjects } from './nav';
 import { everywhereRow, fiveToAGroup, GROUP_ICONS, groupLabel, hitRow, inGroupOrder, keptFrom, remembered, type Group, type Kept, type Row, type Target } from './paletteGroups';
+import { nothingListed, searchState } from './paletteState';
 import { AskAnswer, type SourceTarget } from './AskAnswer';
 import { useShell } from './ShellContext';
 import { useCreateAccess } from '../newProject/data';
@@ -69,8 +70,8 @@ const SECTIONED = (Object.keys(PLAN_SECTIONS) as PlanKind[]).filter((kind) => PL
  * typed it shows what they opened recently, then the pages and actions. Opens with ⌘K or Ctrl+K and
  * drops from the top centre.
  *
- * Step 3h-b (docs/knowledge-and-archive.md sections 11 and 18): the search has a scope, "This
- * project" or "All my projects" (decision E79), which finds across every project the person has a
+ * Step 3h-b (docs/knowledge-and-archive.md sections 11 and 18): the search has a scope, the project
+ * open, by its name, or "All my projects" (decision E79), which finds across every project the person has a
  * role on, archived ones after the active ones and marked, the organisation's lessons and the
  * Library, five to a group. Below the field, members of the organisation are offered "Ask" while
  * Deputy is on: one question, answered once above the results, from what this same search finds.
@@ -95,6 +96,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       >
         {open ? <PaletteBody onClose={onClose} /> : null}
       </View>
+      <SheetToasts open={open} />
     </Modal>
   );
 }
@@ -133,10 +135,12 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const people = useQuery(trpc.projects.people.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
   // Typing the name of a kind of result ("risks", "briefs") lists all of that kind.
   const browse = (['brief', 'risk'] as const).filter((kind) => searchTerm.length >= 3 && textMatches(searchTerm, groupLabel(t.m, kind === 'brief' ? 'briefs' : 'risks')));
-  // "This project" while a project is open; "All my projects" otherwise (decision E79). Until the person chooses, it follows
-  // the project, so a palette opened while the projects are still loading turns to "This project" once the open one is known.
+  // The project on a page of its own; "All my projects" on every other page, such as Knowledge, and with no project open
+  // (decision E79). Until the person chooses, it follows the project, so a palette opened while the projects are still loading
+  // turns to the open one once it is known.
   const [chosenScope, setScope] = useState<'project' | 'all' | null>(null);
-  const scope = chosenScope ?? (project ? 'project' : 'all');
+  const outside = useOutsideProjects();
+  const scope = chosenScope ?? (project && !outside ? 'project' : 'all');
   const everywhere = scope === 'all';
   const searchable = !everywhere && !!project && (searchTerm.length >= 2 || rowNumberIn(searchTerm) !== null);
   const found = useQuery(trpc.search.find.queryOptions({ projectId: project?.id ?? '', query: searchTerm, browse }, { enabled: searchable }));
@@ -145,20 +149,23 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const offered = useQuery(trpc.ask.offered.queryOptions()).data?.offered === true;
   const mine = useQuery(trpc.ask.mine.queryOptions(undefined, { enabled: offered && !q }));
   const [asked, setAsked] = useState<{ id: string; question: string; scope: 'project' | 'all' } | null>(null);
-  const askNow = useMutation(trpc.ask.ask.mutationOptions({ onSuccess: (r, v) => setAsked({ id: r.id, question: v.question, scope: v.projectId ? 'project' : 'all' }) }));
+  const askNow = useMutation(trpc.ask.ask.mutationOptions({ meta: { saysWhy: true }, onSuccess: (r, v) => setAsked({ id: r.id, question: v.question, scope: v.projectId ? 'project' : 'all' }) }));
   const ask = () => {
     if (!q || askNow.isPending) return;
     askNow.mutate({ question: q, projectId: everywhere ? null : (project?.id ?? null) });
   };
   // A new question is a new search: the answer shows while its words stay in the field.
   const answer = asked && asked.question === q ? asked : null;
-  const results = everywhere ? (across.data?.hits.length ?? 0) : (found.data?.hits.length ?? 0);
   // "Nothing in the records you can read supports an answer." comes with the results of the search Ask
   // ran, its question's words and Deputy's terms, beneath it, rather than what the words typed find
   // (docs/knowledge-and-archive.md section 18.4). The answer itself refreshes the question while it waits.
   const answered = useQuery(trpc.ask.question.queryOptions({ id: answer?.id ?? '' }, { enabled: !!answer }));
   const nothingFound = !!answer && answered.data?.id === answer.id && answered.data.state === 'not_found';
   const searched = useQuery(trpc.ask.results.queryOptions({ id: answer?.id ?? '' }, { enabled: nothingFound }));
+
+  const answeredBy = nothingFound ? searched : everywhere ? across : found;
+  const state = searchState({ typed: q, searched: nothingFound ? q : searchTerm, answer: answeredBy, short: !everywhere && searchable });
+  const nothing = nothingListed(t.m, state, { project: everywhere ? null : (project?.name ?? null), asks: offered });
 
   const open = useCallback(
     (target: Target) => {
@@ -440,7 +447,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             label={t.m.ask.scopeLabel}
             value={scope}
             segments={[
-              { value: 'project', label: t.m.ask.scopes.project },
+              { value: 'project', label: interpolate(t.m.ask.scopes.project, { project: project.name }) },
               { value: 'all', label: t.m.ask.scopes.all },
             ]}
             onChange={(next) => {
@@ -457,19 +464,20 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       </View>
       ) : null}
       <ScrollView style={phone ? { flex: 1 } : { maxHeight: 480 }} contentContainerStyle={{ padding: 6, gap: space[2] }} keyboardShouldPersistTaps="handled">
-        {answer ? <AskAnswer id={answer.id} results={results} scope={answer.scope} onOpen={(target) => openSource(target)} onRemoved={() => setAsked(null)} /> : null}
+        {answer ? <AskAnswer id={answer.id} scope={answer.scope} onOpen={(target) => openSource(target)} onRemoved={() => setAsked(null)} /> : null}
+        {askNow.isError && askNow.variables?.question === q ? (
+          <Text variant="body" role="alert" style={{ paddingHorizontal: space[3], paddingTop: space[1] }}>
+            {t.m.ask.notAsked}
+          </Text>
+        ) : null}
         {offered && q && !answer && t.layout !== 'phone' ? (
           <Text variant="caption" tone="muted" style={{ paddingHorizontal: space[3], paddingTop: space[1] }}>
             {t.m.ask.askHint}
           </Text>
         ) : null}
-        {/* With nothing found the list holds only its sentence, so it is not a listbox then: a listbox holds options. */}
+        {/* With nothing found there is only a sentence beneath, and no listbox: a listbox holds options. */}
         <View nativeID="palette-list" {...domProps({ id: 'palette-list', role: items.length > 0 ? 'listbox' : undefined })} aria-label={items.length > 0 ? t.m.palette.label : undefined}>
-          {items.length === 0 && answer ? null : items.length === 0 ? (
-            <Text variant="body" style={{ padding: space[4] }}>
-              {t.m.palette.noResults.replace('{query}', q)}
-            </Text>
-          ) : (
+          {items.length === 0 ? null : (
             items.map((item, i) => {
               const header = item.group !== lastGroup ? groupLabel(t.m, item.group) : null;
               lastGroup = item.group;
@@ -518,6 +526,12 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             })
           )}
         </View>
+        {/* A search that failed says so beneath whatever else is listed, since the records are missing from it. */}
+        {nothing && (state === 'failed' || (items.length === 0 && !answer)) ? (
+          <Text variant="body" role="status" style={{ padding: space[4] }}>
+            {nothing}
+          </Text>
+        ) : null}
       </ScrollView>
       {/* Ask at the foot on a phone, within thumb reach; the keys' hint only where there is a keyboard. */}
       {phone && offered && q ? (

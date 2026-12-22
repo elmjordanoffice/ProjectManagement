@@ -71,7 +71,7 @@ export const archiveEn = {
     addedBy: 'Added by',
     anyone: 'Anyone',
     words: 'Words',
-    wordsHint: 'Titles, descriptions, tags and the words inside files that were read',
+    wordsHint: 'Titles, descriptions, tags and file names',
     clear: 'Clear the filters',
     noMatch: 'No file matches these filters.',
   },

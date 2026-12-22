@@ -199,7 +199,7 @@ The archive is an index, never a store of copies. Each item is read from its own
 - **First** the items that wait for the person: for the managers, a draft or approved document not yet sent, a signed outcome without its signed copy, and a file added by someone else since they last looked; for others, files newly shared with them.
 - **Then** the newest, up to 12 on desktop and 6 on a phone, then "Show all" «عرض الكل».
 - **Groups:** "By kind" «حسب النوع», "By stage" «حسب المرحلة», "By month" «حسب الشهر», chosen with a segmented control, each giving every item exactly once.
-- **Filters:** a tag, a lifecycle, who added it, and words. Words search titles, descriptions, tags and, for files whose text was read, inside the text.
+- **Filters:** a tag, a lifecycle, who added it, and words. Words search titles, descriptions, tags and file names, as the field's hint says. Searching inside the text of files that were read is still to be built here; until then the search sheet finds a file by the words in its text (section 11).
 - **The full table** (`/plan/documents/all`): number, title, kind, stage, lifecycle, date, version, tags, added by, size; sorted by any column; exportable as the archive's index (section 12).
 
 ### 4.3 Who reads which item
@@ -339,13 +339,15 @@ Report → Stages already holds closure work under Closing (`docs/reports-and-sp
 
 ## 11. One search everywhere (3h-a)
 
-The command palette's search gains a scope: "This project", as now, and "All my projects", which searches every project the person has a role on, archived ones included, and, from 3h-b, the organisation's lessons and Library.
+The command palette's search gains a scope: the project open, named ("In Qamar patient portal"), and "All my projects", which searches every project the person has a role on, archived ones included, and, from 3h-b, the organisation's lessons and Library.
 - **`app.search_everywhere(words, scope)`** runs as the caller (`SECURITY INVOKER`), like `app.search_memory`, over the same columns, so row-level security filters every result. It adds archive files' titles, descriptions, tags and text passages; from 3h-b, lessons with their tags, and Library items.
 - **Results** come grouped by kind, five to a group, each labelled with its project, archived projects after active ones; at most 50 in all, with "Show more".
 - **The organisation's leaders without a project role** find project names and document titles only, outside their own projects, as they read them now.
 - **Guests** search their own projects only.
 - **The limit stays:** Arabic broken plurals such as «مواعيد» and «موعد» do not share a stem.
-- **As built (3h-b):** the sheet's scope is a segmented control under the field, "This project" while a project is open; results of "All my projects" carry their project and "Archived" in their second line, and open in their own project, switching to it first. The organisation's leaders' names and titles are their own groups, "Projects" and "Document titles". The person's questions of the last seven days are listed as "Your recent questions" while the field is empty, and one opens its answer again in the sheet. `docs/architecture.md` section 18 says where the build differs from this section and why.
+- **What the sheet says when it lists nothing.** While it searches, nothing. When the search could not run, "Search didn't work. Try again.", also beneath the pages it did list. When it ran and found nothing, "No record has all of these words in {scope}.", with "Ask may still find an answer." while Ask is offered, since Ask searches with terms of its own, and, across all projects, that tasks and commitments are searched in one project at a time.
+- **What a result shows** is the record's own words around what was typed: an entry's description, note or written fields, the field named ("Early sign: …"), and a sent document's sentences. The index also holds the keys, dates and ids a record keeps; a result never shows them. What Ask is given (section 18.2) is unchanged.
+- **As built (3h-b):** the sheet's scope is a segmented control under the field, set to the project open on its own pages and to "All my projects" on the pages of no project (Knowledge, the Organisation area, All my projects and Settings); results of "All my projects" carry their project and "Archived" in their second line, and open in their own project, switching to it first. The organisation's leaders' names and titles are their own groups, "Projects" and "Document titles". The person's questions of the last seven days are listed as "Your recent questions" while the field is empty, and one opens its answer again in the sheet. `docs/architecture.md` section 18 says where the build differs from this section and why.
 
 ## 12. The archive export, and the closure pack (3h-a)
 
@@ -510,9 +512,9 @@ All of this is enforced by row-level security and definer functions and tested f
 
 ### 18.1 Where and how
 
-- **In the search sheet.** A person types; results appear as now. Below the field sits "Ask" «طرح السؤال», for members of our organisation while Deputy is on. Pressing it asks Deputy to answer the words typed, in the scope chosen ("This project" or "All my projects").
+- **In the search sheet.** A person types; results appear as now. Below the field sits "Ask" «طرح السؤال», for members of our organisation while Deputy is on. Pressing it asks Deputy to answer the words typed, in the scope chosen (the project open or "All my projects").
 - **One question, one answer.** There is no conversation: no follow-up that remembers the last answer, no box waiting for a chat. A new question is a new search.
-- **While it works,** the sheet shows the results and "Reading {n مصدر}…" «جارٍ قراءة {n مصدر}…»; the answer appears above the results when it is checked.
+- **While it works,** the sheet shows the results and "Reading what was found…" «جارٍ قراءة ما عُثر عليه…», with no number, since Ask searches again with terms of its own; the answer appears above the results when it is checked.
 
 ### 18.2 What Ask is given
 
@@ -540,7 +542,7 @@ A sentence that fails is dropped, and the sheet says how many ("Kept 1, dropped 
 
 - **Each sentence, then its quotes,** each quote in a quiet block with its source chip: the kind's icon, the title, the clause or the date, and the project when the scope is "All my projects". Touching a chip opens the passage or record with the quoted words highlighted.
 - **Beneath the answer:** "From {n مصدر} you can read. Check the quotes: Deputy can be wrong." «من {n مصدر} يمكنك قراءتها. راجِع الاقتباسات، فقد يخطئ النائب.», and "Helpful" «مفيد» and "Something is wrong" «فيه خطأ», each kept as an event on What Deputy did.
-- **Nothing found:** "Nothing in the records you can read supports an answer." with the search results beneath; the asker is never told whether something they cannot read would have answered.
+- **Nothing found:** "Nothing in the records you can read supports an answer." with the search results beneath; the asker is never told whether something they cannot read would have answered. Nothing found, the refusals of section 18.5 and a failed job are worded by code, so none stands under "Deputy's answer" or asks whether it was helpful.
 - **As built after the screen review:** "From {n مصدر} you can read" counts the sources the answer's quotes come from, each once, not every item Deputy was given. The answer sits on a light wash of Deputy's orange under Deputy's mark, so it never reads as a record; its source chips keep to its width, a long title ending in its ellipsis. An answer the hand-written fixtures gave, in tests and the demo, ends with "Demo answer, written by hand until Deputy is connected." «إجابة تجريبية مكتوبة يدويًا إلى أن يُوصَل النائب.», which an answer Deputy gave never carries. "Remove this question" «إزالة هذا السؤال» says what it removes. On a phone the sheet is solid, quotes are folded under their sentence ("Show the quote" «عرض الاقتباس»), and no row is marked as chosen until the arrow keys are used; the keys' hint shows only where the pointer is not a finger.
 - **As built:** search asks for every word typed, so a whole question typed in the field often finds nothing beneath its answer; the answer still rests on the search terms. Each quote sits in a quiet block with a bar at its start and no quote marks, which would turn about when an English quote stands in an Arabic answer. "Check the quotes" is worded «يُرجى مراجعة الاقتباسات» in Arabic, so it guesses no one's gender.
 

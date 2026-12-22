@@ -142,6 +142,15 @@ interface HitWords {
   locale: Locale;
 }
 
+/** An entry's own words around what was typed, under the field they were written in: "Early sign: No test endpoint by April". */
+function entrySnippet(h: Extract<SearchHit, { kind: 'entry' }>, { m, locale }: HitWords): string | null {
+  if (!h.snippet || h.snippet === h.title) return null;
+  if (!h.field) return isolate(locale, h.snippet);
+  const f = m.registerPages.fields as Record<string, string>;
+  const field = h.entryKind === 'issue' && h.field === 'impact' ? f.issueImpact : f[h.field];
+  return field ? interpolate(m.ask.foundIn, { field, words: isolate(locale, h.snippet) }) : isolate(locale, h.snippet);
+}
+
 type HitRow<K extends HitKind> = (hit: Extract<SearchHit, { kind: K }>, w: HitWords) => Row;
 
 /** One entry for every kind the server can find. */
@@ -191,12 +200,12 @@ export const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
     icon: ShieldWarningIcon,
     target: { kind: 'href', href: registerHref('risks', h.id) },
   }),
-  entry: (h, { m, locale }) => ({
+  entry: (h, w) => ({
     id: `entry-${h.id}`,
     group: 'entries',
     label: h.label ? `${h.label} · ${h.title}` : h.title,
     // Words quoted from the entry keep their own direction beside the interface's (UX-49).
-    detail: join(m.memory.entryKinds[h.entryKind], h.draft && m.memory.draft, h.snippet !== h.title && isolate(locale, h.snippet)),
+    detail: join(w.m.memory.entryKinds[h.entryKind], h.draft && w.m.memory.draft, entrySnippet(h, w)),
     icon: ListChecksIcon,
     target: { kind: 'href', href: registerHref(ENTRY_PLACE[h.entryKind], h.id) },
   }),
@@ -243,7 +252,7 @@ export const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
     id: `document-${h.id}`,
     group: 'sent',
     label: h.title,
-    detail: join(h.sent ? m.memory.sent : m.memory.notSent, h.snippet && isolate(locale, h.snippet)),
+    detail: join(h.sent ? m.memory.sent : m.memory.notSent, h.snippet && h.snippet !== h.title && isolate(locale, h.snippet)),
     icon: EnvelopeSimpleIcon,
     // A report opens in Report → Reports, its home; a closure pack under Closing, its own.
     target: { kind: 'href', href: h.report ? `/report/reports/${h.id}` : h.pack ? `/report/stages/closure/${h.id}` : `/plan/documents/outgoing/${h.id}` },

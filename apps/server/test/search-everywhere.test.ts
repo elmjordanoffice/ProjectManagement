@@ -82,6 +82,21 @@ describe('search across all my projects', () => {
     }
   });
 
+  it('shows a document sent and a register entry in their own sentences, never the keys, hashes and dates they are kept with', async () => {
+    const machine = /[a-z]_[a-z]|[{}]|\d{4}-\d{2}-\d{2}|[0-9a-f]{16}/;
+    const shown = new Set<string>();
+    for (const [who, typed] of [['hana', 'agreement signed'], ['hana', 'acceptance'], ['hana', 'arabic'], ['salma', 'agreement signed'], ['omar', 'acceptance'], ['layla', 'hosting']] as const) {
+      for (const h of await find(who, typed)) {
+        if (h.hit.kind !== 'document' && h.hit.kind !== 'entry') continue;
+        shown.add(h.hit.kind);
+        expect([who, h.hit.title, h.hit.snippet, machine.test(h.hit.snippet)]).toEqual([who, h.hit.title, h.hit.snippet, false]);
+      }
+    }
+    expect([...shown].sort()).toEqual(['document', 'entry']);
+    const [payment] = (await find('hana', 'agreement signed')).filter((h) => h.hit.kind === 'document');
+    expect(payment!.hit).toMatchObject({ snippet: 'The agreement was signed.' });
+  });
+
   describe('once Hana archives Qamar lab results app', () => {
     beforeAll(async () => {
       await s.api('hana').archive.archive.mutate({ projectId: s.qlr.project, note: 'Closed; CR-2’s signed copy is on its way.' });

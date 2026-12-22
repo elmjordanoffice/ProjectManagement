@@ -93,7 +93,7 @@ export const askRouter = router({
       if (row.state === 'waiting' || row.state === 'failed') return { hits: [] as EverywhereHit[] };
       const found = await searchAsAsked(tx, { projectId: row.project_id }, row.question, row.answer?.terms ?? []);
       const words = new Map(found.map((f) => [`${f.kind}:${f.id}`, f.words]));
-      const hits = everywhereHits(found as EverywhereRow[], (r) => words.get(`${r.kind}:${r.id}`) ?? row.question);
+      const hits = await everywhereHits(tx, found as EverywhereRow[], (r) => words.get(`${r.kind}:${r.id}`) ?? row.question);
       return { hits: row.scope === 'project' ? hits.map((h) => ({ ...h, project: null })) : hits };
     }),
   ),
