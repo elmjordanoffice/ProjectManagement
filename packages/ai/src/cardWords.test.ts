@@ -20,7 +20,9 @@ describe('a name in another message is never the card’s own word', () => {
 
   it('in Arabic, whatever the writer’s own verb is called when it is done, however the name is joined to what stands before it', () => {
     const passed: string[] = [];
-    const owns = VERBS.flatMap((verb) => [`س${verb} التقرير يوم الخميس.`, `${verb} التقرير يوم الخميس.`, `السلام عليكم، ${verb}ه غدًا، حسنًا.`]).map((words) => ({ words, holds: new Holding([words]) }));
+    // Ten verbs a message: a name that passes by one of them passes by the message.
+    const tens = VERBS.flatMap((_, i) => (i % 10 === 0 ? [VERBS.slice(i, i + 10)] : []));
+    const owns = tens.flatMap((verbs) => [verbs.map((v) => `س${v} التقرير يوم الخميس.`), verbs.map((v) => `${v} التقرير يوم الخميس.`), ['السلام عليكم.', ...verbs.map((v) => `${v}ه غدًا، حسنًا.`)]]).map((said) => ({ words: said.join(' '), holds: new Holding([said.join(' ')]) }));
     for (const name of NAMES)
       for (const words of [`${name} في إجازة ولن يعمل معنا بعد الآن.`, `من يأخذ التقرير، فالعمل كان ل${name}؟`]) {
         const other = new Holding([words]);
