@@ -78,6 +78,11 @@ export interface AllLines {
   offers: ProjectOffers[];
   /** What the cards offer to set up when nothing is open: rehearsals offered and approaches to choose. */
   setUp: number;
+  /**
+   * Late commitments across the projects. Null when none is known but it cannot be said that nothing is
+   * late: a project here is not the person's to manage, or a plan holds unfinished work whose days have passed.
+   */
+  late: number | null;
 }
 
 const AT_RISK_SHOWN = 5;
@@ -192,6 +197,7 @@ export function allLines(m: Messages, locale: Locale, digests: readonly TodayDig
   const prepared: Line[] = [];
   const offers: ProjectOffers[] = [];
   let setUp = 0;
+  const managesAll = digests.every((d) => d.role === 'manager' || d.role === 'co_manager');
 
   for (const d of digests) {
     const id = d.project.id;
@@ -307,6 +313,7 @@ export function allLines(m: Messages, locale: Locale, digests: readonly TodayDig
   }
 
   const risk = (a: Line & { risk: TodayCommitment }, b: Line & { risk: TodayCommitment }) => riskFirst(a.risk, b.risk);
+  const lateNow = atRisk.filter((l) => l.risk.overdue).length;
   const strip = ({ risk: _risk, ...rest }: Line & { risk: TodayCommitment }): Line => rest;
   return {
     notices: byDate(notices),
@@ -323,5 +330,6 @@ export function allLines(m: Messages, locale: Locale, digests: readonly TodayDig
     prepared: byDate(prepared),
     offers: acrossOrder(offers, places),
     setUp,
+    late: lateNow > 0 || (managesAll && !digests.some((d) => d.offers?.moveUnfinished)) ? lateNow : null,
   };
 }

@@ -255,12 +255,19 @@ export function ringCount(kept: KeptRing | null, open: readonly string[], today:
 
 /**
  * The Today sentence: how many things need the person, the same count as the ring's open items. With
- * none open but `setUp` things offered below it to set up (the next step's button, the rehearsal offer),
- * it counts those, so "Nothing needs you today." never sits above a button asking for something.
+ * none open but `setUp` things offered below it to set up (the setup step, the contract to read, the
+ * rehearsal offer), it counts those, so "Nothing needs you today." never sits above a button asking for
+ * something. "Nothing is late" is said only when `late`, the project's own count, was read and is 0; with
+ * something late, or the count unread (null), a manager reads that nothing waits for their decision. A
+ * client or vendor has nothing to set up and reads that nothing waits for them.
  */
-export function todaySentence(m: Messages, locale: Locale, open: number, setUp = 0): string {
-  if (open === 0) return setUp > 0 ? pluralise(locale, m.todayScreen.setUp, setUp) : m.overview.nothingWhy;
-  return pluralise(locale, m.todayScreen.sentence, open);
+export function todaySentence(m: Messages, locale: Locale, open: number, rest: { role: 'manages' | 'team' | 'guest' | 'other'; setUp?: number; late: number | null }): string {
+  if (open > 0) return pluralise(locale, m.todayScreen.sentence, open);
+  if (rest.role === 'guest') return m.todayScreen.guestNothing;
+  const setUp = rest.setUp ?? 0;
+  if (rest.late === 0) return setUp > 0 ? pluralise(locale, m.todayScreen.setUp, setUp) : m.overview.nothingWhy;
+  if (setUp > 0) return pluralise(locale, m.todayScreen.setUpNoDecision, setUp);
+  return rest.role === 'manages' ? m.todayScreen.noDecision : m.overview.nothingWhy;
 }
 
 /** A dated thing coming: a contract date or a meeting brief. */

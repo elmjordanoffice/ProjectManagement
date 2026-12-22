@@ -108,15 +108,19 @@ On the Overview, for the manager and co-manager, in this order:
 
 1. **Status strip (UX-12).** One line under the greeting, for everyone on the project's own side: the key date due against planned ("Go-live due 30 Jun 2027, planned 14 Jul 2027", red when late), the stage, late tasks and commitments at risk. Each opens its page: the key date the Project plan, the stage Stages, late tasks the plan already filtered to late (`/plan?filter=late`), and at risk the Commitments list filtered to risk. A count of zero is said plainly ("No late tasks") and opens nothing. Each fact is 44 points high on phone. An organisation owner with no role on the project reads neither the plan nor the commitments, so they get the contract's end date and the stage alone.
 2. **Next step (UX-10).** The one most useful action, chosen by `nextStep` in `apps/app/src/overview/nextStep.ts` from delivery first, setup second. For the manager and co-manager, in order:
-   1. their own contract milestone past its date ("Go-live is yours and is 4 days past its due date."), opening the task;
-   2. the root of the largest chain ("Write the solution design document is 24 days late. 19 commitments wait on it."), with "See what it holds up", which opens Holding others up;
+   1. their own contract milestone past its date and able to start ("Go-live is yours and is 4 days past its due date."), opening the task; one that earlier work holds up is left to the next rule, so the project manager and the co-manager are sent to the same place;
+   2. what holds up the most work, naming every late piece at its root with its owners ("Two pieces are late: Write the solution design document (Yousef Karim, 24 days) and UX design and clickable prototype (Dana Yassin, 28 days). 19 commitments wait on them."), with "See what it holds up", which opens Holding others up;
    3. a meeting in the next two days with its brief ready;
    4. the current stage ready to move on, with "Move to Planning";
-   5. the setup work on the reading and the plan set (facts to review, the second opinion's points, plans to approve), counted against the same rows as Waiting for your decision so the two agree;
-   6. reading the contract, offered only until it has been opened once on this device;
-   7. otherwise "Nothing needs you today." with no button.
+   5. the setup work on the reading and the plan set (facts to review, the second opinion's points, plans to approve), counted against the same rows as Waiting for your decision so the two agree. It goes by the project's stage: the plans are offered only while the project is starting up or planning, and once it is closing there is nothing to set up;
+   6. the contract's dates and money (`docs/living-plans.md` section 3);
+   7. adding the contract, on a project already under way that has none;
+   8. reading the contract, offered only until it has been opened once on this device;
+   9. otherwise "Nothing needs you today." with no button.
 
-   A team member is sent to their next commitment, the sponsor to the key date against its deadline (or the commitment most at risk when the date holds), a client's or vendor's representative to what their side owes, and an observer to the contract once. While what it reads from loads, the card shows a placeholder rather than a step that would change a moment later.
+   A source that did not load is never read as one with nothing in it. When a rule cannot be read and none above it applies, the card says "Your next step could not be worked out, because part of the project did not load." with "Try again".
+
+   A team member is sent to their next commitment, or, when earlier work holds it up, reads what it waits for, with no button. The sponsor is sent to the key date against its deadline (or the commitment most at risk when the date holds), a client's or vendor's representative to what their side owes, and an observer to the contract once. While what it reads from loads, the card shows a placeholder rather than a step that would change a moment later.
 3. **Waiting for your decision.** One row per kind, only when there is something, each opening the right place and ending in an arrow:
    - facts to review;
    - issues to settle;

@@ -59,6 +59,15 @@ export function heldUpText(locale: Locale, causes: readonly CauseForWords[]): st
   return pluralise(locale, allLate ? w.heldUpByManyLate : w.heldUpByMany, causes.length, { pieces });
 }
 
+/**
+ * The pieces themselves in one list, each with its owners and how late it is, for a sentence that says
+ * itself what they do: "Write the solution design document (Yousef Karim, 24 days)". `days` alone, for a
+ * sentence that has said they are late; "24 days late" otherwise.
+ */
+export function causesText(locale: Locale, causes: readonly CauseForWords[], daysAlone: boolean): string {
+  return joinList(locale, causes.map((c) => piece(locale, c, daysAlone)));
+}
+
 /** A commitment as its one reason reads it, with the names of what holds it up already found. */
 export interface ReasonedForWords {
   kept: boolean;

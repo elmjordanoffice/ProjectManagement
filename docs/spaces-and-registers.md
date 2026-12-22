@@ -474,7 +474,7 @@ A check-in counts as handling whatever confidence it gives. The ring asks for an
 - The app keeps, on the device, the keys of the items it showed this person today on this project: a row's name, or a commitment's or delivery's id. Nothing else is kept, and the list is dropped when the project's day ends (`todayIn`).
 - The total is the items open now, plus the kept items that were open earlier today and are not open now.
 - For managers, an item is handled once its row is empty, whoever emptied it: the ring is not a score, so it does not ask who did the work. For a team member or a guest, an item is handled once they record a check-in on it today or answer it, as their own history says, or once it is done.
-- The ring and the Today sentence count the same items, so they always agree.
+- The ring and the Today sentence count the same items, so they always agree. With none open the sentence says "Nothing is late" only when the project's late count was read and is 0; with something late, or the count unread, a manager reads "Nothing waits for your decision." What it counts to set up is the setup step, the contract to read and the rehearsal offer. A client or vendor has nothing to set up, and reads "Nothing waits for you." «لا شيء ينتظركم.»
 - The badge on the Today tab counts the same open items, from the same list (`useTodayItems`), so the badge, the sentence and the ring never disagree (decided at the redesign review, 7 December 2026). "33 facts to review" is one item on each.
 - With no item all day, no ring is drawn and the sentence says "Nothing needs you today." «لا شيء ينتظرك اليوم.»
 

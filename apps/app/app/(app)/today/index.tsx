@@ -46,10 +46,11 @@ import { livingNext } from '../../../src/living/rules';
 import { WaitingForAnswer } from '../../../src/living/WaitingForAnswer';
 import { todaySentence, type TodayTarget } from '../../../src/overview/answers';
 import { contractOpened } from '../../../src/overview/contractOpened';
-import { nextStep, setupStep, type NextStep } from '../../../src/overview/nextStep';
+import { nextStep, setupStep, type NextStep, type StepSource } from '../../../src/overview/nextStep';
 import { StatusStrip } from '../../../src/overview/StatusStrip';
 import { TodayListSheet } from '../../../src/overview/TodayList';
 import { NextCard, PeopleCard, TrackCard, WorkCard } from '../../../src/overview/TodayVisuals';
+import { usePlan } from '../../../src/plan/data';
 import { useShowMore, useTodayItems, useTodayRing } from '../../../src/overview/useToday';
 import { useNav } from '../../../src/shell/nav';
 import { PAGE_HREF, PLAN_ROLES } from '../../../src/shell/navOrder';
@@ -154,6 +155,9 @@ function Track({ startsOn, finishesOn, today, months }: { startsOn: string; fini
   );
 }
 
+/** A source that did not load, and has nothing kept from before. */
+const unread = (q: { isError: boolean; data: unknown }): boolean => q.isError && !q.data;
+
 /** What the contract's next step is read from: the dates to set, the drafts waiting, the accepted milestones still open. */
 function useContractWork() {
   const { projectRole } = useSession();
@@ -166,6 +170,10 @@ function useContractWork() {
     drafts: (outgoing.data ?? []).filter((d) => d.status === 'draft'),
     acceptedStillOpen: deliveries.data?.acceptedStillOpen ?? [],
     loading: dates.isLoading || outgoing.isLoading || deliveries.isLoading,
+    failed: unread(dates) || unread(outgoing) || unread(deliveries),
+    retry: () => {
+      for (const q of [dates, outgoing, deliveries]) if (unread(q)) void q.refetch();
+    },
   };
 }
 
@@ -239,6 +247,7 @@ function ActiveToday() {
   const contractWork = useContractWork();
   const readiness = useReadiness();
   const commitments = useCommitments();
+  const plan = usePlan();
   // Whether Today offers to rehearse how the project could fail, which the sentence counts among the things to set up.
   const rehearsalOffer = useRehearsalOffer();
   const role = session.projectRole;
@@ -338,28 +347,44 @@ function ActiveToday() {
     : interpolate(t.m.overview.yourOrgRole, { role: t.m.orgRoles[session.orgRole] });
 
   const ready = readiness.data?.visible ? readyToMove(readiness.data.lists, p.phase) : null;
-  const ranked = nextStep(t.m, t.locale, {
+  const draftsPlans = p.phase === 'initiating' || p.phase === 'planning';
+  const failedSources = new Set<StepSource>(
+    (
+      [
+        ['commitments', strip && unread(commitments)],
+        ['briefs', manages && unread(briefs)],
+        ['stage', p.myRole === 'manager' && unread(readiness)],
+        ['setup', manages && p.phase !== 'closing' && (unread(reading) || unread(documents) || (draftsPlans && unread(plans)))],
+        ['living', manages && contractWork.failed],
+        ['guest', guest && unread(guestHome.query)],
+        ['contract', unread(documents)],
+      ] as const
+    ).flatMap(([source, failed]) => (failed ? [source] : [])),
+  );
+  const step = nextStep(t.m, t.locale, {
     role: p.myRole,
     today: p.today,
     commitments: commitments.data,
     briefs: briefs.data,
     // Only the project manager moves the project on, so only they are sent to do it.
     stageReady: ready && readiness.data?.visible && readiness.data.canMove ? { stage: p.phase, next: ready } : null,
-    setup: setupStep(t.m, t.locale, { reading: reading.data, docs: documents.data ?? [], plans: plans.data }),
+    setup: setupStep(t.m, t.locale, { stage: p.phase, reading: reading.data, docs: documents.data ?? [], plans: plans.data }),
+    living: manages ? livingStep(t, contractWork) : null,
     guestWhy: guestHome.why,
     contract: contract ? { id: contract.id, opened: contractOpened(session.me.user.id, contract.id) } : null,
+    failed: failedSources,
   });
-  // The contract's dates and money come after the setup and plan work and before "Read the contract"
-  // (docs/living-plans.md 3).
-  const living = manages && (ranked.rule === 'contract' || ranked.rule === 'nothing') ? livingStep(t, contractWork) : null;
-  const step = living ?? ranked;
   // Until what the step is ranked from has loaded, the card waits rather than show a step that changes a moment later.
   const stepLoading =
     (strip && p.myRole !== null && commitments.isLoading) ||
     (manages && (reading.isLoading || plans.isLoading || briefs.isLoading || readiness.isLoading || contractWork.loading)) ||
     (guest && guestHome.query.isLoading);
   const action = step.action;
-  const go = action ? () => ('task' in action.target ? sheet.open(action.target.task) : router.push(action.target.href)) : null;
+  const readAgain = () => {
+    for (const q of [commitments, briefs, readiness, reading, documents, plans, guestHome.query]) if (unread(q)) void q.refetch();
+    contractWork.retry();
+  };
+  const go = action ? () => ('retry' in action.target ? readAgain() : 'task' in action.target ? sheet.open(action.target.task) : router.push(action.target.href)) : null;
 
   // The project's date, so the countdown and the plan agree on what today is.
   const today = p.today;
@@ -641,13 +666,14 @@ function ActiveToday() {
 
   // A Scrum moment's card counts in the Today ring (docs/delivery-and-agile.md section 11.2), so when nothing else needs
   // the person the Next step names the first moment open, and opens it, rather than say that nothing does.
-  const moment = !living && ranked.rule === 'nothing' ? (items ?? []).find((i) => i.key.startsWith('sprint:')) : undefined;
+  const moment = step.rule === 'nothing' ? (items ?? []).find((i) => i.key.startsWith('sprint:')) : undefined;
   const momentTarget = moment?.target ?? null;
   // When the sentence already says nothing needs the person, the Next step does not say it again.
-  const showNext = !(!living && ranked.rule === 'nothing' && !moment && ring !== null && ring.open === 0);
+  const showNext = !(step.rule === 'nothing' && !moment && ring !== null && ring.open === 0);
   const stepHasButton = showNext && !stepLoading && (moment ? !!momentTarget : !!action);
-  // With nothing open, the sentence counts what the cards below offer to set up: the next step's button and the rehearsal offer.
-  const setUp = (stepHasButton ? 1 : 0) + (manages && rehearsalOffer.data?.offered ? 1 : 0);
+  // With nothing open, the sentence counts what the cards below offer to set up: a setup step, the contract to read, the rehearsal offer.
+  const setsUp = step.rule === 'setup' || step.rule === 'contract';
+  const setUp = (stepHasButton && !moment && setsUp ? 1 : 0) + (manages && rehearsalOffer.data?.offered ? 1 : 0);
   const nextCard: ActionCard = moment
     ? {
         key: 'next',
@@ -782,7 +808,11 @@ function ActiveToday() {
                     </View>
                   ) : null}
                   <Text variant="title2" level={2} align={phone ? 'center' : 'auto'} style={{ flexShrink: 1 }} testID="today-sentence">
-                    {todaySentence(t.m, t.locale, ring.open, setUp)}
+                    {todaySentence(t.m, t.locale, ring.open, {
+                      role: manages ? 'manages' : guest ? 'guest' : p.myRole === 'team' ? 'team' : 'other',
+                      setUp,
+                      late: plan.data?.counts.late ?? null,
+                    })}
                   </Text>
                 </View>
               </Card>

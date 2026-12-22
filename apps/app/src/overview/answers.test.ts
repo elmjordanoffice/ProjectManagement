@@ -306,7 +306,7 @@ describe('the Today ring', () => {
     expect(items.map((i) => i.target)).toEqual([{ href: '/plan/documents/review' }, { href: '/plan/contract?view=dates' }, { href: '/plan/documents?view=outgoing' }]);
     const ring = ringCount(null, items.map((i) => i.key), TODAY);
     expect(ring.total - ring.handled).toBe(items.length);
-    expect(todaySentence(en, 'en', items.length)).toBe('3 things need you today.');
+    expect(todaySentence(en, 'en', items.length, { role: 'manages', late: 5 })).toBe('3 things need you today.');
     // A row with no page or task to open is listed with nothing to press.
     expect(decisionItems([{ key: 'unanswered', kind: 'unanswered', count: 1, label: 'x' }])[0]!.target).toBeNull();
     // Nothing is counted until every source has loaded, and nothing for a role Today counts nothing for.
@@ -323,16 +323,37 @@ describe('the Today ring', () => {
   });
 
   it('says how many things need the person, in both languages', () => {
-    expect(todaySentence(en, 'en', 0)).toBe('Nothing needs you today.');
+    const read = { role: 'manages', late: 0 } as const;
+    expect(todaySentence(en, 'en', 0, read)).toBe('Nothing needs you today.');
     // Nothing open, but things offered below to set up: they are counted, never contradicted.
-    expect(todaySentence(en, 'en', 0, 2)).toBe('Nothing is late; 2 things to set up.');
-    expect(todaySentence(ar, 'ar', 0, 2)).toBe('لا شيء فات موعده، وثمة أمران للإعداد.');
-    expect(todaySentence(en, 'en', 3, 2)).toBe('3 things need you today.');
-    expect(todaySentence(en, 'en', 1)).toBe('1 thing needs you today.');
-    expect(todaySentence(en, 'en', 4)).toBe('4 things need you today.');
-    expect(todaySentence(ar, 'ar', 2)).toBe('ينتظرك اليوم أمران.');
-    expect(todaySentence(ar, 'ar', 4)).toBe('تنتظرك اليوم 4 أمور.');
-    expect(todaySentence(ar, 'ar', 11)).toBe('ينتظرك اليوم 11 أمرًا.');
+    expect(todaySentence(en, 'en', 0, { ...read, setUp: 2 })).toBe('Nothing is late; 2 things to set up.');
+    expect(todaySentence(ar, 'ar', 0, { ...read, setUp: 2 })).toBe('لا شيء فات موعده، وثمة أمران للإعداد.');
+    expect(todaySentence(en, 'en', 3, { ...read, setUp: 2 })).toBe('3 things need you today.');
+    expect(todaySentence(en, 'en', 1, read)).toBe('1 thing needs you today.');
+    expect(todaySentence(en, 'en', 4, read)).toBe('4 things need you today.');
+    expect(todaySentence(ar, 'ar', 2, read)).toBe('ينتظرك اليوم أمران.');
+    expect(todaySentence(ar, 'ar', 4, read)).toBe('تنتظرك اليوم 4 أمور.');
+    expect(todaySentence(ar, 'ar', 11, read)).toBe('ينتظرك اليوم 11 أمرًا.');
+  });
+
+  it('says that nothing is late only once that was read and is so', () => {
+    // One late commitment, or a count that did not load.
+    for (const late of [1, null]) {
+      for (const setUp of [0, 1, 2]) {
+        expect(todaySentence(en, 'en', 0, { role: 'manages', setUp, late })).not.toContain('Nothing is late');
+        expect(todaySentence(ar, 'ar', 0, { role: 'manages', setUp, late })).not.toContain('فات موعد');
+      }
+      expect(todaySentence(en, 'en', 0, { role: 'manages', late })).toBe('Nothing waits for your decision.');
+      expect(todaySentence(en, 'en', 0, { role: 'manages', setUp: 1, late })).toBe('Nothing waits for your decision; 1 thing to set up.');
+      expect(todaySentence(ar, 'ar', 0, { role: 'manages', setUp: 1, late })).toBe('لا شيء ينتظر قرارك، وثمة أمر واحد للإعداد.');
+      // A team member decides nothing here: none of their own work needs them, whatever is late elsewhere.
+      expect(todaySentence(en, 'en', 0, { role: 'team', late })).toBe('Nothing needs you today.');
+    }
+  });
+
+  it('never gives a client or vendor anything to set up', () => {
+    expect(todaySentence(en, 'en', 0, { role: 'guest', setUp: 1, late: null })).toBe('Nothing waits for you.');
+    expect(todaySentence(ar, 'ar', 0, { role: 'guest', setUp: 1, late: null })).toBe('لا شيء ينتظركم.');
   });
 });
 

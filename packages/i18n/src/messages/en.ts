@@ -250,6 +250,14 @@ export const en = {
     chainForecast: plural({ one: '{name} is forecast to finish 1 day late.', other: '{name} is forecast to finish {count} days late.' }),
     chainAtRisk: '{name} is at risk.',
     chainWaits: plural({ one: '1 commitment waits on it.', other: '{count} commitments wait on it.' }),
+    /** The pieces that hold up the most work, each with its owners and how late it is. */
+    chainOneLate: 'One piece is late: {pieces}.',
+    chainTwoLate: 'Two pieces are late: {pieces}.',
+    chainManyLate: plural({ other: '{count} pieces are late: {pieces}.' }),
+    chainTwo: 'Two pieces hold up the same work: {pieces}.',
+    chainMany: plural({ other: '{count} pieces hold up the same work: {pieces}.' }),
+    chainWaitsTwo: plural({ one: '1 commitment waits on them.', other: '{count} commitments wait on them.' }),
+    chainWaitsMany: plural({ one: '1 commitment waits on them.', other: '{count} commitments wait on them.' }),
     openChain: 'See what it holds up',
     briefToday: 'You meet {who} today. The brief is ready.',
     briefTomorrow: 'You meet {who} tomorrow. The brief is ready.',
@@ -260,7 +268,11 @@ export const en = {
     answerReviewOfWhy: plural({ one: 'Your plans have {total} review points in all. Answer this one before {plan} can be approved.', other: 'Your plans have {total} review points in all. Answer these before {plan} can be approved.' }),
     myNextWhy: 'Your next commitment is {name}, due {date}.',
     myNextLateWhy: plural({ one: 'Your next commitment, {name}, is 1 day past its due date.', other: 'Your next commitment, {name}, is {count} days past its due date.' }),
+    /** The next commitment cannot start: what holds it up follows, and nothing is asked. */
+    myNextWaitsWhy: 'Your next commitment, {name}, cannot start until earlier work is done.',
     nothingWhy: 'Nothing needs you today.',
+    /** Something ranked above what could be read did not load, so no step is offered as if it came first. */
+    nextFailedWhy: 'Your next step could not be worked out, because part of the project did not load.',
   },
   /**
    * Today's answer (docs/spaces-and-registers.md sections 3.2, 4 and 12): its sentence, the one
@@ -269,7 +281,15 @@ export const en = {
   todayScreen: {
     /** The open items of the Today ring; with none, the Overview's own "Nothing needs you today." */
     sentence: plural({ one: '1 thing needs you today.', other: '{count} things need you today.' }),
-    /** With nothing open but things offered to set up (the next step's button, the rehearsal offer): counted, so the cards below do not contradict it. */
+    /** With nothing open, for those who decide, while something is late or it could not be read whether anything is. */
+    noDecision: 'Nothing waits for your decision.',
+    /** With nothing open, for a client or vendor. */
+    guestNothing: 'Nothing waits for you.',
+    /**
+     * With nothing open but things offered to set up (the setup step, the contract to read, the rehearsal
+     * offer): counted, so the cards below do not contradict it. "Nothing is late" only once that was read.
+     */
+    setUpNoDecision: plural({ one: 'Nothing waits for your decision; 1 thing to set up.', other: 'Nothing waits for your decision; {count} things to set up.' }),
     setUp: plural({ one: 'Nothing is late; 1 thing to set up.', other: 'Nothing is late; {count} things to set up.' }),
     /** Each "Waiting for your decision" card's one button, by the row it shows. */
     cardActions: {

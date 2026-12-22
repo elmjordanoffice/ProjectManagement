@@ -147,7 +147,7 @@ export function AllToday() {
         .filter((p) => (ring.byProject.get(p.projectId)?.open ?? 0) > 0)
         .map((p) => p.name)
     : [];
-  const sentence = ring ? (ring.open === 0 && lines.setUp > 0 ? todaySentence(t.m, t.locale, 0, lines.setUp) : allTodaySentence(t.locale, ring.open, holding, held.length)) : null;
+  const sentence = ring ? (ring.open === 0 && lines.setUp > 0 ? todaySentence(t.m, t.locale, 0, { role: 'manages', setUp: lines.setUp, late: lines.late }) : allTodaySentence(t.locale, ring.open, holding, held.length)) : null;
 
   const answer = failed ? null : ring && sentence ? (
     <Card padding={phone ? space[5] : space[6]}>
