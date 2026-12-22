@@ -38,7 +38,7 @@ test.beforeAll(async ({ browser }) => {
 
 test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest first with one dropped, and every answer', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan');
-  await page.getByRole('link', { name: /^Rehearsal room/ }).click();
+  await page.getByRole('main').getByRole('link', { name: /^Rehearsal room/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Rehearsal room' })).toBeVisible();
   // The room is the current place, among Plan's pages in the sidebar.
   await expect(mainNav(page).getByRole('link', { name: 'Rehearsal room', exact: true })).toHaveAttribute('aria-current', 'page');
