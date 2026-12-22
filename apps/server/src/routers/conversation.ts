@@ -31,6 +31,7 @@ import { conversationPaths } from '../conversation/paths';
 import { addSaid, announce, counted, editMessage, postMessage, removeMessage, setDetails } from '../conversation/post';
 import { notFound, readerAt, readerOf, type Asking } from '../conversation/reader';
 import { inTurns } from '../conversation/turns';
+import { waitingFor } from '../conversationRecords/load';
 import { authedProcedure, orgProcedure, router } from '../trpc';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -220,6 +221,8 @@ export const conversationRouter = router({
           tags: input.tags,
           roles: input.roles,
           parties: [],
+          // Written on the conversation's side alone: nothing the archive's readers get says where the file came from.
+          fromMessageFile: input.fileId,
         };
         const id = (await tx.execute<{ id: string }>(sql`select app.add_archive_file(${f.project_id}, ${JSON.stringify(file)}::jsonb) as id`)).rows[0]!.id;
         const queue = (kind: 'read_archive_text' | 'make_thumbnail') =>
@@ -230,8 +233,16 @@ export const conversationRouter = router({
       }),
     ),
 
-  /** What waits for the reader alone, for Today and the page's badge: messages that mention them, announcements, and a dot. */
-  marks: orgProcedure.input(projectInput).query(({ ctx, input }) => ctx.run(async (tx) => loadMarks(tx, await readerOf(tx, ctx, input.projectId)))),
+  /**
+   * What waits for the reader alone, for Today and the page's badge: messages that mention them, announcements,
+   * a dot, and how many things said wait to be recorded: every one for a manager, their own words for the team.
+   */
+  marks: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const who = await readerOf(tx, ctx, input.projectId);
+      return { ...(await loadMarks(tx, who)), waiting: await waitingFor(tx, who) };
+    }),
+  ),
 });
 
 /** A file sent in the conversation, for the managers, who keep files in the archive. */

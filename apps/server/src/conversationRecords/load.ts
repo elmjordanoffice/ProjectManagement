@@ -312,6 +312,22 @@ export async function teamChannel(tx: Tx, projectId: string): Promise<{ id: stri
   return row ? { id: row.id, reads: row.deputy_reads, readsAfter: row.deputy_reads_after } : null;
 }
 
+/**
+ * How many cards of "Not recorded yet" wait for the person asking: for a manager every one (`personId` left
+ * out), for a team member those Deputy drew from their own words. Of things to record, and never of messages:
+ * the archive check's line and Today's say it (sections 3.1 and 7.3).
+ */
+export async function waitingCount(tx: Tx, projectId: string, personId?: string | null): Promise<number> {
+  if (personId === null) return 0;
+  const mine = personId === undefined ? sql`` : sql`and origin = 'deputy' and kind = 'commitment' and speaker_person_id = ${personId}`;
+  return (await tx.execute<{ n: number }>(sql`select count(*)::int as n from message_proposal where project_id = ${projectId} and state = 'waiting' ${mine}`)).rows[0]!.n;
+}
+
+/** The cards that wait for this reader, for Today: none once the project is archived, when none can be recorded. */
+export async function waitingFor(tx: Tx, who: Reader): Promise<number> {
+  return who.archived ? 0 : waitingCount(tx, who.projectId, who.projectRole === 'team' ? who.personId : undefined);
+}
+
 /** "Not recorded yet": the cards this reader may see, the oldest first, and what Deputy last did. */
 export async function loadWaiting(tx: Tx, who: Reader, ai: AiSetup): Promise<Waiting> {
   const does = turnsInto(who, who.archived);

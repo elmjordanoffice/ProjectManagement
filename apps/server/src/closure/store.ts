@@ -179,6 +179,8 @@ export async function packOffers(tx: Tx, projectId: string, partyId: string): Pr
                  coalesce((select d.from_attachment_id is not null from source_document d where d.id = i.id), false) as from_task,
                  (select n.id from newest n where n.start = i.id and n.id <> i.id and not exists (select 1 from source_document x where x.supersedes_id = n.id) limit 1) as newest
           from app.archive_items(${projectId}) i
+          -- A file sent in the team's conversation is the team's own until it is kept in the archive.
+          where i.item_type <> 'conversation_file'
           order by i.created_at, i.id`,
     )
   ).rows;
