@@ -32,6 +32,7 @@ import { deliveryRoutes } from './delivery/routes';
 import { knowledgeRoutes } from './knowledge/routes';
 import { benefitRoutes } from './benefits/routes';
 import { closureRoutes } from './closure/routes';
+import { conversationRoutes } from './conversation/routes';
 
 export const ORG_HEADER = 'x-almodeer-org';
 
@@ -132,6 +133,8 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.route('/', benefitRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
   // A closure pack's files: a plan version or a sent document it holds is printed by the exports' own routes, fetched in process.
   app.route('/', closureRoutes({ env, db, files, pdf, fetch: async (path) => app.fetch(new Request(`http://localhost${path}`)) }));
+
+  app.route('/', conversationRoutes({ env, db, files, session, orgHeader: ORG_HEADER, events, liveBeatMs: options.liveBeatMs }));
 
   // Live updates for an open plan, as server-sent events. A browser's EventSource cannot send
   // headers, so the organisation comes in the query string; access is checked like any other read,
