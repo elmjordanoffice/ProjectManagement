@@ -86,7 +86,7 @@ export function DatesView() {
       </Card>
     );
   }
-  if (!view.data) return <ErrorState message={livingErrorText(t, view.error)} onRetry={() => void view.refetch()} />;
+  if (!view.data) return <ErrorState onRetry={() => void view.refetch()} detail={view.error?.message} />;
   const data = view.data;
   const shown = CALENDAR_GROUPS.filter((g) => data.groups[g].length > 0 || (g === 'when_it_happens' && hasPayment(data)));
   const empty = shown.length === 0 && data.offCalendar.length === 0;

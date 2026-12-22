@@ -480,7 +480,7 @@ Every component has these states designed and tested where they apply: default, 
 | Banner | info, success, warning, offline | Offline banner says what still works. A finished piece of work is one line, not a card that pushes the page down: the review of facts, once done, reads "✓ Every fact is reviewed. Confirmed and corrected facts are ready for planning…" on the neutral fill above the list (UX-65) |
 | Empty state | teach + next step | An icon tile, a title1 headline, one sentence on what belongs here, one button for the next step |
 | Skeleton | shaped like the content it replaces | No layout shift when content arrives |
-| Error state | what happened, what to do, retry | Plain words; technical detail behind "Details" |
+| Error state | not here, not this person's to read, not reachable, our fault | Says which it is, in plain words (`readErrorText`, `docs/architecture.md` section 7); offers a retry only where asking again could help; technical detail behind "Details" |
 | Passage | clause reference, page, text, highlighted quote | Highlight is a soft `fill` band with an ink underline, never colour alone |
 | Deputy message | suggestion, question, prepared draft | Every claim links to its source; actions are buttons the PM presses |
 

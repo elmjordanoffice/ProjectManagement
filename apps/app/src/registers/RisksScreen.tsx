@@ -94,7 +94,7 @@ export default function RisksScreen() {
   if (reach.isLoading) return <PageSkeleton rows={4} />;
   if (!view) return <Redirect href={'/plan' as Href} />;
   if (entries.isPending) return <PageSkeleton rows={4} />;
-  if (!entries.data) return <ErrorState message={p.loadError} onRetry={() => void entries.refetch()} />;
+  if (!entries.data) return <ErrorState message={p.loadError} onRetry={() => void entries.refetch()} detail={entries.error?.message} />;
 
   const go = (href: string) => router.push(href as Href);
   const open = (id: string) => router.setParams({ entry: id });

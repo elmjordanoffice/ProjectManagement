@@ -9,7 +9,7 @@ import { useChangeLog, useDecisionLog, useManagesProject } from './data';
 export function useMoneySources(): {
   sources: Pick<TodayCountSources, 'decisions' | 'changes'>;
   loading: boolean;
-  queries: readonly { isError: boolean; data: unknown; refetch: () => unknown }[];
+  queries: readonly { isError: boolean; error: { message: string } | null; data: unknown; refetch: () => unknown }[];
 } {
   const manages = useManagesProject();
   const decisions = useDecisionLog(manages);

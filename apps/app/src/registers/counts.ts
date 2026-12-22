@@ -7,7 +7,7 @@
 import type { TodayCountSources } from '@almodeer/domain';
 import { useDraftingState, useManagesRegisters } from './data';
 
-export function useRegisterSources(): { sources: Pick<TodayCountSources, 'drafting'>; loading: boolean; queries: readonly { isError: boolean; data: unknown; refetch: () => unknown }[] } {
+export function useRegisterSources(): { sources: Pick<TodayCountSources, 'drafting'>; loading: boolean; queries: readonly { isError: boolean; error: { message: string } | null; data: unknown; refetch: () => unknown }[] } {
   const manages = useManagesRegisters();
   const state = useDraftingState();
   if (!manages) return { sources: { drafting: null }, loading: false, queries: [] };

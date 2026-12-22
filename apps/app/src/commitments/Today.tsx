@@ -89,8 +89,8 @@ export function usePeoplePrompts() {
 /** The prompts as Today and the navigation's badge read them, from the prompts query. */
 export function promptsState(
   pm: boolean,
-  prompts: { data?: { visible: boolean; prompts: PeoplePrompt[] }; isError: boolean; refetch: () => unknown },
-): { pm: boolean; list: PeoplePrompt[]; loading: boolean; failed: boolean; refetch: () => void } {
+  prompts: { data?: { visible: boolean; prompts: PeoplePrompt[] }; isError: boolean; error?: { message: string } | null; refetch: () => unknown },
+): { pm: boolean; list: PeoplePrompt[]; loading: boolean; failed: boolean; why?: string; refetch: () => void } {
   return {
     pm,
     // Gated on the role as well as the server's answer, so nobody else ever sees a list kept from before.
@@ -98,6 +98,7 @@ export function promptsState(
     loading: pm && prompts.data === undefined && !prompts.isError,
     // A source that failed with nothing kept from before says so, rather than reading as empty.
     failed: pm && prompts.isError && !prompts.data,
+    why: prompts.error?.message,
     refetch: () => void prompts.refetch(),
   };
 }
@@ -138,6 +139,8 @@ export function useDecisionRows(prompts: PeoplePromptsState) {
     counts,
     loading: commitments.isLoading || prompts.loading || reading.isLoading || plans.isLoading || contract.loading || money.loading || registers.loading,
     failed: commitmentsFailed || prompts.failed || failedSources.length > 0,
+    /** Why the first of them failed, which its error state words. */
+    why: commitmentsFailed ? commitments.error?.message : prompts.failed ? prompts.why : failedSources[0]?.error?.message,
     retry: () => {
       if (commitmentsFailed) void commitments.refetch();
       if (prompts.failed) prompts.refetch();
@@ -156,7 +159,7 @@ export function DecisionCards({ decisions, onPeople, primary }: { decisions: Ret
   const t = useTheme();
   const router = useRouter();
   const sheet = useTaskSheet();
-  const { rows, loading, failed, retry } = decisions;
+  const { rows, loading, failed, why, retry } = decisions;
   const open = (r: DecisionRow) => {
     if (r.opens === 'people') onPeople();
     else if (r.task) sheet.open(r.task);
@@ -176,7 +179,7 @@ export function DecisionCards({ decisions, onPeople, primary }: { decisions: Ret
       {/* "Nothing is waiting" is said only when every source loaded. */}
       {failed ? (
         <Card padding={space[2]}>
-          <ErrorState onRetry={retry} />
+          <ErrorState onRetry={retry} detail={why} />
         </Card>
       ) : loading ? (
         <Card padding={space[4]}>
@@ -214,14 +217,14 @@ export function ManagerMore({ glance, prompts, since }: { glance?: ReactNode; pr
     <View style={{ gap: space[3] }}>
       <SectionTitle title={t.m.today.preparedTitle} />
       <PreparedReports />
-      <Briefs briefs={briefs.data ?? []} failed={briefs.isError && !briefs.data} onRetry={() => void briefs.refetch()} data={data} commitmentsFailed={commitmentsFailed} />
+      <Briefs briefs={briefs.data ?? []} failed={briefs.isError && !briefs.data} why={briefs.error?.message} onRetry={() => void briefs.refetch()} data={data} commitmentsFailed={commitmentsFailed} />
     </View>
   );
   const people = prompts.pm && data && prompts.list.length > 0 ? <PeoplePrompts prompts={prompts.list} data={data} /> : null;
   return (
     <View style={{ gap: space[6] }}>
       {data ? <YourCommitments data={data} /> : null}
-      {data || commitmentsFailed ? <AtRisk data={data} /> : null}
+      {data || commitmentsFailed ? <AtRisk data={data} why={commitments.error?.message} /> : null}
       <ComingUp />
       {since}
       <RisksCard />
@@ -289,7 +292,7 @@ function YourCommitments({ data }: { data: CommitmentsData }) {
  * trying again to the decisions card above, which always offers it then, so the page has one primary
  * button rather than two for the same failure.
  */
-export function AtRisk({ data }: { data: CommitmentsData | undefined }) {
+export function AtRisk({ data, why }: { data: CommitmentsData | undefined; why?: string }) {
   const t = useTheme();
   const router = useRouter();
   const people = new Map((data?.people ?? []).map((p) => [p.id, p]));
@@ -302,7 +305,7 @@ export function AtRisk({ data }: { data: CommitmentsData | undefined }) {
       />
       <Card padding={space[2]}>
         {!data ? (
-          <ErrorState />
+          <ErrorState detail={why} />
         ) : risky.length === 0 ? (
           <Text variant="body" tone="muted" style={{ padding: space[3] }}>
             {t.m.today.atRiskNone}
@@ -348,12 +351,14 @@ function BriefLinks({ briefs, label }: { briefs: BriefListItem[]; label: string 
 function Briefs({
   briefs,
   failed,
+  why,
   onRetry,
   data,
   commitmentsFailed,
 }: {
   briefs: BriefListItem[];
   failed: boolean;
+  why?: string;
   onRetry: () => void;
   data: CommitmentsData | undefined;
   /** A brief is built from the commitments, so preparing one waits for them; this says why. */
@@ -388,7 +393,7 @@ function Briefs({
           </Text>
         ) : null}
         {failed ? (
-          <ErrorState onRetry={onRetry} />
+          <ErrorState onRetry={onRetry} detail={why} />
         ) : upcoming.length === 0 ? (
           <Text variant="footnote" tone="muted">
             {past.length > 0 ? t.m.today.briefsNoneAhead : t.m.today.briefsNone}

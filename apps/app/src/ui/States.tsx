@@ -87,7 +87,8 @@ export function ErrorState({
   notFound?: string;
   /** This page's own words for a record that is not this person's to read. */
   notAllowed?: string;
-  detail?: string;
+  /** The error's own message, which says why. Every caller gives it, so no page can say only that it did not load. */
+  detail: string | undefined;
   onRetry?: () => void;
 }) {
   const t = useTheme();

@@ -201,7 +201,7 @@ function DeliverablesView({ manages, adding, onAdded }: { manages: boolean; addi
   const [table, setTable] = useState(false);
   const [exporting, setExporting] = useState(false);
   if (checks.isPending || (manages && deliverables.isPending)) return <PageSkeleton rows={3} />;
-  if (!checks.data) return <ErrorState message={p.loadError} onRetry={() => void checks.refetch()} />;
+  if (!checks.data) return <ErrorState message={p.loadError} onRetry={() => void checks.refetch()} detail={checks.error?.message} />;
   const all = checks.data.checks;
   const drafts = checks.data.drafts.map((c) => ({ id: c.id, version: c.version, title: c.check, subtitle: c.subject, byDeputy: c.origin === 'deputy' }));
   const steps = manages ? deliverableSteps(deliverables.data?.deliverables ?? [], all) : [];
@@ -312,7 +312,7 @@ function BenefitsView({ manages, onFailed }: { manages: boolean; onFailed: (fail
   useEffect(() => onFailed(failed), [failed, onFailed]);
   if (entries.isPending || measured.isPending) return <BenefitsSkeleton />;
   // Either part not loading means the benefits did not: "Benefits couldn't load." (docs/closure-and-portfolio.md section 3.5).
-  if (!entries.data || !measured.data) return <ErrorState message={t.m.benefits.view.loadError} onRetry={() => void Promise.all([entries.refetch(), measured.refetch()])} />;
+  if (!entries.data || !measured.data) return <ErrorState message={t.m.benefits.view.loadError} onRetry={() => void Promise.all([entries.refetch(), measured.refetch()])} detail={(entries.error ?? measured.error)?.message} />;
   const benefits = entries.data.entries;
   const restsOn = (e: Entry) => linksOf(links.data?.links ?? [], e.id, (o, rel) => o.type === 'deliverable' && rel === 'depends_on').map((l) => l.end.label ?? '');
   const deliverables = [...new Set(benefits.flatMap(restsOn))];

@@ -299,7 +299,7 @@ export function ResponsibilitiesView() {
   const [exporting, setExporting] = useState(false);
   const [width, setWidth] = useState(0);
   if (letters.isPending || (manages && deliverables.isPending)) return <PageSkeleton rows={3} />;
-  if (!letters.data) return <ErrorState message={p.loadError} onRetry={() => void letters.refetch()} />;
+  if (!letters.data) return <ErrorState message={p.loadError} onRetry={() => void letters.refetch()} detail={letters.error?.message} />;
   const confirmed = letters.data.letters;
   const onProject = new Set(confirmed.filter((l) => l.person.onProject).map((l) => l.person.id));
   for (const x of people.data?.parties ?? []) for (const pe of x.people) onProject.add(pe.id);

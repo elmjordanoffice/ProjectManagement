@@ -178,7 +178,7 @@ export function MoveUnfinishedSheet({ open, onClose }: { open: boolean; onClose:
           <Skeleton width="80%" />
         </View>
       ) : preview.isError ? (
-        <ErrorState onRetry={() => void preview.refetch()} />
+        <ErrorState onRetry={() => void preview.refetch()} detail={preview.error?.message} />
       ) : data ? (
         <View style={{ gap: space[4] }}>
           {closeFirstLines(t, data).map((line) => (
