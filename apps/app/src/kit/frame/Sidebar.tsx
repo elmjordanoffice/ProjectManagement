@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { corners } from '@almodeer/tokens';
-import { frameWords, pluralise, spokenCount } from '@almodeer/i18n';
+import { frameWords, interpolate, pluralise, spokenCount } from '@almodeer/i18n';
 import { Face } from '../../drawings/marks';
 import { Tooltip } from '../../ui';
 import { Icon, type IconComponent } from '../../ui/Icon';
@@ -155,6 +155,7 @@ function Heard({ children }: { children: string }) {
 
 /** A space, and under it, while it is open, its pages in their groups. */
 function Pages({ space, facts: { here, needs } }: { space: Space; facts: FrameFacts }) {
+  const { m } = useLook();
   const open = here.space === space.id;
   const pages = open ? space.groups : [];
   const many = space.groups.flat().length > MANY;
@@ -162,13 +163,19 @@ function Pages({ space, facts: { here, needs } }: { space: Space; facts: FrameFa
   return (
     <View style={{ marginBottom: under ? 8 : 0 }}>
       <Row to={{ href: space.href }} words={space.words} icon={space.icon} open={open} on={open && !here.page} inside={here.inside} count={space.id === 'today' ? needs : 0} />
-      {pages.map((group, i) => (
-        <View key={group[0]?.id} style={{ marginTop: many && i > 0 ? 7 : 0 }}>
-          {group.map((page) => (
-            <SubRow key={page.id} page={page} on={here.page === page.id} inside={here.inside} />
+      {under ? (
+        <View role="list" aria-label={interpolate(m.nav.pagesIn, { space: space.words })}>
+          {pages.map((group, i) => (
+            <View key={group[0]?.id} style={{ marginTop: many && i > 0 ? 7 : 0 }}>
+              {group.map((page) => (
+                <View key={page.id} role="listitem">
+                  <SubRow page={page} on={here.page === page.id} inside={here.inside} />
+                </View>
+              ))}
+            </View>
           ))}
         </View>
-      ))}
+      ) : null}
     </View>
   );
 }
