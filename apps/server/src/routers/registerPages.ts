@@ -15,7 +15,7 @@ import { orgProcedure, router } from '../trpc';
 import { projectToday } from '../commitments/load';
 import { clauseOf, currentFacts, loadDue, todayOf } from '../living/load';
 import { registerRole } from '../registers/load';
-import { REGISTER_EXPORTS, REGISTER_EXPORT_FORMATS, registerExportPath, sharesOutside } from '../registers/exportNames';
+import { MOST_CHOSEN, REGISTER_EXPORTS, REGISTER_EXPORT_FORMATS, chosenParam, isEntryExport, registerExportPath, sharesOutside } from '../registers/exportNames';
 import { signLink } from '../transfer/links';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -273,7 +273,8 @@ export const registerPagesRouter = router({
    * A five-minute link to a register as Excel, Word or PDF, in English or Arabic, for anyone who may
    * read it. "Only entries safe to share outside" is the project manager's choice, and never for the
    * stakeholder register, the responsibility matrix or the quality checklist, whose rows are always
-   * internal. The route checks access again.
+   * internal. The route checks access again. `entryIds` are the entries someone chose, for a register
+   * of entries: the file then holds those of them the person may read, and says that it is not all of it.
    */
   exportLink: orgProcedure
     .input(
@@ -282,6 +283,7 @@ export const registerPagesRouter = router({
         format: z.enum(REGISTER_EXPORT_FORMATS),
         language: z.enum(['en', 'ar']),
         externalOnly: z.boolean(),
+        entryIds: z.array(z.uuid()).min(1).max(MOST_CHOSEN).nullable().default(null),
       }),
     )
     .mutation(({ ctx, input }) =>
@@ -293,7 +295,8 @@ export const registerPagesRouter = router({
           const pm = (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${input.projectId}) as ok`)).rows[0]?.ok;
           if (!pm || !sharesOutside(input.register)) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
         }
-        const params = { f: input.format, l: input.language, x: input.externalOnly ? '1' : '0' };
+        if (input.entryIds && !isEntryExport(input.register)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
+        const params = { f: input.format, l: input.language, x: input.externalOnly ? '1' : '0', ...(input.entryIds ? { i: chosenParam(input.entryIds) } : {}) };
         return { url: signLink(ctx.config.FILE_SIGNING_SECRET, registerExportPath(input.projectId, input.register), params, { userId: ctx.userId, orgId: ctx.orgId }) };
       }),
     ),

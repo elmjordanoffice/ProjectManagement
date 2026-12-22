@@ -48,6 +48,7 @@ import {
   matrixSentence,
   messages,
   nextMessageTitle,
+  pluralise,
   raidSentence,
   risksSentence,
   stakeholdersSentence,
@@ -85,6 +86,8 @@ export interface ExportHeader {
   exportedBy: string;
   /** Only entries safe to share outside: the project manager's choice. */
   externalOnly: boolean;
+  /** The entries the person chose, when the file is not the whole register. */
+  chosen?: readonly string[] | null;
 }
 
 /**
@@ -171,13 +174,14 @@ function raidBars(m: Messages, entries: RegisterEntryView[], kinds: readonly ('r
   });
 }
 
-function entriesLayout(register: Extract<RegisterExport, 'risks' | 'raid' | 'issues' | 'assumptions' | 'dependencies' | 'lessons' | 'benefits'>, data: Extract<RegisterData, { kind: 'entries' }>, language: Locale, externalOnly: boolean) {
+function entriesLayout(register: Extract<RegisterExport, 'risks' | 'raid' | 'issues' | 'assumptions' | 'dependencies' | 'lessons' | 'benefits'>, data: Extract<RegisterData, { kind: 'entries' }>, language: Locale, externalOnly: boolean, chosen: readonly string[] | null) {
   const m = messages(language);
   const p = m.registerPages;
   const c = p.columns;
   const w = { m, locale: language };
   const dir = language === 'ar' ? 'rtl' : 'ltr';
-  const all = data.entries.entries.filter((e) => !externalOnly || e.sharing === 'external_safe');
+  // Every count and sentence below is of what the file holds, so a file of chosen entries never counts the others.
+  const all = data.entries.entries.filter((e) => (!externalOnly || e.sharing === 'external_safe') && (!chosen || chosen.includes(e.id)));
   const today = data.entries.today ?? '';
   const sources = (e: RegisterEntryView) => entrySources(m, language, e, data.clauses);
   const status = (e: RegisterEntryView) => (p.statuses[e.kind] as Record<string, string>)[e.status] ?? e.status;
@@ -679,7 +683,7 @@ export function layoutRegister(register: RegisterExport, data: RegisterData, hea
   const p = m.registerPages;
   const body =
     data.kind === 'entries' && register !== 'stakeholders' && register !== 'communication' && register !== 'responsibilities' && register !== 'quality'
-      ? entriesLayout(register, data, language, header.externalOnly)
+      ? entriesLayout(register, data, language, header.externalOnly, header.chosen ?? null)
       : data.kind === 'stakeholders'
         ? stakeholdersLayout(data, language)
         : data.kind === 'communication'
@@ -701,6 +705,7 @@ export function layoutRegister(register: RegisterExport, data: RegisterData, hea
       interpolate(p.exports.project, { name: header.project.name }),
       interpolate(p.exports.live, { date: formatDate(language, header.today, 'long') }),
       travel,
+      ...(header.chosen && data.kind === 'entries' ? [pluralise(language, p.exports.chosen, body.rows.length)] : []),
     ],
     footer: interpolate(p.exports.exportedBy, { name: header.exportedBy, date: formatDate(language, header.today, 'long') }),
     fileName: `${header.project.code} ${name} ${header.today} ${language.toUpperCase()}`,

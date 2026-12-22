@@ -200,6 +200,25 @@ describe('adding, confirming, correcting and setting aside', () => {
     );
   });
 
+  it('who can see the entries someone chose changes for all of them at once, by a manager, and nothing else about them does', async () => {
+    const read = async () => (await api('layla').registers.entries.query({ projectId: P, view: 'risks' })).entries;
+    const before = (await read()).slice(0, 2);
+    const rows = before.map((e) => ({ id: e.id, version: e.version }));
+    for (const who of ['yousef', 'omar', ...NO_READERS] as const) {
+      await expect(api(who).registers.setSharing.mutate({ sharing: 'external_safe', rows }), who).rejects.toSatisfy(refused);
+    }
+    // One of them changed since: none is changed.
+    await expect(api('layla').registers.setSharing.mutate({ sharing: 'external_safe', rows: [rows[0]!, { ...rows[1]!, version: rows[1]!.version + 1 }] })).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
+    expect((await read()).slice(0, 2)).toEqual(before);
+    const { entries } = await api('hana').registers.setSharing.mutate({ sharing: 'external_safe', rows });
+    const after = (await read()).slice(0, 2);
+    expect(after.map((e) => ({ id: e.id, version: e.version }))).toEqual(entries);
+    expect(after.map((e) => ({ ...e, sharing: null, version: null }))).toEqual(before.map((e) => ({ ...e, sharing: null, version: null })));
+    expect(after.every((e) => e.sharing === 'external_safe')).toBe(true);
+    // Put back as each was.
+    for (const [i, e] of before.entries()) await api('layla').registers.setSharing.mutate({ sharing: e.sharing, rows: [entries[i]!] });
+  });
+
   it('“Confirm all” confirms each draft at the version the manager saw', async () => {
     const draft = (
       await owner.query(

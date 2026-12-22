@@ -14,7 +14,7 @@ import { log } from '../logger';
 import type { appRouter } from '../router';
 import { renderDocx, renderHtml, withPngs, type ExportBlock, type ExportDoc, type PdfRenderer } from '../exports/render';
 import { verifyLink } from '../transfer/links';
-import { REGISTER_EXPORTS, REGISTER_EXPORT_FORMATS, REGISTER_EXPORT_MEDIA, REGISTER_EXPORT_PARAMS, registerExportPath, sharesOutside, type RegisterExport, type RegisterExportFormat } from './exportNames';
+import { REGISTER_EXPORTS, REGISTER_EXPORT_FORMATS, REGISTER_EXPORT_MEDIA, REGISTER_EXPORT_PARAMS, chosenOf, isEntryExport, registerExportPath, sharesOutside, type RegisterExport, type RegisterExportFormat } from './exportNames';
 import { cellText, layoutRegister, registerSheets, type RegisterData } from './exportLayout';
 import { registerRole } from './load';
 
@@ -30,8 +30,6 @@ interface Deps {
   caller: (grant: { userId: string; orgId: string }) => Caller;
 }
 
-const ENTRY_VIEWS = { risks: 'risks', raid: 'raid', issues: 'issues', assumptions: 'assumptions', dependencies: 'dependencies', lessons: 'lessons', benefits: 'benefits' } as const;
-
 const refuse = (c: HonoContext, status: 400 | 403 | 404 | 500, error: string) => c.json({ error }, status);
 
 /** "QPP Risk register 2027-03-10 EN.xlsx", with a plain fallback for programs that cannot read the UTF-8 name. */
@@ -41,8 +39,8 @@ function attachment(ascii: string, name: string): string {
 
 /** What a register is drawn from, read as the person exporting; null when they read none of it. */
 async function loadRegister(call: Caller, register: RegisterExport, projectId: string, parties: { id: string; name: string; ourSide: boolean }[], readsAll: boolean): Promise<RegisterData | null> {
-  if (register in ENTRY_VIEWS) {
-    const entries = await call.registers.entries({ projectId, view: ENTRY_VIEWS[register as keyof typeof ENTRY_VIEWS] });
+  if (isEntryExport(register)) {
+    const entries = await call.registers.entries({ projectId, view: register });
     if (entries.today === null) return null;
     const [links, clauses] = await Promise.all([call.registerPages.links({ projectId }), call.registerPages.clauses({ projectId })]);
     return { kind: 'entries', entries, links: links.links, clauses: clauses.clauses, parties };
@@ -74,11 +72,12 @@ export function registerExportRoutes({ env, db, pdf, caller }: Deps) {
     if (!UUID.test(projectId)) return refuse(c, 404, 'not_found');
     const link = verifyLink(env.FILE_SIGNING_SECRET, registerExportPath(projectId, register), c.req.query(), REGISTER_EXPORT_PARAMS);
     if (!link) return refuse(c, 403, 'link_expired');
-    const { f, l, x } = link.params;
+    const { f, l, x, i } = link.params;
     if (!(REGISTER_EXPORT_FORMATS as readonly string[]).includes(f ?? '') || (l !== 'en' && l !== 'ar') || (x !== '0' && x !== '1')) return refuse(c, 400, 'invalid');
     const format = f as RegisterExportFormat;
     const language = l as Locale;
     const externalOnly = x === '1';
+    const chosen = chosenOf(i);
     const facts = await withContext(db, link.grant, async (tx) => {
       const role = await registerRole(tx, projectId);
       const pm = (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${projectId}) as ok`)).rows[0]?.ok ?? false;
@@ -105,7 +104,7 @@ export function registerExportRoutes({ env, db, pdf, caller }: Deps) {
     const layout = layoutRegister(
       register,
       data,
-      { organisation: facts.organisation, project: facts.project, today: facts.today ?? '', exportedBy: facts.me, externalOnly },
+      { organisation: facts.organisation, project: facts.project, today: facts.today ?? '', exportedBy: facts.me, externalOnly, chosen },
       language,
     );
     const m = messages(language);
