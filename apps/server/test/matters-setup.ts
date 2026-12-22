@@ -11,11 +11,14 @@ import { roleUrl } from '../../../packages/db/scripts/env';
 import { fixtures } from '../../e2e/fixtures';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
-import { baseEnv, client, signIn } from './helpers';
+import { baseEnv, client, code, message, signIn } from './helpers';
 
 export const TODAY = '2027-03-10';
 export const EVERYONE = ['faris', 'maha', 'noura', 'layla', 'hana', 'yousef', 'omar', 'salma', 'rami'] as const;
 export type Person = (typeof EVERYONE)[number];
+
+/** What a call was refused with, "FORBIDDEN notAllowed"; "allowed" when it was not. */
+export const refusal = async (run: Promise<unknown>): Promise<string> => run.then(() => 'allowed', (e: unknown) => `${code(e)} ${message(e)}`);
 
 export interface PlayedMatters {
   owner: pg.Client;

@@ -8,8 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
 import { OTHER } from '../../../packages/db/test/harness';
 import { planId } from '../../../packages/db/seed/plan';
-import { code, message } from './helpers';
-import { EVERYONE, playedMatters, type Person, type PlayedMatters } from './matters-setup';
+import { EVERYONE, playedMatters, refusal, type Person, type PlayedMatters } from './matters-setup';
 
 const P = DEMO.project;
 let p: PlayedMatters;
@@ -21,7 +20,6 @@ const NOT_THE_MANAGERS = ['yousef', 'omar', 'salma', 'rami'] as const;
 const questionsIn = (l: Listed) => l.matters.flatMap((m) => (m.kind === 'questions' ? m.questions : []));
 const json = (x: unknown) => JSON.stringify(x);
 const keysOf = (x: unknown): string[] => (x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => [k, ...keysOf(v)]) : []);
-const refusal = async (run: Promise<unknown>) => run.then(() => 'allowed', (e: unknown) => `${code(e)} ${message(e)}`);
 
 beforeAll(async () => {
   p = await playedMatters();

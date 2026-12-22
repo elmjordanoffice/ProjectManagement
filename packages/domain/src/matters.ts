@@ -109,6 +109,8 @@ export interface OpenQuestion {
   quotes: QuestionQuote[];
   /** Its answers, where code can word them from its own quotes: two dates, two rhythms. */
   options: DecisionOption[] | null;
+  /** The work the contract dates twice, when those two dates are this question's two answers: answering it settles the date in the Schedule too. */
+  dated: { taskId: string; version: number; dates: { on: string; source: string | null }[] } | null;
   /** The decision open on it, when a manager has opened one. */
   decisionId: string | null;
 }

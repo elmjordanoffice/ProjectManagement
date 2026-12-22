@@ -5,7 +5,7 @@
  * columns no route gives, so nothing here can hold what those pages would refuse them.
  */
 import { sql } from '@almodeer/db';
-import { issueOptions, joinQuestions, type JoinQuote, type OpenQuestion, type QuestionFor, type QuestionQuote, type RegisterEntryView } from '@almodeer/domain';
+import { contractDatesOf, issueOptions, joinQuestions, type DecisionOption, type JoinQuote, type OpenQuestion, type QuestionFor, type QuestionQuote, type RegisterEntryView } from '@almodeer/domain';
 import type { CitationView } from '../reading/shared';
 import { asPerson, type callerFor, type DigestContext } from '../today/digest';
 
@@ -28,6 +28,15 @@ function quotesOf(lists: readonly (readonly CitationView[])[]): QuestionQuote[] 
     out.push({ passageId: c.passageId, documentId: c.documentId, documentTitle: c.documentTitle, language: c.language, clause: c.clauseRef, quote: c.quote });
   }
   return out;
+}
+
+/** The work whose two contract dates are the two dates the question has to settle; null when it is neither or more than one piece of work. */
+function datedTwice(options: readonly DecisionOption[] | null, twice: readonly NonNullable<OpenQuestion['dated']>[]): OpenQuestion['dated'] {
+  const words = options?.find((o) => o.id === 'first_date')?.words;
+  if (!words?.date || !words.otherDate) return null;
+  const asked = [words.date, words.otherDate].sort().join();
+  const same = twice.filter((t) => t.dates.map((d) => d.on).sort().join() === asked);
+  return same.length === 1 ? same[0]! : null;
 }
 
 /** The client's party and the person of it to ask: the one who signs in as its representative, else the first of its people. */
@@ -69,7 +78,7 @@ export async function openQuestions(ctx: DigestContext, call: Caller, projectId:
     }
   }
   const taskIds = [...new Set(open.flatMap((e) => tasksOf.get(e.id) ?? []))];
-  const { sources, decisions, names, client } = await asPerson(ctx, async (tx) => ({
+  const { sources, twice, decisions, names, client } = await asPerson(ctx, async (tx) => ({
     // Where each linked task's date comes from ("Annex B, B.5"), which ties a dependency to the clause a question stands on.
     sources: new Map(
       (
@@ -78,6 +87,16 @@ export async function openQuestions(ctx: DigestContext, call: Caller, projectId:
         )
       ).rows.map((t) => [t.id, [t.deadline_source, t.alt_deadline_source].filter((s): s is string => !!s)]),
     ),
+    // The work the contract dates twice, which an answer can settle.
+    twice: (
+      await tx.execute<{ id: string; version: number; deadline: string; deadline_source: string | null; alt_deadline: string; alt_deadline_source: string | null }>(
+        sql`select id, version, deadline::text, deadline_source, alt_deadline::text, alt_deadline_source from plan_task where project_id = ${projectId} and alt_deadline is not null order by position, id`,
+      )
+    ).rows.map((t) => ({
+      taskId: t.id,
+      version: t.version,
+      dates: contractDatesOf({ summary: false, deadline: t.deadline, deadlineSource: t.deadline_source, altDeadline: t.alt_deadline, altDeadlineSource: t.alt_deadline_source }).map((d) => ({ on: d.date, source: d.source })),
+    })),
     decisions: new Map(
       (await tx.execute<{ id: string; finding_id: string }>(sql`select id, finding_id from decision where project_id = ${projectId} and status = 'open' and finding_id is not null order by created_at desc`)).rows.map((d) => [
         d.finding_id,
@@ -104,12 +123,13 @@ export async function openQuestions(ctx: DigestContext, call: Caller, projectId:
   });
 
   const entryById = new Map(open.map((e) => [e.id, e]));
-  return joined.map((j): OpenQuestion => {
+  const list = joined.map((j): OpenQuestion => {
     const q = questions.find((x) => x.id === j.questionId) ?? null;
     const own = findings.filter((f) => j.findingIds.includes(f.id));
     const resting = j.entryIds.map((id) => entryById.get(id)!);
     const contradiction = own.find((f) => f.kind === 'contradiction' || f.kind === 'ambiguity');
     const quotes = quotesOf([q?.citations ?? [], ...own.map((f) => f.citations)]);
+    const options = contradiction && client ? issueOptions(contradiction.citations.map((c) => ({ passageId: c.passageId, clause: c.clauseRef, text: c.quote })), client) : null;
     return {
       key: j.key,
       question: q ? { id: q.id, version: q.version, text: q.text, why: q.why } : null,
@@ -119,8 +139,11 @@ export async function openQuestions(ctx: DigestContext, call: Caller, projectId:
       taskIds: j.taskIds,
       neededBy: resting.filter((e) => e.kind === 'dependency' && e.dueOn).map((e) => e.dueOn!).sort()[0] ?? null,
       quotes,
-      options: contradiction && client ? issueOptions(contradiction.citations.map((c) => ({ passageId: c.passageId, clause: c.clauseRef, text: c.quote })), client) : null,
+      options,
+      dated: datedTwice(options, twice),
       decisionId: own.map((f) => decisions.get(f.id)).find((d) => d !== undefined) ?? null,
     };
   });
+  // What a date hangs on is asked first; the rest keep the order the contract raises them in.
+  return list.sort((a, b) => (a.neededBy ?? '9').localeCompare(b.neededBy ?? '9'));
 }

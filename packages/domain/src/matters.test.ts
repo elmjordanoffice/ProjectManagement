@@ -28,7 +28,7 @@ function said(taskId: string, personId: string, over: Partial<CheckinInput>): Ch
 }
 
 const question = (id: string, over: Partial<OpenQuestion> = {}): OpenQuestion => ({
-  key: `question:${id}`, question: { id, version: 1, text: id, why: '' }, findings: [], entries: [], ways: [], taskIds: [], neededBy: null, quotes: [], options: null, decisionId: null, ...over,
+  key: `question:${id}`, question: { id, version: 1, text: id, why: '' }, findings: [], entries: [], ways: [], taskIds: [], neededBy: null, quotes: [], options: null, dated: null, decisionId: null, ...over,
 });
 
 const salma = { partyId: 'qamar', partyName: 'Qamar Health Cluster', side: 'client' as const, person: { name: 'Salma Rahman', hasAccount: true } };
