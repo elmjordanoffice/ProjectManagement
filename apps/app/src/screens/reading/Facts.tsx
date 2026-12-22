@@ -182,7 +182,7 @@ export function FactCard({ fact, actions }: { fact: Fact; actions: FactActions }
   );
 }
 
-/** Rejecting a fact needs a reason; a note is optional. */
+/** Rejecting a fact needs a reason, which the person chooses: none is chosen for them. A note is optional. */
 export function RejectSheet({
   fact,
   onClose,
@@ -196,10 +196,10 @@ export function RejectSheet({
 }) {
   const t = useTheme();
   const phone = t.layout === 'phone';
-  const [reason, setReason] = useState<ReviewRejectionReason>('not_in_contract');
+  const [reason, setReason] = useState<ReviewRejectionReason | null>(null);
   const [note, setNote] = useState('');
   useEffect(() => {
-    setReason('not_in_contract');
+    setReason(null);
     setNote('');
   }, [fact?.id]);
   return (
@@ -211,7 +211,7 @@ export function RejectSheet({
       footer={
         <>
           <Button label={t.m.common.cancel} onPress={onClose} block={phone} />
-          <Button label={t.m.review.reject} variant="destructive" onPress={() => onSubmit(reason, note)} loading={busy} block={phone} />
+          <Button label={t.m.review.reject} variant="destructive" onPress={() => reason && onSubmit(reason, note)} disabled={reason === null} loading={busy} block={phone} />
         </>
       }
     >
