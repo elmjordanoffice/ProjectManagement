@@ -93,6 +93,39 @@ describe('the log of what Deputy did, page by page', () => {
     expect(pages[0]!.actions.every((a) => a.requestedBy === 'Yousef Karim')).toBe(true);
   });
 
+  it('names the plan or the document each job wrote, to the managers who may open it, and nothing for the rest', async () => {
+    const ids = (await owner.query('select app.uuidv7() as run, app.uuidv7() as letter, app.uuidv7() as plan')).rows[0] as { run: string; letter: string; plan: string };
+    const jobs = ['fffffff0-0000-4000-8000-0000000028a1', 'fffffff0-0000-4000-8000-0000000028a2', 'fffffff0-0000-4000-8000-0000000028a3'];
+    const job = (id: string, task: string, type: string, subject: string, by: Who) =>
+      owner.query(
+        `insert into assistant_action (id, org_id, project_id, task, subject_type, subject_id, requested_by, status, error) values ($1, $2, $3, $4, $5, $6, $7, 'failed', 'refused')`,
+        [id, DEMO.org, P, task, type, subject, DEMO.users[by].id],
+      );
+    try {
+      await owner.query("insert into plan_document (id, org_id, project_id, kind, created_by) values ($1, $2, $3, 'charter', $4)", [ids.plan, DEMO.org, P, DEMO.users.layla.id]);
+      await owner.query("insert into plan_run (id, org_id, project_id, kind, document_id, language, requested_by) values ($1, $2, $3, 'draft', $4, 'en', $5)", [ids.run, DEMO.org, P, ids.plan, DEMO.users.layla.id]);
+      await owner.query(
+        "insert into outgoing (id, org_id, project_id, kind, title, language, to_party_id, content, content_hash, created_by) values ($1, $2, $3, 'word_request', 'Asking for word of the test data', 'en', $4, '{}', repeat('a', 64), $5)",
+        [ids.letter, DEMO.org, P, DEMO.partyClient, DEMO.users.layla.id],
+      );
+      await job(jobs[0]!, 'draft_plan', 'plan_run', ids.run, 'layla');
+      await job(jobs[1]!, 'draft_report', 'outgoing', ids.letter, 'layla');
+      await job(jobs[2]!, 'draft_plan', 'plan_run', ids.run, 'yousef');
+      const about = async (who: Who) => new Map((await allPages(who)).flatMap((p) => p.actions).map((a) => [a.id, a.about]));
+      const laylas = await about('layla');
+      expect(jobs.map((id) => laylas.get(id))).toEqual([{ plan: 'charter', documentId: ids.plan }, { document: 'word_request', title: 'Asking for word of the test data' }, { plan: 'charter', documentId: ids.plan }]);
+      expect(laylas.get(written[0]!.id)).toBeNull();
+      // Yousef reads his own jobs, and not which draft one was about.
+      const yousefs = await about('yousef');
+      expect(jobs.map((id) => yousefs.get(id))).toEqual([undefined, undefined, null]);
+    } finally {
+      await owner.query('delete from assistant_action where id = any($1)', [jobs]);
+      await owner.query('delete from outgoing where id = $1', [ids.letter]);
+      await owner.query('delete from plan_run where id = $1', [ids.run]);
+      await owner.query('delete from plan_document where id = $1', [ids.plan]);
+    }
+  });
+
   it('starts the next page after the job named, never with it', async () => {
     const newest = written.at(-1)!.id;
     const after = await api('layla').deputy.actions.query({ projectId: P, cursor: newest });

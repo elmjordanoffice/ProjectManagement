@@ -200,6 +200,18 @@ function termsOf(lesson: Pick<MatchLesson, 'title' | 'tags'>): { term: string; r
   return terms;
 }
 
+/** A record of the project a lesson is about: an open risk or dependency, with who has it. */
+export interface TouchedRecord {
+  entryId: string;
+  kind: 'risk' | 'dependency';
+  /** Its number as its register shows it: "R1". */
+  label: string | null;
+  title: string;
+  owner: { personId: string; name: string } | null;
+  dueOn: string | null;
+  version: number;
+}
+
 /**
  * What a lesson is about in a project: the records whose titles hold one of its terms, those holding
  * the most first, else in the order given. A lesson's page opens each of them, and warns of the first
