@@ -6,10 +6,11 @@ import { Icon } from '../../ui/Icon';
 import { CaretDownIcon, CaretRightIcon, CaretUpIcon, LockSimpleIcon } from '../../ui/icons';
 import { domProps, web } from '../../ui/web';
 import { useLook } from '../look';
-import { Target } from '../Target';
-import { Words } from '../Words';
+import { Target, type TargetNode } from '../Target';
+import { Words, type TextNode } from '../Words';
 import type { CountRowProps, DatedRowProps, FactsProps, LockedProps, RestsOnProps, RowProps, RowsProps, StonesKeyProps, StonesRowProps, SumProps } from './contract';
 import { Acts } from './Buttons';
+import { usePlace } from './landing';
 
 /**
  * What stands between a row and its link: it holds nothing of its own up, so the link's whole-row target covers all of it
@@ -66,15 +67,17 @@ export function useStacked(): boolean {
 }
 
 /** What a row is called. Where it opens, this is the link, and the whole row is its to press. */
-function Name({ name, weight, open, label, here }: { name: ReactNode; weight: '500' | '600'; open: RowProps['open']; label?: string; here: boolean }) {
+function Name({ name, weight, open, label, here, landing }: { name: ReactNode; weight: '500' | '600'; open: RowProps['open']; label?: string; here: boolean; landing: string | undefined }) {
+  const link = usePlace<TargetNode>(open ? landing : undefined);
+  const alone = usePlace<TextNode>(open ? undefined : landing);
   const words = (under: boolean) => (
-    <Words record={typeof name === 'string'} balance tight weight={weight} style={under ? { textDecorationLine: 'underline' } : undefined}>
+    <Words ref={alone} landing={!open && !!landing} record={typeof name === 'string'} balance tight weight={weight} style={under ? { textDecorationLine: 'underline' } : undefined}>
       {name}
     </Words>
   );
   if (!open) return words(false);
   return (
-    <Target to={open} aria-label={label} {...domProps({ 'aria-current': here ? 'true' : undefined })} style={[LEVEL, { alignSelf: 'stretch' }]}>
+    <Target ref={link} to={open} aria-label={label} {...domProps({ 'aria-current': here ? 'true' : undefined })} style={[LEVEL, { alignSelf: 'stretch' }]}>
       {({ hovered }) => (
         <>
           {words(hovered)}
@@ -100,14 +103,14 @@ export function Under({ note }: { note: ReactNode }) {
 const frame = (phone: boolean) => ({ minHeight: phone ? 52 : 50, paddingVertical: 10 });
 
 /** One record: its mark, its name with what is said of it, and what stands at its end. */
-export function Row({ mark, name, plain = false, note, end, open, caret = false, here = false }: RowProps) {
+export function Row({ mark, name, plain = false, note, end, open, caret = false, here = false, landing }: RowProps) {
   const { c, layout } = useLook();
   const stacked = useStacked();
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 16 }, frame(layout === 'phone')]}>
       {mark}
       <View style={[LEVEL, { flex: 1, minWidth: 0 }]}>
-        <Name name={name} weight={plain ? '500' : '600'} open={open} here={here} />
+        <Name name={name} weight={plain ? '500' : '600'} open={open} here={here} landing={landing} />
         <Under note={note} />
         {stacked ? <End under>{end}</End> : null}
       </View>
@@ -135,7 +138,7 @@ const COLUMN = { en: { phone: 68, other: 84 }, ar: { phone: 84, other: 92 } };
 const COLUMN_OF_TWO = { en: 108, ar: 124 };
 
 /** The date first, then the thing, then whose it is and what is said of it. */
-export function DatedRow({ when, today, two = false, who = [], name, note, end, open, caret = false, here = false }: DatedRowProps) {
+export function DatedRow({ when, today, two = false, who = [], name, note, end, open, caret = false, here = false, landing }: DatedRowProps) {
   const { c, locale, layout, scale } = useLook();
   const stacked = useStacked();
   const day = columnDate(locale, today, { on: when.on, ...(when.or ? { or: when.or } : {}) });
@@ -149,7 +152,7 @@ export function DatedRow({ when, today, two = false, who = [], name, note, end, 
           {day}
         </Words>
         <View style={[LEVEL, { minWidth: 0 }, stacked ? null : { flex: 1 }]}>
-          <Name name={name} weight="500" open={open} label={typeof name === 'string' ? `${name}${locale === 'ar' ? '، ' : ', '}${day}` : undefined} here={here} />
+          <Name name={name} weight="500" open={open} label={typeof name === 'string' ? `${name}${locale === 'ar' ? '، ' : ', '}${day}` : undefined} here={here} landing={landing} />
           <Under note={facts.length > 1 ? <Facts of={facts} /> : facts[0]} />
           {stacked ? <End under>{end}</End> : null}
         </View>

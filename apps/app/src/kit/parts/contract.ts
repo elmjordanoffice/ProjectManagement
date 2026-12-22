@@ -87,13 +87,26 @@ export interface SourcesProps {
   children: ReactNode;
 }
 
+/** A sentence as it stands in a document, in its own language, with the part of it that proves the fact. */
+export interface Quoted {
+  before: string;
+  key: string;
+  after: string;
+  language: Locale;
+}
+
+/** `Quote`: a document's words on the page itself, under a question or beside a fact, with where they stand after them. */
+export interface QuoteProps {
+  of: Quoted;
+  source?: Source;
+}
+
 /** `SourceCard`: the document's own words. Escape, or leaving it, gives the keyboard back. */
 export interface SourceCardProps {
   source: Source;
   /** The document and its page: "Services agreement, page 2". */
   place: string;
-  /** The sentence and the part of it that proves the fact, in its own language. */
-  quote: { before: string; key: string; after: string; language: Locale } | null;
+  quote: Quoted | null;
   /** What the app adds, such as a day that moved off a weekend. */
   note?: string | null;
   ways: readonly Way[];
@@ -236,6 +249,8 @@ export interface RowProps {
   /** A caret, only where it opens a page and nothing else says so. */
   caret?: boolean;
   here?: boolean;
+  /** The key of the place the keyboard lands on (`useLanding`). */
+  landing?: string;
 }
 
 /** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. */

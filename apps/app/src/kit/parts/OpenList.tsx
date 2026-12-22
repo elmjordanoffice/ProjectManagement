@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { formatNumber, partsWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
@@ -11,16 +11,14 @@ import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
 import type { Entry, OpenListProps } from './contract';
-import { Act } from './Buttons';
 import { Round } from './Choosing';
+import { FOLD, useFold } from './Fold';
 import { land, putOn, usePlace } from './landing';
 import { Under } from './Rows';
 
 /** The list's width beside its entry, and where the page has less room. Under the least, each is a page. */
 const LIST = { wide: 348, narrow: 232 };
 const BESIDE = 640;
-/** A group shows this many before the rest fold. */
-const FOLD = 10;
 
 const keyOf = (id: string) => `entry:${id}`;
 
@@ -111,15 +109,13 @@ function OpenEntry({ inside, children }: Pick<OpenListProps, 'children'> & { ins
 
 function Group({ title, entries, open, longer, onOpen }: { title: string; entries: readonly Entry[]; open: string | null; longer: boolean; onOpen: OpenListProps['onOpen'] }) {
   const { locale } = useLook();
-  const [all, setAll] = useState(false);
-  const many = entries.length > FOLD;
   // An entry that is open is never folded away.
-  const shown = all || !many || entries.findIndex((entry) => entry.id === open) >= FOLD ? entries : entries.slice(0, FOLD);
+  const { shown, more } = useFold(entries, entries.findIndex((entry) => entry.id === open) >= FOLD, keyOf);
   return (
     <View role="region" aria-label={title}>
       <Words as="note" tone="mute" heading={2} balance={false} style={{ marginTop: 20, marginBottom: 8 }}>
         {title}
-        {many ? ` ${formatNumber(locale, entries.length)}` : null}
+        {entries.length > FOLD ? ` ${formatNumber(locale, entries.length)}` : null}
       </Words>
       <View role="list" style={{ marginHorizontal: -12 }}>
         {shown.map((entry) => (
@@ -128,17 +124,7 @@ function Group({ title, entries, open, longer, onOpen }: { title: string; entrie
           </View>
         ))}
       </View>
-      {shown.length < entries.length ? (
-        <Act
-          small
-          onPress={() => {
-            setAll(true);
-            land(keyOf(entries[FOLD]!.id));
-          }}
-        >
-          {partsWords(locale).more(entries.length - FOLD)}
-        </Act>
-      ) : null}
+      {more}
     </View>
   );
 }

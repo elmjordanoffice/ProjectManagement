@@ -34,14 +34,20 @@ export function headingsBefore(node: HTMLElement | null): HTMLElement[] {
   return [...found];
 }
 
+/** What the page is called: for what was open before the keyboard was anywhere on it. */
+const firstHeading = () => document.querySelector<HTMLElement>('h1, [role="heading"]');
+
 /** Whether the keyboard has nowhere to be: what it stood on has gone. */
 function lost(): boolean {
   const at = document.activeElement;
   return !at || at === document.body || !at.isConnected;
 }
 
-/** Puts the keyboard on something. The page stays where it is, unless the keyboard is in use and would be out of sight. */
-export function putOn(node: Node | HTMLElement): void {
+/**
+ * Puts the keyboard on something. The page stays where it is, unless the keyboard is in use and would be out of sight;
+ * `coming` is for what is on its way into sight by itself.
+ */
+export function putOn(node: Node | HTMLElement, coming = false): void {
   const at = element(node);
   if (!at) {
     AccessibilityInfo.sendAccessibilityEvent(node as Node, 'focus');
@@ -52,7 +58,7 @@ export function putOn(node: Node | HTMLElement): void {
     at.style.outline = 'none';
   }
   at.focus({ preventScroll: true });
-  if (at.matches(':focus-visible')) at.scrollIntoView({ block: 'nearest' });
+  if (!coming && at.matches(':focus-visible')) at.scrollIntoView({ block: 'nearest' });
 }
 
 const seen = (node: Node) => {
@@ -77,7 +83,7 @@ function want(key: string | undefined, from: HTMLElement | null, asked: boolean)
     const { headings = [] } = wanted ?? {};
     wanted = null;
     if (!isWeb || !lost()) return;
-    const heading = headings.find((h) => h.isConnected) ?? document.querySelector<HTMLElement>('h1, [role="heading"]');
+    const heading = headings.find((h) => h.isConnected) ?? firstHeading();
     if (heading) putOn(heading);
   }, COMES);
 }
@@ -102,7 +108,7 @@ export function giveBack(from: HTMLElement | null, headings: HTMLElement[]): voi
     putOn(from);
     return;
   }
-  const now = placeOf(from ? keys.get(from) : undefined) ?? headings.find((h) => h.isConnected);
+  const now = placeOf(from ? keys.get(from) : undefined) ?? headings.find((h) => h.isConnected) ?? firstHeading();
   if (now) putOn(now);
 }
 

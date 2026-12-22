@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { isolate, partsWords } from '@almodeer/i18n';
 import { domProps, web } from '../../ui/web';
@@ -6,7 +6,7 @@ import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
 import { Acts, WayOut } from './Buttons';
-import type { SourceCardProps, SourceLinkProps, SourcesProps } from './contract';
+import type { Quoted, QuoteProps, SourceCardProps, SourceLinkProps, SourcesProps } from './contract';
 import { AnchorProvider, Floating, useAnchor } from './Floating';
 
 const Cards = createContext<SourcesProps['card'] | null>(null);
@@ -72,7 +72,11 @@ export function SourceCard({ source, place, quote, note, ways, loading = false, 
           {partsWords(locale).loading}
         </Words>
       ) : null}
-      {quote ? <Quote of={quote} /> : null}
+      {quote ? (
+        <View style={{ marginTop: 8 }}>
+          <Said of={quote} />
+        </View>
+      ) : null}
       {note ? (
         <Words as="note" tone="mute" style={{ marginTop: 8 }}>
           {note}
@@ -89,18 +93,48 @@ export function SourceCard({ source, place, quote, note, ways, loading = false, 
   );
 }
 
+/** The document's words on the page itself: quiet, in its marks, with the part that matters in ink and where they stand after them. */
+export function Quote({ of, source }: QuoteProps) {
+  const { rtl } = useLook();
+  // Where the page reads the other way the source has a line of its own, so it is never taken for the document's words.
+  const inside = (of.language === 'ar') === rtl;
+  return (
+    <View style={{ alignSelf: 'stretch' }}>
+      <Said of={of} marked after={source && inside ? <SourceLink source={source} /> : null} />
+      {source && !inside ? (
+        <Words>
+          <SourceLink source={source} />
+        </Words>
+      ) : null}
+    </View>
+  );
+}
+
 /** A document speaks its own language whatever the reader's: its letters, its direction and its marks. It still starts at the reading side. */
-function Quote({ of }: { of: NonNullable<SourceCardProps['quote']> }) {
+function Said({ of, marked = false, after }: { of: Quoted; marked?: boolean; after?: ReactNode }) {
   const { c, rtl, letters } = useLook();
-  const { before, key: proof, after, language } = of;
+  const { language } = of;
   const own = language === 'ar' ? 'rtl' : 'ltr';
+  const [opening, closing] = marked ? (language === 'ar' ? ['«', '»'] : ['“', '”']) : ['', ''];
   return (
     <Text
       {...domProps({ lang: language, dir: own })}
-      style={[letters('body', { script: language }), { marginTop: 8, color: c.ink, textAlign: rtl ? 'right' : 'left', writingDirection: own }]}
+      style={[letters('body', { script: language }), { color: marked ? c.mute : c.ink, textAlign: rtl ? 'right' : 'left', writingDirection: own }]}
     >
-      {before}
-      <Text style={[{ fontFamily: letters('body', { script: language, weight: '600' }).fontFamily, textDecorationLine: 'underline', textDecorationColor: c.ink }, web({ textDecorationThickness: '2px', textUnderlineOffset: '4px' })]}>{proof}</Text>
+      {opening}
+      {of.before}
+      <Text
+        style={[
+          { fontFamily: letters('body', { script: language, weight: '600' }).fontFamily, color: c.ink },
+          marked ? null : { textDecorationLine: 'underline', textDecorationColor: c.ink },
+          marked ? null : web({ textDecorationThickness: '2px', textUnderlineOffset: '4px' }),
+        ]}
+      >
+        {of.key}
+      </Text>
+      {of.after}
+      {closing}
+      {after ? ' ' : null}
       {after}
     </Text>
   );
