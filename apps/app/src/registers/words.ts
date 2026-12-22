@@ -35,9 +35,15 @@ export function dueWord(w: Words, e: Pick<Entry, 'kind' | 'dueOn'>): string | nu
   return word ? interpolate(w.m.registerPages.dueOn, { what: word, date: formatDate(w.locale, e.dueOn) }) : null;
 }
 
-/** An entry's second line in the plain list: its number, its owner and the date that matters. */
+/** Who answers for an entry: its owner, or for an assumption who can verify it, else the owner someone gave it. */
+export function answersFor(w: Words, e: Pick<Entry, 'kind' | 'owner' | 'verifier'>): string {
+  if (e.kind !== 'assumption' || (!e.verifier && e.owner)) return personWord(w, e.owner);
+  return e.verifier ? interpolate(w.m.registerPages.verifies, { name: w.locale === 'ar' ? isolate(personWord(w, e.verifier)) : personWord(w, e.verifier) }) : w.m.registerPages.noVerifier;
+}
+
+/** An entry's second line in the plain list: its number, who answers for it and the date that matters, or that the work resting on it is done. */
 export function entryLine(w: Words, e: Entry): string {
-  const parts = [e.label, personWord(w, e.owner), dueWord(w, e)];
+  const parts = [e.label, answersFor(w, e), e.asksIfHeld ? w.m.registerPages.workDone : dueWord(w, e)];
   if (e.kind === 'risk') {
     const f = e.fields as Record<string, unknown>;
     const l = ratingWord(w, 'likelihood', (f.likelihood ?? null) as RiskRating | null);
@@ -47,9 +53,10 @@ export function entryLine(w: Words, e: Entry): string {
   return detailLine(w.locale, parts);
 }
 
-/** What a row's trailing words say: past its date first, then needing attention, else its status when it is not open. */
+/** What a row's trailing words say: past its date first, then the question it asks, then needing attention, else its status when it is not open. */
 export function entryFlag(w: Words, e: Entry, attention: boolean): string | null {
   if (e.pastItsDate) return w.m.registerPages.pastDate;
+  if (e.asksIfHeld) return w.m.registerPages.didItHold;
   if (attention) return w.m.registerPages.needsAttention;
   if (!e.open) return statusWord(w, e.kind, e.status);
   return null;

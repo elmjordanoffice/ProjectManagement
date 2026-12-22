@@ -138,11 +138,12 @@ describe('the health rings', () => {
     expect(ring(r, 'resources').checks[0]).toEqual({ key: 'over_capacity', state: 'late', count: 2, items: [] });
   });
 
-  it('risk: risks that need attention and lack an owner, a response or a review date; past review; assumptions; issues', () => {
+  it('risk: open risks that lack an owner, a response or a review date, needing attention or not; past review; assumptions; issues', () => {
     const r = healthRings({
       ...empty(),
       risks: [
         { id: 'r1', title: 'Hosting late', open: true, needsAttention: true, ownerOnProject: true, hasResponse: true, reviewOn: null },
+        { id: 'r4', title: 'Test data late', open: true, needsAttention: false, ownerOnProject: true, hasResponse: true, reviewOn: null },
         { id: 'r2', title: 'Scope disputes', open: true, needsAttention: true, ownerOnProject: false, hasResponse: true, reviewOn: '2027-03-01' },
         { id: 'r3', title: 'Closed', open: false, needsAttention: false, ownerOnProject: false, hasResponse: false, reviewOn: '2027-01-01' },
       ],
@@ -151,7 +152,7 @@ describe('the health rings', () => {
     });
     const k = ring(r, 'risk');
     expect(states(k)).toEqual({ risks_incomplete: 'attention', risks_past_review: 'late', assumptions_unverified: 'attention', issues: 'attention' });
-    expect(k.checks[0]!.items.map((i) => [i.id, i.lacks])).toEqual([['r1', ['review_date']], ['r2', ['owner']]]);
+    expect(k.checks[0]!.items.map((i) => [i.id, i.lacks])).toEqual([['r1', ['review_date']], ['r4', ['review_date']], ['r2', ['owner']]]);
     expect(k.checks[1]!.items.map((i) => i.id)).toEqual(['r2']);
     const late = healthRings({ ...empty(), issues: [{ id: 'i1', title: 'x', open: true, ownerOnProject: true, reviewOn: '2027-03-01' }] });
     expect(ring(late, 'risk').checks[3]).toMatchObject({ state: 'late', items: [{ issue: 'past_review' }] });

@@ -12,6 +12,7 @@ import { groupGaps } from '@almodeer/domain';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { FIXTURE, OBSERVER, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
+import { planId } from '../../../packages/db/seed/plan';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
 import { baseEnv, client as clientFor, code, signIn } from './helpers';
@@ -73,6 +74,48 @@ describe('what the checks find', () => {
       ['party_not_reached', 1],
       ['dependency_overdue', 1],
     ]);
+  });
+
+  it('gives the risks with no review date that Health gives, and asks whether an assumption held once its work is done', async () => {
+    const layla = api('layla');
+    const risks = [FIXTURE.risk('integration'), FIXTURE.risk('testing')];
+    await owner.query('update register_entry set review_on = null where id = any($1)', [risks]);
+    const undated = (await list()).open.filter((o) => o.check === 'entry_without_date').map((o) => o.subject).sort();
+    expect(undated).toEqual(risks.map((id) => `entry:${id}`).sort());
+    const ring = (await layla.status.health.query({ projectId: P })).rings.find((r) => r.domain === 'risk')!;
+    const lacking = ring.checks.find((c) => c.key === 'risks_incomplete')!.items.filter((i) => i.lacks?.includes('review_date'));
+    expect(lacking.map((i) => `entry:${i.id}`).sort()).toEqual(undated);
+    await owner.query("update register_entry set review_on = '2027-03-15' where id = any($1)", [risks]);
+
+    // The task that rests on the sponsor assumption is done, so nothing about it is late; the environments’ task is not.
+    const rests = async (task: string, key: string) =>
+      (
+        await owner.query(
+          `insert into record_link (id, org_id, project_id, from_type, from_id, to_type, to_id, relation, created_by)
+           values (app.uuidv7(), $1, $2, 'plan_task', $3, 'register_entry', $4, 'depends_on', (select id from app_user where email = $5)) returning id`,
+          [DEMO.org, P, planId(task), FIXTURE.assumption(key), DEMO.users.layla.email],
+        )
+      ).rows[0].id as string;
+    const links = [await rests('sponsor', 'sponsor'), await rests('his', 'environments')];
+    const { entries } = await layla.registers.entries.query({ projectId: P, view: 'assumptions' });
+    const read = (key: string) => {
+      const e = entries.find((x) => x.id === FIXTURE.assumption(key))!;
+      return { late: e.pastItsDate, asks: e.asksIfHeld, status: e.status };
+    };
+    expect(read('sponsor')).toEqual({ late: false, asks: true, status: 'open' });
+    expect(read('environments')).toEqual({ late: true, asks: false, status: 'open' });
+    expect(read('data')).toEqual({ late: false, asks: false, status: 'open' });
+    const open = (await list()).open.filter((o) => o.check === 'assumption_unconfirmed');
+    expect(open.map((o) => [o.subject, o.variant])).toEqual([
+      [`entry:${FIXTURE.assumption('sponsor')}`, 'work_done'],
+      [`entry:${FIXTURE.assumption('environments')}`, 'late'],
+      [`entry:${FIXTURE.assumption('annex')}`, 'none'],
+    ]);
+    expect(groupGaps(open).map((g) => [g.key, g.items.length])).toEqual([
+      ['assumption_unconfirmed:work_done', 1],
+      ['assumption_unconfirmed', 2],
+    ]);
+    await owner.query('delete from record_link where id = any($1)', [links]);
   });
 
   it('shows the managers alone', async () => {

@@ -29,7 +29,7 @@ function lineKey(f: Worded): LineKey {
     case 'risk_without_owner':
       return f.variant === 'left' ? 'risk_without_owner_left' : 'risk_without_owner';
     case 'assumption_unconfirmed':
-      return f.variant === 'late' ? 'assumption_unconfirmed_late' : 'assumption_unconfirmed_none';
+      return f.variant === 'late' ? 'assumption_unconfirmed_late' : f.variant === 'work_done' ? 'assumption_unconfirmed_work_done' : 'assumption_unconfirmed_none';
     case 'entry_without_owner':
       return f.variant === 'dependency' ? 'entry_without_owner_dependency' : 'entry_without_owner_issue';
     case 'entry_without_date':
@@ -63,6 +63,7 @@ export function gapLine(m: Messages, locale: Locale, f: Worded, money: Money): s
 function groupKey(g: { check: AnyGapCheck; variant: string | null }): GroupKey {
   if (g.check === 'entry_without_owner') return g.variant === 'dependency' ? 'entry_without_owner_dependency' : 'entry_without_owner_issue';
   if (g.check === 'entry_without_date') return g.variant === 'dependency' ? 'entry_without_date_dependency' : 'entry_without_date_risk';
+  if (g.variant === 'work_done') return 'assumption_unconfirmed_work_done';
   return g.check as GroupKey;
 }
 
@@ -84,6 +85,7 @@ const LISTS: Record<GroupKey, keyof Messages['gapChecks']['showItems']> = {
   two_accountable: 'deliverables',
   risk_without_owner: 'risks',
   assumption_unconfirmed: 'assumptions',
+  assumption_unconfirmed_work_done: 'assumptions',
   risk_without_response: 'risks',
   entry_without_owner_issue: 'issues',
   entry_without_owner_dependency: 'dependencies',

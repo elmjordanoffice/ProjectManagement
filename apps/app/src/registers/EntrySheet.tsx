@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { ENTRY_STATUSES_3B, type RegisterKind } from '@almodeer/domain';
+import { ENTRY_STATUSES_3B, entryNeedsAttention, type RegisterKind } from '@almodeer/domain';
 import { formatDate, interpolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
@@ -24,7 +24,6 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, DateField, DeputyStone, Divider, ErrorState, Sheet, Skeleton, Tag, Text, TextField, useToast } from '../ui';
 import { useEntry, useLinks, useManagesRegisters, useMessageDates, useNextReport, useRefreshRegisters, type Entry, type EntryDetail } from './data';
-import { entryNeedsAttention } from './compute';
 import { EntryForm } from './EntryForm';
 import { ReasonSheet } from './Page';
 import { personWord, ratingWord, statusWord, writtenTitle, type Words } from './words';
@@ -143,7 +142,9 @@ function Fields({ detail, w, people }: { detail: EntryDetail; w: Words; people: 
       rows.push([p.fields.measure, text('measure')], [p.fields.startingValue, text('startingValue')], [p.fields.target, text('target')], [p.fields.targetDate, date('targetDate')]);
       break;
   }
-  rows.push([p.form.owner, personWord(w, e.owner)], [p.form.named, e.named.map((n) => personWord(w, n)).join(w.locale === 'ar' ? '، ' : ', ') || null], [p.form.sharing, p.sharing[e.sharing]]);
+  // An assumption is short of nothing without an owner: who can verify it is among its fields above.
+  if (e.kind !== 'assumption' || e.owner) rows.push([p.form.owner, personWord(w, e.owner)]);
+  rows.push([p.form.named, e.named.map((n) => personWord(w, n)).join(w.locale === 'ar' ? '، ' : ', ') || null], [p.form.sharing, p.sharing[e.sharing]]);
   return (
     <View style={{ gap: space[3] }}>
       {rows.map(([label, value]) => (
@@ -190,6 +191,7 @@ function StatusTaps({ detail }: { detail: EntryDetail }) {
   const pickedDay = parseDay(day);
   return (
     <Section title={tap.title}>
+      {e.asksIfHeld ? <Text variant="body">{t.m.registerPages.asksIfHeld}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
         {taps.map((x) => (
           <Button
@@ -280,9 +282,9 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
   const e = d?.entry;
   // The Arabic nouns for an issue, a dependency and a benefit are feminine, and the verbs about them agree.
   const feminine = !!e && FEMININE.has(e.kind);
-  const attention = !!e && (e.kind === 'risk' ? e.needsAttention === true : entryNeedsAttention(e as Entry));
+  const attention = !!e && entryNeedsAttention(e);
   const people = new Map<string, string>();
-  for (const n of e?.named ?? []) people.set(n.id, personWord(w, n));
+  for (const n of [...(e?.named ?? []), e?.verifier, e?.onPerson]) if (n) people.set(n.id, personWord(w, n));
   const phone = t.layout === 'phone';
   const title = e ? writtenTitle(w, e.label ? `${e.label} · ${e.title}` : e.title) : p.sheet.fields;
   const others = (links.data?.links ?? []).flatMap((l) => (e && l.from.id === e.id ? [{ relation: l.relation, end: l.to }] : e && l.to.id === e.id ? [{ relation: l.relation, end: l.from }] : []));
@@ -301,8 +303,8 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
             {e.state === 'draft' ? <Tag label={p.sheet.draft} /> : null}
             <Tag label={p.kinds[e.kind]} />
             <Tag label={statusWord(w, e.kind, e.status)} />
-            {/* As the list flags it: late first, else needing attention, by the RAID log's rule for its kind (section 6.2). */}
-            {e.pastItsDate ? <Tag label={p.pastDate} /> : attention ? <Tag label={p.needsAttention} /> : null}
+            {/* As the list flags it: late first, else needing attention, by the one rule of section 6.2; a question is asked below. */}
+            {e.pastItsDate ? <Tag label={p.pastDate} /> : attention && !e.asksIfHeld ? <Tag label={p.needsAttention} /> : null}
           </View>
           {e.state === 'draft' && manages ? (
             <View style={{ gap: space[2] }}>

@@ -1325,6 +1325,7 @@ export const en = {
       risk_without_owner: 'The risk “{title}” has no owner.',
       risk_without_owner_left: 'The owner of the risk “{title}”, {name}, is no longer on the project.',
       assumption_unconfirmed_late: 'The assumption “{title}” was to be verified by {date}, and it is still open.',
+      assumption_unconfirmed_work_done: 'The work that rests on this assumption is done. Did it hold? “{title}”',
       assumption_unconfirmed_none: 'No date is set to verify the assumption “{title}”.',
       risk_without_response: 'The risk “{title}” has no response.',
       entry_without_owner_issue: 'The issue “{title}” has no owner.',
@@ -1346,6 +1347,7 @@ export const en = {
       two_accountable: plural({ one: '1 deliverable has more than one person accountable.', other: '{count} deliverables have more than one person accountable.' }),
       risk_without_owner: plural({ one: '1 risk has no owner.', other: '{count} risks have no owner.' }),
       assumption_unconfirmed: plural({ one: '1 assumption is past its verify-by date or has none.', other: '{count} assumptions are past their verify-by date or have none, {late} of them past it.' }),
+      assumption_unconfirmed_work_done: plural({ one: 'The work that rests on 1 assumption is done. Did it hold?', other: 'The work that rests on {count} assumptions is done. Did they hold?' }),
       risk_without_response: plural({ one: '1 risk has no response.', other: '{count} risks have no response.' }),
       entry_without_owner_issue: plural({ one: '1 issue has no owner.', other: '{count} issues have no owner.' }),
       entry_without_owner_dependency: plural({ one: '1 dependency has no owner.', other: '{count} dependencies have no owner.' }),
@@ -2091,11 +2093,20 @@ export const en = {
     entryLine: '{label} · {title}',
     owner: 'Owner: {name}',
     noOwner: 'No owner',
+    /** Who answers for an assumption: the person who can verify it. */
+    verifies: '{name} can verify it',
+    noVerifier: 'No one named to verify it',
+    /** Said instead of a date passed, once every task that rests on an assumption is done; its status waits for a person. */
+    workDone: 'The work that rests on it is done',
+    didItHold: 'Did it hold?',
+    asksIfHeld: 'The work that rests on it is done. Did it hold?',
     dueOn: '{what} {date}',
     pastDate: 'Late',
     needsAttention: 'Needs attention',
     /** The one fixed rule, said under the risk map (section 6.2). */
     riskRule: 'A risk needs attention when one of its likelihood and impact is high and the other at least medium, when it has no owner or no response, or when it is past its review date.',
+    /** After the rule, for the managers, who read the gaps. */
+    riskRuleGaps: 'A risk with no review date is listed under the gaps.',
     ratedOnThree: 'Rated on three levels',
     rateOnFive: 'Rate on five points',
     /** Drafts and proposed changes, the managers' alone (section 8). */
@@ -2375,6 +2386,7 @@ export const en = {
       dotLate: 'late',
       dotVerified: 'verified',
       dotOpen: 'open',
+      dotAsks: 'the work that rests on it is done, did it hold?',
       fromReading: 'From the contract reading',
       fromContract: 'From the contract',
       marks: { done: 'Done', not_needed: 'Not needed' },

@@ -23,7 +23,9 @@ import type { WriteSheet, WriteValue } from '@almodeer/documents';
 import {
   IMPACT_WORDS,
   LIKELIHOOD_WORDS,
+  entryNeedsAttention,
   impactWord,
+  isIncomplete,
   likelihoodWord,
   type Level,
   type RegisterEntryView,
@@ -50,6 +52,9 @@ import {
 } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '../router';
 import type { RegisterExport } from './exportNames';
+
+/** The one rule for which entries need attention (packages/domain registers.ts), under the name the custom reports read it by. */
+export { entryNeedsAttention as needsAttention } from '@almodeer/domain';
 
 type Out = AppRouterOutputs;
 export type Entries = Out['registers']['entries'];
@@ -146,7 +151,7 @@ function raidBars(m: Messages, entries: RegisterEntryView[], kinds: readonly ('r
   return kinds.map((kind) => {
     const of = entries.filter((e) => e.kind === kind && e.open);
     const late = of.filter((e) => e.pastItsDate).length;
-    const attention = of.filter((e) => !e.pastItsDate && needsAttention(e)).length;
+    const attention = of.filter((e) => !e.pastItsDate && entryNeedsAttention(e)).length;
     const rest = of.length - late - attention;
     return {
       key: kind,
@@ -160,16 +165,6 @@ function raidBars(m: Messages, entries: RegisterEntryView[], kinds: readonly ('r
       ],
     };
   });
-}
-
-/**
- * An entry of the RAID log needs attention when it is past its date or has no owner on the project
- * (section 6.2); a risk also by the one fixed rule. Open gap checks join this from the gap checks.
- */
-export function needsAttention(e: RegisterEntryView): boolean {
-  if (!e.open) return false;
-  if (e.pastItsDate || !e.owner || !e.owner.onProject) return true;
-  return e.needsAttention === true;
 }
 
 function entriesLayout(register: Extract<RegisterExport, 'risks' | 'raid' | 'issues' | 'assumptions' | 'dependencies' | 'lessons' | 'benefits'>, data: Extract<RegisterData, { kind: 'entries' }>, language: Locale, externalOnly: boolean) {
@@ -227,7 +222,7 @@ function entriesLayout(register: Extract<RegisterExport, 'risks' | 'raid' | 'iss
                     id: e.id,
                     likelihood: f(e).likelihood as number,
                     impact: f(e).impact as number,
-                    incomplete: e.open && (!e.owner?.onProject || !text(f(e).response)),
+                    incomplete: isIncomplete(e),
                     overdue: e.pastItsDate,
                   })),
                   scale: 5,
@@ -251,7 +246,7 @@ function entriesLayout(register: Extract<RegisterExport, 'risks' | 'raid' | 'iss
       const open = rows.filter((e) => e.open);
       const sentence =
         register === 'raid'
-          ? raidSentence(w, { total: rows.length, attention: open.filter(needsAttention).length })
+          ? raidSentence(w, { total: rows.length, attention: open.filter(entryNeedsAttention).length })
           : logSentence(w, register, { total: rows.length, open: open.length, late: open.filter((e) => e.pastItsDate).length });
       const bars = raidBars(m, rows, kinds);
       const pic = rows.length === 0 ? null : visual(partsBarsSvg({ bars, width: PAGE_WIDTH, title: sentence, dir }), `${sentence} ${bars.map((b) => b.label).join('. ')}.`);
@@ -260,7 +255,7 @@ function entriesLayout(register: Extract<RegisterExport, 'risks' | 'raid' | 'iss
         return {
           sentence,
           header: [c.number, c.kind, c.title, c.owner, c.status, c.dateThatMatters, c.attention],
-          rows: listed.map((e): Cell[] => [label(e), p.kinds[e.kind], e.title, personName(m, e.owner), status(e), date(e.dueOn), needsAttention(e) ? p.yes : p.no]),
+          rows: listed.map((e): Cell[] => [label(e), p.kinds[e.kind], e.title, e.kind === 'assumption' ? (e.verifier ? interpolate(p.verifies, { name: personName(m, e.verifier) }) : '') : personName(m, e.owner), status(e), date(e.dueOn), entryNeedsAttention(e) ? p.yes : p.no]),
           widths: [7, 14, 50, 22, 12, 12, 12],
           sources: sourceRows(listed),
           key: [m.registerPages.exports.sourcesKey],
@@ -298,7 +293,7 @@ function entriesLayout(register: Extract<RegisterExport, 'risks' | 'raid' | 'iss
         sentence,
         header: [c.number, c.dependency, c.onWhom, p.fields.direction, c.forTask, p.fields.neededBy, c.status, c.closedOn, c.sources, c.sharing],
         rows: rows.map((e): Cell[] => {
-          const on = f(e).onPersonId ? personName(m, e.named.find((n) => n.id === f(e).onPersonId) ?? null) || '' : party(f(e).onPartyId);
+          const on = e.onPerson ? personName(m, e.onPerson) : party(f(e).onPartyId);
           const direction = f(e).direction as 'we_wait' | 'they_wait' | null;
           return [
             label(e),
@@ -333,7 +328,7 @@ function entriesLayout(register: Extract<RegisterExport, 'risks' | 'raid' | 'iss
           label(e),
           e.title,
           text(f(e).restsOn),
-          personName(m, e.named.find((n) => n.id === f(e).whoCanConfirm) ?? null),
+          personName(m, e.verifier),
           date(f(e).confirmBy as string | null),
           join(language, tasks(e, 'depends_on')),
           status(e),

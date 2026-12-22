@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { Role } from '@almodeer/charts';
-import { IMPACT_WORDS, LIKELIHOOD_WORDS, RAID_KINDS, type RaidKind, type RegisterKind } from '@almodeer/domain';
+import { entryNeedsAttention, IMPACT_WORDS, LIKELIHOOD_WORDS, RAID_KINDS, type RaidKind, type RegisterKind } from '@almodeer/domain';
 import { detailLine, formatDate, interpolate, logSentence, pluralise, raidSentence, risksSentence } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useQuery } from '@tanstack/react-query';
@@ -22,7 +22,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, ErrorState, PageSkeleton, Text } from '../ui';
 import { PlusIcon } from '../ui/icons';
 import { DateLine, PartsBars, RiskMap, type DateLineMark, type PartsBarsRow } from '../visuals';
-import { entryNeedsAttention, linksOf, logCounts, mapRisks, raidInOrder, raidParts, risksInOrder } from './compute';
+import { linksOf, logCounts, mapRisks, raidInOrder, raidParts, risksInOrder } from './compute';
 import { useClauses, useEntries, useLinks, useProposals, useRegisterReach, type Entry } from './data';
 import { EntryForm } from './EntryForm';
 import { EntrySheet } from './EntrySheet';
@@ -33,7 +33,7 @@ import { FullTable, type FullColumn } from './FullTable';
 import { AnswerCard, DraftsGroup, RegisterShell, RowsGroup } from './Page';
 import { ProposalsGroup } from './Proposals';
 import { filterFrom, filtersOffered, viewFrom, viewHref, viewsOffered, type RaidFilter } from './views';
-import { dueWord, entryFlag, entryLine, personWord, ratingWord, statusWord, sourcesText } from './words';
+import { answersFor, dueWord, entryFlag, entryLine, personWord, ratingWord, statusWord, sourcesText } from './words';
 
 const FILTER_KIND: Record<RaidFilter, RaidKind> = { issues: 'issue', assumptions: 'assumption', dependencies: 'dependency' };
 
@@ -115,7 +115,7 @@ export default function RisksScreen() {
         ? logSentence(w, filter, logCounts(shown, FILTER_KIND[filter]))
         : raidSentence(w, { total: shown.length, attention: shown.filter(entryNeedsAttention).length });
 
-  const rowOf = (e: Entry) => ({ id: e.id, title: e.title, subtitle: entryLine(w, e), flag: entryFlag(w, e, e.kind === 'risk' ? e.needsAttention === true : entryNeedsAttention(e)) });
+  const rowOf = (e: Entry) => ({ id: e.id, title: e.title, subtitle: entryLine(w, e), flag: entryFlag(w, e, entryNeedsAttention(e)) });
 
   let visual: React.ReactNode = null;
   let listed: Entry[];
@@ -135,7 +135,7 @@ export default function RisksScreen() {
             onCellPress={(c) => setCell(c.riskIds.length ? c.riskIds : null)}
           />
           <Text variant="footnote" tone="muted">
-            {p.riskRule}
+            {manages ? `${p.riskRule} ${p.riskRuleGaps}` : p.riskRule}
           </Text>
           {grid === 5 && threeLevel.length > 0 ? (
             <View style={{ gap: space[1] }}>
@@ -150,7 +150,8 @@ export default function RisksScreen() {
         </View>
       );
   } else if (filter === 'assumptions') {
-    // Each dot is named with its number and date, and "Late" where its date has passed; the open
+    // Each dot is named with its number and date, and "Late" where its date has passed, or that the work
+    // resting on it is done and it asks whether it held; the open
     // assumptions with no date to verify by are listed beside the line, so the visual holds them all.
     const dots: DateLineMark[] = shown
       .filter((e) => e.dueOn)
@@ -160,7 +161,7 @@ export default function RisksScreen() {
         filled: e.status === 'confirmed',
         late: e.pastItsDate,
         short: e.label ?? undefined,
-        label: interpolate(p.raid.dot, { label: `${e.label ?? ''} ${e.title}`.trim(), date: formatDate(t.locale, e.dueOn!), state: e.pastItsDate ? p.raid.dotLate : e.status === 'confirmed' ? p.raid.dotVerified : p.raid.dotOpen }),
+        label: interpolate(p.raid.dot, { label: `${e.label ?? ''} ${e.title}`.trim(), date: formatDate(t.locale, e.dueOn!), state: e.pastItsDate ? p.raid.dotLate : e.asksIfHeld ? p.raid.dotAsks : e.status === 'confirmed' ? p.raid.dotVerified : p.raid.dotOpen }),
       }));
     const undated = shown.filter((e) => !e.dueOn && e.open);
     visual =
@@ -170,7 +171,7 @@ export default function RisksScreen() {
           <UndatedList heading={p.raid.undated} items={undated.map((e) => ({ id: e.id, label: detailLine(t.locale, [e.label, e.title]) }))} onOpen={open} />
         </View>
       );
-    listed = [...shown].sort((a, b) => Number(b.open) - Number(a.open) || Number(b.pastItsDate) - Number(a.pastItsDate) || (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999'));
+    listed = [...shown].sort((a, b) => Number(b.open) - Number(a.open) || Number(entryNeedsAttention(b)) - Number(entryNeedsAttention(a)) || (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999'));
   } else {
     const parts = raidParts(shown, kinds);
     const bars: PartsBarsRow[] = parts.map((x) => {
@@ -223,7 +224,7 @@ export default function RisksScreen() {
           { key: 'number', label: c.number, text: (e) => e.label ?? '', compare: (a, b) => (a.number ?? 0) - (b.number ?? 0), width: 72 },
           { key: 'title', label: c.title, text: (e) => e.title },
           { key: 'kind', label: c.kind, text: (e) => p.kinds[e.kind] },
-          { key: 'owner', label: c.owner, text: (e) => personWord(w, e.owner) },
+          { key: 'owner', label: c.owner, text: (e) => answersFor(w, e) },
           { key: 'status', label: c.status, text: (e) => statusWord(w, e.kind, e.status) },
           { key: 'date', label: c.dateThatMatters, text: (e) => dueWord(w, e) ?? '', compare: (a, b) => (a.dueOn ?? '').localeCompare(b.dueOn ?? '') },
           { key: 'raised', label: c.raisedOn, text: (e) => date(e.raisedOn) },

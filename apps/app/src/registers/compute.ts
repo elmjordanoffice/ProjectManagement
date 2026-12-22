@@ -5,7 +5,7 @@
  * steps toward acceptance. Code computes every count and date here from confirmed rows; nothing here
  * judges a person or ranks anyone.
  */
-import { accountability, type Level, type RaidKind, type RegisterKind, type RiskRating } from '@almodeer/domain';
+import { accountability, entryNeedsAttention, isIncomplete, type Level, type RaidKind, type RegisterKind, type RiskRating } from '@almodeer/domain';
 import type { Check, DeliverablesData, Entry, Item, Letter, Link, StakeholderRow } from './data';
 
 const LEVEL_STEP: Record<Level, number> = { low: 1, medium: 2, high: 3 };
@@ -17,11 +17,6 @@ const text = (e: Entry, key: string) => {
   const v = (e.fields as Record<string, unknown>)[key];
   return typeof v === 'string' && v.trim() ? v : null;
 };
-
-/** A risk with no owner on the project or no response: the amber "Incomplete" on the map (section 14.4). */
-export function riskIncomplete(e: Entry): boolean {
-  return e.open && (!e.owner?.onProject || text(e, 'response') === null);
-}
 
 export interface MapInput {
   id: string;
@@ -50,7 +45,7 @@ export function mapRisks(entries: readonly Entry[], grid: 3 | 5): { placed: MapI
       unrated.push(e);
       continue;
     }
-    const base = { id: e.id, title: e.title, incomplete: riskIncomplete(e), overdue: e.pastItsDate };
+    const base = { id: e.id, title: e.title, incomplete: isIncomplete(e), overdue: e.pastItsDate };
     if (grid === 3) placed.push({ ...base, likelihood: typeof l === 'number' ? l : LEVEL_ON_FIVE[l], impact: typeof i === 'number' ? i : LEVEL_ON_FIVE[i] });
     else if (typeof l === 'number' && typeof i === 'number') placed.push({ ...base, likelihood: l, impact: i });
     else threeLevel.push(e);
@@ -77,16 +72,6 @@ export function risksInOrder(entries: readonly Entry[]): Entry[] {
       for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) return y[k]! - x[k]!;
       return 0;
     });
-}
-
-/**
- * An entry of the RAID log needs attention when it is past its date or has no owner on the project
- * (section 6.2), and a risk also by the one fixed rule. Open gap checks are the gap checks' own.
- */
-export function entryNeedsAttention(e: Entry): boolean {
-  if (!e.open) return false;
-  if (e.pastItsDate || !e.owner?.onProject) return true;
-  return e.needsAttention === true;
 }
 
 export interface RaidParts {

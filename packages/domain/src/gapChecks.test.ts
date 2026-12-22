@@ -144,6 +144,21 @@ describe('what the checks read', () => {
     expect(aboutPassedDate(found[0]!)).toBe(true);
   });
 
+  it('asks whether an assumption held once the work that rests on it is done, in a line of its own, and never calls it late', () => {
+    let input = replace(clean(), 'a1', { fields: { confirmBy: '2027-01-10' }, workDone: true });
+    input = { ...input, entries: [...input.entries, entry({ id: 'a2', kind: 'assumption', fields: { confirmBy: '2027-03-01' }, workDone: false })] };
+    const found = findGaps(input);
+    expect(found.map((f) => [f.subject, f.check, f.variant, f.fix])).toEqual([
+      ['entry:a1', 'assumption_unconfirmed', 'work_done', 'status'],
+      ['entry:a2', 'assumption_unconfirmed', 'late', 'confirmBy'],
+    ]);
+    expect(groupGaps(found).map((g) => [g.key, g.variant])).toEqual([['assumption_unconfirmed:work_done', 'work_done'], ['assumption_unconfirmed', null]]);
+    // A reason given while it was late no longer holds: what the check saw has changed.
+    expect(found[0]!.seen).not.toBe(findGaps(replace(clean(), 'a1', { fields: { confirmBy: '2027-01-10' } }))[0]!.seen);
+    // A date still to come raises nothing, the work done or not.
+    expect(findGaps(replace(clean(), 'a1', { workDone: true }))).toEqual([]);
+  });
+
   it('reads closed entries and a met dependency as settled', () => {
     let closed = replace(clean(), 'r1', { status: 'closed', ownerPersonId: null, reviewOn: '2027-01-01' });
     closed = replace(closed, 'd1', { status: 'met', fields: { neededBy: '2027-01-01' } });

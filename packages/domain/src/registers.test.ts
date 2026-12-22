@@ -25,6 +25,9 @@ import {
   parseEntryLabel,
   parseFields,
   parseProposalChanges,
+  asksIfHeld,
+  entryNeedsAttention,
+  lacks,
   pastItsDate,
   ratedOnThreeLevels,
   REGISTER_KINDS,
@@ -160,6 +163,51 @@ describe('the fields of each kind', () => {
     expect(EntryInputSchema.parse(entry).title).toBe('Testers are not trained in time.');
     expect(() => EntryInputSchema.parse({ ...entry, title: '' })).toThrow();
     expect(() => EntryInputSchema.parse({ ...entry, sharing: 'public' })).toThrow();
+  });
+});
+
+describe('what an entry lacks, and what needs attention', () => {
+  const holds = (over: Partial<Parameters<typeof lacks>[0]>) => lacks({ kind: 'risk', open: true, hasOwner: true, hasResponse: true, reviewOn: '2027-04-01', ...over });
+  it('a risk lacks an owner, a response or a review date', () => {
+    expect(holds({})).toEqual([]);
+    expect(holds({ reviewOn: null })).toEqual(['review_date']);
+    expect(holds({ hasOwner: false, hasResponse: false, reviewOn: null })).toEqual(['owner', 'response', 'review_date']);
+    expect(holds({ open: false, hasOwner: false })).toEqual([]);
+  });
+
+  it('an assumption lacks who can verify it, and never an owner, which nothing asks of it', () => {
+    const assumption = { kind: 'assumption' as const, open: true, hasOwner: false };
+    expect(lacks({ ...assumption, hasVerifier: true })).toEqual([]);
+    expect(lacks({ ...assumption, hasVerifier: false })).toEqual(['verifier']);
+    expect(lacks({ kind: 'issue', open: true, hasOwner: false })).toEqual(['owner']);
+    expect(lacks({ kind: 'dependency', open: true, hasOwner: false })).toEqual(['owner']);
+  });
+
+  it('asks whether an assumption held once all the work that rests on it is done, instead of calling it late', () => {
+    const a = { kind: 'assumption' as const, status: 'open', reviewOn: null, fields: { ...emptyFields('assumption'), confirmBy: '2027-01-10' } };
+    expect(asksIfHeld(a, true, TODAY)).toBe(true);
+    expect(asksIfHeld(a, false, TODAY)).toBe(false);
+    // No date to verify it by, and the work is done: the same question. A date still to come is left alone.
+    expect(asksIfHeld({ ...a, fields: { ...a.fields, confirmBy: null } }, true, TODAY)).toBe(true);
+    expect(asksIfHeld({ ...a, fields: { ...a.fields, confirmBy: '2027-06-07' } }, true, TODAY)).toBe(false);
+    expect(asksIfHeld({ ...a, status: 'confirmed' }, true, TODAY)).toBe(false);
+    expect(asksIfHeld({ kind: 'issue', status: 'open', reviewOn: '2027-01-10', fields: {} }, true, TODAY)).toBe(false);
+  });
+
+  it('needs attention when late, asked about, short of someone to answer for it, or by the risk rule; never for a missing review date alone', () => {
+    const on = { id: 'p1', name: 'Salma Rahman', onProject: true };
+    const view = (over: Partial<Parameters<typeof entryNeedsAttention>[0]>) =>
+      entryNeedsAttention({ kind: 'assumption', open: true, owner: null, verifier: on, reviewOn: null, fields: { ...emptyFields('assumption'), whoCanConfirm: 'p1' }, pastItsDate: false, asksIfHeld: false, needsAttention: null, ...over } as Parameters<typeof entryNeedsAttention>[0]);
+    expect(view({})).toBe(false);
+    expect(view({ verifier: { ...on, onProject: false } })).toBe(true);
+    expect(view({ verifier: null })).toBe(true);
+    expect(view({ asksIfHeld: true })).toBe(true);
+    expect(view({ pastItsDate: true })).toBe(true);
+    expect(view({ open: false, verifier: null })).toBe(false);
+    const risk = { kind: 'risk' as const, owner: on, fields: { ...emptyFields('risk'), response: 'Ask now.' } };
+    expect(view({ ...risk, needsAttention: false } as never)).toBe(false);
+    expect(view({ ...risk, needsAttention: true } as never)).toBe(true);
+    expect(view({ kind: 'dependency', fields: emptyFields('dependency') } as never)).toBe(true);
   });
 });
 

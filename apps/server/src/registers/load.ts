@@ -5,6 +5,7 @@
  * risk register and in the RAID log is the same row (docs/spaces-and-registers.md section 5).
  */
 import {
+  asksIfHeld,
   dateThatMatters,
   entryLabel,
   isOpenEntry,
@@ -74,12 +75,23 @@ type EntryRow = {
   version: number;
   tags: string[];
   scope: LessonScope;
+  /** For an assumption: there is work that rests on it in the plan, and all of it is done. */
+  work_done: boolean;
 };
+
+/**
+ * Whether every task that rests on an assumption is done, by the links between them (`depends_on`);
+ * false with no such task, for a reader who cannot read the plan, and for every other kind of entry.
+ */
+export const WORK_DONE = sql`(e.kind = 'assumption' and coalesce((
+    select bool_and(t.status = 'done') from record_link l join plan_task t on t.id = case when l.from_type = 'plan_task' then l.from_id else l.to_id end
+    where l.relation = 'depends_on' and ((l.from_type = 'plan_task' and l.to_type = 'register_entry' and l.to_id = e.id)
+      or (l.to_type = 'plan_task' and l.from_type = 'register_entry' and l.from_id = e.id))), false))`;
 
 /** The columns of an entry the app role may select: never the check-in an issue was drafted from. */
 const ENTRY_COLUMNS = sql`e.id, e.project_id, e.kind, e.number, e.title, e.description, e.owner_person_id, e.named_person_ids, e.status,
   e.raised_on::text, e.review_on::text, e.last_reviewed_on::text, e.closed_on::text, e.note, e.fields, e.refs, e.state, e.origin, e.why, e.sharing, e.version,
-  e.tags, e.scope`;
+  e.tags, e.scope, ${WORK_DONE} as work_done`;
 
 /**
  * Entries as the reader may read them: confirmed entries of the kinds asked for, or the drafts
@@ -115,6 +127,7 @@ export function entryView(row: EntryRow, people: Map<string, PersonRef>, role: R
   const manages = role === 'manager';
   const fields = row.fields as EntryFields;
   const view = { kind: row.kind, status: row.status, reviewOn: row.review_on, fields: row.fields };
+  const asks = row.state === 'confirmed' && asksIfHeld(view, row.work_done, today);
   return {
     id: row.id,
     kind: row.kind,
@@ -124,6 +137,8 @@ export function entryView(row: EntryRow, people: Map<string, PersonRef>, role: R
     description: row.description,
     owner,
     named: row.named_person_ids.map((id) => personRef(people, id)).filter((p): p is PersonRef => p !== null),
+    verifier: row.kind === 'assumption' ? personRef(people, (row.fields.whoCanConfirm ?? null) as string | null) : null,
+    onPerson: row.kind === 'dependency' ? personRef(people, (row.fields.onPersonId ?? null) as string | null) : null,
     status: row.status,
     open: isOpenEntry(row),
     raisedOn: row.raised_on,
@@ -141,7 +156,8 @@ export function entryView(row: EntryRow, people: Map<string, PersonRef>, role: R
     tags: row.tags,
     scope: row.scope,
     dueOn: dateThatMatters(view),
-    pastItsDate: row.state === 'confirmed' && pastItsDate(view, today),
+    pastItsDate: row.state === 'confirmed' && !asks && pastItsDate(view, today),
+    asksIfHeld: asks,
     needsAttention:
       row.kind === 'risk' && row.state === 'confirmed'
         ? riskNeedsAttention(

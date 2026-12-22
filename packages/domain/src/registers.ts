@@ -252,6 +252,61 @@ export function pastItsDate(entry: { kind: RegisterKind; status: string; reviewO
 }
 
 /**
+ * Whether an open assumption is to be asked about instead of called late: every task that rests on it
+ * is done, so only whether it held is left to say, and its verify-by date has passed or was never set.
+ * Its status is a person's to give: nothing here answers the question.
+ */
+export function asksIfHeld(entry: { kind: RegisterKind; status: string; reviewOn: string | null; fields: Record<string, unknown> }, workDone: boolean, today: string): boolean {
+  return entry.kind === 'assumption' && workDone && isOpenEntry(entry) && (dateThatMatters(entry) === null || pastItsDate(entry, today));
+}
+
+/** What an open entry can be short of (docs/spaces-and-registers.md section 7.1). */
+export type EntryLack = 'owner' | 'verifier' | 'response' | 'review_date';
+
+/**
+ * What an open entry lacks, in one place for the gap checks, the health rings, the register pages and
+ * their exports: a risk an owner on the project, a response or a review date; an assumption someone on
+ * the project who can verify it, never an owner, which nothing asks of it; any other entry an owner.
+ */
+export function lacks(entry: { kind: RegisterKind; open: boolean; hasOwner: boolean; hasVerifier?: boolean; hasResponse?: boolean; reviewOn?: string | null }): EntryLack[] {
+  if (!entry.open) return [];
+  if (entry.kind === 'assumption') return entry.hasVerifier ? [] : ['verifier'];
+  const out: EntryLack[] = entry.hasOwner ? [] : ['owner'];
+  if (entry.kind !== 'risk') return out;
+  if (!entry.hasResponse) out.push('response');
+  if ((entry.reviewOn ?? null) === null) out.push('review_date');
+  return out;
+}
+
+/** What a register entry lacks, read from it as the screens and the exports show it. */
+export function entryLacks(e: Pick<RegisterEntryView, 'kind' | 'open' | 'owner' | 'verifier' | 'reviewOn' | 'fields'>): EntryLack[] {
+  const fields = e.fields as Record<string, unknown>;
+  return lacks({
+    kind: e.kind,
+    open: e.open,
+    hasOwner: e.owner?.onProject === true,
+    hasVerifier: e.verifier?.onProject === true,
+    hasResponse: typeof fields.response === 'string' && fields.response.trim() !== '',
+    reviewOn: e.reviewOn,
+  });
+}
+
+/** A risk with no owner on the project or no response: the amber "Incomplete" on the map (section 14.4). */
+export function isIncomplete(e: Parameters<typeof entryLacks>[0]): boolean {
+  return e.kind === 'risk' && entryLacks(e).some((l) => l === 'owner' || l === 'response');
+}
+
+/**
+ * An open entry of the RAID log needs attention when it is past its date, when it asks whether it held,
+ * when it lacks the person who answers for it, and a risk by the one fixed rule (section 6.2). A missing
+ * review date is a gap, and does not by itself call for attention.
+ */
+export function entryNeedsAttention(e: Pick<RegisterEntryView, 'kind' | 'open' | 'owner' | 'verifier' | 'reviewOn' | 'fields' | 'pastItsDate' | 'asksIfHeld' | 'needsAttention'>): boolean {
+  if (!e.open) return false;
+  return e.pastItsDate || e.asksIfHeld || e.needsAttention === true || entryLacks(e).some((l) => l === 'owner' || l === 'verifier');
+}
+
+/**
  * What a register row may cite besides its contract quotes (kept in `citation`), the records it is
  * linked to (kept in `record_link`) and an issue's check-in (kept apart, docs/architecture.md 4.1): a
  * confirmed fact, an answer or an issue from the reading, a task comment, or an acceptance.
@@ -522,6 +577,9 @@ export interface RegisterEntryView {
   description: string | null;
   owner: PersonRef | null;
   named: PersonRef[];
+  /** For an assumption, who can verify it (`fields.whoCanConfirm`); for a dependency, whom it waits on (`fields.onPersonId`). */
+  verifier: PersonRef | null;
+  onPerson: PersonRef | null;
   status: string;
   open: boolean;
   raisedOn: string;
@@ -543,7 +601,10 @@ export interface RegisterEntryView {
   scope: LessonScope;
   /** The date that matters for its kind (review on, verify by, needed by). */
   dueOn: string | null;
+  /** Open and past that date. False while `asksIfHeld`, which is said instead of late. */
   pastItsDate: boolean;
+  /** For an assumption: the work that rests on it is done, and nobody has said whether it held (`asksIfHeld`). */
+  asksIfHeld: boolean;
   /** For a risk, the one fixed rule of section 6.2; null for other kinds. */
   needsAttention: boolean | null;
   /** Whether the reader may record its status in one tap (its owner who is a team member, or a manager). */

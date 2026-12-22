@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '@almodeer/i18n';
-import { emptyFields, type RegisterKind } from '@almodeer/domain';
+import { emptyFields, entryNeedsAttention, type RegisterKind } from '@almodeer/domain';
 import {
   checksBySubject,
   datedMessages,
   deliverableSteps,
-  entryNeedsAttention,
   logCounts,
   mapRisks,
   matrixGaps,
@@ -33,6 +32,8 @@ function entry(over: Partial<Entry> & { kind: RegisterKind; id: string }): Entry
     description: null,
     owner: yousef,
     named: [],
+    verifier: null,
+    onPerson: null,
     status: over.kind === 'benefit' ? 'planned' : 'open',
     open: true,
     raisedOn: '2027-03-01',
@@ -49,6 +50,7 @@ function entry(over: Partial<Entry> & { kind: RegisterKind; id: string }): Entry
     version: 1,
     dueOn: null,
     pastItsDate: false,
+    asksIfHeld: false,
     needsAttention: over.kind === 'risk' ? false : null,
     canSetStatus: true,
     ...over,
@@ -91,31 +93,32 @@ describe('the RAID log (sections 6.2 and 6.4)', () => {
   const entries = [
     risk('r', 4, 4, { needsAttention: true }),
     entry({ id: 'a-late', kind: 'assumption', pastItsDate: true, dueOn: '2027-01-10' }),
-    entry({ id: 'a-later', kind: 'assumption', dueOn: '2027-06-07' }),
+    entry({ id: 'a-later', kind: 'assumption', dueOn: '2027-06-07', verifier: yousef }),
+    entry({ id: 'a-asks', kind: 'assumption', dueOn: '2027-01-12', verifier: yousef, asksIfHeld: true }),
     entry({ id: 'i-no-owner', kind: 'issue', owner: null }),
     entry({ id: 'i-left', kind: 'issue', owner: left }),
     entry({ id: 'd-met', kind: 'dependency', open: false, status: 'met' }),
   ];
 
-  it('needs attention when past its date, with no owner on the project, or a risk by the fixed rule', () => {
-    expect(entries.filter(entryNeedsAttention).map((e) => e.id)).toEqual(['r', 'a-late', 'i-no-owner', 'i-left']);
+  it('needs attention when past its date, when it asks whether it held, with no one to answer for it, or a risk by the fixed rule', () => {
+    expect(entries.filter(entryNeedsAttention).map((e) => e.id)).toEqual(['r', 'a-late', 'a-asks', 'i-no-owner', 'i-left']);
   });
 
   it('splits each kind into past its date, needing attention otherwise and the rest', () => {
     expect(raidParts(entries, ['risk', 'assumption', 'issue', 'dependency'])).toEqual([
       { kind: 'risk', total: 1, late: 0, attention: 1, rest: 0 },
-      { kind: 'assumption', total: 2, late: 1, attention: 0, rest: 1 },
+      { kind: 'assumption', total: 3, late: 1, attention: 1, rest: 1 },
       { kind: 'issue', total: 2, late: 0, attention: 2, rest: 0 },
       { kind: 'dependency', total: 0, late: 0, attention: 0, rest: 0 },
     ]);
   });
 
   it('lists the open entries, those needing attention first, then by their date', () => {
-    expect(raidInOrder(entries).map((e) => e.id)).toEqual(['a-late', 'r', 'i-no-owner', 'i-left', 'a-later']);
+    expect(raidInOrder(entries).map((e) => e.id)).toEqual(['a-late', 'a-asks', 'r', 'i-no-owner', 'i-left', 'a-later']);
   });
 
   it('counts each log’s entries, the open ones and those past their date', () => {
-    expect(logCounts(entries, 'assumption')).toEqual({ total: 2, open: 2, late: 1 });
+    expect(logCounts(entries, 'assumption')).toEqual({ total: 3, open: 3, late: 1 });
     expect(logCounts(entries, 'dependency')).toEqual({ total: 1, open: 0, late: 0 });
   });
 });
@@ -128,6 +131,15 @@ describe('how an entry reads', () => {
     expect(dueWord(W, { kind: 'lesson', dueOn: '2027-01-10' })).toBeNull();
     expect(personWord(W, left)).toBe('Former colleague (No longer on the project)');
     expect(personWord(W, null)).toBe('No owner');
+  });
+
+  it('says who can verify an assumption, which has no owner, and that its work is done instead of a date gone by', () => {
+    const a = entry({ id: 'a', kind: 'assumption', label: 'A3', owner: null, verifier: yousef, dueOn: '2027-06-07' });
+    expect(entryLine(W, a)).toBe('A3 · Yousef Karim can verify it · Verify by 7 Jun 2027');
+    expect(entryLine(W, { ...a, verifier: null })).toBe('A3 · No one named to verify it · Verify by 7 Jun 2027');
+    const asks = { ...a, dueOn: '2027-01-10', asksIfHeld: true };
+    expect(entryLine(W, asks)).toBe('A3 · Yousef Karim can verify it · The work that rests on it is done');
+    expect(entryFlag(W, asks, true)).toBe('Did it hold?');
   });
 
   it('flags a date passed first, as late,, then needing attention, then a status that is no longer open', () => {

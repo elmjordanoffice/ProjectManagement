@@ -13,7 +13,7 @@ import type { BudgetForecast } from './budgetForecast';
 import { lowerConfidence, type Confidence, type RiskReason } from './commitments';
 import type { ChangeStatus } from './decisions';
 import type { FinishForecast } from './forecast';
-import type { QualityStatus } from './registers';
+import { lacks, type QualityStatus } from './registers';
 import type { ContractDate } from './status';
 
 /** The domains, in the fixed order of docs/pmi-alignment.md section 2.1. */
@@ -313,11 +313,8 @@ export function riskChecks(r: RingRecords): RingCheck[] {
     risks &&
     risks
       .map((x): RingItem => {
-        const lacks: RingItem['lacks'] = [];
-        if (!x.ownerOnProject) lacks.push('owner');
-        if (!x.hasResponse) lacks.push('response');
-        if (x.needsAttention && x.reviewOn === null) lacks.push('review_date');
-        return { kind: 'entry', id: x.id, name: x.title, lacks };
+        const short = lacks({ kind: 'risk', open: true, hasOwner: x.ownerOnProject, hasResponse: x.hasResponse, reviewOn: x.reviewOn });
+        return { kind: 'entry', id: x.id, name: x.title, lacks: short.filter((l) => l !== 'verifier') };
       })
       .filter((i) => i.lacks!.length > 0);
   const pastReview = risks && risks.filter((x) => x.reviewOn !== null && x.reviewOn < r.today).map((x): RingItem => ({ kind: 'entry', id: x.id, name: x.title, date: x.reviewOn })).sort(byDate);

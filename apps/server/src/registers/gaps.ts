@@ -25,7 +25,7 @@ import {
 } from '@almodeer/domain';
 import { currentFacts } from '../living/load';
 import { projectClock } from '../plan/clock';
-import { peopleOf } from './load';
+import { peopleOf, WORK_DONE } from './load';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -77,9 +77,9 @@ export async function gapInput(tx: Tx, projectId: string, today: string): Promis
     )
   ).rows;
   const entries = (
-    await tx.execute<{ id: string; kind: RegisterKind; title: string; status: string; owner_person_id: string | null; review_on: string | null; fields: Record<string, unknown> }>(
-      sql`select id, kind, title, status, owner_person_id, review_on::text, fields from register_entry
-          where project_id = ${projectId} and state = 'confirmed' order by kind, number`,
+    await tx.execute<{ id: string; kind: RegisterKind; title: string; status: string; owner_person_id: string | null; review_on: string | null; fields: Record<string, unknown>; work_done: boolean }>(
+      sql`select e.id, e.kind, e.title, e.status, e.owner_person_id, e.review_on::text, e.fields, ${WORK_DONE} as work_done from register_entry e
+          where e.project_id = ${projectId} and e.state = 'confirmed' order by e.kind, e.number`,
     )
   ).rows;
   const parties = (await tx.execute<{ id: string; name: string; kind: string }>(sql`select id, name, kind from party where project_id = ${projectId} order by created_at, id`)).rows;
@@ -111,7 +111,7 @@ export async function gapInput(tx: Tx, projectId: string, today: string): Promis
       };
     }),
     letters: letters.map((l) => ({ subjectKey: l.subject_key, subjectKind: l.subject_kind, subject: l.subject, factId: l.deliverable_fact_id, personId: l.person_id, letter: l.letter })),
-    entries: entries.map((e) => ({ id: e.id, kind: e.kind, title: e.title, status: e.status, ownerPersonId: e.owner_person_id, reviewOn: e.review_on, fields: e.fields })),
+    entries: entries.map((e) => ({ id: e.id, kind: e.kind, title: e.title, status: e.status, ownerPersonId: e.owner_person_id, reviewOn: e.review_on, fields: e.fields, workDone: e.work_done })),
     checks: checks.map((c) => ({ subjectKey: c.subject_key, status: c.status })),
     parties: parties.map((p) => ({ id: p.id, name: p.name, ourSide: p.kind === 'internal' || p.kind === 'sponsor' })),
     reached: new Set(reached.map((r) => r.id)),

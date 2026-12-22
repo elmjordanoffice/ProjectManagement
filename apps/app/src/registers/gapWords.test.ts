@@ -16,6 +16,7 @@ describe('how a gap check reads', () => {
     expect(gapLine(en, 'en', f('assumption_unconfirmed', 'none', { title: 'Annex A matches the scope.' }), money)).toBe('No date is set to verify the assumption “Annex A matches the scope.”');
     expect(gapLine(en, 'en', f('assumption_unconfirmed', 'none', { title: 'Annex A matches the scope' }), money)).toBe('No date is set to verify the assumption “Annex A matches the scope”.');
     // On an Arabic page an English title keeps its own direction, set apart with isolation marks.
+    expect(gapLine(en, 'en', f('assumption_unconfirmed', 'work_done', { title: 'The client names its sponsor on time.', date: '2027-01-10' }), money)).toBe('The work that rests on this assumption is done. Did it hold? “The client names its sponsor on time.”');
     const arabic = gapLine(ar, 'ar', f('assumption_unconfirmed', 'none', { title: 'Annex A matches the scope.' }), money);
     expect(arabic).toContain('«\u2068Annex A matches the scope.\u2069»');
     expect(arabic.endsWith('»')).toBe(true);

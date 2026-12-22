@@ -14,8 +14,11 @@
  */
 import type { RaciLetter } from './plans';
 import {
+  asksIfHeld,
   GAP_CHECKS,
   isOpenEntry,
+  lacks,
+  type EntryLack,
   type GapCheck,
   type QualityStatus,
   type RaciSubjectKind,
@@ -74,6 +77,8 @@ export interface GapEntry {
   ownerPersonId: string | null;
   reviewOn: string | null;
   fields: Record<string, unknown>;
+  /** For an assumption: every task that rests on it is done. */
+  workDone?: boolean;
 }
 
 export interface GapInput {
@@ -142,10 +147,24 @@ export function findGaps(input: GapInput): GapFinding[] {
   }
 
   const entries = input.entries.filter((e) => isOpenEntry(e));
+  const short = new Map(
+    entries.map((e) => [
+      e.id,
+      lacks({
+        kind: e.kind,
+        open: true,
+        hasOwner: onProject(e.ownerPersonId),
+        hasVerifier: onProject(text(e.fields.whoCanConfirm)),
+        hasResponse: text(e.fields.response) !== null,
+        reviewOn: e.reviewOn,
+      }),
+    ]),
+  );
+  const lacking = (e: GapEntry, what: EntryLack) => short.get(e.id)!.includes(what);
   const entry = (e: GapEntry) => ({ subject: `entry:${e.id}`, target: { kind: 'entry' as const, id: e.id, entryKind: e.kind }, register: REGISTER_OF[e.kind] });
 
   for (const e of entries.filter((x) => x.kind === 'risk')) {
-    if (!onProject(e.ownerPersonId)) {
+    if (lacking(e, 'owner')) {
       const left = e.ownerPersonId !== null;
       out.push({
         ...entry(e),
@@ -160,7 +179,18 @@ export function findGaps(input: GapInput): GapFinding[] {
   }
   for (const e of entries.filter((x) => x.kind === 'assumption')) {
     const by = dateOf(e.fields.confirmBy);
-    if (by === null || by < input.today) {
+    if (asksIfHeld(e, e.workDone === true, input.today)) {
+      // The work that rests on it is done, so nothing is late: it is asked whether it held.
+      out.push({
+        ...entry(e),
+        check: 'assumption_unconfirmed',
+        variant: 'work_done',
+        params: by === null ? { title: e.title } : { title: e.title, date: by },
+        seen: seen(by, 'work_done'),
+        dismissible: true,
+        fix: 'status',
+      });
+    } else if (by === null || by < input.today) {
       out.push({
         ...entry(e),
         check: 'assumption_unconfirmed',
@@ -173,15 +203,15 @@ export function findGaps(input: GapInput): GapFinding[] {
     }
   }
   for (const e of entries.filter((x) => x.kind === 'risk')) {
-    if (text(e.fields.response) === null) out.push({ ...entry(e), check: 'risk_without_response', variant: null, params: { title: e.title }, seen: seen(null), dismissible: true, fix: 'response' });
+    if (lacking(e, 'response')) out.push({ ...entry(e), check: 'risk_without_response', variant: null, params: { title: e.title }, seen: seen(null), dismissible: true, fix: 'response' });
   }
   for (const e of entries.filter((x) => x.kind === 'issue' || x.kind === 'dependency')) {
-    if (!onProject(e.ownerPersonId)) {
+    if (lacking(e, 'owner')) {
       out.push({ ...entry(e), check: 'entry_without_owner', variant: e.kind, params: { title: e.title }, seen: seen(e.ownerPersonId), dismissible: true, fix: 'owner' });
     }
   }
   for (const e of entries) {
-    if (e.kind === 'risk' && e.reviewOn === null) {
+    if (lacking(e, 'review_date')) {
       out.push({ ...entry(e), check: 'entry_without_date', variant: 'risk', params: { title: e.title }, seen: seen(null), dismissible: true, fix: 'reviewOn' });
     }
     if (e.kind === 'dependency' && dateOf(e.fields.neededBy) === null) {
@@ -226,7 +256,7 @@ export function findGaps(input: GapInput): GapFinding[] {
   }
 
   for (const e of entries.filter((x) => x.kind === 'benefit')) {
-    const noOwner = !onProject(e.ownerPersonId);
+    const noOwner = lacking(e, 'owner');
     const noMeasure = text(e.fields.measure) === null;
     if (!noOwner && !noMeasure) continue;
     out.push({
@@ -278,7 +308,7 @@ export function findGaps(input: GapInput): GapFinding[] {
 
 /** Whether a finding is about a date that has passed, which Plan's home lists first. */
 export function aboutPassedDate(f: GapFinding): boolean {
-  return (DATE_CHECKS as readonly string[]).includes(f.check) || (f.check === 'assumption_unconfirmed' && f.variant === 'late');
+  return (DATE_CHECKS as readonly string[]).includes(f.check) || (f.check === 'assumption_unconfirmed' && f.params.date !== undefined);
 }
 
 /** A manager's dismissal of a check, as `gap_check_answer` keeps it. */
@@ -330,7 +360,7 @@ export function applyAnswers(
 
 /** Findings that read the same way are grouped: the same check, and for checks worded by kind the same kind. */
 export function groupKey(f: Pick<GapFinding, 'check' | 'variant'>): string {
-  return f.check === 'entry_without_owner' || f.check === 'entry_without_date' ? `${f.check}:${f.variant}` : f.check;
+  return f.check === 'entry_without_owner' || f.check === 'entry_without_date' || f.variant === 'work_done' ? `${f.check}:${f.variant}` : f.check;
 }
 
 export interface GapGroup<F extends GapFinding = GapFinding> {
