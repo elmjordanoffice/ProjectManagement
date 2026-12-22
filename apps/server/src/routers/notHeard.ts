@@ -13,6 +13,7 @@ import { orgProcedure, router } from '../trpc';
 import { requireManager, requireProjectManager } from '../access';
 import { loadNotHeard } from '../foresight/notHeard';
 import { myPerson } from '../commitments/load';
+import { askForDate, standingAsks } from '../foresight/askForDate';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const messageInput = z.object({ id: z.uuid(), version: z.number().int() });
@@ -73,6 +74,18 @@ export const notHeardRouter = router({
       return { outgoingId: id ?? null };
     }),
   ),
+
+  /** The late work the managers have asked about, while each ask stands, with the day it was asked. */
+  askedForDate: orgProcedure.input(projectInput).query(({ ctx, input }) => ctx.run((tx) => standingAsks(tx, input.projectId, ctx.config.ALMODEER_TODAY))),
+
+  /**
+   * "Ask for a date": asks the owners of late work that can move for the day it will land, whether or
+   * not something was heard from them. Gives back the work whose owners the app cannot reach, for the
+   * manager to ask; `inPerson` then keeps that they were asked.
+   */
+  askForDate: orgProcedure
+    .input(projectInput.extend({ taskIds: z.array(z.uuid()).min(1).max(50), inPerson: z.boolean().default(false) }))
+    .mutation(({ ctx, input }) => ctx.run((tx) => askForDate(tx, { projectId: input.projectId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY, taskIds: input.taskIds, inPerson: input.inPerson }))),
 
   /** The asks for word on the caller's own commitments, while they stand: their note, read once beside the commitment. */
   mine: orgProcedure.input(projectInput).query(({ ctx, input }) =>
