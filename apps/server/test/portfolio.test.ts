@@ -130,12 +130,15 @@ describe('the filters: stage, status, client and how the work runs, and none by 
     const codes = async (input: Parameters<typeof api.portfolio.list.query>[0]) => (await api.portfolio.list.query(input)).rows.map((r) => r.code);
     expect(await codes({ stage: 'closing' })).toEqual(['QLR']);
     expect(await codes({ status: 'at_risk' })).toEqual(['QPP']);
+    // A finished project is filtered as it shows, finished, never as on track (E144).
+    expect(await codes({ status: 'finished' })).toEqual(['QLR']);
+    expect(await codes({ status: 'on_track' })).toEqual(['WGR']);
     expect(await codes({ status: 'none' })).toEqual([]);
     expect(await codes({ client: 'Qamar Health Cluster' })).toEqual(['QPP', 'QLR']);
     expect(await codes({ approach: 'mixed' })).toEqual(['WGR']);
     const { options } = await api.portfolio.list.query();
     // A status is offered only where a project holds it (Phase 5's screen review): no project is off track.
-    expect(options).toEqual({ stages: ['initiating', 'closing'], clients: ['Qamar Health Cluster', 'Wadi Ghaim Pharmacies'], approaches: ['step_by_step', 'mixed'], statuses: ['on_track', 'at_risk'] });
+    expect(options).toEqual({ stages: ['initiating', 'closing'], clients: ['Qamar Health Cluster', 'Wadi Ghaim Pharmacies'], approaches: ['step_by_step', 'mixed'], statuses: ['on_track', 'at_risk', 'finished'] });
     // The input knows no filter by person: one is refused before anything is read.
     expect((await refusal(api.portfolio.list.query({ manager: 'Layla Haddad' } as never))).code).toBe('BAD_REQUEST');
   });

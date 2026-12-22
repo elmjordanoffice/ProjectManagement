@@ -5,7 +5,7 @@
  */
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { APPROACH_CHOICES, PROJECT_STATUSES, STAGES, type ApproachChoice, type ProjectStatus, type Stage } from '@almodeer/domain';
+import { APPROACH_CHOICES, SHOWN_STATUSES, STAGES, type ApproachChoice, type ShownStatus, type Stage } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTRPC } from '../lib/trpc';
 
@@ -15,7 +15,7 @@ export type PortfolioProject = AppRouterOutputs['portfolio']['project'];
 
 export interface PortfolioFilters {
   stage?: Stage;
-  status?: ProjectStatus | 'none';
+  status?: ShownStatus | 'none';
   client?: string;
   approach?: ApproachChoice;
 }
@@ -30,7 +30,7 @@ export function filtersOf(params: Record<string, string | string[] | undefined>)
   const approach = one(params.approach);
   return {
     ...((STAGES as readonly string[]).includes(stage ?? '') ? { stage: stage as Stage } : {}),
-    ...([...PROJECT_STATUSES, 'none'] as readonly string[]).includes(status ?? '') ? { status: status as ProjectStatus | 'none' } : {},
+    ...([...SHOWN_STATUSES, 'none'] as readonly string[]).includes(status ?? '') ? { status: status as ShownStatus | 'none' } : {},
     ...(client && client.trim() ? { client: client.trim() } : {}),
     ...((APPROACH_CHOICES as readonly string[]).includes(approach ?? '') ? { approach: approach as ApproachChoice } : {}),
   };

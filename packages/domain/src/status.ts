@@ -50,6 +50,9 @@ export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
  */
 export type ShownStatus = ProjectStatus | 'finished';
 
+/** The statuses a screen shows, in the order a filter offers them. */
+export const SHOWN_STATUSES = [...PROJECT_STATUSES, 'finished'] as const satisfies readonly ShownStatus[];
+
 export function shownStatus(status: ProjectStatus, finished: boolean): ShownStatus {
   return status === 'on_track' && finished ? 'finished' : status;
 }

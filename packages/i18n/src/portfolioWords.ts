@@ -21,7 +21,7 @@ type Status = ProjectStatusWord;
  * Organisation → Projects' sentence: "3 projects: 1 at risk; 1 likely to finish after its contract
  * date.", each part with none left out; "3 projects, all on track." with nothing flagged.
  */
-export function portfolioSentence(locale: Locale, c: { n: number; off: number; risk: number; likelyAfter: number; allOnTrack: boolean }): string {
+export function portfolioSentence(locale: Locale, c: { n: number; off: number; risk: number; likelyAfter: number; allOnTrack: boolean; allFinished?: boolean }): string {
   const w = words(locale).sentence;
   const projects = pluralise(locale, w.projects, c.n);
   const parts = [c.off > 0 ? pluralise(locale, w.offTrack, c.off) : null, c.risk > 0 ? pluralise(locale, w.atRisk, c.risk) : null].filter((p): p is string => p !== null);
@@ -30,6 +30,7 @@ export function portfolioSentence(locale: Locale, c: { n: number; off: number; r
   if (flags && after) return ar_(locale, interpolate(w.flagsAndAfter, { projects, flags, after }));
   if (flags) return ar_(locale, interpolate(w.flags, { projects, flags }));
   if (after) return ar_(locale, interpolate(w.after, { projects, after }));
+  if (c.allFinished) return pluralise(locale, w.allFinished, c.n, { projects });
   return c.allOnTrack ? pluralise(locale, w.allOnTrack, c.n, { projects }) : interpolate(w.noneFlagged, { projects });
 }
 

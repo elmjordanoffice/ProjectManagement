@@ -9,7 +9,7 @@
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { PROJECT_STATUSES, type ApproachChoice, type ProjectStatus, type Stage } from '@almodeer/domain';
+import { SHOWN_STATUSES, type ApproachChoice, type ShownStatus, type Stage } from '@almodeer/domain';
 import { approachName, filteredLine } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -38,11 +38,11 @@ export function Filters({ filters, options, shown, total }: { filters: Portfolio
       // Only the statuses the projects hold, and the one chosen, so no choice shows nothing.
       options: [
         any,
-        ...[...PROJECT_STATUSES, 'none' as const]
+        ...[...SHOWN_STATUSES, 'none' as const]
           .filter((s) => options.statuses.includes(s) || filters.status === s)
-          .map((s: ProjectStatus | 'none') => ({ value: s, label: s === 'none' ? f.noStatus : t.m.reporting.status.words[s] })),
+          .map((s: ShownStatus | 'none') => ({ value: s, label: s === 'none' ? f.noStatus : t.m.reporting.status.words[s] })),
       ],
-      label: (v) => (v === 'none' ? f.noStatus : t.m.reporting.status.words[v as (typeof PROJECT_STATUSES)[number]]),
+      label: (v) => (v === 'none' ? f.noStatus : t.m.reporting.status.words[v as ShownStatus]),
     },
     client: { title: f.client, options: [any, ...options.clients.map((c) => ({ value: c, label: c }))], label: (v) => v },
     approach: { title: f.approach, options: [any, ...options.approaches.map((a) => ({ value: a, label: approachName(t.locale, a as ApproachChoice) }))], label: (v) => approachName(t.locale, v as ApproachChoice) },

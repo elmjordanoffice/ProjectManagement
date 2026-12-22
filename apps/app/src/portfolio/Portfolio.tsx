@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { portfolioCounts } from '@almodeer/domain';
+import { portfolioCounts, portfolioStatus } from '@almodeer/domain';
 import { finishTitle, portfolioSentence, workedOutLine } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -20,10 +20,12 @@ import { PortfolioExportSheet } from './ExportSheet';
 import { Filters } from './Filters';
 import { FinishRows } from './FinishRows';
 
-/** The page's sentence, counting the projects shown. */
+/** The page's sentence, counting the projects shown, each by the status it shows: a finished project is never "on track" (E144). */
 export function portfolioSentenceOf(locale: 'en' | 'ar', list: PortfolioList): string {
   const counts = portfolioCounts(list.rows);
-  return portfolioSentence(locale, { ...counts, allOnTrack: list.rows.length > 0 && list.rows.every((r) => r.status === 'on_track') });
+  const shown = list.rows.map((r) => portfolioStatus(r));
+  const all = (s: 'on_track' | 'finished') => shown.length > 0 && shown.every((x) => x === s);
+  return portfolioSentence(locale, { ...counts, allOnTrack: all('on_track'), allFinished: all('finished') });
 }
 
 /** One skeleton row per project while the portfolio is worked out, in the visual's card. */

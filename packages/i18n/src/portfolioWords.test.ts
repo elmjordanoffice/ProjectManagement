@@ -69,6 +69,15 @@ describe('the page’s sentence', () => {
     expect(portfolioSentence('ar', { n: 1, off: 0, risk: 0, likelyAfter: 0, allOnTrack: true })).toBe('مشروع واحد، في المسار الصحيح.');
   });
 
+  it('says a finished project is finished, never on track (E144)', () => {
+    expect(portfolioSentence('en', { n: 1, off: 0, risk: 0, likelyAfter: 0, allOnTrack: false, allFinished: true })).toBe('1 project, finished.');
+    expect(portfolioSentence('en', { n: 2, off: 0, risk: 0, likelyAfter: 0, allOnTrack: false, allFinished: true })).toBe('2 projects, all finished.');
+    expect(portfolioSentence('ar', { n: 1, off: 0, risk: 0, likelyAfter: 0, allOnTrack: false, allFinished: true })).toBe('مشروع واحد، وقد انتهى.');
+    expect(portfolioSentence('ar', { n: 2, off: 0, risk: 0, likelyAfter: 0, allOnTrack: false, allFinished: true })).toBe('مشروعان، وقد انتهى كلاهما.');
+    // On track and finished together: none flagged.
+    expect(portfolioSentence('en', { n: 2, off: 0, risk: 0, likelyAfter: 0, allOnTrack: false, allFinished: false })).toBe('2 projects: none off track or at risk.');
+  });
+
   it('says how many a filter shows', () => {
     expect(filteredLine('en', 1, 3)).toBe('Showing 1 of 3 projects.');
     expect(filteredLine('ar', 2, 3)).toBe('يظهر مشروعان من أصل 3.');

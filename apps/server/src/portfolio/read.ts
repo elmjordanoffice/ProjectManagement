@@ -18,8 +18,9 @@ import {
   approachOf,
   BENEFIT_STATES,
   currencyDigits,
-  PROJECT_STATUSES,
   PORTFOLIO_BUDGET_KEYS,
+  portfolioStatus,
+  SHOWN_STATUSES,
   STAGES,
   worstFirst,
   type ApproachChoice,
@@ -27,6 +28,7 @@ import {
   type DeliveryApproach,
   type PortfolioFigures,
   type ProjectStatus,
+  type ShownStatus,
   type Stage,
 } from '@almodeer/domain';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
@@ -121,7 +123,8 @@ export interface PortfolioRow {
 
 export interface PortfolioFilters {
   stage?: Stage;
-  status?: ProjectStatus | 'none';
+  /** The status a row shows: a finished project is filtered as finished, never as on track (E144). */
+  status?: ShownStatus | 'none';
   client?: string;
   approach?: ApproachChoice;
 }
@@ -240,7 +243,7 @@ export interface PortfolioList {
    * What each filter can be set to, from every active project, so a filter never offers a choice that shows
    * nothing: the statuses from the projects the other filters keep, since a status is worked out per project.
    */
-  options: { stages: Stage[]; clients: string[]; approaches: ApproachChoice[]; statuses: (ProjectStatus | 'none')[] };
+  options: { stages: Stage[]; clients: string[]; approaches: ApproachChoice[]; statuses: (ShownStatus | 'none')[] };
   /** Projects before the filters. */
   total: number;
 }
@@ -257,8 +260,8 @@ export async function readPortfolio(reader: Reader, filters: PortfolioFilters = 
   const chosen = all.filter((p) => (!filters.stage || p.phase === filters.stage) && (!filters.client || p.client === filters.client) && (!filters.approach || choiceOf(p) === filters.approach));
   const benefits = await withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, (tx) => benefitCounts(tx, reader.pinned));
   const rows = (await inBatches(chosen, BATCH, (p) => rowOf(reader, p, benefits))).map((r) => r.row);
-  const kept = rows.filter((r) => !filters.status || (filters.status === 'none' ? r.status === null : r.status === filters.status));
-  const statuses = [...PROJECT_STATUSES.filter((s) => rows.some((r) => r.status === s)), ...(rows.some((r) => r.status === null) ? (['none'] as const) : [])];
+  const kept = rows.filter((r) => !filters.status || (filters.status === 'none' ? r.status === null : portfolioStatus(r) === filters.status));
+  const statuses = [...SHOWN_STATUSES.filter((s) => rows.some((r) => portfolioStatus(r) === s)), ...(rows.some((r) => r.status === null) ? (['none'] as const) : [])];
   return { rows: kept.sort((a, b) => worstFirst(a, b)), options: { ...options, statuses }, total: all.length };
 }
 

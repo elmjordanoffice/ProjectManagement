@@ -15,6 +15,8 @@ export const portfolioEn = {
     flags: '{projects}: {flags}.',
     after: '{projects}: {after}.',
     allOnTrack: plural({ one: '{projects}, on track.', other: '{projects}, all on track.' }),
+    /** Every project shown finished (E144): never "on track" for a project nothing is left to be on track for. */
+    allFinished: plural({ one: '{projects}, finished.', other: '{projects}, all finished.' }),
     noneFlagged: '{projects}: none off track or at risk.',
     projects: plural({ one: '1 project', other: '{count} projects' }),
     offTrack: plural({ one: '1 off track', other: '{count} off track' }),

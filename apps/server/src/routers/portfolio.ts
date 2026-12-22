@@ -12,7 +12,7 @@
  *   the project manager as who to ask.
  * - `exportLink`: a five-minute link to the portfolio in Excel or PDF (routes.ts).
  */
-import { APPROACH_CHOICES, PROJECT_STATUSES, STAGES } from '@almodeer/domain';
+import { APPROACH_CHOICES, SHOWN_STATUSES, STAGES } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { todayIn } from '../plan/snapshot';
@@ -28,7 +28,7 @@ const leaders = orgProcedure.use(({ ctx, next }) => {
 
 const filters = z.strictObject({
   stage: z.enum(STAGES).optional(),
-  status: z.enum([...PROJECT_STATUSES, 'none']).optional(),
+  status: z.enum([...SHOWN_STATUSES, 'none']).optional(),
   client: z.string().trim().min(1).max(200).optional(),
   approach: z.enum(APPROACH_CHOICES).optional(),
 });

@@ -15,6 +15,7 @@ export const portfolioAr: typeof portfolioEn = {
     flags: '{projects}: {flags}.',
     after: '{projects}، ويُتوقَّع الانتهاء بعد موعد العقد في {after} منها.',
     allOnTrack: plural({ one: '{projects}، في المسار الصحيح.', two: '{projects}، وكلاهما في المسار الصحيح.', other: '{projects}، وكلها في المسار الصحيح.' }),
+    allFinished: plural({ one: '{projects}، وقد انتهى.', two: '{projects}، وقد انتهى كلاهما.', other: '{projects}، وقد انتهت كلها.' }),
     noneFlagged: '{projects}: لا مشروع خارج المسار ولا معرّض للخطر.',
     projects: plural({ one: 'مشروع واحد', two: 'مشروعان', few: '{count} مشاريع', many: '{count} مشروعًا', other: '{count} مشروع' }),
     offTrack: plural({ one: 'مشروع واحد خارج المسار', two: 'مشروعان خارج المسار', few: '{count} مشاريع خارج المسار', many: '{count} مشروعًا خارج المسار', other: '{count} مشروع خارج المسار' }),
