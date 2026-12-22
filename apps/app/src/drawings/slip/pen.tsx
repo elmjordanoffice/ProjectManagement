@@ -51,9 +51,10 @@ export function useLaid<P, T>(lay: (room: PenRoom, pen: Pen<P>) => T, write: (pi
   const [width, setWidth] = useState(0);
   const from = `${of}|${locale}|${layout}|${scale}`;
   const [sizes, setSizes] = useState<{ from: string; of: Readonly<Record<string, LabelSize>> }>({ from, of: {} });
-  // Sizes belong to the words and the letters they were measured in.
+  // Sizes belong to the words and the letters they were measured in, and one that comes late, from the letters before, is let go.
+  if (sizes.from !== from) setSizes({ from, of: {} });
   const known = sizes.from === from ? sizes.of : null;
-  const measure = useCallback((key: string, size: LabelSize) => setSizes((was) => ({ from, of: { ...(was.from === from ? was.of : {}), [key]: size } })), [from]);
+  const measure = useCallback((key: string, size: LabelSize) => setSizes((was) => (was.from === from ? { from, of: { ...was.of, [key]: size } } : was)), [from]);
   const room = useMemo<PenRoom>(() => {
     const line = (name: StyleName) => styleOf(name, locale, layout).line * growthOf(name, scale);
     return { width, scale, lines: { small: line('small'), note: line('note'), name: line('name'), title: line('title') } };
@@ -77,7 +78,8 @@ export function useLaid<P, T>(lay: (room: PenRoom, pen: Pen<P>) => T, write: (pi
     laid: kept.asked.length === 0 ? kept.laid : null,
     pen: kept.pen,
     unseen: now.asked.length ? (
-      <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, width: 0, height: 0, overflow: 'hidden', opacity: 0 }}>
+      // A word that is as wide in the new letters as in the old would not be measured again, so all of them are set afresh.
+      <View key={from} aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, width: 0, height: 0, overflow: 'hidden', opacity: 0 }}>
         {now.asked.map((one) => (
           <View key={one.key} style={{ position: 'absolute', top: 0, start: 0, width: one.room ?? ENDLESS, alignItems: 'flex-start' }}>
             <View onLayout={(e) => measure(one.key, { width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} style={{ maxWidth: one.room ?? ENDLESS }}>
