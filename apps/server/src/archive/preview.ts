@@ -130,7 +130,7 @@ export class PreviewDrawer {
     });
   }
 
-  /** A picture reduced to fill `width` by `height`, as a PNG on white: a page from its top, a photo from its middle. Scripts stay off. */
+  /** A picture reduced to fill `width` by `height`, as a PNG on white: a page from its top, a photo from its middle. Scripts stay off. One the browser cannot read is refused, never drawn as its broken-picture sign. */
   async picture(bytes: Uint8Array, type: 'image/png' | 'image/jpeg', width: number, height: number, from: 'top' | 'center' = 'center'): Promise<Buffer> {
     return this.inBrowser(false, async (page) => {
       await page.setViewportSize({ width, height });
@@ -139,6 +139,7 @@ export class PreviewDrawer {
         `<!doctype html><html><head><style>html,body{margin:0;width:${width}px;height:${height}px;background:#fff;overflow:hidden}img{width:100%;height:100%;object-fit:cover;object-position:${from} center;display:block}</style></head><body><img src="${src}" alt=""></body></html>`,
         { waitUntil: 'load' },
       );
+      if ((await page.evaluate('document.images[0].naturalWidth')) === 0) throw new PreviewError('preview.unreadable');
       return page.screenshot({ type: 'png', clip: { x: 0, y: 0, width, height } });
     });
   }
