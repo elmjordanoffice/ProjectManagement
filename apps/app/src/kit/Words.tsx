@@ -35,6 +35,8 @@ export interface WordsProps {
   /** Figures that line up under each other. */
   figures?: boolean;
   align?: 'start' | 'center' | 'end';
+  /** The most these words grow by with the reader's text size, where that is less than their style's: a name in a bar. */
+  grows?: number;
   /** For the keyboard to be put on after a press; `ref` finds it. */
   landing?: boolean;
   ref?: Ref<TextNode>;
@@ -99,14 +101,14 @@ function Within({ children, as, weight, tone, piece = false, figures, hidden, in
   );
 }
 
-function Line({ children, as = 'body', weight, tone = 'ink', heading, record, tight, balance, piece = false, figures, align = 'start', landing, ref, id, hidden, style }: WordsProps) {
+function Line({ children, as = 'body', weight, tone = 'ink', heading, record, tight, balance, piece = false, figures, align = 'start', grows, landing, ref, id, hidden, style }: WordsProps) {
   const look = useLook();
   const own = { as, weight: weight ?? typeStyles[as].weight };
   const runs = useRuns(own.as, own.weight, piece);
   // A record is one name in one language; a line is the reader's, whatever names stand in it.
   const name = record ? Children.toArray(children).join('') : null;
   const script: Locale = name !== null && textDirection(name, look.dir) !== look.dir ? (look.locale === 'ar' ? 'en' : 'ar') : look.locale;
-  const letters = look.letters(as, { weight: own.weight, script });
+  const letters = look.letters(as, { weight: own.weight, script, grows });
   const line = tight ? (TIGHT[script] * letters.fontSize) / 16 : letters.lineHeight;
   const most = record === true ? recordLines(look.scale) : null;
   const cut = useCut(name === null ? null : keepTogether(name), most, line, letters.fontSize, `${letters.fontFamily} ${letters.letterSpacing}`);
@@ -128,7 +130,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, ti
         onLayout={most ? cut.onLayout : undefined}
         onTextLayout={most && !onWeb ? cut.onTextLayout : undefined}
         accessibilityLabel={!onWeb && cut.shown !== null ? (name ?? undefined) : undefined}
-        maxFontSizeMultiplier={typeStyles[as].grows}
+        maxFontSizeMultiplier={grows ?? typeStyles[as].grows}
         lineBreakStrategyIOS={even ? 'push-out' : undefined}
         textBreakStrategy={even ? 'balanced' : undefined}
         {...domProps({ dir: ownDir, lang: script, tabIndex: landing ? -1 : undefined })}

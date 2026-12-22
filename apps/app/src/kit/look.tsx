@@ -46,9 +46,10 @@ export interface Look {
   focusRing: number;
   /**
    * A style's letters in a script. In the apps the system makes them larger, up to `mostGrowth`, so there they come at
-   * their usual size; a browser has no such thing, so on the web they come already grown.
+   * their usual size; a browser has no such thing, so on the web they come already grown. `grows` stops them sooner than
+   * their style does: the names in a bar.
    */
-  letters: (name: StyleName, options?: { weight?: StyleWeight; script?: Locale }) => Letters;
+  letters: (name: StyleName, options?: { weight?: StyleWeight; script?: Locale; grows?: number }) => Letters;
 }
 
 const LookContext = createContext<Look | null>(null);
@@ -82,9 +83,9 @@ export function LookProvider({ railed = false, children }: { railed?: boolean; c
       plain: reduceTransparency || moreContrast,
       keyboard,
       focusRing: focusWidth(moreContrast),
-      letters: (name, { weight, script = locale } = {}) => {
+      letters: (name, { weight, script = locale, grows = Infinity } = {}) => {
         const s = styleOf(name, script, layout);
-        const k = Platform.OS === 'web' ? growthOf(name, scale) : 1;
+        const k = Platform.OS === 'web' ? Math.min(growthOf(name, scale), grows) : 1;
         // In an Arabic line an English name isn't tracked either, so the two sit alike.
         const tracking = locale === 'ar' ? 0 : s.tracking;
         return { fontFamily: lookFamily(script, weight ?? s.weight), fontSize: s.size * k, lineHeight: s.line * k, letterSpacing: s.size * k * tracking };
