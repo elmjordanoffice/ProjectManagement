@@ -78,8 +78,9 @@ export function Brief({ name, beside, home = false, back, end, top, children, en
   const look = useLook();
   const { page, measure } = usePageWidth();
   const phone = look.layout === 'phone';
-  // The page's foot is clear of a phone's tab bar, and takes the last band's colour.
-  const foot = phone ? 120 : 8;
+  // The page's foot is clear of a phone's tab bar, and takes the last band's colour. A band brings the space above it, so
+  // what is under the last one, where it has no colour of its own to end in, is the foot's.
+  const foot = (phone ? 120 : 8) + (children && ends === 'paper' ? page.pad : 0);
   return (
     <PageArea page={page}>
       <ScrollView ref={scrollRef} style={{ flex: 1, backgroundColor: look.c.paper }} contentContainerStyle={{ flexGrow: 1 }}>
@@ -135,11 +136,14 @@ function PhoneLine({ name, beside, back, end }: LineProps) {
   );
 }
 
-/** Part of a page, the page's width across. On `quiet` it is a band that changes the subject; its marks and labels know their ground. */
-export function Band({ ground = 'paper', close = false, children }: { ground?: GroundRole; /** Straight under the part before it: nothing above. */ close?: boolean; children: ReactNode }) {
+/**
+ * Part of a page, the page's width across, a band's space under whatever comes before it. On `quiet` it is a band that
+ * changes the subject; its marks and labels know their ground.
+ */
+export function Band({ ground = 'paper', close = false, children }: { ground?: GroundRole; /** Straight under the part before it: nothing between them. */ close?: boolean; children: ReactNode }) {
   const { pad } = usePage();
   return (
-    <Ground of={ground} style={{ paddingTop: close ? 0 : pad, paddingBottom: pad }}>
+    <Ground of={ground} style={[{ marginTop: close ? 0 : pad }, ground === 'paper' ? null : { paddingVertical: pad }]}>
       <Across>{children}</Across>
     </Ground>
   );
