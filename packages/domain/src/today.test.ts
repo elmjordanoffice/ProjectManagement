@@ -263,7 +263,7 @@ describe('ringKeys: what each project counts in the ring, as its own Today does 
   });
 
   it('counts a sponsor’s questions, and nothing for an observer', () => {
-    const ask = { id: 'q', version: 1, asks: 'approve' as const, question: 'Q', why: null, decideBy: '2027-03-15', late: false, options: [] };
+    const ask = { id: 'q', version: 1, asks: 'approve' as const, question: 'Q', why: null, decideBy: '2027-03-15', late: false, remindedOn: null, options: [] };
     expect(ringKeys(digest('sponsor', { asks: [ask] }))).toEqual(['ask:q']);
     expect(ringKeys(digest('observer', { asks: [ask] }))).toEqual([]);
   });

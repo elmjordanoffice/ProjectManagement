@@ -214,6 +214,8 @@ export interface SponsorQuestion {
   decideBy: string | null;
   /** Past its "decide by" date with the question still open. */
   late: boolean;
+  /** The day the project manager last reminded them of it, if they did. */
+  remindedOn: string | null;
   options: DecisionOption[];
 }
 

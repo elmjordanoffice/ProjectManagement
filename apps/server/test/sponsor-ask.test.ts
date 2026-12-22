@@ -82,7 +82,7 @@ describe('preparing a question for the sponsor', () => {
   it('either manager prepares it, a team member cannot, and the sponsor reads nothing of it', async () => {
     const { id } = await record('Approve a third tester for the user acceptance tests.', { ask: 'approve' });
     const hanas = await read('hana', id);
-    expect(hanas.ask).toEqual({ person: expect.objectContaining({ id: OMAR, name: 'Omar Saleh' }), asks: 'approve', askedAt: null, askedBy: null, mine: false });
+    expect(hanas.ask).toEqual({ person: expect.objectContaining({ id: OMAR, name: 'Omar Saleh' }), asks: 'approve', askedAt: null, askedBy: null, remindedOn: null, mine: false });
     expect(hanas.options.map((o) => o.id)).toEqual(['approve', 'decline']);
     expect(hanas.canDecide).toBe(false);
 
@@ -176,6 +176,46 @@ describe('asking it', () => {
       expect((await app.query('delete from decision where id = $1', [id])).rowCount).toBe(0);
     });
     expect((await read('layla', id)).decision.question).toBe('Approve a third tester for the hospital integration tests.');
+  });
+
+  it('the project manager reminds the sponsor of it once a day, and can take that back', async () => {
+    const open = await read('omar', id);
+    const day = (await api('omar').sponsor.home.query({ projectId: P })).today;
+    const met = async () => {
+      const home = (await api('omar').sponsor.home.query({ projectId: P })).asks.find((a) => a.id === id)!.remindedOn;
+      const matter = (await api('omar').matters.list.query({ projectId: P })).matters.find((m) => m.kind === 'decide' && m.ask.id === id);
+      const digest = (await api('omar').today.project.query({ projectId: P })).asks.find((a) => a.id === id)!.remindedOn;
+      expect([matter?.kind === 'decide' && matter.ask.remindedOn, digest]).toEqual([home, home]);
+      return home;
+    };
+    expect(await met()).toBeNull();
+    for (const who of ['hana', 'yousef', 'omar'] as const) await expect(api(who).decisions.remind.mutate({ id, on: true }), who).rejects.toSatisfy(refused);
+    expect(await met()).toBeNull();
+
+    expect(await api('layla').decisions.remind.mutate({ id, on: true })).toEqual({ remindedOn: day });
+    expect(await api('layla').decisions.remind.mutate({ id, on: true })).toEqual({ remindedOn: day });
+    const kept = async () => (await owner.query<{ n: number }>('select cardinality(reminded_at) as n from decision where id = $1', [id])).rows[0]!.n;
+    expect(await kept()).toBe(1);
+    expect(await met()).toBe(day);
+    expect((await read('hana', id)).ask?.remindedOn).toBe(day);
+    // The question the sponsor has open is the one they answer: a reminder leaves its version alone.
+    expect((await read('omar', id)).decision.version).toBe(open.decision.version);
+
+    // An earlier reminder stays when today's is taken back, and taking back nothing changes nothing.
+    await owner.query("update decision set reminded_at = array[now() - interval '2 days', now()] where id = $1", [id]);
+    const before = (await api('layla').decisions.remind.mutate({ id, on: false })).remindedOn;
+    expect(before! < day && before !== null).toBe(true);
+    expect((await api('layla').decisions.remind.mutate({ id, on: false })).remindedOn).toBe(before);
+    expect(await kept()).toBe(1);
+    // Straight in the database, through the app's own role, nobody writes a reminder or reminds of a question not asked.
+    await asHana(async () => {
+      await expect(app.query("update decision set reminded_at = '{}' where id = $1", [id])).rejects.toThrow('permission denied');
+    });
+    await asHana(async () => {
+      await expect(app.query('select app.remind_sponsor($1, true)', [id])).rejects.toThrow('only the project manager');
+    });
+    const prepared = await record('Approve a second training day.', { ask: 'approve' });
+    await expect(api('layla').decisions.remind.mutate({ id: prepared.id, on: true })).rejects.toThrow();
   });
 
   it('the sponsor answers it with a reason of one line', async () => {

@@ -191,7 +191,7 @@ describe('All my projects’ lines (docs/one-today.md section 5)', () => {
 
   it('gives a project where the person is sponsor its questions and values due, and nothing else', () => {
     const d = digest('qpp', 'sponsor', {
-      asks: [{ id: 'a1', version: 1, asks: 'approve', question: 'Approve the hosting change?', why: 'The provider changed.', decideBy: '2027-03-15', late: false, options: [] }],
+      asks: [{ id: 'a1', version: 1, asks: 'approve', question: 'Approve the hosting change?', why: 'The provider changed.', decideBy: '2027-03-15', late: false, remindedOn: null, options: [] }],
       due: [{ benefitId: 'b1', label: null, title: 'Fewer calls to clinics asking for results', every: 'month', period: '2027-03-01', since: '2027-04-01', periods: 1 }],
     });
     const lines = allLines(en, 'en', [d], []);

@@ -66,6 +66,8 @@ export type DecisionRow = {
   asks: SponsorAsk | null;
   asked_at: string | null;
   asked_by_name: string | null;
+  /** The last time the project manager reminded the sponsor of it. */
+  reminded_at: string | null;
   version: number;
 };
 
@@ -77,7 +79,8 @@ export async function readDecisions(tx: Tx, projectId: string, id?: string): Pro
                  d.involved_person_ids::text[], d.agreed_with_person_ids::text[], d.decide_by::text, d.options, d.deputy_reading, d.raised_on::text,
                  d.status, d.chosen_option, d.reason, d.evidence, ub.name as decided_by_name, d.decided_on::text, d.new_due_on::text, d.look_back_on::text,
                  d.outcome, d.outcome_note, d.outcome_on::text, uo.name as outcome_by_name,
-                 d.addressed_to_person_id, d.asks, to_char(d.asked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as asked_at, ua.name as asked_by_name, d.version
+                 d.addressed_to_person_id, d.asks, to_char(d.asked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as asked_at, ua.name as asked_by_name,
+                 to_char(d.reminded_at[cardinality(d.reminded_at)] at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as reminded_at, d.version
           from decision d left join app_user ub on ub.id = d.decided_by left join app_user uo on uo.id = d.outcome_by left join app_user ua on ua.id = d.asked_by
           where d.project_id = ${projectId} ${id ? sql`and d.id = ${id}` : sql``}
           order by d.raised_on, d.created_at, d.id`,

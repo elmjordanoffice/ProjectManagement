@@ -186,7 +186,7 @@ describe('mattersOf', () => {
   });
 
   it('gives the sponsor the questions put to them, late once their day has passed, and a value of theirs that is due', () => {
-    const ask = (id: string, late: boolean) => ({ id, version: 1, asks: 'approve' as const, question: id, why: null, decideBy: '2027-03-15', late, options: [] });
+    const ask = (id: string, late: boolean) => ({ id, version: 1, asks: 'approve' as const, question: id, why: null, decideBy: '2027-03-15', late, remindedOn: null, options: [] });
     const list = mattersOf(digest({ role: 'sponsor', asks: [ask('a', true), ask('b', false)], due: [{ benefitId: 'b1', since: '2027-03-01' } as never] }));
     expect(list.map((m) => [m.key, m.state])).toEqual([['decide:a', 'late'], ['decide:b', 'open'], ['value:b1', 'open']]);
   });

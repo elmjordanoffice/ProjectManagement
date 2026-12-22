@@ -154,7 +154,7 @@ const WRITES = new Set([
   'renew_job', 'reopen_outgoing', 'restore_tasks', 'set_entry_status', 'set_invoice_received', 'set_outgoing_outcome', 'set_stage',
   'share_acceptance', 'update_project_details', 'update_task_progress', 'uuidv7',
   // Step 3c: recording the status, clearing "Since you last looked", live links and the logo.
-  'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matter', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
+  'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matter', 'remind_sponsor', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
   // Step 3f: creating projects and adding their people, the organisation's members and templates, how the work runs, the
   // backlog, sprints, releases, sharing, the client's asks and answers, the stand-up, reviews and retrospectives.
   'create_project', 'add_person', 'set_organisation_settings', 'set_member_role', 'remove_member', 'set_may_create', 'save_project_template', 'retire_project_template',

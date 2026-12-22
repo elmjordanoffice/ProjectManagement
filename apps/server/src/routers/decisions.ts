@@ -26,6 +26,7 @@ import { z } from 'zod';
 import { expectUpdated, requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { currentFacts, todayOf } from '../living/load';
+import { dayOrNone, projectClock } from '../plan/clock';
 import { peopleOf, personRef, registerRole } from '../registers/load';
 import { composeChangeDocument, liveDocument, mustReadChange, readChangeDocs } from '../decisions/changes';
 import { queueDecisionJob } from '../decisions/jobs';
@@ -205,10 +206,10 @@ export const decisionsRouter = router({
         : [];
       // A question prepared for the sponsor is the managers' until the project manager asks it; once asked, everyone who reads the decision reads to whom.
       const addressedTo = row.addressed_to_person_id ? personRef(ppl, row.addressed_to_person_id) : null;
-      const ask =
-        row.asks && addressedTo && (managing || row.asked_at)
-          ? { person: addressedTo, asks: row.asks, askedAt: row.asked_at, askedBy: row.asked_by_name, mine: !managing && role === 'sponsor' && !!addressedTo && (await isMe(tx, addressedTo.id)) }
-          : null;
+      const mine = !managing && role === 'sponsor' && !!addressedTo && (await isMe(tx, addressedTo.id));
+      // A reminder is between the project's managers and the sponsor it went to; anyone else the decision involves reads none.
+      const remindedOn = managing || mine ? dayOrNone(await projectClock(tx, row.project_id, ctx.config.ALMODEER_TODAY), row.reminded_at) : null;
+      const ask = row.asks && addressedTo && (managing || row.asked_at) ? { person: addressedTo, asks: row.asks, askedAt: row.asked_at, askedBy: row.asked_by_name, remindedOn, mine } : null;
       return {
         ask,
         sponsors: managing ? await sponsorsOf(tx, row.project_id) : [],
@@ -329,6 +330,22 @@ export const decisionsRouter = router({
         )
       ).rows;
       return { version: await expectUpdated(tx, rows, 'decision', row.id) };
+    }),
+  ),
+
+  /**
+   * "Remind Omar" (docs/ui/pages/sheets-states.md section 3): the project manager reminds the sponsor of
+   * a question they asked and has no answer to. The sponsor meets the reminder beside the question on
+   * their Today, and nothing is sent anywhere. Once a day; `on: false` takes today's back.
+   */
+  remind: orgProcedure.input(z.object({ id: z.uuid(), on: z.boolean() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = await mustReadDecision(tx, input.id);
+      await requireProjectManager(tx, row.project_id);
+      const clock = await projectClock(tx, row.project_id, ctx.config.ALMODEER_TODAY);
+      const today = dayOrNone(clock, row.reminded_at) === clock.today;
+      if (today !== input.on) await tx.execute(sql`select app.remind_sponsor(${row.id}, ${input.on})`);
+      return { remindedOn: dayOrNone(clock, (await mustReadDecision(tx, row.id)).reminded_at) };
     }),
   ),
 
