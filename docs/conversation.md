@@ -271,7 +271,8 @@ This is the step's answer to a team that will not leave Teams, and the shape the
 1. A trigger on the conversation's tables calls `pg_notify('almodeer_talk', …)` with the organisation, the project and the channel's id, and nothing else.
 2. Each server's one listening connection (`apps/server/src/live.ts`), which already hears `almodeer_plan`, hears this too, with the same reconnection, silent-connection check and "fetch everything again" after a gap.
 3. While a person has the conversation open, their browser holds one stream, `GET /api/projects/:projectId/conversation/events`. The server keeps for each stream the channels that person reads, asks the database again about once a minute (`holdOpen`), and passes on only those channels' ids.
-4. The browser then fetches what is newer than what it holds, `conversation.newer({ channelId, after })`, under the person's own access. Without server-sent events it asks every 15 seconds, as the plan does.
+4. The browser then fetches what is newer than what it holds, `conversation.newer({ channelId, after, asOf })`, under the person's own access. The same answer brings what was edited or removed since it last asked, with the last minute's again, so that nothing saved while an answer was on its way is missed. Without server-sent events it asks every 15 seconds, as the plan does.
+5. Changes within half a second of one another reach a browser as one, the first of them at once. A server answers at most five of these questions at a time, and the rest wait their turn, so that two hundred browsers asking together never hold up the person who writes or opens the channel.
 
 A change to a proposal goes to our own side's streams only, so a party's browser never stirs for something it is not shown. Pressing "Got it", keeping one's place, and a file still waiting to be sent announce nothing at all, so no browser stirs because someone reads or is about to write. The stream carries no words, no names and no presence, and `almodeer_presence` is not used: the plan shows who has it open, the conversation never does. On every other page the marks on Run and Today come with the page's own reading, at most once a minute, so no second stream is held.
 
@@ -571,7 +572,7 @@ The tables in full are `docs/architecture.md` section 3.19. In short:
 
 ### 13.2 Functions
 
-- **3g-a, reading:** `app.reads_team_channel(project)`, `app.reads_channel(channel)` and `app.writes_channel(channel)` (definer; the team's: `app.reads_team_records` without guests; open and not archived to write), `app.my_channel_ids()` (what the policies ask), `app.channel_readers(project, channel)` (the names at its top), `app.search_messages(project, words)` (by words and file names alone), `app.my_marks(project)` (`SECURITY INVOKER`: the caller's own mentions, announcements and waiting cards, for Today).
+- **3g-a, reading:** `app.reads_team_channel(project)`, `app.reads_channel(channel)` and `app.writes_channel(channel)` (definer; the team's: `app.reads_team_records` without guests; open and not archived to write), `app.my_channel_ids()` (what the policies ask), `app.channel_reader(channel)` (the caller's own standing there, asked once a call), `app.channel_readers(project, channel)` (the names at its top), `app.people_named(project, people)` and `app.tasks_named(project, tasks)` (the names and the rows of the plan its messages name, for its readers alone), `app.search_messages(project, words)` (by words and file names alone), `app.my_marks(project)` (`SECURITY INVOKER`: the caller's own mentions, announcements and waiting cards, for Today).
 - **3g-a, writing** (definer, each checking `app.writes_channel` first): `app.post_message` (makes the team channel with its first message), `app.add_said`, `app.edit_message`, `app.remove_message`, `app.add_message_file`, `app.drop_message_file`, `app.set_message_thumbnail`, `app.pin_message`, `app.announce`, `app.end_announcement`, `app.got_it`, `app.keep_place`, `app.set_channel` (the project manager: Deputy's switch, the Teams link); `app.sweep_conversation` for the worker alone.
 - **3g-a, records:** `app.propose_record`, `app.save_proposals` (the job, as the manager who opened the page), `app.say_right`, `app.not_a_commitment`, `app.dismiss_proposal`, `app.settle_proposal` (called in the transaction that makes the record: writes the link and the quotes), `app.drop_quotes`.
 - **3g-a, widened:** `app.search_memory` (kind `message`), `app.archive_items` (kind `message_file`), `app.add_archive_file`, the reading rule of `record_link`, `file_key_column` and `job_subject_table` (rows added).
@@ -601,11 +602,11 @@ Each migration that adds a table holding a project's id ends with `select app.in
 ### 13.5 Routes and jobs
 
 tRPC routers on the server, each running as the person asking:
-- `conversation.channels`, `page` (the newest 50, or 50 around a message or before a number), `newer`, `post`, `edit`, `remove`, `pin`, `announce`, `endAnnouncement`, `gotIt`, `keepPlace`, `details`, `setDetails`, `mentionable`, `recordable` ("#"), `previews`, `mentionedOn` (a record's own page), `search`, `fileLink`, `keepFile`, `marks`;
+- `conversation.channels`, `page` (the newest 50, or 50 around a message, before a number or after one), `newer`, `replies` (past the 20 a page shows beneath a message), `post`, `addSaid` (what was said elsewhere), `edit`, `remove`, `pin`, `announce`, `endAnnouncement`, `gotIt`, `keepPlace`, `details`, `setDetails`, `mentionable`, `recordable` ("#"), `previews`, `mentionedOn` (a record's own page), `search`, `fileLink`, `dropFile` (one attached and not sent), `fileText` (whether a file has words an archive description can be left to), `keepFile`, `marks`. Built in 3g-a's track A. Each answers "not found" to anyone who does not read the channel, whoever they are, so no answer says that there is a conversation;
 - `conversationRecords.waiting`, `recorded`, `prefill`, `record`, `link`, `propose`, `sayRight`, `notACommitment`, `dismiss`, `dropQuotes`, `prepare`;
 - 3g-b1: `conversation.openShared`, `setWhoWrites`, `close`, `reopen`; 3g-b2: `direct.threads`, `people`, `page`, `newer`, `send`, `edit`, `remove`, `removeMine`, `search`, `fileLink`; 3g-b3: `conversation.react`, `unreact`.
 
-Plain HTTP: `POST /api/conversation/:channelId/files` (checks the person may write there before anything is stored), `GET /api/conversation/files/:fileId` (a link signed for five minutes, checked again as the person it names; photos and voice notes are served for showing, with their checked type and `nosniff`; anything else only as a download), and the stream of section 5.7. Job: `propose_from_conversation`. The sweep removes the files of removed messages.
+Plain HTTP: `POST /api/projects/:projectId/conversation/files` (checks the person may write there before anything is stored; by project, since a team channel nobody has written in has no row and no id yet, with the channel's id beside the file where there is one), `GET /api/conversation/files/:fileId` and its `/thumbnail` (links signed for five minutes, checked again as the person they name; photos and voice notes are served for showing, with their checked type and `nosniff`; anything else, and a photo asked for to keep, only as a download), and the stream of section 5.7. Job: `propose_from_conversation`. The sweep removes the files of removed messages.
 
 ### 13.6 Volume
 
@@ -621,7 +622,23 @@ Built for the conversation of a project, not of a company. First numbers (decisi
 | Searching the 50,000 | Within 500 ms |
 | Database connections the streams hold | One per server, the one that already listens |
 
-Each saved message takes its channel's row lock for its number and sends one small notification in its own transaction, which is what bounds the rate. If the bench misses, the first step is to batch the browsers' "fetch what is newer" for 100 ms, the second to carry a channel's newest number in the notification so that a browser already up to date asks nothing. A team that outgrows these numbers is talking, not running a project, and has Teams.
+Each saved message takes its channel's row lock for its number and sends one small notification in its own transaction, which is what bounds the rate. If the bench misses, the first step is to batch the browsers' "fetch what is newer" for 100 ms, the second to carry a channel's newest number in the notification so that a browser already up to date asks nothing. The first is in, at half a second; the second was tried and taken out (see below). A team that outgrows these numbers is talking, not running a project, and has Teams.
+
+**Measured on 22 December 2026: two of the four are met, and two are not yet.** One run of five minutes: 1,500 messages, a fifth of them replies, one in ten naming a person, one in ten a row of the plan and one in twelve with a photo whose thumbnail the server draws, and 298,500 arrivals in other browsers, none missing. The machine has four processors and was shared with other builds the whole time: its load was 3.7 as the run began and 13.3 as it ended.
+
+| What | To meet | Half within | 95% within | |
+|---|---|---|---|---|
+| Opening the channel, while they write | 200 ms | 127 ms | 333 ms | **Not met** |
+| Opening the channel, with nobody writing | 200 ms | 18 ms | 29 ms | Met |
+| A message in another browser | 1 second | 0.7 seconds | 2.0 seconds | **Not met** |
+| Searching, while they write | 500 ms | 127 ms | 384 ms | Met |
+| Searching, with nobody writing | 500 ms | 34 ms | 58 ms | Met |
+| Connections the 200 streams hold | 1 | | 1 | Met |
+
+- **How far to trust it.** The times follow what else the machine is doing. The same bench gave 1.3 seconds for a message at a load of 8.8 (that run drew no thumbnails) and 5.9 seconds at a load of 15 (that run had its memory capped, to see that the server keeps none of what it answers). So these figures do not show that the numbers are met, and do not show that they cannot be. The bench is to be run again with the machine to itself before gate item 21 is called done.
+- **What sets the limit.** Each question about what is newer costs the server about 2.9 ms of its one thread, and two hundred browsers ask one each at every change, so a round of them takes about 0.6 seconds of that thread however quiet the machine is. The fewer the browsers on one channel, the shorter that round.
+- **What was tried.** Changes are batched for half a second rather than 100 ms, since a shorter wait would ask more of the same thread. Carrying the newest number was built, measured in alternation with the plain notification and taken out again: it saved a tenth of the questions and no time that could be measured, and the notification keeps to ids alone.
+- **What the server logged** in those five minutes: one line for each photo stored and one for its thumbnail, and none for a message.
 
 ### 13.7 What changes in what is built
 
@@ -642,7 +659,7 @@ Each saved message takes its channel's row lock for its number and sends one sma
 
 ### 14.1 The seed
 
-`packages/db/seed` does not change. The conversation is a fixture module of its own, `apps/server/scripts/conversation.ts`, run last by `pnpm db:seed` through `fixture-conversation.ts`, with the project's day pinned to each day it plays. The end-to-end database is seeded without it, as it is without the other fixture modules, and the conversation's journeys play it themselves, so no figure, journey or picture of an earlier step moves. It makes no record: each one is made in a journey, so the counts of the demo's projects stay as they are until someone records something.
+`packages/db/seed` does not change. The conversation is a fixture module of its own, `apps/server/scripts/conversation.ts`, run last by `pnpm db:seed` through `fixture-conversation.ts`, with the project's day pinned to each day it plays. `pnpm db:seed` plays QPP's ten messages and WGR's one. QLR's four stay out of it, because their file would join QLR's archive, whose figures earlier steps state; the archive's tests and journeys play them. The Arabic exchange is for the Arabic journeys alone. The end-to-end database is seeded without it, as it is without the other fixture modules, and the conversation's journeys play it themselves, so no figure, journey or picture of an earlier step moves. It makes no record: each one is made in a journey, so the counts of the demo's projects stay as they are until someone records something.
 
 ### 14.2 Fixtures
 
@@ -665,7 +682,23 @@ All hand-written by us, fictional, and labelled as demo data.
 
 **Deputy's answer** (`apps/e2e/fixtures/demo-conversation.ts`), finding messages by phrases in what it is sent: a commitment from 2, owed by Yousef, "Send the interface list", its date in "by Thursday"; a decision from 6, "When do the clinicians see the booking flow?", chosen "Before the design review"; and, to be dropped, a commitment from 8 owed by Yousef. The same three in Arabic. For any other channel, nothing. The five minutes Deputy waits (section 12.1) are a server setting that tests and the demo set to nought, as they set the stream's beat.
 
-**The other fixtures:** `apps/e2e/fixtures/conversation/qpp-booking-flow-whiteboard.png`, drawn by us; an Arabic exchange of four messages on QPP, played by the Arabic journeys; four messages with one file on QLR and one card waiting, for the archive tests; Lina Farouk's message on WGR; Salma's two messages for 3g-b1, "We would like 60 of our staff trained as trainers before go-live, not 40." (which `demo-decisions.ts` already answers against clauses 2.3 and 2.4) and "We will send the anonymised test data by 15 April."; Khalid Mansour's question by phone (which `demo-decisions.ts` already answers); a guest with the team member's role; a two-second sound made by us for 3g-b3; 50,000 generated messages for the bench.
+**The other conversations of `apps/server/scripts/conversation.ts`:**
+
+| Project | Day (2027) | Who | Words |
+|---|---|---|---|
+| WGR | Wednesday 10 March | Lina Farouk | The four items done in this sprint passed their tests. They wait for Reem now. |
+| QLR | Monday 8 March | Hana Aziz | Qamar asked for the notice we made for the lab desks. Does anyone still have it? |
+| QLR | Monday 8 March | Yousef Karim, replying, with `qlr-lab-desk-notice.png` | Here it is, as the clinics printed it. |
+| QLR | Tuesday 9 March | Yousef Karim | I will send the list of questions the clinics still ask by Sunday. |
+| QLR | Tuesday 9 March | Hana Aziz | Good. After that there is nothing left to hand over. |
+| QPP, in Arabic | Monday 8 March | Yousef Karim | القسم الخامس نصفه مكتوب. سأرسل قائمة الواجهات يوم الخميس. |
+| QPP, in Arabic | Monday 8 March | Hana Aziz, replying | شكرًا. @Layla Haddad يمكن أن يرى الأطباء مسار الحجز يوم الخميس أيضًا. |
+| QPP, in Arabic | Tuesday 9 March | Layla Haddad | تقرر أن يرى الأطباء مسار الحجز قبل مراجعة التصميم، لا بعدها. |
+| QPP, in Arabic | Wednesday 10 March | Hana Aziz | سينتهي يوسف من القسم الخامس يوم الأحد. |
+
+QLR's third is the promise nobody has recorded, for its one waiting card.
+
+**The other fixtures:** `apps/e2e/fixtures/conversation/qpp-booking-flow-whiteboard.png` and `qlr-lab-desk-notice.png`, both drawn by us; Salma's two messages for 3g-b1, "We would like 60 of our staff trained as trainers before go-live, not 40." (which `demo-decisions.ts` already answers against clauses 2.3 and 2.4) and "We will send the anonymised test data by 15 April."; Khalid Mansour's question by phone (which `demo-decisions.ts` already answers); a guest with the team member's role; a two-second sound made by us for 3g-b3; 50,000 generated messages for the bench.
 
 ### 14.3 Journeys and tests
 
@@ -690,7 +723,8 @@ All hand-written by us, fictional, and labelled as demo data.
 ### 14.4 Checked at build time
 
 Worked out by hand from the fixtures as designed; each is computed again with the code that ships, and this note corrected wherever one differs:
-- **3g-a:** "2 things said here are not recorded yet." for Layla and Hana, "1 thing you said may be a commitment." for Yousef; kept 2, dropped 1; "by Thursday" said on 8 March 2027 as 11 March 2027; QPP's open commitments 24 before and 25 after (`docs/closure-and-portfolio.md` section 12.4 gives 24), and which of its other figures one more task due on 11 March moves (its work bar, Yousef's workload); the phase the sheet offers (Design); Layla's one mention, Yousef's and Hana's one announcement each, gone on 15 March 2027; QLR's one waiting card beneath the ten checks; the bench's figures; the evaluation's counts.
+- **3g-a:** "2 things said here are not recorded yet." for Layla and Hana, "1 thing you said may be a commitment." for Yousef; kept 2, dropped 1; "by Thursday" said on 8 March 2027 as 11 March 2027; QPP's open commitments 24 before and 25 after (`docs/closure-and-portfolio.md` section 12.4 gives 24), and which of its other figures one more task due on 11 March moves (its work bar, Yousef's workload); the phase the sheet offers (Design); QLR's one waiting card beneath the ten checks; the evaluation's counts.
+- **3g-a, worked out again with the code that ships** (`apps/server/test/conversation-seed.test.ts`), for the lines of Today that `conversation.marks` counts: "1 message mentions you." for Layla, whom message 3 names, **and for Yousef,** whose message 2 it answers, which the first version of this note left out; none for Hana. One announcement each for Yousef and Hana up to and on 14 March 2027, gone on 15 March; none on Layla's own Today, who made it. The bench's figures are in section 13.6.
 - **3g-b1:** the readers on both sides of Qamar's channel (Salma Rahman; Layla Haddad, Hana Aziz, Yousef Karim and Omar Saleh); the client request's date to assess by, ten working days from 10 March 2027 under clause 10.1 as step 3b sets it.
 
 ### 14.5 Names
