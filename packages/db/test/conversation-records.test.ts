@@ -3,15 +3,15 @@
  * 8, 9, 12 and 13), at the database, by direct SQL as the app role, for every role:
  *
  * - who reads a proposal, and that every write of one is a function that decides who may;
- * - what Deputy read is saved only when its words stand in the message, a commitment only when the person who
- *   said it owes it, and the same words once;
+ * - what Deputy read is saved only when it is whole sentences of the message, a commitment only when the person who
+ *   said it owes it, and the same sentence once;
  * - a record's link to its message is written by one function, read by whoever reads both ends, and by nobody
  *   else, with nothing said about there being more;
  * - what goes when a message, a link, a task or the project goes.
  */
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { RECORD_KINDS, RECORD_LIMITS, talkEvent, uuidv7, uuidv7Time } from '@almodeer/domain';
+import { RECORD_KINDS, RECORD_LIMITS, sentencesIn, talkEvent, uuidv7, uuidv7Time } from '@almodeer/domain';
 import { roleUrl } from '../scripts/env';
 import { planId } from '../seed/plan';
 import { GUESTS, addGuests } from './conversation-fixture';
@@ -84,25 +84,18 @@ const DECISION = { question: 'When do the clinicians see the booking flow?', con
 
 interface Read {
   kind: 'commitment' | 'decision';
-  quotes: { messageId: string; words: string }[];
-  /** The words a decision's reason was taken from, and their message. */
-  reason?: { messageId: string; words: string };
-  /** The words of other messages that Deputy's wording holds, and which of them its title took. */
-  drawn?: { messageId: string; words: string; took?: string[] }[];
-  /** What people made of the same message that is about something else. */
-  beside?: string[];
-  /** Digests of what this one is called by that another in the same words is not. */
-  apart?: string[];
-  /** Digests of the words of Deputy's own title, where it gave way. */
-  titleKey?: string[];
+  /** Whole sentences of a message: `asked`, those that are answered, and `reason`, those that say why. */
+  quotes: { messageId: string; words: string; asked?: true; reason?: true }[];
+  /** The messages that say nothing else of its kind. */
+  alone?: string[];
+  needsTitle?: boolean;
   fields?: object;
-  why?: string;
 }
 /** What Deputy read, saved by its job as the person acting: with the marks of the messages as they were sent, and those that were read again. */
 const save = (q: Query, channel: string, read: Read[], { sent = {}, again = [] }: { sent?: Record<string, string>; again?: string[] } = {}) =>
   q('select id, kind from app.save_proposals($1, $2, $3, $4)', [
     channel,
-    JSON.stringify(read.map((r) => ({ fields: r.kind === 'commitment' ? COMMITMENT : DECISION, why: 'Yousef says what they will send and when.', ...r }))),
+    JSON.stringify(read.map((r) => ({ fields: r.kind === 'commitment' ? COMMITMENT : DECISION, ...r }))),
     JSON.stringify(sent),
     again,
   ]);
@@ -142,7 +135,7 @@ describe('who reads what waits', () => {
       await actAs(q, U.layla.id);
       const [decision] = await save(q, hanas.channel, [{ kind: 'decision', quotes: [{ messageId: hanas.id, words: 'Decided: the clinicians see the booking flow before the design review.' }] }]);
       const [hanasPromise] = await save(q, hanas.channel, [
-        { kind: 'commitment', quotes: [{ messageId: hanas.id, words: 'Decided' }], fields: { ...COMMITMENT, ownerPersonId: PEOPLE.hana } },
+        { kind: 'commitment', quotes: [{ messageId: hanas.id, words: 'Decided: the clinicians see the booking flow before the design review.' }], fields: { ...COMMITMENT, ownerPersonId: PEOPLE.hana } },
       ]);
       await actAs(q, U.hana.id);
       const byHana = await propose(q, mine.message, 'risk');
@@ -204,7 +197,7 @@ describe('who reads what waits', () => {
       }
       // Nothing is granted beside the functions, to anyone.
       await actAs(q, U.layla.id);
-      for (const sql of ["update message_proposal set state = 'dismissed'", 'delete from message_proposal', `insert into message_proposal (id, org_id, project_id, channel_id, kind, state, words_key) values (app.uuidv7(), '${ORG}', '${P}', '${channel}', 'task', 'dismissed', repeat('a', 64))`])
+      for (const sql of ["update message_proposal set state = 'dismissed'", 'delete from message_proposal', `insert into message_proposal (id, org_id, project_id, channel_id, kind, state, keys) values (app.uuidv7(), '${ORG}', '${P}', '${channel}', 'task', 'dismissed', array[repeat('a', 64)])`])
         expect(await refusal(q, sql)).toBe('permission denied for table message_proposal');
     });
   });
@@ -221,17 +214,17 @@ describe('what a person proposes', () => {
       const asked = await propose(q, '01a2309f-0000-7000-8000-00000000f001', 'request');
       await actAs(q, U.hana.id);
       expect(await refusal(q, ...proposing(m.id, 'lesson'))).toBe('alreadyProposed');
-      expect(await q('select kind, state, origin, proposed_by, proposed_on::text as proposed_on, messages, quotes, fields, why, speaker_person_id from message_proposal order by id')).toEqual([
+      expect(await q('select kind, state, origin, proposed_by, proposed_on::text as proposed_on, messages, quotes, fields, needs_title, speaker_person_id from message_proposal order by id')).toEqual([
         {
           kind: 'lesson', state: 'waiting', origin: 'person', proposed_by: U.yousef.id, proposed_on: DAY, messages: [m.id],
           quotes: [{ messageId: m.id, words: 'The booking form should have been tested with clinicians earlier.', personId: PEOPLE.hana, on: DAY }],
-          fields: { title: 'Test the booking form with clinicians earlier' }, why: null, speaker_person_id: null,
+          fields: { title: 'Test the booking form with clinicians earlier' }, needs_title: false, speaker_person_id: null,
         },
         // What was said elsewhere is said by the person quoted, on the day they said it.
         expect.objectContaining({ kind: 'request', quotes: [{ messageId: '01a2309f-0000-7000-8000-00000000f001', words: 'Could the portal show it?', personId: PEOPLE.khalid, on: '2027-03-08' }] }),
       ]);
       expect(await refusal(q, ...proposing(m.id, 'risk', { description: 'x'.repeat(RECORD_LIMITS.fieldsLength) }))).toBe('proposalTooLong');
-      // Set aside by a manager, it holds a key and nothing else, and nobody reads it; its proposer may set aside their own.
+      // Set aside by a manager, it holds a digest and nothing else, and nobody reads it; its proposer may set aside their own.
       await q('select app.dismiss_proposal($1)', [lesson]);
       await actAs(q, U.yousef.id);
       await q('select app.dismiss_proposal($1)', [asked]);
@@ -245,7 +238,7 @@ describe('what a person proposes', () => {
     });
   });
 
-  it('set aside, a row holds its project, its kind and the key of its words, and no word, person, message or day', async () => {
+  it('set aside, a row holds its project, its kind and a digest of each sentence, and no word, person, message or day', async () => {
     const audit = () => owner.as(null, null, (q) => count(q, 'select count(*) as n from audit_event where org_id = $1', [ORG]));
     const before = await audit();
     const channel = await app.commitAs(U.layla.id, ORG, async (q) => {
@@ -258,11 +251,12 @@ describe('what a person proposes', () => {
       await owner.as(null, null, async (q) => {
         const [row] = await q('select * from message_proposal where project_id = $1', [P]);
         expect(row).toEqual({
-          id: expect.any(String), org_id: ORG, project_id: P, channel_id: channel, kind: 'commitment', state: 'dismissed', words_key: expect.stringMatching(/^[0-9a-f]{64}$/),
-          origin: null, proposed_by: null, proposed_on: null, messages: [], quotes: [], fields: null, why: null, title_key: null, speaker_person_id: null, speaker_agreed: false,
+          id: expect.any(String), org_id: ORG, project_id: P, channel_id: channel, kind: 'commitment', state: 'dismissed', keys: [expect.stringMatching(/^[0-9a-f]{64}$/)],
+          origin: null, proposed_by: null, proposed_on: null, messages: [], quotes: [], fields: null, needs_title: false, speaker_person_id: null, speaker_agreed: false,
           record_type: null, record_id: null, record_made: false, waited_as: null, changed: false, press_id: null,
         });
-        expect(await refusal(q, "update message_proposal set why = 'x' where project_id = $1", [P])).toMatch(/message_proposal_emptied/);
+        for (const sets of ["quotes = '[{}]'", 'needs_title = true', "fields = '{}'"]) expect(await refusal(q, `update message_proposal set ${sets} where project_id = $1`, [P])).toMatch(/message_proposal_emptied/);
+        expect(await refusal(q, "update message_proposal set keys = array['Mariam'] where project_id = $1", [P])).toMatch(/keys_check/);
       });
       expect(await audit()).toBe(before);
     } finally {
@@ -272,7 +266,7 @@ describe('what a person proposes', () => {
 });
 
 describe('what Deputy read', () => {
-  it('is saved only when its words stand in a message of the channel, word for word, and a commitment only when the person who said them owes it', async () => {
+  it('is saved only when it is whole sentences of a message of the channel, word for word, and a commitment only when the person who said them owes it', async () => {
     await inChannel(async (q) => {
       const y = await post(q, U.yousef, SAYS);
       const h = await post(q, U.hana, 'Yousef will also finish section 6 by Sunday.');
@@ -287,53 +281,82 @@ describe('what Deputy read', () => {
           one(h.id, 'Yousef will also finish section 6 by Sunday.'),
           one(gone.id, 'I will finish section 6 on Sunday.'),
           one(uuidv7(), PROMISE),
-          { kind: 'decision', quotes: [{ messageId: y.id, words: 'Section 5 is half written.' }, { messageId: h.id, words: 'before Sunday' }] },
+          { kind: 'decision', quotes: [{ messageId: y.id, words: 'Section 5 is half written.' }, { messageId: h.id, words: 'Before Sunday.' }] },
         ]),
       ).toEqual([]);
+      // Nor when they are a part of a sentence, which the message may go on to take back.
+      expect(await save(q, y.channel, [one(y.id, 'I will send the interface list'), one(y.id, 'is half written. I will send the interface list by Thursday.')])).toEqual([]);
       expect(await visible(q)).toEqual([]);
       // Agreed in a reply, both messages are its words, and the person who agreed owes it.
       const ask = await post(q, U.layla, 'Can we see the list by Sunday?');
       const yes = await post(q, U.yousef, 'Yes, on Sunday.', ask.id);
       await actAs(q, U.layla.id);
-      const saved = await save(q, y.channel, [one(y.id, PROMISE), { kind: 'commitment', quotes: [{ messageId: yes.id, words: 'Yes, on Sunday.' }, { messageId: ask.id, words: 'Can we see the list by Sunday?' }] }]);
+      const saved = await save(q, y.channel, [one(y.id, PROMISE), { kind: 'commitment', quotes: [{ messageId: yes.id, words: 'Yes, on Sunday.' }, { messageId: ask.id, words: 'Can we see the list by Sunday?', asked: true }], needsTitle: true }]);
       expect(saved.map((r) => r.kind)).toEqual(['commitment', 'commitment']);
-      const [agreed] = await q('select quotes, speaker_person_id, speaker_agreed, why, messages from message_proposal where id = $1', [saved[1]!.id]);
+      const [agreed] = await q('select quotes, speaker_person_id, speaker_agreed, needs_title, messages from message_proposal where id = $1', [saved[1]!.id]);
       expect(agreed).toEqual({
         quotes: [
-          { messageId: ask.id, words: 'Can we see the list by Sunday?', personId: PEOPLE.layla, on: DAY },
+          { messageId: ask.id, words: 'Can we see the list by Sunday?', personId: PEOPLE.layla, on: DAY, asked: true },
           { messageId: yes.id, words: 'Yes, on Sunday.', personId: PEOPLE.yousef, on: DAY },
         ],
-        speaker_person_id: PEOPLE.yousef, speaker_agreed: false, why: 'Yousef says what they will send and when.', messages: expect.arrayContaining([ask.id, yes.id]),
+        speaker_person_id: PEOPLE.yousef, speaker_agreed: false, needs_title: true, messages: [ask.id, yes.id],
       });
-      // Only the two kinds, from one message or two, five at most.
-      for (const wrong of [[{ ...one(y.id, PROMISE), kind: 'risk' }], [{ ...one(y.id, PROMISE), quotes: [] }], Array.from({ length: 6 }, () => one(y.id, PROMISE))])
+      // What someone asked for says nothing of who will do it: the one who asked owes it no more than a third.
+      const mine = { ...COMMITMENT, ownerPersonId: PEOPLE.layla };
+      expect(await save(q, y.channel, [{ kind: 'commitment', quotes: [{ messageId: ask.id, words: 'Can we see the list by Sunday?', asked: true }, { messageId: h.id, words: 'Yousef will also finish section 6 by Sunday.' }], fields: mine }])).toEqual([]);
+      // Only the two kinds, from words that say the thing, five at most.
+      for (const wrong of [[{ ...one(y.id, PROMISE), kind: 'risk' }], [{ ...one(y.id, PROMISE), quotes: [] }], [{ ...one(y.id, PROMISE), quotes: [{ messageId: y.id, words: PROMISE, asked: true }] }], Array.from({ length: 6 }, () => one(y.id, PROMISE))])
         expect(await refusal(q, 'select * from app.save_proposals($1, $2)', [y.channel, JSON.stringify(wrong)])).toMatch(/^(Deputy proposes commitments and decisions|five proposals at most)/);
     });
   });
 
-  it('is not saved for the same words again, waiting, recorded, set aside or put forward by a person; nor when the channel’s switch is off', async () => {
+  it('is not saved for the same sentence again, waiting, recorded, set aside or put forward by a person; nor when the channel’s switch is off', async () => {
     await inChannel(async (q) => {
       const { message, channel, proposal } = await yousefsCard(q);
       const again = (kind: Read['kind'] = 'commitment', words = PROMISE) => save(q, channel, [{ kind, quotes: [{ messageId: message, words }] }]);
-      expect(await again()).toEqual([]);
-      // Spaces and accents aside, the same words are the same words; another sentence is another reading.
+      // However much more is quoted with it, and whatever Deputy calls it. Another sentence is another reading.
+      expect([await again(), await again('commitment', SAYS)]).toEqual([[], []]);
       await q('select app.dismiss_proposal($1)', [proposal]);
-      expect(await again()).toEqual([]);
-      const [other] = await again('commitment', 'I will send the interface list');
+      expect([await again(), await again('commitment', SAYS)]).toEqual([[], []]);
+      const [other] = await again('commitment', 'Section 5 is half written.');
       await q(...settle({ proposal: other!.id as string }, 'task', planId('his')));
-      expect([await again('commitment', 'I will send the interface list'), await again('decision', 'I will send the interface list')]).toEqual([[], []]);
-      // A person's card, waiting or set aside, stands for the whole message.
-      const said = await post(q, U.hana, 'I will book the room, and I will print the handouts.');
-      const byHana = await propose(q, said.id, 'commitment');
-      const hanas = (words: string) => save(q, channel, [{ kind: 'commitment', quotes: [{ messageId: said.id, words }], fields: { ...COMMITMENT, ownerPersonId: PEOPLE.hana } }]);
-      await actAs(q, U.layla.id);
-      expect(await hanas('I will book the room')).toEqual([]);
-      await q('select app.dismiss_proposal($1)', [byHana]);
-      expect(await hanas('I will book the room')).toEqual([]);
+      // On record, it is that record, of whatever kind; set aside as one thing, it may still be another.
+      expect([await again('commitment', 'Section 5 is half written.'), await again('decision', 'Section 5 is half written.')]).toEqual([[], []]);
+      expect(await again('decision')).toHaveLength(1);
       const third = await post(q, U.yousef, 'I will call the vendor today.');
       await actAs(q, U.layla.id);
       await q(`select app.set_channel($1, $2, '{"deputyReads": false}')`, [P, channel]);
       expect(await save(q, channel, [{ kind: 'commitment', quotes: [{ messageId: third.id, words: 'I will call the vendor today.' }] }])).toEqual([]);
+    });
+  });
+
+  it('is what people made of a message whole, where the message says one such thing: waiting, recorded or set aside, by a manager or by anyone', async () => {
+    await inChannel(async (q) => {
+      const m = await post(q, U.hana, 'I will book the room. Is the lift working?');
+      const words = 'I will book the room.';
+      const read = (kind: Read['kind'], alone: string[]) => save(q, m.channel, [{ kind, quotes: [{ messageId: m.id, words }], alone, fields: kind === 'decision' ? DECISION : { ...COMMITMENT, ownerPersonId: PEOPLE.hana } }]);
+      const byYousef = async () => (await actAs(q, U.yousef.id), await propose(q, m.id, 'task'));
+      const card = await byYousef();
+      await actAs(q, U.layla.id);
+      expect(await read('commitment', [m.id])).toEqual([]);
+      await q('select app.dismiss_proposal($1)', [card]);
+      expect(await read('commitment', [m.id])).toEqual([]);
+      await q(...settle({ message: m.id }, 'task', planId('his'), true));
+      expect(await read('commitment', [m.id])).toEqual([]);
+      // Of another kind it is another thing; and where the message says two, nothing tells which of them a person meant.
+      expect(await read('decision', [m.id])).toHaveLength(1);
+      expect(await read('commitment', [])).toHaveLength(1);
+    });
+  });
+
+  it('cuts a message into sentences where packages/domain does, so that what the job widens a quote to is one here', async () => {
+    let seed = 7;
+    const pick = <T>(items: readonly T[]): T => items[(seed = (seed * 48271) % 2147483647) % items.length]!;
+    const texts = Array.from({ length: 400 }, () => Array.from({ length: 1 + (seed % 24) }, () => pick(['a', 'ب', 'I', '3', '.', '!', '?', '؟', '…', ' ', ' ', '\u00a0', '\n', '\t', '،', '\uFFFC'])).join(''));
+    const trimmed = (s: string) => s.replace(/\s+/gu, ' ').replace(/[\s.!…]+$/u, '').trim();
+    await owner.as(null, null, async (q) => {
+      const rows = await q('select t, app.sentences(t) as cut from unnest($1::text[]) with ordinality as x(t, n) order by n', [texts]);
+      expect(rows.map((r) => r.cut)).toEqual(texts.map((t) => sentencesIn(t).map(trimmed).filter((s) => s !== '')));
     });
   });
 
@@ -505,7 +528,7 @@ describe('a card never outlives the words it rests on', () => {
     const yousefs = await post(q, U.yousef, BECAUSE);
     const hanas = await post(q, U.hana, DECIDED);
     await actAs(q, U.layla.id);
-    const read = { kind: 'decision' as const, quotes: [{ messageId: hanas.id, words: DECIDED }], reason: { messageId: yousefs.id, words: 'Dr Farouk failed the audit last week' }, fields: { ...DECISION, reason: 'Dr Farouk failed the audit last week' } };
+    const read = { kind: 'decision' as const, quotes: [{ messageId: hanas.id, words: DECIDED }, { messageId: yousefs.id, words: BECAUSE, reason: true as const }], fields: { ...DECISION, reason: 'Dr Farouk failed the audit last week' } };
     return { hanas: hanas.id, yousefs: yousefs.id, channel: hanas.channel, save: async () => (await save(q, hanas.channel, [read]))[0]?.id as string | undefined };
   }
 
@@ -516,10 +539,12 @@ describe('a card never outlives the words it rests on', () => {
       expect(await card(q, saved)).toMatchObject({
         messages: [yousefs, hanas],
         quotes: [
+          { messageId: yousefs, words: BECAUSE, personId: PEOPLE.yousef, on: DAY, reason: true },
           { messageId: hanas, words: DECIDED, personId: PEOPLE.hana, on: DAY },
-          { messageId: yousefs, words: 'Dr Farouk failed the audit last week', personId: PEOPLE.yousef, on: DAY, reason: true },
         ],
       });
+      // The message that gives the reason does not say the thing, so it does not open as the card.
+      expect(await q("select app.card_on($1, 'decision') as his, app.card_on($2, 'decision') as hers", [yousefs, hanas])).toEqual([{ his: null, hers: saved }]);
       // What he takes out of his words is nobody's to read or record.
       await actAs(q, U.yousef.id);
       await edit(q, yousefs, 'Because of the audit last week.');
@@ -538,49 +563,12 @@ describe('a card never outlives the words it rests on', () => {
     });
   });
 
-  it('the messages Deputy’s wording took a word from are ones its card rests on, named as such with who said them: any of them removed or edited out, before or after it is saved, the card goes', async () => {
-    const asked = 'Shall we drop the Jeddah clinic, since Mariam is in hospital and Dr Farouk failed the audit?';
-    for (const take of ['his, removed', 'his, edited', 'hers, removed'] as const)
-      await inChannel(async (q) => {
-        const his = await post(q, U.yousef, `Morning all. ${asked}`);
-        const hers = await post(q, U.hana, 'Mariam called from the hospital.');
-        const yes = await post(q, U.layla, 'Yes, decided: we do that today.', his.id);
-        const read: Read = {
-          kind: 'decision', quotes: [{ messageId: yes.id, words: 'Yes, decided: we do that today.' }], fields: { ...DECISION, question: 'Does the Jeddah clinic go, with Mariam in hospital?', chosen: 'Drop it' },
-          drawn: [{ messageId: his.id, words: asked }, { messageId: hers.id, words: 'Mariam called from the hospital.' }],
-        };
-        const [saved] = await save(q, yes.channel, [read]);
-        expect(await card(q, saved!.id as string)).toMatchObject({
-          messages: [his.id, hers.id, yes.id],
-          quotes: [
-            { messageId: yes.id, words: 'Yes, decided: we do that today.', personId: PEOPLE.layla, on: DAY },
-            { messageId: his.id, words: asked, personId: PEOPLE.yousef, on: DAY, drawn: true },
-            { messageId: hers.id, words: 'Mariam called from the hospital.', personId: PEOPLE.hana, on: DAY, drawn: true },
-          ],
-        });
-        // A message that lent it a word does not say the thing, so it does not open as the card.
-        expect(await q("select app.card_on($1, 'decision') as his, app.card_on($2, 'decision') as hers, app.card_on($3, 'decision') as yes", [his.id, hers.id, yes.id])).toEqual([{ his: null, hers: null, yes: saved!.id }]);
-        if (take === 'his, edited') {
-          await actAs(q, U.yousef.id);
-          await edit(q, his.id, 'Morning all. Shall we drop the Jeddah clinic?');
-          await actAs(q, U.layla.id);
-        } else await q('select app.remove_message($1)', [take === 'his, removed' ? his.id : hers.id]);
-        expect([take, await visible(q)]).toEqual([take, []]);
-        expect([take, await save(q, yes.channel, [read])]).toEqual([take, []]);
-        // Without those words, it is the card of what Layla said, and set aside its key is that of her words alone.
-        const [plain] = await save(q, yes.channel, [{ ...read, drawn: [] }]);
-        await q('select app.dismiss_proposal($1)', [plain!.id]);
-        expect(await save(q, yes.channel, [read])).toEqual([]);
-      });
-  });
-
-  it('a reason is saved only with the message that holds it, and says no more than its words there', async () => {
+  it('a reason is saved only with the sentence that holds it', async () => {
     await inChannel(async (q) => {
       const { hanas, yousefs, channel } = await decided(q);
-      const one = { kind: 'decision', quotes: [{ messageId: hanas, words: DECIDED }], why: 'It is stated as decided.' };
-      const reason = { messageId: yousefs, words: 'Dr Farouk failed the audit last week' };
-      for (const wrong of [{ ...one, fields: { ...DECISION, reason: reason.words } }, { ...one, reason, fields: DECISION }, { ...one, reason, fields: { ...DECISION, reason: 'Dr Farouk is careless' } }])
-        expect(await refusal(q, 'select * from app.save_proposals($1, $2)', [channel, JSON.stringify([wrong])])).toBe('a reason is the words of a message');
+      const quotes = [{ messageId: hanas, words: DECIDED }];
+      for (const wrong of [{ quotes, fields: { ...DECISION, reason: 'Dr Farouk failed the audit last week' } }, { quotes: [...quotes, { messageId: yousefs, words: BECAUSE, reason: true }], fields: { ...DECISION, reason: 'Dr Farouk is careless' } }])
+        expect(await refusal(q, 'select * from app.save_proposals($1, $2)', [channel, JSON.stringify([{ kind: 'decision', ...wrong }])])).toBe('a reason is the words of a message');
     });
   });
 
@@ -592,7 +580,7 @@ describe('a card never outlives the words it rests on', () => {
       await q('select app.remove_message($1)', [removed.message]);
       await actAs(q, U.layla.id);
       // The words the record was made from are the managers' to keep; what the card would have saved is not.
-      expect(await card(q, removed.proposal)).toMatchObject({ state: 'recorded', quotes: [expect.objectContaining({ words: PROMISE })], fields: null, why: null });
+      expect(await card(q, removed.proposal)).toMatchObject({ state: 'recorded', quotes: [expect.objectContaining({ words: PROMISE })], fields: null });
       expect(await undo(q, removed.proposal)).toEqual([{ record_id: planId('his'), made: true }]);
       expect(await visible(q)).toEqual([]);
 
@@ -649,93 +637,48 @@ describe('a card never outlives the words it rests on', () => {
     });
   });
 
-  it('Deputy’s card stands while its promise is still said, holds the message’s words of now, and says that they changed: the words of a day that are gone go, and nobody’s “that’s right” outlives what it was said of', async () => {
-    for (const [said, promise, dateWords, more, moved, gone] of [
-      ['Hello. I will send the plan on Thursday, 18 March.', 'I will send the plan on Thursday', 'on Thursday, 18 March', 'Hello all. I will send the plan on Thursday,  18 March.', 'Hello all. I will send the plan on Thursday, 25 March.', 'I may send the plan on Thursday.'],
-      ['مرحبًا. سأرسل الخطة يوم الخميس ١٨ مارس.', 'سأرسل الخطة يوم الخميس', 'يوم الخميس ١٨ مارس', 'مرحبًا بالجميع. سأرسل الخطة يوم الخميس 18 مارس.', 'مرحبًا بالجميع. سأرسل الخطة يوم الخميس ٢٥ مارس.', 'قد أرسل الخطة يوم الخميس.'],
+  it('Deputy’s card stands while every sentence it quotes is still one of its message’s, and says that the message was edited; nobody’s “that’s right” outlives an edit; else it goes, and what it said is read again', async () => {
+    for (const [said, promise, around, inside] of [
+      ['Hello. I will send the plan on Thursday, 18 March.', 'I will send the plan on Thursday, 18 March.', ['Hello all. I will send the plan on Thursday,  18 March!', 'I will send the plan on Thursday, 18 March\nSorry, make that Sunday.'], 'Hello. I will send the plan on Thursday, 25 March.'],
+      ['مرحبًا. سأرسل الخطة يوم الخميس ١٨ مارس.', 'سأرسل الخطة يوم الخميس ١٨ مارس.', ['مرحبًا بالجميع. سأرسل الخطة يوم الخميس ١٨ مارس.', 'سأرسل الخطة يوم الخميس ١٨ مارس. أقصد الأحد.'], 'مرحبًا. قد أرسل الخطة يوم الخميس ١٨ مارس.'],
     ] as const)
       await inChannel(async (q) => {
         const m = await post(q, U.yousef, said);
         await actAs(q, U.layla.id);
-        const fields = { ...COMMITMENT, title: promise, due: '2027-03-18', dateWords };
+        const fields = { ...COMMITMENT, title: promise, due: '2027-03-18', dateWords: 'on Thursday, 18 March' };
         const [saved] = await save(q, m.channel, [{ kind: 'commitment', quotes: [{ messageId: m.id, words: promise }], fields }]);
         const id = saved!.id as string;
-        const now = (words: string) => [{ messageId: m.id, words, quoted: promise, personId: PEOPLE.yousef, on: DAY }];
-        await actAs(q, U.yousef.id);
-        await q('select app.say_right($1)', [id]);
-        await edit(q, m.id, more);
-        expect(await card(q, id)).toMatchObject({ changed: true, speaker_agreed: false, quotes: now(more), fields });
-        await edit(q, m.id, moved);
-        expect(await card(q, id)).toMatchObject({ changed: true, quotes: now(moved), fields: { ...fields, due: null, dateWords: null } });
-        expect(JSON.stringify(await card(q, id))).not.toMatch(/18 March|١٨ مارس|2027-03-18/);
-        // It goes with the promise itself, and the message is read again.
-        await edit(q, m.id, gone);
+        const quotes = [{ messageId: m.id, words: promise, personId: PEOPLE.yousef, on: DAY }];
+        expect(await card(q, id)).toMatchObject({ changed: false, quotes });
+        for (const words of around) {
+          await actAs(q, U.yousef.id);
+          await q('select app.say_right($1)', [id]);
+          await edit(q, m.id, words);
+          // What else the message says is the message's to show, and no part of the card.
+          expect([words, await card(q, id)]).toMatchObject([words, { state: 'waiting', changed: true, speaker_agreed: false, quotes, fields }]);
+        }
+        await edit(q, m.id, inside);
         await actAs(q, U.layla.id);
         expect([await visible(q), await toReadAgain(q, m.channel)]).toEqual([[], [[m.id, []]]]);
       });
   });
 
-  it('a colleague’s edit takes the card that has a word of theirs only with that word: a letter put right leaves it, with their words of now', async () => {
-    for (const { hers, mended, without, whyGone, his, title, took, why } of [
-      {
-        hers: 'Mariam is away. The slides for the steering meeting are still misssing.', mended: 'Mariam is away. The slides for the steering meeting are still missing.', without: 'Something for the meeting is still missing.',
-        whyGone: 'The slides for the steering meeting are still missing.', his: 'I am on it, you will have them tomorrow.', title: 'Prepare the slides for the steering meeting', took: ['slides', 'steering', 'meeting'], why: 'Mariam is away.',
-      },
-      {
-        hers: 'مريم في إجازة. شرائح اجتماع اللجنة ما زالت ناقصةة.', mended: 'مريم في إجازة. شرائح اجتماع اللجنة ما زالت ناقصة.', without: 'ما زال شيء ناقصًا في الاجتماع.', whyGone: 'شرائح اجتماع اللجنة ما زالت ناقصة.',
-        his: 'سأتولى ذلك وتصلكم غدًا.', title: 'إعداد شرائح اجتماع اللجنة', took: ['شرائح', 'اجتماع', 'اللجنة'], why: 'مريم في إجازة.',
-      },
-    ])
-      await inChannel(async (q) => {
-        const hanas = await post(q, U.hana, hers);
-        const yousefs = await post(q, U.yousef, his);
-        await actAs(q, U.layla.id);
-        const [saved] = await save(q, hanas.channel, [
-          { kind: 'commitment', quotes: [{ messageId: yousefs.id, words: his }], drawn: [{ messageId: hanas.id, words: hers, took }], fields: { ...COMMITMENT, title, due: null, dateWords: null }, why },
-        ]);
-        const id = saved!.id as string;
-        await actAs(q, U.yousef.id);
-        await q('select app.say_right($1)', [id]);
-        await actAs(q, U.hana.id);
-        await edit(q, hanas.id, mended);
-        // Why Deputy suggested it may say in words of its own what she took out, so it goes with any edit of hers.
-        expect(await card(q, id)).toMatchObject({ changed: true, speaker_agreed: true, why: null, fields: { title }, messages: [hanas.id, yousefs.id], quotes: [{ messageId: yousefs.id, words: his }, { messageId: hanas.id, words: mended, drawn: true, took }] });
-        await edit(q, hanas.id, whyGone);
-        expect(await card(q, id)).toMatchObject({ fields: { title }, quotes: [{ words: his }, { words: whyGone }] });
-        await edit(q, hanas.id, without);
-        await actAs(q, U.layla.id);
-        // His promise is read again, with hers beside it: hers is not read again for what else it says.
-        expect([await visible(q), await toReadAgain(q, hanas.channel)]).toEqual([[], [[yousefs.id, [hanas.id]]]]);
-      });
+  it('an edit of the request takes the card of who agreed to it only with the sentence that asked: theirs is read again beside it', async () => {
+    await inChannel(async (q) => {
+      const ask = await post(q, U.hana, 'Mariam is away. Can you prepare the slides for the steering meeting?');
+      const yes = await post(q, U.yousef, 'I am on it, you will have them tomorrow.', ask.id);
+      await actAs(q, U.layla.id);
+      const [saved] = await save(q, ask.channel, [{ kind: 'commitment', quotes: [{ messageId: ask.id, words: 'Can you prepare the slides for the steering meeting?', asked: true }, { messageId: yes.id, words: 'I am on it, you will have them tomorrow.' }] }]);
+      await actAs(q, U.hana.id);
+      await edit(q, ask.id, 'Can you prepare the slides for the steering meeting?');
+      expect(await card(q, saved!.id as string)).toMatchObject({ state: 'waiting', changed: true });
+      await edit(q, ask.id, 'Can you prepare something for the meeting?');
+      await actAs(q, U.layla.id);
+      expect([await visible(q), await toReadAgain(q, ask.channel)]).toEqual([[], [[ask.id, [yes.id]], [yes.id, [ask.id]]]]);
+    });
   });
 
-  it('a name edited out of a colleague’s message takes the card that has it, though the same letters still stand there as another word', async () => {
-    for (const { hers, took, title, without, mended } of [
-      { hers: 'Said will not work on the ministry list any more, HR said so today.', took: 'Said', title: 'Take over the ministry list from Said', without: 'He will not work on the ministry list any more, HR said so today.', mended: 'Said will not work on the ministry list any longer, HR said so today.' },
-      { hers: 'Will is off sick, so nobody will take the call list.', took: 'Will', title: 'Take over the call list from Will', without: 'A colleague is away, so nobody will take the call list.', mended: 'Hello, Will is off sick today, so nobody will take the call list.' },
-      { hers: 'حسن مريض، والأداء حسن رغم ذلك.', took: 'حسن', title: 'أخذ القائمة من حسن', without: 'زميلنا غائب، والأداء حسن رغم ذلك.', mended: 'حسن مريض اليوم، والأداء حسن رغم ذلك.' },
-      // Moved to where it is another word, though it is there as often as before.
-      { hers: 'حسن مريض، فمن يأخذ القائمة؟', took: 'حسن', title: 'أخذ القائمة من حسن', without: 'زميلنا مريض، والأداء حسن. فمن يأخذ القائمة؟', mended: 'السلام عليكم، حسن مريض، فمن يأخذ القائمة؟' },
-      // Written without a capital by Deputy, it is a word like another, whatever begins the sentence.
-      { hers: 'Slides for the meeting are late.', took: 'slides', title: 'Finish the slides', without: 'Something for the meeting is late.', mended: 'The slides for the meeting are late.' },
-    ])
-      await inChannel(async (q) => {
-        const hanas = await post(q, U.hana, hers);
-        const yousefs = await post(q, U.yousef, 'I will do it.');
-        await actAs(q, U.layla.id);
-        const [saved] = await save(q, hanas.channel, [
-          { kind: 'commitment', quotes: [{ messageId: yousefs.id, words: 'I will do it.' }], drawn: [{ messageId: hanas.id, words: hers, took: [took] }], fields: { ...COMMITMENT, title, due: null, dateWords: null } },
-        ]);
-        await actAs(q, U.hana.id);
-        await edit(q, hanas.id, mended);
-        expect([hers, await card(q, saved!.id as string)]).toMatchObject([hers, { state: 'waiting', fields: { title } }]);
-        await edit(q, hanas.id, without);
-        await actAs(q, U.layla.id);
-        expect([hers, await visible(q), await toReadAgain(q, hanas.channel)]).toEqual([hers, [], [[yousefs.id, [hanas.id]]]]);
-      });
-  });
-
-  it('so does a name that a colleague put on a card of their own, with its capital', async () => {
+  it('a name that a colleague put on a card of their own takes it, with its capital, once it is edited out', async () => {
     await inChannel(async (q) => {
       const m = await post(q, U.hana, 'Will is off sick, so nobody will take the call list. We should find someone.');
       await actAs(q, U.yousef.id);
@@ -748,98 +691,25 @@ describe('a card never outlives the words it rests on', () => {
     });
   });
 
-  it('a record keeps of a message changed since Deputy read it the sentences that hold what it quoted or took, and no other', async () => {
-    for (const { promise, says, more, whole, lends, took, gave, kept, title } of [
-      {
-        promise: 'I will send the plan on Thursday', says: 'I will send the plan on Thursday.', more: 'Morning. I will send the plan on Thursday, as asked. My mother has surgery on that day, so call me late.', whole: 'I will send the plan on Thursday, as asked.',
-        lends: 'The vendor is waiting.', took: ['vendor'], gave: 'I am at the hospital with my son until noon. The vendor is waiting for it. Call me later', kept: 'The vendor is waiting for it.', title: 'Send the plan to the vendor',
-      },
-      {
-        promise: 'سأرسل الخطة يوم الخميس', says: 'سأرسل الخطة يوم الخميس.', more: 'صباح الخير. سأرسل الخطة يوم الخميس، كما طلبتم. عند أمي عملية في ذلك اليوم، فاتصلوا بي لاحقًا.', whole: 'سأرسل الخطة يوم الخميس، كما طلبتم.',
-        lends: 'المورد ينتظر الخطة.', took: ['المورد'], gave: 'أنا مع ابني في المستشفى حتى الظهر.\nالمورد ينتظر الخطة اليوم.\nاتصلوا بي لاحقًا', kept: 'المورد ينتظر الخطة اليوم.', title: 'إرسال الخطة إلى المورد',
-      },
-    ])
-      await inChannel(async (q) => {
-        const hanas = await post(q, U.hana, lends);
-        const yousefs = await post(q, U.yousef, says);
-        await actAs(q, U.layla.id);
-        const [saved] = await save(q, hanas.channel, [
-          { kind: 'commitment', quotes: [{ messageId: yousefs.id, words: promise }], drawn: [{ messageId: hanas.id, words: lends, took }], fields: { ...COMMITMENT, title, due: null, dateWords: null } },
-        ]);
-        const id = saved!.id as string;
-        await actAs(q, U.yousef.id);
-        await edit(q, yousefs.id, more);
-        await actAs(q, U.hana.id);
-        await edit(q, hanas.id, gave);
-        await actAs(q, U.layla.id);
-        // While it waits, the card shows what each message says by now.
-        expect(await card(q, id)).toMatchObject({ quotes: [{ words: more }, { words: gave }] });
-        await q(...settle({ proposal: id }, 'commitment', planId('his'), true));
-        expect(await card(q, id)).toMatchObject({ state: 'recorded', quotes: [{ messageId: yousefs.id, words: whole }, { messageId: hanas.id, words: kept }] });
-        // Taken back, it waits with what his message says by now; recorded, it stays as it was though both are gone.
-        await undo(q, id);
-        expect(await card(q, id)).toMatchObject({ state: 'waiting', changed: true, quotes: [{ words: more }, { words: kept }] });
-        await q(...settle({ proposal: id }, 'commitment', planId('his'), true));
-        for (const m of [yousefs, hanas]) await q('select app.remove_message($1)', [m.id]);
-        expect(JSON.stringify(await card(q, id))).not.toMatch(/surgery|hospital|my son|عملية|المستشفى|ابني/);
-        expect(await card(q, id)).toMatchObject({ quotes: [{ words: whole }, { words: kept }] });
-      });
-  });
-
-  it('a record keeps of a message that lent it several words a sentence for each, told apart where they stood apart, and the card is not told as changed when it waits again', async () => {
-    await inChannel(async (q) => {
-      const lends = 'The slides are late. My son is ill. The steering meeting is on Sunday. Slides are not my job.';
-      const hanas = await post(q, U.hana, lends);
-      const yousefs = await post(q, U.yousef, 'I am on it.');
-      await actAs(q, U.layla.id);
-      const [saved] = await save(q, hanas.channel, [
-        { kind: 'commitment', quotes: [{ messageId: yousefs.id, words: 'I am on it.' }], drawn: [{ messageId: hanas.id, words: lends, took: ['slides', 'steering', 'meeting'] }], fields: { ...COMMITMENT, title: 'Prepare the slides for the steering meeting', due: null, dateWords: null } },
-      ]);
-      const id = saved!.id as string;
-      await q(...settle({ proposal: id }, 'commitment', planId('his'), true));
-      const kept = 'The slides are late. … The steering meeting is on Sunday.';
-      expect(await card(q, id)).toMatchObject({ quotes: [{ words: 'I am on it.' }, { words: kept }] });
-      await undo(q, id);
-      expect(await card(q, id)).toMatchObject({ state: 'waiting', changed: false, quotes: [{ words: 'I am on it.' }, { words: kept }] });
-      await actAs(q, U.hana.id);
-      await edit(q, hanas.id, `${lends} Thanks.`);
-      expect(await card(q, id)).toMatchObject({ state: 'waiting', changed: false, quotes: [{ words: 'I am on it.' }, { words: kept }] });
-      const later = lends.replace('are late', 'are very late');
-      await edit(q, hanas.id, later);
-      expect(await card(q, id)).toMatchObject({ state: 'waiting', changed: true, quotes: [{ words: 'I am on it.' }, { words: later }] });
-    });
-  });
-
-  it('a card made of nothing the message names stands by all that was quoted of it', async () => {
-    await inChannel(async (q) => {
-      const hanas = await post(q, U.hana, 'The slides are late.');
-      const yousefs = await post(q, U.yousef, 'I am on it.');
-      await actAs(q, U.layla.id);
-      const [saved] = await save(q, hanas.channel, [{ kind: 'commitment', quotes: [{ messageId: yousefs.id, words: 'I am on it.' }], drawn: [{ messageId: hanas.id, words: 'The slides are late.', took: ['deck'] }] }]);
-      expect(((await card(q, saved!.id as string)) as { quotes: unknown[] }).quotes[1]).toEqual({ messageId: hanas.id, words: 'The slides are late.', personId: PEOPLE.hana, on: DAY, drawn: true });
-      await actAs(q, U.hana.id);
-      await edit(q, hanas.id, 'The slides are very late.');
-      await actAs(q, U.layla.id);
-      expect(await visible(q)).toEqual([]);
-    });
-  });
-
-  it('taken back, a card waits with its messages’ words of now; one whose words went while it was recorded does not wait, and is read again', async () => {
+  it('taken back, a card says that its message was edited while it was recorded; one whose sentence went does not wait, and is read again', async () => {
     await inChannel(async (q) => {
       const { message, channel, proposal } = await yousefsCard(q);
       await q(...settle({ proposal }, 'commitment', planId('his'), true));
       await actAs(q, U.yousef.id);
-      await edit(q, message, `${SAYS} Or before.`);
+      await edit(q, message, `${SAYS} My mother has surgery on that day.`);
       await actAs(q, U.layla.id);
-      expect(await card(q, proposal)).toMatchObject({ state: 'recorded', changed: false, quotes: [{ words: PROMISE }] });
+      const quotes = [{ messageId: message, words: PROMISE, personId: PEOPLE.yousef, on: DAY }];
+      expect(await card(q, proposal)).toMatchObject({ state: 'recorded', quotes });
       await undo(q, proposal);
-      expect(await card(q, proposal)).toMatchObject({ state: 'waiting', changed: true, fields: COMMITMENT, quotes: [{ words: `${SAYS} Or before.`, quoted: PROMISE }] });
+      expect(await card(q, proposal)).toMatchObject({ state: 'waiting', changed: true, fields: COMMITMENT, quotes });
       expect(await toReadAgain(q, channel)).toEqual([]);
 
       await q(...settle({ proposal }, 'commitment', planId('his'), true));
       await actAs(q, U.yousef.id);
       await edit(q, message, 'I will send the list of interfaces by Thursday.');
       await actAs(q, U.layla.id);
+      // The managers keep the words it was made from.
+      expect(await card(q, proposal)).toMatchObject({ state: 'recorded', quotes, fields: null });
       expect(await toReadAgain(q, channel)).toEqual([]);
       await undo(q, proposal);
       expect([await visible(q), await toReadAgain(q, channel)]).toEqual([[], [[message, []]]]);
@@ -848,21 +718,16 @@ describe('a card never outlives the words it rests on', () => {
 
   it('the words taken off a record are off the whole row, and do not come back when the record is taken back', async () => {
     await inChannel(async (q) => {
-      const m = await post(q, U.yousef, SAYS);
-      await actAs(q, U.layla.id);
-      const [{ id: proposal }] = (await save(q, m.channel, [{ kind: 'commitment', quotes: [{ messageId: m.id, words: PROMISE }], titleKey: ['a'.repeat(64), `#${'b'.repeat(64)}`] }])) as [{ id: string }];
-      expect(await card(q, proposal)).toMatchObject({ title_key: ['a'.repeat(64), `#${'b'.repeat(64)}`] });
+      const { channel, proposal } = await yousefsCard(q);
       await q(...settle({ proposal }, 'commitment', planId('his'), true));
       await q('select app.drop_quotes($1)', [proposal]);
       const row = await card(q, proposal);
-      expect(row).toMatchObject({ state: 'recorded', record_id: planId('his'), quotes: [], fields: null, why: null, title_key: null, waited_as: null });
-      expect(JSON.stringify(row)).not.toMatch(/interface|Thursday|Yousef says/);
+      expect(row).toMatchObject({ state: 'recorded', record_id: planId('his'), quotes: [], fields: null, waited_as: null });
+      expect(JSON.stringify(row)).not.toMatch(/interface|Thursday/);
       expect(await undo(q, proposal)).toEqual([{ record_id: planId('his'), made: true }]);
       expect(await visible(q)).toEqual([]);
-      // Nor do they come back by being read again, which a manager who took them off did not ask for; and nothing but digests is kept of a title.
-      expect(await toReadAgain(q, m.channel)).toEqual([]);
-      const read = [{ kind: 'commitment', quotes: [{ messageId: m.id, words: PROMISE }], fields: COMMITMENT, why: 'x', titleKey: ['Mariam'] }];
-      expect(await refusal(q, 'select * from app.save_proposals($1, $2)', [m.channel, JSON.stringify(read)])).toMatch(/title_key/);
+      // Nor do they come back by being read again, which a manager who took them off did not ask for.
+      expect(await toReadAgain(q, channel)).toEqual([]);
     });
   });
 });
@@ -905,7 +770,7 @@ describe('what Deputy reads again', () => {
     await inChannel(async (q) => {
       const ask = await post(q, U.hana, 'Can you send the interface list?');
       const yes = await post(q, U.yousef, 'Yes, I will send it by Thursday.', ask.id);
-      const agreed = () => save(q, ask.channel, [{ kind: 'commitment', quotes: [{ messageId: ask.id, words: 'Can you send the interface list?' }, { messageId: yes.id, words: 'Yes, I will send it by Thursday.' }] }]);
+      const agreed = () => save(q, ask.channel, [{ kind: 'commitment', quotes: [{ messageId: ask.id, words: 'Can you send the interface list?', asked: true }, { messageId: yes.id, words: 'Yes, I will send it by Thursday.' }] }]);
       await actAs(q, U.layla.id);
       expect(await agreed()).toHaveLength(1);
       await q('select app.remove_message($1)', [ask.id]);
@@ -922,23 +787,23 @@ describe('what Deputy reads again', () => {
       const read = (words: string, how: object) => save(q, channel, [{ kind: 'commitment', quotes: [{ messageId: message, words }] }], how);
       await say(U.yousef, 'I will send the list of interfaces by Thursday.');
       const first = await marks(q, [message]);
-      // The words it quotes are still there, and "next week" was added while it read.
-      await say(U.yousef, 'I will send the list of interfaces by Thursday next week.');
-      expect(await read('I will send the list of interfaces by Thursday', { sent: first, again: [message] })).toEqual([]);
+      // The sentence it quotes is still there, and "next week" was added while it read.
+      await say(U.yousef, 'I will send the list of interfaces by Thursday. Of next week.');
+      expect(await read('I will send the list of interfaces by Thursday.', { sent: first, again: [message] })).toEqual([]);
       expect(await toReadAgain(q, channel)).toEqual([[message, []]]);
-      expect(await read('I will send the list of interfaces by Thursday next week.', { sent: await marks(q, [message]), again: [message] })).toHaveLength(1);
+      expect(await read('I will send the list of interfaces by Thursday.', { sent: await marks(q, [message]), again: [message] })).toHaveLength(1);
       expect(await toReadAgain(q, channel)).toEqual([]);
 
-      // So is what is new, and changed while it is read for the first time, another's words that it took one from included.
+      // So is what is new, and changed while it is read for the first time, another's words that it answers included.
       const hers = await post(q, U.hana, 'The slides are late.');
       const his = await post(q, U.yousef, 'I am on it.');
       const sent = await marks(q, [hers.id, his.id]);
       await actAs(q, U.hana.id);
       await edit(q, hers.id, 'The slides are very late.');
       await actAs(q, U.layla.id);
-      const slides: Read = { kind: 'commitment', quotes: [{ messageId: his.id, words: 'I am on it.' }], drawn: [{ messageId: hers.id, words: 'The slides are', took: ['slides'] }] };
+      const slides: Read = { kind: 'commitment', quotes: [{ messageId: hers.id, words: 'The slides are late.', asked: true }, { messageId: his.id, words: 'I am on it.' }] };
       expect(await save(q, channel, [slides], { sent })).toEqual([]);
-      expect(await toReadAgain(q, channel)).toEqual([[hers.id, []], [his.id, [hers.id]]]);
+      expect(await toReadAgain(q, channel)).toEqual([[hers.id, [his.id]], [his.id, [hers.id]]]);
       // Nothing answered of them, they are read all the same; and a manager marks no message of another channel.
       expect(await save(q, channel, [], { sent: await marks(q, [hers.id, his.id]), again: [hers.id, his.id, uuidv7()] })).toEqual([]);
       expect(await toReadAgain(q, channel)).toEqual([]);
@@ -1003,7 +868,7 @@ describe('one thing never gets two records', () => {
       const ask = await post(q, U.hana, 'Who sends the test plan?');
       const m = await post(q, U.yousef, words, ask.id);
       await actAs(q, U.layla.id);
-      const [plan] = await save(q, m.channel, [{ kind: 'commitment', quotes: [{ messageId: ask.id, words: 'Who sends the test plan?' }, { messageId: m.id, words: 'I will send the test plan by Thursday.' }] }]);
+      const [plan] = await save(q, m.channel, [{ kind: 'commitment', quotes: [{ messageId: ask.id, words: 'Who sends the test plan?', asked: true }, { messageId: m.id, words: 'I will send the test plan by Thursday.' }] }]);
       const [{ mark }] = (await q('select app.words_mark(messages) as mark from message_proposal where id = $1', [plan!.id])) as [{ mark: string }];
       const [hall] = await q(...settle({ message: m.id }, 'commitment', planId('his'), true, { again: true }));
       expect((await q('select origin, messages, quotes, waited_as from message_proposal where id = $1', [hall!.id]))[0]).toMatchObject({ origin: 'person', messages: [m.id], quotes: [{ messageId: m.id, words }], waited_as: null });
@@ -1066,101 +931,36 @@ describe('one thing never gets two records', () => {
       });
   });
 
-  it('two promises in one message are two cards: recording one leaves the other', async () => {
+  it('two promises in two sentences of a message are two cards, and recording one leaves the other; in one sentence they are one', async () => {
     await inChannel(async (q) => {
-      const m = await post(q, U.yousef, 'I will book the room by Thursday, and print the handouts.');
+      const m = await post(q, U.yousef, 'I will book the room by Thursday. I will print the handouts.');
       await actAs(q, U.layla.id);
-      const [room, print] = await save(q, m.channel, ['I will book the room by Thursday', 'print the handouts'].map((words) => ({ kind: 'commitment' as const, quotes: [{ messageId: m.id, words }] })));
+      const [room, print] = await save(q, m.channel, ['I will book the room by Thursday.', 'I will print the handouts.'].map((words) => ({ kind: 'commitment' as const, quotes: [{ messageId: m.id, words }] })));
       await q(...settle({ proposal: room!.id as string }, 'commitment', planId('his'), true));
       expect((await visible(q)).sort()).toEqual([[room!.id, 'recorded', 'commitment'], [print!.id, 'waiting', 'commitment']].sort());
       expect(await refusal(q, ...settle({ proposal: print!.id as string }, 'commitment', planId('sdd'), true))).toBeNull();
-    });
-  });
 
-  it('two promises made in the very same words are two cards, each with a key of what it alone is called by; and a quote is the same with its full stop or without', async () => {
-    await inChannel(async (q) => {
       const ask = await post(q, U.hana, 'Can you send the minutes and book the hall?');
       const yes = await post(q, U.yousef, 'Yes, both.', ask.id);
       await actAs(q, U.layla.id);
-      const [minutes, hall] = ['a', 'b'].map((x) => [x.repeat(64)]);
-      const of = (apart: string[], stop = '.'): Read => ({ kind: 'commitment', quotes: [{ messageId: ask.id, words: 'Can you send the minutes and book the hall?' }, { messageId: yes.id, words: `Yes, both${stop}` }], apart });
-      const both = await save(q, ask.channel, [of(minutes!), of(hall!)]);
-      expect(both).toHaveLength(2);
+      const of = (stop: string): Read => ({ kind: 'commitment', quotes: [{ messageId: ask.id, words: 'Can you send the minutes and book the hall?', asked: true }, { messageId: yes.id, words: `Yes, both${stop}` }] });
+      const both = await save(q, ask.channel, [of('.'), of('.')]);
+      expect(both).toHaveLength(1);
       await q(...settle({ proposal: both[0]!.id as string }, 'commitment', planId('his'), true));
-      await q('select app.dismiss_proposal($1)', [both[1]!.id]);
-      // Recorded or set aside, neither comes again, and a full stop makes no other promise of one.
-      expect(await save(q, ask.channel, [of(minutes!), of(hall!), of(minutes!, ''), of(hall!, '')])).toEqual([]);
-      const m = await post(q, U.yousef, PROMISE);
-      await actAs(q, U.layla.id);
-      const list = (words: string): Read => ({ kind: 'commitment', quotes: [{ messageId: m.id, words }] });
-      const [saved] = await save(q, m.channel, [list(PROMISE)]);
-      await q(...settle({ proposal: saved!.id as string }, 'commitment', planId('sdd'), true));
-      expect(await save(q, m.channel, [list(PROMISE.replace(/\.$/, ''))])).toEqual([]);
+      // A full stop makes no other promise of one.
+      expect(await save(q, ask.channel, [of('.'), of('')])).toEqual([]);
     });
   });
 
-  it('Deputy proposes nothing that people already made of the message, a task no more than a commitment', async () => {
+  it('a record is linked to every message its card rests on, and undone or read without its words it stays one with them', async () => {
     await inChannel(async (q) => {
-      const m = await post(q, U.yousef, PROMISE);
-      await actAs(q, U.layla.id);
-      await q(...settle({ message: m.id }, 'task', planId('his'), true));
-      expect(await save(q, m.channel, [{ kind: 'commitment', quotes: [{ messageId: m.id, words: PROMISE }] }])).toEqual([]);
-    });
-  });
-
-  it('what people made of another promise of the same message does not stand in Deputy’s way, nor does a record deleted since; which it is, its job asks, as a manager and under the channel’s lock', async () => {
-    await inChannel(async (q) => {
-      const m = await post(q, U.yousef, 'I will send the interface list by Thursday. I will book the training hall by Sunday.');
-      const other = await post(q, U.hana, 'I will print the handouts.');
-      const forward = await propose(q, other.id, 'task', { title: 'Print the handouts', due: null });
-      await actAs(q, U.layla.id);
-      const [task] = await q("insert into plan_task (id, org_id, project_id, position, name, duration, deadline, created_by) values (app.uuidv7(), $1, $2, 1024, 'Book the training hall', 5, '2027-03-14', $3) returning id", [ORG, P, U.layla.id]);
-      const hall = (await q(...settle({ message: m.id }, 'commitment', task!.id as string, true)))[0]!.id as string;
-      const made = (q: Query) => q('select id, kind, origin, messages, title, due::text, owners, card from app.made_of($1, $2) order by title', [m.channel, [m.id, other.id]]);
-      const both = [
-        { id: hall, kind: 'commitment', origin: 'person', messages: [m.id], title: 'Book the training hall', due: '2027-03-14', owners: null, card: null },
-        { id: forward, kind: 'task', origin: 'person', messages: [other.id], title: 'Print the handouts', due: null, owners: [null], card: null },
-      ];
-      for (const who of [U.layla, U.hana]) {
-        await actAs(q, who.id);
-        expect([who.name, await made(q)]).toEqual([who.name, both]);
-      }
-      for (const who of [U.yousef, ...OUTSIDE]) {
-        await actAs(q, who.id);
-        expect([who.name, await refusal(q, 'select * from app.made_of($1, $2)', [m.channel, [m.id]])]).toEqual([who.name, who === U.yousef ? "Deputy proposes for the project's managers" : 'channel not found']);
-      }
-      await actAs(q, U.layla.id);
-      const list: Read = { kind: 'commitment', quotes: [{ messageId: m.id, words: 'I will send the interface list by Thursday.' }] };
-      expect(await save(q, m.channel, [list])).toEqual([]);
-      const [kept] = await save(q, m.channel, [{ ...list, beside: [hall] }]);
-      expect((await visible(q)).filter((r) => r[0] !== forward).sort()).toEqual([[hall, 'recorded', 'commitment'], [kept!.id, 'waiting', 'commitment']].sort());
-      await q('select app.dismiss_proposal($1)', [kept!.id]);
-
-      await q("select app.delete_tasks($1, (select jsonb_agg(jsonb_build_object('id', id, 'version', version)) from plan_task where id = $2))", [P, task!.id]);
-      expect(await made(q)).toEqual([both[1]]);
-      expect(await save(q, m.channel, [{ ...list, quotes: [{ messageId: m.id, words: 'I will send the interface list' }] }])).toHaveLength(1);
-    });
-  });
-
-  it('a record is linked to the messages that say it, and not to one that only lent its card a word', async () => {
-    await inChannel(async (q) => {
-      const closed = await post(q, U.hana, 'The clinics are closed on Friday.');
       const why = await post(q, U.hana, 'They open early.');
       const m = await post(q, U.yousef, 'Decided: the tablets come on Sunday.');
       await actAs(q, U.layla.id);
-      const [saved] = await save(q, m.channel, [
-        {
-          kind: 'decision', quotes: [{ messageId: m.id, words: 'the tablets come on Sunday' }], reason: { messageId: why.id, words: 'They open early.' }, fields: { ...DECISION, reason: 'They open early.' },
-          drawn: [{ messageId: closed.id, words: 'The clinics are closed on Friday.', took: ['clinics'] }],
-        },
-      ]);
+      const [saved] = await save(q, m.channel, [{ kind: 'decision', quotes: [{ messageId: m.id, words: 'Decided: the tablets come on Sunday.' }, { messageId: why.id, words: 'They open early.', reason: true }], fields: { ...DECISION, reason: 'They open early.' } }]);
       const id = saved!.id as string;
       await q(...settle({ proposal: id }, 'task', planId('his')));
       expect(await links(q, planId('his'))).toEqual([why.id, m.id].sort());
-      // Another record of the message that lent the word is its own, and taking off its link leaves the words of this one.
-      await q(...settle({ message: closed.id }, 'task', planId('his')));
-      await q("delete from record_link where from_type = 'message' and from_id = $1", [closed.id]);
-      expect((await q('select state, quotes from message_proposal where id = $1', [id]))[0]).toMatchObject({ state: 'recorded', quotes: [{ messageId: m.id }, { messageId: why.id }, { messageId: closed.id }] });
       await q('select app.drop_quotes($1)', [id]);
       expect((await q('select messages from message_proposal where id = $1', [id]))[0]!.messages).toEqual([why.id, m.id]);
       await undo(q, id);

@@ -54,8 +54,8 @@ export async function insertOtherConversation(c: pg.Client, other: { org: string
   await c.query('insert into announcement_read (org_id, project_id, channel_id, message_id, user_id) values ($1, $2, $3, $4, $5)', [...base, OTHER_TALK.channel, OTHER_TALK.announcement, other.userId]);
   await c.query('insert into channel_place (org_id, project_id, channel_id, user_id, last_number) values ($1, $2, $3, $4, 2)', [...base, OTHER_TALK.channel, other.userId]);
   await c.query(
-    `insert into message_proposal (id, org_id, project_id, channel_id, kind, state, words_key, origin, proposed_on, messages, quotes, fields, why, speaker_person_id)
-     values ($1, $2, $3, $4, 'commitment', 'waiting', repeat('d', 64), 'deputy', '2027-03-10', array[$5::uuid], $6, '{"title": "Other proposal, a secret"}', 'Other reason, a secret.', $7)`,
+    `insert into message_proposal (id, org_id, project_id, channel_id, kind, state, keys, origin, proposed_on, messages, quotes, fields, speaker_person_id)
+     values ($1, $2, $3, $4, 'commitment', 'waiting', array[repeat('d', 64)], 'deputy', '2027-03-10', array[$5::uuid], $6, '{"title": "Other proposal, a secret"}', $7)`,
     [OTHER_TALK.proposal, ...base, OTHER_TALK.channel, OTHER_TALK.announcement, JSON.stringify([{ messageId: OTHER_TALK.announcement, words: 'a secret', personId: other.person, on: '2027-03-10' }]), other.person],
   );
 }

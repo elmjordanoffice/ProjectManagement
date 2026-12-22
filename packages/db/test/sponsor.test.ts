@@ -216,8 +216,6 @@ const WRITES = new Set([
   'add_message_file', 'drop_message_file', 'let_file_go', 'set_message_thumbnail', 'sweep_conversation',
   // Step 3g-a: what a message becomes, proposed, marked, recorded, taken back and set aside (each refuses the sponsor; conversation-records.test.ts calls them all as every role).
   'propose_record', 'save_proposals', 'say_right', 'not_a_commitment', 'dismiss_proposal', 'settle_proposal', 'undo_record', 'drop_quotes', 'log_conversation_run',
-  // What people made of some messages, asked by Deputy's job under the channel's lock, for the managers alone (it refuses the sponsor; the same test calls it as every role).
-  'made_of',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -438,7 +436,6 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     card_on: one("select app.card_on($1, 'commitment') as r", [TALK.message]),
     words_mark: one('select app.words_mark(array[$1::uuid]) as r', [TALK.message]),
     says_it: one('select app.says_it(p) as r from message_proposal p'),
-    states_it: one("select app.states_it('{}') as r"),
     same_thing: one("select app.same_thing('commitment', 'task') as r"),
     people_named: one('select * from app.people_named($1, array(select pe.id from person pe where pe.project_id = $1))', [project]),
     tasks_named: one('select * from app.tasks_named($1, array(select t.id from plan_task t where t.project_id = $1))', [project]),

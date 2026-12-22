@@ -209,10 +209,8 @@ describe('the stored files a deletion removes', () => {
     'private_review.habit_key',
     // Phase 5c: the fingerprint of what a project's portfolio figures were worked out from.
     'portfolio_figures.evidence_key',
-    // Step 3g-a: the fingerprint of the messages and words a proposal rests on.
-    'message_proposal.words_key',
-    // Step 3g-a: digests of the words of a title that gave way, to know the same promise by.
-    'message_proposal.title_key',
+    // Step 3g-a: digests of the sentences a proposal rests on, to know the same promise by.
+    'message_proposal.keys',
   ]);
 
   it('lists every column that holds a stored file’s key, found from the catalog by its name', async () => {

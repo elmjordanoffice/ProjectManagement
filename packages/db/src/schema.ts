@@ -1962,7 +1962,7 @@ export const channelPlace = pgTable('channel_place', {
  * A record a message was turned into, or one waiting for a manager's decision (step 3g-a, migration 0113;
  * docs/architecture.md section 3.19): proposed by a person, or read by Deputy. Read by the managers, by the
  * person who proposed it, and while it waits by the person whose own commitment Deputy read. Set aside, it
- * holds a key of its words and nothing else, and nobody reads it. Every write is a definer function.
+ * holds a digest of each sentence and nothing else, and nobody reads it. Every write is a definer function.
  */
 export const messageProposal = pgTable('message_proposal', {
   id: uuid('id').primaryKey(),
@@ -1971,16 +1971,16 @@ export const messageProposal = pgTable('message_proposal', {
   channelId: uuid('channel_id').notNull(),
   kind: text('kind').notNull().$type<RecordKind>(),
   state: text('state').notNull().$type<CardState>(),
-  wordsKey: char('words_key', { length: 64 }).notNull(),
+  /** Digests, for the database alone to compare: never given in an answer. */
+  keys: text('keys').array().notNull(),
   origin: text('origin').$type<CardOrigin>(),
   proposedBy: uuid('proposed_by'),
   proposedOn: date('proposed_on', { mode: 'string' }),
   messages: uuid('messages').array().notNull().default(sql`'{}'`),
   quotes: jsonb('quotes').notNull().default([]).$type<RecordQuote[]>(),
   fields: jsonb('fields').$type<RecordFields>(),
-  why: text('why'),
-  /** Digests, for Deputy's job alone to compare: never given in an answer. */
-  titleKey: text('title_key').array(),
+  /** Whether its title is the sentence itself, for a person to shorten. */
+  needsTitle: boolean('needs_title').notNull().default(false),
   speakerPersonId: uuid('speaker_person_id'),
   speakerAgreed: boolean('speaker_agreed').notNull().default(false),
   recordType: text('record_type').$type<RecordTable>(),
