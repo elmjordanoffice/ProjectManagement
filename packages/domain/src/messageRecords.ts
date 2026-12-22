@@ -44,8 +44,8 @@ export type CardOrigin = (typeof CARD_ORIGINS)[number];
 export const RECORD_LIMITS = {
   /** What a proposal would save, in characters, as the database holds it. */
   fieldsLength: 8192,
-  /** The messages one proposal rests on. */
-  messages: 3,
+  /** The messages one proposal rests on: two that say it, one that gives the reason, and those its wording was drawn from. */
+  messages: 6,
   /** Deputy's reason: two sentences. */
   why: 400,
   /** Why a decision was made. */
@@ -171,8 +171,18 @@ export function draftGap(draft: RecordDraft, at: { place: RecordPlace['in']; dec
   return null;
 }
 
-/** The words a proposal rests on, as they stood when it was made. `reason`: the words a decision's reason was taken from, and not those that state it. */
-export const QuoteSchema = z.strictObject({ messageId: z.uuid(), words: z.string().min(1).max(4000), personId: z.uuid().nullable(), on: isoDate, reason: z.literal(true).optional() });
+/**
+ * The words a proposal rests on, as they stood when it was made. `reason`: the words a decision's reason was taken
+ * from, and `drawn`: words of other messages that Deputy's wording holds, neither of them those that say the thing.
+ */
+export const QuoteSchema = z.strictObject({
+  messageId: z.uuid(),
+  words: z.string().min(1).max(4000),
+  personId: z.uuid().nullable(),
+  on: isoDate,
+  reason: z.literal(true).optional(),
+  drawn: z.literal(true).optional(),
+});
 export type RecordQuote = z.infer<typeof QuoteSchema>;
 
 // What code fills the sheet with.

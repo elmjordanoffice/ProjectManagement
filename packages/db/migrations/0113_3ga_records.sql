@@ -28,10 +28,11 @@ create table message_proposal (
   proposed_by uuid references app_user(id),
   proposed_on date,
   -- The messages it rests on, of its own channel and in the channel's order, and the words it was made from: each
-  -- its message, the words as they stood, who said them and the day, and `reason` on the words a decision's
-  -- reason was taken from.
-  messages uuid[] not null default '{}' check (cardinality(messages) <= 3),
-  quotes jsonb not null default '[]' check (jsonb_typeof(quotes) = 'array' and jsonb_array_length(quotes) <= 3),
+  -- its message, the words as they stood, who said them and the day; `reason` on the words a decision's reason was
+  -- taken from, and `drawn` on those of other messages that Deputy's wording holds. Two that say it, one reason, and
+  -- the words drawn from each of the six.
+  messages uuid[] not null default '{}' check (cardinality(messages) <= 6),
+  quotes jsonb not null default '[]' check (jsonb_typeof(quotes) = 'array' and jsonb_array_length(quotes) <= 9),
   -- What the sheet would save, by packages/domain RECORD_FIELDS; kept once recorded only while it can wait again.
   fields jsonb check (jsonb_typeof(fields) = 'object' and length(fields::text) <= 8192),
   why text check (length(why) between 1 and 400),
@@ -153,12 +154,19 @@ language sql immutable set search_path = pg_catalog, public, pg_temp as $$
   select a = b or (a in ('commitment', 'task') and b in ('commitment', 'task')) or (a in ('risk', 'issue') and b in ('risk', 'issue'))
 $$;
 
--- The messages whose words say the thing itself: all a proposal rests on, but for one that only gives the reason.
+-- Whether a quote is of the words that say the thing itself, and not of those that give the reason or lent a word.
+create function app.states_it(q jsonb) returns boolean
+language sql immutable set search_path = pg_catalog, public, pg_temp as $$
+  select not (q ? 'reason' or q ? 'drawn')
+$$;
+
+-- The messages whose words say the thing itself: all a proposal rests on, but for one that only gives the reason or
+-- only lent its card a word.
 create function app.says_it(p public.message_proposal) returns uuid[]
 language sql immutable set search_path = pg_catalog, public, pg_temp as $$
   select array(select x from unnest(p.messages) x
-    where not exists (select 1 from jsonb_array_elements(p.quotes) q where q->>'messageId' = x::text and q ? 'reason')
-       or exists (select 1 from jsonb_array_elements(p.quotes) q where q->>'messageId' = x::text and not q ? 'reason'))
+    where not exists (select 1 from jsonb_array_elements(p.quotes) q where q->>'messageId' = x::text and not app.states_it(q))
+       or exists (select 1 from jsonb_array_elements(p.quotes) q where q->>'messageId' = x::text and app.states_it(q)))
 $$;
 
 -- What a sheet or a card was filled from: a digest of its messages as they stand. Recording, linking and proposing
@@ -178,7 +186,7 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select x.id from public.message_proposal x join public.message m on m.id = p_message and m.channel_id = x.channel_id
   where x.state = 'waiting' and x.messages @> array[p_message] and app.same_thing(x.kind, p_kind) and app.says_it(x) @> array[p_message]
   order by x.origin = 'person' desc,
-    (select min(strpos(m.words, q->>'words')) from jsonb_array_elements(x.quotes) q where q->>'messageId' = p_message::text and not q ? 'reason'), x.id
+    (select min(strpos(m.words, q->>'words')) from jsonb_array_elements(x.quotes) q where q->>'messageId' = p_message::text and app.states_it(q)), x.id
   limit 1
 $$;
 
@@ -190,10 +198,11 @@ $$;
 
 -- Has proposals follow their messages as these stand now (sections 5.1 and 8.1): asked when a message is edited or
 -- removed, and when a record is taken back and its card would wait again. A card of Deputy's stands while every word it
--- quotes is still in its message. A person's stands while its message does and it holds no word that was in the message
--- and is there no longer; it then takes the message's words of now, and says that they changed. One that no longer
--- stands goes, key and all. A record made from one stays, with the words its managers keep (section 6.4), and what its
--- card would have waited with again goes.
+-- rests on is still in its message: those that say the thing, those of its reason and those its wording was drawn
+-- from. A person's stands while its message does and it holds no word that was in the message and is there no longer;
+-- it then takes the message's words of now, and says that they changed. One that no longer stands goes, key and all. A
+-- record made from one stays, with the words its managers keep (section 6.4), and what its card would have waited with
+-- again goes.
 create function app.follow_messages(p_ids uuid[]) returns void
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -300,8 +309,9 @@ end $$;
 -- words as they are now are made here, on the messages the channel holds: a message gone or changed since, a
 -- quote that is not in its message word for word, a commitment owed by anyone but the person who said a quoted
 -- message, and words already proposed, recorded or set aside are left out. The words a decision's reason was taken
--- from (`reason`) are held to the same: their message is one the card rests on, and goes with it. Returns the kinds
--- saved, one a row. Its ids are random and not of their time, which would say when a manager opened the page (section 10).
+-- from (`reason`) are held to the same, and so are the words of other messages that Deputy's wording holds (`drawn`):
+-- their messages are ones the card rests on, and it goes with any of them. Returns the kinds saved, one a row. Its ids
+-- are random and not of their time, which would say when a manager opened the page (section 10).
 create function app.save_proposals(p_channel uuid, p_proposals jsonb) returns table (id uuid, kind text)
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 #variable_conflict use_column
@@ -336,14 +346,15 @@ begin
        or (strpos(v_reason->>'words', chr(65532)) = 0 and btrim(v_reason->>'words', E' \n\t') <> btrim(p->'fields'->>'reason', E' \n\t')) then
       raise exception 'a reason is the words of a message' using errcode = '23514';
     end if;
-    v_given := (p->'quotes') || case when v_reason is null then '[]'::jsonb else jsonb_build_array(v_reason || '{"reason": true}') end;
+    v_given := (p->'quotes') || case when v_reason is null then '[]'::jsonb else jsonb_build_array(v_reason || '{"reason": true}') end
+      || coalesce((select jsonb_agg(d || '{"drawn": true}') from jsonb_array_elements(p->'drawn') d), '[]');
     with said as (
-      select m.id, m.number, app.message_speaker(m) as speaker, q->>'words' as words, coalesce((q->>'reason')::boolean, false) as reason,
-        strpos(m.words, q->>'words') as place, app.message_quote(m, q->>'words') || case when q ? 'reason' then '{"reason": true}'::jsonb else '{}' end as quote
+      select m.id, m.number, app.message_speaker(m) as speaker, q->>'words' as words, app.states_it(q) as states,
+        strpos(m.words, q->>'words') as place, app.message_quote(m, q->>'words') || case when q ? 'reason' then '{"reason": true}'::jsonb when q ? 'drawn' then '{"drawn": true}' else '{}' end as quote
       from jsonb_array_elements(v_given) q join public.message m on m.id = (q->>'messageId')::uuid and m.channel_id = c.id
       where m.removed_at is null and length(q->>'words') > 0 and strpos(m.words, q->>'words') > 0)
-    select count(*), array_agg(distinct s.id) filter (where not s.reason), array_agg(s.words order by s.number, s.place) filter (where not s.reason),
-           array_agg(s.speaker) filter (where not s.reason), jsonb_agg(s.quote order by s.reason, s.number, s.place),
+    select count(*), array_agg(distinct s.id) filter (where s.states), array_agg(s.words order by s.number, s.place) filter (where s.states),
+           array_agg(s.speaker) filter (where s.states), jsonb_agg(s.quote order by s.states desc, s.quote ? 'drawn', s.number, s.place),
            array(select o.id from said o group by o.id, o.number order by o.number)
       into v_found, v_says, v_words, v_speakers, v_quotes, v_messages from said s;
     continue when v_found <> jsonb_array_length(v_given);
@@ -699,13 +710,14 @@ create policy message_proposal_select on message_proposal for select using (
 grant select on message_proposal to almodeer_app;
 
 revoke execute on function app.proposal_key(uuid[], text[]), app.message_speaker(public.message), app.message_quote(public.message, text),
-  app.same_thing(text, text), app.says_it(public.message_proposal), app.words_mark(uuid[]), app.card_on(uuid, text), app.words_of(text), app.follow_messages(uuid[]),
+  app.same_thing(text, text), app.states_it(jsonb), app.says_it(public.message_proposal), app.words_mark(uuid[]), app.card_on(uuid, text), app.words_of(text),
+  app.follow_messages(uuid[]),
   app.empty_proposals(uuid[]), app.proposal_to_change(uuid), app.my_words_proposal(uuid), app.message_proposals_follow(), app.message_link_gone(),
   app.trashed_links_gone(), app.notify_proposal(), app.deputy_reads_from_here(), app.propose_record(uuid, uuid, text, jsonb, uuid, boolean, text), app.save_proposals(uuid, jsonb), app.say_right(uuid),
   app.not_a_commitment(uuid), app.dismiss_proposal(uuid), app.settle_proposal(uuid, uuid, uuid, text, uuid, boolean, uuid, boolean, text), app.undo_record(uuid, uuid),
   app.drop_quotes(uuid), app.conversation_runs(uuid), app.log_conversation_run(uuid, jsonb) from public;
 grant execute on function app.propose_record(uuid, uuid, text, jsonb, uuid, boolean, text), app.save_proposals(uuid, jsonb), app.say_right(uuid), app.not_a_commitment(uuid),
   app.dismiss_proposal(uuid), app.settle_proposal(uuid, uuid, uuid, text, uuid, boolean, uuid, boolean, text), app.undo_record(uuid, uuid), app.drop_quotes(uuid),
-  app.conversation_runs(uuid), app.log_conversation_run(uuid, jsonb), app.same_thing(text, text), app.says_it(public.message_proposal), app.words_mark(uuid[]), app.card_on(uuid, text) to almodeer_app;
+  app.conversation_runs(uuid), app.log_conversation_run(uuid, jsonb), app.same_thing(text, text), app.states_it(jsonb), app.says_it(public.message_proposal), app.words_mark(uuid[]), app.card_on(uuid, text) to almodeer_app;
 
 select app.install_archive_guards();

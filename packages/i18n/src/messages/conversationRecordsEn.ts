@@ -40,6 +40,8 @@ export const conversationRecordsEn = {
     agreed: '{name}: that’s right',
     /** Above the words a decision’s reason was taken from, among the words its card rests on. */
     reason: 'The reason given',
+    /** Above the words of another message that Deputy’s title or question takes a word from. */
+    drawn: 'What it refers to',
     /** On what a person proposed, once its message is another: its words are always the message’s own of now. */
     changed: 'The message was changed after this was proposed. These are its words now.',
     dismiss: 'Dismiss',

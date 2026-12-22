@@ -54,6 +54,7 @@ export const conversationRecordsAr: typeof conversationRecordsEn = {
     why: 'سبب اقتراح النائب',
     agreed: '{name}: هذا صحيح',
     reason: 'السبب كما قيل',
+    drawn: 'ما يشير إليه الكلام',
     changed: 'تغيّرت الرسالة بعد هذا الاقتراح، وهذه كلماتها الآن.',
     dismiss: 'استبعاد',
     dismissHelp: 'يخرج من كل القوائم، ولا تُقترح الكلمات نفسها مرة أخرى.',

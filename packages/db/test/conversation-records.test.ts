@@ -87,6 +87,8 @@ interface Read {
   quotes: { messageId: string; words: string }[];
   /** The words a decision's reason was taken from, and their message. */
   reason?: { messageId: string; words: string };
+  /** The words of other messages that Deputy's wording holds. */
+  drawn?: { messageId: string; words: string }[];
   fields?: object;
   why?: string;
 }
@@ -520,6 +522,42 @@ describe('a card never outlives the words it rests on', () => {
       expect(await read()).toBeUndefined();
       expect(await visible(q)).toEqual([]);
     });
+  });
+
+  it('the messages Deputy’s wording took a word from are ones its card rests on, named as such with who said them: any of them removed or edited out, before or after it is saved, the card goes', async () => {
+    const asked = 'Shall we drop the Jeddah clinic, since Mariam is in hospital and Dr Farouk failed the audit?';
+    for (const take of ['his, removed', 'his, edited', 'hers, removed'] as const)
+      await inChannel(async (q) => {
+        const his = await post(q, U.yousef, `Morning all. ${asked}`);
+        const hers = await post(q, U.hana, 'Mariam called from the hospital.');
+        const yes = await post(q, U.layla, 'Yes, decided: we do that today.', his.id);
+        const read: Read = {
+          kind: 'decision', quotes: [{ messageId: yes.id, words: 'Yes, decided: we do that today.' }], fields: { ...DECISION, question: 'Does the Jeddah clinic go, with Mariam in hospital?', chosen: 'Drop it' },
+          drawn: [{ messageId: his.id, words: asked }, { messageId: hers.id, words: 'Mariam called from the hospital.' }],
+        };
+        const [saved] = await save(q, yes.channel, [read]);
+        expect(await card(q, saved!.id as string)).toMatchObject({
+          messages: [his.id, hers.id, yes.id],
+          quotes: [
+            { messageId: yes.id, words: 'Yes, decided: we do that today.', personId: PEOPLE.layla, on: DAY },
+            { messageId: his.id, words: asked, personId: PEOPLE.yousef, on: DAY, drawn: true },
+            { messageId: hers.id, words: 'Mariam called from the hospital.', personId: PEOPLE.hana, on: DAY, drawn: true },
+          ],
+        });
+        // A message that lent it a word does not say the thing, so it does not open as the card.
+        expect(await q("select app.card_on($1, 'decision') as his, app.card_on($2, 'decision') as hers, app.card_on($3, 'decision') as yes", [his.id, hers.id, yes.id])).toEqual([{ his: null, hers: null, yes: saved!.id }]);
+        if (take === 'his, edited') {
+          await actAs(q, U.yousef.id);
+          await edit(q, his.id, 'Morning all. Shall we drop the Jeddah clinic?');
+          await actAs(q, U.layla.id);
+        } else await q('select app.remove_message($1)', [take === 'his, removed' ? his.id : hers.id]);
+        expect([take, await visible(q)]).toEqual([take, []]);
+        expect([take, await save(q, yes.channel, [read])]).toEqual([take, []]);
+        // Without those words, it is the card of what Layla said, and set aside its key is that of her words alone.
+        const [plain] = await save(q, yes.channel, [{ ...read, drawn: [] }]);
+        await q('select app.dismiss_proposal($1)', [plain!.id]);
+        expect(await save(q, yes.channel, [read])).toEqual([]);
+      });
   });
 
   it('a reason is saved only with the message that holds it, and says no more than its words there', async () => {
