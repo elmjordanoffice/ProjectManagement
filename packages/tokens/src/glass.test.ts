@@ -67,7 +67,7 @@ describe.each<Appearance>(['light', 'dark'])('liquid glass, %s', (appearance) =>
     });
 
     it('lets them be read on the plain ground, and in a field', () => {
-      for (const under of beneath(appearance)) for (const role of WORDS) expect(contrastRatio(c[role], over(c.glassPlain, under))).toBeGreaterThanOrEqual(4.5);
+      for (const role of WORDS) expect(contrastRatio(c[role], c.glassPlain), role).toBeGreaterThanOrEqual(4.5);
       for (const ground of grounds) for (const role of ['ink', 'mute'] as const) expect(contrastRatio(c[role], over(c.field, ground))).toBeGreaterThanOrEqual(4.5);
     });
 
@@ -94,6 +94,9 @@ describe.each<Appearance>(['light', 'dark'])('liquid glass, %s', (appearance) =>
     expect(firm.mute).toBe(rolesFor(appearance, true).mute);
     expect(firm.hair).toBe(rolesFor(appearance, true).hair);
     expect(firm.glassPlain).toBe(roles[appearance].raised);
+    // The pane is solid then, and a field in it still has a ground of its own.
+    expect(firm.field).toBe(roles[appearance].fill);
+    expect(contrastRatio(firm.mute, firm.field)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('is lit at its edge, at the head above all, and casts a soft shadow', () => {

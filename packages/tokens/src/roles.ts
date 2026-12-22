@@ -96,7 +96,7 @@ export const roles: Record<Appearance, Roles> = {
     faceClient: '#6E4BD8',
     faceVendor: '#0F766E',
     onFace: '#FFFFFF',
-    glassPlain: 'rgba(248,248,250,0.98)',
+    glassPlain: '#F8F8FA',
     glassEdge: 'rgba(29,29,31,0.09)',
     hover: 'rgba(29,29,31,0.055)',
     here: 'rgba(29,29,31,0.085)',
@@ -129,7 +129,7 @@ export const roles: Record<Appearance, Roles> = {
     faceClient: '#7A5CDC',
     faceVendor: '#0F7D74',
     onFace: '#FFFFFF',
-    glassPlain: 'rgba(29,29,32,0.98)',
+    glassPlain: '#1D1D20',
     glassEdge: 'rgba(255,255,255,0.11)',
     hover: 'rgba(255,255,255,0.075)',
     here: 'rgba(255,255,255,0.14)',
@@ -167,7 +167,8 @@ export function rolesFor(appearance: Appearance, moreContrast = false, glass?: G
   const page = roles[appearance];
   if (!moreContrast && !glass) return page;
   const phoneBar = glass === 'tabs' || glass === 'top';
-  return { ...page, ...(glass ? changesOn(glass, appearance) : null), ...(moreContrast ? firmer[appearance] : null), ...(phoneBar ? { mute: page.ink } : null) };
+  const firm = moreContrast ? { ...firmer[appearance], ...(glass ? { field: page.fill } : null) } : null;
+  return { ...page, ...(glass ? changesOn(glass, appearance) : null), ...firm, ...(phoneBar ? { mute: page.ink } : null) };
 }
 
 /** How wide the focus ring is drawn. */

@@ -62,8 +62,9 @@ describe.each<[Appearance, 2 | 3]>([
   });
 
   it('the words of what floats are read on its plain ground', () => {
-    // Without a blur what passes beneath keeps its shape, so the plain ground is held over the strongest thing on a page.
-    for (const words of [c.ink, c.mute, c.accentInk]) expect(contrastRatio(words, over(c.glassPlain, c.ink))).toBeGreaterThanOrEqual(WORDS);
+    // Without a blur what passes beneath would keep its shape, so nothing shows through.
+    expect(over(c.glassPlain, c.ink)).toBe(over(c.glassPlain, c.paper));
+    for (const words of [c.ink, c.mute, c.accentInk]) expect(contrastRatio(words, c.glassPlain)).toBeGreaterThanOrEqual(WORDS);
   });
 
   it('more contrast asked for darkens the second line, draws every line at 3 to 1, makes what floats solid and the focus ring 3 wide', () => {
