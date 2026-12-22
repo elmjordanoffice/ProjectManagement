@@ -90,8 +90,8 @@ const placed = (m: MilestoneView) => m.doneOn ?? m.restToPlan ?? m.atPace ?? m.d
 export type AskView = SponsorQuestion;
 
 /** The questions addressed to the project's sponsor and still open, the earliest "decide by" first. */
-export async function asksOf(tx: Tx, projectId: string, pinned: string | undefined): Promise<AskView[]> {
-  const clock = await projectClock(tx, projectId, pinned);
+export async function asksOf(tx: Tx, projectId: string, today: string): Promise<AskView[]> {
+  const clock = await projectClock(tx, projectId, today);
   const rows = (
     await tx.execute<{ id: string; version: number; asks: AskView['asks']; question: string; context: string | null; decide_by: string | null }>(
       sql`select d.id, d.version, d.asks, d.question, d.context, d.decide_by::text
@@ -104,7 +104,7 @@ export async function asksOf(tx: Tx, projectId: string, pinned: string | undefin
   const out: AskView[] = [];
   for (const r of rows) {
     const row = await mustReadDecision(tx, r.id);
-    out.push({ id: r.id, version: r.version, asks: r.asks, question: r.question, why: r.context, decideBy: r.decide_by, late: r.decide_by !== null && r.decide_by < clock.today, remindedOn: dayOrNone(clock, row.reminded_at), options: optionsOf(row) });
+    out.push({ id: r.id, version: r.version, asks: r.asks, question: r.question, why: r.context, decideBy: r.decide_by, late: r.decide_by !== null && r.decide_by < today, remindedOn: dayOrNone(clock, row.reminded_at), options: optionsOf(row) });
   }
   return out;
 }
@@ -157,7 +157,7 @@ export const sponsorRouter = router({
         const view = await composeStatus(tx, p.id, run, ctx.config.ALMODEER_TODAY);
         if (!view) return null;
         const today = await todayOf(tx, p.id, ctx.config.ALMODEER_TODAY);
-        const asks = await asksOf(tx, p.id, ctx.config.ALMODEER_TODAY);
+        const asks = await asksOf(tx, p.id, today);
         return {
           id: p.id,
           name: p.name,
@@ -204,7 +204,7 @@ export const sponsorRouter = router({
         status,
         milestones: milestonesOf(run),
         budget: await readBudgetSummary(tx, input.projectId),
-        asks: await asksOf(tx, input.projectId, ctx.config.ALMODEER_TODAY),
+        asks: await asksOf(tx, input.projectId, run.day),
         managerName: await managerName(tx, input.projectId),
         sponsorName: status.sponsorName,
       };

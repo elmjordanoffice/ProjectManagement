@@ -305,7 +305,7 @@ async function compose(ctx: DigestContext, projectId: string): Promise<TodayDige
 
   if (role === 'sponsor') {
     // A project where the person is sponsor gives its questions and values due only: no check-in, confidence, prompt or review (decision E32).
-    digest.asks = await asPerson(ctx, (tx) => asksOf(tx, projectId, pinned));
+    digest.asks = await asPerson(ctx, (tx) => asksOf(tx, projectId, today));
   } else {
     const moments = await call.sprintMoments.today({ projectId });
     digest.moments = moments.cards.length > 0 ? { cards: moments.cards, sprint: moments.sprint?.number ?? null } : null;
