@@ -27,8 +27,8 @@ import {
 import { openRecords, type OpenRecord, type RecordCard } from '../conversation/cards';
 import { loadMessages, type MessageView } from '../conversation/load';
 import type { Reader } from '../conversation/reader';
-import { readingAgain } from './due';
-import { readOutline, usualPlace } from './place';
+import { readingAgain, type Dated } from './due';
+import { inPlace, readOutline } from './place';
 
 const uuids = (ids: readonly string[]) => sql`${sql.param([...ids])}::uuid[]`;
 
@@ -48,10 +48,10 @@ export interface QuoteView {
   words: string;
   by: NamedPerson | null;
   on: string;
-  /** The words a decision's reason was taken from, which may be another person's than those that state it. */
+  /** What is answered: the request that a promise agrees to, or the question of a decision. */
+  asked: boolean;
+  /** The words that say why a decision was made, which may be another person's than those that state it. */
   reason: boolean;
-  /** Words outside those that Deputy's title, question or choice took a word from: not what states the thing, and gone with their message as the rest is. */
-  drawn: boolean;
   people: Mentionable[];
   records: RecordCard[];
 }
@@ -78,20 +78,23 @@ export interface WaitingCard {
   /** The person who proposed it; null for Deputy's. */
   proposedBy: string | null;
   proposedOn: string;
-  /** Null for a decision Deputy found no question for: the person who records it writes it, and `gap` says so. */
-  title: string | null;
+  title: string;
+  /** The title is what was said, whole, since Deputy's was not in its own words. Recording it opens the sheet, with the sentence there to shorten. */
+  needsTitle: boolean;
   draft: RecordDraft;
   owner: NamedPerson | null;
-  /** When it is due, or to be decided by. */
+  /** Where recording it as it is puts it, by name; null for anything but a commitment or a task. */
+  place: { in: 'plan' | 'backlog'; phase: string | null; beside: string | null } | null;
+  /** When it is due, or to be decided by. None in the backlog, where the sprint sets it. */
   due: string | null;
   /** The words that date was read from; with no date, words that name a day which is left to the person. */
   dateWords: string | null;
+  /** What whoever said it said later that may move that day, the last of it: shown beside the day, for the person to judge. */
+  saidLater: QuoteView | null;
   messageIds: string[];
   quotes: QuoteView[];
-  /** One of its messages was changed since it was made: that quote is the message's words of now, and its date stays only while they still give it. Its other fields are as they were. */
+  /** One of its messages was edited since it was made: a person's card quotes the words of now, and the date stays only while they still give it. Its other fields are as they were. */
   changed: boolean;
-  /** Deputy's reason, in at most two sentences. */
-  why: string | null;
   /** Whose commitment Deputy read, and whether they have said that is right. */
   speaker: NamedPerson | null;
   speakerAgreed: boolean;
@@ -177,7 +180,7 @@ function kindOf(record: RecordView, agreed: ReadonlyMap<string, string>): { kind
 }
 
 /** The people and records a quote's words name, found where the words stand in their message now. Once the message has changed, a record they named is one that cannot be opened. */
-function quoteViews(quotes: readonly RecordQuote[], messages: ReadonlyMap<string, MessageView>, names: ReadonlyMap<string, string>): QuoteView[] {
+export function quoteViews(quotes: readonly RecordQuote[], messages: ReadonlyMap<string, MessageView>, names: ReadonlyMap<string, string>): QuoteView[] {
   return quotes.map((q) => {
     const m = messages.get(q.messageId);
     const at = m?.words?.indexOf(q.words) ?? -1;
@@ -189,13 +192,16 @@ function quoteViews(quotes: readonly RecordQuote[], messages: ReadonlyMap<string
       words: q.words,
       by: q.personId && name ? { id: q.personId, name } : null,
       on: q.on,
+      asked: q.asked ?? false,
       reason: q.reason ?? false,
-      drawn: q.drawn ?? false,
       people: m?.people ?? [],
       records: at < 0 ? Array.from({ length: marks }, () => ({ open: false as const })) : m!.records.slice(first, first + marks),
     };
   });
 }
+
+/** The message a card opens on: the last that says the thing itself, and not one that only asks for it or gives the reason. */
+export const opensOn = (card: Pick<Dated, 'quotes' | 'messages'>): string => card.quotes.findLast((q) => !q.asked && !q.reason)?.messageId ?? card.messages.at(-1)!;
 
 /** The people of the project by id. */
 export async function namesOf(tx: Tx, projectId: string): Promise<Map<string, string>> {
@@ -212,7 +218,7 @@ type ProposalRow = {
   messages: string[];
   quotes: RecordQuote[];
   fields: unknown;
-  why: string | null;
+  needs_title: boolean;
   speaker_person_id: string | null;
   speaker_agreed: boolean;
   record_type: RecordTable | null;
@@ -221,7 +227,7 @@ type ProposalRow = {
   changed: boolean;
 };
 
-const PROPOSALS = sql`select p.id, p.kind, p.origin, p.proposed_by, p.proposed_on::text, p.messages, p.quotes, p.fields, p.why, p.speaker_person_id, p.speaker_agreed,
+const PROPOSALS = sql`select p.id, p.kind, p.origin, p.proposed_by, p.proposed_on::text, p.messages, p.quotes, p.fields, p.needs_title, p.speaker_person_id, p.speaker_agreed,
   p.record_type, p.record_id, p.record_made, p.changed,
   coalesce((select pe.name from person pe where pe.project_id = p.project_id and pe.user_id = p.proposed_by limit 1), (select u.name from app_user u where u.id = p.proposed_by)) as proposer
   from message_proposal p`;
@@ -351,14 +357,15 @@ export async function loadWaiting(tx: Tx, who: Reader, ai: AiSetup): Promise<Wai
     )
   ).rows;
   const marks = await wordsMarks(tx, rows);
-  const messages = new Map((await loadMessages(tx, who, [...new Set(rows.flatMap((p) => p.messages))])).map((m) => [m.id, m]));
+  const datedNow = await readingAgain(tx, who.projectId, rows);
+  const waiting = rows.map((p) => ({ p, ...datedNow(p, RecordDraftSchema.parse({ kind: p.kind, fields: p.fields })) }));
+  const shown = waiting.flatMap(({ p, saidLater }) => [...p.messages, ...(saidLater ? [saidLater.messageId] : [])]);
+  const messages = new Map((await loadMessages(tx, who, [...new Set(shown)])).map((m) => [m.id, m]));
   const names = await namesOf(tx, who.projectId);
   const person = (id: string | null): NamedPerson | null => (id !== null && names.has(id) ? { id, name: names.get(id)! } : null);
   const outline = rows.length > 0 ? await readOutline(tx, who.projectId) : null;
-  const datedNow = await readingAgain(tx, who.projectId, rows);
-  const cards = rows.map((p): WaitingCard => {
-    const draft = datedNow(p, RecordDraftSchema.parse({ kind: p.kind, fields: p.fields }));
-    const placed = draft.kind === 'commitment' || draft.kind === 'task' ? (draft.fields.place ?? usualPlace(outline!, [])) : null;
+  const cards = waiting.map(({ p, draft: held, saidLater }): WaitingCard => {
+    const { draft, place } = inPlace(outline!, held, messages.get(opensOn(p)));
     const owner = 'ownerPersonId' in draft.fields ? draft.fields.ownerPersonId : draft.kind === 'request' ? draft.fields.fromPersonId : null;
     return {
       id: p.id,
@@ -367,17 +374,19 @@ export async function loadWaiting(tx: Tx, who: Reader, ai: AiSetup): Promise<Wai
       proposedBy: p.origin === 'person' ? p.proposer : null,
       proposedOn: p.proposed_on,
       title: draftTitle(draft),
+      needsTitle: p.needs_title,
       draft,
       owner: person(owner),
+      place,
       due: draft.kind === 'commitment' || draft.kind === 'task' ? draft.fields.due : draft.kind === 'decision' ? draft.fields.decideBy : null,
       dateWords: draft.kind === 'commitment' || draft.kind === 'task' ? draft.fields.dateWords : null,
+      saidLater: saidLater && quoteViews([saidLater], messages, names)[0]!,
       messageIds: p.messages,
       quotes: quoteViews(p.quotes, messages, names),
       changed: p.changed,
-      why: p.why,
       speaker: p.origin === 'deputy' ? person(p.speaker_person_id) : null,
       speakerAgreed: p.speaker_agreed,
-      gap: draftGap(draft, { place: placed?.in ?? 'plan', decides: who.projectRole === 'manager' }),
+      gap: draftGap(draft, { place: place?.in ?? 'plan', decides: who.projectRole === 'manager' }),
       may: {
         record: does === 'record',
         dismiss: !who.archived && (manages || p.proposed_by === who.userId),

@@ -4,7 +4,8 @@
  * sprint.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { phaseUnderWay, type RecordPlace } from '@almodeer/domain';
+import { phaseUnderWay, type RecordDraft, type RecordPlace } from '@almodeer/domain';
+import type { MessageView } from '../conversation/load';
 
 export interface OutlineRow {
   id: string;
@@ -50,6 +51,20 @@ export function usualPlace(outline: Outline, named: readonly string[]): RecordPl
   const phase = phaseUnderWay(outline.rows);
   if (phase !== null && by.get(phase)!.inSprints) return { in: 'backlog' };
   return { in: 'plan', afterTaskId: null, parentId: phase };
+}
+
+/** The tasks a message names, in their order. */
+export const tasksNamed = (m: MessageView | undefined): string[] => (m?.records ?? []).flatMap((r) => (r.open && r.type === 'plan_task' ? [r.id] : []));
+
+/** A card's task where it goes unless someone says otherwise. In a backlog the sprint sets the date (section 6.2), so it has none there. */
+export function inPlace(outline: Outline, draft: RecordDraft, message: MessageView | undefined): { draft: RecordDraft; place: { in: 'plan' | 'backlog'; phase: string | null; beside: string | null } | null } {
+  if (draft.kind !== 'commitment' && draft.kind !== 'task') return { draft, place: null };
+  const place = draft.fields.place ?? usualPlace(outline, tasksNamed(message));
+  const fields = { place, due: place.in === 'backlog' ? null : draft.fields.due };
+  return {
+    draft: draft.kind === 'task' ? { kind: draft.kind, fields: { ...draft.fields, ...fields } } : { kind: draft.kind, fields: { ...draft.fields, ...fields } },
+    place: { in: place.in, ...placeNames(outline, place) },
+  };
 }
 
 /** The names a place is said with: the task it goes beside, and the phase it falls in. */

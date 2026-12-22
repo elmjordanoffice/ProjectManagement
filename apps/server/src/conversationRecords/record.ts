@@ -22,7 +22,7 @@ import { recordRequest } from '../decisions/requests';
 import { addTask, addTaskLink, requireOwedParty, taskFacts } from '../plan/addTask';
 import { addEntry } from '../registers/addEntry';
 import { recordViews, type RecordView } from './load';
-import { readOutline, usualPlace } from './place';
+import { readOutline, tasksNamed, usualPlace } from './place';
 import { sourceOf, type Source } from './prefill';
 
 const refuse = (name: ConversationRecordRefusal) => new TRPCError({ code: 'BAD_REQUEST', message: name });
@@ -45,7 +45,7 @@ export async function recordMessage(tx: Tx, who: Reader, act: Acting & { deputy:
   const s = await sourceOf(tx, who, input);
   await requireManager(tx, who.projectId);
   const { draft } = input;
-  const place = draft.kind === 'commitment' || draft.kind === 'task' ? (draft.fields.place ?? usualPlace(await readOutline(tx, who.projectId), named(s))) : null;
+  const place = draft.kind === 'commitment' || draft.kind === 'task' ? (draft.fields.place ?? usualPlace(await readOutline(tx, who.projectId), tasksNamed(s.message))) : null;
   const gap = draftGap(draft, { place: place?.in ?? 'plan', decides: who.projectRole === 'manager' });
   if (gap) throw refuse(gap);
   const id = await make(tx, who, act, s, draft, place, input.language);
@@ -65,7 +65,6 @@ export async function linkMessage(tx: Tx, who: Reader, input: About & Press & { 
 export async function proposeRecord(tx: Tx, who: Reader, input: Press & { messageId: string; again: boolean; draft: RecordDraft }): Promise<{ id: string }> {
   const s = await sourceOf(tx, who, { messageId: input.messageId, proposalId: null });
   requireAsked(s, input.draft);
-  if (input.draft.kind === 'decision' && input.draft.fields.question === null) throw refuse('questionNeeded');
   return (
     await tx.execute<{ id: string }>(
       sql`select app.propose_record(${who.projectId}, ${input.messageId}, ${input.draft.kind}, ${JSON.stringify(input.draft.fields)}::jsonb, ${input.pressId}, ${input.again}, ${input.mark}) as id`,
@@ -84,8 +83,6 @@ export async function undoRecord(tx: Tx, who: Reader, input: { proposalId: strin
   if (input.version === null) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
   await tx.execute(sql`select app.delete_tasks(${who.projectId}, ${JSON.stringify([{ id: row.record_id, version: input.version }])}::jsonb)`);
 }
-
-const named = (s: Source): string[] => s.message.records.flatMap((r) => (r.open && r.type === 'plan_task' ? [r.id] : []));
 
 /** A client request is the words of a client's or a vendor's person, and of the one who said them. */
 function requireAsked(s: Source, draft: RecordDraft): void {
@@ -140,8 +137,7 @@ async function make(tx: Tx, who: Reader, act: Acting & { deputy: boolean }, s: S
       const deciding = f.decided && who.projectRole === 'manager';
       const made = await createDecision(tx, act, {
         projectId,
-        // A draft without one is refused by name before this (draftGap).
-        question: f.question!,
+        question: f.question,
         // A decision left open has no reason yet, so the one given is kept as its background.
         context: f.context ?? (deciding ? null : f.reason),
         decideBy: f.decideBy,

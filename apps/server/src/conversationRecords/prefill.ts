@@ -16,7 +16,6 @@ import {
   draftGap,
   emptyFields,
   kindsOffered,
-  movesDay,
   RECORD_MARK,
   RecordDraftSchema,
   titleFrom,
@@ -35,9 +34,9 @@ import type { z } from 'zod';
 import { projectCalendar } from '../living/load';
 import { loadMessages, type MessageView } from '../conversation/load';
 import { notFound, type Reader } from '../conversation/reader';
-import { readingAgain, saidAfter, type Dated } from './due';
-import { recordViews, type NamedPerson, type RecordView } from './load';
-import { placeNames, readOutline, usualPlace, type Outline } from './place';
+import { heardOf, readingAgain, type Dated } from './due';
+import { namesOf, opensOn, quoteViews, recordViews, type NamedPerson, type QuoteView, type RecordView } from './load';
+import { inPlace, placeNames, readOutline, tasksNamed, usualPlace, type Outline } from './place';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 
@@ -55,7 +54,7 @@ export interface Source {
   editedOn: string | null;
   /** The mark of the words it rests on as they are now (`app.words_mark`), which recording, linking and proposing send back. */
   mark: string;
-  proposal: ({ id: string; kind: RecordKind; fields: unknown } & Dated) | null;
+  proposal: ({ id: string; kind: RecordKind; fields: unknown; needsTitle: boolean } & Dated) | null;
 }
 
 /**
@@ -68,15 +67,14 @@ export async function sourceOf(tx: Tx, who: Reader, about: { messageId: string |
   let restsOn = [messageId!];
   if (about.proposalId) {
     const row = (
-      await tx.execute<{ id: string; kind: RecordKind; origin: CardOrigin; state: string; fields: unknown; messages: string[]; quotes: RecordQuote[]; changed: boolean }>(
-        sql`select id, kind, origin, state, fields, messages, quotes, changed from message_proposal where id = ${about.proposalId} and project_id = ${who.projectId}`,
+      await tx.execute<{ id: string; kind: RecordKind; origin: CardOrigin; state: string; fields: unknown; messages: string[]; quotes: RecordQuote[]; needs_title: boolean; changed: boolean }>(
+        sql`select id, kind, origin, state, fields, messages, quotes, needs_title, changed from message_proposal where id = ${about.proposalId} and project_id = ${who.projectId}`,
       )
     ).rows[0];
     if (!row) throw notFound();
     if (row.state !== 'waiting') throw bad('proposalSettled');
-    proposal = { id: row.id, kind: row.kind, origin: row.origin, fields: row.fields, messages: row.messages, quotes: row.quotes, changed: row.changed };
-    // The last of the messages that say the thing, which are in the channel's order; one that only gives the reason, or lent a word, comes after them.
-    messageId = row.quotes.findLast((q) => !q.reason && !q.drawn)?.messageId ?? row.messages.at(-1)!;
+    proposal = { id: row.id, kind: row.kind, origin: row.origin, fields: row.fields, messages: row.messages, quotes: row.quotes, needsTitle: row.needs_title, changed: row.changed };
+    messageId = opensOn(row);
     restsOn = row.messages;
   }
   const mine = (
@@ -94,9 +92,6 @@ export async function sourceOf(tx: Tx, who: Reader, about: { messageId: string |
     : null;
   return { message, speaker, on: message.said?.on ?? message.onDay, editedOn: mine.edited_on, mark: mine.mark, proposal };
 }
-
-/** The tasks a message names, in their order. */
-const tasksNamed = (m: MessageView): string[] => m.records.flatMap((r) => (r.open && r.type === 'plan_task' ? [r.id] : []));
 
 /** A message's words as they may stand in a record: each task it names by its name, any other record left out. */
 function plainWords(m: MessageView): string {
@@ -135,6 +130,8 @@ export interface Filled {
   draft: SheetDraft;
   /** The date the message names, if it names exactly one, with the words it was read from. */
   date: SaidDate | null;
+  /** What whoever said it said later that may move that day, the last of it: shown beside the date, for the person to judge. */
+  saidLater: RecordQuote | null;
   /** Where a task goes, by name; null for any other kind. */
   place: { in: 'plan' | 'backlog'; phase: string | null; beside: string | null } | null;
 }
@@ -145,9 +142,10 @@ async function fill(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: O
   const owner = s.speaker?.id ?? null;
   const calendar = await projectCalendar(tx, who.projectId);
   const said = dateSaid(s.message.words ?? '', s.on, calendar, s.editedOn);
-  const later = said ? await saidAfter(tx, who.projectId, [s.message.id]) : [];
-  // One before the day it was said on, as in "the minutes of 3 March 2027", is none to do anything by; nor is one the same person moved in a later message.
-  const date = said && said.on >= s.on && !later.some((x) => movesDay(said.on, x, calendar)) ? said : null;
+  // One before the day it was said on, as in "the minutes of 3 March 2027", is none to do anything by; nor is one the same person took back right after.
+  const ahead = said && said.on >= s.on ? said : null;
+  const { off, saidLater } = ahead ? await heardOf(tx, who.projectId, { id: s.message.id, words }, ahead.on, calendar) : { off: false, saidLater: null };
+  const date = off ? null : ahead;
   const title = titleFrom(words, date?.words);
   const tasks = tasksNamed(s.message);
   const entry = { title, description: null, ownerPersonId: owner, namedPersonIds: [] };
@@ -161,6 +159,7 @@ async function fill(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: O
       return {
         draft: kind === 'task' ? { kind, fields } : { kind, fields: { ...fields, waits: { who: 'manager' } } },
         date,
+        saidLater,
         place: { in: place.in, ...placeNames(outline, place) },
       };
     }
@@ -171,31 +170,27 @@ async function fill(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: O
           fields: { question: title, context: null, decideBy: null, taskId: tasks.length === 1 ? tasks[0]! : null, involved: await talkedWith(tx, who, s.message), chosen: null, reason: null, decided: false },
         },
         date,
+        saidLater,
         place: null,
       };
     case 'risk':
-      return { draft: { kind, fields: { ...entry, fields: emptyFields('risk') } }, date, place: null };
+      return { draft: { kind, fields: { ...entry, fields: emptyFields('risk') } }, date, saidLater, place: null };
     case 'issue':
-      return { draft: { kind, fields: { ...entry, fields: emptyFields('issue') } }, date, place: null };
+      return { draft: { kind, fields: { ...entry, fields: emptyFields('issue') } }, date, saidLater, place: null };
     case 'lesson':
-      return { draft: { kind, fields: { ...entry, fields: emptyFields('lesson') } }, date, place: null };
+      return { draft: { kind, fields: { ...entry, fields: emptyFields('lesson') } }, date, saidLater, place: null };
     case 'request':
-      return { draft: { kind, fields: { request: words, receivedOn: s.on, fromPersonId: owner! } }, date, place: null };
+      return { draft: { kind, fields: { request: words, receivedOn: s.on, fromPersonId: owner! } }, date, saidLater, place: null };
   }
 }
 
 /** A card's own fields as the sheet's, with the place code gives a task that names none, and its day while its words still give it; null for a kind it does not wait as. */
 async function kept(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: Outline): Promise<Filled | null> {
   if (!s.proposal || s.proposal.kind !== kind) return null;
-  const draft = (await readingAgain(tx, who.projectId, [s.proposal]))(s.proposal, RecordDraftSchema.parse({ kind, fields: s.proposal.fields }));
-  if (draft.kind !== 'commitment' && draft.kind !== 'task') return { draft, date: null, place: null };
-  const place = draft.fields.place ?? usualPlace(outline, tasksNamed(s.message));
-  const { due, dateWords } = draft.fields;
-  return {
-    draft: draft.kind === 'task' ? { kind: 'task', fields: { ...draft.fields, place } } : { kind: 'commitment', fields: { ...draft.fields, place } },
-    date: due && dateWords ? { on: due, words: dateWords } : null,
-    place: { in: place.in, ...placeNames(outline, place) },
-  };
+  const read = (await readingAgain(tx, who.projectId, [s.proposal]))(s.proposal, RecordDraftSchema.parse({ kind, fields: s.proposal.fields }));
+  const { draft, place } = inPlace(outline, read.draft, s.message);
+  const { due, dateWords } = draft.kind === 'commitment' || draft.kind === 'task' ? draft.fields : { due: null, dateWords: null };
+  return { draft, date: due && dateWords ? { on: due, words: dateWords } : null, saidLater: read.saidLater, place };
 }
 
 /** The records of a kind the project holds, by what each is called, to find those that say the same as a message. */
@@ -228,8 +223,11 @@ async function candidates(tx: Tx, projectId: string, kind: RecordKind): Promise<
   }
 }
 
-export interface Prefill extends Filled {
+export interface Prefill extends Omit<Filled, 'saidLater'> {
   message: MessageView;
+  saidLater: QuoteView | null;
+  /** The card it opens is called by what was said, whole: the sentence is in the title, to shorten. */
+  needsTitle: boolean;
   /**
    * The card this settles when it is saved: the one it was opened on, or the one that waits on the message for a thing
    * of this kind. The sheet sends its id in place of the message's; sent the message's, it is refused, `cardWaits`,
@@ -282,9 +280,13 @@ export async function prefill(tx: Tx, who: Reader, about: { messageId: string | 
     )
   ).rows[0];
   const ready = RecordDraftSchema.safeParse(filled.draft);
+  const { saidLater } = filled;
+  const later = saidLater && new Map((await loadMessages(tx, who, [saidLater.messageId])).map((m) => [m.id, m]));
   return {
     ...filled,
     message: s.message,
+    saidLater: saidLater && quoteViews([saidLater], later!, await namesOf(tx, who.projectId))[0]!,
+    needsTitle: s.proposal?.kind === kind && s.proposal.needsTitle,
     proposal: s.proposal && { id: s.proposal.id, kind: s.proposal.kind, origin: s.proposal.origin },
     mark: s.mark,
     does,

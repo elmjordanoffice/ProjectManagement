@@ -1343,7 +1343,7 @@ describe('the refusals', () => {
       raised.delete('projectArchived');
       // Those of turning a message into a record too, but for the four the server says before the database is asked.
       expect([...raised].sort()).toEqual(
-        [...CONVERSATION_REFUSALS.filter((r) => r !== 'tooManyAtOnce'), ...CONVERSATION_RECORD_REFUSALS.filter((r) => !['dueNeeded', 'questionNeeded', 'reasonNeeded', 'notFromClient'].includes(r))].sort(),
+        [...CONVERSATION_REFUSALS.filter((r) => r !== 'tooManyAtOnce'), ...CONVERSATION_RECORD_REFUSALS.filter((r) => !['dueNeeded', 'reasonNeeded', 'notFromClient'].includes(r))].sort(),
       );
     });
   });

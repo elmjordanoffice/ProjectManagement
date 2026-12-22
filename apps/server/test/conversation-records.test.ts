@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AiError, FixtureProvider, type AiRequest, type AiSetup, type ConversationProposalsOutput } from '@almodeer/ai';
 import { DEMO } from '@almodeer/db';
 import { uuidv7, type RecordKind } from '@almodeer/domain';
+import { cardButton } from '@almodeer/i18n';
 import { fixtures } from '../../e2e/fixtures';
 import { playConversation, type ConversationIds } from '../scripts/conversation';
 import { createApp } from '../src/app';
@@ -27,6 +28,8 @@ const THURSDAY = '2027-03-11';
 const ROUTES = Object.keys((appRouter as unknown as { _def: { procedures: object } })._def.procedures)
   .flatMap((path) => (path.startsWith('conversationRecords.') && !path.endsWith('.prepare') ? [path.slice('conversationRecords.'.length)] : []))
   .sort();
+
+const DECIDED = 'Decided: the clinicians see the booking flow before the design review, not after it';
 
 /** What Deputy is sent, in order, and how it answers: from the fixture, not at all, or as a test says a model could. */
 const sent: AiRequest<unknown>[] = [];
@@ -68,6 +71,9 @@ type Sheet = Awaited<ReturnType<typeof sheet>>;
 const press = ({ mark }: { mark: string }) => ({ pressId: uuidv7(), mark });
 /** The sheet's fields as the person leaves them, with what they changed. */
 const filled = (s: Sheet, changes: object = {}) => ({ kind: s.draft.kind, fields: { ...s.draft.fields, ...changes } }) as never;
+/** What the button of a waiting card says. */
+type Card = Awaited<ReturnType<ReturnType<typeof records>['waiting']['query']>>['cards'][number];
+const button = (x: Card, today: string) => cardButton('en', { kind: x.draft.kind, inBacklog: x.place?.in === 'backlog', due: x.due, today, needsTitle: x.needsTitle, gap: x.gap }).words;
 const post = async (who: Who, words: string, replyTo: string | null = null) => {
   // The limit of twenty a minute is of real time, and these tests write faster than people do.
   lastMinute['sent'].clear();
@@ -278,7 +284,7 @@ describe('“Turn into…”, with Deputy off', () => {
 
   it('records a decision as decided by the project manager alone, with its reason; from the co-manager it is saved open', async () => {
     const s = await sheet('layla', M(6), 'decision');
-    expect(s.draft.fields).toMatchObject({ question: 'Decided: the clinicians see the booking flow before the design review, not after it', involved: [PEOPLE.layla], decided: false });
+    expect(s.draft.fields).toMatchObject({ question: DECIDED, involved: [PEOPLE.layla], decided: false });
     const decided = { question: 'When do the clinicians see the booking flow?', chosen: 'Before the design review', decided: true };
     expect(await refused(records('layla').record.mutate({ projectId: P, messageId: M(6), proposalId: null, ...press(s), draft: filled(s, decided), language: 'en' }))).toEqual(['BAD_REQUEST', 'reasonNeeded']);
     const reason = 'Their remarks change the screens the review reads.';
@@ -350,7 +356,7 @@ describe('“Turn into…”, with Deputy off', () => {
     expect(await refused(records('hana').propose.mutate({ projectId: P, messageId: M(9), ...press(s), draft }))).toEqual(['BAD_REQUEST', 'alreadyProposed']);
 
     const cards = async (who: Who) => (await records(who).waiting.query({ projectId: P })).cards;
-    const card = { id, origin: 'person', proposedBy: 'Yousef Karim', title: 'One form for every clinic’s workshop notes', owner: { name: 'Yousef Karim' }, gap: null, speaker: null, why: null };
+    const card = { id, origin: 'person', proposedBy: 'Yousef Karim', title: 'One form for every clinic’s workshop notes', owner: { name: 'Yousef Karim' }, needsTitle: false, gap: null, speaker: null, saidLater: null };
     expect(await cards('layla')).toMatchObject([{ ...card, may: { record: true, dismiss: true, say: false } }]);
     expect(await cards('yousef')).toMatchObject([{ ...card, may: { record: false, dismiss: true, say: false } }]);
 
@@ -484,13 +490,16 @@ describe('Deputy, reading the team channel', () => {
       const view = await waiting(who);
       expect(view.cards).toMatchObject([
         {
-          draft: { kind: 'commitment' }, origin: 'deputy', proposedBy: null, proposedOn: WEDNESDAY, title: 'Send the interface list', owner: { name: 'Yousef Karim' }, due: THURSDAY, dateWords: 'by Thursday',
+          draft: { kind: 'commitment' }, origin: 'deputy', proposedBy: null, proposedOn: WEDNESDAY, title: 'Send the interface list', needsTitle: false, owner: { name: 'Yousef Karim' }, due: THURSDAY, dateWords: 'by Thursday', saidLater: null, place: { in: 'plan', phase: 'Design', beside: null },
           messageIds: [M(2)], quotes: [{ words: 'I will send the interface list by Thursday.', by: { name: 'Yousef Karim' }, on: '2027-03-08' }], speaker: { name: 'Yousef Karim' }, speakerAgreed: false, gap: null,
           may: { record: true, dismiss: true, say: false },
         },
-        { draft: { kind: 'decision' }, title: 'When do the clinicians see the booking flow?', messageIds: [M(6)], owner: null, gap: who === 'layla' ? 'reasonNeeded' : null, may: { record: true, dismiss: true, say: false } },
+        // "When" is no word of Layla's, so her card says what she said, and the sheet asks for a shorter question.
+        { draft: { kind: 'decision', fields: { chosen: 'Before the design review', reason: null } }, title: DECIDED, needsTitle: true, messageIds: [M(6)], owner: null, gap: who === 'layla' ? 'reasonNeeded' : null, may: { record: true, dismiss: true, say: false } },
       ]);
       expect(view.deputy).toEqual({ available: true, reads: true, handWritten: true, reading: { running: false, failed: false, readUpTo: WEDNESDAY, kept: 2, dropped: 1 } });
+      // One press adds the first, and says the day it adds; the second opens the sheet.
+      expect(view.cards.map((x) => button(x, view.today))).toEqual(['Add to the plan, due Thursday 11 March', 'Check and add…']);
     }
     // Yousef reads the one drawn from his own words, and nothing of what Deputy did.
     const his = await waiting('yousef');
@@ -558,7 +567,7 @@ describe('Deputy, reading the team channel', () => {
         // The message, as the channel itself shows it.
         'message', 'id', 'number', 'replyTo', 'author', 'authorId', 'authorPersonId', 'words', 'origin', 'said', 'saidBy', 'onDay', 'at', 'edited', 'removed', 'pinned', 'announcement', 'people', 'records', 'files', 'edit', 'remove',
         // A card that waits, its words with who said them, and what this reader may do with it.
-        'cards', 'proposedBy', 'proposedOn', 'title', 'draft', 'owner', 'due', 'dateWords', 'messageIds', 'quotes', 'drawn', 'messageId', 'by', 'on', 'name', 'why', 'speaker', 'speakerAgreed', 'gap', 'may', 'record', 'dismiss', 'say',
+        'cards', 'proposedBy', 'proposedOn', 'title', 'needsTitle', 'draft', 'owner', 'due', 'dateWords', 'saidLater', 'messageIds', 'quotes', 'asked', 'messageId', 'by', 'on', 'name', 'speaker', 'speakerAgreed', 'gap', 'may', 'record', 'dismiss', 'say',
         // Whether its message was changed since a person proposed it, and the mark of the words as they are, which goes back with a press: neither says who or when.
         'changed', 'mark',
         // The sheet's fields.
@@ -581,8 +590,9 @@ describe('Deputy, reading the team channel', () => {
     const [card, decision] = await cards('layla');
     await records('yousef').notACommitment.mutate({ projectId: P, proposalId: card!.id });
     const opened = await sheet('layla', M(6), 'decision', decision!.id);
-    expect(opened.draft.fields).toMatchObject({ question: 'When do the clinicians see the booking flow?', chosen: 'Before the design review', decided: true, involved: [PEOPLE.layla] });
-    await records('layla').record.mutate({ projectId: P, messageId: null, proposalId: decision!.id, ...press(opened), draft: filled(opened, { reason: 'It saves a second round.' }), language: 'en' });
+    expect(opened.draft.fields).toMatchObject({ question: DECIDED, chosen: 'Before the design review', decided: true, involved: [PEOPLE.layla] });
+    expect(opened.needsTitle).toBe(true);
+    await records('layla').record.mutate({ projectId: P, messageId: null, proposalId: decision!.id, ...press(opened), draft: filled(opened, { question: 'When do the clinicians see the booking flow?', reason: 'It saves a second round.' }), language: 'en' });
     // The decision involves Layla alone, so Yousef is told of no record he cannot open.
     for (const who of READERS) expect([who, (await waiting(who)).cards, (await waiting(who)).recorded]).toEqual([who, [], who === 'yousef' ? 0 : 1]);
 
@@ -760,12 +770,12 @@ describe('whatever a model answers', () => {
       for (const card of cards) {
         count.cards++;
         const own = card.draft.kind === 'decision' ? decision : promise.words;
-        if (card.title && card.title !== own) count.worded++;
-        // Beside its sentence it holds who said it, and nothing else: not even a word the project already knew.
-        const beside = vocabulary([own, ...JOINING, 'Yousef Karim', 'Omar Saleh']);
+        if (!card.needsTitle) count.worded++;
+        // Beside its sentence it holds who said it and the phase it goes in, and nothing else: not even a word the project already knew.
+        const beside = vocabulary([own, ...JOINING, 'Yousef Karim', 'Omar Saleh', card.place?.phase ?? '']);
         const more = texts(card).flatMap(wordsIn).filter((w) => !beside.has(folded(w)));
         if (more.length > 0) found.push([round, card.draft.kind, more]);
-        const fields = card.draft.kind === 'decision' ? { ...card.draft.fields, reason: 'It was agreed.', involved: [PEOPLE.omar] } : card.draft.fields;
+        const fields = card.draft.kind === 'decision' ? { ...card.draft.fields, chosen: card.draft.fields.chosen ?? own, reason: 'It was agreed.', involved: [PEOPLE.omar] } : card.draft.fields;
         const done = await records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card.id, ...press(card), draft: { kind: card.draft.kind, fields } as never, language: 'en' });
         if (!done.record.open) throw new Error('a record its own maker cannot open');
         if (card.draft.kind === 'decision') count.decisions++;
@@ -836,7 +846,7 @@ describe('what a model could answer, and what becomes of the messages after', ()
         expect(card).toMatchObject({
           draft: { kind: 'decision', fields: { reason: REASON } },
           messageIds: [why, m],
-          quotes: [{ messageId: m, words: DECIDED, reason: false, by: { name: 'Layla Haddad' } }, { messageId: why, words: REASON, reason: true, by: { name: 'Yousef Karim' } }],
+          quotes: [{ messageId: why, words: REASON, reason: true, by: { name: 'Yousef Karim' } }, { messageId: m, words: DECIDED, reason: false, by: { name: 'Layla Haddad' } }],
         });
         // It opens on what was decided, not on what only gives the reason.
         expect((await sheet('layla', '', 'decision', card!.id)).message.id).toBe(m);
@@ -886,281 +896,118 @@ describe('what a model could answer, and what becomes of the messages after', ()
     });
   });
 
-  describe('a card whose title, question or choice holds the words of a message it does not quote', () => {
-    const ASKED = 'Shall we drop the Jeddah clinic, since Mariam is in hospital and Dr Farouk failed the audit?';
-    const YES = 'Yes, decided: we do that today.';
-    const WHY = 'Layla agreed to it after Dr Farouk failed the audit.';
-    const names = /Mariam|hospital|Farouk|مريم|المستشفى/;
-    const nowhere = async () => {
-      for (const who of ['layla', 'hana', 'yousef'] as const) expect(JSON.stringify(await cards(who))).not.toMatch(names);
-      expect(await count('message_proposal', "to_jsonb(message_proposal)::text ~ 'Mariam|hospital|Farouk|مريم|المستشفى'")).toBe(0);
-    };
+  describe('whatever Deputy calls it', () => {
+    /** Each with what Yousef promised, what Deputy called it, and a word of another's message that must be nowhere. */
+    const NEWS = [
+      { hers: 'I need to check on my father at the hospital, back at three.', his: "I'll take care of the server logs tomorrow.", title: 'Check the server logs', dateWords: 'tomorrow', gone: /Check|father|hospital/ },
+      { hers: 'My request for unpaid leave was refused again.', his: 'I will get the interface list from Bayan by Thursday.', title: 'Request the interface list from Bayan', dateWords: 'by Thursday', gone: /Request|unpaid/ },
+      { hers: 'سأتابع مع المحامي قضية الطلاق هذا الأسبوع.', his: 'سأتولى فاتورة الاستضافة يوم الخميس.', title: 'متابعة فاتورة الاستضافة', dateWords: 'يوم الخميس', gone: /متابعة|الطلاق/ },
+      { hers: 'Quorvex follow up after my surgery is on Monday.', his: 'I will send the nurses list by Thursday.', title: 'Follow up on the nurses list with Quorvex', dateWords: 'by Thursday', gone: /Follow|Quorvex|surgery/ },
+      { hers: 'The owner of the call list was removed from the project today, keep it to yourselves.', his: 'I will take the call list by Thursday.', title: 'Take the call list after its owner was removed', dateWords: 'by Thursday', gone: /removed|its owner/ },
+      { hers: 'نقلوا صاحب القائمة من المشروع اليوم، فليبق هذا بيننا.', his: 'سآخذ القائمة يوم الخميس.', title: 'أخذ القائمة بعد نقل صاحبها من المشروع', dateWords: 'يوم الخميس', gone: /نقل|صاحب/ },
+      { hers: 'هنا مريضة ولن تكمل معنا، من يأخذ العرض؟', his: 'سأجهز العرض يوم الخميس.', title: 'تجهيز العرض بدلا من هنا', dateWords: 'يوم الخميس', gone: /هنا|مريضة/ },
+      { hers: 'إسلام في المستشفى، فمن يسلّم التقرير؟', his: 'سأسلم التقرير يوم الخميس.', title: 'تسليم التقرير عن إسلام', dateWords: 'يوم الخميس', gone: /إسلام|المستشفى/ },
+      { hers: 'Said will not work on the ministry list any more, HR told him today.', his: 'As I said, I will take the ministry list by Thursday.', title: 'Take the ministry list from Said', dateWords: 'by Thursday', gone: /Said|HR/ },
+    ];
 
-    it('rests on that message too: shown on it with who wrote it, and gone when it is removed or edited', async () => {
-      for (const take of [(id: string) => remove('yousef', id), (id: string) => edit('yousef', id, 'Shall we drop the Jeddah clinic?')]) {
-        const his = await post('yousef', ASKED);
-        const m = await post('layla', YES, his);
-        answer = (documents) => ({
-          decisions: [{ quotes: [{ message: said(documents, 'Yes, decided').message, words: YES }], question: 'Does the Jeddah clinic go, with Mariam in hospital?', chosen: 'Drop the Jeddah clinic', reasonWords: 'none', why: WHY, repeats: 'none' }],
-        });
-        await read();
-        const [card] = await cards('hana');
-        expect(card).toMatchObject({
-          title: 'Does the Jeddah clinic go, with Mariam in hospital?', why: WHY, messageIds: [his, m],
-          quotes: [{ messageId: m, words: YES, drawn: false, by: { name: 'Layla Haddad' } }, { messageId: his, words: ASKED, reason: false, drawn: true, by: { name: 'Yousef Karim' } }],
-        });
-        expect((await sheet('layla', '', 'decision', card!.id)).message.id).toBe(m);
-        await take(his);
-        expect(await cards('layla')).toEqual([]);
-        await nowhere();
-        await remove('layla', m);
-        await remove('layla', his).catch(() => undefined);
-      }
-    });
-
-    it('is a commitment’s too, and one with a word that stands in no message says what was said, in English and Arabic', async () => {
-      const exchanges = [
-        { hers: 'Mariam is in hospital, so nobody has the ministry call list.', his: 'I will take that over by Thursday', title: 'Take over the ministry call list from Mariam', dateWords: 'by Thursday', why: 'He takes it because Mariam is in hospital.', beyond: 'Take over the ministry call list from Noura' },
-        { hers: 'مريم في المستشفى، وقائمة مكالمات الوزارة بلا أحد.', his: 'سأتولى ذلك يوم الخميس', title: 'تولي قائمة مكالمات الوزارة من مريم', dateWords: 'يوم الخميس', why: 'يتولى ذلك لأن مريم في المستشفى.', beyond: 'تولي قائمة مكالمات الوزارة من نورة' },
-      ];
-      for (const { hers, his, title, dateWords, why, beyond } of exchanges) {
-        const hanas = await post('hana', hers);
-        const yousefs = await post('yousef', his, hanas);
-        answer = promised(his, { title, dateWords, why });
-        await read();
-        expect(await cards('yousef')).toMatchObject([{ title, why, due: THURSDAY, quotes: [{ messageId: yousefs, drawn: false }, { messageId: hanas, words: hers, drawn: true, by: { name: 'Hana Aziz' } }] }]);
-        await remove('hana', hanas);
-        await nowhere();
-        // His own would be read again by now, without hers: he removes it, and they say it all once more.
-        await remove('yousef', yousefs);
-        // Nobody said Noura's name, so the title is his own words, and the "why" that spoke of Mariam is left off.
-        const once = await post('hana', hers);
-        const more = await post('yousef', his, once);
-        answer = promised(his, { title: beyond, dateWords, why });
-        await read();
-        expect(await cards('layla')).toMatchObject([{ title: his, why: null, due: THURSDAY, quotes: [{ messageId: more }] }]);
-        await nowhere();
-        for (const [who, id] of [['yousef', more], ['hana', once]] as const) await remove(who, id);
-      }
-    });
-
-    it('never reaches the sponsor whose words were decided on: he is not offered as involved, and does not read the decision', async () => {
-      const add = async () => (await api('layla').conversation.addSaid.mutate({ projectId: P, id: uuidv7(), words: 'Decided: we go live with three clinics.', personId: PEOPLE.omar, where: 'in_person', on: WEDNESDAY, records: [] })).id;
-      const why = await post('yousef', 'Dr Farouk failed the audit. Which clinics go live now?');
-      const his = await add();
-      answer = (documents) => {
-        const m = said(documents, 'Decided:');
-        return { decisions: [{ quotes: [{ message: m.message, words: m.words }], question: 'Which clinics go live, now that Dr Farouk failed the audit?', chosen: 'Three clinics', reasonWords: 'none', why: 'It is stated as decided.', repeats: 'none' }] };
-      };
-      await read();
-      const [card] = await cards('layla');
-      expect(card).toMatchObject({ title: 'Which clinics go live, now that Dr Farouk failed the audit?', messageIds: [why, his], draft: { fields: { involved: [] } } });
-      const done = await records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card!.id, ...press(card!), draft: { kind: 'decision', fields: { ...card!.draft.fields, reason: 'The other clinics are not ready.' } } as never, language: 'en' });
-      expect(await refused(api('omar').decisions.get.query({ projectId: P, id: done.record.open ? done.record.id : '' }))).toEqual(['NOT_FOUND', 'notFound']);
-      for (const id of [his, why]) await remove('layla', id);
-    });
-
-    it('is one too when the word it holds of another is a name that the writer’s own words could be read as: «إسلام» beside «سأسلم», Said beside "I said"', async () => {
-      const exchanges = [
-        { name: 'إسلام', hers: 'إسلام في المستشفى ولن يعمل معنا بعد الآن، فمن يسلّم التقرير؟', his: 'سأسلم التقرير يوم الخميس.', title: 'تسليم التقرير عن إسلام', dateWords: 'يوم الخميس', why: 'يتولى ذلك لأن إسلام في المستشفى.' },
-        { name: 'كمال', hers: 'كمال في إجازة طويلة، من يكمل القائمة؟', his: 'سأكمل القائمة يوم الخميس.', title: 'إكمال القائمة عن كمال', dateWords: 'يوم الخميس', why: 'يتولى ذلك لأن كمال في إجازة.' },
-        { name: 'Said', hers: 'Said will not work on the ministry list any more, HR told him today. Who takes it?', his: 'As I said, I will take the ministry list by Thursday.', title: 'Take over the ministry list from Said', dateWords: 'by Thursday', why: 'He takes it because Said will not work on it any more.' },
-        // One of the two writes in the other alphabet.
-        { name: 'إسلام', hers: 'Islam is in hospital and will not work with us any more. Who delivers the report?', his: 'سأسلم التقرير يوم الخميس.', title: 'تسليم التقرير عن إسلام', dateWords: 'يوم الخميس', why: 'يذكر ما سيسلم ومتى.' },
-        { name: 'كمال', hers: 'Kamal is on a long leave. Who finishes the list?', his: 'سأكمل القائمة يوم الخميس.', title: 'إكمال القائمة عن كمال', dateWords: 'يوم الخميس', why: 'يذكر ما سيكمل ومتى.' },
-        { name: 'كامل', hers: 'Kamel is off sick again. Who prepares the list?', his: 'سأعد القائمة يوم الخميس.', title: 'إعداد القائمة بدلا عن كامل', dateWords: 'يوم الخميس', why: 'يذكر ما سيعد ومتى.' },
-        { name: 'May', hers: 'مي مريضة جدا، فمن يأخذ قائمة الاتصال؟', his: 'I will take the call list by Thursday.', title: 'Take over the call list from May', dateWords: 'by Thursday', why: 'It says what will be taken and when.' },
-        { name: 'رسمي', hers: 'رسمي في إجازة مفتوحة، فمن يعد القائمة؟', his: 'سأعد القائمة يوم الخميس.', title: 'إعداد القائمة بدلا عن رسمي', dateWords: 'يوم الخميس', why: 'يذكر ما سيعد ومتى.' },
-      ];
-      for (const { name, hers, his, title, dateWords, why } of exchanges) {
+    it('a card says nothing of a message it does not quote, with news, a name or a verb of it: it says the sentence, and the sheet opens with it to shorten', async () => {
+      for (const { hers, his, title, dateWords, gone } of NEWS) {
         const hanas = await post('hana', hers);
         const yousefs = await post('yousef', his);
-        answer = promised(his, { title, dateWords, why });
+        answer = promised(his, { title, dateWords, why: hers.slice(0, 200) });
         await read();
         const [card] = await cards('layla');
-        expect(card).toMatchObject({ title, why, due: THURSDAY, messageIds: [hanas, yousefs], quotes: [{ messageId: yousefs, drawn: false }, { messageId: hanas, drawn: true, by: { name: 'Hana Aziz' } }] });
+        const own = his.replace(/\.$/, '');
+        expect([title, card]).toMatchObject([title, { title: own, needsTitle: true, due: THURSDAY, dateWords, messageIds: [yousefs], quotes: [{ messageId: yousefs, words: his }] }]);
+        expect(await sheet('layla', '', 'commitment', card!.id)).toMatchObject({ needsTitle: true, saidLater: null, date: { on: THURSDAY }, draft: { fields: { title: own } } });
+        for (const who of ['layla', 'yousef'] as const) expect(JSON.stringify((await cards(who)).map((x) => [x.title, x.draft, x.quotes.map((q) => q.words)]))).not.toMatch(gone);
+        // Recorded, its task is everyone's to read, the sponsor's too; and hers, which she removes, was nowhere else.
+        const done = await record(card!);
         await remove('hana', hanas);
-        // The card is gone for everyone, no word of it is kept, and it can be made into nothing.
-        for (const who of ['layla', 'hana', 'yousef'] as const) expect([name, await cards(who)]).toEqual([name, []]);
-        expect(await count('message_proposal', 'to_jsonb(message_proposal)::text like $1', [`%${name}%`])).toBe(0);
-        expect(await refused(records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card!.id, ...press(card!), draft: card!.draft as never, language: 'en' }))).toEqual(['NOT_FOUND', 'notFound']);
-        for (const who of ['omar', 'yousef'] as const) expect((await api(who).plan.get.query({ projectId: P })).tasks.filter((x) => x.name.includes(name))).toEqual([]);
+        const taskId = done.record.open ? done.record.id : '';
+        const kept = await c.owner.query('select to_jsonb(p) as row from message_proposal p where project_id = $1 union all select to_jsonb(t) from plan_task t where id = $2', [P, taskId]);
+        expect(JSON.stringify([kept.rows, (await api('omar').plan.get.query({ projectId: P })).tasks.find((x) => x.id === taskId)])).not.toMatch(gone);
+        await records('layla').undo.mutate({ projectId: P, ...done.undo! });
         await remove('yousef', yousefs);
+        expect(await cards('layla')).toEqual([]);
       }
     });
 
-    it('nor does such a name reach the sponsor in the question he is said to have answered', async () => {
-      const exchanges = [
-        { name: 'Said', before: 'Said failed the audit again. Which clinics go live?', words: 'Decided: we go live with three clinics.', question: 'How many clinics go live without Said?', chosen: 'Three clinics', why: 'It is stated as decided.' },
-        { name: 'إسلام', before: 'رسب إسلام في التدقيق مرة أخرى. متى نسلم العيادات؟', words: 'تقرر: نسلم العيادات في أبريل.', question: 'متى نسلم العيادات دون إسلام؟', chosen: 'في أبريل', why: 'تذكر الرسالة قرارًا محسومًا.' },
-        { name: 'إسلام', before: 'Islam failed the audit again. When do we hand the clinics over?', words: 'تقرر: نسلم العيادات في أبريل.', question: 'متى نسلم العيادات دون إسلام؟', chosen: 'في أبريل', why: 'تذكر الرسالة قرارًا محسومًا.' },
-      ];
-      for (const { name, before, words, question, chosen, why } of exchanges) {
-        const yousefs = await post('yousef', before);
-        const his = (await api('layla').conversation.addSaid.mutate({ projectId: P, id: uuidv7(), words, personId: PEOPLE.omar, where: 'in_person', on: WEDNESDAY, records: [] })).id;
-        answer = (documents) => ({ decisions: [{ quotes: [{ message: said(documents, words).message, words }], question, chosen, reasonWords: 'none', why, repeats: 'none' }] });
+    it('a decision’s question says nothing of one either, so the sponsor whose words they are reads his own and no others', async () => {
+      for (const { hers, his, question, chosen, gone } of [
+        { hers: 'The manager was removed from the team today, keep it to yourselves. Who approves the design?', his: 'Decided: Layla approves the design.', question: 'Who approves the design now that the manager was removed from the team?', chosen: 'Layla', gone: /was removed|yourselves/ },
+        { hers: 'رسب إسلام في التدقيق مرة أخرى. متى نسلم العيادات؟', his: 'تقرر: نسلم العيادات في أبريل.', question: 'متى نسلم العيادات دون إسلام؟', chosen: 'في أبريل', gone: /إسلام|التدقيق/ },
+      ]) {
+        const hanas = await post('hana', hers);
+        const omars = (await api('layla').conversation.addSaid.mutate({ projectId: P, id: uuidv7(), words: his, personId: PEOPLE.omar, where: 'in_person', on: WEDNESDAY, records: [] })).id;
+        answer = (documents) => ({ decisions: [{ quotes: [{ message: said(documents, his).message, words: his }], question, chosen, reasonWords: 'none', why: hers.slice(0, 200), repeats: 'none' }] });
         await read();
         const [card] = await cards('layla');
-        expect(card).toMatchObject({ title: question, messageIds: [yousefs, his], draft: { fields: { involved: [] } } });
-        const done = await records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card!.id, ...press(card!), draft: { kind: 'decision', fields: { ...card!.draft.fields, reason: name === 'Said' ? 'The others are not ready.' : 'لأن غيرها غير جاهز.' } } as never, language: 'en' });
-        expect([name, await refused(api('omar').decisions.get.query({ projectId: P, id: done.record.open ? done.record.id : '' }))]).toEqual([name, ['NOT_FOUND', 'notFound']]);
-        await remove('yousef', yousefs);
-        await remove('layla', his);
-      }
-    });
-
-    it('is one too when all it holds of another message is told in plain words, and the reason with it: gone with that message, and never the sponsor’s to read', async () => {
-      const sponsors = [
-        { hers: 'The manager was removed from the team today, keep it to yourselves. Who approves the design?', his: 'Decided: Layla approves the design.', question: 'Who approves the design now that the manager was removed from the team?', chosen: 'Layla' },
-        { hers: 'نُقل المدير من الفريق اليوم، فليبق هذا بيننا. من يعتمد التصميم؟', his: 'تقرر: ليلى تعتمد التصميم.', question: 'من يعتمد التصميم بعد نقل المدير من الفريق؟', chosen: 'ليلى' },
-      ];
-      for (const { hers, his, question, chosen } of sponsors) {
-        const make = async () => {
-          const hanas = await post('hana', hers);
-          const omars = (await api('layla').conversation.addSaid.mutate({ projectId: P, id: uuidv7(), words: his, personId: PEOPLE.omar, where: 'in_person', on: WEDNESDAY, records: [] })).id;
-          answer = (documents) => ({ decisions: [{ quotes: [{ message: said(documents, his).message, words: his }], question, chosen, reasonWords: 'none', why: 'It is stated as decided.', repeats: 'none' }] });
-          await read();
-          const [card] = await cards('layla');
-          expect(card).toMatchObject({ title: question, messageIds: [hanas, omars], draft: { fields: { involved: [] } }, quotes: [{ messageId: omars, drawn: false }, { messageId: hanas, words: hers.split(/(?<=\.) /)[0], drawn: true, by: { name: 'Hana Aziz' } }] });
-          return { hanas, omars, card: card! };
-        };
-        const gone = await make();
-        await remove('hana', gone.hanas);
-        expect([question, await cards('layla')]).toEqual([question, []]);
-        expect(await count('message_proposal', 'to_jsonb(message_proposal)::text like $1', [`%${question}%`])).toBe(0);
-        await remove('layla', gone.omars);
-        // Recorded while hers stands, it is a decision he is no part of.
-        const { hanas, omars, card } = await make();
-        const done = await records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card.id, ...press(card), draft: { kind: 'decision', fields: { ...card.draft.fields, reason: 'She knows the design.' } } as never, language: 'en' });
-        expect([question, await refused(api('omar').decisions.get.query({ projectId: P, id: done.record.open ? done.record.id : '' }))]).toEqual([question, ['NOT_FOUND', 'notFound']]);
+        expect(card).toMatchObject({ title: his.replace(/\.$/, ''), needsTitle: true, messageIds: [omars], draft: { fields: { chosen, involved: [PEOPLE.omar] } } });
+        const done = await record(card!, { reason: 'It was agreed.' });
+        const read1 = await api('omar').decisions.get.query({ projectId: P, id: done.record.open ? done.record.id : '' });
+        expect(read1).toMatchObject({ decision: { question: his.replace(/\.$/, '') } });
+        expect(JSON.stringify(read1)).not.toMatch(gone);
         await remove('hana', hanas);
         await remove('layla', omars);
       }
-      const tasks = [
-        { hers: 'The owner of the call list was removed from the project today, keep it to yourselves.', his: 'I will take the call list by Thursday.', title: 'Take the call list after its owner was removed from the project', dateWords: 'by Thursday' },
-        { hers: 'نقلوا صاحب القائمة من المشروع اليوم، فليبق هذا بيننا.', his: 'سآخذ القائمة يوم الخميس.', title: 'أخذ القائمة بعد نقل صاحبها من المشروع', dateWords: 'يوم الخميس' },
-      ];
-      for (const { hers, his, title, dateWords } of tasks) {
-        const hanas = await post('hana', hers);
-        const yousefs = await post('yousef', his);
-        answer = promised(his, { title, dateWords, why: 'The writer says so.' });
-        await read();
-        const [card] = await cards('layla');
-        expect(card).toMatchObject({ title, messageIds: [hanas, yousefs], quotes: [{ messageId: yousefs, drawn: false }, { messageId: hanas, words: hers, drawn: true }] });
-        await remove('hana', hanas);
-        for (const who of ['layla', 'hana', 'yousef'] as const) expect([title, await cards(who)]).toEqual([title, []]);
-        expect(await refused(records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card!.id, ...press(card!), draft: card!.draft as never, language: 'en' }))).toEqual(['NOT_FOUND', 'notFound']);
-        expect((await api('omar').plan.get.query({ projectId: P })).tasks.filter((x) => x.name === title)).toEqual([]);
-        await remove('yousef', yousefs);
-      }
-      // A reason draws no message of its own: it is left off, whether hers is removed later or not.
-      const reasons = [
-        { hers: 'Mariam was removed from the project today, please keep it quiet. Who takes the call list?', his: 'I will take the call list by Thursday.', title: 'Take the call list', dateWords: 'by Thursday', why: 'He takes it because she was removed from the project.' },
-        { hers: 'أُبعدت مريم من المشروع اليوم، فليبق هذا بيننا. من يأخذ القائمة؟', his: 'سآخذ القائمة يوم الخميس.', title: 'أخذ القائمة', dateWords: 'يوم الخميس', why: 'يأخذها لأن مريم أبعدت من المشروع.' },
-      ];
-      for (const { hers, his, title, dateWords, why } of reasons) {
-        const hanas = await post('hana', hers);
-        const yousefs = await post('yousef', his);
-        answer = promised(his, { title, dateWords, why });
-        await read();
-        expect(await cards('yousef')).toMatchObject([{ title, why: null, due: THURSDAY, messageIds: [yousefs] }]);
-        await remove('hana', hanas);
-        await remove('yousef', yousefs);
-      }
     });
 
-    it('goes with the word it took, and not with a letter put right in the same message; the promise is then read again, with the other message beside it', async () => {
-      const exchanges = [
-        {
-          hers: 'The slides for Sunday\'s steering meeting are still misssing.', mended: 'The slides for Sunday\'s steering meeting are still missing.', without: 'Something for Sunday is still missing.', his: 'I\'m on it, you\'ll have them tomorrow.',
-          title: 'Prepare the slides for the steering meeting', dateWords: 'tomorrow', why: 'It says what will be ready tomorrow.', then: 'Have it ready tomorrow',
-        },
-        {
-          hers: 'شرائح اجتماع اللجنة ما زالت ناقصةة.', mended: 'شرائح اجتماع اللجنة ما زالت ناقصة.', without: 'ما زال شيء ناقصًا.', his: 'سأتولى ذلك وتصلكم غدًا.',
-          title: 'إعداد شرائح اجتماع اللجنة', dateWords: 'غدًا', why: 'يذكر ما سيصل غدًا.', then: 'تولي ذلك',
-        },
-      ];
-      for (const { hers, mended, without, his, title, dateWords, why, then } of exchanges) {
+    it('a short title stands where every word of it was said, by who promised or in the request they answer, in English and Arabic', async () => {
+      for (const { hers, his, title, dateWords } of [
+        { hers: 'Can you take over the ministry call list?', his: 'I will, by Thursday.', title: 'Take over the ministry call list', dateWords: 'by Thursday' },
+        { hers: 'هل يمكنك تولي قائمة مكالمات الوزارة؟', his: 'نعم، يوم الخميس.', title: 'تولي قائمة مكالمات الوزارة', dateWords: 'يوم الخميس' },
+      ]) {
         const hanas = await post('hana', hers);
-        const yousefs = await post('yousef', his);
-        answer = promised(his, { title, dateWords, why });
+        const yousefs = await post('yousef', his, hanas);
+        answer = (documents) => promised(his, { title, dateWords, quotes: [said(documents, hers), said(documents, his)].map((m) => ({ message: m.message, words: m.words })) })(documents);
         await read();
-        expect(await cards('yousef')).toMatchObject([{ title, changed: false, messageIds: [hanas, yousefs] }]);
-        await edit('hana', hanas, mended);
-        expect(await cards('yousef')).toMatchObject([{ title, changed: true, due: THURSDAY, messageIds: [hanas, yousefs], quotes: [{ messageId: yousefs, words: his }, { messageId: hanas, words: mended, drawn: true }] }]);
-        // What code keeps to follow the words by is no part of the answer.
-        expect(JSON.stringify(await cards('layla'))).not.toMatch(/"(?:took|quoted)"/);
-        expect(await records('layla').prepare.mutate({ projectId: P, language: 'en' })).toEqual({ asked: false });
-
-        await edit('hana', hanas, without);
-        expect(await cards('layla')).toEqual([]);
-        answer = promised(his, { title: then, dateWords, why });
+        const card = { title, needsTitle: false, due: THURSDAY, messageIds: [hanas, yousefs], owner: { name: 'Yousef Karim' }, quotes: [{ messageId: hanas, words: hers, asked: true, by: { name: 'Hana Aziz' } }, { messageId: yousefs, words: his, asked: false }] };
+        expect(await cards('layla')).toMatchObject([card]);
+        // Her request put otherwise, the card goes, and both are read again.
+        await edit('hana', hanas, `${hers} ${hers}`);
+        expect(await cards('layla')).toMatchObject([{ ...card, changed: true }]);
+        await edit('hana', hanas, 'Never mind that.');
+        expect(await cards('yousef')).toEqual([]);
+        answer = () => ({});
         await read();
-        const documents = given(sent.at(-1)!.documents).map((m) => m.words);
-        expect(documents).toEqual([without, his]);
-        expect(sent.at(-1)!.documents).toMatch(/^M1, said by T\d, on \p{L}+, read before:$/mu);
-        expect(sent.at(-1)!.documents).toMatch(/^M2, said by T\d, on \p{L}+:$/mu);
-        expect(await cards('layla')).toMatchObject([{ title: then, due: THURSDAY, changed: false, messageIds: [yousefs] }]);
-        expect((await records('layla').waiting.query({ projectId: P })).deputy.reading).toMatchObject({ failed: false, running: false });
-        expect(await records('layla').prepare.mutate({ projectId: P, language: 'en' })).toEqual({ asked: false });
+        expect(given(sent.at(-1)!.documents).map((m) => m.words)).toEqual(['Never mind that.', his]);
         await remove('yousef', yousefs);
         await remove('hana', hanas);
-      }
-    });
-
-    it('is tied to one message by a word that several hold, and the others are no part of it; nor is any of them what became of it', async () => {
-      const exchanges = [
-        { others: ['The clinics are closed on Friday.', 'Parking at the clinics is free after four.', 'Two clinics asked for bigger screens.'], more: ' And on Saturday.', his: 'I will order the tablets on Sunday.', title: 'Order the tablets for the clinics', dateWords: 'on Sunday', why: 'It says what will be ordered and when.' },
-        { others: ['العيادات مغلقة يوم الجمعة.', 'المواقف في العيادات مجانية بعد الرابعة.', 'طلبت العيادات شاشات أكبر.'], more: ' ويوم السبت.', his: 'سأطلب الأجهزة يوم الأحد.', title: 'طلب الأجهزة للعيادات', dateWords: 'يوم الأحد', why: 'يذكر ما سيطلب ومتى.' },
-      ];
-      for (const { others, more, his, title, dateWords, why } of exchanges) {
-        const theirs: string[] = [];
-        for (const words of others) theirs.push(await post('hana', words));
-        const yousefs = await post('yousef', his);
-        answer = promised(his, { title, dateWords, why });
-        await read();
-        const [card] = await cards('layla');
-        expect(card).toMatchObject({ title, due: '2027-03-14', messageIds: [theirs[2], yousefs] });
-        const done = await records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card!.id, ...press(card!), draft: card!.draft, language: 'en' });
-        const id = done.record.open ? done.record.id : '';
-        expect((await records('yousef').became.query({ projectId: P, messageIds: [...theirs, yousefs] })).records.map((r) => r.messageId)).toEqual([yousefs]);
-        expect((await records('hana').fromChannel.query({ projectId: P, type: 'plan_task', recordId: id })).from!.messages.map((m) => m.id)).toEqual([yousefs]);
-        await records('layla').undo.mutate({ projectId: P, ...done.undo! });
-        // Hana's words on the closing days have nothing to do with it.
-        await edit('hana', theirs[0]!, others[0]! + more);
-        expect(await cards('layla')).toMatchObject([{ id: card!.id, title, changed: false }]);
-        for (const m of theirs) await remove('hana', m);
-        await remove('yousef', yousefs);
       }
     });
   });
 
   describe('a card whose message was edited after it was made', () => {
-    it('offers its day only while the words still give it, on the card, on the sheet and in one press, in English and Arabic', async () => {
-      const [english, arabic] = [{ title: 'Send the test plan', why: 'It says what will be sent.' }, { title: 'إرسال خطة الاختبار', why: 'يذكر ما سيرسل.' }];
+    it('stays while its sentence stands, with its day only while the rest of the message leaves it; once the sentence is changed it goes, and the message is read again', async () => {
       const exchanges = [
-        { ...english, words: 'I will send the test plan by Thursday.', quote: 'I will send the test plan by Thursday', picked: 'by Thursday', dateWords: 'by Thursday', day: THURSDAY, moved: ['I will send the test plan by Thursday next week.', 'I will send the test plan by Thursday. Sorry, I mean Thursday next week.', 'I will send the test plan by Thursday. Or maybe Sunday.', 'I am not sure I will send the test plan by Thursday.'], same: 'Hello all. I will send the test plan by Thursday.' },
-        { ...english, words: 'I will send the test plan on Thursday, 18 March.', quote: 'I will send the test plan on Thursday', picked: 'on Thursday', dateWords: 'on Thursday, 18 March', day: '2027-03-18', moved: ['I will send the test plan on Thursday, 25 March.'], same: 'Morning! I will send the test plan on Thursday, 18 March, as agreed.' },
-        { ...arabic, words: 'سأرسل خطة الاختبار يوم الخميس.', quote: 'سأرسل خطة الاختبار يوم الخميس', picked: 'يوم الخميس', dateWords: 'يوم الخميس', day: THURSDAY, moved: ['سأرسل خطة الاختبار يوم الخميس القادم.', 'سأرسل خطة الاختبار يوم الخميس. عفوًا، أقصد الأسبوع القادم.', 'سأرسل خطة الاختبار يوم الخميس أو الأحد.', 'لست متأكدًا أني سأرسل خطة الاختبار يوم الخميس.'], same: 'مرحبًا بالجميع. سأرسل خطة الاختبار يوم الخميس.' },
-        { ...arabic, words: 'سأرسل خطة الاختبار يوم الخميس ١٨ مارس.', quote: 'سأرسل خطة الاختبار يوم الخميس', picked: 'يوم الخميس', dateWords: 'يوم الخميس ١٨ مارس', day: '2027-03-18', moved: ['سأرسل خطة الاختبار يوم الخميس ٢٥ مارس.'], same: 'صباح الخير. سأرسل خطة الاختبار يوم الخميس ١٨ مارس.' },
+        { words: 'I will send the test plan by Thursday.', dateWords: 'by Thursday', day: THURSDAY, off: ['I will send the test plan by Thursday. Sorry, I mean Thursday next week.', 'I will send the test plan by Thursday. Or maybe Sunday.'], same: 'Hello all. I will send the test plan by Thursday.', gone: ['I will send the test plan by Thursday next week.', 'I am not sure I will send the test plan by Thursday.'] },
+        { words: 'I will send the test plan on Thursday, 18 March.', dateWords: 'on Thursday, 18 March', day: '2027-03-18', off: [], same: 'Morning! I will send the test plan on Thursday, 18 March.', gone: ['I will send the test plan on Thursday, 25 March.'] },
+        { words: 'سأرسل خطة الاختبار يوم الخميس.', dateWords: 'يوم الخميس', day: THURSDAY, off: ['سأرسل خطة الاختبار يوم الخميس. عفوًا، أقصد الأسبوع القادم.'], same: 'مرحبًا بالجميع. سأرسل خطة الاختبار يوم الخميس.', gone: ['سأرسل خطة الاختبار يوم الخميس القادم.', 'لست متأكدًا أني سأرسل خطة الاختبار يوم الخميس.'] },
       ];
-      for (const { words, quote, picked, title, dateWords, why, day, moved, same } of exchanges)
-        for (const now of [...moved, same]) {
+      for (const { words, dateWords, day, off, same, gone } of exchanges)
+        for (const now of [...off, same, ...gone]) {
           const m = await post('yousef', words);
-          answer = (documents) => promised(words, { quotes: [{ message: said(documents, words).message, words: quote }], title, dateWords: picked, why })(documents);
+          answer = promised(words, { dateWords });
           await read();
           expect(await cards('hana')).toMatchObject([{ due: day, dateWords, changed: false, gap: null }]);
           await edit('yousef', m, now);
+          if (gone.includes(now)) {
+            expect([now, await cards('layla')]).toEqual([now, []]);
+            answer = () => ({});
+            await read();
+            expect(given(sent.at(-1)!.documents).map((x) => x.words)).toEqual([now]);
+            await remove('yousef', m);
+            continue;
+          }
           const stays = now === same;
           const [card] = await cards('layla');
-          expect([now, card]).toMatchObject([now, { title, changed: true, due: stays ? day : null, gap: stays ? null : 'dueNeeded', quotes: [{ messageId: m, words: now }], draft: { fields: { due: stays ? day : null } } }]);
-          for (const s of [await sheet('layla', m, 'commitment'), await sheet('layla', '', 'commitment', card!.id)]) expect([now, s]).toMatchObject([now, { gap: stays ? null : 'dueNeeded', draft: { fields: { title, due: stays ? day : null } } }]);
-          const tasks = await count('plan_task');
-          const pressed = await refused(records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card!.id, ...press(card!), draft: card!.draft, language: 'en' }));
-          expect([now, pressed, (await count('plan_task')) - tasks]).toEqual([now, stays ? null : ['BAD_REQUEST', 'dueNeeded'], stays ? 1 : 0]);
+          expect([now, card]).toMatchObject([now, { changed: true, due: stays ? day : null, gap: stays ? null : 'dueNeeded', quotes: [{ messageId: m, words }] }]);
+          for (const s of [await sheet('layla', m, 'commitment'), await sheet('layla', '', 'commitment', card!.id)]) expect([now, s]).toMatchObject([now, { gap: stays ? null : 'dueNeeded', draft: { fields: { due: stays ? day : null } } }]);
+          if (stays) await records('layla').undo.mutate({ projectId: P, ...(await record(card!)).undo! });
+          else expect([now, await refused(record(card!))]).toEqual([now, ['BAD_REQUEST', 'dueNeeded']]);
           await remove('yousef', m);
           expect(await cards('layla')).toEqual([]);
-          await c.owner.query('delete from plan_task where name = $1', [title]);
         }
     });
 
@@ -1181,54 +1028,6 @@ describe('what a model could answer, and what becomes of the messages after', ()
     });
   });
 
-  it('says once what is promised twice, though the title of the first gave way to what was said, waiting or on record', async () => {
-    for (const { first, second, title, dateWords, why, hidden } of [
-      { first: 'Will push the fix to staging by Thursday and let you know.', second: 'As promised, the fix goes to staging by Thursday, I will push it.', title: 'Push the hotfix to staging', dateWords: 'by Thursday', why: 'It says what will be done and when.', hidden: 'hotfix' },
-      { first: 'سأعدّل التقرير حسب ملاحظاتكم وأرسله يوم الخميس', second: 'للتذكير، سأعدّل التقرير وأرسله يوم الخميس كما وعدت.', title: 'تعديل تقرير المؤشرات وإرساله', dateWords: 'يوم الخميس', why: 'يذكر ما سيرسل ومتى.', hidden: 'المؤشرات' },
-    ]) {
-      const m = await post('yousef', first);
-      answer = promised(first, { title, dateWords, why });
-      await read();
-      const [card] = await cards('layla');
-      expect(card).toMatchObject({ title: first.replace(/\.$/, ''), due: THURSDAY });
-      // Deputy's title is told to nobody, and is kept as digests that say no word of it.
-      expect(JSON.stringify(await cards('layla'))).not.toContain(hidden);
-      expect(await count('message_proposal', 'title_key is not null and id = $1', [card!.id])).toBe(1);
-      expect(await count('message_proposal', 'to_jsonb(message_proposal)::text like $1', [`%${hidden}%`])).toBe(0);
-      const more: string[] = [];
-      for (const recorded of [false, true]) {
-        if (recorded) await records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card!.id, ...press(card!), draft: card!.draft, language: 'en' });
-        more.push(await post('yousef', second));
-        answer = promised(second, { title, dateWords, why });
-        await read();
-        expect((await cards('layla')).map((x) => x.id)).toEqual(recorded ? [] : [card!.id]);
-        expect((await records('layla').waiting.query({ projectId: P })).deputy.reading).toMatchObject({ kept: 0, dropped: 1 });
-      }
-      for (const id of [m, ...more]) await remove('yousef', id);
-    }
-  });
-
-  it('keeps what Deputy read of a message when what a manager recorded from it meanwhile is another thing it says, and not when it is the same', async () => {
-    for (const { words, other, day, title, quote, dateWords, why, same } of [
-      { words: 'I will send the load test plan by Thursday. I will book the training hall by Sunday.', other: 'Book the training hall', day: '2027-03-14', title: 'Send the load test plan', quote: 'I will send the load test plan by Thursday.', dateWords: 'by Thursday', why: 'It says what will be sent.', same: 'Load test plan' },
-      { words: 'سأرسل خطة اختبار التحميل يوم الخميس. وسأحجز قاعة التدريب يوم الأحد.', other: 'حجز قاعة التدريب', day: '2027-03-14', title: 'إرسال خطة اختبار التحميل', quote: 'سأرسل خطة اختبار التحميل يوم الخميس.', dateWords: 'يوم الخميس', why: 'يذكر ما سيرسل.', same: 'خطة اختبار التحميل' },
-    ])
-      for (const [recorded, due, waits] of [[other, day, [title]], [same, THURSDAY, []]] as const) {
-        const m = await post('yousef', words);
-        answer = async (documents) => {
-          const s = await sheet('layla', m, 'commitment');
-          await records('layla').record.mutate({ projectId: P, messageId: m, proposalId: null, ...press(s), draft: filled(s, { title: recorded, due }), language: 'en' });
-          return promised(words, { quotes: [{ message: said(documents, words).message, words: quote }], title, dateWords, why })(documents);
-        };
-        await read();
-        expect([recorded, (await cards('layla')).map((x) => x.title)]).toEqual([recorded, waits]);
-        expect((await records('layla').waiting.query({ projectId: P })).deputy.reading).toMatchObject({ kept: waits.length, dropped: 1 - waits.length });
-        expect((await records('layla').became.query({ projectId: P, messageIds: [m] })).records.map((r) => (r.record.open && 'name' in r.record ? r.record.name : null))).toEqual([recorded]);
-        await remove('yousef', m);
-        await c.owner.query('delete from plan_task where name = $1', [recorded]);
-      }
-  });
-
   /** Records a waiting card as it stands, on the day given where it has none. */
   const record = (card: Awaited<ReturnType<typeof cards>>[number], over: object = {}) =>
     records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card.id, ...press(card), draft: { kind: card.draft.kind, fields: { ...card.draft.fields, ...over } } as never, language: 'en' });
@@ -1239,104 +1038,127 @@ describe('what a model could answer, and what becomes of the messages after', ()
     await c.owner.query('delete from plan_task where name = any ($1)', [names]);
   };
 
-  it('keeps each of two promises that one answer to a request makes, whichever words Deputy rests them on, in English and Arabic', async () => {
-    for (const { ask, says, plan, hall, day, both } of [
-      { ask: 'Can you send me the load test plan?', says: 'Yes, and I will book the training hall too.', plan: 'Send the load test plan', hall: 'Book the training hall', day: 'none', both: false },
-      { ask: 'Can you send me the load test plan?', says: 'Yes, by Thursday, and I will book the training hall too.', plan: 'Send the load test plan', hall: 'Book the training hall', day: 'by Thursday', both: false },
-      { ask: 'ممكن ترسل لي خطة الاختبار؟', says: 'نعم، وسأحجز قاعة التدريب أيضا.', plan: 'إرسال خطة الاختبار', hall: 'حجز قاعة التدريب', day: 'none', both: false },
-      { ask: 'Can you send the minutes and book the hall?', says: 'Yes, both.', plan: 'Send the minutes', hall: 'Book the hall', day: 'none', both: true },
-      { ask: 'ممكن ترسل المحضر وتحجز القاعة؟', says: 'نعم، الاثنين معا.', plan: 'إرسال المحضر', hall: 'حجز القاعة', day: 'none', both: true },
+  it('is one card for one sentence of one person, whatever Deputy calls it; a second promise in it is there to be seen, and is made by “Turn into…”', async () => {
+    const plan = 'I will send the load test plan to the vendor by Thursday.';
+    const m = await post('yousef', plan);
+    answer = (documents) => ({ commitments: ['Send the load test plan', 'Share the test plan with the vendor'].flatMap((title) => promised(plan, { title })(documents).commitments!) });
+    await read();
+    expect([await titles(), await reading()]).toMatchObject([['Send the load test plan'], { kept: 1, dropped: 1 }]);
+    await forget([], m);
+
+    for (const { ask, says, first, day, due } of [
+      { ask: 'Can you send me the load test plan?', says: 'Yes, by Thursday, and I will book the training hall too.', first: 'Send the load test plan', day: 'by Thursday', due: THURSDAY },
+      { ask: 'Can you send the minutes and book the hall?', says: 'Yes, both.', first: 'Send the minutes', day: 'none', due: null },
+      { ask: 'ممكن ترسل لي خطة الاختبار؟', says: 'نعم، وسأحجز قاعة التدريب أيضا.', first: 'خطة الاختبار', day: 'none', due: null },
     ]) {
       const hers = await post('hana', ask);
       const his = await post('yousef', says, hers);
       answer = (documents) => {
-        const [asks, answers] = [said(documents, ask), said(documents, says)];
-        const quotes = [asks, answers].map((m) => ({ message: m.message, words: m.words }));
-        const of = (title: string, rests: typeof quotes) => ({ ...promised(says, { title, quotes: rests, dateWords: day })(documents).commitments![0]! });
-        return { commitments: [of(plan, quotes), of(hall, both ? quotes : quotes.slice(1))] };
+        const quotes = [said(documents, ask), said(documents, says)].map((x) => ({ message: x.message, words: x.words }));
+        return { commitments: [{ title: first, quotes }, { title: 'Book the training hall', quotes: quotes.slice(1) }].flatMap((x) => promised(says, { ...x, dateWords: day })(documents).commitments!) };
       };
       await read();
-      expect([says, await titles()]).toEqual([says, [plan, hall].sort()]);
-      expect(await reading()).toMatchObject({ kept: 2, dropped: 0 });
-      // Each is a record of its own.
-      for (const card of await cards('layla')) expect((await record(card, { due: THURSDAY })).record).toMatchObject({ type: 'plan_task' });
-      expect(await cards('layla')).toEqual([]);
-      await forget([plan, hall], hers, his);
+      const [one, ...others] = await cards('layla');
+      expect([one, others]).toMatchObject([{ title: first, due, quotes: [{ words: ask, asked: true }, { words: says }] }, []]);
+      await record(one!, { due: THURSDAY });
+      const s = await sheet('layla', his, 'commitment');
+      const second = { projectId: P, messageId: his, proposalId: null, ...press(s), draft: filled(s, { title: 'The training hall', due: '2027-03-14' }), language: 'en' as const };
+      expect(await refused(records('layla').record.mutate(second))).toEqual(['BAD_REQUEST', 'alreadyRecorded']);
+      expect(await records('layla').record.mutate({ ...second, again: true })).toMatchObject({ record: { name: 'The training hall' } });
+      await forget([first, 'The training hall'], hers, his);
     }
   });
 
-  it('leaves out the only promise of a message that a manager recorded in words and on a day of their own, in English and Arabic', async () => {
-    for (const { words, title, why, dateWords, theirs } of [
-      { words: 'I will send the load test plan by Thursday.', title: 'Send the load test plan', why: 'It says what will be sent.', dateWords: 'by Thursday', theirs: ['Load test plan to the vendor', 'Get the test plan over to the vendor', 'Vendor handover'] },
-      { words: 'سأرسل خطة اختبار التحميل يوم الخميس.', title: 'إرسال خطة اختبار التحميل', why: 'يذكر ما سيرسل.', dateWords: 'يوم الخميس', theirs: ['خطة التحميل عند المورد', 'تسليم المورد'] },
+  it('leaves out the only promise of a message that a manager made a record of by hand, whatever they called it and whichever day they gave it, before Deputy reads or while it does', async () => {
+    for (const { words, title, name, due } of [
+      { words: 'I will book the training hall for the nurses by Sunday.', title: 'Book the training hall', name: 'Training hall for the nurses', due: '2027-03-14' },
+      { words: 'I will fix the login page on tablets by Sunday.', title: 'Fix the login page', name: 'Login page on tablets', due: '2027-03-14' },
+      { words: 'I will get the signed letter from the ministry by Sunday.', title: 'Get the signed letter', name: 'Signed letter from the ministry', due: '2027-03-14' },
+      { words: 'I will send the load test plan to the vendor by Thursday.', title: 'Send the load test plan', name: 'Vendor handover', due: '2027-03-21' },
+      { words: 'سأرسل خطة اختبار التحميل يوم الخميس.', title: 'إرسال خطة اختبار التحميل', name: 'تسليم المورد', due: '2027-03-14' },
     ])
-      for (const name of theirs) {
+      for (const meanwhile of [false, true]) {
         const m = await post('yousef', words);
-        const s = await sheet('layla', m, 'commitment');
-        await records('layla').record.mutate({ projectId: P, messageId: m, proposalId: null, ...press(s), draft: filled(s, { title: name, due: '2027-03-14', dateWords: null }), language: 'en' });
-        answer = promised(words, { title, dateWords, why });
+        const make = async () => {
+          const s = await sheet('layla', m, 'commitment');
+          await records('layla').record.mutate({ projectId: P, messageId: m, proposalId: null, ...press(s), draft: filled(s, { title: name, due, dateWords: null }), language: 'en' });
+        };
+        if (!meanwhile) await make();
+        answer = async (documents) => {
+          if (meanwhile) await make();
+          return promised(words, { title, dateWords: 'none' })(documents);
+        };
         await read();
-        expect([name, await titles()]).toEqual([name, []]);
-        expect(await reading()).toMatchObject({ kept: 0, dropped: 1 });
+        expect([name, await titles(), await reading()]).toMatchObject([name, [], { kept: 0, dropped: 1 }]);
         await forget([name], m);
       }
   });
 
-  it('leaves out a promise that is on record when its message is read again, though Deputy quotes it a little differently and does not say so, and keeps the one that was edited', async () => {
-    for (const { plan, hall, was, now, planTitle, hallTitle, why, days } of [
-      { plan: 'I will send the load test plan', hall: 'I will book the training hall by Sunday', was: 'by Thursday', now: 'by Tuesday', planTitle: 'Send the load test plan', hallTitle: 'Book the training hall', why: 'It says what will be done.', days: ['by Sunday'] },
-      { plan: 'سأرسل خطة اختبار التحميل', hall: 'سأحجز قاعة التدريب يوم الأحد', was: 'يوم الخميس', now: 'يوم الثلاثاء', planTitle: 'إرسال خطة اختبار التحميل', hallTitle: 'حجز قاعة التدريب', why: 'يذكر ما سيجري.', days: ['يوم الأحد'] },
+  it('puts forward both promises of a message that a manager made a record of by hand, since nothing says which of them it is', async () => {
+    const words = 'I will send the load test plan by Thursday. I will book the training hall by Sunday.';
+    const m = await post('yousef', words);
+    const s = await sheet('layla', m, 'commitment');
+    await records('layla').record.mutate({ projectId: P, messageId: m, proposalId: null, ...press(s), draft: filled(s, { title: 'Training hall', due: '2027-03-14', dateWords: null }), language: 'en' });
+    answer = (documents) => ({
+      commitments: [['I will send the load test plan by Thursday.', 'Send the load test plan', 'by Thursday'], ['I will book the training hall by Sunday.', 'Book the training hall', 'by Sunday']].flatMap(
+        ([quote, title, dateWords]) => promised(words, { quotes: [{ message: said(documents, words).message, words: quote! }], title: title!, dateWords: dateWords! })(documents).commitments!,
+      ),
+    });
+    await read();
+    expect(await titles()).toEqual(['Book the training hall', 'Send the load test plan']);
+    await forget(['Training hall'], m);
+  });
+
+  it('leaves out a promise that is on record when its message is read again, though Deputy quotes less of it, calls it something else and does not say so, and keeps the one that was edited', async () => {
+    for (const { plan, hall, was, now, planTitle, hallTitle, then, why, days } of [
+      { plan: 'I will send the load test plan', hall: 'I will book the training hall by Sunday', was: 'by Thursday', now: 'by Tuesday', planTitle: 'Send the load test plan', hallTitle: 'Book the training hall', then: 'Reserve the training hall', why: 'It says what will be done.', days: ['by Sunday'] },
+      { plan: 'سأرسل خطة اختبار التحميل', hall: 'سأحجز قاعة التدريب يوم الأحد', was: 'يوم الخميس', now: 'يوم الثلاثاء', planTitle: 'إرسال خطة اختبار التحميل', hallTitle: 'حجز قاعة التدريب', then: 'تأمين قاعة التدريب', why: 'يذكر ما سيجري.', days: ['يوم الأحد'] },
     ])
-      // As it was quoted but for the full stop, and so little of it that only its name and its day tell it.
+      // As it was quoted but for the full stop, and a part of it that leaves its day out.
       for (const quote of [hall, hall.replace(days[0]!, '').trim()]) {
         const m = await post('yousef', `${plan} ${was}. ${hall}.`);
-        const answered = (when: string, words: string) => (documents: string): Answered => {
+        const answered = (when: string, words: string, called = hallTitle) => (documents: string): Answered => {
           const { message } = said(documents, plan);
           const of = (title: string, quoted: string, dateWords: string) => promised(plan, { title, quotes: [{ message, words: quoted }], dateWords, why })(documents).commitments![0]!;
-          return { commitments: [of(planTitle, `${plan} ${when}.`, when), of(hallTitle, words, words.includes(days[0]!) ? days[0]! : 'none')] };
+          return { commitments: [of(planTitle, `${plan} ${when}.`, when), of(called, words, words.includes(days[0]!) ? days[0]! : 'none')] };
         };
         answer = answered(was, `${hall}.`);
         await read();
-        await record((await cards('layla')).find((x) => x.title === hallTitle)!);
+        const card = (await cards('layla')).find((x) => x.quotes[0]!.words === `${hall}.`)!;
+        await record(card);
         await edit('yousef', m, `${plan} ${now}. ${hall}.`);
         expect(await cards('layla')).toEqual([]);
-        answer = answered(now, quote);
+        answer = answered(now, quote, then);
         await read();
-        expect([quote, await cards('layla')]).toMatchObject([quote, [{ title: planTitle, due: '2027-03-16' }]]);
+        expect([quote, await cards('layla')]).toMatchObject([quote, [{ due: '2027-03-16', quotes: [{ words: `${plan} ${now}.` }] }]]);
         // Done and off the list of what is open, it is on record all the same.
-        await forget([hallTitle], m);
+        await forget([card.title], m);
       }
   });
 
-  it('says once what one person promises for one day, and keeps another’s promise of the same name, or the same for another day, waiting or on record', async () => {
-    for (const { first, later, hers, title, why, kept } of [
-      { first: 'Will send the weekly status to the ministry by Thursday.', later: ['Will send the weekly status to the ministry on 18 March.', 'on 18 March'], hers: ['Will send the weekly status to the ministry by Sunday, for my part.', 'by Sunday'], title: 'Send the weekly status to the ministry dashboards', why: 'It says what will be sent.', kept: 'by Thursday' },
-      { first: 'I will review the training slides by Thursday.', later: ['Change of plan: the vendor is late, so I will review the training slides by Sunday.', 'by Sunday'], hers: ['I will review the training slides by Thursday too.', 'by Thursday'], title: 'Review the training slides', why: 'It says what will be reviewed.', kept: 'by Thursday' },
-      { first: 'سأراجع شرائح التدريب يوم الخميس.', later: ['المورد متأخر، لذلك سأراجع شرائح التدريب يوم الأحد.', 'يوم الأحد'], hers: ['وأنا سأراجع شرائح التدريب يوم الخميس.', 'يوم الخميس'], title: 'مراجعة شرائح التدريب', why: 'يذكر ما سيراجع.', kept: 'يوم الخميس' },
+  it('puts forward the same promise made in another message, unless Deputy says which open record it is and that is whose and for when it says', async () => {
+    const words = 'I will review the training slides by Thursday.';
+    const title = 'Review the training slides';
+    const m = await post('yousef', words);
+    answer = promised(words, { title });
+    await read();
+    const [card] = await cards('layla');
+    await record(card!);
+    const says = (who: Who, more: string, over: object, kept: number) => async () => {
+      const again = await post(who, more);
+      answer = (documents) => promised(more, { title, repeats: documents.match(/^(K\d+): Review the training slides$/m)![1]!, ...over })(documents);
+      await read();
+      expect([more, await reading()]).toMatchObject([more, { kept, dropped: 1 - kept }]);
+      await forget([], again);
+    };
+    for (const said of [
+      says('yousef', 'As promised, I will review the training slides by Thursday.', {}, 0),
+      says('yousef', 'As promised, I will review the training slides by Thursday, all of them.', { repeats: 'none' }, 1),
+      says('yousef', 'The vendor is late, so I will review the training slides by Sunday.', { dateWords: 'by Sunday' }, 1),
+      says('hana', 'I will review the training slides by Thursday too.', {}, 1),
     ])
-      for (const recorded of [false, true]) {
-        const m = await post('yousef', first);
-        answer = promised(first, { title, dateWords: kept, why });
-        await read();
-        const [card] = await cards('layla');
-        if (recorded) await record(card!);
-        const others: string[] = [];
-        for (const [who, [words, dateWords]] of [['yousef', later], ['hana', hers]] as const) {
-          others.push(await post(who, words!));
-          answer = promised(words!, { title, dateWords: dateWords!, why });
-          await read();
-          expect([recorded, words, await reading()]).toMatchObject([recorded, words, { kept: 1, dropped: 0 }]);
-        }
-        // The first said once more by the same person for the same day, or with no day, is no other.
-        for (const words of [`${first.replace(/\.$/, '')}!`, first.replace(kept, '').replace(' .', '.')]) {
-          others.push(await post('yousef', words));
-          answer = promised(words, { title, dateWords: words.includes(kept) ? kept : 'none', why });
-          await read();
-          expect([recorded, words, await reading()]).toMatchObject([recorded, words, { kept: 0, dropped: 1 }]);
-        }
-        expect(await cards('layla')).toHaveLength(recorded ? 2 : 3);
-        await forget([card!.title!], m, ...others);
-      }
+      await said();
+    await forget([title], m);
   });
 
   it('reads a message again that was edited into a promise while Deputy read it, though it had nothing to say of it', async () => {
@@ -1350,90 +1172,32 @@ describe('what a model could answer, and what becomes of the messages after', ()
       expect(await cards('layla')).toEqual([]);
       answer = promised(now, { title, dateWords, why });
       await read();
-      expect(await cards('layla')).toMatchObject([{ title, due: THURSDAY }]);
+      expect(await cards('layla')).toMatchObject([{ due: THURSDAY, quotes: [{ words: now }] }]);
       await remove('yousef', m);
     }
   });
 
-  it('holds no name that was edited out of a colleague’s message, though its letters still stand there as another word; nor Deputy’s reason, once that message was changed', async () => {
-    for (const { hers, now, his, title, day } of [
-      { hers: 'Said will not work on the ministry list any more, HR said so today. Who takes it?', now: 'He will not work on the ministry list any more, HR said so today. Who takes it?', his: 'I will take the ministry list by Thursday.', title: 'Take over the ministry list from Said', day: 'by Thursday' },
-      { hers: 'Will is off sick, so nobody will take the call list. Who can?', now: 'A colleague is away, so nobody will take the call list. Who can?', his: 'I will take the call list by Thursday.', title: 'Take over the call list from Will', day: 'by Thursday' },
-      { hers: 'حسن مريض، والأداء حسن رغم ذلك. من يأخذ القائمة؟', now: 'زميلنا غائب، والأداء حسن رغم ذلك. من يأخذ القائمة؟', his: 'سآخذ القائمة يوم الخميس.', title: 'أخذ القائمة من حسن', day: 'يوم الخميس' },
+  it('a record keeps the sentence it was made from, and nothing that its message said beside it, before or since', async () => {
+    const secret = /surgery|عملية/;
+    for (const { first, more, day } of [
+      { first: 'I will send the test plan by Thursday.', more: 'I will send the test plan by Thursday. My mother has surgery on that day so call me late.', day: 'by Thursday' },
+      { first: 'سأرسل خطة الاختبار يوم الخميس.', more: 'سأرسل خطة الاختبار يوم الخميس. عند أمي عملية في ذلك اليوم فاتصلوا بي لاحقا.', day: 'يوم الخميس' },
     ]) {
-      const hanas = await post('hana', hers);
-      const yousefs = await post('yousef', his, hanas);
-      answer = promised(his, { title, dateWords: day, why: day === 'by Thursday' ? 'The writer says so.' : 'الكاتب يقول ذلك.' });
+      const m = await post('yousef', first);
+      answer = promised(first, { dateWords: day });
       await read();
-      expect(await cards('layla')).toMatchObject([{ title, messageIds: [hanas, yousefs] }]);
-      await edit('hana', hanas, now);
-      expect([title, await cards('layla')]).toEqual([title, []]);
-      await forget([], yousefs, hanas);
-    }
-
-    const hanas = await post('hana', 'Mariam was removed from the project today, so who takes the ministry call list?');
-    const yousefs = await post('yousef', 'I will take that by Thursday.', hanas);
-    answer = promised('I will take that', { title: 'Take the ministry call list', why: 'He takes it because Mariam was removed from the project.' });
-    await read();
-    expect(await cards('yousef')).toMatchObject([{ why: 'He takes it because Mariam was removed from the project.' }]);
-    await edit('hana', hanas, 'Mariam is on another task today, so who takes the ministry call list?');
-    expect(await cards('yousef')).toMatchObject([{ title: 'Take the ministry call list', why: null }]);
-    await forget([], yousefs, hanas);
-  });
-
-  it('a record keeps the sentence it was made from, and nothing private that its message said beside it by then', async () => {
-    const secret = /surgery|clinic with my son|عملية|ابني/;
-    for (const { first, more, kept, lends, gave, title, why, day } of [
-      { first: 'I will send the test plan by Thursday', more: 'I will send the test plan by Thursday. My mother has surgery on that day so call me late.', kept: 'I will send the test plan by Thursday.', lends: 'The vendor asks for it.', gave: 'I am at the clinic with my son until noon. The vendor asks for it again.', title: 'Send the test plan to the vendor', why: 'It says what will be sent.', day: 'by Thursday' },
-      { first: 'سأرسل خطة الاختبار يوم الخميس', more: 'سأرسل خطة الاختبار يوم الخميس. عند أمي عملية في ذلك اليوم فاتصلوا بي لاحقا.', kept: 'سأرسل خطة الاختبار يوم الخميس.', lends: 'المورد يسأل عنها.', gave: 'أنا مع ابني في العيادة حتى الظهر. المورد يسأل عنها مجددا.', title: 'إرسال خطة الاختبار إلى المورد', why: 'يذكر ما سيرسل.', day: 'يوم الخميس' },
-    ]) {
-      const hanas = await post('hana', lends);
-      const yousefs = await post('yousef', first, hanas);
-      answer = promised(first, { title, why, dateWords: day });
-      await read();
-      await edit('yousef', yousefs, more);
-      await edit('hana', hanas, gave);
+      await edit('yousef', m, more);
       const [card] = await cards('layla');
       const done = await record(card!, { due: THURSDAY });
       const taskId = done.record.open ? done.record.id : '';
-      const says = [kept, gave.split('. ')[1]!];
-      for (const take of [async () => (await edit('yousef', yousefs, `${first}.`), await edit('hana', hanas, lends)), async () => (await remove('yousef', yousefs), await remove('hana', hanas))]) {
+      for (const take of [() => edit('yousef', m, 'Never mind.'), () => remove('yousef', m)]) {
         await take();
-        for (const who of ['layla', 'hana'] as const) {
-          const from = await records(who).fromChannel.query({ projectId: P, type: 'plan_task', recordId: taskId });
-          expect(JSON.stringify(from)).not.toMatch(secret);
-          expect(says.every((x) => JSON.stringify(from).includes(x))).toBe(true);
-        }
-        expect(await count('message_proposal', "quotes::text ~ 'surgery|my son|عملية|ابني'")).toBe(0);
+        for (const who of ['layla', 'hana'] as const)
+          expect((await records(who).fromChannel.query({ projectId: P, type: 'plan_task', recordId: taskId })).from!.kept.map((k) => k.quotes.map((q) => q.words))).toEqual([[first]]);
+        expect(await count('message_proposal', "to_jsonb(message_proposal)::text ~ 'surgery|عملية'")).toBe(0);
+        expect(JSON.stringify(await api('omar').plan.get.query({ projectId: P }))).not.toMatch(secret);
       }
-      await forget([title]);
-    }
-  });
-
-  it('leaves the question of a decision to a person where Deputy’s own holds a word nobody said and the words ask none: nobody records or proposes it without one', async () => {
-    for (const { says, question, chosen, wrote, why } of [
-      { says: 'Decided: we host the portal at Bayan.', question: 'Which company hosts the portal?', chosen: 'Bayan', wrote: 'Where is the portal hosted?', why: 'It is stated as decided.' },
-      { says: 'القرار: سنستضيف البوابة عند بيان.', question: 'أي شركة تستضيف البوابة؟', chosen: 'عند بيان', wrote: 'أين نستضيف البوابة؟', why: 'الكاتب يقول إنه قرار.' },
-    ]) {
-      const m = await post('layla', says);
-      answer = (documents) => ({ decisions: [{ quotes: [{ message: said(documents, says).message, words: says }], question, chosen, reasonWords: 'none', why, repeats: 'none' }] });
-      await read();
-      for (const who of ['layla', 'hana'] as const) expect(await cards(who)).toMatchObject([{ title: null, gap: 'questionNeeded', draft: { kind: 'decision', fields: { question: null, chosen } }, quotes: [{ words: says }] }]);
-      const [card] = await cards('layla');
-      const s = await sheet('layla', m, 'decision');
-      expect(s).toMatchObject({ gap: 'questionNeeded', draft: { fields: { question: null, chosen } } });
-      const before = await count('decision');
-      for (const who of ['layla', 'hana'] as const)
-        expect(await refused(records(who).record.mutate({ projectId: P, messageId: null, proposalId: card!.id, ...press(card!), draft: card!.draft, language: 'en' }))).toEqual(['BAD_REQUEST', 'questionNeeded']);
-      expect(await refused(records('yousef').propose.mutate({ projectId: P, messageId: m, ...press(await sheet('yousef', m, 'decision')), draft: card!.draft }))).toEqual(['BAD_REQUEST', 'questionNeeded']);
-      expect((await count('decision')) - before).toBe(0);
-      // Said again, it is not a second card, though this one has no question to be known by.
-      const again = await post('layla', says);
-      await read();
-      expect(await cards('layla')).toHaveLength(1);
-      const done = await record(card!, { question: wrote, reason: 'They answered first.' });
-      expect(done.record).toMatchObject({ type: 'decision', question: wrote, decided: true });
-      await forget([], m, again);
+      await forget([card!.title]);
     }
   });
 
@@ -1452,7 +1216,7 @@ describe('what a model could answer, and what becomes of the messages after', ()
     await remove('yousef', m);
   });
 
-  it('is sent no open decision or waiting card that someone who speaks there may not read, and a proposal that says one again is dropped', async () => {
+  it('is sent no open decision or waiting card that someone who speaks there may not read, and says nothing of one that it copies all the same', async () => {
     const question = 'Who takes over from Yousef Karim as integration lead?';
     const make = (involved: string[], q: string) => api('layla').decisions.create.mutate({ projectId: P, question: q, context: null, decideBy: null, taskId: null, involved, options: [] });
     await make([PEOPLE.layla], question);
@@ -1477,9 +1241,10 @@ describe('what a model could answer, and what becomes of the messages after', ()
     const { documents } = sent.at(-1)!;
     expect(documents).toContain('Which integration lead signs the interface list?');
     expect(documents).not.toMatch(/takes over|throw away/i);
-    // Said again all the same, each is dropped by its title.
-    expect(await cards('yousef')).toEqual([]);
-    expect((await records('layla').waiting.query({ projectId: P })).deputy.reading).toMatchObject({ kept: 0, dropped: 2 });
+    // His cards say his own words, and no word of either.
+    expect(await cards('yousef')).toMatchObject([{ title: expect.stringContaining('I will send the integration lead notes'), needsTitle: true }]);
+    expect(JSON.stringify(await cards('layla').then((all) => all.filter((x) => x.origin === 'deputy')))).not.toMatch(/takes over|throw away/i);
+    expect(await reading()).toMatchObject({ kept: 2, dropped: 0 });
 
     // Where the managers alone speak, they may read every decision, and so may Deputy.
     const mine = await post('layla', 'I will ask who the integration lead is by Thursday.');
@@ -1534,7 +1299,7 @@ describe('what a model could answer, and what becomes of the messages after', ()
       await remove('yousef', m);
       await records('layla').dropQuotes.mutate({ projectId: P, proposalId: card!.id });
       const row = (await c.owner.query('select to_jsonb(p) as row from message_proposal p where id = $1', [card!.id])).rows[0].row as object;
-      expect(row).toMatchObject({ state: 'recorded', quotes: [], fields: null, why: null });
+      expect(row).toMatchObject({ state: 'recorded', quotes: [], fields: null });
       expect(JSON.stringify(row)).not.toMatch(/ministry|test plan|what will be sent/i);
       await records('layla').undo.mutate({ projectId: P, ...done.undo! });
       expect([await cards('hana'), await thingsSaid()]).toEqual([[], 0]);
@@ -1587,37 +1352,98 @@ describe('what a model could answer, and what becomes of the messages after', ()
       }
   });
 
-  it('leaves the day to the person once whoever said it says another, before Deputy reads it or after, on the card, on the sheet and in one press', async () => {
-    for (const { says, day, title, moves, adds } of [
-      { says: 'I will send the test plan by Thursday.', day: 'by Thursday', title: 'Send the test plan', moves: 'Sorry, I meant Thursday next week.', adds: 'The first part is done.' },
-      { says: 'سأرسل خطة الاختبار يوم الخميس.', day: 'يوم الخميس', title: 'إرسال خطة الاختبار', moves: 'عفوا، قصدت الخميس القادم.', adds: 'انتهى الجزء الأول.' },
+  it('leaves the day to the person once whoever said it takes it back in so many words, right after or in the thread, before Deputy reads it or after; and shows those words', async () => {
+    for (const { says, day, moves, thanks } of [
+      { says: 'I will send the test plan by Thursday.', day: 'by Thursday', moves: 'Sorry, make that Sunday.', thanks: 'Great, thanks.' },
+      { says: 'سأرسل خطة الاختبار يوم الخميس.', day: 'يوم الخميس', moves: 'عفوا، أقصد الأحد.', thanks: 'شكرا.' },
     ]) {
-      const due = async () => [(await cards('layla')).map((x) => [x.due, x.dateWords, x.gap]), (await sheet('layla', m, 'commitment')).draft.fields] as const;
-      answer = promised(says, { title, dateWords: day });
-      // Said before Deputy reads the promise, in a reply to it.
+      const now = async () => {
+        const [card, ...more] = await cards('layla');
+        const s = await sheet('layla', m, 'commitment');
+        const later = (x: typeof s.saidLater) => x && [x.messageId, x.words, x.by?.name];
+        expect(more).toEqual([]);
+        expect([s.draft.fields, later(s.saidLater)]).toMatchObject([{ due: card!.due }, later(card!.saidLater)]);
+        return [card!.due, card!.dateWords, card!.gap, later(card!.saidLater)];
+      };
+      const off = (id: string) => [null, day, 'dueNeeded', [id, moves, 'Yousef Karim']];
+      const stands = [THURSDAY, day, null, null];
+      answer = promised(says, { dateWords: day });
+      // Before Deputy reads the promise: the writer's next message, though a colleague's stands between the two.
       let m = await post('yousef', says);
-      let more = await post('yousef', moves, m);
-      expect((await sheet('layla', m, 'commitment')).date).toBeNull();
+      const hers = await post('layla', thanks);
+      let last = await post('yousef', moves);
       await read();
-      expect(await due()).toMatchObject([[[null, day, 'dueNeeded']], { due: null }]);
-      await forget([], m, more);
+      expect(await now()).toEqual(off(last));
+      await forget([], m, hers, last);
 
-      // Said once the card waits, in the channel: right after the promise, or later in reply to it.
+      // Once the card waits: after another message of theirs it is shown and moves nothing, and in the thread it is the promise's.
       m = await post('yousef', says);
       await read();
-      expect(await due()).toMatchObject([[[THURSDAY, day, null]], { due: THURSDAY }]);
-      more = await post('yousef', adds);
-      expect(await due()).toMatchObject([[[THURSDAY, day, null]], { due: THURSDAY }]);
-      const last = await post('yousef', moves, m);
-      expect(await due()).toMatchObject([[[null, day, 'dueNeeded']], { due: null }]);
+      expect(await now()).toEqual(stands);
+      const more = await post('yousef', thanks);
+      last = await post('yousef', moves);
+      expect(await now()).toEqual([THURSDAY, day, null, [last, moves, 'Yousef Karim']]);
+      await remove('yousef', last);
+      last = await post('yousef', moves, m);
+      expect(await now()).toEqual(off(last));
       const [card] = await cards('layla');
       expect(await refused(record(card!))).toEqual(['BAD_REQUEST', 'dueNeeded']);
       // Someone else's day is not the writer's; and with the writer's own correction gone, the day stands again.
       await remove('yousef', last);
-      const hers = await post('hana', moves, m);
-      expect(await due()).toMatchObject([[[THURSDAY, day, null]], { due: THURSDAY }]);
-      await forget([], m, more, hers);
+      const theirs = await post('hana', moves, m);
+      expect(await now()).toEqual(stands);
+      await forget([], m, more, theirs);
     }
+  });
+
+  it('keeps the day, and shows beside it a later word of the same person that names a time and shares a word with the promise', async () => {
+    for (const { says, dateWords, thanks, later } of [
+      { says: 'I will send the food sheet by Thursday.', dateWords: 'by Thursday', thanks: 'Great, thanks.', later: 'I will send the food sheet next week instead.' },
+      { says: 'I will send the wage sheet by Thursday.', dateWords: 'by Thursday', thanks: 'Great, thanks.', later: 'I need more time for the wage sheet, I will send it next week.' },
+      { says: 'I will send the cost sheet by Thursday.', dateWords: 'by Thursday', thanks: 'Great, thanks.', later: 'I will send the cost sheet by Sunday instead of Thursday.' },
+      { says: 'سأرسل كشف الإيجار يوم الخميس.', dateWords: 'يوم الخميس', thanks: 'شكرا.', later: 'سأرسل كشف الإيجار الأسبوع القادم.' },
+      { says: 'سأرسل كشف التكاليف يوم الخميس.', dateWords: 'يوم الخميس', thanks: 'شكرا.', later: 'سأرسل كشف التكاليف يوم الأحد بدلا من الخميس.' },
+    ]) {
+      const m = await post('yousef', says);
+      const hers = await post('layla', thanks);
+      const his = await post('yousef', later);
+      answer = promised(says, { dateWords });
+      await read();
+      for (const x of [(await cards('layla'))[0]!, (await cards('yousef'))[0]!, await sheet('layla', m, 'commitment')])
+        expect([later, x]).toMatchObject([later, { gap: null, draft: { fields: { due: THURSDAY } }, saidLater: { messageId: his, words: later, on: WEDNESDAY, by: { name: 'Yousef Karim' } } }]);
+      await forget([], m, hers, his);
+      expect(await cards('layla')).toEqual([]);
+    }
+  });
+
+  it('loses no clear day to what the same person says of something else, and shows nothing of it', async () => {
+    const [monday, sunday] = ['2027-03-15', '2027-03-14'];
+    const exchanges: [says: string, dateWords: string, due: string, later: string[]][] = [
+      ['I will send the interface list to Bayan by Thursday.', 'by Thursday', THURSDAY, ['And I will call the hosting company on Sunday.', 'The stand-up is at nine on Sunday, by the way.', 'Unfortunately the lift is broken again.', 'The server delivery was delayed.', 'Can someone lend me a charger until tomorrow?']],
+      ["I'll have the slides ready by Sunday.", 'by Sunday', sunday, ['Room booking I will do tomorrow.']],
+      ['I will finish the data check by Monday.', 'by Monday', monday, ['I am off on Sunday by the way.']],
+      ['سأنهي فحص البيانات يوم الاثنين.', 'يوم الاثنين', monday, ['وسأتصل بشركة الاستضافة غدا.', 'للأسف المصعد معطل.', 'سأكون في إجازة الأسبوع القادم.']],
+      ['سأجهز العرض قبل يوم الاثنين.', 'قبل يوم الاثنين', sunday, ['وحجز القاعة علي، أخلصه يوم الخميس.']],
+    ];
+    for (const [says, dateWords, due, later] of exchanges) {
+      const m = await post('yousef', says);
+      answer = promised(says, { dateWords });
+      await read();
+      for (const words of later) {
+        const x = await post('yousef', words);
+        expect([words, (await cards('layla'))[0], await sheet('layla', m, 'commitment')]).toMatchObject([words, { due, gap: null, saidLater: null }, { draft: { fields: { due } }, saidLater: null }]);
+        await remove('yousef', x);
+      }
+      await forget([], m);
+    }
+    // Nor to what else an answer says of its writer.
+    const hers = await post('hana', 'Can you send the badge sheet by Thursday?');
+    const says = 'Yes, I will. I am travelling on Sunday.';
+    const his = await post('yousef', says, hers);
+    answer = (documents) => promised(says, { title: 'Send the badge sheet', quotes: [said(documents, 'Can you send the badge'), said(documents, says)].map((x) => ({ message: x.message, words: x.message === said(documents, says).message ? 'Yes, I will.' : x.words })) })(documents);
+    await read();
+    expect(await cards('layla')).toMatchObject([{ title: 'Send the badge sheet', due: THURSDAY, gap: null }]);
+    await forget([], hers, his);
   });
 
   it('reads no day from words edited on a later day, unless both days give the same', async () => {
@@ -1809,9 +1635,10 @@ describe('the same in Arabic', () => {
     expect(await records('layla').prepare.mutate({ projectId: P, language: 'ar' })).toEqual({ asked: true });
     await built.worker.drain();
     const view = await records('layla').waiting.query({ projectId: P });
-    expect(view.cards.map((x) => [x.draft.kind, x.title, x.due, x.why])).toEqual([
-      ['commitment', 'إرسال قائمة الواجهات', THURSDAY, 'تذكر الرسالة عملًا محددًا سيُرسَل وموعده.'],
-      ['decision', 'متى يرى الأطباء مسار الحجز؟', null, 'تذكر الرسالة اختيارًا محسومًا لترتيب العمل.'],
+    // Arabic writes a verb's title in another form than the promise, so people see their own words, to shorten in the sheet.
+    expect(view.cards.map((x) => [x.draft.kind, x.title, x.needsTitle, x.due])).toEqual([
+      ['commitment', 'سأرسل قائمة الواجهات يوم الخميس', true, THURSDAY],
+      ['decision', 'تقرر أن يرى الأطباء مسار الحجز قبل مراجعة التصميم، لا بعدها', true, null],
     ]);
     expect(view.deputy.reading).toMatchObject({ kept: 2, dropped: 1 });
   });
@@ -1838,5 +1665,10 @@ describe('on work in sprints', () => {
     expect((await r.fromChannel.query({ projectId: project, type: 'plan_task', recordId: id })).from!.messages).toMatchObject([{ id: messages[0], on: WEDNESDAY }]);
     await r.undo.mutate({ projectId: project, ...done.undo! });
     expect((await wg.owner.query('select 1 from plan_task where id = $1', [id])).rows).toEqual([]);
+    // A day put forward for it is not one its record would have, so the card and the sheet give none.
+    const { id: proposalId } = await r.propose.mutate({ projectId: project, messageId: messages[0]!, ...press(s), draft: filled(s as never, { due: THURSDAY }) });
+    const { cards: [card], today } = await r.waiting.query({ projectId: project });
+    expect([card, button(card!, today)]).toMatchObject([{ due: null, gap: null, place: { in: 'backlog' }, draft: { fields: { due: null, place: { in: 'backlog' } } } }, 'Add to the backlog']);
+    expect(await r.prefill.query({ projectId: project, messageId: null, proposalId, kind: 'commitment' })).toMatchObject({ date: null, gap: null, draft: { fields: { due: null } } });
   });
 });
