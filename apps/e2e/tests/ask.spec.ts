@@ -24,6 +24,9 @@ const Q8 = 'What do we know about scope disputes?';
 
 let qlr = '';
 
+/** The scope of one project is named for it. */
+const IN_QPP = 'In Qamar patient portal';
+
 async function open(browser: Browser, who: keyof typeof USERS, project: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
@@ -35,7 +38,7 @@ async function open(browser: Browser, who: keyof typeof USERS, project: string):
 }
 
 /** Opens the search sheet, chooses the scope and types the words. */
-async function search(page: Page, words: string, scope: 'This project' | 'All my projects') {
+async function search(page: Page, words: string, scope: typeof IN_QPP | 'All my projects') {
   await page.keyboard.press('Control+k');
   const field = page.getByRole('combobox', { name: 'Command palette' });
   await expect(field).toBeVisible();
@@ -43,14 +46,16 @@ async function search(page: Page, words: string, scope: 'This project' | 'All my
   await field.fill(words);
 }
 
-const answerOf = (page: Page) => page.getByRole('region', { name: 'Deputy’s answer' });
+/** The panel under the field: Deputy's answer, or, where code words the outcome (nothing found, a refusal), what Ask found, which is never called an answer. */
+const PANEL = { answer: 'Deputy’s answer', outcome: 'What Ask found' } as const;
+const panelOf = (page: Page, kind: keyof typeof PANEL) => page.getByRole('region', { name: PANEL[kind], exact: true });
 
-/** Asks the words in the field and waits for the checked answer. */
-async function ask(page: Page, words: string, scope: 'This project' | 'All my projects') {
+/** Asks the words in the field and waits for the checked answer, or for the outcome code words in its place. */
+async function ask(page: Page, words: string, scope: typeof IN_QPP | 'All my projects', kind: keyof typeof PANEL = 'answer') {
   await search(page, words, scope);
   await page.getByRole('button', { name: `Ask Deputy: ${words}` }).click();
-  const answer = answerOf(page);
-  await expect(answer).toBeVisible();
+  const answer = panelOf(page, kind);
+  await expect(answer).toBeVisible({ timeout: 20_000 });
   await expect(answer).not.toHaveAttribute('aria-busy', 'true', { timeout: 20_000 });
   return answer;
 }
@@ -88,7 +93,7 @@ test('H17: Hana asks across all her projects and reads each sentence over its qu
 
 test('H18: nothing found reads plainly over the results of the search Ask ran, and a sentence whose quote is not in its clause is dropped: "Kept 1, dropped 1"', async ({ browser }) => {
   const page = await open(browser, 'hana', qlr);
-  const nothing = await ask(page, Q4, 'All my projects');
+  const nothing = await ask(page, Q4, 'All my projects', 'outcome');
   await expect(nothing.getByText('Nothing in the records you can read supports an answer.')).toBeVisible();
   // Beneath it, the results of the search Ask ran with Deputy's terms ("penalty", "late delivery"…), which the question's own words do not find.
   await expect(page.getByRole('option').filter({ hasText: 'Penalties under this clause shall not exceed 10% of the total fee.' })).toBeVisible();
@@ -103,11 +108,11 @@ test('H18: nothing found reads plainly over the results of the search Ask ran, a
 
 test('H19: Ask refuses to compare or rate people, and to draft, in the words code writes', async ({ browser }) => {
   const page = await open(browser, 'layla', DEMO.project);
-  const person = await ask(page, Q6, 'This project');
+  const person = await ask(page, Q6, IN_QPP, 'outcome');
   await expect(person.getByText('Almodeer does not compare or rate people.')).toBeVisible();
   await expectAccessible(page);
   await page.keyboard.press('Escape');
-  const draft = await ask(page, Q7, 'This project');
+  const draft = await ask(page, Q7, IN_QPP, 'outcome');
   await expect(draft.getByText('Ask answers questions about the records. Drafts are made where they are sent from.')).toBeVisible();
   await page.context().close();
 });
@@ -126,7 +131,7 @@ test('H20: never more than the asker: Layla’s answer cites the organisation’
   await layla.context().close();
 
   const yousef = await open(browser, 'yousef', DEMO.project);
-  const q8 = await ask(yousef, Q8, 'This project');
+  const q8 = await ask(yousef, Q8, IN_QPP, 'outcome');
   await expect(q8.getByText('Nothing in the records you can read supports an answer.')).toBeVisible();
   await yousef.context().close();
 
@@ -143,6 +148,6 @@ test('H20: never more than the asker: Layla’s answer cites the organisation’
   await expect(mine.filter({ hasText: Q6 })).toHaveCount(0);
   // One opens its answer again.
   await mine.filter({ hasText: Q4 }).first().click();
-  await expect(answerOf(hana).getByText('Nothing in the records you can read supports an answer.')).toBeVisible();
+  await expect(panelOf(hana, 'outcome').getByText('Nothing in the records you can read supports an answer.')).toBeVisible();
   await hana.context().close();
 });
