@@ -448,13 +448,14 @@ A sprint «دورة» is a fixed time box over backlog items, one to four weeks 
 
 Run → Sprint → "Plan Sprint {n}" «تخطيط الدورة {n}» (`/run/sprint/next`), for the team lead and the managers, from the day before the sprint ends until the next starts. The Scrum Guide's three topics of sprint planning give its three parts:
 1. **Why: the goal** «الهدف». One line, "What this sprint is for." «الغاية من هذه الدورة.»
-2. **What: the items.** The backlog, in order, on the left; the sprint on the right. Moving an item in adds it; its estimate adds to "{points} points chosen" «المختار: {points نقطة}». Beside it, the velocity chart (section 12.2) as a guide: "The last three sprints finished {a}, {b} and {c} points: {avg} on average." Planning more than the best of the last three shows, in words and no colour, "More than any of the last three sprints finished." «أكثر مما أنجزته أي دورة من آخر ثلاث.»
+2. **What: the items.** The backlog, in order, on the left; the sprint on the right. Moving an item in adds it; its estimate adds to "{points} points chosen" «المختار: {points نقطة}». Beside it, the velocity chart (section 12.2) as a guide: "The last three sprints finished {a}, {b} and {c} points: {avg} on average." Planning more than the best of the last three shows, in words and no colour, "More than any of the last three sprints finished." «أكثر مما أنجزته أي دورة من آخر ثلاث.» While the sprint before still runs with items not finished, the summary also says what may come over, so a plan is never read as all the sprint will hold: "3 unfinished items from Sprint 4, 9 points, may come over when it closes." «قد تنتقل 3 بنود لم تكتمل من الدورة 4، بمجموع 9 نقاط، عند إغلاقها.» The points are given only when each of those items has an estimate.
 3. **How: who.** Each item's owner, and, for each person, the workload bars of their step-by-step work in the sprint's weeks (`docs/design-system.md` section 14.4) with the number of sprint items they hold, so someone already full with other work is seen before the sprint starts (section 17.9).
 
 **Start the sprint** «بدء الدورة» records what was chosen. From then the items are commitments due on the sprint's last day (section 17.2), the burndown starts, and a later addition is counted as added after the start.
 
 ### 7.3 Running and closing
 
+- **What the sprint page shows under the burndown** is three lists: stuck, done and waiting for the product owner, and added after the start. When none holds an item the page says what it looked at and claims no more: "No item is stuck, waiting for the product owner or added late." «لا بند متعثّر، ولا بند ينتظر مالك المنتج، ولا بند أُضيف بعد البدء.»
 - **Adding during the sprint.** The team lead and the managers can add an item; it is marked "Added after the start" «أُضيف بعد البدء», and the burndown steps up on that day.
 - **Cancelling** «إلغاء الدورة», for the project manager, with a reason (1 to 500 characters), when the goal no longer makes sense, as the Scrum Guide lets the product owner cancel; Almodeer leaves it to the project manager, who decides (principle 2). Its items return to the backlog.
 - **Closing** «إغلاق الدورة», for the team lead and the managers, on or after its last day. One sheet, prepared, done with one tap (D7):
@@ -510,7 +511,7 @@ The product owner accepts or returns each item the team has done:
 
 When a release's items are done, the project manager marks it delivered: "Mark Release {n} delivered" «تسجيل تسليم الإصدار {n}». When it is tied to a milestone owed to a party, this is step 3a's delivery of that milestone (`docs/living-plans.md` section 6): it records the delivery, starts the contract's review period, and the client accepts in the app or the project manager records the acceptance with its evidence, as for any milestone. So the client accepts releases through step 3a's acceptance (D11), and an accepted release meets its milestone for the status rule at once, as step 3c's rule says of an acceptance.
 
-The delivery's evidence lists the release's items and which the product owner accepted; an item not accepted is flagged in the delivery sheet, "{n} items are not accepted by the product owner yet." «بنود لم يقبلها مالك المنتج بعد: {n بند}.», and the project manager can deliver anyway.
+The delivery's evidence lists the release's items and which the product owner accepted; what the release still waits for is flagged in the delivery sheet and on Backlog → Releases, in two counts that are never added together: "9 items are not finished and 4 wait for the product owner." «9 بنود لم تكتمل، و 4 بنود تنتظر مالك المنتج.», a part at zero left out, and the project manager can deliver anyway.
 
 ### 8.4 The Releases view
 

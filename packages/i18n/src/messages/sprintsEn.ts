@@ -50,7 +50,6 @@ export const sprintsEn = {
       notPlanned: 'No planned date',
       delivered: 'Delivered on {date}',
       notDelivered: 'Not delivered yet',
-      notAccepted: plural({ one: '1 item not accepted yet', other: '{count} items not accepted yet' }),
       allAccepted: 'Every item accepted',
       velocity: 'Done per sprint',
     },
@@ -107,7 +106,8 @@ export const sprintsEn = {
   sprint: {
     dates: '{start} to {end}',
     things: { stuck: 'Stuck', waiting: 'Done, waiting for the product owner', added: 'Added after the start' },
-    nothingNeeds: 'Nothing needs attention in this sprint.',
+    /** When none of the three lists above holds an item: it says what was looked at, and claims no more. */
+    nothingListed: 'No item is stuck, waiting for the product owner or added late.',
     showMore: 'Show more',
     showLess: 'Show less',
     everyItem: 'Every item',
@@ -219,7 +219,6 @@ export const sprintsEn = {
     deliveredToast: '{release} is marked delivered.',
     deliveryLine: 'The delivery of {milestone} to {party}, which {party} then accepts or answers with defects.',
     noParty: 'No party is owed this milestone, so no one is asked to accept it.',
-    notDone: plural({ one: '1 item in it is not done yet.', other: '{count} items in it are not done yet.' }),
   },
 
   client: {

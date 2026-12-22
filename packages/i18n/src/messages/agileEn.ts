@@ -99,6 +99,12 @@ export const agileEn = {
     runsInSprints: 'Runs in sprints',
     addPhaseInSprints: 'Add a phase that runs in sprints',
     plannedSprints: 'Planned sprints: {count}',
+    /** In planning, while the sprint before still runs. */
+    comingOver: plural({ one: '1 unfinished item from Sprint {number} may come over when it closes.', other: '{count} unfinished items from Sprint {number} may come over when it closes.' }),
+    comingOverPoints: plural({
+      one: '1 unfinished item from Sprint {number}, {points}, may come over when it closes.',
+      other: '{count} unfinished items from Sprint {number}, {points}, may come over when it closes.',
+    }),
     closeFirst: 'Close Sprint {number} first, so its unfinished items move with it.',
   },
 
@@ -162,7 +168,14 @@ export const agileEn = {
     likelyOn: 'Likely {date}',
     plannedOn: 'Planned {date}',
     markDelivered: 'Mark Release {number} delivered',
-    notAccepted: plural({ one: '1 item is not accepted by the product owner yet.', other: '{count} items are not accepted by the product owner yet.' }),
+    /** What the release still waits for, in two counts that are never added: "9 items are not finished and 4 wait for the product owner." */
+    left: {
+      notDone: plural({ one: '1 item is not finished', other: '{count} items are not finished' }),
+      waiting: plural({ one: '1 item waits for the product owner', other: '{count} items wait for the product owner' }),
+      alsoWaiting: plural({ one: '1 waits for the product owner', other: '{count} wait for the product owner' }),
+      both: '{notDone} and {waiting}.',
+      one: '{part}.',
+    },
     /** Under "How this forecast is worked out" (section 12.3), in points or in items. */
     method: {
       title: 'How this forecast is worked out',

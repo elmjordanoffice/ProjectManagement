@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { deliveryWords, formatDate, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { formatDate, interpolate, isolate, markDeliveredText, releaseLeftText } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -47,16 +47,15 @@ export default function ReleaseScreen() {
   const name = releaseLabel(t.locale, p.release);
   const m = p.release.milestone;
   const date = (d: string) => formatDate(t.locale, d, 'long');
-  const delivery = deliveryWords(t.locale, p.release.number, p.notAccepted);
+  const action = markDeliveredText(t.locale, p.release.number);
   const items = p.groups.flatMap((g) => g.items);
-  const notDone = items.filter((i) => i.status !== 'done').length;
   const phone = t.layout === 'phone';
   const deliverable = p.can.deliver && !p.release.deliveredOn;
   // Delivering is the main action once the release's work is done; while work remains it stays a secondary button.
-  const ready = deliverable && items.length > 0 && notDone === 0;
-  const deliver = { label: delivery.action, icon: PackageIcon, onPress: () => setDelivering(true) };
+  const ready = deliverable && items.length > 0 && p.left.notDone === 0;
+  const deliver = { label: action, icon: PackageIcon, onPress: () => setDelivering(true) };
   const edit = p.can.edit ? <Button label={t.m.sprints.release.edit} variant="quiet" onPress={() => setEditing(true)} /> : null;
-  const deliverLater = deliverable && !ready ? <Button label={delivery.action} variant="secondary" onPress={() => setDelivering(true)} /> : null;
+  const deliverLater = deliverable && !ready ? <Button label={action} variant="secondary" onPress={() => setDelivering(true)} /> : null;
   return (
     <View style={{ gap: space[4] }}>
       <PageBack label={t.m.agile.backlogViews.releases} onPress={() => router.push('/plan/backlog?view=releases' as Href)} />
@@ -100,14 +99,14 @@ export default function ReleaseScreen() {
         <ReleaseSheet open={editing} onClose={() => setEditing(false)} milestones={backlog.data.milestones} release={p.release} nextNumber={p.release.number} />
       ) : null}
       <FootAction main={ready ? deliver : null} />
-      <DeliverSheet open={delivering} onClose={() => setDelivering(false)} page={p} flags={[notDone > 0 ? pluralise(t.locale, t.m.sprints.release.notDone, notDone) : null, delivery.flag]} />
+      <DeliverSheet open={delivering} onClose={() => setDelivering(false)} page={p} />
       <ItemSheet itemId={params.item ?? null} onClose={() => router.setParams({ item: undefined })} />
     </View>
   );
 }
 
 /** Marking the release delivered (section 8.3): the day it was handed over, the contract's review period, and the items not done or not accepted yet, which can be delivered anyway. */
-function DeliverSheet({ open, onClose, page, flags }: { open: boolean; onClose: () => void; page: ReleasePage; flags: readonly (string | null)[] }) {
+function DeliverSheet({ open, onClose, page }: { open: boolean; onClose: () => void; page: ReleasePage }) {
   const t = useTheme();
   const w = t.m.sprints.release;
   const trpc = useTRPC();
@@ -130,26 +129,26 @@ function DeliverSheet({ open, onClose, page, flags }: { open: boolean; onClose: 
     onError: (e) => toast.error(sprintsErrorText(t, e)),
   });
   const party = sheet.data?.owedToParty ?? null;
+  const action = markDeliveredText(t.locale, page.release.number);
+  const left = releaseLeftText(t.locale, page.left);
   const milestone = page.release.milestone?.name ?? '';
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title={deliveryWords(t.locale, page.release.number, 0).action}
+      title={action}
       width={560}
-      footer={<Button label={deliveryWords(t.locale, page.release.number, 0).action} variant="primary" disabled={!day} loading={deliver.isPending} onPress={() => deliver.mutate()} />}
+      footer={<Button label={action} variant="primary" disabled={!day} loading={deliver.isPending} onPress={() => deliver.mutate()} />}
     >
       <View style={{ gap: space[4] }}>
         <Text variant="body">
           {party ? interpolate(w.deliveryLine, { milestone: t.locale === 'ar' ? isolate(milestone) : milestone, party: t.locale === 'ar' ? isolate(party) : party }) : w.noParty}
         </Text>
-        {flags.map((flag) =>
-          flag ? (
-            <Text key={flag} variant="footnote" weight="600" role="status">
-              {flag}
-            </Text>
-          ) : null,
-        )}
+        {left ? (
+          <Text variant="footnote" weight="600" role="status">
+            {left}
+          </Text>
+        ) : null}
         <DateField label={w.deliveredOn} value={on} onChangeText={setOn} />
         {sheet.data && sheet.data.rules.length > 0 ? (
           <RadioGroup<string>

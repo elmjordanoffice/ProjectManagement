@@ -170,7 +170,7 @@ function SprintView({ page, onOpen }: { page: SprintPage; onOpen: (id: string) =
       </BurndownCard>
       {things.length === 0 ? (
         <Text variant="body" tone="muted">
-          {w.nothingNeeds}
+          {w.nothingListed}
         </Text>
       ) : (
         things.map((g) => <ItemGroup key={g.key} title={g.title} items={g.items} onOpen={onOpen} />)
