@@ -15,6 +15,7 @@
 import type { BenefitMeasure } from './benefits';
 import { RISK_REASONS as RISK_ORDER, type Confidence, type MeetingWith, type RiskReason } from './commitments';
 import type { CalendarRow } from './dueDates';
+import type { Finish } from './finish';
 import type { FitReason, OfferAnswer } from './lessons';
 import type { NotHeardLine } from './notHeard';
 import type { PlanKind } from './plans';
@@ -22,7 +23,7 @@ import type { SponsorAsk } from './decisions';
 import { toLookBackOn, type DecisionOption, type DecisionOutcome, type DecisionStatus } from './registers';
 import type { ProjectRole } from './roles';
 import type { SprintCard } from './sprintMoments';
-import type { ProjectStatus, StatusReasonView } from './status';
+import type { ProjectStatus, ShownStatus, StatusReasonView } from './status';
 
 /** The project a digest is for, as its row in Your projects and each of its lines name it. */
 export interface TodayProject {
@@ -37,19 +38,21 @@ export interface TodayProject {
 
 /**
  * The status as the person reads it, through `app.project_status`: the word, since when, when it was
- * updated, the likely finish against the contract date, and the day the milestone carrying the
- * contract date was done. Null for a guest, who reads no live status (docs/prd.md section 3.1).
+ * updated, and the finish against the contract date, as every page of the project reads it (`finishOf`).
+ * Null for a guest, who reads no live status (docs/prd.md section 3.1).
  */
 export interface TodayStatus {
+  /** The rule's own status, which orders the projects and is not shown (E144). */
   status: ProjectStatus;
+  /** The status as shown: "Finished" once the key date's milestone is done with nothing counting against the project. */
+  shown: ShownStatus;
   since: string;
   /** The project's day the rule ran for, and the moment it was recorded. */
   updated: { on: string; at: string };
-  /** The likely finish, or the earliest standing in for it; null when the forecast gives neither. */
-  likely: string | null;
+  /** The project's finish; null for a reader of the status who holds no forecast. */
+  finish: Finish | null;
+  /** The contract's finish date, which orders the projects; the project's own when the plan carries none. */
   contract: string | null;
-  /** The day the milestone carrying the contract date was done; null while it is not. */
-  doneOn: string | null;
 }
 
 /** The places a register's drafts wait in, as `drafting.state` counts them. */

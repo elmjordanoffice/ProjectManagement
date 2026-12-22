@@ -52,8 +52,10 @@ export const sinceEn = {
     baseline: 'The baseline was saved.',
     baselineAgain: 'The baseline was saved again.',
     status: 'The status is now {status}, since {date}.',
-    finishMoved: 'The likely finish moved from {before} to {likely}.',
-    finishNow: 'The likely finish is now {likely}.',
+    finishMoved: 'At the pace so far, the finish moved from {before} to {likely}.',
+    finishNow: 'At the pace so far, the finish is now {likely}.',
+    /** A project that finished with no day recorded; with one, finishWords says it. */
+    finishedNoDate: 'The project has finished.',
     note: 'New note beside the status: {body}',
     risk: { added: 'Risk added: {risk}.', closed: 'Risk closed: {risk}.', changed: 'Risk changed: {risk}.' },
     question: { decide: 'For you to decide: {question}', approve: 'For your approval: {question}', escalate: 'Escalated to you: {question}' },

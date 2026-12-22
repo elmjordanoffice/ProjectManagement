@@ -16,6 +16,7 @@ import { sql, type Tx } from '@almodeer/db';
 import {
   addCalendarDays,
   currencyDigits,
+  finishOf,
   inSpace,
   newlyOverdue,
   overdueFrom,
@@ -27,17 +28,21 @@ import {
   sinceFloor,
   sinceList,
   sinceReader,
+  shownStatus,
   type Commitment,
   type ProjectClock,
   type ProjectRole,
+  type ProjectStatus,
+  type ShownStatus,
   type SinceKind,
   type SinceReader,
   type SinceSpace,
 } from '@almodeer/domain';
-import type { ProjectStatusWord, SinceAsksWord, SinceChoiceWord, SinceLineForWords } from '@almodeer/i18n';
+import type { SinceAsksWord, SinceChoiceWord, SinceLineForWords } from '@almodeer/i18n';
 import { TRPCError } from '@trpc/server';
 import { loadCommitments } from '../commitments/load';
 import { todayIn, type PlanTaskView } from '../plan/snapshot';
+import type { StatusRun } from '../status/pipeline';
 import { agileLines } from './agile';
 
 /** What a line opens: its task, the status, a risk, a decision, a report, a closure pack, another document, the budget, the Schedule or the deliveries waiting for an answer. */
@@ -116,6 +121,9 @@ interface Reading {
   lastLookDay: string;
   /** The reader's person on the project, if they have one. */
   me: string | null;
+  /** How the project finished, once it has, and whether the reader is a leader, who reads the status word alone. */
+  finish: SinceFinish | null;
+  leader: boolean;
   /** The plan as the reader sees it, for those who read it. */
   plan: { tasks: Map<string, PlanTaskView>; commitments: Commitment[] } | null;
   /** The documents sent and shared with the reader, by id. */
@@ -351,28 +359,51 @@ async function baselines(r: Reading): Promise<SinceLine[]> {
   return rows.rows.map((b) => ({ kind: 'baseline', again: b.again, id: lineId(`baseline:${b.id}`), at: iso(b.at), who: b.who, opens: { schedule: true } }));
 }
 
+/** What the status run says of a project that has finished: its status as shown, and the day it finished. */
+export interface SinceFinish {
+  shown: ShownStatus;
+  finished: { on: string | null; days: number | null } | null;
+}
+
+/** The finish a list reads, from the run of the rule that every reading of the list makes first; null when nobody could run it. */
+export const sinceFinish = (run: StatusRun | null): SinceFinish | null => {
+  if (!run) return null;
+  const { finished } = finishOf(run.result.forecast);
+  return { shown: shownStatus(run.result.status, finished !== null), finished };
+};
+
 /**
- * The status changed, or the likely finish moved: each snapshot recorded since the last clearing,
- * against the one before it. A snapshot that changed only its reasons says nothing new here. The
- * organisation's leaders without a project role get the status word alone (app.status_changes).
+ * The status changed, or the finish at the pace so far moved: each snapshot recorded since the last
+ * clearing, against the one before it. A snapshot that changed only its reasons says nothing new here.
+ * Once the project has finished, the first snapshot that holds its actual day says so, and no line gives
+ * a date it was once expected on (docs/architecture.md section 3.19). The organisation's leaders without a
+ * project role get the status word alone (app.status_changes).
  */
 async function statusLines(r: Reading): Promise<SinceLine[]> {
   const rows = (
-    await r.tx.execute<{ snapshot_id: string | null; status: ProjectStatusWord; since_on: string; updated_at: Date; likely_on: string | null; computed_on: string }>(
+    await r.tx.execute<{ snapshot_id: string | null; status: ProjectStatus; since_on: string; updated_at: Date; likely_on: string | null; computed_on: string }>(
       sql`select snapshot_id, status::text as status, since_on::text, updated_at, likely_on::text, computed_on::text from app.status_changes(${r.projectId}, null)`,
     )
   ).rows;
+  const finished = r.finish?.finished ?? null;
+  // A snapshot of a finished project holds its actual day as its finish; a leader's rows hold no date, so theirs is the newest.
+  const leader = r.leader;
+  const done = (s: (typeof rows)[number], i: number) => finished !== null && (leader ? i === 0 : s.likely_on === finished.on && s.computed_on >= (finished.on ?? s.computed_on));
+  const read = (s: (typeof rows)[number], i: number) => ({ status: shownStatus(s.status, done(s, i)), likely: finished ? null : s.likely_on, finished: done(s, i) });
   return rows.flatMap((s, i): SinceLine[] => {
     if (new Date(s.updated_at).getTime() <= r.seenAt.getTime()) return [];
-    const older = rows[i + 1];
-    const before = older ? { status: older.status, likely: older.likely_on } : null;
-    if (before && before.status === s.status && before.likely === s.likely_on) return [];
+    const now = read(s, i);
+    const older = rows[i + 1] ? read(rows[i + 1]!, i + 1) : null;
+    const before = older ? { status: older.status, likely: older.likely } : null;
+    const finishedNow = now.finished && !older?.finished;
+    if (older && !finishedNow && older.status === now.status && older.likely === now.likely) return [];
     return [
       {
         kind: 'status',
-        status: s.status,
+        status: now.status,
         since: s.since_on,
-        likely: s.likely_on,
+        likely: now.likely,
+        finished: finishedNow && !leader ? finished : null,
         before,
         id: lineId(`status:${s.snapshot_id ?? `${iso(s.updated_at)}:${s.status}`}`),
         at: iso(s.updated_at),
@@ -510,11 +541,12 @@ async function lastSeen(tx: Tx, projectId: string, space: SinceSpace): Promise<{
  *
  * `readOnly` reads the row without a visit, for the mark on a project's row of All my projects
  * (docs/one-today.md section 9.3): it starts no list, moves no `seen_at` and clears no line, and a
- * reader with no row yet reads as on their first visit, with nothing listed.
+ * reader with no row yet reads as on their first visit, with nothing listed. `finish` is `sinceFinish`
+ * of the status run the caller has just made.
  */
 export async function composeSince(
   tx: Tx,
-  input: { projectId: string; space: SinceSpace; userId: string; pinned: string | undefined; upTo?: string; readOnly?: boolean },
+  input: { projectId: string; space: SinceSpace; userId: string; pinned: string | undefined; finish: SinceFinish | null; upTo?: string; readOnly?: boolean },
 ): Promise<SinceView & { window: string[] }> {
   const { projectId, space } = input;
   const visit = input.readOnly
@@ -557,6 +589,8 @@ export async function composeSince(
     clock,
     lastLookDay,
     me,
+    finish: input.finish,
+    leader: head.status_reader === 'leader',
     plan: loaded ? { tasks: new Map(loaded.snapshot.tasks.map((t) => [t.id, t])), commitments: loaded.commitments } : null,
     shared: new Map(sharedRows.map((s) => [s.id, { title: s.title, kind: s.kind, who: s.who, at: s.at ? new Date(s.at) : null }])),
     unreturned: 0,

@@ -35,7 +35,7 @@ function digest(id: string, role: TodayDigest['role'], over: Partial<TodayDigest
   };
 }
 
-const status = (s: 'on_track' | 'at_risk' | 'off_track', contract: string) => ({ status: s, since: '2027-03-08', updated: { on: TODAY, at: `${TODAY}T06:00:00Z` }, likely: '2027-12-08', contract, doneOn: null });
+const status = (s: 'on_track' | 'at_risk' | 'off_track', contract: string) => ({ status: s, shown: s, since: '2027-03-08', updated: { on: TODAY, at: `${TODAY}T06:00:00Z` }, finish: null, contract });
 
 const commitment = (taskId: string, over: Partial<TodayCommitment> = {}): TodayCommitment => ({
   taskId,

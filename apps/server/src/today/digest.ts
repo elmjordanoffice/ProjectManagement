@@ -15,7 +15,7 @@
  * words of its lines (`TodayDigest`). A commitment says how many wait on it, never who; the people
  * prompts are a count; the only person's id is the reader's own, for a check-in from a line.
  */
-import { byRisk, calendarDaysBetween, isLateOrAtRisk, isOwnCause, todayCounts, type Commitment, type ProjectRole, type TodayAtRisk, type TodayBrief, type TodayCommitment, type TodayDigest, type TodayOffers, type TodayStatus } from '@almodeer/domain';
+import { byRisk, calendarDaysBetween, finishOf, isLateOrAtRisk, isOwnCause, todayCounts, type Commitment, type ProjectRole, type TodayAtRisk, type TodayBrief, type TodayCommitment, type TodayDigest, type TodayOffers, type TodayStatus } from '@almodeer/domain';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { createCalendar } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
@@ -23,9 +23,9 @@ import type { appRouter } from '../router';
 import type { Context } from '../trpc';
 import { myPerson } from '../commitments/load';
 import { todayIn } from '../plan/snapshot';
-import { asksOf, milestonesOf } from '../routers/sponsor';
-import { composeSince } from '../since/compose';
-import { readStatus } from '../status/view';
+import { asksOf } from '../routers/sponsor';
+import { composeSince, sinceFinish } from '../since/compose';
+import { readStatus, type StatusView } from '../status/view';
 import { withSharedLoads } from './shared';
 
 type Caller = ReturnType<typeof appRouter.createCaller>;
@@ -167,26 +167,15 @@ async function briefsUntil(tx: Tx, projectId: string, today: string): Promise<st
 }
 
 /** The status as the person reads it, for the project's row; null for a guest, who reads none. */
-async function statusOf(ctx: DigestContext, projectId: string, finishesOn: string | null): Promise<TodayStatus | null> {
-  const { view, run } = await readStatus(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, projectId);
+function statusOf(view: StatusView | null, finishesOn: string | null): TodayStatus | null {
   if (!view) return null;
-  // The milestone carrying the contract date, done (finished, or owed to a party and accepted, as the
-  // run's evidence holds it): the day its progress reached 100%, as the portfolio reads it, where the
-  // person reads the plan; else the day it finished on the Schedule, as the sponsor's home reads it.
-  const key = view.forecast?.key?.taskId;
-  const task = run && key ? run.read.evidence.schedule.tasks.find((t) => t.id === key) : undefined;
-  const done = !!task && (task.percentComplete >= 100 || (task.owedToParty && run!.read.evidence.accepted.includes(task.id)));
-  const actual = done
-    ? await asPerson(ctx, async (tx) => (await tx.execute<{ on: string | null }>(sql`select actual_finish_on::text as on from plan_task where id = ${key}`)).rows[0]?.on ?? null)
-    : null;
-  const doneOn = done ? (actual ?? milestonesOf(run!).find((m) => m.key)?.doneOn ?? null) : null;
   return {
     status: view.status,
+    shown: view.shown,
     since: view.since,
     updated: view.updated,
-    likely: view.forecast?.likely ?? view.forecast?.earliest ?? null,
+    finish: view.forecast ? finishOf(view.forecast) : null,
     contract: view.forecast?.contract?.date ?? finishesOn,
-    doneOn,
   };
 }
 
@@ -228,12 +217,14 @@ async function compose(ctx: DigestContext, projectId: string): Promise<TodayDige
   const manages = MANAGERS.includes(role);
   const guest = GUESTS.includes(role);
   const pm = role === 'manager';
+  // One run of the rule for the row and for "Since you last looked", so both read the same finish.
+  const { view, run } = guest ? { view: null, run: null } : await readStatus(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, pinned }, projectId);
 
   const digest: TodayDigest = {
     project: { id: project.id, name: project.name, code: project.code, identity: project.identity, finishesOn: project.finishesOn },
     role,
     today,
-    status: guest ? null : await statusOf(ctx, projectId, project.finishesOn),
+    status: statusOf(view, project.finishesOn),
     personId,
     counts: null,
     warning: null,
@@ -329,7 +320,7 @@ async function compose(ctx: DigestContext, projectId: string): Promise<TodayDige
   digest.due = (await call.benefits.due({ projectId })).lines;
 
   // The mark on the project's row: its "Since you last looked" holds a line not opened, read without a visit (decision E140).
-  const since = await asPerson(ctx, (tx) => composeSince(tx, { projectId, space: role === 'sponsor' ? 'sponsor_home' : 'today', userId: ctx.userId, pinned, readOnly: true }));
+  const since = await asPerson(ctx, (tx) => composeSince(tx, { projectId, space: role === 'sponsor' ? 'sponsor_home' : 'today', userId: ctx.userId, pinned, finish: sinceFinish(run), readOnly: true }));
   digest.since = !since.firstVisit && since.lines.length > 0;
 
   return digest;

@@ -65,18 +65,27 @@ describe('each line of "Since you last looked", in both languages', () => {
 
   it('says what the status became, and where the likely finish moved from and to', () => {
     expect(both((l) => sinceLineText(l, LINES[10]!))).toEqual([
-      'The status is now At risk, since 8 March 2027. The likely finish is now 8 December 2027.',
-      'حالة المشروع الآن «معرّض للخطر» منذ 8 مارس 2027. موعد الانتهاء المتوقَّع الآن 8 ديسمبر 2027.',
+      'The status is now At risk, since 8 March 2027. At the pace so far, the finish is now 8 December 2027.',
+      'حالة المشروع الآن «معرّض للخطر» منذ 8 مارس 2027. بالوتيرة الحالية، موعد الانتهاء الآن 8 ديسمبر 2027.',
     ]);
     const moved: SinceLineForWords = { kind: 'status', status: 'at_risk', since: '2027-03-08', likely: '2027-12-08', before: { status: 'at_risk', likely: '2027-09-26' } };
     expect(both((l) => sinceLineText(l, moved))).toEqual([
-      'The likely finish moved from 26 September 2027 to 8 December 2027.',
-      'تغيّر موعد الانتهاء المتوقَّع من 26 سبتمبر 2027 إلى 8 ديسمبر 2027.',
+      'At the pace so far, the finish moved from 26 September 2027 to 8 December 2027.',
+      'بالوتيرة الحالية، انتقل موعد الانتهاء من 26 سبتمبر 2027 إلى 8 ديسمبر 2027.',
     ]);
     const worse: SinceLineForWords = { kind: 'status', status: 'off_track', since: '2027-03-24', likely: '2027-12-08', before: { status: 'at_risk', likely: '2027-12-08' } };
     expect(both((l) => sinceLineText(l, worse))).toEqual(['The status is now Off track, since 24 March 2027.', 'حالة المشروع الآن «خارج المسار» منذ 24 مارس 2027.']);
     const leader: SinceLineForWords = { kind: 'status', status: 'at_risk', since: '2027-03-08', likely: null, before: { status: 'on_track', likely: null } };
     expect(both((l) => sinceLineText(l, leader))).toEqual(['The status is now At risk, since 8 March 2027.', 'حالة المشروع الآن «معرّض للخطر» منذ 8 مارس 2027.']);
+  });
+
+  it('says that a project finished, on the day it did, and gives no date it was once expected on', () => {
+    const done: SinceLineForWords = { kind: 'status', status: 'finished', since: '2026-11-03', likely: null, finished: { on: '2026-11-03', days: 34 }, before: { status: 'on_track', likely: null } };
+    expect(both((l) => sinceLineText(l, done))).toEqual(['Finished on 3 November 2026, 34 days after its contract date.', expect.stringMatching(/3 نوفمبر 2026.*34/)]);
+    // Something still counts against it: its status is said too, when it changed.
+    expect(sinceLineText('en', { ...done, status: 'at_risk' })).toBe('Finished on 3 November 2026, 34 days after its contract date. The status is now At risk, since 3 November 2026.');
+    expect(sinceLineText('en', { ...done, status: 'at_risk', before: { status: 'at_risk', likely: null } })).toBe('Finished on 3 November 2026, 34 days after its contract date.');
+    expect(both((l) => sinceLineText(l, { ...done, finished: { on: null, days: null } }))).toEqual(['The project has finished.', 'انتهى المشروع.']);
   });
 
   it('words a question to the sponsor by what is asked, and its answer for the managers', () => {

@@ -8,6 +8,7 @@
 import { detailLine, formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
+import { finishedText } from './finishWords';
 import { moneyText, projectStatusWord, type ProjectStatusWord } from './reportingWords';
 import { agileSinceLineText, type AgileSinceLineForWords } from './agileWords';
 
@@ -31,7 +32,7 @@ export type SinceLineForWords =
   | { kind: 'milestone_done'; task: string }
   | { kind: 'overdue'; task: string; due: string }
   | { kind: 'baseline'; again: boolean }
-  | { kind: 'status'; status: ProjectStatusWord; since: string; likely: string | null; before: { status: ProjectStatusWord; likely: string | null } | null }
+  | { kind: 'status'; status: ProjectStatusWord; since: string; likely: string | null; finished?: { on: string | null; days: number | null } | null; before: { status: ProjectStatusWord; likely: string | null } | null }
   | { kind: 'note'; body: string }
   | { kind: 'risk'; risk: string; change: 'added' | 'closed' | 'changed' }
   | { kind: 'question'; asks: SinceAsksWord; question: string }
@@ -52,10 +53,15 @@ function fieldList(locale: Locale, fields: readonly SinceTaskFieldWord[]): strin
   return `${named.slice(0, -1).join(l.fieldsJoin)}${l.fieldsLast}${named.at(-1)}`;
 }
 
-/** The status line: the status the snapshot holds and, where the likely finish moved, where it moved from and to. */
+/** The status line: the status the snapshot holds and, where the finish at the pace so far moved, where it moved from and to; for a project that finished, the day it did. */
 function statusText(locale: Locale, line: Extract<SinceLineForWords, { kind: 'status' }>): string {
   const l = words(locale).lines;
   const status = interpolate(l.status, { status: projectStatusWord(locale, line.status), date: longDate(locale, line.since) });
+  if (line.finished) {
+    const said = line.finished.on ? `${finishedText(locale, line.finished.on, line.finished.days)}.` : l.finishedNoDate;
+    // "Finished" is the line itself; any other status still counts something against the project, and is said when it changed.
+    return line.status === 'finished' || line.status === line.before?.status ? said : `${said} ${status}`;
+  }
   const finish = line.likely
     ? line.before?.likely
       ? interpolate(l.finishMoved, { before: longDate(locale, line.before.likely), likely: longDate(locale, line.likely) })

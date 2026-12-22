@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { RISK_REASONS, type RiskReason } from './commitments';
-import type { ProjectStatus } from './status';
 import {
   acrossOrder,
   heldProjects,
@@ -344,7 +343,7 @@ describe('acrossOrder on generated lines (gate item 5)', () => {
   });
 
   it('places a digest by the contract date its status reads, or the project’s own for a guest', () => {
-    const status = { status: 'at_risk' as ProjectStatus, since: TODAY, updated: { on: TODAY, at: TODAY }, likely: '2027-12-08', contract: '2027-08-31', doneOn: null };
+    const status = { status: 'at_risk' as const, shown: 'at_risk' as const, since: TODAY, updated: { on: TODAY, at: TODAY }, finish: null, contract: '2027-08-31' };
     expect(projectPlaceOf(digest('manager', { status, project: { id: 'qpp', name: 'Q', code: 'QPP', identity: 0, finishesOn: '2027-09-01' } }))).toEqual({
       projectId: 'qpp',
       status: 'at_risk',

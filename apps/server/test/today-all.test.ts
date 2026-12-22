@@ -230,15 +230,17 @@ describe('the same lines as each project’s Today (gate item 4; decision E138)'
 
 describe('what the demo holds (gate items 5, 8 to 10, 13, 17 and 19)', () => {
   it('Your projects, worst first, as the portfolio and the sponsor’s list order them (item 5)', () => {
-    const row = (d: TodayDigest) => [d.project.code, d.status?.status ?? null, d.status?.doneOn ? `done ${d.status.doneOn}` : `likely ${d.status?.likely ?? null}`, d.status?.contract ?? null];
+    const on = (d: TodayDigest) => (d.status?.finish?.finished ? { finished: d.status.finish.finished } : { restToPlan: d.status?.finish?.restToPlan?.on, atPace: d.status?.finish?.atPace?.on });
+    const row = (d: TodayDigest) => [d.project.code, d.status?.status ?? null, d.status?.shown ?? null, on(d), d.status?.contract ?? null];
     const ordered = (who: Person) => {
       const byId = new Map(digests.get(who)!.map((d) => [d.project.id, d]));
       return placeOrder(digests.get(who)!.map(projectPlaceOf)).map((x) => byId.get(x.projectId)!);
     };
     expect(ordered('hana').map(row)).toEqual([
-      ['QPP', 'at_risk', 'likely 2027-12-08', '2027-08-31'],
-      ['QLR', 'on_track', 'done 2026-11-03', '2026-09-30'],
-      ['WGR', 'on_track', 'likely 2027-07-15', '2027-07-29'],
+      ['QPP', 'at_risk', 'at_risk', { restToPlan: '2027-09-26', atPace: '2027-12-08' }, '2027-08-31'],
+      // Finished: shown so, with the day it finished and no date still to come; its raw status orders it (E144).
+      ['QLR', 'on_track', 'finished', { finished: { on: '2026-11-03', days: 34 } }, '2026-09-30'],
+      ['WGR', 'on_track', 'on_track', { restToPlan: '2027-07-15', atPace: '2027-07-15' }, '2027-07-29'],
     ]);
     expect(ordered('layla').map((d) => d.project.code)).toEqual(['QPP', 'WGR']);
     // Salma reads no live status: her rows follow the contract date.

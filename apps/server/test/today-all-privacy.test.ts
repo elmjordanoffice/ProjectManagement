@@ -173,7 +173,7 @@ describe('a guest sees their own side only (gate item 16)', () => {
       expect(d.guest!.owes.every((c) => party.commitments.some((x) => x.taskId === c.taskId && x.relation === 'owes'))).toBe(true);
     }
     const keys = new Set(keysOf(seen.get('salma')!.responses));
-    expect(['likely', 'readiness', 'forecast', 'contract'].filter((k) => keys.has(k))).toEqual([]);
+    expect(['likely', 'finish', 'restToPlan', 'atPace', 'shown', 'readiness', 'forecast', 'contract'].filter((k) => keys.has(k))).toEqual([]);
     const entries = (await p.owner.query<{ title: string }>('select title from register_entry where org_id = $1', [DEMO.org])).rows.map((r) => r.title);
     const text = json(seen.get('salma')!.responses);
     expect(entries.filter((t) => text.includes(JSON.stringify(t)))).toEqual([]);
