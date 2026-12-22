@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useId, useLayoutEffect, useState, type ReactNode } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { leadAir } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
@@ -9,8 +9,8 @@ import { Acts } from './Buttons';
 import { Gauge, useWidths } from './Gauge';
 import { fitLead } from './lead';
 
-/** The size a deck gives the large things of all its cards. */
-export const LeadSize = createContext<number | null>(null);
+/** Large things that stand as one, such as those over a deck's cards: each tells what it needs, and all of them take the smallest. */
+export const Together = createContext<{ size: number; /** Never larger than this, times their style's size. */ most: number; needs: (id: string, size: number | null) => void } | null>(null);
 
 /** Times a stone's usual size, beside words this large. It stands on their line. */
 const STONE = { phone: 1.7, other: 2.7 };
@@ -31,24 +31,25 @@ function useLines({ lines, stone, stoneLine = lines.length - 1 }: Headline): Rea
 export function useFit(says: Headline, room: number | null) {
   const look = useLook();
   const { layout, window, scale } = look;
+  const most = useContext(Together)?.most ?? 1;
   const lines = useLines(says);
   const letters = look.letters('lead');
   const words = says.lines.flatMap((line) => line.split(' '));
   const longest = words.reduce((a, b) => (b.length > a.length ? b : a));
   const { widths, measure } = useWidths(lines.length + 1);
-  const guess = [...says.lines, longest].map((line) => line.length * letters.fontSize * 0.5);
+  const wide = (widths ?? [...says.lines, longest].map((line) => line.length * letters.fontSize * 0.5)).map((width) => width * most);
   const fit = fitLead({
-    lines: (widths ?? guess).slice(0, -1),
-    word: (widths ?? guess).at(-1)!,
+    lines: wide.slice(0, -1),
+    word: wide.at(-1)!,
     characters: plain(says.lines.join(' ')).length,
-    space: letters.fontSize * 0.25,
+    space: letters.fontSize * 0.25 * most,
     room: room ?? Infinity,
     phone: layout === 'phone',
     window: window.width,
     scale,
   });
   const gauge = <Gauge measure={measure} of={[...lines, longest].map((line, i) => <Words key={i} as="lead" piece>{line}</Words>)} />;
-  return { fit, lines, gauge };
+  return { fit: { ...fit, size: fit.size * most }, lines, gauge };
 }
 
 /**
@@ -60,9 +61,15 @@ export function LargeThing({ says, level = 1, end }: LargeThingProps) {
   const look = useLook();
   const [room, setRoom] = useState<number | null>(null);
   const { fit, lines, gauge } = useFit(says, room);
-  const size = useContext(LeadSize) ?? fit.size;
+  const all = useContext(Together);
+  const id = useId();
+  const needs = all?.needs;
+  useLayoutEffect(() => {
+    needs?.(id, fit.size);
+    return () => needs?.(id, null);
+  }, [needs, id, fit.size]);
+  const size = all?.size ?? fit.size;
   const letters = look.letters('lead');
-  const { basis } = says;
   return (
     <View onLayout={(e: LayoutChangeEvent) => setRoom(e.nativeEvent.layout.width)} style={{ alignSelf: 'stretch' }}>
       {gauge}
@@ -75,23 +82,28 @@ export function LargeThing({ says, level = 1, end }: LargeThingProps) {
       >
         {lines.flatMap((line, i) => (i ? [fit.stands === 'set' ? '\n' : ' ', line] : [line]))}
       </Words>
-      {basis || end ? (
+      {says.basis || end ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: 24, ...(look.layout === 'phone' ? { marginTop: 6 } : { minHeight: 44 }) }}>
-          {basis ? (
-            <Words tone="mute" style={{ flexShrink: 1 }}>
-              {basis.words}
-              {basis.against ? '. ' : null}
-              {basis.against ? (
-                <Words weight={basis.against.late ? '600' : '500'} tone={basis.against.late ? 'lateInk' : 'ink'}>
-                  {basis.against.words}
-                </Words>
-              ) : null}
-            </Words>
-          ) : null}
+          {says.basis ? <Basis of={says.basis} /> : null}
           {end ? <Acts>{end}</Acts> : null}
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** What a large date or sum rests on, and how it stands against the contract: red only where it is late. */
+export function Basis({ of: { words, against } }: { of: NonNullable<Headline['basis']> }) {
+  return (
+    <Words tone="mute" style={{ flexShrink: 1 }}>
+      {words}
+      {against ? '. ' : null}
+      {against ? (
+        <Words weight={against.late ? '600' : '500'} tone={against.late ? 'lateInk' : 'ink'}>
+          {against.words}
+        </Words>
+      ) : null}
+    </Words>
   );
 }
 

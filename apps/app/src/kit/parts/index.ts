@@ -6,6 +6,7 @@ export { Field, Reason } from './Fields';
 export { FullTable } from './FullTable';
 export { useLanding } from './landing';
 export { Heading, LargeThing } from './LargeThing';
+export { Deck, Strip } from './Matters';
 export { Menu } from './Menu';
 export { MessageButton } from './Message';
 export { MessagePanel } from './MessagePanel';

@@ -41,7 +41,7 @@ describe('fitLead, where not even its longest word fits', () => {
 
 describe('together', () => {
   it('gives the cards of a deck the size of the smallest', () => {
-    expect(together([{ stands: 'set', size: 0.9 }, { stands: 'one', size: 1 }, { stands: 'set', size: 0.95 }])).toBe(0.9);
+    expect(together([0.9, 1, 0.95])).toBe(0.9);
     expect(together([])).toBe(1);
   });
 });

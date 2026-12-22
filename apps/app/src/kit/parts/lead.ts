@@ -42,6 +42,6 @@ export function fitLead({ lines, word, characters, space, room, phone, window, s
 }
 
 /** What several large things that stand side by side share: the smallest of their sizes. */
-export function together(all: readonly Lead[]): number {
-  return Math.min(1, ...all.map((lead) => lead.size));
+export function together(sizes: Iterable<number>): number {
+  return Math.min(1, ...sizes);
 }
