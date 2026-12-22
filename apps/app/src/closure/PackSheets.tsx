@@ -431,7 +431,7 @@ export function SendSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
       }
     >
       {options.isPending ? <Skeleton height={80} /> : null}
-      {options.isError ? <ErrorState onRetry={() => void options.refetch()} /> : null}
+      {options.isError ? <ErrorState onRetry={() => void options.refetch()} detail={options.error?.message} /> : null}
       {options.data ? (
         <View style={{ gap: space[4] }}>
           <DateField label={w.sentOn} value={sentOn} onChangeText={setSentOn} />
@@ -498,7 +498,7 @@ export function EntriesSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
   return (
     <Sheet open onClose={onClose} title={w.title} description={w.body} width={560} footer={<Button label={t.m.common.close} onPress={onClose} />}>
       {entries.isPending ? <Skeleton height={80} /> : null}
-      {entries.isError ? <ErrorState onRetry={() => void entries.refetch()} /> : null}
+      {entries.isError ? <ErrorState onRetry={() => void entries.refetch()} detail={entries.error?.message} /> : null}
       {entries.data && entries.data.length === 0 ? (
         <Text variant="body" tone="muted">
           {w.none}

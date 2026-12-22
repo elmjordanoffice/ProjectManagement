@@ -1028,6 +1028,8 @@ The server is the source of truth. The app keeps a persistent local cache of eve
 - Append-only changes (confidence updates, approvals, comments, captured notes) always merge.
 - Edits to the same field of the same object made on two devices are detected by version. The person sees both values and chooses; nothing is overwritten silently.
 - Offline read on web arrives with Phase 0's data layer; offline capture and approve arrive with the store release gate.
+- Until then a save made offline fails at once and says "You're offline. Nothing was saved." (mutations run with `networkMode: 'always'`), so nothing waits without a word and then runs unseen. A save whose answer was lost on the way asks the person to check whether it was kept.
+- Why a page did not load is worked out in one place, `apps/app/src/lib/readErrorText.ts`: the record is not there, it is not this person's to read, the server could not be reached, or the fault is ours. Only the third names the connection, and the first two offer no retry. `ErrorState` reads it from the error's own message, given as `detail`.
 - Kept answers belong to one account and one organisation. When a different account signs in, or the person switches organisation or joins one from an invitation, everything but their own account is forgotten before anything is shown or asked in the new one. Each browser tab knows which organisation its own answers belong to, so two tabs can stay in different organisations. The offline copy, which every tab writes, names the organisation of the answers in it, and a tab that opens another organisation forgets them on reading it (`apps/app/src/lib/query.ts`, `apps/app/src/state/session.tsx`).
 
 ## 8. Files, exports and email

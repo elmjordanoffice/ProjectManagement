@@ -350,7 +350,7 @@ export function PortfolioProjectPage({ projectId }: { projectId: string }) {
     return (
       <View>
         {back}
-        {missing ? <EmptyState icon={StackIcon} title={t.m.portfolio.project.notFoundTitle} body={t.m.portfolio.project.notFound} /> : <ErrorState message={t.m.portfolio.project.error} onRetry={() => void query.refetch()} />}
+        {missing ? <EmptyState icon={StackIcon} title={t.m.portfolio.project.notFoundTitle} body={t.m.portfolio.project.notFound} /> : <ErrorState message={t.m.portfolio.project.error} onRetry={() => void query.refetch()} detail={query.error?.message} />}
       </View>
     );
   }

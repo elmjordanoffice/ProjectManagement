@@ -154,7 +154,7 @@ function PassagePicker({ onPick }: { onPick: (p: PickedPassage) => void }) {
       </View>
     );
   }
-  if (failed) return <ErrorState onRetry={() => retryFailed([documents, ...docs])} />;
+  if (failed) return <ErrorState onRetry={() => retryFailed([documents, ...docs])} detail={(documents.error ?? docs.find((q) => q.error)?.error)?.message} />;
   if (all.length === 0) return <EmptyState icon={ScrollIcon} title={c.chooseClause} body={c.noPassages} />;
   return (
     <View style={{ gap: space[3] }}>

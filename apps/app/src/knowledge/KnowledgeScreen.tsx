@@ -98,7 +98,7 @@ function LessonsView() {
   const [words, setWords] = useState('');
   const page = useOrgLessons(filters);
   if (page.isPending) return <PageSkeleton rows={4} />;
-  if (!page.data) return <ErrorState message={k.loadError} onRetry={() => void page.refetch()} />;
+  if (!page.data) return <ErrorState message={k.loadError} onRetry={() => void page.refetch()} detail={page.error?.message} />;
   const d = page.data;
   const sentence = orgLessonsSentence(t.locale, d.counts);
   if (d.counts.lessons === 0) {
@@ -278,7 +278,7 @@ export function KnowledgeScreen() {
       ) : library.isPending ? (
         <PageSkeleton rows={4} />
       ) : !library.data ? (
-        <ErrorState message={t.m.knowledge.loadError} onRetry={() => void library.refetch()} />
+        <ErrorState message={t.m.knowledge.loadError} onRetry={() => void library.refetch()} detail={library.error?.message} />
       ) : (
         <LibraryView data={library.data} kind={kind} onKind={(k) => router.setParams({ kind: k ?? undefined })} />
       )}

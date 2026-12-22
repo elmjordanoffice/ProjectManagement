@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { space } from '@almodeer/tokens';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { SettingsCard } from '../settings/parts';
 import { OrganisationLogo, WithOrganisationFiles } from '../settings/OrganisationSettings';
@@ -38,7 +39,7 @@ function GeneralForm({ saved }: { saved: { name: string; projectCreation: Creati
     },
     onError: async (e) => {
       await refresh();
-      toast.error(errorCode(e) === 'changedElsewhere' ? w.changedElsewhere : t.m.common.errorBody);
+      toast.error(errorCode(e) === 'changedElsewhere' ? w.changedElsewhere : saveErrorText(t, e));
     },
   });
   return (
@@ -73,7 +74,7 @@ export function SettingsPage() {
       {general.isPending ? (
         <PageSkeleton rows={2} />
       ) : !general.data ? (
-        <ErrorState onRetry={() => void general.refetch()} />
+        <ErrorState onRetry={() => void general.refetch()} detail={general.error?.message} />
       ) : (
         <GeneralForm key={general.data.version} saved={general.data} />
       )}

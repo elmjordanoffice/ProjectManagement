@@ -13,6 +13,7 @@ import type { OrgRole } from '@almodeer/domain';
 import { interpolate, isolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ConfirmDialog, ErrorState, MoreActions, PageSkeleton, RadioGroup, Sheet, Switch, Table, Tag, Text, TextField, useTableRoom, useToast, type TableColumn } from '../ui';
@@ -32,7 +33,7 @@ function refusal(t: Theme, e: unknown): string {
   const code = errorCode(e);
   if (code === 'lastOwner' || code === 'alreadyMember' || code === 'alreadyInvited' || code === 'notYourself') return w[code];
   if (code === 'notAllowed') return w.ownerOnly;
-  return t.m.common.errorBody;
+  return saveErrorText(t, e);
 }
 
 function useRefreshMembers() {
@@ -374,7 +375,7 @@ export function MembersPage() {
       {members.isPending ? (
         <PageSkeleton rows={4} />
       ) : !data ? (
-        <ErrorState onRetry={() => void members.refetch()} />
+        <ErrorState onRetry={() => void members.refetch()} detail={members.error?.message} />
       ) : table.wide ? (
         <View style={{ gap: space[3] }} onLayout={table.onLayout}>
           <MembersTable

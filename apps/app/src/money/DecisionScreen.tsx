@@ -51,7 +51,7 @@ export default function DecisionScreen({ space: where }: { space: 'plan' | 'run'
     return (
       <View>
         {back}
-        <ErrorState message={moneyErrorText(t, page.error) || w.notFound} onRetry={() => void page.refetch()} />
+        <ErrorState notFound={w.notFound} onRetry={() => void page.refetch()} detail={page.error?.message} />
       </View>
     );
   }

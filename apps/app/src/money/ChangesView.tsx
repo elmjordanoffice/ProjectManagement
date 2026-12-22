@@ -37,7 +37,7 @@ export function ChangesView({ recordOpen, onRecordOpen }: { recordOpen: boolean;
   const [table, setTable] = useState(false);
   const [exporting, setExporting] = useState(false);
   if (log.isPending) return <PageSkeleton rows={3} />;
-  if (!log.data) return <ErrorState message={moneyErrorText(t, log.error)} onRetry={() => void log.refetch()} />;
+  if (!log.data) return <ErrorState onRetry={() => void log.refetch()} detail={log.error?.message} />;
   const items = log.data.log;
   const statuses = items.map((x) => x.status);
   const parts = changeParts(statuses);

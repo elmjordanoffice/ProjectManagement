@@ -84,7 +84,7 @@ export function LiveLinkSheet({ reportId, onClose }: { reportId: string; onClose
           <Skeleton height={60} />
         </View>
       ) : !data ? (
-        <ErrorState message={deliveryErrorText(t, history.error)} onRetry={() => void history.refetch()} />
+        <ErrorState onRetry={() => void history.refetch()} detail={history.error?.message} />
       ) : (
         <View style={{ gap: space[5] }}>
           {!data.approved ? <Notice tone="warning">{t.m.reportDelivery.errors.notApproved}</Notice> : null}

@@ -8,7 +8,6 @@ import { MarkSentSheet } from '../../living/MarkSentSheet';
 import { useTRPC } from '../../lib/trpc';
 import { useTheme } from '../../theme/ThemeProvider';
 import { ErrorState, Sheet, Skeleton } from '../../ui';
-import { deliveryErrorText } from './data';
 import { titleIn } from './words';
 
 export function ReportMarkSentSheet({ reportId, onClose }: { reportId: string; onClose: () => void }) {
@@ -19,7 +18,7 @@ export function ReportMarkSentSheet({ reportId, onClose }: { reportId: string; o
   if (!data) {
     return (
       <Sheet open onClose={onClose} title={t.m.outgoing.markSent} width={600}>
-        {options.isPending ? <Skeleton height={120} /> : <ErrorState message={deliveryErrorText(t, options.error)} onRetry={() => void options.refetch()} />}
+        {options.isPending ? <Skeleton height={120} /> : <ErrorState onRetry={() => void options.refetch()} detail={options.error?.message} />}
       </Sheet>
     );
   }

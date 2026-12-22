@@ -35,6 +35,7 @@ import {
   itemAgeValue,
 } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
+import { saveErrorText } from '../lib/readErrorText';
 import { useTRPCClient } from '../lib/trpc';
 import { VisualCard } from '../overview/TodayVisuals';
 import { ChartOrList, ChartSkeleton } from '../rituals/Charts';
@@ -148,7 +149,7 @@ function Retrospectives() {
       toast.success(interpolate(t.m.flow.retrospective.started, { number: String(r.number) }));
       router.push(`/run/flow/retrospective/${r.number}` as Href);
     },
-    onError: () => toast.error(t.m.common.errorBody),
+    onError: (e) => toast.error(saveErrorText(t, e)),
   });
   if (!list.data) return null;
   const r = list.data;

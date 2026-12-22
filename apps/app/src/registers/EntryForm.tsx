@@ -12,7 +12,8 @@ import { interpolate } from '@almodeer/i18n';
 import { managesRegisters } from './views';
 import { ENTRY_STATUSES_3B, IMPACT_WORDS, LIKELIHOOD_WORDS, emptyFields, isIsoDate, type RegisterKind, type Sharing } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
-import { errorCode, useTRPC } from '../lib/trpc';
+import { saveErrorText } from '../lib/readErrorText';
+import { httpStatus, useTRPC } from '../lib/trpc';
 import { parseDay } from '../lib/dates';
 import { day } from '../plan/format';
 import { usePeople } from '../screens/hooks';
@@ -138,15 +139,28 @@ export function EntryForm({
     toast.success(entry ? p.form.saved : p.form.added);
     onClose();
   };
-  const failed = (e: unknown) => toast.error(errorCode(e) === 'CONFLICT' ? p.form.changedElsewhere : p.form.invalid);
-  const create = useMutation(trpc.registers.create.mutationOptions({ onSuccess: done, onError: failed }));
-  const correct = useMutation(trpc.registers.correct.mutationOptions({ onSuccess: done, onError: failed }));
+  // A failure is said in the sheet, above its buttons, where the person is looking.
+  const saysWhy = { meta: { saysWhy: true }, onSuccess: done };
+  const create = useMutation(trpc.registers.create.mutationOptions(saysWhy));
+  const correct = useMutation(trpc.registers.correct.mutationOptions(saysWhy));
 
   const reviewIso = reviewOn.trim() ? parseDay(reviewOn) : null;
   const closedIso = closedOn.trim() ? parseDay(closedOn) : null;
   const dateIso = Object.fromEntries(Object.entries(dates).map(([k, v]) => [k, v.trim() ? parseDay(v) : null]));
   const badDates = (reviewOn.trim() && !reviewIso) || (closedOn.trim() && !closedIso) || Object.entries(dates).some(([k, v]) => v.trim() && !dateIso[k]);
-  const titleError = tried && !title.trim() ? p.form.invalid : null;
+  const titleError = tried && !title.trim() ? t.m.common.titleNeeded : null;
+  const badCost = kind === 'lesson' && costFromDraft(cost, currency) === undefined;
+  const refused = create.error ?? correct.error;
+  const problem =
+    tried && (titleError || badDates || badCost)
+      ? p.form.invalid
+      : !refused || create.isPending || correct.isPending
+        ? null
+        : httpStatus(refused) === 409
+          ? p.form.changedElsewhere
+          : httpStatus(refused) === 400
+            ? t.m.contractErrors.invalid
+            : saveErrorText(t, refused);
 
   const fields = (): Record<string, unknown> => {
     const out: Record<string, unknown> = { ...emptyFields(kind), ...(entry ? start : {}) };
@@ -168,8 +182,7 @@ export function EntryForm({
 
   const save = () => {
     setTried(true);
-    if (!project || !title.trim() || badDates) return;
-    if (kind === 'lesson' && costFromDraft(cost, currency) === undefined) return;
+    if (!project || !title.trim() || badDates || badCost) return;
     const input = {
       title: title.trim(),
       description: description.trim() ? description.trim() : null,
@@ -198,6 +211,15 @@ export function EntryForm({
       width={560}
       placement="end"
       detent="full"
+      pinned={
+        problem ? (
+          <View role="alert">
+            <Text variant="footnote" tone="danger">
+              {problem}
+            </Text>
+          </View>
+        ) : null
+      }
       footer={
         <>
           <Button label={t.m.common.cancel} onPress={onClose} block={phone} />

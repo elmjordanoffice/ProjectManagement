@@ -8,6 +8,7 @@ import { Button, IconButton } from './Button';
 import { Press } from './Press';
 import { XIcon } from './icons';
 import { Text } from './Text';
+import { SheetToasts } from './Toast';
 import { domProps, isWeb } from './web';
 
 /** Open sheets, the latest last, each with what to call when another opens over it or closes. */
@@ -203,6 +204,7 @@ export function Sheet({
             </View>
           ) : null}
         </Panel>
+        <SheetToasts open={open} />
       </View>
     </Modal>
   );

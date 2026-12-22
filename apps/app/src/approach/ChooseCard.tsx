@@ -13,6 +13,7 @@ import { useMutation } from '@tanstack/react-query';
 import { APPROACH_CHOICES, type ApproachChoice } from '@almodeer/domain';
 import { approachLine, approachName, interpolate, keptDroppedText, suggestionWords } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { HandWrittenNote } from '../plans/Bits';
 import { Passage } from '../screens/reading/Passage';
@@ -142,7 +143,7 @@ function Choices({ data }: { data: ApproachView }) {
       const code = errorCode(e);
       // While the choice waits the project reads as Step by step, so a refusal to convert is about the Schedule's tasks.
       const conversion = choice === 'sprints' || choice === 'flow' ? w.settings.refused.scheduleNeedsConversion : w.settings.refused.conversionNeeded;
-      toast.error(code === 'changedElsewhere' ? w.settings.changedElsewhere : code === 'conversionNeeded' ? conversion : code === 'notAllowed' ? w.settings.pmOnly : t.m.common.errorBody);
+      toast.error(code === 'changedElsewhere' ? w.settings.changedElsewhere : code === 'conversionNeeded' ? conversion : code === 'notAllowed' ? w.settings.pmOnly : saveErrorText(t, e));
     },
   });
   return (

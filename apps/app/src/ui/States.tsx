@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
 import { Animated, Platform, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import { cardShadow, corner, radius, space } from '@almodeer/tokens';
+import { readErrorText } from '../lib/readErrorText';
 import { useTheme } from '../theme/ThemeProvider';
 import { BarActionsContext, useBarActions } from './BarActions';
 import { Description } from './Bits';
@@ -68,10 +69,31 @@ export function EmptyState({
   );
 }
 
-/** What happened, what to do, and a retry; any technical detail is behind "Details". */
-export function ErrorState({ message, detail, onRetry }: { message?: string; detail?: string; onRetry?: () => void }) {
+/**
+ * What happened, what to do, and a retry; any technical detail is behind "Details". The reason comes from the
+ * error's own message, passed as `detail` (src/lib/readErrorText.ts): the connection is named only when the
+ * server could not be reached, and a record that is not here, or not this person's to read, is not asked for again.
+ */
+export function ErrorState({
+  message,
+  notFound,
+  notAllowed,
+  detail,
+  onRetry,
+}: {
+  /** This page's own words for not having loaded. */
+  message?: string;
+  /** This page's own words for a record that is not here. */
+  notFound?: string;
+  /** This page's own words for a record that is not this person's to read. */
+  notAllowed?: string;
+  detail?: string;
+  onRetry?: () => void;
+}) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
+  const why = readErrorText(t, detail);
+  const own = { notFound, notAllowed, unreachable: message, ours: message, unknown: message }[why.fault];
   return (
     <View
       role="alert"
@@ -84,16 +106,20 @@ export function ErrorState({ message, detail, onRetry }: { message?: string; det
     >
       <Icon icon={WarningIcon} size={28} color={t.c.inkMuted} />
       <Text variant="headline" align="center">
-        {message ?? t.m.common.errorTitle}
+        {own ?? why.title}
       </Text>
-      <Text variant="body" tone="muted" align="center">
-        {t.m.common.errorBody}
-      </Text>
-      <View style={{ flexDirection: 'row', gap: space[2], marginTop: space[2] }}>
-        {onRetry ? <Button label={t.m.common.retry} variant="primary" onPress={onRetry} /> : null}
-        {detail ? <Button label={t.m.common.details} variant="quiet" onPress={() => setOpen((v) => !v)} aria-expanded={open} /> : null}
-      </View>
-      {open && detail ? (
+      {why.body ? (
+        <Text variant="body" tone="muted" align="center">
+          {why.body}
+        </Text>
+      ) : null}
+      {why.again ? (
+        <View style={{ flexDirection: 'row', gap: space[2], marginTop: space[2] }}>
+          {onRetry ? <Button label={t.m.common.retry} variant="primary" onPress={onRetry} /> : null}
+          {detail ? <Button label={t.m.common.details} variant="quiet" onPress={() => setOpen((v) => !v)} aria-expanded={open} /> : null}
+        </View>
+      ) : null}
+      {open && detail && why.again ? (
         <Text variant="footnote" tone="muted" lang="en" selectable>
           {detail}
         </Text>

@@ -11,6 +11,7 @@ import { useRouter } from 'expo-router';
 import { approachLine, approachName, interpolate, templateWords } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { pickDocument } from '../lib/files';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode } from '../lib/trpc';
 import { DateField } from '../plan/DatePicker';
 import { Fact } from '../settings/parts';
@@ -481,7 +482,7 @@ function Steps({ setup, onClose }: { setup: NewProjectSetup; onClose: () => void
       } else if (code === 'notAllowed') toast.error(w.notAllowed);
       else if (code === 'clientNeeded') toast.error(w.clientNeeded);
       else if (code === 'duplicate') toast.error(w.duplicateEmail);
-      else toast.error(t.m.common.errorBody);
+      else toast.error(saveErrorText(t, e));
     } finally {
       setBusy(false);
     }
@@ -537,7 +538,7 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
           <Skeleton height={56} />
         </View>
       ) : (
-        <ErrorState message={errorCode(setup.error) === 'notAllowed' ? t.m.projects.newProject.notAllowed : undefined} onRetry={() => void setup.refetch()} />
+        <ErrorState notAllowed={t.m.projects.newProject.notAllowed} onRetry={() => void setup.refetch()} detail={setup.error?.message} />
       )}
     </Sheet>
   );

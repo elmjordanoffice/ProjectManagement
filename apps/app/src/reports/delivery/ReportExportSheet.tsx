@@ -75,7 +75,7 @@ export function ReportExportSheet({ reportId, onClose }: { reportId: string; onC
           <Skeleton height={36} />
         </View>
       ) : !data ? (
-        <ErrorState message={deliveryErrorText(t, options.error)} onRetry={() => void options.refetch()} />
+        <ErrorState onRetry={() => void options.refetch()} detail={options.error?.message} />
       ) : (
         <View style={{ gap: space[5] }}>
           {data.approved ? null : <Notice tone="warning">{t.m.reportDelivery.errors.notApproved}</Notice>}

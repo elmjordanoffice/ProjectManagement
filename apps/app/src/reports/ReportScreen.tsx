@@ -535,7 +535,7 @@ function LiveView({ id, locale, onBack }: { id: string; locale: 'en' | 'ar'; onB
   const w = t.m.reports.live;
   const live = useReportLive(id, locale, true);
   if (live.isPending) return <PageSkeleton rows={3} />;
-  if (!live.data) return <ErrorState message={reportsErrorText(t, live.error)} onRetry={() => void live.refetch()} />;
+  if (!live.data) return <ErrorState onRetry={() => void live.refetch()} detail={live.error?.message} />;
   return (
     <View style={{ gap: space[4] }}>
       <Notice action={<Button label={w.back} size="small" onPress={onBack} />}>{live.data.sentOn ? interpolate(w.banner, { date: day(t.locale, live.data.sentOn) }) : w.bannerUnsent}</Notice>
@@ -716,7 +716,7 @@ export function ReportScreen() {
     return (
       <View>
         {back}
-        <ErrorState message={reportsErrorText(t, page.error)} onRetry={() => void page.refetch()} />
+        <ErrorState notFound={t.m.reports.errors.notFound} onRetry={() => void page.refetch()} detail={page.error?.message} />
       </View>
     );
   }

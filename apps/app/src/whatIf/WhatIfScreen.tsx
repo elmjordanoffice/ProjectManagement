@@ -105,7 +105,7 @@ export default function WhatIfScreen() {
     return (
       <View testID="what-if-error">
         <PageHeader title={m.title} />
-        <ErrorState message={whatIfErrorText(t, list.error, m.errors.list)} onRetry={() => void list.refetch()} />
+        <ErrorState message={m.errors.list} notFound={t.m.whatIf.page.notFound} notAllowed={t.m.whatIf.errors.notAllowed} onRetry={() => void list.refetch()} detail={list.error?.message} />
       </View>
     );
   }

@@ -119,7 +119,7 @@ export function ArchivedProjects() {
     }),
   );
   if (archived.isPending) return <PageSkeleton rows={3} />;
-  if (!archived.data) return <ErrorState onRetry={() => void archived.refetch()} />;
+  if (!archived.data) return <ErrorState onRetry={() => void archived.refetch()} detail={archived.error?.message} />;
   const a = archived.data;
   const past = a.projects.filter((p) => p.past).length;
   return (

@@ -9,6 +9,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { DayProblem } from '../lib/dates';
 import { freshen } from '../lib/freshen';
 import { oneAtATime } from '../lib/inflight';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import type { useTheme } from '../theme/ThemeProvider';
@@ -133,9 +134,7 @@ export function usePrepareOnOpen(): void {
 export function livingErrorText(t: ReturnType<typeof useTheme>, error: unknown): string {
   const code = errorCode(error);
   if (code && code in t.m.contractErrors) return t.m.contractErrors[code as keyof typeof t.m.contractErrors];
-  if (code === 'notAllowed' || code === 'FORBIDDEN') return t.m.common.notAllowed;
-  if (code === 'NOT_FOUND' || code === 'notFound') return t.m.common.notFound;
-  return t.m.plan.errors.generic;
+  return saveErrorText(t, error);
 }
 
 /**

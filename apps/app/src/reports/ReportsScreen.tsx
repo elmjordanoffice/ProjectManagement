@@ -211,7 +211,7 @@ export function ReportsScreen() {
   const drafts = useReportsList('drafts', manages);
   const sent = useReportsList('sent');
   if (list.isPending || sent.isPending) return <PageSkeleton rows={3} />;
-  if (!list.data || !sent.data) return <ErrorState message={reportsErrorText(t, list.error ?? sent.error)} onRetry={() => void list.refetch()} />;
+  if (!list.data || !sent.data) return <ErrorState onRetry={() => void list.refetch()} detail={(list.error ?? sent.error)?.message} />;
   const counts = list.data.counts;
   const n = (x: number) => formatNumber(t.locale, x);
   // Waiting for approval are the drafts, as the Drafts list holds them; an approved report waits only to be sent.

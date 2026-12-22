@@ -79,7 +79,7 @@ export default function BudgetScreen() {
   const b = t.m.money.budget;
   if (!manages) return <Redirect href={'/plan' as Href} />;
   if (budget.isPending) return <PageSkeleton rows={3} />;
-  if (!budget.data) return <ErrorState message={moneyErrorText(t, budget.error)} onRetry={() => void budget.refetch()} />;
+  if (!budget.data) return <ErrorState onRetry={() => void budget.refetch()} detail={budget.error?.message} />;
   const page = budget.data;
   return (
     <View>

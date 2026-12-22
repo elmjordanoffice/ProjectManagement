@@ -19,7 +19,7 @@ import { Card, Divider, ErrorState, IconButton, PageBack, PageHeader, Press, Tex
 import { CaretLeftIcon, CaretRightIcon } from '../ui/icons';
 import { KeyDates } from '../visuals/KeyDates';
 import { appliedNote, compareGroups, type CompareCell, type CompareColumn, type CompareGroup } from './compare';
-import { useCompare, whatIfErrorText } from './data';
+import { useCompare } from './data';
 import { CompareSkeleton } from './Skeletons';
 import { compareSentence } from './words';
 
@@ -226,7 +226,7 @@ export default function CompareScreen() {
       <View testID="what-if-error">
         {back}
         <PageHeader title={m.compare.title} />
-        <ErrorState message={whatIfErrorText(t, compare.error, m.errors.compare)} onRetry={() => void compare.refetch()} />
+        <ErrorState message={m.errors.compare} notFound={t.m.whatIf.page.notFound} notAllowed={t.m.whatIf.errors.notAllowed} onRetry={() => void compare.refetch()} detail={compare.error?.message} />
       </View>
     );
   }

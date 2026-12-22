@@ -8,6 +8,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { flowRetrospectiveDueText, interpolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
+import { saveErrorText } from '../lib/readErrorText';
 import { useTRPCClient } from '../lib/trpc';
 import { useAgileNav } from '../shell/nav';
 import { useSession } from '../state/session';
@@ -31,7 +32,7 @@ export function FlowRetroDue() {
       toast.success(interpolate(t.m.flow.retrospective.started, { number: String(r.number) }));
       router.push(`/run/flow/retrospective/${r.number}` as Href);
     },
-    onError: () => toast.error(t.m.common.errorBody),
+    onError: (e) => toast.error(saveErrorText(t, e)),
   });
   if (!offer?.runs || !list.data?.due || !list.data.canStart) return null;
   return (

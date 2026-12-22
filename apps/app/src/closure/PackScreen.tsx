@@ -165,7 +165,7 @@ export function PackScreen() {
     return (
       <View>
         {back}
-        {refused ? <EmptyState icon={LockSimpleIcon} title={t.m.closure.items.notHere} body={t.m.closure.items.notHereBody} /> : <ErrorState message={t.m.closure.items.failed} onRetry={() => void pack.refetch()} />}
+        {refused ? <EmptyState icon={LockSimpleIcon} title={t.m.closure.items.notHere} body={t.m.closure.items.notHereBody} /> : <ErrorState message={t.m.closure.items.failed} onRetry={() => void pack.refetch()} detail={pack.error?.message} />}
       </View>
     );
   }

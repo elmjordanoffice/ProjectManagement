@@ -81,7 +81,7 @@ export function ClosureCard() {
         <Skeleton width={180} height={40} />
       </View>,
     );
-  if (!card.data) return frame(<ErrorState message={w.card.failed} onRetry={() => void card.refetch()} />);
+  if (!card.data) return frame(<ErrorState message={w.card.failed} onRetry={() => void card.refetch()} detail={card.error?.message} />);
   const c = card.data;
   if (c.parties.length === 0)
     return frame(
