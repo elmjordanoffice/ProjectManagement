@@ -26,9 +26,11 @@ export const pressedIn = (on: boolean) => (isWeb ? { 'aria-pressed': on } : { 'a
 const PAD = 18;
 const DOES = 112;
 
+const round = (here: boolean, corner: 'TopStart' | 'TopEnd' | 'BottomStart' | 'BottomEnd') => (here ? { [`border${corner}Radius`]: corners.choice } : null);
+
 /** Two to four answers of equal weight, in equal parts of one frame: beside each other, four two by two, and one under the other where one of them doesn't fit. */
 export function Answers<Id extends string>({ label, answers, chosen, onAnswer }: AnswersProps<Id>) {
-  const { c, scale } = useLook();
+  const { c, scale, focusRing } = useLook();
   const settled = useContext(Settled);
   const [room, setRoom] = useState(0);
   const { widths, measure } = useWidths(answers.length);
@@ -53,10 +55,17 @@ export function Answers<Id extends string>({ label, answers, chosen, onAnswer }:
                 to={{ onPress: () => onAnswer(answer.id) }}
                 ring="inside"
                 {...pressedIn(on)}
-                style={({ hovered }) => [
+                style={({ hovered, focused }) => [
                   { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: four ? 52 : 44, justifyContent: four ? 'center' : 'flex-start', paddingHorizontal: PAD, paddingTop: four ? 10 : 14, paddingBottom: four ? 10 : 15 },
                   j ? { borderStartWidth: 1.5, ...line } : null,
+                  // The frame's own corners, so the focus ring turns them with it.
+                  round(!i && !j, 'TopStart'),
+                  round(!i && j === parts.length - 1, 'TopEnd'),
+                  round(i === lines.length - 1 && !j, 'BottomStart'),
+                  round(i === lines.length - 1 && j === parts.length - 1, 'BottomEnd'),
                   on ? { backgroundColor: c.ink } : hovered ? { backgroundColor: c.hover } : null,
+                  // The ring's blue is too close to ink's white in the dark, so a line of the page parts them.
+                  on && focused ? edge(c.paper, focusRing + 1.5) : null,
                 ]}
               >
                 <Words weight="600" tight tone={on ? 'paper' : settled ? 'mute' : 'ink'}>
@@ -75,6 +84,9 @@ export function Answers<Id extends string>({ label, answers, chosen, onAnswer }:
     </View>
   );
 }
+
+/** What a choice keeps free at its end, so its tick stands beside its words and not on them. */
+const TICK = 8;
 
 /** Things to choose one from: one stop for the keyboard, and the arrows choose between them. */
 export function Choices<Id extends string>({ label, choices, chosen, onChoose }: ChoicesProps<Id>) {
@@ -101,7 +113,7 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose }:
             tabIndex={i === at ? 0 : -1}
             gives
             style={({ hovered }) => [
-              { justifyContent: 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingHorizontal: PAD, minWidth: date ? 148 : undefined, maxWidth: '100%' },
+              { justifyContent: 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? 148 : undefined, maxWidth: '100%' },
               on ? edge(c.ink, 2) : settled ? edge(c.hair, 1) : { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift },
               settled && !on ? null : { backgroundColor: c.raised },
             ]}
