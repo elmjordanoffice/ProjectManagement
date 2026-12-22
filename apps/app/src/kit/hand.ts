@@ -26,8 +26,8 @@ export interface Person extends Pick<FaceProps, 'initials' | 'side' | 'photo'> {
   name: string;
 }
 
-/** What a press does: it goes to a page, a real link with an address, or it does something here. */
-export type Press = { href: string; onPress?: never } | { onPress: () => void; href?: never };
+/** What a press does (`Target`): it goes to a page, a real link with an address, or it does something here. `onPress` beside an address runs first. */
+export type Press = { href: string; onPress?: () => void } | { onPress: () => void; href?: undefined };
 
 /** A small way to something, under its own words. */
 export type Way = Press & {

@@ -10,8 +10,9 @@
       "react-native-reanimated": ["../../app/node_modules/react-native-reanimated"],
       "react-native-svg": ["../../app/node_modules/react-native-svg"],
       "expo-font": ["../../app/node_modules/expo-font"],
+      "expo-router": ["../../app/node_modules/expo-router"],
       "@almodeer/*": ["../../app/node_modules/@almodeer/*"]
     }
   },
-  "include": ["*.ts", "*.tsx", "stories/*.tsx"]
+  "include": ["*.ts", "*.tsx", "stories/*.tsx", "../../app/src/types", "../../app/expo-env.d.ts"]
 }

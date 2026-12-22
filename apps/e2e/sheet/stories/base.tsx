@@ -4,7 +4,9 @@ import { down, across, spanBar } from '@almodeer/charts';
 import { isolate } from '@almodeer/i18n';
 import { corners, marks, roles, typeStyles, type Role, type StyleName } from '@almodeer/tokens';
 import { Diamond, Drawing, Face, Shapes, Stone, Stones, Tick, type Label } from '@/drawings';
-import { Band, Brief, Col, Cols, edge, Ground, Paper, Part, useLook, Words, Workbench } from '@/kit';
+import { Band, Brief, Col, Cols, edge, Ground, Paper, Part, Target, useLook, Words, Workbench } from '@/kit';
+import { Icon } from '@/ui/Icon';
+import { CaretRightIcon } from '@/ui/icons';
 import { page, Shelf, useSay, type Stories } from '../story';
 
 /** The base itself: every type style, colour and mark, the frame of a drawing, and the three page frames with real words in them. */
@@ -230,6 +232,42 @@ function RowName({ name, note }: { name: string; note: string }) {
   );
 }
 
+/** What every button, link and row is made of: a pointer, a finger and the keyboard find them alike. */
+function Presses() {
+  const say = useSay();
+  const { c } = useLook();
+  const [times, setTimes] = useState(0);
+  const count = () => setTimes((n) => n + 1);
+  const box = { minHeight: 44, paddingHorizontal: 18, borderRadius: corners.choice, justifyContent: 'center', alignSelf: 'flex-start' } as const;
+  return (
+    <>
+      <Shelf name={say('a button, which gives under a press', 'زر يستجيب للضغط')}>
+        <Target to={{ onPress: count }} gives style={({ hovered }) => [box, edge(hovered ? c.ink : c.control)]}>
+          <Words weight="600">{say(`Presses: ${times}`, `عدد الضغطات: ${times}`)}</Words>
+        </Target>
+      </Shelf>
+      <Shelf name={say('one that can’t be pressed yet, still reached by the keyboard', 'زر لا يُضغط بعد، وتصل إليه لوحة المفاتيح')}>
+        <Target to={{ onPress: count }} off style={[box, { backgroundColor: c.fill }]}>
+          <Words weight="600" tone="mute">
+            {say('Prepare the report', 'إعداد التقرير')}
+          </Words>
+        </Target>
+      </Shelf>
+      <Shelf name={say('a row that is a link', 'صف كامل هو رابط')}>
+        <Target to={{ href: '/schedule' }} ring="inside" style={({ hovered }) => ({ minHeight: 52, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.hair, backgroundColor: hovered ? c.hover : undefined })}>
+          <View style={{ flex: 1 }}>
+            <Words weight="600" tight>
+              {say('Schedule', 'الجدول الزمني')}
+            </Words>
+            <Words as="note">{say('28 tasks, 4 done, 5 past their planned finish', '28 مهمة: أُنجزت 4، و5 تجاوزت موعد انتهائها المخطط')}</Words>
+          </View>
+          <Icon icon={CaretRightIcon} size={14} weight="bold" directional color={c.mute} />
+        </Target>
+      </Shelf>
+    </>
+  );
+}
+
 function PlanBrief() {
   const say = useSay();
   const { layout } = useLook();
@@ -437,6 +475,7 @@ export default {
   marks: Marks,
   lines: BarsAndLines,
   frame: Frame,
+  press: Presses,
   brief: page(PlanBrief),
   workbench: page(Bench),
   paper: page(Report),

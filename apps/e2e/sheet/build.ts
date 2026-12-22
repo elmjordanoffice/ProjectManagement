@@ -75,6 +75,8 @@ const forWeb: Plugin = {
     b.onResolve({ filter: /^@react-native\/assets-registry\/registry$/ }, () => ({
       path: path.join(app, 'node_modules/react-native-web/dist/modules/AssetRegistry/index.js'),
     }));
+    // The sheet has no pages to go to: a press on a link says where it leads.
+    b.onResolve({ filter: /^expo-router$/ }, () => ({ path: path.join(here, 'router.ts') }));
     // Expo's type declarations import names that exist only as types. Read as TypeScript, those imports fall away.
     b.onLoad({ filter: /\/ts-declarations\/.*\.js$/ }, async ({ path: file }) => ({ contents: await readFile(file, 'utf8'), loader: 'ts' }));
   },
