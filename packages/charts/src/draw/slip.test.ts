@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../time';
 import {
-  alongAt, belowAt, flatMarks, flatSlip, flatStill, flatWords, goLiveLine, asideAt, laneLines, lying, lyingMarks, lyingPeeks, lyingStill, lyingWords, roomMarks, roomRows, roomWords, slipBetween, slipDays, spreadLabels, standing, standingMarks, standingStill, standingWords,
+  alongAt, belowAt, flatMarks, flatSlip, flatStill, flatWords, goLiveLine, asideAt, lying, lyingLeaders, lyingMarks, lyingPeeks, lyingStill, lyingWords, roomMarks, roomRows, roomWords, slipBetween, slipDays, spreadLabels, standing, standingMarks, standingStill, standingWords,
   type GoLiveDays, type Shape, type SlipFacts, type SlipLabel, type SlipLanding, type SlipPen, type SlipPiece, type SlipRoom,
 } from './index';
 
@@ -210,6 +210,13 @@ describe('the slip line lying down', () => {
     }
   });
 
+  it('leads a thin line back to a diamond that go-live’s words had to leave, and to no other', () => {
+    const pen = penOf(1);
+    const leaders = (facts: SlipFacts) => lyingLeaders(lying(facts, roomOf(1064), pen), facts, 0, pen).length;
+    expect([leaders(PROJECT), leaders(onDays(0, 0))]).toEqual([0, 0]);
+    expect(leaders(onDays(2, 5))).toBeGreaterThan(0);
+  });
+
   it('names go-live’s days once each, with every basis of it', () => {
     const endsOf = (facts: SlipFacts, told = 0) => lyingWords(lying(facts, roomOf(1064), penOf(1)), facts, told, penOf(1)).flatMap(({ piece }) => (piece.is === 'end' ? [{ of: piece.of.join(' '), early: piece.early }] : []));
     expect(endsOf(PROJECT)).toEqual([{ of: 'due', early: false }, { of: 'plan', early: false }, { of: 'pace', early: false }]);
@@ -260,7 +267,7 @@ describe('the slip line lying down', () => {
   it('gives a date with room before go-live a lane of its own, on the same days', () => {
     const pen = penOf(1);
     const frame = lying(PROJECT, roomOf(1064), pen);
-    const { late, ink } = laneLines(frame, slipDays(PROJECT.sets[0]!));
+    const { laneLate: late, laneInk: ink } = lyingMarks(frame, slipDays(PROJECT.sets[0]!));
     const [from, y, to] = numbers(late);
     expect([from! - 9, to! + 9].map((x) => Math.round((x - frame.x0) / frame.per + frame.from))).toEqual([day('2027-05-13'), day('2027-05-30')]);
     expect([y, ink]).toEqual([Math.round(frame.lanes[0]! * 100) / 100, '']);
@@ -347,11 +354,11 @@ describe('a row for a date with room before go-live', () => {
     const pen = penOf(1);
     const frame = roomRows(PROJECT, roomOf(350), pen);
     expect(frame.per).toBe(standing(PROJECT, roomOf(350), pen).per);
-    const { ground, late, lateMarks } = roomMarks(frame, slipDays(PROJECT.sets[2]!));
+    const { paceGround: ground, laneLate: late, paceLateMarks: lateMarks } = roomMarks(frame, slipDays(PROJECT.sets[2]!));
     expect(middles(ground)[0]![0]).toBeCloseTo(frame.x0 + 24 * frame.per, 1);
     expect([late !== '', lateMarks !== '']).toEqual([true, true]);
     // Two diamonds that nearly touch have no line between them.
-    expect(roomMarks(frame, slipDays(PROJECT.sets[0]!)).late).toBe('');
+    expect(roomMarks(frame, slipDays(PROJECT.sets[0]!)).laneLate).toBe('');
     expect(roomWords(frame, PROJECT, 0)[0]!.y + 9.5).toBeCloseTo(frame.rows[0]!, 6);
   });
 });
@@ -364,7 +371,7 @@ describe('go-live’s last step, flat', () => {
       const frame = flatSlip(facts, room, pen);
       facts.sets.forEach((set, told) => {
         const [plan, pace] = set.open.at(-1)!;
-        const marks = flatMarks(frame, plan, pace);
+        const marks = flatMarks(frame, slipDays(set));
         const due = facts.open.at(-1)!.on;
         for (const [on, d] of [[plan, marks.planGround], [pace, marks.paceGround]] as const) {
           if (on === null || on === due) expect(d).toBe('');

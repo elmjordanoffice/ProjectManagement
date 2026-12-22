@@ -197,7 +197,14 @@ export interface SlipMarks {
   paceGround: string;
   paceLateMarks: string;
   paceInkMarks: string;
+  /** From the date of a thing with its own lane or row to where it lands, late or with days to spare. */
+  laneLate: string;
+  laneInk: string;
 }
+const noMarks = (): SlipMarks => {
+  'worklet';
+  return { strands: '', plan: '', paceLate: '', paceInk: '', planGround: '', planMarks: '', paceGround: '', paceLateMarks: '', paceInkMarks: '', laneLate: '', laneInk: '' };
+};
 
 /** How each of them is drawn. */
 export const SLIP_LOOK: Record<keyof SlipMarks, Omit<Shape, 'd'>> = {
@@ -210,17 +217,21 @@ export const SLIP_LOOK: Record<keyof SlipMarks, Omit<Shape, 'd'>> = {
   paceGround: { fill: 'ground' },
   paceLateMarks: { line: 'late', width: 1.9 },
   paceInkMarks: { line: 'ink', width: 1.9 },
+  laneLate: { line: 'late', width: 1.75, dash: '5 4' },
+  laneInk: { line: 'ink', width: 1.75, dash: '5 4' },
 };
-/** In the order they lie. The strands are under the words, which may cover them. */
-export const SLIP_ORDER = ['paceLate', 'paceInk', 'plan', 'planGround', 'planMarks', 'paceGround', 'paceLateMarks', 'paceInkMarks'] as const;
+/** In the order they lie: the strands under the words, which may cover them; the lines over those; and the landings over what holds still. */
+export const SLIP_LAYERS = {
+  strands: ['strands'],
+  lines: ['paceLate', 'paceInk', 'plan', 'laneLate', 'laneInk'],
+  lands: ['planGround', 'planMarks', 'paceGround', 'paceLateMarks', 'paceInkMarks'],
+} as const satisfies Record<string, readonly (keyof SlipMarks)[]>;
 
 const TRACE = { line: 'planned', width: 1.5, round: true } as const;
 const CONTRACT = { line: 'ink', width: marks.line.contract } as const;
 const PAST = { line: 'ink', width: marks.line.past, round: true } as const;
 const TODAY = { line: 'today', width: 2, round: true } as const;
 const LEADER = { line: 'control', width: 1, round: true } as const;
-/** A late lane or row of a date with its own: from its day to where it lands. */
-const LANE = { line: 'late', width: 1.75, dash: '5 4' } as const;
 
 /* ------------------------------------------------------------------------------------------------ lying */
 
@@ -425,7 +436,8 @@ function lyingPoints(frame: Pick<Lying, 'x0' | 'from' | 'per' | 'top' | 'drop' |
 export function lyingMarks(frame: Lying, days: readonly (number | null)[]): SlipMarks {
   'worklet';
   const { missed, plan, pace, lines } = lyingPoints(frame, days);
-  const out: SlipMarks = { strands: '', plan: bend(lines.plan), paceLate: '', paceInk: '', planGround: '', planMarks: '', paceGround: '', paceLateMarks: '', paceInkMarks: '' };
+  const out = noMarks();
+  out.plan = bend(lines.plan);
   const last = frame.dues.length - 1;
   const land = (point: Point, r: number, kind: 'plan' | 'paceLate' | 'paceInk') => {
     out[kind === 'plan' ? 'planGround' : 'paceGround'] += diamondPath(point[0], point[1], r);
@@ -446,25 +458,15 @@ export function lyingMarks(frame: Lying, days: readonly (number | null)[]): Slip
   });
   frame.apart.forEach((due, i) => {
     const on = days[(last + 1) * 2 + i] ?? null;
-    if (on !== null && !same(on, due)) land([alongAt(frame, on), frame.lanes[i]!], 6.5, on > due ? 'paceLate' : 'plan');
+    if (on === null || same(on, due)) return;
+    land([alongAt(frame, on), frame.lanes[i]!], 6.5, on > due ? 'paceLate' : 'plan');
+    // Two diamonds that nearly touch have no line between them.
+    if (Math.abs(on - due) * frame.per >= 20) out[on > due ? 'laneLate' : 'laneInk'] += across(alongAt(frame, Math.min(on, due)) + 9, alongAt(frame, Math.max(on, due)) - 9, frame.lanes[i]!);
   });
   const end = lines.pace.at(-1);
   if (end) out[end[1] > frame.top + SAME * frame.drop ? 'paceLate' : 'paceInk'] = bend(lines.pace);
   return out;
 }
-
-/** The dashed lines of the lanes, from each date to where it lands now: late, then the one with room to spare. */
-export function laneLines(frame: Pick<Lying, 'x0' | 'from' | 'per' | 'dues' | 'apart' | 'lanes'>, days: readonly (number | null)[]): { late: string; ink: string } {
-  'worklet';
-  const out = { late: '', ink: '' };
-  frame.apart.forEach((due, i) => {
-    const on = days[frame.dues.length * 2 + i] ?? null;
-    if (on === null || Math.abs(on - due) * frame.per < 20) return;
-    out[on > due ? 'late' : 'ink'] += across(alongAt(frame, Math.min(on, due)) + 9, alongAt(frame, Math.max(on, due)) - 9, frame.lanes[i]!);
-  });
-  return out;
-}
-export const LANE_LOOK = { late: LANE, ink: { ...LANE, line: 'ink' } } as const satisfies Record<string, Omit<Shape, 'd'>>;
 
 /** Whether a set's pace, or its plan while there is no pace, differs from the plan as it is. */
 function trace(facts: SlipFacts, set: SlipSet): 0 | 1 | null {
@@ -516,14 +518,17 @@ export function lyingStill(frame: Lying, facts: SlipFacts, shown: number, pen: S
     if (date.or !== null) over.push(...diamond('promised', at(date.or), frame.lanes[i]!, { r: 5 }));
     over.push(...diamond('promised', at(date.on), frame.lanes[i]!, { r: 5.5 }));
   });
-  // A thin line leads back to a diamond that go-live's words had to leave.
-  endsOf(frame, facts, facts.sets[shown]!, pen).forEach((end) => {
-    if (Math.abs(end.cy - end.y) <= 4 && end.lx - end.x <= 18) return;
+  return { under, over };
+}
+
+/** Thin lines back to the diamonds that go-live's words had to leave. They belong to the words, and go and come with them. */
+export function lyingLeaders(frame: Lying, facts: SlipFacts, told: number, pen: SlipPen): Shape[] {
+  return endsOf(frame, facts, facts.sets[told]!, pen).flatMap((end) => {
+    if (Math.abs(end.cy - end.y) <= 4 && end.lx - end.x <= 18) return [];
     const [dx, dy] = [end.lx - 7 - end.x, end.cy - end.y];
     const long = Math.hypot(dx, dy);
-    under.push({ ...LEADER, d: `M${round(end.x + (dx / long) * 10)} ${round(end.y + (dy / long) * 10)}L${round(end.lx - 7)} ${round(end.cy)}` });
+    return [{ ...LEADER, d: `M${round(end.x + (dx / long) * 10)} ${round(end.y + (dy / long) * 10)}L${round(end.lx - 7)} ${round(end.cy)}` }];
   });
-  return { under, over };
 }
 
 const flagRows = (frame: Lying) =>
@@ -734,7 +739,8 @@ function standingPoints(frame: Standing, days: readonly (number | null)[]) {
 export function standingMarks(frame: Standing, days: readonly (number | null)[]): SlipMarks {
   'worklet';
   const { plan, pace, lines } = standingPoints(frame, days);
-  const out: SlipMarks = { strands: '', plan: bendDown(lines.plan), paceLate: '', paceInk: '', planGround: '', planMarks: '', paceGround: '', paceLateMarks: '', paceInkMarks: '' };
+  const out = noMarks();
+  out.plan = bendDown(lines.plan);
   const last = frame.dues.length - 1;
   frame.dues.forEach((due, i) => {
     const y = frame.rows[i]!;
@@ -841,26 +847,19 @@ export function roomRows(facts: SlipFacts, room: SlipRoom, pen: SlipPen): RoomRo
 }
 
 /** What travels in them: the dashed lines, then the landings, red past their date. */
-export function roomMarks(frame: RoomRows, days: readonly (number | null)[]): { late: string; ink: string; ground: string; lateMarks: string; inkMarks: string } {
+export function roomMarks(frame: RoomRows, days: readonly (number | null)[]): SlipMarks {
   'worklet';
-  const out = { late: '', ink: '', ground: '', lateMarks: '', inkMarks: '' };
+  const out = noMarks();
   frame.apart.forEach((due, i) => {
     const on = days[frame.skip + i] ?? null;
     if (on === null || same(on, due)) return;
     const [x, y] = [asideAt(frame, on - due), frame.rows[i]!];
-    if (Math.abs(x - frame.x0) > 18) out[on > due ? 'late' : 'ink'] += across(Math.min(x, frame.x0) + 8, Math.max(x, frame.x0) - 8, y);
-    out.ground += diamondPath(x, y, 6);
-    out[on > due ? 'lateMarks' : 'inkMarks'] += cornersPath(x, y, 6);
+    if (Math.abs(x - frame.x0) > 18) out[on > due ? 'laneLate' : 'laneInk'] += across(Math.min(x, frame.x0) + 8, Math.max(x, frame.x0) - 8, y);
+    out.paceGround += diamondPath(x, y, 6);
+    out[on > due ? 'paceLateMarks' : 'paceInkMarks'] += cornersPath(x, y, 6);
   });
   return out;
 }
-export const ROOM_LOOK = {
-  late: LANE_LOOK.late,
-  ink: LANE_LOOK.ink,
-  ground: { fill: 'ground' },
-  lateMarks: { line: 'late', width: 1.75 },
-  inkMarks: { line: 'ink', width: 1.75 },
-} as const satisfies Record<string, Omit<Shape, 'd'>>;
 
 export function roomStill(frame: RoomRows, facts: SlipFacts, shown: number): Shape[] {
   return facts.apart.flatMap((date, i) => {
@@ -889,6 +888,8 @@ export interface Flat {
   per: number;
   due: number;
   or: number | null;
+  /** How many open dates there are. */
+  open: number;
 }
 
 type FlatEnd = { on: number; of: SlipOf[] };
@@ -920,15 +921,16 @@ export function flatSlip(facts: SlipFacts, room: SlipRoom, pen: SlipPen): Flat {
   // The height is the most any set needs, so the row under a person's finger never moves.
   const y = Math.max(...places.map(({ over }) => over)) + 11;
   const under = Math.max(lines.small, ...places.map(({ low }) => low?.h ?? 0));
-  return { width, height: y + 10 + under, y, from, x0: 7, per: (width - 15) / (to - from), due: due.on, or: due.or };
+  return { width, height: y + 10 + under, y, from, x0: 7, per: (width - 15) / (to - from), due: due.on, or: due.or, open: facts.open.length };
 }
 
-/** What travels on it, for go-live's two dates as they stand now. */
-export function flatMarks(frame: Flat, plan: number | null, pace: number | null): Pick<SlipMarks, 'paceLate' | 'paceInk' | 'planGround' | 'planMarks' | 'paceGround' | 'paceLateMarks' | 'paceInkMarks'> {
+/** What travels on it. Of the dates only go-live's are read, the last two before the lanes'. */
+export function flatMarks(frame: Flat, days: readonly (number | null)[]): SlipMarks {
   'worklet';
-  const { y, due } = frame;
+  const { y, due, open } = frame;
   const at = (day: number) => alongAt(frame, day);
-  const out = { paceLate: '', paceInk: '', planGround: '', planMarks: '', paceGround: '', paceLateMarks: '', paceInkMarks: '' };
+  const [plan, pace] = [days[open * 2 - 2] ?? null, days[open * 2 - 1] ?? null];
+  const out = noMarks();
   if (pace !== null && !same(pace, due)) {
     out[pace > due ? 'paceLate' : 'paceInk'] = across(at(due), at(pace), y);
     out.paceGround = diamondPath(at(pace), y, 6.5);
