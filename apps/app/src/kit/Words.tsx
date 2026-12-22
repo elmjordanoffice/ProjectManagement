@@ -46,6 +46,11 @@ export interface WordsProps {
 /** What words inside other words need to know of them. */
 const InWords = createContext<{ as: StyleName; weight: StyleWeight } | null>(null);
 
+/** What opens over the page from inside a sentence isn't part of it: its words start anew. */
+export function OwnWords({ children }: { children: ReactNode }) {
+  return <InWords.Provider value={null}>{children}</InWords.Provider>;
+}
+
 const TIGHT: Record<Locale, number> = { en: 22, ar: 27 };
 /** The arm of a kaf reaches past the edge its line starts on, so a heading that begins with one starts that much further in. */
 const KAF = 0.14;
