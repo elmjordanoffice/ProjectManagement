@@ -11,6 +11,7 @@ import { ar, contractDateText, en, expectedText, finishSentence, formatDate, for
 import { briefTitle } from '../commitments/briefWords';
 import type { BriefListItem, Commitment, CommitmentsData, PartyData } from '../commitments/data';
 import type { DecisionRow } from '../commitments/decisions';
+import { owedTo, type OwedTask } from '../commitments/owed';
 import type { CalendarRowView, DatesView } from '../living/data';
 import { rowTitle } from '../living/words';
 import type { DecisionItem } from '../money/data';
@@ -372,7 +373,7 @@ export function teamPlanSentence(m: Messages, locale: Locale, finishesOn: string
 
 /**
  * Plan's sentence for those who read the Schedule (docs/spaces-and-registers.md section 3.2): how
- * many of the commitments owed to the client are still open, then the day the contract sets for the key
+ * many of the plan's tasks owed to the client are still open, and how many of those no one owns yet, then the day the contract sets for the key
  * date. When it is expected, or that it is done, is the timeline's to say under it. Null when there is
  * neither a client nor a key date to speak of.
  */
@@ -381,7 +382,7 @@ export function ownedPlanSentence(
   locale: Locale,
   input: {
     client: { id: string; name: string } | null;
-    commitments: readonly Pick<Commitment, 'owedToPartyId' | 'kept'>[];
+    tasks: readonly OwedTask[];
     finish: Pick<Finish, 'key' | 'contract' | 'finished'> | null;
   },
 ): string | null {
@@ -390,12 +391,14 @@ export function ownedPlanSentence(
   const parts: string[] = [];
   if (client) {
     const name = isolate(locale, client.name);
-    const toClient = input.commitments.filter((c) => c.owedToPartyId === client.id);
-    const owed = toClient.length;
-    const open = toClient.filter((c) => !c.kept).length;
-    if (owed === 0) parts.push(interpolate(s.planNothingOwed, { client: name }));
-    else if (open === 0) parts.push(interpolate(s.planOwedDone, { client: name }));
-    else parts.push(pluralise(locale, open === 1 ? s.planOwedOne : s.planOwed, owed, { open: formatNumber(locale, open), client: name }));
+    const { all, open, unowned } = owedTo(input.tasks, client.id);
+    if (all.length === 0) parts.push(interpolate(s.planNothingOwed, { client: name }));
+    else if (open.length === 0) parts.push(interpolate(s.planOwedDone, { client: name }));
+    else if (unowned.length === all.length) parts.push(pluralise(locale, s.planOwedNoOwner, all.length, { client: name }));
+    else {
+      parts.push(pluralise(locale, open.length === 1 ? s.planOwedOne : s.planOwed, all.length, { open: formatNumber(locale, open.length), client: name }));
+      if (unowned.length > 0) parts.push(pluralise(locale, unowned.length === open.length ? s.planNoneOwned : s.planSomeUnowned, unowned.length));
+    }
   }
   if (finish?.key && finish.contract && !finish.finished) parts.push(interpolate(s.planKeyDue, { key: isolate(locale, finish.key.name), due: long(locale, finish.contract.date) }));
   return parts.length > 0 ? parts.join(' ') : null;

@@ -182,6 +182,8 @@ Each role reads a sentence built only from what it may read.
 | Reader and case | English | Arabic |
 |---|---|---|
 | Managers, team member, sponsor | {open} of {total} commitments owed to {client} are still open. {key} is due {due}. | {open} من أصل {total التزام} تجاه {client} لم تُنجَز بعد. موعد {key} في العقد {due}. |
+| The same, no one owning any of it yet | {n} dates are owed to {client}; no one owns them yet. {key} is due {due}. | {n مواعيد} مستحقة لصالح {client}، ولا أحد مسؤول عنها بعد. موعد {key} في العقد {due}. |
+| The same, no one owning some of what is open | {open} of {total} commitments owed to {client} are still open. No one owns {n} of them yet. {key} is due {due}. | {open} من أصل {total التزام} تجاه {client} لم تُنجَز بعد. ولا أحد مسؤول عن {n} منها بعد. موعد {key} في العقد {due}. |
 | The same, nothing owed to the client yet | Nothing is owed to {client} yet. {key} is due {due}. | لا التزام تجاه {client} حتى الآن. موعد {key} في العقد {due}. |
 | Client or vendor representative | {open} of {total} commitments between {party} and {us} are still open. The next, {name}, is due {date}. | {open} من أصل {total التزام} بين {party} و{us} لم تُنجَز بعد. أقربها موعدًا «{name}»، في {date}. |
 | Client or vendor representative, nothing open | Every commitment between {party} and {us} is done. | أُنجزت كل الالتزامات بين {party} و{us}. |
@@ -193,6 +195,7 @@ How it is computed:
 - The sentence gives the contract date and stops there. When it is expected, and how far that is from the contract date, is the timeline's own answer (sections 6.9 and 12), the muted line under the sentence, so each date is said once.
 - A client or vendor representative counts the commitments between their party and ours, through `app.my_party_commitments`. `{name}` and `{date}` are the open one due soonest. They read no Schedule, so their sentence has no key date.
 - Observers and people without a project role read neither commitments nor the Schedule. Their sentence uses the project's own contract date (`finishes_on`, the "Contract date" of the status strip) and the team list they can open. With no contract date, only the second part is said: "{people} people from {parties} parties are on the team." «يضم الفريق {people شخص} من {parties طرف}.»
+- What is owed is read from the plan, every task of its own that is owed to the client (`owedTo` in `apps/app/src/commitments/owed.ts`), whether or not anyone is assigned to it: a date nobody has taken on is owed all the same.
 - On the demo, 8 commitments are owed to Qamar Health Cluster. Project kick-off is done, so 7 are open. Go-live is due 31 August 2027. Salma Rahman, the client's representative, reads the commitments between Qamar Health Cluster and Sarab Systems.
 
 **Run.**

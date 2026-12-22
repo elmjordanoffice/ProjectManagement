@@ -213,7 +213,7 @@ function People() {
   const myEmail = session.me.user.email;
   const parties = people.data.parties;
   const phone = t.layout === 'phone';
-  // A guest reads the project from their own side: "Our team" would mean the opposite to them, and
+  // A guest reads the project from their own side: "Our side" would mean the opposite to them, and
   // whether our staff have accounts is not their business. A guest sees only their own party
   // besides ours and the sponsor's, so any other party on their page is theirs.
   const guest = session.orgRole === 'guest';

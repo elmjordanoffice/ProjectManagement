@@ -455,32 +455,50 @@ describe('what is coming next', () => {
 describe('Plan’s sentence for those who read the Schedule', () => {
   const client = { id: 'qamar', name: 'Qamar Health Cluster' };
   // On the demo, 8 commitments are owed to Qamar Health Cluster and Project kick-off is done.
-  const owed = Array.from({ length: 8 }, (_, i) => commitment(`q${i}`, { owedToPartyId: 'qamar', kept: i === 0 }));
-  const others = [commitment('mine', { owedToPartyId: null }), commitment('vendor', { owedToPartyId: 'vendor' })];
+  const owing = (owedToPartyId: string | null, done = false, owners = 1) => ({ owedToPartyId, summary: false, status: done ? ('done' as const) : ('not_started' as const), assignees: Array.from({ length: owners }, (_, i) => ({ personId: `p${i}`, allocation: 100 })) });
+  const owed = Array.from({ length: 8 }, (_, i) => owing('qamar', i === 0));
+  // A phase carries what is under it, so it is never counted beside it.
+  const others = [owing(null), owing('vendor'), { ...owing('qamar'), summary: true }];
 
   it('counts the commitments owed to the client that are still open, then gives the day the contract sets for the key date', () => {
-    expect(ownedPlanSentence(en, 'en', { client, commitments: [...owed, ...others], finish: GO_LIVE })).toBe(
+    expect(ownedPlanSentence(en, 'en', { client, tasks: [...owed, ...others], finish: GO_LIVE })).toBe(
       '7 of 8 commitments owed to Qamar Health Cluster are still open. Go-live is due 31 August 2027.',
     );
-    expect(plain(ownedPlanSentence(ar, 'ar', { client, commitments: [...owed, ...others], finish: GO_LIVE })!)).toBe(
+    expect(plain(ownedPlanSentence(ar, 'ar', { client, tasks: [...owed, ...others], finish: GO_LIVE })!)).toBe(
       '7 من أصل 8 التزامات تجاه Qamar Health Cluster لم تُنجَز بعد. موعد Go-live في العقد 31 أغسطس 2027.',
     );
   });
 
   it('agrees with one open commitment, and says so when every one is done or nothing is owed yet', () => {
-    const oneOpen = owed.map((c, i) => ({ ...c, kept: i !== 3 }));
-    expect(ownedPlanSentence(en, 'en', { client, commitments: oneOpen, finish: null })).toBe('1 of 8 commitments owed to Qamar Health Cluster is still open.');
-    expect(plain(ownedPlanSentence(ar, 'ar', { client, commitments: oneOpen, finish: null })!)).toBe('التزام واحد من أصل 8 التزامات تجاه Qamar Health Cluster لم يُنجَز بعد.');
-    expect(ownedPlanSentence(en, 'en', { client, commitments: owed.map((c) => ({ ...c, kept: true })), finish: null })).toBe('Every commitment owed to Qamar Health Cluster is done.');
-    expect(ownedPlanSentence(en, 'en', { client, commitments: others, finish: GO_LIVE })).toBe('Nothing is owed to Qamar Health Cluster yet. Go-live is due 31 August 2027.');
-    expect(plain(ownedPlanSentence(ar, 'ar', { client, commitments: others, finish: GO_LIVE })!)).toBe('لا التزام تجاه Qamar Health Cluster حتى الآن. موعد Go-live في العقد 31 أغسطس 2027.');
+    const oneOpen = owed.map((x, i) => ({ ...x, status: i !== 3 ? ('done' as const) : ('in_progress' as const) }));
+    expect(ownedPlanSentence(en, 'en', { client, tasks: oneOpen, finish: null })).toBe('1 of 8 commitments owed to Qamar Health Cluster is still open.');
+    expect(plain(ownedPlanSentence(ar, 'ar', { client, tasks: oneOpen, finish: null })!)).toBe('التزام واحد من أصل 8 التزامات تجاه Qamar Health Cluster لم يُنجَز بعد.');
+    expect(ownedPlanSentence(en, 'en', { client, tasks: owed.map((x) => ({ ...x, status: 'done' as const })), finish: null })).toBe('Every commitment owed to Qamar Health Cluster is done.');
+    expect(ownedPlanSentence(en, 'en', { client, tasks: others, finish: GO_LIVE })).toBe('Nothing is owed to Qamar Health Cluster yet. Go-live is due 31 August 2027.');
+    expect(plain(ownedPlanSentence(ar, 'ar', { client, tasks: others, finish: GO_LIVE })!)).toBe('لا التزام تجاه Qamar Health Cluster حتى الآن. موعد Go-live في العقد 31 أغسطس 2027.');
+  });
+
+  it('counts what nobody owns yet, since it is owed all the same', () => {
+    const pharmacies = { id: 'wg', name: 'Wadi Ghaim Pharmacies' };
+    const three = Array.from({ length: 3 }, () => owing('wg', false, 0));
+    expect(ownedPlanSentence(en, 'en', { client: pharmacies, tasks: three, finish: null })).toBe('3 dates are owed to Wadi Ghaim Pharmacies; no one owns them yet.');
+    expect(plain(ownedPlanSentence(ar, 'ar', { client: pharmacies, tasks: three, finish: null })!)).toBe('3 مواعيد مستحقة لصالح Wadi Ghaim Pharmacies، ولا أحد مسؤول عنها بعد.');
+    expect(ownedPlanSentence(en, 'en', { client: pharmacies, tasks: three.slice(0, 1), finish: null })).toBe('1 date is owed to Wadi Ghaim Pharmacies; no one owns it yet.');
+    // Some owned, some not, some done: how many are open, then how many of those nobody owns.
+    expect(ownedPlanSentence(en, 'en', { client: pharmacies, tasks: [...three.slice(0, 2), owing('wg'), owing('wg', true)], finish: null })).toBe(
+      '3 of 4 commitments owed to Wadi Ghaim Pharmacies are still open. No one owns 2 of them yet.',
+    );
+    expect(ownedPlanSentence(en, 'en', { client: pharmacies, tasks: [...three.slice(0, 1), owing('wg', true)], finish: null })).toBe('1 of 2 commitments owed to Wadi Ghaim Pharmacies is still open. No one owns it yet.');
+    expect(plain(ownedPlanSentence(ar, 'ar', { client: pharmacies, tasks: [...three.slice(0, 2), owing('wg')], finish: null })!)).toBe(
+      '3 من أصل 3 التزامات تجاه Wadi Ghaim Pharmacies لم تُنجَز بعد. ولا أحد مسؤول عن اثنين منها بعد.',
+    );
   });
 
   it('says what it can without a client or a key date, and nothing without both', () => {
-    expect(ownedPlanSentence(en, 'en', { client: null, commitments: owed, finish: GO_LIVE })).toBe('Go-live is due 31 August 2027.');
-    expect(ownedPlanSentence(en, 'en', { client: null, commitments: owed, finish: null })).toBeNull();
+    expect(ownedPlanSentence(en, 'en', { client: null, tasks: owed, finish: GO_LIVE })).toBe('Go-live is due 31 August 2027.');
+    expect(ownedPlanSentence(en, 'en', { client: null, tasks: owed, finish: null })).toBeNull();
     // A finished project’s day is the timeline’s to say, so no due date is given as if it were still to come.
-    expect(ownedPlanSentence(en, 'en', { client: null, commitments: owed, finish: FINISHED })).toBeNull();
+    expect(ownedPlanSentence(en, 'en', { client: null, tasks: owed, finish: FINISHED })).toBeNull();
   });
 });
 

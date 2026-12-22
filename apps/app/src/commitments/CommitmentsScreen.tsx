@@ -18,7 +18,8 @@ import { useTheme } from '../theme/ThemeProvider';
 import { ProjectTrend } from '../status/Trend';
 import { Avatar, Button, byText, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Table, Tag, Text, useTableRoom, type TableColumn } from '../ui';
 import { ArrowRightIcon, BuildingsIcon, FunnelIcon, HandshakeIcon, LinkBreakIcon, UsersThreeIcon } from '../ui/icons';
-import { usePlan, usePlanLive, useSeesPlan } from '../plan/data';
+import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot, type PlanTask } from '../plan/data';
+import { taskDates } from '../plan/due';
 import { day, joinList, names, taskNames } from '../plan/format';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { AvatarChain } from '../visuals';
@@ -29,6 +30,7 @@ import { useFilters } from '../tasks/useFilters';
 import { chainDrawing, chainSentence } from './chainDrawing';
 import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
+import { owedTo } from './owed';
 import { heldUp, linksBetween, waitingSentence, type LinkedRow, type RowLinks } from './party';
 import { ExportCommitments } from './ExportCommitments';
 import { canCheckIn, commitmentDates, EstimateStatus, reasonText, type Estimate } from './estimate';
@@ -382,7 +384,8 @@ function TeamCommitments() {
         data.commitments.length > 0 ? [pluralise(t.locale, t.m.commitments.openCount, open), late > 0 ? pluralise(t.locale, t.m.commitments.lateCount, late) : null, atRisk > 0 ? pluralise(t.locale, t.m.commitments.riskCount, atRisk) : null].filter(Boolean).join(' · ') : undefined,
         data.commitments.length > 0 ? <ExportCommitments /> : undefined,
       )}
-      {data.commitments.length === 0 ? (
+      {/* What a party is owed is in the plan before anyone owns it, so that view is never empty for want of a commitment. */}
+      {data.commitments.length === 0 && tab !== 'parties' ? (
         <EmptyState icon={HandshakeIcon} title={t.m.commitments.noneTitle} body={t.m.commitments.noneBody} />
       ) : tab === 'chains' ? (
         <Chains data={data} />
@@ -518,7 +521,9 @@ function AllCommitments({ data }: { data: CommitmentsData }) {
 
 /**
  * Each organisation's two sides, as a client sees them on their own page: what they owe us (work
- * their people own) and what we owe them (work owed to them). Shared by By party and the party page.
+ * their people own) and what we owe them, which is every task of the plan owed to them (`owedTo`): a
+ * date nobody is assigned to is owed all the same, and its row says that no one owns it yet. Shared by
+ * By party and the party page.
  */
 export function PartySides({ data, partyId, level = 3 }: { data: CommitmentsData; partyId: string; level?: 2 | 3 }) {
   const t = useTheme();
@@ -526,19 +531,21 @@ export function PartySides({ data, partyId, level = 3 }: { data: CommitmentsData
   const byDue = (a: Commitment, b: Commitment) => Number(a.kept) - Number(b.kept) || a.due.localeCompare(b.due) || a.row - b.row;
   const theyOwe = data.commitments.filter((c) => c.owners.some((o) => people.get(o.personId)?.partyId === partyId)).sort(byDue);
   const weOwe = data.commitments.filter((c) => c.owedToPartyId === partyId && !theyOwe.includes(c)).sort(byDue);
+  const plan = usePlan();
+  const unowned = owedTo(plan.data?.tasks ?? [], partyId).all.filter((x) => x.assignees.length === 0);
   const p = t.m.find.party;
   const party = data.parties.find((x) => x.id === partyId)?.name ?? '';
   return (
     <>
       {[
-        { title: p.theyOwe, rows: theyOwe, none: interpolate(t.m.commitments.partyNothing.owes, { party }) },
-        { title: p.weOwe, rows: weOwe, none: interpolate(t.m.commitments.partyNothing.owed, { party }) },
+        { title: p.theyOwe, rows: theyOwe, unowned: [], none: interpolate(t.m.commitments.partyNothing.owes, { party }) },
+        { title: p.weOwe, rows: weOwe, unowned, none: interpolate(t.m.commitments.partyNothing.owed, { party }) },
       ].map((side) => (
         <View key={side.title} style={{ gap: space[1] }}>
           <Text variant="headline" level={level}>
             {side.title}
           </Text>
-          {side.rows.length === 0 ? (
+          {side.rows.length + side.unowned.length === 0 ? (
             <Text variant="footnote" tone="muted" autoDirection style={{ paddingVertical: space[1] }}>
               {side.none}
             </Text>
@@ -549,6 +556,11 @@ export function PartySides({ data, partyId, level = 3 }: { data: CommitmentsData
                   <CommitmentRow c={c} people={people} me={data.myPersonId} today={data.today} />
                 </View>
               ))}
+              {side.unowned.map((task) => (
+                <View key={task.id} role="listitem">
+                  <UnownedRow task={task} snapshot={plan.data!} />
+                </View>
+              ))}
             </View>
           )}
         </View>
@@ -557,13 +569,40 @@ export function PartySides({ data, partyId, level = 3 }: { data: CommitmentsData
   );
 }
 
+/** Something owed that nobody is assigned to: its name, its dates and that no one owns it yet; opens the task, where someone is assigned. */
+function UnownedRow({ task, snapshot }: { task: PlanTask; snapshot: PlanSnapshot }) {
+  const t = useTheme();
+  const sheet = useTaskSheet();
+  return (
+    <Press
+      role="button"
+      onPress={() => sheet.open(task.id)}
+      ring="inner"
+      style={({ hovered }) => ({
+        gap: 2,
+        paddingVertical: space[2],
+        paddingHorizontal: space[2],
+        borderRadius: radius.s,
+        minHeight: 52,
+        backgroundColor: hovered ? t.c.glassHover : 'transparent',
+      })}
+    >
+      <Text variant="body" weight="500" autoDirection numberOfLines={2}>
+        {task.name}
+      </Text>
+      <DetailLine numberOfLines={1} parts={[task.status !== 'done' && t.m.commitments.noOneOwns, ...taskDates(t.locale, t.m, snapshot, task)]} />
+    </Press>
+  );
+}
+
 /** Commitments by party (UX-18): every organisation outside the team, with a way to its page. */
 function ByParty({ data }: { data: CommitmentsData }) {
   const t = useTheme();
   const router = useRouter();
   const partyOf = new Map(data.people.map((p) => [p.id, p.partyId]));
+  const plan = usePlan();
   const outside = data.parties.filter(
-    (party) => party.kind !== 'internal' && data.commitments.some((c) => c.owedToPartyId === party.id || c.owners.some((o) => partyOf.get(o.personId) === party.id)),
+    (party) => party.kind !== 'internal' && (data.commitments.some((c) => c.owners.some((o) => partyOf.get(o.personId) === party.id)) || owedTo(plan.data?.tasks ?? [], party.id).all.length > 0),
   );
   if (outside.length === 0) return <EmptyState icon={BuildingsIcon} title={t.m.find.byParty.tab} body={t.m.find.byParty.none} />;
   return (

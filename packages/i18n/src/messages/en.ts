@@ -106,7 +106,7 @@ export const en = {
     client: 'Client',
     vendor: 'Vendor',
     sponsor: 'Sponsor',
-    internal: 'Our team',
+    internal: 'Our side',
     partner: 'Partner',
   },
   stages: {
@@ -382,6 +382,10 @@ export const en = {
     /** For those who read the Schedule: the commitments owed to the client, then the key date. */
     planOwed: plural({ one: '{open} of 1 commitment owed to {client} is still open.', other: '{open} of {count} commitments owed to {client} are still open.' }),
     planOwedOne: plural({ one: 'The one commitment owed to {client} is still open.', other: '1 of {count} commitments owed to {client} is still open.' }),
+    /** When nobody is assigned to what is owed: all of it, then, beside the count above, what is left of it or a part. */
+    planOwedNoOwner: plural({ one: '1 date is owed to {client}; no one owns it yet.', other: '{count} dates are owed to {client}; no one owns them yet.' }),
+    planNoneOwned: plural({ one: 'No one owns it yet.', other: 'No one owns them yet.' }),
+    planSomeUnowned: plural({ one: 'No one owns 1 of them yet.', other: 'No one owns {count} of them yet.' }),
     planOwedDone: 'Every commitment owed to {client} is done.',
     planNothingOwed: 'Nothing is owed to {client} yet.',
     planKeyDue: '{key} is due {due}.',
@@ -464,6 +468,8 @@ export const en = {
       owed: 'Nothing is owed to {party} in the plan yet.',
       waits_on: 'Nothing in the plan is holding up {party} yet.',
     },
+    /** Beside something owed to a client or vendor that nobody is assigned to. */
+    noOneOwns: 'No one owns it yet',
     yourSide: 'your side',
     percentDone: '{percent} done',
     hiddenTitle: 'Commitments are for the project team',
