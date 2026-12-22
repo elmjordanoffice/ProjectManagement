@@ -128,7 +128,8 @@ export function usePlace<N extends Node>(key: string | undefined, { leaves = fal
         if (left.length) places.set(key, left);
         else places.delete(key);
       }
-      if (isWeb && element(node)?.contains(document.activeElement)) want(key, element(node), false);
+      // A page that said where the press leads is obeyed.
+      if (isWeb && !wanted?.asked && element(node)?.contains(document.activeElement)) want(key, element(node), false);
     };
   }, [key, leaves]);
   return ref;

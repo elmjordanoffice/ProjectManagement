@@ -31,7 +31,8 @@ export function SourceLink({ source, after }: SourceLinkProps) {
       aria-expanded={open}
       hitSlop={{ top: 13, bottom: 13 }}
       {...domProps({ 'aria-haspopup': 'dialog' })}
-      style={{ borderRadius: 6 }}
+      // Above the row it may stand in, which is pressed as a whole.
+      style={{ borderRadius: 6, zIndex: 2 }}
     >
       {({ hovered }) => (
         <>

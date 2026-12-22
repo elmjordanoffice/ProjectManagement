@@ -75,6 +75,7 @@ function Button({ look, children, wide = false, waiting = false, notYet, landing
           justifyContent: 'center',
           gap: 8,
           alignSelf: wide ? 'stretch' : 'flex-start',
+          zIndex: 2,
         },
         look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent } : look === 'line' ? edge(hovered ? c.ink : c.control) : { backgroundColor: c.fill },
       ]}
@@ -128,7 +129,7 @@ export function Act({ children, small = false, opens, said, landing, leaves, wai
       aria-busy={waiting || undefined}
       aria-expanded={opens?.open}
       {...domProps({ 'aria-controls': opens?.open ? opens.id : undefined })}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, minWidth: 44, alignSelf: 'flex-start' }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, minWidth: 44, alignSelf: 'flex-start', zIndex: 2 }}
     >
       {({ hovered }) => (
         <>

@@ -204,7 +204,7 @@ export function Filter<Id extends string>({ label, kinds, chosen, onChoose }: Fi
 }
 
 /** A round button of one icon. */
-export function Round({ icon, label, onPress, off = false, ringed = false, size = 16 }: { icon: IconComponent; label: string; onPress: () => void; off?: boolean; ringed?: boolean; size?: number }) {
+export function Round({ icon, label, onPress, off = false, ringed = false, directional = false, size = 16 }: { icon: IconComponent; label: string; onPress: () => void; off?: boolean; ringed?: boolean; /** It points along the line, so it turns over in Arabic. */ directional?: boolean; size?: number }) {
   const { c } = useLook();
   return (
     <Target
@@ -216,7 +216,7 @@ export function Round({ icon, label, onPress, off = false, ringed = false, size 
         ringed ? edge(off ? c.planned : hovered ? c.ink : c.control) : hovered ? { backgroundColor: c.hover } : null,
       ]}
     >
-      <Icon icon={icon} weight="bold" size={size} color={off ? c.planned : c.ink} />
+      <Icon icon={icon} weight="bold" directional={directional} size={size} color={off ? c.planned : c.ink} />
     </Target>
   );
 }

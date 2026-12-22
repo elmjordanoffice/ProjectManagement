@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { StoneState } from '@almodeer/charts';
 import type { Locale } from '@almodeer/i18n';
-import type { Did, Due, Person, Press, Source, Way } from '../hand';
+import type { Day, Did, Due, Person, Press, Source, Way } from '../hand';
 
 /** The parts of a page, as a page hands them over (docs/ui/house-style.md 7 to 10 and 12). */
 
@@ -209,13 +209,27 @@ export interface MenuProps {
 
 /* ---------------------------------------------------------------- lists and tables */
 
-/** `Row`: one record. The whole of it is pressed. */
+/** `Rows`: rows under each other, a line of 1 between them. */
+export interface RowsProps {
+  /** What they are, where no heading right over them says it. */
+  label?: string;
+  children: ReactNode;
+}
+
+/** `Facts`: what is said about a thing, with a dot between two facts only while they share a line. */
+export interface FactsProps {
+  of: readonly ReactNode[];
+}
+
+/** `Row`: one record. The whole of it is pressed; a source in its note keeps its own press. */
 export interface RowProps {
   /** Before its name: a face, a stone. */
   mark?: ReactNode;
+  /** A string is a record's own name, as it was typed: two lines, then cut at a word's end. The app's own words come as a node and are never cut. */
   name: ReactNode;
   /** 500 where every row is alike. */
   plain?: boolean;
+  /** What is said about it under its name: one thing, or `Facts`. */
   note?: ReactNode;
   end?: ReactNode;
   open?: Press;
@@ -227,8 +241,11 @@ export interface RowProps {
 /** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. */
 export interface DatedRowProps extends Omit<RowProps, 'mark' | 'plain'> {
   when: Due;
-  /** The column is wide enough for two dates in this list, because one of its rows has two. */
+  /** The project's day: a date in another year says its year. */
+  today: Day;
+  /** The column is wide enough for two dates, or a date with its year, because one of this list's rows has one. */
   two?: boolean;
+  /** Whose it is, first in its note. */
   who?: readonly Person[];
 }
 
@@ -261,7 +278,10 @@ export interface Entry {
   said: string;
 }
 
-/** `OpenList`: a list on the grey with its open entry on the page beside it; on a phone, one page each. */
+/**
+ * `OpenList`: a list on the grey with its open entry on the page beside it. On a phone each is a page, and the way back
+ * stands in the phone's bar, which the page gives `onOpen(null)`. It is the whole page: it takes no frame.
+ */
 export interface OpenListProps {
   /** Groups that say when each entry bites. */
   groups: readonly { id: string; title: string; entries: readonly Entry[] }[];
@@ -296,7 +316,7 @@ export interface Column<R> {
   sort?: (row: R) => string | number | null;
 }
 
-/** `FullTable`: a workbench's table. Its heading stays. On a phone the page gives the open list instead. */
+/** `FullTable`: a workbench's table. Its heading stays, and so does its first column where the rest slides under it. On a phone the page gives the open list instead. */
 export interface FullTableProps<R> {
   label: string;
   columns: readonly Column<R>[];
