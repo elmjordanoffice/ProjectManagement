@@ -1,14 +1,17 @@
 /**
  * A register's full table (docs/spaces-and-registers.md section 6): every column, in the register's
- * order, one tap from its plain list. Wide screens get the table with headings that sort; a phone or
- * a tablet, where columns would not fit, gets each row as a block of labelled lines. "Open" and "All"
- * filter the rows.
+ * order, one tap from its plain list. Wide screens get the table with headings that sort, which scrolls
+ * sideways with its first two columns held when a register has more than fit; a phone or a tablet,
+ * where columns would not fit, gets each row as a block of labelled lines. "Open" and "All" filter the
+ * rows.
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Card, Segmented, Sheet, Table, Text, useTableRoom, type TableColumn } from '../ui';
+import { useLabelWidth } from '../visuals/Frame';
+import { tableFit } from './tableFit';
 
 export interface FullColumn<R> {
   key: string;
@@ -46,10 +49,16 @@ export function FullTable<R>({
   const room = useTableRoom(960);
   const [which, setWhich] = useState<'open' | 'all'>('open');
   const shown = isOpen && which === 'open' ? rows.filter(isOpen) : rows;
+  const labelWidth = useLabelWidth();
+  const fit = tableFit(
+    columns.map((c) => ({ width: c.width, heading: labelWidth(c.label, 'caption') })),
+    room.width,
+  );
   const tableColumns: TableColumn<R>[] = columns.map((c, i) => ({
     key: c.key,
     label: c.label,
-    width: c.width,
+    width: c.width || i < fit.held ? fit.least[i] : undefined,
+    minWidth: fit.least[i],
     flex: c.width ? undefined : i === 1 ? 2 : 1,
     compare: c.compare ?? ((a, b) => c.text(a).localeCompare(c.text(b), t.locale)),
     cell: (row): ReactNode => (
@@ -73,7 +82,7 @@ export function FullTable<R>({
           />
         ) : null}
         {room.wide ? (
-          <Table label={title} columns={tableColumns} groups={[{ key: 'all', rows: shown }]} rowKey={rowKey} onOpen={onRow} />
+          <Table label={title} columns={tableColumns} groups={[{ key: 'all', rows: shown }]} rowKey={rowKey} onOpen={onRow} held={fit.held} />
         ) : (
           <View role="list" aria-label={title} style={{ gap: space[3] }}>
             {shown.map((row) => (

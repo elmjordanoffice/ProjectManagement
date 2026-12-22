@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 import { corner } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { useMarkerSlide, type Rect } from '../ui';
-import { spanFromStart } from '../ui/moves';
+import { markerPath, spanFromStart, type MarkerPath } from '../ui/moves';
 
 export interface NavMarker {
   /** onLayout for the track the items sit on, the box the marker is drawn in. */
@@ -36,11 +36,10 @@ export function useNavMarker(place: string | null, axis: 'x' | 'y' = 'x'): NavMa
   const t = useTheme();
   const [track, setTrack] = useState({ width: 0, height: 0 });
   const [laid, setLaid] = useState<Partial<Record<string, Rect>>>({});
-  const [start] = useState(place);
-  const moved = useRef(false);
-  // Once the place has changed the marker carries the fill for good, decided in this render so the
-  // new place never fills itself alongside the marker for a frame.
-  if (place !== start) moved.current = true;
+  const path = useRef<MarkerPath>({ start: null, moved: false });
+  // Once the person has moved from one place to another the marker carries the fill for good, decided
+  // in this render so the new place never fills itself alongside the marker for a frame.
+  path.current = markerPath(path.current, place);
   // Under reduced motion the current item always fills itself and the fill moves at once, so its
   // label never stands for a moment on the bare track while the marker fades through.
   const rect = (place && laid[place]) || null;
@@ -51,7 +50,7 @@ export function useNavMarker(place: string | null, axis: 'x' | 'y' = 'x'): NavMa
     setTrack((was) => (was.width === width && was.height === height ? was : { width, height }));
   }, []);
   const report = useCallback((key: string, box: Rect) => setLaid((was) => (same(was[key], box) ? was : { ...was, [key]: box })), []);
-  return { onTrackLayout, report, carried: moved.current && !t.prefs.reduceMotion, axis, rect, track, style };
+  return { onTrackLayout, report, carried: path.current.moved && !t.prefs.reduceMotion, axis, rect, track, style };
 }
 
 /** The marker itself: put it first inside the track, before the items it slides beneath. `colour` is the accent unless the row marks its current item more quietly. */

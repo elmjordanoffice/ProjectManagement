@@ -12,6 +12,8 @@ import { Fragment } from 'react';
 import { View } from 'react-native';
 import { splitIsolates } from '@almodeer/i18n';
 import { Text } from '../ui';
+import { web } from '../ui/web';
+import { useLabelWidth } from '../visuals/Frame';
 
 export type DetailPart = string | { text: string; late: boolean } | null | false | undefined;
 
@@ -43,10 +45,11 @@ export function DetailLine({ parts, variant = 'footnote', numberOfLines }: { par
 const LAST_PART = 100;
 const NAME = 10;
 const shrinkOf = (weight: number, nth: number) => weight * NAME * 10 ** Math.min(nth, 4);
-/** The narrowest a name is cut to: room for its first letter and the ellipsis. */
-const NAME_MIN = 16;
+/** The narrowest a name is cut to: a few of its letters and the ellipsis, so it can still be told from another. A shorter name keeps its own width. */
+const NAME_MIN = 56;
 
 function OneLine({ shown, variant }: { shown: Shown[]; variant: 'footnote' | 'caption' }) {
+  const widthOf = useLabelWidth();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', flexShrink: 1, minWidth: 0, overflow: 'hidden' }}>
       {shown.map((p, i) => {
@@ -61,8 +64,8 @@ function OneLine({ shown, variant }: { shown: Shown[]; variant: 'footnote' | 'ca
             weight={p.late ? '500' : undefined}
             autoDirection
             numberOfLines={1}
-            // A name keeps room for its ellipsis at least, so a name cut away entirely still reads «…», never an empty «».
-            style={{ flexShrink: shrink, minWidth: name ? NAME_MIN : shrink > 0 ? 0 : undefined }}
+            // Each box keeps the space at its edge, which a one-line box would drop, so «من» stands apart from the name after it.
+            style={[{ flexShrink: shrink, minWidth: name ? Math.min(NAME_MIN, Math.floor(widthOf(text, variant) * 0.85)) : shrink > 0 ? 0 : undefined }, web({ whiteSpace: 'pre' })]}
           >
             {text}
           </Text>
@@ -70,7 +73,7 @@ function OneLine({ shown, variant }: { shown: Shown[]; variant: 'footnote' | 'ca
         return (
           <Fragment key={i}>
             {i > 0 ? (
-              <Text variant={variant} tone="muted" style={{ flexShrink: 0 }}>
+              <Text variant={variant} tone="muted" style={[{ flexShrink: 0 }, web({ whiteSpace: 'pre' })]}>
                 {' · '}
               </Text>
             ) : null}

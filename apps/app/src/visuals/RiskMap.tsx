@@ -3,15 +3,16 @@
  * and impact growing in the reading direction, each cell counting its risks in ink on the neutral
  * fill. A cell holding a risk with no owner or response has the amber inner edge and "Incomplete";
  * one past its review date the red inner edge and "Overdue", and red wins. 3 by 3 on a phone, 5 by 5
- * wider: the map follows the screen (section 14.3). On desktop the top three risks are numbered in
- * their cells, as ink dots, and named beside the map; there the counts step back to a muted figure in
+ * wider, and 3 by 3 again in a frame too narrow for five cells (section 14.3). On desktop the top
+ * three risks are numbered in their cells, as ink dots, and named beside the map, or under it when
+ * too little of the frame is left to read a name in; there the counts step back to a muted figure in
  * each cell's top corner, "+{n}" beside the dots for a cell's other risks, so a count never reads as
  * one of the numbered risks.
  */
 import { View } from 'react-native';
 import Svg, { Circle, Rect } from 'react-native-svg';
 import { formatNumber, interpolate } from '@almodeer/i18n';
-import { layoutRiskMap, MARK, SIZES, STROKE, type Dir, type RiskCell, type RiskScale } from '@almodeer/charts';
+import { layoutRiskMap, listBeside, MARK, riskGridFor, SIZES, STROKE, type Dir, type RiskCell, type RiskScale } from '@almodeer/charts';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../ui';
@@ -77,17 +78,16 @@ function Drawn({
 }) {
   const t = useTheme();
   const labelWidth = useLabelWidth();
-  // The map follows the screen, not its own width.
   const screen = t.layout;
-  const grid: RiskScale = screen === 'phone' ? 3 : 5;
-  const shown = Math.min(grid, scale) as RiskScale;
   // On the 5 by 5 map the steps read as the register's words where it gives them; folded, as bands.
   const stepOf = (axis: 'likelihood' | 'impact', n: number, of: RiskScale) => (of === 5 && words ? (words[axis][n - 1] ?? String(n)) : riskStep({ m: t.m, locale: t.locale }, n, of));
-  const steps = Array.from({ length: shown }, (_, i) => stepOf('likelihood', i + 1, shown));
   // The widths are estimates: a little slack keeps a step's name on one line.
-  const axis = Math.max(...steps.map((s) => labelWidth(s, 'caption'))) + space[1] + MARK.labelLine;
+  const axisFor = (n: RiskScale) => Math.max(...Array.from({ length: n }, (_, i) => labelWidth(stepOf('likelihood', i + 1, n), 'caption'))) + space[1] + MARK.labelLine;
+  // A phone folds the scale; anywhere else the map's own frame decides, since a card may hold half a row.
+  const grid: RiskScale = scale === 3 || screen === 'phone' ? 3 : riskGridFor(width, axisFor(5));
+  const axis = axisFor(grid);
   const numbered = screen === 'desktop' ? top.slice(0, 3) : [];
-  const options = { risks, scale, grid, cellMax: SIZES.riskCell[screen], axis, numbered, marker: MARKER, dir };
+  const options = { risks, scale, grid, cellMax: SIZES.riskCell[grid < scale ? 'phone' : screen], axis, numbered, marker: MARKER, dir };
   // The map takes the room its cells need and starts at the reading start; any room left holds the named risks.
   const mapWidth = axis + layoutRiskMap({ ...options, width }).width;
   const layout = layoutRiskMap({ ...options, width: mapWidth });
@@ -210,10 +210,11 @@ function Drawn({
     </View>
   );
   if (numbered.length === 0) return map;
+  const beside = listBeside(width, mapWidth, space[6]);
   return (
-    <View style={{ flexDirection: 'row', gap: space[6], alignItems: 'flex-start' }}>
+    <View style={beside ? { flexDirection: 'row', gap: space[6], alignItems: 'flex-start' } : { gap: space[4], alignItems: 'flex-start' }}>
       {map}
-      <View role="list" style={{ flex: 1, gap: space[2], paddingTop: title }}>
+      <View role="list" style={beside ? { flex: 1, gap: space[2], paddingTop: title } : { alignSelf: 'stretch', gap: space[2] }}>
         {numbered.map((id, i) => (
           <Text key={id} role="listitem" variant="footnote" autoDirection>
             {interpolate(t.m.visuals.riskMap.numbered, { number: formatNumber(t.locale, i + 1), title: byId.get(id)?.title ?? '' })}

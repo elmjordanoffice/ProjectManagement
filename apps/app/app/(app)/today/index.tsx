@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { identityFor, partyColor, radius, space } from '@almodeer/tokens';
+import { partyColor, projectIdentity, radius, space } from '@almodeer/tokens';
 import { finishLine, formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { byRisk, isLateOrAtRisk, monthMarks, STAGES, positionIn, timeline } from '@almodeer/domain';
 import { useTRPC } from '../../../src/lib/trpc';
@@ -424,7 +424,7 @@ function ActiveToday() {
                 marginBottom: space[3],
               }}
             >
-              <Dot color={identityFor(p.id)} size={10} />
+              <Dot color={projectIdentity(session.project!.identity)} size={10} />
               <Tag label={p.code} lang="en" />
               <Tag label={t.m.projects.approaches[p.approachChoice.choice]} outline />
             </View>

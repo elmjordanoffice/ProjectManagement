@@ -530,7 +530,7 @@ Every register follows the same pattern:
 1. the sentence that answers its question;
 2. its visual (section 12);
 3. the plain list, each row in words, with what needs attention first;
-4. "Full table" «الجدول الكامل», one tap away, with every column, sorting and filters;
+4. "Full table" «الجدول الكامل», one tap away, with every column, sorting and filters; no column is narrower than its heading, and a table wider than its sheet scrolls sideways with its first two columns held;
 5. "Export" (section 14).
 
 Tapping an entry opens its sheet: a side sheet on desktop and tablet, a sheet at the large detent on phone. The sheet holds every field, the sources (each opens its passage, task, check-in or decision), the links, any gap check on it, its history and, for a draft, "Confirm" «تأكيد» as an ink primary button.

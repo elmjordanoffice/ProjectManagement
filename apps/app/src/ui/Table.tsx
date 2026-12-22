@@ -3,17 +3,18 @@
  * that stay in view while the page scrolls and sort the rows. Phones and tablets keep their stacked
  * rows, where columns would not fit. A heading sorts its column one way, then the other, then back
  * to the list's own order, and says which way to screen readers (aria-sort). Rows can sit in
- * groups, such as phases, which a sort keeps: it orders the rows inside each group.
+ * groups, such as phases, which a sort keeps: it orders the rows inside each group. A table with more
+ * columns than fit scrolls sideways, its first columns held (`held`).
  */
 import { useState, type ReactNode } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
+import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon } from './Icon';
 import { CaretDownIcon, CaretUpDownIcon, CaretUpIcon } from './icons';
 import { Press } from './Press';
 import { Text } from './Text';
-import { domProps, web } from './web';
+import { domProps, isWeb, web } from './web';
 import { nextSort, sortRows, type TableSort } from './tableSort';
 
 /** The narrowest a list can be and still read as a table; narrower, it keeps its stacked rows. */
@@ -23,11 +24,11 @@ export const TABLE_MIN = 880;
  * Whether a list has room for its table, measured where it is drawn, so Deputy's panel open beside
  * the page counts too. Only on a desktop: a tablet keeps its stacked rows, as a phone does.
  */
-export function useTableRoom(min = TABLE_MIN): { wide: boolean; onLayout: (e: LayoutChangeEvent) => void } {
+export function useTableRoom(min = TABLE_MIN): { wide: boolean; width: number; onLayout: (e: LayoutChangeEvent) => void } {
   const t = useTheme();
   // Before the list is measured, a guess from the window: the sidebar and margins take about 360 points.
   const [width, setWidth] = useState(t.width - 360);
-  return { wide: t.layout === 'desktop' && width >= min, onLayout: (e) => setWidth(e.nativeEvent.layout.width) };
+  return { wide: t.layout === 'desktop' && width >= min, width, onLayout: (e) => setWidth(e.nativeEvent.layout.width) };
 }
 
 export interface TableColumn<R> {
@@ -35,6 +36,8 @@ export interface TableColumn<R> {
   label: string;
   /** A fixed width; without one the column shares what is left with the others by `flex`. */
   width?: number;
+  /** The least width of a column that shares what is left, so its heading and its words can be read. */
+  minWidth?: number;
   flex?: number;
   /** How two rows compare when sorted by this column; a column without one does not sort. */
   compare?: (a: R, b: R) => number;
@@ -60,6 +63,7 @@ export function Table<R>({
   onOpen,
   highlighted,
   rowTestID,
+  held = 0,
 }: {
   label: string;
   columns: TableColumn<R>[];
@@ -71,11 +75,24 @@ export function Table<R>({
   highlighted?: (row: R) => boolean;
   /** A test id for each row, for checks that find a row by what it holds. */
   rowTestID?: (row: R) => string | undefined;
+  /**
+   * When the columns together are wider than the page: how many of the first ones stay in view while
+   * the others scroll sideways beside them. The table then scrolls in a frame of its own, with its
+   * headings still at the top. Each held column needs a `width`, and the rest a `width` or a `minWidth`.
+   */
+  held?: number;
 }) {
   const t = useTheme();
   const [sort, setSort] = useState<TableSort | null>(null);
   const sortedBy = sort ? columns.find((c) => c.key === sort.key) : undefined;
-  const size = (c: TableColumn<R>) => (c.width ? { width: c.width } : { flex: c.flex ?? 1, minWidth: 0 });
+  const sideways = held > 0;
+  const size = (c: TableColumn<R>) => (c.width ? { width: c.width, ...(sideways ? { flexShrink: 0 } : null) } : { flex: c.flex ?? 1, minWidth: c.minWidth ?? 0 });
+  const least = columns.reduce((sum, c) => sum + (c.width ?? c.minWidth ?? 0), 0);
+  // A held column keeps its place at the start, on the card's own ground, while the others pass under it.
+  const hold = (i: number) =>
+    i < held
+      ? [{ zIndex: 1, backgroundColor: t.c.card }, web({ position: 'sticky', insetInlineStart: columns.slice(0, i).reduce((sum, c) => sum + (c.width ?? 0), 0) })]
+      : null;
   const cellPad = { paddingHorizontal: space[2] };
   const full = (children: ReactNode) => (
     <View role="row">
@@ -84,17 +101,18 @@ export function Table<R>({
       </View>
     </View>
   );
-  return (
-    <View role="table" aria-label={label}>
+  const table = (
+    <View role="table" aria-label={label} style={sideways ? { minWidth: least } : undefined}>
       {/* The headings stay at the top of the window while the rows scroll under them. */}
       <View
         role="row"
         style={[
           { flexDirection: 'row', alignItems: 'center', minHeight: 40, borderBottomWidth: 1, borderBottomColor: t.c.line, backgroundColor: t.c.card, zIndex: 1 },
           web({ position: 'sticky', top: 0 }),
+          sideways ? { zIndex: 2 } : null,
         ]}
       >
-        {columns.map((c) => {
+        {columns.map((c, i) => {
           const direction = sort?.key === c.key ? sort.direction : undefined;
           const heading = (
             <Text variant="caption" weight="600" tone={direction ? undefined : 'muted'} numberOfLines={1} style={c.labelHidden ? { width: 1, height: 1, overflow: 'hidden', opacity: 0 } : undefined}>
@@ -102,7 +120,7 @@ export function Table<R>({
             </Text>
           );
           return (
-            <View key={c.key} role="columnheader" {...domProps({ 'aria-sort': c.compare ? (direction ?? 'none') : undefined })} style={[size(c), { justifyContent: 'center' }]}>
+            <View key={c.key} role="columnheader" {...domProps({ 'aria-sort': c.compare ? (direction ?? 'none') : undefined })} style={[size(c), { justifyContent: 'center' }, hold(i)]}>
               {c.compare ? (
                 <Press
                   role="button"
@@ -156,8 +174,8 @@ export function Table<R>({
                 onOpen ? null : web({ cursor: 'default' }),
               ]}
             >
-              {columns.map((c) => (
-                <View key={c.key} role="cell" style={[size(c), cellPad, { paddingVertical: space[2] }]}>
+              {columns.map((c, i) => (
+                <View key={c.key} role="cell" style={[size(c), cellPad, { paddingVertical: space[2] }, i < held ? { alignSelf: 'stretch', justifyContent: 'center' } : null, hold(i)]}>
                   {c.cell(row)}
                 </View>
               ))}
@@ -168,4 +186,6 @@ export function Table<R>({
       ))}
     </View>
   );
+  if (!sideways) return table;
+  return isWeb ? <View style={web({ overflow: 'auto', maxHeight: 'calc(86dvh - 180px)' })}>{table}</View> : <ScrollView horizontal>{table}</ScrollView>;
 }

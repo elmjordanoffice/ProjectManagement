@@ -19,7 +19,7 @@ export { chainLevels, layoutChain, longestChain } from './chain';
 export type { ChainLayout, ChainLinkInput, PlacedChainLink, PlacedChainNode } from './chain';
 export { layoutLifecycle, stageStates } from './lifecycle';
 export type { LifecycleLayout, LifecycleStage, StageState } from './lifecycle';
-export { foldLevel, layoutRiskMap, spreadMarkers } from './riskMap';
+export { foldLevel, layoutRiskMap, listBeside, riskGridFor, spreadMarkers } from './riskMap';
 export type { RiskCell, RiskInput, RiskMapLayout, RiskMarker, RiskScale } from './riskMap';
 export { layoutPeople, orderPeople } from './people';
 export type { PeopleLayout, PersonInput, PlacedPerson } from './people';
