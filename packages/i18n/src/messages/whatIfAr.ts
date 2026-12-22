@@ -336,4 +336,20 @@ export const whatIfAr: typeof whatIfEn = {
     invalid: 'تعذّر حساب هذا التغيير. يلزم التحقق من مواعيده وأرقامه.',
     generic: 'حدث خطأ. تُرجى المحاولة مرة أخرى.',
   },
+
+  short: {
+    longer: 'مهمة أطول',
+    shorter: 'مهمة أقصر',
+    start: 'بدء في يوم آخر',
+    arrivesLate: 'وصول بعد الموعد',
+    arrivesEarly: 'وصول قبل الموعد',
+    assumption: 'افتراض خاطئ',
+    duty: 'تأخر العميل',
+    overlap: 'بدء أبكر',
+    daysOff: 'عطلة في {month}',
+    weekdays: plural({ zero: 'أسبوع بلا عمل', one: 'أسبوع من يوم واحد', two: 'أسبوع من يومين', few: 'أسبوع من {count} أيام', many: 'أسبوع من {count} يومًا', other: 'أسبوع من {count} يوم' }),
+    defer: 'بعد التشغيل',
+    cost: 'تكلفة إضافية',
+    more: '{name} وغير ذلك',
+  },
 };

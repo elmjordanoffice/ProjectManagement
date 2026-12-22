@@ -330,4 +330,21 @@ export const whatIfEn = {
     invalid: 'That change cannot be worked out. Check its dates and numbers.',
     generic: 'Something went wrong. Try again.',
   },
+
+  /** A change in two or three words, for the head of a comparison; its full name stands beside it. */
+  short: {
+    longer: 'Longer task',
+    shorter: 'Shorter task',
+    start: 'Another start',
+    arrivesLate: 'Late arrival',
+    arrivesEarly: 'Early arrival',
+    assumption: 'Assumption wrong',
+    duty: 'Client late',
+    overlap: 'Earlier start',
+    daysOff: 'Days off in {month}',
+    weekdays: plural({ one: '1-day week', other: '{count}-day week' }),
+    defer: 'After go-live',
+    cost: 'Extra cost',
+    more: '{name} and more',
+  },
 };
