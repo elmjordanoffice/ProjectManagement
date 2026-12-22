@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale } from '@almodeer/i18n';
-import { emptySection, isRegisterPlan, PLAN_KINDS, PLAN_REGISTER, sectionsIn, type PlanKind, type SectionDef, type SectionValue } from '@almodeer/domain';
+import { emptySection, isGapCheck, isRegisterPlan, PLAN_KINDS, PLAN_REGISTER, planGaps, sectionsIn, type PlanKind, type SectionDef, type SectionValue } from '@almodeer/domain';
 import { openFileLink } from '../lib/files';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { usePlanLive } from '../plan/data';
@@ -14,11 +14,12 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ConfirmDialog, Divider, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleton, Press, scrollToPart, Segmented, Sheet, Status, Text, useToast } from '../ui';
 import { ArrowDownIcon, DownloadSimpleIcon, LockSimpleIcon, ScrollIcon, SealCheckIcon } from '../ui/icons';
-import { DraftSheet, HandWrittenNote, Notice, PlanStatus } from './Bits';
+import { DeputyWordsContext, DraftSheet, HandWrittenNote, Notice, PlanStatus } from './Bits';
 import { isRunning, planErrorText, runErrorText, usePlanPage, type PlanPage, type PlanVersion, type Point } from './data';
 import { SecondOpinion } from './SecondOpinion';
 import { SectionEditor } from './SectionEditor';
 import { SectionView } from './Sections';
+import { plansCounted } from './status';
 
 type Format = 'docx' | 'pdf';
 
@@ -167,7 +168,7 @@ export default function PlanScreen() {
   const qc = useQueryClient();
   const toast = useToast();
   const router = useRouter();
-  const { project } = useSession();
+  const { project, projectRole } = useSession();
   const params = useLocalSearchParams<{ kind: string; version?: string; focus?: string }>();
   const kind = (PLAN_KINDS as readonly string[]).includes(params.kind) ? (params.kind as PlanKind) : null;
   const page = usePlanPage(kind ?? 'charter', params.version || undefined, t.locale);
@@ -291,7 +292,7 @@ export default function PlanScreen() {
     return (
       <>
         {back}
-        <EmptyState icon={ScrollIcon} title={t.m.common.notFound} body={pluralise(t.locale, t.m.plans.subtitleOther, PLAN_KINDS.length - 1)} />
+        <EmptyState icon={ScrollIcon} title={t.m.common.notFound} body={pluralise(t.locale, t.m.plans.subtitleOther, plansCounted(projectRole) - 1)} />
       </>
     );
   }
@@ -376,6 +377,8 @@ export default function PlanScreen() {
           ? t.m.plans.errors.scheduleOutOfDate
           : null;
   const approveMode: ApproveMode = !review ? 'unchallenged' : review.stale ? 'stale' : 'normal';
+  // What the manager said they would fix themselves. Approving does not wait for it, and cannot tell whether it was done.
+  const toFix = review ? data.points.filter((p) => p.response === 'accepted' && !(p.origin === 'check' && isGapCheck(p.code))) : [];
   const approveBody = [
     interpolate(t.m.plans.approveBody, { number: formatNumber(t.locale, version.number), plan: inSentence }),
     kind === 'schedule' ? t.m.plans.approveScheduleBody : null,
@@ -461,39 +464,44 @@ export default function PlanScreen() {
 
   // A section of work in sprints shows only on a plan that holds it (docs/delivery-and-agile.md section 17.8).
   const sections = sectionsIn(kind, version.content);
+  const deputyWords = version.handWritten ? 'handWritten' : version.composed ? 'confirmed' : 'suggested';
+  const gaps = planGaps(kind, version.content);
   const planDocument = (
-    <Card padding={phone ? space[4] : desktop ? space[8] : space[6]}>
-      <View style={{ gap: space[6] }}>
-        {sections.map((def, i) => {
-          const value: SectionValue = version.content.sections[def.key] ?? emptySection(def);
-          return (
-            <View key={def.key} style={{ gap: space[6] }}>
-              {i > 0 ? <Divider /> : null}
-              <SectionView
-                kind={kind}
-                def={def}
-                value={value}
-                composed={version.composed}
-                marks={data.marks.filter((m) => m.section === def.key)}
-                draft={isDraft}
-                openPoints={openPoints.filter((p) => p.section === def.key).length}
-                onEdit={
-                  editable
-                    ? () => {
-                        setEditError(null);
-                        setEditing(def);
-                      }
-                    : null
-                }
-              />
-            </View>
-          );
-        })}
-      </View>
-    </Card>
+    <DeputyWordsContext.Provider value={deputyWords}>
+      <Card padding={phone ? space[4] : desktop ? space[8] : space[6]}>
+        <View style={{ gap: space[6] }}>
+          {sections.map((def, i) => {
+            const value: SectionValue = version.content.sections[def.key] ?? emptySection(def);
+            return (
+              <View key={def.key} style={{ gap: space[6] }}>
+                {i > 0 ? <Divider /> : null}
+                <SectionView
+                  kind={kind}
+                  def={def}
+                  value={value}
+                  composed={version.composed}
+                  marks={data.marks.filter((m) => m.section === def.key)}
+                  gaps={gaps.filter((g) => g.section === def.key)}
+                  draft={isDraft}
+                  openPoints={openPoints.filter((p) => p.section === def.key).length}
+                  onEdit={
+                    editable
+                      ? () => {
+                          setEditError(null);
+                          setEditing(def);
+                        }
+                      : null
+                  }
+                />
+              </View>
+            );
+          })}
+        </View>
+      </Card>
+    </DeputyWordsContext.Provider>
   );
 
-  const handWritten = Boolean(data.draftRun?.handWritten && data.draftRun.status === 'succeeded');
+  const handWritten = version.handWritten;
   const secondOpinion =
     data.canManage && isDraft && version.isCurrent ? (
       <SecondOpinion
@@ -630,7 +638,22 @@ export default function PlanScreen() {
         busy={approve.isPending}
         onCancel={() => setApproving(null)}
         onConfirm={() => approving && approve.mutate({ versionId: approving.versionId, rowVersion: approving.rowVersion, withoutReview: approving.mode !== 'normal' })}
-      />
+      >
+        {toFix.length > 0 ? (
+          <View testID="approve-to-fix" style={{ gap: space[2] }}>
+            <Text variant="footnote" weight="600">
+              {pluralise(t.locale, t.m.secondOpinion.toFixListed, toFix.length)}
+            </Text>
+            <View role="list" style={{ gap: space[1] }}>
+              {toFix.map((p) => (
+                <Text key={p.id} role="listitem" variant="footnote" autoDirection>
+                  {p.weakness ?? (p.code ? `${t.m.planChecks[p.code]}${p.subject ? ` ${p.subject}` : ''}` : '')}
+                </Text>
+              ))}
+            </View>
+          </View>
+        ) : null}
+      </ConfirmDialog>
       <ExportSheet open={exporting} plan={inSentence} versionId={version.id} onClose={() => setExporting(false)} />
       {draftSheet}
     </View>

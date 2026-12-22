@@ -1,6 +1,7 @@
 /**
- * What the project's records say today of the dates and rhythms a plan gives (docs/plan-set.md section
- * 4), on the demo project of 10 March 2027: the contract gives two dates for the testing release and
+ * What Charter and plans says of a plan beside its own words (docs/plan-set.md sections 1, 3 and 4): what
+ * it lacks, that the work has started, whose text it is, and what the project's records say today of the
+ * dates and rhythms it gives, on the demo project of 10 March 2027: the contract gives two dates for the testing release and
  * two rhythms for reports, and the solution design's date has passed. A draft shows each in its row, on
  * the page and in its files; an approved version stays word for word as approved, with the notes beside
  * it on the page only. The contract is read with the HAND-WRITTEN end-to-end answers, never model output.
@@ -34,6 +35,34 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(() => stopLiving(l));
+
+describe('the plan set at a glance', { timeout: 120_000 }, () => {
+  it('names what the scope statement lacks, the count its own second opinion gives, and which section is not complete', async () => {
+    const list = await l.api('layla').plans.list.query({ projectId: P });
+    if (!list.visible) throw new Error('hidden');
+    const scope = list.plans.find((p) => p.kind === 'scope')!;
+    expect(scope.current!.summary.deliverablesWithoutAcceptance).toBe(5);
+    expect(scope.gaps).toEqual([{ code: 'deliverable_without_acceptance', section: 'deliverables', count: 5 }]);
+    expect(list.plans.find((p) => p.kind === 'charter')!.gaps).toEqual([]);
+  });
+
+  it('says that the work has started, on the day the kick-off was held, on the plans’ page and the kickoff’s', async () => {
+    const list = await l.api('layla').plans.list.query({ projectId: P });
+    expect(list.visible && list.started).toEqual({ on: '2027-01-21' });
+    const kickoff = await l.api('layla').kickoff.state.query({ projectId: P });
+    expect(kickoff.visible && kickoff.started).toEqual({ on: '2027-01-21' });
+  });
+
+  it('says a hand-written version is hand-written, to everyone who reads it', async () => {
+    const charter = (await plan('layla', 'charter')).version!;
+    expect(charter.handWritten).toBe(true);
+    await l.api('layla').plans.approve.mutate({ versionId: charter.id, rowVersion: charter.rowVersion, withoutReview: true });
+    expect((await plan('yousef', 'charter')).version!.handWritten).toBe(true);
+    // A new version copied from it still holds the same hand-written text.
+    const { versionId } = await l.api('layla').plans.newVersion.mutate({ documentId: (await plan('layla', 'charter')).documentId! });
+    expect((await plan('layla', 'charter')).version).toMatchObject({ id: versionId, handWritten: true });
+  });
+});
 
 describe('a draft plan’s dates', { timeout: 120_000 }, () => {
   it('mark the testing release with both of the contract’s dates, and the design whose date has passed as late', async () => {

@@ -321,10 +321,13 @@ export function ConfirmDialog({
   busy,
   onConfirm,
   onCancel,
+  children,
 }: {
   open: boolean;
   title: string;
   body?: string;
+  /** Under the words, what the confirmation is about: a list of what stays open, say. */
+  children?: ReactNode;
   confirmLabel: string;
   destructive?: boolean;
   busy?: boolean;
@@ -346,6 +349,8 @@ export function ConfirmDialog({
           <Button label={confirmLabel} variant={destructive ? 'destructive' : 'primary'} onPress={onConfirm} loading={busy} block={phone} />
         </>
       }
-    />
+    >
+      {children}
+    </Sheet>
   );
 }

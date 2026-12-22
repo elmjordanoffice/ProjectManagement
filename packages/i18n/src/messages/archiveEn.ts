@@ -93,15 +93,6 @@ export const archiveEn = {
   sizeKb: '{size} KB',
   sizeMb: '{size} MB',
   outgoingLabels: { payment_request: 'Payment request {n}', change_request: 'CR-{n}', report: 'Report', minutes: 'Minutes', closure_pack: 'Closure pack {n}' },
-  planNames: {
-    charter: 'Project charter',
-    scope: 'Scope statement',
-    schedule: 'Schedule baseline',
-    stakeholders: 'Stakeholder register',
-    responsibilities: 'Responsibility matrix',
-    risks: 'Risk register',
-    communication: 'Communication plan',
-  },
 
   file: {
     question: 'Is this the right file, and the latest?',

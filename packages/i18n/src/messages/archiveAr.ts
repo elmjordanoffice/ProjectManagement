@@ -92,15 +92,6 @@ export const archiveAr: typeof archiveEn = {
   sizeKb: '{size} ك.ب',
   sizeMb: '{size} م.ب',
   outgoingLabels: { payment_request: 'طلب الدفعة {n}', change_request: 'CR-{n}', report: 'تقرير', minutes: 'محضر', closure_pack: 'حزمة الإغلاق {n}' },
-  planNames: {
-    charter: 'ميثاق المشروع',
-    scope: 'بيان النطاق',
-    schedule: 'خط أساس الجدول',
-    stakeholders: 'سجل أصحاب المصلحة',
-    responsibilities: 'مصفوفة المسؤوليات',
-    risks: 'سجل المخاطر',
-    communication: 'خطة التواصل',
-  },
 
   file: {
     question: 'هل هذا هو الملف الصحيح، وأحدث نسخة منه؟',

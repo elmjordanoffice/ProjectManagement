@@ -10,7 +10,7 @@
  * (migration 0005); these procedures check first so a refusal reads clearly.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { FIXTURE_MODEL, PLANNING_PROMPT_VERSIONS } from '@almodeer/ai';
+import { FIXTURE_MODEL, PLANNING_PROMPT_VERSIONS, type AiSetup } from '@almodeer/ai';
 import {
   CHALLENGE_RESPONSES,
   checkPlan,
@@ -19,8 +19,10 @@ import {
   isRegisterPlan,
   planChanges,
   gapRemains,
+  hasDeputyWords,
   isGapCheck,
   PLAN_KINDS,
+  planGaps,
   parsePlanContent,
   planContentSchema,
   projectDayOf,
@@ -40,6 +42,7 @@ import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
+import { startedOf } from '../plans/started';
 import { acceptanceFacts, composeWords, confirmedFactCount, loadBrief, loadMilestones, milestonesOf, newEntryId, planMarks } from '../plans/brief';
 import { mergeSectionEdit } from '../plans/edit';
 import { EXPORT_FORMATS } from '../exports/links';
@@ -89,6 +92,16 @@ function requireOwnEditor(kind: PlanKind) {
 
 /** Whether a Deputy run was answered by the hand-written test fixtures, so the app labels its text. */
 const handWritten = (model: string | null) => model === FIXTURE_MODEL;
+
+/**
+ * Whether a plan's drafted words were written by hand for the tests and the demo. A copy made as the next
+ * version keeps them, so every draft of the plan counts. The runs are the managers'; to everyone else it is
+ * said by the server itself, which answers with the fixtures only outside production.
+ */
+async function holdsHandWritten(tx: Tx, documentId: string, ai: AiSetup): Promise<boolean> {
+  if (ai.available && handWritten(ai.provider.model)) return true;
+  return (await tx.execute(sql`select 1 from plan_run where document_id = ${documentId} and kind = 'draft' and model = ${FIXTURE_MODEL} limit 1`)).rows.length > 0;
+}
 
 interface ReviewState {
   runId: string;
@@ -286,9 +299,11 @@ export const plansRouter = router({
           id: string; kind: PlanKind; cur_id: string | null; cur_number: number | null; cur_status: 'draft' | 'approved' | null; cur_version: number | null;
           cur_summary: PlanSummary | null; cur_updated: Date | null; run_status: RunState | null; run_error: string | null; run_model: string | null;
           app_id: string | null; app_number: number | null; app_summary: PlanSummary | null; approved_on: string | null; approved_at: Date | null; approver: string | null; app_composed: boolean | null;
+          content: unknown;
         }>(sql`select d.id, d.kind, cur.id as cur_id, cur.number as cur_number, cur.status as cur_status, cur.version as cur_version, cur.summary as cur_summary,
                       cur.updated_at as cur_updated, r.status as run_status, r.error_code as run_error, r.model as run_model,
-                      app.id as app_id, app.number as app_number, app.summary as app_summary, app.approved_on::text, app.approved_at, u.name as approver, app.composed as app_composed
+                      app.id as app_id, app.number as app_number, app.summary as app_summary, app.approved_on::text, app.approved_at, u.name as approver, app.composed as app_composed,
+                      case when d.kind in ('scope', 'responsibilities', 'risks') then coalesce(cur.content, app.content) end as content
                from plan_document d
                left join plan_version cur on cur.id = d.current_version_id
                left join plan_run r on r.id = cur.run_id
@@ -306,6 +321,8 @@ export const plansRouter = router({
         canApprove: roles.approves,
         ai: { available: ai.available },
         factCount: roles.manages ? await confirmedFactCount(tx, input.projectId) : 0,
+        /** For the kickoff drafts' tile, which only the managers have. */
+        started: roles.manages ? await startedOf(tx, input.projectId) : null,
         plans: PLAN_KINDS.map((kind) => {
           const d = byKind.get(kind);
           const approved = d?.app_id ? { id: d.app_id, number: d.app_number!, approvedOn: keptDay(clock, d.approved_on, d.approved_at)!, approvedBy: d.approver, summary: d.app_summary! } : null;
@@ -324,6 +341,8 @@ export const plansRouter = router({
             status,
             current,
             approved,
+            /** What the version shown lacks, by its own second opinion's checks: said on the tile, and its bar is not full. */
+            gaps: d?.content ? planGaps(kind, parsePlanContent(kind, d.content)) : [],
             /** Drawn from its register: edited there, and composed from its confirmed rows (section 13). */
             fromRegister: isRegisterPlan(kind),
             draftRun: roles.manages && d?.run_status ? { status: d.run_status, errorCode: d.run_error, handWritten: handWritten(d.run_model) } : null,
@@ -407,6 +426,8 @@ export const plansRouter = router({
           content,
           summary: v.summary,
           isCurrent: v.id === doc.current_version_id,
+          /** Deputy's words in it are hand-written test text. A plan composed from its register has none of its own. */
+          handWritten: !v.composed && hasDeputyWords(content) && (await holdsHandWritten(tx, doc.id, ctx.ai())),
           createdOn: projectDayOf(clock, v.created_at),
           updatedOn: projectDayOf(clock, v.updated_at),
           approvedOn: keptDay(clock, v.approved_on, v.approved_at),

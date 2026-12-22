@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { setApart } from './arabicJoin';
-import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packItemShownKind, packItemShownName, packLetterLines, packLinkLine, packMilestoneLine, packSentence, packTitle, packToPartySentence, packsSummary } from './closureWords';
+import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packItemName, packItemShownKind, packItemShownName, packLetterLines, packLinkLine, packMilestoneLine, packSentence, packTitle, packToPartySentence, packsSummary } from './closureWords';
 import { isolate, textDirection } from './format';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
 import { sinceLineText } from './sinceWords';
 
 const Q = 'Qamar Health Cluster';
@@ -160,6 +162,23 @@ describe('a change request’s line in Arabic', () => {
 
   it('stays as recorded in the lines Deputy reads', () => {
     expect(packLetterLines('ar', pack)[1]!.text.startsWith(`CR-1: ${isolate('Show results in Arabic first')}`)).toBe(true);
+  });
+});
+
+describe('a plan’s one name', () => {
+  const plan = (kind: string) => ({ type: 'plan' as const, title: kind, description: null, kind, label: null, version: 1, versions: 1, lifecycle: 'approved', datedOn: '2027-05-02' });
+  const pack = (kind: string) => ({ organisation: 'Sarab Systems', party: { name: Q }, agreement: null, number: 1, preparedOn: '2027-09-10', milestones: [], items: [plan(kind)], payments: [], open: [] });
+
+  it('is the name Charter and plans gives it, on every page and file', () => {
+    expect(packItemShownName('en', plan('charter'))).toBe(en.planKinds.charter);
+    expect(packItemName('en', plan('charter'))).toBe('Charter');
+    expect(packItemShownName('ar', plan('schedule'))).toBe(ar.planKinds.schedule);
+    expect(packLetterLines('en', pack('charter'), { shown: true })[1]!.text).toContain('Charter (plan version)');
+  });
+
+  it('stays as recorded in the lines Deputy reads', () => {
+    expect(packLetterLines('en', pack('charter'))[1]!.text).toContain('Project charter (plan version)');
+    expect(packLetterLines('ar', pack('schedule'))[1]!.text).toContain('خط أساس الجدول');
   });
 });
 

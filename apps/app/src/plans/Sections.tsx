@@ -9,6 +9,7 @@ import {
   type Level,
   type ListSection,
   type MatrixSection,
+  type PlanGap,
   type PlanKind,
   type PlanMark,
   type RaciLetter,
@@ -364,6 +365,7 @@ export function SectionView({
   onEdit,
   composed = false,
   marks,
+  gaps,
   draft,
 }: {
   kind: PlanKind;
@@ -375,6 +377,8 @@ export function SectionView({
   composed?: boolean;
   /** What the project's records say today of this section's dates and rhythms. */
   marks: readonly PlanMark[];
+  /** What this section lacks, by the second opinion's own checks: said beside what the section asks for. */
+  gaps: readonly PlanGap[];
   /** A draft says it in the row; an approved version keeps its rows, and it stands beside them. */
   draft: boolean;
 }) {
@@ -403,6 +407,11 @@ export function SectionView({
           <Text variant="footnote" tone="muted" style={{ maxWidth: 640 }}>
             {words.why}
           </Text>
+          {gaps.map((g) => (
+            <Text key={g.code} variant="footnote" weight="600" testID={`section-gap-${def.key}`}>
+              {pluralise(t.locale, t.m.secondOpinion.groups[g.code], g.count)}
+            </Text>
+          ))}
         </View>
         {phone ? (
           points || edit ? (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkPlan, composePlan, planDateMarks, scheduleMatchesPlan, summarisePlan, type BriefFact, type BriefMilestone, type ComposeWords, type PlanningBrief, type TableSection } from './index';
+import { checkPlan, completeSections, composePlan, planDateMarks, planGaps, scheduleMatchesPlan, summarisePlan, type BriefFact, type BriefMilestone, type ComposeWords, type PlanningBrief, type TableSection } from './index';
 
 const words: ComposeWords = {
   percent: (v) => `${v}%`,
@@ -33,6 +33,11 @@ describe('tying acceptance criteria to deliverables', () => {
     // The app has no acceptance terms of its own, so the plan says so instead of borrowing the guide's.
     expect(summarisePlan('scope', scope).deliverablesWithoutAcceptance).toBe(1);
     expect(checkPlan('scope', scope).filter((c) => c.code === 'deliverable_without_acceptance').map((c) => c.subject)).toEqual(['Mobile app']);
+    // The section has rows, so it is written; with a gap in it, it is not complete.
+    const gaps = planGaps('scope', scope);
+    expect(gaps).toEqual([{ code: 'deliverable_without_acceptance', section: 'deliverables', count: 1 }]);
+    expect(completeSections(8, gaps)).toBe(7);
+    expect(completeSections(8, [])).toBe(8);
   });
 
   it('does the same with Arabic names', () => {

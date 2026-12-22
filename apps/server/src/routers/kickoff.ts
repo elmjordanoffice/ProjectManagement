@@ -12,6 +12,7 @@ import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
 import { dayOrNone, projectClock } from '../plan/clock';
+import { startedOf } from '../plans/started';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const kindInput = z.enum(KICKOFF_DRAFTS);
@@ -65,6 +66,8 @@ export const kickoffRouter = router({
         visible: true as const,
         canMarkSent: roles.approves,
         ai: { available: ctx.ai().available },
+        /** The work has started, and the day the kick-off was held, so the page never says these come first. */
+        started: await startedOf(tx, input.projectId),
         charterApproved: (await approvedCharterLanguage(tx, input.projectId)) !== null,
         drafts: KICKOFF_DRAFTS.map((kind) => {
           const d = drafts.find((x) => x.kind === kind);
