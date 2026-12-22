@@ -278,7 +278,7 @@ test.describe('C5: the live link', () => {
     await outside(browser, async (reader) => {
       await reader.goto(`/r/${ids.token}`);
       await expect(reader.getByRole('heading', { level: 1, name: ids.clientTitle })).toBeVisible();
-      await expect(reader.getByText('Approved by Layla Haddad on 10 March 2027. This is the version that was sent, and it does not change.')).toBeVisible();
+      await expect(reader.getByText('Approved by Layla Haddad on 10 March 2027. This is the approved version, and it does not change.')).toBeVisible();
       await expect(reader.getByText(ANNEX).first()).toBeVisible();
       await expect(reader.getByRole('img', { name: 'The logo of Sarab Systems' })).toBeVisible();
       // Nothing else of the project: no navigation, no sign-in.
@@ -321,7 +321,8 @@ test.describe('C5: the live link', () => {
 
     await outside(browser, async (reader) => {
       await reader.goto(`/r/${ids.token}`);
-      await expect(reader.getByText(/^Solution design accepted: due 7 March 2027 \(Annex B, M2\), planned .+\. Late\.$/)).toBeVisible();
+      // Under Milestones and under what we owe them, in the same words.
+      await expect(reader.getByText('Solution design accepted: due 7 March 2027 (Annex B, M2). Late.', { exact: true })).toHaveCount(2);
       await expect(reader.getByText(/^Solution design accepted: done on/)).toHaveCount(0);
     });
 
@@ -332,9 +333,10 @@ test.describe('C5: the live link', () => {
       await signInAs(co, USERS.hana.email, `/report/reports/${ids.client}`);
       await co.getByRole('button', { name: 'Live view', exact: true }).click();
       await expect(co.getByText('Live: this is today’s data, not what was sent on 10 March 2027.')).toBeVisible();
-      // Done, on the day its finish stands on the Schedule.
-      await expect(co.getByText(/^Solution design accepted: done on \d{1,2} \w+ 2027\.$/).first()).toBeVisible();
-      await expect(co.getByText(/^Solution design accepted: due 7 March 2027 \(Annex B, M2\), planned /)).toHaveCount(0);
+      // Done on the day Layla marked it, not on the day the plan had for it.
+      await expect(co.getByText('Solution design accepted: done on 10 March 2027.', { exact: true }).first()).toBeVisible();
+      // Its due date stays among the figures, and no line calls it due or late any more.
+      await expect(co.getByText(/^Solution design accepted: due 7 March 2027 \(Annex B, M2\)/)).toHaveCount(0);
     } finally {
       await hana.close();
     }
