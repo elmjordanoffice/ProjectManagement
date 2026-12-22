@@ -4,7 +4,7 @@
  * composed from what the server computed. Names, clauses and words in another language keep their
  * own direction inside an Arabic sentence; counts take the plural forms Arabic grammar sets.
  */
-import { contractDateText, expectedText } from './finishWords';
+import { contractDateText, expectedText, finishedText, type FinishForWords } from './finishWords';
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -68,6 +68,18 @@ export function sponsorStatusSentence(locale: Locale, status: ProjectStatusWord,
   // "Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.", never "Finished. Finished on…".
   if (status === 'finished') return forecastSentence(locale, forecast, 'other');
   return interpolate(words(locale).home.statusSentence, { status: word, forecast: forecastSentence(locale, forecast, 'other') });
+}
+
+/**
+ * A project's finish on the sponsor's list, on one line: "Likely 8 December 2027, at the pace so far · contract
+ * 31 August 2027". With no pace measured, the date if the rest goes to plan, which is not called likely; with no
+ * date at all, that it is too early to say; and once finished, the day it finished alone.
+ */
+export function sponsorFinishLine(locale: Locale, f: FinishForWords): string {
+  const w = words(locale).home.projects;
+  if (f.finished) return finishedText(locale, f.finished.on, f.finished.days, f.contract?.date);
+  const when = f.atPace ? interpolate(w.likely, { date: longDate(locale, f.atPace.on) }) : f.restToPlan ? interpolate(w.restToPlan, { date: longDate(locale, f.restToPlan.on) }) : w.tooEarly;
+  return f.contract ? `${when} · ${interpolate(w.contract, { date: longDate(locale, f.contract.date) })}` : when;
 }
 
 /** Block 5's heading: "What Layla Haddad needs from you", the role before the name in Arabic. */

@@ -11,6 +11,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
+import { sponsorFinishLine } from '@almodeer/i18n';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -153,5 +154,20 @@ describe('what the sponsor’s home hands Omar', () => {
     expect(layla.home.status.owedNames).toEqual([]);
     expect(confidenceByPerson(layla.home)).toEqual([]);
     expect(json(layla.home)).not.toContain(YOUSEF_NOTE);
+  });
+});
+
+describe('the sponsor’s list of projects', () => {
+  it('returns the finish at the pace so far apart from the one if the rest goes to plan, so neither stands for the other', async () => {
+    const mine = async () => (await api('omar').sponsor.projects.query()).find((p) => p.id === P)!;
+    const before = (await mine()).finish!;
+    expect(before).toMatchObject({ restToPlan: { on: expect.any(String) }, atPace: { on: expect.any(String) }, noDate: null });
+    expect(sponsorFinishLine('en', before)).toMatch(/^Likely .+, at the pace so far · contract 31 August 2027$/);
+    // With no baseline the pace cannot be measured: only the first date is left, and nothing is called likely.
+    await owner.query('delete from plan_baseline where project_id = $1', [P]);
+    const after = (await mine()).finish!;
+    expect(after).toMatchObject({ restToPlan: before.restToPlan, atPace: null, noDate: 'no_baseline' });
+    expect(sponsorFinishLine('en', after)).toMatch(/^If the rest goes to plan, .+ · contract 31 August 2027$/);
+    expect(sponsorFinishLine('en', after)).not.toMatch(/likely/i);
   });
 });
