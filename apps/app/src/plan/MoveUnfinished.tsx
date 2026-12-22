@@ -158,6 +158,8 @@ export function MoveUnfinishedSheet({ open, onClose }: { open: boolean; onClose:
       title={t.m.plan.moveUnfinished}
       description={t.m.plan.moveBody}
       width={560}
+      // The preview is long and holds nothing to press, so the body itself takes focus for the arrow keys to scroll it.
+      bodyFocusable={!nothing && data !== undefined}
       footer={
         nothing || !data ? (
           <Button label={t.m.common.close} variant="secondary" onPress={onClose} block={phone} />
