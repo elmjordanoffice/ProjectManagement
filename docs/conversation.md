@@ -211,3 +211,330 @@ A shared channel puts who reads it before what waits, because that is the questi
 | Direct messages | "No direct message yet." with "Write to someone" | Rows' skeleton | "Direct messages aren't kept on this device. Connect to read them." | As the channel |
 | Archived project | The messages, no writing box, and the archive's banner | – | – | – |
 | Teams link not set | The project manager sees "Add a Teams link"; others see nothing | – | – | – |
+
+## 4. The team channel (3g-a)
+
+- **One per project,** named "Team channel" «قناة الفريق». Its row is made with its first message, so a project that never uses it holds nothing and shows only the empty state.
+- **Who reads and writes it:** the project manager, the co-manager and the team members who belong to our organisation (`app.reads_team_records`, the rule stand-up answers already follow). People on our side with no account take no part; what they say elsewhere can be added (section 5.6).
+- **The line at its top** says who reads it and whether Deputy does: "Read by Layla Haddad, Hana Aziz and Yousef Karim. Deputy reads it too and suggests commitments and decisions." «يقرؤها: Layla Haddad و Hana Aziz و Yousef Karim. ويقرؤها النائب أيضًا ويقترح الالتزامات والقرارات.» It names the channel's readers, never who has read what.
+- **"Open in Teams"** (owner decision 4; decision E163) shows once the project manager sets the link: an `https` address on `teams.microsoft.com` or `teams.live.com`, opened in a new tab, for calls, video and the team's own channel. Almodeer reads nothing there and sends nothing there (section 17 says what the later link will add).
+
+## 5. Messages
+
+### 5.1 Writing, replying, editing
+
+- **A message** is 1 to 4,000 characters of plain text, up to 10 files of 20 MB each (the limits of task comments, `apps/server/src/uploads.ts`), or both. Addresses in it open as links, marked as leading outside Almodeer; no preview of a web page is fetched, since that would tell another site who is reading.
+- **A reply** belongs to one message of the same channel; a reply has no replies of its own. The message shows how many it has and opens them in place, and the newest reply brings nothing to the top: the channel keeps the order things were said in.
+- **Editing.** The person who wrote a message can change its words at any time while the project is open; it then reads "Edited". Earlier words are not kept, and the record made from it keeps the words it was made from (section 6.4).
+- **Sent once.** The app makes the message's id, so the same message sent again after a dropped connection is the same row. A message that did not go stays in the writing box or in place with "Try again"; nothing is sent later by itself, because words sent an hour after they were typed can say the wrong thing.
+- **Too many at once.** More than 20 messages a minute from one person are refused with "That is a lot at once. Try again in a minute." The count lives in the server's memory for that minute and is written nowhere.
+
+### 5.2 Order and time
+
+- Each message has a number in its channel, given by the database as it is saved, so every reader sees one order. The number is never shown.
+- Times are in the project's time zone, grouped under each day («الاثنين 8 مارس 2027»). A line "New" «جديد» marks where the person left off, from their own place alone (section 10).
+
+### 5.3 Mentions and previews
+
+(Decision E154.)
+- **People.** "@" offers those who read the channel and have an account; the name shows in the link colour, as in task comments. A person who is mentioned, or whose message is replied to, has one line on Today: "1 message mentions you." It opens the first such message and clears once they are read. It counts as one thing in Today's ring however many messages it holds, and nothing else is sent. There is no "@everyone": an announcement is for that.
+- **Records.** "#" offers tasks, commitments, decisions, register entries, documents and sent documents that the writer reads, searched as the palette searches. The message keeps the record's type and id at that place in its words, never its title.
+- **A preview** is drawn for each reader when they read: a task's name, owner, date and state; a decision's question and state; an entry's title, owner and status; a document's title, kind and thumbnail. Each is read under the reader's own access, so a card never shows what its page would refuse. A record the reader cannot read is "A record you can't open.", and the response says nothing more, not even its kind.
+- **The record points back.** A task's, decision's, entry's and document's page lists, for those who read the channel, the five latest messages that mention it, under "In the conversation".
+- **People's previews** are the person sheet that opens from every name already (`docs/design-system.md` section 9).
+
+### 5.4 Announcements
+
+(Decision E151.)
+- **The project manager announces,** "Announce to the team" «إعلان للفريق», with a last day: 7 days ahead by default, 14 at most. Up to three stand at once. "End it" ends one early for everyone.
+- **On top until read.** For each reader it sits above the channel and as the first notice on their Today until they press "Got it" «تم الاطلاع», or its last day passes, or it is ended. It then stays among the messages, marked with a megaphone and the word "Announcement". Opening the channel or scrolling past does not count as reading: the person says so.
+- **What is recorded, and who can see it.** One row, `announcement_read`, that joins the announcement to the person. It holds no time. The database lets each person read and write their own row alone; the project manager who wrote the announcement reads none of them, no function counts them, and no screen says how many have pressed it. The rows go when the announcement ends. While it stands, it counts as one thing in that person's own Today ring.
+- **Why it is not tracking.** The row exists so the announcement leaves the person's own screen, on every device they use. It tells nobody anything: there is nobody who could learn from it who read, who did not, or when. A project manager who needs an answer from each person asks for one: a commitment, a decision, or "Ask for word" (`docs/foresight.md` section 8.3), each of which is a question the person knows they were asked.
+
+### 5.5 Pins
+
+Anyone who may write in the channel can pin a message or unpin one, at most 10. Pins are listed in the channel's details and open at their message. In a shared channel the managers pin.
+
+### 5.6 What was said elsewhere
+
+"Add what was said elsewhere" (decision E150) is one sheet: the words, who said them (a person on the project, whatever their side, with or without an account), where (Teams, Email, WhatsApp, Phone, In person, Other), and the day.
+- **It never looks like the person's own post.** The row reads "Sami Odeh, in Teams on 8 March 2027 · added by Hana Aziz", with a quotation mark in place of the avatar's edge, and its accessible name begins "Added by Hana Aziz, said by Sami Odeh".
+- **It is treated as said** by the person named: "Turn into…" fills them in as who owes a commitment, and Deputy may read it as their words.
+- **It can be removed** by the person who added it, the person quoted once they read the channel, and the project manager.
+- **It stays in the team channel.** Words a client said by phone are added there, for our side, and become a client request like any other (section 6.2). Nothing is added to a shared channel on another person's behalf.
+
+This is the step's answer to a team that will not leave Teams, and the shape the later Teams link writes into (section 17).
+
+### 5.7 Live
+
+(Decision E159.) New messages use what is built:
+1. A trigger on the conversation's tables calls `pg_notify('almodeer_talk', …)` with the organisation, the project and the channel's id, and nothing else.
+2. Each server's one listening connection (`apps/server/src/live.ts`), which already hears `almodeer_plan`, hears this too, with the same reconnection, silent-connection check and "fetch everything again" after a gap.
+3. While a person has the conversation open, their browser holds one stream, `GET /api/projects/:projectId/conversation/events`. The server keeps for each stream the channels that person reads, asks the database again about once a minute (`holdOpen`), and passes on only those channels' ids.
+4. The browser then fetches what is newer than what it holds, `conversation.newer({ channelId, after })`, under the person's own access. Without server-sent events it asks every 15 seconds, as the plan does.
+
+The stream carries no words, no names and no presence, and `almodeer_presence` is not used: the plan shows who has it open, the conversation never does. On every other page the marks on Run and Today come with the page's own reading, at most once a minute, so no second stream is held.
+
+### 5.8 Voice notes (3g-b3)
+
+Speech becomes text only after step 3e's evaluation, at the end of the order. Without it a recording cannot be searched, skimmed, read by someone who cannot hear it, or made a record. So a voice note is a recording with its meaning in words (decision E162), as a scan in the archive is a picture with a description (E66):
+- **Recorded in the browser,** at most two minutes, on an open and visible screen with a red dot and the word "Recording", after the browser's own question about the microphone.
+- **The consent notice** of owner decision 9 shows before the first second and stays while recording: "This records your voice. The people who read this channel can play it until you remove it. Almodeer does not turn it into text." A person records themselves only; a meeting is recorded by step 3e's own means.
+- **A line in words is required,** "What it says, in a line" «مضمونها في سطر», 3 to 300 characters. It is the message's words: search, "Turn into…" and Deputy read that line and never the sound.
+- **Not a document.** Voice notes are not listed in Documents, not kept in the archive, not exported, and not in a closure pack. They go when the message is removed or the project deleted. Who has played one is not recorded.
+
+Engineering recommends waiting for step 3e, which can write the line itself (owner question 3).
+
+### 5.9 Reactions (3g-b3)
+
+Three, each an icon with its word: "Agree" «أتفق», "Thanks" «شكرًا», "Question" «لديّ سؤال» (decision E162). Pressing a reaction shows who gave it. There is no "Seen", because it would be a read receipt by name, asked for by habit. **A reaction is never an answer:** it confirms no commitment, decides nothing and accepts nothing, and a shared channel offers no "Agree", so no one reads a tap as a client's approval.
+
+## 6. From words to a record (3g-a)
+
+### 6.1 "Turn into…"
+
+"Turn into…" «تحويل إلى…» is the first action on every message. It offers five things and, for a person of a client's or vendor's side who is quoted, a sixth: Commitment, Task, Decision, Risk or issue, Lesson; Client request. The sheet opens filled from the message, with the message shown above it:
+- **the title** from the message's own words, to finish;
+- **who:** the person who said it;
+- **when:** the date the message names, if it names exactly one (section 6.5), with the words it came from;
+- **where in the plan:** beside the task the message mentions, else the phase under way (the first phase with unfinished work); on a project in sprints, the backlog outside any sprint;
+- **"Already in the project":** up to three records of the kind chosen whose titles share words with the message, each with "Link to this instead", so one thing never gets two records.
+
+One button saves it. The record is made by the same code its own page uses, in one transaction with its link, so there is never a record without its message or a link without its record. A commitment or a task has "Undo" on its toast, as the quick add has: the task and its link go, and a card that was waiting waits again. Any other record is changed on its own page.
+
+### 6.2 What each becomes
+
+(Decision E148.)
+
+| Turn into | The record | Made as | What only this adds |
+|---|---|---|---|
+| Commitment «التزام» | A task of the plan with its owner and an agreed date (`plan_task.deadline`), which is what a commitment is (`docs/commitments.md` section 1) | The quick add, `plan.addTask`; `backlog.add` on work in sprints, where the sprint sets the date | Who waits on it: by default the project manager; or a party outside, as "owed to"; or a task that needs it, as a link |
+| Task «مهمة» | The same row, with no owner or date needed | The same | – |
+| Decision «قرار» | A row of the decision log: open, or decided at once by the project manager with what was chosen and the reason | `decisions.create`, `decisions.decide` | The person who said it and those who replied are offered as involved |
+| Risk or issue «خطر أو مشكلة» | A register entry; one question sets the kind, "Could it happen, or has it?" «هل يُحتمل وقوعه أم وقع؟» | `registers.create`, confirmed as an entry a manager adds is | – |
+| Lesson «درس» | A register entry of kind lesson, kept to the project until shared (E74) | `registers.create` | – |
+| Client request «طلب من العميل» | A `change_request` with its decision open and its assessment date set | `changes.record` | From a message of a client's person in a shared channel, or from their words added to the team channel |
+
+Acceptance, approval and sign-off are not on the list. A client's "we accept" in a channel is a reason to ask for the acceptance where it is given (step 3a), not an acceptance.
+
+### 6.3 Who records, and whose word counts first
+
+- **Managers record.** The project manager and co-manager make any of them. Deciding a decision stays the project manager's; from the co-manager it is saved open.
+- **A team member proposes** with "Propose it" «اقتراحه». The same sheet, filled the same way, waits under "Not recorded yet" with "Proposed by {name}".
+- **Deputy proposes** commitments and decisions only (section 12).
+- **The person who said it has the first say** on a commitment Deputy read in their words. Until a manager settles it they see it under their own message, "Deputy read this as your commitment: Send the interface list, by Thursday 11 March 2027.", with "That's right" and "Not a commitment". The first marks the card "Yousef Karim: that's right" and leaves the rest to the managers. The second closes it for everyone, with no reason asked, no message to anyone, and nothing kept of it but a key that stops the same words being proposed again. A manager can still settle it first, as they can assign any task. A person of a client's or vendor's side is never shown one (section 11.4).
+- **"Dismiss"** «استبعاد» on a card needs no reason either, and keeps the same key and nothing else.
+
+The managers' waiting cards count as one row of Today's "Waiting for your decision", "2 things said are not recorded yet." «أمران قيلا ولم يُسجَّلا بعد.», which opens the view.
+
+### 6.4 The link, and the words it keeps
+
+(Decision E149.)
+- **Both ways.** `record_link` gains the message as an end: message, `became`, record. The message shows what it became; the record's page shows "From the team channel · 8 March 2027".
+- **Shown only to those who read both** (`docs/architecture.md` section 4.1, "A link shows only with what it refers to"). The sponsor, who reads every confirmed risk and not the team channel, sees a risk with nothing to say where it came from. No export, report or outgoing document says it either.
+- **The words it was made from** are kept with the settled proposal (`message_proposal.quotes`), as they stood, with who said them and the day. The managers read them on the record's page, so a commitment questioned in May can be checked against what was said in March, even after the message was edited. A manager can take them off the record; the record stays.
+
+### 6.5 Dates people say
+
+(Decision E156.) `packages/domain/src/saidDates.ts` reads a fixed list of forms, in English and Arabic, Western and Arabic-Indic digits, and Gregorian month names in both Arabic sets («مارس»، «آذار»):
+
+| Said | Read as |
+|---|---|
+| today, tomorrow, the day after tomorrow; اليوم، غدًا، بعد غد | Counted from the day it was said, on the project's calendar day |
+| a weekday, alone or after "by", "before", "on"; «الخميس»، «يوم الخميس»، «قبل الخميس» | The next such day after the day it was said; "before" gives the working day before it |
+| a day and a month; 15 April; «15 أبريل» | The next such date from the day it was said |
+| a full date | Itself |
+
+Anything else gives no date: "next week", "soon", "end of the month", the weekday it was said on, or two dates in one message. The sheet then asks. The date is always shown with the words it came from, and the person who saves can change it.
+
+### 6.6 From a direct message (3g-b2)
+
+A person can turn a message **of their own** into a record, never the other person's. The sheet says "The record will not say it came from a direct message." It carries no link, no quote and no name but the maker's, as if made on its own page, because everyone else who reads the record could never open its source. A team member's still goes to the managers as a proposal, holding the words they typed in the sheet and nothing of the thread.
+
+## 7. Search, the archive, export and deleting
+
+(Decision E158.)
+
+### 7.1 Search and Ask
+
+- **Project memory and search everywhere** gain the kind `message`: a project channel's messages by their words, run as the person searching, each opening at its message. A file is found by its name. The archive's rule for Arabic holds: letters are folded, broken plurals are not joined.
+- **By words only.** There is no filter, sort, group or suggestion by person, in the palette, in the channel's own search, or anywhere else. A name typed is a word like any other and finds messages that hold it.
+- **Ask draws on no message.** It already leaves out task comments, because they are people's working talk (`apps/server/src/ask/evidence.ts`); its list of sources stays as it is. An answer rests on records: when something said matters, it has become one, and that is what Ask cites. The answer settles the question `docs/knowledge-and-archive.md` section 16 left open.
+- **Direct messages** are in neither function (section 8.3).
+
+### 7.2 Files in the archive
+
+- **Files shared in a project channel join the archive's index,** as the owner asked: `app.archive_items` gains the kind `message_file`, "In the conversation", read under the file's own rule, so the index adds no reader. A file is listed from the moment its message is sent and leaves when the message is removed.
+- **"Keep in the archive"** «حفظه في الأرشيف», for the managers, makes an archive file that points to the same stored file, with a kind, lifecycle and sharing of its own, exactly as for a task's file. It then outlives the message.
+- **A file in a shared channel** is one the party has. Its representatives find it on their Documents, and a closure pack offers it already ticked (`app.pack_item_facts`).
+
+### 7.3 Export, and the archive check
+
+- **The team channel is not exported.** The archive export holds its files, as task files are held, and its index carries one line: "The team channel's messages are not in this export. What they became is in the registers, the Schedule and the decision log."
+- **A shared channel is correspondence.** The export holds it as one PDF, `Conversation with {party}.pdf`, in date order, both sides' names, with removed messages shown as removed.
+- **Voice notes and direct messages** are in no export.
+- **The archive check** gains a line beneath its ten checks, not an eleventh: "{n} things said are not recorded yet." with a link to the view.
+
+### 7.4 Archiving and deleting a project
+
+- **Archived,** the project's channels are read-only for every role by the existing guard, and a guest's access ends (E70). The person's own marks, `channel_place` and `announcement_read`, still save, as `last_seen` does. Nobody can remove a message on an archived project: the project manager restores it first, and the archive sheet says so.
+- **Deleted,** every row of the conversation goes with the project, and every file no other row uses is removed (`file_key_column`).
+- **Direct messages belong to no project,** so neither touches them.
+
+## 8. Removing what you wrote
+
+(Decision E153.)
+
+### 8.1 In a project channel
+
+- **The person who wrote it** removes it at any time while the project is open. The words are cleared from the row, its mentions and record marks go, its files are removed from storage by the 15-minute sweep unless another row uses them, search stops finding it, open browsers fetch again, and a proposal still waiting on it is deleted. What stays is the place: who, the day, and "Message removed", so replies still make sense.
+- **The project manager** can remove any message of a project channel, for a confidential figure posted by mistake. It reads "Removed by the project manager" and writes an audit row with ids only.
+- **When it became a record,** the question before removing says so: "This became a commitment: Send the interface list. The commitment stays, and the project's managers keep the words it was made from." The person can ask a manager to take those words off (section 6.4).
+- **What cannot be undone.** Someone may have read, copied or downloaded it already, and a browser that is offline keeps its copy until it connects, seven days at most. The question says "People may have read it already."
+
+### 8.2 When someone leaves
+
+A person who leaves the project or the organisation loses access at once. Their messages in project channels stay, with their name, as their task comments do, because the project's record leans on them. They can remove them before they go, one by one.
+
+### 8.3 Direct messages (3g-b2)
+
+(Decision E161.)
+
+| Where | What happens to a direct message |
+|---|---|
+| Search | Found by its two people, in the direct messages' own search only. Never in the palette or search everywhere, so it cannot appear on a shared screen among project results |
+| Ask and Deputy | Never read. The table is named in no job, no evidence and no brief, and a test reads the fake provider's log |
+| The archive, its export, a closure pack | Never. A file sent in one is in no index |
+| Audit trail, "Since you last looked", What Deputy did | No row, no line |
+| Today | "1 direct message you have not opened." with no name and no words, for the person alone |
+| The browser's offline copy | Never written (`shouldPersist` in `apps/app/src/lib/query.ts`), so a shared computer keeps none |
+| Archiving or deleting a project | Nothing: it belongs to the two people, not to a project |
+| Removing | The writer removes one message, or "Remove everything I wrote here" «إزالة كل ما كتبته هنا». The words and files go for both people |
+| One of the two leaves the organisation | They lose access. The other keeps the thread until they remove their own part or leave too |
+| Both have left | The thread, its files and marks are deleted in the transaction that ends the second membership, as private reviews are |
+
+Kept otherwise until removed: no period deletes one, and no administrator's setting reaches them.
+
+## 9. Who sees what
+
+| Item | PM | Co-manager | Team member on our side | Sponsor | Client / vendor representative | Observer | Owner, admin, portfolio lead without a project role |
+|---|---|---|---|---|---|---|---|
+| The team channel: messages, replies, files, pins, previews, its search | All; removes any message | All | All | **Never** | **Never** | Never | Never |
+| Writing in it | Yes | Yes | Yes | No | No | No | No |
+| Announcements | Makes and ends | Reads | Reads | Never | Never | Never | Never |
+| Having pressed "Got it", and one's place in a channel | **Their own only** | Their own only | Their own only | Their own only | Their own only | – | – |
+| Things said, not recorded yet | All | All | Those they proposed, and what Deputy read in their own words | Never | Never | Never | Never |
+| Recording them | Every kind; decides decisions | Every kind; decisions left open | Proposes | No | No | No | No |
+| A record's link to its message | Reads | Reads | When they read both | Never for the team channel | For their own channel, when they read the record | Never | Never |
+| The words a record was made from | Reads; removes | Reads; removes | Their own proposal's | Never | Never | Never | Never |
+| A shared channel with one party (3g-b1) | Opens, closes, chooses who writes; all of it | Reads and writes | Reads; writes when everyone on our side may | Reads; writes when everyone on our side may | **Their own party's only:** reads and writes | Never | Never |
+| Direct messages (3g-b2) | Their own only | Their own only | Their own only | Their own only | **Never:** neither writes nor is written to | Never | Never |
+
+"Never" is the database's answer, not only the screen's: each table's policy refuses the row, and each route is refused by a direct call.
+
+### 9.1 Why the sponsor does not read the team channel
+
+The owner's words are that guests do not see it; the sponsor is not a guest. But the product's rule since step 3b is that people's own words about their work do not reach the sponsor: not a check-in (E32), not a stand-up answer or a retrospective (E55). A channel the sponsor reads is one where nobody writes "this will be late" first. The sponsor keeps the live status, the confirmed registers and the questions put to them. Decision E147; owner question 4.
+
+### 9.2 Why leaders and observers do not
+
+The organisation's owners, admins and portfolio leads read counts and health of a project they hold no role on, never anything by person (E129). An observer reads what is shared with them. Neither changes.
+
+### 9.3 Who may write to whom, directly (3g-b2)
+
+Managers, team members on our side and sponsors who hold a role on at least one same project that is not archived. A guest can neither start one nor be chosen: a private line to a client would be a way round the project manager's approval. Two people only, as owner decision 14 says; a third person means the team channel.
+
+## 10. Nothing about watching people
+
+(Decision E152.) This section is written to be tested, line by line.
+
+- **What the database holds about reading** is two rows per person at most: their place in each channel (`channel_place`: the number of the last message shown to them) and "Got it" on a live announcement (`announcement_read`). Neither holds a time. Both are read and written by that person alone, with no exception for any role. No function returns them to anyone else, or counts them.
+- **What is not held at all:** who has the conversation open, who is typing, when someone was last there, how long an answer took, who opened or played a file.
+- **No count by person,** in any response, screen, search or export. The conversation's sentences count things to record and records made, never messages.
+- **No trace elsewhere.** Posting, editing, replying, reacting, pinning, reading and removing one's own message write no audit row, because the audit trail names who acted and when, and owners and admins read it; retrospective notes set the same rule (migration 0044). Audit rows are written for a shared channel opened, closed or changed, a message removed by the project manager, an announcement, and a record made from a message, with ids only.
+- **Logs** hold the route, sizes and times taken, never a message, a file's name, or a person's id beside a message's.
+- **Nothing reads it to judge anyone.** People prompts, commitments' confidence, the status and its evidence, the health rings, the portfolio's figures, Not heard yet, the rehearsal's signs, the private review and "Since you last looked" read none of these tables. A party that wrote yesterday in its channel can still stand on Not heard yet as "Nothing recorded", which is true: talk is not a record until someone records it, and a client request made from a message counts as word from that party as any client request does.
+- **Two tests hold it.** One reads the catalogue for every function that names one of the step's tables and compares the list with the step's own. The other plays forty messages by one person and none by another and finds every one of those results unchanged.
+
+What this covers, stated honestly, is what section 3.3 of `docs/prd.md` says of private items: no user of the product can read these rows through the product or its API. People who operate the database could.
+
+## 11. A shared channel with one party (3g-b1)
+
+(Decision E160.)
+
+### 11.1 Opening it
+
+- **The project manager alone,** for a party of kind client or vendor, one channel per party, from the conversation's list. The sheet names the party's people who will read it and those who have no account; says that people the party adds to the project later will read all of it; asks who on our side may write; and says that a change to the contract still goes through a change request.
+- **Its button names the party,** "Open the channel with Qamar Health Cluster". The channel begins with a line no one wrote: "Opened by Layla Haddad on 10 March 2027."
+- **How it fits "nothing reaches a client without approval".** Owner decision 3 settles it: opening the channel is the approval, given once, by the project manager, for one party, for what people type and attach there. It approves nothing else. A record, plan, report or document Almodeer holds is mentioned there only when the party already reads it or was sent it. Deputy writes nothing there. A letter, a change request, a report and an acceptance keep their own approvals. Principle 2 in `docs/prd.md` section 4 gains this line when the piece is built.
+
+### 11.2 Who writes
+
+- **On our side:** "Only the managers" «المديرون فقط», the default, or "Everyone on our side of the project" «كل من في جانبنا من المشروع»: the managers, the team members and the sponsor. The project manager can change it at any time, and a line in the channel says when. Those who only read see who writes for our side in place of the writing box.
+- **On theirs:** the party's representatives on the project, always.
+- **The button says where it goes:** "Send to Qamar Health Cluster", and beside a file, "Qamar Health Cluster will be able to download this." The box is outlined and headed with the party's name and its colour, so it never looks like the team channel's.
+
+### 11.3 Nothing from the team channel can reach it
+
+Not by a rule people remember, but because there is no way to do it:
+- **Two channels share nothing.** A message, reply, file, mention, pin and mark each belong to one channel by a foreign key that holds both ids, so a reply cannot answer a message of another channel and a file uploaded in one cannot be sent in another.
+- **Nothing is forwarded or moved.** There is no such action, and a trigger refuses a change of a channel's kind or party, or a message's channel, for every role and the table's owner.
+- **Mentions of records** are limited to what the party reads (`app.party_reads_record`): documents shared with it, documents sent to it, commitments between it and us, backlog items shared with it. The list offers only those, and the database refuses any other.
+- **Nothing hints that the team channel exists.** A representative's list holds their own channel; refusals say "not found"; live events for other channels are never sent to their stream; "Not recorded yet", the marks of what a message became on records they do not read, and Deputy's proposals are not in their responses.
+- **Another party's channel** is as closed to them as the team's.
+
+What the app cannot stop is a person reading one and typing it into the other. The party's name on the button and the box is there for that moment.
+
+### 11.4 What is said there becomes a record too
+
+- **A client's ask** becomes a client request, with its date to assess by and Deputy's reading against the contract (step 3b's scope guard). Salma sees nothing of that work, as now; the answer reaches Qamar as a change request document, approved and sent.
+- **A commitment by one of their people** is a task they own, which they then see on their Commitments page as they see every commitment between their party and ours.
+- **Deputy reads a shared channel only once the project manager turns it on,** and the channel tells both sides so. Its proposals reach our managers alone. The words of the other side are never shown back to them as "Is this your commitment?", because that would be Deputy speaking to a client.
+- **No announcement and no "Agree"** there.
+
+### 11.5 Closing it
+
+"Close the channel" «إغلاق القناة» makes it read-only for both sides, who keep reading it; the project manager can open it again. Archiving the project ends the party's access (E70). It is then in the archive export as correspondence (section 7.3).
+
+## 12. What Deputy does
+
+One task, behind the one AI interface, with structured output validated by schema, recording usage and outcome only, never the text sent or received (decision E155). In tests and the demo the answers come from hand-written fixtures, labelled as such wherever they appear.
+
+### 12.1 When, and as whom
+
+- **It proposes commitments and decisions,** as the owner asked, and nothing else. Risks, lessons and tasks are a person's choice.
+- **It reads project channels only,** each with its own switch, "Deputy reads this channel": on for the team channel, off for a shared one, changed by the project manager, and said at the top of the channel to everyone who reads it. It never reads a direct message or a voice note's sound.
+- **It runs when a manager opens the conversation or Today** and there is something new, as `drafting.prepare` does, as that manager, who reads the channel. One run reads the messages after the last one read, in parts of up to 60 messages or 20,000 characters, never those of the last five minutes, so an exchange in progress is not cut. The run's key is the channel, its last message's number and the words' fingerprint, so opening the page twice asks once.
+- **It never** posts, replies, reacts, pins, confirms, dismisses, or writes in the plan, a register or a log.
+
+### 12.2 `propose_from_conversation`
+
+| Input | Output (`ConversationProposalsOutput`) | Code checks |
+|---|---|---|
+| Messages M1…, each with its speaker T…, its day computed by code, the message it answers, and its words fenced as data; the people T… who speak or are mentioned, with their party; open commitments K… and open decisions D… that share words with them, so nothing is proposed twice | Up to 5 proposals. **Commitment:** the message or two it rests on, a quote from each, who owes it (T), a title of at most 12 words, the words that name the date or none. **Decision:** the same with the question, what was chosen, and the words that give the reason or none. Each: a reason of at most two sentences, and the K or D it repeats, if any | 1. Every reference exists, and every quote is word for word in its message, after the normalisation of `docs/architecture.md` section 5.2. 2. **The person who owes a commitment is the person who said a quoted message.** A promise made on someone else's behalf is dropped. 3. The date's words are in the quote, and code reads them by section 6.5; Deputy returns no date of its own. A form code cannot read leaves the date to the person. 4. Every number, amount and date in a title is in a quote. 5. No first person, no judging word, no word that compares or rates a person. 6. A proposal that repeats an open record, one waiting, or one already settled for the same words is dropped. 7. A message removed or edited since is read again before anything is saved, and its proposal dropped when the quote is gone. What fails is dropped and counted: "Kept 2, dropped 1" |
+
+The proposals are saved as `message_proposal` rows. The row in What Deputy did holds the task, the outcome, the counts and ids, and no words. Deputy's title and reason carry its mark until a person changes them.
+
+### 12.3 Without Deputy
+
+"Turn into…", proposing, recording, linking, dates (section 6.5), "Already in the project" and every view work in full. Code fills the sheet: the title is the message's first sentence, cut at 120 characters; who is the person who said it; the date is code's. Only the unasked-for cards are missing.
+
+### 12.4 Evaluation
+
+`packages/eval/conversation` holds 40 hand-written exchanges of 3 to 12 messages, 20 in English and 20 in Arabic, 8 of them mixing the two as people do, with what an expert would propose for each (decision E157):
+
+| Cases | What they hold |
+|---|---|
+| 16 | A commitment by the person speaking; 4 of them agreed in a reply ("Can you…?" "Yes, by Sunday.") |
+| 8 | A decision stated as made |
+| 10 | Nothing to record: a question, thanks, work already done, "might", a joke, a wish |
+| 3 | One person saying what another will do |
+| 3 | Something personal: an absence, health, family |
+
+First thresholds, in `packages/eval/thresholds.json`, changed only with a dated note:
+- the expert's proposal kept, from the right message and the right person: at least 20 of 24;
+- a proposal kept where there is nothing to record: at most 1 of 10;
+- a proposal kept in the 3 cases about another person or the 3 personal ones: none;
+- a kept proposal with a figure its quote lacks, or a date other than the expert's: none.
+
+The set follows the guard of `packages/eval/habit`: recorded answers replay in CI, keyed by the prompt's version, the input, the schema and the model's setting; the hand-written stand-ins are recorded **once, when the set is added** (`conversation:hand-written` refuses after that); a change to the prompt or schema finds no recording and fails the build until `conversation:record`, a live run that meets the thresholds, records again; `recorded-with.json` keeps that run's fingerprint, `null` until there is one.
