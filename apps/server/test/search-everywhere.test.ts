@@ -35,6 +35,15 @@ describe('search across all my projects', () => {
     expect(hits.some((h) => h.hit.kind === 'risk' || (h.hit.kind === 'entry' && h.hit.title === TITLES.hosting))).toBe(true);
   });
 
+  it('finds a term by either of its names and gives both, so the reader’s language chooses which is shown', async () => {
+    const term = (hits: EverywhereHit[]) => hits.flatMap((h) => (h.hit.kind === 'library' && h.hit.libraryKind === 'term' ? [[h.hit.title, h.hit.fields]] : []));
+    const goLive = ['Go-live', { english: 'Go-live', arabic: 'التشغيل' }];
+    expect(term(await find('layla', 'التشغيل'))).toEqual([goLive]);
+    expect(term(await find('layla', 'Go-live'))).toContainEqual(goLive);
+    // Only a term has names of its own.
+    expect((await find('layla', 'hosting')).flatMap((h) => (h.hit.kind === 'library' && h.hit.libraryKind !== 'term' ? [h.hit.fields] : [])).every((f) => f === null)).toBe(true);
+  });
+
   it('gives Yousef what he reads on each project, the organisation’s copy of lessons he does not read there, and nothing of the risk he does not read', async () => {
     const hits = await find('yousef', 'hosting');
     expect(hits.some((h) => h.project?.name === 'Qamar lab results app')).toBe(true);

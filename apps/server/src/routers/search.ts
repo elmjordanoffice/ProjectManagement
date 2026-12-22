@@ -28,6 +28,7 @@ import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { loadCommitments, projectToday, type CommitmentsData } from '../commitments/load';
 import { partyCommitments } from '../commitments/party';
+import { termFields, type TermFields } from '../knowledge/terms';
 
 export const SEARCH_KINDS = ['task', 'commitment', 'brief', 'risk', 'entry', 'decision', 'stakeholder', 'request', 'issue', 'comment', 'document', 'passage'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
@@ -384,7 +385,7 @@ export type EverywhereResult =
   | { kind: 'title'; id: string; title: string; documentKind: string }
   /** The organisation's copy of another project's lesson, with no owner and no person named. */
   | { kind: 'orgLesson'; id: string; title: string; snippet: string; recordedOn: string | null }
-  | { kind: 'library'; id: string; title: string; libraryKind: string; snippet: string }
+  | { kind: 'library'; id: string; title: string; libraryKind: string; /** A term's own names, in both languages. */ fields: TermFields | null; snippet: string }
   /** A file in the archive, found by its title, description, kind or tags (its text is passages); its current version only. */
   | { kind: 'archiveFile'; id: string; title: string; fileKind: string; lifecycle: string | null; snippet: string };
 
@@ -404,14 +405,14 @@ export type EverywhereRow = Omit<MemoryRow, 'kind'> & {
 };
 
 /** A result of the search across all a person's projects that is not project memory. */
-function otherHit(r: EverywhereRow, query: string): EverywhereResult {
+function otherHit(r: EverywhereRow, query: string, terms: ReadonlyMap<string, TermFields>): EverywhereResult {
   switch (r.kind) {
     case 'project':
       return { kind: 'project', id: r.id, name: r.title, code: r.label ?? '' };
     case 'org_lesson':
       return { kind: 'orgLesson', id: r.id, title: r.title, snippet: snippetAround(r.body ?? '', query), recordedOn: r.sub };
     case 'library':
-      return { kind: 'library', id: r.id, title: r.title, libraryKind: r.sub ?? 'guide', snippet: snippetAround(r.body ?? '', query) };
+      return { kind: 'library', id: r.id, title: r.title, libraryKind: r.sub ?? 'guide', fields: terms.get(r.id) ?? null, snippet: snippetAround(r.body ?? '', query) };
     case 'archive_file':
       return { kind: 'archiveFile', id: r.id, title: r.title, fileKind: r.sub ?? 'other', lifecycle: r.state, snippet: snippetAround(r.body ?? '', query) };
     default:
@@ -429,9 +430,10 @@ export async function everywhereHits(tx: Tx, rows: readonly EverywhereRow[], que
   const memory = (r: EverywhereRow): r is EverywhereRow & MemoryRow => !OTHER_KINDS.includes(r.kind);
   const found = rows.filter((r) => !memory(r) || sentOrNotReport(r)).slice(0, EVERYWHERE_LIMIT);
   const written = await writtenIn(tx, found);
+  const terms = await termFields(tx, found.filter((r) => r.kind === 'library' && r.sub === 'term').map((r) => r.id));
   return found.map((r) => ({
     project: r.project_id ? { id: r.project_id, name: r.project_name ?? '', code: r.project_code ?? '', archived: r.archived } : null,
-    hit: memory(r) ? FROM_MEMORY[r.kind](r, query(r), written) : otherHit(r, query(r)),
+    hit: memory(r) ? FROM_MEMORY[r.kind](r, query(r), written) : otherHit(r, query(r), terms),
   }));
 }
 

@@ -34,7 +34,11 @@ export const knowledgeEn = {
     noneHow: 'A lesson appears here once a project manager confirms it for the whole organisation.',
     bars: {
       title: 'Most were recorded while {stage}.',
-      even: 'Recorded across the stages.',
+      /** The largest, without being more than half. */
+      more: 'More while {stage} than in any other stage.',
+      /** Two or three stages share the largest number; {stage} names them all. */
+      tied: 'More while {stage} than in any other stage, the same number in each.',
+      even: 'The same number in every stage.',
       bar: '{stage}: {count}',
       text: 'Lessons by the stage they were recorded in: {parts}.',
       partsJoin: '; ',
@@ -181,6 +185,9 @@ export const knowledgeEn = {
     handOn: 'Hand it on to',
     due: 'Due for a check',
     reviewLine: 'Review on {date}',
+    /** Its review date has passed. */
+    dueSince: 'Due for a check since {date}',
+    reviewEmpty: 'Left empty, it is checked a year from now.',
     stillRight: 'Still right',
     checkedLine: 'Checked on {date}',
     retire: 'Retire',
@@ -192,6 +199,7 @@ export const knowledgeEn = {
     links: 'Links',
     linkFile: 'Link a file you can read',
     noLinkable: 'No file of your projects to link.',
+    shownOf: 'Showing {shown} of {count}',
     removeLink: 'Remove the link',
     saveError: 'The item could not be saved.',
     uploadError: 'The file could not be uploaded.',

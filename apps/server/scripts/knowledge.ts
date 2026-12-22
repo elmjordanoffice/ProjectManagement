@@ -46,7 +46,7 @@ export const QLR_LIBRARY = {
     ].join('\n'),
   },
   terms: [
-    { title: 'Go-live', english: 'Go-live', arabic: 'الإطلاق', meaning: 'The day the app is released to patients, after the client accepts the delivery.' },
+    { title: 'Go-live', english: 'Go-live', arabic: 'التشغيل', meaning: 'The day the app is released to patients, after the client accepts the delivery.' },
     { title: 'Acceptance certificate', english: 'Acceptance certificate', arabic: 'شهادة القبول', meaning: 'The form the client signs to accept a delivery, which starts the final payment.' },
   ],
   contact: { name: 'Khalid Mansour', organisation: 'Qamar Health Cluster', roleTitle: 'IT lead', email: 'khalid@qamar-health.example', askAbout: 'Hosting and network access requests.' },
@@ -116,7 +116,7 @@ export async function playKnowledge(o: KnowledgeOptions): Promise<KnowledgeIds> 
   on('2026-03-01');
   const passages = (await hana.search.find.query({ projectId: project, query: 'hosting environment' })).hits.filter((h) => h.kind === 'passage');
   const hostingClause = passages.find((p) => p.kind === 'passage' && p.text.includes('approve the hosting environment'));
-  const files = (await hana.knowledge.linkable.query()).filter((f) => f.project === 'Qamar lab results app');
+  const files = (await hana.knowledge.linkable.query()).files.filter((f) => f.project === 'Qamar lab results app');
   const letter = files.find((f) => /hosting approval/i.test(f.title));
   const guide = await hana.knowledge.save.mutate({
     id: null,

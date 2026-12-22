@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
-import { askKeptDropped, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { askKeptDropped, interpolate, isolate, pluralise, termName } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { readErrorText, saveErrorText } from '../lib/readErrorText';
 import { useTRPC } from '../lib/trpc';
@@ -107,7 +107,8 @@ export function AskAnswer({ id, scope, onOpen, onRemoved }: { id: string; scope:
           ? m.memory.entryKinds[(source.sub ?? 'lesson') as RegisterKind]
           : m.ask.sourceKinds[source.kind];
     // In Arabic each part is set apart, so two English names side by side keep their order and a long chip loses its last part to the ellipsis.
-    return [what, source.title, source.kind !== 'passage' && source.date ? day(t.locale, source.date, 'short') : null, scope === 'all' ? source.projectName : null, source.archived ? m.ask.archived : null]
+    const name = source.kind === 'library' ? termName(t.locale, { kind: source.sub ?? '', title: source.title, fields: { ...source.fields } }) : source.title;
+    return [what, name, source.kind !== 'passage' && source.date ? day(t.locale, source.date, 'short') : null, scope === 'all' ? source.projectName : null, source.archived ? m.ask.archived : null]
       .filter((part): part is string => !!part)
       .map((part) => (t.locale === 'ar' ? isolate(part) : part))
       .join(' · ');

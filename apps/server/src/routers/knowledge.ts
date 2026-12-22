@@ -171,16 +171,17 @@ export const knowledgeRouter = router({
     }),
   ),
 
-  /** The files a person may link an item to: the documents whose text they read, in their projects, newest first. */
+  /** The files a person may link an item to: the documents whose text they read, in their projects, newest first, and how many there are. */
   linkable: orgProcedure.query(({ ctx }) =>
     ctx.run(async (tx) => {
       requireMember(ctx.orgRole);
-      return (
-        await tx.execute<{ id: string; title: string; project: string }>(
-          sql`select d.id, d.title, p.name as project from source_document d join project p on p.id = d.project_id
+      const rows = (
+        await tx.execute<{ id: string; title: string; project: string; total: number }>(
+          sql`select d.id, d.title, p.name as project, (count(*) over ())::int as total from source_document d join project p on p.id = d.project_id
               where app.document_access(d.id) = 'content' order by d.created_at desc, d.id limit 100`,
         )
       ).rows;
+      return { files: rows.map(({ total: _total, ...file }) => file), count: rows[0]?.total ?? 0 };
     }),
   ),
 

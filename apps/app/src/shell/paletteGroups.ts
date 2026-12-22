@@ -9,7 +9,7 @@
  * this way: register entries, decisions, stakeholders, change requests, the reading's issues, task
  * comments and documents sent, each a group of its own, five to a group with "Show more".
  */
-import { decisionQuestion, interpolate, type Locale, type Messages } from '@almodeer/i18n';
+import { decisionQuestion, interpolate, termName, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { IconComponent } from '../ui';
 import {
@@ -306,7 +306,7 @@ export function everywhereRow(h: EverywhereHit, w: HitWords): { row: Row; projec
       };
     case 'library':
       return {
-        row: { id: `all-library-${hit.id}`, group: 'library', label: hit.title, detail: join(m.ask.libraryKinds[hit.libraryKind as keyof Messages['ask']['libraryKinds']], hit.snippet && isolate(locale, hit.snippet)), icon: BooksIcon, target: { kind: 'href', href: `/knowledge/library/${hit.id}` } },
+        row: { id: `all-library-${hit.id}`, group: 'library', label: termName(locale, { kind: hit.libraryKind, title: hit.title, fields: { ...hit.fields } }), detail: join(m.ask.libraryKinds[hit.libraryKind as keyof Messages['ask']['libraryKinds']], hit.snippet && isolate(locale, hit.snippet)), icon: BooksIcon, target: { kind: 'href', href: `/knowledge/library/${hit.id}` } },
         projectId: null,
       };
     default: {

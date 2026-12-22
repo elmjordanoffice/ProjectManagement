@@ -12,12 +12,15 @@ import {
   orgLessonsSentence,
   recordedLine,
   stageBarsText,
+  reviewLine,
+  shownOfLine,
   stageBarsTitle,
+  termName,
 } from './knowledgeWords';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 
-const both = (f: (l: Locale) => string) => [f('en'), f('ar')];
+const both = (f: (l: Locale) => string | null) => [f('en'), f('ar')];
 const iso = (s: string) => `${FSI}${s}${PDI}`;
 const forms = (l: Locale, kind: Parameters<typeof knowledgePhrase>[1]) => [1, 2, 3, 12, 100].map((n) => knowledgePhrase(l, kind, n));
 
@@ -42,10 +45,25 @@ describe('Knowledge → Lessons (section 3.2)', () => {
     expect(both((l) => orgLessonsSentence(l, { lessons: 0, projects: 0, recent: 0 }))).toEqual(['No lesson shared with the organisation yet.', 'لم يُشارَك أي درس مع المؤسسة بعد.']);
   });
 
-  it('titles the four bars by the stage with the most, and says so when they are even', () => {
+  it('says “most” only of more than half of the lessons, names the stages that tie, and says nothing with none', () => {
+    const at = (initiating: number, planning: number, executing: number, closing: number) => ({ initiating, planning, executing, closing });
+    // Four of seven are most of them; three of seven are only more than any other stage has.
+    expect(both((l) => stageBarsTitle(l, at(1, 1, 4, 1)))).toEqual(['Most were recorded while Delivering.', 'سُجّل أكثرها في مرحلة التنفيذ.']);
+    expect(both((l) => stageBarsTitle(l, at(1, 2, 3, 1)))).toEqual(['More while Delivering than in any other stage.', 'سُجّل في مرحلة التنفيذ أكثر مما سُجّل في أي مرحلة أخرى.']);
+    // Half is not most, and neither is a majority of those with a stage when others have none.
+    expect(stageBarsTitle('en', at(0, 1, 3, 2))).toBe('More while Delivering than in any other stage.');
+    expect(stageBarsTitle('en', at(1, 1, 4, 1), 10)).toBe('More while Delivering than in any other stage.');
+    expect(both((l) => stageBarsTitle(l, at(0, 3, 3, 1)))).toEqual([
+      'More while Planning and Delivering than in any other stage, the same number in each.',
+      'أكثر المراحل دروسًا: التخطيط والتنفيذ، بالتساوي.',
+    ]);
+    expect(both((l) => stageBarsTitle(l, at(2, 2, 2, 2)))).toEqual(['The same number in every stage.', 'توزّعت على المراحل كلها بالتساوي.']);
+    expect(both((l) => String(stageBarsTitle(l, at(0, 0, 0, 0))))).toEqual(['null', 'null']);
+  });
+
+  it('titles the four bars by the stage with the most', () => {
     const counts = { initiating: 0, planning: 0, executing: 3, closing: 0 };
     expect(both((l) => stageBarsTitle(l, counts))).toEqual(['Most were recorded while Delivering.', 'سُجّل أكثرها في مرحلة التنفيذ.']);
-    expect(stageBarsTitle('en', { initiating: 1, planning: 1, executing: 0, closing: 0 })).toBe('Recorded across the stages.');
     expect(stageBarsText('en', counts)).toBe('Lessons by the stage they were recorded in: Starting up: 0; Planning: 0; Delivering: 3; Closing: 0.');
     expect(recordedLine('en', '2026-11-23', 'executing')).toBe('Recorded on 23 November 2026, while Delivering');
   });
@@ -97,6 +115,25 @@ describe('the Library (section 15)', () => {
     expect(pluralise('ar', ar.knowledge.library.tileDue, 1)).toBe('واحد حان موعد التحقق منه');
     expect(librarySentence('en', { ...c, due: 0 })).toBe('1 guide, 2 terms, 1 contact, 1 client question and 1 template file; none due for a check.');
     expect(both((l) => librarySentence(l, { guide: 0, term: 0, contact: 0, client_question: 0, template_file: 0, due: 0 }))).toEqual(['Nothing in the Library yet.', 'لا شيء في المكتبة بعد.']);
+  });
+
+  it('names a term in the reader’s language, everything else by its title', () => {
+    const goLive = { kind: 'term', title: 'Go-live', fields: { english: 'Go-live', arabic: 'التشغيل' } };
+    expect(both((l) => termName(l, goLive))).toEqual(['Go-live', 'التشغيل']);
+    expect(both((l) => termName(l, { kind: 'guide', title: 'Hosting', fields: { arabic: 'التشغيل' } }))).toEqual(['Hosting', 'Hosting']);
+    // A term kept without one of its two names goes by its title.
+    expect(both((l) => termName(l, { kind: 'term', title: 'Go-live', fields: { english: 'Go-live', arabic: ' ' } }))).toEqual(['Go-live', 'Go-live']);
+    expect(both((l) => termName(l, { kind: 'term', title: 'Go-live' }))).toEqual(['Go-live', 'Go-live']);
+  });
+
+  it('writes a review date still to come as coming, and one that has passed as when the check fell due', () => {
+    expect(both((l) => reviewLine(l, { reviewOn: '2027-03-01', due: true }))).toEqual(['Due for a check since 1 March 2027', 'حان موعد التحقق منه منذ 1 مارس 2027']);
+    expect(both((l) => reviewLine(l, { reviewOn: '2028-03-10', due: false }))).toEqual(['Review on 10 March 2028', 'موعد المراجعة: 10 مارس 2028']);
+  });
+
+  it('says how many files are listed out of how many, only when some are left out', () => {
+    expect(both((l) => shownOfLine(l, 20, 43))).toEqual(['Showing 20 of 43', 'يُعرض 20 من 43']);
+    expect(shownOfLine('en', 12, 12)).toBeNull();
   });
 
   it('keeps contacts to facts, with no guess at anyone’s gender in Arabic', () => {

@@ -231,6 +231,20 @@ describe('the Library (section 15)', () => {
     expect(Object.keys(template.fields).sort()).toEqual(['contentType', 'fileName', 'sizeBytes']);
   });
 
+  it('offers the files the writer reads, newest first, and says how many there are in all', async () => {
+    const before = await api('hana').knowledge.linkable.query();
+    expect(before.count).toBe(before.files.length);
+    // A hundred are sent at most; the count still says how many there are.
+    await owner.query(
+      `insert into source_document (id, org_id, project_id, title, kind, language, status, uploaded_by, created_at)
+       select app.uuidv7(), $1, $2, 'Older file ' || n, 'other', 'en', 'parsed', $3, '2026-01-01' from generate_series(1, 100) n`,
+      [DEMO.org, k.project, DEMO.users.hana.id],
+    );
+    const after = await api('hana').knowledge.linkable.query();
+    expect([after.files.length, after.count]).toEqual([100, before.count + 100]);
+    await owner.query(`delete from source_document where title like 'Older file %'`);
+  });
+
   it('shows the guide’s link to Hana and only that it exists to Lina', async () => {
     const forHana = await api('hana').knowledge.item.query({ id: k.library.guide });
     expect(forHana.links.length).toBeGreaterThan(0);
