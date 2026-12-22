@@ -310,7 +310,7 @@ One button saves it. The record is made by the same code its own page uses, in o
 |---|---|---|---|
 | Commitment «التزام» | A task of the plan with its owner and an agreed date (`plan_task.deadline`), which is what a commitment is (`docs/commitments.md` section 1) | The quick add, `plan.addTask`; `backlog.add` on work in sprints, where the sprint sets the date | Who waits on it: by default the project manager; or a party outside, as "owed to"; or a task that needs it, as a link |
 | Task «مهمة» | The same row, with no owner or date needed | The same | – |
-| Decision «قرار» | A row of the decision log: open, or decided at once by the project manager with what was chosen and the reason | `decisions.create`, `decisions.decide` | The person who said it and those who replied are offered as involved |
+| Decision «قرار» | A row of the decision log: open, or decided at once by the project manager with what was chosen and the reason | `decisions.create`, `decisions.decide`; what was chosen is saved as the decision's option, since a decision decides one of its options | The person who said it and those who replied are offered as involved |
 | Risk or issue «خطر أو مشكلة» | A register entry; one question sets the kind, "Could it happen, or has it?" «هل يُحتمل وقوعه أم وقع؟» | `registers.create`, confirmed as an entry a manager adds is | – |
 | Lesson «درس» | A register entry of kind lesson, kept to the project until shared (E74) | `registers.create` | – |
 | Client request «طلب من العميل» | A `change_request` with its decision open and its assessment date set | `changes.record` | From a message of a client's person in a shared channel, or from their words added to the team channel |
