@@ -114,7 +114,7 @@ async function packAt(request: APIRequestContext, level: Level): Promise<{ qlr: 
       await as(request, 'hana');
     }
   }
-  if (!reach('accepted')) return { qlr, pack: pack1.id };
+  if (!reach('second')) return { qlr, pack: pack1.id };
   card = await trpc<Card>(request, 'closurePack.card', { projectId: qlr }, 'query');
   let pack2 = card.packs.find((p) => p.number === 2);
   if (!pack2) {
