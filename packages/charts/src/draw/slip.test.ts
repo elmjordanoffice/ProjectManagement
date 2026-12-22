@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../time';
 import {
-  alongAt, belowAt, asideAt, laneLines, lying, lyingMarks, lyingPeeks, lyingStill, lyingWords, roomMarks, roomRows, roomWords, slipBetween, slipDays, spread, standing, standingMarks, standingStill, standingWords,
-  type Shape, type SlipFacts, type SlipLabel, type SlipLanding, type SlipPen, type SlipPiece, type SlipRoom,
+  alongAt, belowAt, flatMarks, flatSlip, flatStill, flatWords, goLiveLine, asideAt, laneLines, lying, lyingMarks, lyingPeeks, lyingStill, lyingWords, roomMarks, roomRows, roomWords, slipBetween, slipDays, spreadLabels, standing, standingMarks, standingStill, standingWords,
+  type GoLiveDays, type Shape, type SlipFacts, type SlipLabel, type SlipLanding, type SlipPen, type SlipPiece, type SlipRoom,
 } from './index';
 
 /** Words as wide as the app sets them, near enough: letters of one width, in lines that fill their room. */
@@ -17,6 +17,7 @@ const penOf = (k: number, names: readonly string[] = NAMES): SlipPen => {
       case 'flag': return (14 + names[piece.i % names.length]!.length) * 7.1 * k;
       case 'landed': return small(piece.part === 'date' ? 6 : piece.part === 'late' ? 13 : 20);
       case 'end': return 12 * 10.6 * k + piece.of.map((of) => BASIS[of]).join(' and ').length * 6.9 * k;
+      case 'brief': return small(7 + piece.of.map((of) => BASIS[of]).join(' and ').length);
       case 'old': return 22 * 7.1 * k;
       case 'apart': return small(46);
       case 'met': return 22 * 7.1 * k;
@@ -27,6 +28,7 @@ const penOf = (k: number, names: readonly string[] = NAMES): SlipPen => {
   return {
     width: words,
     height: (piece, room) => {
+      if (piece.is === 'brief') return Math.ceil(words(piece) / room) * 18 * k;
       if (piece.is === 'end') return 27 * k + (piece.block ? Math.ceil((words(piece) - 12 * 10.6 * k) / room) : 0) * 20 * k + (piece.early ? 20 * k : 0);
       if (piece.is === 'apart') return Math.ceil(small(26) / room) * 18 * k + Math.ceil(words(piece) / room + (piece.stands ? 1 : 0)) * 18 * k + 18 * k;
       if (piece.is === 'row') return Math.ceil((names[piece.i % names.length]!.length * 7.4 * k) / room) * 19 * k + (piece.lands[0] !== null && piece.i === names.length - 1 ? 3 : 2) * 18 * k;
@@ -354,6 +356,64 @@ describe('a row for a date with room before go-live', () => {
   });
 });
 
+describe('go-live’s last step, flat', () => {
+  it('stands each date at its day, with its words over an end or under its own diamond, on any day', () => {
+    const wrong: string[] = [];
+    for (const { facts, k } of [...CASES.map(([, facts]) => ({ facts, k: 1 })), ...CASES.map(([, facts]) => ({ facts, k: 2 })), ...projects(150)]) {
+      const [room, pen] = [roomOf(350, k), penOf(k)];
+      const frame = flatSlip(facts, room, pen);
+      facts.sets.forEach((set, told) => {
+        const [plan, pace] = set.open.at(-1)!;
+        const marks = flatMarks(frame, plan, pace);
+        const due = facts.open.at(-1)!.on;
+        for (const [on, d] of [[plan, marks.planGround], [pace, marks.paceGround]] as const) {
+          if (on === null || on === due) expect(d).toBe('');
+          else expect(middles(d)[0]![0]).toBeCloseTo(frame.x0 + (on - frame.from) * frame.per, 1);
+        }
+        const labels = flatWords(frame, facts, told, pen);
+        const boxes = labels.map((label) => boxOf(label, pen));
+        const say = (what: string) => wrong.push(`${what} ${JSON.stringify({ k, told, facts })}`);
+        boxes.forEach((box, i) => {
+          if (box[1] < frame.y + 7 && box[3] > frame.y - 7) say(`${labels[i]!.key} on the line`);
+          if (box[0] < -0.5 || box[2] > 350.5 || box[3] > frame.height + 0.5) say(`${labels[i]!.key} past the edge`);
+          if (boxes.slice(i + 1).some((other) => meet(box, other, -0.5))) say(`${labels[i]!.key} on another`);
+        });
+        expect(labels.flatMap(({ piece }) => (piece.is === 'brief' ? piece.of : [])).sort()).toEqual(['due', ...(pace === null ? [] : ['pace']), ...(plan === null ? [] : ['plan'])]);
+      });
+    }
+    expect(wrong.slice(0, 3)).toEqual([]);
+  });
+
+  it('leaves the plan as it is behind a change', () => {
+    const frame = flatSlip(PROJECT, roomOf(350), penOf(1));
+    const left = (shown: number) => flatStill(frame, PROJECT, shown).over.filter(({ line }) => line === 'planned').length;
+    expect([left(0), left(1), left(2)]).toEqual([0, 2, 2]);
+  });
+});
+
+describe('go-live’s small line', () => {
+  const facts: GoLiveDays = { start: day('2027-01-10'), today: day('2027-03-10'), due: day('2027-08-31'), or: null, pace: day('2027-12-08'), live: null };
+  const looks = (over: Partial<GoLiveDays>) => goLiveLine({ ...facts, ...over }, 196).under.map(({ line, dash }) => `${line}${dash ? ' dashed' : ''}`);
+
+  it('is quiet to the contract and red past it, or ink up to it where it lands in time', () => {
+    expect(looks({})).toEqual(['planned', 'late dashed']);
+    expect(looks({ pace: null })).toEqual(['planned']);
+    expect(looks({ pace: day('2027-08-31') })).toEqual(['ink dashed']);
+    expect(looks({ pace: day('2027-07-31') })).toEqual(['ink dashed', 'planned']);
+    expect(looks({ live: day('2027-09-02') })).toEqual([]);
+  });
+
+  it('draws what has passed as long as its days, and no line through a diamond', () => {
+    const { under, over } = goLiveLine({ ...facts, today: day('2027-10-01') }, 196);
+    const at = (on: number) => 1 + ((on - facts.start) * 194) / (facts.pace! - facts.start);
+    const [before, after] = over.filter(({ fill }) => fill === 'ink').map(({ d }) => numbers(d));
+    expect(before![0]! - 2).toBeCloseTo(1, 1);
+    expect(at(facts.due) - 7).toBeCloseTo(before![0]! - 2 + (at(facts.due) - 8), 0);
+    expect(after![0]! - 2).toBeCloseTo(at(facts.due) + 7, 1);
+    expect(numbers(under.at(-1)!.d)[0]).toBeCloseTo(at(day('2027-10-01')), 1);
+  });
+});
+
 describe('a change being tried', () => {
   it('moves every date along together, and ends exactly on the change', () => {
     const [from, to] = [slipDays(PROJECT.sets[0]!), slipDays(PROJECT.sets[1]!)];
@@ -367,8 +427,8 @@ describe('a change being tried', () => {
 
 describe('labels that would lie on each other', () => {
   it('share the shift between them, and none passes the edge it is given', () => {
-    expect(spread([0, 100], [20], -50)).toEqual([0, 100]);
-    expect(spread([50, 50], [20], -50)).toEqual([40, 60]);
-    expect(spread([0, 0, 0], [20, 20], 10)).toEqual([10, 30, 50]);
+    expect(spreadLabels([0, 100], [20], -50)).toEqual([0, 100]);
+    expect(spreadLabels([50, 50], [20], -50)).toEqual([40, 60]);
+    expect(spreadLabels([0, 0, 0], [20, 20], 10)).toEqual([10, 30, 50]);
   });
 });

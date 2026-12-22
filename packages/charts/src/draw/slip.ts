@@ -1,7 +1,7 @@
 import { formOf, marks, most } from '@almodeer/tokens';
 import { round } from '../geometry';
 import { monthStarts } from '../time';
-import { cornersPath, diamond, diamondPath } from './marks';
+import { cornersPath, diamond, diamondPath, spanBar } from './marks';
 import { across, bend, bendAt, bendDown, down, type Shape } from './shapes';
 
 /**
@@ -57,6 +57,8 @@ export type SlipPiece =
   | { is: 'landed'; i: number; on: number; part: 'date' | 'late' | 'both' }
   /** One of go-live's days with all it rests on. `block`: what it rests on takes a line of its own. `early`: with no pace yet, that is said here. */
   | { is: 'end'; on: number; of: readonly SlipOf[]; block: boolean; early: boolean }
+  /** The same in one line, in the short words of a narrow place. */
+  | { is: 'brief'; on: number; of: readonly SlipOf[] }
   /** Where the plan as it is lands, beside its trace. */
   | { is: 'old'; on: number }
   /** A date with a lane of its own: its name, its landing, its date and the room before go-live. `stands`: a line for each. */
@@ -138,16 +140,22 @@ function reach(open: readonly SlipDate[], sets: readonly SlipSet[]) {
   };
 }
 
-/** Go-live's days in the calendar's order, those that fall together once. */
-function byDay(due: number, [plan, pace]: SlipLanding): { on: number; of: SlipOf[] }[] {
-  const days = new Map<number, SlipOf[]>([[due, ['due']]]);
-  if (plan !== null) days.set(plan, [...(days.get(plan) ?? []), 'plan']);
-  if (pace !== null) days.set(pace, [...(days.get(pace) ?? []), 'pace']);
-  return [...days].map(([on, of]) => ({ on, of })).sort((a, b) => a.on - b.on);
+/** Go-live's days in the calendar's order, those that fall together once. While the contract gives two dates, no landing is joined to one of them. */
+function byDay(due: SlipDate, [plan, pace]: SlipLanding): { on: number; of: SlipOf[] }[] {
+  const days: { on: number; of: SlipOf[] }[] = [{ on: due.on, of: ['due'] }];
+  const add = (on: number | null, of: SlipOf) => {
+    if (on === null) return;
+    const together = days.find((day) => day.on === on && !(due.or !== null && day.of.includes('due')));
+    if (together) together.of.push(of);
+    else days.push({ on, of: [of] });
+  };
+  add(plan, 'plan');
+  add(pace, 'pace');
+  return days.sort((a, b) => a.on - b.on);
 }
 
 /** Moves labels apart that would lie on each other, each as little as it can: neighbours that meet share the shift between them. */
-export function spread(wanted: readonly number[], pitch: readonly number[], least: number): number[] {
+export function spreadLabels(wanted: readonly number[], pitch: readonly number[], least: number): number[] {
   const off = pitch.reduce((all, p) => [...all, all.at(-1)! + p], [0]);
   const runs: [at: number, count: number][] = [];
   wanted.forEach((y, i) => {
@@ -283,11 +291,15 @@ const goLiveOf = (facts: SlipFacts) => facts.live?.due ?? facts.open.at(-1)!;
 
 /** The days of go-live that a set's words name. */
 function endDays(facts: SlipFacts, set: SlipSet): { on: number; of: SlipOf[]; early: boolean }[] {
-  const due = goLiveOf(facts).on;
-  if (facts.live) return facts.live.on === due ? [{ on: due, of: ['due', 'live'], early: false }] : [{ on: due, of: ['due' as const], early: false }, { on: facts.live.on, of: ['live' as const], early: false }].sort((a, b) => a.on - b.on);
+  const due = goLiveOf(facts);
+  if (facts.live) {
+    const days: { on: number; of: SlipOf[] }[] = facts.live.on === due.on && due.or === null ? [{ on: due.on, of: ['due', 'live'] }] : [{ on: due.on, of: ['due'] }, { on: facts.live.on, of: ['live'] }];
+    return days.sort((a, b) => a.on - b.on).map((day) => ({ ...day, early: false }));
+  }
   const lands = set.open.at(-1)!;
-  const tellsEarly: SlipOf = lands[0] !== null ? 'plan' : 'due';
-  return byDay(due, lands).map((day) => ({ ...day, early: lands[1] === null && day.of.includes(tellsEarly) }));
+  // A project too young for a pace says so where the forecast would be.
+  const says: SlipOf = lands[0] !== null ? 'plan' : 'due';
+  return byDay(due, lands).map((day) => ({ ...day, early: lands[1] === null && day.of.includes(says) }));
 }
 
 /** Go-live's dates, set in one pass, so that none lies on another: each keeps to its own diamond's height while it can. */
@@ -304,7 +316,7 @@ function endsOf(frame: Pick<Lying, 'x0' | 'from' | 'per' | 'top' | 'drop' | 'wid
       const height = block || early ? pen.height({ is: 'end', on, of, block, early }, room) : lines.name;
       return { ...mark, lx: starts[i]!, block, below: height - lines.name / 2 };
     });
-    const middles = spread(list.map(({ y }) => y), list.slice(1).map((_, i) => list[i]!.below + lines.name / 2 + APART), frame.flagsEnd + lines.name / 2 + 2);
+    const middles = spreadLabels(list.map(({ y }) => y), list.slice(1).map((_, i) => list[i]!.below + lines.name / 2 + APART), frame.flagsEnd + lines.name / 2 + 2);
     return list.map(({ below, ...end }, i): End => {
       const cy = middles[i]!;
       const wide = end.block ? width - end.lx : pen.width({ is: 'end', on: end.on, of: end.of, block: false, early: false });
@@ -863,3 +875,143 @@ export function roomStill(frame: RoomRows, facts: SlipFacts, shown: number): Sha
 
 export const roomWords = (frame: RoomRows, facts: SlipFacts, told: number): SlipLabel[] =>
   frame.rows.map((y, i) => ({ key: `apart:${i}`, piece: roomPiece(facts, facts.sets[told]!, i), s: frame.tx, y: y - (NAME * frame.scale) / 2, w: frame.textWidth }));
+
+/* ------------------------------------------------------------------------------------------------ go-live, flat */
+
+/** The slip line's last step by itself: go-live's date in the contract and its two landings on one flat calendar. */
+export interface Flat {
+  width: number;
+  height: number;
+  /** The line. */
+  y: number;
+  from: number;
+  x0: number;
+  per: number;
+  due: number;
+  or: number | null;
+}
+
+type FlatEnd = { on: number; of: SlipOf[] };
+const flatPiece = ({ on, of }: FlatEnd): SlipPiece => ({ is: 'brief', on, of });
+
+/** Which of go-live's days stand over the line's ends, and which one under its own diamond. */
+function flatPlaces(facts: SlipFacts, set: SlipSet, width: number, pen: SlipPen) {
+  const list = endDays(facts, set);
+  const sized = (end: FlatEnd) => {
+    const w = Math.min(width, pen.width(flatPiece(end)) + PATCH * 2);
+    return { ...end, w, h: pen.height(flatPiece(end), w) };
+  };
+  const [first, last] = [sized(list[0]!), list.length > 1 ? sized(list.at(-1)!) : null];
+  const stacks = !!last && first.w + last.w > width;
+  // Two dates that don't fit over one line: the contract's stays over it, and another goes under.
+  const low = list.length > 2 ? sized(list.at(-2)!) : stacks && !first.of.includes('due') ? first : null;
+  const head = low === first ? null : first;
+  // With large text the ends stand one over the other.
+  const over = head && last ? (stacks ? head.h + last.h : Math.max(head.h, last.h)) : (head ?? last)!.h;
+  return { head, last, low, over, stacked: !!head && stacks };
+}
+
+export function flatSlip(facts: SlipFacts, room: SlipRoom, pen: SlipPen): Flat {
+  const { width, lines } = room;
+  const due = goLiveOf(facts);
+  const all = [due.on, ...(due.or === null ? [] : [due.or]), ...facts.sets.flatMap((set) => endDays(facts, set).map(({ on }) => on))];
+  const [from, to] = [Math.min(...all), Math.max(...all) + 3];
+  const places = facts.sets.map((set) => flatPlaces(facts, set, width, pen));
+  // The height is the most any set needs, so the row under a person's finger never moves.
+  const y = Math.max(...places.map(({ over }) => over)) + 11;
+  const under = Math.max(lines.small, ...places.map(({ low }) => low?.h ?? 0));
+  return { width, height: y + 10 + under, y, from, x0: 7, per: (width - 15) / (to - from), due: due.on, or: due.or };
+}
+
+/** What travels on it, for go-live's two dates as they stand now. */
+export function flatMarks(frame: Flat, plan: number | null, pace: number | null): Pick<SlipMarks, 'paceLate' | 'paceInk' | 'planGround' | 'planMarks' | 'paceGround' | 'paceLateMarks' | 'paceInkMarks'> {
+  'worklet';
+  const { y, due } = frame;
+  const at = (day: number) => alongAt(frame, day);
+  const out = { paceLate: '', paceInk: '', planGround: '', planMarks: '', paceGround: '', paceLateMarks: '', paceInkMarks: '' };
+  if (pace !== null && !same(pace, due)) {
+    out[pace > due ? 'paceLate' : 'paceInk'] = across(at(due), at(pace), y);
+    out.paceGround = diamondPath(at(pace), y, 6.5);
+    out[pace > due ? 'paceLateMarks' : 'paceInkMarks'] = cornersPath(at(pace), y, 6.5);
+  }
+  if (plan !== null && !same(plan, due)) {
+    out.planGround = diamondPath(at(plan), y, 5.5);
+    out.planMarks = cornersPath(at(plan), y, 5.5);
+  }
+  return out;
+}
+
+export function flatStill(frame: Flat, facts: SlipFacts, shown: number): SlipLayers {
+  const { y } = frame;
+  const at = (day: number) => alongAt(frame, day);
+  const under: Shape[] = [];
+  const over: Shape[] = [];
+  if (facts.live) return { under, over: [...(facts.live.on === frame.due ? [] : diamond('promised', at(frame.due), y)), ...diamond('met', at(facts.live.on), y, { r: 7 })] };
+  const [was, is] = [facts.sets[0]!.open.at(-1)!, facts.sets[shown]!.open.at(-1)!];
+  if (was.some((on, i) => !same(on, is[i]!))) {
+    const days = was.filter((on) => on !== null);
+    if (days.length) under.push({ ...TRACE, d: across(at(Math.min(frame.due, ...days)), at(Math.max(frame.due, ...days)), y) });
+    over.push(...days.filter((on) => !same(on, frame.due)).flatMap((on) => diamond('left', at(on), y, { r: 5 })));
+  }
+  if (frame.or !== null) over.push(...diamond('promised', at(frame.or), y));
+  over.push(...diamond('promised', at(frame.due), y));
+  return { under, over };
+}
+
+export function flatWords(frame: Flat, facts: SlipFacts, told: number, pen: SlipPen): SlipLabel[] {
+  const { width, y } = frame;
+  const { head, last, low, stacked } = flatPlaces(facts, facts.sets[told]!, width, pen);
+  // The three places are always the same three labels, so the words of one never fade into another's place.
+  const label = (key: string, end: FlatEnd & { w: number }, place: Pick<SlipLabel, 's' | 'y'> & Partial<SlipLabel>): SlipLabel => ({ key, piece: flatPiece(end), w: end.w, lands: true, ...place });
+  const foot = y - 11;
+  return [
+    ...(head ? [label('head', head, { s: 0, y: foot - head.h - (stacked ? last!.h : 0) })] : []),
+    ...(low ? [label('low', low, { s: Math.min(Math.max(0, alongAt(frame, low.on) - 6), width - low.w), y: y + 10 })] : []),
+    ...(last ? [label('last', last, { s: width, y: foot - last.h, a: 'end' })] : []),
+  ];
+}
+
+/** What go-live's small line is drawn from, as days. */
+export interface GoLiveDays {
+  start: number;
+  today: number;
+  due: number;
+  or: number | null;
+  pace: number | null;
+  live: number | null;
+}
+
+/**
+ * Go-live's small line: what has passed is solid, the contract is a diamond, and the pace so far is dashed, red past the
+ * contract and ink up to it. It stands on glass, where no mark can hide a line under it, so its lines stop short of the diamonds.
+ */
+export function goLiveLine({ start, today, due, or, pace, live }: GoLiveDays, width: number): SlipLayers & { height: number } {
+  const y = 8;
+  const now = live ?? today;
+  const to = Math.max(due, or ?? 0, pace ?? 0, now);
+  const at = (day: number) => 1 + ((day - start) * (width - 2)) / Math.max(1, to - start);
+  const promised = live === due ? [] : [at(due), ...(or === null ? [] : [at(or)])];
+  /** A stretch of a line, but for the diamonds that stand in it. */
+  const clear = (from: number, end: number, by: number) =>
+    [...promised, Infinity].reduce<{ at: number; all: [number, number][] }>(
+      (run, x) => ({ at: Math.max(run.at, x + by), all: [...run.all, [run.at, Math.min(end, x - by)]] }),
+      { at: from, all: [] },
+    ).all.filter(([a, b]) => b - a >= 3);
+  const line = (from: number, end: number, by: number, look: Omit<Shape, 'd'>): Shape[] => clear(from, end, by).map(([a, b]) => ({ ...look, d: across(a, b, y) }));
+  const quiet = { line: 'planned', width: 1.5 } as const;
+  const past = at(Math.max(start, now));
+  const ahead = (): Shape[] => {
+    if (pace === null || pace > due) return [...line(past, at(due), 6, quiet), ...(pace === null ? [] : line(Math.max(past, at(due)), at(pace), 8, { line: 'late', width: 2.5, dash: '5 4' }))];
+    return [...line(past + 5, at(pace), 8, { line: 'ink', width: 2, dash: '5 4' }), ...line(at(pace), at(due), 6, quiet)];
+  };
+  const met = live === null ? null : at(live);
+  return {
+    height: 16,
+    under: live === null ? ahead() : [],
+    over: [
+      ...(now > start ? clear(at(start), met === null ? past : met - 6, 7).map(([a, b]) => spanBar(a, b, y, { height: 4 })) : []),
+      ...promised.map((x): Shape => ({ d: diamondPath(x, y, 5), line: 'ink', width: 1.75 })),
+      ...(met === null ? [] : diamond('met', met, y, { r: 6 })),
+    ],
+  };
+}
