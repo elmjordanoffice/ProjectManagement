@@ -16,7 +16,7 @@ import { FactLinkSchema } from './factLink';
 import { CostOrSavingSchema, type LessonScope } from './lessons';
 import { LEVELS, type Level, type RaciLetter } from './plans';
 import { foldText } from './textFold';
-import { readRhythm } from './timing';
+import { readRhythm, readTiming } from './timing';
 
 /** The kinds of entry kept in the one table `register_entry`. */
 export const REGISTER_KINDS = ['risk', 'assumption', 'issue', 'dependency', 'lesson', 'benefit'] as const;
@@ -355,6 +355,28 @@ export function messageRhythm(frequency: string | null): MessageRhythm | null {
   const read = readRhythm(text);
   if (read) return { every: read.unit === 'weeks' ? 'week' : 'month', n: read.n };
   return REPEATS.test(text) ? 'as_written' : null;
+}
+
+/**
+ * A message that goes out when something happens, by its own words: "Within 24 hours of becoming aware
+ * of it". It is a notice whether or not a rule for its obligation has been confirmed yet.
+ */
+export function waitsForEvent(frequency: string | null): boolean {
+  if (!frequency || messageRhythm(frequency) !== null) return false;
+  return (['en', 'ar'] as const).some((language) => readTiming(frequency, language).proposal.mode === 'on_event');
+}
+
+/**
+ * What the communication plan's sentence counts, for a reader who is told the messages' dates: the
+ * notices, and the messages with neither a date, a rhythm nor an event. The rest are regular.
+ */
+export function messageCounts(items: readonly { id: string; frequency: string | null }[], dates: Readonly<Record<string, { nextOn: string | null; notice: boolean } | undefined>>): { total: number; notices: number; unscheduled: number } {
+  const notice = (i: { id: string }) => dates[i.id]?.notice === true;
+  return {
+    total: items.length,
+    notices: items.filter(notice).length,
+    unscheduled: items.filter((i) => !notice(i) && !dates[i.id]?.nextOn && messageRhythm(i.frequency) === null).length,
+  };
 }
 
 /** The messages that go out on a rhythm, with its words as written, in the plan's order. */

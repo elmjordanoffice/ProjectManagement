@@ -21,7 +21,9 @@ import {
   likelihoodWord,
   lineNameKey,
   logCounts,
+  messageCounts,
   messageRhythm,
+  waitsForEvent,
   nextEntryNumber,
   OPEN_STATUS,
   parseEntryLabel,
@@ -310,5 +312,13 @@ describe('what a log’s sentence reads', () => {
     expect(messageRhythm('Within 24 hours of becoming aware of it')).toBeNull();
     expect(messageRhythm('')).toBeNull();
     expect(messageRhythm(null)).toBeNull();
+  });
+
+  it('tells a notice from a regular message by its own words, before a rule for it is confirmed', () => {
+    expect(['Within 24 hours of becoming aware of it', 'خلال 24 ساعة من العلم به'].map(waitsForEvent)).toEqual([true, true]);
+    expect(['Every two weeks', 'Daily', 'شهريًا', 'Every sprint', '', null].map(waitsForEvent)).toEqual(Array(6).fill(false));
+    const items = [{ id: 'a', frequency: 'Daily' }, { id: 'b', frequency: 'Within 24 hours' }, { id: 'c', frequency: null }, { id: 'd', frequency: null }];
+    const dates = { a: { nextOn: null, notice: false }, b: { nextOn: null, notice: true }, c: { nextOn: null, notice: false }, d: { nextOn: '2027-04-01', notice: false } };
+    expect(messageCounts(items, dates)).toEqual({ total: 4, notices: 1, unscheduled: 1 });
   });
 });

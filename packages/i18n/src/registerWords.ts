@@ -5,6 +5,7 @@
  */
 import { formatDate, intlTag, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import type { Messages } from './messages/en';
+import { joinList } from './names';
 
 /**
  * Names joined as the language joins a list: "Salma Rahman and Khalid Mansour". In an Arabic sentence
@@ -184,21 +185,18 @@ export function stakeholdersSentence(w: RegisterWords, c: { placed: number; clos
 }
 
 /**
- * Stakeholders → Communication plan: regular messages and notices, and the parties nothing reaches.
- * Whether a message is a notice comes from the contract's rules, which only the managers read, so
- * for anyone else the sentence counts messages (`notices` null).
+ * Stakeholders → Communication plan: regular messages, notices, and those with no timing yet
+ * (`unscheduled`), each left out at none, and the parties nothing reaches. Whether a message is a
+ * notice comes from the contract's rules, which only the managers read, so for anyone else the
+ * sentence counts messages (`notices` null).
  */
-export function communicationSentence(w: RegisterWords, c: { total: number; notices: number | null; unreached: readonly string[] }): string {
+export function communicationSentence(w: RegisterWords, c: { total: number; notices: number | null; unscheduled: number; unreached: readonly string[] }): string {
   const r = w.m.registerPages.communication;
   if (c.total === 0) return r.empty;
   const parties = nameList(w.locale, c.unreached);
-  if (c.notices === null) {
-    const messages = pluralise(w.locale, r.messages, c.total);
-    return parties ? interpolate(r.sentencePlainUnreached, { messages, parties }) : interpolate(r.sentencePlain, { messages });
-  }
-  const regular = pluralise(w.locale, r.regular, c.total - c.notices);
-  const notices = pluralise(w.locale, r.notices, c.notices);
-  return parties ? interpolate(r.sentenceUnreached, { regular, notices, parties }) : interpolate(r.sentence, { regular, notices });
+  const kinds: [Plural, number][] = c.notices === null ? [[r.messages, c.total]] : [[r.regular, c.total - c.notices - c.unscheduled], [r.notices, c.notices], [r.unscheduled, c.unscheduled]];
+  const messages = joinList(w.locale, kinds.filter(([, n]) => n > 0).map(([form, n]) => pluralise(w.locale, form, n)));
+  return parties ? interpolate(r.sentenceUnreached, { messages, parties }) : interpolate(r.sentence, { messages });
 }
 
 /** How often a message goes out, in words (packages/domain registers.ts `messageRhythm`): "every day", "every 2 weeks", or as it was written. */

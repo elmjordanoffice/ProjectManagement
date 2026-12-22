@@ -7,7 +7,7 @@
  * and the signed link that downloads a register as Excel, Word or PDF. Row-level security decides
  * every row; nothing here reads a draft for anyone but the managers.
  */
-import { attachedCriteria, occurrences, unattachedCriteria, type DueRule, type ItemFields } from '@almodeer/domain';
+import { attachedCriteria, occurrences, unattachedCriteria, waitsForEvent, type DueRule, type ItemFields } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -81,7 +81,7 @@ export const registerPagesRouter = router({
   /**
    * The dates of the communication plan, for the managers: each message that answers a confirmed
    * obligation with a step 3a rule takes that rule's next date, and a message whose rule runs from an
-   * event is a notice. `nextReport` is the soonest next date of a report, which "Still likely"
+   * event is a notice, as is one that says so itself while no rule is confirmed. `nextReport` is the soonest next date of a report, which "Still likely"
    * proposes as a risk's next review. Anyone else gets nothing: the contract's rules are the managers'.
    */
   messageDates: orgProcedure.input(projectInput).query(({ ctx, input }) =>
@@ -91,15 +91,15 @@ export const registerPagesRouter = router({
       if (role !== 'manager') return { managed: false, today: null as string | null, dates: {} as Dates, nextReport: null as string | null, obligations: [] as { factId: string; label: string; clause: string | null }[] };
       const due = await loadDue(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
       const items = (
-        await tx.execute<{ id: string; obligation_fact_key: string | null; kind: string | null; state: string }>(
-          sql`select id, obligation_fact_key, kind, state::text as state from communication_item where project_id = ${input.projectId} and state <> 'set_aside'`,
+        await tx.execute<{ id: string; obligation_fact_key: string | null; kind: string | null; frequency: string | null; state: string }>(
+          sql`select id, obligation_fact_key, kind, frequency, state::text as state from communication_item where project_id = ${input.projectId} and state <> 'set_aside'`,
         )
       ).rows;
       const dates: Dates = {};
       let nextReport: string | null = null;
       for (const item of items) {
         const rule = item.obligation_fact_key ? due.rules.find((r) => r.status === 'active' && r.fact?.key === item.obligation_fact_key) : undefined;
-        const notice = rule?.mode === 'on_event';
+        const notice = rule ? rule.mode === 'on_event' : waitsForEvent(item.frequency);
         const nextOn = rule && !notice ? nextDateOf(rule, due.ctx, due.today) : null;
         dates[item.id] = { nextOn, notice, obligationFactId: item.obligation_fact_key ? (due.facts.find((f) => f.key === item.obligation_fact_key)?.id ?? null) : null };
         // Only a confirmed report proposes a review date: a draft is not yet part of the plan.

@@ -5,13 +5,13 @@
  * also read how many of them are less engaged than needed, the assessments and the ratings of our own
  * side's people, who are "Not on the map" until a manager rates them. The communication plan opens on
  * the next message and the next eight weeks as lanes by audience, with how many regular messages and
- * notices there are and which party nothing reaches.
+ * notices there are, which have no timing yet and which party nothing reaches.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { QuarterKey } from '@almodeer/charts';
-import { messageRhythm, regularMessages } from '@almodeer/domain';
+import { messageCounts, messageRhythm, regularMessages } from '@almodeer/domain';
 import { communicationSentence, detailLine, formatDate, interpolate, nextMessageTitle, stakeholdersSentence } from '@almodeer/i18n';
 import { usePeople } from '../screens/hooks';
 import { useSession } from '../state/session';
@@ -127,7 +127,7 @@ function CommunicationView({ manages }: { manages: boolean }) {
   const parties = (people.data?.parties ?? []).map((x) => ({ id: x.id, name: x.name, ourSide: x.kind === 'internal' || x.kind === 'sponsor' }));
   // A team member reads only the messages they own or are named in, so who the plan misses is not theirs to say.
   const readsAll = projectRole !== 'team';
-  const sentence = communicationSentence(w, { total: items.length, notices: known ? items.filter((i) => known[i.id]?.notice).length : null, unreached: readsAll ? unreachedParties(items, parties) : [] });
+  const sentence = communicationSentence(w, { ...(known ? messageCounts(items, known) : { total: items.length, notices: null, unscheduled: 0 }), unreached: readsAll ? unreachedParties(items, parties) : [] });
   const dated = known ? datedMessages(items, known) : [];
   const first = dated[0];
   const title = known ? nextMessageTitle(w, first ? { what: first.item.what, audience: audienceOf(first.item), on: first.on, kind: first.item.kind } : null, regularMessages(items)) : sentence;

@@ -130,6 +130,8 @@ describe('what only the managers read', () => {
     expect(dates.managed).toBe(true);
     expect(dates.today).toBe(TODAY);
     expect(Object.keys(dates.dates)).toHaveLength(4);
+    // The breach notice says so itself, "within 24 hours of becoming aware of it", before a rule for it is confirmed.
+    expect(Object.entries(dates.dates).filter(([, d]) => d.notice).map(([id]) => id)).toEqual([FIXTURE.message('breach')]);
     const deliverables = await api('hana').registerPages.deliverables.query({ projectId: P });
     expect(deliverables.managed).toBe(true);
     for (const who of ['yousef', 'omar', ...NO_READERS] as const) {

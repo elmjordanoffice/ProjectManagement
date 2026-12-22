@@ -29,6 +29,7 @@ import {
   isIncomplete,
   likelihoodWord,
   logCounts,
+  messageCounts,
   regularMessages,
   type Level,
   type RegisterEntryView,
@@ -521,11 +522,11 @@ function communicationLayout(data: Extract<RegisterData, { kind: 'communication'
   const nextOn = (i: Items['items'][number]) => data.dates.dates[i.id]?.nextOn ?? null;
   // The clause of the obligation a message answers, by number only (the managers read it; nobody else gets the obligation).
   const clauseOfItem = (i: Items['items'][number]) => data.dates.obligations.find((o) => o.factId === data.dates.dates[i.id]?.obligationFactId)?.clause ?? null;
-  const notices = data.dates.managed ? items.filter((i) => data.dates.dates[i.id]?.notice).length : null;
+  const counts = data.dates.managed ? messageCounts(items, data.dates.dates) : { total: items.length, notices: null, unscheduled: 0 };
   const reached = new Set(items.map((i) => i.audiencePartyId).filter(Boolean));
   // A team member reads only their own messages, so who the plan misses is not theirs to say.
   const unreached = data.readsAll ? data.parties.filter((x) => !x.ourSide && !reached.has(x.id)).map((x) => x.name) : [];
-  const sentence = communicationSentence(w, { total: items.length, notices, unreached });
+  const sentence = communicationSentence(w, { ...counts, unreached });
   const dated = items.filter((i) => nextOn(i) !== null).sort((a, b) => nextOn(a)!.localeCompare(nextOn(b)!));
   const first = dated[0];
   const title = nextMessageTitle(w, first ? { what: first.what, audience: audience(first), on: nextOn(first)!, kind: first.kind } : null, regularMessages(items));

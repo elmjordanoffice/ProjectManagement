@@ -111,10 +111,14 @@ describe('the register sentences, as the demo reads them', () => {
   });
 
   it('counts regular messages and notices, and names each party nothing reaches', () => {
-    expect(communicationSentence(EN, { total: 4, notices: 1, unreached: ['Bayan Hosting'] })).toBe('3 regular messages and 1 notice; nothing reaches Bayan Hosting.');
-    expect(communicationSentence(AR, { total: 4, notices: 1, unreached: ['Bayan Hosting'] })).toBe('3 رسائل منتظمة وإشعار واحد، ولا يصل شيء منها إلى \u2068Bayan Hosting\u2069.');
-    expect(communicationSentence(EN, { total: 4, notices: null, unreached: [] })).toBe('4 messages.');
-    expect(communicationSentence(EN, { total: 0, notices: 0, unreached: [] })).toBe('No message is planned yet.');
+    expect(communicationSentence(EN, { total: 4, notices: 1, unscheduled: 0, unreached: ['Bayan Hosting'] })).toBe('3 regular messages and 1 notice; nothing reaches Bayan Hosting.');
+    expect(communicationSentence(AR, { total: 4, notices: 1, unscheduled: 0, unreached: ['Bayan Hosting'] })).toBe('3 رسائل منتظمة وإشعار واحد، ولا يصل شيء منها إلى \u2068Bayan Hosting\u2069.');
+    expect(communicationSentence(EN, { total: 4, notices: null, unscheduled: 0, unreached: [] })).toBe('4 messages.');
+    expect(communicationSentence(EN, { total: 0, notices: 0, unscheduled: 0, unreached: [] })).toBe('No message is planned yet.');
+    // A message with neither a rhythm, a date nor an event is not counted among the regular ones.
+    expect(communicationSentence(EN, { total: 5, notices: 1, unscheduled: 1, unreached: [] })).toBe('3 regular messages, 1 notice and 1 message with no timing yet.');
+    expect(communicationSentence(AR, { total: 5, notices: 1, unscheduled: 1, unreached: [] })).toBe('3 رسائل منتظمة، إشعار واحد ورسالة واحدة بلا توقيت بعد.');
+    expect(communicationSentence(EN, { total: 2, notices: 0, unscheduled: 0, unreached: [] })).toBe('2 regular messages.');
     expect(nextMessageTitle(EN, { what: 'Send the Client a written progress report', audience: 'Qamar Health Cluster', on: '2027-03-11', kind: 'report' }, [])).toBe(
       'Next: a report to Qamar Health Cluster on 11 March 2027.',
     );

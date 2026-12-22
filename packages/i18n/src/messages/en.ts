@@ -2509,10 +2509,9 @@ export const en = {
       regular: plural({ one: '1 regular message', other: '{count} regular messages' }),
       notices: plural({ one: '1 notice', other: '{count} notices' }),
       messages: plural({ one: '1 message', other: '{count} messages' }),
-      sentence: '{regular} and {notices}.',
-      sentenceUnreached: '{regular} and {notices}; nothing reaches {parties}.',
-      sentencePlain: '{messages}.',
-      sentencePlainUnreached: '{messages}; nothing reaches {parties}.',
+      unscheduled: plural({ one: '1 message with no timing yet', other: '{count} messages with no timing yet' }),
+      sentence: '{messages}.',
+      sentenceUnreached: '{messages}; nothing reaches {parties}.',
       empty: 'No message is planned yet.',
       next: 'Next: {what} to {audience} on {date}.',
       /** The next message named by its kind, so its title never repeats an item worded "Send the Client …". */
