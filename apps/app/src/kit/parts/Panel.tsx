@@ -147,7 +147,7 @@ function Listed({ note, groups }: Pick<ListPanelProps, 'note' | 'groups'>) {
         </Words>
       ) : null}
       {groups.reduce((sum, group) => sum + group.items.length, 0) > SEARCHED ? (
-        <View style={{ marginBottom: 8 }}>
+        <View style={{ marginBottom: 14 }}>
           <Field label={w.find} placeholder={w.find} unlabelled kind="search" value={query} onChange={setQuery} />
         </View>
       ) : null}
