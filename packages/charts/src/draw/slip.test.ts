@@ -60,6 +60,14 @@ const onDays = (plan: number | null, pace: number | null): SlipFacts => {
   return { ...PROJECT, met: [...PROJECT.met, day('2027-03-07')], open, apart: [], sets: [{ open: open.map(({ on }): SlipLanding => [plan === null ? null : on + plan, pace === null ? null : on + pace]), apart: [] }] };
 };
 
+/** The project once it is live, some days from its date. */
+const wentLive = (days: number, or: number | null = null): SlipFacts => {
+  const on = PROJECT.open.at(-1)!.on;
+  return { ...PROJECT, today: on + Math.max(days, 0) + 8, met: [...PROJECT.met, day('2027-04-04'), on - 28], open: [], apart: [], live: { due: { on, or: or === null ? null : on + or }, on: on + days }, sets: [{ open: [], apart: [] }] };
+};
+/** Several dates missed before anything landed. */
+const MISSED: SlipFacts = { ...onDays(24, 40), met: PROJECT.met, open: [day('2027-02-20'), day('2027-02-26'), day('2027-03-04'), day('2027-08-31')].map((on) => ({ on, or: null })), sets: [{ open: lands(['2027-03-16', '2027-03-18'], ['2027-03-22', '2027-04-10'], ['2027-04-01', '2027-05-03'], ['2027-09-19', '2027-11-26']), apart: [] }] };
+
 /** Projects nobody has thought of: any number of dates, late or early, near or far, some with no pace. The same ones every time. */
 function* projects(count: number): Generator<{ facts: SlipFacts; width: number; k: number }> {
   let seed = 7;
@@ -129,6 +137,19 @@ const walk = (d: string): [number, number][] =>
     }
     return [];
   });
+/** Points along a path of straight pieces. */
+const steps = (d: string): [number, number][] =>
+  (d.match(/M[^M]+/g) ?? []).flatMap((part) => {
+    let [x, y] = [0, 0];
+    return (part.match(/[MLHV][^MLHV]*/g) ?? []).flatMap((piece) => {
+      const n = numbers(piece);
+      const [fromX, fromY] = [x, y];
+      if (piece[0] === 'H') x = n[0]!;
+      else if (piece[0] === 'V') y = n[0]!;
+      else [x, y] = [n[0]!, n[1]!];
+      return piece[0] === 'M' ? [] : Array.from({ length: 101 }, (_, i): [number, number] => [fromX + ((x - fromX) * i) / 100, fromY + ((y - fromY) * i) / 100]);
+    });
+  });
 const dOf = (shapes: Shape[], find: (shape: Shape) => boolean) => shapes.filter(find).map(({ d }) => d).join('');
 
 const CASES: [string, SlipFacts][] = [
@@ -139,6 +160,14 @@ const CASES: [string, SlipFacts][] = [
   ['18 days late', onDays(9, 18)],
   ['no pace yet', onDays(4, null)],
   ['no plan yet', onDays(null, null)],
+  ['three dates missed', MISSED],
+  ['go-live missed, and nothing else in the contract', { ...onDays(null, null), today: day('2027-09-20'), open: [PROJECT.open.at(-1)!], sets: [{ open: lands([null, null]), apart: [] }] }],
+  ['go-live missed, with a plan', { ...onDays(null, null), today: day('2027-09-20'), open: [PROJECT.open.at(-1)!], sets: [{ open: lands(['2027-10-04', '2027-11-20']), apart: [] }] }],
+  ['live 26 days late', wentLive(26)],
+  ['live 2 days late', wentLive(2)],
+  ['live on its day', wentLive(0)],
+  ['live 9 days early', wentLive(-9)],
+  ['live on the second of its dates', wentLive(14, 14)],
 ];
 
 describe('the slip line lying down', () => {
@@ -186,7 +215,7 @@ describe('the slip line lying down', () => {
         const marks = lyingMarks(frame, slipDays(set));
         const still = lyingStill(frame, facts, told, pen);
         const diamonds = [...middles(marks.planGround), ...middles(marks.paceGround), ...middles(dOf(still.over, ({ fill }) => fill === 'ground' || fill === 'ink')), ...dotted(dOf(still.over, ({ line }) => line === 'planned'))];
-        const lines = [...walk(marks.plan), ...walk(marks.paceLate), ...walk(marks.paceInk)];
+        const lines = [...walk(marks.plan), ...walk(marks.paceLate), ...walk(marks.paceInk), ...steps(dOf(still.over, ({ width: thick }) => thick === 5))];
         const say = (what: string) => wrong.push(`${what} ${JSON.stringify({ width, k, told, facts })}`);
         labels.forEach(({ key, box }, i) => {
           for (const other of labels.slice(i + 1)) if (meet(box, other.box, -0.5)) say(`${key} on ${other.key}`);
@@ -215,6 +244,14 @@ describe('the slip line lying down', () => {
     const leaders = (facts: SlipFacts) => lyingLeaders(lying(facts, roomOf(1064), pen), facts, 0, pen).length;
     expect([leaders(PROJECT), leaders(onDays(0, 0))]).toEqual([0, 0]);
     expect(leaders(onDays(2, 5))).toBeGreaterThan(0);
+    // It starts from the nearer of two dates, and runs over no other diamond.
+    const twice = { ...onDays(14, 51), open: onDays(14, 51).open.map((date, i) => (i === 3 ? { ...date, or: date.on + 14 } : date)) };
+    for (const facts of [twice, onDays(2, 5), onDays(4, null), onDays(-12, -7), wentLive(3, 14)]) {
+      const frame = lying(facts, roomOf(1064), pen);
+      const marks = lyingMarks(frame, slipDays(facts.sets[0]!));
+      const diamonds = [...middles(marks.planGround), ...middles(marks.paceGround), ...middles(dOf(lyingStill(frame, facts, 0, pen).over, ({ fill }) => fill === 'ground' || fill === 'ink'))];
+      for (const { d } of lyingLeaders(frame, facts, 0, pen)) expect(Math.min(...steps(d).flatMap(([x, y]) => diamonds.map((at) => Math.abs(at[0] - x) + Math.abs(at[1] - y))))).toBeGreaterThan(6);
+    }
   });
 
   it('names go-live’s days once each, with every basis of it', () => {
@@ -303,7 +340,7 @@ describe('the slip line standing up', () => {
         const marks = standingMarks(frame, slipDays(set));
         const drawn = [...middles(marks.planGround), ...middles(marks.paceGround)];
         set.open.forEach((pair, i) => pair.forEach((on) => {
-          const days = on === null ? 0 : on - facts.open[i]!.on;
+          const days = on === null || on === facts.open[i]!.or ? 0 : on - facts.open[i]!.on;
           if (!days) return;
           expect(drawn.some(([x, y]) => Math.abs(x - (frame.x0 + days * frame.per)) < 0.05 && Math.abs(y - frame.rows[i]!) < 0.05)).toBe(true);
         }));
@@ -324,6 +361,8 @@ describe('the slip line standing up', () => {
         });
         const boxes = labels.map((label) => boxOf(label, pen));
         boxes.forEach((a, i) => boxes.forEach((b, j) => { if (i < j) expect(meet(a, b, -0.5), `${labels[i]!.key} on ${labels[j]!.key}`).toBe(false); }));
+        const past = steps(dOf(Object.values(standingStill(frame, facts, told)).flat(), ({ width: thick }) => thick === 5));
+        boxes.forEach((box, i) => expect(past.some((at) => holds(box, at, 2)), `${labels[i]!.key} under the line`).toBe(false));
         expect(Math.max(...boxes.map((box) => box[3]))).toBeLessThanOrEqual(frame.height + 0.5);
       });
     }
@@ -349,6 +388,16 @@ describe('the slip line standing up', () => {
   });
 });
 
+describe('go-live’s two dates', () => {
+  it('are the contract’s own diamonds, so a landing on either isn’t drawn over it', () => {
+    const facts = { ...onDays(14, 51), open: onDays(14, 51).open.map((date, i) => (i === 3 ? { ...date, or: date.on + 14 } : date)) };
+    const frame = standing(facts, roomOf(350), penOf(1));
+    const marks = standingMarks(frame, slipDays(facts.sets[0]!));
+    expect(middles(marks.planGround)).toHaveLength(3);
+    expect(middles(marks.paceGround)).toHaveLength(4);
+  });
+});
+
 describe('a row for a date with room before go-live', () => {
   it('keeps the step of the line above it and its name level with its mark', () => {
     const pen = penOf(1);
@@ -366,7 +415,8 @@ describe('a row for a date with room before go-live', () => {
 describe('go-live’s last step, flat', () => {
   it('stands each date at its day, with its words over an end or under its own diamond, on any day', () => {
     const wrong: string[] = [];
-    for (const { facts, k } of [...CASES.map(([, facts]) => ({ facts, k: 1 })), ...CASES.map(([, facts]) => ({ facts, k: 2 })), ...projects(150)]) {
+    const ahead = CASES.map(([, facts]) => facts).filter(({ live }) => live === null);
+    for (const { facts, k } of [...ahead.map((facts) => ({ facts, k: 1 })), ...ahead.map((facts) => ({ facts, k: 2 })), ...projects(150)]) {
       const [room, pen] = [roomOf(350, k), penOf(k)];
       const frame = flatSlip(facts, room, pen);
       facts.sets.forEach((set, told) => {
@@ -418,6 +468,20 @@ describe('go-live’s small line', () => {
     expect(at(facts.due) - 7).toBeCloseTo(before![0]! - 2 + (at(facts.due) - 8), 0);
     expect(after![0]! - 2).toBeCloseTo(at(facts.due) + 7, 1);
     expect(numbers(under.at(-1)!.d)[0]).toBeCloseTo(at(day('2027-10-01')), 1);
+  });
+
+  it('holds every diamond whole, whichever day is its last', () => {
+    for (const over of [{}, { pace: null }, { pace: day('2027-08-24') }, { pace: null, or: day('2027-09-14') }, { live: day('2027-09-26') }, { live: day('2027-08-20') }, { live: day('2027-08-31') }]) {
+      const drawn = goLiveLine({ ...facts, ...over }, 196);
+      // A bar's path is written in steps, a diamond's in places.
+      const diamonds = drawn.over.filter(({ d }) => !/[a-z]/.test(d));
+      expect(diamonds.length, JSON.stringify(over)).toBeGreaterThan(0);
+      for (const { d } of diamonds) {
+        const xs = numbers(d).filter((_, i) => i % 2 === 0);
+        expect(Math.min(...xs), JSON.stringify(over)).toBeGreaterThanOrEqual(0);
+        expect(Math.max(...xs), JSON.stringify(over)).toBeLessThanOrEqual(196);
+      }
+    }
   });
 });
 

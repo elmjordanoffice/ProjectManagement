@@ -301,24 +301,31 @@ type Box = readonly [x0: number, y0: number, x1: number, y1: number];
 
 const goLiveOf = (facts: SlipFacts) => facts.live?.due ?? facts.open.at(-1)!;
 
-/** The days of go-live that a set's words name. */
-function endDays(facts: SlipFacts, set: SlipSet): { on: number; of: SlipOf[]; early: boolean }[] {
+/** Go-live's own date, once it has passed: the line falls away from it, and its words stand over that. */
+const fallsFrom = (facts: SlipFacts): number | null => {
+  const { on } = goLiveOf(facts);
+  return facts.live ? (facts.live.on > on ? on : null) : facts.open[0]!.on === on && facts.today > on ? on : null;
+};
+
+/** The days of go-live that a set's words name, and the diamond each stands beside: a date given twice, the second. */
+function endDays(facts: SlipFacts, set: SlipSet): { on: number; by: number; of: SlipOf[]; early: boolean }[] {
   const due = goLiveOf(facts);
+  const beside = (day: { on: number; of: SlipOf[] }) => (day.of.includes('due') ? (due.or ?? day.on) : day.on);
   if (facts.live) {
     const days: { on: number; of: SlipOf[] }[] = facts.live.on === due.on && due.or === null ? [{ on: due.on, of: ['due', 'live'] }] : [{ on: due.on, of: ['due'] }, { on: facts.live.on, of: ['live'] }];
-    return days.sort((a, b) => a.on - b.on).map((day) => ({ ...day, early: false }));
+    return days.sort((a, b) => a.on - b.on).map((day) => ({ ...day, by: beside(day), early: false }));
   }
   const lands = set.open.at(-1)!;
   // A project too young for a pace says so where the forecast would be.
   const says: SlipOf = lands[0] !== null ? 'plan' : 'due';
-  return byDay(due, lands).map((day) => ({ ...day, early: lands[1] === null && day.of.includes(says) }));
+  return byDay(due, lands).map((day) => ({ ...day, by: beside(day), early: lands[1] === null && day.of.includes(says) }));
 }
 
 /** Go-live's dates, set in one pass, so that none lies on another: each keeps to its own diamond's height while it can. */
 function endsOf(frame: Pick<Lying, 'x0' | 'from' | 'per' | 'top' | 'drop' | 'width' | 'lines' | 'flagsEnd'>, facts: SlipFacts, set: SlipSet, pen: SlipPen): End[] {
   const { width, lines } = frame;
   const due = goLiveOf(facts).on;
-  const marksAt = endDays(facts, set).map((day) => ({ ...day, x: alongAt(frame, day.on), y: belowAt(frame, day.on - due) }));
+  const marksAt = endDays(facts, set).map((day) => ({ ...day, x: alongAt(frame, day.by), y: belowAt(frame, day.on - due) }));
   /** The words one under the other, from the start each has. What moves aside for a diamond has less room, so it is tried again. */
   const place = (starts: readonly number[]): End[] => {
     const list = marksAt.map((mark, i) => {
@@ -328,7 +335,7 @@ function endsOf(frame: Pick<Lying, 'x0' | 'from' | 'per' | 'top' | 'drop' | 'wid
       const height = block || early ? pen.height({ is: 'end', on, of, block, early }, room) : lines.name;
       return { ...mark, lx: starts[i]!, block, below: height - lines.name / 2 };
     });
-    const middles = spreadLabels(list.map(({ y }) => y), list.slice(1).map((_, i) => list[i]!.below + lines.name / 2 + APART), frame.flagsEnd + lines.name / 2 + 2);
+    const middles = spreadLabels(list.map(({ y, on, below }) => (fallsFrom(facts) === on ? y - 4 - below : y)), list.slice(1).map((_, i) => list[i]!.below + lines.name / 2 + APART), frame.flagsEnd + lines.name / 2 + 2);
     return list.map(({ below, ...end }, i): End => {
       const cy = middles[i]!;
       const wide = end.block ? width - end.lx : pen.width({ is: 'end', on: end.on, of: end.of, block: false, early: false });
@@ -376,7 +383,7 @@ export function lying(facts: SlipFacts, room: SlipRoom, pen: SlipPen): Lying {
   const step = STEP * k;
   const drop = wide ? 2.05 : 1.75;
   const flagsEnd = flags.length ? 10 * k + (flags.length - 1) * step + lines.note / 2 : 0;
-  const top = 22 * k + (flags.length + 1) * step + (own.early ? own.early * drop + 2 * lines.small : 0);
+  const top = 22 * k + (flags.length + 1) * step + (own.early ? own.early * drop + 2 * lines.small : 0) + (fallsFrom(facts) === null ? 0 : lines.small);
 
   // No date's words pass the drawing's edge: the calendar is only as wide as the longest of them allows.
   const inline = ({ on, of }: { on: number; of: SlipOf[] }) => Math.min(pen.width({ is: 'end', on, of, block: false, early: false }) + 6, width * 0.46);
@@ -387,8 +394,8 @@ export function lying(facts: SlipFacts, room: SlipRoom, pen: SlipPen): Lying {
   const flagWidth = (i: number) => Math.min(pen.width({ is: 'flag', i }), FLAG * k) + 18;
   // What a day of go-live rests on stands whole under it.
   const under = ({ on, of }: { on: number; of: SlipOf[] }) => Math.min(pen.width({ is: 'end', on, of, block: true, early: false }) + BESIDE + 2, width * 0.3);
-  const rests = sets.flatMap((set) => endDays(facts, set)).map((day) => fits(under(day), day.on));
-  const end = Math.max(width / 2, Math.min(width - (wide ? 160 : 122) * k, fits(needs, live.on), ...rests, ...flags.map((i) => fits(flagWidth(i), open[i]!.on))));
+  const rests = sets.flatMap((set) => endDays(facts, set)).map((day) => fits(under(day), day.by));
+  const end = Math.max(width / 2, Math.min(width - (wide ? 160 : 122) * k, fits(needs, live.or ?? live.on), ...rests, ...flags.map((i) => fits(flagWidth(i), open[i]!.on))));
   const per = (end - x0) / (to - from);
 
   const frame = { x0, from, per, top, drop, width, lines, flagsEnd };
@@ -488,18 +495,20 @@ export function lyingStill(frame: Lying, facts: SlipFacts, shown: number, pen: S
   const firstDue = frame.dues[0] ?? live.on;
   const under: Shape[] = [...months(frame, pen).map(({ x }) => ({ d: down(x, frame.base + 3, frame.base + 15 * k), line: 'planned' as const, width: 1 }))];
   const over: Shape[] = [];
-  const past = Math.min(facts.today, firstDue);
+  const off = facts.live ? facts.live.on - live.on : 0;
+  // What went live early or late left the contract's line a day for each day of it.
+  const past = facts.live ? Math.max(facts.start, facts.live.on - Math.abs(off)) : Math.min(facts.today, firstDue);
   // The contract is whole from its first open date to go-live, the missed ones included.
-  under.push({ ...CONTRACT, d: across(at(Math.min(past, live.on)), at(live.on) - 8, top) });
+  if (at(live.on) - 8 > at(past)) under.push({ ...CONTRACT, d: across(at(past), at(live.on) - 8, top) });
   flagRows(frame).forEach(({ i, y }) => under.push({ d: down(at(frame.dues[i]!), y - 6, top - 7), line: 'planned', width: 1 }));
 
   const { now } = lyingPoints(frame, []);
-  if (facts.live) over.push({ ...PAST, d: `M${round(at(facts.start))} ${round(top)}H${round(at(Math.min(facts.live.on, live.on)))}${facts.live.on > live.on ? `L${round(at(facts.live.on))} ${round(belowAt(frame, facts.live.on - live.on))}` : ''}` });
-  else over.push({ ...PAST, d: `M${round(at(facts.start))} ${round(top)}H${round(at(Math.max(facts.start, past)))}${facts.today > firstDue ? `L${round(now[0])} ${round(now[1])}` : ''}` });
+  if (facts.live) over.push({ ...PAST, d: `M${round(at(Math.min(facts.start, ...facts.met)))} ${round(top)}H${round(at(past))}${off ? `L${round(at(facts.live.on))} ${round(belowAt(frame, off))}` : ''}` });
+  else over.push({ ...PAST, d: `M${round(at(Math.min(facts.start, ...facts.met)))} ${round(top)}H${round(at(Math.max(facts.start, past)))}${facts.today > firstDue ? `L${round(now[0])} ${round(now[1])}` : ''}` });
 
-  const wentLive = facts.live ? diamond('met', at(facts.live.on), belowAt(frame, facts.live.on - live.on), { r: 7 }) : [];
+  const wentLive = facts.live ? diamond('met', at(facts.live.on), belowAt(frame, off), { r: 7 }) : [];
   over.push(...facts.met.flatMap((on) => diamond('met', at(on), top, { r: 6 })));
-  const promised = facts.live ? (facts.live.on === live.on ? [] : [live]) : facts.open;
+  const promised = facts.live ? (off ? [live] : []) : facts.open;
   promised.forEach((date) => {
     const close = date.or !== null && at(date.or) - at(date.on) < 15 ? 5 : 6;
     if (date.or !== null) over.push(...diamond('promised', at(date.or), top, { r: close }));
@@ -760,11 +769,13 @@ export function standingMarks(frame: Standing, days: readonly (number | null)[])
     }
     // Two landings nearer than their marks are wide are drawn a size smaller, so each is seen whole.
     const near = a !== null && b !== null && Math.abs(b - a) < 16;
-    if (a !== null && !same(days[i * 2]!, due)) {
+    // A landing on either of the contract's days is the contract's diamond.
+    const own = (day: number) => same(day, due) || same(day, frame.seconds[i] ?? null);
+    if (a !== null && !own(days[i * 2]!)) {
       out.planGround += diamondPath(a, y, near ? 5 : 6);
       out.planMarks += cornersPath(a, y, near ? 5 : 6);
     }
-    if (b !== null && !same(days[i * 2 + 1]!, due)) {
+    if (b !== null && !own(days[i * 2 + 1]!)) {
       const r = near ? 5 : i === last ? 7 : 6;
       out.paceGround += diamondPath(b, y, r);
       out[days[i * 2 + 1]! > due ? 'paceLateMarks' : 'paceInkMarks'] += cornersPath(b, y, r);
@@ -794,7 +805,8 @@ export function standingStill(frame: Standing, facts: SlipFacts, shown: number):
   } else {
     const { now: point } = standingPoints(frame, []);
     const first = frame.missed.find((y) => y !== null) ?? null;
-    under.push({ ...PAST, d: `M${round(x0)} ${round(top - 4)}V${round(first ?? now)}${first !== null ? `L${round(point[1])} ${round(now)}` : ''}` });
+    // It lies over the thin line of the first date that was missed, which runs beside it.
+    over.push({ ...PAST, d: `M${round(x0)} ${round(top - 4)}V${round(first ?? now)}${first !== null ? `L${round(point[1])} ${round(now)}` : ''}` });
     over.push({ ...TODAY, d: across(point[1] + 6, tx - 8, now) });
     frame.dues.forEach((due, i) => {
       const second = frame.seconds[i] ?? null;
@@ -817,8 +829,14 @@ export function standingWords(frame: Standing, facts: SlipFacts, told: number, p
     const s = Math.max(x0 + BESIDE, Math.min(tx, width - pen.width(piece) - 6));
     labels.push({ key: 'met', piece, s, y: frame.top - lines.note / 2, w: width - s });
   }
+  const { now } = standingPoints(frame, []);
+  const first = frame.missed[0] ?? null;
   frame.missed.forEach((y, i) => {
-    if (y !== null) labels.push({ key: `missed:${i}`, piece: { is: 'missed', i }, s: x0 + BESIDE, y: y - lines.small / 2, w: width - x0 - BESIDE });
+    if (y === null) return;
+    // From the first date that was missed the line leaves the contract's edge, and these words start past it.
+    const line = first === null ? x0 : x0 + ((now[1] - x0) * Math.min(1, (y + lines.small / 2 + 5 - first) / (frame.now - first)));
+    const s = Math.max(x0 + BESIDE, line + 6);
+    labels.push({ key: `missed:${i}`, piece: { is: 'missed', i }, s, y: y - lines.small / 2, w: width - s });
   });
   if (!facts.live) labels.push({ key: 'today', piece: { is: 'today' }, s: tx, y: frame.now - lines.small / 2, w: textWidth });
   // A name is level with its mark, however many lines stand under it.
@@ -997,14 +1015,16 @@ export function goLiveLine({ start, today, due, or, pace, live }: GoLiveDays, wi
   const y = 8;
   const now = live ?? today;
   const to = Math.max(due, or ?? 0, pace ?? 0, now);
-  const at = (day: number) => 1 + ((day - start) * (width - 2)) / Math.max(1, to - start);
+  // A line may end at the edge; a diamond needs its own half before it.
+  const end = Math.max(due, or ?? 0, live ?? 0) === to ? width - 8 : width - 1;
+  const at = (day: number) => 1 + ((day - start) * (end - 1)) / Math.max(1, to - start);
   const promised = live === due ? [] : [at(due), ...(or === null ? [] : [at(or)])];
   /** A stretch of a line, but for the diamonds that stand in it. */
   const clear = (from: number, end: number, by: number) =>
     [...promised, Infinity].reduce<{ at: number; all: [number, number][] }>(
       (run, x) => ({ at: Math.max(run.at, x + by), all: [...run.all, [run.at, Math.min(end, x - by)]] }),
       { at: from, all: [] },
-    ).all.filter(([a, b]) => b - a >= 3);
+    ).all.filter(([a, b]) => b - a >= 6);
   const line = (from: number, end: number, by: number, look: Omit<Shape, 'd'>): Shape[] => clear(from, end, by).map(([a, b]) => ({ ...look, d: across(a, b, y) }));
   const quiet = { line: 'planned', width: 1.5 } as const;
   const past = at(Math.max(start, now));
