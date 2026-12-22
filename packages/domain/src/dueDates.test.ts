@@ -514,6 +514,29 @@ describe('the states of a date as the weeks pass', () => {
     });
   });
 
+  describe('a contract date that a confirmed rule gives and the plan carries too', () => {
+    const inPlan = extra({ on: '2027-06-15', label: 'Release for user acceptance testing', sourceLabel: { kind: 'written', source: 'Clause 4.3' } });
+    const both = (plan: ExtraDate, over: Partial<DueContext> = {}, from: DueRule = R.release) =>
+      Object.values(calendarView([from], [], context({ events: [], extra: [plan], ...over })).groups).flat().map((r) => [r.source, r.group, r.planTask?.id ?? null]);
+
+    it('stands once, as the rule’s row, with the plan’s task to open from it', () => {
+      expect(both(inPlan)).toEqual([['rule', 'coming_up', inPlan.id]]);
+      // Settled in the contract, and both dates still kept in the plan until the manager keeps one: the page says one thing.
+      const kept = { ...inPlan, candidates: [{ date: '2027-06-15', clause: '4.3' }, { date: '2027-06-22', clause: 'B.2', document: 'Annex B' }] };
+      const [row] = calendarView([R.release], [], context({ events: [], issues: [], extra: [kept] })).groups.coming_up;
+      expect(row!.occurrence).toMatchObject({ on: '2027-06-15', candidates: null, issueIds: [] });
+    });
+
+    it('stands twice where the two differ: another day, another clause, done in the plan alone, marked on the calendar alone, or late in the plan alone', () => {
+      expect(both({ ...inPlan, on: '2027-06-22' })).toHaveLength(2);
+      expect(both({ ...inPlan, sourceLabel: { kind: 'written', source: 'Annex B, M4' } })).toHaveLength(2);
+      expect(both({ ...inPlan, done: true })).toHaveLength(2);
+      expect(both(inPlan, { marks: [{ ruleId: R.release.id, occursOn: '2027-06-15', status: 'done', note: null }] })).toHaveLength(2);
+      // The rule was confirmed after its date, so it is only on record; the plan's piece is still not done.
+      expect(both(inPlan, { today: '2027-07-01' }, { ...R.release, confirmedOn: '2027-06-20' })).toEqual([['plan', 'passed', null], ['rule', 'earlier', null]]);
+    });
+  });
+
   it('limits Coming up on the Overview to five, the earliest first', () => {
     const many = Array.from({ length: 7 }, (_, i): ExtraDate => ({ ...PAYMENT, id: uuid(), on: `2027-03-1${i}`, label: `Payment ${i}` }));
     const rows = comingUp(calendarView([], [], context({ today: '2027-03-10', extra: many })));

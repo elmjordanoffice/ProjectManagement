@@ -15,6 +15,7 @@ import {
   resolveFactLink,
   type AnyItem,
   type CitedSpan,
+  clauseIn,
   type DateCandidate,
   type ContractItemKind,
   type DueAnchor,
@@ -258,9 +259,6 @@ async function openIssues(tx: Tx, projectId: string): Promise<OpenIssue[]> {
     };
   });
 }
-
-/** The clause number in a source written as "Clause 4.3"; null for an annex or a letter, which is named whole. */
-const clauseIn = (source: string | null): string | null => /^clause\s+(\S+)$/i.exec(source?.trim() ?? '')?.[1] ?? null;
 
 /**
  * The day a plan task's contract date falls on, and both days while the contract gives two for it: the

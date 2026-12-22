@@ -175,7 +175,7 @@ The groups, in order:
 
 Rows come from four places:
 - confirmed rules;
-- the contract dates the Project plan carries, done or not, whoever owes them, read-only and labelled with the clause the deadline was taken from. While the contract gives two dates for one, the row holds both and links the open issue. A milestone owed to a party that the contract gives no date takes the baseline's, and is labelled "From the Schedule";
+- the contract dates the Project plan carries, done or not, whoever owes them, read-only and labelled with the clause the deadline was taken from. Where a confirmed rule gives the same day for the same clause, the date stands once: the rule's row, with the plan's task to open from it. Both rows stand only where they differ, as when the plan says it is done and the rule is not marked. While the contract gives two dates for one, the row holds both and links the open issue. A milestone owed to a party that the contract gives no date takes the baseline's, and is labelled "From the Schedule";
 - review windows from recorded deliveries;
 - payment due dates from payment requests marked sent.
 
