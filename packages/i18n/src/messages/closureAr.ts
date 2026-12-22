@@ -122,7 +122,7 @@ export const closureAr: typeof closureEn = {
       summary: 'الموجز',
       delivered: 'ما سُلِّم وقُبل',
       handed: 'ما يُسلَّم',
-      payments: 'المدفوعات',
+      payments: 'الدفعات المطلوبة',
       open: 'ما بقي مفتوحًا ويُسلَّم للمتابعة',
       certificate: 'شهادة التسليم والقبول',
     },
