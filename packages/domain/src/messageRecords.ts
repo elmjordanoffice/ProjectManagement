@@ -174,14 +174,18 @@ export type RecordQuote = z.infer<typeof QuoteSchema>;
 // What code fills the sheet with.
 
 /**
- * A title from a message's own words: its first sentence, without its full stop, cut at 120 characters between
- * two words. Something to finish, never something invented.
+ * A title from a message's own words: the sentence that holds some words, such as the date it names, else its
+ * first; without its full stop, and cut at 120 characters between two words. Something to finish, never
+ * something invented.
  */
-export function titleFrom(words: string): string {
-  const text = cleanWords(words).replace(/(?<![\p{L}\p{N}_])@(?=\p{L})/gu, '');
-  const first = /^[\s\S]*?(?:[.!?؟…](?=\s|$)|(?=\n)|$)/u.exec(text)![0].replace(/\s+/gu, ' ').trim().replace(/[.!…]+$/u, '').trim();
-  const letters = [...first];
-  if (letters.length <= RECORD_LIMITS.title) return first;
+export function titleFrom(words: string, holding?: string): string {
+  const sentences = cleanWords(words)
+    .replace(/(?<![\p{L}\p{N}_])@(?=\p{L})/gu, '')
+    .split(/(?<=[.!?؟…])\s+|\n+/u)
+    .map((s) => s.replace(/\s+/gu, ' ').trim());
+  const sentence = ((holding && sentences.find((s) => s.includes(holding))) || sentences[0]!).replace(/[.!…]+$/u, '').trim();
+  const letters = [...sentence];
+  if (letters.length <= RECORD_LIMITS.title) return sentence;
   const cut = letters.slice(0, RECORD_LIMITS.title - 1).join('');
   const space = cut.lastIndexOf(' ');
   return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[\s,،;؛:]+$/u, '')}…`;

@@ -42,6 +42,14 @@ describe('the title code takes from a message', () => {
     expect(titleFrom(words)).toBe(title);
   });
 
+  it('is the sentence that holds the date, when the message names one', () => {
+    const words = 'Section 5 is half written. I will send the interface list by Thursday.';
+    expect(titleFrom(words, 'by Thursday')).toBe('I will send the interface list by Thursday');
+    expect(titleFrom('القسم الخامس نصفه مكتوب. سأرسل قائمة الواجهات يوم الخميس.', 'يوم الخميس')).toBe('سأرسل قائمة الواجهات يوم الخميس');
+    // Words that stand in no one sentence leave it the first.
+    expect(titleFrom(words, 'by Friday')).toBe('Section 5 is half written');
+  });
+
   it('is cut at 120 characters between two words', () => {
     const long = `${'word '.repeat(40)}end.`;
     const title = titleFrom(long);
