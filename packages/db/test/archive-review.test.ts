@@ -211,6 +211,8 @@ describe('the stored files a deletion removes', () => {
     'portfolio_figures.evidence_key',
     // Step 3g-a: the fingerprint of the messages and words a proposal rests on.
     'message_proposal.words_key',
+    // Step 3g-a: digests of the words of a title that gave way, to know the same promise by.
+    'message_proposal.title_key',
   ]);
 
   it('lists every column that holds a stored file’s key, found from the catalog by its name', async () => {

@@ -117,6 +117,8 @@ beforeAll(async () => {
   TALK.channel = (await owner.query("select channel_id from app.post_message($1, null, $2, $3, null, array[$4::uuid], null, null)", [DEMO.project, TALK.message, TALK.words[0], TALK.file])).rows[0].channel_id;
   await owner.query("select set_config('app.user_id', $1, true)", [U.layla.id]);
   await owner.query('select app.announce($1, $2, $3, null, null, null, null)', [DEMO.project, TALK.announcement, TALK.words[1]]);
+  // One that Deputy is to read again, so that there is something for the sponsor not to be told.
+  await owner.query('update message set deputy_reads_again = array[$2::uuid] where id = $1', [TALK.message, TALK.announcement]);
   await owner.query('commit');
 
   const all = async (text: string) => (await owner.query(text)).rows;
@@ -214,6 +216,8 @@ const WRITES = new Set([
   'add_message_file', 'drop_message_file', 'let_file_go', 'set_message_thumbnail', 'sweep_conversation',
   // Step 3g-a: what a message becomes, proposed, marked, recorded, taken back and set aside (each refuses the sponsor; conversation-records.test.ts calls them all as every role).
   'propose_record', 'save_proposals', 'say_right', 'not_a_commitment', 'dismiss_proposal', 'settle_proposal', 'undo_record', 'drop_quotes', 'log_conversation_run',
+  // What people made of some messages, asked by Deputy's job under the channel's lock, for the managers alone (it refuses the sponsor; the same test calls it as every role).
+  'made_of',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -427,6 +431,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     writes_channel: one('select app.writes_channel($1) as r', [TALK.channel]),
     my_channel_ids: one('select * from app.my_channel_ids()'),
     conversation_runs: one('select * from app.conversation_runs($1)', [TALK.channel]),
+    messages_to_read_again: one('select * from app.messages_to_read_again($1, 0)', [TALK.channel]),
     channel_reader: one('select * from app.channel_reader($1)', [TALK.channel]),
     channel_readers: [null, TALK.channel].map((channel) => ['select * from app.channel_readers($1, $2)', [project, channel]] as [string, unknown[]]),
     // Read as the caller: of a message or a card they do not read, no card, no mark of its words and no one who said it.
@@ -518,7 +523,9 @@ describe('the sponsor reads no one else’s confidence', () => {
     expect([results.standup_summary, results.my_retro_notes, results.flow_standup_summary]).toEqual([[], [], []]);
     // Nor of the team channel: not that there is one, who reads it, or a word found in it.
     expect([results.reads_team_channel, results.reads_channel, results.writes_channel]).toEqual([[{ r: false }], [{ r: false }], [{ r: false }]]);
-    expect([results.my_channel_ids, results.channel_reader, results.channel_readers, results.people_named, results.tasks_named, results.search_messages]).toEqual([[], [], [], [], [], []]);
+    expect([results.my_channel_ids, results.channel_reader, results.channel_readers, results.people_named, results.tasks_named, results.search_messages, results.messages_to_read_again]).toEqual([[], [], [], [], [], [], []]);
+    // A manager is told the message to read again, so the sponsor's empty answer is a refusal.
+    expect(await app.as(U.layla.id, DEMO.org, (q: Query) => q(...plan.messages_to_read_again![0]!))).toEqual([{ id: TALK.message, beside: [TALK.announcement] }]);
     expect([...results.search_memory!, ...results.search_everywhere!].filter((r) => (r as { kind?: string }).kind === 'message')).toEqual([]);
     expect(results.archive_items!.filter((r) => (r as { item_type?: string }).item_type === 'conversation_file')).toEqual([]);
     expect(results.status_evidence!.length + (results.wadi_ghaim as unknown[]).filter((r) => (r as Record<string, unknown>).evidence).length).toBe(0);

@@ -1895,6 +1895,8 @@ export const message = pgTable('message', {
   pinned: boolean('pinned').notNull().default(false),
   announcedUntil: date('announced_until', { mode: 'string' }),
   announcementEnded: boolean('announcement_ended').notNull().default(false),
+  /** The messages Deputy is to read this one again beside. The app's role reads no value of it: app.messages_to_read_again tells the managers' own runs. */
+  deputyReadsAgain: uuid('deputy_reads_again').array(),
 });
 
 /** A person a message names with "@". */
