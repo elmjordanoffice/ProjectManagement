@@ -173,10 +173,18 @@ const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', '
 /** What Deputy reads where a message names a record that not everyone it speaks to may read. */
 const A_RECORD = '[a record]';
 
-/** Three or more angle brackets in a row, however they are drawn, with spaces, accents or characters nobody sees between them: what a message is put between. */
-const FENCE = /[<＜﹤](?:[\s\p{C}\p{M}\p{DI}]*[<＜﹤]){2,}|[>＞﹥](?:[\s\p{C}\p{M}\p{DI}]*[>＞﹥]){2,}/gu;
+/** The brackets a message is put between, and every character that is drawn like one, opening and closing. `wide`: those drawn as two or three. */
+const OPENING = '<＜﹤‹❮❰〈⟨〈⧼˂ᐸ';
+const CLOSING = '>＞﹥›❯❱〉⟩〉⧽˃ᐳ';
+const [WIDE_OPENING, WIDE_CLOSING] = ['≪⋘«⟪《', '≫⋙»⟫》'];
+/** Spaces, accents and characters nobody sees, a Braille pattern of no dots among them: what may stand between two of them and hide them from code. */
+const UNSEEN = '[\\s\\p{C}\\p{M}\\p{DI}\\u2800]*';
+/** Three or more of them in a row, or fewer with a wide one: what a message is put between. */
+const inARow = (one: string, wide: string) => `[${one}${wide}](?:${UNSEEN}[${one}${wide}]){2,}|[${wide}](?:${UNSEEN}[${one}${wide}])|[${one}]${UNSEEN}[${wide}]|[⋘⋙]`;
+const FENCE = new RegExp(`${inARow(OPENING, WIDE_OPENING)}|${inARow(CLOSING, WIDE_CLOSING)}`, 'gu');
 /** Words with the marks a message is put between drawn otherwise, one character for one, so that no message ends itself and speaks as another. */
-const withoutFence = (text: string): string => text.replace(FENCE, (run) => run.replace(/[<＜﹤]/g, '‹').replace(/[>＞﹥]/g, '›'));
+const withoutFence = (text: string): string =>
+  text.replace(FENCE, (run) => [...run].map((c) => ((OPENING + WIDE_OPENING).includes(c) ? '‹' : (CLOSING + WIDE_CLOSING).includes(c) ? '›' : c)).join(''));
 
 /** A message's words as Deputy reads them (`text`), the same words as they were written (`written`), and where each character stands in the words as they are kept. */
 function readable(m: ConversationMessage): { text: string; written: string; from: number[]; to: number[] } {
