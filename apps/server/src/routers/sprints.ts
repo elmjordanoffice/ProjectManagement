@@ -318,6 +318,8 @@ export const sprintsRouter = router({
         startOffered: !!sprint && !active && data.today <= sprint.endsOn,
         chosen: chosen.map(present),
         backlog: offered.map(present),
+        /** What is still open in the sprint that runs: it may come over when that sprint closes, and is not chosen until someone chooses it. */
+        stillOpen: active ? items.filter((i) => i.sprintId === active.id && i.status !== 'done').map(present) : [],
         guide: planningGuide(chosen.map((i) => ({ id: i.id, estimateTenths: i.estimateTenths, category: i.status })), lastThree, data.setup.estimates),
         velocity,
         velocityChart: velocityChartOf(velocity),

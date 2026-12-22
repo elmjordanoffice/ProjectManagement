@@ -61,6 +61,10 @@ describe('planning Sprint 5 (section 7.2)', () => {
     expect(empty.guide).toMatchObject({ unit: 'points', chosen: 0, average: 16, best: 18, moreThanBest: false });
     expect(empty.startOffered).toBe(false);
     expect(empty.backlog.map((i) => i.name).slice(0, 2)).toEqual(['Pay with a saved card', 'Order a refill for a family member']);
+    // What Sprint 4 has not finished may come over when it closes: each item with its points, and chosen by nobody yet.
+    expect(empty.stillOpen.reduce((sum, i) => sum + (i.estimate ?? 0), 0)).toBe(9);
+    expect(empty.stillOpen.every((i) => i.status !== 'done' && i.sprint?.number === 4)).toBe(true);
+    expect(empty.chosen).toEqual([]);
     for (const key of ['b1', 'b2', 'b3']) {
       const v = (await t.api('layla').backlog.item.query({ projectId: t.wg.project, taskId: t.wg.items[key]! })).item.version;
       await t.api('yousef').backlog.plan.mutate({ projectId: t.wg.project, taskId: t.wg.items[key]!, version: v, sprintId: empty.sprint!.id });
