@@ -289,14 +289,14 @@ export function onePromise(a: Promised, b: Promised): boolean {
   return (a.owners === null || b.owners === null || a.owners.some((o) => b.owners!.includes(o))) && (a.due === null || b.due === null || a.due === b.due);
 }
 
-/** Whether what Deputy read is an open record said again (section 12.3). Stricter than what is offered as alike, which a person chooses from: here nobody is asked. */
+/** Whether what Deputy read is an open record said again (section 12.2, check 6). Stricter than what is offered as alike, which a person chooses from: here nobody is asked. */
 export function repeatsRecord(title: string, records: readonly { title: string }[]): boolean {
   const mine = titleWords(title);
   return records.some((r) => sameTitle(mine, titleWords(r.title)));
 }
 
 /**
- * Whether what people made of a message is what Deputy read in it (section 12.3), and not another thing it says, since
+ * Whether what people made of a message is what Deputy read in it (section 6.1), and not another thing it says, since
  * a message can hold two promises. It is where the two are called the same. It is not where each is called by words of
  * the message that the other is not, or where theirs is for another day that the message names. Else it is where it is
  * for the same day, or called by a word of Deputy's title, or where the message says nothing besides (`alone`): people
