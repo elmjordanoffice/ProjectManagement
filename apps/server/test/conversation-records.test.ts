@@ -161,7 +161,7 @@ describe('“Turn into…”, with Deputy off', () => {
     });
 
     it('asks for a date when the words name none, or two, and refuses a commitment with none', async () => {
-      for (const words of ['I will call the hosting company next week.', 'I will send it soon.', 'I will send the first half on Sunday and the rest on Tuesday.']) {
+      for (const words of ['I will call the hosting company next week.', 'I will send it soon.', 'I will send the first half on Sunday and the rest on Tuesday.', 'I will send it on Thursday 18/3.', 'سأرسلها في أبريل، يوم الخميس.']) {
         const id = await post('yousef', words);
         const s = await sheet('layla', id, 'commitment');
         expect([words, s.date, s.gap]).toEqual([words, null, 'dueNeeded']);

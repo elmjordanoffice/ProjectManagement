@@ -186,6 +186,135 @@ describe('what gives no date, so that the sheet asks', () => {
     'الخميس 18',
     'الخميس ١٨',
     'الخميس الموافق 18',
+    // The same with the month in digits, whichever stands first and whatever stands between.
+    'by Thursday 18/3',
+    'Thursday 3/18',
+    'Thursday 18.3',
+    'Thursday 18-3',
+    'Thursday (18/3)',
+    'Thursday, 18/3',
+    'Thursday - 18/3',
+    'Thursday: 18/3',
+    'Thursday the 18/3',
+    'on 18/3, Thursday',
+    '18.3 (Thursday)',
+    'by Thursday, that is 18/3',
+    'by Thursday, that is the 18th',
+    'Thursday 18/3/27',
+    'Thursday 2027/3/18',
+    'thursday 18 march',
+    'thursday march 18',
+    'يوم الخميس ١٨/٣',
+    'الخميس ١٨/٣',
+    'الخميس (18/3)',
+    'الخميس الموافق 18/3',
+    'الخميس بتاريخ 18/3',
+    'الخميس المصادف 18',
+    'الخميس الموافق ل18/3',
+    'في 18/3 يوم الخميس',
+    'الخميس 18-3',
+    'tomorrow 18/3',
+    'tomorrow the 18th',
+    'غدًا 18/3',
+    // A weekday of a month, or of a week that is counted or numbered.
+    'In April, on Thursday',
+    'on Thursday in April',
+    'the first Thursday of April',
+    'the second Thursday in May',
+    'the last Thursday of the month',
+    'by the third Thursday',
+    'first Thursday',
+    'Thursday at the end of the month',
+    'at the end of the month, on Thursday',
+    'the middle of the month, on Thursday',
+    'this month, on Thursday',
+    'in the third week of March, on Thursday',
+    'in the third week, on Thursday',
+    'in week 11, on Thursday',
+    'week 11, Thursday',
+    'wk 11, Thursday',
+    'next working week, on Thursday',
+    'the coming calendar week, on Thursday',
+    'next wk, on Thursday',
+    'on Thursday, nxt week',
+    'in two wks, on Thursday',
+    'not this week, on Thursday',
+    'on Thursday, this week or next',
+    'in Q2, on Thursday',
+    'Thursday (EOM)',
+    'at the end of the quarter, on Thursday',
+    'at the end of the phase, on Thursday',
+    'in Apr. on Thursday',
+    'في أبريل يوم الخميس',
+    'يوم الخميس في نيسان',
+    'أول يوم الخميس من أبريل',
+    'الخميس الأول من أبريل',
+    'الخميس الرابع من الشهر',
+    'نهاية الشهر يوم الخميس',
+    'في منتصف الشهر، يوم الخميس',
+    'أواخر الشهر، الخميس',
+    'هذا الشهر، يوم الخميس',
+    'في الأسبوع الثالث من مارس يوم الخميس',
+    'في الأسبوع الثالث، يوم الخميس',
+    'أسبوع العمل القادم، يوم الخميس',
+    'ليس هذا الأسبوع، يوم الخميس',
+    'في الربع الثاني، يوم الخميس',
+    'في نهاية المرحلة، يوم الخميس',
+    'في رمضان، يوم الخميس',
+    'in Ramadan, on Thursday',
+    // A weekday counted from something that is to happen first, or from a number of days or weeks.
+    'the Thursday after the review',
+    'on Thursday after the review',
+    'the Thursday before the go-live',
+    'the Thursday we go live',
+    'by the Thursday',
+    'the Thursday of the go-live',
+    'after the review, on Thursday',
+    'After Eid, on Thursday',
+    'I will send it after the meeting on Thursday',
+    'a week on Thursday',
+    'two weeks on Thursday',
+    'Thursday fortnight',
+    "in a week's time, on Thursday",
+    'in ten days, on Thursday',
+    'in 10 working days, on Thursday',
+    'ten days from now, on Thursday',
+    'the same Thursday',
+    'a Thursday',
+    'يوم الخميس بعد المراجعة',
+    'الخميس الذي يلي المراجعة',
+    'الخميس قبل الإطلاق',
+    'بعد المراجعة يوم الخميس',
+    'بعد العيد، يوم الخميس',
+    'بعد عشرة أيام، يوم الخميس',
+    'خلال 10 أيام، يوم الخميس',
+    // The sentence before it speaks of another week.
+    'Next week we close the tests. On Thursday I send the report.',
+    'الأسبوع القادم نغلق الاختبارات. يوم الخميس أرسل التقرير.',
+    // Some days before the day, or a day to start from.
+    'two days before Thursday',
+    'the day before Sunday',
+    'a week before 15 April',
+    'قبل الخميس بيومين',
+    'قبل 15 أبريل بأسبوع',
+    'starting Thursday',
+    'Thursday or later',
+    'Thursday, the one after the launch',
+    'once the review is done, on Thursday',
+    'بمجرد انتهاء المراجعة، يوم الخميس',
+    'Thursday at the earliest',
+    'الخميس فصاعدًا',
+    'in the week of 15 April',
+    'around 15 April',
+    'حوالي 15 أبريل',
+    // A day and a month of another year.
+    '15 April, next year',
+    'Next year, on 15 April',
+    'in 2028, on 15 April',
+    '15 أبريل من العام القادم',
+    'العام القادم، في 15 أبريل',
+    // A weekday beside a short one, which this list does not read.
+    'by Thurs, not Sunday',
     // A day to come after, not one to finish by.
     'I will not finish before Thursday.',
     "I can't send it before Thursday",
@@ -209,6 +338,49 @@ describe('what gives no date, so that the sheet asks', () => {
     for (const text of ['by Thursday 10 am', 'by Thursday 10:30', 'by Thursday, 4pm']) expect([text, on(text)]).toEqual([text, '2027-03-11']);
     for (const text of ['الخميس 10 صباحًا', 'الخميس، 4 مساءً']) expect([text, on(text)]).toEqual([text, '2027-03-11']);
     expect(on('April 15th, Thursday')).toBe('2027-04-15');
+    expect(on('Thursday 18/3/2027')).toBe('2027-03-18');
+    expect(on('الخميس ١٨/٣/٢٠٢٧')).toBe('2027-03-18');
+    expect(on('Thursday 2027-03-18')).toBe('2027-03-18');
+    expect(on('the Thursday, 18 March 2027')).toBe('2027-03-18');
+    expect(on('today 8 March')).toBe('2027-03-08');
+    expect(on('tomorrow, the 9th of March')).toBe('2027-03-09');
+    expect(on('Thu 18 March')).toBe('2027-03-18');
+    expect(on('Thu 19 March')).toBeNull();
+    for (const text of [
+      'this week on Thursday',
+      'on Thursday of this week',
+      'by the end of Thursday',
+      'by Thursday, at the end of the day',
+      'Thursday after lunch',
+      'Thursday before noon',
+      'on Thursday after 3 pm',
+      'by Thursday 10.30 am',
+      'Thursday 4-5 pm',
+      'first thing on Thursday',
+      'I will finish section 3.2 by Thursday',
+      'I will send the 2nd draft by Thursday',
+      'I will send the first half on Thursday',
+      'I will send the weekly report by Thursday',
+      'We may be late, but it goes out on Thursday',
+      'May I send it by Thursday?',
+      'The sprint ends on Thursday',
+      'I will send the risks of the project by Thursday',
+      'I will list what is late in the project on Thursday',
+      'After the call with the ministry, I will send the list by Thursday',
+      'By Thursday, before the review',
+      'هذا الأسبوع، يوم الخميس',
+      'يوم الخميس من هذا الأسبوع',
+      'الأسبوع الحالي، يوم الخميس',
+      'الخميس بعد الظهر',
+      'بعد ظهر يوم الخميس',
+      'الخميس قبل الساعة 4',
+      'سأرسل التقرير الأسبوعي يوم الخميس',
+      'سأرسلها إلى المدير العام يوم الخميس',
+      'سأرسل النصف الأول يوم الخميس',
+      'سأرسل قائمة المخاطر في المشروع يوم الخميس',
+    ])
+      expect([text, on(text)]).toEqual([text, '2027-03-11']);
+    expect(on('بعد غد الأربعاء')).toBe('2027-03-10');
     // A date in full, or a day counted from the one it was said on, is that day whatever week is named beside it.
     expect(on('next week, on 15 April')).toBe('2027-04-15');
     expect(on('tomorrow, for next week’s review')).toBe('2027-03-09');
@@ -252,6 +424,11 @@ describe('the words Deputy points to', () => {
     expect(dateOfWords(text, 'Sunday', MONDAY, calendar)).toEqual({ on: '2027-03-14', words: 'on Sunday' });
     expect(dateOfWords('I will send it next Thursday.', 'Thursday', MONDAY, calendar)).toBeNull();
     expect(dateOfWords('I will send it next week.', 'next week', MONDAY, calendar)).toBeNull();
+    // Beside a date that is itself a Thursday, "Thursday" may be that one; beside another date it is the next.
+    expect(dateOfWords('I will send it by Thursday (I mean 18 March).', 'by Thursday', MONDAY, calendar)).toBeNull();
+    expect(dateOfWords('أرسلها يوم الخميس، أعني 18 مارس.', 'يوم الخميس', MONDAY, calendar)).toBeNull();
+    expect(dateOfWords('I will send the list by Thursday, and the data on 14 April.', 'by Thursday', MONDAY, calendar)).toMatchObject({ on: '2027-03-11' });
+    expect(dateOfWords('The review is in April, on Thursday.', 'Thursday', MONDAY, calendar)).toBeNull();
     expect(dateOfWords(text, 'Tuesday', MONDAY, calendar)).toBeNull();
     expect(dateOfWords(text, ' ', MONDAY, calendar)).toBeNull();
     expect(dateOfWords(text, text, MONDAY, calendar)).toBeNull();
