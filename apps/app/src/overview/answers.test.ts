@@ -26,7 +26,6 @@ import {
   trackMilestones,
   trackTitle,
   upcoming,
-  waitingOnMe,
   workPlace,
   workSentence,
   workState,
@@ -220,22 +219,6 @@ describe('the milestone track', () => {
     expect(clauseOf('البند 2.1')).toBe('2.1');
     expect(clauseOf('Annex B, M2')).toBeNull();
     expect(clauseOf(null)).toBeNull();
-  });
-});
-
-describe('who waits on the reader', () => {
-  it('keeps the people waiting on the reader’s stuck commitments, with those commitments', () => {
-    const mine = { waitingOnMe: [{ personId: 'tariq', taskIds: ['sdd', 'golive'] }, { personId: 'lina', taskIds: ['golive'] }] };
-    const data = { mine, commitments: [commitment('sdd', { overdue: true }), commitment('golive')] } as unknown as CommitmentsData;
-    expect(waitingOnMe(data, new Set(['sdd']))).toEqual([{ personId: 'tariq', taskIds: ['sdd'] }]);
-    expect(waitingOnMe({ mine: null, commitments: [] } as unknown as CommitmentsData, new Set(['sdd']))).toEqual([]);
-  });
-
-  it('leaves out a commitment of theirs that is itself held up, so the owner of what holds it up is never said to wait', () => {
-    // Layla's milestone waits for Yousef's document. Sami, Yousef and Tariq come after it, and none of them waits for Layla.
-    const mine = { waitingOnMe: [{ personId: 'sami', taskIds: ['sda'] }, { personId: 'yousef', taskIds: ['sda'] }, { personId: 'tariq', taskIds: ['sda', 'own'] }] };
-    const data = { mine, commitments: [commitment('sda', { overdue: true, heldUp: true }), commitment('own', { overdue: true })] } as unknown as CommitmentsData;
-    expect(waitingOnMe(data, new Set(['sda', 'own']))).toEqual([{ personId: 'tariq', taskIds: ['own'] }]);
   });
 });
 

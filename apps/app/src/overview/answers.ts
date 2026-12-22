@@ -146,19 +146,6 @@ export function clauseOf(source: string | null | undefined): string | null {
   return null;
 }
 
-/**
- * The people waiting on the reader's own late or at-risk commitments, each once, with the ones they wait
- * on. A commitment of the reader's that is itself held up is left out: whoever comes after it waits for
- * the work that holds it up, and the people who own that work are the ones to act.
- */
-export function waitingOnMe(data: Pick<CommitmentsData, 'mine' | 'commitments'>, troubleIds: ReadonlySet<string>): { personId: string; taskIds: string[] }[] {
-  const heldUp = new Set(data.commitments.filter((c) => c.heldUp).map((c) => c.taskId));
-  return (data.mine?.waitingOnMe ?? []).flatMap((w) => {
-    const taskIds = w.taskIds.filter((id) => troubleIds.has(id) && !heldUp.has(id));
-    return taskIds.length > 0 ? [{ personId: w.personId, taskIds }] : [];
-  });
-}
-
 /** Where one of Today's items opens: a page, a task's sheet, the people prompts, or a part of Today itself. */
 export type TodayTarget = { href: string } | { task: string } | { seek: string };
 

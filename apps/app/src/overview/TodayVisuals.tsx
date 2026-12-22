@@ -13,6 +13,7 @@ import type { WorkPartKind } from '@almodeer/charts';
 import { interpolate } from '@almodeer/i18n';
 import { partyColor, space } from '@almodeer/tokens';
 import { useCommitments, type BriefListItem, type PeoplePrompt } from '../commitments/data';
+import { waitingOnMe } from '../commitments/waiting';
 import { useTRPC } from '../lib/trpc';
 import type { DatesView } from '../living/data';
 import { useDecisionLog } from '../money/data';
@@ -27,7 +28,7 @@ import { Button, Card, Icon, Skeleton, Text } from '../ui';
 import { ArrowRightIcon, LockSimpleIcon } from '../ui/icons';
 import { MilestoneTrack, PeopleNeedingMe, TimeBlocks, WorkBar, type PersonNeed } from '../visuals';
 import { milestoneTrackEmpty, peopleTitle } from '../visuals/names';
-import { clauseOf, comingItems, daysFrom, nextTitle, noneThisWeek, passedLine, runSentence, workSentence, trackMilestones, trackTitle, upcoming, waitingOnMe, workState, type WorkState } from './answers';
+import { clauseOf, comingItems, daysFrom, nextTitle, noneThisWeek, passedLine, runSentence, workSentence, trackMilestones, trackTitle, upcoming, workState, type WorkState } from './answers';
 
 /** A visual on its card: the title that states its answer, the visual, and at most one link to the detail behind it. */
 export function VisualCard({

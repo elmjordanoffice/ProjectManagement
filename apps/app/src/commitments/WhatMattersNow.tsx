@@ -22,6 +22,7 @@ import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
 import { useCommitments, useDrafts, type Commitment } from './data';
 import { commitmentDates, reasonText } from './estimate';
+import { waitingOnMe } from './waiting';
 
 function Panel({ children, label }: { children: React.ReactNode; label: string }) {
   const t = useTheme();
@@ -156,6 +157,7 @@ export function WhatMattersNow() {
   const next = mine.next ? index.get(mine.next) : undefined;
   const nextReason = next ? reasonText(t.locale, next, nameOf, me) : null;
   const open = mine.mine.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
+  const waiting = waitingOnMe(data);
   const iWaitOn = mine.iWaitOn.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
   if (asking.current.projectId !== (project?.id ?? null)) asking.current = { projectId: project?.id ?? null, ids: new Set() };
   for (const c of open) if (checkInReason(c, me, data.today)) asking.current.ids.add(c.taskId);
@@ -231,13 +233,13 @@ export function WhatMattersNow() {
             <Text variant="headline" weight="600" level={3}>
               {t.m.now.waitingOnYou}
             </Text>
-            {mine.waitingOnMe.length === 0 ? (
+            {waiting.length === 0 ? (
               <Text variant="footnote" tone="muted">
                 {t.m.now.nobodyWaiting}
               </Text>
             ) : (
               <View role="list" style={{ gap: space[1] }}>
-                {mine.waitingOnMe.map((w) => (
+                {waiting.map((w) => (
                   <WaitingRow
                     key={w.personId}
                     name={nameOf(w.personId)}
