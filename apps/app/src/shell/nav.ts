@@ -37,10 +37,9 @@ import {
   UsersThreeIcon,
   WalletIcon,
 } from '../ui/icons';
-import type { NavBadge } from './badges';
-import { ALL_TODAY, inOrganisation, PAGE_HREF, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
+import { ALL_TODAY, inOrganisation, PAGE_HREF, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
 
-export { ALL_TODAY, isLanding, landingFor, LANDING, namesProjectOpen, PAGE_HREF, PLAN_ROLES, sectionFor, todayHref, type Section, type Space, type TodayScope } from './navOrder';
+export { landingFor, LANDING, PAGE_HREF, sectionFor } from './navOrder';
 
 export interface PageItem {
   key: Section;
@@ -195,28 +194,8 @@ export function useAllProjectsShown(): boolean {
 
 /**
  * Whether Knowledge is open (docs/knowledge-and-archive.md section 3.4; decision E78). It is the
- * organisation's, outside any project, as the Organisation area is: while it is open the navigation
- * marks Knowledge as the current place and leaves out the project's spaces and Deputy.
+ * organisation's, outside any project: the frame marks it, and keeps the open project's spaces beside it.
  */
 export function useInKnowledge(): boolean {
   return inKnowledge(usePathname());
-}
-
-/**
- * Where the person is: the open path, the page it belongs to and that page's space, the space whose
- * home is open, or the space of a page with no row of its own (the rehearsal room is Plan's).
- */
-export function useCurrentPlace(): { pathname: string; section: Section | null; space: Space | null } {
-  const pathname = usePathname();
-  const section = sectionFor(pathname);
-  return { pathname, section, space: section ? spaceOf(section) : (spaceHomeOf(pathname) ?? rowlessPlace(pathname)?.space ?? null) };
-}
-
-/**
- * What a space shows for what waits in it: Today carries its page's count; Plan, Run and Report
- * carry a dot while one of their sub-pages has a count, which those sub-pages show themselves.
- */
-export function spaceSignal(space: SpaceItem, badges: Partial<Record<Section, NavBadge>>): { badge?: NavBadge; dot: boolean } {
-  if (space.pages.length === 0) return { badge: badges.today, dot: false };
-  return { dot: space.pages.some((p) => !!badges[p.key]) };
 }

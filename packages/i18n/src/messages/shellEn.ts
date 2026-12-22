@@ -1,7 +1,3 @@
-import type { Plural } from '../format';
-
-const plural = (p: Plural): Plural => p;
-
 /** The words every page shares: the common buttons, invitations, search, the app's frame, the account and settings, in English. `shellAr.ts` has exactly the same shape; `en.ts` spreads it in, so its keys are the messages' own. */
 export const shellEn = {
   common: {
@@ -39,15 +35,9 @@ export const shellEn = {
     openProject: 'Open the project',
   },
   palette: {
-    label: 'Command palette',
-    placeholder: 'Search or jump to…',
     goTo: 'Go to',
     documents: 'Documents',
     people: 'People',
-    passages: 'Passages',
-    actions: 'Actions',
-    noResults: 'Nothing matches “{query}”.',
-    hint: '↑↓ to move · ↵ to open · esc to close',
     projects: 'Switch project',
     organisations: 'Switch organisation',
   },
@@ -59,15 +49,14 @@ export const shellEn = {
     light: 'Light',
     dark: 'Dark',
     signOut: 'Sign out',
-    organisation: 'Organisation',
-    /** What a client or vendor calls the supplier's organisation they are a guest in. */
-    projectTeam: 'Project team',
     personal: 'Personal',
     about: 'About Almodeer',
   },
   /** The person's own settings, from the account menu (UX-59). */
   settings: {
     title: 'Settings',
+    /** The way to About from the person's own settings, beside what it says. */
+    aboutBody: 'What Almodeer is, what Deputy does for you, and what it never does.',
     tagline: 'Your profile, language and appearance. They follow you to every project and device.',
     taglineKeys: 'Your profile, language and appearance, and keyboard shortcuts. They follow you to every project and device.',
     paletteDetail: 'Profile, language, appearance and keyboard shortcuts',
@@ -89,11 +78,6 @@ export const shellEn = {
   shell: {
     collapseSidebar: 'Collapse sidebar',
     expandSidebar: 'Expand sidebar',
-    darkAppearance: 'Dark appearance',
-    projects: 'Projects',
-    /** Under Projects in the sidebar, for someone on none yet who may start one. */
-    noProject: 'No project yet',
     switcher: 'Organisations and projects',
-    moreProjects: plural({ one: 'Show 1 more project', other: 'Show {count} more projects' }),
   },
 };

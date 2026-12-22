@@ -7,11 +7,10 @@
  * once the page has scrolled to its end.
  */
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radius, space } from '@almodeer/tokens';
+import { useTabBarTop } from '../kit';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, MoreActions, web, type IconComponent, type MoreAction } from '../ui';
-import { TAB_BAR_HEIGHT } from './TabBar';
 
 export interface FootActionProps {
   /** The main action, labelled; none leaves the bar to the "⋯" menu alone. */
@@ -23,7 +22,7 @@ export interface FootActionProps {
 
 export function FootAction({ main, more = [], moreLabel }: FootActionProps) {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
+  const tabBar = useTabBarTop();
   if (t.layout !== 'phone' || (!main && more.length === 0)) return null;
   return (
     <View
@@ -42,7 +41,7 @@ export function FootAction({ main, more = [], moreLabel }: FootActionProps) {
           zIndex: 2,
         },
         // It stays above the floating tab bar, which sits over the bottom of a phone's screen.
-        web({ position: 'sticky', bottom: insets.bottom + TAB_BAR_HEIGHT + space[4] }),
+        web({ position: 'sticky', bottom: tabBar + space[2] }),
       ]}
     >
       <View style={{ flex: 1 }}>

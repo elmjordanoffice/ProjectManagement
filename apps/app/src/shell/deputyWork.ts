@@ -29,7 +29,8 @@ export interface DeputyItem {
   state: 'ready' | 'working';
   title: string;
   why: string;
-  action: { label: string; target: { href: Href } | { task: string } };
+  /** Where it is reviewed. */
+  target: { href: Href } | { task: string };
   /** The plan or task it belongs to, so the panel can narrow to the page that is open. */
   scope: { plan?: PlanKind; task?: string };
 }
@@ -55,14 +56,14 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
     const plan = m.planKindsInSentence[p.kind];
     const title = interpolate(d.reviewTitle, { plan });
     if (isRunning(p.review.status)) {
-      items.push({ key: `review-${p.kind}`, state: 'working', title, why: interpolate(d.reviewWorkingWhy, { plan }), action: { label: d.openPlan, target: { href: `/plan/plans/${p.kind}` } }, scope: { plan: p.kind } });
+      items.push({ key: `review-${p.kind}`, state: 'working', title, why: interpolate(d.reviewWorkingWhy, { plan }), target: { href: `/plan/plans/${p.kind}` }, scope: { plan: p.kind } });
     } else if (p.review.open > 0) {
       items.push({
         key: `review-${p.kind}`,
         state: 'ready',
         title,
         why: pluralise(locale, d.reviewWhy, p.review.open, { plan }),
-        action: { label: d.answerPoints, target: { href: `/plan/plans/${p.kind}?focus=second-opinion` } },
+        target: { href: `/plan/plans/${p.kind}?focus=second-opinion` },
         scope: { plan: p.kind },
       });
     }
@@ -77,7 +78,7 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
       state: brief.topic === 'working' ? 'working' : 'ready',
       title: interpolate(d.topicTitle, { who: briefWho(locale, m, { title: brief.title, with: brief.with, partyName: brief.partyName }) }),
       why: interpolate(brief.topic === 'working' ? d.topicWorkingWhy : d.topicWhy, { date }),
-      action: { label: d.openBrief, target: { href: `/today/brief/${brief.id}` } },
+      target: { href: `/today/brief/${brief.id}` },
       scope: {},
     });
   }
@@ -91,7 +92,7 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
       state: working ? 'working' : 'ready',
       title: d.emailTitle,
       why: working ? d.emailWorkingWhy : d.emailWhy,
-      action: { label: d.openDrafts, target: { href: '/plan/plans/kickoff' } },
+      target: { href: '/plan/plans/kickoff' },
       scope: {},
     });
   }
@@ -104,7 +105,7 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
       state: draft.state,
       title: interpolate(d.progressTitle, { task }),
       why: draft.state === 'working' ? d.progressWorkingWhy : d.progressWhy,
-      action: { label: d.openTask, target: { task: draft.taskId } },
+      target: { task: draft.taskId },
       scope: { task: draft.taskId },
     });
   }
@@ -113,7 +114,7 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
   const registers = s.registers;
   if (registers) {
     if (registers.running) {
-      items.push({ key: 'registers-drafting', state: 'working', title: d.registersTitle, why: d.registersWorkingWhy, action: { label: d.openDraftsList, target: { href: ALL_DRAFTS_HREF as Href } }, scope: {} });
+      items.push({ key: 'registers-drafting', state: 'working', title: d.registersTitle, why: d.registersWorkingWhy, target: { href: ALL_DRAFTS_HREF as Href }, scope: {} });
     }
     for (const place of DRAFT_PLACES) {
       const count = registers.drafts[place];
@@ -123,7 +124,7 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
         state: 'ready',
         title: m.drafting.kinds[place],
         why: pluralise(locale, d.registerDraftsWhy, count),
-        action: { label: d.openRegister, target: { href: DRAFT_HREF[place] as Href } },
+        target: { href: DRAFT_HREF[place] as Href },
         scope: {},
       });
     }
@@ -133,7 +134,7 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
         state: 'ready',
         title: pluralise(locale, m.drafting.proposals, registers.proposals),
         why: d.registerProposalsWhy,
-        action: { label: d.reviewChanges, target: { href: ALL_DRAFTS_HREF as Href } },
+        target: { href: ALL_DRAFTS_HREF as Href },
         scope: {},
       });
     }

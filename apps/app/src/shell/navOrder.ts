@@ -310,15 +310,6 @@ export function isLanding(pathname: string): boolean {
   return pathname === LANDING || pathname === ALL_TODAY || pathname === PAGE_HREF.sponsorHome;
 }
 
-/**
- * Whether a phone names the project open, with its switcher, over the page's large title: on Today, as
- * it always has, and on the homes of Plan, Run and Report for a person offered All my projects, so a
- * space's home is never in doubt about which project it shows (docs/one-today.md section 4.4).
- */
-export function namesProjectOpen(pathname: string, offered: boolean): boolean {
-  return isLanding(pathname) || (offered && spaceHomeOf(pathname) !== null);
-}
-
 const SECTIONS = Object.keys(PAGE_HREF) as Section[];
 
 /** The page a path belongs to, whether or not the person is offered it. */
@@ -331,12 +322,15 @@ export function spaceHomeOf(pathname: string): Space | null {
   return SPACES.find((s) => SPACE_HOME[s] === pathname) ?? null;
 }
 
+/** The rehearsal room's address. */
+export const REHEARSAL = '/plan/rehearsal';
+
 /**
  * Pages of a space that are none of its sections: the rehearsal room, which is Plan's and the managers' alone
  * (docs/foresight.md section 3.1). While it is open its space is the current place, and its back link leads to the space's
  * home, or from an earlier rehearsal to the room.
  */
-const ROWLESS: readonly { href: string; space: Space; name: Rowless }[] = [{ href: '/plan/rehearsal', space: 'plan', name: 'rehearsal' }];
+const ROWLESS: readonly { href: string; space: Space; name: Rowless }[] = [{ href: REHEARSAL, space: 'plan', name: 'rehearsal' }];
 
 /** The page with no row of its own that a path is, or is inside. */
 export function rowlessPlace(pathname: string): (typeof ROWLESS)[number] | null {
@@ -395,14 +389,4 @@ export function phoneParent(pathname: string, spaces: SpaceNav[], manages = fals
   if (pathname !== PAGE_HREF[section]) return { kind: 'page', section, href: PAGE_HREF[section] };
   const holder = spaces.find((s) => s.key === space);
   return holder?.home ? { kind: 'space', space, href: holder.href } : null;
-}
-
-/**
- * How a link is marked for screen readers while `pathname` is open: "page" when it leads to the open
- * page itself, "true" when it holds the open page (a space, or Documents while a document is open),
- * and nothing otherwise.
- */
-export function currentness(pathname: string, href: string, holds: boolean): 'page' | 'true' | undefined {
-  if (pathname === href) return 'page';
-  return holds ? 'true' : undefined;
 }

@@ -9,19 +9,18 @@
  */
 import { useRef, useState, type ComponentRef } from 'react';
 import { Image, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { ARCHIVE_FILE_KINDS, FILE_LIFECYCLES_SET, MAX_DESCRIPTION, STAGES, type ArchiveFileKind, type SettableLifecycle, type Stage } from '@almodeer/domain';
 import { fileSentence, fileSize, formatDate, interpolate, isolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
+import { useTabBarTop } from '../kit';
 import { openFileLink } from '../lib/files';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, DateField, EmptyState, ErrorState, MoreActions, PageBack, PageHeader, PageSkeleton, Press, RadioGroup, Sheet, Switch, Text, TextField, useToast, web, type MoreAction } from '../ui';
-import { TAB_BAR_HEIGHT } from '../shell/TabBar';
 import { DownloadSimpleIcon, LockSimpleIcon } from '../ui/icons';
 import { AddFileSheet } from './AddFileSheet';
 import { useArchiveFile, useArchiveItems, useArchiveRefresh, fileUrl, type ArchiveFile } from './data';
@@ -133,7 +132,7 @@ export function FilePage({ id }: { id: string }) {
   const refresh = useArchiveRefresh();
   const [editing, setEditing] = useState<Editing>(null);
   const detailsRef = useRef<ComponentRef<typeof View>>(null);
-  const insets = useSafeAreaInsets();
+  const tabBar = useTabBarTop();
   const a = t.m.archive;
   const w = a.file;
   const done = (message: string) => async () => {
@@ -271,7 +270,7 @@ export function FilePage({ id }: { id: string }) {
           style={[
             { flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: space[2], padding: space[3], borderRadius: radius.l, backgroundColor: t.c.card, borderWidth: 1, borderColor: t.c.cardEdge, zIndex: 2 },
             // It stays above the floating tab bar while the pages scroll under it.
-            web({ position: 'sticky', bottom: insets.bottom + TAB_BAR_HEIGHT + space[4] }),
+            web({ position: 'sticky', bottom: tabBar + space[2] }),
           ]}
         >
           <View style={{ flex: 1 }}>{download ? <Button label={w.download} icon={DownloadSimpleIcon} block onPress={download} /> : null}</View>

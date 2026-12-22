@@ -161,7 +161,6 @@ export const projectsAr: typeof projectsEn = {
 
   organisation: {
     title: 'المؤسسة',
-    menu: 'المؤسسة',
     pages: { members: 'الأعضاء', projects: 'المشاريع', templates: 'القوالب', settings: 'الإعدادات' },
     pageLines: {
       members: 'من في المؤسسة، وأدوارهم.',

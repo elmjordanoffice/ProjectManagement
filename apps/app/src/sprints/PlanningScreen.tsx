@@ -19,7 +19,6 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { VelocityCard } from '../rituals/Charts';
 import { FootAction } from '../shell/FootAction';
-import { NAV_BAR_HEIGHT } from '../shell/NavBar';
 import { Button, Card, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleton, Text, TextField, useToast, web } from '../ui';
 import { ArrowsClockwiseIcon, CalendarPlusIcon } from '../ui/icons';
 import { GroupTitle } from './BacklogScreen';
@@ -58,7 +57,6 @@ export default function PlanningScreen() {
 function PlanningSummary({ page }: { page: PlanningPage }) {
   const t = useTheme();
   const w = t.m.sprints.planning;
-  const phone = t.layout === 'phone';
   const g = page.guide;
   const chosen = amountPhrase(t.locale, g.unit, g.chosen);
   const line = g.average !== null ? interpolate(w.summary, { chosen, average: formatNumber(t.locale, g.average) }) : interpolate(w.summaryNoAverage, { chosen });
@@ -84,8 +82,8 @@ function PlanningSummary({ page }: { page: PlanningPage }) {
           borderColor: t.c.cardEdge,
           boxShadow: cardShadow(t.appearance),
         },
-        // It stays at the top while the backlog scrolls under it; on a phone, under the navigation bar.
-        web({ position: 'sticky', top: phone ? NAV_BAR_HEIGHT + space[2] : space[2] }),
+        // It stays at the top while the backlog scrolls under it.
+        web({ position: 'sticky', top: space[2] }),
       ]}
     >
       <Text variant="headline" tabular role="status" aria-live="polite">

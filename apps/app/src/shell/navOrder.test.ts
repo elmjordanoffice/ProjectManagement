@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agileNav, type ApproachChoice, type ProjectRole } from '@almodeer/domain';
-import { ALL_TODAY, isLanding, LANDING, landingFor, namesProjectOpen, PAGE_HREF, currentness, groupsOf, pagesFor, phoneParent, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
+import { ALL_TODAY, isLanding, LANDING, landingFor, PAGE_HREF, groupsOf, pagesFor, phoneParent, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
 
 const reads = { readsDocuments: true };
 const readsNone = { readsDocuments: false };
@@ -182,16 +182,10 @@ describe('Today across a person’s projects (docs/one-today.md sections 4.1 and
     expect(landingFor('sponsor', 'member', sponsor, 'p1')).toBe('/sponsor');
   });
 
-  it('counts All my projects as a Today, and names the project open over the spaces’ homes on a phone for those offered it', () => {
+  it('counts All my projects as a Today, with no way back over it on a phone', () => {
     expect(isLanding('/today/all')).toBe(true);
     expect(sectionFor('/today/all')).toBe('today');
     expect(phoneParent('/today/all', spacesFor('manager', reads))).toBeNull();
-    for (const home of ['/plan', '/run', '/report']) {
-      expect(namesProjectOpen(home, true), home).toBe(true);
-      expect(namesProjectOpen(home, false), home).toBe(false);
-    }
-    expect(namesProjectOpen('/today', false)).toBe(true);
-    expect(namesProjectOpen('/plan/schedule', true)).toBe(false);
   });
 });
 
@@ -283,13 +277,6 @@ describe('where a path belongs', () => {
     expect(spaceHomeOf('/plan/schedule')).toBeNull();
     expect(spaceHomeOf('/report')).toBe('report');
     expect(spaceHomeOf('/report/stages')).toBeNull();
-  });
-
-  it('marks the link to the open page as the page, and a link that holds it as current', () => {
-    expect(currentness('/plan/documents', '/plan/documents', true)).toBe('page');
-    expect(currentness('/plan/documents/abc', '/plan/documents', true)).toBe('true');
-    expect(currentness('/plan/team', '/plan', true)).toBe('true');
-    expect(currentness('/run/tasks', '/plan', false)).toBeUndefined();
   });
 });
 
