@@ -999,7 +999,8 @@ export const assistantAction = pgTable('assistant_action', {
   task: text('task').notNull().$type<AssistantTask>(),
   subjectType: text('subject_type').notNull().$type<AssistantSubject>(),
   subjectId: uuid('subject_id').notNull(),
-  requestedBy: uuid('requested_by').notNull(),
+  /** Null for Deputy's reading of the conversation alone, which nobody asks for (docs/conversation.md section 10). */
+  requestedBy: uuid('requested_by'),
   model: text('model'),
   promptVersion: text('prompt_version'),
   /** Null when the job stopped before Deputy was asked. */
@@ -1888,6 +1889,7 @@ export const message = pgTable('message', {
   onDay: date('on_day', { mode: 'string' }).notNull(),
   savedAt: ts('saved_at').notNull().defaultNow(),
   editedAt: ts('edited_at'),
+  editedOn: date('edited_on', { mode: 'string' }),
   removedAt: ts('removed_at'),
   removedHow: text('removed_how').$type<RemovedHow>(),
   pinned: boolean('pinned').notNull().default(false),
@@ -1981,4 +1983,6 @@ export const messageProposal = pgTable('message_proposal', {
   recordId: uuid('record_id'),
   recordMade: boolean('record_made').notNull().default(false),
   waitedAs: text('waited_as').$type<RecordKind>(),
+  changed: boolean('changed').notNull().default(false),
+  pressId: uuid('press_id'),
 });

@@ -236,13 +236,13 @@ describe('tenant isolation', () => {
       ["select app.add_message_file($1, $2, app.uuidv7(), 'file', $3, repeat('c', 64), 'x.pdf', 1, 'application/pdf')", [OTHER.project, OTHER_TALK.channel, `${OTHER.org}/${'c'.repeat(64)}`]],
       ['select app.drop_message_file($1)', [OTHER_TALK.file]],
       // Turning what it says into records (migration 0113).
-      ["select app.propose_record($1, $2, 'task', '{}')", [OTHER.project, OTHER_TALK.reply]],
+      ["select app.propose_record($1, $2, 'task', '{}', app.uuidv7(), false, '')", [OTHER.project, OTHER_TALK.reply]],
       ["select app.save_proposals($1, '[]')", [OTHER_TALK.channel]],
       ['select app.say_right($1)', [OTHER_TALK.proposal]],
       ['select app.not_a_commitment($1)', [OTHER_TALK.proposal]],
       ['select app.dismiss_proposal($1)', [OTHER_TALK.proposal]],
-      ["select app.settle_proposal($1, $2, null, 'task', $3, false)", [OTHER.project, OTHER_TALK.reply, OTHER.taskA]],
-      ["select app.settle_proposal($1, null, $2, 'commitment', $3, false)", [OTHER.project, OTHER_TALK.proposal, OTHER.taskA]],
+      ["select app.settle_proposal($1, $2, null, 'task', $3, false, app.uuidv7(), false, '')", [OTHER.project, OTHER_TALK.reply, OTHER.taskA]],
+      ["select app.settle_proposal($1, null, $2, 'commitment', $3, false, app.uuidv7(), false, '')", [OTHER.project, OTHER_TALK.proposal, OTHER.taskA]],
       ['select app.undo_record($1, $2)', [OTHER.project, OTHER_TALK.proposal]],
       ['select app.drop_quotes($1)', [OTHER_TALK.proposal]],
     ];

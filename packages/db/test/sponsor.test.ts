@@ -211,9 +211,9 @@ const WRITES = new Set([
   'prepare_closure_pack', 'set_pack_items', 'answer_closure_pack', 'record_pack_answer', 'make_pack_link', 'revoke_pack_link', 'request_pack_export', 'finish_pack_export', 'expire_pack_exports',
   // Step 3g-a: writing in the team channel, one's own marks there, and the worker's sweep (each refuses the sponsor; conversation.test.ts calls them all as every role).
   'post_message', 'add_said', 'announce', 'end_announcement', 'edit_message', 'remove_message', 'pin_message', 'got_it', 'keep_place', 'set_channel',
-  'add_message_file', 'drop_message_file', 'set_message_thumbnail', 'sweep_conversation',
+  'add_message_file', 'drop_message_file', 'let_file_go', 'set_message_thumbnail', 'sweep_conversation',
   // Step 3g-a: what a message becomes, proposed, marked, recorded, taken back and set aside (each refuses the sponsor; conversation-records.test.ts calls them all as every role).
-  'propose_record', 'save_proposals', 'say_right', 'not_a_commitment', 'dismiss_proposal', 'settle_proposal', 'undo_record', 'drop_quotes',
+  'propose_record', 'save_proposals', 'say_right', 'not_a_commitment', 'dismiss_proposal', 'settle_proposal', 'undo_record', 'drop_quotes', 'log_conversation_run',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -429,6 +429,11 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     conversation_runs: one('select * from app.conversation_runs($1)', [TALK.channel]),
     channel_reader: one('select * from app.channel_reader($1)', [TALK.channel]),
     channel_readers: [null, TALK.channel].map((channel) => ['select * from app.channel_readers($1, $2)', [project, channel]] as [string, unknown[]]),
+    // Read as the caller: of a message or a card they do not read, no card, no mark of its words and no one who said it.
+    card_on: one("select app.card_on($1, 'commitment') as r", [TALK.message]),
+    words_mark: one('select app.words_mark(array[$1::uuid]) as r', [TALK.message]),
+    says_it: one('select app.says_it(p) as r from message_proposal p'),
+    same_thing: one("select app.same_thing('commitment', 'task') as r"),
     people_named: one('select * from app.people_named($1, array(select pe.id from person pe where pe.project_id = $1))', [project]),
     tasks_named: one('select * from app.tasks_named($1, array(select t.id from plan_task t where t.project_id = $1))', [project]),
     search_messages: ['section 5', 'draft', 'delays'].map((words) => ['select * from app.search_messages($1, $2)', [project, words]] as [string, unknown[]]),

@@ -96,6 +96,8 @@ create table message (
   on_day date not null,
   saved_at timestamptz not null default now(),
   edited_at timestamptz,
+  -- The project's day of its last edit. "Tomorrow" written on one day and edited on another names no one day (section 6.5).
+  edited_on date,
   removed_at timestamptz,
   removed_how text check (removed_how in ('writer', 'quoted', 'manager')),
   pinned boolean not null default false,
@@ -109,6 +111,7 @@ create table message (
   check (origin = 'app' or words is not null or removed_at is not null),
   check ((removed_at is null) = (removed_how is null)),
   check (removed_at is null or (words is null and not pinned and (announced_until is null or announcement_ended))),
+  check ((edited_at is null) = (edited_on is null)),
   check (reply_to is null or (reply_to <> id and announced_until is null)),
   check (announced_until is null or (origin = 'app' and announced_until between on_day and on_day + 14)),
   check (not announcement_ended or announced_until is not null),
@@ -537,7 +540,9 @@ begin
 end $$;
 
 -- Saves a message in a channel whose row the caller holds, once: the same id sent again by the same person
--- is the message already there, and changes nothing. Returns its number.
+-- is the message already there, and changes nothing. An id another message of this channel has is refused by
+-- name; one used anywhere else is not found, as everything of a channel the caller does not read is. Returns
+-- its number.
 create function app.save_message(c public.conversation_channel, p_id uuid, p_words text, p_reply_to uuid, p_files uuid[],
   p_mentions uuid[], p_refs jsonb, p_said_by uuid, p_said_where text, p_said_on date, p_until date) returns integer
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -553,7 +558,8 @@ begin
   if p_id is null then raise exception 'a message has an id' using errcode = '23502'; end if;
   select * into m from public.message x where x.id = p_id;
   if m.id is not null then
-    if m.channel_id = c.id and m.author_id = app.user_id() then return m.number; end if;
+    if m.channel_id <> c.id then raise exception 'message not found' using errcode = 'P0002'; end if;
+    if m.author_id = app.user_id() then return m.number; end if;
     raise exception 'messageTaken' using errcode = '22023';
   end if;
   if v_words is null and cardinality(v_files) = 0 then
@@ -684,7 +690,7 @@ begin
   perform app.set_message_marks(m, v_words, p_mentions, p_refs);
   if v_words is distinct from m.words
      or v_named is distinct from (select jsonb_agg(jsonb_build_array(r.record_type, r.record_id) order by r.place) from public.message_ref r where r.message_id = m.id) then
-    update public.message set words = v_words, edited_at = now() where id = m.id;
+    update public.message set words = v_words, edited_at = now(), edited_on = app.project_day(m.project_id) where id = m.id;
   end if;
 end $$;
 
@@ -793,6 +799,18 @@ end $$;
 -- ---------------------------------------------------------------------------------------------
 -- Files.
 
+-- Hands a stored file to the sweep: one that was stored and that no row then took, or one the sweep found
+-- stored again since it was let go. The sweep asks, a grace later, whether a row of any project uses it by
+-- then, so a file in use never goes. A key of the caller's own organisation, or, from the worker, any; for
+-- any other it does nothing, and says nothing.
+create function app.let_file_go(p_key text) returns void
+language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  if app.user_id() is null or (starts_with(p_key, app.org_id()::text || '/') and app.org_role() is not null) then
+    insert into public.conversation_file_removed (file_key) values (p_key) on conflict (file_key) do update set removed_at = now();
+  end if;
+end $$;
+
 -- Keeps an uploaded file for a message not sent yet, seen by its uploader alone. The server has stored the
 -- bytes and read the type from them. Returns the channel.
 create function app.add_message_file(p_project uuid, p_channel uuid, p_id uuid, p_kind text, p_file_key text, p_sha256 text, p_file_name text, p_file_size integer, p_content_type text)
@@ -830,9 +848,7 @@ begin
   update public.message_file f set thumbnail_key = p_key
   where f.id = p_file and f.org_id = app.org_id() and f.kind = 'photo' and f.uploaded_by = app.user_id() and app.reads_channel(f.channel_id);
   if found then return true; end if;
-  if starts_with(p_key, app.org_id()::text || '/') and app.org_role() is not null then
-    insert into public.conversation_file_removed (file_key) values (p_key) on conflict (file_key) do update set removed_at = now();
-  end if;
+  perform app.let_file_go(p_key);
   return false;
 end $$;
 
@@ -918,7 +934,7 @@ create policy channel_place_select on channel_place for select using (org_id = a
 grant select (id, org_id, project_id, kind, party_id, who_writes, deputy_reads, teams_url, state, opened_by, opened_at, last_number)
   on conversation_channel to almodeer_app;
 grant select (id, org_id, project_id, channel_id, number, reply_to, author_id, author_person_id, words, origin, said_by_person_id, said_where, said_on, on_day,
-  saved_at, edited_at, removed_at, removed_how, pinned, announced_until, announcement_ended) on message to almodeer_app;
+  saved_at, edited_at, edited_on, removed_at, removed_how, pinned, announced_until, announcement_ended) on message to almodeer_app;
 grant select on message_mention, message_ref, message_file, announcement_read, channel_place to almodeer_app;
 
 revoke execute on function app.reads_team_channel(uuid), app.reads_channel(uuid), app.writes_channel(uuid), app.my_channel_ids(), app.channel_reader(uuid), app.channel_readers(uuid, uuid), app.people_named(uuid, uuid[]), app.tasks_named(uuid, uuid[]),
@@ -928,13 +944,13 @@ revoke execute on function app.reads_team_channel(uuid), app.reads_channel(uuid)
   app.post_message(uuid, uuid, uuid, text, uuid, uuid[], uuid[], jsonb), app.add_said(uuid, uuid, text, uuid, text, date, uuid[], jsonb),
   app.announce(uuid, uuid, text, date, uuid[], uuid[], jsonb), app.end_announcement(uuid), app.edit_message(uuid, text, uuid[], jsonb), app.remove_message(uuid),
   app.pin_message(uuid, boolean), app.got_it(uuid), app.keep_place(uuid, integer), app.set_channel(uuid, uuid, jsonb),
-  app.add_message_file(uuid, uuid, uuid, text, text, text, text, integer, text), app.drop_message_file(uuid), app.set_message_thumbnail(uuid, text),
+  app.add_message_file(uuid, uuid, uuid, text, text, text, text, integer, text), app.drop_message_file(uuid), app.let_file_go(text), app.set_message_thumbnail(uuid, text),
   app.sweep_conversation(timestamptz), app.search_messages(uuid, text) from public;
 grant execute on function app.reads_team_channel(uuid), app.reads_channel(uuid), app.writes_channel(uuid), app.my_channel_ids(), app.channel_reader(uuid), app.channel_readers(uuid, uuid), app.people_named(uuid, uuid[]), app.tasks_named(uuid, uuid[]),
   app.post_message(uuid, uuid, uuid, text, uuid, uuid[], uuid[], jsonb), app.add_said(uuid, uuid, text, uuid, text, date, uuid[], jsonb),
   app.announce(uuid, uuid, text, date, uuid[], uuid[], jsonb), app.end_announcement(uuid), app.edit_message(uuid, text, uuid[], jsonb), app.remove_message(uuid),
   app.pin_message(uuid, boolean), app.got_it(uuid), app.keep_place(uuid, integer), app.set_channel(uuid, uuid, jsonb),
-  app.add_message_file(uuid, uuid, uuid, text, text, text, text, integer, text), app.drop_message_file(uuid), app.set_message_thumbnail(uuid, text),
+  app.add_message_file(uuid, uuid, uuid, text, text, text, text, integer, text), app.drop_message_file(uuid), app.let_file_go(text), app.set_message_thumbnail(uuid, text),
   app.sweep_conversation(timestamptz), app.search_messages(uuid, text) to almodeer_app;
 
 -- ---------------------------------------------------------------------------------------------

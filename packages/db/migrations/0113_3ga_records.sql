@@ -5,7 +5,8 @@
 -- a team member proposed, and what Deputy read. It keeps the words it rests on as they stood, and what the
 -- sheet would save. It never makes a record: the record is the plan's own, the decision log's, a register's or
 -- the change log's, made by its own code in the same transaction as app.settle_proposal, which writes the link
--- from the message and keeps the words.
+-- from the message and keeps the words. What waits follows its messages: it holds no word their writers have
+-- taken out of them or removed (app.follow_messages).
 --
 -- Who reads one (section 9): the project's managers; the person who proposed it; and, while it waits, the person
 -- in whose own words Deputy read a commitment. Always someone who reads the team channel, so never a guest,
@@ -26,8 +27,9 @@ create table message_proposal (
   -- The person who proposed it, or the manager who recorded it at once. None for Deputy's.
   proposed_by uuid references app_user(id),
   proposed_on date,
-  -- The messages it rests on, of its own channel, and the words it was made from: each its message, the words
-  -- as they stood, who said them and the day.
+  -- The messages it rests on, of its own channel and in the channel's order, and the words it was made from: each
+  -- its message, the words as they stood, who said them and the day, and `reason` on the words a decision's
+  -- reason was taken from.
   messages uuid[] not null default '{}' check (cardinality(messages) <= 3),
   quotes jsonb not null default '[]' check (jsonb_typeof(quotes) = 'array' and jsonb_array_length(quotes) <= 3),
   -- What the sheet would save, by packages/domain RECORD_FIELDS; kept once recorded only while it can wait again.
@@ -42,6 +44,10 @@ create table message_proposal (
   record_id uuid,
   record_made boolean not null default false,
   waited_as text check (waited_as in ('commitment', 'task', 'decision', 'risk', 'issue', 'lesson', 'request')),
+  -- What a person put forward, whose message its writer has changed since: it holds the message's words of now.
+  changed boolean not null default false,
+  -- The app's own id of the press that put it forward or recorded it, so that a press sent twice counts once.
+  press_id uuid,
   foreign key (org_id, project_id) references project(org_id, id) on delete cascade,
   foreign key (project_id, channel_id) references conversation_channel(project_id, id) on delete cascade,
   foreign key (project_id, speaker_person_id) references person(project_id, id) on delete set null (speaker_person_id),
@@ -49,17 +55,20 @@ create table message_proposal (
   check ((record_type is null) = (record_id is null) and (record_id is null) = (state <> 'recorded')),
   check ((state = 'recorded') or (not record_made and waited_as is null)),
   check ((origin = 'person') = (proposed_by is not null)),
+  check (not changed or (state = 'waiting' and origin = 'person')),
   check (state = 'dismissed' or (origin is not null and proposed_on is not null and cardinality(messages) > 0)),
   check (state <> 'waiting' or fields is not null),
   check (origin is distinct from 'deputy' or (kind in ('commitment', 'decision') or state = 'recorded')),
   -- Set aside, it holds nothing but its place in the project, its kind and the key.
   constraint message_proposal_emptied check (state <> 'dismissed' or (origin is null and proposed_by is null and proposed_on is null and messages = '{}'
-    and quotes = '[]' and fields is null and why is null and speaker_person_id is null and not speaker_agreed))
+    and quotes = '[]' and fields is null and why is null and speaker_person_id is null and not speaker_agreed and press_id is null))
 );
--- What Deputy read once, or what was set aside, is not proposed again for the same words.
-create unique index message_proposal_key_idx on message_proposal(channel_id, kind, words_key) where origin is distinct from 'person';
+-- What Deputy read once, or what was set aside, is not proposed again for the same words. One recorded leaves the
+-- index, since it can be recorded as another kind than it waited as; app.save_proposals asks about those itself.
+create unique index message_proposal_key_idx on message_proposal(channel_id, kind, words_key) where origin is distinct from 'person' and state <> 'recorded';
 -- One card at a time for a message and a kind that people proposed.
 create unique index message_proposal_person_idx on message_proposal(channel_id, kind, words_key) where origin = 'person' and state = 'waiting';
+create unique index message_proposal_press_idx on message_proposal(channel_id, press_id) where press_id is not null;
 create index message_proposal_project_idx on message_proposal(project_id, state);
 create index message_proposal_messages_idx on message_proposal using gin (messages);
 create index message_proposal_record_idx on message_proposal(record_id) where record_id is not null;
@@ -107,6 +116,11 @@ $$;
 drop policy record_link_insert on record_link;
 create policy record_link_insert on record_link for insert with check (
   org_id = app.org_id() and app.manages_project(project_id) and created_by = app.user_id() and from_type <> 'message');
+-- And it is taken off only by a manager who reads the message: a deletion that names no row is judged by this rule
+-- alone, so without it a guest made a co-manager would take off links they are never shown, and the kept words with them.
+drop policy record_link_delete on record_link;
+create policy record_link_delete on record_link for delete using (
+  org_id = app.org_id() and app.manages_project(project_id) and (from_type <> 'message' or app.reads_link_end(from_type, from_id, project_id)));
 
 -- ---------------------------------------------------------------------------------------------
 -- The steps the functions below share, out of the app role's reach.
@@ -132,6 +146,83 @@ language sql immutable set search_path = pg_catalog, public, pg_temp as $$
   select jsonb_build_object('messageId', m.id, 'words', p_words, 'personId', app.message_speaker(m), 'on', coalesce(m.said_on, m.on_day))
 $$;
 
+-- Whether two kinds are one thing said twice (section 6.1): a commitment is a task with a date, and an issue is a
+-- risk that has happened.
+create function app.same_thing(a text, b text) returns boolean
+language sql immutable set search_path = pg_catalog, public, pg_temp as $$
+  select a = b or (a in ('commitment', 'task') and b in ('commitment', 'task')) or (a in ('risk', 'issue') and b in ('risk', 'issue'))
+$$;
+
+-- The messages whose words say the thing itself: all a proposal rests on, but for one that only gives the reason.
+create function app.says_it(p public.message_proposal) returns uuid[]
+language sql immutable set search_path = pg_catalog, public, pg_temp as $$
+  select array(select x from unnest(p.messages) x
+    where not exists (select 1 from jsonb_array_elements(p.quotes) q where q->>'messageId' = x::text and q ? 'reason')
+       or exists (select 1 from jsonb_array_elements(p.quotes) q where q->>'messageId' = x::text and not q ? 'reason'))
+$$;
+
+-- What a sheet or a card was filled from: a digest of its messages as they stand. Recording, linking and proposing
+-- send it back, so that a record is never made from words that were changed meanwhile and then kept with the new ones.
+-- It runs as the caller, who gets one only for messages they read.
+create function app.words_mark(p_messages uuid[]) returns text
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select encode(sha256(convert_to(coalesce(string_agg(m.id || ' ' || coalesce(extract(epoch from m.edited_at)::text, '-') || ' ' || coalesce(m.words, ''), E'\n' order by m.number), ''), 'UTF8')), 'hex')
+  from public.message m where m.id = any (p_messages)
+$$;
+
+-- The card that waits on a message for a thing of this kind, of those the caller reads: the one a person put
+-- forward, else the one whose words come first in the message. Recording the message settles it, and the sheet opens
+-- with what it holds; another card, on other words of the same message, goes on waiting.
+create function app.card_on(p_message uuid, p_kind text) returns uuid
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select x.id from public.message_proposal x join public.message m on m.id = p_message and m.channel_id = x.channel_id
+  where x.state = 'waiting' and x.messages @> array[p_message] and app.same_thing(x.kind, p_kind) and app.says_it(x) @> array[p_message]
+  order by x.origin = 'person' desc,
+    (select min(strpos(m.words, q->>'words')) from jsonb_array_elements(x.quotes) q where q->>'messageId' = p_message::text and not q ? 'reason'), x.id
+  limit 1
+$$;
+
+-- The words of a text, folded, to see which of them an edit took out.
+create function app.words_of(t text) returns text[]
+language sql immutable set search_path = pg_catalog, public, pg_temp as $$
+  select array(select distinct w from regexp_split_to_table(app.fold(t), '[[:space:]!-/:-@\[-`{-~،؛؟«»“”‘’…–—]+') w where w <> '')
+$$;
+
+-- Has proposals follow their messages as these stand now (sections 5.1 and 8.1): asked when a message is edited or
+-- removed, and when a record is taken back and its card would wait again. A card of Deputy's stands while every word it
+-- quotes is still in its message. A person's stands while its message does and it holds no word that was in the message
+-- and is there no longer; it then takes the message's words of now, and says that they changed. One that no longer
+-- stands goes, key and all. A record made from one stays, with the words its managers keep (section 6.4), and what its
+-- card would have waited with again goes.
+create function app.follow_messages(p_ids uuid[]) returns void
+language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  pr public.message_proposal;
+  m public.message;
+  v_stands boolean;
+  v_quotes jsonb;
+begin
+  for pr in select * from public.message_proposal x where x.id = any (p_ids) order by x.id for update loop
+    if pr.origin = 'deputy' then
+      v_stands := (select bool_and(coalesce(strpos(said.words, q->>'words'), 0) > 0)
+                   from jsonb_array_elements(pr.quotes) q left join public.message said on said.id = (q->>'messageId')::uuid);
+    else
+      select * into m from public.message x where x.id = pr.messages[1];
+      v_stands := m.removed_at is null and not exists (
+        select 1 from unnest(app.words_of(pr.quotes->0->>'words')) w
+        where w = any (app.words_of(app.jsonb_strings(pr.fields - 'waits' - 'place'))) and w <> all (app.words_of(m.words)));
+    end if;
+    if pr.state = 'recorded' then
+      update public.message_proposal set fields = null, why = null, waited_as = null where id = pr.id and waited_as is not null and v_stands is not true;
+    elsif v_stands is not true then
+      delete from public.message_proposal where id = pr.id;
+    elsif pr.origin = 'person' then
+      v_quotes := case when m.words is null then '[]'::jsonb else jsonb_build_array(app.message_quote(m, m.words)) end;
+      update public.message_proposal set quotes = v_quotes, changed = true where id = pr.id and quotes <> v_quotes;
+    end if;
+  end loop;
+end $$;
+
 -- Sets proposals aside: everything of each goes but the key that stops the same words being proposed again. One
 -- whose key is already kept goes whole.
 create function app.empty_proposals(p_ids uuid[]) returns void
@@ -140,12 +231,13 @@ declare
   pr public.message_proposal;
 begin
   for pr in select * from public.message_proposal x where x.id = any (p_ids) order by x.id for update loop
-    if exists (select 1 from public.message_proposal o where o.id <> pr.id and o.channel_id = pr.channel_id and o.kind = pr.kind
-               and o.words_key = pr.words_key and o.origin is distinct from 'person') then
+    if exists (select 1 from public.message_proposal o where o.id <> pr.id and o.channel_id = pr.channel_id and o.kind = coalesce(pr.waited_as, pr.kind)
+               and o.words_key = pr.words_key and o.origin is distinct from 'person' and o.state <> 'recorded') then
       delete from public.message_proposal where id = pr.id;
     else
-      update public.message_proposal set state = 'dismissed', origin = null, proposed_by = null, proposed_on = null, messages = '{}', quotes = '[]',
-        fields = null, why = null, speaker_person_id = null, speaker_agreed = false, record_type = null, record_id = null, record_made = false, waited_as = null
+      update public.message_proposal set state = 'dismissed', kind = coalesce(waited_as, kind), origin = null, proposed_by = null, proposed_on = null, messages = '{}', quotes = '[]',
+        fields = null, why = null, speaker_person_id = null, speaker_agreed = false, record_type = null, record_id = null, record_made = false, waited_as = null,
+        changed = false, press_id = null
       where id = pr.id;
     end if;
   end loop;
@@ -172,38 +264,55 @@ end $$;
 -- Proposing.
 
 -- "Propose it" (section 6.3): anyone who writes in the channel puts what a message says before the managers,
--- filled as they would fill it. One card at a time for a message and a kind.
-create function app.propose_record(p_project uuid, p_message uuid, p_kind text, p_fields jsonb) returns uuid
+-- filled as they would fill it. One card at a time for a message and a thing: a task beside a waiting commitment is
+-- the same card twice. A message that is such a record already is refused by name, unless they say it is another
+-- (`p_again`) or cannot open that record, whose being there is not theirs to know. The same press sent again is the
+-- proposal it made.
+create function app.propose_record(p_project uuid, p_message uuid, p_kind text, p_fields jsonb, p_press uuid, p_again boolean, p_mark text) returns uuid
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   m public.message := app.message_to_change(p_message);
   v_key text := app.proposal_key(array[p_message], null);
-  v_id uuid := app.uuidv7();
+  v_id uuid;
 begin
   if m.project_id <> p_project then raise exception 'message not found' using errcode = 'P0002'; end if;
+  select x.id into v_id from public.message_proposal x where x.channel_id = m.channel_id and x.press_id = p_press and x.proposed_by = app.user_id();
+  if v_id is not null then return v_id; end if;
+  if p_mark is distinct from app.words_mark(array[m.id]) then raise exception 'messageChanged' using errcode = '22023'; end if;
   if length(p_fields::text) > 8192 then raise exception 'proposalTooLong' using errcode = '22023'; end if;
-  if exists (select 1 from public.message_proposal x where x.channel_id = m.channel_id and x.kind = p_kind and x.state = 'waiting' and x.messages && array[m.id]) then
-    raise exception 'alreadyProposed' using errcode = '22023';
+  if app.card_on(m.id, p_kind) is not null then raise exception 'alreadyProposed' using errcode = '22023'; end if;
+  if not coalesce(p_again, false) and exists (
+    select 1 from public.message_proposal x
+    where x.channel_id = m.channel_id and x.state = 'recorded' and x.messages @> array[m.id] and app.same_thing(x.kind, p_kind) and app.says_it(x) @> array[m.id]
+      and (app.manages_project(p_project) or app.may_mention_record(p_project, x.record_type, x.record_id))) then
+    raise exception 'alreadyRecorded' using errcode = '22023';
   end if;
   -- A person may propose again what was set aside: only Deputy is held to the key.
   delete from public.message_proposal x where x.channel_id = m.channel_id and x.kind = p_kind and x.words_key = v_key and x.state = 'dismissed';
-  insert into public.message_proposal (id, org_id, project_id, channel_id, kind, state, words_key, origin, proposed_by, proposed_on, messages, quotes, fields)
+  v_id := app.uuidv7();
+  insert into public.message_proposal (id, org_id, project_id, channel_id, kind, state, words_key, origin, proposed_by, proposed_on, messages, quotes, fields, press_id)
   values (v_id, m.org_id, m.project_id, m.channel_id, p_kind, 'waiting', v_key, 'person', app.user_id(), app.project_day(m.project_id), array[m.id],
-    case when m.words is null then '[]'::jsonb else jsonb_build_array(app.message_quote(m, m.words)) end, p_fields);
+    case when m.words is null then '[]'::jsonb else jsonb_build_array(app.message_quote(m, m.words)) end, p_fields, p_press);
   return v_id;
 end $$;
 
 -- What Deputy read, saved by its job as the manager who opened the page (section 12.2). The checks that need the
 -- words as they are now are made here, on the messages the channel holds: a message gone or changed since, a
 -- quote that is not in its message word for word, a commitment owed by anyone but the person who said a quoted
--- message, and words already proposed, recorded or set aside are left out. Returns the kinds saved, one a row.
+-- message, and words already proposed, recorded or set aside are left out. The words a decision's reason was taken
+-- from (`reason`) are held to the same: their message is one the card rests on, and goes with it. Returns the kinds
+-- saved, one a row. Its ids are random and not of their time, which would say when a manager opened the page (section 10).
 create function app.save_proposals(p_channel uuid, p_proposals jsonb) returns table (id uuid, kind text)
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 #variable_conflict use_column
 declare
   c public.conversation_channel;
   p jsonb;
+  v_reason jsonb;
+  v_given jsonb;
+  v_found bigint;
   v_messages uuid[];
+  v_says uuid[];
   v_words text[];
   v_quotes jsonb;
   v_speakers uuid[];
@@ -221,21 +330,32 @@ begin
     if p->>'kind' not in ('commitment', 'decision') or jsonb_array_length(p->'quotes') not between 1 and 2 then
       raise exception 'Deputy proposes commitments and decisions, from one message or two' using errcode = '23514';
     end if;
-    select array_agg(distinct m.id), array_agg(q->>'words' order by m.number), array_agg(app.message_speaker(m)),
-           jsonb_agg(app.message_quote(m, q->>'words') order by m.number)
-      into v_messages, v_words, v_speakers, v_quotes
-      from jsonb_array_elements(p->'quotes') q join public.message m on m.id = (q->>'messageId')::uuid and m.channel_id = c.id
-      where m.removed_at is null and length(q->>'words') > 0 and strpos(m.words, q->>'words') > 0;
-    continue when cardinality(v_words) is distinct from jsonb_array_length(p->'quotes');
+    -- A reason and the words it was taken from come together, and are the same words, but where a record stands among them by its name.
+    v_reason := nullif(p->'reason', 'null'::jsonb);
+    if (v_reason is null) <> (p->'fields'->>'reason' is null)
+       or (strpos(v_reason->>'words', chr(65532)) = 0 and btrim(v_reason->>'words', E' \n\t') <> btrim(p->'fields'->>'reason', E' \n\t')) then
+      raise exception 'a reason is the words of a message' using errcode = '23514';
+    end if;
+    v_given := (p->'quotes') || case when v_reason is null then '[]'::jsonb else jsonb_build_array(v_reason || '{"reason": true}') end;
+    with said as (
+      select m.id, m.number, app.message_speaker(m) as speaker, q->>'words' as words, coalesce((q->>'reason')::boolean, false) as reason,
+        strpos(m.words, q->>'words') as place, app.message_quote(m, q->>'words') || case when q ? 'reason' then '{"reason": true}'::jsonb else '{}' end as quote
+      from jsonb_array_elements(v_given) q join public.message m on m.id = (q->>'messageId')::uuid and m.channel_id = c.id
+      where m.removed_at is null and length(q->>'words') > 0 and strpos(m.words, q->>'words') > 0)
+    select count(*), array_agg(distinct s.id) filter (where not s.reason), array_agg(s.words order by s.number, s.place) filter (where not s.reason),
+           array_agg(s.speaker) filter (where not s.reason), jsonb_agg(s.quote order by s.reason, s.number, s.place),
+           array(select o.id from said o group by o.id, o.number order by o.number)
+      into v_found, v_says, v_words, v_speakers, v_quotes, v_messages from said s;
+    continue when v_found <> jsonb_array_length(v_given);
     v_owner := case when p->>'kind' = 'commitment' then (p->'fields'->>'ownerPersonId')::uuid end;
     continue when p->>'kind' = 'commitment' and (v_owner is null or not v_owner = any (v_speakers));
-    v_key := app.proposal_key(v_messages, v_words);
-    -- The same words settled before; or a card, or a record, that people already made of one of these messages.
+    v_key := app.proposal_key(v_says, v_words);
+    -- The same words settled before; or a card, or a record, that people already made of one of these messages; or their setting one aside.
     continue when exists (select 1 from public.message_proposal x where x.channel_id = c.id and x.words_key = v_key and (x.kind = p->>'kind' or x.state = 'recorded'))
-      or exists (select 1 from public.message_proposal x where x.channel_id = c.id and x.kind = p->>'kind' and x.origin = 'person' and x.messages && v_messages)
-      or exists (select 1 from public.message_proposal x where x.channel_id = c.id and x.kind = p->>'kind' and x.state = 'dismissed'
-                 and x.words_key in (select app.proposal_key(array[one], null) from unnest(v_messages) one));
-    v_id := app.uuidv7();
+      or exists (select 1 from public.message_proposal x where x.channel_id = c.id and x.origin = 'person' and x.messages && v_says and app.same_thing(x.kind, p->>'kind'))
+      or exists (select 1 from public.message_proposal x where x.channel_id = c.id and x.state = 'dismissed' and app.same_thing(x.kind, p->>'kind')
+                 and x.words_key in (select app.proposal_key(array[one], null) from unnest(v_says) one));
+    v_id := gen_random_uuid();
     insert into public.message_proposal (id, org_id, project_id, channel_id, kind, state, words_key, origin, proposed_on, messages, quotes, fields, why, speaker_person_id)
     values (v_id, c.org_id, c.project_id, c.id, p->>'kind', 'waiting', v_key, 'deputy', app.project_day(c.project_id), v_messages, v_quotes, p->'fields', p->>'why', v_owner);
     id := v_id;
@@ -296,7 +416,13 @@ end $$;
 -- transaction that made the record, or with one the project already held ("Link to this instead"). A manager
 -- alone. Writes the link both pages read and keeps the words as they stood; the audit trail names the link by
 -- its ids (app.audit_registers). Returns the proposal that keeps them.
-create function app.settle_proposal(p_project uuid, p_message uuid, p_proposal uuid, p_kind text, p_record uuid, p_made boolean) returns uuid
+--
+-- One thing never gets two records (section 6.1). Under the channel's lock: a card that waits on the message for a
+-- thing of this kind is settled with it (app.card_on); a second record of the same thing is refused by name, unless
+-- the manager says it is another (`p_again`); and a card of the same words that would become the same thing is set
+-- aside. A message changed since the sheet was filled from it is refused by name (`p_mark`, app.words_mark).
+create function app.settle_proposal(p_project uuid, p_message uuid, p_proposal uuid, p_kind text, p_record uuid, p_made boolean,
+  p_press uuid, p_again boolean, p_mark text) returns uuid
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   pr public.message_proposal;
@@ -311,13 +437,23 @@ begin
   if p_proposal is not null then
     pr := app.proposal_to_change(p_proposal);
     if pr.project_id <> p_project then raise exception 'proposal not found' using errcode = 'P0002'; end if;
-    v_messages := pr.messages;
   else
     m := app.message_to_change(p_message);
     if m.project_id <> p_project then raise exception 'message not found' using errcode = 'P0002'; end if;
-    v_messages := array[m.id];
   end if;
   if not app.manages_project(p_project) then raise exception 'the project''s managers record' using errcode = '42501'; end if;
+  -- A card of Deputy's rests on its own words, and a message can hold two promises; the message itself, or a card a person put forward, stands for all of it.
+  if p_made and not coalesce(p_again, false) and exists (
+    select 1 from public.message_proposal o
+    where o.channel_id = coalesce(pr.channel_id, m.channel_id) and o.state = 'recorded' and app.same_thing(o.kind, p_kind)
+      and case when pr.origin = 'deputy' then o.words_key = pr.words_key else app.says_it(o) && coalesce(pr.messages, array[m.id]) end) then
+    raise exception 'alreadyRecorded' using errcode = '22023';
+  end if;
+  if p_proposal is null then
+    select * into pr from public.message_proposal x where x.id = app.card_on(m.id, p_kind) for update;
+  end if;
+  v_messages := coalesce(pr.messages, array[m.id]);
+  if p_mark is null or p_mark not in (app.words_mark(v_messages), app.words_mark(array[m.id])) then raise exception 'messageChanged' using errcode = '22023'; end if;
   v_fits := case v_table
     when 'plan_task' then exists (select 1 from public.plan_task t where t.id = p_record and t.project_id = p_project)
     when 'decision' then exists (select 1 from public.decision d where d.id = p_record and d.project_id = p_project and d.kind <> 'request')
@@ -330,20 +466,25 @@ begin
   on conflict do nothing;
   get diagnostics v_new = row_count;
   if v_new = 0 then raise exception 'alreadyLinked' using errcode = '22023'; end if;
-  if p_proposal is not null then
-    update public.message_proposal set state = 'recorded', kind = p_kind, record_type = v_table, record_id = p_record, record_made = p_made, waited_as = pr.kind where id = pr.id;
+  if pr.id is not null then
+    update public.message_proposal set state = 'recorded', kind = p_kind, record_type = v_table, record_id = p_record, record_made = p_made, waited_as = pr.kind,
+      changed = false, press_id = p_press
+    where id = pr.id;
+    perform app.empty_proposals(array(select x.id from public.message_proposal x
+      where x.id <> pr.id and x.channel_id = pr.channel_id and x.state = 'waiting' and x.words_key = pr.words_key and app.same_thing(x.kind, p_kind)));
     return pr.id;
   end if;
-  insert into public.message_proposal (id, org_id, project_id, channel_id, kind, state, words_key, origin, proposed_by, proposed_on, messages, quotes, record_type, record_id, record_made)
+  insert into public.message_proposal (id, org_id, project_id, channel_id, kind, state, words_key, origin, proposed_by, proposed_on, messages, quotes, record_type, record_id, record_made, press_id)
   values (app.uuidv7(), m.org_id, p_project, m.channel_id, p_kind, 'recorded', app.proposal_key(v_messages, null), 'person', app.user_id(), app.project_day(p_project),
-    v_messages, case when m.words is null then '[]'::jsonb else jsonb_build_array(app.message_quote(m, m.words)) end, v_table, p_record, p_made)
+    v_messages, case when m.words is null then '[]'::jsonb else jsonb_build_array(app.message_quote(m, m.words)) end, v_table, p_record, p_made, p_press)
   returning * into pr;
   return pr.id;
 end $$;
 
--- "Undo", for a commitment or a task, or for a link to a record the project held: the links go, a card that was
--- waiting waits again, and one that never waited is gone. Says whether the task was made from the message, for
--- the caller to delete in the same transaction by the plan's own way (app.delete_tasks).
+-- "Undo", for a commitment or a task, or for a link to a record the project held: its links go, but for one that
+-- another card on the same record rests on; a card that was waiting waits again while its messages still say what it
+-- says, and one that never waited is gone. Says whether the task was made from the message, for the caller to delete
+-- in the same transaction by the plan's own way (app.delete_tasks); one that another message was linked to since is not.
 create function app.undo_record(p_project uuid, p_proposal uuid) returns table (record_id uuid, made boolean)
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 #variable_conflict use_column
@@ -360,18 +501,25 @@ begin
   if pr.state is distinct from 'recorded' then raise exception 'proposalSettled' using errcode = '22023'; end if;
   -- A decision, an entry or a request made from a message is changed on its own page.
   if pr.record_made and pr.record_type <> 'plan_task' then raise exception 'recordUnfit' using errcode = '22023'; end if;
-  -- Unless the same words were put forward again since.
-  if pr.waited_as is not null and not exists (select 1 from public.message_proposal o where o.id <> pr.id and o.channel_id = pr.channel_id and o.kind = pr.waited_as
-                                              and o.words_key = pr.words_key and o.state = 'waiting') then
-    update public.message_proposal set state = 'waiting', kind = waited_as, record_type = null, record_id = null, record_made = false, waited_as = null where id = pr.id;
+  if pr.record_made and exists (select 1 from public.message_proposal o where o.id <> pr.id and o.state = 'recorded' and o.record_id = pr.record_id) then
+    raise exception 'changedElsewhere' using errcode = '40001', detail = 'Another message was linked to this record since.';
+  end if;
+  -- Unless the same words were put forward again since, or, for Deputy's, set aside.
+  if pr.waited_as is not null and not exists (select 1 from public.message_proposal o where o.id <> pr.id and o.channel_id = pr.channel_id and app.same_thing(o.kind, pr.waited_as)
+                                              and o.words_key = pr.words_key and (o.state = 'waiting' or (o.state = 'dismissed' and pr.origin = 'deputy'))) then
+    update public.message_proposal set state = 'waiting', kind = waited_as, record_type = null, record_id = null, record_made = false, waited_as = null, press_id = null where id = pr.id;
+    perform app.follow_messages(array[pr.id]);
   else
     delete from public.message_proposal where id = pr.id;
   end if;
-  delete from public.record_link l where l.project_id = p_project and l.from_type = 'message' and l.from_id = any (pr.messages) and l.to_type = pr.record_type and l.to_id = pr.record_id;
+  delete from public.record_link l
+  where l.project_id = p_project and l.from_type = 'message' and l.from_id = any (pr.messages) and l.to_type = pr.record_type and l.to_id = pr.record_id
+    and not exists (select 1 from public.message_proposal o where o.id <> pr.id and o.state = 'recorded' and o.record_id = pr.record_id and o.messages @> array[l.from_id]);
   return query select pr.record_id, pr.record_made;
 end $$;
 
--- Takes the words a record was made from off it, for a manager: the record and its link stay (section 6.4).
+-- Takes the words a record was made from off it, for a manager: the record and its link stay (section 6.4). What its
+-- card held goes with them, drawn from the same words, so taking the record back brings none of it back.
 create function app.drop_quotes(p_proposal uuid) returns void
 language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -382,23 +530,20 @@ begin
     raise exception 'proposal not found' using errcode = 'P0002';
   end if;
   perform app.channel_to_write(pr.project_id, pr.channel_id);
-  update public.message_proposal set quotes = '[]' where id = pr.id and quotes <> '[]';
+  update public.message_proposal set quotes = '[]', fields = null, why = null, waited_as = null
+  where id = pr.id and state = 'recorded' and (quotes <> '[]' or waited_as is not null);
 end $$;
 
 -- ---------------------------------------------------------------------------------------------
 -- What goes with what.
 
--- A message removed takes what waits on it with it, key and all. One edited takes a card of Deputy's whose quote
--- is no longer in it; what a person proposed stays, with the words as they stood. A record already made stays,
--- and the managers keep the words it was made from (section 8.1).
+-- A message edited or removed: what waits on it follows, and what a record made from it would wait with again
+-- (app.follow_messages). A record already made stays, and the managers keep the words it was made from (section 8.1).
 create function app.message_proposals_follow() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
-  delete from public.message_proposal p
-  where p.channel_id = new.channel_id and p.state = 'waiting' and p.messages @> array[new.id]
-    and (new.removed_at is not null
-         or (p.origin = 'deputy' and exists (select 1 from jsonb_array_elements(p.quotes) q
-                                              where q->>'messageId' = new.id::text and strpos(new.words, q->>'words') = 0)));
+  perform app.follow_messages(array(select p.id from public.message_proposal p
+    where p.channel_id = new.channel_id and p.messages @> array[new.id] and (p.state = 'waiting' or p.waited_as is not null)));
   return null;
 end $$;
 create trigger message_proposals_follow after update of words, removed_at on message
@@ -468,17 +613,22 @@ alter table job add constraint job_kind_check check (kind in ('parse_document', 
 insert into job_subject_table (kind, table_name) values ('propose_from_conversation', 'conversation_channel');
 create unique index job_propose_from_conversation_key_idx on job (subject_id, (payload->>'key')) where kind = 'propose_from_conversation' and status <> 'failed';
 
--- A channel's runs, the latest first, for either manager whoever's opening asked for them: their state and
--- payload (the numbers of the first and last message, a fingerprint and the language; never a word).
-create function app.conversation_runs(p_channel uuid) returns table (id uuid, status job_status, payload jsonb, created_at timestamptz)
+-- A channel's runs, the latest first, for either manager whoever's opening asked for them: their state, the
+-- numbers of their first and last message and a fingerprint; never a word. Not who asked, when, or in which
+-- language, any of which says when the other manager was last there (section 10).
+create function app.conversation_runs(p_channel uuid) returns table (status job_status, payload jsonb)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select j.id, j.status, j.payload, j.created_at
+  select j.status, j.payload - 'language'
   from public.conversation_channel c join public.job j on j.kind = 'propose_from_conversation' and j.subject_id = c.id and j.org_id = c.org_id
   where c.id = p_channel and app.reads_channel(p_channel) and app.manages_project(c.project_id)
   order by j.created_at desc, j.id desc
   limit 50
 $$;
 
+-- Nobody asks for this one: it runs when a manager opens the conversation or Today. So its row in What Deputy did
+-- names nobody and holds the project's day in place of the time, in its id too: "when someone was last there" is not
+-- held (section 10). app.log_conversation_run alone writes it.
+alter table assistant_action alter column requested_by drop not null;
 alter table assistant_action drop constraint assistant_action_task_check;
 alter table assistant_action add constraint assistant_action_task_check check (task in ('read_documents', 'draft_plan', 'challenge_plan',
   'draft_kickoff', 'draft_progress', 'brief_topic', 'check_request', 'decision_options', 'draft_report', 'draft_minutes', 'draft_registers',
@@ -501,6 +651,7 @@ alter table assistant_action add constraint assistant_action_3ga check (
        or (subject_type = 'organisation' and subject_id = org_id and project_id is null))
   and ((project_id is null) = (subject_type = 'organisation'))
   and ((task = 'propose_from_conversation') = (subject_type = 'conversation_channel'))
+  and ((task = 'propose_from_conversation') = (requested_by is null))
   and (subject_type not in ('decision', 'project', 'outgoing', 'organisation')
        or task in ('check_request', 'decision_options', 'draft_registers', 'draft_report', 'custom_report_query', 'suggest_approach', 'answer_question',
                    'rehearse_failures', 'suggest_habit', 'draft_handover_letter'))
@@ -509,10 +660,33 @@ alter table assistant_action add constraint assistant_action_3ga check (
                    'rehearse_failures', 'suggest_habit', 'draft_handover_letter', 'propose_from_conversation')));
 
 -- Restrictive: that Deputy read a channel is for those who read the channel. A guest made a co-manager reads the
--- project's other rows of What Deputy did, and not these.
+-- project's other rows of What Deputy did, and not these; and nobody writes one by hand.
 create policy assistant_action_channel_readers on assistant_action as restrictive for all
   using (task <> 'propose_from_conversation' or app.reads_channel(subject_id))
-  with check (task <> 'propose_from_conversation' or app.reads_channel(subject_id));
+  with check (task <> 'propose_from_conversation');
+
+-- Writes what one run did, as the person it ran as: once for a run, however often it was tried. `r`: status, error,
+-- model, promptVersion, inputKey, kept, dropped, usage and proposal, as every other job's row has them.
+create function app.log_conversation_run(p_job uuid, r jsonb) returns void
+language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  c public.conversation_channel;
+  v_day timestamptz;
+begin
+  select ch.* into c from public.job j join public.conversation_channel ch on ch.id = j.subject_id and ch.org_id = j.org_id
+  where j.id = p_job and j.kind = 'propose_from_conversation' and j.org_id = app.org_id() and j.requested_by = app.user_id();
+  if c.id is null or not app.reads_channel(c.id) or not app.manages_project(c.project_id) then raise exception 'job not found' using errcode = 'P0002'; end if;
+  select date_trunc('day', now(), p.time_zone) into v_day from public.project p where p.id = c.project_id;
+  insert into public.assistant_action (id, org_id, project_id, job_id, task, subject_type, subject_id, requested_by, model, prompt_version, input_key, status, error, kept, dropped,
+    input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, proposal, created_at)
+  values (
+    -- A time-ordered id, as every row's here is, of the start of the day.
+    encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid()) placing substring(int8send((extract(epoch from v_day) * 1000)::bigint) from 3) from 1 for 6), 52, 1), 53, 1), 'hex')::uuid,
+    c.org_id, c.project_id, p_job, 'propose_from_conversation', 'conversation_channel', c.id, null, left(r->>'model', 100), left(r->>'promptVersion', 100), r->>'inputKey',
+    r->>'status', r->>'error', (r->>'kept')::integer, (r->>'dropped')::integer, coalesce((r->'usage'->>'inputTokens')::integer, 0), coalesce((r->'usage'->>'outputTokens')::integer, 0),
+    coalesce((r->'usage'->>'cacheReadTokens')::integer, 0), coalesce((r->'usage'->>'cacheWriteTokens')::integer, 0), nullif(r->'proposal', 'null'::jsonb), v_day)
+  on conflict (job_id) do nothing;
+end $$;
 
 -- ---------------------------------------------------------------------------------------------
 -- Row-level security and privileges.
@@ -525,12 +699,13 @@ create policy message_proposal_select on message_proposal for select using (
 grant select on message_proposal to almodeer_app;
 
 revoke execute on function app.proposal_key(uuid[], text[]), app.message_speaker(public.message), app.message_quote(public.message, text),
+  app.same_thing(text, text), app.says_it(public.message_proposal), app.words_mark(uuid[]), app.card_on(uuid, text), app.words_of(text), app.follow_messages(uuid[]),
   app.empty_proposals(uuid[]), app.proposal_to_change(uuid), app.my_words_proposal(uuid), app.message_proposals_follow(), app.message_link_gone(),
-  app.trashed_links_gone(), app.notify_proposal(), app.deputy_reads_from_here(), app.propose_record(uuid, uuid, text, jsonb), app.save_proposals(uuid, jsonb), app.say_right(uuid),
-  app.not_a_commitment(uuid), app.dismiss_proposal(uuid), app.settle_proposal(uuid, uuid, uuid, text, uuid, boolean), app.undo_record(uuid, uuid),
-  app.drop_quotes(uuid), app.conversation_runs(uuid) from public;
-grant execute on function app.propose_record(uuid, uuid, text, jsonb), app.save_proposals(uuid, jsonb), app.say_right(uuid), app.not_a_commitment(uuid),
-  app.dismiss_proposal(uuid), app.settle_proposal(uuid, uuid, uuid, text, uuid, boolean), app.undo_record(uuid, uuid), app.drop_quotes(uuid),
-  app.conversation_runs(uuid) to almodeer_app;
+  app.trashed_links_gone(), app.notify_proposal(), app.deputy_reads_from_here(), app.propose_record(uuid, uuid, text, jsonb, uuid, boolean, text), app.save_proposals(uuid, jsonb), app.say_right(uuid),
+  app.not_a_commitment(uuid), app.dismiss_proposal(uuid), app.settle_proposal(uuid, uuid, uuid, text, uuid, boolean, uuid, boolean, text), app.undo_record(uuid, uuid),
+  app.drop_quotes(uuid), app.conversation_runs(uuid), app.log_conversation_run(uuid, jsonb) from public;
+grant execute on function app.propose_record(uuid, uuid, text, jsonb, uuid, boolean, text), app.save_proposals(uuid, jsonb), app.say_right(uuid), app.not_a_commitment(uuid),
+  app.dismiss_proposal(uuid), app.settle_proposal(uuid, uuid, uuid, text, uuid, boolean, uuid, boolean, text), app.undo_record(uuid, uuid), app.drop_quotes(uuid),
+  app.conversation_runs(uuid), app.log_conversation_run(uuid, jsonb), app.same_thing(text, text), app.says_it(public.message_proposal), app.words_mark(uuid[]), app.card_on(uuid, text) to almodeer_app;
 
 select app.install_archive_guards();

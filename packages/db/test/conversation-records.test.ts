@@ -11,7 +11,7 @@
  */
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { RECORD_KINDS, RECORD_LIMITS, talkEvent, uuidv7 } from '@almodeer/domain';
+import { RECORD_KINDS, RECORD_LIMITS, talkEvent, uuidv7, uuidv7Time } from '@almodeer/domain';
 import { roleUrl } from '../scripts/env';
 import { planId } from '../seed/plan';
 import { GUESTS, addGuests } from './conversation-fixture';
@@ -73,9 +73,8 @@ const inChannel = <T>(fn: (q: Query) => Promise<T>) =>
 const SAYS = 'Section 5 is half written. I will send the interface list by Thursday.';
 const PROMISE = 'I will send the interface list by Thursday.';
 
-async function post(q: Query, who: { id: string }, words: string, replyTo: string | null = null): Promise<{ id: string; channel: string }> {
+async function post(q: Query, who: { id: string }, words: string, replyTo: string | null = null, id = uuidv7()): Promise<{ id: string; channel: string }> {
   await actAs(q, who.id);
-  const id = uuidv7();
   const [row] = await q('select * from app.post_message($1, null, $2, $3, $4, null, null, null)', [P, id, words, replyTo]);
   return { id, channel: row!.channel_id as string };
 }
@@ -86,6 +85,8 @@ const DECISION = { question: 'When do the clinicians see the booking flow?', con
 interface Read {
   kind: 'commitment' | 'decision';
   quotes: { messageId: string; words: string }[];
+  /** The words a decision's reason was taken from, and their message. */
+  reason?: { messageId: string; words: string };
   fields?: object;
   why?: string;
 }
@@ -105,10 +106,16 @@ async function yousefsCard(q: Query): Promise<{ message: string; channel: string
 }
 
 const propose = async (q: Query, message: string, kind: string, fields: object = { title: 'x' }): Promise<string> =>
-  (await q('select app.propose_record($1, $2, $3, $4) as id', [P, message, kind, JSON.stringify(fields)]))[0]!.id as string;
-const settle = (from: { message?: string; proposal?: string }, kind: string, record: string, made = false): [string, unknown[]] => [
-  'select app.settle_proposal($1, $2, $3, $4, $5, $6) as id',
-  [P, from.message ?? null, from.proposal ?? null, kind, record, made],
+  (await q(...proposing(message, kind, fields)))[0]!.id as string;
+/** Proposing and recording as the sheet does: with a press of its own, and the mark of the words it was filled from, those of now unless given. */
+const proposing = (message: string, kind: string, fields: object = {}, more: { press?: string; again?: boolean; mark?: string } = {}): [string, unknown[]] => [
+  'select app.propose_record($1, $2, $3, $4, $5, $6, coalesce($7, app.words_mark(array[$2::uuid]))) as id',
+  [P, message, kind, JSON.stringify(fields), more.press ?? uuidv7(), more.again ?? false, more.mark ?? null],
+];
+const settle = (from: { message?: string; proposal?: string }, kind: string, record: string, made = false, more: { press?: string; again?: boolean; mark?: string } = {}): [string, unknown[]] => [
+  `select app.settle_proposal($1, $2, $3, $4, $5, $6, $7, $8,
+     coalesce($9, (select app.words_mark(messages) from message_proposal where id = $3), app.words_mark(array[$2::uuid]))) as id`,
+  [P, from.message ?? null, from.proposal ?? null, kind, record, made, more.press ?? uuidv7(), more.again ?? false, more.mark ?? null],
 ];
 const visible = async (q: Query) => (await q('select id, state, kind from message_proposal order by id')).map((r) => [r.id, r.state, r.kind]);
 
@@ -148,7 +155,7 @@ describe('who reads what waits', () => {
     await inChannel(async (q) => {
       const { message, channel, proposal } = await yousefsCard(q);
       const calls: [string, [string, unknown[]]][] = [
-        ['propose', ['select app.propose_record($1, $2, $3, $4)', [P, message, 'task', '{}']]],
+        ['propose', proposing(message, 'lesson')],
         ['save', ['select * from app.save_proposals($1, $2)', [channel, '[]']]],
         ['right', ['select app.say_right($1)', [proposal]]],
         ['not mine', ['select app.not_a_commitment($1)', [proposal]]],
@@ -195,10 +202,10 @@ describe('what a person proposes', () => {
       await q("select * from app.add_said($1, $2, 'Could the portal show it?', $3, 'phone', '2027-03-08', null, null)", [P, '01a2309f-0000-7000-8000-00000000f001', PEOPLE.khalid]);
       await actAs(q, U.yousef.id);
       const lesson = await propose(q, m.id, 'lesson', { title: 'Test the booking form with clinicians earlier' });
-      expect(await refusal(q, 'select app.propose_record($1, $2, $3, $4)', [P, m.id, 'lesson', '{}'])).toBe('alreadyProposed');
+      expect(await refusal(q, ...proposing(m.id, 'lesson'))).toBe('alreadyProposed');
       const asked = await propose(q, '01a2309f-0000-7000-8000-00000000f001', 'request');
       await actAs(q, U.hana.id);
-      expect(await refusal(q, 'select app.propose_record($1, $2, $3, $4)', [P, m.id, 'lesson', '{}'])).toBe('alreadyProposed');
+      expect(await refusal(q, ...proposing(m.id, 'lesson'))).toBe('alreadyProposed');
       expect(await q('select kind, state, origin, proposed_by, proposed_on::text as proposed_on, messages, quotes, fields, why, speaker_person_id from message_proposal order by id')).toEqual([
         {
           kind: 'lesson', state: 'waiting', origin: 'person', proposed_by: U.yousef.id, proposed_on: DAY, messages: [m.id],
@@ -208,7 +215,7 @@ describe('what a person proposes', () => {
         // What was said elsewhere is said by the person quoted, on the day they said it.
         expect.objectContaining({ kind: 'request', quotes: [{ messageId: '01a2309f-0000-7000-8000-00000000f001', words: 'Could the portal show it?', personId: PEOPLE.khalid, on: '2027-03-08' }] }),
       ]);
-      expect(await refusal(q, 'select app.propose_record($1, $2, $3, $4)', [P, m.id, 'risk', JSON.stringify({ description: 'x'.repeat(RECORD_LIMITS.fieldsLength) })])).toBe('proposalTooLong');
+      expect(await refusal(q, ...proposing(m.id, 'risk', { description: 'x'.repeat(RECORD_LIMITS.fieldsLength) }))).toBe('proposalTooLong');
       // Set aside by a manager, it holds a key and nothing else, and nobody reads it; its proposer may set aside their own.
       await q('select app.dismiss_proposal($1)', [lesson]);
       await actAs(q, U.yousef.id);
@@ -219,7 +226,7 @@ describe('what a person proposes', () => {
         expect(await refusal(q, 'select app.dismiss_proposal($1)', [lesson])).toBe('proposalSettled');
       }
       // A person may put it forward again.
-      expect(await refusal(q, 'select app.propose_record($1, $2, $3, $4)', [P, m.id, 'lesson', '{}'])).toBeNull();
+      expect(await refusal(q, ...proposing(m.id, 'lesson'))).toBeNull();
     });
   });
 
@@ -238,7 +245,7 @@ describe('what a person proposes', () => {
         expect(row).toEqual({
           id: expect.any(String), org_id: ORG, project_id: P, channel_id: channel, kind: 'commitment', state: 'dismissed', words_key: expect.stringMatching(/^[0-9a-f]{64}$/),
           origin: null, proposed_by: null, proposed_on: null, messages: [], quotes: [], fields: null, why: null, speaker_person_id: null, speaker_agreed: false,
-          record_type: null, record_id: null, record_made: false, waited_as: null,
+          record_type: null, record_id: null, record_made: false, waited_as: null, changed: false, press_id: null,
         });
         expect(await refusal(q, "update message_proposal set why = 'x' where project_id = $1", [P])).toMatch(/message_proposal_emptied/);
       });
@@ -463,9 +470,286 @@ describe('a record and its message', () => {
       const m = await post(q, U.hana, 'We should record this.');
       const first = await propose(q, m.id, 'task');
       await q(...settle({ proposal: first }, 'task', planId('sdd')));
-      const second = await propose(q, m.id, 'task');
+      const second = (await q(...proposing(m.id, 'task', { title: 'x' }, { again: true })))[0]!.id;
       await q('select * from app.undo_record($1, $2)', [P, first]);
       expect((await visible(q)).filter((r) => r[2] === 'task')).toEqual([[second, 'waiting', 'task']]);
+    });
+  });
+});
+
+describe('a card never outlives the words it rests on', () => {
+  const DECIDED = 'Decided: the clinicians see the booking flow before the design review.';
+  const BECAUSE = 'Because Dr Farouk failed the audit last week.';
+  const card = async (q: Query, proposal: string) => (await q('select to_jsonb(p) as row from message_proposal p where id = $1', [proposal]))[0]?.row;
+  const undo = (q: Query, proposal: string) => q('select * from app.undo_record($1, $2)', [P, proposal]);
+  const edit = (q: Query, message: string, words: string | null) => q('select app.edit_message($1, $2, null, null)', [message, words]);
+
+  /** Hana's decision with the reason Deputy took from Yousef's message. */
+  async function decided(q: Query): Promise<{ hanas: string; yousefs: string; channel: string; save: () => Promise<string | undefined> }> {
+    const yousefs = await post(q, U.yousef, BECAUSE);
+    const hanas = await post(q, U.hana, DECIDED);
+    await actAs(q, U.layla.id);
+    const read = { kind: 'decision' as const, quotes: [{ messageId: hanas.id, words: DECIDED }], reason: { messageId: yousefs.id, words: 'Dr Farouk failed the audit last week' }, fields: { ...DECISION, reason: 'Dr Farouk failed the audit last week' } };
+    return { hanas: hanas.id, yousefs: yousefs.id, channel: hanas.channel, save: async () => (await save(q, hanas.channel, [read]))[0]?.id as string | undefined };
+  }
+
+  it('a decision’s reason is one of the messages its card rests on, named as the reason with who said it: removed or edited out, before or after it is saved, the card goes', async () => {
+    await inChannel(async (q) => {
+      const { hanas, yousefs, save: read } = await decided(q);
+      const saved = (await read())!;
+      expect(await card(q, saved)).toMatchObject({
+        messages: [yousefs, hanas],
+        quotes: [
+          { messageId: hanas, words: DECIDED, personId: PEOPLE.hana, on: DAY },
+          { messageId: yousefs, words: 'Dr Farouk failed the audit last week', personId: PEOPLE.yousef, on: DAY, reason: true },
+        ],
+      });
+      // What he takes out of his words is nobody's to read or record.
+      await actAs(q, U.yousef.id);
+      await edit(q, yousefs, 'Because of the audit last week.');
+      await actAs(q, U.layla.id);
+      expect(await visible(q)).toEqual([]);
+      expect(await read()).toBeUndefined();
+      await actAs(q, U.yousef.id);
+      await edit(q, yousefs, BECAUSE);
+      await actAs(q, U.layla.id);
+      expect(await read()).toEqual(expect.any(String));
+      await q('select app.remove_message($1)', [yousefs]);
+      expect(await visible(q)).toEqual([]);
+      // Removed while Deputy was reading, its words are not saved either.
+      expect(await read()).toBeUndefined();
+      expect(await visible(q)).toEqual([]);
+    });
+  });
+
+  it('a reason is saved only with the message that holds it, and says no more than its words there', async () => {
+    await inChannel(async (q) => {
+      const { hanas, yousefs, channel } = await decided(q);
+      const one = { kind: 'decision', quotes: [{ messageId: hanas, words: DECIDED }], why: 'It is stated as decided.' };
+      const reason = { messageId: yousefs, words: 'Dr Farouk failed the audit last week' };
+      for (const wrong of [{ ...one, fields: { ...DECISION, reason: reason.words } }, { ...one, reason, fields: DECISION }, { ...one, reason, fields: { ...DECISION, reason: 'Dr Farouk is careless' } }])
+        expect(await refusal(q, 'select * from app.save_proposals($1, $2)', [channel, JSON.stringify([wrong])])).toBe('a reason is the words of a message');
+    });
+  });
+
+  it('taken back, a card whose message was removed, or whose words were edited out of it since, is gone and does not wait', async () => {
+    await inChannel(async (q) => {
+      const removed = await yousefsCard(q);
+      await q(...settle({ proposal: removed.proposal }, 'commitment', planId('his'), true));
+      await actAs(q, U.yousef.id);
+      await q('select app.remove_message($1)', [removed.message]);
+      await actAs(q, U.layla.id);
+      // The words the record was made from are the managers' to keep; what the card would have saved is not.
+      expect(await card(q, removed.proposal)).toMatchObject({ state: 'recorded', quotes: [expect.objectContaining({ words: PROMISE })], fields: null, why: null });
+      expect(await undo(q, removed.proposal)).toEqual([{ record_id: planId('his'), made: true }]);
+      expect(await visible(q)).toEqual([]);
+
+      const edited = await yousefsCard(q);
+      await q(...settle({ proposal: edited.proposal }, 'commitment', planId('his'), true));
+      await actAs(q, U.yousef.id);
+      await edit(q, edited.message, 'Never mind.');
+      await actAs(q, U.layla.id);
+      await undo(q, edited.proposal);
+      expect(await visible(q)).toEqual([]);
+    });
+  });
+
+  it('a photo left with no words takes the card that rested on them', async () => {
+    await inChannel(async (q) => {
+      await actAs(q, U.yousef.id);
+      const [file, id] = [uuidv7(), uuidv7()];
+      await q('select app.add_message_file($1, null, $2, $3, $4, $5, $6, $7, $8)', [P, file, 'photo', `${ORG}/${'c'.repeat(64)}`, 'c'.repeat(64), 'list.png', 9, 'image/png']);
+      const [row] = await q('select * from app.post_message($1, null, $2, $3, null, $4, null, null)', [P, id, PROMISE, [file]]);
+      const byYousef = await propose(q, id, 'risk', { title: 'The interface list may come late', description: null });
+      await actAs(q, U.layla.id);
+      await save(q, row!.channel_id as string, [{ kind: 'commitment', quotes: [{ messageId: id, words: PROMISE }] }]);
+      await actAs(q, U.yousef.id);
+      await edit(q, id, null);
+      await actAs(q, U.layla.id);
+      expect(await visible(q)).toEqual([]);
+      expect(byYousef).toEqual(expect.any(String));
+    });
+  });
+
+  it('what a colleague proposed follows the message: it holds the words as they are now and says that they changed, and goes when it says what the writer took out', async () => {
+    await inChannel(async (q) => {
+      const m = await post(q, U.hana, 'The penalty clause costs us 400,000 riyals. We should ask for a review.');
+      await actAs(q, U.yousef.id);
+      const figure = await propose(q, m.id, 'risk', { title: 'The penalty clause costs us 400,000 riyals', description: null });
+      const review = await propose(q, m.id, 'task', { title: 'Ask for a review', place: { in: 'plan' } });
+      await actAs(q, U.hana.id);
+      await edit(q, m.id, 'We should ask for a review.');
+      for (const who of [U.yousef, U.layla]) {
+        await actAs(q, who.id);
+        expect((await visible(q)).map((r) => r[0])).toEqual([review]);
+        expect(await card(q, review)).toMatchObject({ changed: true, quotes: [{ messageId: m.id, words: 'We should ask for a review.', personId: PEOPLE.hana, on: DAY }] });
+      }
+      expect(figure).toEqual(expect.any(String));
+      // Recorded and taken back, it follows what the message says by then.
+      await actAs(q, U.layla.id);
+      await q(...settle({ proposal: review }, 'task', planId('sdd')));
+      await actAs(q, U.hana.id);
+      await edit(q, m.id, 'We should ask for a review of the clause.');
+      await actAs(q, U.layla.id);
+      expect(await card(q, review)).toMatchObject({ state: 'recorded', quotes: [expect.objectContaining({ words: 'We should ask for a review.' })] });
+      await undo(q, review);
+      expect(await card(q, review)).toMatchObject({ state: 'waiting', changed: true, quotes: [expect.objectContaining({ words: 'We should ask for a review of the clause.' })] });
+    });
+  });
+
+  it('the words taken off a record are off the whole row, and do not come back when the record is taken back', async () => {
+    await inChannel(async (q) => {
+      const { proposal } = await yousefsCard(q);
+      await q(...settle({ proposal }, 'commitment', planId('his'), true));
+      await q('select app.drop_quotes($1)', [proposal]);
+      const row = await card(q, proposal);
+      expect(row).toMatchObject({ state: 'recorded', record_id: planId('his'), quotes: [], fields: null, why: null, waited_as: null });
+      expect(JSON.stringify(row)).not.toMatch(/interface|Thursday|Yousef says/);
+      expect(await undo(q, proposal)).toEqual([{ record_id: planId('his'), made: true }]);
+      expect(await visible(q)).toEqual([]);
+    });
+  });
+});
+
+describe('one thing never gets two records', () => {
+  const undo = (q: Query, proposal: string) => q('select * from app.undo_record($1, $2)', [P, proposal]);
+  const links = async (q: Query, record: string) => (await q("select from_id from record_link where from_type = 'message' and to_id = $1 order by from_id", [record])).map((r) => r.from_id);
+
+  it('a record made from the message itself settles the card that waits on it, whoever put it forward, and a person’s commitment and task are one thing', async () => {
+    await inChannel(async (q) => {
+      const deputys = await yousefsCard(q);
+      const [settled] = await q(...settle({ message: deputys.message }, 'commitment', planId('his'), true));
+      expect(settled!.id).toBe(deputys.proposal);
+      expect(await visible(q)).toEqual([[deputys.proposal, 'recorded', 'commitment']]);
+
+      const m = await post(q, U.yousef, 'I will call the vendor by Thursday.');
+      const mine = await propose(q, m.id, 'commitment', COMMITMENT);
+      expect(await refusal(q, ...proposing(m.id, 'task'))).toBe('alreadyProposed');
+      await actAs(q, U.layla.id);
+      const [asTask] = await q(...settle({ message: m.id }, 'task', planId('sdd'), true));
+      expect(asTask!.id).toBe(mine);
+      // Taken back, it waits as what it was put forward as.
+      await undo(q, mine);
+      expect((await visible(q)).filter((r) => r[0] === mine)).toEqual([[mine, 'waiting', 'commitment']]);
+    });
+  });
+
+  it('a message recorded once is refused by name a second time, to the managers and to who would propose it, unless they say it is another', async () => {
+    await inChannel(async (q) => {
+      const m = await post(q, U.yousef, 'I will book the room by Thursday, and print the handouts.');
+      await actAs(q, U.layla.id);
+      await q(...settle({ message: m.id }, 'commitment', planId('his'), true));
+      await actAs(q, U.hana.id);
+      for (const kind of ['commitment', 'task']) expect([kind, await refusal(q, ...settle({ message: m.id }, kind, planId('sdd'), true))]).toEqual([kind, 'alreadyRecorded']);
+      // Another kind of record is another thing; so is a link to what the project holds, which makes nothing.
+      expect(await refusal(q, ...settle({ message: m.id }, 'risk', FIXTURE.risk('testing'), true))).toBeNull();
+      await actAs(q, U.yousef.id);
+      for (const kind of ['commitment', 'task']) expect(await refusal(q, ...proposing(m.id, kind))).toBe('alreadyRecorded');
+      // Yousef cannot open the risk, so nothing tells him that there is one.
+      expect(await refusal(q, ...proposing(m.id, 'issue', { title: 'The room may be taken' }))).toBeNull();
+      await actAs(q, U.hana.id);
+      expect(await refusal(q, ...settle({ message: m.id }, 'commitment', planId('sdd'), true, { again: true }))).toBeNull();
+    });
+  });
+
+  it('two promises in one message are two cards: recording one leaves the other', async () => {
+    await inChannel(async (q) => {
+      const m = await post(q, U.yousef, 'I will book the room by Thursday, and print the handouts.');
+      await actAs(q, U.layla.id);
+      const [room, print] = await save(q, m.channel, ['I will book the room by Thursday', 'print the handouts'].map((words) => ({ kind: 'commitment' as const, quotes: [{ messageId: m.id, words }] })));
+      await q(...settle({ proposal: room!.id as string }, 'commitment', planId('his'), true));
+      expect((await visible(q)).sort()).toEqual([[room!.id, 'recorded', 'commitment'], [print!.id, 'waiting', 'commitment']].sort());
+      expect(await refusal(q, ...settle({ proposal: print!.id as string }, 'commitment', planId('sdd'), true))).toBeNull();
+    });
+  });
+
+  it('Deputy proposes nothing that people already made of the message, a task no more than a commitment', async () => {
+    await inChannel(async (q) => {
+      const m = await post(q, U.yousef, PROMISE);
+      await actAs(q, U.layla.id);
+      await q(...settle({ message: m.id }, 'task', planId('his'), true));
+      expect(await save(q, m.channel, [{ kind: 'commitment', quotes: [{ messageId: m.id, words: PROMISE }] }])).toEqual([]);
+    });
+  });
+
+  it('a card can be recorded as another kind, the same words having given a card of that kind too, waiting or set aside; and those words then give no second record', async () => {
+    for (const dismissed of [false, true])
+      await inChannel(async (q) => {
+        const m = await post(q, U.yousef, 'I will move the review to Thursday.');
+        await actAs(q, U.layla.id);
+        const quotes = [{ messageId: m.id, words: 'I will move the review to Thursday.' }];
+        const [promise, choice] = await save(q, m.channel, [{ kind: 'commitment', quotes }, { kind: 'decision', quotes }]);
+        if (dismissed) await q('select app.dismiss_proposal($1)', [choice!.id]);
+        expect(await refusal(q, ...settle({ proposal: promise!.id as string }, 'decision', FIXTURE.sponsorDecision, true))).toBeNull();
+        expect(await visible(q)).toEqual([[promise!.id, 'recorded', 'decision']]);
+        await undo(q, promise!.id as string).catch(() => undefined);
+      });
+  });
+
+  it('undone, a link goes alone: a record another manager made from one of the same messages keeps its link, its words and its own undoing', async () => {
+    await inChannel(async (q) => {
+      const ask = await post(q, U.hana, 'Can you print the booking flow?');
+      const yes = await post(q, U.yousef, 'Yes, by Thursday.', ask.id);
+      await actAs(q, U.layla.id);
+      const [card] = await save(q, ask.channel, [{ kind: 'decision', quotes: [{ messageId: ask.id, words: 'Can you print the booking flow?' }, { messageId: yes.id, words: 'Yes, by Thursday.' }] }]);
+      const [laylas] = await q(...settle({ message: ask.id }, 'task', planId('his'), true));
+      await actAs(q, U.hana.id);
+      await q(...settle({ proposal: card!.id as string }, 'commitment', planId('his')));
+      expect(await links(q, planId('his'))).toEqual([ask.id, yes.id].sort());
+      // Made from the message, and since linked to by someone else: it is not taken away under them.
+      await actAs(q, U.layla.id);
+      expect(await refusal(q, 'select * from app.undo_record($1, $2)', [P, laylas!.id])).toBe('changedElsewhere');
+      await actAs(q, U.hana.id);
+      await undo(q, card!.id as string);
+      expect(await links(q, planId('his'))).toEqual([ask.id]);
+      await actAs(q, U.layla.id);
+      expect((await q('select state, quotes from message_proposal where id = $1', [laylas!.id]))[0]).toEqual({ state: 'recorded', quotes: [expect.objectContaining({ words: 'Can you print the booking flow?' })] });
+      expect(await undo(q, laylas!.id as string)).toEqual([{ record_id: planId('his'), made: true }]);
+      expect(await links(q, planId('his'))).toEqual([]);
+    });
+  });
+
+  it('a press sent again is the same press: no second record and no second proposal, and its id is the presser’s alone', async () => {
+    await inChannel(async (q) => {
+      const m = await post(q, U.yousef, 'We should record this.');
+      const press = uuidv7();
+      const first = (await q(...proposing(m.id, 'lesson', { title: 'x' }, { press })))[0]!.id;
+      expect((await q(...proposing(m.id, 'lesson', { title: 'x' }, { press })))[0]!.id).toBe(first);
+      await actAs(q, U.hana.id);
+      expect(await refusal(q, ...proposing(m.id, 'risk', { title: 'x' }, { press }))).toMatch(/message_proposal_press_idx/);
+      const recording = uuidv7();
+      await q(...settle({ message: m.id }, 'commitment', planId('his'), true, { press: recording }));
+      expect(await refusal(q, ...settle({ message: m.id }, 'commitment', planId('sdd'), true, { press: recording, again: true }))).toMatch(/message_proposal_press_idx/);
+    });
+  });
+
+  it('a message changed since the sheet was filled from it is refused by name, however little of it changed; what is recorded is what was read', async () => {
+    await inChannel(async (q) => {
+      const { message, proposal } = await yousefsCard(q);
+      const mark = (await q('select app.words_mark(array[$1::uuid]) as mark', [message]))[0]!.mark as string;
+      expect(mark).toMatch(/^[0-9a-f]{64}$/);
+      await actAs(q, U.yousef.id);
+      await q('select app.edit_message($1, $2, null, null)', [message, `${SAYS} Or not.`]);
+      expect(await refusal(q, ...proposing(message, 'lesson', {}, { mark }))).toBe('messageChanged');
+      await actAs(q, U.layla.id);
+      for (const from of [{ message }, { proposal }]) expect([from, await refusal(q, ...settle(from, 'commitment', planId('his'), true, { mark }))]).toEqual([from, 'messageChanged']);
+      expect(await refusal(q, ...settle({ proposal }, 'commitment', planId('his'), true))).toBeNull();
+      // Nobody outside the channel gets a mark that says anything of it: theirs is the mark of no message at all.
+      for (const who of OUTSIDE) {
+        await actAs(q, who.id);
+        expect([who.name, (await q('select app.words_mark(array[$1::uuid]) = app.words_mark($2) as same', [message, []]))[0]!.same]).toEqual([who.name, true]);
+      }
+    });
+  });
+
+  it('a card keeps its messages in the channel’s order, whatever the devices’ clocks said', async () => {
+    await inChannel(async (q) => {
+      const ask = await post(q, U.hana, 'Can you print the booking flow?', null, uuidv7(Date.now() + 60_000));
+      const yes = await post(q, U.yousef, 'Yes, by Thursday.', ask.id);
+      expect(ask.id > yes.id).toBe(true);
+      await actAs(q, U.layla.id);
+      const [card] = await save(q, ask.channel, [{ kind: 'commitment', quotes: [{ messageId: yes.id, words: 'Yes, by Thursday.' }, { messageId: ask.id, words: 'Can you print the booking flow?' }] }]);
+      expect((await q('select messages from message_proposal where id = $1', [card!.id]))[0]!.messages).toEqual([ask.id, yes.id]);
     });
   });
 });
@@ -479,17 +763,42 @@ describe('Deputy’s runs', () => {
       expect(await job('1:1')).toBeNull();
       expect(await job('1:1')).toMatch(/job_propose_from_conversation_key_idx/);
       expect(await job('1:2')).toBeNull();
-      const log = (task: string, type: string, id: string) =>
-        refusal(q, "insert into assistant_action (id, org_id, project_id, task, subject_type, subject_id, requested_by, model, prompt_version, input_key, status, proposal, kept, dropped) values (app.uuidv7(), $1, $2, $3, $4, $5, $6, 'hand-written', 'v1', repeat('a', 64), 'succeeded', '{\"upto\": 1}', 2, 1)", [ORG, P, task, type, id, U.layla.id]);
-      expect(await log('propose_from_conversation', 'conversation_channel', channel)).toBeNull();
-      expect(await log('propose_from_conversation', 'project', P)).toMatch(/assistant_action_(3ga|channel_readers)/);
-      expect(await log('draft_registers', 'conversation_channel', channel)).toMatch(/assistant_action_3ga/);
+      // What a run did is written by its own function alone: nobody writes such a row by hand, or puts another task's on a channel.
+      const log = (task: string, type: string, id: string, by: string | null) =>
+        refusal(q, "insert into assistant_action (id, org_id, project_id, task, subject_type, subject_id, requested_by, model, prompt_version, input_key, status, proposal, kept, dropped) values (app.uuidv7(), $1, $2, $3, $4, $5, $6, 'hand-written', 'v1', repeat('a', 64), 'succeeded', '{\"upto\": 1}', 2, 1)", [ORG, P, task, type, id, by]);
+      for (const by of [U.layla.id, null]) expect(await log('propose_from_conversation', 'conversation_channel', channel, by)).toMatch(/row-level security/);
+      expect(await log('draft_registers', 'conversation_channel', channel, U.layla.id)).toMatch(/assistant_action_3ga/);
+      const [run] = await q("select id from job where kind = 'propose_from_conversation' and payload->>'key' = '1:1'");
+      const RUN = JSON.stringify({ status: 'succeeded', model: 'hand-written', promptVersion: 'v1', inputKey: 'a'.repeat(64), kept: 2, dropped: 1, usage: { inputTokens: 10 }, proposal: { upto: 1 } });
+      const wrote = (who: { id: string }) => actAs(q, who.id).then(() => refusal(q, 'select app.log_conversation_run($1, $2)', [run!.id, RUN]));
+      // The person it ran as, and nobody else; and once, however often the run was tried.
+      for (const who of [U.hana, U.yousef, GUESTS.coManager, GUESTS.manager, U.omar, U.faris]) expect([who.name, await wrote(who)]).toEqual([who.name, 'job not found']);
+      for (let i = 0; i < 2; i++) expect(await wrote(U.layla)).toBeNull();
       const actions = () => count(q, "select count(*) as n from assistant_action where task = 'propose_from_conversation'");
       const runs = async () => (await q('select payload from app.conversation_runs($1)', [channel])).length;
       for (const [who, sees] of [[U.layla, [1, 2]], [U.hana, [1, 2]], [U.yousef, [0, 0]], [GUESTS.coManager, [0, 0]], [GUESTS.manager, [0, 0]], [U.omar, [0, 0]], [U.faris, [0, 0]]] as const) {
         await actAs(q, who.id);
         expect([who.name, [await actions(), await runs()]]).toEqual([who.name, sees]);
       }
+    });
+  });
+
+  it('say neither who opened the page nor when: a run’s row holds the project’s day and no person, and so do its id and those of the cards it saved', async () => {
+    await inChannel(async (q) => {
+      const { channel, proposal } = await yousefsCard(q);
+      await q("insert into job (id, org_id, kind, subject_id, requested_by, payload) values ($1, $2, 'propose_from_conversation', $3, $4, $5)", [uuidv7(), ORG, channel, U.layla.id, JSON.stringify({ key: '1:1', from: 1, to: 1, language: 'ar' })]);
+      await q("select app.log_conversation_run((select id from job where kind = 'propose_from_conversation'), $1)", [JSON.stringify({ status: 'succeeded', kept: 1, dropped: 0, model: 'a-model', promptVersion: 'a-prompt', inputKey: 'c'.repeat(64) })]);
+      await actAs(q, U.hana.id);
+      const [{ row, day }] = (await q("select to_jsonb(a) as row, date_trunc('day', now(), p.time_zone) as day from assistant_action a join project p on p.id = a.project_id where a.task = 'propose_from_conversation'")) as [{ row: Record<string, unknown>; day: Date }];
+      expect(row).toMatchObject({ requested_by: null, status: 'succeeded', kept: 1 });
+      expect(new Date(row.created_at as string)).toEqual(new Date(day));
+      expect(uuidv7Time(row.id as string)).toBe(new Date(day).getTime());
+      // The job itself is Layla's alone, as every job is; its runs, for either manager, are their state and what they read.
+      expect(await count(q, "select count(*) as n from job where kind = 'propose_from_conversation'")).toBe(0);
+      expect(await q('select * from app.conversation_runs($1)', [channel])).toEqual([{ status: 'queued', payload: { key: '1:1', from: 1, to: 1 } }]);
+      // A card's id is random: its first digits are no time.
+      await actAs(q, U.yousef.id);
+      expect(await q("select id from message_proposal where substring(id::text from 15 for 1) = '4'")).toEqual([{ id: proposal }]);
     });
   });
 
@@ -507,7 +816,7 @@ describe('what goes with what', () => {
       const { message, channel, proposal } = await yousefsCard(q);
       await actAs(q, U.hana.id);
       const byHana = await propose(q, message, 'risk');
-      const [recorded] = await q(...settle({ message }, 'task', planId('his'), true));
+      const [recorded] = await q(...settle({ message }, 'decision', FIXTURE.sponsorDecision, true));
       await actAs(q, U.yousef.id);
       const edit = (words: string) => q('select app.edit_message($1, $2, null, null)', [message, words]);
       await edit(`${SAYS} Or before.`);
@@ -524,7 +833,25 @@ describe('what goes with what', () => {
       await actAs(q, U.hana.id);
       expect(await q('select id, state, quotes from message_proposal')).toEqual([{ id: recorded!.id, state: 'recorded', quotes: [{ messageId: message, words: SAYS, personId: PEOPLE.yousef, on: DAY }] }]);
       expect(await count(q, "select count(*) as n from record_link where from_type = 'message' and from_id = $1", [message])).toBe(1);
-      expect(await refusal(q, 'select app.propose_record($1, $2, $3, $4)', [P, message, 'task', '{}'])).toBe('messageRemoved');
+      expect(await refusal(q, ...proposing(message, 'task'))).toBe('messageRemoved');
+    });
+  });
+
+  it('a link from a message is taken off only by who reads the message: a guest given the managers’ role deletes none, with a condition or without one', async () => {
+    await inChannel(async (q) => {
+      const { message } = await yousefsCard(q);
+      const risk = FIXTURE.risk('testing');
+      const [kept] = await q(...settle({ message }, 'risk', risk));
+      for (const who of [GUESTS.manager, GUESTS.coManager]) {
+        await actAs(q, who.id);
+        expect([who.name, (await q('with gone as (delete from record_link returning from_type) select from_type from gone')).filter((r) => r.from_type === 'message')]).toEqual([who.name, []]);
+        await q('savepoint blind');
+        await q('delete from record_link');
+        await actAs(q, U.layla.id);
+        expect((await q('select state, quotes from message_proposal where id = $1', [kept!.id]))[0]).toMatchObject({ state: 'recorded', quotes: [{ messageId: message }] });
+        expect(await count(q, "select count(*) as n from record_link where from_type = 'message' and to_id = $1", [risk])).toBe(1);
+        await q('rollback to savepoint blind');
+      }
     });
   });
 
@@ -593,10 +920,10 @@ describe('what goes with what', () => {
     await app.commitAs(U.layla.id, ORG, (q) => q("select set_config('app.today', $2, true), app.archive_project($1, 'Closed for the test.', '{}'::jsonb)", [P, DAY]));
     const writes: [{ id: string; name: string }, [string, unknown[]][]][] = [
       [U.layla, [
-        ['select app.propose_record($1, $2, $3, $4)', [P, card.message, 'task', '{}']], ['select * from app.save_proposals($1, $2)', [card.channel, '[]']], ['select app.dismiss_proposal($1)', [card.proposal]],
+        proposing(card.message, 'task'), ['select * from app.save_proposals($1, $2)', [card.channel, '[]']], ['select app.dismiss_proposal($1)', [card.proposal]],
         settle({ message: card.message }, 'task', planId('sdd')), settle({ proposal: card.proposal }, 'commitment', planId('sdd')), ['select * from app.undo_record($1, $2)', [P, recorded]], ['select app.drop_quotes($1)', [recorded]],
       ]],
-      [U.yousef, [['select app.say_right($1)', [card.proposal]], ['select app.not_a_commitment($1)', [card.proposal]], ['select app.propose_record($1, $2, $3, $4)', [P, card.message, 'task', '{}']]]],
+      [U.yousef, [['select app.say_right($1)', [card.proposal]], ['select app.not_a_commitment($1)', [card.proposal]], proposing(card.message, 'task')]],
     ];
     for (const [who, calls] of writes)
       await app.as(who.id, ORG, async (q) => {

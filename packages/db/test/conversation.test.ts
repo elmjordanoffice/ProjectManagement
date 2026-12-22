@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CONVERSATION_LIMITS, CONVERSATION_RECORD_REFUSALS, CONVERSATION_REFUSALS, MESSAGE_RECORDS, ORG_ROLES, PROJECT_ROLES, RECORD_MARK, readsTeamChannel, talkEvent, uuidv7 } from '@almodeer/domain';
 import { roleUrl } from '../scripts/env';
 import { planId } from '../seed/plan';
-import { CONVERSATION_TABLES, GUESTS, addGuests } from './conversation-fixture';
+import { CONVERSATION_TABLES, GUESTS, OTHER_TALK, addGuests } from './conversation-fixture';
 import { Conn, DEMO, OTHER, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
 import { FIXTURE, OBSERVER, addObserver, insertRegisterFixture } from './registers-fixture';
 
@@ -418,6 +418,15 @@ describe('posting', () => {
     });
   });
 
+  it('an id a message has anywhere else is not found, as everything of a channel one does not read: nothing says that it is taken', async () => {
+    await inChannel(async (q) => {
+      const posting = postParams('Mine now', { id: OTHER_TALK.reply });
+      expect(await refusal(q, POST, posting)).toBe('message not found');
+      expect(await refusal(q, 'select * from app.announce($1, $2, $3, null, null, null, null)', [P, OTHER_TALK.reply, 'Mine now'])).toBe('message not found');
+      expect(await count(q, 'select count(*) as n from message')).toBe(0);
+    });
+  });
+
   it('refuses in names an empty message, 4,001 characters, an eleventh file, a file of someone else’s, and one sent before', async () => {
     await inChannel(async (q) => {
       for (const empty of [null, '', '  \n\t ']) expect(await refusal(q, POST, postParams(empty))).toBe('messageEmpty');
@@ -517,6 +526,16 @@ describe('posting', () => {
 });
 
 describe('editing and removing', () => {
+  it('keeps the project’s day of the last edit, which is another day than the one it was said on', async () => {
+    await inChannel(async (q) => {
+      const { id } = await post(q, 'I will look at it.');
+      expect(await q('select on_day::text, edited_on::text from message')).toEqual([{ on_day: DAY, edited_on: null }]);
+      await q("select set_config('app.today', '2027-03-10', true)");
+      await q('select app.edit_message($1, $2, null, null)', [id, 'I will send it tomorrow.']);
+      expect(await q('select on_day::text, edited_on::text from message')).toEqual([{ on_day: DAY, edited_on: '2027-03-10' }]);
+    });
+  });
+
   it('only the person who wrote a message changes it, the project manager included among those who cannot; its earlier words are not kept', async () => {
     await inChannel(async (q) => {
       await actAs(q, U.yousef.id);
@@ -603,6 +622,17 @@ describe('editing and removing', () => {
       expect(await sweep("now() + interval '1 minute'")).toEqual(['6', '8', '9'].map((c) => `${ORG}/${c.repeat(64)}`));
       expect(await sweep("now() + interval '1 minute'")).toEqual([]);
       await owner.as(null, null, async (q) => expect(await count(q, 'select count(*) as n from message_file where file_key = $1', [shared])).toBe(1));
+      // Handed back, one the worker found stored again, or one an upload stored and no row took, waits its turn anew; one a row uses is never taken.
+      const waiting = () => owner.as(null, null, async (q) => (await q('select file_key from conversation_file_removed order by 1')).map((r) => r.file_key));
+      const key = (c: string) => `${ORG}/${c.repeat(64)}`;
+      await app.commitAs(null, null, (q) => q('select app.let_file_go($1)', [key('8')]));
+      await app.commitAs(U.yousef.id, ORG, (q) => q('select app.let_file_go($1), app.let_file_go($2)', [key('a'), shared]));
+      // Nobody lets go a file of an organisation they are not in, and nothing says so.
+      for (const [who, org, k] of [[U.yousef.id, ORG, `${OTHER.org}/${'a'.repeat(64)}`], [OTHER.pm.id, ORG, key('b')]] as const) await app.commitAs(who, org, (q) => q('select app.let_file_go($1)', [k]));
+      expect(await waiting()).toEqual([shared, key('8'), key('a')].sort());
+      expect(await sweep("now() - interval '15 minutes'")).toEqual([]);
+      expect(await sweep("now() + interval '1 minute'")).toEqual([key('8'), key('a')]);
+      expect(await waiting()).toEqual([]);
       // A file never sent goes after a day.
       await app.commitAs(U.yousef.id, ORG, (q) => addFile(q, 'f', 'never-sent.pdf'));
       await sweep('now()');
@@ -931,11 +961,11 @@ describe('writing leaves no trace', () => {
         ).map((r) => r.name as string);
       const STEP = [
         'add_message_file', 'add_said', 'announce', 'channel_reader', 'channel_readers', 'channel_to_write', 'drop_message_file', 'edit_message', 'end_announcement', 'got_it',
-        'keep_message_fixed', 'keep_place', 'message_to_change', 'my_channel_ids', 'people_named', 'pin_message', 'post_message', 'reads_channel', 'remove_message', 'save_message', 'search_messages',
+        'keep_message_fixed', 'keep_place', 'let_file_go', 'message_to_change', 'my_channel_ids', 'people_named', 'pin_message', 'post_message', 'reads_channel', 'remove_message', 'save_message', 'search_messages',
         'set_channel', 'set_message_marks', 'set_message_thumbnail', 'sweep_conversation', 'writes_channel',
         // What a message becomes (migration 0113). A link's end is read under the reader's own rules, a message's like any other's.
-        'conversation_runs', 'dismiss_proposal', 'drop_quotes', 'empty_proposals', 'message_link_gone', 'message_proposals_follow', 'my_words_proposal',
-        'not_a_commitment', 'notify_proposal', 'proposal_to_change', 'propose_record', 'reads_link_end', 'save_proposals', 'say_right', 'settle_proposal', 'trashed_links_gone', 'undo_record',
+        'card_on', 'conversation_runs', 'dismiss_proposal', 'drop_quotes', 'empty_proposals', 'follow_messages', 'log_conversation_run', 'message_link_gone', 'message_proposals_follow', 'my_words_proposal',
+        'not_a_commitment', 'notify_proposal', 'proposal_to_change', 'propose_record', 'reads_link_end', 'save_proposals', 'say_right', 'settle_proposal', 'trashed_links_gone', 'undo_record', 'words_mark',
         // What joins the conversation to the rest (migration 0114): project memory and the archive's index, each read as the caller; keeping one of
         // its files in the archive; and deleting a project.
         'search_memory', 'archive_items', 'add_archive_file', 'delete_project',
