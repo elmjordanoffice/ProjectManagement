@@ -113,7 +113,7 @@ describe('composing a plan from what the project holds', () => {
   it('takes the schedule’s milestones from the Project plan, or from the contract when the plan is empty', () => {
     const fromContract = composePlan('schedule', brief, words, newId);
     expect(table(fromContract, 'milestones').rows.map((r) => [r.origin, r.cells])).toEqual([['contract', { milestone: 'Go-live', contract: '2027-08-31', planned: '' }]]);
-    const fromPlan = composePlan('schedule', { ...brief, milestones: [{ name: 'Go-live', deadline: '2027-08-31', planned: '2027-09-26' }] }, words, newId);
+    const fromPlan = composePlan('schedule', { ...brief, milestones: [{ name: 'Go-live', deadline: '2027-08-31', source: 'Clause 4.4', other: null, planned: '2027-09-26', done: false }] }, words, newId);
     expect(table(fromPlan, 'milestones').rows.map((r) => [r.origin, r.cells])).toEqual([['plan', { milestone: 'Go-live', contract: '2027-08-31', planned: '2027-09-26' }]]);
   });
 
@@ -133,7 +133,7 @@ describe('checking a plan', () => {
     expect(codes).toContain('deliverables:deliverable_without_acceptance:Release');
     expect(codes).not.toContain('deliverables:deliverable_without_acceptance:Design document');
 
-    const schedule = composePlan('schedule', { ...brief, milestones: [{ name: 'Go-live', deadline: '2027-08-31', planned: '2027-09-26' }] }, words, newId);
+    const schedule = composePlan('schedule', { ...brief, milestones: [{ name: 'Go-live', deadline: '2027-08-31', source: 'Clause 4.4', other: null, planned: '2027-09-26', done: false }] }, words, newId);
     expect(checkPlan('schedule', schedule).map((c) => c.code)).toContain('milestone_late');
     expect(summarisePlan('schedule', schedule)).toMatchObject({ milestonesLate: 1, bufferDescribed: false });
   });

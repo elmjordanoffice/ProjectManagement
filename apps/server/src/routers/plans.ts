@@ -40,7 +40,7 @@ import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
-import { acceptanceFacts, composeWords, confirmedFactCount, loadBrief, loadMilestones, milestonesOf, newEntryId } from '../plans/brief';
+import { acceptanceFacts, composeWords, confirmedFactCount, loadBrief, loadMilestones, milestonesOf, newEntryId, planMarks } from '../plans/brief';
 import { mergeSectionEdit } from '../plans/edit';
 import { EXPORT_FORMATS } from '../exports/links';
 import { signExportLink } from '../plans/export';
@@ -361,7 +361,7 @@ export const plansRouter = router({
       // The Schedule's dates come from the Project plan, which assumes late work catches up until the
       // project manager moves it: the page says so while that is the case (UX-77).
       const lateWork = input.kind === 'schedule' ? await lateWorkIn(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY) : 0;
-      if (!doc || !chosenId) return { ...base, version: null, draftRun: null, review: null, points: [], people: [], scheduleOutOfDate: false, lateWork, acceptance: [], changed: null };
+      if (!doc || !chosenId) return { ...base, version: null, draftRun: null, review: null, points: [], people: [], scheduleOutOfDate: false, lateWork, marks: [], acceptance: [], changed: null };
 
       const v = (
         await tx.execute<{
@@ -373,7 +373,7 @@ export const plansRouter = router({
                where v.id = ${chosenId}`)
       ).rows[0];
       // A team member reads no version of the risk register or the communication plan (decision E37): they are shown their register instead.
-      if (!v && !input.versionId) return { ...base, version: null, draftRun: null, review: null, points: [], people: [], scheduleOutOfDate: false, lateWork, acceptance: [], changed: null };
+      if (!v && !input.versionId) return { ...base, version: null, draftRun: null, review: null, points: [], people: [], scheduleOutOfDate: false, lateWork, marks: [], acceptance: [], changed: null };
       if (!v) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const review = roles.manages ? ((await reviewsOf(tx, clock, [{ id: v.id, version: v.version }])).get(v.id) ?? null) : null;
       const content = parsePlanContent(input.kind, v.content);
@@ -418,6 +418,8 @@ export const plansRouter = router({
         people: roles.manages ? await peopleOf(tx, input.projectId) : [],
         scheduleOutOfDate,
         lateWork,
+        // Beside the content and never in it: an approved version stays as it was approved, and one it replaced says nothing of today.
+        marks: v.status === 'superseded' ? [] : await planMarks(tx, input.projectId, ctx.userId, input.kind, content, ctx.config.ALMODEER_TODAY),
         // The contract's confirmed acceptance criteria, offered as starting text when a deliverable has none (UX-58).
         acceptance: roles.manages && input.kind === 'scope' && v.status === 'draft' ? await acceptanceFacts(tx, input.projectId, content.language) : [],
       };

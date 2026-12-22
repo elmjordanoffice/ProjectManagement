@@ -3,8 +3,8 @@
  * headings in the chosen language, written by the shared export machinery (exports/render.ts), and
  * downloaded through a link signed for one person (exports/links.ts).
  */
-import { isIsoDate, sectionsIn, type ColumnType, type PlanContent, type PlanKind, type PlanRef } from '@almodeer/domain';
-import { formatDate, interpolate, messages, pluralise, type Locale } from '@almodeer/i18n';
+import { isIsoDate, sectionsIn, type ColumnType, type PlanContent, type PlanKind, type PlanMark, type PlanRef } from '@almodeer/domain';
+import { formatDate, interpolate, messages, planCellText, pluralise, type Locale } from '@almodeer/i18n';
 import { signLink, verifyLink, type ExportFormat } from '../exports/links';
 import { WIDE_TABLE, type ExportBlock, type ExportDoc } from '../exports/render';
 
@@ -50,6 +50,8 @@ export interface ExportSource {
    * then assume that work catches up, and the document says so. 0 or absent: no warning.
    */
   lateWork?: number;
+  /** What the project's records say today of a draft's dates and rhythms; none for an approved version. */
+  marks?: readonly PlanMark[];
   /** The Schedule of a project in Sprints is its release plan (docs/delivery-and-agile.md section 17.8). */
   releasePlan?: boolean;
 }
@@ -94,7 +96,8 @@ export function layoutPlan(src: ExportSource, language: Locale): ExportDoc {
             type: 'table',
             header: withSources ? [...header, m.exports.source] : header,
             rows: value.rows.map((r) => {
-              const cells = def.columns.map((c) => cell(c.type, r.cells[c.key] ?? ''));
+              const marked = (column: string) => (src.marks ?? []).filter((x) => x.section === def.key && x.entryId === r.id && x.column === column);
+              const cells = def.columns.map((c) => planCellText(language, cell(c.type, r.cells[c.key] ?? ''), marked(c.key)));
               return withSources ? [...cells, sourcesOf(r.refs) ?? ''] : cells;
             }),
           },

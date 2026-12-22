@@ -6,6 +6,7 @@
 import type { ContractItemKind, ItemFields } from './contract';
 import type { PartyKind } from './project';
 import type { ProjectRole } from './roles';
+import { daysLate } from './trouble';
 import { emptyPlan, sectionsOf, type ListItem, type MatrixSection, type PlanContent, type PlanKind, type PlanRef, type TableRow } from './plans';
 
 export interface BriefFact {
@@ -29,8 +30,13 @@ export interface BriefMilestone {
   name: string;
   /** The task's deadline: in the demo and in drafted plans, the contract's date. */
   deadline: string | null;
+  /** Where the contract gives it, such as "Clause 4.3". */
+  source: string | null;
+  /** The second date the contract gives for it, and where, until the two are settled; null otherwise. */
+  other: { date: string; source: string | null } | null;
   /** When the plan has it now. */
   planned: string;
+  done: boolean;
 }
 
 /**
@@ -213,6 +219,80 @@ export function composePlan(kind: PlanKind, brief: PlanningBrief, words: Compose
     }
   }
   return content;
+}
+
+interface MarkPlace {
+  section: string;
+  /** The row and the column whose date it is about. */
+  entryId: string;
+  column: string;
+  /** The milestone, as the Project plan names it. */
+  name: string;
+}
+
+/**
+ * What the project's records say today of a date a plan gives, which the plan's own cell does not:
+ * the contract gives a second date and neither is settled; or the date has passed and the milestone is
+ * not done. Never kept in the plan's content: a draft shows it in its row, on the page and in a file,
+ * and an approved version stays as it was approved, with the note beside it on the page.
+ */
+export type PlanDateMark = MarkPlace &
+  ({ kind: 'two_dates'; due: string; source: string | null; other: { date: string; source: string | null } } | { kind: 'late'; due: string; days: number });
+
+/**
+ * A regular message whose rhythm the contract gives in more than one way while the question is open: every
+ * way it gives, in its own words, and where. The managers' only, as the reading's issues are.
+ */
+export interface PlanRhythmMark {
+  kind: 'open_rhythm';
+  section: 'plan';
+  entryId: string;
+  column: 'frequency';
+  /** The message, as the plan names it. */
+  name: string;
+  rhythms: { rhythm: string; source: string | null }[];
+}
+
+export type PlanMark = PlanDateMark | PlanRhythmMark;
+
+/** The tables that give a milestone's contract date: the column that names it, and the one that dates it. */
+const DATED_TABLES: Partial<Record<PlanKind, readonly { section: string; name: string; date: string }[]>> = {
+  charter: [
+    { section: 'deliverables', name: 'deliverable', date: 'due' },
+    { section: 'milestones', name: 'milestone', date: 'date' },
+  ],
+  scope: [{ section: 'deliverables', name: 'deliverable', date: 'due' }],
+  schedule: [
+    { section: 'milestones', name: 'milestone', date: 'contract' },
+    { section: 'releases', name: 'milestone', date: 'due' },
+  ],
+};
+
+/**
+ * The marks on a plan's dates, row by row. A row belongs to the Project plan's milestone that carries
+ * its date and whose name it holds ("M4 Release for user acceptance testing" is the testing release);
+ * a row that matches none, or whose date the manager wrote themselves, has no mark. Late is the one
+ * test of `trouble.ts`, on the schedule's milestones, which say where the project stands.
+ */
+export function planDateMarks(kind: PlanKind, content: PlanContent, milestones: readonly BriefMilestone[], today: string): PlanDateMark[] {
+  const marks: PlanDateMark[] = [];
+  for (const table of DATED_TABLES[kind] ?? []) {
+    const section = content.sections[table.section];
+    if (section?.block !== 'table') continue;
+    for (const r of section.rows) {
+      const date = (r.cells[table.date] ?? '').trim();
+      const dated = milestones.filter((m) => m.deadline !== null && date !== '' && (m.deadline === date || m.other?.date === date));
+      const named = deliverableOfCriterion(r.cells[table.name] ?? '', dated.map((m) => m.name));
+      const m = dated.find((x) => norm(x.name) === named);
+      if (!m) continue;
+      const [first, second] = [{ date: m.deadline!, source: m.source }, ...(m.other ? [m.other] : [])].sort((a, b) => a.date.localeCompare(b.date));
+      const place = { section: table.section, entryId: r.id, column: table.date, name: m.name };
+      if (second) marks.push({ kind: 'two_dates', ...place, due: first!.date, source: first!.source, other: second });
+      const days = daysLate({ status: m.done ? 'done' : 'not_started', due: first!.date }, today);
+      if (kind === 'schedule' && table.section === 'milestones' && days > 0) marks.push({ kind: 'late', ...place, due: first!.date, days });
+    }
+  }
+  return marks;
 }
 
 /**

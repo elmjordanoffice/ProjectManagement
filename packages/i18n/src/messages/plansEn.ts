@@ -278,6 +278,16 @@ export const plansEn = {
     approveBody: 'Version {number} becomes the approved version of {plan}. The team and the sponsor can read it.',
     approveScheduleBody: 'A baseline of the Schedule is saved with it, so later slips are measured against what you approved.',
     lateWarning: 'Planned dates assume late work catches up.',
+    /** What the project's records say today of a date or a rhythm a plan gives (planWords.ts). */
+    marks: {
+      late: '{date}, {late}',
+      rhythm: '“{rhythm}” ({source})',
+      rhythmNoSource: '“{rhythm}”',
+      openRhythm: 'Not settled: the contract gives {rhythms}',
+      note: '{name}: {says}',
+      /** Above the notes beside an approved version, which keeps the words it was approved with. */
+      beside: 'What the project’s records say today. The approved version itself has not changed.',
+    },
     lateDetail: plural({ one: '1 unfinished task is still planned before today.', other: '{count} unfinished tasks are still planned before today.' }),
     openProjectPlan: 'Open the Schedule',
     scheduleOutOfDate: 'The Schedule’s milestone dates have changed since this draft. Use them before you approve it.',

@@ -12,6 +12,7 @@ import {
   CONTRACT_ITEM_KINDS,
   countUnit,
   parseItem,
+  planDateMarks,
   wholeOf,
   type BriefFact,
   type BriefRelease,
@@ -23,6 +24,9 @@ import {
   type FindingKind,
   type FindingStatus,
   type PartyKind,
+  type PlanContent,
+  type PlanKind,
+  type PlanMark,
   type ProjectRole,
   type Severity,
 } from '@almodeer/domain';
@@ -109,14 +113,72 @@ export async function acceptanceFacts(tx: Tx, projectId: string, language: Local
   });
 }
 
-/** The milestones in a reading of the Project plan: each one's deadline and the date it is planned for. */
+/** The milestones in a reading of the Project plan: the contract's date or dates for each, and the date it is planned for. */
 export function milestonesOf(snapshot: PlanSnapshot): BriefMilestone[] {
-  return snapshot.tasks.filter((t) => t.milestone).map((t) => ({ name: t.name, deadline: t.deadline, planned: t.finish }));
+  return snapshot.tasks
+    .filter((t) => t.milestone)
+    .map((t) => ({ name: t.name, deadline: t.deadline, source: t.deadlineSource, other: t.altDeadline, planned: t.finish, done: t.status === 'done' }));
 }
 
 /** The Project plan's milestones as it schedules them now. */
 export async function loadMilestones(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined): Promise<BriefMilestone[]> {
   return milestonesOf(await loadSnapshot(tx, projectId, userId, pinnedToday));
+}
+
+/** The plans whose dates the Project plan's milestones carry too (`planDateMarks`). */
+const DATED_KINDS: readonly PlanKind[] = ['charter', 'scope', 'schedule'];
+
+/**
+ * What the project's records say today of the dates and rhythms a plan gives, for the person reading it:
+ * never stored with the plan, so an approved version stays as it was approved.
+ */
+export async function planMarks(tx: Tx, projectId: string, userId: string, kind: PlanKind, content: PlanContent, pinnedToday: string | undefined): Promise<PlanMark[]> {
+  if (kind === 'communication') return openRhythms(tx, projectId, content);
+  if (!DATED_KINDS.includes(kind)) return [];
+  const snapshot = await loadSnapshot(tx, projectId, userId, pinnedToday);
+  return planDateMarks(kind, content, milestonesOf(snapshot), snapshot.today);
+}
+
+/**
+ * The communication plan's rows whose rhythm the contract gives in more than one way: an open issue of the
+ * latest reading quotes the same words as two or more reporting duties, and their rhythms differ. Read under
+ * the reader's own rights: only the managers see the reading's issues, so only they get these marks.
+ */
+async function openRhythms(tx: Tx, projectId: string, content: PlanContent): Promise<PlanMark[]> {
+  const section = content.sections.plan;
+  if (section?.block !== 'table' || section.rows.length === 0) return [];
+  const run = await latestReading(tx, projectId);
+  const rows = (
+    await tx.execute<{ finding: string; fact: string; ordinal: number; rhythm: string; source: FactSource | null }>(
+      sql`select distinct on (f.id, ci.id) f.id as finding, ci.id as fact, ci.ordinal, ci.fields->>'recurrence' as rhythm, ${factSource} as source
+          from finding f
+          join citation fc on fc.subject_type = 'finding' and fc.subject_id = f.id
+          join citation cc on cc.subject_type = 'contract_item' and cc.passage_id = fc.passage_id and cc.start_offset < fc.end_offset and fc.start_offset < cc.end_offset
+          join contract_item ci on ci.id = cc.subject_id and ci.kind = 'obligation' and ci.run_id = ${run} and ci.review_status in ('confirmed', 'corrected')
+          where f.run_id = ${run} and f.project_id = ${projectId} and f.status = 'open' and f.kind in ('contradiction', 'ambiguity')
+            and btrim(coalesce(ci.fields->>'recurrence', '')) <> ''
+          order by f.id, ci.id`,
+    )
+  ).rows;
+  const items = (
+    await tx.execute<{ id: string; fact: string }>(sql`select id, obligation_fact_id as fact from communication_item where project_id = ${projectId} and obligation_fact_id is not null`)
+  ).rows;
+  return section.rows.flatMap((r) => {
+    const fact = items.find((i) => i.id === r.id)?.fact;
+    const finding = rows.find((x) => x.fact === fact)?.finding;
+    const given = rows.filter((x) => x.finding === finding).sort((a, b) => a.ordinal - b.ordinal);
+    if (!finding || new Set(given.map((x) => x.rhythm.trim().toLowerCase())).size < 2) return [];
+    return [
+      {
+        kind: 'open_rhythm' as const,
+        section: 'plan' as const,
+        entryId: r.id,
+        column: 'frequency' as const,
+        name: r.cells.what ?? '',
+        rhythms: given.map((x) => ({ rhythm: x.rhythm.trim(), source: x.source ? factLabel(x.source, 'en') : null })),
+      },
+    ];
+  });
 }
 
 export async function loadBrief(tx: Tx, projectId: string, userId: string, language: Locale, pinnedToday: string | undefined): Promise<DeputyBrief> {

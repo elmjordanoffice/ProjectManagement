@@ -294,6 +294,16 @@ export const plansAr: typeof plansEn = {
     approveBody: 'تصبح النسخة {number} النسخةَ المعتمدة من {plan}، ويستطيع الفريق والراعي قراءتها.',
     approveScheduleBody: 'يُحفظ معها خط أساس للجدول الزمني، فيُقاس أي تأخر لاحق على ما اعتمدته.',
     lateWarning: 'تفترض التواريخ المخطط لها أن ما فات موعده سيعوّض تأخره.',
+    /** What the project's records say today of a date or a rhythm a plan gives (planWords.ts). */
+    marks: {
+      late: '{date}، {late}',
+      rhythm: '«{rhythm}» ({source})',
+      rhythmNoSource: '«{rhythm}»',
+      openRhythm: 'لم يُحسم بعد: يذكر العقد {rhythms}',
+      note: '{name}: {says}',
+      /** Above the notes beside an approved version, which keeps the words it was approved with. */
+      beside: 'هذا ما تقوله سجلات المشروع اليوم. أما النسخة المعتمدة نفسها فلم تتغير.',
+    },
     lateDetail: {
       zero: 'لا توجد مهام غير منجزة مخطط لها قبل اليوم.',
       one: 'ما زالت مهمة غير منجزة مخططًا لها قبل اليوم.',

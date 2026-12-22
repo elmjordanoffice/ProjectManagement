@@ -474,6 +474,8 @@ export default function PlanScreen() {
                 def={def}
                 value={value}
                 composed={version.composed}
+                marks={data.marks.filter((m) => m.section === def.key)}
+                draft={isDraft}
                 openPoints={openPoints.filter((p) => p.section === def.key).length}
                 onEdit={
                   editable

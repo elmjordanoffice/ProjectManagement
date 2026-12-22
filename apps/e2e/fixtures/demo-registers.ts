@@ -246,7 +246,8 @@ function firstDraft(brief: string, lang: Lang) {
               {
                 deliverable: '',
                 task: '',
-                activity: t({ en: 'Progress report every two weeks', ar: 'تقرير التقدم كل أسبوعين' }),
+                // The contract gives two rhythms for its reports, so the matrix names none here.
+                activity: t({ en: 'Progress report', ar: 'تقرير التقدم' }),
                 letters: [
                   { person: layla, letter: 'A' },
                   { person: hana, letter: 'R' },
