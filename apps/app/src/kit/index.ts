@@ -6,3 +6,6 @@ export { LookProvider, useLook, type Letters, type Look } from './look';
 export { Paper, Part, type PaperProps, type PartNote } from './Paper';
 export { useFootRoom, Workbench, type WorkbenchProps } from './Workbench';
 export { HEARD, Words, type TextNode, type Tone, type WordsProps } from './Words';
+export type { Day, Did, Due, Landing, Person, Press, Source, Span, Way } from './hand';
+export * from './frame';
+export * from './parts';

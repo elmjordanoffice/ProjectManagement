@@ -1,0 +1,426 @@
+import type { ReactNode } from 'react';
+import type { StoneState } from '@almodeer/charts';
+import type { Locale } from '@almodeer/i18n';
+import type { Did, Due, Person, Press, Source, Way } from '../hand';
+
+/** The parts of a page, as a page hands them over (docs/ui/house-style.md 7 to 10 and 12). */
+
+/* ---------------------------------------------------------------- the large thing and what is told */
+
+/** A fixed form, filled by code: its lines as the form breaks them, in the reader's language. */
+export interface Headline {
+  lines: readonly string[];
+  /** The status word's stone, which stands before the last line. */
+  stone?: StoneState;
+  /** A forecast's basis, and how late it is: red only where `late`. */
+  basis?: { words: string; against?: { words: string; late: boolean } } | null;
+}
+
+/** `LargeThing`: the page's one heading of the first level. It keeps the frame's height at every width, and holds Arabic's air itself. */
+export interface LargeThingProps {
+  says: Headline;
+  /** In a deck, every card's but the first is a heading of the second level. */
+  level?: 1 | 2;
+}
+
+/** `Heading`: the name of a part, with the ways on from it at the end of its line, or under it on a phone. */
+export interface HeadingProps {
+  children: ReactNode;
+  /** `title` for a part of the page, `name` beside a column of questions. */
+  size?: 'title' | 'name';
+  end?: ReactNode;
+  id?: string;
+}
+
+/** `useTell`: the one live line. It says what changed once the page has settled. */
+export type Tell = (words: string) => void;
+
+/** `useLanding`: where the keyboard goes after a press takes its own control away. `Land` is given the key of what took its place. */
+export type Land = (key: string) => void;
+
+/* ---------------------------------------------------------------- things to press */
+
+/** `Go`, the one orange action, and `Second`, the outlined one. */
+export type GoProps = Press & {
+  children: string;
+  /** The page's width: in a card and at the foot of a phone's first screen. */
+  wide?: boolean;
+  waiting?: boolean;
+  /** Why it can't be pressed yet. It stands beside the button, which keeps its place and can still be reached. */
+  notYet?: string | null;
+  /** The key `useLanding` finds it by. */
+  landing?: string;
+};
+export type SecondProps = Omit<GoProps, 'notYet'>;
+
+/** `Act`: the plain underlined action. */
+export type ActProps = Press & {
+  children: string;
+  /** 14 where it is tight. */
+  small?: boolean;
+  /** Whether the block it opens on the page is open, and that block's id. */
+  opens?: { id: string; open: boolean };
+  /** What a screen reader hears when the words alone don't say where it goes. */
+  said?: string;
+  landing?: string;
+};
+
+/** `Done`: what a press did, in its place, with the way back. */
+export interface DoneProps extends Did {
+  landing?: string;
+}
+
+/** `SourceLink`: where the words just before it stand. It opens them beside itself. */
+export interface SourceLinkProps {
+  source: Source;
+  /** A full stop or a comma that must not start a line. */
+  after?: string;
+}
+
+/** `SourceCard`: the document's own words. Escape, or leaving it, gives the keyboard back. */
+export interface SourceCardProps {
+  source: Source;
+  /** The document and its page: "Services agreement, page 2". */
+  place: string;
+  /** The sentence and the part of it that proves the fact, in its own language. */
+  quote: { before: string; key: string; after: string; language: Locale } | null;
+  /** What the app adds, such as a day that moved off a weekend. */
+  note?: string | null;
+  ways: readonly Way[];
+  onClose: () => void;
+}
+
+/** A message that Deputy or a template writes and a person sends from their own email. */
+export type MessageStep = 'none' | 'drafting' | 'drafted' | 'sent';
+
+/** `MessageButton`: named by what comes out of it; then "Read and send"; then what was done. */
+export interface MessageButtonProps {
+  /** "Message to Salma", "Brief for the call". */
+  name: string;
+  step: MessageStep;
+  as: 'go' | 'second' | 'act';
+  wide?: boolean;
+  onDraft: () => void;
+  onRead: () => void;
+  onUndo: () => void;
+}
+
+/** One of a few answers to a question. */
+export interface Answer<Id extends string = string> {
+  id: Id;
+  words: string;
+  /** What it does. Every answer says it, or none does. */
+  does?: string;
+}
+
+/** `Answers`: two to four of equal weight in one frame. They stand one under the other when one of them doesn't fit. */
+export interface AnswersProps<Id extends string = string> {
+  /** The question they answer. */
+  label: string;
+  answers: readonly Answer<Id>[];
+  chosen: Id | null;
+  onAnswer: (id: Id) => void;
+}
+
+/** `Reason`: what covers it, or why. It can be left empty: the answer already holds. */
+export interface ReasonProps {
+  label: string;
+  help?: string;
+  /** What was saved; the field is there until something is. */
+  kept: string | null;
+  onSave: (words: string) => void;
+  saving?: boolean;
+}
+
+/** `Choices`: things to choose one from, each on a card of its own. A date is its own large words. */
+export interface ChoicesProps<Id extends string = string> {
+  label: string;
+  choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean }[];
+  chosen: Id | null;
+  onChoose: (id: Id) => void;
+}
+
+/** `Tries`: changes that a drawing beside them bends to. Pressed again, one lets go. */
+export interface TriesProps {
+  label: string;
+  tries: readonly { id: string; words: string; note?: string }[];
+  chosen: string | null;
+  onTry: (id: string | null) => void;
+  /** Ways that move no date: rows with no ring, each with what a person can do about it. */
+  others?: readonly { id: string; words: string; note: ReactNode; action: ReactNode }[];
+}
+
+/** `Filter`: views of one list. A kind that holds nothing isn't offered. */
+export interface FilterProps<Id extends string = string> {
+  label: string;
+  kinds: readonly { id: Id; words: string; count?: number }[];
+  chosen: Id;
+  onChoose: (id: Id) => void;
+}
+
+/** `Field`: its label over it, help or what is wrong under it. An error keeps what was typed. */
+export interface FieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit?: () => void;
+  kind?: 'text' | 'lines' | 'search' | 'number' | 'email' | 'password';
+  placeholder?: string;
+  help?: string;
+  error?: string | null;
+  /** At its end: a unit, a button. */
+  end?: ReactNode;
+  /** The label is heard and not seen, where the field's place says it. */
+  unlabelled?: boolean;
+  focused?: boolean;
+}
+
+/** `Stepper`: two rings, and the word between them. */
+export interface StepperProps {
+  label: string;
+  value: number;
+  from: number;
+  to: number;
+  /** "Possible" for 3. */
+  sayOf: (value: number) => string;
+  onChange: (value: number) => void;
+}
+
+/** `Menu`: small ways out of a button. It opens beside it, and gives the keyboard back. */
+export interface MenuProps {
+  /** The button it opens from, given whether it is open. */
+  button: (at: { open: boolean; onPress: () => void }) => ReactNode;
+  label: string;
+  /** Groups with a line between them. */
+  groups: readonly (readonly (Way & { on?: boolean; quiet?: boolean })[])[];
+}
+
+/* ---------------------------------------------------------------- lists and tables */
+
+/** `Row`: one record. The whole of it is pressed. */
+export interface RowProps {
+  /** Before its name: a face, a stone. */
+  mark?: ReactNode;
+  name: ReactNode;
+  /** 500 where every row is alike. */
+  plain?: boolean;
+  note?: ReactNode;
+  end?: ReactNode;
+  open?: Press;
+  /** A caret, only where it opens a page and nothing else says so. */
+  caret?: boolean;
+  here?: boolean;
+}
+
+/** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. */
+export interface DatedRowProps extends Omit<RowProps, 'mark' | 'plain'> {
+  when: Due;
+  /** The column is wide enough for two dates in this list, because one of its rows has two. */
+  two?: boolean;
+  who?: readonly Person[];
+}
+
+/** `CountRow`: undated work: a number, what it is, the way in. */
+export interface CountRowProps {
+  count: number;
+  words: string;
+  open: Press;
+}
+
+/** `StonesRow`: a state, spelt out: stones in a row with their count in words. */
+export interface StonesRowProps {
+  of: readonly StoneState[];
+  /** "2 of 5 ready". */
+  words: string;
+}
+
+/** `StonesKey`: what the stones of a list mean, said once under it. */
+export interface StonesKeyProps {
+  of: readonly { state: StoneState; words: string }[];
+}
+
+/** An entry of an open list, with what it lacks. */
+export interface Entry {
+  id: string;
+  name: string;
+  note: ReactNode;
+  state: StoneState;
+  /** The state in words. */
+  said: string;
+}
+
+/** `OpenList`: a list on the grey with its open entry on the page beside it; on a phone, one page each. */
+export interface OpenListProps {
+  /** Groups that say when each entry bites. */
+  groups: readonly { id: string; title: string; entries: readonly Entry[] }[];
+  open: string | null;
+  onOpen: (id: string | null) => void;
+  /** Over the list: its filter, its way to add. */
+  above?: ReactNode;
+  /** Under it: what its stones mean. */
+  below?: ReactNode;
+  /** The open entry. */
+  children: ReactNode;
+}
+
+/** `RestsOn`: a page behind this one, with what it has to say. What is missing is in ink, the rest is quiet. */
+export interface RestsOnProps {
+  name: string;
+  fact: string;
+  missing?: boolean;
+  stones?: readonly StoneState[];
+  open: Press;
+}
+
+/** A column of the full table. */
+export interface Column<R> {
+  id: string;
+  title: string;
+  width: number | 'rest';
+  /** Numbers and dates stand at the end side. */
+  end?: boolean;
+  cell: (row: R) => ReactNode;
+  /** Its words for sorting, where the column can sort. */
+  sort?: (row: R) => string | number | null;
+}
+
+/** `FullTable`: a workbench's table. Its heading stays. On a phone the page gives the open list instead. */
+export interface FullTableProps<R> {
+  label: string;
+  columns: readonly Column<R>[];
+  rows: readonly R[];
+  idOf: (row: R) => string;
+  onOpen?: (row: R) => void;
+  chosen?: string | null;
+}
+
+/** `Locked`: what only this person may see, folded, and closed each time its page opens. It never says what or how much is in it. */
+export interface LockedProps {
+  children: ReactNode;
+  /** The page's small ways out, at the other end of its line. */
+  end?: ReactNode;
+}
+
+/** `Sum`: a sum a person can redo. */
+export interface SumProps {
+  left: string;
+  right: string;
+}
+
+/* ---------------------------------------------------------------- matters */
+
+/** One thing that needs this person, counted once however many records it touches. */
+export interface Matter {
+  id: string;
+  state: StoneState;
+  /** What it is about, in the words of its heading. */
+  says: Headline;
+}
+
+/** `Strip`: "4 things need you" and a stone a matter, at the end of the masthead. Nothing at none. */
+export interface StripProps {
+  matters: readonly Matter[];
+}
+
+/** `Deck`: the same matters on a phone, one in the hand. */
+export interface DeckProps {
+  cards: readonly (Matter & {
+    proof: ReactNode;
+    /** One action the width of the card, and its smaller ways under it; or a question's answers. */
+    foot: ReactNode;
+  })[];
+  /** What was settled on this visit, under the deck, until the page is left. */
+  settled?: readonly (Did & { id: string })[];
+}
+
+/** `Question`: one question to another company. An answered one keeps its place until the page is left. */
+export interface QuestionProps {
+  id: string;
+  /** As a person would ask it. */
+  title: string;
+  size?: 'title' | 'name';
+  source?: Source | null;
+  /** The one fact that makes it matter, as a drawing where there is one. */
+  proof?: ReactNode;
+  /** `Answers`, `Choices` or a button. */
+  answers: ReactNode;
+  /** What it stands on, each fact with its source. */
+  note?: ReactNode;
+  /** `open`, recorded but still open ("Not yet"), or answered. */
+  state: 'open' | 'waiting' | 'answered';
+  /** What the record says: "Not yet, recorded today. Needed in 5 days". */
+  recorded?: ReactNode;
+}
+
+/* ---------------------------------------------------------------- the panel */
+
+/** `Panel`: one at a time, at the end of the window; a sheet on a phone. It opens on its heading and gives the keyboard back. */
+export interface PanelProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  /** Before the title: Deputy's stone, a face. */
+  mark?: ReactNode;
+  /** Its action, which stays in sight. While one is orange, the page's own stands back as an outline. */
+  foot?: ReactNode;
+  children: ReactNode;
+}
+
+/** `ListPanel`: a drawing as a list: the same names and dates, all of them, in the drawing's order. */
+export interface ListPanelProps extends Pick<PanelProps, 'open' | 'onClose' | 'title'> {
+  note?: string;
+  groups: readonly {
+    id: string;
+    title?: string;
+    /** The title says its number in words, so no figure follows it. */
+    counted?: boolean;
+    items: readonly { id: string; name: string; note?: ReactNode; end?: ReactNode; state?: StoneState; open?: Press }[];
+  }[];
+}
+
+/** `MessagePanel`: a drafted message, addressed, every word open to change. Almodeer sends nothing itself. */
+export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose'> {
+  to: Person;
+  subject: string;
+  body: string;
+  /** The contract's language. */
+  language: Locale;
+  onChange: (message: { subject: string; body: string }) => void;
+  /** It was opened in the person's own email, so "Mark as sent" is the action now. */
+  mailed: boolean;
+  onMail: () => void;
+  onSent: () => void;
+  onCopy: () => void;
+}
+
+/* ---------------------------------------------------------------- when a part can't show itself; `NoConnection`, the line at the top of the page, takes nothing */
+
+/** `Loading`: after 300 ms, blocks the size of what is coming. */
+export interface LoadingProps {
+  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number } | { kind: 'drawing'; height: number })[];
+}
+/** `NotLoaded`: in the place of that part only. */
+export interface NotLoadedProps {
+  onRetry: () => void;
+}
+/** `NotSaved`: beside the button that was pressed. What was typed stays. */
+export interface NotSavedProps {
+  /** When the server says why in words a person can use. */
+  why?: string;
+}
+/** `Nothing`: one line on what belongs here, and the one way to start. */
+export interface NothingProps {
+  words: string;
+  start?: Way;
+}
+/** `NotShared`: the same words whether it doesn't exist or isn't theirs. */
+export interface NotSharedProps {
+  back: Way;
+}
+/** `ChangedMeanwhile`: someone else changed what was being edited: both values, as two choices. */
+export interface ChangedMeanwhileProps {
+  who: Person | null;
+  theirs: string;
+  yours: string;
+  onKeep: (which: 'theirs' | 'yours') => void;
+}
