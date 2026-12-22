@@ -108,7 +108,7 @@ let work: Awaited<ReturnType<typeof prepareContractWork>>;
 const REPORT = 'Send the Client a written progress report';
 const RELEASE = 'Release for user acceptance testing';
 const REVIEW_DUTY = 'Review each deliverable and accept it or list its defects in writing';
-/** Clause 5.3's rule is stopped before the checks, so Needs a date has a row to open. */
+/** Clause 5.3's rule is stopped before the checks, so the group not sorted yet has a row to open. */
 const TEST_DATA = 'Provide anonymised test data for user acceptance testing';
 /** The payment request for the signature instalment, titled with the project manager's note on the event, never the contract's words (helpers.ts, signatureRequest). */
 const SIGNATURE = 'The agreement was signed.';
@@ -429,7 +429,7 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
-      test('Needs a date, and a new rule counting from a plan task', async ({ page }) => {
+      test('what is not sorted yet, and a new rule counting from a plan task', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
         const needs = page.getByRole('region', { name: m.dates.groups.needs_a_date, exact: true });
         await expect(needs.getByRole('button', { name: rowAction(m.dates.setRule, TEST_DATA) })).toBeVisible();
