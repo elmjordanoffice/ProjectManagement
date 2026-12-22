@@ -1,0 +1,181 @@
+/**
+ * The words of the frame round every page (docs/ui/house-style.md section 11; pages/sheets-states.md sections 7 to 9):
+ * the counts of the bars as a screen reader hears them, a project's dates with what each rests on, and the words of the
+ * project menu, the account menu, Deputy's panel and search. What the app already says elsewhere stays in the messages.
+ */
+import { formatDate, pluralise, type Locale, type Plural } from './format';
+import { keepTogether } from './lines';
+
+const plural = (forms: Plural): Plural => forms;
+
+const en = {
+  today: 'Today',
+  deputyName: 'Deputy',
+  needs: plural({ one: 'Today, {count} thing needs you', other: 'Today, {count} things need you' }),
+  waits: plural({ one: 'Deputy, {count} thing waiting for you', other: 'Deputy, {count} things waiting for you' }),
+  projects: plural({ one: '{count} project', other: '{count} projects' }),
+  /** On a phone, whose Plan, Run and Report the tabs open while all of a person's projects are shown. */
+  isOpen: '{projects} · {name} is open',
+  openProject: 'The open project:',
+  basis: { contract: '{date} in the contract', pace: '{date} at the pace so far', plan: '{date} if the rest goes to plan', live: 'Live since {date}' },
+  or: '{first} or {second}',
+  menu: {
+    projects: 'Projects',
+    find: 'Find a project',
+    noneFound: 'No project here has that name.',
+    finished: 'Finished',
+    all: 'All projects',
+    settings: 'Settings of this project',
+    device: 'As the device',
+    /** A person in more than one organisation. */
+    organisations: 'Organisations',
+  },
+  deputy: {
+    drafted: 'Drafted for you',
+    working: 'Working on it',
+    clear: 'Nothing waits for you',
+    more: plural({ one: '{count} more', other: '{count} more' }),
+    askPage: 'Ask about this page',
+    askProject: 'Ask about the project',
+    did: 'What Deputy did',
+    how: 'How Deputy works',
+    field: 'Ask about the project',
+    ask: 'Ask',
+    foot: 'Nothing is sent or changed until you approve it.',
+  },
+  search: {
+    placeholder: 'Search, or ask a question',
+    lately: 'Opened lately',
+    questions: 'Your last questions',
+    do: 'Do',
+    every: 'Every action',
+    documents: 'In the documents',
+    move: 'to move',
+    open: 'to open',
+    close: 'to close',
+    clear: 'Clear',
+    nothing: 'Nothing here mentions “{words}”',
+    everywhere: 'Search all my projects',
+    helped: 'It helped',
+    wrong: 'Something is wrong',
+    remove: 'Remove the question',
+    noted: 'Thank you, noted',
+    sources: plural({ one: '{count} source you can read. Deputy can be wrong.', other: '{count} sources you can read. Deputy can be wrong.' }),
+    source: 'Source {number}',
+    noPeople: 'Almodeer doesn’t compare people',
+    noPeopleWhy: 'It can say what is late and what waits on it, for everyone alike.',
+    late: 'What is late, and what waits on it?',
+    askLate: 'Ask what is late',
+  },
+};
+
+type FrameWords = typeof en;
+
+const ar: FrameWords = {
+  today: 'اليوم',
+  deputyName: 'النائب',
+  needs: plural({
+    one: 'اليوم، أمر واحد بحاجة إليك',
+    two: 'اليوم، أمران بحاجة إليك',
+    few: 'اليوم، {count} أمور بحاجة إليك',
+    many: 'اليوم، {count} أمرًا بحاجة إليك',
+    other: 'اليوم، {count} أمر بحاجة إليك',
+  }),
+  waits: plural({
+    one: 'النائب، أمر واحد ينتظرك',
+    two: 'النائب، أمران ينتظرانك',
+    few: 'النائب، {count} أمور تنتظرك',
+    many: 'النائب، {count} أمرًا ينتظرك',
+    other: 'النائب، {count} أمر ينتظرك',
+  }),
+  projects: plural({ one: 'مشروع واحد', two: 'مشروعان', few: '{count} مشاريع', many: '{count} مشروعًا', other: '{count} مشروع' }),
+  isOpen: '{projects}، والمفتوح {name}',
+  openProject: 'المشروع المفتوح:',
+  basis: { contract: '{date} في العقد', pace: '{date} بالوتيرة الحالية', plan: '{date} إن سار الباقي حسب الخطة', live: 'التشغيل منذ {date}' },
+  or: '{first} أو {second}',
+  menu: {
+    projects: 'المشاريع',
+    find: 'البحث عن مشروع',
+    noneFound: 'لا مشروع هنا بهذا الاسم.',
+    finished: 'المشاريع المنتهية',
+    all: 'كل المشاريع',
+    settings: 'إعدادات هذا المشروع',
+    device: 'حسب الجهاز',
+    organisations: 'المؤسسات',
+  },
+  deputy: {
+    drafted: 'ما أعدّه النائب لك',
+    working: 'قيد الإعداد',
+    clear: 'لا شيء ينتظرك',
+    more: plural({ one: 'أمر آخر', two: 'أمران آخران', few: '{count} أمور أخرى', many: '{count} أمرًا آخر', other: '{count} أمر آخر' }),
+    askPage: 'أسئلة عن هذه الصفحة',
+    askProject: 'أسئلة عن المشروع',
+    did: 'ما أنجزه النائب',
+    how: 'كيف يعمل النائب',
+    field: 'سؤال عن المشروع',
+    ask: 'سؤال',
+    foot: 'لا يُرسل شيء ولا يتغيّر قبل موافقتك.',
+  },
+  search: {
+    placeholder: 'بحث، أو سؤال',
+    lately: 'آخر ما فُتح',
+    questions: 'أسئلتك الأخيرة',
+    do: 'إجراءات',
+    every: 'كل الإجراءات',
+    documents: 'في المستندات',
+    move: 'للتنقل',
+    open: 'للفتح',
+    close: 'للإغلاق',
+    clear: 'مسح',
+    nothing: 'لا نتائج عن «{words}»',
+    everywhere: 'البحث في كل مشاريعي',
+    helped: 'إجابة مفيدة',
+    wrong: 'فيها خطأ',
+    remove: 'إزالة السؤال',
+    noted: 'سُجّل رأيك',
+    sources: plural({
+      one: 'من مصدر واحد يمكنك قراءته. وقد يخطئ النائب.',
+      two: 'من مصدرين يمكنك قراءتهما. وقد يخطئ النائب.',
+      few: 'من {count} مصادر يمكنك قراءتها. وقد يخطئ النائب.',
+      many: 'من {count} مصدرًا يمكنك قراءتها. وقد يخطئ النائب.',
+      other: 'من {count} مصدر يمكنك قراءتها. وقد يخطئ النائب.',
+    }),
+    source: 'المصدر {number}',
+    noPeople: 'لا يقارن التطبيق بين الأشخاص',
+    noPeopleWhy: 'يمكنه أن يقول ما المتأخر وما الذي ينتظره، للجميع على السواء.',
+    late: 'ما المتأخر، وما الذي ينتظره؟',
+    askLate: 'السؤال عن المتأخر',
+  },
+};
+
+export function frameWords(locale: Locale): FrameWords {
+  return locale === 'ar' ? ar : en;
+}
+
+/** What the eye reads as a name and a number, or a name and a dot, said as a sentence. */
+export function spokenCount(locale: Locale, of: 'today' | 'deputy', count: number): string {
+  const w = frameWords(locale);
+  if (count === 0) return of === 'today' ? w.today : w.deputyName;
+  return pluralise(locale, of === 'today' ? w.needs : w.waits, count);
+}
+
+/** A project's date with what it rests on: "8 Dec at the pace so far". A contract that gives two dates has both. */
+export function dateBasis(locale: Locale, basis: keyof FrameWords['basis'], on: string, or: string | null = null): string {
+  const w = frameWords(locale);
+  const short = (date: string) => formatDate(locale, date, 'short');
+  // "15 or 22 Jun": the month is said once where the two share it.
+  const first = or && or.slice(0, 7) === on.slice(0, 7) ? String(Number(on.slice(8, 10))) : short(on);
+  const date = or ? w.or.replace('{first}', first).replace('{second}', short(or)) : short(on);
+  return keepTogether(w.basis[basis].replace('{date}', date));
+}
+
+/** What a question starts with. A word alone is never one: "What" may be the start of a name. */
+const ASKING =
+  /^(?:who|whose|what|when|where|which|why|how|is|are|was|were|do|does|did|has|have|can|could|should|will|would|ما|ماذا|متى|أين|من|مَن|لماذا|كيف|كم|هل|أي|أيّ|أيّهما|لمَ)[ \u00A0]/i;
+
+/** Whether what was typed asks something, so that asking Deputy stands first and chosen; a name comes to what was found. */
+export function asksSomething(words: string): boolean {
+  const said = words.trim();
+  if (/[?؟]$/.test(said)) return true;
+  return ASKING.test(said) && said.split(/\s+/).length >= 3;
+}
