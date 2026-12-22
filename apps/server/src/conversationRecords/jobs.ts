@@ -173,28 +173,29 @@ async function conversationInput(tx: Tx, channel: { id: string; projectId: strin
   };
 }
 
-type Card = { kind: DeputyKind; quotes: CheckedConversationProposal['quotes']; reason: CheckedConversationProposal['quotes'][number] | null; fields: RecordFields; why: string };
+type Quotes = CheckedConversationProposal['quotes'];
+type Card = { kind: DeputyKind; quotes: Quotes; reason: Quotes[number] | null; drawn: Quotes; fields: RecordFields; why: string | null };
 
-/** A checked proposal as its card keeps it: what the sheet would save, and the words a reason was taken from, whose message the card then rests on. */
+/** A checked proposal as its card keeps it: what the sheet would save, and the words its reason and its own wording were taken from, whose messages the card then rests on. */
 function cardOf(p: CheckedConversationProposal, involved: readonly string[]): Card {
   if (p.kind === 'commitment') {
     const fields = { title: p.title, ownerPersonId: p.ownerPersonId, due: p.due, dateWords: p.dateWords, waits: { who: 'manager' }, place: null };
-    return { kind: p.kind, quotes: p.quotes, reason: null, fields: RECORD_FIELDS.commitment.parse(fields), why: p.why };
+    return { kind: p.kind, quotes: p.quotes, reason: null, drawn: p.drawn, fields: RECORD_FIELDS.commitment.parse(fields), why: p.why };
   }
   const reason = p.reason && { messageId: p.reason.messageId, words: p.reason.words };
   const fields = { question: p.question, context: null, decideBy: null, taskId: null, involved, chosen: p.chosen, reason: p.reason?.text ?? null, decided: true };
-  return { kind: p.kind, quotes: p.quotes, reason, fields: RECORD_FIELDS.decision.parse(fields), why: p.why };
+  return { kind: p.kind, quotes: p.quotes, reason, drawn: p.drawn, fields: RECORD_FIELDS.decision.parse(fields), why: p.why };
 }
 
 /**
  * Whom a decision's card offers as involved: the people on our side who said its words, or whom they answer. Who is
  * involved reads the decision and its reason, so one who does not read the channel, such as a sponsor quoted in it,
- * is offered only when every word the card holds is their own (section 9).
+ * is offered only when every message the card rests on is their own (section 9).
  */
 function involvedIn(p: CheckedConversationProposal, messages: readonly ConversationMessage[], people: { ourSide: ReadonlySet<string>; readers: ReadonlySet<string> }): string[] {
   const said = new Map(messages.map((m) => [m.id, m.personId]));
   const quoted = new Set(p.quotes.map((q) => q.messageId));
-  const words = [...quoted, ...(p.kind === 'decision' && p.reason ? [p.reason.messageId] : [])];
+  const words = [...quoted, ...(p.kind === 'decision' && p.reason ? [p.reason.messageId] : []), ...p.drawn.map((q) => q.messageId)];
   const talked = messages.filter((m) => quoted.has(m.id) || (m.replyTo !== null && quoted.has(m.replyTo))).flatMap((m) => (m.personId ? [m.personId] : []));
   return [...new Set(talked)].filter((id) => people.ourSide.has(id) && (people.readers.has(id) || words.every((m) => said.get(m) === id)));
 }

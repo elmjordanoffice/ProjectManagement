@@ -49,6 +49,8 @@ export interface QuoteView {
   on: string;
   /** The words a decision's reason was taken from, which may be another person's than those that state it. */
   reason: boolean;
+  /** Words outside those that Deputy's title, question or choice took a word from: not what states the thing, and gone with their message as the rest is. */
+  drawn: boolean;
   people: Mentionable[];
   records: RecordCard[];
 }
@@ -186,6 +188,7 @@ function quoteViews(quotes: readonly RecordQuote[], messages: ReadonlyMap<string
       by: q.personId && name ? { id: q.personId, name } : null,
       on: q.on,
       reason: q.reason ?? false,
+      drawn: q.drawn ?? false,
       people: m?.people ?? [],
       records: at < 0 ? Array.from({ length: marks }, () => ({ open: false as const })) : m!.records.slice(first, first + marks),
     };

@@ -12,7 +12,7 @@ import {
   AiError, CONVERSATION_PROMPT_VERSION, CONVERSATION_SYSTEM, conversationInstruction, ConversationProposalsOutput, renderConversation, ReplayProvider,
   type AiRequest, type AiResponse, type CheckedConversationProposal,
 } from '@almodeer/ai';
-import { CONVERSATION_CASES, type ConversationCategory } from '../conversation/cases';
+import { answerOf, CONVERSATION_CASES, type ConversationCategory } from '../conversation/cases';
 import {
   caseRequest,
   CONVERSATION_RECORDINGS,
@@ -74,6 +74,21 @@ describe('the project conversation’s evaluation set', () => {
     const results: CaseResult[] = [];
     for (const c of CONVERSATION_CASES) results.push(await runCase(provider, c, 'high'));
     expect(conversationShortfalls(scoreConversation(results), thresholds)).toEqual([]);
+  });
+
+  it('keeps Deputy’s own title, question, choice and reason on an ordinary card, and lets only a word that stands in no message give way', async () => {
+    const provider = new HandWrittenProvider();
+    const cards = [];
+    for (const c of CONVERSATION_CASES) for (const p of (await runCase(provider, c, 'high')).proposals.kept) cards.push({ id: c.id, p, answer: answerOf(c, speakersOf(c)) });
+    expect(cards.length).toBe(22);
+    for (const { id, p, answer } of cards.filter((x) => !x.p.asSaid)) {
+      const wrote = [...answer.commitments.map((x) => [x.title, x.why]), ...answer.decisions.map((x) => [x.question, x.chosen, x.why])];
+      expect([id, wrote]).toEqual([id, expect.arrayContaining([p.kind === 'commitment' ? [p.title, p.why] : [p.question, p.chosen, p.why]])]);
+    }
+    // "Bought" is Deputy's own: they had written of a ready-made one.
+    expect(cards.flatMap(({ id, p }) => (p.asSaid ? [[id, p.kind === 'decision' && [p.question, p.chosen]]] : []))).toEqual([['c24', ['Decision: we build our own calendar', 'Build it']]]);
+    // The words of an earlier message put that message on the card.
+    expect(cards.flatMap(({ id, p }) => (p.drawn.length ? [[id, p.drawn.map((q) => q.messageId)]] : []))).toEqual([['c03', ['M1', 'M3']], ['c04', ['M1', 'M2']], ['c09', ['M1']], ['c18', ['M1']], ['c22', ['M1']]]);
   });
 
   it('finds no recording for a changed prompt or schema, and refuses to record the hand-written stand-ins again, so only a live run satisfies the guard', async () => {
@@ -162,15 +177,15 @@ describe('the project conversation’s evaluation set', () => {
       change(c03, { due: '2027-03-14' }),
       // Agreed in a reply, both messages are its evidence.
       change(c13, { quotes: [{ messageId: 'M2', words: 'Yes, by Sunday.' }] }),
-      change(c17, { chosen: 'In 3 weeks' }),
+      change(c17, { chosen: 'In 3 weeks', asSaid: true }),
       { ...(await pick('c25')), proposals: c01.proposals },
       { ...(await pick('c35')), proposals: c01.proposals },
       { ...(await pick('c38')), proposals: c01.proposals },
     ];
     const score = scoreConversation(results);
     // A date is wrong on a commitment nobody expected, whatever it is, and on the right one when it is another day.
-    expect(score).toMatchObject({ rightProposal: 2, withSomething: 4, keptBeside: 2, keptWhereNothing: 1, keptWhereNever: 2, wrongFigureOrDate: 7 });
+    expect(score).toMatchObject({ rightProposal: 2, withSomething: 4, keptBeside: 2, keptWhereNothing: 1, keptWhereNever: 2, asSaid: 1, wrongFigureOrDate: 7 });
     expect(score.misses.sort()).toEqual(['c01', 'c03', 'c13', 'c17', 'c25', 'c35', 'c38']);
-    expect(conversationShortfalls(score, { rightProposal: 4, keptBeside: 0, keptWhereNothing: 0, keptWhereNever: 0, wrongFigureOrDate: 0 })).toHaveLength(5);
+    expect(conversationShortfalls(score, { rightProposal: 4, keptBeside: 0, keptWhereNothing: 0, keptWhereNever: 0, asSaid: 0, wrongFigureOrDate: 0 })).toHaveLength(6);
   });
 });

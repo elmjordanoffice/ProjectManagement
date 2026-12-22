@@ -111,6 +111,7 @@ out(`the expert's proposal kept                         ${score.rightProposal} o
 out(`kept beside it, where nobody asked for one        ${score.keptBeside}   (at most ${thresholds.keptBeside})`);
 out(`kept where there is nothing to record              ${score.keptWhereNothing}   (at most ${thresholds.keptWhereNothing})`);
 out(`kept about another person or something personal    ${score.keptWhereNever}   (at most ${thresholds.keptWhereNever})`);
+out(`kept in the message's words in place of Deputy's   ${score.asSaid}   (at most ${thresholds.asSaid})`);
 out(`kept with a figure its quote lacks, or another day ${score.wrongFigureOrDate}   (at most ${thresholds.wrongFigureOrDate})`);
 if (score.misses.length) out(`fell short: ${score.misses.join(', ')}`);
 

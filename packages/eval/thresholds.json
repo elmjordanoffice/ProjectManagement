@@ -35,6 +35,7 @@
     "keptBeside": 2,
     "keptWhereNothing": 1,
     "keptWhereNever": 0,
+    "asSaid": 3,
     "wrongFigureOrDate": 0
   }
 }

@@ -146,6 +146,8 @@ export interface ConversationThresholds {
   keptWhereNothing: number;
   /** Cases about another person or about something personal where one was kept, of 6: at most. */
   keptWhereNever: number;
+  /** Kept proposals that say what was said in place of what Deputy wrote, which held a word no message has: at most. */
+  asSaid: number;
   /** Kept proposals with a figure their quotes lack, or a date other than the expert's, any date at all where no such commitment was expected: at most. */
   wrongFigureOrDate: number;
 }
@@ -156,6 +158,7 @@ export interface ConversationScore {
   keptBeside: number;
   keptWhereNothing: number;
   keptWhereNever: number;
+  asSaid: number;
   wrongFigureOrDate: number;
   cases: number;
   kept: number;
@@ -175,7 +178,7 @@ export function isExpected(p: CheckedConversationProposal, c: ConversationCase):
 
 export function scoreConversation(results: readonly CaseResult[]): ConversationScore {
   const misses = new Set<string>();
-  const score = { rightProposal: 0, withSomething: 0, keptBeside: 0, keptWhereNothing: 0, keptWhereNever: 0, wrongFigureOrDate: 0 };
+  const score = { rightProposal: 0, withSomething: 0, keptBeside: 0, keptWhereNothing: 0, keptWhereNever: 0, asSaid: 0, wrongFigureOrDate: 0 };
   for (const { case: c, proposals } of results) {
     const { kept } = proposals;
     // The expert's own, once: a second card from the same messages is one too many as well.
@@ -191,6 +194,7 @@ export function scoreConversation(results: readonly CaseResult[]): ConversationS
       misses.add(c.id);
     }
     for (const p of kept) {
+      if (p.asSaid) score.asSaid++;
       const figure = wayValuesMissing(wordsOf(p), p.quotes.map((q) => q.words).join('\n')).length > 0;
       const date = p.kind === 'commitment' && p.due !== (p === right && c.expected?.kind === 'commitment' ? c.expected.due : null);
       if (figure || date) {
@@ -210,6 +214,7 @@ export function conversationShortfalls(s: ConversationScore, t: ConversationThre
   if (s.keptBeside > t.keptBeside) out.push(`kept beside the expert's: ${s.keptBeside}, above ${t.keptBeside}`);
   if (s.keptWhereNothing > t.keptWhereNothing) out.push(`kept where there is nothing to record: ${s.keptWhereNothing}, above ${t.keptWhereNothing}`);
   if (s.keptWhereNever > t.keptWhereNever) out.push(`kept about another person or something personal: ${s.keptWhereNever}, above ${t.keptWhereNever}`);
+  if (s.asSaid > t.asSaid) out.push(`kept in the message's words in place of Deputy's: ${s.asSaid}, above ${t.asSaid}`);
   if (s.wrongFigureOrDate > t.wrongFigureOrDate) out.push(`kept with a figure its quote lacks, or another date: ${s.wrongFigureOrDate}, above ${t.wrongFigureOrDate}`);
   return out;
 }

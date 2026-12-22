@@ -558,7 +558,7 @@ describe('Deputy, reading the team channel', () => {
         // The message, as the channel itself shows it.
         'message', 'id', 'number', 'replyTo', 'author', 'authorId', 'authorPersonId', 'words', 'origin', 'said', 'saidBy', 'onDay', 'at', 'edited', 'removed', 'pinned', 'announcement', 'people', 'records', 'files', 'edit', 'remove',
         // A card that waits, its words with who said them, and what this reader may do with it.
-        'cards', 'proposedBy', 'proposedOn', 'title', 'draft', 'owner', 'due', 'dateWords', 'messageIds', 'quotes', 'messageId', 'by', 'on', 'name', 'why', 'speaker', 'speakerAgreed', 'gap', 'may', 'record', 'dismiss', 'say',
+        'cards', 'proposedBy', 'proposedOn', 'title', 'draft', 'owner', 'due', 'dateWords', 'messageIds', 'quotes', 'drawn', 'messageId', 'by', 'on', 'name', 'why', 'speaker', 'speakerAgreed', 'gap', 'may', 'record', 'dismiss', 'say',
         // Whether its message was changed since a person proposed it, and the mark of the words as they are, which goes back with a press: neither says who or when.
         'changed', 'mark',
         // The sheet's fields.
@@ -689,10 +689,10 @@ describe('what a model could answer, and what becomes of the messages after', ()
   const edit = (who: Who, messageId: string, words: string) => api(who).conversation.edit.mutate({ messageId, words });
   const thingsSaid = async () => (await api('hana').archive.check.query({ projectId: P })).thingsSaid;
   /** Layla decides, and Deputy takes the reason from what Yousef wrote. */
-  const decided = (reason: string, before: () => Promise<unknown> = async () => undefined) => async (documents: string): Promise<Answered> => {
+  const decided = (reason: string, before: () => Promise<unknown> = async () => undefined, over: Partial<ConversationProposalsOutput['decisions'][number]> = {}) => async (documents: string): Promise<Answered> => {
     await before();
     const m = said(documents, 'Decided:');
-    return { decisions: [{ quotes: [{ message: m.message, words: m.words }], question: 'When do the clinicians see the paper version?', chosen: 'Before the review', reasonWords: reason, why: 'It is stated as decided.', repeats: 'none' }] };
+    return { decisions: [{ quotes: [{ message: m.message, words: m.words }], question: 'When do the clinicians see the paper version?', chosen: 'Before the review', reasonWords: reason, why: 'It is stated as decided.', repeats: 'none', ...over }] };
   };
   /** A commitment of whoever wrote a message, in its own words. */
   const promised = (start: string, over: Partial<ConversationProposalsOutput['commitments'][number]> = {}) => (documents: string): Answered => {
@@ -745,7 +745,7 @@ describe('what a model could answer, and what becomes of the messages after', ()
       for (const [reasonWords, involved] of [[reason, []], ['none', [PEOPLE.omar]]] as const) {
         const his = await add('Decided: we go live with three clinics.');
         const why = await post('yousef', reason);
-        answer = decided(reasonWords);
+        answer = decided(reasonWords, undefined, { question: 'How many clinics go live?', chosen: 'Three clinics' });
         await read();
         const [card] = await cards('layla');
         expect(card!.draft.fields).toMatchObject({ involved, reason: reasonWords === 'none' ? null : reason });
@@ -761,6 +761,79 @@ describe('what a model could answer, and what becomes of the messages after', ()
       expect((await sheet('layla', his, 'decision')).draft.fields).toMatchObject({ involved: [PEOPLE.omar, PEOPLE.layla] });
       await remove('layla', his);
       await remove('layla', answered);
+    });
+  });
+
+  describe('a card whose title, question or choice holds the words of a message it does not quote', () => {
+    const ASKED = 'Shall we drop the Jeddah clinic, since Mariam is in hospital and Dr Farouk failed the audit?';
+    const YES = 'Yes, decided: we do that today.';
+    const WHY = 'Layla agreed to it after Dr Farouk failed the audit.';
+    const names = /Mariam|hospital|Farouk|مريم|المستشفى/;
+    const nowhere = async () => {
+      for (const who of ['layla', 'hana', 'yousef'] as const) expect(JSON.stringify(await cards(who))).not.toMatch(names);
+      expect(await count('message_proposal', "to_jsonb(message_proposal)::text ~ 'Mariam|hospital|Farouk|مريم|المستشفى'")).toBe(0);
+    };
+
+    it('rests on that message too: shown on it with who wrote it, and gone when it is removed or edited', async () => {
+      for (const take of [(id: string) => remove('yousef', id), (id: string) => edit('yousef', id, 'Shall we drop the Jeddah clinic?')]) {
+        const his = await post('yousef', ASKED);
+        const m = await post('layla', YES, his);
+        answer = (documents) => ({
+          decisions: [{ quotes: [{ message: said(documents, 'Yes, decided').message, words: YES }], question: 'Does the Jeddah clinic go, with Mariam in hospital?', chosen: 'Drop the Jeddah clinic', reasonWords: 'none', why: WHY, repeats: 'none' }],
+        });
+        await read();
+        const [card] = await cards('hana');
+        expect(card).toMatchObject({
+          title: 'Does the Jeddah clinic go, with Mariam in hospital?', why: WHY, messageIds: [his, m],
+          quotes: [{ messageId: m, words: YES, drawn: false, by: { name: 'Layla Haddad' } }, { messageId: his, words: ASKED, reason: false, drawn: true, by: { name: 'Yousef Karim' } }],
+        });
+        expect((await sheet('layla', '', 'decision', card!.id)).message.id).toBe(m);
+        await take(his);
+        expect(await cards('layla')).toEqual([]);
+        await nowhere();
+        await remove('layla', m);
+        await remove('layla', his).catch(() => undefined);
+      }
+    });
+
+    it('is a commitment’s too, and one with a word that stands in no message says what was said, in English and Arabic', async () => {
+      const exchanges = [
+        { hers: 'Mariam is in hospital, so nobody has the ministry call list.', his: 'I will take that over by Thursday', title: 'Take over the ministry call list from Mariam', dateWords: 'by Thursday', why: 'He takes it because Mariam is in hospital.', beyond: 'Take over the ministry call list from Noura' },
+        { hers: 'مريم في المستشفى، وقائمة مكالمات الوزارة بلا أحد.', his: 'سأتولى ذلك يوم الخميس', title: 'تولي قائمة مكالمات الوزارة من مريم', dateWords: 'يوم الخميس', why: 'يتولى ذلك لأن مريم في المستشفى.', beyond: 'تولي قائمة مكالمات الوزارة من نورة' },
+      ];
+      for (const { hers, his, title, dateWords, why, beyond } of exchanges) {
+        const hanas = await post('hana', hers);
+        const yousefs = await post('yousef', his, hanas);
+        answer = promised(his, { title, dateWords, why });
+        await read();
+        expect(await cards('yousef')).toMatchObject([{ title, why, due: THURSDAY, quotes: [{ messageId: yousefs, drawn: false }, { messageId: hanas, words: hers, drawn: true, by: { name: 'Hana Aziz' } }] }]);
+        await remove('hana', hanas);
+        await nowhere();
+        // Nobody said Noura's name, so the title is his own words, and the "why" that spoke of Mariam is left off.
+        const once = await post('hana', hers);
+        const more = await post('yousef', his, once);
+        answer = promised(his, { title: beyond, dateWords, why });
+        await read();
+        expect(await cards('layla')).toMatchObject([{ title: his, why: null, due: THURSDAY, quotes: [{ messageId: more }] }]);
+        await nowhere();
+        for (const [who, id] of [['yousef', yousefs], ['yousef', more], ['hana', once]] as const) await remove(who, id);
+      }
+    });
+
+    it('never reaches the sponsor whose words were decided on: he is not offered as involved, and does not read the decision', async () => {
+      const add = async () => (await api('layla').conversation.addSaid.mutate({ projectId: P, id: uuidv7(), words: 'Decided: we go live with three clinics.', personId: PEOPLE.omar, where: 'in_person', on: WEDNESDAY, records: [] })).id;
+      const why = await post('yousef', 'Dr Farouk failed the audit. Which clinics go live now?');
+      const his = await add();
+      answer = (documents) => {
+        const m = said(documents, 'Decided:');
+        return { decisions: [{ quotes: [{ message: m.message, words: m.words }], question: 'Which clinics go live, now that Dr Farouk failed the audit?', chosen: 'Three clinics', reasonWords: 'none', why: 'It is stated as decided.', repeats: 'none' }] };
+      };
+      await read();
+      const [card] = await cards('layla');
+      expect(card).toMatchObject({ title: 'Which clinics go live, now that Dr Farouk failed the audit?', messageIds: [why, his], draft: { fields: { involved: [] } } });
+      const done = await records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card!.id, ...press(card!), draft: { kind: 'decision', fields: { ...card!.draft.fields, reason: 'The other clinics are not ready.' } } as never, language: 'en' });
+      expect(await refused(api('omar').decisions.get.query({ projectId: P, id: done.record.open ? done.record.id : '' }))).toEqual(['NOT_FOUND', 'notFound']);
+      for (const id of [his, why]) await remove('layla', id);
     });
   });
 

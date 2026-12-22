@@ -73,8 +73,8 @@ export async function sourceOf(tx: Tx, who: Reader, about: { messageId: string |
     if (!row) throw notFound();
     if (row.state !== 'waiting') throw bad('proposalSettled');
     proposal = { id: row.id, kind: row.kind, origin: row.origin, fields: row.fields };
-    // The last of the messages that say the thing, which are in the channel's order; one that only gives the reason comes after them.
-    messageId = row.quotes.findLast((q) => !q.reason)?.messageId ?? row.messages.at(-1)!;
+    // The last of the messages that say the thing, which are in the channel's order; one that only gives the reason, or lent a word, comes after them.
+    messageId = row.quotes.findLast((q) => !q.reason && !q.drawn)?.messageId ?? row.messages.at(-1)!;
     restsOn = row.messages;
   }
   const mine = (
