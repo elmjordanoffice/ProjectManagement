@@ -44,7 +44,7 @@ export type SlipLineProps = SlipProps;
 export type RoomLineProps = SlipProps;
 
 /** `ShortSlip`: go-live's date in the contract and its two landings, flat. It stays under a phone's bar while changes are tried. */
-export type ShortSlipProps = Pick<SlipProps, 'milestones' | 'lands' | 'tried' | 'changes'>;
+export type ShortSlipProps = Omit<SlipProps, 'start'>;
 
 /** `SlipList`: every date of the drawing in its order, for the panel that shows it as a list. */
 export type SlipListProps = SlipProps;
@@ -91,7 +91,7 @@ export interface Change extends Tried {
 }
 
 /** `Changes`: a table, or a list with both dates at its end or under the name, by its own width. The plan as it is stands first, and one is always chosen. */
-export interface ChangesProps extends Pick<SlipProps, 'milestones' | 'lands'> {
+export interface ChangesProps extends Pick<SlipProps, 'today' | 'milestones' | 'lands'> {
   changes: readonly Change[];
   /** The change being tried; null is the plan as it is. */
   chosen: string | null;
