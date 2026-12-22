@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { View, type ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { corners } from '@almodeer/tokens';
-import { domProps, isWeb } from '../../ui/web';
+import { domProps, isWeb, web } from '../../ui/web';
 import { Ground } from '../Ground';
 import { LookProvider, useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
-import type { FrameProps, InFrame, Opened } from './contract';
+import type { FrameProps, InFrame, Opened, Scroller } from './contract';
 import { barForm, isFolded } from './fold';
 import { PageInFrameContext, type PageInFrame } from './FrameTop';
 import { MovedContext, OpenersContext, useOpeners } from './openers';
@@ -17,9 +18,11 @@ import { TabBar } from './TabBar';
 
 /** The page in its sidebar, its rail or its two bars, by the window's class and the person's own fold; and over it what its buttons open. */
 export function Frame(props: FrameProps) {
-  const { kept, onKept, opened, beside = false, onOpen, facts } = props;
+  const { kept, onKept, opened, beside = false, onOpen, facts, byPath = null, scroller } = props;
   const { layout, touch, scale } = useLook();
-  const [page, tell] = useState<InFrame | null>(null);
+  const [told, tell] = useState<InFrame | null>(null);
+  const page = told ?? byPath;
+  const own = useRef<ComponentRef<typeof ScrollView>>(null);
   const shared = page?.shared ?? false;
   // A press on a page that is read beside someone else holds for that visit, and changes nothing the person chose for the rest.
   const [visit, setVisit] = useState<boolean | null>(null);
@@ -54,12 +57,13 @@ export function Frame(props: FrameProps) {
 
   return (
     <LookProvider railed={folded}>
-      <Inside {...props} beside={beside} page={page} tell={tell} folded={folded} onFold={fold} />
+      <Inside {...props} beside={beside} page={page} told={told} tell={tell} scroller={scroller ?? own} folded={folded} onFold={fold} />
     </LookProvider>
   );
 }
 
-function Inside({ facts, goLive = null, opened, beside, onOpen, projects, account, deputy, search, children, page, tell, folded, onFold }: FrameProps & { page: InFrame | null; tell: PageInFrame['tell']; folded: boolean; onFold: () => void }) {
+function Inside({ facts, goLive = null, opened, beside, onOpen, projects, account, deputy, search, notice, children, page, told, tell, scroller, folded, onFold }: FrameProps & { page: InFrame | null; told: InFrame | null; tell: PageInFrame['tell']; scroller: Scroller; folded: boolean; onFold: () => void }) {
+  const insets = useSafeAreaInsets();
   const { layout, window, scale, dir } = useLook();
   const phone = layout === 'phone';
   const bare = phone && !!page?.alone;
@@ -68,31 +72,34 @@ function Inside({ facts, goLive = null, opened, beside, onOpen, projects, accoun
   const moved = useKeyboardBack(opened, openers);
   const line = useHeadLine(facts, goLive, page);
   const apart = phone && barForm({ width: window.width, scale }) === 'name';
-  const inFrame = useMemo<PageInFrame>(() => ({ page, tell, line: apart ? line : null }), [page, tell, apart, line]);
+  const inFrame = useMemo<PageInFrame>(() => ({ page: told, tell, line: apart ? line : null, scroller }), [told, tell, apart, line, scroller]);
   const bars = { facts, opened, onOpen };
   return (
     <OpenersContext.Provider value={openers}>
       <MovedContext.Provider value={moved}>
-        <Ground of={phone && page?.quiet ? 'quiet' : 'paper'} style={{ flex: 1, direction: dir }}>
+        <Ground of={phone && page?.quiet ? 'quiet' : 'paper'} style={{ flex: 1, direction: dir, paddingTop: insets.top }}>
           <SkipLink />
-          {phone ? (
-            bare ? null : <PageBar {...bars} goLive={goLive} page={page} />
-          ) : folded ? (
-            <Rail {...bars} onUnfold={layout === 'desktop' ? onFold : undefined} />
-          ) : (
-            <Sidebar {...bars} goLive={goLive} onFold={onFold} />
-          )}
-          <PageInFrameContext.Provider value={inFrame}>
-            <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-              {children}
-            </View>
-          </PageInFrameContext.Provider>
-          {phone && !bare ? <TabBar {...bars} /> : null}
-          {panel && facts.deputy ? (
-            <View {...domProps({ 'data-over': 'deputy' })} pointerEvents="box-none" style={{ position: 'absolute', inset: 0, zIndex: 30 }}>
-              {deputy}
-            </View>
-          ) : null}
+          {notice}
+          <View style={{ flex: 1, minHeight: 0 }}>
+            {phone ? (
+              bare ? null : <PageBar {...bars} goLive={goLive} page={page} />
+            ) : folded ? (
+              <Rail {...bars} onUnfold={layout === 'desktop' ? onFold : undefined} />
+            ) : (
+              <Sidebar {...bars} goLive={goLive} onFold={onFold} />
+            )}
+            <PageInFrameContext.Provider value={inFrame}>
+              <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={[{ flex: 1, minWidth: 0, minHeight: 0 }, web({ outlineStyle: 'none' })]}>
+                {children}
+              </View>
+            </PageInFrameContext.Provider>
+            {phone && !bare ? <TabBar {...bars} scroller={scroller} /> : null}
+            {panel && facts.deputy ? (
+              <View {...domProps({ 'data-over': 'deputy' })} pointerEvents="box-none" style={{ position: 'absolute', inset: 0, zIndex: 30 }}>
+                {deputy}
+              </View>
+            ) : null}
+          </View>
           {opened === 'projects' ? projects : null}
           {opened === 'account' ? account : null}
           {opened === 'search' ? search : null}

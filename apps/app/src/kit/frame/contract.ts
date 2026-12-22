@@ -1,4 +1,5 @@
-import type { ComponentType, ReactNode } from 'react';
+import type { ComponentRef, ComponentType, ReactNode, RefObject } from 'react';
+import type { ScrollView } from 'react-native';
 import type { StoneState } from '@almodeer/charts';
 import type { Locale } from '@almodeer/i18n';
 import type { IconComponent } from '../../ui/Icon';
@@ -8,16 +9,13 @@ import type { KeptFold } from './fold';
 
 /** The frame round every page (docs/ui/house-style.md 11). */
 
-/** A page of a space, as the sidebar names it. */
-export interface PageLink {
+/** A page of a space, as the sidebar names it. A press goes there; a project under Today opens that project. */
+export type PageLink = Press & {
   id: string;
   words: string;
-  href: string;
   /** Its words are a name a person typed: a project under Today, while Today is every project's. */
   record?: boolean;
-  /** Runs before the page opens: a project's row also opens that project. */
-  onPress?: () => void;
-}
+};
 
 export interface Space {
   id: string;
@@ -51,8 +49,8 @@ export interface FrameFacts {
   /** Null for a person or an organisation without Deputy, and where there is no project for it to read. */
   deputy: { waiting: number } | null;
   me: Person;
-  /** Something waits in the account menu: an invitation to another organisation. */
-  invited?: boolean;
+  /** What waits in the account menu, in words: an invitation to another organisation. */
+  invited?: string | null;
 }
 
 /** What a page tells the frame it stands in (`useInFrame`). */
@@ -90,6 +88,12 @@ export interface FrameProps {
   /** Deputy's panel stays beside a desktop's page while a menu or search is open over it (`opening`). */
   beside?: boolean;
   onOpen: (what: Opened) => void;
+  /** What the page's address alone says of it, for a page that doesn't say it itself (`useInFrame`). */
+  byPath?: InFrame | null;
+  /** A line over everything, bars and all: that there is no connection. */
+  notice?: ReactNode;
+  /** Whatever scrolls the page (`useScroller`), for whoever moves it from outside. */
+  scroller?: Scroller;
   /** What each opens on: `ProjectMenu`, `AccountMenu`, `DeputyPanel` and `SearchPanel`. */
   projects: ReactNode;
   account: ReactNode;
@@ -97,6 +101,9 @@ export interface FrameProps {
   search: ReactNode;
   children: ReactNode;
 }
+
+/** What scrolls the page that is open: a press on the tab it belongs to goes back to its top. */
+export type Scroller = RefObject<ComponentRef<typeof ScrollView> | null>;
 
 /** What the sidebar's, the rail's and the bars' buttons open. */
 export interface FrameActions {
@@ -120,6 +127,7 @@ export interface PageBarProps extends FrameActions {
 }
 export interface TabBarProps extends FrameActions {
   facts: FrameFacts;
+  scroller: Scroller;
 }
 
 /** A project in the menu, with its state in words and its dates, which its own line is drawn from. */

@@ -79,7 +79,7 @@ export function PageBar({ facts, goLive = null, page, opened, onOpen }: PageBarP
       <Target
         ref={account}
         to={{ onPress: () => onOpen(opened === 'account' ? null : 'account') }}
-        aria-label={[me.initials, me.name, ...(invited ? [m.overview.pendingInvitations] : [])].join(', ')}
+        aria-label={[me.initials, me.name, ...(invited ? [invited] : [])].join(locale === 'ar' ? '، ' : ', ')}
         aria-expanded={opened === 'account'}
         {...domProps({ 'aria-haspopup': 'menu' })}
         style={square}

@@ -60,7 +60,7 @@ export function Rail({ facts, opened, onOpen, onUnfold }: RailProps) {
           <Target
             ref={account}
             to={{ onPress: () => onOpen(opened === 'account' ? null : 'account') }}
-            aria-label={[me.initials, me.name, ...(invited ? [m.overview.pendingInvitations] : [])].join(', ')}
+            aria-label={[me.initials, me.name, ...(invited ? [invited] : [])].join(locale === 'ar' ? '، ' : ', ')}
             aria-expanded={opened === 'account'}
             {...domProps({ 'aria-haspopup': 'menu' })}
             style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}

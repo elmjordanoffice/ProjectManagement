@@ -3,6 +3,7 @@ import { Platform, ScrollView, View } from 'react-native';
 import type { StyleName } from '@almodeer/tokens';
 import { web } from '../ui/web';
 import { PageArea, usePageWidth } from './Brief';
+import { useScroller } from './frame/FrameTop';
 import { Ground } from './Ground';
 import { useLook } from './look';
 import { settleNotes, type NotePlace } from './notes';
@@ -59,6 +60,7 @@ const SheetContext = createContext<SheetPlace | null>(null);
 export function Paper({ name, state, steps, back, end, outline, above, below, foot, children }: PaperProps) {
   const { c, columns, dir, layout, lift } = useLook();
   const { page, measure } = usePageWidth();
+  const scroller = useScroller();
   const [notes, setNotes] = useState<Record<string, NotePlace>>({});
   const phone = layout === 'phone';
   const inside = INSIDE[layout];
@@ -106,7 +108,7 @@ export function Paper({ name, state, steps, back, end, outline, above, below, fo
     <PageArea page={page}>
       <Ground of="quiet" style={{ flex: 1, direction: dir }}>
         {phone ? line : null}
-        <ScrollView stickyHeaderIndices={phone || Platform.OS === 'web' ? undefined : [0]} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: phone ? (foot ? 120 : 40) : 96 }}>
+        <ScrollView ref={scroller} stickyHeaderIndices={phone || Platform.OS === 'web' ? undefined : [0]} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: phone ? (foot ? 120 : 40) : 96 }}>
           {phone ? null : line}
           <View style={phone ? null : { marginTop: 20, paddingStart: columns.start, paddingEnd: columns.end }}>
             <View onLayout={phone ? undefined : measure}>

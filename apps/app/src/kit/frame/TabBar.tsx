@@ -10,8 +10,8 @@ import { Tab } from './Tabs';
 export const TAB_BAR = { height: 64, up: 18 } as const;
 
 /** A phone's tab bar, with Deputy beside it. Knowledge is in the project menu, and a space's pages are reached from its home. */
-export function TabBar({ facts, opened, onOpen }: TabBarProps) {
-  const { m, locale } = useLook();
+export function TabBar({ facts, opened, onOpen, scroller }: TabBarProps) {
+  const { m, locale, still } = useLook();
   const insets = useSafeAreaInsets();
   const { spaces, here, needs, deputy } = facts;
   if (!spaces.length) return null;
@@ -21,14 +21,16 @@ export function TabBar({ facts, opened, onOpen }: TabBarProps) {
       <Glass role="navigation" aria-label={m.nav.mainNavigation} radius={TAB_BAR.height / 2} style={{ flex: 1, height: TAB_BAR.height, flexDirection: 'row', paddingHorizontal: 6 }}>
         {spaces.map((space) => {
           const on = here.space === space.id;
+          // On the space's own screen its tab goes back to the top.
+          const top = on && !here.page && !here.inside;
           return (
             <Tab
               key={space.id}
-              to={{ href: space.href }}
+              to={{ href: space.href, onPress: top ? () => scroller.current?.scrollTo({ y: 0, animated: !still }) : undefined }}
               words={space.words}
               icon={space.icon}
               on={on}
-              current={on ? (here.page || here.inside ? 'true' : 'page') : undefined}
+              current={top ? 'page' : on ? 'true' : undefined}
               count={space.id === 'today' ? needs : 0}
               line={arabic ? 19 : 16}
               countTop={6}

@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { PageArea, usePageWidth } from './Brief';
 import { Fade } from './Fade';
-import { CLEAR_OF_BAR, FrameTop } from './frame/FrameTop';
+import { CLEAR_OF_BAR, FrameTop, useScroller } from './frame/FrameTop';
 import { Ground } from './Ground';
 import { useLook } from './look';
 import { Words } from './Words';
@@ -39,6 +39,7 @@ export function useFootRoom(): number {
 export function Workbench({ name, count, back, views, end, row, foot, flow = false, children }: WorkbenchProps) {
   const { c, columns, dir, layout, scale } = useLook();
   const { page, measure } = usePageWidth();
+  const scroller = useScroller();
   const phone = layout === 'phone';
   // With larger text the line's parts take lines of their own rather than push one another out of the window.
   const loose = phone && scale >= 1.25;
@@ -81,6 +82,7 @@ export function Workbench({ name, count, back, views, end, row, foot, flow = fal
       <PageArea page={page}>
         <Ground of="paper" style={{ flex: 1, direction: dir }}>
           <ScrollView
+            ref={scroller}
             style={[{ flex: 1, backgroundColor: c.paper }, phone ? CLEAR_OF_BAR : null]}
             contentContainerStyle={{ flexGrow: 1, paddingTop: phone ? 8 : 12, paddingStart: columns.start, paddingEnd: phone ? columns.end : 0, paddingBottom: phone ? (foot ? 204 : 128) : foot ? 128 : 40 }}
           >

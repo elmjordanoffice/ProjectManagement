@@ -208,7 +208,7 @@ function SubRow({ page, on, inside }: { page: PageLink; on: boolean; inside: boo
   );
   return (
     <Target
-      to={{ href: page.href, onPress: page.onPress }}
+      to={page}
       ring="inside"
       aria-current={on ? (inside ? 'true' : 'page') : undefined}
       style={({ hovered }) => ({ minHeight: touch ? 44 : 29, justifyContent: 'center', paddingVertical: page.record ? 4 : 0, paddingStart: 41, paddingEnd: 10, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}
@@ -220,14 +220,14 @@ function SubRow({ page, on, inside }: { page: PageLink; on: boolean; inside: boo
 }
 
 function Account({ facts: { me, invited }, opened, onOpen }: Pick<SidebarProps, 'facts' | 'opened' | 'onOpen'>) {
-  const { c, m } = useLook();
+  const { c, locale } = useLook();
   const opener = useOpener('account');
   return (
     <Target
       ref={opener}
       to={{ onPress: () => onOpen(opened === 'account' ? null : 'account') }}
       ring="inside"
-      aria-label={invited ? `${me.name}, ${m.overview.pendingInvitations}` : me.name}
+      aria-label={invited ? `${me.name}${locale === 'ar' ? '، ' : ', '}${invited}` : me.name}
       aria-expanded={opened === 'account'}
       {...domProps({ 'aria-haspopup': 'menu' })}
       style={({ hovered }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4, paddingHorizontal: 8, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}
@@ -244,7 +244,7 @@ function Account({ facts: { me, invited }, opened, onOpen }: Pick<SidebarProps, 
 }
 
 /** The person's own face, with a dot while an invitation waits for them. */
-export function MyFace({ me, invited = false }: Pick<FrameFacts, 'me' | 'invited'>) {
+export function MyFace({ me, invited }: Pick<FrameFacts, 'me' | 'invited'>) {
   const { c } = useLook();
   return (
     <View>

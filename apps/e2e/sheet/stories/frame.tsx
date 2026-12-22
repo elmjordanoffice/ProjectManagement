@@ -460,7 +460,7 @@ export default {
       }),
   }),
   long: whole({ facts: manager((say) => ({ around: { kind: 'project', name: say(LONG, LONG_AR), initials: 'NA', goLive: { ...QAMAR, due: { on: '2027-06-15', or: '2027-06-22' } } }, me: { ...LAYLA, name: say('Abdulrahman bin Abdulaziz Al-Mutairi', 'عبدالرحمن بن عبدالعزيز المطيري') }, needs: 12 })) }),
-  invited: whole({ facts: manager(() => ({ invited: true })), open: 'account', invited: true }),
+  invited: whole({ facts: manager((say) => ({ invited: say('You have an invitation waiting', 'لديك دعوة بانتظارك') })), open: 'account', invited: true }),
 
   /** What each of the others sees. */
   team: whole({ facts: (say) => factsOf(say, TEAM, { me: { ...YOUSEF, side: 'you' }, here: { space: 'plan' }, needs: 2, deputy: { waiting: 1 } }) }),
