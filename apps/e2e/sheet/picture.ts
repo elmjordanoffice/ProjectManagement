@@ -26,6 +26,8 @@ export interface Shot extends View {
   plain?: boolean;
   /** Off where only its colours are read: a phone's picture is then no sharper than a desktop's. */
   sharp?: boolean;
+  /** A screen that is touched. Without it, one narrower than a desktop's. */
+  touch?: boolean;
 }
 
 /** Letters come out the same on every machine: the app's fonts, no hinting, no colour at their edges. */
@@ -35,7 +37,7 @@ export const steady = {
 };
 
 /** Waits until no word has moved for a few frames: a drawing sets its words once it has measured them, later on a busy machine. */
-async function atRest(page: Page): Promise<void> {
+export async function atRest(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const frame = () => new Promise(requestAnimationFrame);
     const places = () => [...document.querySelectorAll('[role=heading],[dir]')].map((el) => el.getBoundingClientRect()).map(({ x, y, width }) => `${x} ${y} ${width}`).join();
@@ -56,7 +58,7 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
     viewport: { width: shot.width, height: shot.height ?? 900 },
     reducedMotion: shot.still ? 'reduce' : 'no-preference',
     contrast: shot.contrast ? 'more' : 'no-preference',
-    hasTouch: shot.width < 1100,
+    hasTouch: shot.touch ?? shot.width < 1100,
     // A phone's picture is twice as sharp, as the design's own pictures are.
     deviceScaleFactor: shot.width < 700 && shot.sharp !== false ? 2 : 1,
   });

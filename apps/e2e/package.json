@@ -10,6 +10,7 @@
     "sheet": "node sheet/build.ts",
     "picture": "node sheet/picture.ts",
     "contrast": "node sheet/contrast.ts",
+    "words": "node sheet/words.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p sheet/tsconfig.json"
   },
   "devDependencies": {
