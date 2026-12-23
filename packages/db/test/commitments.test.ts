@@ -4,9 +4,12 @@
  * prepares meeting briefs, and the proof that people prompts are readable by the project manager
  * who holds them and by no one else.
  */
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { planId } from '../seed/plan';
-import { Conn, DEMO, OTHER, U, prepareTestDatabase, type Query } from './harness';
+import { roleUrl } from '../scripts/env';
+import { Conn, DEMO, OTHER, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
+import { addTerms, REVIEW_TERM } from './terms-fixture';
 
 let app: Conn;
 
@@ -204,6 +207,46 @@ describe('what a client or vendor representative sees of the plan', () => {
     });
   });
 
+});
+
+describe('what the contract gives the client', () => {
+  let owner: pg.Client;
+  let takeOut: () => Promise<void>;
+  beforeAll(async () => {
+    owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    await owner.connect();
+    takeOut = await addTerms(owner);
+  });
+  afterAll(async () => {
+    await takeOut?.();
+    await owner?.end();
+  });
+
+  it('is named by its clauses to the client alone: the days to answer, and what holds for every delivery', async () => {
+    const terms = async (q: Query) =>
+      (await q('select t.term, t.days, p.clause_ref from app.my_party_terms($1) t left join passage p on p.id = t.passage_id', [DEMO.project])).map((r) => [r.term, r.days, r.clause_ref]);
+    await app.as(U.salma.id, DEMO.org, async (q) => {
+      expect(await terms(q)).toEqual([['answer', 10, '7.1'], ['accepted_when', null, '7.3']]);
+      // Our side reads the confirmed facts themselves; a vendor, the sponsor and an admin are given nothing here.
+      for (const someone of [U.layla.id, U.hana.id, U.yousef.id, U.omar.id, U.rami.id, U.faris.id]) {
+        await actAs(q, someone);
+        expect([someone, await terms(q)]).toEqual([someone, []]);
+      }
+    });
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => expect(await terms(q)).toEqual([]));
+    await app.as(null, null, async (q) => expect(await terms(q)).toEqual([]));
+  });
+
+  it('is only what a manager has confirmed', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await q("update contract_item set review_status = 'rejected', rejection_reason = 'wrong_reading', reviewed_by = $2, reviewed_at = now() where id = $1", [REVIEW_TERM, U.layla.id]);
+      await actAs(q, U.salma.id);
+      expect((await q('select term from app.my_party_terms($1)', [DEMO.project])).map((r) => r.term)).toEqual(['accepted_when']);
+    });
+  });
+});
+
+describe('what a client or vendor representative waits on, and what links it', () => {
   it('counts nobody as waiting whose own task that waits for it is already done', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       const m2 = (await q('select version from plan_task where id = $1', [planId('m2')]))[0]!;

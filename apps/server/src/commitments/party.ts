@@ -5,7 +5,8 @@
  * work that waits for earlier work is told as waiting on every one of them, never as late.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { partyWaitOf, type Confidence, type PartyWait } from '@almodeer/domain';
+import { lowNote, partyWaitOf, type Confidence, type PartyWait } from '@almodeer/domain';
+import { myPerson } from './load';
 
 export interface PartyRow extends PartyWait {
   taskId: string;
@@ -54,4 +55,84 @@ export async function partyCommitments(tx: Tx, projectId: string, today: string)
     }),
     links: links.map((l) => ({ predecessorId: l.predecessorId, successorId: l.successorId })),
   };
+}
+
+/** Who a representative is, their party, and the project manager, whom their check-in reaches: the thank-you names them. */
+export async function partyHead(tx: Tx, projectId: string): Promise<{ myPersonId: string | null; partyName: string | null; managerName: string | null }> {
+  const party = (await tx.execute<{ name: string }>(sql`select pa.name from party pa where pa.id = app.guest_party(${projectId})`)).rows[0];
+  // Our own side is visible to a representative, so this reads under their row-level security.
+  const manager = (
+    await tx.execute<{ name: string }>(
+      sql`select pe.name from project_member m join person pe on pe.project_id = m.project_id and pe.user_id = m.user_id
+          where m.project_id = ${projectId} and m.role = 'manager' limit 1`,
+    )
+  ).rows[0];
+  return { myPersonId: await myPerson(tx, projectId), partyName: party?.name ?? null, managerName: manager?.name ?? null };
+}
+
+/** An owner of a row, with what they last said of it: when overdue work will land, and what would help while their confidence is low. */
+export interface PartyOwner {
+  personId: string;
+  name: string;
+  partyName: string;
+  confidence: Confidence | null;
+  checkedOn: string | null;
+  expectedOn: string | null;
+  /** They said how sure they are, the date has passed since, and they have given no new one. */
+  stale: boolean;
+  note: string | null;
+}
+
+/**
+ * What a row's owners said, from each of their own people's check-ins, oldest first. Row-level security
+ * shows a representative only their own party's check-ins, the same owners whose confidence they see.
+ */
+export async function saidBy(tx: Tx, projectId: string, rows: readonly PartyRow[]): Promise<(r: PartyRow) => PartyOwner[]> {
+  const history = new Map<string, { confidence: Confidence; note: string | null; expectedOn: string | null }[]>();
+  if (rows.length > 0) {
+    for (const r of (
+      await tx.execute<{ task_id: string; person_id: string; confidence: Confidence; note: string | null; expected_on: string | null }>(
+        sql`select task_id, person_id, confidence, note, expected_on::text from commitment_checkin
+            where project_id = ${projectId} order by checked_on, created_at, id`,
+      )
+    ).rows) {
+      const key = `${r.task_id}:${r.person_id}`;
+      history.set(key, [...(history.get(key) ?? []), { confidence: r.confidence, note: r.note, expectedOn: r.expected_on }]);
+    }
+  }
+  return (r) =>
+    r.owners.map((o) => {
+      const theirs = history.get(`${r.taskId}:${o.personId}`) ?? [];
+      const expectedOn = theirs.at(-1)?.expectedOn ?? null;
+      return { ...o, expectedOn, stale: r.overdue && o.confidence !== null && expectedOn === null, note: lowNote(theirs) };
+    });
+}
+
+/** What the contract gives the client: the working days they have to answer a delivery, or what counts as accepting any of them. */
+export interface PartyTerm {
+  term: 'answer' | 'accepted_when';
+  /** For an answer, how many days, as the contract counts them; null for the rest. */
+  days: number | null;
+  /** The contract's own words, in a document shared with their side. */
+  passageId: string;
+  clause: string | null;
+  text: string;
+  documentId: string;
+  documentTitle: string;
+}
+
+/**
+ * The terms whose clauses the reader may read. `app.my_party_terms` names the passages, and only to a
+ * representative of the client; the passages are read here under the reader's own row-level security, so
+ * a contract that is not shared with their side gives no term at all.
+ */
+export async function partyTerms(tx: Tx, projectId: string): Promise<PartyTerm[]> {
+  const rows = (
+    await tx.execute<{ term: PartyTerm['term']; days: number | null; passage_id: string; clause_ref: string | null; text: string; document_id: string; title: string }>(
+      sql`select t.term, t.days, t.passage_id, p.clause_ref, p.text, d.id as document_id, d.title
+          from app.my_party_terms(${projectId}) with ordinality t(term, days, passage_id, n)
+          join passage p on p.id = t.passage_id join source_document d on d.id = p.document_id order by t.n`,
+    )
+  ).rows;
+  return rows.map((r) => ({ term: r.term, days: r.days, passageId: r.passage_id, clause: r.clause_ref, text: r.text, documentId: r.document_id, documentTitle: r.title }));
 }

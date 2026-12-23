@@ -4,7 +4,7 @@
  * the words the product, the database and Deputy share.
  */
 import { calendarDaysBetween } from './forecast';
-import { heldBackBy, isAtRisk, isLateOrAtRisk, troubleOf, type DueSource } from './trouble';
+import { heldBackBy, isAtRisk, isLateOrAtRisk, nextStepsTo, troubleOf, type DueSource } from './trouble';
 
 /** An owner's own estimate that a commitment lands on its due date, from most to least sure. */
 export const CONFIDENCE_LEVELS = ['sure', 'likely', 'at_risk', 'will_miss'] as const;
@@ -133,6 +133,13 @@ export interface HeldUpBy {
   daysLate: number;
 }
 
+/** A piece of work another one waits for, with everyone who has it: none when nobody is assigned to it. */
+export interface WaitedFor {
+  taskId: string;
+  name: string;
+  owners: string[];
+}
+
 export interface Commitment {
   taskId: string;
   name: string;
@@ -188,6 +195,10 @@ export interface Commitment {
    * on track.
    */
   heldUpBy: HeldUpBy[];
+  /** The nearest open work before it, while it waits to start: what a row says it waits for, and whose that is. In the plan's order. */
+  waitsFor: WaitedFor[];
+  /** Who can move it, while it waits: the open work furthest back that nothing holds up (`nextStepsTo`), which may be the same work. In the plan's order. */
+  nextSteps: WaitedFor[];
   /** How many unfinished commitments wait on it, directly or further on. */
   downstream: number;
   critical: boolean;
@@ -341,6 +352,8 @@ export function buildCommitments(input: {
       reasons,
       blockedBy: null,
       heldUpBy: [],
+      waitsFor: [],
+      nextSteps: [],
       downstream: 0,
       critical: t.critical,
       slack: t.totalSlack,
@@ -363,7 +376,16 @@ export function buildCommitments(input: {
     const t = trouble.get(id);
     return c ? isLateOrAtRisk(c) : !!t && (t.late || t.landsLateBy > 0 || t.heldUp || t.behind);
   };
+  const waitedFor = (ids: readonly string[]): WaitedFor[] =>
+    ids
+      .map((id) => pieces.get(id))
+      .filter((t): t is CommitmentTaskInput => t !== undefined)
+      .sort((a, b) => a.row - b.row)
+      .map((t) => ({ taskId: t.id, name: t.name, owners: [...t.assignees] }));
   for (const c of list) {
+    if (!c.waitsToStart) continue;
+    c.waitsFor = waitedFor(pieces.get(c.taskId)!.waitingOn);
+    c.nextSteps = waitedFor(nextStepsTo(c.taskId, pieces));
     if (!c.heldUp) continue;
     const before = heldBackBy(c.taskId, pieces).filter(troubled);
     c.heldUpBy = before

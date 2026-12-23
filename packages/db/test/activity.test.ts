@@ -222,6 +222,32 @@ describe('deleting tasks in one change', () => {
     });
   });
 
+  it('a deleted task is named for a day to those who read the plan, with its way back for the person who deleted it alone', async () => {
+    const about = (q: Query, id = planId('ux')) => q('select project_id, name, deleted_by, trash_id from app.deleted_task($1)', [id]);
+    await app.as(U.hana.id, DEMO.org, async (q) => {
+      expect(await about(q)).toEqual([]);
+      const [{ trash }] = (await q('select app.delete_tasks($1, $2) as trash', [DEMO.project, JSON.stringify([{ id: planId('ux'), version: await versionOf(q, planId('ux')) }])])) as [{ trash: string }];
+      const told = { project_id: DEMO.project, name: 'UX design and clickable prototype', deleted_by: U.hana.id };
+      expect(await about(q)).toEqual([{ ...told, trash_id: trash }]);
+      for (const reader of [U.layla.id, U.yousef.id, U.omar.id]) {
+        await actAs(q, reader);
+        expect([reader, await about(q)]).toEqual([reader, [{ ...told, trash_id: null }]]);
+      }
+      // Whoever does not read the plan is told what they would be told of a task that never was.
+      for (const other of [U.salma.id, U.rami.id, U.faris.id]) {
+        await actAs(q, other);
+        expect([other, await about(q)]).toEqual([other, []]);
+      }
+      await q("select set_config('app.org_id', $1, true)", [OTHER.org]);
+      await actAs(q, OTHER.pm.id);
+      expect(await about(q)).toEqual([]);
+      await q("select set_config('app.org_id', $1, true)", [DEMO.org]);
+      await actAs(q, U.hana.id);
+      await q('select * from app.restore_tasks($1)', [trash]);
+      expect(await about(q)).toEqual([]);
+    });
+  });
+
   it('a task does not come back under a summary deleted since', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);

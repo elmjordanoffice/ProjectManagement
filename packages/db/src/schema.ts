@@ -1283,6 +1283,8 @@ export const decision = pgTable('decision', {
   asks: text('asks').$type<'decide' | 'approve' | 'escalate'>(),
   askedBy: uuid('asked_by'),
   askedAt: ts('asked_at'),
+  /** When the project manager reminded the sponsor of it, the last one last (0124). */
+  remindedAt: ts('reminded_at').array().notNull().default(sql`'{}'`),
   createdBy: uuid('created_by').notNull(),
   ...versioned,
 });
@@ -1357,9 +1359,11 @@ export const lastSeen = pgTable('last_seen', {
   orgId: uuid('org_id').notNull(),
   projectId: uuid('project_id').notNull(),
   userId: uuid('user_id').notNull(),
-  space: text('space').notNull().$type<'today' | 'plan' | 'run' | 'report' | 'sponsor_home'>(),
+  space: text('space').notNull().$type<'today' | 'plan' | 'run' | 'report' | 'sponsor_home' | 'matters'>(),
   seenAt: ts('seen_at').notNull(),
   opened: uuid('opened').array().notNull().default(sql`'{}'`),
+  /** On the row of 'matters': each matter put off, by its key, with the day it comes back. */
+  putOff: jsonb('put_off').notNull().default(sql`'{}'::jsonb`).$type<Record<string, string>>(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 });
 
@@ -1751,6 +1755,9 @@ export const knowledgeItem = pgTable('knowledge_item', {
   keeperId: uuid('keeper_id').notNull(),
   reviewOn: date('review_on', { mode: 'string' }),
   lastCheckedOn: date('last_checked_on', { mode: 'string' }),
+  /** Who asked its keeper to check it, and when, until they answer (0125). */
+  checkAskedBy: uuid('check_asked_by'),
+  checkAskedAt: ts('check_asked_at'),
   status: text('status').notNull().default('published').$type<KnowledgeStatus>(),
   createdBy: uuid('created_by').notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),

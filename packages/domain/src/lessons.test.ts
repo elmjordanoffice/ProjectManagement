@@ -4,6 +4,7 @@ import {
   CostOrSavingSchema,
   lessonFit,
   lessonOffers,
+  lessonTouches,
   matchWords,
   missedContractDate,
   momentKey,
@@ -97,6 +98,17 @@ describe('when a lesson fits (section 14.1)', () => {
       { kind: 'client', client: 'Qamar Health Cluster' },
       { kind: 'term', term: 'hosting', record: QPP.records[0] },
     ]);
+  });
+
+  it('names every record its terms are found in, the one holding the most first', () => {
+    const risk = { id: 'r', title: 'The production environment is late because hosting is not approved.' };
+    const dependency = { id: 'd', title: 'The client’s written approval of the hosting company.' };
+    const other = { id: 'o', title: 'Annex A is missing.' };
+    expect(lessonTouches({ title: L1.title, tags: ['hosting', 'approval'] }, [other, risk, dependency])).toEqual([dependency, risk]);
+    // One thing each: as given.
+    expect(lessonTouches({ title: 'Late.', tags: ['hosting'] }, [risk, dependency])).toEqual([risk, dependency]);
+    // An approach tag is about how the work runs, not about a record.
+    expect(lessonTouches({ title: 'Late.', tags: ['sprints'] }, [{ id: 's', title: 'The sprints are too short.' }])).toEqual([]);
   });
 
   it('counts terms up to 3 points, each once', () => {

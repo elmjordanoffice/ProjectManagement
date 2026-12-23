@@ -1,0 +1,265 @@
+import { describe, expect, it } from 'vitest';
+import { buildCommitments, type CheckinInput, type Commitment, type CommitmentTaskInput } from './commitments';
+import { acrossMatters, comingUpDays, laterRows, managerMatters, mattersOf, MATTER_KINDS, type ComingUp, type ManagerSources, type OpenQuestion } from './matters';
+import type { TodayCounts, TodayDigest } from './today';
+
+const TODAY = '2027-03-10';
+
+function task(id: string, due: string, over: Partial<CommitmentTaskInput> = {}): CommitmentTaskInput {
+  return {
+    id, name: id, row: 1, summary: false, milestone: false, start: '2027-01-04', finish: due, deadline: due, baselineFinish: null, status: 'in_progress', percentComplete: 50,
+    assignees: ['yousef'], waitingOn: [], owedToPartyId: null, critical: true, totalSlack: 0, notes: null, progress: 'late', ...over,
+  };
+}
+
+/** The plan's commitments, each waiting for what is linked before it. */
+function commitments(tasks: CommitmentTaskInput[], links: [string, string][] = [], checkins: CheckinInput[] = []): Commitment[] {
+  return buildCommitments({
+    tasks: tasks.map((t) => ({ ...t, waitingOn: links.filter(([, to]) => to === t.id).map(([from]) => from) })),
+    links: links.map(([predecessorId, successorId]) => ({ predecessorId, successorId, type: 'FS' as const })),
+    checkins,
+    managerPersonId: 'layla',
+    today: TODAY,
+  });
+}
+
+function said(taskId: string, personId: string, over: Partial<CheckinInput>): CheckinInput {
+  return { id: `${taskId}-${personId}`, taskId, personId, confidence: 'likely', percent: null, note: null, noteSource: null, checkedOn: TODAY, createdAt: `${TODAY}T08:00:00Z`, recordedBy: null, expectedOn: null, ...over };
+}
+
+const question = (id: string, over: Partial<OpenQuestion> = {}): OpenQuestion => ({
+  key: `question:${id}`, question: { id, version: 1, text: id, why: '' }, findings: [], entries: [], ways: [], taskIds: [], neededBy: null, quotes: [], options: null, dated: null, decisionId: null, ...over,
+});
+
+const salma = { partyId: 'qamar', partyName: 'Qamar Health Cluster', side: 'client' as const, person: { name: 'Salma Rahman', hasAccount: true } };
+
+function sources(over: Partial<ManagerSources> = {}): ManagerSources {
+  return {
+    pm: true, today: TODAY, factsToCheck: 0, commitments: [], people: new Map([['yousef', { name: 'Yousef', side: 'internal' }], ['dana', { name: 'Dana', side: 'internal' }]]), asked: new Map(), slips: [],
+    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], replan: null, sprint: null, due: [], lookBacks: [], left: new Set(), ...over,
+  };
+}
+
+const design = () =>
+  commitments(
+    [
+      task('document', '2027-02-14', { row: 1, percentComplete: 60 }),
+      task('prototype', '2027-02-10', { row: 2, assignees: ['dana'] }),
+      task('review', '2027-02-28', { row: 3, status: 'not_started', percentComplete: 0, assignees: ['salma'] }),
+      task('accepted', '2027-03-07', { row: 4, status: 'not_started', percentComplete: 0, milestone: true, assignees: ['layla'] }),
+    ],
+    [['document', 'review'], ['prototype', 'review'], ['review', 'accepted']],
+  );
+
+describe('managerMatters', () => {
+  it('counts one thing once: two late tasks on one path, four questions to one person, a plan to move, a decision to look back on', () => {
+    const list = managerMatters(
+      sources({
+        commitments: design(),
+        questions: [question('a'), question('b'), question('c'), question('d', { neededBy: '2027-03-15' })],
+        replan: { plannedBeforeToday: 8, week: '2027-03-07', keyDate: null, closeFirst: [] },
+        lookBacks: [{ decisionId: 'x', question: 'Hold the design review as a workshop.', lookBackOn: TODAY, decidedOn: '2027-02-24' }],
+      }),
+    );
+    expect(list.map((m) => [m.kind, m.state, m.on])).toEqual([
+      ['chain', 'late', '2027-02-10'],
+      ['questions', 'open', '2027-03-15'],
+      ['replan', 'open', null],
+      ['look_back', 'open', TODAY],
+    ]);
+    const chain = list[0]!;
+    expect(chain.kind === 'chain' && [chain.tasks.map((t) => [t.name, t.daysLate, t.owners.map((o) => o.name)]), chain.holds]).toEqual([[['document', 24, ['Yousef']], ['prototype', 28, ['Dana']]], 2]);
+  });
+
+  it('is settled for a late task once its owner has given a day, or has been asked for one', () => {
+    const list = design();
+    const asked = (ids: string[]) => managerMatters(sources({ commitments: list, asked: new Map(ids.map((id) => [id, { on: TODAY }])) }));
+    expect(asked(['document']).map((m) => m.kind)).toEqual(['chain']);
+    expect(asked(['document', 'prototype'])).toEqual([]);
+    const days = [said('document', 'yousef', { expectedOn: '2027-03-17' }), said('prototype', 'dana', { expectedOn: '2027-03-21' })];
+    const given = commitments([task('document', '2027-02-14'), task('prototype', '2027-02-10', { assignees: ['dana'] })], [], days);
+    expect(managerMatters(sources({ commitments: given }))).toEqual([]);
+  });
+
+  it('comes back when the day an owner gave has passed', () => {
+    const given = commitments([task('document', '2027-02-14')], [], [said('document', 'yousef', { checkedOn: '2027-02-20', expectedOn: '2027-03-05' })]);
+    expect(managerMatters(sources({ commitments: given }))).toMatchObject([{ kind: 'late', tasks: [{ needsDay: true, expectedOn: null }] }]);
+  });
+
+  it('gathers the late work that holds nothing up into one matter', () => {
+    const list = managerMatters(sources({ commitments: commitments([task('one', '2027-03-01', { row: 1 }), task('two', '2027-02-20', { row: 2 })]) }));
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ kind: 'late', key: 'late', state: 'late', on: '2027-02-20', tasks: [{ taskId: 'two' }, { taskId: 'one' }] });
+  });
+
+  it('says nothing of work that waits for something late: nothing can be asked of its owner yet', () => {
+    const list = managerMatters(sources({ commitments: design() }));
+    expect(JSON.stringify(list.map((m) => ('tasks' in m ? m.tasks.map((t) => t.taskId) : [])))).toBe('[["document","prototype"]]');
+  });
+
+  it('joins a slip already being decided with the work its owner says will miss', () => {
+    const willMiss = [said('build', 'yousef', { confidence: 'will_miss' })];
+    const list = managerMatters(sources({ commitments: commitments([task('build', '2027-05-01')], [], willMiss), slips: [{ id: 'slip', taskId: 'build' }] }));
+    expect(list).toMatchObject([{ kind: 'will_miss', key: 'will_miss:build', state: 'open', on: '2027-05-01', decisionId: 'slip' }]);
+  });
+
+  it('puts the facts to check before what rests on them: no question is asked from facts nobody has checked', () => {
+    const list = managerMatters(sources({ factsToCheck: 33, questions: [question('a')] }));
+    expect(list).toMatchObject([{ kind: 'facts', count: 33 }]);
+  });
+
+  it('does not count an entry or a decision a question already holds', () => {
+    const held = question('a', { entries: [{ id: 'd1', kind: 'dependency', label: 'D1', title: 'Approval', version: 1, dueOn: '2027-03-01', owner: null, hasOwner: false }], decisionId: 'dec1', neededBy: '2027-03-01' });
+    const entry = (id: string) => ({ entryId: id, kind: 'dependency' as const, label: id, title: id, dueOn: '2027-03-01' });
+    const decision = (id: string) => ({ decisionId: id, question: id, decideBy: null });
+    const list = managerMatters(sources({ questions: [held], entries: [entry('d1'), entry('d2')], decisions: [decision('dec1'), decision('dec2')] }));
+    expect(list.map((m) => m.key)).toEqual(['questions:qamar', 'decision:dec2', 'entry:d2']);
+    expect(list[0]!.state).toBe('late');
+  });
+
+  it('leaves the project manager’s own things out for a co-manager', () => {
+    const all = sources({
+      deliveries: [{ id: 'del', taskId: 't', taskName: 'Design', round: 1, deliveredOn: '2027-02-01', reviewDue: '2027-02-15' }],
+      decisions: [{ decisionId: 'dec', question: 'q', decideBy: null }],
+      requests: [{ changeId: 'cr', title: 'A new report', assessBy: null }],
+      sponsorAsks: [{ decisionId: 's', question: 'q', decideBy: '2027-03-01' }],
+    });
+    expect(managerMatters(all).map((m) => m.kind)).toEqual(['delivery', 'sponsor', 'request', 'decision']);
+    expect(managerMatters({ ...all, pm: false }).map((m) => m.kind)).toEqual(['sponsor', 'request']);
+  });
+
+  it('counts what waits with the sponsor only once its day has passed', () => {
+    expect(managerMatters(sources({ sponsorAsks: [{ decisionId: 's', question: 'q', decideBy: TODAY }, { decisionId: 'n', question: 'q', decideBy: null }] }))).toEqual([]);
+  });
+
+  it('leaves a matter put off until its day comes', () => {
+    const replan = { plannedBeforeToday: 8, week: '2027-03-07', keyDate: null, closeFirst: [] };
+    const [matter] = managerMatters(sources({ replan }));
+    expect(matter!.key).toBe('replan:2027-03-07');
+    expect(managerMatters(sources({ replan, left: new Set(['replan:2027-03-07']) }))).toEqual([]);
+  });
+
+  it('gives a sprint’s moments and a value due as a matter each', () => {
+    const list = managerMatters(
+      sources({
+        sprint: { sprint: 4, cards: [{ kind: 'plan_sprint', number: 5, on: '2027-03-14' }, { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' }] },
+        due: [{ benefitId: 'b', label: 'B1', title: 'Fewer calls', every: 'month', period: '2027-02', since: '2027-03-01', periods: 1 } as never],
+      }),
+    );
+    expect(list.map((m) => [m.kind, m.on])).toEqual([['sprint', '2027-03-14'], ['sprint', '2027-03-11'], ['value', '2027-03-01']]);
+  });
+
+  it('has a different key for every matter', () => {
+    const keys = managerMatters(sources({ commitments: design(), factsToCheck: 1, replan: { plannedBeforeToday: 1, week: '2027-03-07', keyDate: null, closeFirst: [] } })).map((m) => m.key);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+function digest(over: Partial<TodayDigest>): TodayDigest {
+  return {
+    project: { id: 'p', name: 'P', code: 'P', identity: 0, finishesOn: null }, role: 'team', today: TODAY, status: null, personId: 'me', counts: null, warning: null, chooseApproach: false,
+    moments: null, own: [], atRisk: [], guest: null, asks: [], wordAsks: [], notHeard: null, reviews: [], due: [], comingUp: [], briefs: [], offers: null, since: false, ...over,
+  };
+}
+const mine = (taskId: string, over: object = {}) => ({
+  taskId, name: taskId, due: '2027-02-14', overdue: true, lateBy: 24, reasons: ['overdue' as const], heldUp: false, heldUpBy: [], forProjectTeam: false, waiting: 0, downstream: 0, row: 1, checkedToday: false, ...over,
+});
+
+describe('mattersOf', () => {
+  it('gives a team member their own late work that can move, joined with the ask for word on it', () => {
+    const list = mattersOf(digest({ own: [mine('document'), mine('integration', { overdue: false, heldUp: true, reasons: ['held_up'] })], wordAsks: [{ id: 'w', taskId: 'document', taskName: 'document', askedBy: 'Layla', askedOn: TODAY }] }));
+    expect(list).toMatchObject([{ kind: 'own', key: 'own:document', state: 'late', on: '2027-02-14', askedBy: 'Layla' }]);
+  });
+
+  it('counts an ask for word on work that is not late, and nothing answered today', () => {
+    const wordAsks = [{ id: 'w', taskId: 'build', taskName: 'Build', askedBy: 'Layla', askedOn: TODAY }];
+    expect(mattersOf(digest({ wordAsks }))).toMatchObject([{ kind: 'asked', key: 'own:build', taskName: 'Build' }]);
+    expect(mattersOf(digest({ own: [mine('document', { checkedToday: true })] }))).toEqual([]);
+  });
+
+  it('gives a client the deliveries that wait for their answer and their own side’s late work that can start', () => {
+    const delivery = { id: 'd', taskId: 't', taskName: 'Design', round: 1, deliveredOn: '2027-03-01', reviewDue: '2027-03-15', version: 1 };
+    const guest = { partyName: 'Qamar', owes: [mine('review', { heldUp: true, overdue: false }), mine('data')], deliveries: [delivery] };
+    expect(mattersOf(digest({ role: 'client_rep', guest })).map((m) => m.key)).toEqual(['answer:d', 'own:data']);
+    // A vendor is asked for no delivery.
+    expect(mattersOf(digest({ role: 'vendor_rep', guest: { ...guest, deliveries: [] } })).map((m) => m.key)).toEqual(['own:data']);
+  });
+
+  it('gives the sponsor the questions put to them, late once their day has passed, and a value of theirs that is due', () => {
+    const ask = (id: string, late: boolean) => ({ id, version: 1, asks: 'approve' as const, question: id, why: null, decideBy: '2027-03-15', late, remindedOn: null, options: [] });
+    const list = mattersOf(digest({ role: 'sponsor', asks: [ask('a', true), ask('b', false)], due: [{ benefitId: 'b1', since: '2027-03-01' } as never] }));
+    expect(list.map((m) => [m.key, m.state])).toEqual([['decide:a', 'late'], ['decide:b', 'open'], ['value:b1', 'open']]);
+  });
+
+  it('gives an observer nothing', () => {
+    expect(mattersOf(digest({ role: 'observer', own: [mine('document')], due: [{ benefitId: 'b1', since: '2027-03-01' } as never] }))).toEqual([]);
+  });
+
+  it('refuses to guess a manager’s matters from a digest, which does not hold what they join', () => {
+    expect(() => mattersOf(digest({ role: 'manager' }))).toThrow();
+  });
+});
+
+describe('acrossMatters', () => {
+  it('puts the late first, then by the day each is needed, then what can be done any day, and keeps each project’s own order', () => {
+    const qpp = managerMatters(
+      sources({ commitments: design(), questions: [question('a', { neededBy: '2027-03-15' })], replan: { plannedBeforeToday: 8, week: '2027-03-07', keyDate: null, closeFirst: [] }, lookBacks: [{ decisionId: 'x', question: 'q', lookBackOn: TODAY, decidedOn: null }] }),
+    );
+    const wgr = managerMatters(sources({ sprint: { sprint: 4, cards: [{ kind: 'plan_sprint', number: 5, on: '2027-03-14' }, { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' }] } }));
+    const all = acrossMatters([{ projectId: 'qpp', matters: qpp }, { projectId: 'wgr', matters: wgr }]);
+    expect(all.map((m) => [m.projectId, m.matter.kind, m.matter.on])).toEqual([
+      ['qpp', 'chain', '2027-02-10'],
+      ['qpp', 'look_back', TODAY],
+      ['wgr', 'sprint', '2027-03-11'],
+      ['wgr', 'sprint', '2027-03-14'],
+      ['qpp', 'questions', '2027-03-15'],
+      ['qpp', 'replan', null],
+    ]);
+  });
+});
+
+describe('laterRows', () => {
+  const counts = (proposed: number): TodayCounts => ({
+    pm: true, reading: { proposed, findingsOpen: 4, questionsOpen: 3 }, secondOpinion: [{ kind: 'charter', open: 3 }], toReview: ['schedule'], toApprove: 0,
+    contract: { datesToSet: 13, draftDocuments: 0, unanswered: 1, unansweredTask: 't' }, money: { requestsToCheck: 2, toDecide: 1, toLookBack: 1, slips: [] },
+    registers: { drafts: 3, draftsIn: null, pastDate: 1, pastDateIn: 'risk' }, willMiss: 1, people: 2,
+  });
+
+  it('holds what has no day, and leaves out what is a matter and the people to talk to', () => {
+    const rows = laterRows(counts(0), { gaps: 12, lessons: 3, rehearse: true, approach: false });
+    expect(rows.map((r) => [r.kind, r.count])).toEqual([['secondOpinion', 3], ['review', 1], ['dates', 13], ['drafts', 3], ['gaps', 12], ['lessons', 3], ['rehearse', 1]]);
+  });
+
+  it('holds the reading’s issues and questions while the facts they rest on are not checked', () => {
+    expect(laterRows(counts(33), { gaps: 0, lessons: 0, rehearse: false, approach: false }).slice(0, 2).map((r) => r.kind)).toEqual(['issues', 'questions']);
+  });
+});
+
+describe('comingUpDays', () => {
+  const dependency = (id: string, on: string): ComingUp => ({ kind: 'entry', entryKind: 'dependency', on, entryId: id, label: id, title: id });
+  const decision = (id: string, on: string): ComingUp => ({ kind: 'decision', on, decisionId: id, question: id, withSponsor: true });
+
+  it('holds everything dated in the next two weeks, the soonest first, and nothing else', () => {
+    const rows = [decision('late', '2027-03-09'), decision('last', '2027-03-24'), decision('after', '2027-03-25'), decision('today', TODAY)];
+    expect(comingUpDays(rows, [], TODAY).map((r) => r.on)).toEqual([TODAY, '2027-03-24']);
+  });
+
+  it('with fewer than two of them, gives the next three dates instead', () => {
+    const rows = ['2027-03-12', '2027-04-30', '2027-05-13', '2027-06-15'].map((on) => decision(on, on));
+    expect(comingUpDays(rows, [], TODAY).map((r) => r.on)).toEqual(['2027-03-12', '2027-04-30', '2027-05-13']);
+  });
+
+  it('leaves out what a matter on the page already says with its day', () => {
+    const held = question('a', { entries: [{ id: 'd1', kind: 'dependency', label: 'D1', title: 'Approval', version: 1, dueOn: '2027-03-15', owner: null, hasOwner: false }], neededBy: '2027-03-15' });
+    const matters = managerMatters(sources({ questions: [held] }));
+    expect(comingUpDays([dependency('d1', '2027-03-15'), dependency('d2', '2027-03-15')], matters, TODAY)).toEqual([dependency('d2', '2027-03-15')]);
+  });
+});
+
+describe('MATTER_KINDS', () => {
+  it('stands in the page’s order: what holds work up, what waits on another company, what is ours, what to look back on', () => {
+    expect(MATTER_KINDS.indexOf('chain')).toBeLessThan(MATTER_KINDS.indexOf('questions'));
+    expect(MATTER_KINDS.indexOf('questions')).toBeLessThan(MATTER_KINDS.indexOf('replan'));
+    expect(MATTER_KINDS.at(-1)).toBe('look_back');
+  });
+});

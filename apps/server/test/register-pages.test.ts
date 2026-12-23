@@ -10,10 +10,11 @@ import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import { parseDocument, readXlsx } from '@almodeer/documents';
-import { deliverablesSentence, logSentence, matrixSentence, messages } from '@almodeer/i18n';
+import { deliverablesSentence, logSentence, matrixSentence, messages, risksSentence } from '@almodeer/i18n';
 import { prepareTestDatabase, READING, TEST_DB } from '../../../packages/db/test/harness';
 import { FIXTURE, OBSERVER, TITLES, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
+import { planId } from '../../../packages/db/seed/plan';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
 import { INTERNAL_ONLY_EXPORTS, logCounts } from '@almodeer/domain';
@@ -157,6 +158,15 @@ describe('what only the managers read', () => {
     await forget(ids);
   });
 
+  it('offers a deliverable the milestone of its name until a person links it to one', async () => {
+    const ids = await contractScope();
+    const mine = async () => (await api('layla').registerPages.deliverables.query({ projectId: P })).deliverables.find((d) => d.factId === ids[0])!;
+    expect(await mine()).toMatchObject({ taskId: null, suggested: null });
+    await owner.query(`update contract_item set fields = fields || '{"title": "Solution design document"}'::jsonb where id = $1`, [ids[0]]);
+    expect(await mine()).toMatchObject({ taskId: null, suggested: { taskId: planId('m2'), name: 'Solution design accepted', due: '2027-03-07' } });
+    await forget(ids);
+  });
+
   it('names both ends of each link the reader may read', async () => {
     const layla = (await api('layla').registerPages.links.query({ projectId: P })).links;
     const hosting = layla.find((l) => l.from.id === FIXTURE.risk('hosting'))!;
@@ -292,6 +302,35 @@ describe('exporting the registers', () => {
     // The co-manager has no such choice, and the stakeholder register is never safe to share outside.
     await expect(link('hana', 'risks', 'xlsx', 'en', true)).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
     await expect(link('layla', 'stakeholders', 'xlsx', 'en', true)).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+  }, 60_000);
+
+  it('writes only the entries someone chose, counts what the file holds, and says that it is not the whole register', async () => {
+    const { entries } = await api('layla').registers.entries.query({ projectId: P, view: 'risks' });
+    const [hosting, annexA] = [TITLES.hosting, TITLES.annexA].map((title) => entries.find((e) => e.title === title)!);
+    const chosen = (who: Who, register: (typeof REGISTER_EXPORTS)[number], language: 'en' | 'ar', entryIds: string[], externalOnly = false) =>
+      api(who).registerPages.exportLink.mutate({ projectId: P, register, format: 'xlsx', language, externalOnly, entryIds });
+    const read = async (url: string) => {
+      const file = readXlsx(new Uint8Array(await (await download(url)).arrayBuffer()));
+      if (!file.ok) throw new Error(file.reason);
+      return { titles: file.sheets[0]!.rows.slice(1).map((r) => r[1]!.value), lines: file.sheets.at(-1)!.rows.map((r) => r[0]!.value) };
+    };
+    const { url } = await chosen('hana', 'risks', 'en', [hosting!.id, annexA!.id]);
+    const two = await read(url);
+    expect(two.titles.sort()).toEqual([TITLES.annexA, TITLES.hosting].sort());
+    expect(two.lines).toContain('2 entries chosen from this register, not all of it');
+    expect(two.lines).toContain(risksSentence({ m: messages('en'), locale: 'en' }, { total: 2, attention: 2 }));
+    expect((await read((await chosen('hana', 'risks', 'ar', [hosting!.id])).url)).lines).toContain('بند واحد مختار من هذا السجل، لا السجل كله');
+    // Chosen and safe to share outside: both hold.
+    expect((await read((await chosen('layla', 'risks', 'en', [hosting!.id, annexA!.id], true)).url)).titles).toEqual([TITLES.annexA]);
+    // The list is signed with the rest of the link, so nobody adds to it.
+    expect((await download(url.replace(annexA!.id, entries.find((e) => e.label === 'R4')!.id))).status).toBe(403);
+    // Choosing an entry gives nobody one they may not read: a team member's file leaves it out, and those who read no register get no link.
+    const theirs = (await api('yousef').registers.entries.query({ projectId: P, view: 'risks' })).entries.map((e) => e.title);
+    expect(theirs.length).toBeLessThan(entries.length);
+    expect((await read((await chosen('yousef', 'risks', 'en', entries.map((e) => e.id))).url)).titles.sort()).toEqual([...theirs].sort());
+    for (const who of NO_READERS) await expect(chosen(who, 'risks', 'en', [hosting!.id]), who).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    // Only a register of entries has entries to choose from.
+    await expect(chosen('layla', 'stakeholders', 'en', [hosting!.id])).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
   }, 60_000);
 
   it('offers only the entries safe to share outside for each register that can hold one, and refuses the choice for the registers whose rows are always internal', async () => {

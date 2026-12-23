@@ -33,6 +33,7 @@ import {
 import { requireManager } from '../access';
 import { archiveItems, type ArchiveItemRow } from '../archive/items';
 import { archivePaths, signArchiveLink } from '../archive/routes';
+import { packsHolding } from '../closure/store';
 import { currentFacts } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { orgProcedure, router } from '../trpc';
@@ -297,6 +298,8 @@ export const archiveRouter = router({
         sharing: meta.manages ? { roles: d.roles, parties: d.parties } : null,
         signedCopyOf: d.signed_copy_of ? { id: d.signed_copy_of, label: d.signed_label ?? '' } : null,
         fromTask: d.task_id ? { id: d.task_id, name: d.task_name ?? '' } : null,
+        /** The closure packs that hold it, for the managers; empty for anyone else. */
+        packs: await packsHolding(tx, d.id),
         manages: meta.manages,
         archived: meta.archived,
         // The preview's pictures and the download, each a link signed for five minutes.

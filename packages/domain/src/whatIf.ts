@@ -8,8 +8,8 @@
  * The working out, in order:
  * 1. The calendar copy takes the days off and the working weekdays the scenario sets.
  * 2. The tasks copy takes each change: a longer or shorter duration, a later start, a hold until a
- *    dependency, a client duty or an assumption's slip, two tasks run side by side, work moved after
- *    go-live (taken out of the network).
+ *    dependency, a client duty or an assumption's slip, two tasks run side by side once a share of the
+ *    first is done (`shareAsLag`), work moved after go-live (taken out of the network).
  * 3. "Move unfinished work to after today" (step 3c's earliest) schedules the copy with the engine.
  *    The key date's finish there is the scenario's earliest date.
  * 4. At the pace so far, measured once on the plan as it is (the past does not change with a
@@ -270,7 +270,7 @@ export function scenarioCalendar(plan: Pick<WhatIfPlan, 'schedule'>, changes: re
  * scenario's; a manual task's start moves instead. Work moved after go-live and typed costs write
  * nothing here: they go through a change request and the budget form.
  */
-export function scheduleEdits(plan: Pick<WhatIfPlan, 'schedule' | 'dependencies' | 'assumptions'>, changes: readonly WhatIfChange[]): ScheduleEdits & { skipped: number[]; unappliable: Unappliable[] } {
+export function scheduleEdits(plan: Pick<WhatIfPlan, 'today' | 'schedule' | 'dependencies' | 'assumptions'>, changes: readonly WhatIfChange[]): ScheduleEdits & { skipped: number[]; unappliable: Unappliable[] } {
   const tasks = new Map(plan.schedule.tasks.map((t) => [t.id, t]));
   const parents = new Set(plan.schedule.tasks.map((t) => t.parentId).filter((p): p is string => p !== null));
   const links = new Map(plan.schedule.links.map((l) => [l.id, l]));
@@ -365,8 +365,60 @@ export function scheduleEdits(plan: Pick<WhatIfPlan, 'schedule' | 'dependencies'
         return;
     }
   });
+  // "Once it is this share done", for work already under way, counts what is left from today: each is measured on the copy with the changes before it in.
+  for (const e of linkEdits.values()) {
+    const from = tasks.get(e.predecessorId)!;
+    if (from.percentComplete <= 0 || from.percentComplete >= 100) continue;
+    const calendar = createCalendar(scenarioCalendar(plan, changes));
+    const others = [...linkEdits.values()].slice(0, [...linkEdits.values()].indexOf(e));
+    const moved = moveUnfinishedWork(scenarioInput(plan, { tasks: [...edits.values()], links: others }, deferredBy(changes), calendar));
+    e.lag = shareAsLag(moved, e.predecessorId, from.percentComplete, e.lag, calendar);
+  }
   const touchesCalendar = changes.some((c) => c.kind === 'daysOff' || c.kind === 'weekdays');
   return { tasks: [...edits.values()], links: [...linkEdits.values()], calendar: touchesCalendar ? scenarioCalendar(plan, changes) : null, skipped, unappliable };
+}
+
+/** The tasks a scenario moves after go-live: out of the network before the key date. */
+const deferredBy = (changes: readonly WhatIfChange[]): Set<string> => new Set(changes.filter((c): c is Extract<WhatIfChange, { kind: 'defer' }> => c.kind === 'defer').map((c) => c.taskId));
+
+/** The copy of the Schedule a scenario moves: the plan's own tasks and links with its edits in, and the deferred work out. */
+function scenarioInput(plan: Pick<WhatIfPlan, 'today' | 'schedule'>, edits: Pick<ScheduleEdits, 'tasks' | 'links'>, removed: ReadonlySet<string>, calendar: Calendar): MoveInput {
+  const input = moveInputOf(plan.schedule, plan.today, calendar);
+  const byEdit = new Map(edits.tasks.map((e) => [e.taskId, e]));
+  const byLink = new Map(edits.links.map((e) => [e.linkId, e]));
+  const tasks: MoveTaskInput[] = input.tasks
+    .filter((t) => !removed.has(t.id))
+    .map((t) => {
+      const e = byEdit.get(t.id);
+      if (!e) return t;
+      return { ...t, duration: e.duration ?? t.duration, constraint: e.constraint ? { ...e.constraint } : t.constraint, start: e.manualStart ?? t.start };
+    });
+  const links = input.links
+    .filter((l) => !removed.has(l.predecessorId) && !removed.has(l.successorId))
+    .map((l) => {
+      const e = byLink.get(l.id);
+      return e ? { ...l, predecessorId: e.predecessorId, type: e.type, lag: { value: e.lag, unit: e.lagUnit } } : l;
+    });
+  return { ...input, calendar, tasks, links };
+}
+
+/**
+ * The Schedule's lag for "once it is `share`% done" on work under way. A lag is a share of a task's whole
+ * length from the day it started, so half of a late task's length can lie weeks behind today while half
+ * of its work is still to do. What is done is done by today, and the rest is done evenly from today to its
+ * finish: the share it has reached is today, and all of it is its finish.
+ */
+function shareAsLag(moved: MoveResult, taskId: string, done: number, share: number, calendar: Calendar): number {
+  const task = moved.after.tasks.find((t) => t.id === taskId)!;
+  const length = task.duration;
+  const elapsed = calendar.workdaysBetween(task.start, moved.from);
+  const left = length - elapsed;
+  const landsAfter = (lag: number) => Math.round((lag * length) / 100);
+  if (left <= 0 || (share <= done && landsAfter(share) <= elapsed)) return share;
+  const days = elapsed + (share <= done ? 0 : Math.ceil((left * (share - done)) / (100 - done)));
+  let lag = Math.max(0, Math.floor((days * 100) / length) - 1);
+  while (lag < 100 && landsAfter(lag) < days) lag += 1;
+  return lag;
 }
 
 /** The working days the remaining work takes at the pace so far, rounded up, worked in whole numbers (as step 3c). */
@@ -377,7 +429,7 @@ function neededAt(remaining: number, doneHundredths: number, plannedDays: number
 }
 
 /** Step 3c's likely date for a date the Schedule gives, at the pace so far; null with no pace. */
-function likelyOf(date: string, today: string, calendar: Calendar, pace: WhatIfPlan['pace']): string | null {
+export function likelyOf(date: string, today: string, calendar: Calendar, pace: WhatIfPlan['pace']): string | null {
   if (!pace || pace.plannedDays === 0 || pace.doneHundredths * 5 < pace.plannedDays * 100) return null;
   const remaining = Math.max(0, calendar.workdaysBetween(today, date));
   return remaining === 0 ? date : calendar.addWorkdays(today, neededAt(remaining, pace.doneHundredths, pace.plannedDays));
@@ -426,43 +478,29 @@ interface Worked {
   keyId: string | null;
   keyEarliest: string;
   removed: Set<string>;
+  /** Changes that name a record the plan no longer holds. */
+  skipped: number[];
 }
 
 /** Works out the scenario's Schedule: the copy with every change, moved as step 3c moves it. */
 function workSchedule(plan: WhatIfPlan, changes: readonly WhatIfChange[]): Worked {
-  const cal = scenarioCalendar(plan, changes);
-  const calendar = createCalendar({ workingWeekdays: cal.workingWeekdays, holidays: cal.holidays });
+  const calendar = createCalendar(scenarioCalendar(plan, changes));
   const edits = scheduleEdits(plan, changes);
-  const removed = new Set(changes.filter((c): c is Extract<WhatIfChange, { kind: 'defer' }> => c.kind === 'defer').map((c) => c.taskId));
-  const input = moveInputOf(plan.schedule, plan.today, calendar);
-  const byEdit = new Map(edits.tasks.map((e) => [e.taskId, e]));
-  const byLink = new Map(edits.links.map((e) => [e.linkId, e]));
-  const tasks: MoveTaskInput[] = input.tasks
-    .filter((t) => !removed.has(t.id))
-    .map((t) => {
-      const e = byEdit.get(t.id);
-      if (!e) return t;
-      return { ...t, duration: e.duration ?? t.duration, constraint: e.constraint ? { ...e.constraint } : t.constraint, start: e.manualStart ?? t.start };
-    });
-  const links = input.links
-    .filter((l) => !removed.has(l.predecessorId) && !removed.has(l.successorId))
-    .map((l) => {
-      const e = byLink.get(l.id);
-      return e ? { ...l, predecessorId: e.predecessorId, type: e.type, lag: { value: e.lag, unit: e.lagUnit } } : l;
-    });
-  const scenarioInput: MoveInput = { ...input, calendar, tasks, links };
-  const moved = moveUnfinishedWork(scenarioInput);
+  const removed = deferredBy(changes);
+  const input = scenarioInput(plan, edits, removed, calendar);
+  const moved = moveUnfinishedWork(input);
   const key = keyTaskOf({ tasks: plan.schedule.tasks.filter((t) => !removed.has(t.id)), finishesOn: plan.schedule.finishesOn }, moved);
   const dates = new Map(moved.after.tasks.map((t) => [t.id, { start: t.start, finish: t.finish }]));
   return {
     moved,
-    input: scenarioInput,
+    input,
     calendar,
     dates,
     critical: moved.after.criticalPath,
     keyId: key?.id ?? null,
     keyEarliest: key ? dates.get(key.id)!.finish : moved.after.projectFinish,
     removed,
+    skipped: edits.skipped,
   };
 }
 
@@ -645,7 +683,7 @@ export function workOutScenario(
       duties,
     },
     tasks: leafTasks,
-    skipped: scheduleEdits(plan, changes).skipped,
+    skipped: now.skipped,
   };
 }
 

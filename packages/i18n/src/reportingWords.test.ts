@@ -283,7 +283,7 @@ describe('the rings’ words (section 5)', () => {
     expect(checkReason('en', { key: 'finish_after_contract', state: 'late', count: 1, items: [{ name: 'Go-live', date: '2027-08-31', expected: '2027-12-08' }] }, SAR)!.line).toBe(
       'The likely finish, 8 December 2027, is after the contract date, 31 August 2027.',
     );
-    expect(checkReason('en', { key: 'over_capacity', state: 'late', count: 2, items: [] }, SAR)!.line).toBe('2 people are over capacity this week or next.');
+    expect(checkReason('en', { key: 'over_capacity', state: 'attention', count: 2, items: [] }, SAR)!.line).toBe('2 people are over capacity this week or next.');
     expect(checkReason('en', { key: 'dates_missed', state: 'fine', count: 0, items: [] }, SAR)).toBeNull();
   });
 

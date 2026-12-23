@@ -12,6 +12,7 @@ import {
   currencyDigits,
   CostOrSavingSchema,
   lessonFit,
+  lessonTouches,
   LESSON_SCOPES,
   type ApproachChoice,
   type Cadence,
@@ -31,6 +32,7 @@ import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { currentFacts, todayOf } from '../living/load';
 import { todayIn } from '../plan/snapshot';
+import { entryView, myPerson, peopleOf, readEntries } from '../registers/load';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 const projectInput = z.object({ projectId: z.uuid() });
@@ -179,6 +181,16 @@ export async function offersOf(tx: Tx, projectId: string) {
   }));
 }
 
+/** The risks and dependencies still open in a project, as a lesson's page names them: each a way in, with who has it, or nobody. */
+async function openEntries(tx: Tx, projectId: string, today: string) {
+  const people = await peopleOf(tx, projectId);
+  const me = await myPerson(tx, projectId);
+  return (await readEntries(tx, projectId, { kinds: ['risk', 'dependency'], state: 'confirmed' }))
+    .map((row) => entryView(row, people, 'manager', me, today))
+    .filter((e) => e.open)
+    .map((e) => ({ entryId: e.id, kind: e.kind as 'risk' | 'dependency', label: e.label, title: e.title, owner: e.owner?.onProject ? { personId: e.owner.id, name: e.owner.name } : null, dueOn: e.dueOn, version: e.version }));
+}
+
 /** The score and why of one lesson for a project, as code computes them now; refused when it does not fit. */
 async function fitNow(tx: Tx, projectId: string, lessonId: string): Promise<{ score: number; why: FitReason[] }> {
   const c = (await candidates(tx, projectId)).find((x) => x.id === lessonId);
@@ -270,7 +282,9 @@ export const lessonsRouter = router({
     ctx.run(async (tx) => {
       const manages = (await tx.execute<{ m: boolean }>(sql`select app.manages_project(${input.projectId}) as m`)).rows[0]?.m ?? false;
       if (!manages || ctx.orgRole === 'guest') return { canManage: false, offers: [] };
-      return { canManage: true, offers: await offersOf(tx, input.projectId) };
+      const offers = await offersOf(tx, input.projectId);
+      const open = await openEntries(tx, input.projectId, await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY));
+      return { canManage: true, offers: offers.map((o) => ({ ...o, touches: lessonTouches(o, open) })) };
     }),
   ),
 

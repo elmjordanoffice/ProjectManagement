@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import { callOwed, callQuestion, callTopics, type OwedInput, type TopicsInput } from './callBrief';
+import type { OpenQuestion } from './matters';
+import type { CommitmentOwner } from './commitments';
+
+const QAMAR = 'qamar';
+const owner = (personId: string): CommitmentOwner => ({ personId, confidence: 'at_risk', checkedOn: '2027-03-01', raisedOn: null, expectedOn: null, stale: false, note: 'Waiting for the interfaces', recordedBy: null });
+const work = (taskId: string, due: string, over: Partial<OwedInput['commitments'][number]> = {}): OwedInput['commitments'][number] => ({
+  taskId, name: taskId, due, dueSource: 'baseline', overdue: false, heldUp: false, kept: false, owners: [owner('yousef')], owedToPartyId: QAMAR, ...over,
+});
+const owed = (over: Partial<OwedInput> = {}) =>
+  callOwed({ today: '2027-03-10', clientPartyId: QAMAR, clientPeople: new Set(['salma']), commitments: [], contractDates: new Map(), dependencies: [], ...over });
+
+describe('what each side owes, on the brief for a call', () => {
+  it('gives the contract’s date with its clause, both dates while two are open, and the Schedule’s own for the rest', () => {
+    const { weOwe } = owed({
+      commitments: [work('Release', '2027-06-15'), work('Handover', '2027-09-26'), work('Design accepted', '2027-03-07', { overdue: true })],
+      contractDates: new Map([
+        ['Release', [{ date: '2027-06-15', source: 'Clause 4.3' }, { date: '2027-06-22', source: 'Annex B, M4' }]],
+        ['Design accepted', [{ date: '2027-03-07', source: 'Annex B, M2' }]],
+        ['Handover', []],
+      ]),
+    });
+    expect(weOwe.map((r) => [r.name, r.on, r.other, r.from, r.daysLate])).toEqual([
+      ['Design accepted', '2027-03-07', null, { kind: 'contract', source: 'Annex B, M2' }, 3],
+      ['Release', '2027-06-15', { on: '2027-06-22', source: 'Annex B, M4' }, { kind: 'contract', source: 'Clause 4.3' }, 0],
+      ['Handover', '2027-09-26', null, { kind: 'schedule' }, 0],
+    ]);
+  });
+
+  it('holds the client’s own work and the dependencies on them, and leaves out what waits for late work of ours', () => {
+    const { weOwe, theyOwe } = owed({
+      commitments: [
+        work('Test data', '2027-05-23', { owners: [owner('salma')], owedToPartyId: null }),
+        work('Design review', '2027-02-28', { owners: [owner('salma')], owedToPartyId: null, overdue: true, heldUp: true }),
+        work('Name a contact', '2027-03-01', { owners: [owner('salma')], owedToPartyId: null, overdue: true }),
+        work('Done', '2027-02-01', { kept: true }),
+      ],
+      dependencies: [
+        { id: 'd1', label: 'D1', title: 'Written approval', neededBy: '2027-03-15', partyId: QAMAR, personId: null },
+        { id: 'd2', label: 'D2', title: 'Servers', neededBy: '2027-03-12', partyId: 'bayan', personId: null },
+        { id: 'd3', label: 'D3', title: 'A name for the steering committee', neededBy: '2027-03-08', partyId: null, personId: 'salma' },
+      ],
+    });
+    expect(weOwe).toEqual([]);
+    expect(theyOwe.map((r) => [r.label, r.name, r.on, r.daysLate])).toEqual([
+      [null, 'Name a contact', '2027-03-01', 9],
+      ['D3', 'A name for the steering committee', '2027-03-08', 2],
+      ['D1', 'Written approval', '2027-03-15', 0],
+      [null, 'Test data', '2027-05-23', 0],
+    ]);
+  });
+
+  it('carries no colleague, no share done and nothing an owner has said', () => {
+    const json = JSON.stringify(owed({ commitments: [work('Release', '2027-06-15')] }));
+    for (const word of ['yousef', 'at_risk', 'percent', 'Waiting for the interfaces']) expect(json).not.toContain(word);
+  });
+});
+
+describe('a question on the brief for a call', () => {
+  const open: OpenQuestion = {
+    key: 'question:q1',
+    question: { id: 'q1', version: 2, text: 'Is the hosting company approved in writing?', why: 'The production environment waits for it.' },
+    findings: [{ id: 'f1', version: 1, title: 'No date for approving', explanation: 'Nothing says when.' }],
+    entries: [
+      { id: 'r1', kind: 'risk', label: 'R1', title: 'The environment is late', version: 1, dueOn: null, owner: 'Yousef Karim', hasOwner: true },
+      { id: 'd1', kind: 'dependency', label: 'D1', title: 'Written approval', version: 3, dueOn: '2027-03-15', owner: 'Yousef Karim', hasOwner: true },
+    ],
+    ways: [{ id: 'w1', title: 'Hosting is approved seven weeks late' }],
+    taskIds: ['hosting'],
+    neededBy: '2027-03-15',
+    quotes: [],
+    options: null,
+    dated: null,
+    decisionId: null,
+  };
+
+  it('keeps what an answer closes and leaves out our risks, their owners and the ways it could fail', () => {
+    const q = callQuestion(open);
+    expect(q).toMatchObject({ text: 'Is the hosting company approved in writing?', question: { id: 'q1', version: 2 }, findings: [{ id: 'f1', version: 1 }], dependencies: [{ id: 'd1', version: 3, label: 'D1', title: 'Written approval', neededBy: '2027-03-15' }] });
+    for (const word of ['Yousef', 'The environment is late', 'seven weeks']) expect(JSON.stringify(q)).not.toContain(word);
+  });
+
+  it('is said with the issue’s own words when nobody has put it as a question', () => {
+    expect(callQuestion({ ...open, question: null })).toMatchObject({ text: 'No date for approving', why: 'Nothing says when.', question: null });
+  });
+});
+
+describe('what the client is likely to raise', () => {
+  const topics = (over: Partial<TopicsInput> = {}) =>
+    callTopics({
+      clientName: 'Qamar Health Cluster',
+      clientPeople: new Set(['salma']),
+      commitments: [
+        {
+          taskId: 'review', name: 'Client review of the design', overdue: true, heldUp: true, kept: false, owners: [owner('salma')],
+          heldUpBy: [{ taskId: 'prototype', name: 'Prototype', owners: ['noor'], daysLate: 24 }, { taskId: 'design', name: 'Solution design', owners: ['yousef'], daysLate: 28 }],
+        },
+      ],
+      planned: new Map([['review', { start: '2027-03-22', finish: '2027-04-04', workingDays: 10 }], ['design', { start: '2027-01-24', finish: '2027-03-17', workingDays: 20 }], ['prototype', { start: '2027-01-21', finish: '2027-03-21', workingDays: 15 }]]),
+      reviewPeriods: [{ days: null, clause: '11.2' }, { days: 10, clause: '7.1' }],
+      sponsorAsks: [
+        { decisionId: 'spec', question: 'Ask Qamar for the interface specification.', decideBy: '2027-03-24' },
+        { decisionId: 'developer', question: 'Add a second developer for eight weeks.', decideBy: '2027-03-15' },
+      ],
+      keyDate: { name: 'Go-live', contract: '2027-08-31', source: 'Clause 4.4', dates: { earliest: '2027-09-26', likely: '2027-12-08' } },
+      kept: [
+        { id: 'holidays', name: 'Holidays', dates: { earliest: '2027-10-03', likely: '2027-12-15' } },
+        { id: 'early', name: 'Start the build early', dates: { earliest: '2027-08-31', likely: '2027-11-03' } },
+      ],
+      ...over,
+    });
+
+  it('gives the days their review would run, the clause that gives them as many, and the work of ours it waits for', () => {
+    expect(topics().reviews).toEqual([
+      { taskId: 'review', name: 'Client review of the design', start: '2027-03-22', finish: '2027-04-04', workingDays: 10, clause: '7.1', after: [{ taskId: 'design', name: 'Solution design', finish: '2027-03-17' }, { taskId: 'prototype', name: 'Prototype', finish: '2027-03-21' }] },
+    ]);
+    // A review the plan gives other days than the contract does cites no clause.
+    expect(topics({ reviewPeriods: [{ days: 5, clause: '7.1' }] }).reviews[0]!.clause).toBeNull();
+  });
+
+  it('names the decision with the sponsor that is about the client, and the kept change that brings the key date back', () => {
+    const t = topics();
+    expect(t.decisions.map((d) => d.decisionId)).toEqual(['spec']);
+    expect(t.bringsBack.map((b) => b.name)).toEqual(['Start the build early']);
+  });
+
+  it('offers no change where the key date is on the contract’s already, or the contract gives none', () => {
+    expect(topics({ keyDate: { name: 'Go-live', contract: '2027-08-31', source: null, dates: { earliest: '2027-08-22', likely: null } } }).bringsBack).toEqual([]);
+    expect(topics({ keyDate: { name: 'Go-live', contract: null, source: null, dates: { earliest: '2027-08-22', likely: null } } }).bringsBack).toEqual([]);
+    expect(topics({ keyDate: null }).bringsBack).toEqual([]);
+  });
+});

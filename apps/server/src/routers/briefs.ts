@@ -11,10 +11,28 @@ import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { briefView, composeMeetingBrief, readBrief } from '../commitments/brief';
 import { projectToday } from '../commitments/load';
+import { composeCall, composeTopics } from '../matters/call';
+import { digestContext } from '../today/procedure';
 
 const language = z.enum(['en', 'ar']);
 
 export const briefsRouter = router({
+  /**
+   * The brief for a call with the client, from the questions open now (../matters/call.ts): what to ask,
+   * what was answered today, and what each side owes. Read beside someone else, so it holds no
+   * colleague's name, no share done and no forecast.
+   */
+  forCall: orgProcedure.input(z.object({ projectId: z.uuid() })).query(async ({ ctx, input }) => {
+    await ctx.run((tx) => requireManager(tx, input.projectId));
+    return composeCall(digestContext(ctx), input.projectId);
+  }),
+
+  /** What the client is likely to ask on it, with our own forecast: asked for only when the manager opens the locked row. */
+  forCallAlone: orgProcedure.input(z.object({ projectId: z.uuid() })).query(async ({ ctx, input }) => {
+    await ctx.run((tx) => requireManager(tx, input.projectId));
+    return composeTopics(digestContext(ctx), input.projectId);
+  }),
+
   /** The project's briefs, the soonest meeting first; past meetings after the coming ones. */
   list: orgProcedure.input(z.object({ projectId: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {

@@ -534,6 +534,8 @@ export const moneyEn = {
     notDecided: 'Record how it turned out once it is decided.',
     outcomeRecorded: 'How it turned out is already recorded.',
     lookBackPast: 'The date to look back on can’t be before today.',
+    decidedAhead: 'The day it was decided can’t be after today.',
+    decidedBeforeRaised: 'It can’t have been decided before the day it was asked.',
     tooManyOptions: 'A decision holds at most eight options.',
     deputyOff: 'Deputy isn’t set up for this organisation.',
     kept: 'A decided decision, or a client request’s, is kept.',

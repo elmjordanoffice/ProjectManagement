@@ -9,6 +9,7 @@ import type { AiSetup } from '@almodeer/ai';
 import { createPool, DEMO } from '@almodeer/db';
 import { isAtRisk, placeOf, PLACES, ringKeys } from '@almodeer/domain';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
+import { addTerms } from '../../../packages/db/test/terms-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
@@ -210,6 +211,59 @@ describe('the commitments on the project', () => {
     const vendor = await api('rami').commitments.party.query({ projectId: P });
     expect(vendor.partyName).toBe('Bayan Hosting');
     expect(vendor.links).toEqual([{ predecessorId: task('Integrate with the hospital information system'), successorId: task('Production environment ready') }]);
+  });
+});
+
+describe('what is owed between two sides, on a representative’s own Today', () => {
+  let takeOut: () => Promise<void>;
+  beforeAll(async () => {
+    takeOut = await addTerms(owner);
+  });
+  afterAll(async () => takeOut?.());
+
+  it('tells each side what they owe and what they are owed, naming none of our work, whose it is or how late', async () => {
+    const salma = await api('salma').commitments.between.query({ projectId: P });
+    expect(salma).toMatchObject({ today: TODAY, myPersonId: person('Salma'), partyName: 'Qamar Health Cluster', managerName: 'Layla Haddad' });
+    // They owe two, and we owe seven that are not done.
+    expect(salma.youOwe.map((r) => [r.name, r.due, r.needs, r.waitsToStart, r.overdue, r.owners.map((o) => [o.name, o.confidence])])).toEqual([
+      ['Client review of the design', '2027-02-28', 2, true, false, [['Salma Rahman', 'sure']]],
+      ['Anonymised test data from the client', '2027-05-23', 0, false, false, [['Salma Rahman', null]]],
+    ]);
+    expect(salma.youAreOwed.filter((r) => !r.kept).map((r) => [r.name, r.planned, r.needsYou])).toEqual([
+      ['Solution design accepted', false, true],
+      ['Integration complete', false, false],
+      ['Release for user acceptance testing', false, false],
+      ['Train forty client staff as trainers', true, false],
+      ['User acceptance testing complete', false, false],
+      ['Go-live', false, false],
+      ['Hand over and close the project', true, false],
+    ]);
+    // What the contract gives them, in its own words.
+    expect(salma.terms.map((t) => [t.term, t.days, t.clause, t.text])).toEqual([
+      ['answer', 10, '7.1', 'The Client shall review each deliverable and either accept it or list its defects in writing within ten (10) working days of receipt.'],
+      ['accepted_when', null, '7.3', 'If the Client does not respond within the period in clause 7.1, the deliverable is deemed accepted.'],
+    ]);
+    const told = JSON.stringify(salma);
+    for (const ours of ['UX design', 'solution design document', 'Dana Yassin', 'Yousef Karim', 'daysLate', 'heldUpBy', 'late_behind']) expect(told).not.toContain(ours);
+
+    const rami = await api('rami').commitments.between.query({ projectId: P });
+    expect(rami.youOwe.map((r) => [r.name, r.needs])).toEqual([['Production environment ready', 1]]);
+    expect(rami).toMatchObject({ partyName: 'Bayan Hosting', youAreOwed: [], terms: [] });
+    expect(JSON.stringify(rami)).not.toContain('hospital information system');
+    // Our side has the list; this is the other side's page.
+    for (const who of ['layla', 'hana', 'yousef', 'omar'] as const) {
+      expect([who, await api(who).commitments.between.query({ projectId: P })]).toEqual([who, expect.objectContaining({ partyName: null, youOwe: [], youAreOwed: [], terms: [] })]);
+    }
+  });
+
+  it('gives a client no term of a contract that is not shared with their side', async () => {
+    const shared = (await owner.query('select id, shared_with_parties from source_document where project_id = $1', [P])).rows;
+    try {
+      await owner.query("update source_document set shared_with_parties = '{}' where project_id = $1", [P]);
+      expect((await api('salma').commitments.between.query({ projectId: P })).terms).toEqual([]);
+    } finally {
+      for (const d of shared) await owner.query('update source_document set shared_with_parties = $2 where id = $1', [d.id, d.shared_with_parties]);
+    }
   });
 });
 

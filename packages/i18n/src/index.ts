@@ -25,6 +25,7 @@ export * from './knowledgeWords';
 export * from './askWords';
 export * from './archiveWords';
 export * from './foresightWords';
+export * from './whatIfWords';
 export * from './rehearsalWords';
 export * from './reviewWords';
 export * from './portfolioWords';

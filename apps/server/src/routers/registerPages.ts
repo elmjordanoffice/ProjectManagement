@@ -7,7 +7,7 @@
  * and the signed link that downloads a register as Excel, Word or PDF. Row-level security decides
  * every row; nothing here reads a draft for anyone but the managers.
  */
-import { attachedCriteria, occurrences, unattachedCriteria, waitsForEvent, type DueRule, type ItemFields } from '@almodeer/domain';
+import { attachedCriteria, occurrences, suggestedMilestone, unattachedCriteria, waitsForEvent, type DueRule, type ItemFields } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -15,7 +15,7 @@ import { orgProcedure, router } from '../trpc';
 import { projectToday } from '../commitments/load';
 import { clauseOf, currentFacts, loadDue, todayOf } from '../living/load';
 import { registerRole } from '../registers/load';
-import { REGISTER_EXPORTS, REGISTER_EXPORT_FORMATS, registerExportPath, sharesOutside } from '../registers/exportNames';
+import { MOST_CHOSEN, REGISTER_EXPORTS, REGISTER_EXPORT_FORMATS, chosenParam, isEntryExport, registerExportPath, sharesOutside } from '../registers/exportNames';
 import { signLink } from '../transfer/links';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -242,13 +242,20 @@ export const registerPagesRouter = router({
           )
         ).rows.map((a) => [a.task_id, a]),
       );
-      const taskNames = new Map((await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where project_id = ${input.projectId}`)).rows.map((t) => [t.id, t.name]));
+      const tasks = (
+        await tx.execute<{ id: string; name: string; deadline: string | null; milestone: boolean }>(
+          sql`select t.id, t.name, t.deadline::text, t.duration = 0 and not exists (select 1 from plan_task c where c.parent_id = t.id) as milestone from plan_task t where t.project_id = ${input.projectId} order by t.position, t.id`,
+        )
+      ).rows;
+      const taskNames = new Map(tasks.map((t) => [t.id, t.name]));
+      const milestones = tasks.filter((t) => t.milestone);
       return {
         managed: true,
         today,
         deliverables: facts.map((f) => {
           const taskId = linked.find((l) => l.fact_key === f.key)?.task_id ?? rules.find((r) => r.fact_fact_key === f.key)?.anchor_task_id ?? null;
           const a = taskId ? acceptances.get(taskId) : undefined;
+          const near = taskId ? null : suggestedMilestone(f.link.label, milestones);
           return {
             factId: f.id,
             key: f.key,
@@ -257,6 +264,8 @@ export const registerPagesRouter = router({
             hasCriteria: withCriteria.has(f.id),
             taskId,
             taskName: taskId ? (taskNames.get(taskId) ?? null) : null,
+            /** The milestone it would hang on, by its name, until a person links it to one. */
+            suggested: near ? { taskId: near.id, name: near.name, due: near.deadline } : null,
             deliveredOn: a?.delivered_on ?? null,
             reviewEnds: a?.review_due ?? null,
             acceptedOn: a ? (a.status === 'accepted' ? a.accepted_on : a.status === 'deemed' ? a.deemed_on : null) : null,
@@ -273,7 +282,8 @@ export const registerPagesRouter = router({
    * A five-minute link to a register as Excel, Word or PDF, in English or Arabic, for anyone who may
    * read it. "Only entries safe to share outside" is the project manager's choice, and never for the
    * stakeholder register, the responsibility matrix or the quality checklist, whose rows are always
-   * internal. The route checks access again.
+   * internal. The route checks access again. `entryIds` are the entries someone chose, for a register
+   * of entries: the file then holds those of them the person may read, and says that it is not all of it.
    */
   exportLink: orgProcedure
     .input(
@@ -282,6 +292,7 @@ export const registerPagesRouter = router({
         format: z.enum(REGISTER_EXPORT_FORMATS),
         language: z.enum(['en', 'ar']),
         externalOnly: z.boolean(),
+        entryIds: z.array(z.uuid()).min(1).max(MOST_CHOSEN).nullable().default(null),
       }),
     )
     .mutation(({ ctx, input }) =>
@@ -293,7 +304,8 @@ export const registerPagesRouter = router({
           const pm = (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${input.projectId}) as ok`)).rows[0]?.ok;
           if (!pm || !sharesOutside(input.register)) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
         }
-        const params = { f: input.format, l: input.language, x: input.externalOnly ? '1' : '0' };
+        if (input.entryIds && !isEntryExport(input.register)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
+        const params = { f: input.format, l: input.language, x: input.externalOnly ? '1' : '0', ...(input.entryIds ? { i: chosenParam(input.entryIds) } : {}) };
         return { url: signLink(ctx.config.FILE_SIGNING_SECRET, registerExportPath(input.projectId, input.register), params, { userId: ctx.userId, orgId: ctx.orgId }) };
       }),
     ),

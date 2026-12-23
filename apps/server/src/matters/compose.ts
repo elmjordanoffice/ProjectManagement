@@ -1,0 +1,164 @@
+/**
+ * What needs the person on one project, counted once (docs/ui/house-style.md section 8): the list the
+ * page, the sidebar, the rail, the phone's tab and All my projects all read, so the number is the same
+ * wherever it shows. The rule is packages/domain/src/matters.ts.
+ *
+ * Composed as the project's digest is (../today/digest.ts): through the routes each page reads for the
+ * role the person holds there, called in process as them, so every route keeps its own checks and the
+ * list can hold nothing their own pages would not show. Anyone but the managers gets their matters from
+ * their digest alone, which has no question, risk, dependency, check-in or forecast to give.
+ */
+import { sql } from '@almodeer/db';
+import {
+  comingUpDays,
+  laterRows,
+  managerMatters,
+  mattersOf,
+  todayCounts,
+  weekOf,
+  weekStartOf,
+  type ComingUp,
+  type LaterRow,
+  type ManagerSources,
+  type Matter,
+  type MatterPerson,
+  type OpenQuestion,
+  type QuestionFor,
+  type ProjectRole,
+  type TodayProject,
+} from '@almodeer/domain';
+import { TRPCError } from '@trpc/server';
+import { todayIn } from '../plan/snapshot';
+import { asPerson, callerFor, composeDigest, heldProject, notOnProject, type DigestContext } from '../today/digest';
+import { withSharedLoads } from '../today/shared';
+import { clientOf, openQuestions } from './questions';
+
+export interface ProjectMatters {
+  project: TodayProject;
+  role: ProjectRole;
+  /** The project's day. */
+  today: string;
+  /** In the page's order. How many there are is the number wherever it shows. */
+  matters: Matter[];
+  /** "When you have time": undated work, never counted. Empty for anyone but the managers. */
+  later: LaterRow[];
+  /** Everything dated in the next two weeks that no matter already says. Empty for anyone but the managers. */
+  comingUp: ComingUp[];
+  /** People the project manager may want to talk to, as a count beside the list and never in it; 0 for anyone else. */
+  people: number;
+}
+
+const sideOf = (kind: string): MatterPerson['side'] => (kind === 'client' || kind === 'vendor' ? kind : kind === 'internal' || kind === 'sponsor' ? 'internal' : 'other');
+
+export function composeMatters(ctx: DigestContext, projectId: string): Promise<ProjectMatters> {
+  return withSharedLoads(ctx, () => compose(ctx, projectId));
+}
+
+/** The questions the contract leaves open on a project, joined, and who at the client to ask. */
+export async function questionsOn(ctx: DigestContext, projectId: string): Promise<{ questions: OpenQuestion[]; for: QuestionFor | null }> {
+  return withSharedLoads(ctx, async () => {
+    const call = await callerFor(ctx);
+    const raid = (await call.registers.entries({ projectId, view: 'raid' })).entries;
+    return { questions: await openQuestions(ctx, call, projectId, raid), for: await clientOf(ctx, projectId) };
+  });
+}
+
+async function compose(ctx: DigestContext, projectId: string): Promise<ProjectMatters> {
+  const project = await asPerson(ctx, (tx) => heldProject(tx, projectId));
+  if (!project?.role) throw notOnProject();
+  if (project.archivedOn) throw new TRPCError({ code: 'BAD_REQUEST', message: 'projectArchived' });
+  const head = { project: { id: project.id, name: project.name, code: project.code, identity: project.identity, finishesOn: project.finishesOn }, role: project.role, today: todayIn(project.timeZone, ctx.config.ALMODEER_TODAY) };
+  if (project.role !== 'manager' && project.role !== 'co_manager') {
+    return { ...head, matters: mattersOf(await composeDigest(ctx, projectId)), later: [], comingUp: [], people: 0 };
+  }
+  return { ...head, ...(await forManagers(ctx, projectId, head.today, project.role === 'manager')) };
+}
+
+async function forManagers(ctx: DigestContext, projectId: string, today: string, pm: boolean): Promise<Pick<ProjectMatters, 'matters' | 'later' | 'comingUp' | 'people'>> {
+  const call = await callerFor(ctx);
+  const input = { projectId };
+  const list = await call.commitments.list(input);
+  const raid = (await call.registers.entries({ projectId, view: 'raid' })).entries;
+  const reading = await call.reading.state(input);
+  const decisions = await call.decisions.list(input);
+  const changes = await call.changes.list(input);
+  const deliveries = await call.acceptance.forProject(input);
+  const dates = await call.dates.view(input);
+  const move = await call.plan.moveUnfinishedPreview(input);
+  const moments = await call.sprintMoments.today(input);
+  const { lines: due } = await call.benefits.due(input);
+  const prompts = pm ? (await call.people.prompts(input)).prompts.length : 0;
+  const counts = todayCounts({
+    manages: true, pm, reading, plans: await call.plans.list(input), commitments: list, dates, outgoing: pm ? await call.outgoing.list({ projectId, view: 'outgoing' }) : null,
+    deliveries, decisions, changes, drafting: await call.drafting.state(input), prompts,
+  })!;
+  const asked = await call.notHeard.askedForDate(input);
+  const { putOff, week } = await asPerson(ctx, async (tx) => {
+    const kept = (await tx.execute<{ put_off: Record<string, string> }>(sql`select put_off from last_seen where project_id = ${projectId} and user_id = app.user_id() and space = 'matters'`)).rows[0]?.put_off ?? {};
+    const days = (await tx.execute<{ working_weekdays: number[] }>(sql`select working_weekdays from project where id = ${projectId}`)).rows[0]!.working_weekdays;
+    return { putOff: new Set(Object.entries(kept).filter(([, until]) => until > today).map(([key]) => key)), week: weekOf(today, weekStartOf(days)) };
+  });
+
+  const open = decisions.decisions.filter((d) => d.status === 'open');
+  const toMake = (d: (typeof open)[number]) => ({ decisionId: d.id, question: d.question, decideBy: d.decideBy });
+  const questions = await openQuestions(ctx, call, projectId, raid);
+  const sources: ManagerSources = {
+    pm,
+    today,
+    factsToCheck: reading.counts?.proposed ?? 0,
+    commitments: list.commitments,
+    people: new Map(list.people.map((p) => [p.id, { name: p.name, side: sideOf(p.partyKind) }])),
+    asked: new Map(asked.map((a) => [a.taskId, { on: a.askedOn }])),
+    slips: open.filter((d) => d.kind === 'slip').map((d) => ({ id: d.id, taskId: d.taskId })),
+    questions,
+    questionsFor: questions.length > 0 ? await clientOf(ctx, projectId) : null,
+    deliveries: deliveries.deliveries
+      .filter((d) => d.reviewState === 'ended')
+      .map((d) => ({ id: d.id, taskId: d.task.id, taskName: d.task.name, round: d.round, deliveredOn: d.deliveredOn, reviewDue: d.reviewDue })),
+    sponsorAsks: open.filter((d) => d.askedOfSponsor).map(toMake),
+    requests: changes.log.filter((c) => c.status === 'assessing').map((c) => ({ changeId: c.id, title: c.request, assessBy: c.assessBy })),
+    decisions: open.filter((d) => d.kind === 'general' && !d.askedOfSponsor).map(toMake),
+    entries: raid.flatMap((e) => (e.pastItsDate && e.dueOn && (e.kind === 'risk' || e.kind === 'issue' || e.kind === 'dependency') ? [{ entryId: e.id, kind: e.kind, label: e.label, title: e.title, dueOn: e.dueOn }] : [])),
+    replan: move.updates.length > 0 ? { week, plannedBeforeToday: move.plannedBeforeToday, keyDate: move.keyDate, closeFirst: move.closeFirst } : null,
+    sprint: moments.cards.length > 0 ? { cards: moments.cards, sprint: moments.sprint?.number ?? null } : null,
+    due,
+    lookBacks: decisions.decisions.filter((d) => d.toLookBack).map((d) => ({ decisionId: d.id, question: d.question, lookBackOn: d.lookBackOn!, decidedOn: d.decidedOn })),
+    left: putOff,
+  };
+  const matters = managerMatters(sources);
+
+  const lessons = await call.lessons.offers(input);
+  const approach = await call.approach.get(input);
+  const later = laterRows(counts, {
+    gaps: (await call.gaps.list(input)).open.length,
+    lessons: lessons.canManage ? lessons.offers.filter((o) => o.answer === null).length : 0,
+    rehearse: (await call.rehearsal.offer(input)).offered,
+    approach: !!approach.asks && !!approach.suggestion,
+  });
+
+  const warning = await call.status.warning(input);
+  const briefs = await call.briefs.list(input);
+  const planned = new Set(list.commitments.map((c) => c.taskId));
+  const rows: ComingUp[] = [
+    ...list.commitments
+      .filter((c) => !c.kept && !c.inProgressSince)
+      .map((c): ComingUp => ({
+        kind: 'commitment', on: c.due, taskId: c.taskId, name: c.name, milestone: c.milestone, confidence: c.confidence, waits: c.waitsToStart,
+        owners: c.owners.flatMap((o) => { const p = sources.people.get(o.personId); return p ? [p] : []; }),
+      })),
+    ...open.filter((d) => d.decideBy && (pm || d.askedOfSponsor)).map((d): ComingUp => ({ kind: 'decision', on: d.decideBy!, decisionId: d.id, question: d.question, withSponsor: d.askedOfSponsor })),
+    ...raid.flatMap((e): ComingUp[] => (e.open && e.dueOn && !e.asksIfHeld ? [{ kind: 'entry', on: e.dueOn, entryId: e.id, entryKind: e.kind as 'risk', label: e.label, title: e.title }] : [])),
+    // A contract date the Schedule carries is said once, as the commitment that meets it.
+    ...[...dates.groups.passed, ...dates.groups.coming_up, ...dates.groups.later].flatMap((r): ComingUp[] => {
+      const o = r.occurrence;
+      const task = o?.subject?.kind === 'task' ? o.subject.id : (r.planTask?.id ?? null);
+      if (!o?.on || o.mark || r.source === 'review' || (task !== null && planned.has(task))) return [];
+      return [{ kind: 'contract', on: o.on, label: r.label, clause: r.sourceLabel.kind === 'clause' ? r.sourceLabel.clause : r.sourceLabel.kind === 'written' ? r.sourceLabel.source : null, ruleId: r.rule?.id ?? null, factId: r.fact?.id ?? null }];
+    }),
+    ...deliveries.deliveries.flatMap((d): ComingUp[] => ((d.reviewState === 'open' || d.reviewState === 'ends_today') && d.reviewDue ? [{ kind: 'review', on: d.reviewDue, deliveryId: d.id, taskId: d.task.id, taskName: d.task.name }] : [])),
+    ...briefs.filter((b) => !b.past).map((b): ComingUp => ({ kind: 'meeting', on: b.meetsOn, briefId: b.id, with: b.with, partyName: b.partyName, title: b.title })),
+    ...decisions.decisions.flatMap((d): ComingUp[] => (d.status === 'decided' && d.lookBackOn && d.outcome === null ? [{ kind: 'look_back', on: d.lookBackOn, decisionId: d.id, question: d.question }] : [])),
+    ...(warning?.worse ? [{ kind: 'status' as const, on: warning.worse.on, status: warning.worse.status }] : []),
+  ];
+  return { matters, later, comingUp: comingUpDays(rows, matters, today), people: prompts };
+}

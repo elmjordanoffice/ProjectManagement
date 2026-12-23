@@ -7,27 +7,10 @@
 import { GUEST_PROJECT_ROLES, type ProjectRole, type TodayArchivedDue } from '@almodeer/domain';
 import { sql } from '@almodeer/db';
 import { z } from 'zod';
-import { authedProcedure, orgProcedure, router } from '../trpc';
-import { callerFor, composeDigest, type DigestContext } from '../today/digest';
-import { oneOfFour } from '../today/limit';
-import { withSharedLoads } from '../today/shared';
+import { orgProcedure, router } from '../trpc';
+import { callerFor, composeDigest } from '../today/digest';
 import { prepareProjects } from '../today/prepare';
-
-const digestContext = (ctx: DigestContext): DigestContext => ({ db: ctx.db, config: ctx.config, ai: ctx.ai, files: ctx.files, userId: ctx.userId, orgId: ctx.orgId });
-
-/**
- * A route of the organisation open, run once one of the person's four places is free (limit.ts): the
- * place is taken before the organisation's own check, so the batched request for every project holds at
- * most four of the pool's connections at any moment, the checks included. The digest's loads are shared
- * from that check on (today/shared.ts).
- */
-const fourAtATime = authedProcedure
-  .use(({ ctx, next }) => {
-    const orgId = ctx.orgId;
-    // Without an organisation the check that follows refuses the request, and nothing is read to share.
-    return oneOfFour(ctx.userId, () => (orgId ? withSharedLoads({ userId: ctx.userId, orgId }, () => next()) : next()));
-  })
-  .concat(orgProcedure);
+import { digestContext, fourAtATime } from '../today/procedure';
 
 export const todayRouter = router({
   /**

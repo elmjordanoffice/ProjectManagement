@@ -2545,6 +2545,8 @@ export const en = {
       internal: 'Internal',
       managersOnly: 'Internal: managers only',
       safe: 'Safe to share outside',
+      /** Under the title of a file that holds only the entries someone chose, so it is never read as the whole register. */
+      chosen: plural({ zero: 'None of the entries chosen from this register', one: '1 entry chosen from this register, not all of it', other: '{count} entries chosen from this register, not all of it' }),
       organisation: 'Organisation: {name}',
       project: 'Project: {name}',
       exportedBy: 'Exported by {name} on {date}',

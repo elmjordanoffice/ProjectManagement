@@ -16,6 +16,7 @@ import {
   firstParagraph,
   KNOWLEDGE_KINDS,
   KnowledgeInputSchema,
+  REVIEWED_KINDS,
   type KnowledgeKind,
   type KnowledgeStatus,
   type KnowledgeTarget,
@@ -25,6 +26,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { clockIn, dayOrNone } from '../plan/clock';
 import { todayIn } from '../plan/snapshot';
 import { signLink } from '../transfer/links';
 import { requireMember } from './lessons';
@@ -49,10 +51,13 @@ type ItemRow = {
   status: KnowledgeStatus;
   updated_at: Date;
   version: number;
+  check_asked_by: string | null;
+  check_asked_by_name: string | null;
+  check_asked_at: string | null;
 };
 
 const ITEM_COLUMNS = sql`k.id, k.kind, k.title, k.body, k.fields, k.tags, k.keeper_id, u.name as keeper_name, k.review_on::text, k.last_checked_on::text,
-  k.status, k.updated_at, k.version`;
+  k.status, k.updated_at, k.version, k.check_asked_by, (select a.name from app_user a where a.id = k.check_asked_by) as check_asked_by_name, k.check_asked_at::text`;
 
 /** What an item answers first with: a guide's first paragraph, a term's meaning, what to ask a contact about, a client question's answer, a template file's description. */
 function answerFirst(r: ItemRow): string {
@@ -66,7 +71,12 @@ function answerFirst(r: ItemRow): string {
   }
 }
 
-function itemView(r: ItemRow, today: string, me: { userId: string; orgRole: string }) {
+/** Who asked the keeper to check an item, and on which day of the Library's calendar, while the ask stands. */
+function asked(r: ItemRow, pinned: string | undefined, me: string) {
+  return r.check_asked_by ? { by: r.check_asked_by_name ?? '', byMe: r.check_asked_by === me, on: dayOrNone(clockIn('UTC', pinned), r.check_asked_at)! } : null;
+}
+
+function itemView(r: ItemRow, today: string, pinned: string | undefined, me: { userId: string; orgRole: string }) {
   const { fileKey: _key, sha256: _sha, ...fields } = r.fields;
   return {
     id: r.id,
@@ -81,6 +91,8 @@ function itemView(r: ItemRow, today: string, me: { userId: string; orgRole: stri
     lastCheckedOn: r.last_checked_on,
     status: r.status,
     due: dueForCheck({ kind: r.kind, reviewOn: r.review_on, status: r.status }, today),
+    /** Asked of its keeper, "Is it still right?" (docs/ui/pages/paper.md), until they answer. */
+    asked: asked(r, pinned, me.userId),
     canEdit: editsKnowledge({ keeperId: r.keeper_id }, me),
     version: r.version,
   };
@@ -142,7 +154,7 @@ export const knowledgeRouter = router({
               where k.status = 'published' order by k.kind, lower(k.title), k.id`,
         )
       ).rows;
-      const items = rows.map((r) => itemView(r, today, { userId: ctx.userId, orgRole: ctx.orgRole }));
+      const items = rows.map((r) => itemView(r, today, ctx.config.ALMODEER_TODAY, { userId: ctx.userId, orgRole: ctx.orgRole }));
       const counts = Object.fromEntries(KNOWLEDGE_KINDS.map((k) => [k, items.filter((i) => i.kind === k).length])) as Record<KnowledgeKind, number>;
       return { today, counts: { ...counts, due: items.filter((i) => i.due).length }, items };
     }),
@@ -167,7 +179,30 @@ export const knowledgeRouter = router({
         const project = l.reads ? (await tx.execute<{ name: string }>(sql`select name from project where id = ${l.target_project_id}`)).rows[0]?.name ?? null : null;
         out.push({ id: l.id, type: l.target_type, targetId: l.reads ? l.target_id : null, projectId: l.reads ? l.target_project_id : null, project, label, reads: l.reads && label !== null });
       }
-      return { item: itemView(row, today, { userId: ctx.userId, orgRole: ctx.orgRole }), links: out };
+      return { item: itemView(row, today, ctx.config.ALMODEER_TODAY, { userId: ctx.userId, orgRole: ctx.orgRole }), links: out };
+    }),
+  ),
+
+  /** What others asked this person to check, as the keeper, the longest asked first: their line on Today. */
+  askedOfMe: orgProcedure.query(({ ctx }) =>
+    ctx.run(async (tx) => {
+      if (ctx.orgRole === 'guest') return [];
+      const rows = (
+        await tx.execute<ItemRow>(
+          sql`select ${ITEM_COLUMNS} from knowledge_item k join app_user u on u.id = k.keeper_id
+              where k.keeper_id = app.user_id() and k.check_asked_at is not null and k.status = 'published' order by k.check_asked_at, k.id`,
+        )
+      ).rows;
+      return rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, version: r.version, asked: asked(r, ctx.config.ALMODEER_TODAY, ctx.userId)! }));
+    }),
+  ),
+
+  /** "Ask Hana to check it": any member asks an item's keeper to look at it; `on: false` takes the ask back. */
+  askKeeper: orgProcedure.input(z.object({ id: z.uuid(), on: z.boolean() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      requireMember(ctx.orgRole);
+      await tx.execute(sql`select app.ask_keeper(${input.id}, ${input.on})`);
+      return { asked: asked(await readItem(tx, input.id), ctx.config.ALMODEER_TODAY, ctx.userId) };
     }),
   ),
 
@@ -259,11 +294,16 @@ export const knowledgeRouter = router({
     }),
   ),
 
-  /** "Still right": the review date moves on a year from today. */
+  /** "Still right": the review date moves on a year from today, where the kind keeps one, and an ask to check it is answered. */
   stillRight: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       requireMember(ctx.orgRole);
-      await mustEdit(tx, input.id, ctx);
+      const item = await mustEdit(tx, input.id, ctx);
+      if (!REVIEWED_KINDS.includes(item.kind)) {
+        const same = item.version === input.version;
+        if (same) await tx.execute(sql`select app.ask_keeper(${item.id}, false)`);
+        return { version: await expectUpdated(tx, same ? [{ version: item.version }] : [], 'knowledge_item', item.id) };
+      }
       const today = todayIn('UTC', ctx.config.ALMODEER_TODAY);
       const rows = (
         await tx.execute<{ version: number }>(

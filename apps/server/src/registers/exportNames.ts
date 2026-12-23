@@ -32,7 +32,21 @@ export const REGISTER_EXPORT_MEDIA: Record<RegisterExportFormat, string> = {
   pdf: 'application/pdf',
 };
 
-/** The parameters a signed link carries besides the grant: format, language, and whether only entries safe to share outside go in. */
-export const REGISTER_EXPORT_PARAMS = ['f', 'l', 'x'] as const;
+/** The registers whose rows are the log's entries, from which some can be chosen. */
+export const ENTRY_EXPORTS = ['risks', 'raid', 'issues', 'assumptions', 'dependencies', 'lessons', 'benefits'] as const satisfies readonly RegisterExport[];
+export type EntryExport = (typeof ENTRY_EXPORTS)[number];
+export const isEntryExport = (register: RegisterExport): register is EntryExport => (ENTRY_EXPORTS as readonly string[]).includes(register);
+
+/** The most entries one file of chosen entries holds. A register longer than this is exported whole. */
+export const MOST_CHOSEN = 200;
+
+/**
+ * The parameters a signed link carries besides the grant: format, language, whether only entries safe to
+ * share outside go in, and the entries chosen (`chosenParam`), or none for the whole register.
+ */
+export const REGISTER_EXPORT_PARAMS = ['f', 'l', 'x', 'i'] as const;
+
+export const chosenParam = (ids: readonly string[]): string => ids.join('.');
+export const chosenOf = (param: string | undefined): string[] | null => (param ? param.split('.') : null);
 
 export const registerExportPath = (projectId: string, register: RegisterExport) => `/api/projects/${projectId}/registers/${register}/export`;

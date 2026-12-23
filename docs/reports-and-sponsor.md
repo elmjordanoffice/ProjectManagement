@@ -193,12 +193,12 @@ Every source exists by the end of step 3b, or step 3a where named.
 | Stakeholders | Commitments owed to the client that are at risk, for any reason | Any | – | Nothing owed to the client | Commitments (`docs/commitments.md` section 4) |
 | Stakeholders | Parties no message in the communication plan reaches | Any | – | No communication item confirmed | Communication plan (3b) |
 | Stakeholders | People to manage closely who are less engaged than wanted | Any | – | Engagement not set for anyone to manage closely | Stakeholder register (3b), counts only |
-| Resources | People over capacity this week or next | – | Any | No one assigned | Workload (UX-52, UX-63) |
+| Resources | People over capacity this week or next | Any | – | No one assigned | Workload (UX-52, UX-63) |
 | Resources | Unfinished tasks with no one assigned | Any | – | No task | Schedule |
 | Resources | Deliverables with no one, or two people, accountable | Any | – | No responsibility matrix row | Gap checks `no_accountable` and `two_accountable` (3b) |
 | Risk | Risks that need attention with no owner, no response or no review date | Any | – | No risk confirmed | Risk register (3b), including `risk_without_owner` |
 | Risk | Risks past their review date | – | Any | As above | Risk register (3b) |
-| Risk | Assumptions past their verify-by date, or with none | Any | – | No assumption confirmed | Gap check `assumption_unconfirmed` (3b) |
+| Risk | Assumptions past their verify-by date, or with none | With none | Past the date | No assumption confirmed | Gap check `assumption_unconfirmed` (3b) |
 | Risk | Issues with no owner, or past their review date | No owner | Past its review date | No issue confirmed | Issue log (3b) |
 
 - A risk "needs attention" as step 3b defines it (`docs/spaces-and-registers.md` section 6.2).

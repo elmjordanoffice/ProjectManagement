@@ -90,6 +90,21 @@ export const packApprovalMatches = (r: Pick<PackRow, 'status' | 'approved_hash' 
 
 export const stateOf = (r: Pick<PackRow, 'status' | 'outcome' | 'answer_via'>): PackState => packState({ status: r.status, outcome: r.outcome, answerVia: r.answer_via });
 
+/**
+ * The closure packs that hold a file, first to last, with how far each has got. Row-level security gives a
+ * project's packs to its managers alone, so for anyone else there are none.
+ */
+export async function packsHolding(tx: Tx, documentId: string): Promise<{ id: string; number: number; party: string; state: PackState; sentOn: string | null; answeredOn: string | null }[]> {
+  const rows = (
+    await tx.execute<Pick<PackRow, 'id' | 'number' | 'party_name' | 'status' | 'outcome' | 'answer_via' | 'sent_on' | 'outcome_on'>>(
+      sql`select o.id, c.number, pa.name as party_name, o.status::text as status, o.outcome::text as outcome, c.answer_via, o.sent_on::text, o.outcome_on::text
+          from closure_pack_item i join closure_pack c on c.outgoing_id = i.pack_id join outgoing o on o.id = c.outgoing_id join party pa on pa.id = c.party_id
+          where i.item_id = ${documentId} and i.item_type in ('source', 'file', 'task_file') and o.status <> 'cancelled' order by o.created_at, o.id`,
+    )
+  ).rows;
+  return rows.map((r) => ({ id: r.id, number: r.number, party: r.party_name, state: stateOf(r), sentOn: r.sent_on, answeredOn: r.outcome_on }));
+}
+
 /** A sent pack shared with the caller, through app.shared_outgoing: the party's representatives, and the roles ticked. */
 export interface SharedPack {
   id: string;

@@ -172,6 +172,25 @@ describe('working out a scenario (section 6.3)', () => {
     expect(scheduleEdits(p, [{ kind: 'overlap', linkId: L.designReview, fromTaskId: T.build, percent: 50 }]).skipped).toEqual([0]);
   });
 
+  it('counts "once it is this share done" from today when the work is under way and late', () => {
+    // The design is ten days long, started four weeks ago and is half done: what is left takes the five days from today, 31 January.
+    const p = plan({ today: '2027-01-31' });
+    const late = plan({ today: '2027-01-31', schedule: { ...p.schedule, tasks: p.schedule.tasks.map((t) => (t.id === T.design ? { ...t, status: 'in_progress', percentComplete: 50, actualStart: '2027-01-03' } : t)) } });
+    const starts = (percent: number, under = late) => {
+      const r = workOutScenario(under, [{ kind: 'overlap', linkId: L.reviewBuild, fromTaskId: T.design, percent }], 'plan');
+      return r.tasks.find((t) => t.taskId === T.build)!.start;
+    };
+    // What is done already is done today; a fifth of the rest takes a day; all of it is the day after it finishes.
+    expect([20, 50, 60, 80, 100].map((n) => starts(n))).toEqual(['2027-01-31', '2027-01-31', '2027-02-01', '2027-02-03', '2027-02-07']);
+    expect(workOutScenario(late, [], 'plan').tasks.find((t) => t.taskId === T.design)!.finish).toBe('2027-02-04');
+    // Work not begun is counted over its own length, as the Schedule's lag is.
+    expect(starts(50, p)).toBe('2027-02-07');
+    // What the Schedule is given is what was worked out, so applying it lands on the same day.
+    const [link] = scheduleEdits(late, [{ kind: 'overlap', linkId: L.reviewBuild, fromTaskId: T.design, percent: 60 }]).links;
+    expect(link).toMatchObject({ type: 'SS', lagUnit: '%' });
+    expect(link!.lag).toBeGreaterThan(60);
+  });
+
   it('adds days off to the calendar copy, and moves work after go-live out of the network', () => {
     const p = plan();
     const off = workOutScenario(p, [{ kind: 'daysOff', from: '2027-01-10', to: '2027-01-14' }], 'plan');

@@ -134,8 +134,8 @@ describe('the health rings', () => {
       count: 1,
       items: [{ kind: 'party', id: 'q', name: 'Qamar Health Cluster', date: '2027-02-17' }],
     });
-    expect(states(ring(r, 'resources'))).toEqual({ over_capacity: 'late', unassigned: 'attention', accountability: 'attention' });
-    expect(ring(r, 'resources').checks[0]).toEqual({ key: 'over_capacity', state: 'late', count: 2, items: [] });
+    expect(states(ring(r, 'resources'))).toEqual({ over_capacity: 'attention', unassigned: 'attention', accountability: 'attention' });
+    expect(ring(r, 'resources').checks[0]).toEqual({ key: 'over_capacity', state: 'attention', count: 2, items: [] });
   });
 
   it('risk: open risks that lack an owner, a response or a review date, needing attention or not; past review; assumptions; issues', () => {
@@ -154,7 +154,13 @@ describe('the health rings', () => {
     expect(states(k)).toEqual({ risks_incomplete: 'attention', risks_past_review: 'late', assumptions_unverified: 'attention', issues: 'attention' });
     expect(k.checks[0]!.items.map((i) => [i.id, i.lacks])).toEqual([['r1', ['review_date']], ['r4', ['review_date']], ['r2', ['owner']]]);
     expect(k.checks[1]!.items.map((i) => i.id)).toEqual(['r2']);
-    const late = healthRings({ ...empty(), issues: [{ id: 'i1', title: 'x', open: true, ownerOnProject: true, reviewOn: '2027-03-01' }] });
+    const late = healthRings({
+      ...empty(),
+      assumptions: [{ id: 'a1', title: 'x', open: true, verifyBy: null }, { id: 'a2', title: 'y', open: true, verifyBy: '2027-03-01' }],
+      issues: [{ id: 'i1', title: 'x', open: true, ownerOnProject: true, reviewOn: '2027-03-01' }],
+    });
+    // An assumption with no date to check it by needs attention; one past that date is late.
+    expect(ring(late, 'risk').checks[2]).toMatchObject({ state: 'late', count: 2 });
     expect(ring(late, 'risk').checks[3]).toMatchObject({ state: 'late', items: [{ issue: 'past_review' }] });
   });
 });

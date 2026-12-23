@@ -19,6 +19,7 @@ import {
   LINK_RELATIONS,
   REGISTER_KINDS,
   REGISTER_TABLES,
+  SHARINGS,
   ReasonSchema,
   TagsSchema,
   type EntryView,
@@ -219,6 +220,30 @@ export const registersRouter = router({
           )
         ).rows;
         return { version: await expectUpdated(tx, rows, 'register_entry', row.id) };
+      }),
+    ),
+
+  /**
+   * Who can see the entries someone chose: the team, or anyone they are shared with. Every one of them at the
+   * version the manager saw, or none; nothing else about them changes.
+   */
+  setSharing: orgProcedure
+    .input(z.object({ sharing: z.enum(SHARINGS), rows: z.array(z.object({ id: z.uuid(), version: z.number().int() })).min(1).max(200) }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const projects = new Set<string>();
+        for (const r of input.rows) projects.add(await projectOfRow(tx, 'register_entry', r.id));
+        for (const p of projects) await requireManager(tx, p);
+        const entries: { id: string; version: number }[] = [];
+        for (const r of input.rows) {
+          const rows = (
+            await tx.execute<{ version: number }>(
+              sql`update register_entry set sharing = ${input.sharing} where id = ${r.id} and version = ${r.version} and state <> 'set_aside' returning version`,
+            )
+          ).rows;
+          entries.push({ id: r.id, version: await expectUpdated(tx, rows, 'register_entry', r.id) });
+        }
+        return { entries };
       }),
     ),
 

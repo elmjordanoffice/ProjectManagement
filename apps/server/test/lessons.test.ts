@@ -187,6 +187,13 @@ describe('lessons offered to the Qamar patient portal (section 14)', () => {
       { kind: 'term', term: 'hosting', record: { kind: 'risk', title: HOSTING_RISK } },
       { kind: 'term', term: 'approvals', record: { kind: 'dependency', title: APPROVAL_DEPENDENCY } },
     ]);
+    // What it is about here, each a way in: nobody has either, so its page asks for an owner. The other two touch no open risk or dependency.
+    const { entries } = await api('layla').registers.entries.query({ projectId: DEMO.project, view: 'raid' });
+    const of = (title: string) => entries.find((e) => e.title === title)!;
+    expect(l1.touches).toEqual(
+      [of(APPROVAL_DEPENDENCY), of(HOSTING_RISK)].map((e) => ({ entryId: e.id, kind: e.kind, label: e.label, title: e.title, owner: null, dueOn: e.dueOn, version: e.version })),
+    );
+    expect(page.offers.slice(1).map((o) => o.touches)).toEqual([[], []]);
     expect(l1.why.map((w) => (w.kind === 'approach' ? '' : fitReasonLine('en', w))).join(' ')).toBe(
       `Same client, Qamar Health Cluster. Mentions hosting, like the risk “${HOSTING_RISK.replace(/\.$/, '')}”. Mentions approvals, like the dependency “${APPROVAL_DEPENDENCY.replace(/\.$/, '')}”.`,
     );
@@ -265,6 +272,39 @@ describe('the Library (section 15)', () => {
     expect(guide.due).toBe(true);
     await api('hana').knowledge.stillRight.mutate({ id: guide.id, version: guide.version });
     expect((await api('hana').knowledge.item.query({ id: k.library.guide })).item).toMatchObject({ due: false, reviewOn: '2028-03-10', lastCheckedOn: '2027-03-10' });
+  });
+
+  it('a member asks the keeper to check an item, who meets it on their Today until they answer', async () => {
+    const item = async (who: Who, id: string) => (await api(who).knowledge.item.query({ id })).item;
+    const before = await item('lina', k.library.guide);
+    expect([before.asked, await api('hana').knowledge.askedOfMe.query()]).toEqual([null, []]);
+    await expect(api('salma').knowledge.askKeeper.mutate({ id: before.id, on: true })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await expect(api('hana').knowledge.askKeeper.mutate({ id: before.id, on: true })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+
+    const ask = { by: DEMO.users.lina.name, byMe: true, on: '2027-03-10' };
+    expect(await api('lina').knowledge.askKeeper.mutate({ id: before.id, on: true })).toEqual({ asked: ask });
+    // One ask stands, the first; it moves no version, and nobody but the asker or those who change the item end it.
+    expect((await api('yousef').knowledge.askKeeper.mutate({ id: before.id, on: true })).asked).toEqual({ ...ask, byMe: false });
+    await expect(api('yousef').knowledge.askKeeper.mutate({ id: before.id, on: false })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    expect((await item('hana', before.id)).version).toBe(before.version);
+    expect(await api('hana').knowledge.askedOfMe.query()).toEqual([{ id: before.id, kind: 'guide', title: before.title, version: before.version, asked: { ...ask, byMe: false } }]);
+    for (const who of ['lina', 'yousef', 'maha', 'salma'] as const) expect([who, await api(who).knowledge.askedOfMe.query()]).toEqual([who, []]);
+
+    // Taken back, asked again and answered.
+    expect(await api('lina').knowledge.askKeeper.mutate({ id: before.id, on: false })).toEqual({ asked: null });
+    await api('lina').knowledge.askKeeper.mutate({ id: before.id, on: true });
+    await api('hana').knowledge.stillRight.mutate({ id: before.id, version: before.version });
+    expect([(await item('lina', before.id)).asked, await api('hana').knowledge.askedOfMe.query()]).toEqual([null, []]);
+
+    // A template file keeps no review date: "Still right" answers the ask alone. Handed on, an ask goes with it.
+    const template = await item('lina', k.library.template);
+    const keeper = (['hana', 'layla', 'maha'] as const).find((w) => DEMO.users[w].id === template.keeper.id)!;
+    await api('lina').knowledge.askKeeper.mutate({ id: template.id, on: true });
+    const { version } = await api(keeper).knowledge.handOn.mutate({ id: template.id, version: template.version, keeperId: DEMO.users.yousef.id });
+    expect((await api('yousef').knowledge.askedOfMe.query()).map((a) => a.id)).toEqual([template.id]);
+    expect(await api('yousef').knowledge.stillRight.mutate({ id: template.id, version })).toEqual({ version });
+    expect(await api('yousef').knowledge.askedOfMe.query()).toEqual([]);
+    await api('yousef').knowledge.handOn.mutate({ id: template.id, version, keeperId: template.keeper.id });
   });
 
   it('offers the template file through a link signed for the reader', async () => {

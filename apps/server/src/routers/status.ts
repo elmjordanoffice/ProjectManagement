@@ -5,7 +5,7 @@
  * here, or anywhere, takes a status, a reason or a finish: the only status ever recorded is the
  * rule's. The evidence it rests on stays on the server.
  */
-import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, foreseeStatus, healthRingsWithSprints, occurrences, projectDayOf, weekStartOf, type ProjectStatus } from '@almodeer/domain';
+import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, finishOf, foreseeStatus, healthRingsWithSprints, occurrences, projectDayOf, weekStartOf, type ProjectStatus } from '@almodeer/domain';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -78,6 +78,38 @@ export const statusRouter = router({
     const { view } = await readStatus(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, input.projectId);
     if (!view) throw notAllowed();
     return view;
+  }),
+
+  /**
+   * Each of the caller's own projects with its finish against its contract, for the project switcher
+   * (docs/ui/pages/sheets-states.md section 9): the status, the contract's date, and when it lands, each
+   * date with what it rests on (packages/domain `finishOf`). The status and where it lands are there for
+   * those who read them on the project itself; anyone else gets the contract's date alone, as the list of
+   * projects gives it, and nothing that says the rest exists. Archived projects are left to the list.
+   */
+  finishes: orgProcedure.query(async ({ ctx }) => {
+    const mine = await ctx.run(
+      async (tx) =>
+        (
+          await tx.execute<{ id: string; finishes_on: string | null; reads: boolean }>(
+            sql`select p.id, p.finishes_on::text, app.status_reader(p.id) is not null as reads from project p
+                where app.project_role(p.id) is not null and p.archived_on is null order by p.created_at, p.id`,
+          )
+        ).rows,
+    );
+    const finishes = [];
+    for (const p of mine) {
+      const view = p.reads ? (await readStatus(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, p.id)).view : null;
+      const contract = view?.forecast?.contract ?? (p.finishes_on ? { date: p.finishes_on, source: null } : null);
+      finishes.push({
+        projectId: p.id,
+        contract: contract?.date ?? null,
+        status: view?.shown ?? null,
+        since: view?.since ?? null,
+        finish: view?.forecast ? finishOf({ ...view.forecast, contract }) : null,
+      });
+    }
+    return finishes;
   }),
 
   /** The project manager's notes beside the status, newest first, for those who read the note. */

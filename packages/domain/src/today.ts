@@ -16,7 +16,7 @@ import type { BenefitMeasure } from './benefits';
 import { RISK_REASONS as RISK_ORDER, type Confidence, type MeetingWith, type RiskReason } from './commitments';
 import type { CalendarRow } from './dueDates';
 import type { Finish } from './finish';
-import type { FitReason, OfferAnswer } from './lessons';
+import type { FitReason, OfferAnswer, TouchedRecord } from './lessons';
 import type { NotHeardLine } from './notHeard';
 import type { PlanKind } from './plans';
 import { decisionCounts, type SponsorAsk } from './decisions';
@@ -214,6 +214,8 @@ export interface SponsorQuestion {
   decideBy: string | null;
   /** Past its "decide by" date with the question still open. */
   late: boolean;
+  /** The day the project manager last reminded them of it, if they did. */
+  remindedOn: string | null;
   options: DecisionOption[];
 }
 
@@ -270,6 +272,8 @@ export interface TodayLessonOffer {
   why: FitReason[];
   answer: OfferAnswer | null;
   riskId: string | null;
+  /** The open risks and dependencies of this project it is about. */
+  touches: TouchedRecord[];
 }
 
 /** "Move unfinished work to after today", when moving would change something. */
