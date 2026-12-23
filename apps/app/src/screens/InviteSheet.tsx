@@ -13,6 +13,7 @@ import {
   type PartyKind,
   type ProjectRole,
 } from '@almodeer/domain';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -83,8 +84,7 @@ export function InviteSheet({
         const code = errorCode(e);
         if (code === 'alreadyMember') setErrors({ email: t.m.invite.alreadyMember });
         else if (code === 'alreadyInvited') setErrors({ email: t.m.invite.alreadyInvited });
-        else if (code === 'notAllowed') toast.error(t.m.common.notAllowed);
-        else toast.error(t.m.common.errorTitle);
+        else toast.error(saveErrorText(t, e));
       },
     }),
   );

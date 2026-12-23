@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkPlan, composePlan, scheduleMatchesPlan, summarisePlan, type BriefFact, type ComposeWords, type PlanningBrief, type TableSection } from './index';
+import { checkPlan, completeSections, composePlan, planDateMarks, planGaps, scheduleMatchesPlan, summarisePlan, type BriefFact, type BriefMilestone, type ComposeWords, type PlanningBrief, type TableSection } from './index';
 
 const words: ComposeWords = {
   percent: (v) => `${v}%`,
@@ -10,7 +10,7 @@ const words: ComposeWords = {
 
 const uuid = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const fact = (n: number, f: Omit<BriefFact, 'id' | 'label'>): BriefFact => ({ id: uuid(n), label: `Clause ${n}`, ...f }) as BriefFact;
-const deliverable = (n: number, title: string) => fact(n, { kind: 'deliverable', fields: { title, description: null, dueDate: null, dueRule: null } });
+const deliverable = (n: number, title: string, dueDate: string | null = null) => fact(n, { kind: 'deliverable', fields: { title, description: null, dueDate, dueRule: null } });
 const criterion = (n: number, forDeliverable: string, text: string) => fact(n, { kind: 'acceptance_criterion', fields: { deliverable: forDeliverable, criterion: text, measurable: true } });
 const brief = (language: 'en' | 'ar', facts: BriefFact[]): PlanningBrief => ({ language, facts, people: [], milestones: [] });
 
@@ -33,6 +33,11 @@ describe('tying acceptance criteria to deliverables', () => {
     // The app has no acceptance terms of its own, so the plan says so instead of borrowing the guide's.
     expect(summarisePlan('scope', scope).deliverablesWithoutAcceptance).toBe(1);
     expect(checkPlan('scope', scope).filter((c) => c.code === 'deliverable_without_acceptance').map((c) => c.subject)).toEqual(['Mobile app']);
+    // The section has rows, so it is written; with a gap in it, it is not complete.
+    const gaps = planGaps('scope', scope);
+    expect(gaps).toEqual([{ code: 'deliverable_without_acceptance', section: 'deliverables', count: 1 }]);
+    expect(completeSections(8, gaps)).toBe(7);
+    expect(completeSections(8, [])).toBe(8);
   });
 
   it('does the same with Arabic names', () => {
@@ -82,10 +87,53 @@ describe('tying acceptance criteria to deliverables', () => {
   });
 });
 
+describe('what the Project plan says of a drafted date (planDateMarks)', () => {
+  const at = '2027-03-10';
+  const design = { name: 'Solution design accepted', deadline: '2027-03-07', source: 'Annex B, M2', other: null, planned: '2027-02-28', done: false };
+  const testing = { name: 'Release for user acceptance testing', deadline: '2027-06-15', source: 'Clause 4.3', other: { date: '2027-06-22', source: 'Annex B, M4' }, planned: '2027-06-09', done: false };
+  const settled = { ...testing, deadline: '2027-06-22', source: 'Annex B, M4', other: null };
+  const marksOn = (kind: 'charter' | 'scope' | 'schedule', milestones: BriefMilestone[], facts: BriefFact[] = []) => {
+    const content = composePlan(kind, { ...brief('en', facts), milestones }, words, newId);
+    return planDateMarks(kind, content, milestones, at).map(({ entryId: _entry, ...m }) => m);
+  };
+
+  it('gives the testing release both of the contract’s dates while they are open, and one once they are settled', () => {
+    expect(marksOn('schedule', [testing])).toEqual([
+      { kind: 'two_dates', section: 'milestones', column: 'contract', name: testing.name, due: '2027-06-15', source: 'Clause 4.3', other: { date: '2027-06-22', source: 'Annex B, M4' } },
+    ]);
+    expect(marksOn('schedule', [settled])).toEqual([]);
+  });
+
+  it('marks the charter’s and the scope’s rows by the milestone their name holds, whichever of the two dates each was read with', () => {
+    const facts = [
+      fact(1, { kind: 'milestone', fields: { title: 'M4 Release for user acceptance testing', date: '2027-06-22', dateRule: null } }),
+      deliverable(2, 'Release for user acceptance testing', '2027-06-15'),
+      fact(3, { kind: 'milestone', fields: { title: 'M5 User acceptance testing complete', date: '2027-08-03', dateRule: null } }),
+    ];
+    expect(marksOn('charter', [testing], facts).map((m) => [m.section, m.column, m.due, m.kind === 'two_dates' && m.other.date])).toEqual([
+      ['deliverables', 'due', '2027-06-15', '2027-06-22'],
+      ['milestones', 'date', '2027-06-15', '2027-06-22'],
+    ]);
+    expect(marksOn('scope', [testing], facts).map((m) => [m.section, m.column])).toEqual([['deliverables', 'due']]);
+    // A row whose date the manager wrote as neither of the two is theirs, and is left as it is.
+    expect(marksOn('charter', [testing], [fact(1, { kind: 'milestone', fields: { title: 'M4 Release for user acceptance testing', date: '2027-07-01', dateRule: null } })])).toEqual([]);
+  });
+
+  it('marks a milestone whose contract date has passed and which is not done, by the one test of late', () => {
+    expect(marksOn('schedule', [design])).toEqual([{ kind: 'late', section: 'milestones', column: 'contract', name: design.name, due: '2027-03-07', days: 3 }]);
+    expect(marksOn('schedule', [{ ...design, done: true }])).toEqual([]);
+    expect(marksOn('schedule', [{ ...design, deadline: '2027-03-10' }])).toEqual([]);
+  });
+
+  it('tells two milestones of one name apart by their dates', () => {
+    expect(marksOn('schedule', [{ ...design, deadline: '2027-04-01' }, design]).map((m) => [m.kind, m.due])).toEqual([['late', '2027-03-07']]);
+  });
+});
+
 describe('a schedule against the Project plan', () => {
   const plan = [
-    { name: 'Go-live', deadline: '2027-08-31', planned: '2027-08-20' },
-    { name: 'Acceptance', deadline: '2027-09-30', planned: '2027-09-15' },
+    { name: 'Go-live', deadline: '2027-08-31', source: 'Clause 4.4', other: null, planned: '2027-08-20', done: false },
+    { name: 'Acceptance', deadline: '2027-09-30', source: 'Clause 7.2', other: null, planned: '2027-09-15', done: false },
   ];
   const drafted = composePlan('schedule', { ...brief('en', []), milestones: plan }, words, newId);
 
@@ -100,7 +148,7 @@ describe('a schedule against the Project plan', () => {
   it('disagrees once a milestone moves, is added or is taken out of the plan', () => {
     expect(scheduleMatchesPlan(drafted, [{ ...plan[0]!, planned: '2027-09-10' }, plan[1]!])).toBe(false);
     expect(scheduleMatchesPlan(drafted, [plan[0]!])).toBe(false);
-    expect(scheduleMatchesPlan(drafted, [...plan, { name: 'Handover', deadline: null, planned: '2027-10-01' }])).toBe(false);
+    expect(scheduleMatchesPlan(drafted, [...plan, { name: 'Handover', deadline: null, source: null, other: null, planned: '2027-10-01', done: false }])).toBe(false);
   });
 
   it('with no milestones in the plan, agrees only while the schedule gives no planned dates', () => {

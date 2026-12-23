@@ -55,9 +55,9 @@ async function askOmar(browser: Browser) {
   await expect(page.getByRole('heading', { level: 1, name: QUESTION })).toBeVisible();
   // Saved as prepared: Omar reads nothing of it until Layla asks it.
   const ask = page.getByTestId('decision-ask');
-  await expect(ask).toContainText(`Prepared for ${USERS.omar.name}: Decide. ${USERS.omar.name} sees nothing of it until the project manager asks it.`);
+  await expect(ask).toContainText(`Prepared for ${USERS.omar.name} to decide. ${USERS.omar.name} sees nothing of it until the project manager asks.`);
   await ask.getByRole('button', { name: `Ask ${USERS.omar.name}`, exact: true }).click();
-  await expect(ask).toContainText(`Asked of ${USERS.omar.name} by ${USERS.layla.name}: Decide.`);
+  await expect(ask).toContainText(`${USERS.layla.name} asked ${USERS.omar.name} to decide this.`);
   await ctx.close();
 }
 

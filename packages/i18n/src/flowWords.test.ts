@@ -122,6 +122,7 @@ describe('Run → Flow (section 14)', () => {
 describe('the forecast in continuous flow (section 14.4)', () => {
   const r: FlowReleaseForWords = {
     name: 'Release 1',
+    number: 1,
     case: 'forecast',
     unit: 'items',
     scope: 9,
@@ -141,7 +142,7 @@ describe('the forecast in continuous flow (section 14.4)', () => {
       'Too early to forecast: items finished per week are measured once four weeks have finished items.',
       'من السابق لأوانه التوقّع: يُقاس ما يُنجز أسبوعيًا بعد أربعة أسابيع فيها بنود منجزة.',
     ]);
-    expect(releaseTitle('en', r, '2027-04-29')).toBe('Release 1 is likely done by 6 May 2027, after its due date, 29 April 2027.');
+    expect(releaseTitle('en', r, '2027-04-29')).toBe('Release 1 is likely done by 6 May 2027 at the pace so far, after its due date, 29 April 2027.');
     expect(both((l) => flowWeeksSoFar(l, [1, 0, 1, 0, 1, 0]))).toEqual(['So far, 3 of the last six weeks hold a finished item.', 'الأسابيع التي فيها بنود منجزة من آخر ستة حتى الآن: 3 أسابيع.']);
   });
 

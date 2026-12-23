@@ -8,7 +8,7 @@
  * snapshot with its column's default, now(); this one insert takes 09:00 in Riyadh on the latest day
  * that time has passed, so every snapshot the server records later is newer. Screens name a
  * snapshot's time on the project's day it was computed for (`computed_on`), so this one reads
- * "Updated 10 March 2027, 09:00".
+ * "Last changed 10 March 2027, 09:00".
  */
 import { createDb, createPool, DEMO, sql } from '@almodeer/db';
 import { runStatus, type StatusRun } from './pipeline';

@@ -22,6 +22,16 @@ export function isAccepted(status: AcceptanceStatus): boolean {
 }
 
 /**
+ * Met: marked done in the plan, or, for a milestone owed to a party outside the team, accepted by it or
+ * counted as accepted under the contract. The one rule every page reads "done" by (docs/reports-and-sponsor.md
+ * section 9.2): once the party has accepted a milestone it is never called late, whoever has yet to mark it
+ * done in the plan. In the database, `app.milestone_met` (migration 0127) reads the same.
+ */
+export function isMet(t: { status: 'not_started' | 'in_progress' | 'done'; owedToParty: boolean }, accepted: boolean): boolean {
+  return t.status === 'done' || (t.owedToParty && accepted);
+}
+
+/**
  * Where the client's review stands on a date:
  * - answered: accepted, counted as accepted, or defects listed;
  * - no_window: delivered with no review rule, so there is no end to wait for;

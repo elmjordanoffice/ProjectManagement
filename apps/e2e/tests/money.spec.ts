@@ -81,7 +81,7 @@ test('R5: the budget, a finance import left out where it matches no line, and it
   await switchTo(page, 'layla', '/plan/budget');
   await expect(heading(page, 'Budget')).toBeVisible();
   await expect(sentence(page)).toHaveText(BUDGET_SENTENCE);
-  await expect(page.getByText('No line is over its budget.')).toBeVisible();
+  await expect(page.getByText('No line has spent more than its budget so far.')).toBeVisible();
   // The visual states its answer: the bars carry the sentence as their name.
   await expect(page.getByRole('group', { name: `Budget against work done ${BUDGET_SENTENCE}`, exact: true })).toBeVisible();
 

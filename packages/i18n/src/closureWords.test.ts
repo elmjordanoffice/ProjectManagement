@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { setApart } from './arabicJoin';
 import { clauseLabel } from './clauseLabel';
-import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packItemShownKind, packItemShownName, packLetterLines, packLinkLine, packMilestoneLine, packSentence, packTitle, packToPartySentence, packsSummary } from './closureWords';
-import { isolate } from './format';
+import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packAwaitingLine, packItemName, packItemShownKind, packItemShownName, packLetterLines, packLinkLine, packMilestoneLine, packSentence, packTitle, packToPartySentence, packsSummary } from './closureWords';
+import { isolate, textDirection } from './format';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
 import { sinceLineText } from './sinceWords';
 
 const Q = 'Qamar Health Cluster';
@@ -60,10 +62,10 @@ describe('the closure pack’s words', () => {
 
   it('writes code’s own letter in either language', () => {
     expect(codeLetter('en', { party: Q, org: 'Sarab Systems', agreement: 'Qamar lab results app agreement', answerBy: '2027-03-24' })).toBe(
-      'This pack sets out what was delivered to Qamar Health Cluster by Sarab Systems under Qamar lab results app agreement, the acceptance recorded for each milestone, and the files handed over. Please review it, sign the certificate in section 6 and return it by 24 March 2027.',
+      'This pack sets out what was delivered to Qamar Health Cluster by Sarab Systems under Qamar lab results app agreement, the acceptance recorded for each milestone, and the files handed over. Please review it, sign the certificate at the end and return it by 24 March 2027.',
     );
     expect(codeLetter('ar', { party: Q, org: 'Sarab Systems', agreement: null, answerBy: '2027-03-24' })).toBe(
-      `تبيّن هذه الحزمة ما سُلِّم إلى ${setApart(Q)} من ${setApart('Sarab Systems')}، والقبول المسجَّل لكل معلَم، والملفات المسلَّمة. يُرجى مراجعتها وتوقيع الشهادة في القسم 6 وإعادتها بحلول 24 مارس 2027.`,
+      `تبيّن هذه الحزمة ما سُلِّم إلى ${setApart(Q)} من ${setApart('Sarab Systems')}، والقبول المسجَّل لكل معلَم، والملفات المسلَّمة. يُرجى مراجعتها وتوقيع الشهادة في آخرها وإعادتها بحلول 24 مارس 2027.`,
     );
   });
 
@@ -88,6 +90,10 @@ describe('the closure pack’s words', () => {
     expect(packsSummary('en', [{ state: 'sent', party: Q }])).toBe('1 closure pack: sent to Qamar Health Cluster, no answer yet.');
     expect(packsSummary('en', [{ state: 'returned', party: Q }, { state: 'accepted', party: Q }])).toBe('2 closure packs: returned by Qamar Health Cluster; accepted by Qamar Health Cluster.');
     expect(packsSummary('ar', [{ state: 'sent', party: Q }])).toBe(`حزمة إغلاق واحدة: أُرسلت إلى ${setApart(Q)}، ولا رد بعد.`);
+    // Anyone but the managers reads the packs shared with them alone, so an empty list says nothing of the project's.
+    expect(packsSummary('en', [], true)).toBe('No closure pack has been shared with you yet.');
+    expect(packsSummary('ar', [], true)).toBe('لم تُشارَك معك أي حزمة إغلاق بعد.');
+    expect(packsSummary('en', [])).toBe('0 closure packs.');
   });
 
   it('names an item on a page by its own title and kind, never "Report: {title}" or "Document sent" (screen review item 19)', () => {
@@ -152,6 +158,43 @@ describe('the pack’s lines, numbered for the letter', () => {
     expect(read[1]!.text).toContain(`(${isolate('Clause 4.3')})`);
     expect(read[5]!.text).toContain('SAR');
     expect(packLetterLines('en', pack, { shown: true })[5]!.text).toBe(packLetterLines('en', pack)[5]!.text);
+  });
+});
+
+describe('a change request’s line in Arabic', () => {
+  const change = { type: 'outgoing' as const, title: 'Show results in Arabic first', description: null, kind: 'change_request', label: '1', version: null, versions: null, lifecycle: 'signed', datedOn: '2026-06-09' };
+  const pack = { organisation: 'Sarab Systems', party: { name: Q }, agreement: null, number: 1, preparedOn: '2027-03-10', milestones: [], items: [change], payments: [], open: [] };
+
+  it('is shown with its number in its own direction, so the line reads right to left', () => {
+    expect(packItemShownName('ar', change)).toBe(`${isolate('CR-1')}: ${isolate('Show results in Arabic first')}`);
+    const shown = packLetterLines('ar', pack, { shown: true })[1]!;
+    expect(shown.text.startsWith(`${isolate('CR-1')}: `)).toBe(true);
+    // The first letter that sets the line's direction is Arabic, and a page's link to the record is the start of the line.
+    expect(textDirection(shown.text, 'ltr')).toBe('rtl');
+    expect(shown.text.startsWith(shown.lead!)).toBe(true);
+    // English has nothing to set apart.
+    expect(packItemShownName('en', change)).toBe('CR-1: Show results in Arabic first');
+  });
+
+  it('stays as recorded in the lines Deputy reads', () => {
+    expect(packLetterLines('ar', pack)[1]!.text.startsWith(`CR-1: ${isolate('Show results in Arabic first')}`)).toBe(true);
+  });
+});
+
+describe('a plan’s one name', () => {
+  const plan = (kind: string) => ({ type: 'plan' as const, title: kind, description: null, kind, label: null, version: 1, versions: 1, lifecycle: 'approved', datedOn: '2027-05-02' });
+  const pack = (kind: string) => ({ organisation: 'Sarab Systems', party: { name: Q }, agreement: null, number: 1, preparedOn: '2027-09-10', milestones: [], items: [plan(kind)], payments: [], open: [] });
+
+  it('is the name Charter and plans gives it, on every page and file', () => {
+    expect(packItemShownName('en', plan('charter'))).toBe(en.planKinds.charter);
+    expect(packItemName('en', plan('charter'))).toBe('Charter');
+    expect(packItemShownName('ar', plan('schedule'))).toBe(ar.planKinds.schedule);
+    expect(packLetterLines('en', pack('charter'), { shown: true })[1]!.text).toContain('Charter (plan version)');
+  });
+
+  it('stays as recorded in the lines Deputy reads', () => {
+    expect(packLetterLines('en', pack('charter'))[1]!.text).toContain('Project charter (plan version)');
+    expect(packLetterLines('ar', pack('schedule'))[1]!.text).toContain('خط أساس الجدول');
   });
 });
 

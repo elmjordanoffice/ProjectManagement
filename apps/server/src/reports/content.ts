@@ -107,10 +107,14 @@ export interface ContentRow {
   id: string;
   name: string;
   figures: Record<string, string>;
-  /** Words code chose for it, by their keys in packages/i18n: `done`, `late`, `expected_after`, `accepted`, `deemed` and the like. */
+  /** Words code chose for it: `done`, `late`, `expected_after`, `accepted`, `deemed`, `waits_for_team`, `agreed` (its date is the one first agreed, not the contract's) and the like. */
   tags: string[];
   /** A clause, a number or a rating, as the record holds it. */
   source?: string | null;
+  /** Where the contract gives the second date of a milestone it dates twice (`figures.other`), while the two are not settled. */
+  otherSource?: string | null;
+  /** Work of the report's party that waits for earlier work: the earlier pieces that are also theirs, by name. */
+  waitsFor?: string[];
   /** A register entry not marked safe to share outside: flagged for a client or the team unless included on purpose. */
   internal?: boolean;
 }
@@ -123,7 +127,7 @@ export interface ContentRow {
  * are in the managers' words alone, and no report is in those.
  */
 export type StoredReasonWords =
-  | { key: 'key_date_missed' | 'contract_date_missed'; items: { taskId: string; name: string; due: string; source: string | null; owedToParty: boolean }[] }
+  | { key: 'key_date_missed' | 'contract_date_missed'; items: { taskId: string; name: string; due: string; source: string | null; other?: { date: string; source: string | null }; owedToParty: boolean }[] }
   | { key: 'duty_missed'; items: { label: string; due: string; clause: string | null }[] }
   | { key: 'payment_overdue'; items: { due: string }[] }
   | { key: 'spent_over_budget'; amounts: { spentMinor: string; plannedMinor: string; currency: string; digits: number } | null }
@@ -174,6 +178,16 @@ export type ListKey = (typeof LIST_BLOCKS)[number];
 export interface ListBlock {
   key: ListKey;
   rows: ContentRow[];
+  /**
+   * Risks, issues or benefits, when the project had confirmed none on the day it was composed: nobody had
+   * looked, so the section says that rather than that there is nothing to report.
+   */
+  noneConfirmed?: true;
+  /**
+   * What each side owes the other: the day the list goes up to, and how many open commitments of that side it
+   * leaves out, because they are due later, have no date, or come after the most a list holds.
+   */
+  upTo?: { on: string; later: number; undated: number; cut: number };
 }
 export const isListBlock = (b: ContentBlock): b is ListBlock => (LIST_BLOCKS as readonly string[]).includes(b.key);
 
@@ -318,6 +332,8 @@ export interface ReportContent {
   period: { from: string; to: string };
   /** The report's date: the rule's date that scheduled it, or the day it was composed. */
   date: string;
+  /** The project's day its figures were last composed on: the day its words and its drawings speak from, whenever it is read. Absent on a report from before it was kept (`composedDay`). */
+  composedOn?: string;
   /** The milestone a milestone report is about; null for the closure report and every other kind. */
   milestoneTaskId: string | null;
   blocks: ContentBlock[];
@@ -368,6 +384,7 @@ export const ReportContentSchema = z.object({
   language: z.enum(['en', 'ar', 'both']),
   period: z.object({ from: z.string(), to: z.string() }),
   date: z.string(),
+  composedOn: z.string().optional(),
   milestoneTaskId: z.string().nullable(),
   blocks: z.array(z.looseObject({ key: z.enum(CONTENT_BLOCKS) })),
   figures: z.record(
@@ -389,6 +406,12 @@ export function parseContent(raw: unknown): ReportContent {
   const parsed = ReportContentSchema.parse(raw);
   const blocks = parsed.blocks.map(({ heading: _heading, parts: _parts, ...block }) => block);
   return { ...parsed, blocks } as unknown as ReportContent;
+}
+
+/** The day a report's words and drawings speak from: the day it was composed; for one from before that was kept, its status's day, else the end of its period. */
+export function composedDay(content: Pick<ReportContent, 'composedOn' | 'blocks' | 'period'>): string {
+  const status = content.blocks.find((b): b is Extract<ContentBlock, { key: 'status' }> => b.key === 'status');
+  return content.composedOn ?? status?.computedOn ?? content.period.to;
 }
 
 /** The languages a report is written in, one run each. */

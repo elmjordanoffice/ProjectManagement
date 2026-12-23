@@ -7,6 +7,7 @@
  * kinds and durations) and its links, which `project_template_outline_shape` checks on save.
  */
 import { z } from 'zod';
+import type { ApproachChoice } from './agile/approach';
 import { DEFAULT_COLUMNS } from './agile/board';
 import type { EstimateMode, ItemKind, SprintWeeks } from './agile/model';
 import type { DeliveryApproach } from './path';
@@ -59,6 +60,14 @@ export const TEMPLATE_SETTINGS: Readonly<Record<BuiltInTemplate, TemplateSetting
   mixed: { approach: 'hybrid', ...SPRINT_SETTINGS },
   flow: { approach: 'agile', ...FLOW_SETTINGS },
 };
+
+/** How a project made from a built-in template runs, in the words the choice is made in; null for Blank, which leaves it to be chosen. Continuous flow is agile work with the cadence `flow` (section 5.1). */
+export function templateApproach(template: BuiltInTemplate): ApproachChoice | null {
+  const { approach, cadence } = TEMPLATE_SETTINGS[template];
+  if (approach === null) return null;
+  if (approach === 'agile') return cadence === 'flow' ? 'flow' : 'sprints';
+  return approach === 'hybrid' ? 'mixed' : 'step_by_step';
+}
 
 /** The limits on an organisation's template (section 4.3). */
 export const TEMPLATE_LIMITS = { name: 80, line: 300, rowName: 300 } as const;

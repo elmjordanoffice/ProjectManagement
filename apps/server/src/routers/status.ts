@@ -232,7 +232,8 @@ export const statusRouter = router({
         today: data.snapshot.today,
         weekStartsOn: weekStartOf(data.calendar.workingWeekdays),
         commitments: assigned.map((c) => ({
-          doneOn: c.kept ? c.finish : null,
+          // The day it was done, never the day the plan had it finish; done with no day recorded, it is done by today.
+          doneOn: c.kept ? (c.doneOn ?? data.snapshot.today) : null,
           checkins: data.checkins.filter((k) => k.taskId === c.taskId).map((k) => ({ owner: k.personId, on: k.checkedOn, at: k.createdAt, confidence: k.confidence })),
         })),
       });

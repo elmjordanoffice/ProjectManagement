@@ -92,6 +92,6 @@ export async function slipFacts(tx: Tx, decision: { id: string; project_id: stri
     waiting: c.downstream,
     critical: c.critical,
     due: c.due,
-    deadline: task.deadline ? { on: task.deadline, source: task.deadlineSource } : null,
+    deadline: task.deadlines[0] ? { on: task.deadlines[0].date, source: task.deadlines[0].source } : null,
   };
 }

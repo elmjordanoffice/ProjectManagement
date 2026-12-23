@@ -6,13 +6,38 @@ import superjson from 'superjson';
 import { forgetKept } from './kept';
 import { kv } from './kv';
 import { local } from './local';
+import { faultOf } from './readErrorText';
 import { rereadAfterConflict, rereadMatters } from './reread';
 import { httpStatus, setRequestOrg } from './trpc';
 
+/** Told when a save got no answer: the toasts say so, whatever the page that made it says itself. */
+const unanswered = new Set<(error: unknown) => void>();
+
+export function onSaveUnanswered(tell: (error: unknown) => void): () => void {
+  unanswered.add(tell);
+  return () => void unanswered.delete(tell);
+}
+
+/**
+ * For a request that saves nothing, such as the link to a file: when no answer comes, the page says in its
+ * own words what did not happen, and nobody is told to look whether something was saved.
+ */
+export const asksForFile = { saysWhy: true } as const;
+
 export const queryClient: QueryClient = new QueryClient({
-  // A change refused because someone changed the record meanwhile reads the pages on screen again, and one that is kept reads what needs the person.
-  mutationCache: new MutationCache({ onError: (error) => void rereadAfterConflict(queryClient, error), onSuccess: (_data, _sent, _context, change) => void rereadMatters(queryClient, change.options.mutationKey) }),
+  mutationCache: new MutationCache({
+    onError: (error, _variables, _context, mutation) => {
+      // A change refused because someone changed the record meanwhile reads the pages on screen again.
+      void rereadAfterConflict(queryClient, error);
+      if (faultOf(error) === 'unreachable' && !mutation.meta?.saysWhy) unanswered.forEach((tell) => tell(error));
+    },
+    // One that is kept reads what needs the person.
+    onSuccess: (_data, _sent, _context, change) => void rereadMatters(queryClient, change.options.mutationKey),
+  }),
   defaultOptions: {
+    // A save made offline fails at once and says so. Waiting for the connection, it would spin without a word and then
+    // run by itself, unseen.
+    mutations: { networkMode: 'always' },
     queries: {
       staleTime: 30_000,
       gcTime: 7 * 24 * 60 * 60 * 1000,

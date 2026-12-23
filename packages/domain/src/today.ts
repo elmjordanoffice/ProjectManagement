@@ -141,6 +141,8 @@ export interface TodayCommitment {
   name: string;
   /** Its due date; null for a guest's commitment the plan has not dated. */
   due: string | null;
+  /** The contract's second date for it while neither is settled: `due`, the earlier, is then never said alone. */
+  otherDue: string | null;
   overdue: boolean;
   /** Calendar days: how late it is when late, else how late the plan lands it. */
   lateBy: number;
@@ -170,6 +172,8 @@ export interface TodayCommitment {
 
 /** One of the commitments at risk that matter most, for the managers, with its owners as their project's Today shows them. */
 export interface TodayAtRisk extends TodayCommitment {
+  /** The reader owns it: to them, held-up work is waiting and never late, though the project counts it so. */
+  mine: boolean;
   owners: { name: string; confidence: Confidence | null; checkedOn: string | null }[];
   /** The lowest of the owners' latest check-ins, and its date. */
   confidence: Confidence | null;
@@ -555,8 +559,8 @@ export function sprintMomentKey(card: SprintCard, sprint: number | null): string
 /**
  * The keys of what one project's digest counts in the Today ring, as that project's Today counts them
  * (docs/spaces-and-registers.md section 4; docs/one-today.md section 5.4): the managers' rows of
- * "Waiting for your decision" but the people to talk to, the warning and the Scrum moments; a team member's own commitments at
- * risk not checked in on today, and their moments; a client's deliveries waiting for an answer and
+ * "Waiting for your decision" but the people to talk to, the warning and the Scrum moments; a team member's own commitments late
+ * or at risk that can start, not checked in on today, and their moments; a client's deliveries waiting for an answer and
  * their side's late commitments that can start, not checked in on today, and their moments; a sponsor's
  * questions waiting. Nothing for an observer. The ring across projects is the sum, each project's keys
  * kept under that project.
@@ -571,7 +575,7 @@ export function ringKeys(d: TodayDigest): string[] {
       return [...rows, ...warned, ...moments];
     }
     case 'team':
-      return [...d.own.filter((c) => !c.checkedToday).map((c) => `commitment:${c.taskId}`), ...moments];
+      return [...d.own.filter((c) => !c.heldUp && !c.checkedToday).map((c) => `commitment:${c.taskId}`), ...moments];
     case 'client_rep':
     case 'vendor_rep': {
       const deliveries = d.role === 'client_rep' ? (d.guest?.deliveries ?? []).map((x) => `delivery:${x.id}`) : [];

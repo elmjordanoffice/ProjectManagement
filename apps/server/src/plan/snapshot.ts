@@ -5,9 +5,9 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import { sprintTotals, tenthsOf } from '../agile/totals';
-import { doneDays } from '../status/doneDays';
+import { acceptedMilestones, doneDays } from '../status/doneDays';
 import { sharedLoad } from '../today/shared';
-import { contractDatesOf, dueOf, flowReleaseForecasts, isLate, isWaiting, projectDayOf, releaseForecasts, waitingOnOf, type DueSource, type PartyKind, type SprintTotals } from '@almodeer/domain';
+import { contractDatesOf, contractDateState, countedDeadline, deadlinesOf, dueOf, flowReleaseForecasts, isLate, isWaiting, projectDayOf, releaseForecasts, waitingOnOf, type ContractDateState, type DueSource, type GivenDate, type PartyKind, type SprintTotals } from '@almodeer/domain';
 import {
   createCalendar,
   formatPredecessors,
@@ -53,8 +53,14 @@ export type TaskRow = {
   deadline_source: string | null;
   alt_deadline: string | null;
   alt_deadline_source: string | null;
+  /**
+   * How far it has come, and its status, as every page reads them: a milestone its party has accepted is done
+   * (`isMet` in packages/domain/src/acceptance.ts) before anyone marks it so, and `recorded` then holds what the
+   * plan itself still says, which only the place that changes it reads.
+   */
   percent_complete: number;
   status: TaskStatus;
+  recorded?: { status: TaskStatus; percent: number } | null;
   notes: string | null;
   owed_to_party_id: string | null;
   version: number;
@@ -244,10 +250,13 @@ async function readPlanNow(tx: Tx, projectId: string, myUserId: string): Promise
           )
         ).rows
       : [];
+  const accepted = await acceptedMilestones(tx, projectId);
   return {
     projectId,
     project,
-    tasks: tasks.rows,
+    tasks: tasks.rows.map((t) =>
+      t.status !== 'done' && accepted.has(t.id) ? { ...t, status: 'done' as const, percent_complete: 100, recorded: { status: t.status, percent: t.percent_complete } } : t,
+    ),
     links: links.rows,
     assignments: assignments.rows,
     people: people.rows,
@@ -302,6 +311,8 @@ export interface PlanTaskView {
   contractDate: boolean;
   percentComplete: number;
   status: TaskStatus;
+  /** On a milestone its party has accepted that nobody has marked done yet: what the plan itself says of it, which marking it done changes. Null for any other row. */
+  recorded: { status: TaskStatus; percent: number } | null;
   notes: string | null;
   /** The plan's own dates, as linked: "planned". With work late, `finish` is not when it will happen; `expected` is. */
   start: string;
@@ -319,6 +330,12 @@ export interface PlanTaskView {
    * Schedule already gives them. Null once done, and for a summary.
    */
   left: { start: string; finish: string } | null;
+  /**
+   * For work that waits: the day it can start if the rest goes to plan, its start once unfinished work is
+   * moved to after today. The Schedule may still plan days for it before then. Null for work that can start,
+   * and for work dated by its sprint.
+   */
+  canStartOn: string | null;
   /** An epic's items that are in no sprint yet, so have no dates and no rows here, though its progress counts them; null for any other row. */
   notInSprint: number | null;
   /** The milestone of a release: when the release is likely to be finished at the pace so far; null for any other row, and with no forecast. */
@@ -345,6 +362,8 @@ export interface PlanTaskView {
    */
   due: string | null;
   dueSource: DueSource | null;
+  /** The contract's days for it, the earlier first: none, one, or two while it gives two (`deadlinesOf`). The first is its `due`, and the one that counts. */
+  deadlines: GivenDate[];
   /** Not done and past its due date; the same test as its commitment's. A phase is late while a piece in it is. */
   late: boolean;
   /** It has not started, and something before it still keeps it from starting (`waitingOn`). A phase waits when it has fallen back only because its pieces wait. */
@@ -441,8 +460,10 @@ export interface PlanSnapshot {
    * neither waiting nor late (UX-13): what a waiting task waits for is counted, not the task.
    * `datesMissed`: contract dates that have passed with their work not done; `datesExpectedMissed`: those
    * still ahead that the work passes even if the rest goes to plan. They are two counts, never one.
+   * `datesMetLate`: those whose work is done, after the date. `noDatePassed`: there are contract dates, and
+   * none of them passed before its work was done, as far as every done day is known.
    */
-  counts: { tasks: number; late: number; behind: number; critical: number; datesMissed: number; datesExpectedMissed: number; done: number };
+  counts: { tasks: number; late: number; behind: number; critical: number; datesMissed: number; datesExpectedMissed: number; datesMetLate: number; noDatePassed: boolean; done: number };
   /**
    * Work in sprints (docs/delivery-and-agile.md section 17.1), on a project whose work runs in sprints;
    * null on every other project. The sprint lane's sprints, and how many backlog items are in no sprint
@@ -578,7 +599,7 @@ function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calen
       mode: t.mode,
       start: t.manual_start,
       constraint: heldConstraint(t, holds),
-      deadline: t.deadline,
+      deadline: countedDeadline({ deadline: t.deadline, altDeadline: t.alt_deadline }),
       percentComplete: percentOf.get(t.id) ?? t.percent_complete,
     })),
     links: data.links.map((l) => ({ id: l.id, predecessorId: l.predecessor_id, successorId: l.successor_id, type: l.type, lag: { value: l.lag, unit: l.lag_unit } })),
@@ -606,6 +627,7 @@ function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calen
     const row = byId.get(entry.id)!;
     const start = d.start!;
     const finish = d.finish!;
+    const deadline = countedDeadline({ deadline: row.deadline, altDeadline: row.alt_deadline });
     // An epic's progress is its items' points done of their scope, in a sprint or not (decision E48); an item keeps its own.
     const items = row.kind === 'epic' ? itemsOf(data.tasks, entry.id) : [];
     const percentComplete = items.length > 0 ? doneShare(items) : row.percent_complete;
@@ -627,7 +649,7 @@ function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calen
       freeSlack: 0,
       critical: false,
       percentComplete,
-      deadlineMissed: row.deadline !== null && finish > row.deadline,
+      deadlineMissed: deadline !== null && finish > deadline,
       // A sprint's work does not move evenly, so an item in a sprint is never behind (section 17.2): the burndown answers for the sprint.
       progress: done ? 'done' : start > today ? 'not_started' : 'on_track',
     };
@@ -660,7 +682,7 @@ export function moveInput(data: PlanData, today: string): MoveInput {
       start: t.manual_start,
       // A release's milestone is held to the release's planned date, as computePlan holds it; what the move writes back is measured from the stored row.
       constraint: heldConstraint(t, holds),
-      deadline: t.deadline,
+      deadline: countedDeadline({ deadline: t.deadline, altDeadline: t.alt_deadline }),
       percentComplete: sprinted?.percentOf.get(t.id) ?? t.percent_complete,
       status: t.status,
     }),
@@ -706,7 +728,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
         mode: t.mode,
         start: t.manual_start,
         constraint: { type: t.constraint_type, date: t.constraint_date },
-        deadline: t.deadline,
+        deadline: countedDeadline({ deadline: t.deadline, altDeadline: t.alt_deadline }),
         percentComplete: t.percent_complete,
       })),
       links: data.links.map((l) => ({
@@ -754,7 +776,8 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       .sort((a, b) => (planOrder.get(a) ?? 0) - (planOrder.get(b) ?? 0));
     const saved = data.baseline?.tasks[s.id] ?? null;
     const status = summary ? (s.percentComplete >= 100 ? 'done' : s.percentComplete > 0 ? 'in_progress' : 'not_started') : row.status;
-    const { due, dueSource } = summary && !row.deadline ? { due: null, dueSource: null } : dueOf({ deadline: row.deadline, baselineFinish: saved?.finish ?? null, finish: s.finish });
+    const { due, dueSource } = summary && !row.deadline ? { due: null, dueSource: null } : dueOf({ deadline: row.deadline, altDeadline: row.alt_deadline, baselineFinish: saved?.finish ?? null, finish: s.finish });
+    const altDeadline = row.alt_deadline ? { date: row.alt_deadline, source: row.alt_deadline_source } : null;
     return {
       id: s.id,
       parentId: row.parent_id,
@@ -770,15 +793,17 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       constraint: { type: row.constraint_type, date: row.constraint_date },
       deadline: row.deadline,
       deadlineSource: row.deadline ? row.deadline_source : null,
-      altDeadline: row.alt_deadline ? { date: row.alt_deadline, source: row.alt_deadline_source } : null,
+      altDeadline,
       contractDate: false,
       percentComplete: s.percentComplete,
       status,
+      recorded: row.recorded ?? null,
       notes: row.notes,
       start: s.start,
       finish: s.finish,
       expected: status === 'done' ? null : ahead(sprinted?.dated.has(s.id) ? s.finish : movedDates.get(s.id)?.finish),
       left: status === 'done' || summary ? null : (caughtUp.get(s.id) ?? { start: s.start, finish: s.finish }),
+      canStartOn: summary || !isWaiting({ status, waitingOn }) || sprinted?.dated.has(s.id) ? null : (movedDates.get(s.id)?.start ?? null),
       atPace: status === 'done' ? null : ahead(paceOf.get(s.id)),
       doneOn: summary || status !== 'done' ? null : (data.doneDays.get(s.id) ?? null),
       lateStart: s.lateStart,
@@ -797,6 +822,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       variance: saved ? variance(s, saved, calendar) : null,
       due,
       dueSource,
+      deadlines: deadlinesOf({ deadline: row.deadline, deadlineSource: row.deadline_source, altDeadline }),
       late: !summary && isLate({ status, due }, today),
       waiting: !summary && isWaiting({ status, waitingOn }),
       behind: false,
@@ -850,11 +876,11 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     ? leaves.filter((t) => t.milestone && t.deadline === contractFinish).sort((a, b) => b.finish.localeCompare(a.finish))[0]
     : undefined;
   // A contract date with two dates open counts by the earlier, as the reminder and the status rule do.
-  const contractDue = (t: PlanTaskView) => contractDatesOf({ ...t, altDeadline: t.altDeadline?.date ?? null, altDeadlineSource: t.altDeadline?.source ?? null }, t.id === key?.id)[0]?.date;
-  for (const t of leaves) t.contractDate = contractDue(t) !== undefined;
-  const dated = open.filter((t) => t.contractDate);
-  const missed = dated.filter((t) => contractDue(t)! < today);
-  const expectedMissed = dated.filter((t) => contractDue(t)! >= today && t.expected !== null && t.expected > contractDue(t)!);
+  const datesFor = (t: PlanTaskView) => contractDatesOf({ ...t, altDeadline: t.altDeadline?.date ?? null, altDeadlineSource: t.altDeadline?.source ?? null }, t.id === key?.id).map((d) => d.date);
+  for (const t of leaves) t.contractDate = datesFor(t).length > 0;
+  const dated = leaves.filter((t) => t.contractDate).map((t) => ({ task: t, due: datesFor(t)[0]!, state: contractDateState({ done: t.status === 'done', doneOn: t.doneOn, dates: datesFor(t) }, today) }));
+  const standing = (state: ContractDateState) => dated.filter((d) => d.state === state);
+  const expectedMissed = standing('ahead').filter((d) => d.task.expected !== null && d.task.expected > d.due);
   const lastPhase = tasks.filter((t) => t.parentId === null && t.finish === result.projectFinish).at(-1);
   const snapshot: PlanSnapshot = {
     projectId: data.projectId,
@@ -906,8 +932,10 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       late: leaves.filter((t) => t.late).length,
       behind: leaves.filter((t) => t.behind).length,
       critical: leaves.filter((t) => t.critical && t.status !== 'done').length,
-      datesMissed: missed.length,
+      datesMissed: standing('missed').length,
       datesExpectedMissed: expectedMissed.length,
+      datesMetLate: standing('met_late').length,
+      noDatePassed: dated.length > 0 && dated.every((d) => d.state === 'ahead' || d.state === 'kept'),
       done: leaves.filter((t) => t.status === 'done').length,
     },
     agile: data.agile

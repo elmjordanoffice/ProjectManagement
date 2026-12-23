@@ -147,7 +147,7 @@ export const en = {
     /** A client's or vendor's Overview: the most urgent thing their side owes, and what lies between the sides. */
     guestOverdue: plural({ one: '{name} is 1 day past its date.', other: '{name} is {count} days past its date.' }),
     guestDue: '{name} is due {date}.',
-    guestPlanned: '{name} is planned for {date}.',
+    guestAgreed: '{name} was first agreed for {date}.',
     guestNoDate: '{name} is next on your side’s list.',
     guestWaits: plural({ one: '{names} waits on it.', other: '{names} wait on it.' }),
     /**
@@ -375,7 +375,11 @@ export const en = {
     planGuestDone: 'Every commitment between {sides} is done.',
     /** After the guest's count: the open commitment due soonest. */
     planGuestNext: 'The next, {name}, is due {date}.',
-    planGuestNextPlanned: 'The next, {name}, is planned for {date}.',
+    planGuestNextAgreed: 'The next, {name}, was first agreed for {date}.',
+    /** Before the next one: what has passed its date and is not done, the earliest named. `when` is one of the two below. */
+    planGuestPassed: plural({ one: '{name} {when} and is not done.', other: '{count} are past their dates and not done. The earliest, {name}, {when}.' }),
+    planGuestWasDue: 'was due {date}',
+    planGuestWasAgreed: 'was first agreed for {date}',
     /** For those who read the Schedule: the commitments owed to the client, then the key date. */
     planOwed: plural({ one: '{open} of 1 commitment owed to {client} is still open.', other: '{open} of {count} commitments owed to {client} are still open.' }),
     planOwedOne: plural({ one: 'The one commitment owed to {client} is still open.', other: '1 of {count} commitments owed to {client} is still open.' }),
@@ -405,6 +409,8 @@ export const en = {
     tabs: { chains: 'Holding others up', list: 'List', people: 'Who waits on whom' },
     /** What the List view is for, beside the same tasks on the Project plan and All tasks. */
     listIntro: 'Each task someone owes, with how sure its owners are and who waits on it.',
+    /** For the sponsor, whose rows give dated reasons alone. */
+    listIntroDated: 'Each task someone owes, when it is due, and what may delay it.',
     /** The headings of the list as a table on a wide screen (UX-48). */
     columns: { commitment: 'Commitment', owner: 'Owner', owedTo: 'Owed to', due: 'Due', why: 'Why late or at risk', confidence: 'Confidence' },
     noCheckin: 'No check-in yet',
@@ -414,20 +420,19 @@ export const en = {
     noAccountRecord: 'No account, so no check-in. Record what they tell you.',
     checkedOn: 'Checked in {date}',
     due: 'Due {date}',
-    /** On a client's or vendor's page: the date is our plan's, not the contract's. */
-    duePlanned: '{date}, planned',
+    /** On a client's or vendor's page: the date first agreed in our plan, not the contract's. "Due" there is the contract's alone, and "planned" is the plan's present date everywhere. */
+    dueAgreed: '{date}, as first agreed',
     planned: 'planned {date}',
     plannedOnly: 'Planned {date}',
     /** Not done, and the day it was planned for has passed. */
     wasPlanned: 'was planned for {date}',
     wasPlannedOnly: 'Was planned for {date}',
-    dueSource: { deadline: 'the date in the contract', baseline: 'the agreed date', plan: 'the date in the plan' },
+    dueSource: { deadline: 'the date in the contract', baseline: 'the date first agreed', plan: 'the date in the plan' },
     dueLine: 'Due {date}, {source}',
     /** A task's own finish with unfinished work moved to after today; when no such day can be given, the day it was planned for. */
     finishesIf: 'If the rest goes to plan, {date}',
     finishWasPlanned: 'It was planned for {date} and is not done.',
-    kept: 'Kept',
-    overdue: 'Overdue',
+    overdue: 'Late',
     raisedOn: 'Raised by {name} on {date}',
     othersWait: 'Others wait on this',
     waitingOn: 'Waiting on it: {names}',
@@ -459,9 +464,11 @@ export const en = {
     linkWaitsOn: 'Waits on: {items}',
     linkWaitsOnYours: 'Waits on your {items}',
     linkHoldsUp: 'Holds up: {items}',
-    linkOverdue: '{name} (overdue)',
+    linkOverdue: '{name} (late)',
     linkDue: '{name} (due {date})',
-    linkPlanned: '{name} (planned {date})',
+    linkAgreed: '{name} ({date}, as first agreed)',
+    /** Their own piece that our side's unfinished work keeps from starting. */
+    linkWaitsForTeam: '{name} (it waits for the project team first)',
     /** An empty group on a client's or vendor's page says so, so it cannot be mistaken for a page that failed. */
     partyNothing: {
       owes: 'Nothing is owed by {party} in the plan yet.',
@@ -560,10 +567,14 @@ export const en = {
     youWaitOnNobody: 'You are not waiting on anyone.',
     from: 'From {names}',
     checkInTitle: 'How sure are you?',
-    checkInBody: 'One tap says how sure you are it lands on time. Here is what needs a word now: overdue, due within four weeks, holding someone up, or not answered for two weeks.',
+    checkInBody: 'One tap says how sure you are it lands on time. Here is what needs a word now: late, due within four weeks, holding someone up, or not answered for two weeks.',
     nothingNow: 'Nothing needs a word from you today.',
     laterTitle: 'Later commitments ({count})',
-    laterHelp: 'Not due for four weeks or more, and not holding anyone up yet. Answer any of them whenever you like.',
+    /** Someone may wait on some of them: nothing is said of who does. */
+    laterHelp: 'Not due for four weeks or more. Answer any of them whenever you like.',
+    /** Only when nobody waits on any of them. */
+    laterHelpFree: 'Not due for four weeks or more, and not holding anyone up yet. Answer any of them whenever you like.',
+    laterHeld: 'Waiting for earlier work, so nothing is asked of you yet.',
   },
   today: {
     decisionsTitle: 'Waiting for your decision',
@@ -605,6 +616,9 @@ export const en = {
     yourPast: plural({ one: '1 past its due date', other: '{count} past their due dates' }),
     /** The same when there are exactly two, where Arabic says "of the two" (UX-70). */
     yourPastOfTwo: plural({ one: '1 past its due date', other: 'both past their due dates' }),
+    /** The person's own work that cannot start until earlier work is done: it waits, and is never told to them as late. */
+    yourWaits: plural({ one: '1 waits for earlier work', other: '{count} wait for earlier work' }),
+    yourWaitsOfTwo: plural({ one: '1 waits for earlier work', other: 'both wait for earlier work' }),
     yourNext: 'next {name} ({date})',
     /** One row per plan, opening it at its second opinion (UX-23). */
     secondOpinionPlan: plural({ one: '{plan}: 1 review point', other: '{plan}: {count} review points' }),
@@ -649,7 +663,7 @@ export const en = {
     byRule: 'Deputy is not set up, so a simple rule chose this. There is no suggested opening.',
     byRuleFailed: 'Deputy could not choose this time, so a simple rule chose this.',
     rules: {
-      owed_late: 'It is the most overdue thing they are waiting for.',
+      owed_late: 'Of what they are waiting for, it is the longest past its due date.',
       owed_at_risk: 'It is the most at risk of what they are waiting for.',
       they_block: 'It is something they owe that holds the project up.',
       open_issue: 'It is the most serious open issue.',
@@ -1221,6 +1235,8 @@ export const en = {
     slackLine: 'Slack',
     baselineLine: 'Against the baseline',
     deleteTask: 'Delete task',
+    /** On a milestone its party has accepted that is not marked done in the plan: why the pages call it done. */
+    acceptedNotMarked: 'It is accepted, so it counts as done. Nobody has marked it done in the Schedule yet.',
     progressReadOnly: 'The people assigned and the project manager update progress.',
     commentDeleted: 'Comment deleted.',
     noPeopleTitle: 'No one on the team list yet',
@@ -1293,6 +1309,8 @@ export const en = {
     earlyWarning: 'Early warning',
     warningLine: '{name} has {days} of work in the week of {date}, with {capacity} available.',
     warningMine: 'You have {days} of work in the week of {date}, with {capacity} available.',
+    /** Follows a week with more work than days, in a warning or a prompt: how much of that work cannot start by then. */
+    warningWaits: plural({ one: '1 day of it waits for earlier work.', other: '{count} days of it wait for earlier work.' }),
     warningNone: 'No one has more work than working days in the next eight weeks.',
     warningNoneMine: 'No week in the next eight has more work for you than working days.',
   },
@@ -1575,7 +1593,11 @@ export const en = {
       anchor: 'Needs something to count from',
       date: 'What it counts from has no date yet',
     },
-    marked: { done: 'Done', not_needed: 'Not needed' },
+    marked: { not_needed: 'Not needed' },
+    /** The date of a row already done or not needed: the day it was due, never the day it was done. */
+    dueWas: 'Due {date}',
+    /** On a rule's date that a task of the plan carries under another name. */
+    inPlanAs: 'In the Schedule: {name}',
     actionsFor: 'Actions for {label}',
     markDone: 'Mark done',
     markNotNeeded: 'Mark not needed',
@@ -2717,6 +2739,7 @@ export const en = {
       planned: 'Planned finish',
       percent: '% complete',
       state: 'Status',
+      doneOn: 'Done on',
       says: 'Owner says',
       saidOn: 'Said on',
       expected: 'Expected',
@@ -2791,7 +2814,7 @@ export const en = {
       oneStatus: 'Status: {name}',
       due: 'Due',
       oneDue: 'Due: {name}',
-      windows: { overdue: 'Overdue', thisWeek: 'This week', twoWeeks: 'Next two weeks' },
+      windows: { overdue: 'Late', thisWeek: 'This week', twoWeeks: 'Next two weeks' },
       any: 'Any',
       clear: 'Clear filters',
       save: 'Save view',
@@ -2987,6 +3010,7 @@ export const en = {
       item: '{name}, {owner}, {date}',
       itemNoDate: '{name}, {owner}',
       itemLate: '{name}, {owner}, {date}: late',
+      itemWaiting: '{name}, {owner}, {date}: waiting',
     },
     lifecycle: {
       title: 'Stage {index} of {total}, with {next} next.',

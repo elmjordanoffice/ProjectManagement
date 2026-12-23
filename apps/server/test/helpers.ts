@@ -1,4 +1,5 @@
 /** Shared setup for the server tests: the app over the test database, sign-in and a typed client. */
+import pg from 'pg';
 import { createTRPCClient, httpLink, TRPCClientError } from '@trpc/client';
 import superjson from 'superjson';
 import { expect } from 'vitest';
@@ -56,3 +57,26 @@ export function client(app: App, cookie: string | null, orgId: string | null = D
 
 export const code = (e: unknown) => (e instanceof TRPCClientError ? (e.data as { code?: string })?.code : undefined);
 export const message = (e: unknown) => (e instanceof TRPCClientError ? e.message : undefined);
+
+/**
+ * Reads a page and lets something finish halfway through, as happens when Deputy's words arrive while
+ * a page is being read. The read stops at the first statement that needs `table`; `meanwhile` runs
+ * then, and the read goes on. The table must be one that `meanwhile` does not read.
+ */
+export async function whileReading<T>(table: string, read: () => Promise<T>, meanwhile: () => Promise<unknown>): Promise<T> {
+  const holder = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+  await holder.connect();
+  try {
+    await holder.query('begin');
+    await holder.query(`lock table ${pg.escapeIdentifier(table)} in access exclusive mode`);
+    const reading = read();
+    await expect
+      .poll(async () => (await holder.query('select count(*)::int as waiting from pg_locks where not granted and relation = $1::regclass', [table])).rows[0].waiting, { timeout: 10_000 })
+      .toBeGreaterThan(0);
+    await meanwhile();
+    await holder.query('rollback');
+    return await reading;
+  } finally {
+    await holder.end();
+  }
+}

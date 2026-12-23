@@ -215,6 +215,7 @@ const commitment = (taskId: string, over: Partial<TodayCommitment> = {}): TodayC
   taskId,
   name: taskId,
   due: '2027-03-01',
+  otherDue: null,
   overdue: true,
   lateBy: 9,
   reasons: ['overdue'],
@@ -248,8 +249,8 @@ describe('ringKeys: what each project counts in the ring, as its own Today does 
     expect(WAITING_ROW_KINDS.filter((kind) => !countsInRing(kind))).toEqual(['people']);
   });
 
-  it('counts a team member’s own commitments at risk until they check in today', () => {
-    expect(ringKeys(digest('team', { own: [commitment('a'), commitment('b', { checkedToday: true })] }))).toEqual(['commitment:a']);
+  it('counts a team member’s own late commitment until they check in today, and never one held up', () => {
+    expect(ringKeys(digest('team', { own: [commitment('a'), commitment('b', { checkedToday: true }), commitment('c', { heldUp: true, reasons: ['held_up'] })] }))).toEqual(['commitment:a']);
   });
 
   it('counts a client’s deliveries and their side’s overdue work; a vendor is asked no delivery', () => {

@@ -73,6 +73,7 @@ export const closureAr: typeof closureEn = {
     sentence: plural({ zero: 'لا حزم إغلاق.', one: 'حزمة إغلاق واحدة.', two: 'حزمتا إغلاق.', few: '{count} حزم إغلاق.', many: '{count} حزمة إغلاق.', other: '{count} حزمة إغلاق.' }),
     counted: plural({ zero: 'لا حزم إغلاق', one: 'حزمة إغلاق واحدة', two: 'حزمتا إغلاق', few: '{count} حزم إغلاق', many: '{count} حزمة إغلاق', other: '{count} حزمة إغلاق' }),
     summary: '{packs}: {states}.',
+    noneShared: 'لم تُشارَك معك أي حزمة إغلاق بعد.',
     states: {
       draft: 'مسودة إلى {party}',
       approved: 'معتمدة إلى {party}، ولم تُرسَل بعد',
@@ -152,6 +153,7 @@ export const closureAr: typeof closureEn = {
     removeLine: 'الإزالة من الحزمة: {text}',
     removedBy: 'الإزالة: {name}',
     restore: 'إعادته إلى الحزمة',
+    takenOut: 'أُزيلت بنود هذا القسم كلها، ولذلك لا يرد في الحزمة.',
     certificate: 'يُقَرّ باسم {party} باستلام العناصر الواردة في القسم 3 وبقبول المعالم الواردة في القسم 2، باستثناء ما يُذكر أدناه.',
     answerBy: 'يُرجى الرد بحلول {due}.',
     exceptions: 'الاستثناءات',
@@ -179,8 +181,8 @@ export const closureAr: typeof closureEn = {
   },
   letter: {
     title: 'رسالة التغطية',
-    code: 'تبيّن هذه الحزمة ما سُلِّم إلى {party} من {org} بموجب {agreement}، والقبول المسجَّل لكل معلَم، والملفات المسلَّمة. يُرجى مراجعتها وتوقيع الشهادة في القسم 6 وإعادتها بحلول {date}.',
-    codeNoAgreement: 'تبيّن هذه الحزمة ما سُلِّم إلى {party} من {org}، والقبول المسجَّل لكل معلَم، والملفات المسلَّمة. يُرجى مراجعتها وتوقيع الشهادة في القسم 6 وإعادتها بحلول {date}.',
+    code: 'تبيّن هذه الحزمة ما سُلِّم إلى {party} من {org} بموجب {agreement}، والقبول المسجَّل لكل معلَم، والملفات المسلَّمة. يُرجى مراجعتها وتوقيع الشهادة في آخرها وإعادتها بحلول {date}.',
+    codeNoAgreement: 'تبيّن هذه الحزمة ما سُلِّم إلى {party} من {org}، والقبول المسجَّل لكل معلَم، والملفات المسلَّمة. يُرجى مراجعتها وتوقيع الشهادة في آخرها وإعادتها بحلول {date}.',
     byDeputy: 'صاغها النائب',
     byCode: 'نص التطبيق',
     edited: 'التعديل: {name}',
@@ -320,7 +322,7 @@ export const closureAr: typeof closureEn = {
   linkPage: {
     question: 'ما الذي سُلِّم إلينا؟',
     title: 'التسليم والقبول من {org} إلى {party}.',
-    approved: 'الاعتماد: {name}، في {date}. هذه هي النسخة التي أُرسلت، ولا تتغير.',
+    approved: 'الاعتماد: {name}، في {date}. هذه هي النسخة المعتمدة، ولا تتغير.',
     pdf: 'تنزيل الحزمة بصيغة PDF',
     pdfOne: 'تنزيل الحزمة (PDF)',
     items: 'ما سُلِّم',

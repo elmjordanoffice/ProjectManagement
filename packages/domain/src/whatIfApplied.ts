@@ -4,12 +4,8 @@
  * the names it reads are the records' names then, so a change still reads "UX design and clickable
  * prototype" after its link was rewritten and the page never works it out again against the plan it
  * changed. The server keeps it in the transaction that applies the scenario (migration 0107).
- *
- * And the plan as the Schedule shows it, beside the plan as it is: the time machine plans the rest
- * from today (step 3c's "Move unfinished work to after today"), while the Schedule shows the dates
- * the plan stores, so the list names both whenever they differ.
  */
-import { workOutPlanAsIs, workOutScenario, type WhatIfBase, type WhatIfBaseline, type WhatIfChange, type WhatIfPlan, type WhatIfResult } from './whatIf';
+import { workOutScenario, type WhatIfBase, type WhatIfChange, type WhatIfPlan, type WhatIfResult } from './whatIf';
 
 /** The names of the records a scenario's changes name, as `changeLine` reads them. */
 export interface WhatIfNames {
@@ -61,21 +57,4 @@ export function namesFor(plan: WhatIfPlan, changes: readonly WhatIfChange[]): Wh
 /** What a scenario shows at the moment it is applied, on the plan just before it is applied. */
 export function appliedRecord(plan: WhatIfPlan, changes: readonly WhatIfChange[], base: WhatIfBase): WhatIfApplied {
   return { result: workOutScenario(plan, changes, base), names: namesFor(plan, changes), money: plan.money, payPeriod: plan.payPeriod };
-}
-
-/**
- * The key date as the Schedule shows it: the plan's own dates, before its unfinished work is moved to
- * start from today, which the plan as it is (`workOutPlanAsIs`) does. The two differ when work the plan
- * puts before today is not done.
- */
-export function scheduledKeyDate(asIs: WhatIfBaseline, keyTaskId: string | null): string {
-  const before = asIs.moved.before;
-  return (keyTaskId ? before.tasks.find((t) => t.id === keyTaskId)?.finish : null) ?? before.projectFinish;
-}
-
-/** The plan as it is and the Schedule's own key date, worked out once. */
-export function planAsIsWithSchedule(plan: WhatIfPlan, options: { chances?: boolean } = {}): { asIs: WhatIfBaseline; result: WhatIfResult; scheduled: string } {
-  const asIs = workOutPlanAsIs(plan);
-  const result = workOutScenario(plan, [], 'plan', asIs, options);
-  return { asIs, result, scheduled: scheduledKeyDate(asIs, result.key.taskId) };
 }

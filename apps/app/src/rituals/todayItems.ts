@@ -10,16 +10,20 @@ import type { TodayItem } from '../overview/answers';
 /** Where the person's own stand-up card sits on Today, so an item can bring it into view. */
 export const STANDUP_ID = 'your-standup';
 
-/** Where each card opens: the records on Run → Sprint. The stand-up is answered on Today itself. */
+/** Today with the items that wait for the product owner's answer open over it: a client's product owner reads no sprint. */
+export const ACCEPT_HREF = '/today?accept=open';
+
+/** Where each card opens: the records on Run → Sprint, or the items to accept on Today. The stand-up is answered on Today itself. */
 function hrefOf(card: Exclude<SprintCard, { kind: 'standup' }>): string {
   switch (card.kind) {
     case 'standup_summary':
       return '/run/sprint?view=standup';
     case 'review_and_retrospective':
       return `/run/sprint/${card.number}/review`;
+    case 'items_to_accept':
+      return ACCEPT_HREF;
     case 'plan_sprint':
     case 'close_sprint':
-    case 'items_to_accept':
       return '/run/sprint';
   }
 }
@@ -32,11 +36,12 @@ export function sprintCardItems(locale: Locale, cards: readonly SprintCard[], sp
   }));
 }
 
-/** The button that opens a moment's item where Today's Next step names it: the stand-up, its records, or the sprint. */
+/** The button that opens a moment's item where Today's Next step names it: the stand-up, its records, the items to accept, or the sprint. */
 export function momentButton(m: Messages, key: string): string {
   const kind = key.split(':')[1] as SprintCard['kind'];
   const w = m.rituals.today;
   if (kind === 'standup' || kind === 'standup_summary') return w.openStandup;
   if (kind === 'review_and_retrospective') return w.openReview;
+  if (kind === 'items_to_accept') return w.accept;
   return w.openSprint;
 }

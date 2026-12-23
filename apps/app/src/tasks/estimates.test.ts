@@ -4,7 +4,7 @@ import { commitmentEstimates, ownEstimates, type EstimateSource } from './estima
 
 const plain = (s: string) => s.replaceAll(FSI, '').replaceAll(PDI, '');
 
-const base: EstimateSource = { taskId: 't', kept: false, confidence: null, confidenceOn: null, expectedOn: null, stale: false, owners: [] };
+const base: EstimateSource = { taskId: 't', kept: false, doneOn: null, confidence: null, confidenceOn: null, expectedOn: null, stale: false, owners: [] };
 const owner = (personId: string, word: Partial<EstimateSource['owners'][number]> = {}) => ({ personId, confidence: null, expectedOn: null, stale: false, ...word });
 
 describe('the confidence on a task card', () => {

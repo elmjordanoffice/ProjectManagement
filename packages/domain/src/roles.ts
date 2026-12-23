@@ -27,6 +27,11 @@ export function managesOrganisation(role: OrgRole): boolean {
   return role === 'owner' || role === 'admin';
 }
 
+/** Organisation roles that open every project of the organisation, with a role on it or without (the database's `app.can_see_project`). */
+export function seesEveryProject(role: OrgRole): boolean {
+  return managesOrganisation(role) || role === 'portfolio_lead';
+}
+
 /** Project roles that run the project: they see every shared item and invite people. */
 export function runsProject(role: ProjectRole | null): boolean {
   return role === 'manager' || role === 'co_manager';

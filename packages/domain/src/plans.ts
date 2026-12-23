@@ -436,6 +436,41 @@ export function gapRemains(kind: PlanKind, content: PlanContent, check: { sectio
   return checkPlan(kind, content).some((c) => c.section === check.section && c.code === check.code && c.entryId === check.entryId);
 }
 
+/** What a plan lacks inside a section it has, that its page and its tile say beside the section count. */
+const GAP_CODES: readonly PlanCheckCode[] = ['deliverable_without_acceptance', 'row_without_accountable', 'row_with_several_accountable', 'risk_without_owner', 'risk_without_response'];
+
+export interface PlanGap {
+  code: PlanCheckCode;
+  section: string;
+  count: number;
+}
+
+/**
+ * The gaps in what a plan has written, counted from the second opinion's own checks, so a tile, the page
+ * and the second opinion give one number: a section with a gap has words in it and is not complete.
+ */
+export function planGaps(kind: PlanKind, content: PlanContent): PlanGap[] {
+  const gaps: PlanGap[] = [];
+  for (const c of checkPlan(kind, content)) {
+    if (!GAP_CODES.includes(c.code)) continue;
+    const same = gaps.find((g) => g.code === c.code && g.section === c.section);
+    if (same) same.count += 1;
+    else gaps.push({ code: c.code, section: c.section, count: 1 });
+  }
+  return gaps;
+}
+
+/** Whether any words in a plan are Deputy's suggestion. */
+export function hasDeputyWords(content: PlanContent): boolean {
+  return Object.values(content.sections).some((v) => {
+    if (v.block === 'text') return v.origin === 'deputy' && v.text.trim() !== '';
+    return (v.block === 'list' ? v.items : v.rows).some((e) => e.origin === 'deputy');
+  });
+}
+
+/** How many sections are written with nothing missing in them: what a tile's bar and its words count. */
+export const completeSections = (filled: number, gaps: readonly Pick<PlanGap, 'section'>[]): number => Math.max(0, filled - new Set(gaps.map((g) => g.section)).size);
+
 /** Second-opinion responses. A dismissal needs a reason; so does an adjustment. */
 export const CHALLENGE_RESPONSES = ['open', 'accepted', 'adjusted', 'dismissed'] as const;
 export type ChallengeResponse = (typeof CHALLENGE_RESPONSES)[number];

@@ -12,6 +12,7 @@ import { PACK_LINK_DAYS, PackReasonSchema } from '@almodeer/domain';
 import { formatDate, interpolate, packLinkLine, pluralise, setApart } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { openFileLink } from '../lib/files';
+import { asksForFile } from '../lib/query';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -175,6 +176,7 @@ export function ExportSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
   const [format, setFormat] = useState<'pdf' | 'docx'>('pdf');
   const [language, setLanguage] = useState<'en' | 'ar' | 'both'>(languages.includes(t.locale as never) ? t.locale : languages[0]!);
   const download = useMutation({
+    meta: asksForFile,
     mutationFn: async () => {
       const r = await client.closurePack.exportLink.mutate({ id: pack.id, format, language });
       if (!r.ok) return r.item;
@@ -431,7 +433,7 @@ export function SendSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
       }
     >
       {options.isPending ? <Skeleton height={80} /> : null}
-      {options.isError ? <ErrorState onRetry={() => void options.refetch()} /> : null}
+      {options.isError ? <ErrorState onRetry={() => void options.refetch()} detail={options.error?.message} /> : null}
       {options.data ? (
         <View style={{ gap: space[4] }}>
           <DateField label={w.sentOn} value={sentOn} onChangeText={setSentOn} />
@@ -498,7 +500,7 @@ export function EntriesSheet({ pack, onClose }: { pack: ManagerPack } & Close) {
   return (
     <Sheet open onClose={onClose} title={w.title} description={w.body} width={560} footer={<Button label={t.m.common.close} onPress={onClose} />}>
       {entries.isPending ? <Skeleton height={80} /> : null}
-      {entries.isError ? <ErrorState onRetry={() => void entries.refetch()} /> : null}
+      {entries.isError ? <ErrorState onRetry={() => void entries.refetch()} detail={entries.error?.message} /> : null}
       {entries.data && entries.data.length === 0 ? (
         <Text variant="body" tone="muted">
           {w.none}

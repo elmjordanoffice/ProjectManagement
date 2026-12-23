@@ -9,6 +9,7 @@
  */
 import { moveUnfinishedWork, type Calendar, type MoveResult } from '@almodeer/schedule';
 import { calendarFor, moveInputOf, type FinishForecast, type ScheduleEvidence } from './forecast';
+import { contractDatesOf } from './status';
 
 export const SIGN_KEYS = [
   'party_task_on_critical_path',
@@ -286,15 +287,16 @@ export function findSigns(input: RehearsalInput): RehearsalSign[] {
   // A contract date's milestone with no room before it, or after it.
   const tight: string[] = [];
   for (const t of schedule.tasks) {
-    if (!t.deadline || !t.deadlineSource || !unfinished(t.id) || !isLeaf(moved, t.id)) continue;
+    const [counted] = contractDatesOf({ ...t, summary: !isLeaf(moved, t.id) });
+    if (!counted || !unfinished(t.id)) continue;
     const finish = after.get(t.id)!.finish;
-    const room = calendar.workdaysBetween(finish, t.deadline);
-    if (finish <= t.deadline && room >= SIGN_THRESHOLDS.room) continue;
+    const room = calendar.workdaysBetween(finish, counted.date);
+    if (finish <= counted.date && room >= SIGN_THRESHOLDS.room) continue;
     tight.push(t.id);
-    const side = finish > t.deadline ? 'after' : finish === t.deadline ? 'on' : 'before';
+    const side = finish > counted.date ? 'after' : finish === counted.date ? 'on' : 'before';
     signs.push({
       key: 'no_room_before_date',
-      facts: { taskIds: [t.id], task: t.name, date: t.deadline, source: t.deadlineSource, finish, side, workingDays: Math.abs(room), past: t.deadline < today },
+      facts: { taskIds: [t.id], task: t.name, date: counted.date, source: counted.source ?? undefined, finish, side, workingDays: Math.abs(room), past: counted.date < today },
       sources: [taskSource(t.id)],
     });
   }

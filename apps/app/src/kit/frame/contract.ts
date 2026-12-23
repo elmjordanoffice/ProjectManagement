@@ -242,8 +242,8 @@ export interface SearchPanelProps {
   onClose: () => void;
   words: string;
   onWords: (words: string) => void;
-  /** Where to look; null where no project is open, and all of them are searched. */
-  where: { id: 'here' | 'everywhere'; onChange: (id: 'here' | 'everywhere') => void } | null;
+  /** Where to look; null where no project is open, and all of them are searched. `project`: its name, where the page isn't about it, so that "This project" would be read as another. */
+  where: { id: 'here' | 'everywhere'; project?: string; onChange: (id: 'here' | 'everywhere') => void } | null;
   groups: readonly FoundGroup[];
   /** Asks Deputy the words as they stand; null while Deputy is off. A question's own row stands first and is chosen. */
   onAsk: (() => void) | null;

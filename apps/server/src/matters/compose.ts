@@ -155,7 +155,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     ...list.commitments
       .filter((c) => !c.kept && !c.inProgressSince)
       .map((c): ComingUp => ({
-        kind: 'commitment', on: c.due, taskId: c.taskId, name: c.name, milestone: c.milestone, confidence: c.confidence, waits: c.waitsToStart,
+        kind: 'commitment', on: c.due, other: c.otherDue, taskId: c.taskId, name: c.name, milestone: c.milestone, confidence: c.confidence, waits: c.waitsToStart,
         owners: c.owners.flatMap((o) => { const p = sources.people.get(o.personId); return p ? [p] : []; }),
       })),
     ...open.filter((d) => d.decideBy && (pm || d.askedOfSponsor)).map((d): ComingUp => ({ kind: 'decision', on: d.decideBy!, decisionId: d.id, question: d.question, withSponsor: d.askedOfSponsor })),

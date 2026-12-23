@@ -5,22 +5,12 @@
  * is, in facts a short name is made of. The scenario itself is worked out by `workOutScenario`; this
  * reads its result, so a list, a comparison and the drawing say the same dates.
  */
-import { createCalendar } from '@almodeer/schedule';
-import { likelyOf, scenarioCalendar, type TwoDates, type WhatIfBase, type WhatIfChange, type WhatIfMilestone, type WhatIfPlan, type WhatIfResult } from './whatIf';
+import type { CommitmentDates, TwoDates, WhatIfBase, WhatIfChange, WhatIfMilestone, WhatIfPlan, WhatIfResult } from './whatIf';
 
 /** A count on each basis; at the pace so far it is null while there is no pace to count by. */
 export interface TwoCounts {
   plan: number;
   pace: number | null;
-}
-
-/** A commitment on both bases, with the day it is due. */
-export interface CommitmentDates {
-  taskId: string;
-  name: string;
-  due: string;
-  dates: TwoDates;
-  asIs: TwoDates;
 }
 
 export interface ChangeDates {
@@ -38,34 +28,10 @@ export interface ChangeDates {
   deferred: { taskId: string; name: string }[];
 }
 
-/** The commitments of a scenario on both bases, from its own calendar and the pace so far. */
-export function commitmentDates(plan: WhatIfPlan, changes: readonly WhatIfChange[], result: WhatIfResult): CommitmentDates[] {
-  const parents = new Set(plan.schedule.tasks.map((t) => t.parentId));
-  const out = new Set(changes.flatMap((c) => (c.kind === 'defer' ? [c.taskId] : [])));
-  const now = createCalendar(scenarioCalendar(plan, changes));
-  const asIs = createCalendar(scenarioCalendar(plan, []));
-  const byId = new Map(plan.schedule.tasks.map((t) => [t.id, t]));
-  return result.tasks.flatMap((r): CommitmentDates[] => {
-    const t = byId.get(r.taskId);
-    // As `workOutScenario` counts them: someone's, unfinished, and not moved after go-live.
-    if (!t || parents.has(t.id) || out.has(t.id) || t.status === 'done' || (plan.people[t.id]?.owners.length ?? 0) === 0) return [];
-    return [
-      {
-        taskId: t.id,
-        name: t.name,
-        due: t.deadline ?? plan.schedule.baseline?.tasks[t.id]?.finish ?? r.asIsFinish,
-        dates: { earliest: r.finish, likely: likelyOf(r.finish, plan.today, now, plan.pace) },
-        asIs: { earliest: r.asIsFinish, likely: likelyOf(r.asIsFinish, plan.today, asIs, plan.pace) },
-      },
-    ];
-  });
-}
-
 export function changeDates(plan: WhatIfPlan, changes: readonly WhatIfChange[], result: WhatIfResult): ChangeDates {
   const paced = result.key.dates.likely !== null;
-  const done = new Set(plan.schedule.tasks.filter((t) => t.status === 'done').map((t) => t.id));
-  const milestones = result.milestones.filter((m) => !done.has(m.taskId));
-  const commitments = commitmentDates(plan, changes, result);
+  const milestones = result.milestones.filter((m) => !m.done);
+  const commitments = result.commitments.dates ?? [];
   const count = <T>(rows: readonly T[], due: (r: T) => string, dates: (r: T) => TwoDates): TwoCounts => ({
     plan: rows.filter((r) => dates(r).earliest > due(r)).length,
     pace: paced ? rows.filter((r) => (dates(r).likely ?? dates(r).earliest) > due(r)).length : null,

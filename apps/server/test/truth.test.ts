@@ -4,8 +4,10 @@
  * three projects as they are played, with the day pinned to Wednesday 10 March 2027.
  */
 import { countsInRing, decisionCounts, ringKeys, waitingRows, type TodayDigest } from '@almodeer/domain';
-import { contractDateText, expectedText, finishLine, milestonesTitle, sinceLineText } from '@almodeer/i18n';
+import { columnCount, contractDateText, expectedText, finishLine, milestonesTitle, registerLines, sinceLineText } from '@almodeer/i18n';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TEST_DB } from '../../../packages/db/test/harness';
+import { rewriteTimes } from '../scripts/story-days';
 import { playedToday, type Person, type PlayedToday } from './today-all-setup';
 
 const TODAY = '2027-03-10';
@@ -27,9 +29,27 @@ describe('a finished project', () => {
     expect(finishLine('en', row.finish!)).toBe('Finished on 3 November 2026, 34 days after its contract date');
   });
 
+  it('is known to be done, with its day, to the client and the organisation’s leaders, who read no forecast', async () => {
+    for (const who of ['hana', 'salma', 'noura'] as const) {
+      expect((await p.api(who).projects.get.query({ projectId: p.ids.qlr })).keyDate, who).toEqual({ done: true, doneOn: '2026-11-03' });
+      expect((await p.api(who).projects.get.query({ projectId: p.ids.qpp })).keyDate, who).toEqual({ done: false, doneOn: null });
+    }
+    // The vendor's own page holds no go-live, so nothing is said of it.
+    expect((await p.api('rami').projects.get.query({ projectId: p.ids.qpp })).keyDate).toBeNull();
+  });
+
   it('is said to have finished on its day since the person last looked, with no likely date', async () => {
     const hana = p.api('hana');
     await hana.since.list.query({ projectId: p.ids.qlr, space: 'today' });
+    // The list reaches back 30 days and the project finished four months before the demo's day, so its own snapshots
+    // are read as if it had closed today.
+    await rewriteTimes(TEST_DB, (db) =>
+      db.query(
+        `update status_snapshot set computed_at = computed_at + (now() - (select max(computed_at) from status_snapshot where project_id = $1 and computed_at < now() - interval '60 days'))
+         where project_id = $1 and computed_at < now() - interval '60 days'`,
+        [p.ids.qlr],
+      ),
+    );
     // Hana last looked before the snapshot that holds the finish was recorded.
     const first = (await p.owner.query<{ at: Date }>('select min(computed_at) as at from status_snapshot where project_id = $1 and likely_on = $2 and computed_on >= $2', [p.ids.qlr, '2026-11-03'])).rows[0]!;
     await p.owner.query("update last_seen set seen_at = $2::timestamptz - interval '1 second' where project_id = $1", [p.ids.qlr, first.at]);
@@ -70,6 +90,32 @@ describe('the day something was done', () => {
     const said = await goLiveDone();
     expect(said).toMatchObject({ status: { on: '2026-11-03', days: 34 }, today: { on: '2026-11-03', days: 34 }, keyDate: '2026-11-03', task: '2026-11-03' });
     expect(said.pack).toContain('done on 3 November 2026');
+  });
+
+  it('is the same in a report, which never gives the planned day of what is done', async () => {
+    const hana = p.api('hana');
+    const { id } = await hana.reports.create.mutate({ projectId: p.ids.qlr, language: 'both', kind: 'milestone_closure', audience: 'sponsor', milestoneTaskId: null });
+    const page = await hana.reports.get.query({ projectId: p.ids.qlr, id, locale: 'en' });
+    if (page.view !== 'manager') throw new Error('Hana manages the lab results app');
+    const [en, ar] = page.laid.map((laid) => laid.blocks.find((b) => b.key === 'milestones')!.lines.map((l) => l.text).find((l) => l.includes('Go-live'))!);
+    expect(en).toBe('Go-live: done on 3 November 2026. Accepted.');
+    expect(ar).toContain('أُنجز في 3 نوفمبر 2026.');
+    // The plan as it was made, untouched by the work, would have finished in April.
+    expect(JSON.stringify(page.laid)).not.toMatch(/30 April 2026|30 أبريل 2026|2026-04-30/);
+    await hana.reports.cancel.mutate({ id, version: page.version });
+  });
+
+  it('is what a custom report measures lateness by, in calendar days: the 34 its status sentence gives', async () => {
+    const late = async (period: unknown) => {
+      const query = { measures: ['tasks_late', 'working_days_late'], dimensions: ['phase'], filters: [], period, sort: null };
+      const outcome = await p.api('hana').customReports.run.query({ projectId: p.ids.qlr, query: query as never });
+      if (!outcome.ok) throw new Error(JSON.stringify(outcome.refusals));
+      return outcome.result.rows.map((r) => ({ values: r.values, tasks: r.items[0]!.map((i) => i.label) }));
+    };
+    // Both dated by the contract for 30 September 2026: go-live on 3 November, 34 days, and the release on 28 October, 28 days.
+    expect(await late({ kind: 'month', year: 2026, month: 9 })).toEqual([{ values: [2, 62], tasks: ['Release to patients', 'Go-live'] }]);
+    const status = await p.api('hana').status.read.query({ projectId: p.ids.qlr });
+    expect(status.forecast).toMatchObject({ done: { on: '2026-11-03', days: 34 } });
   });
 
   it('is none in all four when none is recorded, and never the planned day', async () => {
@@ -129,6 +175,23 @@ describe('when something is expected', () => {
     expect(plan.tasks.filter((t) => t.expected !== null && (t.expected < TODAY || t.status === 'done'))).toEqual([]);
   });
 
+  it('is the same in What if, for the plan as it is, on all three projects: in sprints, step by step, and once it has finished', async () => {
+    for (const [who, projectId, on, pace] of [
+      ['layla', p.ids.qpp, '2027-09-26', '2027-12-08'],
+      ['layla', p.ids.wgr, '2027-07-15', '2027-07-15'],
+      ['hana', p.ids.qlr, '2026-11-03', '2026-11-03'],
+    ] as const) {
+      const { forecast } = (await p.api(who).status.read.query({ projectId }))!;
+      expect([forecast!.earliest, forecast!.likely]).toEqual([on, pace]);
+      const finish = (await digestOf(who, projectId)).status!.finish;
+      expect((await p.api(who).whatIf.list.query({ projectId })).planAsIs).toEqual(finish);
+      const { plan, result } = await p.api(who).whatIf.get.query({ projectId, id: null });
+      expect(plan.finish).toEqual(finish);
+      // A scenario is read against the same dates, so none starts from another finish.
+      if (!plan.finish.finished) expect(result.key.asIs).toEqual({ earliest: on, likely: pace });
+    }
+  });
+
   it('is the release’s own forecast for the milestone it delivers', async () => {
     const plan = await p.api('layla').plan.get.query({ projectId: p.ids.wgr });
     const status = await p.api('layla').status.read.query({ projectId: p.ids.wgr });
@@ -159,7 +222,18 @@ describe('a contract date', () => {
     const items = (key: string) => schedule.checks.find((c) => c.key === key)!.items;
     expect([items('dates_missed').length, items('dates_expected_missed').length]).toEqual([plan.counts.datesMissed, plan.counts.datesExpectedMissed]);
     expect([plan.counts.datesMissed, plan.counts.datesExpectedMissed]).toEqual([1, 5]);
+    expect(plan.counts.noDatePassed).toBe(false);
     expect([...items('dates_missed'), ...items('dates_expected_missed')].every((i) => dated.some((t) => t.id === i.id))).toBe(true);
+  });
+
+  it('met after its day is counted as that on a finished project, never as a date nobody missed', async () => {
+    const plan = await p.api('hana').plan.get.query({ projectId: p.ids.qlr });
+    const late = plan.tasks.filter((t) => t.contractDate && t.doneOn! > t.deadline!).map((t) => t.name);
+    expect(late).toContain('Go-live');
+    expect(plan.counts).toMatchObject({ datesMissed: 0, datesExpectedMissed: 0, datesMetLate: late.length, noDatePassed: false });
+    // Wadi Ghaim has passed none of its contract dates with the work not done.
+    const wadi = await p.api('layla').plan.get.query({ projectId: p.ids.wgr });
+    expect(wadi.counts).toMatchObject({ datesMissed: 0, datesMetLate: 0, noDatePassed: true });
   });
 
   it('keeps both days while the contract gives two, for Health and the sponsor, and one once it is settled', async () => {
@@ -280,5 +354,86 @@ describe('what needs a person', () => {
     const log = await p.api('layla').decisions.list.query({ projectId: p.ids.qpp });
     expect(decisionCounts(log.decisions, log.today)).toEqual({ toMake: 0, withSponsor: 2, toLookBack: 1, late: 0 });
     expect((await digestOf('layla', p.ids.qpp)).counts!.money).toMatchObject({ toDecide: 0, toLookBack: 1 });
+  });
+});
+
+describe('a register nobody has filled in', () => {
+  const laid = async (projectId: string, kind: 'sponsor_summary' | 'client_progress', locale: 'en' | 'ar' = 'en') => {
+    const { id } = await p.api('layla').reports.create.mutate({ projectId, kind, language: locale, milestoneTaskId: null });
+    const page = await p.api('layla').reports.get.query({ projectId, id, locale });
+    if (page.view !== 'manager') throw new Error('Layla manages both projects');
+    const stored = JSON.stringify((await p.owner.query('select content from outgoing where id = $1', [id])).rows[0]!.content);
+    return { stored, of: (key: string) => page.laid[0]!.blocks.find((b) => b.key === key) };
+  };
+
+  it('is said to have no entry confirmed in the sponsor’s report, never to hold nothing to report', async () => {
+    for (const projectId of [p.ids.qpp, p.ids.wgr]) {
+      const report = await laid(projectId, 'sponsor_summary');
+      expect([report.of('risks')!.empty, report.of('issues')!.empty]).toEqual(['No risk confirmed yet.', 'No issue confirmed yet.']);
+    }
+    const arabic = await laid(p.ids.qpp, 'sponsor_summary', 'ar');
+    expect([arabic.of('risks')!.empty, arabic.of('issues')!.empty]).toEqual(['لم يُؤكَّد أي خطر بعد.', 'لم تُؤكَّد أي مشكلة بعد.']);
+    // The client's report leaves both sections out, and what is kept of it says nothing of why.
+    const client = await laid(p.ids.qpp, 'client_progress');
+    for (const key of ['risks', 'issues']) expect(client.of(key)).toMatchObject({ leftOut: true, empty: null });
+    expect(client.stored).not.toMatch(/noneConfirmed|confirmed yet/);
+  });
+
+  it('gives the portfolio no count of risks or issues until one is confirmed, and the lessons it holds', async () => {
+    const { rows } = await p.api('noura').portfolio.list.query();
+    const counts = (code: string) => rows.find((r) => r.code === code)!.counts!;
+    for (const code of ['QPP', 'WGR', 'QLR']) expect([code, 'risksOpen' in counts(code), 'risksNeedAttention' in counts(code), 'issuesOpen' in counts(code)]).toEqual([code, false, false, false]);
+    expect(columnCount('en', counts('QPP').risksNeedAttention)).toBe('No register yet');
+    expect(registerLines('en', counts('QLR'))!.map((l) => `${l.label}: ${l.text}`)).toEqual([
+      'Risks: None confirmed',
+      'Issues: None confirmed',
+      'Assumptions: None confirmed',
+      'Dependencies: None confirmed',
+      'Lessons: 4 confirmed in the project',
+    ]);
+  });
+});
+
+describe('what is late in a custom report', () => {
+  const counts = async (projectId: string, measures: string[]) => {
+    const query = { measures, dimensions: [], filters: [], period: { kind: 'range', from: '2026-01-01', to: '2028-12-31' }, sort: null };
+    const outcome = await p.api(projectId === p.ids.qlr ? 'hana' : 'layla').customReports.run.query({ projectId, query: query as never });
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome.refusals));
+    return outcome.result.totals;
+  };
+
+  it('is what the Schedule and Commitments count that day, on all three projects', async () => {
+    for (const projectId of [p.ids.qpp, p.ids.wgr, p.ids.qlr]) {
+      const who = projectId === p.ids.qlr ? 'hana' : 'layla';
+      const plan = await p.api(who).plan.get.query({ projectId });
+      const late = plan.tasks.filter((t) => t.late && !t.summary);
+      expect(late).toHaveLength(plan.counts.late);
+      expect([projectId, await counts(projectId, ['tasks_overdue', 'milestones_overdue', 'commitments_overdue'])]).toEqual([
+        projectId,
+        [plan.counts.late, late.filter((t) => t.milestone).length, (await p.api(who).commitments.list.query({ projectId })).commitments.filter((c) => c.overdue).length],
+      ]);
+    }
+    expect(await counts(p.ids.qpp, ['tasks_overdue', 'milestones_overdue'])).toEqual([5, 1]);
+  });
+
+  it('is never what is only expected to finish late, which has its own name', async () => {
+    const [late, finishingLate] = await counts(p.ids.qpp, ['tasks_overdue', 'tasks_late']);
+    expect(finishingLate).toBeGreaterThan(late!);
+    // The finished project has nothing late, and says what finished late, go-live among it.
+    expect(await counts(p.ids.qlr, ['tasks_overdue', 'milestones_overdue', 'milestones_missed'])).toEqual([0, 0, expect.any(Number)]);
+    expect((await counts(p.ids.qlr, ['milestones_missed']))[0]).toBeGreaterThan(0);
+  });
+});
+
+describe('the archive check on a running project', () => {
+  it('says that there is none where the project has no instalment, signed document, lesson or plan, and counts only what it could look at', async () => {
+    for (const projectId of [p.ids.qpp, p.ids.wgr]) {
+      const { lines, summary } = await p.api('layla').archive.check.query({ projectId });
+      const none = lines.filter((l) => l.state === 'nothing').map((l) => l.check);
+      const [{ plans }] = (await p.owner.query('select count(*)::int as plans from plan_version v join plan_document d on d.id = v.document_id where d.project_id = $1', [projectId])).rows as [{ plans: number }];
+      expect([projectId, none.includes('plan_not_approved')]).toEqual([projectId, plans === 0]);
+      expect(none).toEqual(expect.arrayContaining(['final_payment_unclaimed', 'signed_copy_missing', 'lessons_unconfirmed']));
+      expect(summary).toEqual({ met: lines.filter((l) => l.state === 'in_place').length, total: 10 - none.length, gaps: lines.filter((l) => l.state === 'gap').length });
+    }
   });
 });

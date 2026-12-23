@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { API_URL } from '../lib/config';
 import type { PickedFile } from '../lib/files';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, orgHeaders, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import type { useTheme } from '../theme/ThemeProvider';
@@ -71,9 +72,7 @@ export function moneyErrorText(t: ReturnType<typeof useTheme>, error: unknown): 
   if (code && code in own) return own[code]!;
   if (code && code in t.m.contractErrors) return t.m.contractErrors[code as keyof typeof t.m.contractErrors];
   if (code && code in t.m.money.budget.importErrors) return t.m.money.budget.importErrors[code as keyof typeof t.m.money.budget.importErrors];
-  if (code === 'notAllowed' || code === 'FORBIDDEN') return t.m.common.notAllowed;
-  if (code === 'NOT_FOUND' || code === 'notFound') return t.m.common.notFound;
-  return t.m.plan.errors.generic;
+  return saveErrorText(t, error);
 }
 
 export type FinanceRead =

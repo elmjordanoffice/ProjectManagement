@@ -3,7 +3,9 @@
  * they can work. Asana counts tasks; this counts effort, skips weekends and holidays, and warns
  * before someone is overloaded (docs/plan-and-tasks.md section 2). Unfinished work whose planned days
  * have passed counts on the days it would take after today, for the part not done (`PlanTaskView.left`),
- * as "Move unfinished work to after today" would place it: a late piece still takes someone's time.
+ * as "Move unfinished work to after today" would place it: a late piece still takes someone's time. Work that
+ * follows it keeps its planned days until the manager moves it, so a cell says how much of its work cannot
+ * start by then, because it waits for earlier work.
  */
 import type { Calendar } from '@almodeer/schedule';
 import type { PlanSnapshot, PlanTaskView } from './snapshot';
@@ -13,6 +15,8 @@ export interface WorkloadCell {
   assignedDays: number;
   /** Working days in the week. */
   capacityDays: number;
+  /** Of the days assigned, those on work that cannot start by then: it waits for earlier work (`PlanTaskView.canStartOn`). */
+  waitingDays: number;
   /** Assigned against capacity, rounded. */
   percent: number;
   /** The busiest single day of the week, so one overloaded day is not hidden by a quiet week. */
@@ -47,9 +51,16 @@ function workingTasks(tasks: readonly PlanTaskView[]): { task: PlanTaskView; sta
   return tasks.flatMap((task) => (!task.milestone && task.left && task.assignees.length > 0 ? [{ task, ...task.left }] : []));
 }
 
+interface DayLoad {
+  percent: number;
+  /** The part of `percent` on work that cannot start by that day. */
+  waiting: number;
+  taskIds: Set<string>;
+}
+
 /** Each person's load per working day, as a percent of a full day, for the days in [from, to]. */
 function dailyLoad(tasks: readonly PlanTaskView[], calendar: Calendar, from: string, to: string, exceptTaskId?: string) {
-  const load = new Map<string, Map<string, { percent: number; taskIds: Set<string> }>>();
+  const load = new Map<string, Map<string, DayLoad>>();
   for (const { task, start, finish } of workingTasks(tasks)) {
     if (task.id === exceptTaskId || finish < from || start > to) continue;
     const first = start < from ? from : start;
@@ -58,9 +69,10 @@ function dailyLoad(tasks: readonly PlanTaskView[], calendar: Calendar, from: str
       const day = calendar.dateAt(i);
       if (day > last) break;
       for (const a of task.assignees) {
-        const days = load.get(a.personId) ?? new Map();
-        const entry = days.get(day) ?? { percent: 0, taskIds: new Set<string>() };
+        const days = load.get(a.personId) ?? new Map<string, DayLoad>();
+        const entry = days.get(day) ?? { percent: 0, waiting: 0, taskIds: new Set<string>() };
         entry.percent += a.allocation;
+        if (task.canStartOn && day < task.canStartOn) entry.waiting += a.allocation;
         entry.taskIds.add(task.id);
         days.set(day, entry);
         load.set(a.personId, days);
@@ -90,21 +102,24 @@ export function workload(
   const people = snapshot.people
     .filter((p) => (wanted ? wanted.has(p.id) : snapshot.tasks.some((t) => t.assignees.some((a) => a.personId === p.id))))
     .map((p) => {
-      const days = load.get(p.id) ?? new Map<string, { percent: number; taskIds: Set<string> }>();
+      const days = load.get(p.id) ?? new Map<string, DayLoad>();
       const cells = weeks.map((week): WorkloadCell => {
         let assigned = 0;
+        let waiting = 0;
         let peak = 0;
         const taskIds = new Set<string>();
         for (let d = 0; d < 7; d++) {
           const entry = days.get(addDays(week.start, d));
           if (!entry) continue;
           assigned += entry.percent / 100;
+          waiting += entry.waiting / 100;
           peak = Math.max(peak, entry.percent);
           for (const id of entry.taskIds) taskIds.add(id);
         }
         return {
           assignedDays: Math.round(assigned * 10) / 10,
           capacityDays: week.workdays,
+          waitingDays: Math.round(waiting * 10) / 10,
           percent: week.workdays === 0 ? 0 : Math.round((assigned / week.workdays) * 100),
           peakPercent: peak,
           taskIds: [...taskIds],

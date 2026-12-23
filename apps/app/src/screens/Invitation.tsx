@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { space } from '@almodeer/tokens';
 import { formatDate, interpolate } from '@almodeer/i18n';
 import { local } from '../lib/local';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { endSession, type Me } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -33,7 +34,7 @@ export function InvitationCard({ invitation }: { invitation: Pending }) {
         const code = errorCode(e);
         // notAllowed: the database keeps a client or vendor representative a guest of the organisation.
         if (code === 'notAllowed') toast.error(interpolate(t.m.invitation.staysGuest, { name: invitation.invitedByName }));
-        else toast.error(code === 'notFound' ? t.m.invitation.notFound : t.m.common.errorTitle);
+        else toast.error(code === 'notFound' ? t.m.invitation.notFound : saveErrorText(t, e));
       },
     }),
   );

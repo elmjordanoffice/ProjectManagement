@@ -5,7 +5,7 @@
  * (docs/design-system.md section 14.5). The server decides what is listed; nothing here adds to it.
  */
 import { SINCE_FIRST_SHOWN, type ProjectRole } from '@almodeer/domain';
-import { movedText, overdueSinceText, sinceDetail, sinceLineText, type Locale } from '@almodeer/i18n';
+import { messages, movedText, overdueSinceText, sinceDetail, sinceLineText, type Locale } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { WAITING_ID } from '../overview/answers';
 import { dayAndTime } from '../plan/format';
@@ -50,12 +50,10 @@ export function shownLines<L>(lines: readonly L[], all: boolean): { shown: L[]; 
   return { shown: lines.slice(0, SINCE_FIRST_SHOWN), more: true };
 }
 
-/** A line's words, and beneath them who made the change and when, or for an item overdue the day it became so. */
+/** A line's words, and beneath them who made the change and when, or for an item overdue the day it became so; the reader's own that waits says that it waits. */
 export function lineWords(locale: Locale, line: SinceLineView): { text: string; detail: string } {
-  return {
-    text: sinceLineText(locale, line),
-    detail: line.kind === 'overdue' && line.overdueOn ? overdueSinceText(locale, line.overdueOn) : sinceDetail(locale, line.who, dayAndTime(locale, line.day, line.at)),
-  };
+  const since = line.waits ? messages(locale).riskReasons.held_up : line.overdueOn ? overdueSinceText(locale, line.overdueOn) : null;
+  return { text: sinceLineText(locale, line), detail: since ?? sinceDetail(locale, line.who, dayAndTime(locale, line.day, line.at)) };
 }
 
 /**

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Portal from 'react-native-web/dist/exports/Modal/ModalPortal';
+import { SheetToasts } from '../../ui/Toast';
 import { OwnWords } from '../Words';
 import type { LayerProps } from './Layer';
 import { giveBack, headingsBefore } from './landing';
@@ -27,7 +28,8 @@ function closeOff(by: 1 | -1) {
 }
 
 /**
- * Holds what stands over the page, at the end of the document. When it closes, the keyboard goes back to what opened
+ * Holds what stands over the page, at the end of the document. A save that got no answer is said over it when the page
+ * behind is out of reach. When it closes, the keyboard goes back to what opened
  * it, or to what stands there now, unless the person has gone somewhere else.
  */
 export function Layer({ modal, here = false, onClose, children }: LayerProps) {
@@ -59,6 +61,7 @@ export function Layer({ modal, here = false, onClose, children }: LayerProps) {
   const held = (
     <div ref={node} style={{ display: 'contents' }}>
       <OwnWords>{children}</OwnWords>
+      {modal ? <SheetToasts open /> : null}
     </div>
   );
   return here ? held : <Portal>{held}</Portal>;

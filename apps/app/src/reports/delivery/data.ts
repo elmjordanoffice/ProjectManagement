@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { API_URL } from '../../lib/config';
 import type { PickedFile } from '../../lib/files';
+import { saveErrorText } from '../../lib/readErrorText';
 import { errorCode, orgHeaders, useTRPC } from '../../lib/trpc';
 import type { useTheme } from '../../theme/ThemeProvider';
 
@@ -16,9 +17,7 @@ export function deliveryErrorText(t: Theme, error: unknown): string {
   const code = errorCode(error);
   const own = t.m.reportDelivery.errors;
   if (code && code in own) return own[code as keyof typeof own];
-  if (code === 'notAllowed' || code === 'FORBIDDEN') return t.m.common.notAllowed;
-  if (code === 'NOT_FOUND' || code === 'notFound') return t.m.common.notFound;
-  return t.m.plan.errors.generic;
+  return saveErrorText(t, error);
 }
 
 /** After a link is made or revoked, a report marked sent, or a template or logo changed, the screens showing them ask again. */

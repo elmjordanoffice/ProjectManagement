@@ -53,10 +53,26 @@ export type PortfolioFigureKey = (typeof PORTFOLIO_FIGURE_KEYS)[number];
 /** The budget's keys: present only where the project has a budget, the forecast only once `app.budget_summary` gives one. */
 export const PORTFOLIO_BUDGET_KEYS = ['budgetSpentMinor', 'budgetWorkDoneMinor', 'budgetForecastMinor'] as const satisfies readonly PortfolioFigureKey[];
 
-type CountKey = Exclude<PortfolioFigureKey, (typeof PORTFOLIO_BUDGET_KEYS)[number]>;
+/**
+ * The registers' counts, each kind's present only once an entry of that kind is confirmed. A register
+ * nobody has filled in has nothing open and nothing to look at, so a nought there would read as checked.
+ */
+export const PORTFOLIO_REGISTER_KEYS = [
+  'risksOpen',
+  'risksNeedAttention',
+  'risksPastReview',
+  'issuesOpen',
+  'issuesPastReview',
+  'assumptionsOpen',
+  'assumptionsPastVerify',
+  'dependenciesOpen',
+  'dependenciesPastNeeded',
+] as const satisfies readonly PortfolioFigureKey[];
 
-/** A project's figures: every count, and the budget's totals where it has them. */
-export type PortfolioFigures = Record<CountKey, number> & Partial<Record<(typeof PORTFOLIO_BUDGET_KEYS)[number], number>>;
+type OptionalKey = (typeof PORTFOLIO_BUDGET_KEYS)[number] | (typeof PORTFOLIO_REGISTER_KEYS)[number];
+
+/** A project's figures: every count, a register's once it holds an entry, and the budget's totals where it has them. */
+export type PortfolioFigures = Record<Exclude<PortfolioFigureKey, OptionalKey>, number> & Partial<Record<OptionalKey, number>>;
 
 /** Whether a value is a figures object the database admits: only the fixed keys, each count a whole number of 0 or more, each budget amount a whole number. */
 export function validPortfolioFigures(value: unknown): value is Partial<Record<PortfolioFigureKey, number>> {
@@ -131,15 +147,14 @@ export function portfolioFigures(input: PortfolioInput): PortfolioFigures {
     commitmentsOverdue: count('overdue'),
     commitmentsLandLate: count('landsLate'),
     commitmentsBehind: count('behind'),
-    risksOpen: open('risk').length,
-    risksNeedAttention: open('risk').filter((e) => e.needsAttention === true).length,
-    risksPastReview: past('risk'),
-    issuesOpen: open('issue').length,
-    issuesPastReview: past('issue'),
-    assumptionsOpen: open('assumption').length,
-    assumptionsPastVerify: past('assumption'),
-    dependenciesOpen: open('dependency').length,
-    dependenciesPastNeeded: past('dependency'),
+    ...(of('risk').length > 0 && {
+      risksOpen: open('risk').length,
+      risksNeedAttention: open('risk').filter((e) => e.needsAttention === true).length,
+      risksPastReview: past('risk'),
+    }),
+    ...(of('issue').length > 0 && { issuesOpen: open('issue').length, issuesPastReview: past('issue') }),
+    ...(of('assumption').length > 0 && { assumptionsOpen: open('assumption').length, assumptionsPastVerify: past('assumption') }),
+    ...(of('dependency').length > 0 && { dependenciesOpen: open('dependency').length, dependenciesPastNeeded: past('dependency') }),
     lessonsConfirmed: of('lesson').length,
     entriesConfirmed: input.entries.length,
     decisionsOpen: decisions.length,
@@ -160,18 +175,23 @@ export function portfolioFigures(input: PortfolioInput): PortfolioFigures {
   return figures;
 }
 
-/** Commitments by their dates, as the portfolio's bar draws them: done, on time, behind, and late (overdue or landing late). */
+/**
+ * Commitments by their dates, as the portfolio's bar, columns and export count them, in the words of
+ * trouble.ts: late is past its due date, as on Commitments; at risk is not late yet, but by its dates
+ * planned to finish after its due date, held up, or behind the plan; on time is the rest of the open ones.
+ */
 export interface DatedCommitments {
   done: number;
   onTime: number;
-  behind: number;
+  atRisk: number;
   late: number;
   open: number;
 }
 
 export function datedCommitments(f: Pick<PortfolioFigures, 'commitmentsOpen' | 'commitmentsDone' | 'commitmentsOverdue' | 'commitmentsLandLate' | 'commitmentsBehind'>): DatedCommitments {
-  const late = f.commitmentsOverdue + f.commitmentsLandLate;
-  return { done: f.commitmentsDone, onTime: Math.max(0, f.commitmentsOpen - late - f.commitmentsBehind), behind: f.commitmentsBehind, late, open: f.commitmentsOpen };
+  const late = f.commitmentsOverdue;
+  const atRisk = f.commitmentsLandLate + f.commitmentsBehind;
+  return { done: f.commitmentsDone, onTime: Math.max(0, f.commitmentsOpen - late - atRisk), atRisk, late, open: f.commitmentsOpen };
 }
 
 /** Worst first, as the sponsor's list orders projects (docs/reports-and-sponsor.md section 11.4): off track, at risk, on track, no status yet. */
@@ -219,18 +239,44 @@ export function portfolioStatus(row: PortfolioFinish & { status: ProjectStatus |
   return row.status ? shownStatus(row.status, row.doneOn !== null) : null;
 }
 
-/**
- * The counts the page's sentence and the visual's title read: how many projects, off track and at
- * risk; how many not yet finished are likely to finish after their contract date; and how many are
- * likely to finish, or finished, after it.
- */
-export function portfolioCounts(rows: readonly (PortfolioFinish & { status: ProjectStatus | null })[]): { n: number; off: number; risk: number; likelyAfter: number; after: number } {
-  const after = rows.filter((r) => finishSide(r) === 'after');
+/** The counts the page's sentence and the visual's title both read, so the two never give a number the other does not. */
+export interface PortfolioSummary {
+  n: number;
+  off: number;
+  risk: number;
+  /** With no status worked out yet: nothing is said of them but that. */
+  noStatus: number;
+  /** Not finished: likely to finish after the contract date, and likely to finish by it. */
+  likelyAfter: number;
+  likelyBy: number;
+  /** Finished: after the contract date, and by it. Never added to the likely ones, which may still change. */
+  finishedAfter: number;
+  finishedBy: number;
+  /** No finish to compare with a contract date: `tooEarly`, `noContract` and `noManager` together. */
+  unknown: number;
+  tooEarly: number;
+  noContract: number;
+  noManager: number;
+}
+
+export function portfolioCounts(rows: readonly (PortfolioFinish & { status: ProjectStatus | null; needsManager?: boolean })[]): PortfolioSummary {
+  const count = (of: (r: (typeof rows)[number]) => boolean) => rows.filter(of).length;
+  const sided = (after: boolean, done: boolean) => count((r) => finishSide(r) !== null && (finishSide(r) === 'after') === after && (r.doneOn !== null) === done);
+  const unknown = rows.filter((r) => finishSide(r) === null);
+  const noManager = unknown.filter((r) => r.needsManager === true).length;
+  const noContract = unknown.filter((r) => r.needsManager !== true && r.contract === null).length;
   return {
     n: rows.length,
-    off: rows.filter((r) => r.status === 'off_track').length,
-    risk: rows.filter((r) => r.status === 'at_risk').length,
-    likelyAfter: after.filter((r) => r.doneOn === null).length,
-    after: after.length,
+    off: count((r) => r.status === 'off_track'),
+    risk: count((r) => r.status === 'at_risk'),
+    noStatus: count((r) => r.status === null),
+    likelyAfter: sided(true, false),
+    likelyBy: sided(false, false),
+    finishedAfter: sided(true, true),
+    finishedBy: sided(false, true),
+    unknown: unknown.length,
+    tooEarly: unknown.length - noManager - noContract,
+    noContract,
+    noManager,
   };
 }

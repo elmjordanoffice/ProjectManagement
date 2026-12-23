@@ -44,8 +44,8 @@ export function demoRehearsal(request: AiRequest<unknown>): unknown {
     ways.push({
       title: { en: 'Design acceptance slips and takes the build with it.', ar: 'يتأخر قبول التصميم فيتأخر معه البناء.' },
       how: {
-        en: 'The client’s review of the design sits on the critical path, and the milestone it leads to has no room before its date. Every week it waits, the build waits too.',
-        ar: 'مراجعة العميل للتصميم على المسار الحرج، ولا هامش قبل موعد المعلم الذي تقود إليه. وكل أسبوع تنتظره ينتظره البناء أيضًا.',
+        en: 'The client’s review of the design sits on the critical path, and the milestone it leads to lands after its date. Every week it waits, the build waits too.',
+        ar: 'مراجعة العميل للتصميم على المسار الحرج، والمعلم الذي تقود إليه يقع بعد موعده. وكل أسبوع تنتظره ينتظره البناء أيضًا.',
       },
       signs: design,
       changes: [

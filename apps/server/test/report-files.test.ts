@@ -159,7 +159,7 @@ describe('the nine files of the approved client progress report (C2)', { timeout
     // The logo heads it; its drawings are the forecast, the milestone track and the budget: no ring.
     expect(layout.pictures.map((p) => p.alt)).toEqual([
       'Sarab Systems',
-      'Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (clause 4.4).',
+      'Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (clause 4.4).',
       'Project kick-off done on 17 January 2027; Solution design accepted late, due 7 March 2027; Integration complete due 30 April 2027; Go-live due 31 August 2027.',
       'SAR 406,500.00 spent for work worth SAR 374,400.00. At the rate so far the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.',
     ]);
@@ -167,6 +167,36 @@ describe('the nine files of the approved client progress report (C2)', { timeout
 
   it('refuses a language the report is not in', async () => {
     await expect(linkFor(REPORT_FILES.steering, 'pdf', 'ar')).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+  });
+});
+
+describe('a section with nothing its readers may read', { timeout: 120_000 }, () => {
+  it('is in no copy of a client’s report, heading and all: only the manager’s draft says that no risk is marked safe', async () => {
+    // Two risks on the project, neither marked safe to share outside.
+    await run("update register_entry set sharing = 'internal' where project_id = $1 and kind = 'risk'", [DEMO.project]);
+    try {
+      expect((await run("select count(*)::int as n from register_entry where project_id = $1 and kind = 'risk' and state = 'confirmed' and status = 'open'", [DEMO.project])).rows[0].n).toBeGreaterThanOrEqual(2);
+      const { id } = await api('layla').reports.create.mutate({ projectId: DEMO.project, kind: 'client_progress', language: 'both', milestoneTaskId: null });
+      const draft = await api('layla').reports.get.query({ projectId: DEMO.project, id, locale: 'en' });
+      if (draft.view !== 'manager') throw new Error('Layla manages the portal');
+      expect(draft.notes.blocks.find((n) => n.block === 'risks')!.notes).toEqual(['No risk is marked safe to share outside, so this section is not in the report.']);
+      await api('layla').reports.approve.mutate({ id, version: draft.version, includeOnPurpose: true });
+      const said: string[] = [];
+      const { url } = await api('layla').reportDelivery.makeLink.mutate({ id, days: 7 });
+      const page = await api(null).liveLink.open.mutate({ token: url.split('/').at(-1)! });
+      said.push(JSON.stringify(page.available ? page.versions : null));
+      said.push(readDocxLayout((await download((await linkFor(id, 'docx', 'both')).url)).bytes).paragraphs.map((x) => x.text).join('\n'));
+      said.push(JSON.stringify(await readPdf((await download((await linkFor(id, 'pdf', 'en')).url)).bytes)));
+      const approved = await api('layla').reports.get.query({ projectId: DEMO.project, id, locale: 'en' });
+      said.push(JSON.stringify('laid' in approved ? approved.laid : null));
+      for (const text of said) {
+        expect(text).toContain('Integration complete');
+        expect(text).not.toMatch(/\brisks?\b|المخاطر|لا خطر/i);
+      }
+      await api('layla').reports.reopen.mutate({ id, version: approved.view === 'manager' ? approved.version : 0 });
+    } finally {
+      await run("update register_entry set sharing = 'external_safe' where id = $1", [FIXTURE.risk('annex')]);
+    }
   });
 });
 

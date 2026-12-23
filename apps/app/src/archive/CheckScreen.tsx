@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ReasonSchema, type ArchiveCheck } from '@almodeer/domain';
-import { archiveCheckSentence, archiveGapLine, archivePhrase, formatDate, interpolate, isolate, packAwaitingLine, packTitle } from '@almodeer/i18n';
+import { archiveCheckLine, archiveCheckSentence, archivePhrase, formatDate, interpolate, isolate, packAwaitingLine, packTitle } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { useManages } from '../living/data';
@@ -134,13 +134,13 @@ export function CheckScreen() {
               <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}>
                 <View
                   aria-hidden
-                  style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: l.state === 'gap' ? 'transparent' : t.c.fill, borderWidth: l.state === 'gap' ? 2 : 0, borderColor: t.c.ink }}
+                  style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: l.state === 'gap' || l.state === 'nothing' ? 'transparent' : t.c.fill, borderWidth: l.state === 'gap' ? 2 : 0, borderColor: t.c.ink }}
                 >
-                  {l.state !== 'gap' ? <Icon icon={CheckIcon} size={12} color={t.c.ink} /> : null}
+                  {l.state === 'in_place' || l.state === 'answered' ? <Icon icon={CheckIcon} size={12} color={t.c.ink} /> : null}
                 </View>
                 <View style={{ flex: 1, gap: 4 }}>
-                  <Text variant="body" weight={l.state === 'gap' ? '600' : '400'}>
-                    {l.state === 'in_place' ? w.inPlace[l.check] : archiveGapLine(t.locale, l.check, l.items)}
+                  <Text variant="body" weight={l.state === 'gap' ? '600' : '400'} tone={l.state === 'nothing' ? 'muted' : undefined}>
+                    {archiveCheckLine(t.locale, l)}
                   </Text>
                   {l.state === 'answered' && l.answer ? (
                     <Text variant="footnote" tone="muted">

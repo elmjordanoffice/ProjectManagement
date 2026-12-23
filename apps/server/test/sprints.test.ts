@@ -251,7 +251,7 @@ describe('releases (section 8)', () => {
   it('marks Release 1 delivered as step 3a’s delivery of First release accepted, which Reem Khatib accepts in the app', async () => {
     const sheet = await t.api('layla').releases.deliverSheet.query({ projectId: t.wg.project, releaseId: t.wg.releases[1] });
     expect(sheet).toMatchObject({ owedToParty: 'Wadi Ghaim Pharmacies' });
-    expect(sheet.notAccepted).toBeGreaterThan(0);
+    expect(sheet.left.notDone + sheet.left.waiting).toBeGreaterThan(0);
     const r1 = (await t.api('layla').releases.get.query({ projectId: t.wg.project, number: 1 })).release;
     await expect(t.api('hana').releases.deliver.mutate({ projectId: t.wg.project, releaseId: r1.id, version: r1.version, deliveredOn: '2027-03-10', reviewRuleId: null })).rejects.toSatisfy(refused);
     await expect(t.api('layla').releases.deliver.mutate({ projectId: t.wg.project, releaseId: r1.id, version: r1.version, deliveredOn: '2027-03-12', reviewRuleId: null })).rejects.toSatisfy(named('dateInFuture'));

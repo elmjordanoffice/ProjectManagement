@@ -12,6 +12,7 @@ import { useMutation } from '@tanstack/react-query';
 import { APPROACH_CHOICES, type ApproachChoice } from '@almodeer/domain';
 import { approachLine, approachName, convertedLine, formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { Fact, SettingsCard } from '../settings/parts';
 import { useSession } from '../state/session';
@@ -40,7 +41,7 @@ function refusal(t: Theme, e: unknown, change?: { from: ApproachChoice; to: Appr
   if (code === 'notAllowed') return w.pmOnly;
   if (code === 'conversionNeeded' && change && change.from === 'step_by_step' && (change.to === 'sprints' || change.to === 'flow')) return w.refused.scheduleNeedsConversion;
   if (code === 'productOwner' || code === 'teamLead' || code === 'conversionNeeded' || code === 'badLines') return w.refused[code];
-  return t.m.common.errorBody;
+  return saveErrorText(t, e);
 }
 
 /** The project manager changes the approach, while no work runs in it yet. */

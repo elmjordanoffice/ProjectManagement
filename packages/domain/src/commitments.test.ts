@@ -114,9 +114,15 @@ describe('commitments from the plan', () => {
   });
 
   it('is due on the contract deadline, else the baseline, else the plan', () => {
-    expect([of('c').due, of('c').dueSource]).toEqual(['2027-03-12', 'deadline']);
+    expect([of('c').due, of('c').dueSource, of('c').otherDue]).toEqual(['2027-03-12', 'deadline', null]);
     expect([of('a').due, of('a').dueSource]).toEqual(['2027-03-05', 'baseline']);
     expect([of('d').due, of('d').dueSource]).toEqual(['2027-04-20', 'plan']);
+  });
+
+  it('carries the contract’s second date while neither is settled', () => {
+    const release = task('r', { assignees: ['layla'], milestone: true, finish: '2027-06-15', deadline: '2027-06-15', altDeadline: '2027-06-22' });
+    const [r] = built({ today: TODAY, tasks: [release], links: [], checkins: [], managerPersonId: 'layla' });
+    expect([r!.due, r!.otherDue]).toEqual(['2027-06-15', '2027-06-22']);
   });
 
   it('waits only through finish-to-start and start-to-start links, and only on unfinished commitments', () => {
@@ -612,13 +618,13 @@ describe('people signals', () => {
     {
       personId: 'tariq',
       weeks: [
-        { start: '2027-03-14', assignedDays: 4, capacityDays: 5, taskIds: ['d'] },
-        { start: '2027-03-21', assignedDays: 9, capacityDays: 5, taskIds: ['d', 'i'] },
-        { start: '2027-03-28', assignedDays: 7, capacityDays: 4, taskIds: ['i'] },
-        { start: '2027-04-04', assignedDays: 5, capacityDays: 5, taskIds: ['d'] },
+        { start: '2027-03-14', assignedDays: 4, capacityDays: 5, waitingDays: 0, taskIds: ['d'] },
+        { start: '2027-03-21', assignedDays: 9, capacityDays: 5, waitingDays: 4, taskIds: ['d', 'i'] },
+        { start: '2027-03-28', assignedDays: 7, capacityDays: 4, waitingDays: 0, taskIds: ['i'] },
+        { start: '2027-04-04', assignedDays: 5, capacityDays: 5, waitingDays: 0, taskIds: ['d'] },
       ],
     },
-    { personId: 'layla', weeks: [{ start: '2027-03-14', assignedDays: 9, capacityDays: 5, taskIds: ['c'] }] },
+    { personId: 'layla', weeks: [{ start: '2027-03-14', assignedDays: 9, capacityDays: 5, waitingDays: 0, taskIds: ['c'] }] },
   ];
   const quietCheckins = [...CHECKINS, checkin('b', 'salma', 'sure', '2027-02-17')];
   const signals = peopleSignals({
@@ -641,8 +647,8 @@ describe('people signals', () => {
       facts: {
         kind: 'overloaded',
         weeks: [
-          { start: '2027-03-21', assignedDays: 9, capacityDays: 5 },
-          { start: '2027-03-28', assignedDays: 7, capacityDays: 4 },
+          { start: '2027-03-21', assignedDays: 9, capacityDays: 5, waitingDays: 4 },
+          { start: '2027-03-28', assignedDays: 7, capacityDays: 4, waitingDays: 0 },
         ],
         taskIds: ['d', 'i'],
       },

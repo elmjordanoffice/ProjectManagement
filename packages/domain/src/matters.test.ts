@@ -52,6 +52,11 @@ const design = () =>
   );
 
 describe('managerMatters', () => {
+  it('says both dates of late work the contract dates twice, and is late by the earlier', () => {
+    const [late] = managerMatters(sources({ commitments: commitments([task('release', '2027-03-20', { altDeadline: '2027-03-05' })]) }));
+    expect(late).toMatchObject({ kind: 'late', on: '2027-03-05', tasks: [{ due: '2027-03-05', otherDue: '2027-03-20', daysLate: 5 }] });
+  });
+
   it('counts one thing once: two late tasks on one path, four questions to one person, a plan to move, a decision to look back on', () => {
     const list = managerMatters(
       sources({
@@ -166,7 +171,7 @@ function digest(over: Partial<TodayDigest>): TodayDigest {
   };
 }
 const mine = (taskId: string, over: object = {}) => ({
-  taskId, name: taskId, due: '2027-02-14', overdue: true, lateBy: 24, reasons: ['overdue' as const], heldUp: false, heldUpBy: [], forProjectTeam: false, waiting: 0, downstream: 0, row: 1, checkedToday: false, ...over,
+  taskId, name: taskId, due: '2027-02-14', otherDue: null, overdue: true, lateBy: 24, reasons: ['overdue' as const], heldUp: false, heldUpBy: [], forProjectTeam: false, waiting: 0, downstream: 0, row: 1, checkedToday: false, ...over,
 });
 
 describe('mattersOf', () => {

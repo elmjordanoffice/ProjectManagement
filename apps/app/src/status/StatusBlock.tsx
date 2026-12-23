@@ -1,6 +1,6 @@
 /**
  * The status as every screen shows it (docs/reports-and-sponsor.md sections 9.6 and 9.7): the word
- * with its stone, then "Since", "Updated" and "Why", and "How this status is set", which opens the
+ * with its stone, then "Since", "Last changed" and "Why", and "How this status is set", which opens the
  * rule's plain words, the same for every reader. "Why" lists the reasons that count in the reader's
  * words and, for the managers, those still building up under "Not counting yet". The project
  * manager's note sits beside the status on tablet and desktop and beneath it on a phone; with no note
@@ -101,7 +101,7 @@ function WhyList({ view }: { view: StatusView }) {
 
 /**
  * The status as a line beside a space's sentence, on Report's home (docs/reports-and-sponsor.md
- * section 9.6): the word and its stone, "Since" and "Updated", then "Why", with the managers' "Not
+ * section 9.6): the word and its stone, "Since" and "Last changed", then "Why", with the managers' "Not
  * counting yet", and "How this status is set". No card of its own: the sentence above it already
  * says who sees it.
  */

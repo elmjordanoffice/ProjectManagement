@@ -70,6 +70,8 @@ export interface MatterTask {
   taskId: string;
   name: string;
   due: string;
+  /** The contract's second date for it while neither is settled: `due`, the earlier, is then never said alone. */
+  otherDue: string | null;
   daysLate: number;
   percent: number;
   owners: MatterPerson[];
@@ -211,6 +213,7 @@ export function managerMatters(s: ManagerSources): Matter[] {
       taskId: c.taskId,
       name: c.name,
       due: c.due,
+      otherDue: c.otherDue,
       daysLate: c.overdue ? calendarDaysBetween(c.due, s.today) : 0,
       percent: c.percentComplete,
       owners: c.owners.flatMap((o) => {
@@ -362,8 +365,8 @@ export const COMING_UP_DAYS = 14;
 
 /** What falls on a day, for the managers: everything the project holds with a date in the next two weeks. */
 export type ComingUp =
-  /** `confidence` is null while no owner has checked in on it; `waits` while the work before it isn't done. */
-  | { kind: 'commitment'; on: string; taskId: string; name: string; milestone: boolean; owners: MatterPerson[]; confidence: Confidence | null; waits: boolean }
+  /** `other`: the contract's second date for it. `confidence` is null while no owner has checked in on it; `waits` while the work before it isn't done. */
+  | { kind: 'commitment'; on: string; other: string | null; taskId: string; name: string; milestone: boolean; owners: MatterPerson[]; confidence: Confidence | null; waits: boolean }
   | { kind: 'decision'; on: string; decisionId: string; question: string; withSponsor: boolean }
   /** The day a dependency is needed by, an assumption verified by, or a risk or an issue looked at again. */
   | { kind: 'entry'; on: string; entryId: string; entryKind: RaidKind; label: string | null; title: string }

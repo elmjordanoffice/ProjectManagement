@@ -32,6 +32,7 @@ import {
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, EnvelopeSimpleIcon, LockSimpleIcon, PencilSimpleIcon, PlusIcon, PresentationIcon, TrashIcon } from '../ui/icons';
 import { HandWrittenNote, Notice, RefChips } from './Bits';
 import { isRunning, newId, planErrorText, runErrorText, useKickoff, type KickoffDrafts } from './data';
+import { startedText } from './status';
 
 type DraftState = KickoffDrafts[number];
 
@@ -293,7 +294,8 @@ export default function KickoffScreen() {
   );
 
   const back = <PageBack label={t.m.plans.title} onPress={() => router.navigate('/plan/plans')} style={{ marginBottom: space[2] }} />;
-  const header = <PageHeader title={k.title} subtitle={k.intro} />;
+  const started = state.data?.visible ? state.data.started : null;
+  const header = <PageHeader title={k.title} subtitle={started ? `${startedText(t.m, t.locale, started)} ${k.sendsNothing}` : k.intro} />;
 
   if (state.isPending) return <PageSkeleton rows={3} />;
   if (!state.data) return <ErrorState onRetry={() => void state.refetch()} detail={state.error?.message} />;
@@ -387,7 +389,7 @@ export default function KickoffScreen() {
       <View style={{ gap: space[3], marginBottom: space[5] }}>
         {!data.charterApproved ? (
           <Notice tone="warning" action={<Button label={k.openCharter} size="small" onPress={() => router.push('/plan/plans/charter')} />}>
-            {k.needsCharter}
+            {started ? k.needsCharterStarted : k.needsCharter}
           </Notice>
         ) : null}
         {!data.ai.available ? <Notice>{k.deputyOff}</Notice> : null}

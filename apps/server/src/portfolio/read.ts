@@ -97,7 +97,7 @@ export interface PortfolioRow {
   stage: Stage;
   status: ProjectStatus | null;
   since: string | null;
-  /** "Updated": the project's day the status was worked out for, and the moment it was recorded. */
+  /** "Last changed": the project's day the status was worked out for, and the moment it was recorded. */
   updated: { on: string; at: string } | null;
   contract: string | null;
   likely: string | null;

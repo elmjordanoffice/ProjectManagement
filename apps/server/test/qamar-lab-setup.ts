@@ -48,6 +48,7 @@ export async function playedQamarLab(): Promise<PlayedQlr> {
   const qlr = await playQamarLab({
     app: built.app,
     env,
+    database: TEST_DB,
     drain: () => built.worker.drain(),
     deputy: (yes) => {
       ai = yes ? on : off;

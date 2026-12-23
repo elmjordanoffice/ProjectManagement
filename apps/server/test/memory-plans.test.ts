@@ -61,6 +61,16 @@ describe('project memory in the command palette', () => {
     expect(of(await find('layla', 'workshop'), 'entry')).toEqual([expect.objectContaining({ entryKind: 'lesson', label: 'L1', draft: false })]);
   });
 
+  it('shows an entry in its own words, never the keys and dates it is kept with', async () => {
+    const found = of(await find('layla', 'hosting'), 'entry').concat(of(await find('layla', 'interface'), 'entry'));
+    const dependencies = found.filter((h) => h.entryKind === 'dependency');
+    expect(dependencies.length).toBeGreaterThan(0);
+    for (const h of found) expect(`${h.title} ${h.snippet}`).not.toMatch(/we_wait|they_wait|\d{4}-\d{2}-\d{2}/);
+    // Found by one of its fields, it says which.
+    const [lesson] = of(await find('layla', 'workshop'), 'entry');
+    expect(lesson).toMatchObject({ field: expect.stringMatching(/^(whatHappened|learned|nextTime)$/), snippet: expect.stringMatching(/workshop/i) });
+  });
+
   it('each role finds only what it may read', async () => {
     // Yousef finds the lesson they are named in, no change request, and no stakeholder.
     expect(of(await find('yousef', 'workshop'), 'entry')).toHaveLength(1);

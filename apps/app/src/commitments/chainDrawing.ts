@@ -2,8 +2,9 @@
  * A chain of commitments as the avatar chain draws it (docs/redesign.md section 3, Commitments;
  * docs/design-system.md section 14.4, chains): each commitment at risk that holds the path up, the
  * steps from it to where the paths meet, then the shared path, joined in the order they wait on one
- * another. A commitment past its due date is late; a link from late work into work that it makes
- * late, or that the plan now lands late, is the one drawn red.
+ * another. A commitment past its due date is late, but the reader's own that earlier work holds up is
+ * told to them as waiting, as on every list; a link from late work into work that it makes late, or that
+ * the plan now lands late, is the one drawn red.
  */
 import type { MergedChain, RiskReason } from '@almodeer/domain';
 import { pluralise, type Locale, type Messages } from '@almodeer/i18n';
@@ -13,7 +14,9 @@ export interface ChainSource {
   taskId: string;
   kept: boolean;
   overdue: boolean;
+  heldUp: boolean;
   reasons: readonly RiskReason[];
+  owners: readonly { personId: string }[];
 }
 
 export interface ChainDrawing {
@@ -21,8 +24,8 @@ export interface ChainDrawing {
   ids: string[];
   /** `to` waits on `from`. */
   links: { from: string; to: string; late: boolean }[];
-  /** The commitments that are late: past their due date and not done. */
-  late: Set<string>;
+  /** What a commitment's box says of it: late, past its due date and not done; or waiting, the reader's own held up by earlier work. */
+  told: Map<string, 'late' | 'waiting'>;
 }
 
 /** Late, or landing after its due date in the plan: what late work before it does to it. */
@@ -30,7 +33,14 @@ function madeLate(c: ChainSource): boolean {
   return !c.kept && (c.overdue || c.reasons.includes('lands_late'));
 }
 
-export function chainDrawing(chain: MergedChain, index: ReadonlyMap<string, ChainSource>): ChainDrawing {
+/** The word on one commitment's box, by the rule every list of trouble reads (`troubleFlag`). */
+function toldAs(c: ChainSource, me: string | null): 'late' | 'waiting' | null {
+  if (c.kept) return null;
+  if (c.heldUp && me !== null && c.owners.some((o) => o.personId === me)) return 'waiting';
+  return c.overdue ? 'late' : null;
+}
+
+export function chainDrawing(chain: MergedChain, index: ReadonlyMap<string, ChainSource>, me: string | null = null): ChainDrawing {
   const ids: string[] = [];
   const links: ChainDrawing['links'] = [];
   const seen = new Set<string>();
@@ -56,7 +66,11 @@ export function chainDrawing(chain: MergedChain, index: ReadonlyMap<string, Chai
   const steps = chain.steps.filter((id) => index.has(id));
   steps.forEach(add);
   steps.slice(1).forEach((id, i) => join(steps[i]!, id));
-  return { ids, links, late: new Set(ids.filter((id) => !index.get(id)!.kept && index.get(id)!.overdue)) };
+  const told = new Map(ids.flatMap((id) => {
+    const word = toldAs(index.get(id)!, me);
+    return word ? [[id, word] as const] : [];
+  }));
+  return { ids, links, told };
 }
 
 /**

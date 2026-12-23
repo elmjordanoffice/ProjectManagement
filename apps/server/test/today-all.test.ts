@@ -137,17 +137,18 @@ async function asToday(who: Person, projectId: string, role: ProjectRole): Promi
     out.own = list.commitments.filter((c) => waited.has(c.taskId)).sort(byRisk).map((c) => c.taskId);
     out.atRisk = list.commitments.filter(isLateOrAtRisk).sort(byRisk).slice(0, 5).map((c) => c.taskId);
     const notHeard = await api.notHeard.list.query({ projectId });
-    const top = notHeard.lines.filter((l) => l.parentKey === null).slice(0, 3);
-    out.notHeard = { keys: top.map((l) => l.key), more: notHeard.lines.length - top.length };
+    // A party's records sit under its one line, so "more" counts the lines standing alone, as the page's sentence does.
+    const alone = notHeard.lines.filter((l) => l.parentKey === null);
+    out.notHeard = { keys: alone.slice(0, 3).map((l) => l.key), more: Math.max(0, alone.length - 3) };
     if (pm) out.reviews = (await api.privateReview.list.query({ projectId })).filter((r) => !r.read).map((r) => r.id);
     // The people to talk to are a row of the card, and never one of the things that need the manager.
     out.ring = [...out.rows.filter((r) => r.key !== 'people').map((r) => `row:${r.key}`), ...(out.warning ? [out.warning] : []), ...out.moments];
   }
   if (role === 'team' && list) {
-    // Today's own commitments at risk, and its ring: those not checked in on today.
+    // Today's own commitments late or at risk, and its ring: those that can start and are not checked in on today.
     const mine = list.commitments.filter((c) => !c.kept && c.reasons.length > 0 && c.owners.some((o) => o.personId === me)).sort(byRisk);
     out.own = mine.map((c) => c.taskId);
-    out.ring = [...mine.filter((c) => c.owners.find((o) => o.personId === me)!.checkedOn !== list.today).map((c) => `commitment:${c.taskId}`), ...out.moments];
+    out.ring = [...mine.filter((c) => !c.heldUp && c.owners.find((o) => o.personId === me)!.checkedOn !== list.today).map((c) => `commitment:${c.taskId}`), ...out.moments];
   }
   if (guest) {
     const party = await api.commitments.party.query({ projectId });
@@ -257,7 +258,14 @@ describe('what the demo holds (gate items 5, 8 to 10, 13, 17 and 19)', () => {
     const yousef = digestOf('yousef', 'QPP');
     expect(yousef.own[0]).toMatchObject({ name: 'Write the solution design document', due: '2027-02-14', overdue: true, checkedToday: false });
     expect(yousef.personId).not.toBeNull();
-    expect(ringKeys(yousef)).toContain(`commitment:${yousef.own[0]!.taskId}`);
+    // His other piece waits for Dana's prototype too: it is shown, and is not one of the things that need him.
+    const waits = yousef.own.find((c) => c.heldUp)!;
+    expect(waits).toMatchObject({ name: 'Integrate with the hospital information system', overdue: false });
+    expect(ringKeys(yousef).filter((k) => k.startsWith('commitment:'))).toEqual([`commitment:${yousef.own[0]!.taskId}`]);
+    // Layla's milestone is among the project's late work, and marked as hers, so she is told that it waits; Hana reads it as late.
+    const milestone = (who: Person) => digestOf(who, 'QPP').atRisk.find((c) => c.name === 'Solution design accepted')!;
+    expect(milestone('layla')).toMatchObject({ mine: true, overdue: true, heldUp: true });
+    expect(milestone('hana')).toMatchObject({ mine: false, overdue: true, heldUp: true });
     const salma = digestOf('salma', 'QPP').guest!;
     // Her review waits for two late pieces of ours, both on her page: it is told as waiting, is not late to her, and gives her ring no key.
     expect(salma.owes.map((c) => [c.name, c.due, c.overdue, c.heldUp])).toContainEqual(['Client review of the design', '2027-02-28', false, true]);
@@ -301,9 +309,9 @@ describe('what the demo holds (gate items 5, 8 to 10, 13, 17 and 19)', () => {
     expect(digestOf('hana', 'QPP').reviews).toEqual([]);
   });
 
-  it('Not heard yet, the soonest first: QPP’s client, needed by 28 February 2027 (item 17)', () => {
-    const first = (who: Person) => digests.get(who)!.flatMap((d) => (d.notHeard?.lines ?? []).map((l) => ({ code: d.project.code, ...l }))).sort((a, b) => a.neededOn.localeCompare(b.neededOn))[0];
-    expect(first('layla')).toMatchObject({ code: 'QPP', kind: 'party', name: 'Qamar Health Cluster', neededOn: '2027-02-28', lastWordOn: '2027-02-17' });
+  it('Not heard yet asks about nothing on the seed: what the client owes QPP waits for two designs of ours that are late (item 17)', () => {
+    const lines = (who: Person) => digests.get(who)!.flatMap((d) => (d.notHeard?.lines ?? []).map((l) => [d.project.code, l.kind, l.name]));
+    expect(lines('layla')).toEqual([]);
     for (const who of ['yousef', 'omar', 'salma'] as const) expect([who, digests.get(who)!.map((d) => d.notHeard)]).toEqual([who, digests.get(who)!.map(() => null)]);
   });
 

@@ -12,7 +12,7 @@ import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Card, EmptyState, ErrorState, Group, GroupRow, Icon, ICON_INSET, ListRow, RowIcon, Skeleton, Status, Text } from '../ui';
 import { ArrowRightIcon, FileTextIcon } from '../ui/icons';
-import { livingErrorText, useOutgoing, type OutgoingRow } from './data';
+import { useOutgoing, type OutgoingRow } from './data';
 import { fullDay } from './words';
 import { OUTGOING_STATUS_TONE } from '../ui/statusColours';
 
@@ -103,7 +103,7 @@ export function OutgoingList({ view }: { view: 'outgoing' | 'sent' }) {
       </Card>
     );
   }
-  if (!list.data) return <ErrorState message={livingErrorText(t, list.error)} onRetry={() => void list.refetch()} />;
+  if (!list.data) return <ErrorState onRetry={() => void list.refetch()} detail={list.error?.message} />;
   const rows = list.data;
   const phone = t.layout === 'phone';
   if (rows.length === 0) {

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
-import { formatDate, formatNumber, interpolate } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, reviewDoneText } from '@almodeer/i18n';
 import { CONTRACT_ITEM_KINDS, itemTitle, type ReviewRejectionReason } from '@almodeer/domain';
 import { errorCode, useTRPC } from '../../../../src/lib/trpc';
 import { useReadingState } from '../../../../src/screens/hooks';
@@ -336,7 +336,7 @@ export default function Review() {
                         <Text variant="footnote" weight="600">
                           {`${t.m.review.doneTitle}.`}
                         </Text>
-                        {` ${t.m.review.doneBody}`}
+                        {` ${reviewDoneText(t.locale, { issues: findings.data ? openFindings : null, questions: questions.data ? openQuestions : null })}`}
                       </Text>
                     </View>
                   )}

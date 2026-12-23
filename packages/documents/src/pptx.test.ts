@@ -21,7 +21,7 @@ describe('a deck', () => {
     continued,
     slides: [
       { title: p('Client progress report'), columns: [[{ type: 'text', paragraphs: [p('Qamar patient portal'), p('First point', false, { bullet: true })] }]] },
-      { title: p('Finish forecast'), columns: [[{ type: 'image', svg: SVG, png, width: 640, height: 120, alt: 'Likely to finish on 8 December 2027, after the contract date.' }]] },
+      { title: p('Finish forecast'), columns: [[{ type: 'image', svg: SVG, png, width: 640, height: 120, alt: 'Likely to finish on 8 December 2027 at the pace so far, after the contract date.' }]] },
       {
         title: p('الملخص', true),
         columns: [
@@ -81,7 +81,7 @@ describe('a deck', () => {
     expect(picture.svg).toBe(SVG);
     expect(picture.png).toEqual(png);
     expect(imageInfo(picture.png!)).toEqual({ type: 'png', width: 4, height: 2 });
-    expect(picture.alt).toBe('Likely to finish on 8 December 2027, after the contract date.');
+    expect(picture.alt).toBe('Likely to finish on 8 December 2027 at the pace so far, after the contract date.');
     const types = strFromU8(unzipSync(bytes)['[Content_Types].xml']!);
     expect(types).toContain('<Default Extension="svg" ContentType="image/svg+xml"/>');
     expect(types).toContain('<Default Extension="png" ContentType="image/png"/>');

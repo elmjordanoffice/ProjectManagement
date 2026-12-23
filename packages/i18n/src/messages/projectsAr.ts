@@ -26,7 +26,7 @@ export const projectsAr: typeof projectsEn = {
     later: 'يُعامل المشروع بطريقة «خطوة بخطوة» إلى أن تُختار طريقة العمل.',
   },
   templates: {
-    blank: { name: 'فارغ', line: 'ابدأ بجدول زمني فارغ.' },
+    blank: { name: 'فارغ', line: 'تُختار طريقة العمل في الخطوة التالية.' },
     step_by_step: { name: 'خطوة بخطوة', line: 'مراحل ومعالم متتابعة، كجدول العقد الزمني.' },
     sprints: { name: 'دورات قصيرة', line: 'العمل في دورات قصيرة من قائمة عمل مرتّبة.' },
     mixed: { name: 'مختلط', line: 'مراحل ومعالم في الإطار، ودورات قصيرة داخل المراحل التي تختارها.' },
@@ -192,6 +192,7 @@ export const projectsAr: typeof projectsEn = {
       columns: { name: 'الاسم', projects: 'المشاريع', noProject: 'لا مشاريع بعد', more: 'الإجراءات' },
       onProjects: 'في {projects}',
       noProjects: 'لا مشاريع بعد',
+      seesAll: 'بلا دور في أي مشروع، مع الاطلاع على المشاريع كلها.',
       you: 'أنت',
       changeRole: 'تغيير الدور: {name}',
       roleChanged: 'دور {name} الآن: {role}.',

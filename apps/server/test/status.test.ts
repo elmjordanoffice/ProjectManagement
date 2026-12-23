@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, createPool, DEMO, withContext } from '@almodeer/db';
 import { strFromU8, unzipSync } from 'fflate';
 import { evidenceText, FrozenReportContent, projectStatus, REPORT_KIND_INFO, REPORT_KINDS } from '@almodeer/domain';
-import { ar, en, updatedLine, warningLine, type ReasonForWords } from '@almodeer/i18n';
+import { ar, checkReason, en, updatedLine, warningLine, type ReasonForWords } from '@almodeer/i18n';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { addObserver, OBSERVER } from '../../../packages/db/test/registers-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -109,7 +109,7 @@ describe('the seeded first snapshot and the evidence', () => {
     for (const v of [layla, omar]) {
       expect(v).toMatchObject({ status: 'at_risk', since: '2027-03-08', updated: { on: '2027-03-10' }, timeZone: 'Asia/Riyadh' });
       expect(riyadhTime(v.updated.at)).toBe('09:00');
-      expect(updatedLine('en', v.updated.at, v.timeZone, v.updated.on)).toBe('Updated 10 March 2027, 09:00');
+      expect(updatedLine('en', v.updated.at, v.timeZone, v.updated.on)).toBe('Last changed 10 March 2027, 09:00');
     }
     expect(omar.updated).toEqual(layla.updated);
     expect(omar.snapshotId).toBe(layla.snapshotId);
@@ -286,7 +286,7 @@ describe('the rings and the confidence trend stay with the managers', () => {
     expect(states('schedule')).toEqual({
       dates_missed: 'late',
       dates_expected_missed: 'attention',
-      critical_at_risk: 'attention',
+      critical_at_risk: 'late',
       finish_after_contract: 'late',
       dependencies_late: 'no_data',
       duties_late: 'no_data',
@@ -301,9 +301,12 @@ describe('the rings and the confidence trend stay with the managers', () => {
     ]);
     expect(by.finance!.attention).toBe(1);
     expect(states('finance')).toMatchObject({ forecast_over: 'late', lines_over: 'fine' });
-    // From Phase 4b, Qamar Health Cluster, silent since 17 February 2027 while it owes the design review, is a party gone quiet (docs/foresight.md section 8.5).
-    expect(by.stakeholders!.attention).toBe(2);
-    expect(states('stakeholders')).toMatchObject({ owed_to_client_at_risk: 'attention', parties_quiet: 'attention' });
+    // Qamar Health Cluster has been silent since 17 February 2027, but the review it owes waits for our two late designs, so it has not gone quiet (docs/foresight.md section 8.2).
+    expect(by.stakeholders!.attention).toBe(1);
+    expect(states('stakeholders')).toMatchObject({ owed_to_client_at_risk: 'late', parties_quiet: 'fine' });
+    // All of them are among the five late everywhere else, so none is told as at risk.
+    const reasons = (['schedule', 'stakeholders'] as const).flatMap((d) => by[d]!.checks.filter((c) => /at_risk$/.test(c.key)).map((c) => checkReason('en', c, { currency: 'SAR', digits: 2 })!.heading));
+    expect(reasons).toEqual(['4 pieces of critical-path work late', '1 commitment owed to the client late']);
     expect(by.stakeholders!.noData).toBe(3);
     expect(states('resources')).toMatchObject({ unassigned: 'fine', accountability: 'no_data' });
     // Sami and Tariq on the planned days, and Yousef, whose late design document still needs four days on top of the integration work.
@@ -451,6 +454,15 @@ describe('the project’s confidence trend, once a third week holds a check-in',
       expect(trend.points.map((p) => p.count)).toEqual([0, 0, 1, 1]);
       // Counts only: no task, person or check-in behind a point.
       expect(Object.keys(trend.points[0]!).sort()).toEqual(['count', 'weekOf']);
+      // Done today, ahead of the finish the plan gives it, it leaves the count today.
+      const plan = await layla.plan.get.query({ projectId: P });
+      const ahead = plan.tasks.find((t) => t.name === 'Integrate with the hospital information system')!;
+      expect(ahead.finish > '2027-03-10').toBe(true);
+      await layla.commitments.checkIn.mutate({ projectId: P, taskId: ahead.id, personId: DEMO.people.sami, confidence: 'will_miss' });
+      expect((await layla.status.trend.query({ projectId: P })).points.at(-1)!.count).toBe(2);
+      const { version } = (await layla.plan.get.query({ projectId: P })).tasks.find((t) => t.id === ahead.id)!;
+      await layla.tasks.updateProgress.mutate({ taskId: ahead.id, version, status: 'done' });
+      expect((await layla.status.trend.query({ projectId: P })).points.at(-1)!.count).toBe(1);
     } finally {
       env.ALMODEER_TODAY = before;
     }

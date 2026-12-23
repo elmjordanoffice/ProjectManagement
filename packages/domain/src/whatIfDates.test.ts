@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { workOutScenario, type WhatIfChange, type WhatIfPlan } from './whatIf';
 import { changeDates, changeFacts } from './whatIfDates';
-import type { ScheduleTaskEvidence } from './forecast';
+import { finishOf } from './finish';
+import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 
 const ID = (n: number) => `01a230c0-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const T = { build: ID(1), test: ID(2), extra: ID(3), golive: ID(4) };
@@ -30,25 +31,29 @@ const task = (id: string, name: string, duration: number, position: number, more
 });
 
 /** Four tasks from Sunday 3 January 2027, Sunday to Thursday: five days of work done in every ten planned. */
+const schedule: ScheduleEvidence = {
+  startsOn: '2027-01-03',
+  finishesOn: '2027-02-10',
+  calendar: { workingWeekdays: [0, 1, 2, 3, 4], holidays: [] },
+  tasks: [
+    task(T.build, 'Build', 10, 1, { deadline: '2027-01-14', deadlineSource: 'Annex B' }),
+    task(T.test, 'Test', 10, 2),
+    task(T.extra, 'Messaging', 5, 3, { deadline: '2027-01-07' }),
+    task(T.golive, 'Go-live', 0, 4, { deadline: '2027-01-27', deadlineSource: 'Clause 4.4', owedToParty: true }),
+  ],
+  links: [
+    { id: L.buildTest, predecessorId: T.build, successorId: T.test, type: 'FS', lag: 0, lagUnit: 'd' },
+    { id: L.testGolive, predecessorId: T.test, successorId: T.golive, type: 'FS', lag: 0, lagUnit: 'd' },
+    { id: L.extraGolive, predecessorId: T.extra, successorId: T.golive, type: 'FS', lag: 0, lagUnit: 'd' },
+  ],
+  baseline: null,
+};
+
 const plan = (over: Partial<WhatIfPlan> = {}): WhatIfPlan => ({
   today: '2027-01-03',
-  schedule: {
-    startsOn: '2027-01-03',
-    finishesOn: '2027-02-10',
-    calendar: { workingWeekdays: [0, 1, 2, 3, 4], holidays: [] },
-    tasks: [
-      task(T.build, 'Build', 10, 1, { deadline: '2027-01-14', deadlineSource: 'Annex B' }),
-      task(T.test, 'Test', 10, 2),
-      task(T.extra, 'Messaging', 5, 3, { deadline: '2027-01-07' }),
-      task(T.golive, 'Go-live', 0, 4, { deadline: '2027-01-27', deadlineSource: 'Clause 4.4', owedToParty: true }),
-    ],
-    links: [
-      { id: L.buildTest, predecessorId: T.build, successorId: T.test, type: 'FS', lag: 0, lagUnit: 'd' },
-      { id: L.testGolive, predecessorId: T.test, successorId: T.golive, type: 'FS', lag: 0, lagUnit: 'd' },
-      { id: L.extraGolive, predecessorId: T.extra, successorId: T.golive, type: 'FS', lag: 0, lagUnit: 'd' },
-    ],
-    baseline: null,
-  },
+  schedule,
+  agile: null,
+  finish: finishOf(finishForecast(schedule, '2027-01-03')),
   pace: { doneHundredths: 5000, plannedDays: 100 },
   chances: null,
   people: { [T.build]: { owners: ['Yousef Haddad'], owedTo: null }, [T.extra]: { owners: ['Lina Kassab'], owedTo: null }, [T.golive]: { owners: ['Layla Al Harbi'], owedTo: 'Qamar Health Cluster' } },
@@ -87,10 +92,16 @@ describe('every date of a change, on both bases', () => {
   });
 
   it('names the work moved after go-live, which gets no other date and is counted late no more', () => {
-    const p = plan({ schedule: { ...plan().schedule, tasks: plan().schedule.tasks.map((t) => (t.id === T.extra ? { ...t, deadline: '2027-01-05' } : t)) } });
+    const p = plan({ schedule: { ...schedule, tasks: schedule.tasks.map((t) => (t.id === T.extra ? { ...t, deadline: '2027-01-05' } : t)) } });
     expect(datesOf(p, []).late.plan).toBe(2);
     const d = datesOf(p, [{ kind: 'defer', taskId: T.extra }]);
     expect([d.deferred.map((t) => t.name), d.moved, d.late.plan]).toEqual([['Messaging'], [], 1]);
+  });
+
+  it('has a commitment due on the earlier of the contract’s two dates, whichever was entered second', () => {
+    const p = plan({ schedule: { ...schedule, tasks: schedule.tasks.map((t) => (t.id === T.build ? { ...t, altDeadline: '2027-01-12', altDeadlineSource: 'Clause 3.2' } : t)) } });
+    expect(datesOf(p, []).late.plan).toBe(2);
+    expect(datesOf(p, [{ kind: 'duration', taskId: T.build, days: 8 }]).backOnDates.plan.map((c) => [c.name, c.due])).toEqual([['Build', '2027-01-12'], ['Go-live', '2027-01-27']]);
   });
 
   it('counts nothing at a pace the project does not have', () => {
@@ -99,8 +110,7 @@ describe('every date of a change, on both bases', () => {
   });
 
   it('leaves out a date already met, and work already done', () => {
-    const p = plan();
-    const done = plan({ schedule: { ...p.schedule, tasks: p.schedule.tasks.map((t) => (t.id === T.build ? { ...t, status: 'done', percentComplete: 100, actualStart: '2027-01-03', actualFinish: '2027-01-20' } : t)) } });
+    const done = plan({ schedule: { ...schedule, tasks: schedule.tasks.map((t) => (t.id === T.build ? { ...t, status: 'done', percentComplete: 100, actualStart: '2027-01-03', actualFinish: '2027-01-20' } : t)) } });
     const d = datesOf(done, []);
     expect(d.milestones.map((m) => m.name)).toEqual(['Go-live']);
     expect(d.late.pace).toBeLessThan(3);

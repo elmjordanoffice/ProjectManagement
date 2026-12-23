@@ -90,6 +90,7 @@ export function GuestSections({ home }: { home: GuestHome }) {
               taskId: urgent.taskId,
               name: urgent.name,
               due: urgent.due,
+              otherDue: urgent.otherDue,
               percentComplete: urgent.percentComplete,
               milestone: false,
               personId: mine.personId,

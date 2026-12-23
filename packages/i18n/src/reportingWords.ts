@@ -10,7 +10,7 @@ import { formatAmountMinor, formatDate, formatNumber, interpolate, intlTag, isol
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { nameList } from './registerWords';
-import { contractDateText, expectedText, finishedText, missedCountText } from './finishWords';
+import { contractDateText, dueDayText, expectedText, finishedText, missedCountText } from './finishWords';
 import { agileCheckReason, type AgileCheckForWords } from './agileWords';
 
 const all = (locale: Locale) => (locale === 'ar' ? ar : en);
@@ -84,7 +84,7 @@ export function sinceLine(locale: Locale, date: string): string {
 }
 
 /**
- * "Updated 10 March 2027, 09:00": the latest snapshot's time, in the project's time zone. `day` is
+ * "Last changed 10 March 2027, 09:00": the latest snapshot's time, in the project's time zone. `day` is
  * the project's day the rule ran for, when known: the demo pins the project's day but not the clock,
  * and outside tests and the demo it is the day of `at` in the project's time zone.
  */
@@ -113,9 +113,18 @@ export function countsFromLine(locale: Locale, date: string): string {
 
 type Back = { since: string; clearsOn: string } | null;
 
+/** A contract date passed with its work undone. `other`: the contract's second date for it, while it gives two and neither is settled; both are then said. */
+export interface MissedDateForWords {
+  name: string;
+  due: string;
+  source: string | null;
+  other?: { date: string; source: string | null } | null;
+  owedToParty: boolean;
+}
+
 /** The parts of a status reason its words read (packages/domain `StatusReason`). */
 export type ReasonForWords =
-  | { key: 'key_date_missed' | 'contract_date_missed'; items: readonly { name: string; due: string; source: string | null; owedToParty: boolean }[] }
+  | { key: 'key_date_missed' | 'contract_date_missed'; items: readonly MissedDateForWords[] }
   | { key: 'duty_missed'; items: readonly { label: string; due: string; clause: string | null }[] }
   | { key: 'payment_overdue'; items: readonly { label: string; due: string; amountMinor: bigint }[] }
   | { key: 'spent_over_budget'; spentMinor: bigint; plannedMinor: bigint; currency: string; digits: number }
@@ -139,15 +148,23 @@ export interface ReasonContext {
 const backLine = (locale: Locale, template: string, from: string, back: { since: string; clearsOn: string }, contract?: string) =>
   interpolate(template, { date: longDate(locale, from), back: longDate(locale, back.since), clears: longDate(locale, back.clearsOn), contract: contract ? longDate(locale, contract) : '' });
 
+/** A missed date's sentence: its one day, or both days and that the contract gives two, with the earlier counting, while neither is settled. */
+function missedLine(locale: Locale, i: MissedDateForWords, sentence: string): string {
+  const w = words(locale);
+  const due = i.other ? interpolate(w.due.either, { first: dueText(locale, i.due, i.source), second: dueText(locale, i.other.date, i.other.source) }) : dueText(locale, i.due, i.source);
+  const line = interpolate(sentence, { key: own(locale, i.name), task: own(locale, i.name), due });
+  return i.other ? `${line} ${w.reasons.two_dates}` : line;
+}
+
 /** A reason in the reader's words, one sentence for each thing it counts. */
 export function reasonLines(locale: Locale, reason: ReasonForWords, reader: StatusReader, context: ReasonContext): string[] {
   const r = words(locale).reasons;
   const plain = words(locale).readerReasons;
   switch (reason.key) {
     case 'key_date_missed':
-      return reason.items.map((i) => interpolate(r.key_date_missed, { key: own(locale, i.name), due: dueText(locale, i.due, i.source) }));
+      return reason.items.map((i) => missedLine(locale, i, r.key_date_missed));
     case 'contract_date_missed':
-      return reason.items.map((i) => interpolate(i.owedToParty ? r.contract_date_missed_owed : r.contract_date_missed, { task: own(locale, i.name), due: dueText(locale, i.due, i.source) }));
+      return reason.items.map((i) => missedLine(locale, i, i.owedToParty ? r.contract_date_missed_owed : r.contract_date_missed));
     case 'duty_missed':
       return reason.items.map((i) =>
         interpolate(r.duty_missed, {
@@ -235,11 +252,15 @@ export function ruleWording(locale: Locale, input: { key: { name: string; due: s
 /** What would have to happen for each reason of a change for the worse not to happen, in the warning's words. */
 function conditions(locale: Locale, reason: ReasonForWords, context: ReasonContext): string[] {
   const c = words(locale).warning.conditions;
+  const condition = (i: MissedDateForWords, text: string) => {
+    const said = interpolate(text, { key: own(locale, i.name), task: own(locale, i.name) });
+    return i.other ? interpolate(c.two_dates, { condition: said, dates: dueDayText(locale, i.due, i.other.date) }) : said;
+  };
   switch (reason.key) {
     case 'key_date_missed':
-      return reason.items.map((i) => interpolate(c.key_date_missed, { key: own(locale, i.name) }));
+      return reason.items.map((i) => condition(i, c.key_date_missed));
     case 'contract_date_missed':
-      return reason.items.map((i) => interpolate(i.owedToParty ? c.contract_date_missed_owed : c.contract_date_missed, { task: own(locale, i.name) }));
+      return reason.items.map((i) => condition(i, i.owedToParty ? c.contract_date_missed_owed : c.contract_date_missed));
     case 'duty_missed':
       return reason.items.map((i) => interpolate(c.duty_missed, { duty: own(locale, i.label) }));
     case 'payment_overdue':
@@ -296,7 +317,7 @@ export interface ForecastForWords {
   needed: number | null;
   baselineSavedOn: string | null;
   /** How far the finish falls from the contract date: `days` in calendar days, as every distance in time is said. */
-  against: { side: 'before' | 'on' | 'after'; days?: number | null; workingDays: number | null } | null;
+  against: { side: 'before' | 'on' | 'after'; days: number | null; workingDays: number | null } | null;
   oneDate: boolean;
   /** Once the key date's milestone is done: the day it was done and the calendar days from the contract date (packages/domain `FinishForecast.done`). */
   done?: { on: string | null; days: number | null } | null;
@@ -305,7 +326,7 @@ export interface ForecastForWords {
 /** Whether the reader can act on a missing piece: the managers are told what to do; everyone else, the sponsor included, what is missing. */
 export type ForecastReader = 'manager' | 'other';
 
-const days = (locale: Locale, n: number, phrase: 'workingDays' | 'daysOfWork') => pluralise(locale, words(locale).phrases[phrase], n);
+const days = (locale: Locale, n: number, phrase: 'days' | 'workingDays' | 'daysOfWork') => pluralise(locale, words(locale).phrases[phrase], n);
 
 /** The line that stands for the forecast when it has too little data; null when it has a range. */
 function tooLittle(locale: Locale, f: ForecastForWords, reader: ForecastReader): string | null {
@@ -342,6 +363,9 @@ export function finishedSentence(locale: Locale, f: Pick<ForecastForWords, 'case
  * the contract date." With too little data, that case's line stands as the title. An observer's
  * Report sentence carries the same title after the status.
  */
+/** The likely date with what it rests on, wherever a sentence gives it: "8 December 2027 at the pace so far". */
+const atPaceText = (locale: Locale, on: string): string => expectedText(locale, { restToPlan: null, atPace: on })!;
+
 export function forecastTitle(locale: Locale, f: ForecastForWords, reader: ForecastReader): string {
   const missing = tooLittle(locale, f, reader);
   if (missing) return missing;
@@ -350,22 +374,22 @@ export function forecastTitle(locale: Locale, f: ForecastForWords, reader: Forec
     return interpolate(f.against ? t[f.against.side] : t.noContract, { done: longDate(locale, f.done!.on!) });
   }
   const t = words(locale).forecast.title;
-  const likely = longDate(locale, f.likely!);
-  return interpolate(f.against ? t[f.against.side] : t.noContract, { likely });
+  return interpolate(f.against ? t[f.against.side] : t.noContract, { likely: atPaceText(locale, f.likely!) });
 }
 
-/** The sentence under the band: the range against the contract date, or one date with the working days between. */
+/** The sentence under the band: the range against the contract date, or one date with the calendar days between. */
 export function forecastSentence(locale: Locale, f: ForecastForWords, reader: ForecastReader): string {
   const w = words(locale).forecast;
   const missing = tooLittle(locale, f, reader);
   if (missing) return f.case === 'no_baseline' && !f.contract ? `${missing} ${w.noContract}` : missing;
   if (f.case === 'finished') return finishedSentence(locale, f)!;
-  const likely = longDate(locale, f.likely!);
-  if (!f.contract || !f.against) return `${interpolate(w.sentence.rangeNoContract, { likely, earliest: longDate(locale, f.earliest!) })} ${w.noContract}`;
+  const likely = atPaceText(locale, f.likely!);
+  const earliest = () => expectedText(locale, { restToPlan: f.earliest, atPace: null })!;
+  if (!f.contract || !f.against) return `${interpolate(w.sentence.rangeNoContract, { likely, earliest: earliest() })} ${w.noContract}`;
   const contract = dueText(locale, f.contract.date, f.contract.source);
-  if (!f.oneDate) return interpolate(w.sentence.range, { likely, earliest: longDate(locale, f.earliest!), contract });
+  if (!f.oneDate) return interpolate(w.sentence.range, { likely, earliest: earliest(), contract });
   if (f.against.side === 'on') return f.contract.source ? interpolate(w.sentence.on, { likely, source: contractSource(locale, f.contract.source) }) : interpolate(w.sentence.onPlain, { likely });
-  return interpolate(w.sentence[f.against.side], { likely, contract, days: days(locale, f.against.workingDays ?? 0, 'workingDays') });
+  return interpolate(w.sentence[f.against.side], { likely, contract, days: days(locale, Math.abs(f.against.days ?? 0), 'days') });
 }
 
 /** "Likely to miss the contract date", beside the red part of the band. */
@@ -441,6 +465,9 @@ export function budgetWords(
   const w = words(locale).budget;
   const amount = (minor: bigint) => moneyText(locale, minor, money);
   const costsTo = b.costsTo ? interpolate(w.costsTo, { date: longDate(locale, b.costsTo) }) : null;
+  // Money spent past the budget is over it; a forecast past it is only likely to be.
+  const over = b.overMinor && b.overMinor > 0n ? b.overMinor : null;
+  const overBy = b.spentMinor > b.plannedMinor ? interpolate(all(locale).money.budget.overBy, { amount: amount(b.spentMinor - b.plannedMinor) }) : over ? interpolate(w.overBy, { amount: amount(over) }) : null;
   const none = { forecastLine: null, overBy: null, asBudgeted: null, rate: null, costsTo };
   if (b.case === 'no_lines') return { sentence: reader === 'manager' ? w.noLinesManagers : w.noLinesSponsor, ...none, costsTo: null };
   if (b.case === 'no_costs') return { sentence: w.noCosts, ...none };
@@ -450,14 +477,13 @@ export function budgetWords(
   const one = locale === 'ar' ? currencyWord : amount(10n ** BigInt(money.digits));
   const rate = b.rateMinor !== null ? interpolate(w.rate, { one, rate: amount(b.rateMinor) }) : null;
   const plain = interpolate(w.sentenceAsBudgeted, { spent: amount(b.spentMinor), earned: amount(b.earnedMinor), budget: amount(b.plannedMinor) });
-  if (b.case === 'too_early') return { sentence: `${plain} ${w.tooEarly}`, forecastLine: null, overBy: null, asBudgeted, rate, costsTo };
-  const over = b.overMinor && b.overMinor > 0n ? b.overMinor : null;
+  if (b.case === 'too_early') return { sentence: `${plain} ${w.tooEarly}`, forecastLine: null, overBy, asBudgeted, rate, costsTo };
   return {
     sentence: interpolate(w.sentence, { spent: amount(b.spentMinor), earned: amount(b.earnedMinor), forecast: amount(b.atRateMinor!), budget: amount(b.plannedMinor) }),
     forecastLine: over
       ? interpolate(w.forecastOver, { forecast: amount(b.atRateMinor!), over: amount(over) })
       : interpolate(w.forecastWithin, { forecast: amount(b.atRateMinor!), budget: amount(b.plannedMinor) }),
-    overBy: b.overMinor && b.overMinor > 0n ? interpolate(w.overBy, { amount: amount(b.overMinor) }) : null,
+    overBy,
     asBudgeted,
     rate,
     costsTo,
@@ -474,7 +500,7 @@ export function ringTitle(locale: Locale, domain: RingDomainWord): string {
   return words(locale).rings.domains[domain];
 }
 
-/** The words under a ring: "All fine", "4 need attention · 2 without data", or "Too little data". */
+/** The words under a ring: "All fine" when every check has data and none needs attention, "Nothing needs attention · 2 without data", "4 need attention · 2 without data", or "Too little data". */
 export function ringState(locale: Locale, ring: { attention: number; noData: number; tooLittleData: boolean }): string {
   return ringStateParts(locale, ring).join(' · ');
 }
@@ -482,7 +508,7 @@ export function ringState(locale: Locale, ring: { attention: number; noData: num
 function ringStateParts(locale: Locale, ring: { attention: number; noData: number; tooLittleData: boolean }): string[] {
   const w = words(locale).rings;
   if (ring.tooLittleData) return [w.tooLittleData];
-  const first = ring.attention === 0 ? w.allFine : pluralise(locale, w.needAttention, ring.attention);
+  const first = ring.attention > 0 ? pluralise(locale, w.needAttention, ring.attention) : ring.noData === 0 ? w.allFine : w.nothingNeedsAttention;
   return ring.noData === 0 ? [first] : [first, pluralise(locale, w.withoutData, ring.noData)];
 }
 
@@ -517,6 +543,7 @@ export interface RingCheckForWords {
     source?: string | null;
     other?: { date: string; source: string | null } | null;
     expected?: string | null;
+    late?: true;
     owners?: readonly { name: string; confidence: 'sure' | 'likely' | 'at_risk' | 'will_miss'; on: string }[];
     waitingFor?: { name: string; since: string } | null;
     reasons?: readonly string[];
@@ -538,13 +565,23 @@ type StepCheckKey = keyof typeof en.reporting.rings.checks;
 type ListedCheck = Exclude<StepCheckKey, 'finish_after_contract' | 'forecast_over' | 'engagement_gaps' | 'over_capacity'>;
 const isAgileCheck = (check: RingCheckForWords): check is RingCheckForWords & { key: AgileCheckForWords['key'] } => check.key in en.agile.rings.checks;
 
-/** One item of a check, in the words of its reason. */
-/** A contract date of a check, with both dates while the contract gives two: "due 7 March 2027 (Annex B, M2)". */
+/** A due date of a check, with both dates while the contract gives two: "due 7 March 2027 (Annex B, M2)". */
 const contractDueText = (locale: Locale, i: CheckItem) => contractDateText(locale, { due: i.date!, source: i.source ?? null, other: i.other ?? null }, { sources: true });
 
+/** How many pieces are late and how many at risk, counted apart as on every page: "1 commitment owed to the client late, and 2 at risk". */
+function lateAndAtRisk(locale: Locale, w: { heading: Plural; late: Plural; lateAndAtRisk: Plural }, items: RingCheckForWords['items']): string {
+  const late = items.filter((i) => i.late).length;
+  const atRisk = items.length - late;
+  if (late === 0) return pluralise(locale, w.heading, atRisk);
+  const first = pluralise(locale, w.late, late);
+  return atRisk === 0 ? first : pluralise(locale, w.lateAndAtRisk, atRisk, { late: first });
+}
+
+/** One item of a check, in the words of its reason. */
 function checkItem(locale: Locale, key: ListedCheck, i: CheckItem, money: { currency: string; digits: number }): string {
   const c = words(locale).rings.checks;
-  const name = own(locale, i.name);
+  // A name typed as a sentence loses its full stop inside the line; the record keeps it as typed.
+  const name = own(locale, i.name.trim().replace(/(?<![.])[.。]$/u, ''));
   const date = i.date ? longDate(locale, i.date) : '';
   switch (key) {
     case 'decisions_late':
@@ -559,10 +596,12 @@ function checkItem(locale: Locale, key: ListedCheck, i: CheckItem, money: { curr
       return interpolate(c.dates_expected_missed.item, { name, expected: expectedText(locale, { restToPlan: i.expected!, atPace: null })!, due: contractDueText(locale, i) });
     case 'critical_at_risk': {
       const owners = i.owners ?? [];
+      const due = i.late ? contractDueText(locale, i) : '';
+      if (owners.length === 0) return interpolate(c.critical_at_risk.past, { name, due });
       const worst = owners.some((o) => o.confidence === 'will_miss') ? 'will_miss' : 'at_risk';
       const saying = owners.filter((o) => o.confidence === worst);
       const on = saying.map((o) => o.on).sort().at(-1)!;
-      return interpolate(c.critical_at_risk[worst], { name, owners: nameList(locale, saying.map((o) => o.name)), date: longDate(locale, on) });
+      return interpolate(c.critical_at_risk[i.late ? (`past_${worst}` as const) : worst], { name, due, owners: nameList(locale, saying.map((o) => o.name)), date: longDate(locale, on) });
     }
     case 'dependencies_late':
       return interpolate(c.dependencies_late.item, { name, date });
@@ -638,7 +677,9 @@ export function checkReason(locale: Locale, check: RingCheckForWords, money: { c
   const heading =
     key === 'dates_missed' || key === 'dates_expected_missed'
       ? missedCountText(locale, key === 'dates_missed' ? 'missed' : 'expected', check.count)
-      : pluralise(locale, (c[key] as { heading: Plural }).heading, check.count);
+      : key === 'critical_at_risk' || key === 'owed_to_client_at_risk'
+        ? lateAndAtRisk(locale, c[key], check.items)
+        : pluralise(locale, (c[key] as { heading: Plural }).heading, check.count);
   const items = check.items.map((i) => checkItem(locale, key, i, money));
   return { heading, items, line: interpolate(w.line, { heading, items: items.join(w.itemJoin) }) };
 }

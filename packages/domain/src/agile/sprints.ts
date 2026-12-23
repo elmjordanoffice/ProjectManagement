@@ -7,7 +7,7 @@
  */
 import { laySprints, weekStartOnOrAfter, type Calendar, type SprintDates, type SprintState } from '@almodeer/schedule';
 import { addCalendarDays } from '../workCalendar';
-import { amountOf, countUnit, oneDecimal, wholeOf, type ColumnCategory, type CountUnit, type EstimateMode, type SprintTotals } from './model';
+import { amountOf, countUnit, oneDecimal, tally, wholeOf, type ColumnCategory, type CountUnit, type EstimateMode, type SprintTotals } from './model';
 
 /** The limits on a sprint's words (section 7). */
 export const SPRINT_LIMITS = { name: 80, goal: 300, cancelReason: 500 } as const;
@@ -112,6 +112,35 @@ export function planningGuide(chosen: readonly SprintItem[], lastThree: readonly
     best: best === null ? null : amountOf(best, unit),
     moreThanBest: best !== null && whole > best,
   };
+}
+
+/** What may come over from the sprint that runs when it closes: its unfinished items, in points when each has an estimate. */
+export interface ComingOver {
+  /** The running sprint's number. */
+  from: number;
+  items: number;
+  unit: CountUnit;
+  amount: number;
+}
+
+export function comingOver(running: { number: number; items: readonly SprintItem[] } | null, mode: EstimateMode): ComingOver | null {
+  const left = running?.items.filter((i) => i.category !== 'done') ?? [];
+  if (!running || left.length === 0) return null;
+  const { unit, amount } = tally(left, mode);
+  return { from: running.number, items: left.length, unit, amount };
+}
+
+/**
+ * What a release still waits for, in two counts that are never added together: items not finished, and
+ * items finished that the product owner has not accepted.
+ */
+export interface ReleaseLeft {
+  notDone: number;
+  waiting: number;
+}
+
+export function releaseLeft(items: readonly { done: boolean; accepted: boolean }[]): ReleaseLeft {
+  return { notDone: items.filter((i) => !i.done).length, waiting: items.filter((i) => i.done && !i.accepted).length };
 }
 
 /**

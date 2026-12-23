@@ -9,7 +9,7 @@
 import { Hono, type Context as HonoContext } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
-import { suggestCostMapping } from '@almodeer/domain';
+import { decisionsInOrder, suggestCostMapping } from '@almodeer/domain';
 import { writeXlsx } from '@almodeer/documents';
 import type { Env } from '../env';
 import type { FileStore } from '../files';
@@ -72,7 +72,7 @@ async function registerFile(tx: Tx, grant: RegisterGrant, pinned: string | undef
       const people = await peopleOf(tx, grant.projectId);
       const tasks = new Map((await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where project_id = ${grant.projectId}`)).rows.map((t) => [t.id, t.name]));
       const questions = new Map(rows.map((r) => [r.id, r.question]));
-      const items = rows.map((r) => ({ ...listItem(r, people, tasks, today), allOptions: optionsOf(r).map(optionView), replacesQuestion: r.replaces_id ? (questions.get(r.replaces_id) ?? null) : null }));
+      const items = decisionsInOrder(rows.map((r) => ({ ...listItem(r, people, tasks, today), allOptions: optionsOf(r).map(optionView), replacesQuestion: r.replaces_id ? (questions.get(r.replaces_id) ?? null) : null })));
       return decisionsFile(items, today, head, grant.language);
     }
   }

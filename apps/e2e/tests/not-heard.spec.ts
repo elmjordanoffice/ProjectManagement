@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, expectAccessible, mainNav, presetLook, setLanguage, signInAs, startRegisters, trpc, trpcStatus } from './helpers';
+import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, expectAccessible, finishDesigns, mainNav, presetLook, setLanguage, signInAs, startRegisters, trpc, trpcStatus } from './helpers';
 import { moveDay } from './wadi-ghaim';
 import { resetDatabase } from '../global-setup';
 
@@ -7,12 +7,13 @@ import { resetDatabase } from '../global-setup';
  * Journey F7, Not heard yet (docs/foresight.md section 1.2, items 21 to 25; section 14.3). On QPP on
  * 10 March 2027, with the contract read and its dates confirmed as journey J1 confirms them and the
  * dependency register confirmed from step 3b's hand-written fixtures, Layla Haddad reads Run → Not
- * heard yet: Qamar Health Cluster's line with Client review of the design beneath it, the dependency on
- * the client's written approval of the hosting company, and the contract's duty under clause 5.2.
- * Layla prepares a message to Qamar, approves it and marks it sent; answers a line "We heard; nothing
- * to record" and another "Not needed"; and opens the stakeholders ring's "Parties gone quiet". On
- * 24 March, Layla asks Yousef Karim for word on Write the solution design document, and Yousef reads
- * the ask on Today. Yousef, Omar Saleh, Salma Rahman and Rami Aoun are offered no Not heard yet, and a
+ * heard yet: the dependency on the client's written approval of the hosting company and the contract's
+ * duty under clause 5.2, and nothing about Client review of the design, which waits for two late designs
+ * of ours. Layla answers a line "We heard; nothing to record" and another "Not needed". On 24 March,
+ * Layla asks Yousef Karim for word on Write the solution design document, and Yousef reads the ask on
+ * Today. Once both designs are done, Qamar Health Cluster has its line with the review beneath it: Layla
+ * opens it from the stakeholders ring's "Parties gone quiet", prepares a message to Qamar, approves it
+ * and marks it sent. Yousef, Omar Saleh, Salma Rahman and Rami Aoun are offered no Not heard yet, and a
  * direct call is refused.
  */
 
@@ -52,46 +53,29 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-test('F7: the lines on 10 March 2027 name records, the soonest needed first, a party’s records beneath it', async ({ page }) => {
+test('F7: the lines on 10 March 2027 name records, the soonest needed first, and ask no one about work that waits for something late', async ({ page }) => {
   await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');
   await openNotHeard(page);
-  await expect(page.getByRole('status').filter({ hasText: /things we have not heard about, the soonest needed first\./ })).toBeVisible();
-  const party = page.getByRole('listitem').filter({ hasText: `Nothing recorded from ${QAMAR} since 17 February 2027. Needed by 28 February 2027.` });
-  await expect(party).toBeVisible();
-  // Its date has passed: it says so in words beside the red.
-  await expect(party.getByText('Overdue', { exact: true }).first()).toBeVisible();
-  const card = page.locator('div').filter({ has: party }).filter({ hasText: REVIEW }).last();
-  await expect(card.getByRole('listitem').filter({ hasText: REVIEW })).toContainText('No check-in since 17 February 2027.');
+  await expect(page.getByRole('status').filter({ hasText: '3 things we have not heard about, the soonest needed first.' })).toBeVisible();
+  // The client's review cannot start before two late designs of ours are done, so nobody is asked about it, and Qamar has no line of its own.
+  await expect(page.getByText(REVIEW)).toHaveCount(0);
+  await expect(page.getByText(new RegExp(`Nothing recorded from ${QAMAR}`))).toHaveCount(0);
   // A record is named once: its title, then what has not been heard, with the day of its last word, never today.
   const dependency = page.getByRole('listitem').filter({ hasText: DEPENDENCY });
   await expect(dependency).toContainText('Needed by 15 March 2027; nothing recorded since 24 February 2027.');
   await expect(dependency.getByText(DEPENDENCY)).toHaveCount(1);
-  // Beneath Qamar's line, the duty under clause 5.2 is named by its record, then its clause and date.
-  await expect(page.getByText('Under clause 5.2, due by 7 February 2027; nothing records that it was done.')).toBeVisible();
+  // The duty under clause 5.2 stands alone, so it says who owes it. Its date has passed: it says so in words beside the red.
+  const duty = page.getByRole('listitem').filter({ hasText: `Owed by ${QAMAR} under clause 5.2, due by 7 February 2027; nothing records that it was done.` });
+  await expect(duty).toBeVisible();
+  await expect(duty.getByText('Overdue', { exact: true })).toBeVisible();
   // Each line's answers are buttons with their words, a fingertip tall on a touch screen and never behind a "⋯".
   await expect(dependency.getByRole('button', { name: `We heard; nothing to record: ${DEPENDENCY}.` })).toBeVisible();
   await expect(dependency.getByRole('button', { name: `Not needed: ${DEPENDENCY}.` })).toBeVisible();
   // No control by person: no filter, sort or group by anyone.
   await expect(page.getByRole('combobox')).toHaveCount(0);
   await expectAccessible(page);
-});
-
-test('F7: a message to Qamar reaches no one until Layla approves it and marks it sent; then the line reads "Asked on"', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, null);
-  await openNotHeard(page);
-  const party = page.getByRole('listitem').filter({ hasText: `Nothing recorded from ${QAMAR} since 17 February 2027.` });
-  await party.getByRole('button', { name: `Prepare a message: ${QAMAR}`, exact: true }).first().click();
-  const sheet = page.getByRole('dialog', { name: `Request for word: ${QAMAR}` });
-  await expect(sheet).toContainText('We have not yet had word on the following');
-  await expect(sheet).toContainText(REVIEW);
-  await expect(sheet).toContainText('Draft');
-  await sheet.getByRole('button', { name: 'Approve', exact: true }).click();
-  await sheet.getByRole('button', { name: 'Mark as sent today', exact: true }).click();
-  await expect(sheet).toContainText('Asked on 10 March 2027');
-  await page.keyboard.press('Escape');
-  await expect(party).toContainText('Asked on 10 March 2027');
 });
 
 test('F7: "We heard; nothing to record" and "Not needed" each take their words, and the line goes', async ({ page }) => {
@@ -103,21 +87,12 @@ test('F7: "We heard; nothing to record" and "Not needed" each take their words, 
   await heard.getByRole('textbox', { name: 'What we heard' }).fill('Salma confirmed by phone that the approval is signed this week.');
   await heard.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText(DEPENDENCY)).toHaveCount(0);
-  const duty = page.getByRole('listitem').filter({ hasText: /Under clause 5\.2/ });
+  const duty = page.getByRole('listitem').filter({ hasText: /under clause 5\.2/ });
   await duty.getByRole('button', { name: /^Not needed: / }).click();
   const notNeeded = page.getByRole('dialog', { name: 'Not needed' });
   await notNeeded.getByRole('textbox', { name: 'Why it is not needed' }).fill('The test environments were handed over at kick-off.');
   await notNeeded.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText(/Under clause 5\.2/)).toHaveCount(0);
-});
-
-test('F7: the stakeholders ring counts Qamar among the parties gone quiet, and opens its line', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/report/health');
-  const reason = page.getByText(/party gone quiet while it owes work soon/);
-  await expect(reason).toBeVisible();
-  await page.getByRole('button', { name: /Qamar Health Cluster, nothing recorded since 17 February 2027/ }).click();
-  await expect(page).toHaveURL(/\/run\/not-heard\?party=/);
-  await expect(page.getByRole('listitem').filter({ hasText: `Nothing recorded from ${QAMAR} since 17 February 2027.` }).first()).toBeVisible();
+  await expect(page.getByText(/under clause 5\.2/)).toHaveCount(0);
 });
 
 test('F7: on 24 March, Layla asks Yousef for word; Yousef reads it on Today, beside the commitment', async ({ page, browser }) => {
@@ -135,6 +110,38 @@ test('F7: on 24 March, Layla asks Yousef for word; Yousef reads it on Today, bes
     await ctx.close();
   } finally {
     await moveDay(page.request, '2027-03-10');
+  }
+});
+
+test('F7: once both designs are done, the stakeholders ring counts Qamar among the parties gone quiet, and a message to them waits for Layla’s approval', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, null);
+  const putBack = await finishDesigns(page.request);
+  try {
+    // The ring counts the party, and its line opens Not heard yet on it.
+    await page.goto('/report/health');
+    await expect(page.getByText(/party gone quiet while it owes work soon/)).toBeVisible();
+    await page.getByRole('button', { name: /Qamar Health Cluster, nothing recorded since 17 February 2027/ }).click();
+    await expect(page).toHaveURL(/\/run\/not-heard\?party=/);
+    const party = page.getByRole('listitem').filter({ hasText: `Nothing recorded from ${QAMAR} since 17 February 2027. Needed by 28 February 2027.` });
+    await expect(party).toBeVisible();
+    await expect(party.getByText('Overdue', { exact: true }).first()).toBeVisible();
+    // The party's records stand beneath its line.
+    const card = page.locator('div').filter({ has: party }).filter({ hasText: REVIEW }).last();
+    await expect(card.getByRole('listitem').filter({ hasText: REVIEW })).toContainText('No check-in since 17 February 2027.');
+
+    // A message to Qamar reaches no one until Layla approves it and marks it sent; then the line reads "Asked on".
+    await party.getByRole('button', { name: `Prepare a message: ${QAMAR}`, exact: true }).first().click();
+    const sheet = page.getByRole('dialog', { name: `Request for word: ${QAMAR}` });
+    await expect(sheet).toContainText('We have not yet had word on the following');
+    await expect(sheet).toContainText(REVIEW);
+    await expect(sheet).toContainText('Draft');
+    await sheet.getByRole('button', { name: 'Approve', exact: true }).click();
+    await sheet.getByRole('button', { name: 'Mark as sent today', exact: true }).click();
+    await expect(sheet).toContainText('Asked on 10 March 2027');
+    await page.keyboard.press('Escape');
+    await expect(party).toContainText('Asked on 10 March 2027');
+  } finally {
+    await putBack(page.request);
   }
 });
 

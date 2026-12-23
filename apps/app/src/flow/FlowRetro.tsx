@@ -12,7 +12,6 @@ import { RETRO_LISTS } from '@almodeer/domain';
 import { flowRetrospectiveName, formatDate, interpolate, isolate, retroSentenceText } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { NoteList } from '../rituals/Retro';
-import { ritualsErrorText } from '../rituals/data';
 import { useTheme } from '../theme/ThemeProvider';
 import { Card, ErrorState, PageBack, PageHeader, PageSkeleton, Text } from '../ui';
 import { useFlowRetrospective } from './data';
@@ -25,7 +24,7 @@ export default function FlowRetroScreen() {
   const query = useFlowRetrospective(number);
   const back = <PageBack label={t.m.flow.page} onPress={() => router.push('/run/flow' as Href)} />;
   if (query.isPending) return <PageSkeleton rows={4} />;
-  if (!query.data) return <ErrorState message={ritualsErrorText(t.m, query.error)} onRetry={() => void query.refetch()} />;
+  if (!query.data) return <ErrorState onRetry={() => void query.refetch()} detail={query.error?.message} />;
   const v = query.data;
   const w = t.m.agile.retro;
   const r = t.m.rituals.retro;

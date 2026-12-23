@@ -16,7 +16,7 @@ export const notHeardEn = {
   }),
   explainer: 'Records we expected word on by now: commitments, parties, review periods, replies, dependencies, contract duties and risks. It reads only the dates on records, never what anyone opened or when they signed in.',
   emptyTitle: 'Nothing is waiting for word',
-  emptyBody: 'Every record we expected news on has had some. Lines appear here when a date nears and nothing has been recorded.',
+  emptyBody: 'Every record we expected news on has had some, or its line has your answer. Work that waits for something late is not listed, because it cannot start yet. Lines appear here when a date nears and nothing has been recorded.',
   loading: 'Reading the records’ dates…',
   /**
    * Each line is its record's name, then what has not been heard, with the date it is needed by: the
@@ -101,7 +101,9 @@ export const privateReviewEn = {
   listPassed: 'Not done by its date, {date}',
   open: 'Open your review',
   sentenceDone: 'Since {last}, {milestone} was done on {date}.',
-  sentencePassed: 'Since {last}, {milestone} passed its date of {date}.',
+  sentencePassed: 'Since {last}, {milestone} was due on {date} and is not done.',
+  /** A review is kept as it was prepared: once the milestone is done, or its project is no longer seen, it says only what was so on the day. */
+  sentencePassedThen: 'Since {last}, {milestone} was due on {date} and was not done by then.',
   sentenceClosing: 'Since {last}, the project came to its close on {date}.',
   projectStart: 'the project’s start',
   onlyYou: 'Only you can see this review. No one else reads it, whatever their role, and it cannot be exported, printed or shared.',
@@ -151,6 +153,7 @@ export const privateReviewEn = {
   outcomeUnnamed: 'How it turned out was recorded on {date}.',
   noOutcome: 'No outcome recorded yet.',
   lookBack: 'Look back on {date}.',
+  lookBackPassed: 'The look-back date was {date}; no outcome is recorded.',
   recordOutcome: 'Record how it turned out',
   habits: {
     raise_duty_as_risk: 'Raise a client’s duty as a risk on the day it is made.',

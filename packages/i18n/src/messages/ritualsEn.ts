@@ -118,6 +118,8 @@ export const ritualsEn = {
     releaseDone: '{release}: {done} of {scope} done',
     plannedOn: 'Planned {date}',
     likelyOn: 'Likely {date}',
+    /** The same in the chart's list, which stands without its title. */
+    likelyAtPace: 'Likely {date} at the pace so far',
     due: '{date} · {source}',
     dueOnly: '{date}',
     sprintDates: '{from} to {to}',
@@ -185,7 +187,7 @@ export const ritualsEn = {
     release: '{release}: {done} of {scope} done.',
     planned: 'Planned for {date}.',
     due: 'Its milestone is due on {due}.',
-    likely: 'Likely done by {date}.',
+    likely: 'Likely done by {date} at the pace so far.',
     afterDue: 'Likely after its due date.',
     roles: {
       done: '{name}: done',
@@ -195,7 +197,7 @@ export const ritualsEn = {
       returned: '{name}: returned',
       planned: '{name}: planned date',
       due: '{name}: due date',
-      likely: '{name}: likely date',
+      likely: '{name}: likely date at the pace so far',
       average: 'Done per sprint, the average of the last three',
     },
     add: { burndown: 'Add the burndown', forecast: 'Add the likely dates' },

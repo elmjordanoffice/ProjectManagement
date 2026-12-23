@@ -5,9 +5,9 @@
  * team lead and the managers; the items waiting for the product owner), and "Coming up in the sprints"
  * for the managers and the team. Each card counts in the Today ring while it applies (useToday).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { comingUpText, interpolate, isolate, releaseNameOf, sprintCardText, type Locale } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
@@ -86,6 +86,13 @@ export function SprintToday() {
   const projectId = useProjectId();
   const moments = useQuery(trpc.sprintMoments.today.queryOptions({ projectId }, { enabled: !!projectId, retry: false }));
   const [accepting, setAccepting] = useState(false);
+  // The Next step and All my projects open the items to accept here (`ACCEPT_HREF`), once each time they ask.
+  const { accept } = useLocalSearchParams<{ accept?: string }>();
+  useEffect(() => {
+    if (accept !== 'open') return;
+    setAccepting(true);
+    router.setParams({ accept: undefined });
+  }, [accept, router]);
   if (!moments.data) return null;
   const { comingUp } = moments.data;
   // The person's own stand-up stays on Today all day, so an answer can be changed until the day ends; it counts in the ring only until answered.

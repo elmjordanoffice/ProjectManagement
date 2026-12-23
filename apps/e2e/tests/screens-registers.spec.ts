@@ -199,11 +199,12 @@ test('every register opens on its sentence and its visual, with its plain list, 
   await expect(heading(page, 'Risks and issues')).toBeVisible();
   const pages: [string, string, string | null][] = [
     ['/plan/risks', '4 risks need attention.', T.testing],
-    // The four risks (R7 raised one from a decision's consequence, with no owner yet), the three open
-    // assumptions Deputy drafted with no owner, two of them past their date, and the interface
-    // specification, needed by 25 January 2027 and still waiting.
-    ['/plan/risks?view=raid', '8 entries need attention.', T.interface],
-    ['/plan/risks?view=raid&filter=issues', '1 open issue, not past its date.', T.booking],
+    // The four risks (R7 raised one from a decision's consequence, with no owner yet), the two open
+    // assumptions past their date, and the interface specification, needed by 25 January 2027 and still
+    // waiting. The third open assumption has someone to verify it by a day still to come, so it needs nothing.
+    ['/plan/risks?view=raid', '7 entries need attention.', T.interface],
+    // The issue has no review date, so its sentence says nothing of one.
+    ['/plan/risks?view=raid&filter=issues', '1 open issue.', T.booking],
     // The sponsor assumption was verified in journey R2.
     ['/plan/risks?view=raid&filter=assumptions', '3 assumptions not yet verified, 2 past their date.', T.environments],
     ['/plan/risks?view=raid&filter=dependencies', '2 dependencies still waiting, 1 past its date.', T.interface],
@@ -211,7 +212,8 @@ test('every register opens on its sentence and its visual, with its plain list, 
     ['/plan/stakeholders?view=communication', 'Next: a report to Qamar Health Cluster on 11 March 2027.', T.report],
     // Deputy's letters, confirmed with the risks in journey R1, give every deliverable one person accountable.
     ['/plan/team?view=responsibilities', 'Every deliverable has one person accountable.', null],
-    ['/plan/scope', '0 of 5 deliverables accepted; 5 have no acceptance criteria.', 'Production release'],
+    // The contract's two criteria name no deliverable, so they are said apart with their clauses.
+    ['/plan/scope', '0 of 5 deliverables accepted; 5 have no criteria of their own. 3 are not linked to the plan yet. The contract has 2 not tied to one: clauses 7.2 and 7.3.', 'Production release'],
     ['/plan/scope?view=benefits', '2 benefits recorded, resting on 1 deliverable; measuring starts after go-live.', T.bookings],
     ['/plan/decisions?view=lessons', '2 lessons recorded; the latest on 10 March 2027.', T.lesson],
   ];
@@ -468,7 +470,7 @@ test('on a phone, every register is its tab, its pill, then at most two choices,
   await expect(chip).toBeInViewport();
   await expect(page.getByRole('radio', { name: 'Dependencies', exact: true })).toBeInViewport();
   await chip.click();
-  await expect(answer(page, '1 open issue, not past its date.')).toBeVisible();
+  await expect(answer(page, '1 open issue.')).toBeVisible();
   await expect(page).toHaveURL(/view=raid&filter=issues/);
 });
 

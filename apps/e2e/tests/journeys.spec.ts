@@ -119,7 +119,7 @@ test('shows the stages: current stage, the monitoring band and what should be re
   await expect(page.getByRole('button', { name: /^Starting up: Now, \d+ of \d+ ready$/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('The contract read and understood')).toBeVisible();
   // Almodeer's own note on how the list is checked is not Deputy speaking, so it carries no orange mark (UX-66).
-  const note = page.getByText(/^Almodeer checks the first two stages/).locator('..');
+  const note = page.getByText(/^Almodeer checks the items it can see in the project/).locator('..');
   await expect(note.locator('svg')).toHaveCount(1);
   await expect(note.locator('svg [fill="#FF5F1A"]')).toHaveCount(0);
   // An item not ready yet links to the page that clears it (UX-25).
@@ -584,7 +584,7 @@ test('one number stands in the navigation, beside Today: what needs you on the p
   const needs = await mattersOn(page, 'Qamar patient portal');
   expect(needs).toBeGreaterThan(0);
   await expect(nav.getByRole('link', { name: todayNamed(needs), exact: true })).toContainText(String(needs));
-  // Nothing else in the navigation carries a number: how many commitments are late or at risk stands on Run's own home.
+  // Nothing else in the navigation carries a number: how many decisions wait stands on Run's own home.
   for (const space of ['Run', 'Plan', 'Report'] as const) {
     await openSpace(page, space);
     await expect(heading(page, space)).toBeVisible();
@@ -592,7 +592,9 @@ test('one number stands in the navigation, beside Today: what needs you on the p
     for (const link of await nav.getByRole('link', { name: /^(?!Today)/ }).all()) await expect(link).not.toContainText(/\d/);
   }
   await openSpace(page, 'Run');
-  await expect(homeList(page, 'Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/\d+ of yours late or at risk$/);
+  await expect(homeList(page, 'Run').getByRole('link', { name: 'Decisions', exact: true })).toHaveAccessibleDescription(/1 decision waiting$/);
+  // Layla's one commitment past its date waits for others' late work, so nothing of theirs is late and Commitments carries no count.
+  await expect(homeList(page, 'Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription('What each side owes, and who waits on whom.');
   // A team member's number counts what needs them, by their own role.
   await page.context().clearCookies();
   await signInAs(page, USERS.yousef.email, null);
@@ -601,6 +603,10 @@ test('one number stands in the navigation, beside Today: what needs you on the p
   await expect(heading(page, 'Today')).toBeVisible();
   const own = await mattersOn(page, 'Qamar patient portal');
   await expect(mainNav(page).getByRole('link', { name: todayNamed(own), exact: true })).toBeVisible();
+  // The design document is late and theirs to act on, so Run's home counts it. Their integration work waits for that document
+  // and for Dana's designs, so it is not counted.
+  await openSpace(page, 'Run');
+  await expect(homeList(page, 'Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/1 of yours late or at risk$/);
 });
 
 test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, and every sub-page is two taps from it: its tab, then its row', async ({ page }) => {
@@ -649,7 +655,9 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await bar.getByRole('link', { name: 'Run', exact: true }).click();
   await expect(heading(page, 'Run')).toBeVisible();
   expect(await namesIn(pages('Run'), 'link')).toEqual(SPACES.layla.Run);
-  await expect(pages('Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/\d+ of yours late or at risk$/);
+  // Its rows carry what waits in them: one decision, and nothing of Layla's late, since their milestone waits for others.
+  await expect(pages('Run').getByRole('link', { name: 'Decisions', exact: true })).toHaveAccessibleDescription(/1 decision waiting$/);
+  await expect(pages('Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription('What each side owes, and who waits on whom.');
   // Report opens on its home, which lists its pages: Reports, Health and What the sponsor sees among them (docs/reports-and-sponsor.md section 3).
   await bar.getByRole('link', { name: 'Report', exact: true }).click();
   await expect(heading(page, 'Report')).toBeVisible();

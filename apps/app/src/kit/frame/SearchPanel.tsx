@@ -108,7 +108,7 @@ function Inside({ onClose, words, onWords, where, groups, onAsk, status, answer,
       <Field words={words} onWords={onWords} onClose={onClose} onMove={move} onEnter={enter} list={rows.length ? `${base}-list` : undefined} active={id} long={!!answer} />
       {where ? (
         <View role="group" aria-label={m.ask.scopeLabel} style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 7, borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.hair }}>
-          <Scope words={frameWords(locale).search.here} chosen={where.id === 'here'} onPress={() => where.onChange('here')} />
+          <Scope words={where.project ?? frameWords(locale).search.here} record={!!where.project} chosen={where.id === 'here'} onPress={() => where.onChange('here')} />
           <Scope words={m.ask.scopes.all} chosen={where.id === 'everywhere'} onPress={() => where.onChange('everywhere')} />
         </View>
       ) : (
@@ -238,12 +238,12 @@ function Field({ words, onWords, onClose, onMove, onEnter, list, active, long }:
 }
 
 /** One of the two places to look. */
-function Scope({ words, chosen, onPress }: { words: string; chosen: boolean; onPress: () => void }) {
+function Scope({ words, record = false, chosen, onPress }: { words: string; record?: boolean; chosen: boolean; onPress: () => void }) {
   const { c } = useLook();
   return (
-    <Target to={{ onPress }} ring="inside" aria-pressed={chosen} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 13 }}>
+    <Target to={{ onPress }} ring="inside" aria-pressed={chosen} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, flexShrink: 1 }}>
       <View style={{ paddingBottom: 6, marginBottom: -8, borderBottomWidth: 2, borderColor: chosen ? c.ink : 'transparent' }}>
-        <Words as="note" weight={chosen ? '600' : '500'} tone={chosen ? 'ink' : 'mute'}>
+        <Words as="note" weight={chosen ? '600' : '500'} tone={chosen ? 'ink' : 'mute'} record={record}>
           {words}
         </Words>
       </View>

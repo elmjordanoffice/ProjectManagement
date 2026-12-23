@@ -123,10 +123,25 @@ export function contractDateText(
     options.sources && source ? interpolate(w.withSource, { date: dateOf(locale, date, style), source: contractSource(locale, source) }) : dateOf(locale, date, style);
   if (!d.other) return interpolate(w.due, { date: written(d.due, d.source, length) });
   const [a, b] = [{ date: d.due, source: d.source }, d.other].sort((x, y) => x.date.localeCompare(y.date)) as [{ date: string; source?: string | null }, { date: string; source?: string | null }];
-  // The year is said once when both dates share it, and each date in full where its source stands beside it.
-  const oneYear = !options.sources && a.date.slice(0, 4) === b.date.slice(0, 4);
-  const first = oneYear && length === 'long' ? 'dayMonth' : oneYear && length === 'medium' ? 'short' : length;
+  // Each date is in full where its source stands beside it.
+  const first = options.sources ? length : firstOfTwo(a.date, b.date, length);
   return interpolate(w.dueTwo, { first: written(a.date, a.source, first), second: written(b.date, b.source, length) });
+}
+
+/** How the first of two dates is written: the year is said once when both share it. */
+function firstOfTwo(first: string, second: string, length: DateLength): DateLength | 'dayMonth' {
+  if (first.slice(0, 4) !== second.slice(0, 4)) return length;
+  return length === 'long' ? 'dayMonth' : length === 'medium' ? 'short' : length;
+}
+
+/**
+ * The day something is due, inside a sentence with its own words: "15 Jun", or "15 Jun or 22 Jun" while
+ * the contract gives two dates for it and neither is settled.
+ */
+export function dueDayText(locale: Locale, due: string, other: string | null | undefined, length: DateLength = 'long'): string {
+  if (!other) return formatDate(locale, due, length);
+  const [a, b] = [due, other].sort() as [string, string];
+  return interpolate(words(locale).twoDays, { first: dateOf(locale, a, firstOfTwo(a, b, length)), second: dateOf(locale, b, length) });
 }
 
 /**
@@ -135,6 +150,6 @@ export function contractDateText(
  */
 export const milestonesDrawnText = (locale: Locale, pace: boolean): string => words(locale).drawn[pace ? 'withPace' : 'restToPlan'];
 
-/** How many contract dates are already missed, or are expected to be: never one count for the two. */
-export const missedCountText = (locale: Locale, which: 'missed' | 'expected', count: number): string =>
-  pluralise(locale, which === 'missed' ? words(locale).missed : words(locale).expectedMissed, count);
+/** How many contract dates are already missed, are expected to be, or were met after their day: never one count for two of them. */
+export const missedCountText = (locale: Locale, which: 'missed' | 'expected' | 'metLate', count: number): string =>
+  pluralise(locale, words(locale)[which === 'expected' ? 'expectedMissed' : which], count);

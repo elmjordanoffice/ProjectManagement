@@ -26,6 +26,7 @@ import {
   type MoveResult,
   type TaskStatus,
 } from '@almodeer/schedule';
+import { countedDeadline } from './deadlines';
 
 /** The thresholds of the forecast, rule version 1 (decision E25). */
 export const FORECAST_THRESHOLDS = {
@@ -166,7 +167,7 @@ export function moveInputOf(evidence: ScheduleEvidence, today: string, calendar:
       mode: t.mode,
       start: t.manualStart,
       constraint: { type: t.constraintType, date: t.constraintDate },
-      deadline: t.deadline,
+      deadline: countedDeadline(t),
       percentComplete: t.percentComplete,
       status: t.status,
     })),

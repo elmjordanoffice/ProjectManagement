@@ -73,6 +73,10 @@ export interface LikelySchedule {
    * as step 3c's expected dates are not.
    */
   expected: { before: ScheduleResult; after: ScheduleResult };
+  /** The moved Schedule with every release at its planned date: what the earliest finish is read from. */
+  earliest: ScheduleResult;
+  /** The rows in sprints, which the engine leaves out, with the days of their sprints. */
+  inSprints: { id: string; start: string | null; finish: string | null }[];
   /** The likely Schedule itself, for Report → Health's method and the tests. */
   likely: ScheduleResult | null;
 }
@@ -110,8 +114,12 @@ function withHolds(tasks: readonly MoveTaskInput[], links: readonly LinkInput[],
   return result;
 }
 
-/** The likely Schedule and the finish forecast of a project with sprints, on a day. */
-export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence, today: string): LikelySchedule {
+/**
+ * The likely Schedule and the finish forecast of a project with sprints, on a day. `given` holds the
+ * step-by-step pace already measured on the plan as it is, null when it cannot be: What if changes the work
+ * still to come, never the pace so far.
+ */
+export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence, today: string, given?: { pace: { doneHundredths: number; plannedDays: number } | null }): LikelySchedule {
   const calendar = calendarFor(evidence);
   const input = moveInputOf(evidence, today, calendar);
   const phaseIds = new Set(agile.phases.map((p) => p.id));
@@ -177,8 +185,8 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
   };
   const isStep = (id: string) => !phaseIds.has(id);
   const stepWork = stepLeaves(moved.before, phaseIds).some((t) => t.duration > 0 && t.percentComplete < 100);
-  const paceMeasured = stepWork && paceMeasurable(engineEvidence, moved, today, calendar, isStep);
-  const paceFigures = paceMeasured ? paceSoFar(engineEvidence, moved, today, calendar, isStep) : null;
+  const measure = () => (paceMeasurable(engineEvidence, moved, today, calendar, isStep) ? paceSoFar(engineEvidence, moved, today, calendar, isStep) : null);
+  const paceFigures = !stepWork ? null : given ? given.pace : measure();
   const stepPace = paceFigures && paceFigures.plannedDays > 0 ? { doneDays: paceFigures.doneHundredths / 100, plannedDays: paceFigures.plannedDays, value: Math.min(1, paceFigures.doneHundredths / (paceFigures.plannedDays * 100)) } : null;
   const { done: minDone, planned: minPlanned } = FORECAST_THRESHOLDS.minPace;
   const paceTooSlow = paceFigures !== null && stepPace !== null && paceFigures.doneHundredths * minPlanned < paceFigures.plannedDays * 100 * minDone;
@@ -218,16 +226,16 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
     done: null,
     agile: agileOf(null),
   };
-  const expected = { before: moved.before, after: expectedResult };
-  if (!earliestResult.tasks.some((t) => !t.summary)) return { forecast: { ...base, earliest: null, remaining: null }, expected, likely: null };
+  const schedules = { expected: { before: moved.before, after: expectedResult }, earliest: earliestResult, inSprints: prepared.dated.map((d) => ({ id: d.id, start: d.start, finish: d.finish })) };
+  if (!earliestResult.tasks.some((t) => !t.summary)) return { forecast: { ...base, earliest: null, remaining: null }, ...schedules, likely: null };
 
   const nothingDone = open.some((r) => r.case === 'nothing_done' && r.leftWithBefore > 0);
   if (nothingDone || paceTooSlow) {
-    return { forecast: { ...base, case: 'too_slow', against: contract ? { side: 'after', days: null, workingDays: null } : null, agile: agileOf(expectedResult) }, expected, likely: null };
+    return { forecast: { ...base, case: 'too_slow', against: contract ? { side: 'after', days: null, workingDays: null } : null, agile: agileOf(expectedResult) }, ...schedules, likely: null };
   }
   if (!releasesMeasured && !stepPace) {
     const kase = stepWork && evidence.baseline === null ? 'no_baseline' : 'too_early';
-    return { forecast: { ...base, case: kase, finish: earliest, against: sideOf(earliest), agile: agileOf(earliestResult) }, expected, likely: null };
+    return { forecast: { ...base, case: kase, finish: earliest, against: sideOf(earliest), agile: agileOf(earliestResult) }, ...schedules, likely: null };
   }
 
   // Each unfinished step-by-step task's remaining days, divided by the pace and rounded up.
@@ -260,7 +268,7 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
       oneDate: likely === soonest,
       agile: agileOf(likelyResult),
     },
-    expected,
+    ...schedules,
     likely: likelyResult,
   };
 }

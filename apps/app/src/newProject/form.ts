@@ -3,7 +3,7 @@
  * it can be checked on its own: what each step asks, what is chosen by default, what stops a step
  * from going on, and what is sent to create the project.
  */
-import { BUILT_IN_TEMPLATES, projectCodeFrom, TEMPLATE_SETTINGS, type ApproachChoice, type BuiltInTemplate, type DeliveryApproach, type ProjectRole } from '@almodeer/domain';
+import { BUILT_IN_TEMPLATES, projectCodeFrom, templateApproach, type ApproachChoice, type BuiltInTemplate, type ProjectRole } from '@almodeer/domain';
 
 /** The roles the third step offers: anyone but a second project manager, and no vendor, whose party is added on Team afterwards (section 4.5). */
 export const PERSON_ROLES = ['co_manager', 'team', 'sponsor', 'client_rep', 'observer'] as const satisfies readonly ProjectRole[];
@@ -17,7 +17,7 @@ export interface OrgTemplate {
   id: string;
   name: string;
   line: string | null;
-  approach: DeliveryApproach;
+  approach: ApproachChoice;
 }
 
 export interface PersonRow {
@@ -74,8 +74,6 @@ export interface NewProjectForm<F = unknown> {
 
 export const isBuiltIn = (template: string): template is BuiltInTemplate => (BUILT_IN_TEMPLATES as readonly string[]).includes(template);
 
-const CHOICE_OF: Record<DeliveryApproach, ApproachChoice> = { predictive: 'step_by_step', agile: 'sprints', hybrid: 'mixed' };
-
 export function emptyForm<F>(ourParty: string): NewProjectForm<F> {
   return {
     template: 'blank',
@@ -116,12 +114,9 @@ export function offeredApproaches(form: Pick<NewProjectForm, 'template' | 'files
  */
 export function defaultApproach(form: Pick<NewProjectForm, 'template' | 'files'>, deputy: boolean, templates: readonly OrgTemplate[]): ApproachPick | null {
   const own = orgTemplateOf(form, templates);
-  if (own) return CHOICE_OF[own.approach];
+  if (own) return own.approach;
   if (deputy && form.files.length > 0) return 'later';
-  if (!isBuiltIn(form.template)) return null;
-  const { approach, cadence } = TEMPLATE_SETTINGS[form.template];
-  // Continuous flow is agile work with the cadence `flow` (section 5.1).
-  return approach ? (cadence === 'flow' ? 'flow' : CHOICE_OF[approach]) : null;
+  return isBuiltIn(form.template) ? templateApproach(form.template) : null;
 }
 
 /** Applies a change, keeping the defaults in step: the code follows the name until typed, and the approach follows the template and the contract until picked. */

@@ -9,10 +9,12 @@ import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { REVIEWED_KINDS, type KnowledgeKind, type KnowledgeLink } from '@almodeer/domain';
+import { shownOfLine } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { API_URL } from '../lib/config';
 import { pickDocument } from '../lib/files';
-import { errorCode, orgHeaders, useTRPC } from '../lib/trpc';
+import { faultOf, saveErrorText } from '../lib/readErrorText';
+import { httpStatus, orgHeaders, useTRPC } from '../lib/trpc';
 import { Chip } from '../plan/TaskSheet';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Text, TextField, useToast } from '../ui';
@@ -23,6 +25,8 @@ import { tagsFrom } from './words';
 type Stored = { fileKey: string; sha256: string; fileName: string; contentType: string; sizeBytes: number };
 
 const MAX_TEMPLATE_MB = 50;
+/** The files offered to link at once. */
+const MAX_FILES = 20;
 
 /** Sends a template file to the Library's store; the server refuses a guest and a file over the limit. */
 async function uploadTemplate(picked: Awaited<ReturnType<typeof pickDocument>>): Promise<Stored | null> {
@@ -71,12 +75,20 @@ export function LibraryForm({ kind, item, onDone, onCancel }: { kind: KnowledgeK
         await refresh();
         onDone(r.id);
       },
-      onError: (e) => toast.error(errorCode(e) === 'CONFLICT' ? k.changed : k.saveError),
+      onError: (e) => toast.error(httpStatus(e) === 409 ? k.changed : faultOf(e) === 'ours' ? k.saveError : saveErrorText(t, e)),
     }),
   );
   const reviewed = REVIEWED_KINDS.includes(kind);
   const name = kind === 'term' ? english.trim() || arabic.trim() : title.trim();
-  const missing = (v: string) => (tried && !v.trim() ? k.saveError : null);
+  /** The fields this kind cannot be kept without, as they are written now. */
+  const needed: Partial<Record<keyof typeof k.write, string>> = {
+    term: { english, arabic, meaning: body },
+    guide: { title, body },
+    contact: { name: title, organisation, askAbout },
+    client_question: { question: title, client, answer: body },
+    template_file: { title, file: file?.fileName ?? s('fileName') },
+  }[kind];
+  const missing = (field: keyof typeof k.write) => (tried && !needed[field]?.trim() ? k.write[field] : null);
   const fields = (): Record<string, unknown> => {
     switch (kind) {
       case 'term':
@@ -93,8 +105,7 @@ export function LibraryForm({ kind, item, onDone, onCancel }: { kind: KnowledgeK
   };
   const submit = () => {
     setTried(true);
-    if (!name) return;
-    if (kind === 'template_file' && !file && !existing) return;
+    if (Object.values(needed).some((v) => !v.trim())) return;
     save.mutate({
       id: existing?.id ?? null,
       version: existing?.version ?? null,
@@ -110,46 +121,52 @@ export function LibraryForm({ kind, item, onDone, onCancel }: { kind: KnowledgeK
         return;
       }
       const stored = await uploadTemplate(picked);
-      if (picked && !stored) toast.error(k.saveError);
+      if (picked && !stored) toast.error(k.uploadError);
       if (stored) {
         setFile(stored);
         if (!title.trim()) setTitle(stored.fileName.replace(/\.[a-z0-9]+$/i, ''));
       }
+    } catch (e) {
+      toast.error(saveErrorText(t, e));
     } finally {
       setUploading(false);
     }
   };
+  // The files the item already links come first, so none of them is among those left out.
+  const linkedBefore = new Set((item?.links ?? []).map((l) => l.targetId));
+  const files = [...(linkable.data?.files ?? [])].sort((a, b) => Number(linkedBefore.has(b.id)) - Number(linkedBefore.has(a.id)));
+  const cut = shownOfLine(t.locale, Math.min(files.length, MAX_FILES), linkable.data?.count ?? 0);
   const toggle = (id: string) => setLinks((now) => (now.some((l) => l.id === id) ? now.filter((l) => l.id !== id) : [...now, { type: 'source_document', id }]));
   return (
     <View style={{ gap: space[4] }}>
       {kind === 'term' ? (
         <>
-          <TextField label={fl.english} value={english} onChangeText={setEnglish} maxLength={120} error={tried && !english.trim() ? k.saveError : null} />
-          <TextField label={fl.arabic} value={arabic} onChangeText={setArabic} maxLength={120} error={tried && !arabic.trim() ? k.saveError : null} />
-          <TextField label={fl.meaning} value={body} onChangeText={setBody} maxLength={500} multiline error={missing(body)} />
+          <TextField label={fl.english} value={english} onChangeText={setEnglish} maxLength={120} error={missing('english')} />
+          <TextField label={fl.arabic} value={arabic} onChangeText={setArabic} maxLength={120} error={missing('arabic')} />
+          <TextField label={fl.meaning} value={body} onChangeText={setBody} maxLength={500} multiline error={missing('meaning')} />
         </>
       ) : null}
       {kind === 'guide' ? (
         <>
-          <TextField label={fl.title} value={title} onChangeText={setTitle} maxLength={300} error={missing(title)} />
-          <TextField label={fl.body} help={fl.bodyHint} value={body} onChangeText={setBody} maxLength={8000} multiline error={missing(body)} />
+          <TextField label={fl.title} value={title} onChangeText={setTitle} maxLength={300} error={missing('title')} />
+          <TextField label={fl.body} help={fl.bodyHint} value={body} onChangeText={setBody} maxLength={8000} multiline error={missing('body')} />
         </>
       ) : null}
       {kind === 'contact' ? (
         <>
-          <TextField label={fl.name} value={title} onChangeText={setTitle} maxLength={300} error={missing(title)} />
-          <TextField label={fl.organisation} value={organisation} onChangeText={setOrganisation} maxLength={200} error={missing(organisation)} />
+          <TextField label={fl.name} value={title} onChangeText={setTitle} maxLength={300} error={missing('name')} />
+          <TextField label={fl.organisation} value={organisation} onChangeText={setOrganisation} maxLength={200} error={missing('organisation')} />
           <TextField label={fl.roleTitle} value={roleTitle} onChangeText={setRoleTitle} maxLength={200} />
           <TextField label={fl.email} value={email} onChangeText={setEmail} maxLength={254} keyboardType="email-address" autoCapitalize="none" />
           <TextField label={fl.phone} value={phoneNumber} onChangeText={setPhoneNumber} maxLength={40} keyboardType="phone-pad" />
-          <TextField label={fl.askAbout} help={fl.askAboutHint} value={askAbout} onChangeText={setAskAbout} maxLength={200} error={missing(askAbout)} />
+          <TextField label={fl.askAbout} help={fl.askAboutHint} value={askAbout} onChangeText={setAskAbout} maxLength={200} error={missing('askAbout')} />
         </>
       ) : null}
       {kind === 'client_question' ? (
         <>
-          <TextField label={fl.question} value={title} onChangeText={setTitle} maxLength={300} multiline error={missing(title)} />
-          <TextField label={fl.client} value={client} onChangeText={setClient} maxLength={200} error={missing(client)} />
-          <TextField label={fl.answer} value={body} onChangeText={setBody} maxLength={2000} multiline error={missing(body)} />
+          <TextField label={fl.question} value={title} onChangeText={setTitle} maxLength={300} multiline error={missing('question')} />
+          <TextField label={fl.client} value={client} onChangeText={setClient} maxLength={200} error={missing('client')} />
+          <TextField label={fl.answer} value={body} onChangeText={setBody} maxLength={2000} multiline error={missing('answer')} />
         </>
       ) : null}
       {kind === 'template_file' ? (
@@ -164,34 +181,41 @@ export function LibraryForm({ kind, item, onDone, onCancel }: { kind: KnowledgeK
               </Text>
             ) : null}
             <Button label={fl.chooseFile} variant="secondary" loading={uploading} onPress={() => void choose()} />
-            {tried && !file && !existing ? (
+            {missing('file') ? (
               <Text variant="footnote" tone="danger">
-                {k.saveError}
+                {k.write.file}
               </Text>
             ) : null}
           </View>
-          <TextField label={fl.title} value={title} onChangeText={setTitle} maxLength={300} error={missing(title)} />
+          <TextField label={fl.title} value={title} onChangeText={setTitle} maxLength={300} error={missing('title')} />
           <TextField label={fl.description} value={body} onChangeText={setBody} maxLength={500} multiline />
         </>
       ) : null}
       <TextField label={t.m.knowledge.tags.label} help={t.m.knowledge.tags.hint} value={tags} onChangeText={setTags} maxLength={440} />
       {/* The review date is chosen on the calendar, as every date in a form is; left empty, the server sets it a year on. */}
-      {reviewed && today ? <DateField label={fl.reviewOn} value={reviewOn} onChange={setReviewOn} days={{ today, weekStart: 0 }} /> : null}
+      {reviewed && today ? <DateField label={fl.reviewOn} value={reviewOn} onChange={setReviewOn} help={k.reviewEmpty} days={{ today, weekStart: 0 }} /> : null}
       {(kind === 'guide' || kind === 'client_question') && linkable.data ? (
         <View style={{ gap: space[1] }}>
           <Text variant="footnote" weight="600">
             {k.linkFile}
           </Text>
-          {linkable.data.length === 0 ? (
+          {files.length === 0 ? (
             <Text variant="footnote" tone="muted">
               {k.noLinkable}
             </Text>
           ) : (
-            <View role="group" aria-label={k.linkFile} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
-              {linkable.data.slice(0, 20).map((d) => (
-                <Chip key={d.id} role="checkbox" label={`${d.title} · ${d.project}`} selected={links.some((l) => l.id === d.id)} onPress={() => toggle(d.id)} />
-              ))}
-            </View>
+            <>
+              <View role="group" aria-label={k.linkFile} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
+                {files.slice(0, MAX_FILES).map((d) => (
+                  <Chip key={d.id} role="checkbox" label={`${d.title} · ${d.project}`} selected={links.some((l) => l.id === d.id)} onPress={() => toggle(d.id)} />
+                ))}
+              </View>
+              {cut ? (
+                <Text variant="footnote" tone="muted">
+                  {cut}
+                </Text>
+              ) : null}
+            </>
           )}
         </View>
       ) : null}

@@ -79,7 +79,7 @@ test('H12: Hana adds a lesson with a cost, tags and "This project only", and QLR
 test('H13: Lina reads the organisation’s lessons, their four bars and L1 with its source closed; Salma is offered no Knowledge', async ({ browser }) => {
   const page = await open(browser, 'lina', '/');
   await page.getByRole('link', { name: 'Knowledge' }).click();
-  await expect(page.getByTestId('knowledge-sentence')).toHaveText('3 lessons from 1 project; none added in the last 30 days.');
+  await expect(page.getByTestId('knowledge-sentence')).toHaveText('3 lessons shared from 1 project; none added in the last 30 days.');
   await expect(page.getByRole('img', { name: /Most were recorded while|Recorded across the stages/ }).or(page.getByRole('group', { name: /Most were recorded while|Recorded across the stages/ }))).toBeVisible();
   await expect(page.getByRole('button', { name: /^We priced the results screen too low/ })).toHaveCount(0);
   await expectAccessible(page);

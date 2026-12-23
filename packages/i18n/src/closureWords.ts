@@ -73,10 +73,13 @@ export function packToPartySentence(locale: Locale, p: { org: string; sentOn: st
   return interpolate(words(locale).sentence.toParty, { org: apart(locale, p.org), date: longDate(locale, p.sentOn), due: longDate(locale, p.answerBy) });
 }
 
-/** The packs' list answers what each party receives: "1 closure pack: sent to Qamar Health Cluster, no answer yet." */
-export function packsSummary(locale: Locale, packs: readonly { state: keyof ReturnType<typeof words>['list']['states']; party: string }[]): string {
+/**
+ * The packs' list answers what each party receives: "1 closure pack: sent to Qamar Health Cluster, no answer yet."
+ * `shared`: the reader is sent only the packs shared with them, so an empty list says that and no more.
+ */
+export function packsSummary(locale: Locale, packs: readonly { state: keyof ReturnType<typeof words>['list']['states']; party: string }[], shared = false): string {
   const w = words(locale).list;
-  if (packs.length === 0) return pluralise(locale, w.sentence, 0);
+  if (packs.length === 0) return shared ? w.noneShared : pluralise(locale, w.sentence, 0);
   const states = packs.map((p) => interpolate(w.states[p.state], { party: apart(locale, p.party) }));
   return interpolate(w.summary, { packs: pluralise(locale, w.counted, packs.length), states: states.join(locale === 'ar' ? '؛ ' : '; ') });
 }
@@ -140,10 +143,17 @@ export interface PackItemWords {
   datedOn: string;
 }
 
+/** The two plans whose names Deputy reads as they were when its letters were recorded; every page and file uses the plan's one name. */
+const RECORDED_PLAN_NAMES: Record<Locale, Record<string, string>> = { en: { charter: 'Project charter' }, ar: { schedule: 'خط أساس الجدول' } };
+
+/** An item's name in the lines Deputy reads. */
+const recordedItemName = (locale: Locale, i: Pick<PackItemWords, 'type' | 'title' | 'kind' | 'label'>): string =>
+  (i.type === 'plan' ? RECORDED_PLAN_NAMES[locale][i.kind] : undefined) ?? packItemName(locale, i);
+
 /** An item's name: a plan version by its plan's name, a document by its number and title, a file by its title. */
 export function packItemName(locale: Locale, i: Pick<PackItemWords, 'type' | 'title' | 'kind' | 'label'>): string {
   const a = archiveWords(locale);
-  if (i.type === 'plan') return (a.planNames as Record<string, string>)[i.kind] ?? i.title;
+  if (i.type === 'plan') return ((locale === 'ar' ? ar : en).planKinds as Record<string, string>)[i.kind] ?? i.title;
   if (i.type === 'outgoing') {
     const label = interpolate((a.outgoingLabels as Record<string, string>)[i.kind] ?? '{n}', { n: i.label ? formatNumber(locale, Number(i.label)) : '' }).trim();
     return i.title && i.title !== label ? `${label}: ${own(locale, bare(i.title))}` : label;
@@ -162,13 +172,15 @@ export function packItemKind(locale: Locale, i: Pick<PackItemWords, 'type' | 'ki
  * An item's name and kind as a page shows them (the link page, "What goes in", the document's lines), where
  * the kind is said beside the name: a report or minutes by its own title alone, not "Report: {title}", and a
  * document sent by its own kind ("Payment request"), not "Document sent". The lines Deputy reads keep
- * `packItemName` and `packItemKind` as its recorded evaluation read them.
+ * the names and kinds its recorded evaluation read.
  */
 export function packItemShownName(locale: Locale, i: Pick<PackItemWords, 'type' | 'title' | 'kind' | 'label'>): string {
   const a = archiveWords(locale);
   const label = (a.outgoingLabels as Record<string, string>)[i.kind] ?? '';
   if (i.type === 'outgoing' && i.title && !label.includes('{n}')) return own(locale, bare(i.title));
-  return packItemName(locale, i);
+  const name = packItemName(locale, i);
+  // "CR-1" is Latin: left bare, it would set an Arabic line running left to right. It keeps its own direction, and the line keeps the page's.
+  return locale === 'ar' ? name.replace(/^[A-Z]+-\d+/, (number) => isolate(number)) : name;
 }
 
 export function packItemShownKind(locale: Locale, i: Pick<PackItemWords, 'type' | 'kind'>): string {
@@ -235,7 +247,7 @@ export function packMilestoneLine(locale: Locale, m: PackLinesInput['milestones'
 /** An item's line: its name, kind, lifecycle and date, and its version when it has more than one. `shown`: in a page's words (`packItemShownName`). */
 export function packItemLine(locale: Locale, i: PackItemWords, shown = false): string {
   const w = words(locale).document;
-  const name = shown ? packItemShownName(locale, i) : packItemName(locale, i);
+  const name = shown ? packItemShownName(locale, i) : recordedItemName(locale, i);
   const kind = shown ? packItemShownKind(locale, i) : packItemKind(locale, i);
   const line = interpolate(w.itemLine, { name, kind: inLine(locale, kind), lifecycle: inLine(locale, packLifecycle(locale, i.lifecycle)), date: longDate(locale, i.datedOn) });
   const version = i.version && i.versions && i.versions > 1 ? `${locale === 'ar' ? '، ' : ', '}${inLine(locale, interpolate(w.itemVersion, { k: formatNumber(locale, i.version), n: formatNumber(locale, i.versions) }))}` : '';
@@ -301,7 +313,7 @@ export function packLetterLines(locale: Locale, p: PackLinesInput, opts: { shown
       ...lead(own(locale, m.name)),
     });
   }
-  for (const i of p.items) out.push({ kind: 'item', text: packItemLine(locale, i, shown), name: packItemName(locale, i).replace(/[\u2066-\u2069]/g, ''), ...lead(packItemShownName(locale, i)) });
+  for (const i of p.items) out.push({ kind: 'item', text: packItemLine(locale, i, shown), name: (shown ? packItemName : recordedItemName)(locale, i).replace(/[\u2066-\u2069]/g, ''), ...lead(packItemShownName(locale, i)) });
   for (const pay of p.payments) out.push({ kind: 'payment', text: packPaymentLine(locale, pay, shown), ...lead(interpolate(words(locale).document.paymentNumber, { n: formatNumber(locale, pay.number) })) });
   if (p.open.length === 0) out.push({ kind: 'open', text: interpolate(words(locale).document.nothingOpen, { party: own(locale, p.party.name) }) });
   else for (const l of p.open) out.push({ kind: 'open', text: packOpenLine(locale, l), ...lead(own(locale, l.text)) });

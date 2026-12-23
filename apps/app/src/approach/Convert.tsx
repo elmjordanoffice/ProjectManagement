@@ -29,6 +29,7 @@ import {
   type ChangeForWords,
 } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -45,7 +46,7 @@ function refusal(t: Theme, e: unknown): string {
   if (code && code in own) return own[code]!;
   if (code === 'CONFLICT') return own.changedElsewhere!;
   if (code === 'notAllowed' || code === 'FORBIDDEN') return t.m.flow.convert.projectManagerOnly;
-  return t.m.common.errorBody;
+  return saveErrorText(t, e);
 }
 
 /** The preview: every row that changes, by the phase it sits in, and what the conversion does around them. */
@@ -203,7 +204,7 @@ export function ConvertSheet({ data, onClose }: { data: ApproachView; onClose: (
             <Skeleton height={120} />
           </View>
         ) : !p ? (
-          <ErrorState message={refusal(t, preview.error)} onRetry={() => void preview.refetch()} />
+          <ErrorState message={refusal(t, preview.error)} onRetry={() => void preview.refetch()} detail={preview.error?.message} />
         ) : to === 'mixed' && phases.length === 0 ? null : (
           <Preview preview={p} />
         )}

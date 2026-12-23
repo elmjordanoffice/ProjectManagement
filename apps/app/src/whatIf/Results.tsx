@@ -11,7 +11,7 @@
 import { Fragment, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { chancesLine, clauseLabel, formatNumber, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { chancesLine, clauseLabel, contractDateText, doneText, dueDayText, formatNumber, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import type { PenaltyReading, TwoDates, WhatIfPlan, WhatIfResult } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { DetailLine } from '../commitments/DetailLine';
@@ -21,7 +21,7 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, Divider, RadioGroup, Text, useToast } from '../ui';
 import { useRefreshWhatIf, whatIfErrorText } from './data';
-import { amount, dateIn, lateBy, nameIn, say } from './words';
+import { amount, dateIn, lateBy, nameIn, paymentsNote, say } from './words';
 
 /** How many lines a list shows before "Show all". */
 const SHOWN = 5;
@@ -345,7 +345,7 @@ export function Results({ plan, result, readOnly = false }: { plan: ResultsPlan;
       <DetailLine
         variant="caption"
         parts={[
-          interpolate(r.commitmentDue, { due: d(c.due) }),
+          interpolate(r.commitmentDue, { due: c.otherDue ? dueDayText(t.locale, c.due, c.otherDue, 'medium') : d(c.due) }),
           // Only the date it lands on is red, when after its due date.
           { text: interpolate(r.commitmentLands, { finish: d(c.finish) }), late: c.finish > c.due },
           c.owedTo ? interpolate(r.owedTo, { party: isolate(c.owedTo) }) : null,
@@ -384,9 +384,9 @@ export function Results({ plan, result, readOnly = false }: { plan: ResultsPlan;
                   {m.name}
                 </Text>
                 <Text variant="caption" tone="muted" tabular>
-                  {due(m.deadline, m.source)}
+                  {m.other ? contractDateText(t.locale, { due: m.deadline, source: m.source, other: m.other }, { length: 'medium', sources: true, start: true }) : due(m.deadline, m.source)}
                 </Text>
-                <Dates dates={m.dates} asIs={m.asIs} deadline={m.deadline} />
+                {m.done ? <Text variant="footnote">{doneText(t.locale, m.doneOn ?? null, 'medium')}</Text> : <Dates dates={m.dates} asIs={m.asIs} deadline={m.deadline} />}
               </View>
             ))}
           </View>
@@ -421,18 +421,18 @@ export function Results({ plan, result, readOnly = false }: { plan: ResultsPlan;
         <Text variant="footnote" weight="600">
           {r.payments}
         </Text>
-        {result.money.payments.length === 0 ? (
-          <Text variant="footnote" tone="muted">
-            {r.noPayment}
+        {result.money.payments.map((p, i) => (
+          <Fragment key={p.id}>
+            {i > 0 ? <Divider /> : null}
+            <Payment plan={plan} p={p} />
+          </Fragment>
+        ))}
+        {/* What does not move, only as far as it was compared, and what could not be. */}
+        {paymentsNote(t.m.whatIf, t.locale, result.money).map((line) => (
+          <Text key={line} variant="footnote" tone="muted" autoDirection testID="payments-note">
+            {line}
           </Text>
-        ) : (
-          result.money.payments.map((p, i) => (
-            <Fragment key={p.id}>
-              {i > 0 ? <Divider /> : null}
-              <Payment plan={plan} p={p} />
-            </Fragment>
-          ))
-        )}
+        ))}
         {result.money.costs.length > 0 ? (
           <View style={{ gap: space[1], marginTop: space[2] }}>
             <Text variant="footnote" weight="600">

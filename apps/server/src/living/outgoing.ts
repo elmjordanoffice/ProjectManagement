@@ -3,7 +3,7 @@
  * matches it exactly, and the quotes it cites (docs/living-plans.md 7). Only the managers read the
  * row itself and the quotes; everyone else reads sent documents through app.shared_outgoing.
  */
-import { PaymentRequestContent, type OutgoingContent, type OutgoingOutcome, type OutgoingStatus } from '@almodeer/domain';
+import { dayOnCalendar, PaymentRequestContent, type OutgoingContent, type OutgoingOutcome, type OutgoingStatus } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { calendarOf } from '../plan/snapshot';
 import type { LaidOutContent, OutgoingSource, QuoteView } from './export';
@@ -32,8 +32,8 @@ export type OutgoingRow = {
   approved_at: Date | null;
   /** The day of the latest approval in the project's time zone, which is the day every screen and file shows. */
   approved_on: string | null;
-  /** The approval was recorded on the real calendar's today, in the project's time zone. */
-  approved_today: boolean | null;
+  /** The real day where the project is, which a stored approval's day is placed on the project's calendar from. */
+  real_today: string;
   sent_on: string | null;
   invoice_received_on: string | null;
   due_on: string | null;
@@ -56,7 +56,7 @@ export async function readOutgoing(tx: Tx, id: string): Promise<OutgoingRow | un
                  o.acceptance_id, o.trigger_fact_id, o.trigger_fact_key, o.trigger_fact_hash, o.trigger_fact_label, o.trigger_on::text, o.trigger_note,
                  o.content, o.content_hash, o.status, u.name as approved_by_name, o.approved_at,
                  (o.approved_at at time zone pr.time_zone)::date::text as approved_on,
-                 (o.approved_at at time zone pr.time_zone)::date = (now() at time zone pr.time_zone)::date as approved_today,
+                 (now() at time zone pr.time_zone)::date::text as real_today,
                  o.sent_on::text, o.invoice_received_on::text,
                  o.due_on::text, o.outcome, o.outcome_on::text, o.version,
                  (select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) as approved_hash,
@@ -76,16 +76,9 @@ export function approvalMatches(row: Pick<OutgoingRow, 'status' | 'approved_hash
   return (row.status === 'approved' || row.status === 'sent') && row.approved_hash !== null && row.approved_hash === row.content_hash;
 }
 
-/**
- * The project's day of the latest approval, never after today. An approval recorded on the real
- * calendar's today counts as given on the project's today: the same day in production, and the
- * pinned day under a clock pinned for development and tests, so a demo's approval never comes before
- * the acceptance it follows.
- */
-export function approvalDay(row: Pick<OutgoingRow, 'approved_on' | 'approved_today'>, today: string): string | null {
-  if (!row.approved_on) return null;
-  if (row.approved_today) return today;
-  return row.approved_on < today ? row.approved_on : today;
+/** The project's day of the latest approval, on its calendar by the one rule for a stored time (docs/architecture.md section 3.19). */
+export function approvalDay(row: Pick<OutgoingRow, 'approved_on' | 'real_today'>, today: string): string | null {
+  return row.approved_on ? dayOnCalendar(row.approved_on, row.real_today, today) : null;
 }
 
 /** Every citation id a payment request refers to. */

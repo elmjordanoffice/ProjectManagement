@@ -8,12 +8,14 @@ import {
   codeOptionIds,
   decisionCounts,
   decisionMarks,
+  decisionsInOrder,
   inDecisionFilter,
   issueOptions,
   latestOf,
   outcomeDraftsLesson,
   quotedDate,
   slipLookBack,
+  sponsorAsked,
   type LoggedDecision,
 } from './decisions';
 
@@ -81,6 +83,25 @@ describe('the decision log', () => {
     expect(LOG.filter((x) => inDecisionFilter(x, 'decided', TODAY)).map((x) => x.id)).toEqual(['review', 'done', 'later']);
   });
 
+  it('lists the open decisions first, by the day to decide by, then by when they were raised', () => {
+    const log = [
+      { ...d({ id: 'later', decideBy: '2027-03-24' }), raisedOn: '2027-03-01' },
+      { ...d({ id: 'review', status: 'decided', lookBackOn: '2027-03-10' }), raisedOn: '2027-02-20' },
+      { ...d({ id: 'undated' }), raisedOn: '2027-02-01' },
+      { ...d({ id: 'second', decideBy: '2027-03-15' }), raisedOn: '2027-03-05' },
+      { ...d({ id: 'first', decideBy: '2027-03-15' }), raisedOn: '2027-03-04' },
+    ];
+    expect(decisionsInOrder(log).map((x) => x.id)).toEqual(['first', 'second', 'later', 'undated', 'review']);
+  });
+
+  it('names the one sponsor asked, and nobody when more than one was', () => {
+    const asked = (name: string, me = false) => ({ status: 'open' as const, askedOf: { name, me } });
+    expect(sponsorAsked([asked('Omar Saleh'), asked('Omar Saleh'), { status: 'open', askedOf: null }])).toEqual({ name: 'Omar Saleh', me: false });
+    expect(sponsorAsked([asked('Omar Saleh', true)])).toEqual({ name: 'Omar Saleh', me: true });
+    expect(sponsorAsked([asked('Omar Saleh'), asked('Hessa Omar')])).toEqual({ name: null, me: false });
+    expect(sponsorAsked([{ status: 'decided', askedOf: { name: 'Omar Saleh', me: false } }])).toBeNull();
+  });
+
   it('puts open decisions on the date line at their decide-by date, late when passed, and decided ones at their look-back date', () => {
     expect(decisionMarks(LOG, TODAY)).toEqual([
       { id: 'done', on: '2027-03-01', kind: 'lookBack', decided: true, late: false },
@@ -105,7 +126,9 @@ describe('the decision log', () => {
       {
         facts: [{ id: '11111111-1111-4111-8111-111111111111', key: 'k', hash: hash('b') }],
         dueDates: new Map([['22222222-2222-4222-8222-222222222222', '2027-03-24']]),
-        tasks: new Map([['33333333-3333-4333-8333-333333333333', { start: '2027-02-24', finish: '2027-03-16', deadline: null }]]),
+        tasks: new Map([['33333333-3333-4333-8333-333333333333', { start: '2027-02-24', finish: '2027-03-16', deadline: null, done: false, heldUpBy: [] }]]),
+        today: TODAY,
+        decidedOn: '2027-02-24',
       },
     );
     expect(changes).toEqual([
@@ -113,6 +136,31 @@ describe('the decision log', () => {
       { kind: 'task', taskId: '33333333-3333-4333-8333-333333333333', field: 'finish', from: '2027-03-09', to: '2027-03-16' },
       { kind: 'taskGone', taskId: '44444444-4444-4444-8444-444444444444' },
     ]);
+  });
+
+  it('says that a date it rested on has passed with the work not done, and the late work it waits on', () => {
+    const task = '33333333-3333-4333-8333-333333333333';
+    const kept = { facts: [], dueDates: [], tasks: [{ id: task, start: '2027-02-24', finish: '2027-02-28', deadline: null }] };
+    const late = { taskId: 'design', name: 'Write the solution design document', owners: ['y'], daysLate: 24 };
+    const now = (over: Partial<{ finish: string; deadline: string | null; done: boolean; heldUpBy: (typeof late)[] }>, today = TODAY) =>
+      changesSince(kept, {
+        facts: [],
+        dueDates: new Map(),
+        tasks: new Map([[task, { start: '2027-02-24', finish: '2027-02-28', deadline: null, done: false, heldUpBy: [], ...over }]]),
+        today,
+        decidedOn: '2027-02-24',
+      });
+    expect(now({})).toEqual([{ kind: 'passed', taskId: task, field: 'finish', on: '2027-02-28', heldUpBy: [] }]);
+    expect(now({ heldUpBy: [late] })).toEqual([{ kind: 'passed', taskId: task, field: 'finish', on: '2027-02-28', heldUpBy: [late] }]);
+    expect(now({ done: true })).toEqual([]);
+    expect(now({}, '2027-02-28')).toEqual([]);
+    // Late work that was already late on the day of the decision is no change, until the date it holds up passes; work that became late since is.
+    expect(now({ heldUpBy: [late] }, '2027-02-26')).toEqual([]);
+    expect(now({ heldUpBy: [{ ...late, daysLate: 1 }] }, '2027-02-26')).toEqual([{ kind: 'heldUp', taskId: task, heldUpBy: [{ ...late, daysLate: 1 }] }]);
+    // A date already past when it was decided was known then.
+    expect(changesSince({ ...kept, tasks: [{ id: task, start: '2027-02-01', finish: '2027-02-10', deadline: null }] }, {
+      facts: [], dueDates: new Map(), tasks: new Map([[task, { start: '2027-02-01', finish: '2027-02-10', deadline: null, done: false, heldUpBy: [] }]]), today: TODAY, decidedOn: '2027-02-24',
+    })).toEqual([]);
   });
 
   it('an outcome of worse, better or mixed drafts a lesson; as expected does not', () => {

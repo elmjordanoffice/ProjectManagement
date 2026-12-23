@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILT_IN_TEMPLATES, outlineRows, projectCodeFrom, TEMPLATE_SETTINGS, templateOutline, TemplateOutlineSchema, type TemplateSourceRow } from './projectTemplates';
+import { BUILT_IN_TEMPLATES, outlineRows, projectCodeFrom, TEMPLATE_SETTINGS, templateApproach, templateOutline, TemplateOutlineSchema, type TemplateSourceRow } from './projectTemplates';
 
 describe('the built-in templates', () => {
   it('are Blank, Step by step, Sprints, Mixed and Continuous flow, and set the approach and its settings, never a task, date or person', () => {
@@ -35,6 +35,18 @@ describe('the built-in templates', () => {
       definitionOfDone: ['meets_criteria'],
     });
     expect(JSON.stringify(TEMPLATE_SETTINGS)).not.toMatch(/\d{4}-\d{2}-\d{2}|person|owner|deadline|percent/i);
+  });
+});
+
+describe('how a project made from a built-in template will run', () => {
+  it('is the template’s own way of working, by which it is named, and Blank leaves it to be chosen', () => {
+    expect(BUILT_IN_TEMPLATES.map((key) => [key, templateApproach(key)])).toEqual([
+      ['blank', null],
+      ['step_by_step', 'step_by_step'],
+      ['sprints', 'sprints'],
+      ['mixed', 'mixed'],
+      ['flow', 'flow'],
+    ]);
   });
 });
 

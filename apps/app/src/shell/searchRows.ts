@@ -186,6 +186,6 @@ export function useOthers(words: string): Row[] {
 export type Asked = AppRouterOutputs['ask']['mine']['questions'][number];
 
 /** The person's own questions of the last seven days: one opens its answer again. */
-export function questionRows(questions: readonly Asked[], scopes: Record<Asked['scope'], string>, again: (q: Asked) => void): Row[] {
-  return questions.map((q) => ({ id: `question-${q.id}`, group: 'questions', label: q.question, detail: scopes[q.scope], mark: 'deputy', target: doing(() => again(q)) }));
+export function questionRows(questions: readonly Asked[], about: (projectId: string | null) => string | undefined, again: (q: Asked) => void): Row[] {
+  return questions.map((q) => ({ id: `question-${q.id}`, group: 'questions', label: q.question, detail: about(q.projectId), mark: 'deputy', target: doing(() => again(q)) }));
 }

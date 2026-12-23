@@ -15,7 +15,7 @@ const brief = (releases?: PlanningBrief['releases']): PlanningBrief => ({
   language: 'en',
   facts: [],
   people: [],
-  milestones: [{ name: 'First release accepted', deadline: '2027-04-29', planned: '2027-04-08' }],
+  milestones: [{ name: 'First release accepted', deadline: '2027-04-29', source: 'Clause 3.1', other: null, planned: '2027-04-08', done: false }],
   ...(releases ? { releases } : {}),
 });
 const RELEASES = [

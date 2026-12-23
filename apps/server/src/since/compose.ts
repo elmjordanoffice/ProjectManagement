@@ -80,6 +80,8 @@ export type SinceLine = SinceLineForWords & {
   milestone?: boolean;
   /** For an item newly overdue: the project's day it became overdue. */
   overdueOn?: string;
+  /** In place of that day, for the reader's own work that earlier work holds up: it waits, and is never told to them as late. */
+  waits?: true;
 };
 
 /** A line as the list gives it, with `day`, the project's day it changed, on the project's own calendar, which dates it. */
@@ -340,7 +342,7 @@ function overdue(r: Reading): SinceLine[] {
     who: null,
     opens: { task: c.taskId },
     milestone: c.milestone,
-    overdueOn: addCalendarDays(c.due, 1),
+    ...(c.heldUp && c.owners.some((o) => o.personId === r.me) ? { waits: true as const } : { overdueOn: addCalendarDays(c.due, 1) }),
   }));
 }
 
@@ -407,7 +409,7 @@ async function statusLines(r: Reading): Promise<SinceLine[]> {
         before,
         id: lineId(`status:${s.snapshot_id ?? `${iso(s.updated_at)}:${s.status}`}`),
         at: iso(s.updated_at),
-        // Dated on the day the rule ran for, as the status block dates its "Updated" line.
+        // Dated on the day the rule ran for, as the status block dates its "Last changed" line.
         day: s.computed_on,
         who: null,
         opens: { status: true },

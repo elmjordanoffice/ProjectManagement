@@ -2,8 +2,9 @@
  * The archive check (docs/knowledge-and-archive.md section 9): ten checks code runs before a project is
  * archived, each on what the project's records hold, never on Deputy. A check is in place when it finds
  * nothing, or when a manager answered it with a reason that still stands (the dismissal holds while what
- * the check saw stays the same, as step 3b's gap checks hold). The ring counts each check once, however
- * many items it finds. Words come from packages/i18n (`archiveCheck`), with its plural forms.
+ * the check saw stays the same, as step 3b's gap checks hold). A check with nothing to look at, such as
+ * no plan drafted or no instalment in the contract, is neither in place nor a gap: it says that there is
+ * none, and the ring leaves it out. The ring counts each other check once, however many items it finds. Words come from packages/i18n (`archiveCheck`), with its plural forms.
  */
 
 export const ARCHIVE_CHECKS = [
@@ -42,6 +43,8 @@ export interface ArchiveEvidence {
   outgoing: { id: string; label: string; status: 'draft' | 'approved' | 'sent'; signed: boolean; signedCopy: boolean }[];
   /** Whether a milestone and closure report covering the whole project was sent: for no milestone, or for the project's last one. */
   closureReportSent: boolean;
+  /** Every lesson not set aside, a draft or confirmed. */
+  lessons: number;
   /** Lessons still drafts. */
   lessonDrafts: { id: string; label: string }[];
   /** Other register drafts and open proposals. */
@@ -56,6 +59,8 @@ export interface ArchiveCheckResult {
   items: ArchiveGapItem[];
   /** What it saw, so a dismissal holds only while this stays the same. */
   seen: string;
+  /** The records held nothing of the kind it looks at, so it found nothing because there was nothing. */
+  nothing: boolean;
 }
 
 /** Runs the ten checks over the evidence, in their order. */
@@ -72,7 +77,10 @@ export function runArchiveChecks(e: ArchiveEvidence): ArchiveCheckResult[] {
     drafts_left: e.drafts.map((d) => ({ kind: d.kind, id: d.id, label: d.label })),
     items_open: e.open.map((o) => ({ kind: o.kind, id: o.id, label: o.label })),
   };
-  return ARCHIVE_CHECKS.map((check) => ({ check, items: found[check], seen: found[check].map((i) => `${i.kind}:${i.id}`).sort().join(',') }));
+  const signed = e.outgoing.filter((o) => o.status === 'sent' && o.signed).length;
+  // The checks that look at every record of a kind, with how many there are.
+  const looked: Partial<Record<ArchiveCheck, number>> = { plan_not_approved: e.plans.length, acceptance_missing: e.milestones.length, final_payment_unclaimed: e.instalments.length, signed_copy_missing: signed, outgoing_unsent: e.outgoing.length, lessons_unconfirmed: e.lessons };
+  return ARCHIVE_CHECKS.map((check) => ({ check, items: found[check], nothing: looked[check] === 0, seen: found[check].map((i) => `${i.kind}:${i.id}`).sort().join(',') }));
 }
 
 /** A manager's answer to a check, as kept in gap_check_answer. */
@@ -85,26 +93,29 @@ export interface ArchiveAnswer {
   on: string;
 }
 
-export interface ArchiveCheckLine extends ArchiveCheckResult {
-  state: 'in_place' | 'gap' | 'answered';
+export interface ArchiveCheckLine extends Omit<ArchiveCheckResult, 'nothing'> {
+  /** `nothing` for a check that had nothing to look at. */
+  state: 'in_place' | 'nothing' | 'gap' | 'answered';
   /** The answer that holds, or an earlier one shown beside a gap that came back. */
   answer: ArchiveAnswer | null;
 }
 
-/** Each check's state: in place, a gap, or answered with a reason that still holds for what it sees now. */
+/** Each check's state: in place, nothing to look at, a gap, or answered with a reason that still holds for what it sees now. */
 export function archiveCheckLines(results: ArchiveCheckResult[], answers: ArchiveAnswer[]): ArchiveCheckLine[] {
-  return results.map((r) => {
+  return results.map(({ nothing, ...r }): ArchiveCheckLine => {
     const answer = answers.find((a) => a.check === r.check) ?? null;
+    if (nothing) return { ...r, state: 'nothing', answer: null };
     if (r.items.length === 0) return { ...r, state: 'in_place', answer: null };
     if (answer && answer.seen === r.seen) return { ...r, state: 'answered', answer };
     return { ...r, state: 'gap', answer };
   });
 }
 
-/** The ring's figures: checks in place (answered ones included), out of ten, and the gaps left. */
+/** The ring's figures: checks in place (answered ones included), out of those that had something to look at, and the gaps left. */
 export function archiveCheckSummary(lines: ArchiveCheckLine[]): { met: number; total: number; gaps: number } {
   const gaps = lines.filter((l) => l.state === 'gap').length;
-  return { met: lines.length - gaps, total: lines.length, gaps };
+  const total = lines.filter((l) => l.state !== 'nothing').length;
+  return { met: total - gaps, total, gaps };
 }
 
 /** The gaps' counts by key, as kept on the archiving event: each check that is a gap, with how many items it found. */

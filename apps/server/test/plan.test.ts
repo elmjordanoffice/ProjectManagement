@@ -552,6 +552,24 @@ describe('assigning and workload', () => {
     expect(tariq.cells[0]).toMatchObject({ assignedDays: 9, capacityDays: 5, percent: 180, peakPercent: 200 });
   });
 
+  it('says how much of a load cannot start by then: Sami’s two tasks wait for the late designs', async () => {
+    const layla = await as('layla');
+    const view = await layla.tasks.workload.query({ projectId: DEMO.project, weeks: 8 });
+    const { tasks } = await plan(layla);
+    const sami = view.people.find((p) => p.personId === DEMO.people.sami)!;
+    expect(sami.cells[0]).toMatchObject({ assignedDays: 10, capacityDays: 5, waitingDays: 10 });
+    const his = tasks.filter((t) => sami.cells[0]!.taskIds.includes(t.id));
+    expect(his.map((t) => t.waiting)).toEqual([true, true]);
+    // The days before each can start, and none after: from there the plan's own days hold.
+    for (const t of his) expect(t.canStartOn! > t.start).toBe(true);
+    const from = view.weeks.findIndex((w) => his.every((t) => w.start >= t.canStartOn!));
+    expect(from).toBeGreaterThan(0);
+    expect(sami.cells.slice(from).map((c) => c.waitingDays)).toEqual(sami.cells.slice(from).map(() => 0));
+    // Dana's prototype has begun, so none of the days on it wait.
+    expect(view.people.find((p) => p.name === 'Dana Yassin')!.cells[0]).toMatchObject({ assignedDays: 2, waitingDays: 0 });
+    expect(tasks.filter((t) => !t.waiting && t.canStartOn !== null)).toEqual([]);
+  });
+
   it('a team member sees only their own load; the sponsor sees none', async () => {
     const mine = await (await as('yousef')).tasks.workload.query({ projectId: DEMO.project });
     expect(mine.scope).toBe('mine');

@@ -471,10 +471,10 @@ export function TimelineBody({
                 text={[
                   state,
                   // While the contract gives two dates for it, the milestone says both (UX-79).
-                  task.deadline && task.altDeadline
+                  task.deadlines.length === 2
                     ? `${fmtDay(t.locale, w.start, 'short')} · ${interpolate(t.m.plan.dueEither, {
-                        first: fmtDay(t.locale, task.deadline < task.altDeadline.date ? task.deadline : task.altDeadline.date, 'short'),
-                        second: fmtDay(t.locale, task.deadline < task.altDeadline.date ? task.altDeadline.date : task.deadline, 'short'),
+                        first: fmtDay(t.locale, task.deadlines[0]!.date, 'short'),
+                        second: fmtDay(t.locale, task.deadlines[1]!.date, 'short'),
                       })}`
                     : fmtDay(t.locale, w.start, 'short'),
                 ]

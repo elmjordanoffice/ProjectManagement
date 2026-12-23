@@ -14,7 +14,7 @@ export const reportingEn = {
     /** `finished`: the key date's milestone is done and nothing counts against the project; never "On track". */
     words: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track', finished: 'Finished' },
     since: 'Since {date}',
-    updated: 'Updated {date}, {time}',
+    updated: 'Last changed {date}, {time}',
     why: 'Why',
     notCountingYet: 'Not counting yet',
     countsFrom: 'Counts from {date} if it still holds.',
@@ -24,16 +24,18 @@ export const reportingEn = {
     atAGlanceFinished: 'What the sponsor sees: {finished}',
   },
   /** A date as a reason names it: with where the contract sets it, or alone. */
-  due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (Clause {clause})', comma: '{date}, {source}' },
+  due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (Clause {clause})', comma: '{date}, {source}', either: '{first} or {second}' },
   /** The reasons, as the managers read them (section 9.2). */
   reasons: {
     key_date_missed: '{key} was due on {due} and is not done.',
     spent_over_budget: 'Costs entered, {spent}, are more than the whole budget, {budget}.',
-    likely_after_contract: 'The likely finish, {likely}, has been after the contract date, {contract}, since {date}.',
+    likely_after_contract: 'The likely finish at the pace so far, {likely}, has been after the contract date, {contract}, since {date}.',
     /** A pace below 0.2 gives no likely date, and counts as a likely finish after the contract date. */
     likely_too_slow: 'At the pace so far the work would take more than five times as long as planned, so the likely finish has been after the contract date, {contract}, since {date}.',
     contract_date_missed: '{task} was due on {due} and is not done.',
     contract_date_missed_owed: '{task} was due on {due} and is not done or accepted.',
+    /** After a missed date the contract gives two of, while neither is settled. */
+    two_dates: 'The contract gives two dates for it, and the earlier counts until one is kept.',
     duty_missed: '{duty} was due on {due} and is not marked done.',
     payment_overdue: '{payment}, {amount}, was due on {date} and is not marked paid.',
     cost_forecast_over: 'At the rate so far the work would cost {forecast}, above the budget of {budget}, since {date}.',
@@ -97,6 +99,8 @@ export const reportingEn = {
       key_date_missed: '{key} is done',
       contract_date_missed_owed: '{task} is done or accepted',
       contract_date_missed: '{task} is done',
+      /** Beside a condition whose date the contract gives twice. */
+      two_dates: '{condition} (the contract gives two dates for it, {dates})',
       duty_missed: '{duty} is marked done',
       payment_overdue: '{payment} is marked paid',
       likely_after_contract: 'the likely finish comes back to {contract} or earlier',
@@ -106,7 +110,7 @@ export const reportingEn = {
     seeWhy: 'See why',
     addNote: 'Add a note for {sponsor}',
   },
-  /** The finish forecast (section 6). */
+  /** The finish forecast (section 6). `{likely}` and `{earliest}` are dates with what they rest on, from finishWords: "8 December 2027 at the pace so far". */
   forecast: {
     title: {
       after: 'Likely to finish on {likely}, after the contract date.',
@@ -115,8 +119,8 @@ export const reportingEn = {
       noContract: 'Likely to finish on {likely}.',
     },
     sentence: {
-      range: 'Likely to finish on {likely}; {earliest} if the rest goes to plan. The contract date is {contract}.',
-      rangeNoContract: 'Likely to finish on {likely}; {earliest} if the rest goes to plan.',
+      range: 'Likely to finish on {likely}; {earliest}. The contract date is {contract}.',
+      rangeNoContract: 'Likely to finish on {likely}; {earliest}.',
       before: 'Likely to finish on {likely}, {days} before the contract date, {contract}.',
       on: 'Likely to finish on {likely}, the contract date ({source}).',
       onPlain: 'Likely to finish on {likely}, the contract date.',
@@ -161,7 +165,8 @@ export const reportingEn = {
   budget: {
     sentence: '{spent} spent for work worth {earned}. At the rate so far the work will cost {forecast}, against a budget of {budget}.',
     sentenceAsBudgeted: '{spent} spent for work worth {earned}, against a budget of {budget}.',
-    overBy: 'Over budget by {amount}',
+    /** A forecast above the budget: likely, and not spent. Money spent past it reads the Budget page's own "Over budget by". */
+    overBy: 'Likely to go over by {amount} at the pace so far',
     /** The forecast's answer alone, under the bars of Plan → Budget, whose title already gives what is spent and what the work done is worth. */
     forecastOver: 'At the rate so far the work will cost {forecast}, {over} over the budget.',
     forecastWithin: 'At the rate so far the work will cost {forecast}, within the budget of {budget}.',
@@ -179,7 +184,9 @@ export const reportingEn = {
     title: 'Health rings',
     page: 'Project health',
     domains: { governance: 'Governance', scope: 'Scope', schedule: 'Schedule', finance: 'Finance', stakeholders: 'Stakeholders', resources: 'Resources', risk: 'Risk' },
+    /** Only when every check has data. */
     allFine: 'All fine',
+    nothingNeedsAttention: 'Nothing needs attention',
     needAttention: plural({ one: '1 needs attention', other: '{count} need attention' }),
     withoutData: plural({ one: '1 without data', other: '{count} without data' }),
     tooLittleData: 'Too little data',
@@ -212,11 +219,17 @@ export const reportingEn = {
       dates_missed: { item: '{name}, {due}' },
       dates_expected_missed: { item: '{name} is expected on {expected}, {due}' },
       critical_at_risk: {
-        heading: plural({ one: '1 piece of critical-path work at risk', other: '{count} pieces of critical-path work at risk' }),
+        /** Late and at risk are counted apart, as on every page: past its date, and not late but its owner says it may be. */
+        heading: plural({ one: '1 piece of critical-path work whose owner says it is at risk', other: '{count} pieces of critical-path work whose owners say they are at risk' }),
+        late: plural({ one: '1 piece of critical-path work late', other: '{count} pieces of critical-path work late' }),
+        lateAndAtRisk: plural({ one: '{late}, and 1 whose owner says it is at risk', other: '{late}, and {count} whose owners say they are at risk' }),
+        past: '{name}, {due}',
         at_risk: '{name}, which {owners} said was at risk on {date}',
         will_miss: '{name}, which {owners} said will miss its date, on {date}',
+        past_at_risk: '{name}, {due}, which {owners} said was at risk on {date}',
+        past_will_miss: '{name}, {due}, which {owners} said will miss its date, on {date}',
       },
-      finish_after_contract: { likely: 'The likely finish, {likely}, is after the contract date, {contract}.', tooSlow: 'At the pace so far no likely finish can be given: the work would take more than five times as long as planned.' },
+      finish_after_contract: { likely: 'The likely finish at the pace so far, {likely}, is after the contract date, {contract}.', tooSlow: 'At the pace so far no likely finish can be given: the work would take more than five times as long as planned.' },
       dependencies_late: { heading: plural({ one: '1 dependency past its needed-by date', other: '{count} dependencies past their needed-by date' }), item: '{name}, needed by {date}' },
       duties_late: { heading: plural({ one: '1 duty of ours past its date and not marked done', other: '{count} duties of ours past their date and not marked done' }), item: '{name}, due {due}' },
       lines_over: { heading: plural({ one: '1 budget line over its budget', other: '{count} budget lines over their budget' }), item: '{name}, over by {amount}' },
@@ -224,7 +237,12 @@ export const reportingEn = {
       acceptances_unbilled: { heading: plural({ one: '1 acceptance with no payment request sent', other: '{count} acceptances with no payment request sent' }), item: '{name}, accepted on {date}' },
       payments_overdue: { heading: plural({ one: '1 client payment past its due date', other: '{count} client payments past their due date' }), item: '{name}, {amount}, due {date}' },
       reports_late: { heading: plural({ one: '1 report due and not sent', other: '{count} reports due and not sent' }), item: '{name}, due {date}' },
-      owed_to_client_at_risk: { heading: plural({ one: '1 commitment owed to the client at risk', other: '{count} commitments owed to the client at risk' }), item: '{name}: {why}' },
+      owed_to_client_at_risk: {
+        heading: plural({ one: '1 commitment owed to the client at risk', other: '{count} commitments owed to the client at risk' }),
+        late: plural({ one: '1 commitment owed to the client late', other: '{count} commitments owed to the client late' }),
+        lateAndAtRisk: plural({ one: '{late}, and 1 at risk', other: '{late}, and {count} at risk' }),
+        item: '{name}: {why}',
+      },
       parties_unreached: { heading: plural({ one: '1 party that no message in the communication plan reaches', other: '{count} parties that no message in the communication plan reaches' }), item: '{name}' },
       parties_quiet: {
         heading: plural({ one: '1 party gone quiet while it owes work soon', other: '{count} parties gone quiet while they owe work soon' }),
@@ -240,7 +258,7 @@ export const reportingEn = {
         two: '{name}: two people accountable',
       },
       risks_incomplete: {
-        heading: plural({ one: '1 risk that needs attention lacks an owner, a response or a review date', other: '{count} risks that need attention lack an owner, a response or a review date' }),
+        heading: plural({ one: '1 open risk lacks an owner, a response or a review date', other: '{count} open risks lack an owner, a response or a review date' }),
         item: '{name}: {lacks}',
         lacks: { owner: 'no owner', response: 'no response', review_date: 'no review date' },
         lacksJoin: ', ',
@@ -260,7 +278,7 @@ export const reportingEn = {
   },
   /** The project's confidence trend on Run → Commitments, for the managers only (section 5.5). */
   trend: {
-    title: 'Commitments at risk, week by week',
+    title: 'Commitments their owners say are at risk or will miss, week by week',
     tooFew: 'Not enough check-ins yet to show a trend: {checkins} over {weeks}.',
     checkins: plural({ one: '1 check-in', other: '{count} check-ins' }),
     weeks: plural({ one: '1 week', other: '{count} weeks' }),
@@ -268,6 +286,8 @@ export const reportingEn = {
   /** Counted phrases the sentences above use. */
   phrases: {
     workingDays: plural({ one: '1 working day', other: '{count} working days' }),
+    /** How far a day falls from another: calendar days. */
+    days: plural({ one: '1 day', other: '{count} days' }),
     daysOfWork: plural({ one: '1 day of work', other: '{count} days of work' }),
   },
   /** The six ready-made reports and their audiences (section 12.2). */
@@ -325,13 +345,17 @@ export const reportingEn = {
     /** Measures as a sentence names them, at its start. */
     measures: {
       tasks: 'Tasks',
-      tasks_late: 'Late tasks',
-      working_days_late: 'Working days late',
+      /** Past the due date and not done, as every page counts late. */
+      tasks_overdue: 'Late tasks',
+      /** Finished after the due date, or expected to: wider than late, so it never says late alone. */
+      tasks_late: 'Tasks finished late or expected to',
+      working_days_late: 'Days late at the finish',
       milestones_due: 'Milestones with a contract deadline',
-      milestones_missed: 'Milestones missed',
+      milestones_overdue: 'Late milestones',
+      milestones_missed: 'Milestones finished late or expected to',
       work_done_days: 'Days of work done',
       commitments: 'Commitments',
-      commitments_overdue: 'Overdue commitments',
+      commitments_overdue: 'Late commitments',
       commitments_at_risk: 'Commitments at risk',
       risks_open: 'Open risks',
       risks_attention: 'Risks that need attention',

@@ -45,6 +45,8 @@ export const DESIGN_REVIEW = {
   chosen: 'workshop',
   reason: 'A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.',
   decidedOn: '2027-02-24',
+  /** How long before the demo's today, 10 March 2027, that is: its time is kept that many days back, so it reads as that day. */
+  daysAgo: 14,
   lookBackOn: '2027-03-10',
 } as const;
 
@@ -84,7 +86,7 @@ export async function seedRegisters(
   await client.query(
     `insert into decision (id, org_id, project_id, kind, question, task_id, involved_person_ids, options, raised_on, status, chosen_option,
        reason, evidence, decided_by, decided_on, decided_at, look_back_on, created_by)
-     values ($1, $2, $3, 'general', $4, $5, $6, $7, $8, 'decided', $9, $10, $11, $12, $8, now(), $13, $12)`,
+     values ($1, $2, $3, 'general', $4, $5, $6, $7, $8, 'decided', $9, $10, $11, $12, $8, now() - make_interval(days => $14), $13, $12)`,
     [
       DESIGN_REVIEW.id,
       ids.org,
@@ -99,6 +101,7 @@ export async function seedRegisters(
       evidence,
       ids.users.layla,
       DESIGN_REVIEW.lookBackOn,
+      DESIGN_REVIEW.daysAgo,
     ],
   );
 }

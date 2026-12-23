@@ -17,6 +17,7 @@ import { message } from './helpers';
 let l: Living;
 const HOSTING_DEPENDENCY = '01a230c2-0000-7000-8000-000000000001';
 const ids = {} as Record<WhatIfKey, string>;
+let beforeTheFee: WhatIfResult;
 let scenarios: ReturnType<typeof whatIfScenarios>;
 
 /** The words a refused call was refused with, or null when it was not refused. */
@@ -34,6 +35,8 @@ const fingerprint = async () => (await l.owner.query<{ f: string }>('select app.
 beforeAll(async () => {
   l = await startLiving();
   await readAndConfirm(l);
+  // The payment terms are confirmed and the fee is not yet: nothing of the money can be worked out.
+  beforeTheFee = (await l.api('layla').whatIf.get.query({ projectId: P, id: null })).result;
   await confirmContract(l);
   // The dependency of the client's written approval of the hosting company, as journey R3 confirms it from step 3b's drafts.
   await l.owner.query(
@@ -67,11 +70,19 @@ describe('the plan as it is, and the four fixture scenarios (section 14.4)', () 
     expect(result.key).toMatchObject({ name: 'Go-live', contract: '2027-08-31', source: 'Clause 4.4', dates: { earliest: '2027-09-26', likely: '2027-12-08' } });
   });
 
-  it('names the Schedule’s own Go-live beside it: 22 August 2027, the plan’s dates before its unfinished work moves to start from today', async () => {
-    const list = await layla().whatIf.list.query({ projectId: P });
-    expect([list.planAsIs.key.dates.earliest, list.planAsIs.scheduled]).toEqual(['2027-09-26', '2027-08-22']);
-    const schedule = (await layla().plan.get.query({ projectId: P })).tasks.find((t) => t.name === 'Go-live')!;
-    expect(schedule.finish).toBe('2027-08-22');
+  it('counts the same contract dates after their day as Health does, the missed and the expected together', async () => {
+    const compared = await layla().whatIf.get.query({ projectId: P, id: null });
+    const after = compared.result.milestones.filter((m) => !m.done && m.dates.earliest > m.deadline);
+    const checks = (await layla().status.health.query({ projectId: P })).rings.find((r) => r.domain === 'schedule')!.checks;
+    const count = (key: string) => checks.find((c) => c.key === key)!.count;
+    expect([after.filter((m) => m.deadline < compared.result.today).length, after.filter((m) => m.deadline >= compared.result.today).length]).toEqual([1, 5]);
+    expect([count('dates_missed'), count('dates_expected_missed')]).toEqual([1, 5]);
+  });
+
+  it('says why no payment could be worked out while the fee is not confirmed, and what could not be compared once it is', async () => {
+    expect(beforeTheFee.money).toMatchObject({ payments: [], unread: { payments: 'fee', instalments: [], penalties: 'fee' } });
+    const { result } = await layla().whatIf.get.query({ projectId: P, id: null });
+    expect(result.money.unread).toEqual({ payments: null, instalments: ['Signature', 'Acceptance of the solution design document', 'End of the warranty period'], penalties: null });
   });
 
   it('changes nothing in the plan while scenarios are kept and worked out (gate item 8)', async () => {
@@ -89,7 +100,7 @@ describe('the plan as it is, and the four fixture scenarios (section 14.4)', () 
   it('works out "Hosting approved seven weeks late": Production environment ready waits for the approval, and Go-live does not move', async () => {
     const { result: r } = await layla().whatIf.get.query({ projectId: P, id: ids.hosting });
     expect(d(r)).toEqual({ earliest: '2027-09-26', likely: '2027-12-08' });
-    expect(r.headline).toEqual({ date: '2027-09-26', asIs: '2027-09-26', workingDays: 0 });
+    expect(r.headline).toEqual({ date: '2027-09-26', asIs: '2027-09-26' });
     expect(r.milestones.map((m) => [m.name, m.deadline, m.source, m.dates.earliest, m.dates.likely])).toEqual([
       ['Solution design accepted', '2027-03-07', 'Annex B, M2', '2027-04-04', '2027-04-13'],
       ['Integration complete', '2027-04-30', 'Annex B, M3', '2027-05-30', '2027-06-29'],
@@ -109,7 +120,7 @@ describe('the plan as it is, and the four fixture scenarios (section 14.4)', () 
   it('works out "Start the build while the design is reviewed": Go-live on the contract date, and two instalments earlier', async () => {
     const { result: r } = await layla().whatIf.get.query({ projectId: P, id: ids.overlap });
     expect(d(r)).toEqual({ earliest: '2027-08-31', likely: '2027-11-03' });
-    expect(r.headline).toEqual({ date: '2027-08-31', asIs: '2027-09-26', workingDays: -18 });
+    expect(r.headline).toEqual({ date: '2027-08-31', asIs: '2027-09-26' });
     expect(r.commitments.backOnDates.map((c) => c.name)).toEqual(['Release for user acceptance testing', 'User acceptance testing complete', 'Go-live']);
     // Clause 8.3: within 45 days of the invoice's receipt.
     expect(r.money.payments.map((p) => [p.label, p.amountMinor, p.clause, p.on.earliest, p.dueOn!.earliest, p.asIs.earliest])).toEqual([
@@ -121,7 +132,7 @@ describe('the plan as it is, and the four fixture scenarios (section 14.4)', () 
   it('works out "Holidays from 16 to 20 May 2027" and "Move Build secure messaging to after go-live"', async () => {
     const holidays = (await layla().whatIf.get.query({ projectId: P, id: ids.holidays })).result;
     expect(d(holidays)).toEqual({ earliest: '2027-10-03', likely: '2027-12-15' });
-    expect(holidays.headline?.workingDays).toBe(5);
+    expect(holidays.headline).toEqual({ date: '2027-10-03', asIs: '2027-09-26' });
     expect(holidays.money.payments.map((p) => [p.milestone, p.on.earliest, p.dueOn!.earliest])).toEqual([
       ['Release for user acceptance testing', '2027-07-18', '2027-09-01'],
       ['Go-live', '2027-10-03', '2027-11-17'],
@@ -208,13 +219,13 @@ describe('applying, and undo (gate item 11)', () => {
     expect(link).toEqual([{ p: 'UX design and clickable prototype', type: 'SS', lag: 50, lag_unit: '%' }]);
     // Applied, it reads as it was applied: the result worked out on the plan just before, never again against the plan it changed.
     const applied = await layla().whatIf.get.query({ projectId: P, id: ids.overlap });
-    expect(applied.applied?.result.headline).toEqual({ date: '2027-08-31', asIs: '2027-09-26', workingDays: -18 });
-    expect(applied.result.headline?.workingDays).toBe(0);
+    expect(applied.applied?.result.headline).toEqual({ date: '2027-08-31', asIs: '2027-09-26' });
+    expect(applied.result.headline?.date).toBe(applied.result.headline?.asIs);
     expect(applied.applied?.names.schedule.links).toEqual([{ id: (scenarios.overlap.changes[0] as { linkId: string }).linkId, predecessorId: planId('m2'), successorId: planId('booking') }]);
     expect(applied.applied?.names.schedule.tasks.map((t) => t.name).sort()).toEqual(['Build appointment booking', 'Solution design accepted', 'UX design and clickable prototype']);
-    expect((await layla().whatIf.list.query({ projectId: P })).scenarios.find((x) => x.id === ids.overlap)?.headline?.workingDays).toBe(-18);
+    expect((await layla().whatIf.list.query({ projectId: P })).scenarios.find((x) => x.id === ids.overlap)?.headline).toEqual({ date: '2027-08-31', asIs: '2027-09-26' });
     expect(await refused(() => layla().whatIf.compare.query({ projectId: P, ids: [ids.overlap] }))).toBeNull();
-    expect((await layla().whatIf.compare.query({ projectId: P, ids: [ids.overlap] })).scenarios[0]!.result.headline?.workingDays).toBe(-18);
+    expect((await layla().whatIf.compare.query({ projectId: P, ids: [ids.overlap] })).scenarios[0]!.result.headline).toEqual({ date: '2027-08-31', asIs: '2027-09-26' });
     expect(await layla().whatIf.undo.mutate({ projectId: P, id: ids.overlap })).toEqual({ ok: true });
     expect((await layla().whatIf.get.query({ projectId: P, id: ids.overlap })).applied).toBeNull();
     const back = (await l.owner.query('select p.name as p, l.type from task_link l join plan_task p on p.id = l.predecessor_id where l.successor_id = $1', [planId('booking')])).rows;

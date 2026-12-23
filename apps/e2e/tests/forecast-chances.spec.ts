@@ -14,7 +14,7 @@ import { USERS, expectAccessible, heading, presetLook, signInAs } from './helper
 test.describe.configure({ mode: 'serial' });
 
 const TOO_EARLY = 'Too early for chances: they need eight four-week stretches of work, and this project has 5.';
-const STEP_3C = 'Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).';
+const STEP_3C = 'Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).';
 
 async function open(browser: Browser, who: keyof typeof USERS, at: string, locale: 'en' | 'ar' = 'en') {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -53,7 +53,7 @@ test('F1: Report → Health keeps step 3c\'s sentence and says it is too early f
   await expect(list).not.toContainText('Date it gives');
 
   await expect(layla.getByTestId('health-outside')).toContainText('Too few finished projects to compare with');
-  await expect(layla.getByTestId('health-outside')).toContainText('3 are needed, and the organisation has none finished yet.');
+  await expect(layla.getByTestId('health-outside')).toContainText('3 are needed, and the organisation has no other finished project run step by step.');
   await expectAccessible(layla);
   await layla.context().close();
 });

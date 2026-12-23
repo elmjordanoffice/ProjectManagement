@@ -236,7 +236,7 @@ test('F7: Yousef Karim adds, estimates and orders the backlog; Lina Farouk adds 
   const page = await open(browser, 'yousef', '/today');
   await openFromSidebar(page, 'Plan', 'Backlog');
   await expect(heading(page, 'Backlog')).toBeVisible();
-  await expect(page.getByTestId('backlog-sentence')).toContainText('20 of 37 items are not done yet. Release 1 is likely done by 22 April 2027.');
+  await expect(page.getByTestId('backlog-sentence')).toContainText('20 of 37 items are not done yet. Release 1 is likely done by 22 April 2027 at the pace so far.');
   await expect(page.getByText('Release 1: 60 of 96 points', { exact: true })).toBeVisible();
   await expect(page.getByText('Release 2: 0 of 60 points', { exact: true })).toBeVisible();
 
@@ -370,14 +370,14 @@ test('F8: Reem Khatib reads and orders what is shared with Wadi Ghaim Pharmacies
   await layla.context().close();
 });
 
-test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 2027, before its due date', async ({ browser }) => {
+test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 2027 at the pace so far, before its due date', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/backlog?view=releases');
   await expect(page.getByTestId('velocity-sentence')).toContainText('The last three sprints finished 13, 18 and 17 points: 16 on average.');
-  await expect(page.getByText('Release 1 is likely done by 22 April 2027, before its due date, 29 April 2027.')).toBeVisible();
-  await expect(page.getByText('Release 2 is likely done by 3 June 2027, before its due date, 1 July 2027.')).toBeVisible();
+  await expect(page.getByText('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.')).toBeVisible();
+  await expect(page.getByText('Release 2 is likely done by 3 June 2027 at the pace so far, before its due date, 1 July 2027.')).toBeVisible();
   await page.getByRole('link', { name: /^Release 1 Release 1 is likely/ }).click();
   await expect(heading(page, 'Release 1')).toBeVisible();
-  await expect(page.getByTestId('release-1-title')).toHaveText('Release 1 is likely done by 22 April 2027, before its due date, 29 April 2027.');
+  await expect(page.getByTestId('release-1-title')).toHaveText('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
   await expect(page.getByTestId('release-1')).toContainText('60 of 96 points are done. It was planned for 8 April 2027.');
   // The release progress chart, with its values one tap away, and how the forecast is worked out.
   await expect(page.getByRole('img', { name: /^Release 1 is likely done by 22 April 2027/ })).toBeVisible();
@@ -385,11 +385,10 @@ test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 
   await expect(page.getByRole('dialog').getByText('Done per sprint: 16 points.')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Refill ordering' })).toBeVisible();
-  // With work left in it, delivering is a secondary button, and its sheet says what is not done or not accepted yet.
+  // With work left in it, delivering is a secondary button, and its sheet says how many items are not finished and how many wait for the product owner, never their sum.
   await page.getByRole('button', { name: 'Mark Release 1 delivered', exact: true }).click();
   const deliver = page.getByRole('dialog', { name: 'Mark Release 1 delivered' });
-  await expect(deliver.getByText(/^\d+ items in it are not done yet\.$/)).toBeVisible();
-  await expect(deliver.getByText(/^\d+ items are not accepted by the product owner yet\.$/)).toBeVisible();
+  await expect(deliver.getByText(/^\d+ items are not finished and \d+ wait for the product owner\.$/)).toBeVisible();
   await deliver.getByRole('button', { name: 'Close', exact: true }).click();
   await page.context().close();
   // On a phone it is a labelled button on the page, never an icon alone in the navigation bar.

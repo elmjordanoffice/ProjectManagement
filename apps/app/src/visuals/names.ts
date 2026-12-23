@@ -5,6 +5,7 @@
  */
 import { contractDateText, doneText, expectedText, formatNumber, interpolate, intlTag, pluralise, type DateLength, type Locale, type Messages } from '@almodeer/i18n';
 import { workloadRing, type MilestoneState, type StageState, type WorkCounts } from '@almodeer/charts';
+import { day, days } from '../plan/format';
 
 export interface Words {
   m: Messages;
@@ -116,6 +117,15 @@ export function weekLoad(w: Words, week: WeekDays): string {
   return pluralise(w.locale, phrase, week.assigned, { capacity: n(w, week.capacity) });
 }
 
+/**
+ * The warning of a week with more work than days: `phrase` with the week's figures, then how much of the work
+ * waits for earlier work, so nobody is asked about a load that cannot fall in that week.
+ */
+export function overloadText(w: Words, phrase: string, week: { start: string; assignedDays: number; capacityDays: number; waitingDays: number }, name = ''): string {
+  const over = interpolate(phrase, { name, date: day(w.locale, week.start), days: days(w.locale, w.m, week.assignedDays), capacity: days(w.locale, w.m, week.capacityDays) });
+  return week.waitingDays > 0 ? `${over} ${pluralise(w.locale, w.m.tasks.warningWaits, week.waitingDays)}` : over;
+}
+
 export interface PersonWeek {
   name: string;
   assigned?: number | null;
@@ -162,10 +172,11 @@ export function peopleTitle(w: Words, waiting: number, talk: number): string {
   return talk === 0 ? wait : interpolate(s.peopleBoth, { waiting: wait, talk: pluralise(w.locale, s.peopleTalk, talk) });
 }
 
-export function chainItemName(w: Words, item: { name: string; owner: string; date?: string | null; late?: boolean }): string {
+export function chainItemName(w: Words, item: { name: string; owner: string; date?: string | null; told?: 'late' | 'waiting' }): string {
   const v = w.m.visuals.chain;
   if (!item.date) return interpolate(v.itemNoDate, { name: item.name, owner: item.owner });
-  return interpolate(item.late ? v.itemLate : v.item, { name: item.name, owner: item.owner, date: item.date });
+  const template = item.told === 'late' ? v.itemLate : item.told === 'waiting' ? v.itemWaiting : v.item;
+  return interpolate(template, { name: item.name, owner: item.owner, date: item.date });
 }
 
 /** "Stage 2 of 4, with Delivering next." `current` counts from 0. */

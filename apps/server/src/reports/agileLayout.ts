@@ -91,13 +91,14 @@ export function sprintsLines(locale: Locale, block: SprintsBlock, shown: ShownFi
       today: b.chart.today,
       added: b.chart.added.map((a) => ({ ...a })),
       late: b.chart.late,
-      words: burndownMarkWords(locale, b.chart),
+      // Read on many days, a report's drawing names the day it was composed, never "Today".
+      words: { ...burndownMarkWords(locale, b.chart), today: formatDate(locale, b.today, 'short') },
     },
   };
 }
 
 /** The releases block's lines, and one progress chart for each release once its forecast is in. */
-export function releasesLines(locale: Locale, block: ReleasesBlock, shown: ShownFigures): { lines: Line[]; charts: ReportChart[] } {
+export function releasesLines(locale: Locale, block: ReleasesBlock, shown: ShownFigures, composedOn: string): { lines: Line[]; charts: ReportChart[] } {
   const w = messages(locale).rituals.reports;
   const lines: Line[] = [];
   const charts: ReportChart[] = [];
@@ -115,7 +116,8 @@ export function releasesLines(locale: Locale, block: ReleasesBlock, shown: Shown
     const due = typeof shown.raw(r.figures.due) === 'string' ? String(shown.raw(r.figures.due)) : null;
     const likely = typeof shown.raw(r.figures.likely) === 'string' ? String(shown.raw(r.figures.likely)) : null;
     const forWords = {
-      name: r.name || releaseNameOf(locale, r),
+      name: r.name,
+      number: r.number,
       case: f.case,
       unit: r.unit,
       scope: num(shown.raw(r.figures.scope)),
@@ -137,7 +139,7 @@ export function releasesLines(locale: Locale, block: ReleasesBlock, shown: Shown
       planned: f.chart.planned,
       due: f.chart.due,
       sprints: (f.chart.sprints ?? []).map((x) => ({ ...x })),
-      words: periodWords(locale, block, f.chart, burnupMarkWords(locale, forWords, due ? { date: due, source: r.source ?? null } : null, (f.chart.sprints ?? []).map((x) => x.number))),
+      words: periodWords(locale, block, f.chart, burnupMarkWords(locale, forWords, due ? { date: due, source: r.source ?? null } : null, (f.chart.sprints ?? []).map((x) => x.number)), composedOn),
     });
   }
   return { lines, charts };
@@ -147,7 +149,9 @@ export function releasesLines(locale: Locale, block: ReleasesBlock, shown: Shown
  * The release chart's marks as a report draws them. In continuous flow, which has no sprints, each period is
  * a week named by the day it ends, as the app names it (section 14.4), never "Sprint {n}".
  */
-function periodWords<W extends { sprints: readonly { number: number; name: string }[] }>(locale: Locale, block: ReleasesBlock, chart: BurnupInput, words: W): W {
+function periodWords<W extends { sprints: readonly { number: number; name: string }[] }>(locale: Locale, block: ReleasesBlock, chart: BurnupInput, given: W, composedOn: string): W {
+  // Read on many days, a report's drawing names the day it was composed, never "Today".
+  const words = { ...given, today: formatDate(locale, composedOn, 'short') };
   if (!block.flow) return words;
   return { ...words, sprints: (chart.sprints ?? []).map((s) => ({ number: s.number, name: formatDate(locale, s.endsOn, 'short') })) };
 }

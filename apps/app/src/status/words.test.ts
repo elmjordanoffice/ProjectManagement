@@ -6,7 +6,7 @@ const MONEY = { currency: 'SAR', digits: 2 };
 const base = { since: '2027-03-08', counting: true, countsFrom: null, count: 1 };
 
 /** The demo's status on 10 March 2027, as the server sends it to each reader (docs/reports-and-sponsor.md section 9.8). */
-const contract: ReasonView = { ...base, key: 'contract_date_missed', items: [{ name: 'Solution design accepted', due: '2027-03-07', source: 'Annex B, M2', owedToParty: true }] };
+const contract: ReasonView = { ...base, key: 'contract_date_missed', items: [{ name: 'Solution design accepted', due: '2027-03-07', source: 'Annex B, M2', other: null, owedToParty: true }] };
 const likely: ReasonView = { since: '2027-03-10', counting: false, countsFrom: '2027-03-24', count: 1, key: 'likely_after_contract', firstOn: '2027-03-10', likely: '2027-12-08', contract: '2027-08-31', back: null };
 const cost = (amounts: boolean): ReasonView => ({
   since: '2027-03-10',
@@ -28,7 +28,7 @@ describe('the status in each reader’s words', () => {
   it('reads the managers’ reasons and what is not counting yet, with the day each counts from', () => {
     expect(whyLines('en', view('manager', [contract])).map((l) => l.text)).toEqual(['Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.']);
     expect(buildingLines('en', view('manager', [], [likely, cost(true)])).map((l) => [l.text, l.countsFrom])).toEqual([
-      ['The likely finish, 8 December 2027, has been after the contract date, 31 August 2027, since 10 March 2027.', 'Counts from 24 March 2027 if it still holds.'],
+      ['The likely finish at the pace so far, 8 December 2027, has been after the contract date, 31 August 2027, since 10 March 2027.', 'Counts from 24 March 2027 if it still holds.'],
       ['At the rate so far the work would cost SAR 3,908,653.85, above the budget of SAR 3,600,000.00, since 10 March 2027.', 'Counts from 24 March 2027 if it still holds.'],
     ]);
   });
@@ -86,7 +86,7 @@ describe('Today’s warning', () => {
     worse: {
       on: '2027-03-15',
       status: 'at_risk',
-      reasons: [{ ...base, key: 'contract_date_missed', items: [{ name: 'Clinic list loaded', due: '2027-03-14', source: 'Clause 3.2', owedToParty: false }] }],
+      reasons: [{ ...base, key: 'contract_date_missed', items: [{ name: 'Clinic list loaded', due: '2027-03-14', source: 'Clause 3.2', other: null, owedToParty: false }] }],
     },
     better: null,
     sponsorName: 'Omar Saleh',

@@ -42,7 +42,7 @@ beforeAll(async () => {
   const on: AiSetup = { available: true, provider: new FixtureProvider(fixtures), effort: 'high' };
   let ai: AiSetup = off;
   built = createApp(env, pools, { ai: () => ai });
-  qlr = await playQamarLab({ app: built.app, env, drain: () => built.worker.drain(), deputy: (yes) => (ai = yes ? on : off) });
+  qlr = await playQamarLab({ app: built.app, env, database: TEST_DB, drain: () => built.worker.drain(), deputy: (yes) => (ai = yes ? on : off) });
   // What the moments drafted while QLR played, before the knowledge fixture sets them aside.
   env.ALMODEER_TODAY = '2026-11-30';
   const hanaCookie = await signIn(built.app, DEMO.users.hana.email);
@@ -129,7 +129,7 @@ describe('Knowledge → Lessons, the organisation’s copy (sections 3.2 and 13.
   it('answers Lina, who is not on QLR, with the three shared lessons, their four bars and no person', async () => {
     const page = await api('lina').lessons.organisation.query({});
     expect(page.counts).toEqual({ lessons: 3, projects: 1, recent: 0 });
-    expect(orgLessonsSentence('en', page.counts)).toBe('3 lessons from 1 project; none added in the last 30 days.');
+    expect(orgLessonsSentence('en', page.counts)).toBe('3 lessons shared from 1 project; none added in the last 30 days.');
     // Each bar counts the lessons confirmed while the project stood at that stage, as QLR's own record says it did.
     const stage = (await owner.query("select confirmed_stage from register_entry where id = $1", [k.lessons.L1])).rows[0].confirmed_stage as keyof typeof page.stages;
     expect(page.stages).toEqual({ initiating: 0, planning: 0, executing: 0, closing: 0, [stage]: 3 });
@@ -236,6 +236,20 @@ describe('the Library (section 15)', () => {
     expect(page.items.filter((i) => i.due).map((i) => i.kind)).toEqual(['guide']);
     const template = page.items.find((i) => i.kind === 'template_file')!;
     expect(Object.keys(template.fields).sort()).toEqual(['contentType', 'fileName', 'sizeBytes']);
+  });
+
+  it('offers the files the writer reads, newest first, and says how many there are in all', async () => {
+    const before = await api('hana').knowledge.linkable.query();
+    expect(before.count).toBe(before.files.length);
+    // A hundred are sent at most; the count still says how many there are.
+    await owner.query(
+      `insert into source_document (id, org_id, project_id, title, kind, language, status, uploaded_by, created_at)
+       select app.uuidv7(), $1, $2, 'Older file ' || n, 'other', 'en', 'parsed', $3, '2026-01-01' from generate_series(1, 100) n`,
+      [DEMO.org, k.project, DEMO.users.hana.id],
+    );
+    const after = await api('hana').knowledge.linkable.query();
+    expect([after.files.length, after.count]).toEqual([100, before.count + 100]);
+    await owner.query(`delete from source_document where title like 'Older file %'`);
   });
 
   it('shows the guide’s link to Hana and only that it exists to Lina', async () => {

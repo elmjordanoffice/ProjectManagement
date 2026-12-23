@@ -3,6 +3,8 @@
  * out: its actual finish, kept from its progress; for one done before that history began, the day its
  * acceptance was recorded, or it counted as accepted, else the day it was delivered. Null while none is
  * recorded, and then it reads "Done" with no date: the day it was planned for is never given in its place.
+ * A milestone its party has accepted is done too, before anyone marks it so (`isMet` in packages/domain),
+ * on the day it was accepted.
  *
  * The rule itself is the database's `app.milestone_done_day`, which the benefits and the portfolio read
  * too, reached through `app.milestone_done_on` for whoever reads the plan: a team member reads the day a
@@ -15,7 +17,13 @@ import { sql, type Tx } from '@almodeer/db';
 export async function doneDays(tx: Tx, projectId: string): Promise<ReadonlyMap<string, string | null>> {
   const { rows } = await tx.execute<{ id: string; on: string | null }>(
     sql`select t.id, coalesce(t.actual_finish_on, app.milestone_done_on(t.id))::text as on
-        from plan_task t where t.project_id = ${projectId} and (t.status = 'done' or t.percent_complete >= 100)`,
+        from plan_task t where t.project_id = ${projectId} and (t.status = 'done' or t.percent_complete >= 100 or t.id in (select a.task_id from app.accepted_milestones(${projectId}) a))`,
   );
   return new Map(rows.map((r) => [r.id, r.on]));
+}
+
+/** The milestones their party has accepted, which count as done (`isMet`). Nothing for anyone who does not read the plan. */
+export async function acceptedMilestones(tx: Tx, projectId: string): Promise<ReadonlySet<string>> {
+  const { rows } = await tx.execute<{ id: string }>(sql`select a.task_id as id from app.accepted_milestones(${projectId}) a`);
+  return new Set(rows.map((r) => r.id));
 }

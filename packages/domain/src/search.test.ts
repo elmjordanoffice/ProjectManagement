@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comparedWords, fold, heldIn, matchRank, rowNumberIn, sharesWordRun, stemOf, textMatches } from './search';
+import { comparedWords, entryWords, fold, heldIn, matchRank, phrasesOf, rowNumberIn, sharesWordRun, snippetOf, stemOf, textMatches } from './search';
 
 describe('search matching', () => {
   it('ignores case and spacing', () => {
@@ -83,5 +83,40 @@ describe('where a text holds what was typed', () => {
     expect(held('Rami Aoun', '  ')).toEqual([]);
     expect(held('Rami Aoun', 'hosting')).toEqual([]);
     expect(held('What was said when the client called', 'when did the client approve it?')).toEqual(['client']);
+  });
+});
+
+describe('what a result shows of a record', () => {
+  const hosting = { onPartyId: '01a2309f-0000-7000-8000-000000000001', onPersonId: null, needed: 'The signed hosting form', neededBy: '2027-03-15', direction: 'we_wait' };
+
+  it('takes an entry’s description, note and written fields, and never a key, a date or an id it keeps beside them', () => {
+    expect(entryWords({ kind: 'dependency', description: 'Qamar approves the hosting company.', note: null, fields: hosting })).toEqual([
+      { field: null, text: 'Qamar approves the hosting company.' },
+      { field: 'needed', text: 'The signed hosting form' },
+    ]);
+    expect(entryWords({ kind: 'dependency', description: null, note: ' ', fields: { ...hosting, needed: null } })).toEqual([]);
+    expect(entryWords({ kind: 'risk', description: null, note: null, fields: { likelihood: 4, impact: 'high', cause: null, effect: null, response: null, earlySign: 'No test endpoint by April' } })).toEqual([
+      { field: 'earlySign', text: 'No test endpoint by April' },
+    ]);
+  });
+
+  it('shows the words that hold what was typed, and says which field they are', () => {
+    const words = entryWords({ kind: 'dependency', description: 'Qamar approves the company.', note: null, fields: hosting });
+    expect(snippetOf(words, 'signed form')).toEqual({ field: 'needed', text: 'The signed hosting form' });
+    expect(snippetOf(words, 'approves')).toEqual({ field: null, text: 'Qamar approves the company.' });
+    expect(snippetOf(words, 'zebra')).toBeNull();
+    expect(snippetOf([], 'signed')).toBeNull();
+  });
+
+  it('takes a document’s sentences, and none of the keys, hashes, terms and dates it keeps beside them', () => {
+    const content = {
+      type: 'payment_request',
+      due: { basis: 'calendar_days', term: 'payment_term:{"trigger":"each invoice"}', on: '2026-06-01' },
+      hash: 'b427ad931f2e606dd8f15b9cb9a2bcc18f0f87ce15224383b7692d12d39ad7f4',
+      lines: [{ text: 'The agreement was signed.', currency: 'SAR' }, { text: 'قُبل التسليم.', id: 'milestone.01a29dd0_88cd.done_on' }],
+      total: 120000000,
+    };
+    expect(phrasesOf(content)).toEqual(['The agreement was signed.', 'قُبل التسليم.']);
+    expect(phrasesOf(null)).toEqual([]);
   });
 });

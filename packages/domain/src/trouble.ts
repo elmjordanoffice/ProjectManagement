@@ -8,6 +8,7 @@
  * packages/schedule), which it measures by planned dates alone. No page calls a task late by it.
  */
 import type { RiskReason } from './commitments';
+import { countedDeadline } from './deadlines';
 import { calendarDaysBetween } from './forecast';
 
 export type WorkStatus = 'not_started' | 'in_progress' | 'done';
@@ -16,12 +17,13 @@ export type WorkStatus = 'not_started' | 'in_progress' | 'done';
 export type DueSource = 'deadline' | 'baseline' | 'plan';
 
 /**
- * When a piece of work is due: the contract's deadline, else its finish in the saved baseline, else its
- * planned finish. An item of continuous flow in progress with no deadline has no due date, so it is
- * never late (docs/plan-and-tasks.md; docs/delivery-and-agile.md section 14.1).
+ * When a piece of work is due: the contract's deadline, the earlier of the two while it gives two, else its
+ * finish in the saved baseline, else its planned finish. An item of continuous flow in progress with no
+ * deadline has no due date, so it is never late (docs/plan-and-tasks.md; docs/delivery-and-agile.md section 14.1).
  */
-export function dueOf(t: { deadline: string | null; baselineFinish: string | null; finish: string; inProgressSince?: string | null }): { due: string; dueSource: DueSource } | { due: null; dueSource: null } {
-  if (t.deadline) return { due: t.deadline, dueSource: 'deadline' };
+export function dueOf(t: { deadline: string | null; altDeadline?: string | null; baselineFinish: string | null; finish: string; inProgressSince?: string | null }): { due: string; dueSource: DueSource } | { due: null; dueSource: null } {
+  const deadline = countedDeadline(t);
+  if (deadline) return { due: deadline, dueSource: 'deadline' };
   if (t.inProgressSince) return { due: null, dueSource: null };
   if (t.baselineFinish) return { due: t.baselineFinish, dueSource: 'baseline' };
   return { due: t.finish, dueSource: 'plan' };
@@ -32,6 +34,21 @@ export const isLate = (t: { status: WorkStatus; due: string | null }, today: str
 
 /** How late, in calendar days from the due date to today; 0 when it is not late. */
 export const daysLate = (t: { status: WorkStatus; due: string | null }, today: string): number => (isLate(t, today) ? calendarDaysBetween(t.due!, today) : 0);
+
+/**
+ * How a contract date stands: `ahead` of today with its work open; `missed`, past with its work not done;
+ * `kept`, done by its date; `met_late`, done after it; or `unknown`, done on no recorded day, or between the
+ * two dates of a contract that gives two. `dates` are its dates, the earlier first (`contractDatesOf`).
+ */
+export type ContractDateState = 'ahead' | 'missed' | 'kept' | 'met_late' | 'unknown';
+export function contractDateState(t: { done: boolean; doneOn: string | null; dates: readonly string[] }, today: string): ContractDateState {
+  const first = t.dates[0]!;
+  const last = t.dates.at(-1)!;
+  if (!t.done) return first < today ? 'missed' : 'ahead';
+  if (t.doneOn === null) return 'unknown';
+  if (t.doneOn <= first) return 'kept';
+  return t.doneOn > last ? 'met_late' : 'unknown';
+}
 
 /** A link by which an earlier piece keeps a later one from starting, or does not. */
 export interface WaitLink {
@@ -66,6 +83,8 @@ export interface TroubleTask {
   status: WorkStatus;
   finish: string;
   deadline: string | null;
+  /** The contract's second date for it, while the contract gives two and neither is settled. */
+  altDeadline?: string | null;
   /** Its finish in the saved baseline, if there is one. */
   baselineFinish: string | null;
   inProgressSince?: string | null;
@@ -168,6 +187,12 @@ export const isAtRisk = (c: TroubleReasons): boolean => !c.kept && !c.overdue &&
 
 /** Late or at risk: what a list of trouble holds, each piece once. */
 export const isLateOrAtRisk = (c: TroubleReasons): boolean => !c.kept && (c.overdue || c.reasons.length > 0);
+
+/**
+ * What asks something of its owner: it is late or at risk, and it can start. Work held up asks nothing of
+ * them until it can (`troubleOf`), so no count of what needs a person holds it: not the Today ring, not a badge.
+ */
+export const asksItsOwner = (c: TroubleReasons & { heldUp: boolean }): boolean => isLateOrAtRisk(c) && !c.heldUp;
 
 /** Stuck: a person said that something blocks them, on today's stand-up. It is counted inside at risk; no count or sentence uses the word for anything else. */
 export const isStuck = (c: Pick<TroubleReasons, 'kept' | 'reasons'>): boolean => !c.kept && c.reasons.includes('stuck_today');

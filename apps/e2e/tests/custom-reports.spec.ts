@@ -52,15 +52,15 @@ test('C7: Layla asks in words, reads the late vendor task as a table and bars, a
 
   await ask(page, 'show delays by vendor this quarter');
   await expect(answer(page)).toHaveText('Nothing to show for this period.');
-  await expect(page.getByText(/Late tasks and working days late by party · Kind of party: Vendor · This quarter/)).toBeVisible();
+  await expect(page.getByText(/Tasks finished late or expected to and days late at the finish by party · Kind of party: Vendor · This quarter/)).toBeVisible();
   await expect(page.getByText(/written by hand for the demo/).first()).toBeVisible();
 
   await ask(page, 'show delays by vendor this year');
-  await expect(answer(page)).toHaveText('Bayan Hosting: 1 late task, late by 25 working days.');
+  await expect(answer(page)).toHaveText('Bayan Hosting: 1 task finished late or expected to, 17 days late at the finish.');
   // The bar is labelled with its value, and the table holds both figures.
-  await expect(page.getByText('Bayan Hosting: 1 late task', { exact: true })).toBeVisible();
-  const row = page.getByRole('table', { name: 'Bayan Hosting: 1 late task, late by 25 working days.' }).getByRole('row').filter({ hasText: 'Bayan Hosting' });
-  await expect(row.getByRole('cell')).toHaveText(['Bayan Hosting', '1', '25']);
+  await expect(page.getByText('Bayan Hosting: 1 task finished late or expected to', { exact: true })).toBeVisible();
+  const row = page.getByRole('table', { name: 'Bayan Hosting: 1 task finished late or expected to, 17 days late at the finish.' }).getByRole('row').filter({ hasText: 'Bayan Hosting' });
+  await expect(row.getByRole('cell')).toHaveText(['Bayan Hosting', '1', '17']);
   // The figure opens the task behind it.
   await row.click();
   const behind = page.getByRole('dialog', { name: 'Behind this figure' });
@@ -90,14 +90,14 @@ test('C7: with Deputy’s answer set aside, the same report is built by choosing
   await signInAs(page, USERS.layla.email, CUSTOM);
   await page.getByRole('button', { name: 'Choose it yourself' }).click();
   const form = page.getByRole('dialog', { name: 'Choose what the report counts' });
-  await form.getByRole('checkbox', { name: 'Late tasks', exact: true }).click();
+  await form.getByRole('checkbox', { name: 'Tasks finished late or expected to', exact: true }).click();
   await form.getByRole('checkbox', { name: 'Party', exact: true }).click();
   await form.getByRole('radio', { name: 'This year' }).click();
   await form.getByRole('group', { name: 'Kind of party' }).getByRole('checkbox', { name: 'Vendor' }).click();
   // No grouping by person is ever offered.
   await expect(form.getByRole('checkbox', { name: /person|owner/i })).toHaveCount(0);
   await form.getByRole('button', { name: 'Show the report' }).click();
-  await expect(answer(page)).toHaveText('Bayan Hosting: 1 late task.');
+  await expect(answer(page)).toHaveText('Bayan Hosting: 1 task finished late or expected to.');
 });
 
 test('C7: Yousef Karim opens the saved report and sees only the risks they own or are named in', async ({ page }) => {

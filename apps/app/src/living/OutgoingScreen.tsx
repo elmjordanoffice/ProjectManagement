@@ -14,6 +14,7 @@ import { formatNumber, interpolate, type Locale } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTabBarTop } from '../kit';
 import { openFileLink } from '../lib/files';
+import { asksForFile } from '../lib/query';
 import { enteredDay } from '../lib/dates';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { Notice } from '../plans/Bits';
@@ -73,7 +74,7 @@ export default function OutgoingScreen() {
     return (
       <View>
         {back}
-        <ErrorState message={livingErrorText(t, page.error)} onRetry={() => void page.refetch()} />
+        <ErrorState onRetry={() => void page.refetch()} detail={page.error?.message} />
       </View>
     );
   }
@@ -570,6 +571,7 @@ function ExportSheet({ page, language, onClose }: { page: ManagerPage; language:
   const [format, setFormat] = useState<'docx' | 'pdf'>('docx');
   const [lang, setLang] = useState<Locale>(language);
   const exportFile = useMutation({
+    meta: asksForFile,
     mutationFn: () => client.outgoing.exportLink.mutate({ id: page.id, format, language: lang }),
     onSuccess: async ({ url }) => {
       await openFileLink(url);

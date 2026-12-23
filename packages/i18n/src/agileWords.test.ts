@@ -12,6 +12,7 @@ import {
   burndownTitle,
   burndownUnderLine,
   columnLimitText,
+  comingOverText,
   comingUpText,
   countedInItemsText,
   countPhrase,
@@ -20,6 +21,7 @@ import {
   momentWarningText,
   moveQuestion,
   releaseForecastLines,
+  releaseLeftText,
   releaseNameOf,
   releaseMethod,
   releaseMilestoneLine,
@@ -49,7 +51,7 @@ const both = (fn: (locale: Locale) => string) => [plain(fn('en')), plain(fn('ar'
 
 /** Sprint 4 of Wadi Ghaim refill app on 10 March 2027 (docs/delivery-and-agile.md section 12.1). */
 const SPRINT4: BurndownForWords = { case: 'running', number: 4, unit: 'points', start: 19, now: 9, addedTotal: 2, added: [{ day: '2027-03-03', amount: 2 }], ideal: 3.8, daysToGo: 2, done: null, scope: null };
-const RELEASE1: ReleaseForWords = { name: 'Release 1', case: 'forecast', unit: 'points', scope: 96, done: 60, leftWithBefore: 36, perSprint: 16, lastThree: [13, 18, 17], sprintsNeeded: 3, likely: '2027-04-22', plannedOn: '2027-04-08', deliveredOn: null };
+const RELEASE1: ReleaseForWords = { name: 'Release 1', number: 1, case: 'forecast', unit: 'points', scope: 96, done: 60, leftWithBefore: 36, perSprint: 16, lastThree: [13, 18, 17], sprintsNeeded: 3, likely: '2027-04-22', plannedOn: '2027-04-08', deliveredOn: null };
 
 describe('the counted phrases of section 2, in their plural forms', () => {
   const forms = (kind: Parameters<typeof countPhrase>[1], form: 'subject' | 'of' = 'subject') => [1, 2, 3, 12, 100].map((n) => countPhrase('ar', kind, n, form));
@@ -78,7 +80,10 @@ describe('new projects and the approach', () => {
     expect(both((l) => approachName(l, 'sprints'))).toEqual(['Sprints', 'دورات قصيرة']);
     expect(both((l) => approachName(l, 'mixed'))).toEqual(['Mixed', 'مختلط']);
     expect(both((l) => approachLine(l, 'mixed'))).toEqual(['Phases and contract milestones outside; sprints inside the phases you choose.', 'مراحل ومعالم العقد في الإطار، ودورات قصيرة داخل المراحل التي تختارها.']);
-    expect(both((l) => templateWords(l, 'blank').line)).toEqual(['Start with an empty Schedule.', 'ابدأ بجدول زمني فارغ.']);
+    // Every built-in template starts with an empty Schedule; what is Blank's own is that it sets no way of working.
+    expect(both((l) => templateWords(l, 'blank').line)).toEqual(['Choose how the work runs in the next step.', 'تُختار طريقة العمل في الخطوة التالية.']);
+    // The others are named by the way of working they set, in the words used for it everywhere.
+    for (const way of ['step_by_step', 'sprints', 'mixed', 'flow'] as const) expect(both((l) => templateWords(l, way).name)).toEqual(both((l) => approachName(l, way)));
   });
 
   it('says what Deputy suggests, and how many sentences were kept and dropped', () => {
@@ -91,8 +96,8 @@ describe('new projects and the approach', () => {
 describe('the backlog', () => {
   it('counts items open, names the first release’s likely date, and says when it counts items', () => {
     expect(both((l) => backlogSentenceText(l, { case: 'open', open: 3, total: 4, release: { name: 'Release 1', likely: '2027-04-22' } }, true))).toEqual([
-      '3 of 4 items are not done yet. Release 1 is likely done by 22 April 2027.',
-      '3 من أصل 4 بنود لم تُنجَز بعد. ويُتوقَّع إنجاز «Release 1» بحلول 22 أبريل 2027.',
+      '3 of 4 items are not done yet. Release 1 is likely done by 22 April 2027 at the pace so far.',
+      '3 من أصل 4 بنود لم تُنجَز بعد. ويُتوقَّع إنجاز «Release 1» بحلول 22 أبريل 2027 بالوتيرة الحالية.',
     ]);
     expect(both((l) => backlogSentenceText(l, { case: 'empty' }, false))).toEqual(['The backlog is empty.', 'قائمة العمل فارغة.']);
     expect(both((l) => countedInItemsText(l, 2))).toEqual(['Counted in items: 2 items have no estimate.', 'بالعدد: بندان بلا تقدير.']);
@@ -136,9 +141,9 @@ describe('done per sprint and the releases', () => {
   });
 
   it('titles Release 1 by its likely date against its due date, and Release 2 by 3 June 2027', () => {
-    expect(both((l) => releaseTitle(l, RELEASE1, '2027-04-29'))).toEqual(['Release 1 is likely done by 22 April 2027, before its due date, 29 April 2027.', 'يُتوقَّع إنجاز «Release 1» بحلول 22 أبريل 2027، قبل موعده 29 أبريل 2027.']);
-    expect(plain(releaseTitle('en', { ...RELEASE1, name: 'Release 2', likely: '2027-06-03' }, '2027-07-01'))).toBe('Release 2 is likely done by 3 June 2027, before its due date, 1 July 2027.');
-    expect(plain(releaseTitle('en', { ...RELEASE1, likely: '2027-07-15' }, '2027-04-29'))).toBe('Release 1 is likely done by 15 July 2027, after its due date, 29 April 2027.');
+    expect(both((l) => releaseTitle(l, RELEASE1, '2027-04-29'))).toEqual(['Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.', 'يُتوقَّع إنجاز «Release 1» بحلول 22 أبريل 2027 بالوتيرة الحالية، قبل موعده 29 أبريل 2027.']);
+    expect(plain(releaseTitle('en', { ...RELEASE1, name: 'Release 2', likely: '2027-06-03' }, '2027-07-01'))).toBe('Release 2 is likely done by 3 June 2027 at the pace so far, before its due date, 1 July 2027.');
+    expect(plain(releaseTitle('en', { ...RELEASE1, likely: '2027-07-15' }, '2027-04-29'))).toBe('Release 1 is likely done by 15 July 2027 at the pace so far, after its due date, 29 April 2027.');
     expect(both((l) => releaseTitle(l, { ...RELEASE1, case: 'too_early' }, '2027-04-29'))).toEqual([
       'Too early to forecast: done per sprint is measured once three sprints have closed.',
       'من السابق لأوانه التوقّع: يُقاس المنجز في كل دورة بعد إغلاق ثلاث دورات.',
@@ -162,12 +167,38 @@ describe('done per sprint and the releases', () => {
       'Releases: Release 1 is likely done by 22 April 2027 at the average of the last three sprints, 16 points.',
       'الإصدارات: يُتوقَّع إنجاز «Release 1» بحلول 22 أبريل 2027 بمتوسط آخر ثلاث دورات، 16 نقطة.',
     ]);
+    // A release with no name of its own reads by its number, never as an empty name.
+    expect(both((l) => releaseForecastLines(l, [{ ...RELEASE1, name: '', number: 2 }])[0]!)).toEqual([
+      'Releases: Release 2 is likely done by 22 April 2027 at the average of the last three sprints, 16 points.',
+      'الإصدارات: يُتوقَّع إنجاز «الإصدار 2» بحلول 22 أبريل 2027 بمتوسط آخر ثلاث دورات، 16 نقطة.',
+    ]);
+    expect(releaseTitle('en', { ...RELEASE1, name: '' }, null)).toBe('Release 1 is likely done by 22 April 2027 at the pace so far.');
     expect(sprintRuleParagraph('en').heading).toBe('Work in sprints.');
     expect(sprintRuleParagraph('ar').body).toContain('بمتوسط ما أُنجز في آخر ثلاث دورات');
     expect(both((l) => releaseMilestoneLine(l, { milestone: 'First release accepted', release: 'Release 1', unit: 'points', done: 60, scope: 96, likely: '2027-04-22', due: '2027-04-29' }))).toEqual([
-      'First release accepted · Release 1, 60 of 96 points · likely 22 Apr · due 29 Apr',
-      'First release accepted · Release 1، أُنجز 60 من 96 نقطة · المتوقَّع 22 أبريل · موعده 29 أبريل',
+      'First release accepted · Release 1, 60 of 96 points · likely 22 Apr at the pace so far · due 29 Apr',
+      'First release accepted · Release 1، أُنجز 60 من 96 نقطة · المتوقَّع 22 أبريل بالوتيرة الحالية · موعده 29 أبريل',
     ]);
+  });
+});
+
+describe('what a release and the next sprint are still waiting for', () => {
+  it('says what is not finished and what waits for the product owner apart, and leaves a zero part out', () => {
+    expect(releaseLeftText('en', { notDone: 9, waiting: 4 })).toBe('9 items are not finished and 4 wait for the product owner.');
+    expect(releaseLeftText('en', { notDone: 1, waiting: 1 })).toBe('1 item is not finished and 1 waits for the product owner.');
+    expect(releaseLeftText('en', { notDone: 2, waiting: 0 })).toBe('2 items are not finished.');
+    expect(releaseLeftText('en', { notDone: 0, waiting: 1 })).toBe('1 item waits for the product owner.');
+    expect(releaseLeftText('en', { notDone: 0, waiting: 0 })).toBeNull();
+    expect(releaseLeftText('ar', { notDone: 9, waiting: 4 })).toBe('9 بنود لم تكتمل، و 4 بنود تنتظر مالك المنتج.');
+    expect(releaseLeftText('ar', { notDone: 2, waiting: 1 })).toBe('بندان لم يكتملا، وبند واحد ينتظر مالك المنتج.');
+    expect(releaseLeftText('ar', { notDone: 0, waiting: 2 })).toBe('بندان ينتظران مالك المنتج.');
+  });
+
+  it('names what may come over when the sprint before closes, in points only when every item has an estimate', () => {
+    expect(comingOverText('en', { from: 4, items: 3, unit: 'points', amount: 9 })).toBe('3 unfinished items from Sprint 4, 9 points, may come over when it closes.');
+    expect(comingOverText('en', { from: 4, items: 1, unit: 'items', amount: 1 })).toBe('1 unfinished item from Sprint 4 may come over when it closes.');
+    expect(comingOverText('ar', { from: 4, items: 3, unit: 'points', amount: 9 })).toBe('قد تنتقل 3 بنود لم تكتمل من الدورة 4، بمجموع 9 نقاط، عند إغلاقها.');
+    expect(comingOverText('ar', { from: 4, items: 2, unit: 'items', amount: 2 })).toBe('قد ينتقل بندان لم يكتملا من الدورة 4 عند إغلاقها.');
   });
 });
 
@@ -229,7 +260,7 @@ describe('rings, "Since you last looked" and readiness', () => {
   it('give the reasons of the new ring checks', () => {
     expect(plain(agileCheckReason('en', { key: 'items_without_criteria', state: 'attention', count: 1, items: [{ name: 'Pay on pick-up or online' }] })!.line)).toBe('1 item in the sprint with no acceptance criteria: Pay on pick-up or online.');
     expect(plain(agileCheckReason('ar', { key: 'items_without_criteria', state: 'attention', count: 1, items: [{ name: 'Pay on pick-up or online' }] })!.heading)).toBe('بنود في الدورة بلا معايير قبول: بند واحد');
-    expect(plain(agileCheckReason('en', { key: 'releases_after_due', state: 'late', count: 1, items: [{ name: 'Release 1', likely: '2027-07-15', due: '2027-04-29', source: 'Clause 3.2' }] })!.items[0]!)).toBe('Release 1, likely 15 July 2027, due 29 April 2027 (Clause 3.2)');
+    expect(plain(agileCheckReason('en', { key: 'releases_after_due', state: 'late', count: 1, items: [{ name: 'Release 1', likely: '2027-07-15', due: '2027-04-29', source: 'Clause 3.2' }] })!.items[0]!)).toBe('Release 1, likely 15 July 2027 at the pace so far, due 29 April 2027 (Clause 3.2)');
     expect(plain(agileCheckReason('en', { key: 'sprints_unrecorded', state: 'attention', count: 1, items: [{ name: '', number: 3, lacks: ['retrospective'] }] })!.items[0]!)).toBe('Sprint 3: no retrospective');
     expect(agileCheckReason('en', { key: 'columns_over_limit', state: 'fine', count: 0, items: [] })).toBeNull();
   });
@@ -321,10 +352,10 @@ describe('the answers the Board, Epics and Releases views give first (sections 6
       { name: 'Release 1', case: 'forecast' as const, likely: '2027-04-22', due: '2027-04-29' },
       { name: 'Release 2', case: 'forecast' as const, likely: '2027-06-03', due: '2027-07-01' },
     ];
-    expect(releasesSentenceText('en', r)).toBe('Release 1 is likely done by 22 Apr, before its due date; Release 2 by 3 Jun.');
+    expect(releasesSentenceText('en', r)).toBe('At the pace so far, Release 1 is likely done by 22 Apr, before its due date; Release 2 by 3 Jun.');
     expect(both((l) => releasesSentenceText(l, [{ ...r[0]!, name: l === 'en' ? 'Release 1' : 'الإصدار 1' }, { ...r[1]!, name: l === 'en' ? 'Release 2' : 'الإصدار 2', likely: '2027-07-15' }]))).toEqual([
-      'Release 1 is likely done by 22 Apr, before its due date; Release 2 by 15 Jul, after its due date.',
-      'يُتوقَّع إنجاز «الإصدار 1» بحلول 22 أبريل، قبل موعده؛ و«الإصدار 2» بحلول 15 يوليو، بعد موعده.',
+      'At the pace so far, Release 1 is likely done by 22 Apr, before its due date; Release 2 by 15 Jul, after its due date.',
+      'بالوتيرة الحالية، يُتوقَّع إنجاز «الإصدار 1» بحلول 22 أبريل، قبل موعده؛ و«الإصدار 2» بحلول 15 يوليو، بعد موعده.',
     ]);
     expect(releasesSentenceText('en', [{ ...r[0]!, case: 'too_early', likely: null }])).toBe('Too early to forecast: done per sprint is measured once three sprints have closed.');
     expect(releasesSentenceText('en', [{ ...r[0]!, case: 'delivered' }])).toBe('Every release is delivered.');

@@ -44,7 +44,7 @@ function RegisterView({ manages }: { manages: boolean }) {
   const [table, setTable] = useState(false);
   const [exporting, setExporting] = useState(false);
   if (list.isPending) return <PageSkeleton rows={3} />;
-  if (!list.data) return <ErrorState message={p.loadError} onRetry={() => void list.refetch()} />;
+  if (!list.data) return <ErrorState message={p.loadError} onRetry={() => void list.refetch()} detail={list.error?.message} />;
   const rows = list.data.rows;
   const g = stakeholderGroups(rows, manages);
   const sentence = stakeholdersSentence(w, { placed: g.placed.length, closely: g.closely.map(stakeholderName), lessEngaged: g.lessEngaged });
@@ -121,7 +121,7 @@ function CommunicationView({ manages }: { manages: boolean }) {
   /** The party nothing reaches yet that a message is being added for. */
   const [reaching, setReaching] = useState<string | null>(null);
   if (messages.isPending || (manages && dates.isPending)) return <PageSkeleton rows={3} />;
-  if (!messages.data) return <ErrorState message={p.loadError} onRetry={() => void messages.refetch()} />;
+  if (!messages.data) return <ErrorState message={p.loadError} onRetry={() => void messages.refetch()} detail={messages.error?.message} />;
   const items = messages.data.items;
   const known = dates.data?.managed ? dates.data.dates : null;
   const parties = (people.data?.parties ?? []).map((x) => ({ id: x.id, name: x.name, ourSide: x.kind === 'internal' || x.kind === 'sponsor' }));

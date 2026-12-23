@@ -26,14 +26,19 @@ export const knowledgeEn = {
   },
 
   lessons: {
-    sentence: '{lessons} from {projects}; {recent} added in the last 30 days.',
+    /** Shared with the whole organisation: a project may hold more, which it keeps to itself. */
+    sentence: '{lessons} shared from {projects}; {recent} added in the last 30 days.',
     /** The same, with no lesson added in the last 30 days. */
-    sentenceNoneRecent: '{lessons} from {projects}; none added in the last 30 days.',
+    sentenceNoneRecent: '{lessons} shared from {projects}; none added in the last 30 days.',
     none: 'No lesson shared with the organisation yet.',
     noneHow: 'A lesson appears here once a project manager confirms it for the whole organisation.',
     bars: {
       title: 'Most were recorded while {stage}.',
-      even: 'Recorded across the stages.',
+      /** The largest, without being more than half. */
+      more: 'More while {stage} than in any other stage.',
+      /** Two or three stages share the largest number; {stage} names them all. */
+      tied: 'More while {stage} than in any other stage, the same number in each.',
+      even: 'The same number in every stage.',
       bar: '{stage}: {count}',
       text: 'Lessons by the stage they were recorded in: {parts}.',
       partsJoin: '; ',
@@ -180,6 +185,9 @@ export const knowledgeEn = {
     handOn: 'Hand it on to',
     due: 'Due for a check',
     reviewLine: 'Review on {date}',
+    /** Its review date has passed. */
+    dueSince: 'Due for a check since {date}',
+    reviewEmpty: 'Left empty, it is checked a year from now.',
     stillRight: 'Still right',
     checkedLine: 'Checked on {date}',
     retire: 'Retire',
@@ -191,8 +199,31 @@ export const knowledgeEn = {
     links: 'Links',
     linkFile: 'Link a file you can read',
     noLinkable: 'No file of your projects to link.',
+    shownOf: 'Showing {shown} of {count}',
     removeLink: 'Remove the link',
     saveError: 'The item could not be saved.',
+    uploadError: 'The file could not be uploaded.',
+    /** Under a field left empty that the item cannot be kept without. */
+    write: {
+      english: 'Write the term in English.',
+      arabic: 'Write the term in Arabic.',
+      meaning: 'Write what it means here.',
+      title: 'Write a title.',
+      body: 'Write how we do it.',
+      name: 'Write a name.',
+      organisation: 'Write the organisation.',
+      askAbout: 'Write what to ask them about.',
+      question: 'Write the question.',
+      client: 'Write the client.',
+      answer: 'Write our usual answer.',
+      file: 'Choose a file.',
+    },
+    failed: {
+      download: 'The file could not be downloaded.',
+      handOn: 'The item could not be handed on.',
+      retire: 'The item could not be retired.',
+      check: 'The check could not be recorded.',
+    },
     changed: 'Someone changed this item meanwhile. Open it again to see their change.',
     noDeputy: 'Each item is someone’s own knowledge: Deputy drafts nothing here.',
     sizeLimit: 'A template file can be up to 50 MB.',

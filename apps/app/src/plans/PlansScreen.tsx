@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale } from '@almodeer/i18n';
-import { isRegisterPlan, PLAN_KINDS, PLAN_REGISTER, type PlanKind, type RegisterPlanKind } from '@almodeer/domain';
+import { completeSections, isRegisterPlan, PLAN_KINDS, PLAN_REGISTER, type PlanKind, type RegisterPlanKind } from '@almodeer/domain';
 import { useTRPC } from '../lib/trpc';
 import { usePlanLive } from '../plan/data';
 import { registerHref } from '../registers/registerHref';
@@ -15,16 +15,18 @@ import { ArrowRightIcon, ArrowUpRightIcon, EnvelopeSimpleIcon, ListChecksIcon, L
 import { DraftSheet, Notice, PlanStatus } from './Bits';
 import { isRunning, planErrorText, runErrorText, usePlanList, type PlanItem } from './data';
 import { byNextAction, planAction, planActionText, waitsOnYou } from './nextAction';
+import { plansCounted, startedText } from './status';
 
 /**
  * How much of a draft is written, as a thin bar in ink. Green is kept for approved plans, so a draft
- * with every section written never looks finished (UX-50). Decorative: the words beside it say the same.
+ * with every section written never looks finished (UX-50). A section with something missing in it is not
+ * counted as written. Decorative: the words beside it say the same.
  */
 function Filled({ filled, total }: { filled: number; total: number }) {
   const t = useTheme();
   return (
     <View style={{ gap: space[2] }}>
-      <View aria-hidden style={{ height: 4, borderRadius: 2, backgroundColor: t.c.fill, overflow: 'hidden' }}>
+      <View aria-hidden testID="plan-written" style={{ height: 4, borderRadius: 2, backgroundColor: t.c.fill, overflow: 'hidden' }}>
         <View style={{ width: `${total === 0 ? 0 : (filled / total) * 100}%`, height: 4, borderRadius: 2, backgroundColor: t.c.ink }} />
       </View>
       <Text variant="footnote" tone="muted" tabular>
@@ -89,8 +91,14 @@ function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: bool
           </Text>
         ) : current && !isRegisterPlan(plan.kind) ? (
           // A plan composed from its register has no sections to write, so it shows no bar of them.
-          <Filled filled={current.summary.filled} total={current.summary.sections} />
+          <Filled filled={completeSections(current.summary.filled, plan.gaps)} total={current.summary.sections} />
         ) : null}
+        {/* What is missing inside a section that has words, as the plan's second opinion counts it. */}
+        {plan.gaps.map((g) => (
+          <Text key={`${g.section}:${g.code}`} variant="footnote" weight="500" testID={`plan-gap-${plan.kind}`}>
+            {pluralise(t.locale, t.m.secondOpinion.groups[g.code], g.count)}
+          </Text>
+        ))}
         {says ? (
           <View testID={`plan-next-${plan.kind}`} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingTop: space[1] }}>
             {running ? <Spinner /> : waitsOnYou(action) ? <Icon icon={ArrowRightIcon} size={14} color={t.c.ink} directional /> : null}
@@ -129,8 +137,8 @@ function RegisterLinkTile({ kind }: { kind: RegisterPlanKind }) {
   );
 }
 
-/** The two kickoff drafts, for the manager: open once the charter is approved. */
-function KickoffTile({ charterApproved }: { charterApproved: boolean }) {
+/** The two kickoff drafts, for the manager: open once the charter is approved. Once the work has started, it says so. */
+function KickoffTile({ charterApproved, started }: { charterApproved: boolean; started: { on: string | null } | null }) {
   const t = useTheme();
   return (
     <Tile href="/plan/plans/kickoff" padding={space[5]} style={{ flex: 1 }} tone="deputy">
@@ -145,12 +153,12 @@ function KickoffTile({ charterApproved }: { charterApproved: boolean }) {
           {t.m.kickoff.title}
         </Text>
         <Text variant="footnote" tone="muted">
-          {t.m.kickoff.intro}
+          {started ? startedText(t.m, t.locale, started) : t.m.kickoff.intro}
         </Text>
         <View style={{ flex: 1 }} />
         {charterApproved ? null : (
           <Text variant="footnote" weight="500">
-            {t.m.kickoff.needsCharter}
+            {started ? t.m.kickoff.needsCharterStarted : t.m.kickoff.needsCharter}
           </Text>
         )}
       </View>
@@ -199,8 +207,7 @@ export default function PlansScreen() {
   }
 
   const approved = data.plans.filter((p) => p.approved).length;
-  // A team member reads no version of the stakeholder register, the risk register or the communication plan (decision E37), so the count leaves them out.
-  const counted = projectRole === 'team' ? PLAN_KINDS.length - 3 : PLAN_KINDS.length;
+  const counted = plansCounted(projectRole);
   const missing = data.plans.filter((p) => !p.current).map((p) => p.kind);
   const anyDrafted = missing.length < PLAN_KINDS.length;
   // The page's sentence over the tiles: how many plans are approved, and how many changed since (section 12).
@@ -211,7 +218,7 @@ export default function PlansScreen() {
     <PageHeader
       title={t.m.plans.title}
       // The charter is counted apart from the other plans, so the count is of the plans after it.
-      subtitle={pluralise(t.locale, data.canApprove ? t.m.plans.subtitle : t.m.plans.subtitleOther, PLAN_KINDS.length - 1)}
+      subtitle={pluralise(t.locale, data.canApprove ? t.m.plans.subtitle : t.m.plans.subtitleOther, counted - 1)}
       main={main}
     />
   );
@@ -283,7 +290,7 @@ export default function PlansScreen() {
             : null}
           {data.canManage ? (
             <BentoItem style={{ minHeight: phone ? undefined : 240 }}>
-              <KickoffTile charterApproved={Boolean(charter?.approved)} />
+              <KickoffTile charterApproved={Boolean(charter?.approved)} started={data.started} />
             </BentoItem>
           ) : null}
         </Bento>

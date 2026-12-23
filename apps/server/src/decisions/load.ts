@@ -28,6 +28,7 @@ import {
 } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
+import { loadCommitments } from '../commitments/load';
 import { computePlan, readPlan } from '../plan/snapshot';
 import { currentFacts, loadDue } from '../living/load';
 import { personRef } from '../registers/load';
@@ -143,6 +144,8 @@ export interface DecisionListItem {
   kind: DecisionKind;
   /** Asked of the sponsor, who answers it (docs/reports-and-sponsor.md section 11.2): open, but not waiting for the managers. */
   askedOfSponsor: boolean;
+  /** Whom it was asked of, and whether that is the reader. */
+  askedOf: { name: string; me: boolean } | null;
   question: string;
   raisedOn: string;
   decideBy: string | null;
@@ -168,14 +171,16 @@ export interface DecisionListItem {
 
 export const optionView = (o: DecisionOption): OptionView => ({ ...o, coded: o.origin === 'code' && CODE_OPTION_IDS.includes(o.id) });
 
-export function listItem(row: DecisionRow, people: Map<string, PersonRef>, tasks: Map<string, string>, today: string): DecisionListItem {
+export function listItem(row: DecisionRow, people: Map<string, PersonRef>, tasks: Map<string, string>, today: string, myPersonId: string | null = null): DecisionListItem {
   const options = optionsOf(row);
   const chosen = options.find((o) => o.id === row.chosen_option);
+  const askedOf = row.asked_at !== null && row.addressed_to_person_id ? personRef(people, row.addressed_to_person_id) : null;
   const decision = { status: row.status, decideBy: row.decide_by, lookBackOn: row.look_back_on, outcome: row.outcome };
   return {
     id: row.id,
     kind: row.kind,
     askedOfSponsor: row.asked_at !== null,
+    askedOf: askedOf && { name: askedOf.name, me: askedOf.id === myPersonId },
     question: row.question,
     raisedOn: row.raised_on,
     decideBy: row.decide_by,
@@ -202,9 +207,9 @@ export function listItem(row: DecisionRow, people: Map<string, PersonRef>, tasks
 /** The Schedule's tasks the reader may read, with their dates as the Schedule computes them today. */
 export async function scheduleNow(tx: Tx, projectId: string, userId: string, today: string) {
   const plan = await readPlan(tx, projectId, userId);
-  if (!plan) return new Map<string, { name: string; start: string | null; finish: string | null; deadline: string | null; percent: number; status: string }>();
+  if (!plan) return new Map<string, { name: string; start: string | null; finish: string | null; deadline: string | null; percent: number; status: string; doneOn: string | null }>();
   const { snapshot } = computePlan(plan, today);
-  return new Map(snapshot.tasks.map((t) => [t.id, { name: t.name, start: t.start, finish: t.finish, deadline: t.deadline, percent: t.percentComplete, status: t.status }]));
+  return new Map(snapshot.tasks.map((t) => [t.id, { name: t.name, start: t.start, finish: t.finish, deadline: t.deadlines[0]?.date ?? null, percent: t.percentComplete, status: t.status, doneOn: t.doneOn }]));
 }
 
 /** The date each contract rule a decision rests on gives today: its first date, as the calendar computes it. */
@@ -221,18 +226,21 @@ export async function ruleDatesNow(tx: Tx, projectId: string, userId: string, pi
 
 /**
  * What has changed since the project manager decided, for the managers: the facts the options cited,
- * the contract dates and the task dates kept with the decision, compared with today. Each change is
- * named, never judged.
+ * the contract dates and the task dates kept with the decision, compared with today, and the dates that
+ * have passed since with the work not done, with what holds it up (`heldUpBy`). Each change is named,
+ * never judged.
  */
 export async function changedSince(tx: Tx, row: DecisionRow, userId: string, today: string, pinned: string | undefined): Promise<DecisionChange[]> {
   const kept = evidenceOf(row);
-  if (!kept) return [];
-  const tasks = await scheduleNow(tx, row.project_id, userId, today);
+  if (!kept || !row.decided_on) return [];
+  const schedule = await scheduleNow(tx, row.project_id, userId, today);
+  const held = new Map((await loadCommitments(tx, row.project_id, userId, pinned))?.commitments.map((c) => [c.taskId, c.heldUpBy]));
+  const tasks = new Map([...schedule].map(([id, t]) => [id, { ...t, done: t.status === 'done', heldUpBy: held.get(id) ?? [] }]));
   const dueDates = await ruleDatesNow(tx, row.project_id, userId, pinned, kept.dueDates.map((d) => d.ruleId));
   // A request's assessment date is kept under its rule; it is the request's own date, not the rule's first.
   if (row.kind === 'request' && row.change_request_id) {
     const cr = (await tx.execute<{ assess_by: string | null; assess_rule_id: string | null }>(sql`select assess_by::text, assess_rule_id from change_request where id = ${row.change_request_id}`)).rows[0];
     if (cr?.assess_rule_id && cr.assess_by) dueDates.set(cr.assess_rule_id, cr.assess_by);
   }
-  return changesSince(kept, { facts: await currentFacts(tx, row.project_id), dueDates, tasks });
+  return changesSince(kept, { facts: await currentFacts(tx, row.project_id), dueDates, tasks, today, decidedOn: row.decided_on });
 }

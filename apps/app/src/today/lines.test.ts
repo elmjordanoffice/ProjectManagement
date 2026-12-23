@@ -41,6 +41,7 @@ const commitment = (taskId: string, over: Partial<TodayCommitment> = {}): TodayC
   taskId,
   name: `Task ${taskId}`,
   due: '2027-03-07',
+  otherDue: null,
   overdue: true,
   lateBy: 3,
   reasons: ['overdue'],
@@ -79,10 +80,12 @@ describe('All my projects’ lines (docs/one-today.md section 5)', () => {
     const cause = (name: string, owner: string, days: number, yours = false) => ({ taskId: name, name, owners: [owner], daysLate: days, yours });
     const held = commitment('m2', { heldUp: true, reasons: ['overdue', 'held_up'], heldUpBy: [cause('Design', 'Yousef Karim', 24), cause('Prototype', 'Dana Yassin', 28)] });
     const owners = [{ name: 'Layla Haddad', confidence: null, checkedOn: null }];
-    const manager = digest('qpp', 'manager', { atRisk: [{ ...held, owners, confidence: null, confidenceOn: null, expectedOn: null, stale: false, dueSource: 'deadline', finish: '2027-03-07', inProgressSince: null }] });
+    const late = (mine: boolean) => digest('qpp', 'manager', { atRisk: [{ ...held, mine, owners, confidence: null, confidenceOn: null, expectedOn: null, stale: false, dueSource: 'deadline', otherDue: null, finish: '2027-03-07', inProgressSince: null }] });
     const why = 'Held up by two late pieces: Design (Yousef Karim, 24 days) and Prototype (Dana Yassin, 28 days)';
     // On the project's list of late work it is one of the late.
-    expect(allLines(en, 'en', [manager], []).atRisk[0]).toMatchObject({ detail: `${why} · Layla Haddad`, flag: { word: 'Late', tone: 'red' } });
+    expect(allLines(en, 'en', [late(false)], []).atRisk[0]).toMatchObject({ detail: `${why} · Layla Haddad`, flag: { word: 'Late', tone: 'red' } });
+    // Its owner reads the same line, in the same count of late work, and is told that it waits.
+    expect(allLines(en, 'en', [late(true)], [])).toMatchObject({ late: 1, atRisk: [{ detail: `${why} · Layla Haddad`, flag: { word: 'Waiting', tone: 'amber' } }] });
     expect(allLines(en, 'en', [digest('wgr', 'team', { own: [held] })], []).yours[0]).toMatchObject({
       detail: why,
       flag: { word: 'Waiting', tone: 'amber' },
@@ -185,7 +188,7 @@ describe('All my projects’ lines (docs/one-today.md section 5)', () => {
       [],
     );
     expect(lines.yours.map((l) => l.key)).toEqual(['b:commitment:b1', 'b:commitment:b2', 'a:commitment:a1']);
-    const many = digest('m', 'manager', { atRisk: Array.from({ length: 7 }, (_, i) => ({ ...commitment(`r${i}`, { row: i }), owners: [], confidence: null, confidenceOn: null, expectedOn: null, stale: false, dueSource: 'deadline' as const, finish: '2027-03-07', inProgressSince: null })) });
+    const many = digest('m', 'manager', { atRisk: Array.from({ length: 7 }, (_, i) => ({ ...commitment(`r${i}`, { row: i }), mine: false, owners: [], confidence: null, confidenceOn: null, expectedOn: null, stale: false, dueSource: 'deadline' as const, otherDue: null, finish: '2027-03-07', inProgressSince: null })) });
     expect(allLines(en, 'en', [many], []).atRisk).toHaveLength(5);
   });
 

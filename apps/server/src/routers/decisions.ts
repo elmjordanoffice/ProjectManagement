@@ -11,6 +11,7 @@
 import {
   askOptions,
   DECISION_OUTCOMES,
+  decisionsInOrder,
   issueOptions,
   isIsoDate,
   outcomeDraftsLesson,
@@ -19,11 +20,13 @@ import {
   type DecisionChange,
   type DecisionEvidence,
   type DecisionOption,
+  type HeldUpBy,
 } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager, requireProjectManager } from '../access';
+import { myPerson } from '../commitments/load';
 import { orgProcedure, router } from '../trpc';
 import { currentFacts, todayOf } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
@@ -108,8 +111,10 @@ export async function evidenceFor(tx: Tx, row: DecisionRow, userId: string, toda
 async function namedChanges(tx: Tx, row: DecisionRow, changes: DecisionChange[]) {
   const tasks = new Map((await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where project_id = ${row.project_id}`)).rows.map((t) => [t.id, t.name]));
   const rules = new Map((await tx.execute<{ id: string; label: string }>(sql`select id, label from due_rule where project_id = ${row.project_id}`)).rows.map((r) => [r.id, r.label]));
+  const people = await peopleOf(tx, row.project_id);
+  const named = (h: HeldUpBy) => ({ ...h, owners: h.owners.map((id) => personRef(people, id)?.name ?? '').filter(Boolean) });
   return changes.map((c) => ({
-    ...c,
+    ...(c.kind === 'passed' || c.kind === 'heldUp' ? { ...c, heldUpBy: c.heldUpBy.map(named) } : c),
     name: c.kind === 'fact' ? c.label : c.kind === 'due' ? (rules.get(c.ruleId) ?? null) : (tasks.get(c.taskId) ?? null),
   }));
 }
@@ -123,12 +128,13 @@ export const decisionsRouter = router({
       if (!role) return { today, canManage: false, canDecide: false, decisions: [] };
       const rows = await withReadableCites(tx, await readDecisions(tx, input.projectId), role === 'manager');
       const ppl = await peopleOf(tx, input.projectId);
+      const me = await myPerson(tx, input.projectId);
       const tasks = new Map((await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where project_id = ${input.projectId}`)).rows.map((t) => [t.id, t.name]));
       return {
         today,
         canManage: role === 'manager',
         canDecide: await isProjectManager(tx, input.projectId),
-        decisions: rows.map((r) => listItem(r, ppl, tasks, today)),
+        decisions: decisionsInOrder(rows.map((r) => listItem(r, ppl, tasks, today, me))),
       };
     }),
   ),
@@ -223,7 +229,7 @@ export const decisionsRouter = router({
         canManage: managing,
         // A question asked of the sponsor is theirs to answer, on their home.
         canDecide: pm && row.status === 'open' && !row.asked_at,
-        task: task && row.task_id ? { id: row.task_id, name: task.name, percent: task.percent, status: task.status, start: task.start, finish: task.finish, deadline: task.deadline } : null,
+        task: task && row.task_id ? { id: row.task_id, name: task.name, percent: task.percent, status: task.status, start: task.start, finish: task.finish, deadline: task.deadline, doneOn: task.doneOn } : null,
         change: change ? { id: change.id, number: change.number, document: doc ? { id: doc.id, status: doc.status, sentOn: doc.sent_on, outcome: doc.outcome, outcomeOn: doc.outcome_on } : null } : null,
         changed,
         replacedBy: replacedBy ? { id: replacedBy.id, question: replacedBy.question } : null,

@@ -135,6 +135,9 @@ export type SourceLabel =
   | { kind: 'plan'; taskName: string }
   | { kind: 'manager'; personName: string };
 
+/** The clause number in a source written as "Clause 4.3"; null for an annex or a letter, which is named whole. */
+export const clauseIn = (source: string | null): string | null => /^clause\s+(\S+)$/i.exec(source?.trim() ?? '')?.[1] ?? null;
+
 /**
  * A date the calendar shows that no rule computes: a contract date the Project plan carries, or a
  * milestone it owes a party, or a payment due date from a payment request marked sent. They are marked
@@ -154,6 +157,8 @@ export interface ExtraDate {
   owedBy: Side | null;
   sourceLabel: SourceLabel;
   done: boolean;
+  /** The day it was done or paid; null while it is not, and when no day is recorded. */
+  doneOn: string | null;
   remindDays: number;
 }
 
@@ -190,7 +195,8 @@ export interface Occurrence {
   nonWorking: boolean;
   remindFrom: string | null;
   state: OccurrenceState;
-  mark: { status: DueMarkStatus; note: string | null } | null;
+  /** `on`: the day it was done, where the plan or the payment records one; never the day it was due. */
+  mark: { status: DueMarkStatus; note: string | null; on: string | null } | null;
   linkState: FactLinkState;
   /** The open issues the date relies on: those whose quotes hold dates first, then the rest. */
   issueIds: readonly string[];
@@ -220,7 +226,7 @@ export interface CalendarRow {
   /** Null when no one is named as owing it. */
   owedBy: Side | null;
   sourceLabel: SourceLabel;
-  /** The Project plan task the date follows, when it follows one. */
+  /** The Project plan task the date follows, or that carries the same date of the contract. */
   planTask: { id: string; name: string; edge: 'start' | 'finish' } | null;
   needs: NeedsReason | null;
   /**
@@ -417,7 +423,7 @@ function undated(rule: DueRule, linkState: FactLinkState, issueIds: readonly str
 
 function markFor(ctx: DueContext, ruleId: string, on: string): Occurrence['mark'] {
   const mark = ctx.marks.find((m) => m.ruleId === ruleId && m.occursOn === on);
-  return mark ? { status: mark.status, note: mark.note } : null;
+  return mark ? { status: mark.status, note: mark.note, on: null } : null;
 }
 
 /**
@@ -466,7 +472,7 @@ export function occurrences(rule: DueRule, ctx: DueContext, window: { from: stri
         .filter(({ on }) => inWindow(on))
         .sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0))
         .map(({ e, on }) =>
-          dated(ctx, { ...base, subject: e.subject, on, candidates: null, mark: e.closed ? { status: 'done', note: null } : markFor(ctx, rule.id, on) }),
+          dated(ctx, { ...base, subject: e.subject, on, candidates: null, mark: e.closed ? { status: 'done', note: null, on: null } : markFor(ctx, rule.id, on) }),
         );
     }
   }
@@ -522,9 +528,26 @@ function byDate(a: CalendarRow, b: CalendarRow): number {
   return a.label.localeCompare(b.label);
 }
 
+/** The rows that are dated, in the order a page reads them. */
+const DATED_GROUPS = ['passed', 'coming_up', 'later', 'earlier'] as const;
+
+/**
+ * Whether a confirmed rule's row already says what the plan says of the same clause: one date of the
+ * contract, read in two places. Where they differ, in the day, or because one is done or late and the
+ * other is not, both rows stand.
+ */
+function saysSameAs(row: CalendarRow, x: ExtraDate, occurrence: Occurrence): boolean {
+  if (x.source !== 'plan' || x.sourceLabel.kind !== 'written' || row.source !== 'rule' || row.sourceLabel.kind !== 'clause') return false;
+  const clause = clauseIn(x.sourceLabel.source);
+  return clause !== null && row.sourceLabel.clause === clause && row.occurrence?.on === occurrence.on && row.occurrence?.state === occurrence.state;
+}
+
 /**
  * The whole calendar, in the groups of docs/living-plans.md 4.1. Rules stopped or kept off the
- * calendar are left out; facts with no rule yet are listed under "Needs a date".
+ * calendar are left out; facts with no rule yet are listed under "Needs a date". A contract date the
+ * plan carries that a confirmed rule also gives, in the same state, stands once: the rule's row, with
+ * the plan's task to open from it. It stands for one task of the plan: a second one on the same clause
+ * and day keeps its own row, and of two, the one named as the rule is goes with it.
  */
 export function calendarView(rules: readonly DueRule[], unplaced: readonly UnplacedFact[], ctx: DueContext): CalendarView {
   const groups: Record<CalendarGroup, CalendarRow[]> = { passed: [], coming_up: [], later: [], earlier: [], when_it_happens: [], always: [], needs_a_date: [] };
@@ -568,11 +591,27 @@ export function calendarView(rules: readonly DueRule[], unplaced: readonly Unpla
     for (const o of dates) push(rule, place(o, 'later', ctx.today), o, null);
   }
 
-  for (const x of ctx.extra) {
-    const occurrence = dated(ctx, {
+  const extra = ctx.extra.map((x) => ({
+    x,
+    occurrence: dated(ctx, {
       ruleId: null, subject: { kind: x.source === 'plan' ? 'task' : 'payment', id: x.id, label: x.label }, on: x.on, candidates: x.candidates ?? null,
-      remindDays: x.remindDays, confirmedOn: null, mark: x.done ? { status: 'done', note: null } : null, linkState: 'current', issueIds: x.issueIds ?? [],
-    });
+      remindDays: x.remindDays, confirmedOn: null, mark: x.done ? { status: 'done', note: null, on: x.doneOn } : null, linkState: 'current', issueIds: x.issueIds ?? [],
+    }),
+  }));
+  const ruleRows = DATED_GROUPS.flatMap((g) => groups[g]);
+  const named = (r: CalendarRow, x: ExtraDate) => titleKey(r.label) === titleKey(x.label);
+  const sameRow = ({ x, occurrence }: (typeof extra)[number]) => {
+    const same = ruleRows.filter((r) => saysSameAs(r, x, occurrence) && (r.planTask === null || r.planTask.id === x.id));
+    return same.find((r) => r.planTask?.id === x.id) ?? same.find((r) => named(r, x)) ?? same[0];
+  };
+  const takesByName = (e: (typeof extra)[number]) => ruleRows.some((r) => saysSameAs(r, e.x, e.occurrence) && (r.planTask?.id === e.x.id || named(r, e.x)));
+  for (const { x, occurrence } of [...extra.filter(takesByName), ...extra.filter((e) => !takesByName(e))]) {
+    const same = sameRow({ x, occurrence });
+    if (same) {
+      same.planTask ??= { id: x.id, name: x.label, edge: 'finish' };
+      if (same.occurrence?.mark?.status === 'done' && x.doneOn) same.occurrence = { ...same.occurrence, mark: { ...same.occurrence.mark, on: x.doneOn } };
+      continue;
+    }
     const group = place(occurrence, 'later', ctx.today);
     groups[group].push({
       group, month: monthOf(x.on), source: x.source, occurrence, rule: null, fact: null, label: x.label, owedBy: x.owedBy, sourceLabel: x.sourceLabel,
@@ -580,7 +619,7 @@ export function calendarView(rules: readonly DueRule[], unplaced: readonly Unpla
     });
   }
 
-  for (const g of ['passed', 'coming_up', 'later', 'earlier'] as const) groups[g].sort(byDate);
+  for (const g of DATED_GROUPS) groups[g].sort(byDate);
   // With no reminder started, what comes up is the next date there is, whichever group it waited in.
   if (groups.coming_up.length === 0) {
     const next = [...groups.later, ...groups.when_it_happens].filter((r) => r.occurrence?.state === 'upcoming').sort(byDate)[0];

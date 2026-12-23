@@ -210,6 +210,7 @@ export function DocumentView({
                   ))}
                 </View>
               ) : null}
+              {s.takenOut && pack ? <Notice>{w.document.takenOut}</Notice> : null}
               {s.empty ? (
                 <Text variant="body" tone="muted" lang={lang} autoDirection>
                   {s.empty}
@@ -236,7 +237,8 @@ export function DocumentView({
                       { heading: doc.certificate.forParty, fields: doc.certificate.fields },
                       { heading: doc.certificate.handedFor, fields: [doc.certificate.manager ? `${w.document.name}: ${doc.certificate.manager}` : w.document.name, w.document.signature, w.document.date] },
                     ].map((box, i) => (
-                      <View key={i} style={{ flex: 1, gap: space[2], padding: space[3], borderRadius: radius.s, borderWidth: 1, borderColor: t.c.cardEdge }}>
+                      // Each takes an equal share of a row; stacked on a phone, each is as tall as what it holds.
+                      <View key={i} testID="pack-signature" style={{ ...(t.layout === 'phone' ? null : { flex: 1 }), gap: space[2], padding: space[3], borderRadius: radius.s, borderWidth: 1, borderColor: t.c.cardEdge }}>
                         <Text variant="body" weight="600" lang={lang} autoDirection>
                           {box.heading}
                         </Text>

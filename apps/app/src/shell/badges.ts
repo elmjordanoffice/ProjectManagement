@@ -6,7 +6,7 @@
  * ignore. The number on Today stands in the frame, and is `useNeeds` (useFrameFacts.ts).
  */
 import { useQuery } from '@tanstack/react-query';
-import { isLateOrAtRisk } from '@almodeer/domain';
+import { asksItsOwner } from '@almodeer/domain';
 import { pluralise } from '@almodeer/i18n';
 import { useTRPC } from '../lib/trpc';
 import { useCommitments, usePartyCommitments } from '../commitments/data';
@@ -50,7 +50,7 @@ export function usePageBadges(): Partial<Record<Section, NavBadge>> {
   const me = commitments.data?.myPersonId;
   const mineAtRisk = guest
     ? (party.data?.commitments ?? []).filter((c) => ownAtRisk(c, party.data?.myPersonId ?? null, party.data?.today ?? '')).length
-    : (commitments.data?.commitments ?? []).filter((c) => isLateOrAtRisk(c) && !!me && c.owners.some((o) => o.personId === me)).length;
+    : (commitments.data?.commitments ?? []).filter((c) => asksItsOwner(c) && !!me && c.owners.some((o) => o.personId === me)).length;
   set('commitments', mineAtRisk, pluralise(t.locale, t.m.nav.badges.atRisk, mineAtRisk));
 
   // Client requests to check on Scope and quality; decisions to make (the project manager's) and to look back on in Run.

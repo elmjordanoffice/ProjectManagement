@@ -5,7 +5,7 @@
  * answered are worded by code. An answer written by hand for the demo says so; one Deputy gave never does.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { askKeptDropped, frameWords, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { askKeptDropped, frameWords, interpolate, isolate, pluralise, termName } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { RegisterKind } from '@almodeer/domain';
 import { SearchAnswer, useLook, type Press, type SearchAnswerProps } from '../kit';
@@ -58,7 +58,8 @@ function useWhere(everywhere: boolean): (source: Source) => string {
         : source.kind === 'entry'
           ? m.memory.entryKinds[(source.sub ?? 'lesson') as RegisterKind]
           : kinds[source.kind];
-    return [what, source.title, source.kind !== 'passage' && source.date ? day(locale, source.date, 'short') : null, everywhere ? source.projectName : null, source.archived ? m.ask.archived : null]
+    const name = source.kind === 'library' ? termName(locale, { kind: source.sub ?? '', title: source.title, fields: { ...source.fields } }) : source.title;
+    return [what, name, source.kind !== 'passage' && source.date ? day(locale, source.date, 'short') : null, everywhere ? source.projectName : null, source.archived ? m.ask.archived : null]
       .filter((part): part is string => !!part)
       .map((part) => (locale === 'ar' ? isolate(part) : part))
       .join(' · ');
@@ -80,9 +81,11 @@ export function Answer({ id, lost, everywhere, open, onAgain, onRemoved }: {
   const queries = useQueryClient();
   const w = frameWords(locale).search;
   const { data: q, isError: unread, refetch } = useQuestion(id);
-  const judge = useMutation(trpc.ask.feedback.mutationOptions({ onSuccess: () => queries.invalidateQueries({ queryKey: trpc.ask.question.queryKey({ id: id ?? '' }) }) }));
+  // That either wasn't kept is said under the answer.
+  const judge = useMutation(trpc.ask.feedback.mutationOptions({ meta: { saysWhy: true }, onSuccess: () => queries.invalidateQueries({ queryKey: trpc.ask.question.queryKey({ id: id ?? '' }) }) }));
   const remove = useMutation(
     trpc.ask.remove.mutationOptions({
+      meta: { saysWhy: true },
       onSuccess: () => {
         void queries.invalidateQueries({ queryKey: trpc.ask.mine.queryKey() });
         onRemoved();

@@ -12,9 +12,10 @@ import {
   buildCommitments,
   CHANGE_STATUSES,
   changeStatus,
+  entryNeedsAttention,
   isAtRisk,
   latestOf,
-  lateTasks,
+  finishingLate,
   MEASURE_INFO,
   periodRange,
   type ChangeStatus,
@@ -29,8 +30,8 @@ import {
 } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { commitmentTasks, readCheckins } from '../commitments/load';
+import { projectDaySql } from '../plan/clock';
 import { computePlan, moveInput, readPlan, type PlanData, type PlanSnapshot } from '../plan/snapshot';
-import { needsAttention } from '../registers/exportLayout';
 import { entryView, peopleOf, readEntries, type RegisterRole } from '../registers/load';
 import { loadBudget } from '../budget/load';
 
@@ -89,22 +90,12 @@ export function phasesOf(tasks: readonly { id: string; parentId: string | null; 
   return { phases, phaseOf: (taskId) => (isPhase.has(top(taskId)) ? top(taskId) : null) };
 }
 
-/**
- * The project's day a moment fell on, as the Deputy log dates its rows: the same day in production;
- * under a clock pinned for development and tests, something done today on the real calendar was
- * done on the pinned today, and nothing is later than it.
- */
-const projectDay = (column: ReturnType<typeof sql.raw>, today: string) =>
-  sql`(case when (${column} at time zone p.time_zone)::date = (now() at time zone p.time_zone)::date then ${today}::date
-            else least((${column} at time zone p.time_zone)::date, ${today}::date) end)::text`;
-
 interface Plan {
   data: PlanData;
   snapshot: PlanSnapshot;
   /** Each task's finish with unfinished work moved after today (section 6.1). */
   moved: Map<string, string>;
-  late: ReturnType<typeof lateTasks>;
-  calendar: ReturnType<typeof computePlan>['calendar'];
+  finishingLate: ReturnType<typeof finishingLate>;
 }
 
 /** Reads what each measure of the query counts, as the reader may read it. */
@@ -123,10 +114,10 @@ export async function loadFacts(tx: Tx, ctx: ReaderContext, query: Pick<ReportQu
     if (plan !== undefined) return plan;
     const data = await readPlan(tx, ctx.projectId, ctx.userId);
     if (!data) return (plan = null);
-    const { snapshot, calendar } = computePlan(data, ctx.today);
+    const { snapshot } = computePlan(data, ctx.today);
     const move = moveUnfinishedWork(moveInput(data, ctx.today));
-    const late = data.baseline ? lateTasks(snapshot.tasks, data.baseline.tasks, move, calendar) : [];
-    plan = { data, snapshot, moved: new Map(move.after.tasks.map((t) => [t.id, t.finish])), late, calendar };
+    const moved = new Map(move.after.tasks.map((t) => [t.id, t.finish]));
+    plan = { data, snapshot, moved, finishingLate: data.baseline ? finishingLate(snapshot.tasks, moved) : [] };
     for (const t of snapshot.tasks) if (t.summary && t.parentId === null) names.set(t.id, t.name);
     return plan;
   };
@@ -161,7 +152,7 @@ export async function loadFacts(tx: Tx, ctx: ReaderContext, query: Pick<ReportQu
 
 type PartyBy = (keys: readonly (string | null)[]) => { party: string[]; party_kind: string[] };
 
-/** The Schedule's measures: tasks, lateness, milestones and work done. */
+/** The Schedule's measures: tasks, those late, those that finish late, milestones and work done. */
 function scheduleFacts(measure: Measure, p: Plan, partyBy: PartyBy, keyOf: (id: string | null) => string | null): ReportFact[] {
   const { phaseOf } = phasesOf(p.snapshot.tasks);
   const partyOfPerson = new Map(p.data.people.map((pe) => [pe.id, pe.party_id]));
@@ -176,19 +167,25 @@ function scheduleFacts(measure: Measure, p: Plan, partyBy: PartyBy, keyOf: (id: 
   switch (measure) {
     case 'tasks':
       return tasks.map((t) => ({ value: 1, date: t.finish, by: by(t, owners(t)), item: item(t) }));
+    // Late, as the Schedule marks its rows and counts them.
+    case 'tasks_overdue':
+      return tasks.filter((t) => t.late).map((t) => ({ value: 1, date: t.due, by: by(t, owners(t)), item: item(t) }));
     case 'tasks_late':
     case 'working_days_late':
-      return p.late.flatMap((l) => {
+      return p.finishingLate.flatMap((l) => {
         const t = byId.get(l.taskId);
-        return t ? [{ value: measure === 'tasks_late' ? 1 : l.workingDaysLate, date: l.baselineFinish, by: by(t, owners(t)), item: item(t) }] : [];
+        return t ? [{ value: measure === 'tasks_late' ? 1 : l.daysLate, date: l.due, by: by(t, owners(t)), item: item(t) }] : [];
       });
     case 'milestones_due':
+    case 'milestones_overdue':
     case 'milestones_missed': {
-      const due = tasks.filter((t) => t.milestone && t.deadline);
-      const finish = (t: PlanSnapshot['tasks'][number]) => (t.status === 'done' ? t.finish : (p.moved.get(t.id) ?? t.finish));
-      return due
-        .filter((t) => measure === 'milestones_due' || finish(t) > t.deadline!)
-        .map((t) => ({ value: 1, date: t.deadline, by: by(t, partyBy([t.owedToPartyId ? keyOf(t.owedToPartyId) : OURS])), item: item(t) }));
+      // By the date the contract gives, the earlier while it gives two (`dueOf`).
+      const dated = tasks.filter((t) => t.milestone && (measure === 'milestones_overdue' ? t.late : t.dueSource === 'deadline'));
+      // A done milestone is measured on the day it was done; with none recorded, nothing says it finished late.
+      const finish = (t: PlanSnapshot['tasks'][number]) => (t.status === 'done' ? (t.doneOn ?? '') : (p.moved.get(t.id) ?? t.finish));
+      return dated
+        .filter((t) => measure !== 'milestones_missed' || finish(t) > t.due!)
+        .map((t) => ({ value: 1, date: t.due, by: by(t, partyBy([t.owedToPartyId ? keyOf(t.owedToPartyId) : OURS])), item: item(t) }));
     }
     case 'work_done_days':
       return tasks.map((t) => ({ value: (t.percentComplete * t.duration) / 100, date: null, by: by(t, owners(t)), item: item(t) }));
@@ -230,7 +227,7 @@ async function entryFacts(tx: Tx, measure: Measure, ctx: ReaderContext): Promise
   const confirmed = new Map(
     (
       await tx.execute<{ id: string; on: string }>(
-        sql`select e.id, ${projectDay(sql.raw('e.confirmed_at'), ctx.today)} as on from register_entry e join project p on p.id = e.project_id
+        sql`select e.id, ${projectDaySql('e.confirmed_at', ctx.today)} as on from register_entry e join project p on p.id = e.project_id
             where e.project_id = ${ctx.projectId} and e.state = 'confirmed'`,
       )
     ).rows.map((r) => [r.id, r.on]),
@@ -239,7 +236,7 @@ async function entryFacts(tx: Tx, measure: Measure, ctx: ReaderContext): Promise
     .map((row) => entryView(row, people, ctx.role, me, ctx.today))
     .filter((e) => e.open)
     .flatMap((e) => {
-      const attention = kind === 'risk' ? e.needsAttention === true : needsAttention(e);
+      const attention = kind === 'risk' ? e.needsAttention === true : entryNeedsAttention(e);
       const item: ReportItem = { type: 'entry', id: e.id, label: e.label ? `${e.label} ${e.title}` : e.title };
       const fact = { value: 1, by: { attention: [attention ? 'yes' : 'no'] }, item };
       if (measure === 'risks_past_review') return e.reviewOn && e.reviewOn < ctx.today ? [{ ...fact, date: e.reviewOn }] : [];
@@ -266,7 +263,7 @@ async function decisionFacts(tx: Tx, measure: Measure, ctx: ReaderContext): Prom
 async function changeFacts(tx: Tx, measure: Measure, ctx: ReaderContext): Promise<ReportFact[]> {
   const rows = (
     await tx.execute<{ id: string; number: number; origin: string; received_on: string; created_on: string }>(
-      sql`select c.id, c.number, c.origin, c.received_on::text, ${projectDay(sql.raw('c.created_at'), ctx.today)} as created_on
+      sql`select c.id, c.number, c.origin, c.received_on::text, ${projectDaySql('c.created_at', ctx.today)} as created_on
           from change_request c join project p on p.id = c.project_id where c.project_id = ${ctx.projectId} order by c.number`,
     )
   ).rows;
@@ -390,7 +387,7 @@ async function documentFacts(tx: Tx, ctx: ReaderContext, partyBy: PartyBy, keyOf
                 from outgoing o left join report r on r.outgoing_id = o.id left join app_user u on u.id = o.sent_by
                 where o.project_id = ${ctx.projectId} and o.status = 'sent'
                 union all
-                select o.id, o.kind::text, o.sequence, o.title, o.to_party_id, ${projectDay(sql.raw('l.first_opened_at'), ctx.today)} as on, null, null, r.kind::text, true
+                select o.id, o.kind::text, o.sequence, o.title, o.to_party_id, ${projectDaySql('l.first_opened_at', ctx.today)} as on, null, null, r.kind::text, true
                 from outgoing o join report r on r.outgoing_id = o.id join project p on p.id = o.project_id
                 join lateral (select min(x.first_opened_at) as first_opened_at from report_link x where x.report_id = o.id and x.open_count > 0) l on l.first_opened_at is not null
                 where o.project_id = ${ctx.projectId} and o.status = 'approved'`,

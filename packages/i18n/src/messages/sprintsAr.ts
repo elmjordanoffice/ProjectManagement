@@ -42,7 +42,7 @@ export const sprintsAr: typeof sprintsEn = {
     },
     nothingInGroup: 'لا شيء هنا بعد.',
     emptyBody: 'تنتظر هنا كل قصة وعطل ومهمة سينجزها الفريق، بالترتيب الذي ستُنجَز به.',
-    bars: { label: 'الإصدارات', due: 'الاستحقاق {date}', likely: 'المتوقَّع {date}', tooEarly: 'من السابق لأوانه التوقّع' },
+    bars: { label: 'الإصدارات', due: 'الاستحقاق {date}', likely: 'المتوقَّع {date} بالوتيرة الحالية', tooEarly: 'من السابق لأوانه التوقّع' },
     epics: { mostlyIn: 'معظمه في {release}', noItems: 'لا بند بعد.', none: 'لا محور بعد. المحور عمل كبير يُقسَّم إلى قصص.' },
     releases: {
       due: 'الاستحقاق {date} · {clause}',
@@ -51,7 +51,6 @@ export const sprintsAr: typeof sprintsEn = {
       notPlanned: 'بلا موعد مخطَّط',
       delivered: 'سُلِّم في {date}',
       notDelivered: 'لم يُسلَّم بعد',
-      notAccepted: plural({ one: 'بند واحد لم يُقبل بعد', two: 'بندان لم يُقبلا بعد', few: '{count} بنود لم تُقبل بعد', many: '{count} بندًا لم يُقبل بعد', other: '{count} بند لم يُقبل بعد' }),
       allAccepted: 'قُبلت البنود كلها',
       velocity: 'المنجز في كل دورة',
     },
@@ -108,7 +107,7 @@ export const sprintsAr: typeof sprintsEn = {
   sprint: {
     dates: 'من {start} إلى {end}',
     things: { stuck: 'متعثّر', waiting: 'منجز، بانتظار مالك المنتج', added: 'أُضيف بعد البدء' },
-    nothingNeeds: 'لا شيء في هذه الدورة يحتاج إلى انتباه.',
+    nothingListed: 'لا بند متعثّر، ولا بند ينتظر مالك المنتج، ولا بند أُضيف بعد البدء.',
     showMore: 'عرض المزيد',
     showLess: 'عرض أقل',
     everyItem: 'كل البنود',
@@ -223,13 +222,6 @@ export const sprintsAr: typeof sprintsEn = {
     deliveredToast: 'سُجّل تسليم «{release}».',
     deliveryLine: 'تسليم «{milestone}» إلى {party}، ثم يقبله {party} أو يردّ بقائمة عيوب.',
     noParty: 'لا طرف يُستحق له هذا المعلَم، فلا يُطلب من أحد قبوله.',
-    notDone: plural({
-      one: 'بنود لم تُنجَز بعد فيه: بند واحد.',
-      two: 'بنود لم تُنجَز بعد فيه: بندان.',
-      few: 'بنود لم تُنجَز بعد فيه: {count} بنود.',
-      many: 'بنود لم تُنجَز بعد فيه: {count} بندًا.',
-      other: 'بنود لم تُنجَز بعد فيه: {count} بند.',
-    }),
   },
 
   client: {

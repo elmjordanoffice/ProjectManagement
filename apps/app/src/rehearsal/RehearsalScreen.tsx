@@ -398,7 +398,7 @@ export function RehearsalScreen({ rehearsalId }: { rehearsalId: string | null })
   );
   if (!manages) return <Redirect href={'/plan' as Href} />;
   if (room.isPending) return <PageSkeleton rows={3} />;
-  if (!room.data) return <ErrorState message={r.loadError} onRetry={() => void room.refetch()} />;
+  if (!room.data) return <ErrorState message={r.loadError} onRetry={() => void room.refetch()} detail={room.error?.message} />;
   const data = room.data;
   const go = () => project && start.mutate({ projectId: project.id, language: t.locale });
   const latest = data.rehearsal && !data.rehearsal.readOnly ? data.rehearsal : null;

@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
-import { checkInReason } from '@almodeer/domain';
+import { checkInReason, othersWaitOn } from '@almodeer/domain';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -22,7 +22,7 @@ import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
 import { useCommitments, useDrafts, type Commitment } from './data';
 import { commitmentDates, reasonText } from './estimate';
-import { waitingOnMe } from './waiting';
+import { laterGroups, waitingOnMe } from './waiting';
 
 function Panel({ children, label }: { children: React.ReactNode; label: string }) {
   const t = useTheme();
@@ -163,6 +163,7 @@ export function WhatMattersNow() {
   for (const c of open) if (checkInReason(c, me, data.today)) asking.current.ids.add(c.taskId);
   const now = open.filter((c) => asking.current.ids.has(c.taskId));
   const later = open.filter((c) => !asking.current.ids.has(c.taskId));
+  const groups = laterGroups(later, me);
   const byDue = (a: Commitment, b: Commitment) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
   const checkIn = (c: Commitment) => {
     const owner = c.owners.find((o) => o.personId === me);
@@ -172,6 +173,7 @@ export function WhatMattersNow() {
           taskId: c.taskId,
           name: c.name,
           due: c.due,
+          otherDue: c.otherDue,
           percentComplete: c.percentComplete,
           milestone: c.milestone,
           personId: me,
@@ -188,7 +190,7 @@ export function WhatMattersNow() {
         }}
         draft={draftFor.get(c.taskId)}
         managerName={managerName}
-        focus={focus.has(c.taskId)}
+        focus={focus.has(c.taskId) && othersWaitOn(c, me)}
         onOpen={() => sheet.open(c.taskId)}
       />
     );
@@ -340,17 +342,33 @@ export function WhatMattersNow() {
               </Press>
               {showLater ? (
                 <View style={{ gap: space[4] }}>
-                  <Text variant="footnote" tone="muted">
-                    {t.m.now.laterHelp}
-                  </Text>
-                  <View role="list" aria-label={interpolate(t.m.now.laterTitle, { count: String(later.length) })} style={{ gap: space[4] }}>
-                    {later.map((c, i) => (
-                      <View key={c.taskId} role="listitem" style={{ gap: space[4] }}>
-                        {i > 0 ? <Divider /> : null}
-                        {checkIn(c)}
+                  {[
+                    { help: t.m.now.laterHeld, rows: groups.held },
+                    { help: t.m.now[groups.restHelp], rows: groups.rest },
+                  ].map(({ help, rows }) =>
+                    rows.length === 0 ? null : (
+                      <View key={help} style={{ gap: space[4] }}>
+                        <Text variant="footnote" tone="muted">
+                          {help}
+                        </Text>
+                        <View role="list" aria-label={help} style={{ gap: space[4] }}>
+                          {rows.map((c, i) => (
+                            <View key={c.taskId} role="listitem" style={{ gap: space[4] }}>
+                              {i > 0 ? <Divider /> : null}
+                              <View style={{ gap: space[2] }}>
+                                {checkIn(c)}
+                                {c.heldUp && !c.overdue ? (
+                                  <Text variant="footnote" tone="muted" autoDirection>
+                                    {reasonText(t.locale, c, nameOf, me)}
+                                  </Text>
+                                ) : null}
+                              </View>
+                            </View>
+                          ))}
+                        </View>
                       </View>
-                    ))}
-                  </View>
+                    ),
+                  )}
                 </View>
               ) : null}
             </View>

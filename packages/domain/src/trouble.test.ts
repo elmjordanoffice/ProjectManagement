@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import type { RiskReason } from './commitments';
-import { datedReasons, daysLate, dueOf, isAtRisk, isLate, isLateOrAtRisk, isStuck, placeOf, troubleOf, waitingOnOf, type TroubleTask } from './trouble';
+import { deadlinesOf } from './deadlines';
+import { contractDateState, datedReasons, daysLate, dueOf, isAtRisk, isLate, isLateOrAtRisk, isStuck, placeOf, troubleOf, waitingOnOf, type TroubleTask } from './trouble';
 
 const TODAY = '2027-03-10';
 
 const piece = (id: string, over: Partial<TroubleTask> = {}): TroubleTask => ({ id, status: 'not_started', finish: '2027-03-20', deadline: null, baselineFinish: null, progress: 'on_track', waitingOn: [], ...over });
+
+describe('how a contract date stands', () => {
+  const at = (done: boolean, doneOn: string | null, dates = ['2027-02-28']) => contractDateState({ done, doneOn, dates }, TODAY);
+  it('is missed only while its work is open, and a date met after its day is never one that was kept', () => {
+    expect([at(false, null, ['2027-03-10']), at(false, null), at(true, '2027-02-28'), at(true, '2027-03-01'), at(true, null)]).toEqual(['ahead', 'missed', 'kept', 'met_late', 'unknown']);
+  });
+  it('is neither kept nor late when the work was done between the contract’s two dates', () => {
+    const two = ['2027-02-14', '2027-02-28'];
+    expect([at(true, '2027-02-14', two), at(true, '2027-02-20', two), at(true, '2027-03-01', two), at(false, null, two)]).toEqual(['kept', 'unknown', 'met_late', 'missed']);
+  });
+});
 
 describe('due', () => {
   it('is the contract\'s deadline, else the baseline, else the plan', () => {
@@ -12,6 +24,19 @@ describe('due', () => {
     expect(dueOf(all)).toEqual({ due: '2027-04-30', dueSource: 'deadline' });
     expect(dueOf({ ...all, deadline: null })).toEqual({ due: '2027-04-18', dueSource: 'baseline' });
     expect(dueOf({ ...all, deadline: null, baselineFinish: null })).toEqual({ due: '2027-04-25', dueSource: 'plan' });
+  });
+
+  it('is the earlier of two while the contract gives two, whichever was entered second', () => {
+    const at = { deadline: '2027-04-30', baselineFinish: '2027-04-18', finish: '2027-04-25' };
+    expect(dueOf({ ...at, altDeadline: '2027-03-05' })).toEqual({ due: '2027-03-05', dueSource: 'deadline' });
+    expect(dueOf({ ...at, altDeadline: '2027-05-07' })).toEqual({ due: '2027-04-30', dueSource: 'deadline' });
+    expect(deadlinesOf({ deadline: '2027-04-30', deadlineSource: 'Annex B, M3', altDeadline: { date: '2027-03-05', source: 'Clause 4.2' } })).toEqual([
+      { date: '2027-03-05', source: 'Clause 4.2' },
+      { date: '2027-04-30', source: 'Annex B, M3' },
+    ]);
+    expect(deadlinesOf({ deadline: null })).toEqual([]);
+    // Past the earlier and not the later, it is late, as the status counts it.
+    expect(troubleOf([piece('m', { ...at, altDeadline: '2027-03-05' })], TODAY).get('m')).toMatchObject({ due: '2027-03-05', late: true, daysLate: 5 });
   });
 
   it('is nothing for an item of continuous flow in progress with no deadline, which is never late', () => {

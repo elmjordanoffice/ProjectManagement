@@ -24,9 +24,13 @@
  */
 import { z } from 'zod';
 import { createCalendar, moveUnfinishedWork, wouldCreateCycle, type Calendar, type MoveInput, type MoveResult, type MoveTaskInput } from '@almodeer/schedule';
+import { likelySchedule, type AgileEvidence } from './agile/likelySchedule';
+import { countedDeadline, deadlinesOf } from './deadlines';
+import type { Finish } from './finish';
 import { keyTaskOf, moveInputOf, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { chancesReplayed, replayFinish, type FinishChances } from './replay';
 import { contractDatesOf } from './status';
+import { dueOf as dueDateOf } from './trouble';
 import { addCalendarDays } from './workCalendar';
 
 /** At most this many scenarios are kept per project, and this many compared (E95). */
@@ -89,7 +93,11 @@ export const APPLIES_TO_SCHEDULE: ReadonlySet<WhatIfChangeKind> = new Set(['dura
 export interface WhatIfPlan {
   today: string;
   schedule: ScheduleEvidence;
-  /** The pace so far from step 3c, over the plan as it is: days of work done (hundredths) and planned. Null: no likely date. */
+  /** The sprints or continuous flow of the project, with its releases and its backlog; null when its work runs step by step. */
+  agile: AgileEvidence | null;
+  /** When the project finishes, as every page reads it (`finishOf` of the status's forecast): what the plan as it is says. Once it has finished, no scenario is offered. */
+  finish: Finish;
+  /** The pace so far from step 3c, over the plan as it is (its step-by-step work, beside sprints): days of work done (hundredths) and planned. Null: no likely date. */
   pace: { doneHundredths: number; plannedDays: number } | null;
   /**
    * The finish forecast's chances on the plan as it is (section 5), from the progress history: the
@@ -113,6 +121,8 @@ export interface WhatIfPlan {
   money: { currency: string; digits: number; forecastMinor: string | null } | null;
   /** Budget lines, for a typed extra cost. */
   lines: readonly { id: string; name: string; plannedMinor: string }[];
+  /** What of the money the records are too few for, and why. */
+  unread?: WhatIfUnread;
   /** Confirmed delay penalties with their rate, base and cap read from the contract, and the milestone a manager named to count from. */
   penalties: readonly WhatIfPenalty[];
   /** The contract's dated duties that follow a task's start or finish. */
@@ -135,6 +145,19 @@ export interface WhatIfPenalty {
   anchorTaskId: string | null;
 }
 
+/**
+ * What of the money could not be worked out, each with its reason, so that nothing is said of it: "no
+ * payment moves" holds only when every instalment was compared.
+ */
+export interface WhatIfUnread {
+  /** `fee`: the contract's fee is not confirmed; `terms`: no payment term is confirmed; null when the instalments were worked out. */
+  payments: 'fee' | 'terms' | null;
+  /** The instalments the records give no milestone or no share of the fee for, by the contract's own words. */
+  instalments: readonly string[];
+  /** `fee`: the contract's fee is not confirmed; `none`: no delay penalty is confirmed that can be read by the week; null when one was worked out. */
+  penalties: 'fee' | 'none' | null;
+}
+
 /** A date worked out two ways: if the rest goes to plan, and at the pace so far. */
 export interface TwoDates {
   earliest: string;
@@ -150,6 +173,10 @@ export interface WhatIfMilestone {
   source: string | null;
   other: { date: string; source: string | null } | null;
   owedToParty: boolean;
+  /** Its work is done: nothing about it moves, and it is counted with none still to come. */
+  done: boolean;
+  /** The day it was done; null when none is recorded, and missing from a scenario applied before it was kept. */
+  doneOn?: string | null;
   dates: TwoDates;
   asIs: TwoDates;
 }
@@ -160,6 +187,8 @@ export interface WhatIfCommitment {
   owners: string[];
   owedTo: string | null;
   due: string;
+  /** The contract's second date while neither is settled; missing from a scenario applied before it was kept. */
+  otherDue?: string | null;
   finish: string;
   asIsFinish: string;
 }
@@ -174,6 +203,15 @@ export interface PenaltyReading {
   fullMinor: string;
   partMinor: string;
   capped: boolean;
+}
+
+/** A commitment on both bases, with the day it is due. */
+export interface CommitmentDates {
+  taskId: string;
+  name: string;
+  due: string;
+  dates: TwoDates;
+  asIs: TwoDates;
 }
 
 export interface WhatIfPenaltyResult {
@@ -202,10 +240,11 @@ export interface WhatIfResult {
    * stretches; null when the forecast has no chances to give.
    */
   chances: { now: FinishChances; asIs: FinishChances } | null;
-  /** The headline date (the base's), its distance from the plan as it is in working days (positive: later). */
-  headline: { date: string; asIs: string; workingDays: number } | null;
+  /** The headline date (the base's), and the plan as it is on the same basis. */
+  headline: { date: string; asIs: string } | null;
   milestones: WhatIfMilestone[];
-  commitments: { late: WhatIfCommitment[]; backOnDates: WhatIfCommitment[]; asIsLate: number };
+  /** `dates`: all of them but those moved after go-live, on both bases; missing from a scenario applied before it was kept. */
+  commitments: { late: WhatIfCommitment[]; backOnDates: WhatIfCommitment[]; asIsLate: number; dates?: CommitmentDates[] };
   money: {
     payments: { id: string; label: string; clause: string | null; amountMinor: string; milestone: string; on: TwoDates; asIs: TwoDates; dueOn: TwoDates | null; asIsDueOn: TwoDates | null }[];
     costs: { lineId: string; name: string; amountMinor: string }[];
@@ -213,6 +252,8 @@ export interface WhatIfResult {
     forecastMinor: string | null;
     withCostsMinor: string | null;
     penalties: WhatIfPenaltyResult[];
+    /** Missing from a scenario applied before it was kept: what was compared is then not known. */
+    unread?: WhatIfUnread;
   };
   moves: {
     critical: { added: { taskId: string; name: string }[]; removed: { taskId: string; name: string }[] };
@@ -429,10 +470,15 @@ function neededAt(remaining: number, doneHundredths: number, plannedDays: number
 }
 
 /** Step 3c's likely date for a date the Schedule gives, at the pace so far; null with no pace. */
-export function likelyOf(date: string, today: string, calendar: Calendar, pace: WhatIfPlan['pace']): string | null {
+function likelyOf(date: string, today: string, calendar: Calendar, pace: WhatIfPlan['pace']): string | null {
   if (!pace || pace.plannedDays === 0 || pace.doneHundredths * 5 < pace.plannedDays * 100) return null;
   const remaining = Math.max(0, calendar.workdaysBetween(today, date));
   return remaining === 0 ? date : calendar.addWorkdays(today, neededAt(remaining, pace.doneHundredths, pace.plannedDays));
+}
+
+/** A task's finish on the likely Schedule; with no task named, the last day of all its work. */
+function likelyIn(likely: ReadonlyMap<string, string>, taskId: string | null): string | null {
+  return taskId ? (likely.get(taskId) ?? null) : ([...likely.values()].sort().at(-1) ?? null);
 }
 
 /** Days between two dates, counted in calendar days. */
@@ -474,6 +520,8 @@ interface Worked {
   input: MoveInput;
   calendar: Calendar;
   dates: Map<string, { start: string; finish: string }>;
+  /** Each task's finish at the pace so far, from the likely Schedule of work in sprints or flow; null when a date's likely one is worked out from the pace (`likelyOf`). */
+  likely: ReadonlyMap<string, string> | null;
   critical: string[];
   keyId: string | null;
   keyEarliest: string;
@@ -482,23 +530,51 @@ interface Worked {
   skipped: number[];
 }
 
-/** Works out the scenario's Schedule: the copy with every change, moved as step 3c moves it. */
+/**
+ * The scenario's Schedule of a project that runs in sprints or continuous flow, laid out as its own Schedule
+ * and its finish forecast lay it out (`likelySchedule`): releases from the backlog and the sprints, phases
+ * lasting until their releases, and the work after them moving with them.
+ */
+function workInSprints(plan: WhatIfPlan, agile: AgileEvidence, scenario: MoveInput, cal: { workingWeekdays: number[]; holidays: string[] }, removed: ReadonlySet<string>): Pick<Worked, 'dates' | 'likely' | 'critical'> {
+  const own = new Map(plan.schedule.tasks.map((t) => [t.id, t]));
+  const evidence: ScheduleEvidence = {
+    ...plan.schedule,
+    calendar: cal,
+    tasks: scenario.tasks.map((t): ScheduleTaskEvidence => ({ ...own.get(t.id)!, duration: t.duration, constraintType: t.constraint.type, constraintDate: t.constraint.date ?? null, manualStart: t.start ?? null })),
+    links: scenario.links.map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: l.lag.value, lagUnit: l.lag.unit })),
+  };
+  const work = likelySchedule(evidence, { ...agile, items: agile.items.filter((i) => !removed.has(i.id)) }, plan.today, { pace: plan.pace });
+  const dates = new Map<string, { start: string; finish: string }>();
+  for (const d of work.inSprints) if (d.start && d.finish) dates.set(d.id, { start: d.start, finish: d.finish });
+  const likely = work.likely ? new Map(work.likely.tasks.map((t) => [t.id, t])) : null;
+  // A team finishing faster than planned brings the likely date before the planned one: the earliest is then the likely one, as the forecast has it.
+  for (const t of work.earliest.tasks) {
+    const l = likely?.get(t.id);
+    dates.set(t.id, l && l.finish < t.finish ? { start: l.start, finish: l.finish } : { start: t.start, finish: t.finish });
+  }
+  return { dates, likely: likely && new Map([...likely].map(([taskId, t]) => [taskId, t.finish])), critical: work.earliest.criticalPath };
+}
+
+/** Works out the scenario's Schedule: the copy with every change, moved as step 3c moves it, or laid out in its sprints. */
 function workSchedule(plan: WhatIfPlan, changes: readonly WhatIfChange[]): Worked {
-  const calendar = createCalendar(scenarioCalendar(plan, changes));
+  const days = scenarioCalendar(plan, changes);
+  const calendar = createCalendar(days);
   const edits = scheduleEdits(plan, changes);
   const removed = deferredBy(changes);
   const input = scenarioInput(plan, edits, removed, calendar);
   const moved = moveUnfinishedWork(input);
   const key = keyTaskOf({ tasks: plan.schedule.tasks.filter((t) => !removed.has(t.id)), finishesOn: plan.schedule.finishesOn }, moved);
-  const dates = new Map(moved.after.tasks.map((t) => [t.id, { start: t.start, finish: t.finish }]));
+  const laid = plan.agile
+    ? workInSprints(plan, plan.agile, input, days, removed)
+    : { dates: new Map(moved.after.tasks.map((t) => [t.id, { start: t.start, finish: t.finish }])), likely: null, critical: moved.after.criticalPath };
+  const last = [...laid.dates.values()].map((d) => d.finish).sort().at(-1);
   return {
     moved,
     input,
     calendar,
-    dates,
-    critical: moved.after.criticalPath,
+    ...laid,
     keyId: key?.id ?? null,
-    keyEarliest: key ? dates.get(key.id)!.finish : moved.after.projectFinish,
+    keyEarliest: key ? laid.dates.get(key.id)!.finish : (last ?? moved.after.projectFinish),
     removed,
     skipped: edits.skipped,
   };
@@ -528,21 +604,18 @@ export function workOutScenario(
   const { today } = plan;
   const names = new Map(plan.schedule.tasks.map((t) => [t.id, t.name]));
   const parents = new Set(plan.schedule.tasks.map((t) => t.parentId).filter((p): p is string => p !== null));
-  const two = (w: Worked, date: string): TwoDates => ({ earliest: date, likely: likelyOf(date, today, w.calendar, plan.pace) });
+  const two = (w: Worked, date: string, taskId: string | null): TwoDates => ({ earliest: date, likely: w.likely ? likelyIn(w.likely, taskId) : likelyOf(date, today, w.calendar, plan.pace) });
   const finishIn = (w: Worked, taskId: string) => w.dates.get(taskId)?.finish ?? null;
 
   // 1. The key date and the contract's dates, whatever the length of their work.
   const keyTask = now.keyId ? plan.schedule.tasks.find((t) => t.id === now.keyId)! : null;
-  const keyDates = two(now, now.keyEarliest);
+  const keyDates = two(now, now.keyEarliest, now.keyId);
   const asIsKeyEarliest = now.keyId && asIs.dates.has(now.keyId) ? asIs.dates.get(now.keyId)!.finish : asIs.keyEarliest;
-  const keyAsIs = two(asIs, asIsKeyEarliest);
+  const keyAsIs = two(asIs, asIsKeyEarliest, now.keyId);
   const pick = (d: TwoDates) => (base === 'pace' ? d.likely : d.earliest);
   const headDate = pick(keyDates);
   const headAsIs = pick(keyAsIs);
-  const headline =
-    headDate && headAsIs
-      ? { date: headDate, asIs: headAsIs, workingDays: headDate >= headAsIs ? asIs.calendar.workdaysBetween(headAsIs, headDate) : -asIs.calendar.workdaysBetween(headDate, headAsIs) }
-      : null;
+  const headline = headDate && headAsIs ? { date: headDate, asIs: headAsIs } : null;
 
   // The chances: the project's own stretches, the past a scenario does not change, each replayed on the scenario's Schedule.
   const chances =
@@ -562,35 +635,50 @@ export function workOutScenario(
           source: first.source,
           other: second ?? null,
           owedToParty: t.owedToParty,
-          dates: two(now, finishIn(now, t.id)!),
-          asIs: two(asIs, finishIn(asIs, t.id)!),
+          done: t.status === 'done',
+          doneOn: t.status === 'done' ? (t.finishedOn ?? null) : null,
+          dates: two(now, finishIn(now, t.id)!, t.id),
+          asIs: two(asIs, finishIn(asIs, t.id)!, t.id),
         },
       ];
     })
     .sort((a, b) => a.deadline.localeCompare(b.deadline) || a.name.localeCompare(b.name));
 
-  // 2. Commitments: assigned, unfinished leaf tasks; due on their deadline, their baseline's finish, or the plan's finish as it is.
+  // 2. Commitments: assigned, unfinished leaf tasks, due as every page has them due: the earlier of the contract's dates, else
+  // their baseline's finish, else the day the plan itself gives them, never the day unfinished work would move to.
+  const planned = new Map(asIs.moved.before.tasks.map((t) => [t.id, t.finish]));
+  const inFlow = new Set(plan.agile?.cadence === 'flow' ? plan.agile.items.map((i) => i.id) : []);
   const commitments = plan.schedule.tasks
     .filter((t) => !parents.has(t.id) && t.status !== 'done' && (plan.people[t.id]?.owners.length ?? 0) > 0 && asIs.dates.has(t.id))
-    .map((t): WhatIfCommitment & { removed: boolean } => {
+    .flatMap((t): (WhatIfCommitment & { removed: boolean })[] => {
       const asIsFinish = finishIn(asIs, t.id)!;
-      const due = t.deadline ?? plan.schedule.baseline?.tasks[t.id]?.finish ?? asIsFinish;
-      return {
+      const { due } = dueDateOf({
+        deadline: t.deadline,
+        altDeadline: t.altDeadline,
+        baselineFinish: plan.schedule.baseline?.tasks[t.id]?.finish ?? null,
+        finish: planned.get(t.id) ?? asIsFinish,
+        inProgressSince: inFlow.has(t.id) && t.status === 'in_progress' ? today : null,
+      });
+      if (due === null) return [];
+      const [, second] = deadlinesOf({ deadline: t.deadline, altDeadline: t.altDeadline ? { date: t.altDeadline, source: null } : null });
+      return [{
         taskId: t.id,
         name: t.name,
         owners: [...(plan.people[t.id]?.owners ?? [])],
         owedTo: plan.people[t.id]?.owedTo ?? null,
         due,
+        otherDue: second?.date ?? null,
         finish: finishIn(now, t.id) ?? asIsFinish,
         asIsFinish,
         removed: now.removed.has(t.id),
-      };
+      }];
     });
   const byOwed = (a: WhatIfCommitment, b: WhatIfCommitment) => (a.owedTo ? 0 : 1) - (b.owedTo ? 0 : 1) || a.due.localeCompare(b.due) || a.name.localeCompare(b.name);
   const strip = ({ removed: _removed, ...c }: WhatIfCommitment & { removed: boolean }): WhatIfCommitment => c;
   const late = commitments.filter((c) => !c.removed && c.finish > c.due).sort(byOwed).map(strip);
   const backOnDates = commitments.filter((c) => !c.removed && c.asIsFinish > c.due && c.finish <= c.due).sort(byOwed).map(strip);
   const asIsLate = commitments.filter((c) => c.asIsFinish > c.due).length;
+  const commitmentDates = commitments.filter((c) => !c.removed).map((c): CommitmentDates => ({ taskId: c.taskId, name: c.name, due: c.due, dates: two(now, c.finish, c.taskId), asIs: two(asIs, c.asIsFinish, c.taskId) }));
 
   // 3. Money: instalments whose milestone moves, typed costs, and the delay penalty.
   const dueOf = (w: Worked, d: TwoDates): TwoDates | null => {
@@ -602,8 +690,8 @@ export function workOutScenario(
   const payments = plan.payments
     .filter((p) => now.dates.has(p.taskId) && asIs.dates.has(p.taskId))
     .map((p) => {
-      const on = two(now, finishIn(now, p.taskId)!);
-      const was = two(asIs, finishIn(asIs, p.taskId)!);
+      const on = two(now, finishIn(now, p.taskId)!, p.taskId);
+      const was = two(asIs, finishIn(asIs, p.taskId)!, p.taskId);
       return { id: p.id, label: p.label, clause: p.clause, amountMinor: p.amountMinor, milestone: names.get(p.taskId) ?? '', on, asIs: was, dueOn: dueOf(now, on), asIsDueOn: dueOf(asIs, was) };
     })
     .filter((p) => p.on.earliest !== p.asIs.earliest || p.on.likely !== p.asIs.likely);
@@ -620,8 +708,8 @@ export function workOutScenario(
     const movesOne = p.milestoneIds.some((m) => finishIn(now, m) !== finishIn(asIs, m));
     const read = (w: Worked) => {
       if (!anchor) return { earliest: null, likely: null };
-      const d = two(w, finishIn(w, anchor.id) ?? w.keyEarliest);
-      return { earliest: penaltyAt(p, anchor.deadline!, d.earliest), likely: penaltyAt(p, anchor.deadline!, d.likely) };
+      const d = two(w, finishIn(w, anchor.id) ?? w.keyEarliest, anchor.id);
+      return { earliest: penaltyAt(p, countedDeadline(anchor)!, d.earliest), likely: penaltyAt(p, countedDeadline(anchor)!, d.likely) };
     };
     return {
       penaltyId: p.id,
@@ -629,7 +717,7 @@ export function workOutScenario(
       capMinor: p.capMinor,
       rateClause: p.rateClause,
       capClause: p.capClause,
-      anchor: anchor ? { taskId: anchor.id, name: anchor.name, deadline: anchor.deadline! } : null,
+      anchor: anchor ? { taskId: anchor.id, name: anchor.name, deadline: countedDeadline(anchor)! } : null,
       ask: !anchor && movesOne,
       readings: read(now),
       asIs: read(asIs),
@@ -662,18 +750,18 @@ export function workOutScenario(
     .map((t) => {
       const a = asIs.dates.get(t.id)!;
       const n = now.dates.get(t.id) ?? a;
-      return { taskId: t.id, name: t.name, start: n.start, finish: n.finish, asIsStart: a.start, asIsFinish: a.finish, deadline: t.deadline };
+      return { taskId: t.id, name: t.name, start: n.start, finish: n.finish, asIsStart: a.start, asIsFinish: a.finish, deadline: countedDeadline(t) };
     });
 
   return {
     today,
     base,
-    key: { taskId: keyTask?.id ?? null, name: keyTask?.name ?? null, contract: keyTask?.deadline ?? plan.schedule.finishesOn, source: keyTask?.deadlineSource ?? null, dates: keyDates, asIs: keyAsIs },
+    key: { taskId: keyTask?.id ?? null, name: keyTask?.name ?? null, contract: (keyTask && countedDeadline(keyTask)) ?? plan.schedule.finishesOn, source: keyTask?.deadlineSource ?? null, dates: keyDates, asIs: keyAsIs },
     chances,
     headline,
     milestones,
-    commitments: { late, backOnDates, asIsLate },
-    money: { payments, costs, forecastMinor, withCostsMinor, penalties },
+    commitments: { late, backOnDates, asIsLate, dates: commitmentDates },
+    money: { payments, costs, forecastMinor, withCostsMinor, penalties, unread: plan.unread },
     moves: {
       critical: {
         added: now.critical.filter((t) => !asIsCritical.has(t)).map(named),

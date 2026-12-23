@@ -229,7 +229,7 @@ describe('what is owed between two sides, on a representative’s own Today', ()
       ['Client review of the design', '2027-02-28', 2, true, false, [['Salma Rahman', 'sure']]],
       ['Anonymised test data from the client', '2027-05-23', 0, false, false, [['Salma Rahman', null]]],
     ]);
-    expect(salma.youAreOwed.filter((r) => !r.kept).map((r) => [r.name, r.planned, r.needsYou])).toEqual([
+    expect(salma.youAreOwed.filter((r) => !r.kept).map((r) => [r.name, r.agreed, r.needsYou])).toEqual([
       ['Solution design accepted', false, true],
       ['Integration complete', false, false],
       ['Release for user acceptance testing', false, false],
@@ -519,7 +519,7 @@ describe('people prompts', () => {
     expect(prompts.find((p) => p.personId === person('Salma'))!.facts).toMatchObject({ kind: 'conversation', reason: 'lowered', previous: 'sure', checkedOn: TODAY });
     expect(byPerson('Dana')).toEqual(['conversation']);
     const tariq = prompts.find((p) => p.personId === person('Tariq') && p.kind === 'overloaded')!;
-    expect(tariq.facts.kind === 'overloaded' && tariq.facts.weeks[0]).toEqual({ start: '2027-03-14', assignedDays: 9, capacityDays: 5 });
+    expect(tariq.facts.kind === 'overloaded' && tariq.facts.weeks[0]).toEqual({ start: '2027-03-14', assignedDays: 9, capacityDays: 5, waitingDays: 9 });
     expect(JSON.stringify(prompts)).not.toMatch(/score|percent/i);
   });
 
