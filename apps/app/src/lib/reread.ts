@@ -16,12 +16,12 @@ const nameOf = (change: MutationKey | undefined): readonly unknown[] => (Array.i
 
 /**
  * What needs the person, and what each project says of itself on a page of all of them: almost anything they do can settle a
- * matter or bring one, so both are asked again after every change that is kept, except to their own settings (`me.…`). What a
- * project prepares when it is opened changes only some of them, and the page that asked for it reads those again itself.
+ * matter or bring one, so both are asked again after every change that is kept, except to their own settings (`me.…`). What the
+ * projects prepare when all of them are opened mostly changes nothing, and the page that asked for it is told where it did: it
+ * reads those projects again itself.
  */
 export function rereadMatters(qc: QueryClient, change?: MutationKey): Promise<unknown> | undefined {
   const [router, name] = nameOf(change);
-  if (router === 'me') return undefined;
-  const routers = router === 'today' && name === 'prepare' ? ['matters'] : ['matters', 'today'];
-  return Promise.all(routers.map((one) => qc.invalidateQueries({ queryKey: [[one]] })));
+  if (router === 'me' || (router === 'today' && name === 'prepare')) return undefined;
+  return Promise.all(['matters', 'today'].map((one) => qc.invalidateQueries({ queryKey: [[one]] })));
 }

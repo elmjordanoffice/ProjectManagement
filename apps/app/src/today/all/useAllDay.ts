@@ -83,7 +83,7 @@ function usePrepareAll(projects: readonly ProjectSummary[]): void {
     for (const p of chosen) for (const step of stepsFor(p.myRole)) markStep(userId, p.id, step);
     run(
       { projectIds: chosen.map((p) => p.id), language },
-      { onSuccess: ({ recorded }) => void Promise.all(recorded.map((projectId) => client.invalidateQueries({ queryKey: api.today.project.queryKey({ projectId }) }))) },
+      { onSuccess: ({ recorded }) => void Promise.all(recorded.flatMap((projectId) => [api.matters.list.queryKey({ projectId }), api.today.project.queryKey({ projectId })].map((queryKey) => client.invalidateQueries({ queryKey })))) },
     );
   }, [named]);
 }

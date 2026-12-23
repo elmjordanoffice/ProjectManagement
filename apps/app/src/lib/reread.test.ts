@@ -18,10 +18,13 @@ describe('what a change that is kept reads again', () => {
     expect(await askedAgainAfter(undefined)).toBe(true);
   });
 
-  it('asks again what each project says of itself on a page of all of them, but for what opening one prepared', async () => {
+  it('asks again what each project says of itself on a page of all of them', async () => {
     expect(await askedAgainAfter([['plan', 'updateTask']], ['today', 'project'])).toBe(true);
     expect(await askedAgainAfter([['today', 'ask']], ['today', 'project'])).toBe(true);
-    expect(await askedAgainAfter([['today', 'prepare']])).toBe(true);
+  });
+
+  it('leaves what opening them all prepared to the page that is told where something was recorded', async () => {
+    expect(await askedAgainAfter([['today', 'prepare']])).toBe(false);
     expect(await askedAgainAfter([['today', 'prepare']], ['today', 'project'])).toBe(false);
   });
 
