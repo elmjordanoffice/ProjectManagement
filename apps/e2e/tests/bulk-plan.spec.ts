@@ -1,11 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { DEMO, USERS, heading, setLanguage, signInAs, trpc } from './helpers';
+import { chosenBar, closePanel, line, openMore, openTask, told, undoBeside, unfold } from './plan-pages';
 
 /**
  * Changing several tasks at once (UX-60) and a task's activity (UX-55): the project manager
- * chooses rows with Shift, Ctrl and the arrow keys, changes them from the selection bar in one
- * change, undoes and redoes it, pastes rows from a spreadsheet, and chooses tasks on All tasks; a
- * comment names a teammate and carries a file.
+ * chooses rows with Shift, Ctrl and the arrow keys, changes them from the bar at the foot in one
+ * change, undoes and redoes it, pastes rows from a spreadsheet, and chooses tasks in the List of
+ * Tasks; a comment names a teammate and carries a file.
  *
  * Every test puts the plan back as it found it, so the journeys and screens after it see the demo plan.
  */
@@ -19,10 +20,9 @@ const TRAINING = 'Train forty client staff as trainers';
 const HANDBOOK = 'Write the operations handbook';
 const SYSTEM = 'System testing';
 
-const row = (page: Page, n: number, name: string) => page.getByRole('listitem', { name: `Row ${n}, ${name}` });
-const chosenRow = (page: Page, n: number, name: string) => page.getByRole('listitem', { name: `Row ${n}, ${name}, chosen` });
-const bar = (page: Page) => page.getByRole('toolbar', { name: 'Chosen tasks' });
-const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'Schedule' });
+const ring = (page: Page, name: string) => page.getByRole('checkbox', { name: `Choose ${name}`, exact: true });
+/** Undo and Redo of the Schedule's heading. */
+const turn = (page: Page, way: 'Undo' | 'Redo') => page.getByRole('main').getByRole('button', { name: way, exact: true }).first();
 
 interface Task {
   id: string;
@@ -57,27 +57,29 @@ test('the project manager chooses rows with Shift and Ctrl, shifts their dates i
   await signInAs(page, USERS.layla.email, '/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();
   const before = await startsOf(page, [ENVS, RESULTS]);
+  const bar = chosenBar(page);
 
-  await row(page, 12, ENVS).getByText(ENVS).click();
-  await row(page, 14, RESULTS).getByText(RESULTS).click({ modifiers: ['Shift'] });
-  await expect(bar(page).getByText('3 tasks chosen')).toBeVisible();
-  await expect(chosenRow(page, 13, BOOKING)).toBeVisible();
-  // Ctrl and click takes one row back out.
-  await row(page, 13, BOOKING).getByText(BOOKING).click({ modifiers: ['ControlOrMeta'] });
-  await expect(bar(page).getByText('2 tasks chosen')).toBeVisible();
-  await expect(row(page, 13, BOOKING)).toBeVisible();
-  // One link from one task: several chosen tasks are linked from the bar instead.
-  await expect(toolbar(page).getByRole('button', { name: 'Link', exact: true })).toBeDisabled();
+  await ring(page, ENVS).click();
+  await expect(page.getByText('1 chosen', { exact: true })).toBeVisible();
+  await line(page, RESULTS).click({ modifiers: ['Shift'] });
+  await expect(page.getByText('3 chosen', { exact: true })).toBeVisible();
+  await expect(ring(page, BOOKING)).toBeChecked();
+  // Ctrl and click takes one row back out, and opens nothing.
+  await line(page, BOOKING).click({ modifiers: ['ControlOrMeta'] });
+  await expect(page.getByText('2 chosen', { exact: true })).toBeVisible();
+  await expect(ring(page, BOOKING)).not.toBeChecked();
+  await expect(ring(page, RESULTS)).toBeChecked();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await bar(page).getByRole('button', { name: 'Shift dates' }).click();
+  await bar.getByRole('button', { name: 'Shift dates' }).click();
   const sheet = page.getByRole('dialog', { name: 'Shift 2 tasks' });
   await sheet.getByRole('textbox', { name: 'Working days' }).fill('0');
   await sheet.getByRole('button', { name: 'Shift', exact: true }).click();
   await expect(sheet.getByText('Write a whole number of working days, from 1 to 3650.')).toBeVisible();
   await sheet.getByRole('textbox', { name: 'Working days' }).fill('3');
-  await sheet.getByRole('button', { name: 'Shift', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Move 3 working days later', exact: true }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByText('2 tasks moved 3 days later.')).toBeVisible();
+  await expect(told(page, '2 tasks moved 3 days later.')).toBeVisible();
   await expect.poll(() => startsOf(page, [ENVS, RESULTS])).not.toEqual(before);
   const shifted = await startsOf(page, [ENVS, RESULTS]);
 
@@ -88,65 +90,67 @@ test('the project manager chooses rows with Shift and Ctrl, shifts their dates i
     await expect.poll(() => startsOf(page, [ENVS, RESULTS])).toEqual(before);
     await answered(page, () => page.keyboard.press('ControlOrMeta+Shift+z'));
     await expect.poll(() => startsOf(page, [ENVS, RESULTS])).toEqual(shifted);
-    await answered(page, () => toolbar(page).getByRole('button', { name: 'Undo', exact: true }).click());
+    await answered(page, () => turn(page, 'Undo').click());
     await expect.poll(() => startsOf(page, [ENVS, RESULTS])).toEqual(before);
     await answered(page, () => page.keyboard.press('Control+y'));
     await expect.poll(() => startsOf(page, [ENVS, RESULTS])).toEqual(shifted);
-    await expect(page.getByText('Redone.').first()).toBeVisible();
-    await toolbar(page).getByRole('button', { name: 'Redo', exact: true }).click();
-    await expect(page.getByText('Nothing to redo.')).toBeVisible();
+    await expect(told(page, 'Redone.')).toBeVisible();
+    // Nothing is left to redo, so its button is off.
+    await expect(turn(page, 'Redo')).toBeDisabled();
   } finally {
-    await toolbar(page).getByRole('button', { name: 'Undo', exact: true }).click();
+    await turn(page, 'Undo').click();
     await expect.poll(() => startsOf(page, [ENVS, RESULTS])).toEqual(before);
   }
 
   await page.keyboard.press('Escape');
-  await expect(bar(page)).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
 });
 
 test('Shift and the arrow keys choose rows; Delete removes them with one question, and one Undo brings back the same tasks', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/schedule');
   const before = (await planOf(page)).tasks.map((t) => t.id);
-  await row(page, 26, MATERIALS).getByText(MATERIALS).click();
+  await ring(page, MATERIALS).click();
   await page.keyboard.press('Shift+ArrowDown');
   await page.keyboard.press('Shift+ArrowDown');
-  await expect(bar(page).getByText('3 tasks chosen')).toBeVisible();
-  await expect(chosenRow(page, 28, HANDBOOK)).toBeVisible();
+  await expect(page.getByText('3 chosen', { exact: true })).toBeVisible();
+  await expect(ring(page, HANDBOOK)).toBeChecked();
   await page.keyboard.press('Shift+ArrowUp');
-  await expect(bar(page).getByText('2 tasks chosen')).toBeVisible();
+  await expect(page.getByText('2 chosen', { exact: true })).toBeVisible();
+  await expect(ring(page, HANDBOOK)).not.toBeChecked();
 
   await page.keyboard.press('Delete');
   const confirm = page.getByRole('dialog', { name: 'Delete 2 tasks?' });
-  await expect(confirm.getByText('Their links, assignments and comments go with them. Undo puts it all back.')).toBeVisible();
-  await confirm.getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText('2 tasks deleted.')).toBeVisible();
+  await expect(confirm.getByText('Links, people and comments go with it. Undo brings all of it back.')).toBeVisible();
+  await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(told(page, '2 tasks deleted.')).toBeVisible();
   await expect.poll(async () => (await planOf(page)).tasks.length).toBe(before.length - 2);
-  await expect(page.getByRole('listitem', { name: new RegExp(TRAINING) })).toHaveCount(0);
+  await expect(line(page, TRAINING)).toHaveCount(0);
 
-  await page.getByText('2 tasks deleted.').locator('xpath=..').getByRole('button', { name: 'Undo' }).click();
+  await undoBeside(page, '2 tasks deleted.').click();
   await expect.poll(async () => (await planOf(page)).tasks.map((t) => t.id)).toEqual(before);
-  await expect(row(page, 27, TRAINING)).toBeVisible();
+  await expect(line(page, TRAINING)).toBeVisible();
 });
 
-test('Link in sequence links the chosen tasks top to bottom, and Undo takes the links away', async ({ page }) => {
+test('Link in order links the chosen tasks top to bottom, and Undo takes the links away', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/schedule');
   const links = (await planOf(page)).links.length;
-  await row(page, 26, MATERIALS).getByText(MATERIALS).click();
-  await row(page, 28, HANDBOOK).getByText(HANDBOOK).click({ modifiers: ['ControlOrMeta'] });
-  await expect(bar(page).getByText('2 tasks chosen')).toBeVisible();
-  await bar(page).getByRole('button', { name: 'Link in sequence' }).click();
-  await expect(page.getByText('1 link added.')).toBeVisible();
+  await ring(page, MATERIALS).click();
+  await line(page, HANDBOOK).click({ modifiers: ['ControlOrMeta'] });
+  await expect(page.getByText('2 chosen', { exact: true })).toBeVisible();
+  const link = chosenBar(page).getByRole('button', { name: 'Link in order' });
+  await link.click();
+  await expect(told(page, '1 link added.')).toBeVisible();
   await expect.poll(async () => (await planOf(page)).links.length).toBe(links + 1);
   // Already linked: nothing more to add.
-  await expect(bar(page).getByRole('button', { name: 'Link in sequence' })).toBeDisabled();
-  await toolbar(page).getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(link).toBeDisabled();
+  await turn(page, 'Undo').click();
   await expect.poll(async () => (await planOf(page)).links.length).toBe(links);
 });
 
-test('rows pasted from a spreadsheet are previewed, then added after the selected task as one change', async ({ page }) => {
+test('rows pasted from a spreadsheet are previewed, then added after the row the keyboard is on as one change', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/schedule');
   const before = (await planOf(page)).tasks.map((t) => t.id);
-  await row(page, 20, SYSTEM).getByText(SYSTEM).click();
+  await line(page, SYSTEM).focus();
   await page.evaluate((text) => {
     const data = new DataTransfer();
     data.setData('text/plain', text);
@@ -162,11 +166,13 @@ test('rows pasted from a spreadsheet are previewed, then added after the selecte
 
   await sheet.getByRole('button', { name: 'Add 2 tasks' }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByText('2 tasks added.')).toBeVisible();
-  await expect(row(page, 21, 'Draft the test plan')).toBeVisible();
-  await expect(row(page, 22, 'Review the test plan')).toBeVisible();
+  await expect(told(page, '2 tasks added.')).toBeVisible();
+  const names = async () => (await planOf(page)).tasks.map((t) => t.name);
+  await expect.poll(async () => (await names()).slice((await names()).indexOf(SYSTEM) + 1).slice(0, 2)).toEqual(['Draft the test plan', 'Review the test plan']);
+  await expect(line(page, 'Draft the test plan')).toBeVisible();
+  await expect(line(page, 'Review the test plan')).toBeVisible();
 
-  await page.getByText('2 tasks added.').locator('xpath=..').getByRole('button', { name: 'Undo' }).click();
+  await undoBeside(page, '2 tasks added.').click();
   await expect.poll(async () => (await planOf(page)).tasks.map((t) => t.id)).toEqual(before);
 });
 
@@ -174,14 +180,19 @@ test('a team member cannot choose several rows: the plan is theirs to read', asy
   await signInAs(page, USERS.yousef.email, null);
   await setLanguage(page.request, 'en');
   await page.goto('/plan/schedule');
-  await row(page, 12, ENVS).getByText(ENVS).click();
-  await row(page, 14, RESULTS).getByText(RESULTS).click({ modifiers: ['Shift'] });
-  await expect(row(page, 14, RESULTS)).toHaveAttribute('aria-current', 'true');
-  await expect(bar(page)).toHaveCount(0);
-  await expect(toolbar(page).getByRole('button', { name: 'Redo' })).toHaveCount(0);
+  await expect(line(page, ENVS)).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /^Choose / })).toHaveCount(0);
+  await line(page, ENVS).focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(line(page, BOOKING)).toBeFocused();
+  await expect(chosenBar(page)).toHaveCount(0);
+  await expect(turn(page, 'Redo')).toHaveCount(0);
+  const more = await openMore(page);
+  await expect(more.getByRole('menuitem', { name: 'Keyboard shortcuts' })).toBeVisible();
+  await expect(more.getByRole('menuitem', { name: /Undo|Redo|Choose several|Paste/ })).toHaveCount(0);
 });
 
-test('on All tasks the project manager ticks tasks and assigns someone to them all; a team member is not offered the boxes', async ({ page }) => {
+test('in the List the project manager chooses tasks and assigns someone to them all; a team member is not offered it', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
   await expect(heading(page, 'Tasks')).toBeVisible();
   const hana = (await planOf(page)).people.find((p) => p.name === USERS.hana.name)!.id;
@@ -191,87 +202,97 @@ test('on All tasks the project manager ticks tasks and assigns someone to them a
   };
   expect(await onBoth()).toEqual([false, false]);
 
-  // The box shows when the pointer is over its row; clicking moves the pointer there first.
-  await page.getByRole('checkbox', { name: `Choose ${ENVS}` }).click();
-  await expect(bar(page).getByText('1 task chosen')).toBeVisible();
-  await page.getByRole('checkbox', { name: `Choose ${BOOKING}` }).click();
-  await expect(bar(page).getByText('2 tasks chosen')).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: `Choose ${BOOKING}` })).toHaveAttribute('aria-checked', 'true');
+  await (await openMore(page)).getByRole('menuitem', { name: 'Choose several' }).click();
+  await ring(page, ENVS).click();
+  await expect(page.getByText('1 chosen', { exact: true })).toBeVisible();
+  await ring(page, BOOKING).click();
+  await expect(page.getByText('2 chosen', { exact: true })).toBeVisible();
+  await expect(ring(page, BOOKING)).toBeChecked();
 
-  await bar(page).getByRole('button', { name: 'Assign' }).click();
+  await chosenBar(page).getByRole('button', { name: 'Assign', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Assign 2 tasks' });
   await sheet.getByRole('radio', { name: new RegExp(`^${USERS.hana.name}`) }).click();
-  await sheet.getByRole('button', { name: 'Assign', exact: true }).click();
-  await expect(page.getByText(`${USERS.hana.name} added to 2 tasks.`)).toBeVisible();
+  await sheet.getByRole('button', { name: `Assign to ${USERS.hana.name}`, exact: true }).click();
+  const added = `${USERS.hana.name} added to 2 tasks.`;
+  await expect(told(page, added)).toBeVisible();
   await expect.poll(onBoth).toEqual([true, true]);
-  await page.getByText(`${USERS.hana.name} added to 2 tasks.`).locator('xpath=..').getByRole('button', { name: 'Undo' }).click();
+  await undoBeside(page, added).click();
   await expect.poll(onBoth).toEqual([false, false]);
 
-  await bar(page).getByRole('button', { name: 'Clear the selection' }).click();
-  await expect(bar(page)).toHaveCount(0);
+  await chosenBar(page).getByRole('button', { name: 'Choose none' }).click();
+  await expect(chosenBar(page)).toHaveCount(0);
 
   await signInAs(page, USERS.yousef.email, null);
   await setLanguage(page.request, 'en');
   await page.goto('/run/tasks?view=list');
   await expect(page.getByText(SDD).first()).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /^Choose / })).toHaveCount(0);
+  // With nothing to choose, undo or redo, there is no More either.
+  await expect(page.getByRole('main').getByRole('button', { name: 'More', exact: true })).toHaveCount(0);
 });
 
-test('a task’s activity lists comments, check-ins and changes together; a comment names a teammate and carries a file', async ({ page }) => {
+test('what was said of a task holds comments, answers and changes together; a comment names a teammate and carries a file', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/schedule');
-  await page.getByRole('button', { name: `Open: ${SDD}` }).click();
-  let panel = page.getByRole('dialog', { name: SDD });
-  const activity = panel.getByRole('list', { name: 'Activity' });
-  await panel.getByRole('radio', { name: 'Comments' }).click();
-  await expect(activity.getByText('Sent sections 1 to 4 to Layla for an early read.')).toBeVisible();
-  await expect(activity.getByText(/checked in/)).toHaveCount(0);
-  await panel.getByRole('radio', { name: 'Check-ins' }).click();
-  await expect(activity.getByText('Sent sections 1 to 4 to Layla for an early read.')).toHaveCount(0);
-  await expect(activity.getByText(/Yousef Karim checked in/).first()).toBeVisible();
-  await page.keyboard.press('Escape');
+  let panel = await openTask(page, SDD);
+  await unfold(panel, 'What was said');
+  const EARLY = 'Sent sections 1 to 4 to Layla for an early read.';
+  const said = (of: Locator) => of.getByRole('list', { name: 'What was said' });
+  const which = (of: Locator, name: string) => of.getByRole('group', { name: 'Which to show' }).getByRole('button', { name, exact: true });
+  await expect(said(panel).getByText(EARLY)).toBeVisible();
+  await expect(said(panel).getByText('Sections 1 to 4 are drafted.')).toBeVisible();
+  await which(panel, 'Comments').click();
+  await expect(said(panel).getByText('Sections 1 to 4 are drafted.')).toHaveCount(0);
+  await expect(said(panel).getByText(EARLY)).toBeVisible();
+  await which(panel, 'Answers').click();
+  await expect(said(panel).getByText(EARLY)).toHaveCount(0);
+  await expect(said(panel).getByText(/^Likely, said on /)).toBeVisible();
+  await closePanel(page, panel);
 
-  // Nobody has checked in on this one, so there are no check-ins to filter by.
-  await page.getByRole('button', { name: `Open: ${BOOKING}` }).click();
-  panel = page.getByRole('dialog', { name: BOOKING });
-  await expect(panel.getByRole('radio', { name: 'Changes' })).toBeVisible();
-  await expect(panel.getByRole('radio', { name: 'Check-ins' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  // Nobody has answered about this one, so there are no answers to filter by.
+  panel = await openTask(page, BOOKING);
+  await unfold(panel, 'What was said');
+  await expect(which(panel, 'Changes')).toBeVisible();
+  await expect(which(panel, 'Answers')).toHaveCount(0);
+  await closePanel(page, panel);
 
   // A task with nobody signed in on it, so no progress draft is asked for. A manager recorded what its owner said.
-  await page.getByRole('button', { name: `Open: ${ENVS}` }).click();
-  panel = page.getByRole('dialog', { name: ENVS });
-  await expect(panel.getByText('Naming someone with @ shows their name. Nobody is notified.')).toBeVisible();
-  await panel.getByRole('radio', { name: 'Check-ins' }).click();
-  const told = panel.getByRole('list', { name: 'Activity' }).getByRole('listitem').filter({ hasText: 'Tariq Habib checked in' });
-  await expect(told.getByText('Recorded by Hana Aziz')).toBeVisible();
-  await panel.getByRole('radio', { name: 'All' }).click();
+  panel = await openTask(page, ENVS);
+  await unfold(panel, 'What was said');
+  await which(panel, 'Answers').click();
+  await expect(said(panel).getByRole('listitem').filter({ hasText: 'Tariq Habib' })).toContainText(/told to Hana\sAziz on /);
+  await which(panel, 'Everything').click();
   const box = panel.getByRole('combobox', { name: 'Write a comment' });
   await box.click();
+  await expect(panel.getByText('Nobody is notified')).toHaveCount(0);
   await box.pressSequentially('Thanks @Yo');
-  const people = panel.getByRole('listbox', { name: 'People on the project' });
+  const people = panel.getByRole('listbox', { name: 'People to name' });
   await expect(people.getByRole('option', { name: /Yousef Karim/ })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(people).toHaveCount(0);
   await box.pressSequentially('for the server sizing.');
   await expect(box).toHaveValue('Thanks @Yousef Karim for the server sizing.');
+  await expect(panel.getByText('Naming someone shows their name. Nobody is notified.')).toBeVisible();
 
   const chooser = page.waitForEvent('filechooser');
-  await panel.getByRole('button', { name: 'Attach a file' }).click();
+  await panel.getByRole('button', { name: 'Attach a file or a photo' }).click();
   await (await chooser).setFiles({ name: 'server-sizing.txt', mimeType: 'text/plain', buffer: Buffer.from('4 cores, 16 GB, two nodes') });
   await expect(panel.getByRole('list', { name: 'Files to send with the comment' }).getByText('server-sizing.txt')).toBeVisible();
-  await panel.getByRole('button', { name: 'Send' }).click();
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
 
-  const entry = panel.getByRole('list', { name: 'Activity' }).getByRole('listitem').filter({ hasText: 'for the server sizing.' });
+  const entry = said(panel).getByRole('listitem').filter({ hasText: 'for the server sizing.' });
   await expect(entry.getByText('@Yousef Karim')).toBeVisible();
-  const file = entry.getByRole('link', { name: 'Download server-sizing.txt, 1 KB' });
+  const file = entry.getByRole('link', { name: /^Download .?server-sizing\.txt.?, 1\sKB$/ });
   await expect(file).toBeVisible();
+  await unfold(panel, 'Notes and files');
   await expect(panel.getByRole('list', { name: 'Files', exact: true }).getByRole('link', { name: /server-sizing\.txt/ })).toBeVisible();
   const download = page.waitForEvent('download');
   await file.click();
   expect((await download).suggestedFilename()).toBe('server-sizing.txt');
 
   // Deleting the comment takes its file with it.
-  await entry.getByRole('button', { name: 'Delete comment' }).click();
-  await expect(page.getByText('Comment deleted.')).toBeVisible();
+  await entry.getByRole('button', { name: 'What to do with this comment' }).click();
+  await page.getByRole('menuitem', { name: 'Delete it' }).click();
+  await expect(panel.getByText('The comment is deleted.')).toBeVisible();
+  await expect(entry).toHaveCount(0);
   await expect(panel.getByRole('list', { name: 'Files', exact: true })).toHaveCount(0);
 });

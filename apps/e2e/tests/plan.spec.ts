@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEMO, USERS, heading, mainNav, openSpace, presetLook, projectButton, setLanguage, showMore, signInAs, trpc } from './helpers';
-import { asTable, cell, closePanel, editCell, fact, line, openLength, openMore, openTask, panelOf, row, rowNumber, type, undoOf, unfold } from './plan-pages';
+import { asTable, cell, closePanel, editCell, fact, line, openLength, openMore, openTask, panelOf, row, rowNumber, told, type, undoBeside, undoOf, unfold } from './plan-pages';
 
 /**
  * The project plan and the tasks: the project manager edits the schedule and the tasks after a
@@ -60,7 +60,6 @@ const days = (n: number) => `${n} working days`;
 const sentence = (page: Page) => page.getByText(/^(The Schedule (as planned|with everything unfinished)|الجدول الزمني (كما خُطط|وكل عمل غير منجز))/).first();
 
 /** What Tasks says of a change at the foot of the page, beside its Undo. */
-const told = (page: Page, words: string) => page.getByRole('region', { name: 'Tasks' }).getByText(words, { exact: true });
 
 /** Types a day where the panel's days are chosen on a track. */
 async function typeDay(days: Locator, date: string) {
@@ -834,7 +833,7 @@ test('the Undo beside what was done reverts the change it names, not the latest 
     await expect.poll(async () => (await taskNamed(page.request, HANDBOOK)).percentComplete).toBeGreaterThan(0);
     await closePanel(page, panel);
 
-    await told(page, `${SDD} is done`).locator('xpath=ancestor::*[.//button][1]').getByRole('button', { name: 'Undo', exact: true }).click();
+    await undoBeside(page, `${SDD} is done`).click();
     await expect(done(SDD)).toHaveAttribute('aria-checked', 'false');
     await expect.poll(async () => (await taskNamed(page.request, SDD)).percentComplete).toBe(60);
     expect((await taskNamed(page.request, HANDBOOK)).percentComplete).toBeGreaterThan(0);
@@ -1205,7 +1204,7 @@ test('the project manager imports a Microsoft Project file from a preview, and o
 
   await sheet.getByRole('button', { name: 'Import 9 tasks' }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Schedule' }).getByText('Imported 9 tasks.')).toBeVisible();
+  await expect(told(page, 'Imported 9 tasks.')).toBeVisible();
   await expect.poll(imported).toBe(true);
 
   // One Undo takes every imported task back out.

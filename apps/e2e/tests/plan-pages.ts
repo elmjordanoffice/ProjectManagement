@@ -56,7 +56,7 @@ export async function openTask(page: Page, name: string): Promise<Locator> {
   return panel;
 }
 
-/** Puts the panel away: Escape while the keyboard is in it, as a person does who has just changed something there. */
+/** Puts the panel away with its own Close. */
 export async function closePanel(page: Page, panel: Locator): Promise<void> {
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(panel).toHaveCount(0);
@@ -90,7 +90,7 @@ export async function openLength(panel: Locator): Promise<Locator> {
 export const undoOf = (page: Page): Locator => page.getByRole('main').getByRole('button', { name: 'Undo', exact: true }).first();
 
 /** The bar at the foot of the window that says how many tasks are chosen, and what can be done with them. */
-export const chosenBar = (page: Page): Locator => page.getByRole('toolbar', { name: 'Chosen tasks' });
+export const chosenBar = (page: Page): Locator => page.getByRole('toolbar', { name: 'The chosen tasks' });
 
 /** Opens a page's More, and gives its menu. */
 export async function openMore(page: Page): Promise<Locator> {
@@ -99,3 +99,9 @@ export async function openMore(page: Page): Promise<Locator> {
   await expect(menu).toBeVisible();
   return menu;
 }
+
+/** What the page itself says of the last change, at its foot. */
+export const told = (page: Page, words: string): Locator => page.getByRole('region', { name: /^(Schedule|Tasks)$/ }).getByText(words, { exact: true });
+
+/** The Undo beside what the page says of one change, which takes back that change and no other. */
+export const undoBeside = (page: Page, words: string): Locator => told(page, words).locator('xpath=ancestor::*[.//button][1]').getByRole('button', { name: 'Undo', exact: true });
