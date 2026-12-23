@@ -38,7 +38,7 @@ const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1
 const upperFirst = (w: Words, text: string) => (w.locale === 'en' ? text.charAt(0).toUpperCase() + text.slice(1) : text);
 const longDate = (w: Words, date: string) => formatDate(w.locale, date, 'long');
 const join = (w: Words, parts: readonly string[]) => parts.join(w.locale === 'ar' ? '، ' : ', ');
-/** "Late tasks and working days late": the catalogue's own words, joined as the language joins a list. */
+/** "Late tasks and late milestones": the catalogue's own words, joined as the language joins a list. */
 const andList = (w: Words, parts: readonly string[]) => new Intl.ListFormat(intlTag(w.locale), { style: 'long', type: 'conjunction' }).format(parts);
 
 /** "March 2027", «مارس 2027». */
@@ -106,19 +106,19 @@ export function valueLabel(w: Words, by: Dimension | FilterName, key: string, na
 }
 
 /**
- * What a description counts, in one line: "Late tasks and working days late by party · Kind of
- * party: Vendor · This year (1 January 2027 to 31 December 2027)".
+ * What a description counts, in one line: "Late tasks and late milestones by party · Kind of party:
+ * Vendor · This year (1 January 2027 to 31 December 2027)".
  */
 export function describeQuery(w: Words, query: ReportQueryDraft, names: Readonly<Record<string, string>>, range: { from: string; to: string } | null): string {
   const r = w.m.customReports.result;
-  // In English the measures after the first read on in lower case: "Late tasks and working days late".
+  // In English the measures after the first read on in lower case: "Late tasks and late milestones".
   const measures = andList(w, query.measures.map((m, i) => (i > 0 && w.locale === 'en' ? lowerFirst(measureName(w, m as Measure)) : measureName(w, m as Measure))));
   const what = query.dimensions.length > 0 ? interpolate(r.what, { measures, dimensions: andList(w, query.dimensions.map((d) => dimensionName(w, d as Dimension))) }) : measures;
   const filters = query.filters.map((f) => interpolate(r.filter, { name: upperFirst(w, dimensionName(w, f.name as FilterName)), values: join(w, f.values.map((v) => valueLabel(w, f.name as FilterName, v, names))) }));
   return [upperFirst(w, what), ...filters, ...(query.period ? [periodText(w, query.period, range)] : [])].join(r.joiner);
 }
 
-/** A value with its measure: "1 late task", "late by 25 working days", "SAR 960,000.00 requested". */
+/** A value with its measure: "1 late task", "17 days late at the finish", "SAR 960,000.00 requested". */
 export function valueText(w: Words, measure: Measure, value: number, money: { currency: string; digits: number }): string {
   const phrase = w.m.customReports.values[measure];
   if (MEASURE_INFO[measure].unit === 'amount') return pluralise(w.locale, phrase, 0, { amount: moneyText(w.locale, BigInt(Math.round(value)), money) });
@@ -148,7 +148,7 @@ export function rowLabel(w: Words, run: RunResult, keys: readonly string[]): str
 }
 
 /**
- * The answer a result's title states: "Bayan Hosting: 1 late task, late by 25 working days." for one
+ * The answer a result's title states: "Bayan Hosting: 1 late task, 1 commitment at risk." for one
  * group; grouped by attention, with some needing it and some not, how many of them all need it, "3 of
  * the 5 open risks need attention.";
  * for several other groups, the one with the most by the first measure, "Bayan Hosting has the most:
@@ -244,7 +244,7 @@ export function documentGroups(w: Words, run: RunResult): { reports: DocumentLin
 
 /** The catalogue's measures by where they come from, in the form's order. */
 export const MEASURE_AREAS: { area: keyof Messages['customReports']['form']['areas']; measures: Measure[] }[] = [
-  { area: 'schedule', measures: ['tasks', 'tasks_late', 'working_days_late', 'milestones_due', 'milestones_missed', 'work_done_days'] },
+  { area: 'schedule', measures: ['tasks', 'tasks_overdue', 'tasks_late', 'working_days_late', 'milestones_due', 'milestones_overdue', 'milestones_missed', 'work_done_days'] },
   { area: 'commitments', measures: ['commitments', 'commitments_overdue', 'commitments_at_risk'] },
   { area: 'registers', measures: ['risks_open', 'risks_attention', 'risks_past_review', 'issues_open'] },
   { area: 'decisions', measures: ['decisions', 'decisions_overdue', 'change_requests', 'client_requests'] },

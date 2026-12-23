@@ -6,7 +6,7 @@ import {
   CATALOGUE_VERSION,
   DIMENSIONS,
   FILTERS,
-  lateTasks,
+  finishingLate,
   MEASURE_INFO,
   MEASURES,
   periodNamedIn,
@@ -43,9 +43,11 @@ const draft = (over: Partial<ReportQueryDraft>): ReportQueryDraft => ({ measures
  */
 const TABLE: Record<Measure, string> = {
   tasks: 'YYY-Y---',
+  tasks_overdue: 'YYY-Y---',
   tasks_late: 'YYY-Y---',
   working_days_late: 'YYY-Y---',
   milestones_due: 'YYY-Y---',
+  milestones_overdue: 'YYY-Y---',
   milestones_missed: 'YYY-Y---',
   work_done_days: '-YY-----',
   commitments: 'YYY-Y---',
@@ -72,10 +74,10 @@ const TABLE: Record<Measure, string> = {
 };
 const COLUMNS = [['week', 'month', 'quarter'], ['party', 'party_kind'], ['phase'], ['budget_line'], ['state'], ['attention'], ['document_kind'], ['sprint', 'release', 'epic', 'item_kind']] as const;
 
-describe('the catalogue, version 2', () => {
-  it('has 27 measures, 13 dimensions and 11 filters, and no person among them', () => {
-    expect(CATALOGUE_VERSION).toBe(2);
-    expect(MEASURES).toHaveLength(27);
+describe('the catalogue, version 3', () => {
+  it('has 29 measures, 13 dimensions and 11 filters, and no person among them', () => {
+    expect(CATALOGUE_VERSION).toBe(3);
+    expect(MEASURES).toHaveLength(29);
     expect(DIMENSIONS).toEqual(['week', 'month', 'quarter', 'party', 'phase', 'budget_line', 'state', 'attention', 'document_kind', 'sprint', 'release', 'epic', 'item_kind']);
     expect(FILTERS).toEqual(['party', 'party_kind', 'phase', 'budget_line', 'state', 'attention', 'document_kind', 'sprint', 'release', 'epic', 'item_kind']);
     expect(JSON.stringify([MEASURES, DIMENSIONS, FILTERS])).not.toMatch(/person|owner|people|user/);
@@ -103,6 +105,13 @@ describe('the catalogue, version 2', () => {
     expect(validateQuery(draft({ measures: ['points_done'], dimensions: ['sprint'] }), { baselineSaved: true, sprints: true })).toMatchObject({ ok: true });
     expect(validateQuery(draft({ measures: ['points_done'], dimensions: ['sprint'] }), { baselineSaved: true })).toEqual({ ok: false, refusals: [{ kind: 'no_sprints' }] });
     expect(validateQuery(draft({ measures: ['tasks'], filters: [{ name: 'release', values: ['r1'] }] }), { baselineSaved: true, sprints: false })).toMatchObject({ ok: false });
+  });
+
+  it('counts late without a baseline, as every page does, and what finishes late only against one', () => {
+    expect(MEASURE_INFO.tasks_overdue).toMatchObject({ date: 'due', needsBaseline: false, unit: 'count', readers: 'schedule' });
+    expect(MEASURE_INFO.milestones_overdue).toMatchObject({ date: 'due', needsBaseline: false, unit: 'count', readers: 'schedule' });
+    expect(validateQuery(draft({ measures: ['tasks_overdue'] }), { baselineSaved: false }).ok).toBe(true);
+    expect(validateQuery(draft({ measures: ['tasks_late'] }), { baselineSaved: false })).toEqual({ ok: false, refusals: [{ kind: 'no_baseline' }] });
   });
 
   it('runs a report saved under version 1 as it did: every name of version 1 keeps its meaning', () => {
@@ -171,7 +180,7 @@ describe('the demo (section 12.11)', () => {
     const seed = await seedProject();
     const after = moveUnfinishedWork(moveInputOf(seed.schedule, seed.plan.today, calendarFor(seed.schedule))).after.tasks;
     const task = new Map(seed.plan.tasks.map((t) => [t.id, t]));
-    const late = lateTasks(
+    const late = finishingLate(
       seed.schedule.tasks.map((t) => ({ ...t, doneOn: null, summary: seed.plan.tasks.some((x) => x.parentId === t.id), ...dueOf({ deadline: task.get(t.id)!.deadline ?? null, baselineFinish: seed.plan.baseline.tasks[t.id]?.finish ?? null, finish: '2027-01-01' }) })),
       new Map(after.map((t) => [t.id, t.finish])),
     );
@@ -185,11 +194,11 @@ describe('the demo (section 12.11)', () => {
     expect(inPeriod(year.from, year.to)).toEqual([{ taskId: planId('hosting'), due: '2027-05-13', finish: '2027-05-30', daysLate: 17 }]);
   });
 
-  it('a task is late against its due date: a done one by the day it was done, never its planned day, and an open one by its moved finish', () => {
-    const task = (id: string, over: Partial<Parameters<typeof lateTasks>[0][number]>) => ({ id, summary: false, status: 'not_started' as const, doneOn: null, due: '2027-03-02', dueSource: 'baseline' as const, ...over });
+  it('a task finishes late against its due date: a done one by the day it was done, never its planned day, and an open one by its moved finish', () => {
+    const task = (id: string, over: Partial<Parameters<typeof finishingLate>[0][number]>) => ({ id, summary: false, status: 'not_started' as const, doneOn: null, due: '2027-03-02', dueSource: 'baseline' as const, ...over });
     const moved = new Map(['open', 'done', 'undated', 'added', 'phase', 'undue'].map((id) => [id, '2027-03-15']));
     expect(
-      lateTasks([task('open', { due: '2027-03-10', dueSource: 'deadline' }), task('done', { status: 'done', doneOn: '2027-03-07' }), task('undated', { status: 'done' }), task('added', { dueSource: 'plan' }), task('phase', { summary: true }), task('undue', { due: null, dueSource: null })], moved),
+      finishingLate([task('open', { due: '2027-03-10', dueSource: 'deadline' }), task('done', { status: 'done', doneOn: '2027-03-07' }), task('undated', { status: 'done' }), task('added', { dueSource: 'plan' }), task('phase', { summary: true }), task('undue', { due: null, dueSource: null })], moved),
     ).toEqual([
       { taskId: 'open', due: '2027-03-10', finish: '2027-03-15', daysLate: 5 },
       { taskId: 'done', due: '2027-03-02', finish: '2027-03-07', daysLate: 5 },
@@ -283,7 +292,8 @@ describe('the six ready-made reports', () => {
   });
 
   it('gives a saved custom report added as a block the strictest rule of its measures’ blocks (section 12.3)', () => {
-    expect(['client', 'sponsor', 'team'].map((a) => customBlockRule(['tasks_late'], a as 'client'))).toEqual(['flagged', 'in', 'in']);
+    for (const m of ['tasks_late', 'tasks_overdue'] as const) expect(['client', 'sponsor', 'team'].map((a) => customBlockRule([m], a as 'client'))).toEqual(['flagged', 'in', 'in']);
+    for (const m of ['milestones_missed', 'milestones_overdue'] as const) expect(['client', 'sponsor', 'team'].map((a) => customBlockRule([m], a as 'client'))).toEqual(['in', 'in', 'in']);
     expect(['client', 'sponsor', 'team'].map((a) => customBlockRule(['risks_open'], a as 'client'))).toEqual(['flagged', 'in', 'flagged']);
     expect(['client', 'sponsor', 'team'].map((a) => customBlockRule(['spent'], a as 'client'))).toEqual(['flagged', 'in', 'never']);
     expect(['client', 'sponsor', 'team'].map((a) => customBlockRule(['deliveries'], a as 'client'))).toEqual(['never', 'in', 'in']);

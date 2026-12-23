@@ -345,13 +345,17 @@ export const reportingEn = {
     /** Measures as a sentence names them, at its start. */
     measures: {
       tasks: 'Tasks',
-      tasks_late: 'Late tasks',
-      working_days_late: 'Days late',
+      /** Past the due date and not done, as every page counts late. */
+      tasks_overdue: 'Late tasks',
+      /** Finished after the due date, or expected to: wider than late, so it never says late alone. */
+      tasks_late: 'Tasks finished late or expected to',
+      working_days_late: 'Days late at the finish',
       milestones_due: 'Milestones with a contract deadline',
-      milestones_missed: 'Milestones missed',
+      milestones_overdue: 'Late milestones',
+      milestones_missed: 'Milestones finished late or expected to',
       work_done_days: 'Days of work done',
       commitments: 'Commitments',
-      commitments_overdue: 'Overdue commitments',
+      commitments_overdue: 'Late commitments',
       commitments_at_risk: 'Commitments at risk',
       risks_open: 'Open risks',
       risks_attention: 'Risks that need attention',

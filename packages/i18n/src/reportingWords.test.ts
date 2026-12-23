@@ -164,7 +164,10 @@ describe('the seeded patient portal on 10 March 2027', () => {
     const strings = (x: unknown): string[] => (typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap(strings) : []);
     for (const s of [en.reporting, en.foresight, en.customReports].flatMap(strings)) expect(s).not.toMatch(/working days? (late|early|earlier|later|before|after)\b|\blate by [^.]*working day/i);
     for (const s of [ar.reporting, ar.foresight, ar.customReports].flatMap(strings)) expect(s).not.toMatch(/(تأخّر|التأخّر)[^.،]*(أيام|يوم|يوما|يومَي) عمل/);
-    expect([en.reporting.custom.measures.working_days_late, ar.reporting.custom.measures.working_days_late]).toEqual(['Days late', 'أيام التأخّر']);
+    expect([en.reporting.custom.measures.working_days_late, ar.reporting.custom.measures.working_days_late]).toEqual(['Days late at the finish', 'أيام التأخّر عند الإنجاز']);
+    // Late alone is past due and not done; what counts more says so in its name.
+    expect([en.reporting.custom.measures.tasks_overdue, en.reporting.custom.measures.milestones_overdue, en.reporting.custom.measures.commitments_overdue]).toEqual(['Late tasks', 'Late milestones', 'Late commitments']);
+    for (const m of ['tasks_late', 'milestones_missed'] as const) expect([en.reporting.custom.measures[m], ar.reporting.custom.measures[m]]).toEqual([expect.stringMatching(/finished late or expected to$/), expect.stringMatching(/أو المتوقَّع إنجازها بعده$/)]);
   });
 
   it('reads the budget of section 7.5', async () => {

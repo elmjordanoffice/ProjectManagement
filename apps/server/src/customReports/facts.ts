@@ -15,7 +15,7 @@ import {
   entryNeedsAttention,
   isAtRisk,
   latestOf,
-  lateTasks,
+  finishingLate,
   MEASURE_INFO,
   periodRange,
   type ChangeStatus,
@@ -95,7 +95,7 @@ interface Plan {
   snapshot: PlanSnapshot;
   /** Each task's finish with unfinished work moved after today (section 6.1). */
   moved: Map<string, string>;
-  late: ReturnType<typeof lateTasks>;
+  finishingLate: ReturnType<typeof finishingLate>;
 }
 
 /** Reads what each measure of the query counts, as the reader may read it. */
@@ -117,7 +117,7 @@ export async function loadFacts(tx: Tx, ctx: ReaderContext, query: Pick<ReportQu
     const { snapshot } = computePlan(data, ctx.today);
     const move = moveUnfinishedWork(moveInput(data, ctx.today));
     const moved = new Map(move.after.tasks.map((t) => [t.id, t.finish]));
-    plan = { data, snapshot, moved, late: data.baseline ? lateTasks(snapshot.tasks, moved) : [] };
+    plan = { data, snapshot, moved, finishingLate: data.baseline ? finishingLate(snapshot.tasks, moved) : [] };
     for (const t of snapshot.tasks) if (t.summary && t.parentId === null) names.set(t.id, t.name);
     return plan;
   };
@@ -152,7 +152,7 @@ export async function loadFacts(tx: Tx, ctx: ReaderContext, query: Pick<ReportQu
 
 type PartyBy = (keys: readonly (string | null)[]) => { party: string[]; party_kind: string[] };
 
-/** The Schedule's measures: tasks, lateness, milestones and work done. */
+/** The Schedule's measures: tasks, those late, those that finish late, milestones and work done. */
 function scheduleFacts(measure: Measure, p: Plan, partyBy: PartyBy, keyOf: (id: string | null) => string | null): ReportFact[] {
   const { phaseOf } = phasesOf(p.snapshot.tasks);
   const partyOfPerson = new Map(p.data.people.map((pe) => [pe.id, pe.party_id]));
@@ -167,20 +167,25 @@ function scheduleFacts(measure: Measure, p: Plan, partyBy: PartyBy, keyOf: (id: 
   switch (measure) {
     case 'tasks':
       return tasks.map((t) => ({ value: 1, date: t.finish, by: by(t, owners(t)), item: item(t) }));
+    // Late, as the Schedule marks its rows and counts them.
+    case 'tasks_overdue':
+      return tasks.filter((t) => t.late).map((t) => ({ value: 1, date: t.due, by: by(t, owners(t)), item: item(t) }));
     case 'tasks_late':
     case 'working_days_late':
-      return p.late.flatMap((l) => {
+      return p.finishingLate.flatMap((l) => {
         const t = byId.get(l.taskId);
         return t ? [{ value: measure === 'tasks_late' ? 1 : l.daysLate, date: l.due, by: by(t, owners(t)), item: item(t) }] : [];
       });
     case 'milestones_due':
+    case 'milestones_overdue':
     case 'milestones_missed': {
-      const due = tasks.filter((t) => t.milestone && t.deadline);
-      // A done milestone is measured on the day it was done; with none recorded, nothing says it missed.
+      // By the date the contract gives, the earlier while it gives two (`dueOf`).
+      const dated = tasks.filter((t) => t.milestone && (measure === 'milestones_overdue' ? t.late : t.dueSource === 'deadline'));
+      // A done milestone is measured on the day it was done; with none recorded, nothing says it finished late.
       const finish = (t: PlanSnapshot['tasks'][number]) => (t.status === 'done' ? (t.doneOn ?? '') : (p.moved.get(t.id) ?? t.finish));
-      return due
-        .filter((t) => measure === 'milestones_due' || finish(t) > t.deadline!)
-        .map((t) => ({ value: 1, date: t.deadline, by: by(t, partyBy([t.owedToPartyId ? keyOf(t.owedToPartyId) : OURS])), item: item(t) }));
+      return dated
+        .filter((t) => measure !== 'milestones_missed' || finish(t) > t.due!)
+        .map((t) => ({ value: 1, date: t.due, by: by(t, partyBy([t.owedToPartyId ? keyOf(t.owedToPartyId) : OURS])), item: item(t) }));
     }
     case 'work_done_days':
       return tasks.map((t) => ({ value: (t.percentComplete * t.duration) / 100, date: null, by: by(t, owners(t)), item: item(t) }));

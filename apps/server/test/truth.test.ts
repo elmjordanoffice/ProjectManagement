@@ -394,6 +394,37 @@ describe('a register nobody has filled in', () => {
   });
 });
 
+describe('what is late in a custom report', () => {
+  const counts = async (projectId: string, measures: string[]) => {
+    const query = { measures, dimensions: [], filters: [], period: { kind: 'range', from: '2026-01-01', to: '2028-12-31' }, sort: null };
+    const outcome = await p.api(projectId === p.ids.qlr ? 'hana' : 'layla').customReports.run.query({ projectId, query: query as never });
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome.refusals));
+    return outcome.result.totals;
+  };
+
+  it('is what the Schedule and Commitments count that day, on all three projects', async () => {
+    for (const projectId of [p.ids.qpp, p.ids.wgr, p.ids.qlr]) {
+      const who = projectId === p.ids.qlr ? 'hana' : 'layla';
+      const plan = await p.api(who).plan.get.query({ projectId });
+      const late = plan.tasks.filter((t) => t.late && !t.summary);
+      expect(late).toHaveLength(plan.counts.late);
+      expect([projectId, await counts(projectId, ['tasks_overdue', 'milestones_overdue', 'commitments_overdue'])]).toEqual([
+        projectId,
+        [plan.counts.late, late.filter((t) => t.milestone).length, (await p.api(who).commitments.list.query({ projectId })).commitments.filter((c) => c.overdue).length],
+      ]);
+    }
+    expect(await counts(p.ids.qpp, ['tasks_overdue', 'milestones_overdue'])).toEqual([5, 1]);
+  });
+
+  it('is never what is only expected to finish late, which has its own name', async () => {
+    const [late, finishingLate] = await counts(p.ids.qpp, ['tasks_overdue', 'tasks_late']);
+    expect(finishingLate).toBeGreaterThan(late!);
+    // The finished project has nothing late, and says what finished late, go-live among it.
+    expect(await counts(p.ids.qlr, ['tasks_overdue', 'milestones_overdue', 'milestones_missed'])).toEqual([0, 0, expect.any(Number)]);
+    expect((await counts(p.ids.qlr, ['milestones_missed']))[0]).toBeGreaterThan(0);
+  });
+});
+
 describe('the archive check on a running project', () => {
   it('says that there is none where the project has no instalment, signed document, lesson or plan, and counts only what it could look at', async () => {
     for (const projectId of [p.ids.qpp, p.ids.wgr]) {

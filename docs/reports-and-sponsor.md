@@ -971,13 +971,15 @@ The project manager asks in words, such as "show delays by vendor this quarter",
 | Measure | What it counts | Its date, for week, month, quarter and the period | Readers |
 |---|---|---|---|
 | `tasks` | Tasks that are not summaries | The task's finish on the Schedule | Those who read the Schedule |
-| `tasks_late` | Tasks that finish after their due date: the contract's deadline, else the finish in the saved baseline (`packages/domain/src/trouble.ts`). A done task's finish is the day it was done, and one with no day recorded is not measured; an unfinished task's is its finish with unfinished work moved after today (section 6.1). Needs a baseline | The due date | Same |
-| `working_days_late`, named "Days late" «أيام التأخّر» | For the same tasks, the calendar days from the due date to that finish, summed: the number the status and Health give. The key is the one saved reports hold | The due date | Same |
+| `tasks_overdue`, named "Late tasks" «المهام التي فات موعدها» (version 3) | Tasks past their due date and not done: the count the Schedule and every other page call late (`isLate` in `packages/domain/src/trouble.ts`). It needs no baseline | The due date | Same |
+| `tasks_late`, named "Tasks finished late or expected to" «المهام المنجزة بعد موعدها أو المتوقَّع إنجازها بعده» | Tasks that finished after their due date or are expected to: the contract's deadline, the earlier while it gives two, else the finish in the saved baseline. A done task's finish is the day it was done, and one with no day recorded is not measured; an unfinished task's is its finish with unfinished work moved after today (section 6.1). It is wider than late, so its name never says late alone; the key is the one saved reports and recorded answers hold. Needs a baseline | The due date | Same |
+| `working_days_late`, named "Days late at the finish" «أيام التأخّر عند الإنجاز» | For the tasks of `tasks_late`, the calendar days from the due date to that finish, summed: the number the status and Health give. The key is the one saved reports hold | The due date | Same |
 | `milestones_due` | Milestones with a contract deadline | The deadline | Same |
-| `milestones_missed` | Of those, the ones that finish after the deadline, by the same finish as `tasks_late` | The deadline | Same |
+| `milestones_overdue`, named "Late milestones" «المعالم التي فات موعدها» (version 3) | Milestones past their due date and not done | The due date | Same |
+| `milestones_missed`, named "Milestones finished late or expected to" «المعالم المنجزة بعد موعدها أو المتوقَّع إنجازها بعده» | Of `milestones_due`, the ones that finished after the deadline or are expected to, by the same finish as `tasks_late` | The deadline | Same |
 | `work_done_days` | Days of work done: percent complete times duration | None | Same |
 | `commitments` | Commitments | The due date | Those who read commitments |
-| `commitments_overdue` | Unfinished commitments past their due date | The due date | Same |
+| `commitments_overdue`, named "Late commitments" | Unfinished commitments past their due date | The due date | Same |
 | `commitments_at_risk` | Unfinished commitments that are not late and have a reason to be at risk (`docs/commitments.md` section 4) | The due date | Not the sponsor |
 | `risks_open` | Confirmed risks not closed | The day it was confirmed | As the risk register |
 | `risks_attention` | Open risks that need attention | The day it was confirmed | Same |
@@ -1015,8 +1017,8 @@ The project manager asks in words, such as "show delays by vendor this quarter",
 | Measure | Time | `party`, `party_kind` | `phase` | `budget_line` | `state` | `attention` | `document_kind` |
 |---|---|---|---|---|---|---|---|
 | `tasks` | Yes | Yes | Yes | – | Yes | – | – |
-| `tasks_late`, `working_days_late` | Yes | Yes | Yes | – | Yes | – | – |
-| `milestones_due`, `milestones_missed` | Yes | Yes | Yes | – | Yes | – | – |
+| `tasks_overdue`, `tasks_late`, `working_days_late` | Yes | Yes | Yes | – | Yes | – | – |
+| `milestones_due`, `milestones_overdue`, `milestones_missed` | Yes | Yes | Yes | – | Yes | – | – |
 | `work_done_days` | – | Yes | Yes | – | – | – | – |
 | `commitments` | Yes | Yes | Yes | – | Yes | – | – |
 | `commitments_overdue`, `commitments_at_risk` | Yes | Yes | Yes | – | – | – | – |
@@ -1032,7 +1034,7 @@ The project manager asks in words, such as "show delays by vendor this quarter",
 
 **Periods:** this or last week, month, quarter or year; a named month, quarter or year ("March 2027", "Q1 2027"); or from and to dates in the form. A named month or year counts only when it is written in the request.
 
-**On the demo:** "show delays by vendor this quarter" becomes `tasks_late` and `working_days_late` by `party`, filtered by `party_kind` vendor, for Q1 2027. No task a vendor owns is due in that quarter, so it reads "Nothing to show for this period." Asked for this year, it shows Bayan Hosting with 1 task late by 17 days: Production environment ready, due 13 May 2027 (Annex B, B.5), expected 30 May 2027. Layla saves "Open risks by attention" (`risks_open` by `attention`). Yousef opens it and sees only the risks they own or are named in: "The production environment is late because hosting is not approved." is counted, and "Scope disputes because Annex A is missing." is not. "Open risks by party" is refused: "Open risks cannot be grouped by party." "Show each person's overtime" is refused: "Almodeer does not report on individual people, and holds no overtime."
+**On the demo:** "show delays by vendor this quarter" becomes `tasks_late` and `working_days_late` by `party`, filtered by `party_kind` vendor, for Q1 2027. No task a vendor owns is due in that quarter, so it reads "Nothing to show for this period." Asked for this year, it reads "Bayan Hosting: 1 task finished late or expected to, 17 days late at the finish.": Production environment ready, due 13 May 2027 (Annex B, B.5), expected 30 May 2027. Layla saves "Open risks by attention" (`risks_open` by `attention`). Yousef opens it and sees only the risks they own or are named in: "The production environment is late because hosting is not approved." is counted, and "Scope disputes because Annex A is missing." is not. "Open risks by party" is refused: "Open risks cannot be grouped by party." "Show each person's overtime" is refused: "Almodeer does not report on individual people, and holds no overtime."
 
 ## 13. Since you last looked
 

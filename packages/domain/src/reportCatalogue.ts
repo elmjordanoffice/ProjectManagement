@@ -8,7 +8,7 @@
  *
  * Version 2 (docs/delivery-and-agile.md section 17.5) adds the items and points done of a project
  * with sprints, by sprint, release, epic and kind of item. A report saved under version 1 names only
- * what version 1 holds, all of which version 2 keeps as it was, so it runs as it did.
+ * what version 1 holds, all of which versions 2 and 3 keep as it was, so it runs as it did.
  */
 import { z } from 'zod';
 import { isIsoDate } from './contract';
@@ -17,13 +17,15 @@ import type { DueSource } from './trouble';
 import { addCalendarDays, addMonthsClamped, weekdayOf, type Weekday } from './workCalendar';
 
 /** The catalogue's version, saved with every saved report. */
-export const CATALOGUE_VERSION = 2;
+export const CATALOGUE_VERSION = 3;
 
 export const MEASURES = [
   'tasks',
+  'tasks_overdue',
   'tasks_late',
   'working_days_late',
   'milestones_due',
+  'milestones_overdue',
   'milestones_missed',
   'work_done_days',
   'commitments',
@@ -98,13 +100,18 @@ export interface MeasureInfo {
 
 const PARTY = ['party', 'party_kind'] as const;
 
-/** The catalogue, version 2: what each measure counts by, and what it may be grouped and filtered by. */
+/** The catalogue, version 3: what each measure counts by, and what it may be grouped and filtered by. */
 export const MEASURE_INFO: Readonly<Record<Measure, MeasureInfo>> = {
   tasks: { date: 'schedule_finish', unit: 'count', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
+  /** Late, as every page counts it (`isLate`): past the due date and not done. */
+  tasks_overdue: { date: 'due', unit: 'count', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
+  /** Wider than late, and named so: finished after the due date, or expected to (`finishingLate`). The key is the one saved reports and recorded answers hold. */
   tasks_late: { date: 'due', unit: 'count', readers: 'schedule', needsBaseline: true, accepts: [...PARTY, 'phase', 'state'] },
-  /** Counted in calendar days, as every lateness is; the key is the one saved reports and recorded answers hold. */
+  /** For the tasks of `tasks_late`, in calendar days, as every lateness is; the key is kept as theirs is. */
   working_days_late: { date: 'due', unit: 'calendar_days', readers: 'schedule', needsBaseline: true, accepts: [...PARTY, 'phase', 'state'] },
   milestones_due: { date: 'deadline', unit: 'count', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
+  milestones_overdue: { date: 'due', unit: 'count', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
+  /** Milestones with a contract date, finished after it or expected to; the key is the one saved reports hold. */
   milestones_missed: { date: 'deadline', unit: 'count', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
   work_done_days: { date: null, unit: 'days_of_work', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase'] },
   commitments: { date: 'due', unit: 'count', readers: 'commitments', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
@@ -304,18 +311,19 @@ export function periodNamedIn(period: Period, request: string): boolean {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Lateness, as tasks_late and working_days_late count it
+// Finishing late, as tasks_late, working_days_late and milestones_missed count it
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Tasks that finish after their due date, by the one rule for due (trouble.ts): the contract's deadline,
- * else the finish in the saved baseline. A done task's finish is the day it was done, never its planned
+ * Tasks that finished after their due date or are expected to, by the one rule for due (trouble.ts): the
+ * contract's deadline, else the finish in the saved baseline. It is wider than late, which is past due and not
+ * done, so what counts it never says "late" alone. A done task's finish is the day it was done, never its planned
  * day, and an unfinished task's its finish with unfinished work moved after today (section 6.1). Each with
  * the calendar days from its due date to that finish, the number its status and Health give. Summaries are
  * left out, a task neither the contract nor the baseline dates has nothing to be late against, and one
  * done on no recorded day cannot be measured.
  */
-export function lateTasks(
+export function finishingLate(
   tasks: readonly { id: string; summary: boolean; status: 'not_started' | 'in_progress' | 'done'; doneOn: string | null; due: string | null; dueSource: DueSource | null }[],
   moved: ReadonlyMap<string, string>,
 ): { taskId: string; due: string; finish: string; daysLate: number }[] {

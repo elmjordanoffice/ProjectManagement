@@ -56,8 +56,23 @@ export const customReportsAr: typeof customReportsEn = {
   },
   values: {
     tasks: plural({ zero: 'لا مهام', one: 'مهمة واحدة', two: 'مهمتان', few: '{count} مهام', many: '{count} مهمة', other: '{count} مهمة' }),
-    tasks_late: plural({ zero: 'لا مهام فات موعدها', one: 'مهمة واحدة فات موعدها', two: 'مهمتان فات موعدهما', few: '{count} مهام فات موعدها', many: '{count} مهمة فات موعدها', other: '{count} مهمة فات موعدها' }),
-    working_days_late: plural({ zero: 'دون تأخّر', one: 'تأخّر بيوم واحد', two: 'تأخّر بيومين', few: 'تأخّر بـ{count} أيام', many: 'تأخّر بـ{count} يومًا', other: 'تأخّر بـ{count} يوم' }),
+    tasks_overdue: plural({ zero: 'لا مهام فات موعدها', one: 'مهمة واحدة فات موعدها', two: 'مهمتان فات موعدهما', few: '{count} مهام فات موعدها', many: '{count} مهمة فات موعدها', other: '{count} مهمة فات موعدها' }),
+    tasks_late: plural({
+      zero: 'لا مهام أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده',
+      one: 'مهمة واحدة أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده',
+      two: 'مهمتان أُنجزتا بعد موعدهما أو يُتوقَّع إنجازهما بعده',
+      few: '{count} مهام أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده',
+      many: '{count} مهمة أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده',
+      other: '{count} مهمة أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده',
+    }),
+    working_days_late: plural({
+      zero: 'دون تأخّر عند الإنجاز',
+      one: 'تأخّر بيوم واحد عند الإنجاز',
+      two: 'تأخّر بيومين عند الإنجاز',
+      few: 'تأخّر بـ{count} أيام عند الإنجاز',
+      many: 'تأخّر بـ{count} يومًا عند الإنجاز',
+      other: 'تأخّر بـ{count} يوم عند الإنجاز',
+    }),
     milestones_due: plural({
       zero: 'لا معالم لها موعد تعاقدي',
       one: 'معلَم واحد له موعد تعاقدي',
@@ -66,7 +81,15 @@ export const customReportsAr: typeof customReportsEn = {
       many: '{count} معلَمًا له موعد تعاقدي',
       other: '{count} معلَم له موعد تعاقدي',
     }),
-    milestones_missed: plural({ zero: 'لا معالم فات موعدها', one: 'معلَم واحد فات موعده', two: 'معلَمان فات موعدهما', few: '{count} معالم فات موعدها', many: '{count} معلَمًا فات موعده', other: '{count} معلَم فات موعده' }),
+    milestones_overdue: plural({ zero: 'لا معالم فات موعدها', one: 'معلَم واحد فات موعده', two: 'معلَمان فات موعدهما', few: '{count} معالم فات موعدها', many: '{count} معلَمًا فات موعده', other: '{count} معلَم فات موعده' }),
+    milestones_missed: plural({
+      zero: 'لا معالم أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده',
+      one: 'معلَم واحد أُنجز بعد موعده أو يُتوقَّع إنجازه بعده',
+      two: 'معلَمان أُنجزا بعد موعدهما أو يُتوقَّع إنجازهما بعده',
+      few: '{count} معالم أُنجزت بعد موعدها أو يُتوقَّع إنجازها بعده',
+      many: '{count} معلَمًا أُنجز بعد موعده أو يُتوقَّع إنجازه بعده',
+      other: '{count} معلَم أُنجز بعد موعده أو يُتوقَّع إنجازه بعده',
+    }),
     work_done_days: plural({ zero: 'لا أيام عمل منجزة', one: 'يوم عمل واحد منجز', two: 'يوما عمل منجزان', few: '{count} أيام عمل منجزة', many: '{count} يوم عمل منجزًا', other: '{count} يوم عمل منجز' }),
     commitments: plural({ zero: 'لا التزامات', one: 'التزام واحد', two: 'التزامان', few: '{count} التزامات', many: '{count} التزامًا', other: '{count} التزام' }),
     commitments_overdue: plural({

@@ -257,7 +257,7 @@ describe('Deputy’s custom_report_query job', () => {
   it('gives Deputy the catalogue in both languages and the parties by short number, fenced from the question', async () => {
     const last = sent.at(-1)!;
     expect(last.task).toBe('custom_report_query');
-    expect(last.documents).toContain('- tasks_late: "Late tasks" / «المهام التي فات موعدها»');
+    expect(last.documents).toContain('- tasks_overdue: "Late tasks" / «المهام التي فات موعدها»');
     expect(last.documents).toContain('P1: Sarab Systems (ours)');
     expect(last.documents).toContain('P3: Bayan Hosting (vendor)');
     expect(last.documents).toMatch(/<<<QUESTION\nShow each person’s overtime\nQUESTION>>>/);
