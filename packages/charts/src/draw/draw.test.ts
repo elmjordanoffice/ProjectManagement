@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bend, bendAt, bendDown, box, countable, dayScale, diamond, spanBar, stone, stoneRow, stoneWidth, ticks, wordsAt, type StoneState } from './index';
+import { bend, bendAt, bendDown, box, clearOf, countable, dashes, dayScale, diamond, spanBar, stone, stoneRow, stoneWidth, ticks, touching, wordsAt, type StoneState } from './index';
 
 const numbers = (d: string) => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
 /** The points of a path written only with absolute pairs. */
@@ -44,7 +44,45 @@ describe('stones', () => {
   });
 });
 
+describe('a dashed line', () => {
+  /** Where each of its dashes begins and ends. */
+  const drawn = (from: number, to: number, [on, off]: readonly [number, number]) => dashes(from, to, 8, [on, off], { line: 'late' }).flatMap(({ d }) => d.split('M').slice(1).map(numbers).map(([a, , b]) => [a!, b!] as const));
+
+  it('is whole dashes of one length with even gaps, both near their own size, over any distance', () => {
+    for (const [on, off] of [[5, 4], [8, 4], [4, 3]] as const) {
+      for (let length = 3 * on + 2 * off; length < 120; length += 1) {
+        const line = drawn(10, 10 + length, [on, off]);
+        expect(line[0]![0]).toBeCloseTo(10, 1);
+        expect(line.at(-1)![1]).toBeCloseTo(10 + length, 1);
+        for (const [a, b] of line) expect(Math.abs(b - a - on) / on, `${on} on ${off} over ${length}`).toBeLessThan(0.2);
+        for (const [i, [a]] of line.slice(1).entries()) expect(Math.abs(a - line[i]![1] - off) / off, `${on} on ${off} over ${length}`).toBeLessThan(0.2);
+      }
+    }
+  });
+
+  it('keeps its gap where there are one or two, and stands as clear of what is before it as of what is after', () => {
+    expect(drawn(0, 24, [8, 4])).toEqual([[2, 10], [14, 22]]);
+    expect(drawn(0, 18, [8, 4])).toEqual([[0, 7], [11, 18]]);
+    expect(drawn(0, 12, [8, 4])).toEqual([[2, 10]]);
+    expect(drawn(0, 1, [8, 4])).toEqual([]);
+    expect(drawn(0, -20, [8, 4])).toEqual([]);
+  });
+});
+
+describe('a line on glass', () => {
+  it('stops short of every mark that stands on it', () => {
+    expect(clearOf([50], 0, 100, 6)).toEqual([[0, 44], [56, 100]]);
+    expect(clearOf([52, 48], 0, 100, 6)).toEqual([[0, 42], [58, 100]]);
+    expect(clearOf([3, 140], 0, 100, 6)).toEqual([[9, 100]]);
+    expect(clearOf([], 0, 4, 6)).toEqual([]);
+  });
+});
+
 describe('diamonds', () => {
+  it('are one where they would lie on each other', () => {
+    expect([touching(0, 10), touching(20, 9), touching(0, 11), touching(0, 12, 6)]).toEqual([true, false, false, true]);
+  });
+
   it('are solid only when the milestone has been met', () => {
     expect(diamond('met', 10, 10)).toEqual([expect.objectContaining({ fill: 'ink' })]);
     expect(diamond('promised', 10, 10)).toEqual([expect.objectContaining({ fill: 'ground', line: 'ink' })]);

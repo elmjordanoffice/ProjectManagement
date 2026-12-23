@@ -4,7 +4,7 @@ import {
   Changes, GoLiveLine, GoLiveWords, Post, RoomLine, ShortSlip, SlipLine, useSlipList,
   type Change as Tries, type GoLiveProps, type Landings, type Lane, type Milestone, type SlipProps,
 } from '@/drawings';
-import { Words } from '@/kit';
+import { ListPanel, Words } from '@/kit';
 import { Listed, Shelf, useSay, type Stories } from '../story';
 
 /** The Qamar patient portal as the demo project has it, on 10 March 2027. The names are its records, so they stay as they were written. */
@@ -42,8 +42,16 @@ function useChanges(): Record<Name, Tries> {
 
 const portal: Omit<SlipProps, 'tried' | 'changes'> = { today: TODAY, start: START, milestones: PORTAL, lands: AS_IT_IS };
 
-function Line() {
-  return <SlipLine {...portal} />;
+/** The line with its list, as a page has them. */
+function Slip(line: SlipProps) {
+  const [open, setOpen] = useState(false);
+  const list = useSlipList(line);
+  return (
+    <>
+      <SlipLine {...line} onList={() => setOpen(true)} />
+      <ListPanel {...list} open={open} onClose={() => setOpen(false)} />
+    </>
+  );
 }
 
 /** The line, its short form, the row beside it on a phone, and the changes that bend them all. */
@@ -55,7 +63,7 @@ function Change({ first = null }: { first?: Name | null }) {
   const line = { ...portal, changes: all, tried: all.find(({ id }) => id === chosen) ?? null };
   return (
     <>
-      <SlipLine {...line} />
+      <Slip {...line} />
       <View style={{ height: 32 }} />
       <Shelf name={say('The row under it on a phone', 'الصف تحته في الهاتف')}>
         <RoomLine {...line} />
@@ -93,7 +101,7 @@ function Cases() {
   const milestones = met(DATES);
   return cases.map(([name, plan, pace]) => (
     <Shelf key={name} name={name}>
-      <SlipLine
+      <Slip
         today={TODAY}
         start={START}
         milestones={milestones}
@@ -104,14 +112,29 @@ function Cases() {
 }
 
 /** Made-up dates, only to show what the drawing does with more of them than it can name. */
-function Many() {
+function Dates({ count, first, apart, late }: { count: number; first: string; apart: number; late: number }) {
   const say = useSay();
   const milestones: Milestone[] = [
     { id: 'start', name: say('Start', 'البداية'), due: { on: '2027-01-17' }, metOn: '2027-01-17' },
-    ...Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, name: say(`Milestone ${i + 1}`, `المَعلَم ${i + 1}`), due: { on: shift('2027-02-20', i * 17) } })),
+    ...Array.from({ length: count }, (_, i) => ({ id: `m${i}`, name: say(`Milestone ${i + 1}`, `المَعلَم ${i + 1}`), due: { on: shift(first, i * apart) } })),
   ];
-  const lands = Object.fromEntries(milestones.slice(1).map(({ id, due }, i) => [id, { plan: shift(due.on, 24), pace: shift(due.on, 26 + i * 6) }]));
-  return <SlipLine today={TODAY} start={START} milestones={milestones} lands={lands} />;
+  const lands = Object.fromEntries(milestones.slice(1).map(({ id, due }, i) => [id, { plan: shift(due.on, late), pace: shift(due.on, late + 2 + i * Math.min(6, apart)) }]));
+  return <Slip today={TODAY} start={START} milestones={milestones} lands={lands} />;
+}
+const Many = () => <Dates count={12} first="2027-02-20" apart={17} late={24} />;
+/** More dates missed than the drawing names, and more dates than any contract should have. */
+function Crowd() {
+  const say = useSay();
+  return (
+    <>
+      <Shelf name={say('14 dates missed', '14 موعدًا فائتًا')}>
+        <Dates count={16} first="2027-01-20" apart={3} late={60} />
+      </Shelf>
+      <Shelf name={say('200 dates', '200 موعد')}>
+        <Dates count={200} first="2027-02-20" apart={2} late={24} />
+      </Shelf>
+    </>
+  );
 }
 
 /** Go-live itself given twice, with long names in both languages. */
@@ -121,7 +144,7 @@ const LONG: readonly Milestone[] = [
   { id: 'live', name: 'Go-live', due: { on: '2027-08-31', or: '2027-09-14' } },
 ];
 const Twice = () => (
-  <SlipLine
+  <Slip
     today={TODAY}
     start={START}
     milestones={LONG}
@@ -138,14 +161,14 @@ function Live() {
   ];
   return cases.map(([name, on, today]) => (
     <Shelf key={name} name={name}>
-      <SlipLine {...portal} today={today} milestones={DATES.map((one, i) => ({ ...one, metOn: one.id === 'live' ? on : i ? shift(on, (i - DATES.length) * 32) : one.metOn }))} />
+      <Slip {...portal} today={today} milestones={DATES.map((one, i) => ({ ...one, metOn: one.id === 'live' ? on : i ? shift(on, (i - DATES.length) * 32) : one.metOn }))} />
     </Shelf>
   ));
 }
 
 /** Three dates that have passed, with nothing accepted yet. */
 const Missed = () => (
-  <SlipLine
+  <Slip
     {...portal}
     today="2027-05-04"
     milestones={DATES.filter(({ apart }) => !apart).map((one) => (one.id === 'integration' ? { ...one, due: { on: '2027-03-28' } } : one.id === 'release' ? { ...one, due: { on: '2027-04-21' } } : one))}
@@ -166,6 +189,8 @@ function GoLive() {
     [say('Two dates', 'موعدان'), { ...at, due: { on: '2027-08-31', or: '2027-09-14' }, lands: { plan: '2027-09-26', pace: '2027-12-08' } }],
     [say('The first day', 'اليوم الأول'), { ...at, today: FIRST.today, lands: { plan: null, pace: null } }],
     [say('Live', 'بعد التشغيل'), { ...at, today: '2027-10-04', lands: { plan: null, pace: null }, metOn: '2027-09-26' }],
+    [say('No start date', 'بلا تاريخ بداية'), { ...at, start: null, lands: AS_IT_IS.live! }],
+    [say('For who isn’t told it is live', 'لمن لا يُبلَّغ بالتشغيل'), { ...at, today: '2027-10-04', lands: null, untold: true }],
   ];
   return states.map(([name, props]) => (
     <Shelf key={name} name={name}>
@@ -215,17 +240,18 @@ function Lists() {
 }
 
 const stories: Stories = {
-  line: () => <Line />,
+  line: () => <Slip {...portal} />,
   change: () => <Change />,
   early: () => <Change first="early" />,
   holidays: () => <Change first="holidays" />,
   hosting: () => <Change first="hosting" />,
   cases: () => <Cases />,
   many: () => <Many />,
+  crowd: () => <Crowd />,
   twice: () => <Twice />,
   live: () => <Live />,
   missed: () => <Missed />,
-  first: () => <SlipLine {...portal} {...FIRST} />,
+  first: () => <Slip {...portal} {...FIRST} />,
   golive: () => <GoLive />,
   post: () => <Posts />,
   seen: () => <Seen />,

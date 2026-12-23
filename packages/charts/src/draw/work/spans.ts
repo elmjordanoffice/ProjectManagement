@@ -1,7 +1,7 @@
 import { formOf, marks } from '@almodeer/tokens';
-import { diamond, spanBar, ticks } from '../marks';
-import { down, type Shape } from '../shapes';
-import { canCount, dashes, livedBar, sizeIn, apart, type WorkPlace, type WorkRoom } from './room';
+import { diamond, spanBar, ticks, touching } from '../marks';
+import { dashes, down, type Shape } from '../shapes';
+import { canCount, livedBar, sizeIn, apart, type WorkPlace, type WorkRoom } from './room';
 
 /** What is laid out for a drawing that never moves. */
 export interface SpansLaid {
@@ -32,13 +32,14 @@ export interface CountdownData {
   today: number;
   until: number;
   isOff: (day: number) => boolean;
+  /** The days that matter, in their order. One day may have two. */
   notes: readonly number[];
 }
 
 /**
  * Days to a date: a tick a day from today, days off lowest, over the whole width. The keys of its words: `today`,
  * `day:<n>` for the numbers under the ticks, and `on:<i>` and `note:<i>` for the days that matter, by their place in
- * `notes`. `numbers` are the days that have one.
+ * `notes`: a day with two has its date once. `numbers` are the days that have one under them.
  */
 export function layCountdown(room: WorkRoom, data: CountdownData): SpansLaid & { numbers: number[] } {
   const { width: w, scale: k, note: n, small: s } = room;
@@ -50,19 +51,20 @@ export function layCountdown(room: WorkRoom, data: CountdownData): SpansLaid & {
   const at = (day: number) => (day - data.today) * pitch + 1;
   const shapes: Shape[] = [];
   const places: WorkPlace[] = [{ key: 'today', s: 0, y: 0, w: 90 * k }];
-  const numbers: number[] = [];
+  const noted = [...new Set(data.notes)];
+  // Two numbers never touch: of two days that matter side by side the later has its own, and the other its date over it.
+  const numbers = noted.filter((day, i) => i === noted.length - 1 || (noted[i + 1]! - day) * pitch >= 20 * k);
   if (canCount(count, pitch)) {
     const each = Math.ceil((22 * k + 7) / pitch);
     for (let i = 1; i <= count; i += 1) {
       const day = data.today + i;
-      const noted = data.notes.includes(day);
-      if (!noted) shapes.push(ticks(1, at(day) - marks.tick.width / 2, y, { kind: 'plan', off: () => data.isOff(day) }));
-      // A day that matters always has its number, and the numbers beside it give way.
-      if (noted || (i % each === 0 && !data.notes.some((d) => Math.abs(d - day) < each))) numbers.push(day);
+      if (noted.includes(day)) continue;
+      shapes.push(ticks(1, at(day) - marks.tick.width / 2, y, { kind: 'plan', off: () => data.isOff(day) }));
+      // The numbers beside a day that matters give way to it.
+      if (i % each === 0 && !noted.some((d) => Math.abs(d - day) < each)) numbers.push(day);
     }
   } else {
     shapes.push(spanBar(1, at(data.until), y - 7, { kind: 'plan', height: 9 }));
-    numbers.push(...data.notes);
   }
   shapes.push({ d: down(1, y - 40, y), line: 'today', width: 2.5, round: true });
   places.push(...numbers.map((day): WorkPlace => ({ key: `day:${day}`, s: at(day), y: y + 7, w: 40 * k, a: 'mid', silent: true })));
@@ -73,12 +75,18 @@ export function layCountdown(room: WorkRoom, data: CountdownData): SpansLaid & {
   // Never narrower than a long word, whatever the days between them.
   const least = Math.min(90 * k, w / data.notes.length - 8);
   const today = size('today').width;
-  const [, ...dates] = apart([today / 2, ...xs], [today, ...data.notes.map((_, i) => size(`on:${i}`).width)], w);
+  const own = noted.map((day) => data.notes.indexOf(day));
+  const [, ...dates] = apart([today / 2, ...own.map((i) => xs[i]!)], [today, ...own.map((i) => size(`on:${i}`).width)], w);
   const words = apart(xs, data.notes.map((_, i) => size(`note:${i}`).width), w);
-  data.notes.forEach((_, i) => {
-    shapes.push({ d: down(xs[i]!, y - 24, y), line: 'planned', width: 1 }, ...diamond('promised', xs[i]!, y - 33, { r: 7.5 }));
-    places.push({ key: `on:${i}`, s: dates[i]!, y: 0, w: 130 * k, a: 'mid' }, { key: `note:${i}`, s: words[i]!, y: y + 9 + s, w: Math.max(wide, least), a: 'mid' });
+  // Diamonds that would touch are drawn smaller, and two that would still lie on each other are one.
+  const closest = Math.min(Infinity, ...noted.slice(1).map((day, i) => (day - noted[i]!) * pitch));
+  const r = closest < 16 ? 5 : 7.5;
+  noted.forEach((day, i) => {
+    shapes.push({ d: down(at(day), y - 24, y), line: 'planned', width: 1 });
+    if (i === noted.length - 1 || !touching(at(day), at(noted[i + 1]!), r)) shapes.push(...diamond('promised', at(day), y - 33, { r }));
+    places.push({ key: `on:${own[i]!}`, s: dates[i]!, y: 0, w: 130 * k, a: 'mid' });
   });
+  data.notes.forEach((_, i) => places.push({ key: `note:${i}`, s: words[i]!, y: y + 9 + s, w: Math.max(wide, least), a: 'mid' }));
   return { height: y + 11 + s + Math.max(0, ...data.notes.map((_, i) => size(`note:${i}`).height)), shapes, places, numbers };
 }
 
@@ -89,7 +97,8 @@ export interface HowFarData {
 /**
  * How far from a date: a red tick a day from a date in the contract to where it lands, over a dashed line because it is
  * a forecast. The keys of its words: `due:<id>`, `by:<id>` for how late it is, `lands:<id>` for the landing and
- * `tried:<id>` for where something tried puts it. Rows that land on one day say it once, under the last of them.
+ * `tried:<id>` for where something tried puts it. A landing before its date, or with another after it, says itself how it
+ * stands, so it has no `by`. Rows that land on one day say it once, under the last of them.
  */
 export function layHowFar(room: WorkRoom, data: HowFarData): SpansLaid {
   const { width: w, scale: k, note: n } = room;
@@ -106,8 +115,8 @@ export function layHowFar(room: WorkRoom, data: HowFarData): SpansLaid {
     const count = to - from;
     if (count <= 0) return;
     const [a, b] = [at(from) + clear[0] + 4, at(to) - clear[1] - 4];
-    if (b > a) shapes.push(dashes(a, b, foot, tone));
-    shapes.push(canCount(count, pitch) ? ticks(count, at(from) + pitch / 2 - marks.tick.width / 2, foot - 12, { kind: 'forecast', pitch, tone }) : spanBar(at(from), at(to), foot - 18, { tone, height: marks.bar.thick }));
+    shapes.push(...dashes(a, b, foot, [4, 3], { line: tone, width: 1.5 }));
+    shapes.push(canCount(count, pitch) ? ticks(count, at(from) + pitch / 2 - marks.tick.width / 2, foot - 12, { kind: 'forecast', pitch, tone }) : spanBar(at(from), at(to), foot - 18, { kind: 'forecast', tone, height: marks.bar.thick }));
   };
 
   data.rows.forEach((r, i) => {
@@ -135,22 +144,25 @@ export function layHowFar(room: WorkRoom, data: HowFarData): SpansLaid {
     // A landing that the next row shares is said there.
     const own = data.rows[i + 1]?.lands[0] !== one;
     const by = size(`by:${r.id}`);
-    // How late it is stands under the date it is counted from, and the landing under its own mark, whichever comes first.
-    const early = one < r.due;
-    const [first, second] = early ? [at(one), lands.width] : [x, by.width];
-    const start = { s: Math.max(0, Math.min(first - 7, w - second)), y: lower };
+    const from = (day: number, width: number) => Math.max(0, Math.min(at(day) - 7, w - width));
+    // How late it is stands under the date it is counted from, and the landing under its own mark.
     if (!own) {
-      places.push({ key: `by:${r.id}`, ...start, w: 220 * k });
+      places.push({ key: `by:${r.id}`, s: from(r.due, by.width), y: lower, w: 220 * k });
       y = lower + by.height + 18;
       return;
     }
-    const [other, height] = early ? [by, lands.height] : [lands, by.height];
-    const beside = right(Math.max(one, r.due), other.width);
+    // One before its date starts under its own mark, and how early it is stands straight after it.
+    if (one < r.due) {
+      places.push({ key: `lands:${r.id}`, s: from(one, lands.width), y: lower, w: Math.min(w, 280 * k) });
+      y = lower + lands.height + 18;
+      return;
+    }
+    const start = from(r.due, by.width);
+    const beside = right(one, lands.width);
     // Where a short row leaves no room for both, the second takes the next line.
-    const below = start.s + second + 12 > beside - other.width ? height : 0;
-    const end = { s: beside, y: lower + below, w: Math.min(w, 240 * k), a: 'end' as const };
-    places.push(early ? { key: `lands:${r.id}`, ...start, w: Math.min(w, 240 * k) } : { key: `by:${r.id}`, ...start, w: 220 * k }, early ? { key: `by:${r.id}`, ...end } : { key: `lands:${r.id}`, ...end });
-    y = lower + Math.max(height, below + other.height) + 18;
+    const below = start + by.width + 12 > beside - lands.width ? by.height : 0;
+    places.push({ key: `by:${r.id}`, s: start, y: lower, w: 220 * k }, { key: `lands:${r.id}`, s: beside, y: lower + below, w: Math.min(w, 240 * k), a: 'end' });
+    y = lower + Math.max(by.height, below + lands.height) + 18;
   });
   return { height: Math.max(0, y - 18), shapes, places };
 }

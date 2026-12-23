@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../time';
 import {
-  alongAt, belowAt, flatMarks, flatSlip, flatStill, flatWords, goLiveLine, asideAt, lying, lyingLeaders, lyingMarks, lyingPeeks, lyingStill, lyingWords, roomMarks, roomRows, roomWords, slipBetween, slipDays, spreadLabels, standing, standingMarks, standingStill, standingWords,
+  alongAt, belowAt, flatMarks, flatSlip, flatStill, flatWords, goLiveLine, asideAt, lying, lyingLeaders, lyingMarks, lyingPeeks, lyingStill, lyingWords, roomMarks, roomRows, roomStill, roomWords, slipBetween, slipDays, spreadLabels, standing, standingMarks, standingStill, standingWords,
   type GoLiveDays, type Shape, type SlipFacts, type SlipLabel, type SlipLanding, type SlipPen, type SlipPiece, type SlipRoom,
 } from './index';
 
@@ -23,6 +23,7 @@ const penOf = (k: number, names: readonly string[] = NAMES): SlipPen => {
       case 'met': return 22 * 7.1 * k;
       case 'missed': return small(23);
       case 'row': return small(34);
+      case 'more': return small(23);
     }
   };
   return {
@@ -153,6 +154,17 @@ const steps = (d: string): [number, number][] =>
   });
 const dOf = (shapes: Shape[], find: (shape: Shape) => boolean) => shapes.filter(find).map(({ d }) => d).join('');
 
+/** Dates as far apart as `every`, each landing a little later than the one before it. The first `missed` of them have passed. */
+const many = (count: number, missed: number, every: number): SlipFacts => {
+  const open = Array.from({ length: count }, (_, i) => ({ on: PROJECT.today - missed * every + 1 + i * every, or: null }));
+  return { ...PROJECT, start: Math.min(PROJECT.start, open[0]!.on - 20), apart: [], open, sets: [{ open: open.map(({ on }, i): SlipLanding => [Math.max(on, PROJECT.today) + 12 + i, Math.max(on, PROJECT.today) + 20 + i * 2]), apart: [] }] };
+};
+const MANY = [many(14, 14, 9), many(14, 3, 20), many(200, 60, 4)];
+/** The least two marks stand apart. */
+const nearest = (all: readonly (readonly [number, number])[]) => Math.min(Infinity, ...all.flatMap((a, i) => all.slice(i + 1).map((b) => Math.hypot(a[0] - b[0], a[1] - b[1]))));
+/** Every diamond of a form: what travels, what holds still, and the dotted ones that were left. */
+const diamondsOf = (marks: { planGround: string; paceGround: string }, still: readonly Shape[]) => [...middles(marks.planGround), ...middles(marks.paceGround), ...middles(dOf([...still], ({ fill }) => fill === 'ground' || fill === 'ink')), ...dotted(dOf([...still], ({ line }) => line === 'planned'))];
+
 const CASES: [string, SlipFacts][] = [
   ['the project as it is', PROJECT],
   ['7 days early', onDays(-12, -7)],
@@ -178,14 +190,35 @@ describe('the slip line lying down', () => {
       for (const set of facts.sets) {
         const marks = lyingMarks(frame, slipDays(set));
         const drawn = [...middles(marks.planGround), ...middles(marks.paceGround)];
-        const expected = set.open.flatMap((pair, i) => pair.filter((on) => on !== null && on !== facts.open[i]!.on).map((on) => ({ on: on!, days: on! - facts.open[i]!.on })));
-        for (const { on, days } of expected) {
-          const [x, y] = [frame.x0 + (on - frame.from) * frame.per, frame.top + days * frame.drop];
-          expect(drawn.some((at) => Math.abs(at[0] - x) < 0.05 && Math.abs(at[1] - y) < 0.05)).toBe(true);
-        }
-        expect(drawn).toHaveLength(expected.length + set.apart.filter((on, i) => on !== facts.apart[i]!.on).length);
+        const places = set.open.flatMap((pair, i) => (frame.order.includes(i) ? pair.filter((on) => on !== null).map((on): [number, number] => [frame.x0 + (on! - frame.from) * frame.per, frame.top + (on! - facts.open[i]!.on) * frame.drop]) : []));
+        const contract = frame.posts.map(({ x, y }): [number, number] => [x, y]);
+        const by = (at: readonly [number, number], all: readonly (readonly [number, number])[]) => Math.min(Infinity, ...all.map((one) => Math.hypot(one[0] - at[0], one[1] - at[1])));
+        // Each stands at its day, or a mark that it would lie on stands for both.
+        for (const place of places) expect(by(place, [...drawn, ...contract])).toBeLessThan(11);
+        const lanes = drawn.filter(([, y]) => frame.lanes.some((lane) => Math.abs(lane - y) < 0.05));
+        for (const mark of drawn) if (!lanes.includes(mark)) expect(by(mark, places)).toBeLessThan(0.05);
       }
     }
+  });
+
+  it('draws one diamond where two would lie on each other, however many dates there are', () => {
+    for (const { facts, width, k } of [...[...CASES.map(([, facts]) => facts), ...MANY].flatMap((facts) => [1064, 656].map((width) => ({ facts, width, k: 1 }))), ...projects(150)]) {
+      const pen = penOf(k);
+      const frame = lying(facts, roomOf(width, k), pen);
+      facts.sets.forEach((set, shown) => expect(nearest(diamondsOf(lyingMarks(frame, slipDays(set)), lyingStill(frame, facts, shown, pen).over)), JSON.stringify({ width, shown, facts }).slice(0, 900)).toBeGreaterThanOrEqual(10.9));
+    }
+  });
+
+  it('holds every date the contract gives inside its width, one before the project began too', () => {
+    const facts = { ...PROJECT, start: day('2027-01-20'), open: [{ on: day('2027-01-09'), or: null }, ...PROJECT.open], sets: PROJECT.sets.map((set) => ({ ...set, open: [[day('2027-03-20'), day('2027-03-25')] as const, ...set.open] })) };
+    for (const { posts } of [lying(facts, roomOf(1000), penOf(1)), lying(MANY[2]!, roomOf(1000), penOf(1))]) expect(Math.min(...posts.map(({ x, r }) => x - r))).toBeGreaterThanOrEqual(-3.1);
+  });
+
+  it('runs the contract’s line on to its second date', () => {
+    const twice = { ...onDays(14, 51), open: onDays(14, 51).open.map((date, i) => (i === 3 ? { ...date, or: date.on + 14 } : date)) };
+    const frame = lying(twice, roomOf(1064), penOf(1));
+    const line = lyingStill(frame, twice, 0, penOf(1)).under.find((s) => s.line === 'ink')!;
+    expect(numbers(line.d)[2]).toBeCloseTo(alongAt(frame, twice.open[3]!.or!) - 8, 1);
   });
 
   it('is one scale for every change, and holds them all', () => {
@@ -283,13 +316,28 @@ describe('the slip line lying down', () => {
     expect(numbers(plan)[1]).toBeCloseTo(belowAt(frame, 3), 1);
   });
 
+  it('names seven dates at most, however many were missed: go-live, the next one and the first that were missed', () => {
+    const flags = (facts: SlipFacts) => lyingWords(lying(facts, roomOf(1064), penOf(1)), facts, 0, penOf(1)).flatMap(({ piece }) => (piece.is === 'flag' ? [piece.i] : []));
+    expect(MANY.map(flags)).toEqual([[0, 1, 2, 3, 4, 5], [0, 1, 2, 3], [0, 1, 2, 3, 4, 60]]);
+  });
+
   it('names seven dates, and with more only those that were missed, the next one and go-live', () => {
     const many: SlipFacts = { ...PROJECT, apart: [], open: Array.from({ length: 12 }, (_, i) => ({ on: day('2027-02-20') + i * 17, or: null })), sets: [] };
     const facts = { ...many, sets: [{ open: many.open.map(({ on }, i): SlipLanding => [on + 24, on + 26 + i * 6]), apart: [] }] };
-    const pen = penOf(1, Array.from({ length: 12 }, (_, i) => `Milestone ${i + 1}`));
+    // As wide as the app's own letters: the words of three landings can't all stand here, and two can.
+    const pen = penOf(0.87, Array.from({ length: 12 }, (_, i) => `Milestone ${i + 1}`));
     const labels = lyingWords(lying(facts, roomOf(1064), pen), facts, 0, pen);
     expect(labels.filter(({ piece }) => piece.is === 'flag').map(({ piece }) => (piece.is === 'flag' ? piece.i : -1))).toEqual([0, 1, 2]);
-    expect(labels.filter(({ piece }) => piece.is === 'landed').every(({ piece }) => piece.is === 'landed' && piece.i <= 2)).toBe(true);
+    // The next landing has its words and the first that was missed has; the one between them gives way. Each stands under its own diamond.
+    const landed = labels.filter(({ piece }) => piece.is === 'landed' && piece.part !== 'late');
+    expect(landed.map(({ piece }) => (piece.is === 'landed' ? [piece.i, piece.part] : [])).sort()).toEqual([[0, 'date'], [2, 'date']]);
+    const frame = lying(facts, roomOf(1064), pen);
+    for (const { piece, s, y } of landed) if (piece.is === 'landed') {
+      const late = piece.on - facts.open[piece.i]!.on;
+      expect(Math.abs(s - alongAt(frame, piece.on))).toBeLessThan(32);
+      expect(y - belowAt(frame, late)).toBeGreaterThan(8);
+      expect(y - belowAt(frame, late)).toBeLessThan(24);
+    }
   });
 
   it('leaves the plan as it is behind a change as one trace, with its date where there is room', () => {
@@ -340,11 +388,11 @@ describe('the slip line standing up', () => {
       for (const set of facts.sets) {
         const marks = standingMarks(frame, slipDays(set));
         const drawn = [...middles(marks.planGround), ...middles(marks.paceGround)];
-        set.open.forEach((pair, i) => pair.forEach((on) => {
-          const days = on === null || on === facts.open[i]!.or ? 0 : on - facts.open[i]!.on;
-          if (!days) return;
-          expect(drawn.some(([x, y]) => Math.abs(x - (frame.x0 + days * frame.per)) < 0.05 && Math.abs(y - frame.rows[i]!) < 0.05)).toBe(true);
-        }));
+        const placeOf = (on: number | null, i: number): [number, number][] => (on === null || frame.rows[i] === null ? [] : [[frame.x0 + (on - facts.open[i]!.on) * frame.per, frame.rows[i]!]]);
+        const places = set.open.flatMap((pair, i) => pair.flatMap((on) => placeOf(on, i)));
+        const by = (at: readonly [number, number], all: readonly (readonly [number, number])[]) => Math.min(Infinity, ...all.map((one) => Math.hypot(one[0] - at[0], one[1] - at[1])));
+        for (const place of places) expect(by(place, [...drawn, ...frame.posts.map(({ x, y }): [number, number] => [x, y])])).toBeLessThan(11);
+        for (const mark of drawn) expect(by(mark, places)).toBeLessThan(0.05);
         for (const [x] of [...drawn, ...walk(marks.plan), ...walk(marks.paceLate), ...walk(marks.paceInk)]) expect(x).toBeLessThanOrEqual(frame.tx - 24 + 0.1);
       }
     }
@@ -356,8 +404,9 @@ describe('the slip line standing up', () => {
       const frame = standing(facts, roomOf(width, k), pen);
       facts.sets.forEach((_, told) => {
         const labels = standingWords(frame, facts, told, pen);
-        labels.filter(({ piece }) => piece.is === 'row').forEach((label, i) => {
-          expect(label.y + (19 * k) / 2).toBeCloseTo(frame.rows[i]!, 6);
+        labels.forEach((label) => {
+          if (label.piece.is !== 'row') return;
+          expect(label.y + (19 * k) / 2).toBeCloseTo(frame.rows[label.piece.i]!, 6);
           expect(label.s).toBe(frame.tx);
         });
         const boxes = labels.map((label) => boxOf(label, pen));
@@ -367,6 +416,38 @@ describe('the slip line standing up', () => {
         expect(Math.max(...boxes.map((box) => box[3]))).toBeLessThanOrEqual(frame.height + 0.5);
       });
     }
+  });
+
+  it('draws one diamond where two would lie on each other', () => {
+    for (const { facts, width, k } of [...phones(), ...MANY.map((facts) => ({ facts, width: 358, k: 1 }))]) {
+      const frame = standing(facts, roomOf(width, k), penOf(k));
+      facts.sets.forEach((set, shown) => expect(nearest(diamondsOf(standingMarks(frame, slipDays(set)), standingStill(frame, facts, shown).over)), JSON.stringify({ width, k, shown, facts }).slice(0, 900)).toBeGreaterThanOrEqual(10.9));
+    }
+  });
+
+  it('names seven dates at most, and says in one line how many more the list has', () => {
+    const pen = penOf(1);
+    for (const facts of MANY) {
+      const frame = standing(facts, roomOf(358), pen);
+      const labels = standingWords(frame, facts, 0, pen);
+      expect(frame.height).toBeLessThan(900);
+      expect(frame.rows.filter((y) => y !== null).length).toBeLessThanOrEqual(7);
+      expect(frame.rows.at(-1)).not.toBeNull();
+      const more = labels.find(({ key }) => key === 'more')!;
+      expect(more.piece).toEqual({ is: 'more', left: facts.open.length - frame.rows.filter((y) => y !== null).length });
+      const boxes = labels.map((label) => boxOf(label, pen));
+      boxes.forEach((a, i) => boxes.forEach((b, j) => { if (i < j) expect(meet(a, b, -0.5), `${labels[i]!.key} on ${labels[j]!.key}`).toBe(false); }));
+      expect(more.y + 22).toBeLessThanOrEqual(frame.height + 0.5);
+    }
+    expect(standingWords(standing(PROJECT, roomOf(358), pen), PROJECT, 0, pen).some(({ key }) => key === 'more')).toBe(false);
+  });
+
+  it('starts the words over Today on the column of the names', () => {
+    const facts = onDays(9, 18);
+    const frame = standing(PROJECT, roomOf(350), penOf(1));
+    expect(standingWords(frame, PROJECT, 0, penOf(1)).find(({ key }) => key === 'missed:0')!.s).toBe(frame.tx);
+    const met = standing({ ...facts, met: [day('2027-01-17')] }, roomOf(390), penOf(0.8));
+    expect(standingWords(met, { ...facts, met: [day('2027-01-17')] }, 0, penOf(0.8)).find(({ key }) => key === 'met')!.s).toBe(met.tx);
   });
 
   it('puts a date that was missed over Today, and runs its strand down to the row it lands in', () => {
@@ -391,7 +472,7 @@ describe('the slip line standing up', () => {
 
 describe('go-live’s two dates', () => {
   it('are the contract’s own diamonds, so a landing on either isn’t drawn over it', () => {
-    const facts = { ...onDays(14, 51), open: onDays(14, 51).open.map((date, i) => (i === 3 ? { ...date, or: date.on + 14 } : date)) };
+    const facts = { ...onDays(18, 51), open: onDays(18, 51).open.map((date, i) => (i === 3 ? { ...date, or: date.on + 18 } : date)) };
     const frame = standing(facts, roomOf(350), penOf(1));
     const marks = standingMarks(frame, slipDays(facts.sets[0]!));
     expect(middles(marks.planGround)).toHaveLength(3);
@@ -404,6 +485,10 @@ describe('a row for a date with room before go-live', () => {
     const pen = penOf(1);
     const frame = roomRows(PROJECT, roomOf(350), pen);
     expect(frame.per).toBe(standing(PROJECT, roomOf(350), pen).per);
+    for (const width of [350, 280]) {
+      const narrow = roomRows(PROJECT, roomOf(width), pen);
+      PROJECT.sets.forEach((set, shown) => expect(nearest(diamondsOf(roomMarks(narrow, slipDays(set)), roomStill(narrow, PROJECT, shown)))).toBeGreaterThanOrEqual(10.9));
+    }
     const { paceGround: ground, laneLate: late, paceLateMarks: lateMarks } = roomMarks(frame, slipDays(PROJECT.sets[2]!));
     expect(middles(ground)[0]![0]).toBeCloseTo(frame.x0 + 24 * frame.per, 1);
     expect([late !== '', lateMarks !== '']).toEqual([true, true]);
@@ -424,10 +509,14 @@ describe('go-live’s last step, flat', () => {
         const [plan, pace] = set.open.at(-1)!;
         const marks = flatMarks(frame, slipDays(set));
         const due = facts.open.at(-1)!.on;
+        const at = (on: number) => frame.x0 + (on - frame.from) * frame.per;
+        const drawn = diamondsOf(marks, flatStill(frame, facts, told).over);
         for (const [on, d] of [[plan, marks.planGround], [pace, marks.paceGround]] as const) {
           if (on === null || on === due) expect(d).toBe('');
-          else expect(middles(d)[0]![0]).toBeCloseTo(frame.x0 + (on - frame.from) * frame.per, 1);
+          else if (d) expect(middles(d)[0]![0]).toBeCloseTo(at(on), 1);
+          else expect(Math.min(...drawn.map(([x]) => Math.abs(x - at(on))))).toBeLessThan(11);
         }
+        expect(nearest(drawn)).toBeGreaterThanOrEqual(10.9);
         const labels = flatWords(frame, facts, told, pen);
         const boxes = labels.map((label) => boxOf(label, pen));
         const say = (what: string) => wrong.push(`${what} ${JSON.stringify({ k, told, facts })}`);
@@ -463,7 +552,7 @@ describe('go-live’s small line', () => {
 
   it('draws what has passed as long as its days, and no line through a diamond', () => {
     const { under, over } = goLiveLine({ ...facts, today: day('2027-10-01') }, 196);
-    const at = (on: number) => 1 + ((on - facts.start) * 194) / (facts.pace! - facts.start);
+    const at = (on: number) => 1 + ((on - facts.start!) * 194) / (facts.pace! - facts.start!);
     const [before, after] = over.filter(({ fill }) => fill === 'ink').map(({ d }) => numbers(d));
     expect(before![0]! - 2).toBeCloseTo(1, 1);
     expect(at(facts.due) - 7).toBeCloseTo(before![0]! - 2 + (at(facts.due) - 8), 0);
@@ -472,7 +561,29 @@ describe('go-live’s small line', () => {
     expect(late[0]).toBeCloseTo(at(day('2027-10-01')), 1);
     expect(late.at(-1)).toBeCloseTo(at(facts.pace!), 1);
     // Every dash of it is whole.
-    for (const [from, , to] of under.at(-1)!.d.split('M').filter(Boolean).map(numbers)) expect(to! - from!).toBeCloseTo(5, 1);
+    for (const [from, , to] of under.at(-1)!.d.split('M').filter(Boolean).map(numbers)) expect(Math.abs(to! - from! - 5)).toBeLessThan(1);
+  });
+
+  it('draws one diamond where two would lie on each other', () => {
+    const diamonds = (over: Partial<GoLiveDays>) => goLiveLine({ ...facts, ...over }, 196).over.filter(({ d }) => !/[a-z]/.test(d)).length;
+    expect(diamonds({ or: day('2027-12-31') })).toBe(2);
+    expect(diamonds({ or: day('2027-09-07') })).toBe(1);
+    expect(diamonds({ live: day('2027-12-31') })).toBe(2);
+    expect(diamonds({ live: day('2027-09-02') })).toBe(1);
+  });
+
+  it('draws nothing past the contract’s date for a reader who isn’t told whether it is live', () => {
+    const { under, over } = goLiveLine({ ...facts, today: day('2027-10-20'), pace: null, untold: true }, 196);
+    expect(under).toEqual([]);
+    expect(Math.max(...[...over].flatMap(({ d }) => numbers(d).filter((_, i) => i % 2 === 0)))).toBeLessThanOrEqual(196);
+    expect(over.filter(({ fill }) => fill === 'ink')).toHaveLength(1);
+  });
+
+  it('has the date and no heavy line where nobody has said when the project starts', () => {
+    const { under, over } = goLiveLine({ ...facts, start: null, pace: null }, 196);
+    expect(over.some(({ fill }) => fill === 'ink')).toBe(false);
+    expect(over).toHaveLength(1);
+    expect(under.map(({ line }) => line)).toEqual(['planned']);
   });
 
   it('holds every diamond whole, whichever day is its last', () => {

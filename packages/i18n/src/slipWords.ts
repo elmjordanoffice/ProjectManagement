@@ -102,10 +102,10 @@ export function slipDated(at: SlipReader, on: string, of: readonly SlipBasis[], 
   return [{ words: slipDay(at, on, brief), strong: true, ...(late ? { late } : {}) }, { words: ` ${slipBasis(at.locale, of, brief)}` }];
 }
 
-/** A date with how it stands to its own: "13 Apr 37 days late". Go-live's own date (`live`) is as red as its lateness. */
+/** A date with how it stands to its own: "13 Apr 37 days late". Where the line is short it parts between the two, never inside the count. Go-live's own date (`live`) is as red as its lateness. */
 export function slipLanded(at: SlipReader, on: string, due: SlipDue, live = false): SlipBit[] {
   const late = days(due.on, on) > 0;
-  return [{ words: slipDay(at, on, true), strong: true, ...(late && live ? { late } : {}) }, { words: ` ${landedLateness(at.locale, on, due)}`, ...(late ? { late } : {}) }];
+  return [{ words: slipDay(at, on, true), strong: true, ...(late && live ? { late } : {}) }, { words: ` ${landedLateness(at.locale, on, due).replaceAll(' ', NBSP)}`, ...(late ? { late } : {}) }];
 }
 
 /** The day it went live: "Live since 2 September". */
@@ -173,6 +173,30 @@ export function slipChanged(at: SlipReader, due: SlipDue, was: string | null, on
   const { locale } = at;
   const against = on === due.on && !due.or ? slipWords(locale).changes.onDate : landedLateness(locale, on, due);
   return { moved: was === null ? null : slipMoved(locale, days(was, on)), date: slipDay(at, on), against: { words: against, ...(on > due.on ? { late: true } : {}) } };
+}
+
+/** Go-live's days beside the plan as it is, each a sentence: the day with what it rests on, what the change did to it, and how it stands to the contract. */
+export function slipTold(at: SlipReader, due: SlipDue, was: SlipLands | null, gives: SlipLands): string[] {
+  const { comma } = slipWords(at.locale);
+  return (['plan', 'pace'] as const).flatMap((basis) => {
+    const on = gives[basis];
+    if (!on) return [];
+    const { moved, against } = slipChanged(at, due, was?.[basis] ?? null, on);
+    return [[slipText(slipDated(at, on, [basis])), moved, against.words].filter(Boolean).join(comma)];
+  });
+}
+
+/** What a change moves when go-live stays, with how far it moves standing out: "14 days later production environment ready". */
+export function slipMoves(locale: Locale, { by, what }: { by: string; what: string }): SlipBit[] {
+  const far = { words: by, strong: true };
+  return locale === 'ar' ? [{ words: `${what} ` }, far] : [far, { words: ` ${what}` }];
+}
+
+/** How many dates the drawing leaves for the list, and what a screen reader hears for the line that opens it. */
+export function slipMore(locale: Locale, count: number): { words: string; said: string } {
+  const { more, moreSaid } = slipWords(locale).list;
+  const words = pluralise(locale, more, count);
+  return { words, said: interpolate(moreSaid, { more: words }) };
 }
 
 /* ---------------------------------------------------------------- the post */

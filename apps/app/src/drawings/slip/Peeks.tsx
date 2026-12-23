@@ -26,7 +26,7 @@ export function Peeks({ of, hand, width }: { of: readonly SlipPeek[]; hand: Slip
       <Target
         key={i}
         to={{ onPress: () => { setPut(null); setPressed(pressed === i ? null : i); } }}
-        aria-label={`${open[i]!.name}${w.then}${slipText(says)}`}
+        aria-label={`${open[i]!.name}${w.of}${slipText(says)}`}
         onHoverIn={() => setPut(null)}
         onFocus={() => setPut(null)}
         onBlur={() => setPressed(null)}

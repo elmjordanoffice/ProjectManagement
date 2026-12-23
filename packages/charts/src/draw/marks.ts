@@ -126,6 +126,12 @@ export function diamond(state: DiamondState, x: number, y: number, { r = 6, tone
   ];
 }
 
+/** Whether two milestones would lie on each other, at the smaller size drawn where they stand close. Then one is drawn, and the words say both. */
+export function touching(a: number, b: number, r = 5): boolean {
+  'worklet';
+  return Math.abs(a - b) < 2 * r + 1;
+}
+
 /** How a day or a span stands to today: it has happened, it is planned, or it is a forecast. */
 export type SpanKind = 'past' | 'plan' | 'forecast';
 export type MarkTone = Extract<Role, 'ink' | 'late'>;

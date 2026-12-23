@@ -130,7 +130,8 @@ export function HowFar({ today, rows }: HowFarProps) {
     const land = kind === 'tried' ? two! : one;
     const stands = past(r, land.on);
     // An early landing stands before its date, so its words start under its own mark.
-    const side = !two && one.on < r.due ? 'start' : 'end';
+    const early = !two && one.on < r.due;
+    const side = early ? 'start' : 'end';
     const moved = kind === 'tried' ? dayNumber(land.on) - dayNumber(one.on) : 0;
     return (
       <View style={{ alignItems: side === 'end' ? 'flex-end' : 'flex-start' }}>
@@ -138,9 +139,9 @@ export function HowFar({ today, rows }: HowFarProps) {
           <Words weight="600" tone={r.goLive && stands.late ? 'lateInk' : 'ink'} piece>
             {say.date(land.on)}
           </Words>
-          {/* One landing has how late it is under its own date in the contract. */}
-          {two ? ' ' : ''}
-          {two ? <Words piece>{stands.words}</Words> : null}
+          {/* One landing alone has how late it is under its own date in the contract. */}
+          {two || early ? (early ? say.comma : ' ') : null}
+          {two || early ? <Words piece>{stands.words}</Words> : null}
         </Words>
         <Quiet align={side}>{moved === 0 ? land.words : [say.moved(moved), land.words].filter(Boolean).join(say.comma)}</Quiet>
       </View>

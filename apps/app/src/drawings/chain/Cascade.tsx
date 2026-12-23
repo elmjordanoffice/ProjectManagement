@@ -11,7 +11,8 @@ import { Words } from '../../kit/Words';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
 import type { CascadeListProps, CascadeProps, DrawnList, Reached } from './contract';
-import { DateEnd, monthOf, placed, useAxisWords, useChainWords, useNames, useToldChange, useTried, useWorkRoom } from './shared';
+import { DateEnd, monthOf, placed, useAxisWords, useChainWords, useNames, useTried, useWorkRoom } from './shared';
+import { useToldChange } from '../told';
 
 const stretch = ([from, to]: Span) => [dayNumber(from), dayNumber(to)] as const;
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSharedValue, withDelay, withTiming, Easing, ReduceMotion } from 'react-native-reanimated';
 import { isoOfDay, type WorkPlace, type WorkRoom } from '@almodeer/charts';
@@ -6,7 +6,6 @@ import { chainWords, formatDate, names, type ChainWords, type Locale } from '@al
 import { growthOf, movement, styleOf } from '@almodeer/tokens';
 import type { Day, Person } from '../../kit/hand';
 import { useLook } from '../../kit/look';
-import { useTell } from '../../kit/parts/tell';
 import { Words } from '../../kit/Words';
 import type { Label, Room } from '../Drawing';
 
@@ -81,27 +80,6 @@ export function DateEnd({ on, lines }: { on: string | null; lines: readonly { wo
       ))}
     </View>
   );
-}
-
-/**
- * Says what changed in a picture to someone who can't see it change, once it has settled. It says nothing when the
- * picture first comes: that is read with the page.
- */
-export function useToldChange(words: string): void {
-  const { still } = useLook();
-  const tell = useTell();
-  const said = useRef(words);
-  useEffect(() => {
-    if (words === said.current) return;
-    const settled = setTimeout(
-      () => {
-        said.current = words;
-        tell(words);
-      },
-      still ? 0 : movement.bend,
-    );
-    return () => clearTimeout(settled);
-  }, [words, still, tell]);
 }
 
 const CURVE = Easing.bezier(...movement.curve);

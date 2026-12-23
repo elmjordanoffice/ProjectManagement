@@ -3,11 +3,11 @@ import { View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { G } from 'react-native-svg';
 import { CHAIN_REACH, dayNumber, heldBy, layChain, type ChainData, type ChainLaid } from '@almodeer/charts';
-import { detailLine, personName } from '@almodeer/i18n';
+import { personName } from '@almodeer/i18n';
 import { movement } from '@almodeer/tokens';
 import { useLook } from '../../kit/look';
 import { Act } from '../../kit/parts/Buttons';
-import { Lines } from '../../kit/parts/Rows';
+import { Facts, Lines } from '../../kit/parts/Rows';
 import { Target } from '../../kit/Target';
 import { Words } from '../../kit/Words';
 import { web } from '../../ui/web';
@@ -34,7 +34,7 @@ function dataOf({ today, late, then, waiting }: Pick<ChainProps, 'today' | 'late
 /** Who has it, what is late and what stands behind it. In one row, in two or standing, by its own width. */
 export function Chain(props: ChainProps) {
   const { today, late, then, waiting, onList } = props;
-  const { locale, keyboard } = useLook();
+  const { keyboard } = useLook();
   const say = useChainWords(today);
   const roomOf = useWorkRoom();
   const axis = useAxisWords(today);
@@ -56,7 +56,6 @@ export function Chain(props: ChainProps) {
 
   const byId = new Map(late.map((r) => [r.id, r]));
   const lateBy = (r: LateWork) => say.workLate(daysSince(r.due, today));
-  const doing = (r: LateWork) => detailLine(locale, [personName(locale, r.who.name), r.doneOn || r.done === null || r.done === undefined ? null : say.done(r.done)]);
   const whole = (r: LateWork) => [r.name, r.who.name, r.doneOn ? say.finished(r.doneOn) : r.done !== null && r.done !== undefined && say.done(r.done), !r.doneOn && lateBy(r) + say.andDue(r.due)].filter(Boolean).join(say.comma);
 
   const wordsOf = (laid: ChainLaid) => {
@@ -70,15 +69,13 @@ export function Chain(props: ChainProps) {
       switch (kind) {
         case 'face': {
           const who = task?.who ?? step?.who;
-          return <Face initials={who?.initials ?? ''} side={who?.side ?? 'none'} size={size} {...(who?.photo ? { photo: who.photo } : {})} />;
+          return who ? <Face initials={who.initials} side={who.side} photo={who.photo} size={size} /> : <Face size={size} />;
         }
         case 'who':
           return (
             task && (
               <Name name={task.name} lined={held === id}>
-                <Words as="note" tone="mute">
-                  {doing(task)}
-                </Words>
+                <Doing task={task} today={today} />
                 {standing && task.doneOn ? (
                   <Words as="note" tone="mute">
                     {say.finished(task.doneOn)}
@@ -225,6 +222,13 @@ function Name({ name, lined = false, children }: { name: string; lined?: boolean
   );
 }
 
+/** Who has a late task and how far it is. With very large letters each takes a line of its own, and no dot is left at the end of one. */
+function Doing({ task: { who, done, doneOn }, today }: { task: LateWork; today: string }) {
+  const { locale } = useLook();
+  const say = useChainWords(today);
+  return <Facts of={[personName(locale, who.name), !doneOn && done !== null && done !== undefined ? say.done(done) : null]} />;
+}
+
 /** What a step is: a date of the contract first, in red once it has passed; then whose it is, how long it takes and what it releases. */
 function StepLines({ step, today, short, after }: { step: Step; today: string; short: boolean; after: number }) {
   const { locale } = useLook();
@@ -232,22 +236,16 @@ function StepLines({ step, today, short, after }: { step: Step; today: string; s
   const { who, days, due, doneOn, contract, releases } = step;
   const passed = contract && due && !doneOn && daysSince(due, today) > 0 ? { by: say.stands(daysSince(due, today)).words, due } : null;
   const date = doneOn ? (contract ? say.date(doneOn) : null) : contract && due && !passed ? say.dueLine(say.date(due)) : null;
-  const whose = who?.side === 'you' ? (short || doneOn ? null : say.yours) : who ? personName(locale, who.name) : null;
+  const whose = who?.side === 'you' ? (short || doneOn ? null : say.yours) : who ? personName(locale, who.name) : say.nobody;
   const long = days ? say.workingDays(days, short || doneOn ? 0 : after) : null;
   const money = releases && !doneOn ? say.releases(releases, short && !!(passed || whose || long)) : null;
   if (short) {
-    const rest = detailLine(locale, [date, whose, long, money]);
-    if (!passed && !rest) return null;
-    return (
-      <Words as="note" tone="mute">
-        {passed ? (
-          <Words weight="600" tone="lateInk" piece>
-            {passed.by}
-          </Words>
-        ) : null}
-        {passed && rest ? ` · ${rest}` : rest}
+    const late = passed ? (
+      <Words weight="600" tone="lateInk" piece>
+        {passed.by}
       </Words>
-    );
+    ) : null;
+    return <Facts of={[late, date, whose, long, money]} />;
   }
   return (
     <>
@@ -312,7 +310,7 @@ export function useChainList({ today, late, then, waits }: ChainListProps): Draw
   const task = (r: LateWork) => ({
     id: r.id,
     name: r.name,
-    note: detailLine(locale, [personName(locale, r.who.name), r.doneOn || r.done === null || r.done === undefined ? null : say.done(r.done)]),
+    note: <Doing task={r} today={today} />,
     state: r.doneOn ? ('done' as const) : ('late' as const),
     end: r.doneOn ? <DateEnd on={short(r.doneOn)} lines={[]} /> : <DateEnd on={short(r.due)} lines={[{ words: say.workLate(daysSince(r.due, today)), late: true }]} />,
     open: r.open,
@@ -327,7 +325,7 @@ export function useChainList({ today, late, then, waits }: ChainListProps): Draw
       items: then.map((t, i) => ({
         id: t.id,
         name: t.name,
-        note: <Lines of={[t.who ? personName(locale, t.who.name) : null, i === 0 && undone.length > 0 && !t.doneOn ? say.lists.startsAfter(undone.length) : null]} />,
+        note: <Lines of={[t.who ? personName(locale, t.who.name) : say.nobody, i === 0 && undone.length > 0 && !t.doneOn ? say.lists.startsAfter(undone.length) : null]} />,
         ...(t.doneOn ? { state: 'done' as const } : {}),
         end: end(t.doneOn ?? t.due),
       })),

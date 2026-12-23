@@ -13,15 +13,16 @@ export type Side = 'us' | 'you' | 'client' | 'vendor' | 'none';
 export type FaceSize = keyof typeof marks.face;
 
 export interface FaceProps {
-  initials: string;
-  side: Side;
+  /** Left out where the place is nobody's yet: a question mark stands there. */
+  initials?: string;
+  side?: Side;
   size?: FaceSize;
   /** A picture's address, where there is one. It fills the circle. */
   photo?: string;
 }
 
 /** A person. The name always stands beside it, so a screen reader passes the face over. */
-export function Face({ initials, side, size = 'medium', photo }: FaceProps) {
+export function Face({ initials = '?', side = 'none', size = 'medium', photo }: FaceProps) {
   const { c, letters } = useLook();
   const across = marks.face[size];
   const look = {

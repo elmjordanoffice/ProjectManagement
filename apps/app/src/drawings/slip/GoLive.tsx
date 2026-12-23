@@ -22,10 +22,10 @@ export function GoLiveDay({ of }: { of: readonly SlipBit[] }) {
 /** Go-live's small line, at the head of the sidebar, with its two dates in words under it. */
 export function GoLiveLine(props: GoLiveProps) {
   const { locale, rtl } = useLook();
-  const { start, today, due, lands, metOn } = props;
+  const { start, today, due, lands, metOn, untold } = props;
   const [width, setWidth] = useState(0);
   const day = (on: string | null | undefined) => (on ? dayNumber(on) : null);
-  const { under, over, height } = goLiveLine({ start: dayNumber(start), today: dayNumber(today), due: dayNumber(due.on), or: day(due.or), pace: day(lands?.pace), live: day(metOn) }, width);
+  const { under, over, height } = goLiveLine({ start: day(start), today: dayNumber(today), due: dayNumber(due.on), or: day(due.or), pace: day(lands?.pace), live: day(metOn), untold }, width);
   return (
     <View onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))} style={{ alignSelf: 'stretch' }}>
       <View aria-hidden style={{ height, transform: rtl ? [{ scaleX: -1 }] : undefined }}>

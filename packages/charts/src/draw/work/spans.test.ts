@@ -64,6 +64,28 @@ describe('days to a date', () => {
     expect(new Set(laid.numbers).size).toBe(laid.numbers.length);
   });
 
+  it('keeps the numbers and the diamonds of days side by side apart, and says a day with two things once', () => {
+    const numbered = (laid: ReturnType<typeof layCountdown>) => laid.places.filter((p) => p.key.startsWith('day')).map((p) => p.s).sort((a, b) => a - b);
+    for (const [width, until, notes] of [
+      [390, '2027-05-18', ['2027-05-16', '2027-05-17']],
+      [358, '2027-05-18', ['2027-05-03', '2027-05-04']],
+      [358, '2027-07-17', ['2027-07-15', '2027-07-17']],
+      [1064, '2027-05-18', ['2027-05-16', '2027-05-16', '2027-05-17']],
+      [358, '2027-08-31', ['2027-06-01', '2027-06-01']],
+    ] as const) {
+      const { laid, room } = settle(width, 1, (key) => (key.startsWith('note') ? 'Go-live' : say(key)), (r) => layCountdown(r, { ...data, until: d(until), notes: notes.map(d) }));
+      const all = setWords(laid.places, room);
+      expect(overlapping(all), `${width} ${notes.join()}`).toEqual([]);
+      expect(outside(all, width, laid.height)).toEqual([]);
+      const at = numbered(laid);
+      expect(Math.min(...at.slice(1).map((x, i) => x - at[i]!)), `${width} ${notes.join()}`).toBeGreaterThanOrEqual(18);
+      const middles = laid.shapes.filter((s) => s.fill === 'ground').map((s) => pieces(s.d)[0]![0]);
+      for (const [i, x] of middles.slice(1).entries()) expect(x - middles[i]!).toBeGreaterThanOrEqual(11);
+      expect(laid.places.filter((p) => p.key.startsWith('on'))).toHaveLength(new Set(notes).size);
+      expect(laid.places.filter((p) => p.key.startsWith('note'))).toHaveLength(notes.length);
+    }
+  });
+
   it('is a bar once nobody would count the days', () => {
     const { laid } = settle(1064, 1, say, (r) => layCountdown(r, { ...data, until: d('2027-08-31'), notes: [d('2027-08-31')] }));
     expect(laid.shapes.filter((s) => s.width === 2)).toHaveLength(0);
@@ -101,34 +123,37 @@ describe('how far from a date', () => {
     expect(ticks[0]!.at(-1)![0]).toBeCloseTo(ticks[1]!.at(-1)![0], 1);
   });
 
-  it('puts an early landing’s words under its own mark, and how early it is under the date', () => {
+  it('puts an early landing’s words under its own mark, with how early it is straight after its date', () => {
     const early = { rows: [{ id: 'live', due: d('2027-08-31'), lands: [d('2027-08-22')] }] };
     for (const width of [552, 350, 200]) {
-      const { laid, room } = settle(width, 1, (key) => (key.startsWith('lands') ? [{ text: '22 August' }, { text: 'if the rest goes to plan', size: 13 }] : key.startsWith('by') ? '9 days early' : '31 August in the contract'), (r) => layHowFar(r, early));
+      const { laid, room } = settle(width, 1, (key) => (key.startsWith('lands') ? [{ text: '22 August, 9 days early' }, { text: 'if the rest goes to plan', size: 13 }] : '31 August in the contract'), (r) => layHowFar(r, early));
       const all = setWords(laid.places, room);
       expect(outside(all, width, laid.height)).toEqual([]);
       expect(overlapping(all)).toEqual([]);
       expect(all.find((w) => w.key === 'lands:live')!.left).toBeCloseTo(0, 0);
-      expect(laid.places.find((p) => p.key === 'by:live')!.a).toBe('end');
+      expect(laid.places.some((p) => p.key === 'by:live')).toBe(false);
     }
   });
 
   it('keeps its ticks and its dashes clear of the diamonds, and every dash whole', () => {
     const { laid } = settle(500, 1, say, (r) => layHowFar(r, live));
-    const foot = pieces(laid.shapes.find((s) => s.dash)!.d)[0]!;
+    const lines = laid.shapes.filter((s) => s.width === 1.5).map((s) => pieces(s.d));
+    const foot = lines[0]![0]!;
     const ticks = laid.shapes.filter((s) => s.width === 2).flatMap((s) => pieces(s.d));
     expect(ticks).toHaveLength(33);
     expect(Math.max(...ticks.map(([, a]) => a))).toBeCloseTo(foot[1] - 12, 1);
     const pitch = ticks[1]![0] - ticks[0]![0];
-    const lines = laid.shapes.filter((s) => s.dash);
-    expect(pieces(lines[0]!.d)[0]![0]).toBeCloseTo(7 + 6 + 4, 1);
-    expect(pieces(lines[0]!.d)[0]![2]).toBeCloseTo(7 + 26 * pitch - 7 - 4, 0);
-    for (const s of lines) {
-      const [on, off] = s.dash!.split(' ').map(Number) as [number, number];
-      const [a, , b] = pieces(s.d)[0]!;
-      const count = (b - a + off) / (on + off);
-      expect(Math.abs(count - Math.round(count))).toBeLessThan(0.05);
-    }
+    expect(lines[0]![0]![0]).toBeCloseTo(7 + 6 + 4, 1);
+    expect(lines[0]!.at(-1)![2]).toBeCloseTo(7 + 26 * pitch - 7 - 4, 0);
+    for (const line of lines) for (const [a, , b] of line) expect(b - a).toBeCloseTo(line[0]![2] - line[0]![0], 1);
+  });
+
+  it('is dashed however long it is, because it is a forecast: ticks while they can be counted, then a dashed bar', () => {
+    const lateBy = (days: number) => settle(1000, 1, say, (r) => layHowFar(r, { rows: [{ id: 'a', due: d('2027-08-31'), lands: [d('2027-08-31') + days] }] })).laid.shapes.filter((s) => s.line === 'late' || s.fill === 'late');
+    const [counted, barred] = [lateBy(45), lateBy(46)];
+    expect(pieces(counted.find((s) => s.width === 2)!.d)).toHaveLength(45);
+    expect(barred.some((s) => s.width === 2 || s.fill === 'late')).toBe(false);
+    expect(barred.find((s) => s.dash)).toMatchObject({ line: 'late', dash: '4 3' });
   });
 
   it('says a landing that two rows share once, and each of two that differ', () => {
