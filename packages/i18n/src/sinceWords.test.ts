@@ -55,12 +55,12 @@ describe('each line of "Since you last looked", in both languages', () => {
     ]);
   });
 
-  it('words an item newly overdue as the status reason does, with the day it became overdue beneath', () => {
+  it('words an item newly late as the status reason does, with the day it became late beneath', () => {
     expect(both((l) => sinceLineText(l, LINES[8]!))).toEqual([
       'Solution design accepted was due on 7 March 2027 and is not done.',
       'كان موعد «Solution design accepted» في 7 مارس 2027، ولم يُنجَز بعد.',
     ]);
-    expect(both((l) => overdueSinceText(l, '2027-03-08'))).toEqual(['Overdue since 8 March 2027', 'فات موعده منذ 8 مارس 2027']);
+    expect(both((l) => overdueSinceText(l, '2027-03-08'))).toEqual(['Late since 8 March 2027', 'فات موعده منذ 8 مارس 2027']);
   });
 
   it('says what the status became, and where the likely finish moved from and to', () => {
@@ -152,7 +152,7 @@ describe('around the lines', () => {
       'ما فات موعده من الالتزامات منذ زيارتك الأخيرة في 5 مارس 2027: 3 التزامات.',
       'ما فات موعده من الالتزامات منذ زيارتك الأخيرة في 5 مارس 2027: 11 التزامًا.',
     ]);
-    expect(movedText('en', 'run', 1, '2027-03-05')).toBe('Since you last looked, on 5 March 2027: 1 more commitment overdue.');
+    expect(movedText('en', 'run', 1, '2027-03-05')).toBe('Since you last looked, on 5 March 2027: 1 more late commitment.');
   });
 
   it('says in the managers’ preview that the list is their own', () => {

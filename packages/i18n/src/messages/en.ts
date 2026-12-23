@@ -437,7 +437,7 @@ export const en = {
     /** A task's own finish with unfinished work moved to after today; when no such day can be given, the day it was planned for. */
     finishesIf: 'If the rest goes to plan, {date}',
     finishWasPlanned: 'It was planned for {date} and is not done.',
-    overdue: 'Overdue',
+    overdue: 'Late',
     raisedOn: 'Raised by {name} on {date}',
     othersWait: 'Others wait on this',
     waitingOn: 'Waiting on it: {names}',
@@ -469,7 +469,7 @@ export const en = {
     linkWaitsOn: 'Waits on: {items}',
     linkWaitsOnYours: 'Waits on your {items}',
     linkHoldsUp: 'Holds up: {items}',
-    linkOverdue: '{name} (overdue)',
+    linkOverdue: '{name} (late)',
     linkDue: '{name} (due {date})',
     linkAgreed: '{name} ({date}, as first agreed)',
     /** Their own piece that our side's unfinished work keeps from starting. */
@@ -572,7 +572,7 @@ export const en = {
     youWaitOnNobody: 'You are not waiting on anyone.',
     from: 'From {names}',
     checkInTitle: 'How sure are you?',
-    checkInBody: 'One tap says how sure you are it lands on time. Here is what needs a word now: overdue, due within four weeks, holding someone up, or not answered for two weeks.',
+    checkInBody: 'One tap says how sure you are it lands on time. Here is what needs a word now: late, due within four weeks, holding someone up, or not answered for two weeks.',
     nothingNow: 'Nothing needs a word from you today.',
     laterTitle: 'Later commitments ({count})',
     /** Someone may wait on some of them: nothing is said of who does. */
@@ -668,7 +668,7 @@ export const en = {
     byRule: 'Deputy is not set up, so a simple rule chose this. There is no suggested opening.',
     byRuleFailed: 'Deputy could not choose this time, so a simple rule chose this.',
     rules: {
-      owed_late: 'It is the most overdue thing they are waiting for.',
+      owed_late: 'Of what they are waiting for, it is the longest past its due date.',
       owed_at_risk: 'It is the most at risk of what they are waiting for.',
       they_block: 'It is something they owe that holds the project up.',
       open_issue: 'It is the most serious open issue.',
@@ -2840,7 +2840,7 @@ export const en = {
       oneStatus: 'Status: {name}',
       due: 'Due',
       oneDue: 'Due: {name}',
-      windows: { overdue: 'Overdue', thisWeek: 'This week', twoWeeks: 'Next two weeks' },
+      windows: { overdue: 'Late', thisWeek: 'This week', twoWeeks: 'Next two weeks' },
       any: 'Any',
       clear: 'Clear filters',
       save: 'Save view',

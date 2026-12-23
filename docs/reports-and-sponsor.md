@@ -1063,7 +1063,7 @@ UX-39 merges here: what changed since each person's last visit, for the sponsor 
 
 - **`app.changes_since(project, since)`** is a definer function over the audit trail, the same kind as `app.task_history` (`packages/db/migrations/0004_plan.sql`). It returns ids, field names, dates and, where the subject's own history already shows it, the name of who made the change. It returns a line only when the reader may read its subject under that subject's own rule: a task as `app.task_history` admits, and for a guest only their side's commitments; a register entry under the register's policy; budget changes only as totals, and only to readers of `app.budget_summary`. So it returns nothing the same reader's history views do not already show. Nothing else in the feature reads `audit_event`.
 - The sponsor's lines never include another person's check-in, a people prompt, workload by person or the private review. Their reading rules already keep these out, and the server composes the lines under those rules.
-- **Each line** says what changed, who changed it where the record names its author, and when. It opens its item.
+- **Each line** says what changed, who changed it where the record names its author, and when. It opens its item. An item newly overdue says the day it became late, "Late since 8 March 2027"; the reader's own that earlier work holds up says "It cannot start until earlier work is done" in its place.
 
 **When a line clears.**
 - `last_seen` holds, per person, project and space, `seen_at` and the ids of the lines opened since. The list's window is the newest 200 lines newer than `seen_at`, opened or not; the list holds those of them not among the opened ids, newest first.

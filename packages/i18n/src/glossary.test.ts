@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ar } from './index';
+import { ar, en } from './index';
 
 /**
  * One Arabic word for each idea, on every page (UX-28). The glossary itself is in docs/prd.md
@@ -140,6 +140,26 @@ const opensWithCommand = new RegExp(`^(${COMMANDS.join('|')})( |$)`);
 const isSentence = (value: string) => /[.؟:…]$/.test(value.trim()) || /\. /.test(value);
 /** Hints inside or beside a field, which are instructions rather than buttons. */
 const isHint = (key: string) => /placeholder|Placeholder|tapTo|Hint|hint|Help|help/.test(key);
+
+/**
+ * Where "overdue" stays in English, because it is said of something other than work past its due date,
+ * which is "late" everywhere (docs/architecture.md section 3.19): money a client owes, news that has not
+ * come by the day it was needed, and a risk past its review date.
+ */
+const STILL_OVERDUE = [
+  'visuals.riskMap.overdue',
+  'reporting.readerReasons.payment_overdue',
+  'reporting.custom.measures.amount_overdue',
+  'customReports.values.amount_overdue',
+  'reports.lines.overdue',
+  'notHeard.overdue',
+];
+
+describe('the English glossary', () => {
+  it('says "overdue" of nothing that is late', () => {
+    expect(leaves(en).filter(([, value]) => /overdue/i.test(value)).map(([key]) => key.replace(/\.(one|other)$/, ''))).toEqual(STILL_OVERDUE);
+  });
+});
 
 describe('the Arabic glossary', () => {
   const strings = leaves(ar);
