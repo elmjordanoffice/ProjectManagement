@@ -9,6 +9,7 @@ const complete: ArchiveEvidence = {
   instalments: [{ id: 'i1', label: 'Signing', requested: true }],
   outgoing: [{ id: 'cr2', label: 'CR-2', status: 'sent', signed: true, signedCopy: true }],
   closureReportSent: true,
+  lessons: 4,
   lessonDrafts: [],
   drafts: [],
   open: [],
@@ -21,7 +22,7 @@ const gapOf: Record<(typeof ARCHIVE_CHECKS)[number], Partial<ArchiveEvidence>> =
   acceptance_missing: { milestones: [{ id: 'go-live', name: 'Go-live', accepted: false }] },
   final_payment_unclaimed: { instalments: [{ id: 'i2', label: 'Acceptance', requested: false }] },
   signed_copy_missing: { outgoing: [{ id: 'cr2', label: 'CR-2', status: 'sent', signed: true, signedCopy: false }] },
-  outgoing_unsent: { outgoing: [{ id: 'pr3', label: 'Payment request 3', status: 'approved', signed: false, signedCopy: false }] },
+  outgoing_unsent: { outgoing: [...complete.outgoing, { id: 'pr3', label: 'Payment request 3', status: 'approved', signed: false, signedCopy: false }] },
   closure_report_missing: { closureReportSent: false },
   lessons_unconfirmed: { lessonDrafts: [{ id: 'l5', label: 'A draft lesson' }] },
   drafts_left: { drafts: [{ id: 'r9', label: 'A draft risk', kind: 'entry' }] },
@@ -39,6 +40,17 @@ describe('the archive check', () => {
     const lines = archiveCheckLines(runArchiveChecks({ ...complete, ...gapOf[check] }), []);
     expect(lines.filter((l) => l.state === 'gap').map((l) => l.check)).toEqual([check]);
     expect(archiveCheckSummary(lines)).toEqual({ met: 9, total: 10, gaps: 1 });
+  });
+
+  it('says there is nothing to look at where the records hold none, and counts none of it as in place', () => {
+    const none = archiveCheckLines(runArchiveChecks({ ...complete, plans: [], milestones: [], instalments: [], outgoing: [], lessons: 0 }), []);
+    expect(none.filter((l) => l.state === 'nothing').map((l) => l.check)).toEqual(['plan_not_approved', 'acceptance_missing', 'final_payment_unclaimed', 'signed_copy_missing', 'outgoing_unsent', 'lessons_unconfirmed']);
+    expect(archiveCheckSummary(none)).toEqual({ met: 4, total: 4, gaps: 0 });
+    // A document sent and not signed gives the check of signed copies nothing, and the check of sending something.
+    const unsigned = archiveCheckLines(runArchiveChecks({ ...complete, outgoing: [{ id: 'r1', label: 'Report', status: 'sent', signed: false, signedCopy: false }] }), []);
+    expect(unsigned.filter((l) => l.state === 'nothing').map((l) => l.check)).toEqual(['signed_copy_missing']);
+    expect(archiveCheckSummary(unsigned)).toEqual({ met: 9, total: 9, gaps: 0 });
+    expect(gapCounts(none)).toEqual({});
   });
 
   it('holds an answer while what the check sees stays the same, and brings the gap back when it changes', () => {

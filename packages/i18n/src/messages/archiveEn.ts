@@ -237,6 +237,15 @@ export const archiveEn = {
       drafts_left: 'No draft is left.',
       items_open: 'Nothing is left open.',
     },
+    /** The checks that look at every record of a kind, while there is none: never "every" over nothing. */
+    nothing: {
+      plan_not_approved: 'No plan was drafted.',
+      acceptance_missing: 'No milestone is owed to a party.',
+      final_payment_unclaimed: 'No instalment is recorded from the contract.',
+      signed_copy_missing: 'No document was recorded as signed.',
+      outgoing_unsent: 'No document was drafted.',
+      lessons_unconfirmed: 'No lesson is recorded.',
+    },
     answered: 'Answered: {reason}',
     cameBack: 'This came back since it was answered: {reason}',
     dismiss: 'Answer with a reason',

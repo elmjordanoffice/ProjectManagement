@@ -113,6 +113,7 @@ async function evidenceOf(tx: Tx, projectId: string): Promise<ArchiveEvidence> {
     instalments,
     outgoing: outgoing.map((o) => ({ id: o.id, label: label(o), status: o.status, signed: o.signed, signedCopy: o.copy })),
     closureReportSent: closure > 0,
+    lessons: entries.filter((e) => e.kind === 'lesson').length,
     lessonDrafts: entries.filter((e) => e.kind === 'lesson' && e.state === 'draft').map((e) => ({ id: e.id, label: e.title })),
     drafts: [
       ...entries.filter((e) => e.kind !== 'lesson' && e.state === 'draft').map((e) => ({ id: e.id, label: e.title, kind: 'entry' as const })),
@@ -120,7 +121,8 @@ async function evidenceOf(tx: Tx, projectId: string): Promise<ArchiveEvidence> {
     ],
     open: [
       ...entries.filter((e) => e.state === 'confirmed' && ['risk', 'issue', 'dependency'].includes(e.kind) && e.status === 'open').map((e) => ({ id: e.id, label: e.title, kind: 'entry' as const })),
-      ...commitments.map((c) => ({ id: c.id, label: c.name, kind: 'commitment' as const })),
+      // A milestone its party has accepted is done, before anyone marks it in the plan (docs/architecture.md section 3.19).
+      ...commitments.filter((c) => !milestones.some((m) => m.id === c.id && m.accepted)).map((c) => ({ id: c.id, label: c.name, kind: 'commitment' as const })),
     ],
   };
 }

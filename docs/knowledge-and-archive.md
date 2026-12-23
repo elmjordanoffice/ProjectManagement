@@ -290,7 +290,7 @@ Report → Stages already holds closure work under Closing (`docs/reports-and-sp
 
 - **A gap is closed or answered.** A manager closes it (attaches the copy, sends the report, confirms the lesson), or dismisses it with a reason, which is kept as a `gap_check_answer`, as step 3b's are, and returns if what the check saw changes.
 - **Live links still open** are listed beneath the checks, with the day each expires and "Stop all links" «إيقاف الروابط كلها»; archiving does not stop them, because a client may be reading the closure report through one.
-- **The ring** counts the checks in place out of ten, each check counting once however many items it finds.
+- **The ring** counts the checks in place out of those with something to look at, each check counting once however many items it finds. A check that looks at every record of a kind says so while there is none ("No plan was drafted." «لم تُصَغ أي خطة.»), with no tick, and is left out of both numbers: it never says "every" over nothing.
 
 **Rejected:** refusing to archive while a gap remains. A project is sometimes closed early, cancelled or handed on half done; the project manager archives with the gaps listed and a reason, and the reason is kept (decision E69).
 

@@ -35,7 +35,7 @@ export function fileSentence(locale: Locale, f: { lifecycle: keyof ReturnType<ty
   return interpolate(w.file.sentence, { lifecycle: w.lifecycle[f.lifecycle], date: longDate(locale, f.on), k: formatNumber(locale, f.version), n: formatNumber(locale, f.versions) });
 }
 
-/** The archive check's sentence (section 9): checks in place out of ten, and the gaps left. */
+/** The archive check's sentence (section 9): checks in place, out of those with something to look at, and the gaps left. */
 export function archiveCheckSentence(locale: Locale, s: { met: number; total: number; gaps: number }): string {
   const w = words(locale).check;
   if (s.gaps === 0) return interpolate(w.allMet, { total: formatNumber(locale, s.total) });
@@ -44,8 +44,16 @@ export function archiveCheckSentence(locale: Locale, s: { met: number; total: nu
 
 export type ArchiveCheckKey = keyof ReturnType<typeof words>['check']['words'];
 
-/** One check's line as a gap: the record it names, or how many it found. */
-export function archiveGapLine(locale: Locale, check: ArchiveCheckKey, items: { label: string }[]): string {
+/** One check's line: what it found, or that it is in place, or, for a check of every record of a kind while there is none, that there is none. */
+export function archiveCheckLine(locale: Locale, l: { check: ArchiveCheckKey; state: 'in_place' | 'nothing' | 'gap' | 'answered'; items: { label: string }[] }): string {
+  const w = words(locale).check;
+  if (l.state === 'in_place') return w.inPlace[l.check];
+  if (l.state === 'nothing') return w.nothing[l.check as keyof typeof w.nothing];
+  return gapLine(locale, l.check, l.items);
+}
+
+/** A gap: the record it names, or how many it found. */
+function gapLine(locale: Locale, check: ArchiveCheckKey, items: { label: string }[]): string {
   const w = words(locale).check.words;
   const first = items[0]?.label ?? '';
   switch (check) {

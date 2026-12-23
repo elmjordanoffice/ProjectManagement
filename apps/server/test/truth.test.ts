@@ -393,3 +393,16 @@ describe('a register nobody has filled in', () => {
     ]);
   });
 });
+
+describe('the archive check on a running project', () => {
+  it('says that there is none where the project has no instalment, signed document, lesson or plan, and counts only what it could look at', async () => {
+    for (const projectId of [p.ids.qpp, p.ids.wgr]) {
+      const { lines, summary } = await p.api('layla').archive.check.query({ projectId });
+      const none = lines.filter((l) => l.state === 'nothing').map((l) => l.check);
+      const [{ plans }] = (await p.owner.query('select count(*)::int as plans from plan_version v join plan_document d on d.id = v.document_id where d.project_id = $1', [projectId])).rows as [{ plans: number }];
+      expect([projectId, none.includes('plan_not_approved')]).toEqual([projectId, plans === 0]);
+      expect(none).toEqual(expect.arrayContaining(['final_payment_unclaimed', 'signed_copy_missing', 'lessons_unconfirmed']));
+      expect(summary).toEqual({ met: lines.filter((l) => l.state === 'in_place').length, total: 10 - none.length, gaps: lines.filter((l) => l.state === 'gap').length });
+    }
+  });
+});
