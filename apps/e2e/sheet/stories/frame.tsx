@@ -102,11 +102,11 @@ const MANAGER: Offered = {
   run: ['tasks', 'commitments', 'decisions', 'notHeard'],
   report: ['stages', 'reports', 'health', 'sponsor'],
 };
-const TEAM: Offered = { plan: [['plans', 'documents'], ['schedule', 'team'], ['decisions']], run: ['tasks', 'commitments', 'decisions'], report: ['stages'] };
-const SPONSOR: Offered = { ...TEAM, run: ['commitments', 'decisions'] };
-const GUEST: Offered = { plan: [['documents'], ['team']], run: ['commitments'], report: ['stages'] };
+export const TEAM: Offered = { plan: [['plans', 'documents'], ['schedule', 'team'], ['decisions']], run: ['tasks', 'commitments', 'decisions'], report: ['stages'] };
+export const SPONSOR: Offered = { ...TEAM, run: ['commitments', 'decisions'] };
+export const GUEST: Offered = { plan: [['documents'], ['team']], run: ['commitments'], report: ['stages'] };
 
-function factsOf(say: Say, { plan, run, report }: Offered, more: Partial<FrameFacts> = {}): FrameFacts {
+export function factsOf(say: Say, { plan, run, report }: Offered, more: Partial<FrameFacts> = {}): FrameFacts {
   const m = wordsOf(say);
   const pages = planPages(say);
   const running = { tasks: m.nav.tasks, commitments: m.nav.commitments, decisions: m.money.nav.decisions, notHeard: m.notHeard.title };
