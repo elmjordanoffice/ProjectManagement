@@ -406,9 +406,9 @@ test('a client lands on what their side is waiting for, with what each side owes
   await expect(heading(page, 'Your next step waits for two deliveries')).toBeVisible();
   await expect(main.getByRole('listitem').filter({ hasText: REVIEW }).first()).toContainText('28 February, as first agreed');
   await expect(main.getByRole('button', { name: 'Ask Layla when to expect them', exact: true })).toBeVisible();
-  // What they last said of it, with a way to change it: nothing asks them again.
+  // What they last said of it, with a way to change it: nothing asks them again. It is the day an earlier journey gave, where that ran.
   const said = main.getByRole('region', { name: 'What you last said' });
-  await expect(said).toContainText('Sure, on 17 February');
+  await expect(said).toContainText(/24\sMarch, said on 10\sMarch|Sure, on 17\sFebruary/);
   await expect(said.getByRole('button', { name: 'Change your answer' })).toBeVisible();
   const sides = main.getByRole('region', { name: 'You owe two, Sarab Systems owes you seven' });
   await expect(sides.getByRole('img', { name: /^Between you and Sarab Systems\./ })).toBeVisible();

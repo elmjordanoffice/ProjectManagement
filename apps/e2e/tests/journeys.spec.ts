@@ -26,7 +26,8 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   const main = page.getByRole('main');
   await expect(main.getByRole('button', { name: /^Write the solution design document, Yousef Karim, .+, 24 days late, due 14 February$/ })).toBeVisible();
   await expect(main.getByRole('button', { name: /^UX design and clickable prototype, Dana Yassin, .+, 28 days late, due 10 February$/ })).toBeVisible();
-  await expect(main.getByRole('button', { name: 'Ask both for a date', exact: true })).toBeVisible();
+  // It asks whoever hasn't said when: both, or one of them where an earlier journey gave the other's day.
+  await expect(main.getByRole('button', { name: /^Ask (both|Yousef|Dana) for a date$/ })).toBeVisible();
   // Everything that waits can be read as a list, from the drawing itself.
   await main.getByRole('button', { name: 'Show as a list', exact: true }).click();
   const list = page.getByRole('dialog');
@@ -216,7 +217,6 @@ test('invites a client representative whose view is limited to what the client i
   await expect(g.getByText(/Layla Haddad invited you to Qamar patient portal as Client representative/)).toBeVisible();
   await g.getByRole('button', { name: 'Accept invitation' }).click();
   await expectPage(g, 'Today');
-  await expect(g.getByText('Your role: Client representative')).toBeVisible();
 
   // They see the client's side and ours, never the vendor.
   await g.goto('/plan/team');
@@ -224,6 +224,9 @@ test('invites a client representative whose view is limited to what the client i
   await expect(g.getByRole('heading', { name: 'Sarab Systems' })).toBeVisible();
   await expect(g.getByRole('heading', { name: 'Bayan Hosting' })).toHaveCount(0);
   await expect(g.getByRole('button', { name: 'Invite someone' })).toHaveCount(0);
+  // Their own role stands beside their name in the list.
+  await g.getByRole('button', { name: 'Show as a list' }).click();
+  await expect(g.getByRole('button', { name: 'Nadia Karam Client representative You', exact: true })).toBeVisible();
 
   // The contract is shared with the client, so they can read it.
   await g.goto('/plan/documents?view=reading');
@@ -436,7 +439,7 @@ test('everyone lands on Today, the organisation’s owner with no project role o
       }
       for (const name of pages) {
         await mainNav(page).getByRole('link', { name, exact: true }).click();
-        await expect(heading(page, name), `${who}: ${name}`).toBeVisible();
+        await expectPage(page, name, `${who}: ${name}`);
         await expect(mainNav(page).getByRole('link', { name, exact: true }), `${who}: ${name}`).toHaveAttribute('aria-current', 'page');
         for (const words of DEAD_ENDS) await expect(page.getByText(words), `${who}: ${name}`).toHaveCount(0);
       }
@@ -475,7 +478,7 @@ test('on a tablet, the rail offers each role its spaces, and every page of a spa
         expect(await namesIn(homeList(page, space), 'link'), `${who}: ${space} home`).toEqual(homePages(who, space));
         const last = homePages(who, space).at(-1)!;
         await homeList(page, space).getByRole('link', { name: last, exact: true }).click();
-        await expect(heading(page, last), `${who}: ${last}`).toBeVisible();
+        await expectPage(page, last, `${who}: ${last}`);
         // The rail holds the spaces alone, and still says which of them the page is in.
         expect(await navNames(page), `${who}: ${last}`).toEqual([...names, ...knowledge(who)]);
         await expect(mainNav(page).getByRole('link', { name: space, exact: true })).toHaveAttribute('aria-current', 'true');
@@ -500,7 +503,7 @@ test('every old address opens its page’s new home and keeps its parameters', a
   const moved: [old: string, home: string, title: string | RegExp][] = [
     ['/', '/today', 'Today'],
     ['/overview', '/today', 'Today'],
-    [`/overview/brief/${brief.id}`, `/today/brief/${brief.id}`, /Old address check/],
+    [`/overview/brief/${brief.id}`, `/today/brief/${brief.id}`, 'Old address check'],
     ['/plan?filter=late', '/plan/schedule?filter=late', 'Schedule'],
     // Without a parameter /plan is Plan's home now, one click from the Schedule.
     ['/plan', '/plan', 'Plan'],
@@ -685,7 +688,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
           await pages(space).getByRole('link', { name, exact: true }).click();
           taps += 1;
         }
-        await expect(heading(page, name), `${who}: ${name}`).toBeVisible();
+        await expectPage(page, name, `${who}: ${name}`);
         expect(taps, `${who}: ${name}`).toBeLessThanOrEqual(2);
       }
     }
