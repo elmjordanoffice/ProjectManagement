@@ -7,6 +7,7 @@
 import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { en } from './messages/en';
 import { ar } from './messages/ar';
+import type { ForecastReader } from './reportingWords';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).foresight;
 const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
@@ -88,12 +89,14 @@ export function chancesLine(locale: Locale, c: ChancesForWords, { dates = 'long'
  * "How the chances are worked out", in plain words (section 5.3); null unless there are stretches to
  * speak of. While it is too early (section 5.4) it says how many stretches there are and how many are
  * needed, and no date or count by the contract date: that is what the gate holds back. A pace is said
- * as the days of work done in every 100 owed, never as a bare decimal.
+ * as the days of work done in every 100 owed, never as a bare decimal. Only the managers' copy says that
+ * the owners' check-ins are left out: the sponsor is given none, so theirs does not speak of them.
  */
 export function chancesMethod(
   locale: Locale,
   c: ChancesForWords,
   keyName: string | null,
+  reader: ForecastReader,
 ): { title: string; stretchesTitle: string; stretchesBody: string; replayTitle: string; replayBody: string; limits: string; criticalTitle: string; critical: string } | null {
   if (c.case === 'none' || c.k === 0 || !c.paces || !c.firstStart) return null;
   const m = words(locale).method;
@@ -116,7 +119,7 @@ export function chancesMethod(
     stretchesBody: interpolate(m.stretchesBody, { date: longDate(locale, c.firstStart), lowest: per100(locale, c.paces.lowest), highest: per100(locale, c.paces.highest), last: per100(locale, c.paces.last) }),
     replayTitle: m.replayTitle,
     replayBody,
-    limits: m.limits,
+    limits: reader === 'manager' ? `${m.checkIns} ${m.limits}` : m.limits,
     criticalTitle: m.criticalTitle,
     critical: c.critical && c.allPace !== null ? interpolate(m.critical, { cp: per100(locale, c.critical.value), pace: per100(locale, c.allPace) }) : m.criticalTooLittle,
   };

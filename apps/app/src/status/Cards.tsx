@@ -40,13 +40,13 @@ import type { BudgetSummary, ForecastView } from './data';
  * work, one line per release comes first: at the points per sprint, or in continuous flow at the
  * items finished per week (docs/delivery-and-agile.md sections 14.4 and 17.3).
  */
-export function ForecastMethod({ forecast, open: startOpen = false, stretchesOpen = false }: { forecast: ForecastView; open?: boolean; stretchesOpen?: boolean }) {
+export function ForecastMethod({ forecast, reader, open: startOpen = false, stretchesOpen = false }: { forecast: ForecastView; reader: ForecastReader; open?: boolean; stretchesOpen?: boolean }) {
   const t = useTheme();
   const [open, setOpen] = useState(startOpen);
   const method = forecastMethod(t.locale, forecast, forecast.calendar);
   const agile = forecast.agile;
   const releases = !agile ? [] : agile.method === 'flow' ? flowReleaseForecastLines(t.locale, agile.releases.filter((r): r is typeof r & FlowReleaseForWords => 'flow' in r)) : releaseForecastLines(t.locale, agile.releases);
-  const chances = forecast.chances ? chancesMethod(t.locale, forecast.chances, forecast.key?.name ?? null) : null;
+  const chances = forecast.chances ? chancesMethod(t.locale, forecast.chances, forecast.key?.name ?? null, reader) : null;
   if (!method && releases.length === 0 && !chances) return null;
   return (
     <View style={{ gap: space[2] }}>
@@ -220,7 +220,7 @@ export function ForecastCard({ forecast, reader, title, onContract, testID }: { 
           </Text>
         ) : null;
       })}
-      <ForecastMethod key={method} forecast={forecast} open={method !== 'shut'} stretchesOpen={method === 'stretches'} />
+      <ForecastMethod key={method} forecast={forecast} reader={reader} open={method !== 'shut'} stretchesOpen={method === 'stretches'} />
     </VisualCard>
   );
 }

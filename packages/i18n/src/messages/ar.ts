@@ -640,6 +640,7 @@ export const ar: Messages = {
     riskCount: { zero: 'لا شيء في خطر', one: 'واحد في خطر', two: 'اثنان في خطر', few: '{count} في خطر', many: '{count} في خطر', other: '{count} في خطر' },
     tabs: { chains: 'ما يعطّل غيره', list: 'القائمة', people: 'مَن ينتظر مَن' },
     listIntro: 'كل مهمة على أحدٍ إنجازها، ومدى ثقة المسؤولين عنها، ومن ينتظرها.',
+    listIntroDated: 'كل مهمة على أحدٍ إنجازها، وموعد استحقاقها، وما قد يؤخّرها.',
     columns: { commitment: 'الالتزام', owner: 'المسؤول', owedTo: 'مستحق لصالح', due: 'الاستحقاق', why: 'سبب الخطر', confidence: 'مدى الثقة' },
     noCheckin: 'لا تقدير بعد',
     noAccount: 'لا حساب',

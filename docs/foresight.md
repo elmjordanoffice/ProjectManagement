@@ -203,7 +203,7 @@ Under "How this forecast is worked out", after step 3c's text, "How the chances 
 English:
 > **{k} four-week stretches.** Since the baseline's first task started on {date}, a four-week stretch of work has ended every week. In each, the work free to go ahead got a share of the work it owed done: its pace. It ran from {lowest} to {highest} days done in every 100 owed; in the last four weeks, {last} in every 100.
 > **Each stretch, replayed.** For each stretch, Almodeer plays the rest of the Schedule at that stretch's pace, keeping the links and the project's working days, and reads when {key} would finish. {m} of the {k} finish by the contract date. (With none: "None of the {k} finishes by the contract date."; with all: "All {k} finish by the contract date.")
-> Owners' check-ins are not used, so saying "at risk" never moves these dates. A stretch in which less than 5 days of work were owed is left out. The chances say how the rest goes if it goes like the weeks so far; they cannot see what has not happened yet, such as a change request, holidays missing from the calendar, or someone leaving the team.
+> Owners' check-ins are not used, so saying "at risk" never moves these dates. (The managers' copy alone: the sponsor is given no check-in, so theirs does not speak of them.) A stretch in which less than 5 days of work were owed is left out. The chances say how the rest goes if it goes like the weeks so far; they cannot see what has not happened yet, such as a change request, holidays missing from the calendar, or someone leaving the team.
 > **The critical path's own pace** since the baseline: {cp} days done in every 100 planned, against {pace} for all work free to go ahead.
 
 Arabic:

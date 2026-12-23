@@ -414,6 +414,8 @@ export const en = {
     tabs: { chains: 'Holding others up', list: 'List', people: 'Who waits on whom' },
     /** What the List view is for, beside the same tasks on the Project plan and All tasks. */
     listIntro: 'Each task someone owes, with how sure its owners are and who waits on it.',
+    /** For the sponsor, whose rows give dated reasons alone. */
+    listIntroDated: 'Each task someone owes, when it is due, and what may delay it.',
     /** The headings of the list as a table on a wide screen (UX-48). */
     columns: { commitment: 'Commitment', owner: 'Owner', owedTo: 'Owed to', due: 'Due', why: 'Why late or at risk', confidence: 'Confidence' },
     noCheckin: 'No check-in yet',

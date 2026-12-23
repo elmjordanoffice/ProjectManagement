@@ -483,7 +483,7 @@ function AllCommitments({ data }: { data: CommitmentsData }) {
       {/* What the view is for; a phone has no line of purpose under a page's title (docs/redesign.md section 4). */}
       {t.layout === 'phone' ? null : (
         <Text variant="footnote" tone="muted">
-          {t.m.commitments.listIntro}
+          {dated ? t.m.commitments.listIntroDated : t.m.commitments.listIntro}
         </Text>
       )}
       <FilterBar

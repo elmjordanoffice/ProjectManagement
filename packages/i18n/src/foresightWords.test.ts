@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { actualLines, chancesLine, chancesMethod, outsideCard, outsideLine, releaseChancesLine, stretchRows, type ChancesForWords } from './foresightWords';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
 
 const stretch = (to: string, finish: string, beyond = false) => ({ from: '2027-02-07', to, doneDays: 13.5, plannedDays: 40, pace: 0.34, finish, beyond });
 const chances = (over: Partial<ChancesForWords> = {}): ChancesForWords => ({
@@ -58,16 +60,16 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
   });
 
   it('explains the method and lists the stretches newest first', () => {
-    const m = chancesMethod('en', chances(), 'Go-live')!;
+    const m = chancesMethod('en', chances(), 'Go-live', 'manager')!;
     expect(m.title).toBe('How the chances are worked out');
     expect(m.stretchesTitle).toBe('8 four-week stretches.');
     // In Arabic, as section 5.3 writes it: «8 فترات من أربعة أسابيع», not "8 stretches of the four-week stretches".
-    expect(chancesMethod('ar', chances(), 'Go-live')!.stretchesTitle).toBe('8 فترات من أربعة أسابيع.');
-    expect(chancesMethod('ar', chances({ k: 2 }), 'Go-live')!.stretchesTitle).toBe('فترتان من أربعة أسابيع.');
+    expect(chancesMethod('ar', chances(), 'Go-live', 'manager')!.stretchesTitle).toBe('8 فترات من أربعة أسابيع.');
+    expect(chancesMethod('ar', chances({ k: 2 }), 'Go-live', 'manager')!.stretchesTitle).toBe('فترتان من أربعة أسابيع.');
     expect(m.replayBody).toContain('when Go-live would finish. 1 of the 8 finish by the contract date.');
     expect(m.stretchesBody).toContain('It ran from 34 to 59 days done in every 100 owed; in the last four weeks, 34 in every 100.');
     expect(m.critical).toBe('since the baseline: 73 days done in every 100 planned, against 73 for all work free to go ahead.');
-    expect(chancesMethod('en', chances({ critical: null }), 'Go-live')!.critical).toBe('The critical path has had too little planned work to measure yet.');
+    expect(chancesMethod('en', chances({ critical: null }), 'Go-live', 'manager')!.critical).toBe('The critical path has had too little planned work to measure yet.');
     const rows = stretchRows('en', chances());
     expect(rows.show).toBe('Show the 2 stretches');
     expect(rows.rows[0]!.line).toBe('7 February 2027 to 25 March 2027: 13.5 of the 40 days of work owed got done, 34 in every 100; it gives 3 February 2028.');
@@ -76,22 +78,33 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
 
   it('says "none" or "all" by the contract date, never "0 of 8" or "8 of 8"', () => {
     const late = [stretch('2027-03-25', '2028-02-03'), stretch('2027-03-18', '2028-01-20')];
-    expect(chancesMethod('en', chances({ m: 0, k: 2, stretches: late }), 'Go-live')!.replayBody).toMatch(/None of the 2 finishes by the contract date\.$/);
+    expect(chancesMethod('en', chances({ m: 0, k: 2, stretches: late }), 'Go-live', 'manager')!.replayBody).toMatch(/None of the 2 finishes by the contract date\.$/);
     const early = [stretch('2027-03-25', '2027-08-01'), stretch('2027-03-18', '2027-08-20')];
-    expect(chancesMethod('en', chances({ m: 2, k: 2, stretches: early }), 'Go-live')!.replayBody).toMatch(/All 2 finish by the contract date\.$/);
+    expect(chancesMethod('en', chances({ m: 2, k: 2, stretches: early }), 'Go-live', 'manager')!.replayBody).toMatch(/All 2 finish by the contract date\.$/);
   });
 
   it('while too early, says how many stretches there are and how many are needed, and gives no date or count by the contract date', () => {
     const early = chances({ case: 'too_early', k: 5, m: null, fastest: null, slowest: null });
-    const m = chancesMethod('en', early, 'Go-live')!;
+    const m = chancesMethod('en', early, 'Go-live', 'manager')!;
     expect(m.replayBody).toBe(
       "Once the project has eight stretches, Almodeer plays the rest of the Schedule at each one's pace, keeping the links and the project's working days, and reads when Go-live would finish. It has 5 so far, so no date is worked out from them yet.",
     );
     expect(m.replayBody).not.toMatch(/of the 5|by the contract date/);
-    expect(chancesMethod('ar', early, 'Go-live')!.replayBody).not.toMatch(/من أصل/);
+    expect(chancesMethod('ar', early, 'Go-live', 'manager')!.replayBody).not.toMatch(/من أصل/);
     const rows = stretchRows('en', early).rows;
     expect(rows.every((r) => r.date === null)).toBe(true);
     expect(rows[0]!.line).toBe('7 February 2027 to 25 March 2027: 13.5 of the 40 days of work owed got done, 34 in every 100.');
+  });
+
+  it('tells the managers that check-ins are left out, and tells the sponsor, who is given none, nothing of them', () => {
+    expect(chancesMethod('en', chances(), 'Go-live', 'manager')!.limits).toMatch(/^Owners' check-ins are not used, so saying "at risk" never moves these dates\. A stretch/);
+    expect(chancesMethod('en', chances(), 'Go-live', 'other')!.limits).toMatch(/^A stretch in which less than 5 days/);
+    for (const locale of ['en', 'ar'] as const) {
+      const theirs = Object.values(chancesMethod(locale, chances(), 'Go-live', 'other')!).join(' ');
+      expect(theirs).not.toMatch(/check-in|at risk|تقديرات المسؤولين|في خطر/);
+    }
+    // The line over the sponsor's list of commitments, too, speaks only of what the rows give.
+    expect([en.commitments.listIntroDated, ar.commitments.listIntroDated].join(' ')).not.toMatch(/how sure|check-in|ثقة/);
   });
 });
 

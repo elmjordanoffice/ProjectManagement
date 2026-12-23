@@ -58,8 +58,10 @@ export const foresightEn = {
     replayBodyTooEarly: 'Once the project has eight stretches, Almodeer plays the rest of the Schedule at each one\'s pace, keeping the links and the project\'s working days, and reads when {key} would finish. It has {k} so far, so no date is worked out from them yet.',
     replayBodyNoContract: 'For each stretch, Almodeer plays the rest of the Schedule at that stretch\'s pace, keeping the links and the project\'s working days, and reads when {key} would finish.',
     theFinish: 'the work',
+    /** For those who read the owners' check-ins; the sponsor's copy says nothing of them. */
+    checkIns: 'Owners\' check-ins are not used, so saying "at risk" never moves these dates.',
     limits:
-      'Owners\' check-ins are not used, so saying "at risk" never moves these dates. A stretch in which less than 5 days of work were owed is left out. The chances say how the rest goes if it goes like the weeks so far; they cannot see what has not happened yet, such as a change request, holidays missing from the calendar, or someone leaving the team.',
+      'A stretch in which less than 5 days of work were owed is left out. The chances say how the rest goes if it goes like the weeks so far; they cannot see what has not happened yet, such as a change request, holidays missing from the calendar, or someone leaving the team.',
     criticalTitle: 'The critical path\'s own pace',
     critical: 'since the baseline: {cp} days done in every 100 planned, against {pace} for all work free to go ahead.',
     criticalTooLittle: 'The critical path has had too little planned work to measure yet.',
