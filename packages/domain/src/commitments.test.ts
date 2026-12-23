@@ -594,13 +594,13 @@ describe('people signals', () => {
     {
       personId: 'tariq',
       weeks: [
-        { start: '2027-03-14', assignedDays: 4, capacityDays: 5, taskIds: ['d'] },
-        { start: '2027-03-21', assignedDays: 9, capacityDays: 5, taskIds: ['d', 'i'] },
-        { start: '2027-03-28', assignedDays: 7, capacityDays: 4, taskIds: ['i'] },
-        { start: '2027-04-04', assignedDays: 5, capacityDays: 5, taskIds: ['d'] },
+        { start: '2027-03-14', assignedDays: 4, capacityDays: 5, waitingDays: 0, taskIds: ['d'] },
+        { start: '2027-03-21', assignedDays: 9, capacityDays: 5, waitingDays: 4, taskIds: ['d', 'i'] },
+        { start: '2027-03-28', assignedDays: 7, capacityDays: 4, waitingDays: 0, taskIds: ['i'] },
+        { start: '2027-04-04', assignedDays: 5, capacityDays: 5, waitingDays: 0, taskIds: ['d'] },
       ],
     },
-    { personId: 'layla', weeks: [{ start: '2027-03-14', assignedDays: 9, capacityDays: 5, taskIds: ['c'] }] },
+    { personId: 'layla', weeks: [{ start: '2027-03-14', assignedDays: 9, capacityDays: 5, waitingDays: 0, taskIds: ['c'] }] },
   ];
   const quietCheckins = [...CHECKINS, checkin('b', 'salma', 'sure', '2027-02-17')];
   const signals = peopleSignals({
@@ -623,8 +623,8 @@ describe('people signals', () => {
       facts: {
         kind: 'overloaded',
         weeks: [
-          { start: '2027-03-21', assignedDays: 9, capacityDays: 5 },
-          { start: '2027-03-28', assignedDays: 7, capacityDays: 4 },
+          { start: '2027-03-21', assignedDays: 9, capacityDays: 5, waitingDays: 4 },
+          { start: '2027-03-28', assignedDays: 7, capacityDays: 4, waitingDays: 0 },
         ],
         taskIds: ['d', 'i'],
       },

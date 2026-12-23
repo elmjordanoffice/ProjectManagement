@@ -12,6 +12,7 @@ import {
   milestoneRow,
   milestoneSummary,
   milestoneTrackEmpty,
+  overloadText,
   peopleTitle,
   personWords,
   riskCellName,
@@ -132,6 +133,15 @@ describe('people', () => {
     expect(weekLoad(EN, { assigned: 1, capacity: 0 })).toBe('1 day of work in a week with no working days');
     expect(weekLoad(AR, { assigned: 10, capacity: 5 })).toBe('10 أيام · المتاح 5');
     for (const assigned of [0, 1, 4.5, 5, 10]) expect(weekLoad(EN, { assigned, capacity: 5 })).not.toContain('free');
+  });
+
+  it('say in a warning how much of the work cannot start yet, because it waits for earlier work', () => {
+    const week = { start: '2027-03-07', assignedDays: 10, capacityDays: 5, waitingDays: 10 };
+    expect(overloadText(EN, en.tasks.warningLine, week, 'Sami Odeh')).toBe('Sami Odeh has 10 days of work in the week of 7 Mar 2027, with 5 days available. 10 days of it wait for earlier work.');
+    expect(overloadText(EN, en.peoplePrompts.overloaded, { ...week, waitingDays: 1 })).toBe('10 days of work in the week of 7 Mar 2027, with 5 days available. 1 day of it waits for earlier work.');
+    expect(overloadText(EN, en.tasks.warningMine, { ...week, waitingDays: 0 })).toBe('You have 10 days of work in the week of 7 Mar 2027, with 5 days available.');
+    const arabic = (waitingDays: number) => plain(overloadText(AR, ar.tasks.warningLine, { ...week, waitingDays }, 'سامي')).split('فقط. ')[1];
+    expect([1, 2, 10, 11].map(arabic)).toEqual(['ومنه يوم واحد بانتظار عمل سابق.', 'ومنه يومان بانتظار عمل سابق.', 'ومنه 10 أيام بانتظار عمل سابق.', 'ومنه 11 يومًا بانتظار عمل سابق.']);
   });
 
   it('add why the person needs the reader', () => {

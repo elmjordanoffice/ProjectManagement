@@ -41,7 +41,7 @@ async function currentSignals(tx: Tx, projectId: string, userId: string, pinnedT
     checkins: data.checkins,
     workload: load.people.map((p) => ({
       personId: p.personId,
-      weeks: p.cells.map((c, i) => ({ start: load.weeks[i]!.start, assignedDays: c.assignedDays, capacityDays: c.capacityDays, taskIds: c.taskIds })),
+      weeks: p.cells.map((c, i) => ({ start: load.weeks[i]!.start, assignedDays: c.assignedDays, capacityDays: c.capacityDays, waitingDays: c.waitingDays, taskIds: c.taskIds })),
     })),
   });
 }

@@ -1330,6 +1330,8 @@ export const en = {
     earlyWarning: 'Early warning',
     warningLine: '{name} has {days} of work in the week of {date}, with {capacity} available.',
     warningMine: 'You have {days} of work in the week of {date}, with {capacity} available.',
+    /** Follows a week with more work than days, in a warning or a prompt: how much of that work cannot start by then. */
+    warningWaits: plural({ one: '1 day of it waits for earlier work.', other: '{count} days of it wait for earlier work.' }),
     warningNone: 'No one has more work than working days in the next eight weeks.',
     warningNoneMine: 'No week in the next eight has more work for you than working days.',
   },

@@ -6,7 +6,7 @@
 import { checkinHistory, CONFIDENCE_LEVELS, type CheckinInput, type Commitment, type Confidence, type PeoplePromptKind } from './commitments';
 
 export type PeopleFacts =
-  | { kind: 'overloaded'; weeks: { start: string; assignedDays: number; capacityDays: number }[]; taskIds: string[] }
+  | { kind: 'overloaded'; weeks: { start: string; assignedDays: number; capacityDays: number; waitingDays: number }[]; taskIds: string[] }
   | { kind: 'quiet'; lastCheckedOn: string; taskIds: string[] }
   | { kind: 'conversation'; reason: 'lowered'; taskId: string; confidence: Confidence; checkedOn: string; previous: Confidence | null }
   | { kind: 'conversation'; reason: 'overdue'; taskIds: string[] };
@@ -23,6 +23,8 @@ export interface WorkloadWeek {
   start: string;
   assignedDays: number;
   capacityDays: number;
+  /** Of the days assigned, those on work that cannot start by then, because it waits for earlier work. */
+  waitingDays: number;
   taskIds: string[];
 }
 
@@ -66,7 +68,7 @@ export function peopleSignals(input: {
         signalKey: `overloaded:${run[0]!.start}`,
         facts: {
           kind: 'overloaded',
-          weeks: run.map((w) => ({ start: w.start, assignedDays: w.assignedDays, capacityDays: w.capacityDays })),
+          weeks: run.map((w) => ({ start: w.start, assignedDays: w.assignedDays, capacityDays: w.capacityDays, waitingDays: w.waitingDays })),
           taskIds: [...new Set(run.flatMap((w) => w.taskIds))],
         },
       });

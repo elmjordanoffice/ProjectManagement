@@ -23,7 +23,8 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Avatar, Button, Card, DeputyStone, ErrorState, Icon, ListRow, Sheet, Skeleton, Text, TextField, domProps, useToast } from '../ui';
 import { ArrowRightIcon, CalendarBlankIcon, LockSimpleIcon, PlusIcon } from '../ui/icons';
 import { ActionStack, type ActionCard } from '../visuals';
-import { day, days, taskNames } from '../plan/format';
+import { day, taskNames } from '../plan/format';
+import { overloadText } from '../visuals/names';
 import { Chip, useTaskSheet } from '../plan/TaskSheet';
 import { useCalendar, usePlan } from '../plan/data';
 import { DateField, weekStartOf } from '../plan/DatePicker';
@@ -530,12 +531,7 @@ function promptWords(t: ReturnType<typeof useTheme>, p: PeoplePrompt, taskName: 
   const f = p.facts;
   const o = t.m.peoplePrompts.openings;
   if (f.kind === 'overloaded') {
-    const w = f.weeks[0]!;
-    const reason = interpolate(t.m.peoplePrompts.overloaded, {
-      date: day(t.locale, w.start),
-      days: days(t.locale, t.m, w.assignedDays),
-      capacity: days(t.locale, t.m, w.capacityDays),
-    });
+    const reason = overloadText(t, t.m.peoplePrompts.overloaded, f.weeks[0]!);
     const more = f.weeks.length > 1 ? ` ${pluralise(t.locale, t.m.peoplePrompts.overloadedMore, f.weeks.length - 1)}` : '';
     const asked = f.taskIds.slice(0, 3).map(taskName);
     // The question offers a choice, so the names are joined with "or" ("أم" in Arabic) before the question mark.

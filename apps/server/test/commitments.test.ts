@@ -465,7 +465,7 @@ describe('people prompts', () => {
     expect(prompts.find((p) => p.personId === person('Salma'))!.facts).toMatchObject({ kind: 'conversation', reason: 'lowered', previous: 'sure', checkedOn: TODAY });
     expect(byPerson('Dana')).toEqual(['conversation']);
     const tariq = prompts.find((p) => p.personId === person('Tariq') && p.kind === 'overloaded')!;
-    expect(tariq.facts.kind === 'overloaded' && tariq.facts.weeks[0]).toEqual({ start: '2027-03-14', assignedDays: 9, capacityDays: 5 });
+    expect(tariq.facts.kind === 'overloaded' && tariq.facts.weeks[0]).toEqual({ start: '2027-03-14', assignedDays: 9, capacityDays: 5, waitingDays: 9 });
     expect(JSON.stringify(prompts)).not.toMatch(/score|percent/i);
   });
 

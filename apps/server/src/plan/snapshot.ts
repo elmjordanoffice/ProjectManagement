@@ -330,6 +330,12 @@ export interface PlanTaskView {
    * Schedule already gives them. Null once done, and for a summary.
    */
   left: { start: string; finish: string } | null;
+  /**
+   * For work that waits: the day it can start if the rest goes to plan, its start once unfinished work is
+   * moved to after today. The Schedule may still plan days for it before then. Null for work that can start,
+   * and for work dated by its sprint.
+   */
+  canStartOn: string | null;
   /** An epic's items that are in no sprint yet, so have no dates and no rows here, though its progress counts them; null for any other row. */
   notInSprint: number | null;
   /** The milestone of a release: when the release is likely to be finished at the pace so far; null for any other row, and with no forecast. */
@@ -797,6 +803,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       finish: s.finish,
       expected: status === 'done' ? null : ahead(sprinted?.dated.has(s.id) ? s.finish : movedDates.get(s.id)?.finish),
       left: status === 'done' || summary ? null : (caughtUp.get(s.id) ?? { start: s.start, finish: s.finish }),
+      canStartOn: summary || !isWaiting({ status, waitingOn }) || sprinted?.dated.has(s.id) ? null : (movedDates.get(s.id)?.start ?? null),
       atPace: status === 'done' ? null : ahead(paceOf.get(s.id)),
       doneOn: summary || status !== 'done' ? null : (data.doneDays.get(s.id) ?? null),
       lateStart: s.lateStart,
