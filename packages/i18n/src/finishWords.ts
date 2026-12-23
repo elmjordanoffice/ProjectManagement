@@ -99,6 +99,9 @@ export function deliveredText(locale: Locale, d: DeliveredForWords, options: { p
   return d.to === 'party' && options.party ? interpolate(w.party, { delivered, party: isolateName(locale, options.party) }) : interpolate(w.acceptance, { delivered });
 }
 
+/** The day alone, where there is no room for the rest, as beside a mark on a track: "Delivered on 10 Mar 2027". */
+export const deliveredDayText = (locale: Locale, on: string, length: DateLength = 'long'): string => deliveredOnText(locale, { on, daysAfter: null }, length);
+
 const deliveredOnText = (locale: Locale, d: { on: string; daysAfter: number | null }, length: DateLength = 'long'): string => {
   const w = words(locale).delivered;
   return interpolate(w.on, { date: dateOf(locale, d.on, length), after: d.daysAfter ? pluralise(locale, w.after, d.daysAfter) : '' });

@@ -227,6 +227,7 @@ export const portfolioEn = {
       status: 'Status',
       since: 'Status since',
       likely: 'Likely finish at the pace so far',
+      delivered: 'Delivered, not finished yet',
       done: 'Finished',
       contract: 'Contract date',
       open: 'Open commitments',

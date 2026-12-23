@@ -300,6 +300,7 @@ export const portfolioAr: typeof portfolioEn = {
       status: 'الحالة',
       since: 'الحالة منذ',
       likely: 'الانتهاء المتوقَّع بالوتيرة الحالية',
+      delivered: 'سُلِّم في، ولم ينتهِ بعد',
       done: 'انتهى في',
       contract: 'موعد العقد',
       open: 'التزامات مفتوحة',
