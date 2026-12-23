@@ -3,6 +3,7 @@ import { View, type DimensionValue } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { partsWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
+import { faultOf, readErrorText, saveErrorText } from '../../lib/readErrorText';
 import { Icon } from '../../ui/Icon';
 import { LockSimpleIcon, WifiSlashIcon } from '../../ui/icons';
 import { edge } from '../edge';
@@ -79,18 +80,22 @@ function Bar({ width, most = '100%', height, round = corners.field }: { width: D
 }
 
 /** In the place of the part that didn't load, and only there. It is ink: nothing of the person's is late or wrong. */
-export function NotLoaded({ onRetry }: NotLoadedProps) {
-  const { locale } = useLook();
-  const { notLoaded, retry } = partsWords(locale);
+export function NotLoaded({ error, onRetry }: NotLoadedProps) {
+  const { m } = useLook();
+  const { title, body, again } = readErrorText({ m }, error);
   return (
     <View role="alert" style={{ alignSelf: 'stretch', paddingVertical: 8 }}>
-      <Words weight="600">{notLoaded.title}</Words>
-      <Words as="note" tone="mute">
-        {notLoaded.body}
-      </Words>
-      <Acts>
-        <Act onPress={onRetry}>{retry}</Act>
-      </Acts>
+      <Words weight="600">{title}</Words>
+      {body ? (
+        <Words as="note" tone="mute">
+          {body}
+        </Words>
+      ) : null}
+      {again ? (
+        <Acts>
+          <Act onPress={onRetry}>{m.common.retry}</Act>
+        </Acts>
+      ) : null}
     </View>
   );
 }
@@ -112,13 +117,14 @@ export function NoConnection() {
 }
 
 /** Beside the button that was pressed. What was typed or chosen stays. */
-export function NotSaved({ why }: NotSavedProps) {
-  const { locale } = useLook();
+export function NotSaved({ error, why }: NotSavedProps) {
+  const { locale, m } = useLook();
+  const known = !error || ['ours', 'unknown'].includes(faultOf(error));
   return (
     <View role="alert" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, flexShrink: 1 }}>
       <Warning beside="note" size={18} />
       <Words as="note" weight="600" style={{ flexShrink: 1 }}>
-        {partsWords(locale).notSaved}
+        {known ? partsWords(locale).notSaved : saveErrorText({ m }, error)}
         {why ? ' ' : null}
         {why ? (
           <Words weight="400" tone="mute">

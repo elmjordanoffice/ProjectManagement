@@ -463,12 +463,16 @@ export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose'> 
 export interface LoadingProps {
   blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number } | { kind: 'drawing'; height: number })[];
 }
-/** `NotLoaded`: in the place of that part only. */
+/** `NotLoaded`: in the place of that part only. It says why, and offers to try again only where that could help. */
 export interface NotLoadedProps {
+  /** What the read failed with. */
+  error: unknown;
   onRetry: () => void;
 }
 /** `NotSaved`: beside the button that was pressed. What was typed stays. */
 export interface NotSavedProps {
+  /** What the save failed with. When no answer came nobody knows whether it was kept, so that is what it says; the change's `meta` has `saysWhy`, or the app says it a second time. */
+  error?: unknown;
   /** When the server says why in words a person can use. */
   why?: string;
 }
