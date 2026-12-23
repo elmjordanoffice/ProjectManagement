@@ -5,7 +5,7 @@
  * steps toward acceptance. Code computes every count and date here from confirmed rows; nothing here
  * judges a person or ranks anyone.
  */
-import { accountability, entryNeedsAttention, isIncomplete, type Level, type RaidKind, type RiskRating } from '@almodeer/domain';
+import { accountability, isIncomplete, type Level, type RiskRating } from '@almodeer/domain';
 import type { Check, DeliverablesData, Entry, Item, Letter, Link, StakeholderRow } from './data';
 
 const LEVEL_STEP: Record<Level, number> = { low: 1, medium: 2, high: 3 };
@@ -68,31 +68,6 @@ export function risksInOrder(entries: readonly Entry[]): Entry[] {
       for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) return y[k]! - x[k]!;
       return 0;
     });
-}
-
-export interface RaidParts {
-  kind: RaidKind;
-  total: number;
-  late: number;
-  attention: number;
-  rest: number;
-}
-
-/** Per kind of the RAID log, its open entries split into past their date, needing attention otherwise, and the rest. */
-export function raidParts(entries: readonly Entry[], kinds: readonly RaidKind[]): RaidParts[] {
-  return kinds.map((kind) => {
-    const open = entries.filter((e) => e.kind === kind && e.open);
-    const late = open.filter((e) => e.pastItsDate).length;
-    const attention = open.filter((e) => !e.pastItsDate && entryNeedsAttention(e)).length;
-    return { kind, total: open.length, late, attention, rest: open.length - late - attention };
-  });
-}
-
-/** The RAID log's list: open entries, those needing attention first, then by the date that matters. */
-export function raidInOrder(entries: readonly Entry[]): Entry[] {
-  return entries
-    .filter((e) => e.open)
-    .sort((a, b) => Number(entryNeedsAttention(b)) - Number(entryNeedsAttention(a)) || (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999') || (a.number ?? 0) - (b.number ?? 0));
 }
 
 /** The links of one record, each with the other end's name. */

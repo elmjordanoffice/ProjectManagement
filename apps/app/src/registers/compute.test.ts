@@ -9,8 +9,6 @@ import {
   matrixGaps,
   matrixRows,
   messageLanes,
-  raidInOrder,
-  raidParts,
   risksInOrder,
   stakeholderGroups,
   unreachedParties,
@@ -102,20 +100,6 @@ describe('the RAID log (sections 6.2 and 6.4)', () => {
   it('needs attention when past its date, when it asks whether it held, with no one to answer for it, or a risk by the fixed rule', () => {
     expect(entries.filter(entryNeedsAttention).map((e) => e.id)).toEqual(['r', 'a-late', 'a-asks', 'i-no-owner', 'i-left']);
   });
-
-  it('splits each kind into past its date, needing attention otherwise and the rest', () => {
-    expect(raidParts(entries, ['risk', 'assumption', 'issue', 'dependency'])).toEqual([
-      { kind: 'risk', total: 1, late: 0, attention: 1, rest: 0 },
-      { kind: 'assumption', total: 3, late: 1, attention: 1, rest: 1 },
-      { kind: 'issue', total: 2, late: 0, attention: 2, rest: 0 },
-      { kind: 'dependency', total: 0, late: 0, attention: 0, rest: 0 },
-    ]);
-  });
-
-  it('lists the open entries, those needing attention first, then by their date', () => {
-    expect(raidInOrder(entries).map((e) => e.id)).toEqual(['a-late', 'a-asks', 'r', 'i-no-owner', 'i-left', 'a-later']);
-  });
-
 });
 
 describe('how an entry reads', () => {

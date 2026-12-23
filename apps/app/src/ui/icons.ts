@@ -135,3 +135,4 @@ export { ImageIcon } from 'phosphor-react-native/src/icons/Image';
 export { TagIcon } from 'phosphor-react-native/src/icons/Tag';
 export { TableIcon } from 'phosphor-react-native/src/icons/Table';
 export { ArrowsSplitIcon } from 'phosphor-react-native/src/icons/ArrowsSplit';
+export { SlidersHorizontalIcon } from 'phosphor-react-native/src/icons/SlidersHorizontal';

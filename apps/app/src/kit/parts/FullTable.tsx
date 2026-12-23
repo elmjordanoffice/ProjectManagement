@@ -367,7 +367,7 @@ function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked,
             </Cell>
           ))}
           {across ? (
-            <View role="cell" style={{ width: room - (styles[0]!.width as number) + MARK, justifyContent: 'center', paddingStart: PAD, paddingVertical: 6 }}>
+            <View role="cell" style={{ width: room - (styles[0]!.width as number) + MARK - (slide ? EDGE : 0), justifyContent: 'center', paddingStart: PAD, paddingVertical: 6 }}>
               {across}
             </View>
           ) : null}

@@ -2116,9 +2116,7 @@ export const en = {
     /** The one fixed rule, said under the risk map (section 6.2). */
     riskRule: 'A risk needs attention when one of its likelihood and impact is high and the other at least medium, when it has no owner or no response, or when it is past its review date.',
     /** After the rule, for the managers, who read the gaps. */
-    riskRuleGaps: 'A risk with no review date is listed under the gaps.',
     ratedOnThree: 'Rated on three levels',
-    rateOnFive: 'Rate on five points',
     /** Drafts and proposed changes, the managers' alone (section 8). */
     drafts: {
       title: 'Drafts to confirm',
@@ -2345,8 +2343,6 @@ export const en = {
       },
       empty: 'No risk confirmed yet.',
       emptyHow: 'Risks appear here once a manager adds or confirms one.',
-      cellTitle: plural({ one: '1 risk in this cell', other: '{count} risks in this cell' }),
-      showEvery: 'Show every risk',
       line: '{likelihood} · {impact}',
       unrated: 'Not rated yet',
     },
@@ -2365,18 +2361,11 @@ export const en = {
       late: 'Late {count}',
       attention: 'Needs attention {count}',
       rest: 'The rest {count}',
-      barName: '{kind}: {count} in all, {late} late, {attention} needing attention otherwise',
-      partName: '{kind}, {part}',
       issues: plural({ one: '1 open issue', other: '{count} open issues' }),
       issuesOne: '1 open issue, not past its date.',
       issuesOneLate: '1 open issue, past its date.',
       issuesNone: 'The issue log has no open issue.',
       issuesEmpty: 'No issue recorded yet.',
-      /** For the managers, over a log with nothing confirmed: the drafts listed below it, and what the contract reading found. */
-      noneConfirmed: { issues: 'No issue confirmed yet: {what}.', assumptions: 'No assumption confirmed yet: {what}.', dependencies: 'No dependency confirmed yet: {what}.' },
-      drafted: plural({ one: '1 drafted for you to check', other: '{count} drafted for you to check' }),
-      found: plural({ one: '1 found in the contract', other: '{count} found in the contract' }),
-      draftedAndFound: '{drafted}, and {found}',
       assumptions: plural({ one: '1 assumption not yet verified', other: '{count} assumptions not yet verified' }),
       assumptionsOne: '1 assumption not yet verified, not past its date.',
       assumptionsOneLate: '1 assumption not yet verified, past its date.',
@@ -2410,13 +2399,7 @@ export const en = {
       openLine: '{open}.',
       openLateLine: '{open}, {late}.',
       dot: '{label}, {date}: {state}',
-      dotLate: 'late',
-      dotVerified: 'verified',
-      dotOpen: 'open',
-      dotAsks: 'the work that rests on it is done, did it hold?',
-      fromReading: 'From the contract reading',
       fromContract: 'From the contract',
-      noContractDate: 'No date in the contract yet',
       marks: { done: 'Done', not_needed: 'Not needed' },
       /** Beside the assumption log's date line: the open assumptions with no date to verify them by. */
       undated: 'No verify-by date',
