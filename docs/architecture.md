@@ -1168,6 +1168,20 @@ The server is the source of truth. The app keeps a persistent local cache of eve
 - Kept answers belong to one account and one organisation. When a different account signs in, or the person switches organisation or joins one from an invitation, everything but their own account is forgotten before anything is shown or asked in the new one. Each browser tab knows which organisation its own answers belong to, so two tabs can stay in different organisations. The offline copy, which every tab writes, names the organisation of the answers in it, and a tab that opens another organisation forgets them on reading it (`apps/app/src/lib/query.ts`, `apps/app/src/state/session.tsx`).
 - **Signing out is heard by every open tab.** Whose pages the device keeps is one value that all tabs read (`apps/app/src/lib/owner.ts`). Signing out clears it first; the browser tells every other tab, and a tab that was asleep looks when it is woken. Each forgets its answers and goes to sign-in, loading the app anew, so nothing half written stays in its memory. A tab writes the offline copy only while the device still keeps the account whose answers it holds, looks again once the write has landed, and the copy names its account: one that names another, or none, is thrown away unread. Without a connection the device forgets the person all the same, says so, and the sign-out is owed until the server has heard of it; nobody's pages are asked for before that (`apps/app/src/lib/auth.ts`). The private review is never in the copy. Tests: `apps/app/src/lib/signedOut.test.ts`, `apps/e2e/tests/feel.spec.ts`.
 
+### 7.1 Changes that are on screen before the server has answered
+
+A tick, a card moved on the board and a percent are drawn in the press itself (`apps/app/src/lib/instant/`). The rules:
+
+- **The answer is never touched.** The person's own changes are a short list beside react-query's answers, and a page sees the two drawn together (`useDrawn`, given to the query as its `select`). So an answer that was already on its way, a live update or a reload can't make anything flash back, the copy kept on the device never holds something unsaved, and a refusal is one line taken off the list.
+- **One at a time for one record,** each saved past the person's own changes before it (`OwnChanges`). Of the presses that haven't left yet only the newest goes. Everything is read again once, after the last has landed, and what the plan's channel announces meanwhile waits for that, two seconds at most.
+- **Two people.** When the server answers that the record has changed, it is read again. If what this press sets still reads as it did, only something beside it changed, and it goes once more. Otherwise the other person's change is shown and said.
+- **Honest words.** The mark moves at once, and so do words that name what the hand did ("UX design is done"). Words that say something was kept, or that someone has it, wait for the server. After a second without an answer the same place says "Saving". `version` is never drawn ahead.
+- **Never** for approving, sending or signing: they wait for the server.
+
+A kind of change is one file in `lib/instant/kinds/`. What a tick does to a task's status and percent is `inStep` in `packages/domain`, held to the database's own rule by `packages/db/test/progress.test.ts`.
+
+**One undo** (`apps/app/src/state/history.tsx`). Every change that shows *Undo* beside it keeps a step: thirty of them, for the open project and this visit. Ctrl+Z takes back the last change made on the page that is open. When the last one was made on another page nothing out of sight changes: the app says where it was, with a button that undoes it. In a field the keys are the field's. An undo puts back only what is still as the change left it.
+
 ## 8. Files, exports and email
 
 - Files are stored encrypted at rest. Every download is a signed link valid for five minutes, issued after a permission check.

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Redirect, Slot, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { signOutOwed } from '../../src/lib/auth';
+import { InstantProvider } from '../../src/lib/instant/Provider';
 import { clearLocalData, keepFor, onLeft, useOnline } from '../../src/lib/query';
 import { httpStatus, setRequestOrg, useTRPC } from '../../src/lib/trpc';
 import { PendingOnly } from '../../src/screens/Invitation';
@@ -91,9 +92,11 @@ export default function SignedInLayout() {
   }
   return (
     <SessionProvider me={me.data}>
-      <Shell>
-        <Slot />
-      </Shell>
+      <InstantProvider>
+        <Shell>
+          <Slot />
+        </Shell>
+      </InstantProvider>
     </SessionProvider>
   );
 }

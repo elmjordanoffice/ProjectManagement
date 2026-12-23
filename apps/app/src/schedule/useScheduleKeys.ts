@@ -3,7 +3,7 @@ import type { View } from 'react-native';
 import { useLook } from '../kit/look';
 import { topMost } from '../plan/selection';
 import { isWeb } from '../ui/web';
-import { outlineKeys, turnBack, typing } from './keys';
+import { outlineKeys, typing } from './keys';
 import type { SchedulePage } from './useSchedule';
 
 /**
@@ -54,12 +54,6 @@ export function useScheduleKeys(page: SchedulePage, area: RefObject<ComponentRef
       // Its bar goes with the choice, and the keyboard with it to the row it was on.
       if (!onRows(target)) page.setReturnTo(page.current);
       page.chooseNone();
-      return;
-    }
-    const turn = turnBack(e);
-    if (canEdit && turn) {
-      take();
-      void actions[turn]();
       return;
     }
     const tops = topMost(snapshot.tasks, acting);

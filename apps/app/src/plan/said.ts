@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { nameStep } from '../lib/instant/naming';
 import { useToast } from '../ui';
 
-/** What a change to the plan did, or why it couldn't be made. */
+/** What a change did, or why it couldn't be made; or, asked, where the last one was made, with the way to undo it from here. */
 export interface PlanSaid {
-  tone: 'success' | 'error';
+  tone: 'success' | 'error' | 'asked';
   words: string;
   undo?: () => void;
 }
@@ -14,17 +15,18 @@ const hearing: ((said: PlanSaid) => void)[] = [];
 type Say = (words: string, action?: { label: string; run: () => void }) => void;
 
 /** Says it in the page or the panel that listens, and as a notice over any other page. */
-export function useSaid(): { success: Say; error: Say } {
+export function useSaid(): { success: Say; error: Say; ask: Say } {
   const toast = useToast();
   return useMemo(() => {
     const say =
       (tone: PlanSaid['tone']): Say =>
       (words, action) => {
+        if (tone === 'success' && action) nameStep(action.run, words);
         const hear = hearing.at(-1);
         if (hear) hear({ tone, words, ...(action ? { undo: action.run } : {}) });
         else toast[tone](words, action);
       };
-    return { success: say('success'), error: say('error') };
+    return { success: say('success'), error: say('error'), ask: say('asked') };
   }, [toast]);
 }
 

@@ -157,16 +157,15 @@ export function useTasks(snapshot: PlanSnapshot) {
   const last = useRef<string | null>(null);
   const may = useCallback((task: PlanTask) => canUpdateProgress(snapshot, task), [snapshot]);
   const move = useCallback(
-    async (task: PlanTask, status: Column) => {
+    (task: PlanTask, status: Column) => {
       last.current = task.id;
-      const done = await actions.setProgress(task, { status });
-      if (done) say.success(w.named(w.moved[status], task.name), { label: w.schedule.undo, run: done.undo });
-      return !!done;
+      const { undo } = actions.setProgress(task, { status });
+      say.success(w.named(w.moved[status], task.name), { label: w.schedule.undo, run: undo });
     },
     [actions, say, w],
   );
   // Work that reads as done because its party accepted it holds what was last recorded: ticking it records that it is done.
-  const tick = useCallback((task: PlanTask) => void move(task, task.status === 'done' && !task.recorded ? 'not_started' : 'done'), [move]);
+  const tick = useCallback((task: PlanTask) => move(task, task.status === 'done' && !task.recorded ? 'not_started' : 'done'), [move]);
   /** Adds a piece at the end of a phase, by its name alone. */
   const [adding, setAdding] = useState<string | null>(null);
   const add = useCallback(

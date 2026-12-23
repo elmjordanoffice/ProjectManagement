@@ -16,6 +16,7 @@ import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
 import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
 import { EntryForm } from '../registers/EntryForm';
+import { UndoProvider } from '../state/history';
 import { useSession } from '../state/session';
 import { ReadOnlyContext, isWeb } from '../ui';
 import { AboutSheet } from './About';
@@ -114,21 +115,23 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <ShellContext.Provider value={controls}>
       <ReadOnlyContext.Provider value={!!project?.archivedOn && !inOrganisation}>
-        <PlanActionsProvider>
-          <PersonSheetProvider>
-            <TaskSheetProvider>
-              <Framed scroller={scroller} onAdd={setSheet}>
-                {children}
-              </Framed>
-              <AboutSheet open={sheet === 'about'} onClose={shut} />
-              {sheet === 'shortcuts' ? <ShortcutsSheet open onClose={shut} /> : null}
-              <NewProjectSheet open={sheet === 'project'} onClose={shut} />
-              {sheet === 'risk' ? <EntryForm open kind="risk" onClose={shut} /> : null}
-              {sheet === 'decision' ? <RecordDecisionSheet open space="plan" onClose={shut} /> : null}
-              <PersonSheetHost />
-            </TaskSheetProvider>
-          </PersonSheetProvider>
-        </PlanActionsProvider>
+        <UndoProvider keys>
+          <PlanActionsProvider>
+            <PersonSheetProvider>
+              <TaskSheetProvider>
+                <Framed scroller={scroller} onAdd={setSheet}>
+                  {children}
+                </Framed>
+                <AboutSheet open={sheet === 'about'} onClose={shut} />
+                {sheet === 'shortcuts' ? <ShortcutsSheet open onClose={shut} /> : null}
+                <NewProjectSheet open={sheet === 'project'} onClose={shut} />
+                {sheet === 'risk' ? <EntryForm open kind="risk" onClose={shut} /> : null}
+                {sheet === 'decision' ? <RecordDecisionSheet open space="plan" onClose={shut} /> : null}
+                <PersonSheetHost />
+              </TaskSheetProvider>
+            </PersonSheetProvider>
+          </PlanActionsProvider>
+        </UndoProvider>
       </ReadOnlyContext.Provider>
     </ShellContext.Provider>
   );

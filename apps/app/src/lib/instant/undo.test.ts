@@ -200,3 +200,68 @@ describe('the buttons that undo and redo', () => {
     expect(seen).toHaveLength(heard);
   });
 });
+
+describe('a change that is drawn before the server has answered', () => {
+  const drawn = (id: string): UndoStep => ({ ...change(id, 0, 0), before: null, after: null, drawn: true });
+
+  it('keeps its step at once, and the changes before it can still be undone once it has landed and gone back', async () => {
+    const history = new UndoHistory();
+    const log: string[] = [];
+    history.enter(A);
+    history.push(A, change('t1', 1, 2, log));
+    const id = history.push(A, drawn('t1'))!;
+    expect(history.look(A)?.id).toBe(id);
+    // It lands, taking the task from 2 to 3, and is undone, which takes it to 4.
+    history.landed(id, { id: 't1', version: 2 }, { id: 't1', version: 3 });
+    history.reverted(A, history.take(A)!, null);
+    history.landedAgain(id, 'before', { id: 't1', version: 4 });
+    // The change before it left the task at 2, and finds it now at 4.
+    await undo(history);
+    expect(log).toEqual(['undo t1@4']);
+  });
+
+  it('can be undone before it has landed', () => {
+    const history = new UndoHistory();
+    history.enter(A);
+    history.push(A, change('t1', 1, 2));
+    const id = history.push(A, drawn('t1'))!;
+    history.reverted(A, history.take(A)!, null);
+    history.landed(id, { id: 't1', version: 2 }, { id: 't1', version: 3 });
+    history.landedAgain(id, 'before', { id: 't1', version: 4 });
+    expect(history.look(A)?.after).toEqual({ id: 't1', version: 4 });
+    // Made again, it leaves the task at 5, and whatever expected it at 3 expects it there.
+    history.reapplied(A, history.takeRedo(A)!, null);
+    history.landedAgain(id, 'after', { id: 't1', version: 5 });
+    expect(history.look(A)).toMatchObject({ id, before: { version: 4 }, after: { version: 5 } });
+  });
+
+  it('leaves no step once it is refused, whether it was undone meanwhile or not', () => {
+    const history = new UndoHistory();
+    history.enter(A);
+    history.drop(history.push(A, drawn('t1'))!);
+    expect([history.canUndo(), history.canRedo()]).toEqual([false, false]);
+    const id = history.push(A, drawn('t1'))!;
+    history.reverted(A, history.take(A)!, null);
+    history.drop(id);
+    expect([history.canUndo(), history.canRedo()]).toEqual([false, false]);
+  });
+});
+
+describe('a step', () => {
+  it('takes the words that were said of it', () => {
+    const history = new UndoHistory();
+    history.enter(A);
+    const id = history.push(A, change('t1', 1, 2))!;
+    history.name(id, 'UX design is done');
+    expect(history.look(A, id)?.words).toBe('UX design is done');
+  });
+
+  it('is looked at without being taken, and only in its own project', () => {
+    const history = new UndoHistory();
+    history.enter(A);
+    history.push(A, { ...change('t1', 1, 2), page: 'schedule' });
+    expect(history.look(A)?.page).toBe('schedule');
+    expect(history.look(B)).toBeUndefined();
+    expect(history.canUndo()).toBe(true);
+  });
+});

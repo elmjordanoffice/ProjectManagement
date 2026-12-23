@@ -78,9 +78,9 @@ export interface TaskPage {
   said: PlanSaid | null;
   saidAt: string | null;
   /** Makes a change to the plan from a part of the panel, so that what came of it is said there. */
-  change: <R>(at: string, run: () => Promise<R>) => Promise<R>;
+  change: <R>(at: string, run: () => R) => R;
   /** Records how far it has come, from a part of the panel. */
-  progress: (at: string, from: PlanTask, change: { status?: PlanTask['status']; percent?: number }) => Promise<Saved | null>;
+  progress: (at: string, from: PlanTask, change: { status?: PlanTask['status']; percent?: number }) => void;
   /** Puts back what it stood at before it was marked done here. */
   notDone: (() => void) | null;
   say: (at: string, said: PlanSaid) => void;
@@ -143,7 +143,7 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
   const owners = ownersOf(task, snapshot, c);
   const mine = owners.find((o) => o.me) ?? null;
   const canEdit = snapshot.canEdit && !readOnly;
-  const refresh = () => Promise.all([refreshFromPlan(qc, trpc), qc.invalidateQueries(trpc.notHeard.pathFilter())]);
+  const refresh = () => refreshFromPlan(qc, trpc);
   const change: TaskPage['change'] = (at, run) => {
     setOwn(null);
     letGo();
@@ -194,11 +194,9 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
     said: own ?? heard,
     saidAt,
     change,
-    progress: async (at, from, to) => {
-      const saved = await change(at, () => actions.setProgress(from, to));
-      if (saved) setNotDone(to.status === 'done' || to.percent === 100 ? saved : null);
-      void refresh();
-      return saved;
+    progress: (at, from, to) => {
+      const saved = change(at, () => actions.setProgress(from, to));
+      setNotDone(to.status === 'done' || to.percent === 100 ? saved : null);
     },
     notDone: task.status === 'done' ? (notDone?.undo ?? null) : null,
     say: (at, said) => {

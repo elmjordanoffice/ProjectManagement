@@ -230,7 +230,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
       const task = { ...now, version: was.version };
       if (!change) return;
       if ('bad' in change) return say.error(m.plan.errors[change.bad]);
-      if ('percent' in change) return void (await actions.setProgress(task, { percent: change.percent }));
+      if ('percent' in change) return void actions.setProgress(task, { percent: change.percent });
       if ('patch' in change) return void (await actions.updateTask(task, change.patch));
       const result = await actions.setPredecessors(task, change.after, from.edit);
       if (!result.ok && result.message) say.error(result.message);

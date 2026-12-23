@@ -1,5 +1,5 @@
 /**
- * The plan's undo and redo history, apart from React so it can be tested on its own.
+ * The app's one undo and redo history, apart from React so it can be tested on its own.
  *
  * Each step reverts one change, and only while the task or link is still as that change left it:
  * the step carries the version the change produced and sends it, so the server refuses the undo
@@ -14,7 +14,10 @@
  * name the new one, so later steps reach the item under its new id.
  *
  * The history belongs to one project in one organisation. Changing either starts a new history, so
- * Ctrl+Z never changes a project that is not on screen.
+ * Ctrl+Z never changes a project that is not on screen. A step knows the page it was made on, so that Ctrl+Z never changes
+ * a page that is out of sight either (History.tsx).
+ *
+ * A change that is drawn before the server has answered (`drawn`) keeps its step at once and learns its versions when it lands.
  */
 
 /** A task or a link at one version. */
@@ -40,6 +43,12 @@ export interface UndoStep {
    * null. Throws when the server refuses. A change that cannot be made again has none.
    */
   reapply?: (before: Ref | null) => Promise<Ref | null>;
+  /** The change, and putting it back, are on screen in the press itself: neither waits for the ones before it. */
+  drawn?: true;
+  /** The page it was made on. */
+  page?: string;
+  /** What it did, in the words said of it. */
+  words?: string;
 }
 
 export type KeptStep = UndoStep & { id: number };
@@ -90,6 +99,40 @@ export class UndoHistory {
     return id;
   }
 
+  /** The newest step, or the step with this id, left where it is. */
+  look(scope: string, id?: number): KeptStep | undefined {
+    if (scope !== this.scope) return undefined;
+    return id === undefined ? this.steps.at(-1) : this.steps.find((s) => s.id === id);
+  }
+
+  /** The step that would be made again next, left where it is. */
+  lookRedo(scope: string): KeptStep | undefined {
+    return scope === this.scope ? this.redos.at(-1) : undefined;
+  }
+
+  /** What a step did, once it has been said. */
+  name(id: number, words: string): void {
+    this.fix((s) => (s.id === id ? { ...s, words } : s));
+  }
+
+  /** A drawn change has landed: its step now knows the item before it and after it, wherever the step waits. */
+  landed(id: number, before: Ref, after: Ref): void {
+    this.fix((s) => (s.id === id ? { ...s, before, after } : s));
+  }
+
+  /** A drawn undo (`before`) or redo (`after`) has landed: the steps that expected the item as it was then expect it as `now`. */
+  landedAgain(id: number, side: 'before' | 'after', now: Ref): void {
+    this.settle([...this.steps, ...this.redos].find((s) => s.id === id)?.[side] ?? null, now);
+    this.fix((s) => (s.id === id ? { ...s, [side]: now } : s));
+  }
+
+  /** A step whose change was refused, or whose undo was: there is nothing to undo or make again. */
+  drop(id: number): void {
+    this.steps = this.steps.filter((s) => s.id !== id);
+    this.redos = this.redos.filter((s) => s.id !== id);
+    this.changed();
+  }
+
   /** Takes out the newest step, or the step with this id (the one a toast names), if it is still here. */
   take(scope: string, id?: number): KeptStep | undefined {
     if (scope !== this.scope) return undefined;
@@ -134,8 +177,11 @@ export class UndoHistory {
   private settle(from: Ref | null, to: Ref | null): void {
     if (!from || !to || same(from, to)) return;
     const rename = (r: Ref | null) => (same(r, from) ? to : r);
-    const fix = (s: KeptStep): KeptStep => ({ ...s, before: rename(s.before), after: rename(s.after) });
-    this.steps = this.steps.map(fix);
-    this.redos = this.redos.map(fix);
+    this.fix((s) => ({ ...s, before: rename(s.before), after: rename(s.after) }));
+  }
+
+  private fix(to: (step: KeptStep) => KeptStep): void {
+    this.steps = this.steps.map(to);
+    this.redos = this.redos.map(to);
   }
 }

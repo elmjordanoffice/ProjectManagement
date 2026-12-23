@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { USERS, expectAccessible, heading, signInAs } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
@@ -69,4 +69,113 @@ test.describe('signing out', () => {
     await page.goto('/today');
     await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
   });
+});
+
+/** Holds the server's answers to one kind of change until they are let go, and counts how many have come. */
+async function held(page: Page, path: string, answer?: (route: Route) => Promise<void>) {
+  const gate = { sent: 0, answered: 0, open: () => {} };
+  const opened = new Promise<void>((resolve) => (gate.open = resolve));
+  await page.route(
+    (url) => url.pathname.startsWith('/trpc/') && url.pathname.includes(path),
+    async (route) => {
+      gate.sent += 1;
+      await opened;
+      await (answer ? answer(route) : route.continue());
+      gate.answered += 1;
+    },
+  );
+  return gate;
+}
+
+const refusal = (code: string, status: number) => (route: Route) =>
+  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify([{ error: { json: { message: code, code: -32009, data: { code: code.toUpperCase(), httpStatus: status, path: 'tasks.updateProgress' } } } }]) });
+
+const HANDBOOK = 'Write the operations handbook';
+const circle = (page: Page, name: string) => page.getByRole('checkbox', { name: `Done: ${name}`, exact: true });
+
+/** Tasks as a list, with its last phase open. */
+async function openList(page: Page, name = HANDBOOK) {
+  await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+  await expect(heading(page, 'Tasks')).toBeVisible();
+  const phase = page.getByRole('button', { name: /^Training and go-live/ });
+  if (!(await circle(page, name).isVisible())) await phase.click();
+  await expect(circle(page, name)).toBeVisible();
+}
+
+test.describe('a tick', () => {
+  test('is drawn before the server has answered, says it is being saved only once that takes long, and is undone the same way', async ({ page }) => {
+    await openList(page);
+    const save = await held(page, 'tasks.updateProgress');
+    await circle(page, HANDBOOK).click();
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByText(`${HANDBOOK} is done`, { exact: true }).first()).toBeVisible();
+    expect(save.answered).toBe(0);
+    await expect(page.getByRole('status').getByText('Saving', { exact: true })).toBeVisible();
+
+    // Undo doesn't wait for the change it undoes.
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
+    expect(save.answered).toBe(0);
+    save.open();
+    await expect.poll(() => save.answered).toBe(2);
+    await expect(page.getByText('Saving', { exact: true })).toHaveCount(0);
+    await page.reload();
+    await expect(heading(page, 'Tasks')).toBeVisible();
+    if (!(await circle(page, HANDBOOK).isVisible())) await page.getByRole('button', { name: /^Training and go-live/ }).click();
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('made ten times in a row is at most two requests, and the last press stands', async ({ page }) => {
+    await openList(page);
+    const save = await held(page, 'tasks.updateProgress');
+    for (let i = 0; i < 11; i++) await circle(page, HANDBOOK).click();
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+    save.open();
+    await expect.poll(() => save.answered).toBe(2);
+    await page.waitForTimeout(1500);
+    expect(save.sent).toBe(2);
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+    // Put back as it was, by the keyboard this time.
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByText(`Undone: ${HANDBOOK} is done`)).toBeVisible();
+    await expect.poll(() => save.answered).toBe(3);
+  });
+
+  for (const [what, answer, words] of [
+    ['the server refuses it', refusal('notAllowed', 403), 'Only the project manager and co-manager change the plan.'],
+    ['someone else changed it', refusal('changedElsewhere', 409), 'Someone changed this a moment ago. The plan now shows the latest.'],
+    ['no answer comes', (route: Route) => route.abort('connectionreset'), 'No answer came back.'],
+  ] as const) {
+    test(`goes back in view when ${what}, with the reason where it was said`, async ({ page }) => {
+      await openList(page);
+      const save = await held(page, 'tasks.updateProgress', answer);
+      await circle(page, HANDBOOK).click();
+      await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+      save.open();
+      await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
+      await expect(page.getByRole('alert').getByText(words)).toBeVisible();
+      await expect(page.getByText(`${HANDBOOK} is done`, { exact: true })).toHaveCount(0);
+      // What was refused is no step to undo.
+      await page.keyboard.press('ControlOrMeta+z');
+      await expect(page.getByText('Nothing to undo.')).toBeVisible();
+    });
+  }
+});
+
+test('Ctrl+Z on another page changes nothing out of sight: it says where the last change was, and undoes it from there when asked', async ({ page }) => {
+  await openList(page);
+  const save = await held(page, 'tasks.updateProgress');
+  save.open();
+  await circle(page, HANDBOOK).click();
+  await expect.poll(() => save.answered).toBe(1);
+  await page.getByRole('navigation').getByRole('link', { name: 'Schedule', exact: true }).click();
+  await expect(heading(page, 'Schedule')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByText('Your last change was on Tasks.')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(save.sent).toBe(1);
+  await page.getByRole('button', { name: 'Undo it' }).click();
+  await expect(page.getByText(`Undone: ${HANDBOOK} is done`)).toBeVisible();
+  await expect.poll(() => save.answered).toBe(2);
 });

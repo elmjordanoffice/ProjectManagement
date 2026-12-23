@@ -11,6 +11,7 @@ import { usePlanActions } from '../plan/actions';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 import type { PlanSaid } from '../plan/said';
 import { canIndent, canMove, canOutdent, sequenceLinks, tasksIn, topMost } from '../plan/selection';
+import { LastElsewhere, Saving } from '../state/historyParts';
 import { Icon, type IconComponent } from '../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CalendarDotsIcon, CheckCircleIcon, LinkSimpleIcon, TextIndentIcon, TextOutdentIcon, TrashIcon, UserPlusIcon, XIcon } from '../ui/icons';
 import { domProps } from '../ui/web';
@@ -188,17 +189,22 @@ export function SaidBar({ said, w, onGone, onBack }: { said: PlanSaid; w: Schedu
       }
     >
       <View style={{ flex: 1, minWidth: 0 }}>
-        {said.tone === 'success' ? (
-          <Done
-            words={said.words}
-            undo={
-              said.undo &&
-              (() => {
-                said.undo?.();
-                onBack();
-              })
-            }
-          />
+        {said.tone === 'asked' ? (
+          <LastElsewhere words={said.words} undo={said.undo} />
+        ) : said.tone === 'success' ? (
+          <>
+            <Done
+              words={said.words}
+              undo={
+                said.undo &&
+                (() => {
+                  said.undo?.();
+                  onBack();
+                })
+              }
+            />
+            <Saving />
+          </>
         ) : (
           <View role="alert" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
             <Warning beside="body" size={18} />

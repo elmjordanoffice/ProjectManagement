@@ -52,7 +52,7 @@ export function BoardView({ page, after }: { page: TasksPage; after: ReactNode }
   const panel = useMemo(() => taskPanelWords(locale, snapshot.today), [locale, snapshot.today]);
   useCardDrag(area, (id, to) => {
     const row = page.every.get(id);
-    if (row && page.may(row.task)) void move(row.task, to);
+    if (row && page.may(row.task)) move(row.task, to);
   });
   const part: Part = { page, faces, panel };
   const lanes = useMemo(
@@ -316,8 +316,9 @@ function MoveMenu({ row: { task }, page }: { row: Row; page: TasksPage }) {
   const { touch } = useLook();
   const land = useLanding();
   const label = w.named(w.move, task.name);
-  const to = async (status: Column) => {
-    if (status === task.status || !(await move(task, status))) return;
+  const to = (status: Column) => {
+    if (status === task.status) return;
+    move(task, status);
     // Where the card isn't shown, the keyboard goes to what shows it.
     if (status === 'done' && !doneShown && !phone) land('board-done');
   };
@@ -325,7 +326,7 @@ function MoveMenu({ row: { task }, page }: { row: Row; page: TasksPage }) {
     <Menu
       label={label}
       button={({ opens, onPress }) => <MoveButton id={task.id} label={label} open={opens.open} size={touch ? 44 : 40} onPress={onPress} />}
-      groups={[COLUMNS.map((status) => ({ words: w.schedule.statuses[status], on: status === task.status, onPress: () => void to(status) }))]}
+      groups={[COLUMNS.map((status) => ({ words: w.schedule.statuses[status], on: status === task.status, onPress: () => to(status) }))]}
     />
   );
 }

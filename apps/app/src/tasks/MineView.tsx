@@ -131,7 +131,7 @@ function InHand({ page, asks, mine }: { page: TasksPage; asks: Asks; mine: Owner
   const day = asks === 'day' || step.at === 'give';
   const done =
     may(task) && !task.milestone && !before.length ? (
-      <Act small onPress={() => void move(task, 'done')} landing={LEAD} leaves>
+      <Act small onPress={() => move(task, 'done')} landing={LEAD} leaves>
         {w.mine.mark}
       </Act>
     ) : null;
