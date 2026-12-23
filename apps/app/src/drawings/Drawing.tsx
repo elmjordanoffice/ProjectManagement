@@ -37,6 +37,13 @@ export interface Drawn {
   /** What nothing may cover: the lines and marks that carry the reading. */
   over?: ReactNode;
   labels: readonly Label[];
+  /**
+   * What is pressed in the drawing itself: a row, a place on a square. It stands over the words, so the whole of it is
+   * pressed, and is read before them. Words that it says as well are `silent`.
+   */
+  press?: ReactNode;
+  /** How far a line stands outside the drawing's start edge. An app cuts a picture at its own edge, so the picture is made that much wider. */
+  reach?: number;
 }
 
 export interface Room {
@@ -72,24 +79,33 @@ export function Drawing({ said, draw, clock }: DrawingProps) {
       return { ...was, [key]: size };
     });
   }, []);
+  const [shown, setShown] = useState(false);
   const drawn = width > 0 ? draw({ width, scale, sizeOf: (key) => sizes[key] }) : null;
-  const ready = !!drawn && drawn.labels.every((label) => sizes[label.key]);
+  // Once shown it stays: a word that comes later, such as a day of a ruler that is moved, waits for its own size alone.
+  if (!shown && drawn?.labels.every((label) => sizes[label.key])) setShown(true);
   const turned = rtl ? { transform: [{ scaleX: -1 }] } : undefined;
   // A part of a pixel at the foot of a picture is cut in the apps, so the height is always whole.
   const height = Math.ceil(drawn?.height ?? 0);
+  const reach = drawn?.reach ?? 0;
   const layer = (marks: ReactNode) => (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ overflow: 'visible' }}>
+    <Svg width={width + reach} height={height} viewBox={`${-reach} 0 ${width + reach} ${height}`} style={{ overflow: 'visible' }}>
       {marks}
     </Svg>
   );
+  const picture: ViewStyle = { position: 'absolute', top: 0, start: -reach, width: width + reach, height };
   return (
-    <View onLayout={(e: LayoutChangeEvent) => setWidth(Math.floor(e.nativeEvent.layout.width))} style={{ alignSelf: 'stretch', height, opacity: ready ? 1 : 0, direction: dir }}>
-      <View role="img" aria-label={said} accessible pointerEvents="none" style={[{ position: 'absolute', top: 0, start: 0, width, height }, turned]}>
+    <View onLayout={(e: LayoutChangeEvent) => setWidth(Math.floor(e.nativeEvent.layout.width))} style={{ alignSelf: 'stretch', height, opacity: shown ? 1 : 0, direction: dir }}>
+      <View role="img" aria-label={said} accessible pointerEvents="none" style={[picture, turned]}>
         {drawn?.under ? layer(drawn.under) : null}
       </View>
-      {drawn?.labels.map((label) => <Placed key={label.key} label={label} measure={measure} clock={label.lands ? clock : undefined} />)}
+      {drawn?.press ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, start: 0, width, height, zIndex: 1 }}>
+          {drawn.press}
+        </View>
+      ) : null}
+      {drawn?.labels.map((label) => <Placed key={label.key} label={label} across={width} size={sizes[label.key]} measure={measure} clock={label.lands ? clock : undefined} />)}
       {drawn?.over ? (
-        <View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: 0, start: 0, width, height }, turned]}>
+        <View aria-hidden pointerEvents="none" style={[picture, turned]}>
           {layer(drawn.over)}
         </View>
       ) : null}
@@ -97,26 +113,39 @@ export function Drawing({ said, draw, clock }: DrawingProps) {
   );
 }
 
-const SIDE = { start: 'flex-start', mid: 'center', end: 'flex-end' } as const;
 /** How far a label's patch of ground reaches past its words on each side, so no line touches a letter. */
 const PATCH = 4;
 
-function Placed({ label, measure, clock }: { label: Label; measure: (key: string, size: LabelSize) => void; clock: SharedValue<number> | undefined }) {
+interface PlacedProps {
+  label: Label;
+  /** The drawing's own width. */
+  across: number;
+  size: LabelSize | undefined;
+  measure: (key: string, size: LabelSize) => void;
+  clock: SharedValue<number> | undefined;
+}
+
+function Placed({ label, across, size, measure, clock }: PlacedProps) {
   const ground = useGround();
-  const { key, s, y, w, a = 'start', mid, silent, words } = label;
-  const start = a === 'mid' ? s - w / 2 : a === 'end' ? s - w : s;
+  const { key, s, y, a = 'start', mid, silent, words } = label;
+  const own = size?.width ?? 0;
+  const start = a === 'mid' ? s - own / 2 : a === 'end' ? s - own : s;
+  // The room the words are measured in never reaches past the drawing, or the page could be scrolled sideways. The words
+  // are then moved to their place, which takes nothing from that room.
+  const w = Math.min(label.w, across);
+  const room = Math.max(0, Math.min(start, across - w));
   const patch = (
     <View
       onLayout={(e) => measure(key, { width: e.nativeEvent.layout.width - PATCH * 2, height: e.nativeEvent.layout.height })}
-      style={{ backgroundColor: ground, paddingHorizontal: PATCH, marginHorizontal: -PATCH, maxWidth: w + PATCH * 2 }}
+      style={{ position: 'relative', start: start - room, backgroundColor: ground, paddingHorizontal: PATCH, marginHorizontal: -PATCH, maxWidth: w + PATCH * 2, opacity: size ? 1 : 0 }}
     >
       {words}
     </View>
   );
-  const place: ViewStyle = { position: 'absolute', start, top: y, width: w, alignItems: SIDE[a], ...(mid ? { height: 0, justifyContent: 'center' } : {}) };
+  const place: ViewStyle = { position: 'absolute', start: room, top: y, width: w, alignItems: 'flex-start', ...(mid ? { height: 0, justifyContent: 'center' } : {}) };
   if (!clock) {
     return (
-      <View aria-hidden={silent || undefined} style={place}>
+      <View aria-hidden={silent || undefined} pointerEvents="box-none" style={place}>
         {patch}
       </View>
     );
@@ -131,7 +160,7 @@ function Placed({ label, measure, clock }: { label: Label; measure: (key: string
 function Landing({ silent, clock, style, children }: { silent: boolean | undefined; clock: SharedValue<number>; style: ViewStyle; children: ReactNode }) {
   const shown = useAnimatedStyle(() => ({ opacity: wordsAt(clock.get()).opacity }));
   return (
-    <Animated.View aria-hidden={silent || undefined} style={[style, shown]}>
+    <Animated.View aria-hidden={silent || undefined} pointerEvents="box-none" style={[style, shown]}>
       {children}
     </Animated.View>
   );

@@ -39,12 +39,13 @@ export function cutFromLines(lines: readonly SetLine[], most: number, room: numb
  * It runs before the browser paints, so the uncut name never shows.
  */
 export function cutOnPage(shown: HTMLElement, whole: string, most: number, line: number): string | null {
-  const width = shown.clientWidth;
+  // To the part of a pixel: a name set as wide as itself would be a hair too wide for a rounded width, and cut.
+  const { width } = shown.getBoundingClientRect();
   if (width === 0) return null;
   const copy = shown.cloneNode(false) as HTMLElement;
   copy.setAttribute('aria-hidden', 'true');
   copy.removeAttribute('id');
-  copy.style.cssText += `;position:absolute;visibility:hidden;width:${width}px;max-width:none`;
+  copy.style.cssText += `;position:absolute;visibility:hidden;width:${width + 0.05}px;max-width:none`;
   shown.after(copy);
   const fits = (text: string) => {
     copy.textContent = text;

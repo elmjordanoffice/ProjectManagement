@@ -1,0 +1,83 @@
+import { View } from 'react-native';
+import { landedLateness, slipBasis, slipDated, slipDay, slipDue, slipRoom, slipText, slipWords, interpolate } from '@almodeer/i18n';
+import { dayNumber } from '@almodeer/charts';
+import type { ListPanelProps } from '../../kit/parts/contract';
+import { useLook } from '../../kit/look';
+import { Words } from '../../kit/Words';
+import type { Milestone, SlipListProps } from './contract';
+import { landingOf, useSlip } from './facts';
+
+type Item = ListPanelProps['groups'][number]['items'][number];
+
+/**
+ * The drawing as a list: every date it holds, in its order, with all that the drawing says of each. It is the drawing's
+ * other form, for whoever reads better in rows, and it names the dates a drawing with many of them has no room to name.
+ */
+export function useSlipList(props: SlipListProps): Pick<ListPanelProps, 'title' | 'note' | 'groups'> {
+  const { locale } = useLook();
+  const { at, open, apart, met, goLive, plans, shown } = useSlip(props);
+  const w = slipWords(locale);
+  const { lands, change } = plans[shown]!;
+  const [plans_, paced] = [open.some((one) => landingOf(lands, one).plan), open.some((one) => landingOf(lands, one).pace)];
+  const due = (one: Milestone) => interpolate(w.dueRow, { date: slipDue(at, one.due, true) });
+  const goes = landingOf(lands, goLive).plan;
+
+  /** Where it lands, how late that is, and what it rests on where that isn't what the list's first line says. */
+  const end = (one: Milestone, on: string, basis: boolean) => {
+    const late = on > one.due.on;
+    return (
+      <View style={{ alignItems: 'flex-end' }}>
+        <Words as="note" weight="600" align="end" piece>
+          {slipDay(at, on, true)}
+        </Words>
+        <Words as="note" weight="400" align="end" tone={late ? 'lateInk' : 'mute'} piece>
+          {landedLateness(locale, on, one.due)}
+        </Words>
+        {basis ? (
+          <Words as="note" weight="400" align="end" tone="mute">
+            {slipBasis(locale, ['plan'], true)}
+          </Words>
+        ) : null}
+      </View>
+    );
+  };
+  const lines = (of: readonly (string | null)[]) => (
+    <>
+      {of.filter((line) => line !== null).map((line) => (
+        <Words key={line} as="note" weight="400" tone="mute">
+          {line}
+        </Words>
+      ))}
+    </>
+  );
+  const row = (one: Milestone): Item => {
+    const { id, name } = one;
+    const { plan, pace } = landingOf(lands, one);
+    const on = pace ?? plan;
+    if (one.metOn) return { id, name, note: lines([due(one)]), end: end(one, one.metOn, false), state: 'done' };
+    if (!on) return { id, name, note: null, end: <Words as="note" weight="600" align="end" piece>{slipDue(at, one.due, true)}</Words> };
+    return { id, name, note: lines([due(one), pace && plan ? slipText(slipDated(at, plan, ['plan'], { brief: true })) : null]), end: end(one, on, paced && !pace) };
+  };
+  const roomy = (one: Milestone): Item => {
+    const { plan } = landingOf(lands, one);
+    const room = plan && goes ? interpolate(w.list.ifPlan, { room: slipRoom(locale, dayNumber(goes) - dayNumber(plan)) }) : null;
+    return { ...row({ ...one }), note: lines([due(one), room && room.charAt(0).toUpperCase() + room.slice(1), paced ? w.list.noPace : null]) };
+  };
+  /** Go-live waits for all of them; those with room before it stand first and say so. */
+  const hasRoom = (one: Milestone) => {
+    const { plan } = landingOf(lands, one);
+    return !!plan && !!goes && plan < goes;
+  };
+  const [free, tight] = [apart.filter(hasRoom), apart.filter((one) => !hasRoom(one))];
+  const note = paced ? (change ? w.list.paceChange : w.list.pace) : plans_ ? (change ? w.list.planChange : w.list.plan) : w.list.contract;
+  return {
+    title: w.list.title,
+    note,
+    groups: [
+      { id: 'open', items: open.map(row) },
+      ...(free.length ? [{ id: 'room', title: w.list.room, items: free.map(roomy) }] : []),
+      ...(tight.length ? [{ id: 'waits', title: w.list.noRoom, items: tight.map(roomy) }] : []),
+      ...(met.length ? [{ id: 'met', title: w.list.met, items: met.map((one): Item => ({ id: one.id, name: one.name, state: 'done', end: <Words as="note" weight="600" align="end" piece>{slipDay(at, one.metOn!, true)}</Words> })) }] : []),
+    ],
+  };
+}

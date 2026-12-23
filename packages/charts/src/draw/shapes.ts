@@ -5,6 +5,8 @@ import { round } from '../geometry';
  * What a drawing of the house style is made of (docs/ui/house-style.md section 6). Every place is counted from the
  * reading side: `x` grows from the start edge in both languages, and the app turns the whole picture over for
  * Arabic. That is safe because no shape holds words: a drawing's words are labels, placed over it as real text.
+ *
+ * What a mark is drawn with while it travels is worked out frame by frame on the thread that moves it, so these are worklets.
  */
 export interface Shape {
   /** An SVG path. */
@@ -16,16 +18,28 @@ export interface Shape {
   dash?: string;
   /** Round ends; flat where it isn't said. */
   round?: boolean;
+  /** For a thin line that only ties two marks together, and must stand back behind them. */
+  opacity?: number;
 }
 
 /** A level line. */
 export function across(from: number, to: number, y: number): string {
+  'worklet';
   return `M${round(from)} ${round(y)}H${round(to)}`;
 }
 
 /** An upright line. */
 export function down(x: number, from: number, to: number): string {
+  'worklet';
   return `M${round(x)} ${round(from)}V${round(to)}`;
+}
+
+/** A level line from end to end in whole dashes, `gap` apart or a little more: a crumb of a dash would read as a mark of its own. */
+export function dashes(from: number, to: number, y: number, [long, gap]: readonly [long: number, gap: number], look: Omit<Shape, 'd'>): Shape[] {
+  const count = Math.floor((to - from + gap) / (long + gap));
+  if (count < 1) return [];
+  const step = count > 1 ? (to - from - long) / (count - 1) : 0;
+  return [{ ...look, d: Array.from({ length: count }, (_, i) => across(to - long - i * step, to - i * step, y)).reverse().join('') }];
 }
 
 /** A box with round corners, as one path. */
@@ -49,31 +63,64 @@ export function dayScale(from: number, to: number, start: number, end: number): 
 
 type At = readonly [along: number, value: number];
 
-/** A smooth line through dated points that never passes beyond one of them (monotone cubic). */
+interface Piece {
+  from: At;
+  run: number;
+  /** The line's own height at the two points that hold it, a third and two thirds of the way along. */
+  hold: readonly [number, number];
+  to: At;
+}
+
+/** A smooth line through points that never passes beyond one of them (monotone cubic), piece by piece. */
+function pieces(points: readonly At[]): Piece[] {
+  'worklet';
+  const steps = points.slice(1).map((to, i) => {
+    const from = points[i]!;
+    return { from, to, run: to[0] - from[0], slope: (to[1] - from[1]) / (to[0] - from[0] || 1e-6) };
+  });
+  // The tangent at each point: flat where the line turns, else the two slopes weighed by their lengths. Where two points share
+  // a place the line goes straight from one to the other, and leaves them as steeply as it may without passing the next.
+  const tangents = points.map((_, i) => {
+    const before = steps[i - 1];
+    const after = steps[i];
+    if (!before || !after) return (before ?? after)?.slope ?? 0;
+    if (before.slope * after.slope <= 0) return 0;
+    if (before.run === 0 || after.run === 0) return before.run === after.run ? 0 : 3 * (before.run === 0 ? after : before).slope;
+    return (3 * (before.run + after.run)) / ((2 * after.run + before.run) / before.slope + (after.run + 2 * before.run) / after.slope);
+  });
+  return steps.map(({ from, to, run }, i) => ({ from, to, run, hold: [from[1] + (tangents[i]! * run) / 3, to[1] - (tangents[i + 1]! * run) / 3] }));
+}
+
+/** A smooth line through dated points that never passes beyond one of them. */
 export function bend(points: readonly At[]): string {
-  return cubic(points, (along, value) => `${round(along)} ${round(value)}`);
+  'worklet';
+  const all = pieces(points);
+  if (all.length === 0) return '';
+  const start = all[0]!.from;
+  const put = ({ from, to, run, hold }: Piece) => `C${round(from[0] + run / 3)} ${round(hold[0])} ${round(to[0] - run / 3)} ${round(hold[1])} ${round(to[0])} ${round(to[1])}`;
+  return `M${round(start[0])} ${round(start[1])}${all.map(put).join('')}`;
 }
 
 /** The same line standing up: time runs down and the value across. The points are still [time, value]. */
 export function bendDown(points: readonly At[]): string {
-  return cubic(points, (along, value) => `${round(value)} ${round(along)}`);
+  'worklet';
+  const all = pieces(points);
+  if (all.length === 0) return '';
+  const start = all[0]!.from;
+  const put = ({ from, to, run, hold }: Piece) => `C${round(hold[0])} ${round(from[0] + run / 3)} ${round(hold[1])} ${round(to[0] - run / 3)} ${round(to[1])} ${round(to[0])}`;
+  return `M${round(start[1])} ${round(start[0])}${all.map(put).join('')}`;
 }
 
-function cubic(points: readonly At[], put: (along: number, value: number) => string): string {
-  const [first, ...rest] = points;
-  if (!first || rest.length === 0) return '';
-  const steps = rest.map((to, i) => {
-    const from = points[i]!;
-    return { from, to, run: to[0] - from[0], slope: (to[1] - from[1]) / (to[0] - from[0] || 1e-6) };
-  });
-  // The tangent at each point: flat where the line turns, else the two slopes weighed by their lengths.
-  const tangents = points.map((_, i) => {
-    const before = steps[i - 1];
-    const after = steps[i];
-    if (!before || !after) return (before ?? after)!.slope;
-    if (before.slope * after.slope <= 0) return 0;
-    return (3 * (before.run + after.run)) / ((2 * after.run + before.run) / before.slope + (after.run + 2 * before.run) / after.slope);
-  });
-  const parts = steps.map(({ from, to, run }, i) => `C${put(from[0] + run / 3, from[1] + (tangents[i]! * run) / 3)} ${put(to[0] - run / 3, to[1] - (tangents[i + 1]! * run) / 3)} ${put(to[0], to[1])}`);
-  return `M${put(first[0], first[1])}${parts.join('')}`;
+/** Says where that line stands at a place along it, so that words can keep clear of it. Nothing before its first point or after its last. */
+export function bendAt(points: readonly At[]): (along: number) => number | null {
+  const all = pieces(points);
+  return (along) => {
+    const piece = all.find(({ from, to }) => along >= from[0] && along <= to[0]);
+    if (!piece) return null;
+    const { from, to, run, hold } = piece;
+    // The points that hold a piece stand at even thirds, so the way along it is the curve's own parameter.
+    const t = run > 0 ? (along - from[0]) / run : 1;
+    const u = 1 - t;
+    return u * u * u * from[1] + 3 * u * u * t * hold[0] + 3 * u * t * t * hold[1] + t * t * t * to[1];
+  };
 }

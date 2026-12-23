@@ -23,9 +23,10 @@ export interface WordsProps {
   /**
    * A name a person typed, on a line of its own: it keeps its own language's direction and letters, starts at the
    * reading side, and takes two lines (more with larger text) before it is cut at a word's end, the whole name still
-   * read aloud. `whole` is the same name on the page it belongs to, or where someone has to decide on it: never cut.
+   * read aloud. `whole` is the same name on the page it belongs to, or where someone has to decide on it: never cut. A
+   * number is the lines it may take where a drawing has no more room for it: one, on the flag of a date.
    */
-  record?: boolean | 'whole';
+  record?: boolean | 'whole' | number;
   /** A name in a row or on a button: the closer line the house style gives it. */
   tight?: boolean;
   /** Lines of like length, so no word is left alone. Headings and names always are. */
@@ -108,7 +109,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, ti
   const script: Locale = name !== null && textDirection(name, look.dir) !== look.dir ? (look.locale === 'ar' ? 'en' : 'ar') : look.locale;
   const letters = look.letters(as, { weight: own.weight, script });
   const line = tight ? (TIGHT[script] * letters.fontSize) / 16 : letters.lineHeight;
-  const most = record === true ? recordLines(look.scale) : null;
+  const most = record === true ? recordLines(look.scale) : typeof record === 'number' ? record : null;
   const cut = useCut(name === null ? null : keepTogether(name), most, line, letters.fontSize, `${letters.fontFamily} ${letters.letterSpacing}`);
 
   const even = balance ?? (!!heading || !!record || as === 'title' || as === 'name');
