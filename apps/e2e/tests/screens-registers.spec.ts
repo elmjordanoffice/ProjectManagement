@@ -229,7 +229,8 @@ test('risks, issues and what we rely on are one list by when each bites, with th
   // waiting. The third open assumption has someone to verify it by a day still to come, so it needs nothing.
   await expect(inHand(page, '12 entries, 7 need attention')).toBeVisible();
   await expect(listedEntry(page, T.interface, 'Past their date')).toBeVisible();
-  await expect(listedEntry(page, T.testing, 'In the next month')).toBeVisible();
+  await expect(listedEntry(page, T.hosting, 'In the next month')).toBeVisible();
+  await expect(listedEntry(page, T.testing, 'No date')).toBeVisible();
   const shows = page.getByRole('group', { name: 'What to show' });
   for (const [show, words, held] of [
     ['Risks', '6 entries, 4 need attention', T.testing],
@@ -259,7 +260,7 @@ test('risks, issues and what we rely on are one list by when each bites, with th
   await expect(page).toHaveURL(/\/plan\/risks\/table$/);
   await expect(page.getByText('12 in the log', { exact: true })).toBeVisible();
   const table = page.getByRole('table', { name: 'Full table' });
-  await expect(table.getByRole('rowheader').filter({ hasText: /^(Risks|Issues|Assumptions|Dependencies)\s*\d+$/ })).toHaveText([/^Risks\s*6$/, /^Issues\s*1$/, /^Assumptions\s*3$/, /^Dependencies\s*2$/]);
+  await expect(table.getByRole('rowheader').filter({ hasText: /^(Risks|Issues|Assumptions|Dependencies)\s*\d+$/ })).toHaveText([/^Risks\s*6$/, /^Assumptions\s*3$/, /^Issues\s*1$/, /^Dependencies\s*2$/]);
   await expect(table.getByRole('row').filter({ hasText: T.hosting })).toContainText('Possible, major');
   await page.getByRole('button', { name: 'Columns' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Early sign' }).click();
@@ -270,9 +271,9 @@ test('risks, issues and what we rely on are one list by when each bites, with th
   await table.getByRole('columnheader', { name: 'Date' }).getByRole('button').click();
   await expect(table.getByRole('columnheader', { name: 'Date' })).toHaveAttribute('aria-sort', 'ascending');
 
-  // The map names its risks where they stand, and one of them opens its page with every field and its sources.
+  // The map names its risks where they stand, all but the one nobody has rated yet, and one of them opens its page with every field and its sources.
   await page.goto('/plan/risks/table?as=map');
-  await expect(page.getByText('6 on the map, 4 over the line', { exact: true })).toBeVisible();
+  await expect(page.getByText('5 on the map, 3 over the line', { exact: true })).toBeVisible();
   await page.getByRole('group', { name: /on the map/ }).getByRole('button', { name: new RegExp(`^${escape(T.hosting)}`) }).click();
   await expect(page).toHaveURL(/entry=/);
   const main = page.getByRole('main');
@@ -326,7 +327,10 @@ test('the managers add an entry, correct it, mark one safe to share outside and 
   await form.getByRole('button', { name: 'Add the risk', exact: true }).click();
   await expect(form.getByText('Say it in a few words first')).toBeVisible();
   await form.getByRole('textbox', { name: 'What could go wrong?' }).fill('Testers are not trained in time.');
-  await form.getByRole('button', { name: 'Yousef Karim', exact: true }).click();
+  // The first few of our people are in sight, and the rest are a press away.
+  await form.getByRole('button', { name: 'Someone else', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Yousef Karim', exact: true }).click();
+  await expect(form.getByRole('button', { name: 'Yousef Karim', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await form.getByRole('button', { name: 'More about it', exact: true }).click();
   await form.getByRole('textbox', { name: 'What we’ll do about it' }).fill('Book the training sessions with the client this month.');
   await form.getByRole('button', { name: 'Add the risk', exact: true }).click();
@@ -356,7 +360,7 @@ test('the managers add an entry, correct it, mark one safe to share outside and 
   await listedEntry(page, T.annex).click();
   await expect(main.getByText(/^Risk R2, raised /)).toBeVisible();
   await main.getByRole('button', { name: 'Correct', exact: true }).click();
-  await correct.getByRole('button', { name: 'More about it', exact: true }).click();
+  // Correcting shows every field at once.
   await correct.getByRole('group', { name: 'Who can see it' }).getByRole('button', { name: 'Safe to share outside', exact: true }).click();
   await correct.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(correct).toHaveCount(0);
@@ -516,6 +520,8 @@ test('on a phone, the list is a page and so is each entry, each kind one choice 
   await expect(heading(page, 'Risks and issues')).toHaveCount(0);
   await page.goBack();
   await expect(inHand(page, '1 entry, none needs attention')).toBeVisible();
+  // The keyboard is back on the entry it came from.
+  await expect(listedEntry(page, T.booking)).toBeFocused();
 });
 
 /** A look at a screen in each language and appearance, each in a fresh context with reduced motion, as the accessibility project checks the rest. */
@@ -556,7 +562,7 @@ test('an entry’s page, the full table, the map and the panels pass the accessi
     await expect(page.getByRole('table', { name: w.log.title })).toBeVisible();
     await expectAccessible(page);
     await page.goto('/plan/risks/table?as=map');
-    await expect(page.getByText(w.mapSaid(6, 4), { exact: true })).toBeVisible();
+    await expect(page.getByText(w.mapSaid(5, 3), { exact: true })).toBeVisible();
     await expectAccessible(page);
     if (m === ar) {
       expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');

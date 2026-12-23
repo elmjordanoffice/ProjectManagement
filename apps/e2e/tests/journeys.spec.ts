@@ -626,7 +626,7 @@ test('one number stands in the navigation, beside Today: what needs you on the p
   await openSpace(page, 'Run');
   const theirs = page.getByRole('main').getByRole('button', { name: /, You, due / });
   await expect(theirs).toHaveCount(1);
-  await expect(theirs).toHaveAccessibleName(/^Write the solution design document, You, due 14 Feb, 24 days late/);
+  await expect(theirs).toHaveAccessibleName(/^Write the solution design document, You, due 14 Feb, 60% done, 24 days late/);
 });
 
 test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, and every sub-page is two taps from it: its tab, then its row', async ({ page }) => {

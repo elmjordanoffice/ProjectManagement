@@ -25,6 +25,9 @@ const BESIDE = 640;
 
 const keyOf = (id: string) => `entry:${id}`;
 
+/** The entry that was open on the page just left. Where each has an address of its own, the list that takes its place is drawn anew. */
+const left: { id: string | null } = { id: null };
+
 /** A list that stays open beside one of its entries. Each side scrolls by itself. */
 export function OpenList({ groups, open, onOpen, above, below, children }: OpenListProps) {
   const { c, columns, dir, layout, locale, scale } = useLook();
@@ -33,7 +36,7 @@ export function OpenList({ groups, open, onOpen, above, below, children }: OpenL
   const alone = phone || list.page.width / scale < BESIDE;
   const narrow = !alone && !list.page.wide;
   const entry = useRef<ComponentRef<typeof View>>(null);
-  const was = useRef(open);
+  const was = useRef<string | null | undefined>(undefined);
   const scroller = useScroller();
   const kept = useKeptClear();
 
@@ -43,7 +46,7 @@ export function OpenList({ groups, open, onOpen, above, below, children }: OpenL
   // the list the keyboard stays where it was pressed, and what opened there is told.
   const opened = groups.flatMap((group) => group.entries).find((entry) => entry.id === open)?.name;
   useEffect(() => {
-    const before = was.current;
+    const before = was.current !== undefined ? was.current : open === null ? left.id : open;
     was.current = open;
     if (before === open) return;
     if (!alone) {
@@ -56,6 +59,14 @@ export function OpenList({ groups, open, onOpen, above, below, children }: OpenL
       if (heading) putOn(heading);
     }
   }, [open, alone, opened, tell]);
+  useEffect(
+    () => () => {
+      left.id = alone ? open : null;
+      setTimeout(() => (left.id = null), 0);
+    },
+    [open, alone],
+  );
+
 
   const listed = (
     <>

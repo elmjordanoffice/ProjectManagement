@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { entryLabel, RAID_KINDS, type RaidKind } from '@almodeer/domain';
 import { interpolate, riskPageWords, type RiskPageWords } from '@almodeer/i18n';
 import { Act, Acts, Brief, Facts, Filter, Loading, Nothing, NotLoaded, NotShared, OpenList, StonesKey, useInFrame, useLook, useTell, Words } from '../../kit';
@@ -81,6 +81,13 @@ function Coming({ name, back }: { name: string; back: { words: string; href: str
   );
 }
 
+interface Added {
+  id: string;
+  words: string;
+}
+/** What was added a moment ago: on a phone its entry is a page of its own, which is drawn anew. */
+const latest: { added: Added | null } = { added: null };
+
 function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const { m, layout } = useLook();
   const router = useRouter();
@@ -93,7 +100,10 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const [asked, setAsked] = useState<EntryAsked | null>(() => ((RAID_KINDS as readonly string[]).includes(params.add ?? '') && page.edits ? { kind: params.add as RaidKind, taskId: params.task ?? null } : null));
   const [beside, setBeside] = useState<Beside | null>(null);
   const [all, setAll] = useState<'gaps' | 'export' | null>(null);
-  const [added, setAdded] = useState<{ id: string; words: string } | null>(null);
+  const [added, setAdded] = useState<Added | null>(() => (latest.added?.id === params.entry ? latest.added : null));
+  useEffect(() => {
+    if (!params.entry) latest.added = null;
+  }, [params.entry]);
   const { log } = page;
   const groups = groupsOf(show, log);
   const phone = layout === 'phone';
@@ -101,8 +111,12 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const entry = [...log.entries, ...log.drafts].find((e) => e.id === open) ?? null;
   const back = { words: m.nav.spaces.plan, href: PLAN };
   // On a phone an open entry is a page of its own, and the bar leads back to the list.
-  useInFrame({ name: w.title, back: phone && params.entry ? { words: w.title, href: HERE } : back });
-  const openAt = (id: string | null) => router.setParams({ entry: id ?? undefined });
+  useInFrame({ name: w.title, back: phone && params.entry ? { words: w.title, href: addressOf(show) } : back });
+  const openAt = (id: string | null, among: Show = show) => {
+    // There it has a place of its own too, so Back returns to the list it was opened from.
+    if (phone && id && id !== params.entry) router.push(addressOf(among, id) as Href);
+    else router.setParams({ ...(among === show ? null : { show: among, view: undefined, filter: undefined }), entry: id ?? undefined });
+  };
   const empty = !log.entries.length && !log.drafts.length;
 
   const panels = (
@@ -115,9 +129,9 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
         onClose={() => setAsked(null)}
         onAdded={(row) => {
           const words = interpolate(w.panel.added[row.kind], { label: entryLabel(row.kind, row.number) ?? '' });
-          setAdded({ id: row.id, words });
-          if (!isOf(show, { kind: row.kind })) router.setParams({ show: 'all', view: undefined, filter: undefined, entry: row.id });
-          else openAt(row.id);
+          latest.added = { id: row.id, words };
+          setAdded(latest.added);
+          openAt(row.id, isOf(show, { kind: row.kind }) ? show : 'all');
           tell(words);
           land(`added:${row.id}`);
         }}
@@ -125,7 +139,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
       <GivePanel e={beside === 'give' ? entry : null} page={page} w={w} changes={changes} onClose={() => setBeside(null)} />
       <AsidePanel e={beside === 'aside' ? entry : null} w={w} changes={changes} onClose={() => setBeside(null)} onDone={() => openAt(null)} />
       <CommentsPanel e={beside === 'comments' ? entry : null} w={w} onClose={() => setBeside(null)} />
-      <GapsPanel open={beside === 'gaps' || all === 'gaps'} id={beside === 'gaps' ? open : null} w={w} onClose={() => (setBeside(null), setAll(null))} onOpen={(id) => router.setParams({ show: 'all', view: undefined, filter: undefined, entry: id })} />
+      <GapsPanel open={beside === 'gaps' || all === 'gaps'} id={beside === 'gaps' ? open : null} w={w} onClose={() => (setBeside(null), setAll(null))} onOpen={(id) => openAt(id, 'all')} />
       <ExportOf open={all === 'export'} show={show} name={w.title} onClose={() => setAll(null)} />
     </>
   );
@@ -194,7 +208,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             justAdded={added?.id === entry.id ? added.words : null}
             onUndoAdd={() => changes.aside.mutate({ of: entry, reason: null }, { onSuccess: () => (setAdded(null), tell(w.asideDone), openAt(null)) })}
             onBeside={(what) => (what === 'correct' ? setAsked({ entry }) : setBeside(what))}
-            onOpen={(id) => router.setParams({ show: 'all', view: undefined, filter: undefined, entry: id })}
+            onOpen={(id) => openAt(id, 'all')}
             onStay={() => openAt(entry.id)}
             onTask={page.plan ? sheet.open : null}
           />
@@ -209,6 +223,10 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   );
 }
 
+const addressOf = (show: Show, entry?: string): string => {
+  const query = new URLSearchParams({ ...(show === 'all' ? null : { show }), ...(entry ? { entry } : null) }).toString();
+  return query ? `${HERE}?${query}` : HERE;
+};
 const tableHref = (show: Show) => (show === 'all' ? TABLE : `${TABLE}?show=${show}`);
 
 const listed = ({ entry: e, date }: Dated, w: RiskPageWords) => {

@@ -267,7 +267,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await expect(heading(page, 'Risk register')).toBeVisible();
 
   // Today's "Risks and issues" reads the live register (UX-51, step 2): the three confirmed risks that
-  // need attention, the most serious first, each with its owner and early sign, opening its sheet in the register.
+  // need attention, the most serious first, each with its owner and early sign, opening in the register.
   await page.goto('/today');
   await showMore(page);
   const top = page.getByTestId('overview-risks').getByRole('list', { name: 'Top risks' }).getByRole('listitem');
@@ -276,7 +276,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await expect(top.first()).toContainText('Early sign: ');
   await top.first().getByRole('link').click();
   await expect(page).toHaveURL(/\/plan\/risks\?entry=/);
-  await expect(page.getByRole('dialog', { name: /The testing release is planned for the wrong one of its two dates\.$/ })).toBeVisible();
+  await expect(heading(page, 'The testing release is planned for the wrong one of its two dates.')).toBeVisible();
 
   // Approving the schedule saved a baseline of the Schedule.
   const baselineAfter = (await trpc<Snapshot>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).baseline?.savedOn ?? null;
