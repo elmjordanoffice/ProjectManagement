@@ -144,12 +144,17 @@ test('a team member updates every commitment they own in under a minute, confirm
   await expect(panel.getByRole('button', { name: 'Hypercare support', exact: true })).toHaveCount(0);
   await later.click();
   await expect(later).toHaveAttribute('aria-expanded', 'true');
-  await expect(panel.getByText('Not due for four weeks or more, and not holding anyone up yet. Answer any of them whenever you like.')).toBeVisible();
+  // Their integration work waits for the late designs, so it stands apart and nothing is asked about it. Others wait on some of the rest, so nothing says that nobody does.
+  const held = panel.getByRole('list', { name: 'Waiting for earlier work, so nothing is asked of you yet.' });
+  await expect(held.getByRole('listitem')).toHaveCount(1);
+  await expect(held.getByRole('button', { name: 'Integrate with the hospital information system', exact: true })).toBeVisible();
+  await expect(panel.getByText('Not due for four weeks or more. Answer any of them whenever you like.')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Hypercare support', exact: true })).toBeVisible();
   const items = panel.getByRole('listitem');
   const names = (await items.allInnerTexts()).map((text) => text.split('\n').map((l) => l.trim()).filter(Boolean)[0]!);
   expect(names.length).toBeGreaterThanOrEqual(5);
-  const draft = items.filter({ hasText: SDD });
+  // Found by its own name: the integration work's row names the design document too, as what it waits for.
+  const draft = items.filter({ has: page.getByRole('button', { name: SDD, exact: true }) });
   await expect(draft.getByText('Deputy drafted this from your comments')).toBeVisible({ timeout: 30_000 });
   await expect(draft.getByText(HAND_WRITTEN)).toBeVisible();
 
@@ -195,7 +200,7 @@ test('a client representative sees the commitments between their side and ours, 
 
   // Their review is past its due date, but it waits for our late designs: it says so, calls nothing overdue and asks nothing.
   await expect(review.getByText(REVIEW_WAITS)).toBeVisible();
-  await expect(review.getByText('Overdue', { exact: true })).toHaveCount(0);
+  await expect(review.getByText('Late', { exact: true })).toHaveCount(0);
   await expect(review.getByRole('radio', { name: 'At risk' })).toHaveCount(0);
   const when = review.getByRole('group', { name: 'When will it land?' });
   await expect(when).toHaveCount(0);
@@ -209,7 +214,7 @@ test('a client representative sees the commitments between their side and ours, 
   try {
     for (const task of before) await trpc(layla.request, 'tasks.updateProgress', { taskId: task.id, version: task.version, status: 'done', percent: 100 }, 'mutation');
     await page.reload();
-    await expect(review.getByText('Overdue', { exact: true })).toBeVisible();
+    await expect(review.getByText('Late', { exact: true })).toBeVisible();
     await expect(when.getByText('It was due 28 Feb. Give the day you now expect it, and a note if it helps. You said Sure on 17 Feb.')).toBeVisible();
     await when.getByRole('textbox', { name: 'Expected date' }).fill('2027-03-09');
     await when.getByRole('button', { name: 'Save the date' }).click();
@@ -357,9 +362,9 @@ test('a client sees how their commitments and ours wait on one another, with bot
   // Their review waits on our late design work, and holds up the milestone owed to them.
   await expect(review.getByText(REVIEW_WAITS)).toBeVisible();
   await expect(review.getByText(/^Holds up: Solution design accepted/)).toBeVisible();
-  // What is owed to them names the review as theirs.
+  // What is owed to them names the review as theirs, and says that it waits for us first, so our milestone is not put down to them.
   const owed = page.getByRole('list', { name: 'What is owed to your side' }).getByRole('listitem').filter({ hasText: 'Solution design accepted' });
-  await expect(owed.getByText(`Waits on your ${REVIEW} (planned 28 Feb)`, { exact: true })).toBeVisible();
+  await expect(owed.getByText(`Waits on your ${REVIEW} (it waits for the project team first)`, { exact: true })).toBeVisible();
   // Who waits on it stays named, as before.
   await expect(review.getByText(/^Waiting on it: /)).toBeVisible();
 });
@@ -383,7 +388,7 @@ test('a client lands on what their side owes most urgently, checks in right ther
   await expect(heading(page, 'Today')).toBeVisible();
   // Their review waits for our late designs, so it is told as waiting; the next step is what they can do now.
   await expect(page.getByText(REVIEW_WAITS)).toBeVisible();
-  await expect(page.getByText(/^Anonymised test data from the client is planned for \d+ \w+ 2027\./)).toBeVisible();
+  await expect(page.getByText(/^Anonymised test data from the client was first agreed for \d+ \w+ 2027\./)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open Commitments' })).toBeVisible();
   // The check-in is in place, on their own commitment: not due yet, it asks how sure they are.
   await expect(page.getByRole('radio', { name: 'Likely' })).toBeVisible();
