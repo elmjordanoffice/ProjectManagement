@@ -929,7 +929,7 @@ export function standingWords(frame: Standing, facts: SlipFacts, told: number, p
   const { x0, tx, textWidth, width, lines, scale: k } = frame;
   const labels: SlipLabel[] = [];
   // Over Today there is only the contract's edge, so words start on the names' column, and nearer to the edge where large letters need it.
-  const startsAt = (piece: SlipPiece) => Math.min(tx, width - pen.width(piece) - 6);
+  const startsAt = (piece: SlipPiece) => Math.min(tx, width - pen.width(piece) - 1);
   if (facts.met.length) {
     const piece = { is: 'met', i: facts.met.length - 1 } as const;
     const s = Math.max(x0 + BESIDE, startsAt(piece));

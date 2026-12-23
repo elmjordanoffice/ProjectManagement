@@ -450,6 +450,16 @@ describe('the slip line standing up', () => {
     expect(standingWords(met, { ...facts, met: [day('2027-01-17')] }, 0, penOf(0.8)).find(({ key }) => key === 'met')!.s).toBe(met.tx);
   });
 
+  it('keeps words that just fit there on that column, and moves only those that don’t', () => {
+    const frame = standing(onDays(5, 5), roomOf(350), penOf(1));
+    const met = (wide: number) => {
+      const pen: SlipPen = { ...penOf(1), width: (piece) => (piece.is === 'met' ? wide : penOf(1).width(piece)) };
+      return standingWords(frame, { ...onDays(5, 5), met: [day('2027-01-17')] }, 0, pen).find(({ key }) => key === 'met')!.s;
+    };
+    expect(met(frame.textWidth - 1)).toBe(frame.tx);
+    expect(met(frame.textWidth + 20)).toBeLessThan(frame.tx - 19);
+  });
+
   it('puts a date that was missed over Today, and runs its strand down to the row it lands in', () => {
     const frame = standing(PROJECT, roomOf(350), penOf(1));
     expect(frame.missed.map((y) => y !== null)).toEqual([true, false, false, false, false]);
