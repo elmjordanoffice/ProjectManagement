@@ -169,7 +169,10 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
       }
     >
       {empty ? (
-        <EmptySchedule today={snapshot.today} contract={page.contract?.on ?? null} canEdit={canEdit} w={w} onImport={() => page.setOpen('import')} />
+        <>
+          <Aside page={page} viewers={viewers} />
+          <EmptySchedule today={snapshot.today} contract={page.contract?.on ?? null} canEdit={canEdit} w={w} onImport={() => page.setOpen('import')} />
+        </>
       ) : (
         <>
           <Aside page={page} viewers={viewers} />

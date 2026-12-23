@@ -61,6 +61,13 @@ const CHOSEN = [...(window.innerWidth < 1100 ? [MORE, its((w) => w.chooseSeveral
 
 const empty: Plan = { ...plan, tasks: [], links: [], criticalPath: [], keyDate: null, counts: { ...plan.counts, tasks: 0, late: 0, behind: 0, critical: 0, datesMissed: 0, datesExpectedMissed: 0, done: 0 }, baseline: null };
 
+/** What the contract dates, once a person has confirmed it, before any of it is in the plan. */
+const contracted: AppRouterOutputs['newProject']['contractMilestones'] = {
+  client: { id: 'client', name: 'Qamar Health Cluster' },
+  offered: plan.tasks.filter((t) => t.milestone && t.deadline).map((t) => ({ factId: t.id, name: t.name, date: t.deadline!, clause: 'Annex B', added: false })),
+  needsRule: [],
+};
+
 /** A milestone the client was handed today and has still to answer (E168), as the server gives it. */
 const given: Plan = {
   ...plan,
@@ -102,6 +109,8 @@ const stories: Stories = {
   chosen: page({ press: CHOSEN }),
   late: page({ params: { filter: 'late' } }),
   empty: page({ over: { 'plan.get': empty } }),
+  emptyOffer: page({ over: { 'plan.get': empty, 'newProject.contractMilestones': contracted } }),
+  emptyOffered: page({ over: { 'plan.get': empty, 'newProject.contractMilestones': contracted }, press: [its((w) => w.count(w.offer.go, 5))] }),
   emptyReader: page({ over: { 'plan.get': { ...empty, canEdit: false, myRole: 'team' } } }),
   more: page({ press: [MORE] }),
   weeks: page({ press: [its((w) => `${w.zoomSaid}: ${w.zoom.fit}`), its((w) => w.zoom.weeks)] }),
