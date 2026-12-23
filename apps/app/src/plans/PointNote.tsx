@@ -5,7 +5,7 @@
 import { useId, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { TextInput, View } from 'react-native';
 import { corners } from '@almodeer/tokens';
-import { interpolate, isolate, joinList, personName, planPageWords, pluralise, slipDay } from '@almodeer/i18n';
+import { interpolate, joinList, personName, planPageWords, pluralise, slipDay } from '@almodeer/i18n';
 import { clauseSource } from '../contract/clauses';
 import { Act, Acts, Done, Field, NotSaved, Second, SourceLink, useLook, Words, type TextNode } from '../kit';
 import { Speaks } from '../kit/look';
@@ -100,8 +100,35 @@ export const Ways = ({ children }: { children: ReactNode }) => (
   </View>
 );
 
+/** From this width, in the reader's own size of text, a strip has its answers at its end. */
+const ACROSS = 520;
+
+/** A point and its answers: under each other on a card, and beside each other in a strip that is wide enough. */
+function Asked({ ways, help, children }: { ways: ReactNode; help?: ReactNode; children: ReactNode }) {
+  const { scale } = useLook();
+  const { gap, words } = useSheet();
+  if (gap !== null || words / scale < ACROSS) {
+    return (
+      <>
+        {children}
+        <Ways>{ways}</Ways>
+        {help}
+      </>
+    );
+  }
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 24 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        {children}
+        {help}
+      </View>
+      <Acts close>{ways}</Acts>
+    </View>
+  );
+}
+
 const Quiet = ({ children }: { children: ReactNode }) => (
-  <Words as="note" record={typeof children === 'string' ? 'whole' : undefined} balance={false} style={{ marginTop: 4 }}>
+  <Words as="note" balance={false} style={{ marginTop: 4 }}>
     {children}
   </Words>
 );
@@ -117,6 +144,7 @@ function Open(props: PointNoteProps) {
   const busy = points.busy === card.id;
   const failed = points.failed?.card === card.id ? points.failed.error : null;
   const { kind } = desk.page;
+  const { language } = desk.content;
   const no = (
     <Act small onPress={() => setForm('no')} landing={`no:${card.id}`}>
       {card.asks === 'date' ? w.leave : w.no}
@@ -183,19 +211,29 @@ function Open(props: PointNoteProps) {
       </>
     ),
   };
-  return (
-    <View>
+  const said = (
+    <>
       <NoteName id={card.id}>{title}</NoteName>
       {card.asks === 'number' ? <NumberBody card={card} desk={desk} /> : null}
-      {card.asks === 'change' && fix ? <Quiet>{fix}</Quiet> : null}
+      {card.asks === 'change' && fix ? (
+        <InPlan language={language}>
+          <Quiet>{fix}</Quiet>
+        </InPlan>
+      ) : null}
       {reasons ? (
         <View id={`why-${card.id}`}>
-          {reason ? <Quiet>{reason}</Quiet> : null}
-          {usually ? <Quiet>{interpolate(w.usually, { words: isolate(usually) })}</Quiet> : null}
+          <InPlan language={language}>
+            {reason ? <Quiet>{reason}</Quiet> : null}
+            {usually ? <Quiet>{interpolate(planPageWords(language).point.usually, { words: usually })}</Quiet> : null}
+          </InPlan>
         </View>
       ) : null}
       {unverified.length ? <Quiet>{interpolate(unverified.length > 1 ? w.unverifiedMany : w.unverified, { values: joinList(locale, unverified) })}</Quiet> : null}
-      {card.asks === 'words' && words ? <Ready card={card} words={words} language={desk.content.language} points={points} busy={busy} ways={[no, more]} /> : <Ways>{ways[card.asks]}</Ways>}
+    </>
+  );
+  return (
+    <View>
+      {card.asks === 'words' && words ? <Ready card={card} words={words} language={language} points={points} busy={busy} ways={[no, more]} said={said} /> : <Asked ways={ways[card.asks]}>{said}</Asked>}
       {failed ? <NotSaved error={failed} why={why(failed)} /> : null}
     </View>
   );
@@ -220,7 +258,7 @@ function NumberBody({ card, desk }: { card: PointCard; desk: Desk }) {
 }
 
 /** The words that would settle it, ready to add. Where a figure is missing that no record gives, it is asked for in its own place. */
-function Ready({ card, words, language, points, busy, ways }: { card: PointCard; words: string; language: 'en' | 'ar'; points: Points; busy: boolean; ways: readonly ReactNode[] }) {
+function Ready({ card, words, language, points, busy, ways, said }: { card: PointCard; words: string; language: 'en' | 'ar'; points: Points; busy: boolean; ways: readonly ReactNode[]; said: ReactNode }) {
   const { c, locale } = useLook();
   const { gap } = useSheet();
   const w = planPageWords(locale).point;
@@ -238,8 +276,25 @@ function Ready({ card, words, language, points, busy, ways }: { card: PointCard;
     input.current?.focus();
   };
   return (
-    <>
-      <View style={{ flexDirection: 'row', columnGap: 8, marginTop: 8, paddingVertical: 9, paddingHorizontal: 12, borderRadius: corners.field, backgroundColor: gap === null ? c.raised : c.fill }}>
+    <Asked
+      ways={
+        <>
+          <Second small waiting={busy} onPress={add} landing={`do:${card.id}`}>
+            {w.add}
+          </Second>
+          {ways}
+        </>
+      }
+      help={
+        cut ? (
+          <Words as="small" id={help} tone={asked && !given.trim() ? 'ink' : 'mute'} weight={asked && !given.trim() ? '600' : '500'} style={{ marginTop: 8 }}>
+            {asked && !given.trim() ? w.first : w.yours}
+          </Words>
+        ) : null
+      }
+    >
+      {said}
+      <View onPointerUp={cut ? () => input.current?.focus() : undefined} style={{ flexDirection: 'row', columnGap: 8, marginTop: 8, paddingVertical: 9, paddingHorizontal: 12, borderRadius: corners.field, backgroundColor: gap === null ? c.raised : c.fill }}>
         <Words as="note" weight="600" hidden>
           +
         </Words>
@@ -259,23 +314,12 @@ function Ready({ card, words, language, points, busy, ways }: { card: PointCard;
           </InPlan>
         </View>
       </View>
-      <Ways>
-        <Second small waiting={busy} onPress={add} landing={`do:${card.id}`}>
-          {w.add}
-        </Second>
-        {ways}
-      </Ways>
-      {cut ? (
-        <Words as="small" id={help} tone={asked && !given.trim() ? 'ink' : 'mute'} weight={asked && !given.trim() ? '600' : '500'} style={{ marginTop: 8 }}>
-          {asked && !given.trim() ? w.first : w.yours}
-        </Words>
-      ) : null}
-    </>
+    </Asked>
   );
 }
 
 function Blank({ ref, value, onChange, onSubmit, label, described }: { ref: Ref<ComponentRef<typeof TextInput>>; value: string; onChange: (words: string) => void; onSubmit: () => void; label: string; described: string }) {
-  const { c, focusRing, letters, layout, scale } = useLook();
+  const { c, focusRing, letters, scale } = useLook();
   const [on, setOn] = useState(false);
   const size = letters('note', { weight: '600' });
   const wide = Math.max(34, value.length * 9 + 8) * scale;
@@ -294,7 +338,7 @@ function Blank({ ref, value, onChange, onSubmit, label, described }: { ref: Ref<
       selectionColor={c.focus}
       style={[
         size,
-        { width: wide, height: layout === 'desktop' ? size.lineHeight : 28 * scale, marginHorizontal: 3, padding: 0, textAlign: 'center', color: c.ink, borderBottomWidth: 2, borderColor: on ? c.focus : c.ink, borderRadius: 2 },
+        { width: wide, height: size.lineHeight, marginHorizontal: 3, padding: 0, textAlign: 'center', color: c.ink, borderBottomWidth: 2, borderColor: on ? c.focus : c.ink, borderRadius: 2 },
         web({ outlineStyle: 'none', backgroundColor: 'transparent', boxShadow: on ? `0 0 0 ${focusRing}px ${c.focus}` : undefined, verticalAlign: 'baseline' }),
       ]}
     />

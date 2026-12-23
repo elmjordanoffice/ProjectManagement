@@ -5,8 +5,9 @@ import { LIMITS, type ListItem, type ListSection, type PlanRef, type TextSection
 import { interpolate, planPageWords } from '@almodeer/i18n';
 import { Noted, useLanding, useLook, Words, type LineNote } from '../../kit';
 import { useSheet } from '../../kit/Paper';
-import { Typed, useMargin } from '../../kit/sheet';
+import { OnInk, Typed, useMargin } from '../../kit/sheet';
 import { newId } from '../data';
+import { unbroken } from '../handed';
 import { tidy } from '../writer';
 import { CitesBeside, CitesList, useAfter } from './Cites';
 import { useOnSheet, useSectionNotes } from './onSheet';
@@ -29,11 +30,13 @@ interface LineProps {
   item?: boolean;
   lede?: boolean;
   first?: boolean;
+  /** Some of its words that are still open. */
+  marked?: string | null;
   /** The line as it is typed over, in the place of its words. */
   typed?: ReactNode;
 }
 
-function Line({ words, refs, notes, at, item = false, lede = false, first = false, typed }: LineProps) {
+function Line({ words, refs, notes, at, item = false, lede = false, first = false, marked, typed }: LineProps) {
   const { c, letters, scale } = useLook();
   const { spot } = useOnSheet();
   const margin = useMargin();
@@ -46,7 +49,7 @@ function Line({ words, refs, notes, at, item = false, lede = false, first = fals
       <View style={{ paddingStart: item ? 18 * Math.min(scale, 1.4) : 0 }}>
         {typed ?? (
           <Words {...(lede ? large : null)} balance={false}>
-            {words}
+            <OnInk words={unbroken(words)} of={marked} />
             {after(refs)}
           </Words>
         )}
@@ -80,6 +83,7 @@ export function TextPart({ section, title, value, lede = false }: { section: str
       words={value.text || w.sheet.empty}
       refs={value.refs}
       notes={rest}
+      marked={marked(section, null)}
       typed={
         inPlace ? (
           <Typed
@@ -132,6 +136,7 @@ export function ListPart({ section, title, value }: { section: string; title: st
           words={item.text}
           refs={item.refs}
           notes={[...(beside && i === 0 ? rest : []), ...of(item.id)]}
+          marked={marked(section, item.id)}
           typed={
             inPlace ? (
               <Typed

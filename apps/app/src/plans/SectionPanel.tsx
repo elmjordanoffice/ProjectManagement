@@ -45,9 +45,13 @@ export function SectionPanel({ open: { part, entryId = null, column }, title, wh
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 6 }}>
             <Second onPress={onClose}>{w.edit.done}</Second>
-            <Words as="note" tone="mute">
-              {saving ? w.saving : w.saves}
-            </Words>
+            {failed ? (
+              <Act onPress={() => void desk.flush()}>{w.saveAgain}</Act>
+            ) : (
+              <Words as="note" tone="mute">
+                {saving ? w.saving : w.saves}
+              </Words>
+            )}
           </View>
           {failed ? <NotSaved error={failed} why={why(failed)} /> : null}
         </>

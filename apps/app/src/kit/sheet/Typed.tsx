@@ -40,7 +40,7 @@ export interface TypedProps {
 const isWeb = Platform.OS === 'web';
 
 /** Words with one stretch of them on a line of ink: what is still to be settled in them. */
-function OnInk({ words, of }: { words: string; of?: string | null | undefined }) {
+export function OnInk({ words, of }: { words: string; of?: string | null | undefined }) {
   const { c } = useLook();
   const from = of ? words.indexOf(of) : -1;
   if (!of || from < 0) return words;

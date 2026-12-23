@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanMark, TableRow } from '@almodeer/domain';
-import { handedOver, sharesOf } from './handed';
+import { handedOver, sharesOf, unbroken } from './handed';
 
 const row = (id: string, cells: Record<string, string>, ref?: string): TableRow => ({ id, cells, origin: 'contract', refs: ref ? [{ kind: 'fact', id: ref, label: ref }] : [], why: null, check: null });
 
@@ -54,5 +54,12 @@ describe('payments', () => {
   it('stay as they are written where the shares don’t make up the fee, or are sums', () => {
     expect(sharesOf(rows.slice(0, 1).concat(rows.slice(2))).shares).toEqual([]);
     expect(sharesOf([row('a', { trigger: 'Signature', share: 'SAR 100,000' }), row('b', { trigger: 'Go-live', share: 'SAR 200,000' })]).rest).toHaveLength(2);
+  });
+});
+
+describe('a word with a hyphen in it', () => {
+  it('stays whole where its first part is short, and breaks where a line needs it to', () => {
+    expect(unbroken('live by the go-live date')).toBe('live by the go-\u2060live date');
+    expect(unbroken('high-severity defects, 10-12 days')).toBe('high-severity defects, 10-12 days');
   });
 });

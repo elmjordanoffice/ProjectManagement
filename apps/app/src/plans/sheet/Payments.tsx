@@ -106,7 +106,7 @@ function Bar({ of }: { of: readonly Share[] }) {
 }
 
 function Rows({ of }: { of: readonly Share[] }) {
-  const { c, locale, rtl, scale } = useLook();
+  const { c, locale, scale } = useLook();
   const { words: room } = useSheet();
   const percents = useWidest();
   const largest = Math.max(...of.map((s) => s.percent));
@@ -128,19 +128,20 @@ function Rows({ of }: { of: readonly Share[] }) {
             <View style={{ flex: 1, minWidth: 0 }}>
               <Words balance={false}>{s.words}</Words>
             </View>
-            {under ? null : <Length percent={s.percent} largest={largest} width={long} turned={rtl} />}
+            {under ? null : <Length percent={s.percent} largest={largest} width={long} />}
           </View>
-          {under ? <Length percent={s.percent} largest={largest} width={long} turned={!rtl} /> : null}
+          {under ? <Length percent={s.percent} largest={largest} width={long} /> : null}
         </View>
       ))}
     </View>
   );
 }
 
-/** It ends at the row's end. With a line of its own it starts at the start, so it is turned over. */
-function Length({ percent, largest, width, turned }: { percent: number; largest: number; width: number; turned: boolean }) {
+/** It starts where the others start, so their lengths compare. */
+function Length({ percent, largest, width }: { percent: number; largest: number; width: number }) {
+  const { rtl } = useLook();
   return (
-    <View aria-hidden style={[{ width, height: 10 }, turned ? { transform: [{ scaleX: -1 }] } : null]}>
+    <View aria-hidden style={[{ width, height: 10 }, rtl ? { transform: [{ scaleX: -1 }] } : null]}>
       <Svg width={width} height={10}>
         <Shapes of={shareLength(percent, largest, width)} />
       </Svg>

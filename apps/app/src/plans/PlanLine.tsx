@@ -1,7 +1,9 @@
 /** The line at the head of a plan's page: which version it is, what is rarely needed, and the one action. */
 import { View } from 'react-native';
 import { interpolate, personName, planPageWords, planVersion, pluralise } from '@almodeer/i18n';
-import { Drop, Go, Menu, Second, useLook, Words, type MenuWay } from '../kit';
+import { corners } from '@almodeer/tokens';
+import { Act, Acts, Drop, Go, Menu, Second, useLook, Words, type MenuWay } from '../kit';
+import { OnFoot } from '../kit/sheet';
 import type { Desk } from './usePlan';
 import { isRunning } from './data';
 
@@ -14,12 +16,37 @@ export function useVersions(desk: Desk, onShow: (versionId: string | undefined) 
   return versions.map((v) => ({ words: planVersion(at, v), on: v.id === desk.version.id, onPress: () => onShow(v.id === first?.id ? undefined : v.id) }));
 }
 
-export function VersionChip({ desk, onShow, start }: { desk: Desk; onShow: (versionId: string | undefined) => void; start: MenuWay | null }) {
+/** What was typed is kept without being asked. Where it wasn't, the line says so and has the way on. */
+export function SaveState({ desk, onBoth }: { desk: Desk; onBoth: (section: string) => void }) {
+  const { locale } = useLook();
+  const w = planPageWords(locale);
+  const { saving, failed, meanwhile } = desk.written;
+  if (!failed && !meanwhile) {
+    return (
+      <Words as="note" tone="mute">
+        {saving ? w.saving : w.saves}
+      </Words>
+    );
+  }
+  return (
+    <Acts close>
+      <Words as="note" weight="600">
+        {w.unsaved}
+      </Words>
+      <Act small onPress={() => (meanwhile ? onBoth(meanwhile.section) : void desk.flush())}>
+        {meanwhile ? w.both : w.saveAgain}
+      </Act>
+    </Acts>
+  );
+}
+
+export const unsaved = ({ written: { failed, meanwhile } }: Desk): boolean => !!failed || !!meanwhile;
+
+export function VersionChip({ desk, onShow, start, onBoth }: { desk: Desk; onShow: (versionId: string | undefined) => void; start: MenuWay | null; onBoth: (section: string) => void }) {
   const { locale, layout } = useLook();
   const w = planPageWords(locale);
   const versions = useVersions(desk, onShow);
   const now = planVersion({ locale, today: desk.version.updatedOn }, desk.version);
-  const { saving, failed } = desk.written;
   return (
     <>
       {versions.length > 1 || start ? (
@@ -40,11 +67,7 @@ export function VersionChip({ desk, onShow, start }: { desk: Desk; onShow: (vers
           {now}
         </Words>
       )}
-      {desk.editable && layout === 'desktop' ? (
-        <Words as="note" tone={failed ? 'ink' : 'mute'} weight={failed ? '600' : '400'}>
-          {failed ? w.unsaved : saving ? w.saving : w.saves}
-        </Words>
-      ) : null}
+      {desk.editable && (layout === 'desktop' || unsaved(desk)) ? <SaveState desk={desk} onBoth={onBoth} /> : null}
     </>
   );
 }
@@ -55,17 +78,20 @@ export const canAct = ({ page, version, closed, drafting }: Desk): boolean =>
 
 /** What waits for a person counts down in the action itself, and what is left then is approving it. */
 export function PlanAction({ desk, waits, manager, onSettle, onApprove, opening }: { desk: Desk; waits: number; manager: string | null; onSettle: () => void; onApprove: () => void; /** What was typed is on its way, and the card opens after it. */ opening: boolean }) {
-  const { locale, layout } = useLook();
+  const { c, float, locale, layout } = useLook();
   const words = planPageWords(locale);
   const w = words.go;
   const { page, version } = desk;
   const { review } = page;
-  const quiet = (said: string) => (
-    <Words as="note" tone="mute">
-      {said}
-    </Words>
-  );
   const wide = layout === 'phone';
+  const quiet = (said: string) => {
+    const line = (
+      <Words as="note" tone="mute">
+        {said}
+      </Words>
+    );
+    return wide ? <OnFoot>{line}</OnFoot> : line;
+  };
   if (waits) {
     return (
       <Go wide={wide} landing="approve" onPress={onSettle}>
@@ -75,11 +101,13 @@ export function PlanAction({ desk, waits, manager, onSettle, onApprove, opening 
   }
   if (!page.canApprove) return quiet(manager ? interpolate(w.waits, { name: personName(locale, manager) }) : w.waitsAnyone);
   if (!review) {
-    return (
+    const without = (
       <Second wide={wide} landing="approve" waiting={opening} onPress={onApprove}>
         {w.without}
       </Second>
     );
+    // Over the sheet of a phone its outline needs a ground of its own.
+    return wide ? <View style={{ borderRadius: corners.full, backgroundColor: c.raised, boxShadow: float }}>{without}</View> : without;
   }
   return (
     <Go wide={wide} landing="approve" waiting={opening} onPress={onApprove}>

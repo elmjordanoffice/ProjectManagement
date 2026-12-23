@@ -63,18 +63,20 @@ export function DatesPart({ deliverables, milestones }: { deliverables: TableSec
                 </View>
               </View>
               <View style={big ? null : { flex: 1, minWidth: 0 }}>
-                <Words record="whole" balance={false}>
-                  {row.what}
-                </Words>
+                {apart ? (
+                  <Words record="whole" balance={false}>
+                    {row.what}
+                  </Words>
+                ) : (
+                  <Words balance={false}>
+                    {isolateName(locale, row.what)}
+                    <CitesAfter refs={row.refs} />
+                  </Words>
+                )}
                 {late === null ? null : (
                   <Words as="note" tone="lateInk">
                     {lateByText(locale, late)}
                   </Words>
-                )}
-                {apart ? null : (
-                  <View style={{ marginTop: 2 }}>
-                    <CitesList refs={row.refs} across />
-                  </View>
                 )}
               </View>
               {apart ? (
@@ -87,7 +89,7 @@ export function DatesPart({ deliverables, milestones }: { deliverables: TableSec
         );
       })}
       {counted.map((row, i) => (
-        <Noted key={row.ids[0]} ref={spot(`entry:${row.ids[0]}`)} notes={of(...row.ids).map((n) => ({ at: line / 2, ...n }))} style={{ marginTop: dated.length && i === 0 ? 3 : i ? 6 : 0 }}>
+        <Noted key={row.ids[0]} ref={spot(`entry:${row.ids[0]}`)} notes={of(...row.ids).map((n) => ({ at: line / 2, ...n }))} style={{ marginTop: i ? 6 : dated.length ? 10 : 0 }}>
           <Words>
             {interpolate(w.counted, { what: isolateName(locale, row.what), when: isolateName(locale, row.when) })}
             {after(row.refs)}
@@ -96,7 +98,7 @@ export function DatesPart({ deliverables, milestones }: { deliverables: TableSec
         </Noted>
       ))}
       {undated.length ? (
-        <Noted style={{ marginTop: dated.length || counted.length ? 6 : 0 }}>
+        <Noted style={{ marginTop: counted.length ? 6 : dated.length ? 10 : 0 }}>
           <Words tone="mute">
             {pluralise(locale, w.undated, undated.length, { names: joinList(locale, undated.map((r) => isolateName(locale, r.what))) })}
             {margin ? null : <CitesAfter refs={undated.flatMap((r) => r.refs)} />}

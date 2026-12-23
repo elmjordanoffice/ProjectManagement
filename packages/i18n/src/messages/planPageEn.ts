@@ -14,6 +14,8 @@ export const planPageEn = {
   saves: 'Changes save as you type',
   saving: 'Saving',
   unsaved: 'Not saved yet',
+  saveAgain: 'Save again',
+  both: 'See both',
   go: {
     settle: plural({ one: 'Settle the last point', other: 'Settle {count} points' }),
     /** The opinion had this one alone. */

@@ -22,7 +22,8 @@ describe('a fee in its shares', () => {
   });
   it('draws one share by itself as long as its part of the largest', () => {
     const d = (percent: number) => shareLength(percent, 30, 112)[0]!.d;
+    const starts = (percent: number) => /^M\s?[\d.]+/.exec(d(percent))?.[0];
     expect(d(30)).not.toEqual(d(10));
-    expect(d(30)).toMatch(/^M\s?3/);
+    expect(starts(30)).toEqual(starts(10));
   });
 });

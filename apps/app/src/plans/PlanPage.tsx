@@ -22,7 +22,7 @@ import { ApprovePlan, type Approving } from './ApprovePlan';
 import { usePlanList, type PlanPage as Served } from './data';
 import { FillPanel } from './FillPanel';
 import { partName, partsOf, partWith, type PlanPart } from './parts';
-import { canAct, PlanAction, useVersions, VersionChip } from './PlanLine';
+import { canAct, PlanAction, SaveState, unsaved, useVersions, VersionChip } from './PlanLine';
 import { NoteName, PointNote } from './PointNote';
 import { theNumber, type PointCard } from './points';
 import { Meanwhile, SectionPanel, type OpenSection } from './SectionPanel';
@@ -160,11 +160,16 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
     goTo(`note:${next}`);
     land(`note:${next}`);
   };
+  const toBoth = (section: string) => {
+    const part = partWith(parts, section);
+    if (part) goTo(`part:${part.key}`);
+  };
   const approve = async () => {
     setOpening(true);
     try {
       // What is approved is what stands here now, so what was typed is kept first.
       if (await desk.flush()) setOpen({ is: 'approve', of: { versionId: version.id, rowVersion: desk.rowVersion() } });
+      else tell(w.unsaved);
     } finally {
       setOpening(false);
     }
@@ -247,7 +252,7 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
         <Paper
           name={name}
           state={state}
-          version={<VersionChip desk={desk} onShow={show} start={start} />}
+          version={<VersionChip desk={desk} onShow={show} start={start} onBoth={toBoth} />}
           back={back}
           language={content.language}
           onScroll={() => setHere(reached(outlined.map((p) => `part:${p.id}`))?.slice('part:'.length) ?? null)}
@@ -259,7 +264,7 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
           }
           foot={phone && hasAction ? action : undefined}
           outline={outlined.length ? <Outline {...about} here={here ?? outlined[0]!.id} /> : undefined}
-          above={(hasOutline) => (hasOutline || !outlined.length ? null : <Jump chip={<OutlineChip {...about} words={pluralise(locale, w.parts.count, outlined.length)} />} remains={answers && (page.review || moved) ? (waits ? pluralise(locale, w.parts.left, waits) : w.parts.none) : null} />)}
+          above={(hasOutline) => (hasOutline || !outlined.length ? null : <Jump chip={<OutlineChip {...about} words={pluralise(locale, w.parts.count, outlined.length)} />} remains={phone && unsaved(desk) ? <SaveState desk={desk} onBoth={toBoth} /> : answers && (page.review || moved) ? <Words as="note" tone="mute">{waits ? pluralise(locale, w.parts.left, waits) : w.parts.none}</Words> : null} />)}
           aside={aboutPlan({ desk, named, waits, changes, deputy, why, onShow: show, onAgain: () => setOpen({ is: 'again' }) })}
           below={
             version.handWritten ? (
@@ -307,15 +312,11 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
 }
 
 /** Where the sheet has no outline beside it: the way to its sections, and how much is left. */
-function Jump({ chip, remains }: { chip: ReactNode; remains: string | null }) {
+function Jump({ chip, remains }: { chip: ReactNode; remains: ReactNode }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 20 }}>
       {chip}
-      {remains ? (
-        <Words as="note" tone="mute">
-          {remains}
-        </Words>
-      ) : null}
+      {remains}
     </View>
   );
 }

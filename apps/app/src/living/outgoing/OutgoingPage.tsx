@@ -4,9 +4,10 @@
  * A shared document of another kind, such as a change request, is the same sheet to read.
  */
 import { useState } from 'react';
+import { View } from 'react-native';
 import { contractPaperWords, interpolate, outgoingPageWords, paperState, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { Act, Acts, Brief, Field, Filter, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Second, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
-import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
+import { OnFoot, PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { errorCode } from '../../lib/trpc';
 import { ExportPanel } from '../../registers/ExportPanel';
 import { PAGE_HREF } from '../../shell/nav';
@@ -185,22 +186,25 @@ function Approve({ page, steps: { approve, why }, manager, readOnly, onSettle }:
   const land = useLanding();
   const waits = waitingParts(page);
   if (readOnly) return null;
-  if (!page.actions.approve)
-    return (
+  const wide = layout === 'phone';
+  if (!page.actions.approve) {
+    const said = (
       <Words as="note" tone="mute">
         {manager ? interpolate(w.go.waits, { name: personName(locale, manager) }) : w.go.waitsAnyone}
       </Words>
     );
-  const wide = layout === 'phone';
+    return wide ? <OnFoot>{said}</OnFoot> : said;
+  }
   if (waits.length)
     return (
       <Go wide={wide} landing="approve" onPress={() => onSettle(waits[0]!)}>
         {pluralise(locale, contractPaperWords(locale).go.settle, waits.length)}
       </Go>
     );
+  const failed = approve.error ? <NotSaved error={approve.error} why={why(approve.error)} /> : null;
   return (
-    <>
-      {approve.error ? <NotSaved error={approve.error} why={why(approve.error)} /> : null}
+    <View style={wide ? { rowGap: 10 } : { flexShrink: 1, flexDirection: 'row', alignItems: 'center', columnGap: 14 }}>
+      {failed && wide ? <OnFoot message>{failed}</OnFoot> : failed}
       <Go
         wide={wide}
         landing="approve"
@@ -216,7 +220,7 @@ function Approve({ page, steps: { approve, why }, manager, readOnly, onSettle }:
       >
         {approve.isPending ? w.go.approving : w.go.approve}
       </Go>
-    </>
+    </View>
   );
 }
 

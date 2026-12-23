@@ -11,6 +11,8 @@ export const planPageAr: typeof planPageEn = {
   saves: 'تُحفظ التعديلات أثناء الكتابة',
   saving: 'جارٍ الحفظ',
   unsaved: 'لم يُحفظ بعد',
+  saveAgain: 'إعادة الحفظ',
+  both: 'عرض النصين',
   go: {
     settle: { zero: 'لا ملاحظات للحسم', one: 'حسم الملاحظة الأخيرة', two: 'حسم الملاحظتين', few: 'حسم {count} ملاحظات', many: 'حسم {count} ملاحظة', other: 'حسم {count} ملاحظة' },
     only: 'حسم الملاحظة',

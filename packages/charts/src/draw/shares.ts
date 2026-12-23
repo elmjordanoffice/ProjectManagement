@@ -65,7 +65,7 @@ export function sharesFit(facts: readonly ShareFacts[], width: number, size: num
   });
 }
 
-/** One share by itself, at the end of its own row: as long for the largest as the row can give. */
+/** One share by itself, in its own row. All of them start at one edge, and the largest is as long as the row can give. */
 export function shareLength(percent: number, largest: number, width: number): Shape[] {
-  return [piece(width - (width * percent) / largest, 0, (width * percent) / largest)];
+  return [piece(0, 0, (width * percent) / largest)];
 }

@@ -57,9 +57,10 @@ function One({ of, short = false }: { of: Cite; short?: boolean }) {
 
 /** After the last word, inside the same words. */
 export function CitesAfter({ refs }: { refs: readonly PlanRef[] }) {
-  return useCites()(refs).map((c) => (
+  return useCites()(refs).map((c, i) => (
     <Fragment key={c.label}>
-      {' '}
+      {/* Two of them stand a little further from each other than from the words. */}
+      {i ? '  ' : ' '}
       <One of={c} />
     </Fragment>
   ));

@@ -61,6 +61,9 @@ export function handedOver(deliverables: readonly TableRow[], milestones: readon
   };
 }
 
+/** "Go-live" and "co-manager" stay on one line: a browser breaks after any hyphen. */
+export const unbroken = (words: string): string => words.replace(/(?<!\p{L})(\p{L}{1,3})-(?=\p{L})/gu, '$1-\u2060');
+
 export interface Share {
   id: string;
   percent: number;

@@ -1,6 +1,6 @@
 /** Approving a plan: what it does and what it doesn't, on one card, for the version as it stood when it was opened. */
 import { View } from 'react-native';
-import { interpolate, planPageWords, pluralise } from '@almodeer/i18n';
+import { interpolate, isolateName, planPageWords, pluralise } from '@almodeer/i18n';
 import { Act, Acts, Go, NotSaved, Panel, useLook, useTell, Words, useLanding } from '../kit';
 import { promised } from './points';
 import type { Desk, PlanChanges } from './usePlan';
@@ -62,7 +62,7 @@ export function ApprovePlan({ of, desk, named, changes: { approve }, why, onClos
               {only.map((p) => (
                 <View key={p.id} role="listitem">
                   <Words as="note" record="whole" balance={false}>
-                    {p.weakness ?? [p.code ? m.planChecks[p.code] : '', p.subject].filter(Boolean).join(' ')}
+                    {p.weakness ?? [p.code ? m.planChecks[p.code] : '', p.subject ? isolateName(locale, p.subject) : ''].filter(Boolean).join(' ')}
                   </Words>
                 </View>
               ))}
