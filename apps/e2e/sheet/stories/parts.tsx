@@ -58,7 +58,7 @@ import {
   type Source,
 } from '@/kit';
 import { CopyIcon, DownloadSimpleIcon, TrashIcon, UploadSimpleIcon } from '@/ui/icons';
-import { headlineExamples } from '../../../../packages/i18n/src/headlineExamples';
+import { headlineExamples } from '../../../../packages/i18n/src/test/headlineExamples';
 import { page, Shelf, useSay, type Stories } from '../story';
 import { clauses, long, people, register, TODAY, work } from './partsRecords';
 
@@ -417,8 +417,9 @@ function Lists() {
       <Shelf name={say('rows: a person, a page behind this one, a plain way in', 'صفوف: شخص، وصفحة خلف هذه الصفحة، ومدخل عادي')}>
         <View style={width}>
           <Rows label={say('The team', 'الفريق')}>
-            <Row mark={<Face initials="YK" side="us" />} name="Yousef Karim" note={<Facts of={[say('Solution architect', 'مهندس الحلول'), say('two tasks', 'مهمتان')]} />} end={say('Tasks, risks', 'المهام والمخاطر')} open={{ href: '/people/yk' }} />
-            <Row mark={<Face initials="SR" side="client" />} name="Salma Rahman" note="Qamar Health Cluster" open={{ href: '/people/sr' }} here />
+            <Row face={<Face initials="YK" side="us" size="small" />} name="Yousef Karim" note={<Facts of={[say('Solution architect', 'مهندس الحلول'), say('two tasks', 'مهمتان')]} />} end={say('Tasks, risks', 'المهام والمخاطر')} open={{ href: '/people/yk' }} />
+            <Row face={<Face initials="DY" side="us" size="small" />} name="Dana Yassin" note={<Facts of={[say('Designer', 'مصممة'), say('waits for the client to say which of the two records of consent is the one the hospital keeps, and in which language', 'بانتظار أن يحدد العميل أيّ السجلين للموافقة هو المعتمد لدى المستشفى، وبأي لغة')]} />} open={{ href: '/people/dy' }} />
+            <Row face={<Face initials="SR" side="client" size="small" />} name="Salma Rahman" note="Qamar Health Cluster" open={{ href: '/people/sr' }} here />
           </Rows>
           <Rows>
             <Row plain name={<>{say('The client’s side of the plan', 'جانب العميل من الخطة')}</>} note={say('What each side owes the other', 'ما على كل طرف للآخر')} open={{ href: '/plan/client' }} caret />
@@ -607,8 +608,8 @@ function PhoneDeck() {
     late: {
       proof: (
         <Rows>
-          <Row mark={<Face initials="YK" side="us" size="phone" />} name="Write the solution design document" plain note={<Facts of={['Yousef Karim', say('60% done', 'أُنجز 60%'), <Words key="l" weight="600" tone="lateInk">{say('24 days late', 'متأخرة 24 يومًا')}</Words>]} />} open={{ href: '/tasks/1' }} />
-          <Row mark={<Face initials="DY" side="us" size="phone" />} name="UX design and clickable prototype" plain note={<Facts of={['Dana Yassin', say('50% done', 'أُنجز 50%'), <Words key="l" weight="600" tone="lateInk">{say('28 days late', 'متأخرة 28 يومًا')}</Words>]} />} open={{ href: '/tasks/2' }} />
+          <Row face={<Face initials="YK" side="us" size="small" />} name="Write the solution design document" plain note={<Facts of={['Yousef Karim', say('60% done', 'أُنجز 60%'), <Words key="l" weight="600" tone="lateInk">{say('24 days late', 'متأخرة 24 يومًا')}</Words>]} />} open={{ href: '/tasks/1' }} />
+          <Row face={<Face initials="DY" side="us" size="small" />} name="UX design and clickable prototype" plain note={<Facts of={['Dana Yassin', say('50% done', 'أُنجز 50%'), <Words key="l" weight="600" tone="lateInk">{say('28 days late', 'متأخرة 28 يومًا')}</Words>]} />} open={{ href: '/tasks/2' }} />
         </Rows>
       ),
       foot: (

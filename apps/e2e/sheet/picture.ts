@@ -82,15 +82,32 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
       await page.waitForTimeout(200);
     }
   }
-  const beside = await page.evaluate(() => {
+  const { beside, cut } = await page.evaluate(() => {
     // Some words are past the edge on purpose: the next card of a deck, a table that slides, what is only measured, a mark
     // that says nothing, and words for a screen reader alone, which run on in a box that shows nothing.
     const slides = (el: Element | null): boolean => !!el && ((el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) || slides(el.parentElement));
     const meant = (el: Element) => !!el.closest('[inert], [data-gauge], [style*="clip-path"]') || el.getAttribute('aria-hidden') === 'true' || slides(el);
-    const words = [...document.querySelectorAll('[role=heading],[dir]')].filter((el) => !meant(el)).map((el) => el.getBoundingClientRect());
-    return Math.max(0, ...words.map((box) => Math.max(box.right - innerWidth, -box.left)));
+    const all = [...document.querySelectorAll('[role=heading],[dir]')].filter((el) => !meant(el));
+    const words = all.map((el) => el.getBoundingClientRect());
+    /** The first box round the words that hides what runs out of its sides. */
+    const hides = (el: Element | null): Element | null => (!el || /hidden|clip/.test(getComputedStyle(el).overflowX) ? el : hides(el.parentElement));
+    const range = document.createRange();
+    const cut = all.flatMap((el) => {
+      if (getComputedStyle(el).opacity === '0') return [];
+      const own = [...el.childNodes].filter((node): node is Text => node instanceof Text);
+      const box = hides(el)?.getBoundingClientRect();
+      if (!box || own.length === 0) return [];
+      const lines = own.flatMap((node) => {
+        range.selectNodeContents(node);
+        return [...range.getClientRects()].filter(({ width }) => width > 0);
+      });
+      const over = Math.max(0, ...lines.map((line) => Math.max(box.left - line.left, line.right - box.right)));
+      return over > 1 ? [`"${(el.textContent ?? '').slice(0, 40)}" is cut by ${Math.round(over)}`] : [];
+    });
+    return { beside: Math.max(0, ...words.map((box) => Math.max(box.right - innerWidth, -box.left))), cut: [...new Set(cut)].slice(0, 6) };
   });
   if (beside > 1) wrong.push(`words run ${Math.round(beside)} past the window's edge`);
+  wrong.push(...cut);
   if (wrong.length > 0) throw new Error(`${shot.story}, ${shot.lang}, ${shot.look}, ${shot.width}: ${wrong.join('; ')}`);
   return page;
 }

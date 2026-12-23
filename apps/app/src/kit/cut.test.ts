@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutFromLines, longestThatFits } from './cut';
+import { cutAsTold, cutFromLines, hear, longestThatFits, UNTOLD, type Told } from './cut';
 
 const name = 'Integration with the National Health Information Exchange, phase two';
 
@@ -25,5 +25,29 @@ describe('a record’s name cut at a word’s end', () => {
     expect(cutFromLines(lines, 2, 205, 16)).toBe('Integration with the National Health Information…');
     expect(cutFromLines(lines, 2, 260, 16)).toBe('Integration with the National Health Information Exchange…');
     expect(cutFromLines([{ text: 'Integration ', width: 90 }, { text: 'with', width: 30 }], 1, 95, 16)).toBe('Integration…');
+  });
+
+  it('is cut whichever comes first, the lines or the width', () => {
+    const lines = [{ text: 'Integration with the National ', width: 200 }, { text: 'Health Information Exchange, ', width: 196 }, { text: 'phase two', width: 60 }];
+    const after = (...news: Parameters<typeof hear>[1][]) => news.reduce<Told>((was, one) => hear(was, one, 2, 16), UNTOLD);
+    const cut = 'Integration with the National Health Information…';
+    // As the apps say it: the lines while the name is laid out, then its width, and no lines after that.
+    expect(cutAsTold(after({ lines }, { width: 205 }), 2, 16)).toBe(cut);
+    expect(cutAsTold(after({ width: 205 }, { lines }), 2, 16)).toBe(cut);
+    expect(cutAsTold(after({ lines }), 2, 16)).toBeNull();
+    // The lines of the cut name itself change nothing.
+    expect(cutAsTold(after({ lines }, { width: 205 }, { lines: lines.slice(0, 2) }), 2, 16)).toBe(cut);
+  });
+
+  it('is cut anew when its column changes, from the whole name', () => {
+    const wide = [{ text: 'Integration with the National Health ', width: 300 }, { text: 'Information Exchange, phase two', width: 280 }];
+    const lines = [{ text: 'Integration with the National ', width: 200 }, { text: 'Health Information Exchange, ', width: 196 }, { text: 'phase two', width: 60 }];
+    const after = (...news: Parameters<typeof hear>[1][]) => news.reduce<Told>((was, one) => hear(was, one, 2, 16), UNTOLD);
+    // It fitted, and no longer does: the new lines were said before the new width.
+    expect(cutAsTold(after({ lines: wide }, { width: 310 }, { lines }, { width: 205 }), 2, 16)).toBe('Integration with the National Health Information…');
+    // It was cut, and fits again: the whole name is set again first.
+    const again = after({ lines }, { width: 205 }, { lines: lines.slice(0, 2) }, { width: 310 });
+    expect(again.lines).toBeNull();
+    expect(cutAsTold(hear(again, { lines: wide }, 2, 16), 2, 16)).toBeNull();
   });
 });

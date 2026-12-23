@@ -15,8 +15,8 @@ import { Words, type TextNode } from '../Words';
 import type { ActProps, DoneProps, GoProps, SecondProps } from './contract';
 import { usePlace } from './landing';
 
-/** Whether these actions stand beside each other. Each is then on the middle of their line; alone in a column, it is as wide as its words. */
-const Beside = createContext(false);
+/** Whether these actions stand beside each other. Each is then on the middle of their line; alone in a column, it is as wide as its words. In a `centred` line its words are at the middle of what is pressed, too. */
+const Beside = createContext<boolean | 'centred'>(false);
 
 /** Whether these parts stand in the panel. */
 export const InPanel = createContext(false);
@@ -149,7 +149,7 @@ export function Act({ children, small = false, opens, on, said, landing, leaves,
       aria-expanded={opens?.open}
       {...domProps({ 'aria-controls': opens?.open ? opens.id : undefined })}
       {...(on === undefined ? null : pressedIn(on))}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside ? 'auto' : 'flex-start', zIndex: 2 }}
+      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: beside === 'centred' ? 'center' : 'flex-start', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside ? 'auto' : 'flex-start', zIndex: 2 }}
     >
       {({ hovered }) => (
         <>
@@ -182,7 +182,7 @@ export function WayOut({ way, small }: { way: Way; small?: boolean }) {
 export function Acts({ centred = false, children }: { centred?: boolean; children: ReactNode }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: centred ? 'center' : 'flex-start', columnGap: 24, rowGap: 8, maxWidth: '100%' }}>
-      <Beside.Provider value>{children}</Beside.Provider>
+      <Beside.Provider value={centred ? 'centred' : true}>{children}</Beside.Provider>
     </View>
   );
 }

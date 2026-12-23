@@ -142,7 +142,7 @@ function Marks() {
             <Face initials="LH" side="you" size={size} />
             <Face initials="HK" side="client" size={size} />
             <Face initials="NC" side="vendor" size={size} />
-            <Face initials="?" side="none" size={size} />
+            <Face size={size} />
           </View>
         ))}
       </Shelf>

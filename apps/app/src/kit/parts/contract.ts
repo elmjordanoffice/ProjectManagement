@@ -243,8 +243,10 @@ export interface FactsProps {
 
 /** `Row`: one record. The whole of it is pressed; a source in its note keeps its own press. */
 export interface RowProps {
-  /** Before its name: a face, a stone. */
+  /** Before its name, on the name's own line and in a column of its own: a stone. */
   mark?: ReactNode;
+  /** Before its name, at the row's middle: a face, 32 across. */
+  face?: ReactNode;
   /** A string is a record's own name, as it was typed: two lines, then cut at a word's end. The app's own words come as a node and are never cut. */
   name: ReactNode;
   /** 500 where every row is alike. */
@@ -261,7 +263,7 @@ export interface RowProps {
 }
 
 /** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. */
-export interface DatedRowProps extends Omit<RowProps, 'mark' | 'plain'> {
+export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'> {
   when: Due;
   /** The project's day: a date in another year says its year. */
   today: Day;

@@ -1,4 +1,4 @@
-import type { HeadlineAt, Headlines, HeadlineSum } from './headlines';
+import type { HeadlineAt, Headlines, HeadlineSum } from '../headlines';
 
 /**
  * A few fillings of every form that takes values, for its test and for the sheet that shows them all. A form added

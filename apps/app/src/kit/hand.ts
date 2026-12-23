@@ -22,7 +22,7 @@ export interface Landing {
 }
 
 /** Someone by name, with what their face needs. */
-export interface Person extends Pick<FaceProps, 'initials' | 'side' | 'photo'> {
+export interface Person extends Required<Pick<FaceProps, 'initials' | 'side'>>, Pick<FaceProps, 'photo'> {
   name: string;
 }
 

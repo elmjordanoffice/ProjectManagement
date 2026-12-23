@@ -8,9 +8,11 @@
  * figures never compete. A forecast gives its basis in the line under it. `headlines.test.ts` holds every form to this,
  * for every count up to 999, every month and every status.
  */
+import { ARABIC, secondCount } from './counts';
 import { formatDate, formatNumber, type Locale } from './format';
 import { ar as arabic } from './messages/ar';
 import { en as english } from './messages/en';
+import { slipSum } from './slipWords';
 
 /** Who reads it, and the project's own today (YYYY-MM-DD): a date says its year only when it isn't this one. */
 export interface HeadlineAt {
@@ -42,9 +44,8 @@ type Stage = keyof typeof english.stages;
 /* ---------------------------------------------------------------- counts, dates and sums */
 
 const NB = '\u00a0';
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 /** A second count, a word up to nine. */
-const word = (n: number) => WORDS[n] ?? formatNumber('en', n);
+const word = (n: number) => secondCount('en', n);
 const opening = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** "one day", "5 days". */
 const inLine = (n: number, one: string, many: string) => `${n === 1 ? 'one' : formatNumber('en', n)}${NB}${n === 1 ? one : many}`;
@@ -62,11 +63,8 @@ function pick(n: number, [one, two, few, many, hundreds = many]: Noun): string {
 }
 /** One and two are said by the noun itself; from three on the figure stands before it. */
 const counted = (n: number, noun: Noun) => (n === 1 || n === 2 ? pick(n, noun) : `${formatNumber('ar', n)}${NB}${pick(n, noun)}`);
-/** The words for 3 to 10, before a noun that is masculine («أربعة أسئلة») or feminine («أربع إجابات»). */
-const MASCULINE = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة'];
-const FEMININE = ['', 'واحدة', 'اثنتان', 'ثلاث', 'أربع', 'خمس', 'ست', 'سبع', 'ثماني', 'تسع', 'عشر'];
 /** The same with its count as a word up to ten. */
-const spelt = (n: number, noun: Noun, names = MASCULINE) => (n >= 3 && n <= 10 ? `${names[n]!} ${pick(n, noun)}` : counted(n, noun));
+const spelt = (n: number, noun: Noun, names: readonly string[] = ARABIC.masculine) => (n >= 3 && n <= 10 ? `${names[n]!} ${pick(n, noun)}` : counted(n, noun));
 /** A verb before its count: «بقي يوم», «بقيت 5 أيام», «بقي 11 يومًا». */
 const stays = (n: number, noun: Noun) => `${pick(n, ['بقي', 'بقي', 'بقيت', 'بقي'])} ${counted(n, noun)}`;
 
@@ -74,6 +72,8 @@ const DAY: Noun = ['يوم واحد', 'يومان', 'أيام', 'يومًا', '�
 /** After «منذ», «خلال», «بـ» and as the length of a delay. */
 const DAY_OF: Noun = ['يوم واحد', 'يومين', 'أيام', 'يومًا', 'يوم'];
 const DAY_LONG: Noun = ['يومًا واحدًا', 'يومين', 'أيام', 'يومًا', 'يوم'];
+/** After «بانتظار». */
+const LATE_TASK_OF: Noun = ['مهمة متأخرة', 'مهمتين متأخرتين', 'مهام متأخرة', 'مهمة متأخرة'];
 const COMMITMENT: Noun = ['التزام واحد', 'التزامان', 'التزامات', 'التزامًا', 'التزام'];
 const DELIVERABLE: Noun = ['مُخرَج واحد', 'مُخرَجان', 'مُخرَجات', 'مُخرَجًا', 'مُخرَج'];
 const MATTER: Noun = ['أمر واحد', 'أمران', 'أمور', 'أمرًا', 'أمر'];
@@ -81,6 +81,8 @@ const ITEM: Noun = ['بند واحد', 'بندان', 'بنود', 'بندًا', '
 const DECISION: Noun = ['قرار واحد', 'قراران', 'قرارات', 'قرارًا', 'قرار'];
 const PROJECT: Noun = ['مشروع واحد', 'مشروعان', 'مشاريع', 'مشروعًا', 'مشروع'];
 const LESSON: Noun = ['درس واحد', 'درسان', 'دروس', 'درسًا', 'درس'];
+/** After «في» and «لـ». */
+const PARTY_OF: Noun = ['طرف واحد', 'طرفين', 'أطراف', 'طرفًا', 'طرف'];
 const PERSON: Noun = ['شخص واحد', 'شخصان', 'أشخاص', 'شخصًا', 'شخص'];
 
 /** By how much: «بيوم واحد», «بسبعة أيام», «بـ35 يومًا». */
@@ -95,12 +97,13 @@ const alone = (at: HeadlineAt, iso: string) => formatDate(at.locale, iso, sameYe
 
 const currencyWord = (code: string) => (arabic.money.budget.currency as Record<string, string>)[code] ?? code;
 const whole = ({ minor, digits }: HeadlineSum) => Math.round(Number(BigInt(minor)) / 10 ** digits);
-const amount = (locale: Locale, sum: HeadlineSum, figure = formatNumber(locale, whole(sum)), unit = '') =>
-  locale === 'ar' ? `${figure}${unit ? NB + unit : ''}${NB}${currencyWord(sum.currency)}` : `${sum.currency}${NB}${figure}${unit ? NB + unit : ''}`;
+const amount = (locale: Locale, { minor, digits, currency }: HeadlineSum) => slipSum(locale, minor, digits, currency);
 /** A sum as the large thing: in millions from one million on, whole below it. */
 const large = (locale: Locale, sum: HeadlineSum) => {
   const units = whole(sum);
-  return Math.abs(units) < 1e6 ? amount(locale, sum) : amount(locale, sum, formatNumber(locale, Math.round(units / 1e4) / 100), locale === 'ar' ? 'مليون' : 'million');
+  if (Math.abs(units) < 1e6) return amount(locale, sum);
+  const figure = formatNumber(locale, Math.round(units / 1e4) / 100);
+  return (locale === 'ar' ? [figure, 'مليون', currencyWord(sum.currency)] : [sum.currency, figure, 'million']).join(NB);
 };
 
 /* ---------------------------------------------------------------- how a form is made */
@@ -151,7 +154,8 @@ export const headlines = {
     /** Late work holds other commitments up. */
     waits: form<{ held: number; late: number }>(
       ({ held, late }) => [atStart(held, 'commitment waits', 'commitments wait'), late === 1 ? 'on a late task' : `on ${word(late)} late tasks`],
-      ({ held, late }) => [counted(held, COMMITMENT), `بانتظار ${counted(late, ['مهمة متأخرة', 'مهمتين متأخرتين', 'مهام متأخرة', 'مهمة متأخرة'])}`],
+      // Eight is the one count whose word would take the line past its length.
+      ({ held, late }) => [counted(held, COMMITMENT), `بانتظار ${late === 8 ? counted(late, LATE_TASK_OF) : spelt(late, LATE_TASK_OF, ARABIC.feminine)}`],
     ),
     /** Late work that holds nothing up. */
     late: form<{ n: number }>(
@@ -202,7 +206,7 @@ export const headlines = {
     /** Questions still open, before the call and as answers come. The count is of what is open now. */
     open: form<{ n: number }>(
       ({ n }) => [`${opening(word(n))}${NB}${n === 1 ? 'answer' : 'answers'}`, 'the plan waits on'],
-      ({ n }) => [spelt(n, ['إجابة واحدة', 'إجابتان', 'إجابات', 'إجابة'], FEMININE), n === 2 ? 'تنتظرهما الخطة' : 'تنتظرها الخطة'],
+      ({ n }) => [spelt(n, ['إجابة واحدة', 'إجابتان', 'إجابات', 'إجابة'], ARABIC.feminine), n === 2 ? 'تنتظرهما الخطة' : 'تنتظرها الخطة'],
     ),
     /** Every one was answered on this visit. */
     done: fixed(['Every answer', 'is recorded'], ['كل الإجابات', 'مسجّلة']),
@@ -293,7 +297,7 @@ export const headlines = {
     /** The nearest date to act has passed. */
     over: form<{ n: number }>(
       ({ n }) => ['A response is', `${inLine(n, 'day', 'days')} overdue`],
-      ({ n }) => ['تأخّرت الاستجابة', counted(n, DAY_LONG)],
+      ({ n }) => ['تأخرت الاستجابة', counted(n, DAY_LONG)],
     ),
     /** The nearest date something must be answered by, within six weeks. */
     left: form<{ n: number }>(
@@ -472,7 +476,7 @@ export const headlines = {
     /** People have joined; roles are not set. */
     who: form<{ people: number; parties: number }>(
       ({ people, parties }) => [atStart(people, 'person', 'people'), `in ${word(parties)} ${parties === 1 ? 'party' : 'parties'}`],
-      ({ people, parties }) => [counted(people, PERSON), `في ${spelt(parties, ['طرف واحد', 'طرفين', 'أطراف', 'طرفًا', 'طرف'])}`],
+      ({ people, parties }) => [counted(people, PERSON), `في ${spelt(parties, PARTY_OF)}`],
     ),
     /** Nobody else is on the project. */
     alone: fixed(['Only you so far'], ['لا أحد غيرك بعد']),
@@ -493,7 +497,7 @@ export const headlines = {
     /** Parties no planned message reaches. */
     unreached: form<{ n: number }>(
       ({ n }) => ['No message planned', `for ${word(n)} ${n === 1 ? 'party' : 'parties'}`],
-      ({ n }) => ['لا رسالة مخططة', n === 1 ? 'لطرف واحد' : n === 2 ? 'لطرفين' : `لعدد ${formatNumber('ar', n)}${NB}من الأطراف`],
+      ({ n }) => ['لا رسالة مخططة', n > 10 ? `لـ${counted(n, PARTY_OF)}` : `ل${spelt(n, PARTY_OF)}`],
     ),
     /** Every party has a planned message. */
     reached: fixed(['Every party has', 'a planned message'], ['لكل طرف', 'رسالة مخططة']),
@@ -505,7 +509,7 @@ export const headlines = {
     /** Each side owes the other something. */
     both: form<{ theirs: number; ours: number }>(
       ({ theirs, ours }) => [`They owe us ${word(theirs)},`, `we owe them ${word(ours)}`],
-      ({ theirs, ours }) => [`لنا ${spelt(theirs, COMMITMENT)}،`, `وعلينا ${MASCULINE[ours] ?? formatNumber('ar', ours)}`],
+      ({ theirs, ours }) => [`لنا ${spelt(theirs, COMMITMENT)}،`, `وعلينا ${ARABIC.masculine[ours] ?? formatNumber('ar', ours)}`],
     ),
     /** Only we owe something. */
     ours: form<{ ours: number }>(
@@ -530,7 +534,7 @@ export const headlines = {
     /** A finished project that holds every file it should. */
     full: form<{ n: number }>(
       ({ n }) => [`${atStart(n, 'file', 'files')},`, 'and none missing'],
-      ({ n }) => [`${counted(n, ['ملف واحد', 'ملفان', 'ملفات', 'ملفًا', 'ملف'])}،`, 'ولا ينقص منها شيء'],
+      ({ n }) => [`${counted(n, ['ملف واحد', 'ملفان', 'ملفات', 'ملفًا', 'ملف'])}،`, 'ولا ينقص شيء'],
     ),
     /** Every named file is here. */
     here: fixed(['No file the contract', 'names is missing'], ['كل ملف يذكره العقد', 'موجود هنا']),
@@ -694,7 +698,7 @@ export const headlines = {
     /** Measured, and not at its target. */
     short: form<{ left: string; by: string }>(
       ({ left, by }, on) => [`${left} to go`, `by ${on(by)}`],
-      ({ left, by }, on) => [`المتبقي ${left}`, `قبل ${on(by)}`],
+      ({ left, by }, on) => [`المتبقي ${left}`, `بحلول ${on(by)}`],
     ),
     /** Someone marked it as not realised. */
     no: form<{ left: string }>(
@@ -768,14 +772,14 @@ export const headlines = {
     /** Things need the person, on one or more projects. */
     needs: form<{ n: number; on: number }>(
       ({ n, on }) => [atStart(n, 'thing needs you', 'things need you'), `on ${word(on)} ${on === 1 ? 'project' : 'projects'}`],
-      ({ n, on }) => [`${counted(n, MATTER)} بحاجة إليك`, `في ${counted(on, ['مشروع واحد', 'مشروعين', 'مشاريع', 'مشروعًا', 'مشروع'])}`],
+      ({ n, on }) => [`${counted(n, MATTER)} بحاجة إليك`, `في ${spelt(on, ['مشروع واحد', 'مشروعين', 'مشاريع', 'مشروعًا', 'مشروع'])}`],
     ),
     /** Nothing needs the person on any project. */
     clear: fixed(['Nothing needs you', 'on any project'], ['لا شيء بحاجة إليك', 'في أي مشروع']),
     /** One of the projects couldn't be loaded, so the count holds only for the others. */
     partial: form<{ n: number }>(
       ({ n }) => [atStart(n, 'thing needs you', 'things need you'), 'on what was loaded'],
-      ({ n }) => [`${counted(n, MATTER)} بحاجة إليك`, 'في ما تم تحميله'],
+      ({ n }) => [`${counted(n, MATTER)} بحاجة إليك`, 'فيما حُمّل'],
     ),
     /** Every project began this week. */
     first: form<{ n: number }>(
@@ -816,14 +820,14 @@ export const headlines = {
   /** A milestone looked back on in private. */
   review: {
     /** It passed its date without being reached. */
-    passed: fixed(['This milestone', 'passed its date'], ['تجاوز المعلَم', 'موعده']),
+    passed: fixed(['This milestone', 'passed its date'], ['تجاوز المَعلَم', 'موعده']),
     /** Reached after its date. */
     late: form<{ n: number }>(
       ({ n }) => ['This milestone', `came ${inLine(n, 'day', 'days')} late`],
-      ({ n }) => ['جاء المعلَم', `متأخرًا ${counted(n, DAY_LONG)}`],
+      ({ n }) => ['جاء المَعلَم', `متأخرًا ${counted(n, DAY_LONG)}`],
     ),
     /** Reached by its date. */
-    met: fixed(['This milestone', 'was met on its date'], ['أُنجز المعلَم', 'في موعده']),
+    met: fixed(['This milestone', 'was met on its date'], ['أُنجز المَعلَم', 'في موعده']),
     /** No milestone has come yet. */
     none: fixed(['Your first review', 'is still to come'], ['مراجعتك الأولى', 'لم يحن موعدها']),
   },

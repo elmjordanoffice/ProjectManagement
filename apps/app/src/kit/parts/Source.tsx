@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { isolate, partsWords } from '@almodeer/i18n';
-import { domProps, web } from '../../ui/web';
+import { domProps, isWeb, web } from '../../ui/web';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
@@ -38,7 +38,7 @@ export function SourceLink({ source, after }: SourceLinkProps) {
         <>
           {/* A browser takes no `hitSlop`, so the room round the words is laid out. */}
           <View style={{ position: 'absolute', top: -13, bottom: -13, start: -4, end: -4 }} />
-          <Words as="small" tone={hovered ? 'ink' : 'mute'} piece style={[{ textDecorationLine: 'underline', textDecorationStyle: 'dotted', textDecorationColor: c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '4px' })]}>
+          <Words as="small" tone={hovered ? 'ink' : 'mute'} piece style={isWeb ? { borderBottomWidth: 1.5, borderStyle: 'dotted', borderColor: c.control } : { textDecorationLine: 'underline', textDecorationStyle: 'dotted', textDecorationColor: c.control }}>
             {source.label}
           </Words>
         </>
