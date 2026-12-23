@@ -76,6 +76,7 @@ export const contractPaperEn = {
     used: 'Used in {page}',
     confirmed: 'Confirmed on {date}',
     changed: 'Changed and confirmed on {date}',
+    was: 'Deputy read: {values}',
     answer: 'It comes from an answer.',
     added: 'A person added it.',
     owes: { client: 'They owe it', supplier: 'We owe it', both: 'Both owe it', other: 'Another party owes it' },

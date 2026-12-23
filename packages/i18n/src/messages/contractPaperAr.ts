@@ -73,6 +73,7 @@ export const contractPaperAr: typeof contractPaperEn = {
     used: 'تُستخدم في: {page}',
     confirmed: 'أُكدت في {date}',
     changed: 'عُدّلت وأُكدت في {date}',
+    was: 'قرأ النائب: {values}',
     answer: 'مصدرها إجابة عن سؤال.',
     added: 'أُضيفت يدويًا.',
     owes: { client: 'على العميل', supplier: 'علينا', both: 'على الطرفين', other: 'على طرف آخر' },

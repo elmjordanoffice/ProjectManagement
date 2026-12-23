@@ -57,6 +57,9 @@ export function useReadingState() {
       void qc.invalidateQueries(trpc.reading.pathFilter());
       // Each document's row says how many of its facts are confirmed and when it was read (UX-65).
       void qc.invalidateQueries(trpc.projects.documents.queryFilter());
+      // The points it left open are asked on the Contract and counted beside the files.
+      void qc.invalidateQueries(trpc.matters.questions.queryFilter());
+      void qc.invalidateQueries(trpc.contractPage.pathFilter());
     }
     if (before.pending > 0 && pending < before.pending) void qc.invalidateQueries(trpc.projects.documents.queryFilter());
   }, [status, pending, qc, trpc]);
