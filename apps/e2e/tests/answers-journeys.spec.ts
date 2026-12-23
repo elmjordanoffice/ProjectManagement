@@ -60,9 +60,9 @@ test('The Schedule opens on when Go-live is expected and what each date rests on
 test('Plan’s home gives those who read no Schedule the sentence they may read', async ({ page }) => {
   await openAs(page, 'salma', 'en', '/plan');
   await expect(heading(page, 'Plan')).toBeVisible();
-  // Their review of the design waits for our late designs, so the next is the next piece still to come.
+  // Our own milestone has passed its date and is named first; the next is the next piece still to come.
   await expect(page.getByTestId('space-sentence')).toHaveText(
-    '9 of 10 commitments between Qamar Health Cluster and Sarab Systems are still open. The next, Integration complete, is due 30 April 2027.',
+    '9 of 10 commitments between Qamar Health Cluster and Sarab Systems are still open. Solution design accepted was due 7 March 2027 and is not done. The next, Integration complete, is due 30 April 2027.',
   );
   await expect(page.getByTestId('track-card')).toHaveCount(0);
   await openAs(page, 'faris', 'en', '/plan');
