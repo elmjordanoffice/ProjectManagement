@@ -103,8 +103,28 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
   it('tells a client that their work waits, never that it is late, and names nothing of ours that holds it up', async () => {
     const { id } = await create({ kind: 'client_progress', language: 'both' });
     const [en, ar] = (await get(id)).laid.map((laid) => laid.blocks.find((b) => b.key === 'you_owe')!.lines.map((x) => x.text).find((x) => x.includes('Client review of the design'))!);
-    expect(en).toBe('Client review of the design: due 28 February 2027. Waits for the project team.');
+    // The contract sets no date for it, so it is never "due" to the client: the date is the one first agreed, as on their page.
+    expect(en).toBe('Client review of the design: 28 February 2027, as first agreed. Waits for the project team.');
+    expect(ar).toContain('28 فبراير 2027، بحسب المتفق عليه أولًا');
+    const figures = (await get(id)).laid[0]!.blocks.find((b) => b.key === 'you_owe')!.figures.map((f) => f.label);
+    expect(figures).toContain('Client review of the design: first agreed for');
     expect(ar).toContain('ينتظر فريق المشروع.');
+  });
+
+  it('says where the lists of what each side owes stop, and how many of the client’s open commitments come after', async () => {
+    const { id } = await create({ kind: 'client_progress', language: 'both' });
+    const [en, ar] = (await get(id)).laid;
+    const lines = (laid: typeof en, key: string) => laid!.blocks.find((b) => b.key === key)!.lines.map((x) => x.text);
+    const ours = lines(en, 'we_owe');
+    const theirs = lines(en, 'you_owe');
+    // Salma's own page counts the same: seven open that we owe her, and what she owes us.
+    const page = await l.api('salma').commitments.party.query({ projectId: P });
+    const open = (relation: 'owed' | 'owes') => page.commitments.filter((r) => !r.kept && r.relation === relation).length;
+    expect(ours.at(-1)).toBe('This is what is due by 11 May 2027. 5 more commitments are due later.');
+    expect(ours.length - 1 + 5).toBe(open('owed'));
+    expect(theirs.at(-1)).toMatch(/^This is what is due by 11 May 2027\. \d more commitments? (is|are) due later\.$/);
+    expect(theirs.length - 1 + Number(/(\d) more/.exec(theirs.at(-1)!)![1])).toBe(open('owes'));
+    expect(lines(ar, 'we_owe').at(-1)).toBe('هذا ما يُستحق حتى 11 مايو 2027. وتُستحق 5 التزامات أخرى بعد ذلك.');
   });
 
   it('gives both dates of the testing release while the contract gives two, to the client and in the manager’s note', async () => {

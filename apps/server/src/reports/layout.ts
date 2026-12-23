@@ -350,7 +350,8 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
       return block.rows.map((r) => {
         // Work that waits for earlier work: a client reads their own pieces by name and anything else as the project team's.
         const waits = r.tags.includes('waits') ? waitsForText(locale, (r.waitsFor ?? []).map((n) => own(locale, n)), r.tags.includes('waits_for_team')) : null;
-        return line(r, sentences(interpolate(l.owe, { name: name(r), due: dueText(locale, r, shown) ?? '–' }), waits && `${waits}.`, r.tags.includes('late') && l.late, r.tags.includes('overdue') && l.overdue), null);
+        const due = r.tags.includes('agreed') ? interpolate(messages(locale).commitments.dueAgreed, { date: shown.text(r.figures.due) }) : dueText(locale, r, shown);
+        return line(r, sentences(interpolate(l.owe, { name: name(r), due: due ?? '–' }), waits && `${waits}.`, r.tags.includes('late') && l.late, r.tags.includes('overdue') && l.overdue), null);
       });
     case 'deliveries':
       return block.rows.map((r) => {
@@ -396,6 +397,17 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
         return line(r, r.figures.finish ? interpolate(l.asSent.followUp, { name: name(r), finish: shown.text(r.figures.finish) }) : expected ? interpolate(l.expectedNoDue, { name: name(r), expected }) : interpolate(l.milestoneOpenNoDate, { name: name(r) }), { measure: 'task', taskId: r.id });
       });
   }
+}
+
+/** Under what each side owes: where the list stops, and how many open commitments it leaves out, so a client never takes it for everything. */
+function upToText(locale: Locale, { on, later, undated, cut }: NonNullable<ListBlock['upTo']>, listed: number): string {
+  const l = words(locale).lines;
+  const date = day(locale, on);
+  return sentences(
+    listed === 0 ? interpolate(l.upToNone, { date }) : cut > 0 ? pluralise(locale, l.upToCut, cut, { date }) : interpolate(l.upTo, { date }),
+    later > 0 && pluralise(locale, l.moreLater, later),
+    undated > 0 && pluralise(locale, l.moreUndated, undated),
+  );
 }
 
 /** One value a saved custom report groups by, named in a language: a party's or a phase's name, a state, a week, a month or a quarter. */
@@ -537,7 +549,7 @@ function blockFigures(locale: Locale, block: ContentBlock, shown: Shown): LaidFi
     const f = block.figures.average ? shown.figure(block.figures.average, agileFigureLabel(locale, 'average', '')) : null;
     if (f) out.push(f);
   } else if (isListBlock(block)) {
-    for (const r of block.rows) for (const [role, key] of Object.entries(r.figures)) push(key, role, r.name);
+    for (const r of block.rows) for (const [role, key] of Object.entries(r.figures)) push(key, role === 'due' && r.tags.includes('agreed') ? 'agreed' : role, r.name);
   }
   return out;
 }
@@ -788,6 +800,7 @@ export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidRe
       default: {
         if (!isListBlock(block)) return { ...base, lines: [] };
         const lines = rowLines(locale, block, shown, content, today);
+        if (block.upTo) lines.push({ text: upToText(locale, block.upTo, lines.length), recordId: null, source: null, flagged: false });
         if (lines.length === 0 && flag !== null && SAFE_ONLY.includes(block.key)) return { ...base, lines, leftOut: true };
         const chart = block.key === 'milestones' ? milestoneChart(locale, block, shown, content, today) : null;
         const empty = block.noneConfirmed && (block.key === 'risks' || block.key === 'issues' || block.key === 'benefits') ? w.report.noneConfirmed[block.key] : w.report.nothing;

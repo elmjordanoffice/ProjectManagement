@@ -37,7 +37,7 @@ import {
   type RiskRating,
   type StatusReason,
 } from '@almodeer/domain';
-import { isListBlock, keyPart, type ContentBlock, type ContentBlockKey, type ContentRow, type CustomTable, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReleasesBlock, type SprintsBlock, type StoredReasonWords, type VelocityBlock } from './content';
+import { isListBlock, keyPart, type ListBlock, type ContentBlock, type ContentBlockKey, type ContentRow, type CustomTable, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReleasesBlock, type SprintsBlock, type StoredReasonWords, type VelocityBlock } from './content';
 import type { ReportSources } from './sources';
 import { burndownOf, releaseCharts, velocityOf } from '../sprintRecords/charts';
 import { burndownInput, burnupInput, velocityInput } from '../sprintRecords/chartInputs';
@@ -515,16 +515,27 @@ function changeRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentR
   });
 }
 
-/** What we owe the report's party (or any party outside the team), and what they owe us: open commitments and contract dates in the next two periods. */
-function oweRows(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: Figures): ContentRow[] {
+/** The most a list of what one side owes holds. */
+const OWED_AT_MOST = 10;
+
+/**
+ * What we owe the report's party (or any party outside the team), and what they owe us: open commitments
+ * and contract dates in the next two periods, with where the list stops and how many open commitments it
+ * leaves out (`upTo`), so nobody takes it for everything. "Due" is said to a client only of a date the
+ * contract gives, as on their page: a date of ours is the one first agreed, and a day the plan alone gives
+ * is no date for them.
+ */
+function owed(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: Figures): Pick<ListBlock, 'rows' | 'upTo'> {
   const until = addCalendarDays(s.today, 2 * nextWindow(req.kind, req.period));
   const outside = new Set(s.parties.filter((p) => p.kind !== 'internal' && p.kind !== 'sponsor').map((p) => p.id));
   const counted = (party: string | null) => (req.partyId ? party === req.partyId : party !== null && outside.has(party));
-  const tasks = workTasks(s)
+  const open = workTasks(s)
     .concat(s.plan.tasks.filter((t) => t.milestone && !t.summary))
     .filter((t) => t.status !== 'done')
-    .filter((t) => (side === 'we' ? counted(t.owedToPartyId) : (s.ownerParties.get(t.id) ?? []).some((p) => counted(p))))
-    .filter((t) => t.due !== null && t.due <= until);
+    .filter((t) => (side === 'we' ? counted(t.owedToPartyId) : (s.ownerParties.get(t.id) ?? []).some((p) => counted(p))));
+  const dateFor = (t: PlanTask) => (req.audience === 'client' && t.dueSource === 'plan' ? null : t.due);
+  const tasks = open.filter((t) => dateFor(t) !== null && t.due! <= until);
+  const undated = open.filter((t) => dateFor(t) === null).length;
   const names = new Map(s.plan.tasks.map((t) => [t.id, t.name]));
   // A recurring duty is owed once at a time: each date gone by unmarked, and the next one.
   const next = new Set<string>();
@@ -540,14 +551,15 @@ function oweRows(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: 
       const [first, other] = t.deadlines;
       const figures: Record<string, string> = { due: f.add(key, `${t.name}: due`, 'date', source, on) };
       if (other) figures.other = f.add(`${key}_other`, `${t.name}: second due date`, 'date', source, other.date);
+      const agreed = req.audience === 'client' && t.dueSource === 'baseline' ? ['agreed'] : [];
       const row = { id: t.id, name: t.name, on, figures, source: first?.source ?? null, ...(other ? { otherSource: other.source } : {}) };
-      if (on >= s.today) return { ...row, tags: [] };
+      if (on >= s.today) return { ...row, tags: agreed };
       // Work of theirs that waits for earlier work is told as waiting, never as late. A client reads their own earlier pieces by name, and anything else as the project team's.
       if (side === 'they' && t.waiting) {
         const theirs = t.waitingOn.filter((id) => req.audience !== 'client' || (s.ownerParties.get(id) ?? []).some((p) => counted(p)));
-        return { ...row, tags: ['waits', ...(theirs.length < t.waitingOn.length ? ['waits_for_team'] : [])], waitsFor: theirs.map((id) => names.get(id) ?? '').filter((n) => n !== '') };
+        return { ...row, tags: [...agreed, 'waits', ...(theirs.length < t.waitingOn.length ? ['waits_for_team'] : [])], waitsFor: theirs.map((id) => names.get(id) ?? '').filter((n) => n !== '') };
       }
-      return { ...row, tags: ['late'] };
+      return { ...row, tags: [...agreed, 'late'] };
     }),
     ...dates.map((d) => ({
       id: d.ruleId,
@@ -559,10 +571,11 @@ function oweRows(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: 
     })),
   ];
   // Past their date first, then by date.
-  return rows
-    .sort((a, b) => Number(b.on < s.today) - Number(a.on < s.today) || byDate<{ on: string }>((x) => x.on)(a, b))
-    .slice(0, 10)
-    .map(({ on: _on, ...row }) => row);
+  const listed = rows.sort((a, b) => Number(b.on < s.today) - Number(a.on < s.today) || byDate<{ on: string }>((x) => x.on)(a, b)).slice(0, OWED_AT_MOST);
+  return {
+    rows: listed.map(({ on: _on, ...row }) => row),
+    upTo: { on: until, later: open.length - tasks.length - undated, undated, cut: rows.length - listed.length },
+  };
 }
 
 function deliveryRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
@@ -919,10 +932,10 @@ export function composeReport(s: ReportSources, req: ComposeRequest): Compositio
         blocks.push({ key, rows: changeRows(s, req, f) });
         break;
       case 'we_owe':
-        blocks.push({ key, rows: oweRows(s, req, 'we', f) });
+        blocks.push({ key, ...owed(s, req, 'we', f) });
         break;
       case 'you_owe':
-        blocks.push({ key, rows: oweRows(s, req, 'they', f) });
+        blocks.push({ key, ...owed(s, req, 'they', f) });
         break;
       case 'deliveries':
         blocks.push({ key, rows: deliveryRows(s, req, f) });

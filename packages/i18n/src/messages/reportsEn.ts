@@ -243,6 +243,12 @@ export const reportsEn = {
     change: 'Change request {number}: {name}',
     changeStates: { assessing: 'Being assessed.', drafted: 'Drafted.', sent: 'Sent on {date}.', signed: 'Signed.', declined: 'Declined.', paid: 'Paid.' },
     owe: '{name}: {due}.',
+    /** Under what each side owes: where the list stops, and how many open commitments it leaves out. */
+    upTo: 'This is what is due by {date}.',
+    upToNone: 'Nothing is due by {date}.',
+    upToCut: plural({ one: 'This is what is due first by {date}; 1 more is due by then.', other: 'This is what is due first by {date}; {count} more are due by then.' }),
+    moreLater: plural({ one: '1 more commitment is due later.', other: '{count} more commitments are due later.' }),
+    moreUndated: plural({ one: '1 more has no date yet.', other: '{count} more have no date yet.' }),
     overdue: 'Overdue.',
     delivery: '{name}: delivered {delivered}.',
     deliveryStates: { delivered: 'Waiting for the answer.', accepted: 'Accepted on {date}.', deemed: 'Counted as accepted on {date}.', defects: 'Defects listed.' },
@@ -279,6 +285,8 @@ export const reportsEn = {
   /** What each figure is, beside its value in a figures list. */
   roles: {
     due: 'due',
+    /** A date first agreed in our saved plan, which the contract does not set: never called due to a client. */
+    agreed: 'first agreed for',
     other: 'the contract’s second date',
     planned: 'planned',
     done: 'done',

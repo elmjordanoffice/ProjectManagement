@@ -107,7 +107,7 @@ export interface ContentRow {
   id: string;
   name: string;
   figures: Record<string, string>;
-  /** Words code chose for it: `done`, `late`, `expected_after`, `accepted`, `deemed`, `waits_for_team` and the like. */
+  /** Words code chose for it: `done`, `late`, `expected_after`, `accepted`, `deemed`, `waits_for_team`, `agreed` (its date is the one first agreed, not the contract's) and the like. */
   tags: string[];
   /** A clause, a number or a rating, as the record holds it. */
   source?: string | null;
@@ -183,6 +183,11 @@ export interface ListBlock {
    * looked, so the section says that rather than that there is nothing to report.
    */
   noneConfirmed?: true;
+  /**
+   * What each side owes the other: the day the list goes up to, and how many open commitments of that side it
+   * leaves out, because they are due later, have no date, or come after the most a list holds.
+   */
+  upTo?: { on: string; later: number; undated: number; cut: number };
 }
 export const isListBlock = (b: ContentBlock): b is ListBlock => (LIST_BLOCKS as readonly string[]).includes(b.key);
 
