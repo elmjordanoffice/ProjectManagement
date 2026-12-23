@@ -47,19 +47,3 @@ export function shiftAlong(offset: number, axis: 'x' | 'y', rtl: boolean): numbe
   'worklet';
   return axis === 'x' && rtl ? -offset : offset;
 }
-
-/** Where a track's marker first stood, and whether the person has moved along the track since. */
-export interface MarkerPath {
-  start: string | null;
-  moved: boolean;
-}
-
-/**
- * The marker's path once `place` is current. The first real place is where it starts, and only another
- * real place after it is a move: null is no place, as while the sidebar is unfolded and draws no rail.
- */
-export function markerPath(was: MarkerPath, place: string | null): MarkerPath {
-  if (place === null || was.moved) return was;
-  if (was.start === null) return { start: place, moved: false };
-  return place === was.start ? was : { ...was, moved: true };
-}
