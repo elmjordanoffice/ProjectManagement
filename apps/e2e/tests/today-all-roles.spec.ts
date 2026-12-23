@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, presetLook, projectButton, signInAs, USERS } from './helpers';
+import { DEMO, expectAccessible, presetLook, projectButton, signInAs, trpc, USERS } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
@@ -10,7 +10,8 @@ import { ensureWadiGhaim } from './wadi-ghaim';
  * and benefits, on Wednesday 10 March 2027: Hana Aziz's mixed roles, a co-manager's lines on QPP and WGR
  * and a project manager's on QLR; Yousef Karim's check-in in place, which QPP's own Today then counts
  * handled; Omar Saleh's short list with the questions across his projects, answered in place; and Salma
- * Rahman's guest lines, her side's only.
+ * Rahman's guest lines, her side's only: a review that waits for our late work asks nothing of her until
+ * that work is done.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -117,14 +118,30 @@ test('T2: Omar’s short list holds the questions across his projects, the earli
 test('T2: Salma’s lines are her side’s, on QPP and QLR, and her check-in opens in place', async ({ browser }) => {
   const page = await open(browser, 'salma', '/');
   await allReady(page);
-  await expect(page.getByTestId('today-sentence')).toHaveText('1 thing needs you today, on Qamar patient portal.');
+  // Her side's review waits for two late tasks of ours: it is hers, with what it waits for, and nothing is asked of her.
+  await expect(page.getByTestId('today-sentence')).toHaveText('Nothing needs you today on any of your projects.');
   const yours = page.getByTestId('all-yours');
+  const howSure = yours.getByRole('button', { name: 'Qamar patient portal: Say how sure you are, Client review of the design' });
+  await expect(yours.getByRole('link', { name: /^Qamar patient portal: Client review of the design Waits for .+ Waiting$/ })).toBeVisible();
+  await expect(yours).not.toContainText('Past its due date');
+  await expect(howSure).toHaveCount(0);
+  // Once both are done the review can start, and it is the one thing that needs her.
+  const layla = await open(browser, 'layla', '/today/all');
+  for (const name of ['Write the solution design document', 'UX design and clickable prototype']) {
+    const { tasks } = await trpc<{ tasks: { id: string; name: string; version: number }[] }>(layla.request, 'plan.get', { projectId: DEMO.project }, 'query');
+    const { id, version } = tasks.find((t) => t.name === name)!;
+    await trpc(layla.request, 'tasks.updateProgress', { taskId: id, version, status: 'done', percent: 100 }, 'mutation');
+  }
+  await layla.context().close();
+  await page.reload();
+  await allReady(page);
+  await expect(page.getByTestId('today-sentence')).toHaveText('1 thing needs you today, on Qamar patient portal.');
   await expect(yours.getByRole('button', { name: /^Qamar patient portal: Client review of the design/ })).toBeVisible();
   await expect(yours).toContainText('Past its due date');
   // Nothing of our side's work, no register entry and no status.
   await expect(page.getByTestId('all-decision')).toHaveCount(0);
   await expect(page.getByTestId('all-atRisk')).toHaveCount(0);
-  await yours.getByRole('button', { name: 'Qamar patient portal: Say how sure you are, Client review of the design' }).click();
+  await howSure.click();
   await expect(page.getByRole('dialog', { name: 'Client review of the design' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(projectButton(page, 'All my projects')).toBeVisible();
