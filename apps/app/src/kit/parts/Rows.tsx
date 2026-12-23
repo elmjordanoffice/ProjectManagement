@@ -225,9 +225,9 @@ export function StonesKey({ of }: StonesKeyProps) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 4, marginTop: 14 }}>
       {of.map(({ state, words }) => (
-        <View key={state} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7 }}>
+        <View key={state} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7, maxWidth: '100%' }}>
           <Stone state={state} />
-          <Words as="small" tone="mute">
+          <Words as="small" tone="mute" style={{ flexShrink: 1 }}>
             {words}
           </Words>
         </View>

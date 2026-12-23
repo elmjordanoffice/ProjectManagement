@@ -2,6 +2,8 @@
 export type { WorkPlace, WorkRoom } from './room';
 export * from './cascade';
 export * from './chain';
+export * from './lates';
+export * from './months';
 export * from './moves';
 export * from './rating';
 export * from './ruler';

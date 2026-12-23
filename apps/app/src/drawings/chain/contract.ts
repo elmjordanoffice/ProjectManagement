@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { StoneState } from '@almodeer/charts';
 import type { WorkCalendar } from '@almodeer/domain';
 import type { Day, Due, Person, Press, Span } from '../../kit/hand';
 import type { ListPanelProps } from '../../kit/parts/contract';
@@ -47,6 +48,40 @@ export interface ChainProps {
   waiting: number;
   /** Opens the list, from the line that says how many more late tasks there are. */
   onList: () => void;
+}
+
+/** A thing past its date, as `Lates` draws it. */
+export interface PastDue {
+  id: string;
+  name: string;
+  /** Whose it is; the first of them, where it is several people's. */
+  who: Person | null;
+  /** What stands under its name: whose it is, its date, how much is done. */
+  facts: readonly string[];
+  due: Day;
+  /** What would move it, in words; `mine` where it can be asked for, and doesn't wait for something else. */
+  moves: { words: string; mine: boolean } | null;
+  open: Press;
+}
+
+/** `Lates`: everything past its date against one line for today. In the order of what each holds up, never of its days. */
+export interface LatesProps {
+  today: Day;
+  /** What its rows are, for a screen reader. */
+  label: string;
+  /** The rows, and headings over those that follow. */
+  rows: readonly (PastDue | { head: string; words: string })[];
+  /** Opens the list, from the line that says how many rows were left out. */
+  onList: () => void;
+}
+
+/** `Months`: every commitment as a stone in its month. */
+export interface MonthsProps {
+  today: Day;
+  said: string;
+  items: readonly { on: Day; state: StoneState }[];
+  /** The days the contract gives, by their month: "15 or 22 Jun", and what they are for a screen reader. */
+  contract: ReadonlyMap<string, { words: string; heard: string }>;
 }
 
 /** A commitment that waits, by name, as the list has it. */

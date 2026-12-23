@@ -607,14 +607,6 @@ export const ar: Messages = {
       other: 'يضم الفريق {count} شخص من {parties}.',
     },
     parties: { zero: 'لا أطراف', one: 'طرف واحد', two: 'طرفين', few: '{count} أطراف', many: '{count} طرفًا', other: '{count} طرف' },
-    runWaiting: {
-      zero: '{sentence}.',
-      one: '{sentence}، وينتظرك شخص واحد.',
-      two: '{sentence}، وينتظرك شخصان.',
-      few: '{sentence}، وينتظرك {count} أشخاص.',
-      many: '{sentence}، وينتظرك {count} شخصًا.',
-      other: '{sentence}، وينتظرك {count} شخص.',
-    },
   },
   commitments: {
     title: 'الالتزامات',

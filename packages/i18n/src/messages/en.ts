@@ -397,7 +397,6 @@ export const en = {
     planTeamNoDate: plural({ one: '1 person from {parties} is on the team.', other: '{count} people from {parties} are on the team.' }),
     parties: plural({ one: '1 party', other: '{count} parties' }),
     /** Run's sentence for those who read the work bar: the work bar's title, then the people waiting on the reader's own late or at-risk commitments. */
-    runWaiting: plural({ one: '{sentence}, and 1 person is waiting on you.', other: '{sentence}, and {count} people are waiting on you.' }),
   },
   commitments: {
     title: 'Commitments',

@@ -1,0 +1,153 @@
+/**
+ * What Run's home says (docs/ui/pages/roles.md section 7): what is past its date and what would move it, every commitment
+ * by its month, and what is live on each page of the space. A commitment is masculine in Arabic, so one is «متأخر».
+ */
+import { secondCount } from './counts';
+import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
+import { isolateName, joinList, names, personName } from './names';
+
+const plural = (p: Plural): Plural => p;
+
+const words = {
+  en: {
+    updated: { today: 'Updated today, {time}', on: 'Updated {date}, {time}' },
+    moved: plural({ one: '1 more late since {date}', other: '{count} more late since {date}' }),
+    you: 'You',
+    due: 'due {date}',
+    done: '{percent} done',
+    noDate: 'No new date yet',
+    expected: 'Expected {date}',
+    nobody: 'No one has it yet',
+    behind: { one: '{Count} more is late behind {these}', other: '{Count} more are late behind {these}', these: ['it', 'them', 'them'] },
+    forBoth: 'Waits for both of them',
+    also: 'Late, waiting for earlier work',
+    ask: { one: 'Ask {name} for a date', both: 'Ask both for a date', all: 'Ask all {count} for a date', asked: '{names} asked for a date today', unreached: '{names} can’t be reached in the app, so ask in person.', did: 'I’ve asked in person' },
+    say: 'Say when yours will land',
+    open: 'Open Commitments',
+    months: { title: plural({ one: 'One commitment, by its month', other: '{count} commitments, month by month' }), said: '{all}: {states}' },
+    key: { done: '{count} done', late: plural({ one: '{count} past its date', other: '{count} past their dates' }), risk: '{count} at risk', held: plural({ one: '{count} at risk, can’t start on its date', other: '{count} at risk, can’t start on their dates' }), open: '{count} to come' },
+    list: { late: 'Past their dates', risk: 'At risk', held: 'At risk, can’t start on their dates', open: 'To come', done: 'Done' },
+    wait: { one: '{count} of them wait on {name}: {parts}.', both: '{count} of them wait on the first two above: {parts}.', many: '{count} of them wait on work that is late: {parts}.', late: '{count} already late', ahead: '{count} still ahead' },
+    pages: 'In {space}',
+    next: 'Next dates',
+    tasks: { started: plural({ one: '{count} was planned to start by now: {parts}', other: '{count} were planned to start by now: {parts}' }), none: 'None was planned to start by now', done: '{count} done', onTrack: '{count} on track', late: plural({ one: '{count} past its date', other: '{count} past their dates' }), risk: '{count} at risk', held: '{count} held up' },
+    decisions: { lookBack: plural({ one: '{count} to look back on today', other: '{count} to look back on today' }), make: '{count} to make', open: '{count} still open', yours: '{count} for you to answer', with: '{count} with {name}', sponsor: '{count} with the sponsor', none: 'None is waiting' },
+    heard: { since: '{name} since {date}', never: '{name}, no word yet', and: plural({ one: '{first}, and 1 more', other: '{first}, and {count} more' }), none: 'Nothing is waiting for word' },
+    unheard: { said: 'No word yet', go: 'See what to ask about' },
+    kept: 'Kept {date}',
+    none: { body: 'A task with an owner and a date is a commitment. They come from the Schedule.', go: 'Open the Schedule' },
+  },
+  ar: {
+    updated: { today: 'آخر تحديث اليوم {time}', on: 'آخر تحديث {date}، {time}' },
+    moved: plural({ one: 'تأخّر التزام واحد منذ {date}', two: 'تأخّر التزامان منذ {date}', few: 'تأخّرت {count} التزامات منذ {date}', many: 'تأخّر {count} التزامًا منذ {date}', other: 'تأخّر {count} التزام منذ {date}' }),
+    you: 'أنت',
+    due: 'موعده {date}',
+    done: 'اكتمل {percent}',
+    noDate: 'بلا موعد جديد بعد',
+    expected: 'المتوقع {date}',
+    nobody: 'بلا مسؤول بعد',
+    behind: { one: 'التزام آخر متأخر {these}', two: 'التزامان آخران متأخران {these}', other: '{Count} أخرى متأخرة {these}', these: ['بسببه', 'بسببهما', 'بسببها'] },
+    forBoth: 'بانتظار كليهما',
+    also: 'متأخرة بانتظار عمل قبلها',
+    ask: { one: 'طلب موعد من {name}', both: 'طلب موعد من كليهما', all: 'طلب المواعيد من أصحابها، وعددهم {count}', asked: 'طُلب الموعد اليوم من {names}', unreached: 'لا يصل طلب من التطبيق إلى {names}، فالطلب وجهًا لوجه أقرب.', did: 'طلبتُ الموعد وجهًا لوجه' },
+    say: 'تحديد موعد إنجاز ما عليك',
+    open: 'فتح الالتزامات',
+    months: { title: plural({ one: 'التزام واحد في شهره', two: 'التزامان، شهرًا بشهر', few: '{count} التزامات، شهرًا بشهر', many: '{count} التزامًا، شهرًا بشهر', other: '{count} التزام، شهرًا بشهر' }), said: '{all}: {states}' },
+    key: { done: '{count} منجزة', late: plural({ one: '{count} تجاوز موعده', two: '{count} تجاوزا موعديهما', other: '{count} تجاوزت مواعيدها' }), risk: '{count} معرّضة للخطر', held: plural({ one: '{count} معرّض للخطر، لا يمكن بدؤه في موعده', other: '{count} معرّضة للخطر، لا يمكن بدؤها في مواعيدها' }), open: '{count} قادمة' },
+    list: { late: 'تجاوزت مواعيدها', risk: 'معرّضة للخطر', held: 'معرّضة للخطر، لا يمكن بدؤها في مواعيدها', open: 'قادمة', done: 'منجزة' },
+    wait: { one: 'منها {count} بانتظار {name}: {parts}.', both: 'منها {count} بانتظار الالتزامين الأولين أعلاه: {parts}.', many: 'منها {count} بانتظار أعمال متأخرة: {parts}.', late: '{count} متأخرة', ahead: '{count} لم يحن موعدها' },
+    pages: 'في {space}',
+    next: 'المواعيد التالية',
+    tasks: { started: plural({ one: 'التزام واحد خُطط لبدئه حتى الآن: {parts}', two: 'التزامان خُطط لبدئهما حتى الآن: {parts}', few: '{count} التزامات خُطط لبدئها حتى الآن: {parts}', many: '{count} التزامًا خُطط لبدئها حتى الآن: {parts}', other: '{count} التزام خُطط لبدئها حتى الآن: {parts}' }), none: 'لم يحن بدء أي منها بعد', done: '{count} منجزة', onTrack: '{count} تسير حسب الخطة', late: plural({ one: '{count} تجاوز موعده', two: '{count} تجاوزا موعديهما', other: '{count} تجاوزت مواعيدها' }), risk: '{count} معرّضة للخطر', held: '{count} معطّلة' },
+    decisions: { lookBack: plural({ one: 'قرار واحد للمراجعة اليوم', two: 'قراران للمراجعة اليوم', few: '{count} قرارات للمراجعة اليوم', many: '{count} قرارًا للمراجعة اليوم', other: '{count} قرار للمراجعة اليوم' }), make: '{count} بانتظار اتخاذها', open: '{count} لم تُحسم بعد', yours: '{count} بانتظار ردك', with: '{count} لدى {name}', sponsor: '{count} لدى الراعي', none: 'لا قرارات منتظرة' },
+    heard: { since: '{name} منذ {date}', never: '{name} بلا خبر بعد', and: plural({ one: '{first}، وواحد آخر', two: '{first}، واثنان آخران', few: '{first}، و{count} أخرى', many: '{first}، و{count} أخرى', other: '{first}، و{count} أخرى' }), none: 'لا شيء ينتظر خبرًا' },
+    unheard: { said: 'لا خبر بعد', go: 'عرض ما يُسأل عنه' },
+    kept: 'أُوفي به {date}',
+    none: { body: 'كل مهمة لها مسؤول وموعد التزام، ومصدرها الجدول الزمني.', go: 'فتح الجدول الزمني' },
+  },
+} as const satisfies Record<Locale, unknown>;
+
+/** A Latin letter at the head of a sentence. */
+const opening = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+export interface RunCounts {
+  done: number;
+  onTrack: number;
+  late: number;
+  /** At risk, and held up by earlier work. */
+  risk: number;
+  held: number;
+}
+
+/** Run's words for a reader on a day: a date says its year only when it isn't this one's. */
+export function runWords(locale: Locale, today: string) {
+  const w = words[locale];
+  const near = (on: string) => on.slice(0, 4) === today.slice(0, 4);
+  const day = (on: string) => formatDate(locale, on, near(on) ? 'short' : 'medium');
+  const count = (n: number) => formatNumber(locale, n);
+  const of = (text: string, n: number) => interpolate(text, { count: count(n) });
+  const some = (parts: readonly (string | false | 0)[]) => parts.filter((part): part is string => !!part).join(locale === 'ar' ? '، و' : ', ');
+  /** The days the contract gives in one month: "3 and 31 Aug", "15 or 22 Jun". */
+  const daysIn = (given: readonly { on: string; or: string | null }[]) => {
+    const number = (on: string) => count(Number(on.slice(8)));
+    const joined = joinList(
+      locale,
+      given.map(({ on, or }) => (or && or.slice(0, 7) === on.slice(0, 7) ? `${number(on)} ${locale === 'ar' ? 'أو' : 'or'} ${number(or)}` : number(on))),
+    );
+    const last = given.at(-1)!;
+    const end = last.or && last.or.slice(0, 7) === last.on.slice(0, 7) ? last.or : last.on;
+    const month = day(end).replace(/^\d+/, '');
+    return `${joined.replace(/ و (?=\d)/g, ' و')}${month}`;
+  };
+  return {
+    ...w,
+    day,
+    daysIn,
+    updatedAt: (at: Date) => {
+      const time = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit' }).format(at);
+      const now = new Date();
+      return at.toDateString() === now.toDateString() ? interpolate(w.updated.today, { time }) : interpolate(w.updated.on, { time, date: formatDate(locale, at, 'short', 'local') });
+    },
+    movedSince: (n: number, on: string) => pluralise(locale, w.moved, n, { date: day(on) }),
+    /** "Three more are late behind them". */
+    behindThem: (n: number, roots: number) => {
+      const text = n === 2 && 'two' in w.behind ? w.behind.two : n === 1 ? w.behind.one : w.behind.other;
+      return interpolate(text, { Count: opening(secondCount(locale, n)), these: w.behind.these[Math.min(roots, 3) - 1]! });
+    },
+    askFor: (people: readonly string[]) => (people.length === 1 ? interpolate(w.ask.one, { name: personName(locale, people[0]!) }) : people.length === 2 ? w.ask.both : interpolate(w.ask.all, { count: secondCount(locale, people.length) })),
+    askedFor: (people: readonly string[]) => interpolate(w.ask.asked, { names: names(locale, people) }),
+    unreachable: (people: readonly string[]) => interpolate(w.ask.unreached, { names: names(locale, people) }),
+    inMonths: (n: number) => pluralise(locale, w.months.title, n),
+    keyOf: (state: 'done' | 'late' | 'risk' | 'held' | 'open', n: number) => {
+      const text = w.key[state];
+      return typeof text === 'string' ? of(text, n) : pluralise(locale, text, n);
+    },
+    /** What waits on the late work above: how many are late already, and how many still have time. */
+    waitsOn: (roots: readonly string[], late: number, ahead: number) => {
+      const parts = some([late > 0 && of(w.wait.late, late), ahead > 0 && of(w.wait.ahead, ahead)]);
+      return roots.length === 1 ? interpolate(w.wait.one, { count: count(late + ahead), name: isolateName(locale, roots[0]!), parts }) : interpolate(roots.length === 2 ? w.wait.both : w.wait.many, { count: count(late + ahead), parts });
+    },
+    startedBy: (c: RunCounts) => {
+      const all = c.done + c.onTrack + c.late + c.risk + c.held;
+      if (all === 0) return w.tasks.none;
+      if (all === c.done) return of(w.tasks.done, all);
+      const late = pluralise(locale, w.tasks.late, c.late);
+      return pluralise(locale, w.tasks.started, all, { parts: some([c.done && of(w.tasks.done, c.done), c.late && late, c.held && of(w.tasks.held, c.held), c.risk && of(w.tasks.risk, c.risk), c.onTrack && of(w.tasks.onTrack, c.onTrack)]) });
+    },
+    decisionsOf: ({ lookBack, open, decides, withSponsor, sponsor }: { lookBack: number; open: number; /** The reader decides them. */ decides: boolean; withSponsor: number; sponsor: { name: string | null; me: boolean } | null }) =>
+      some([
+        lookBack > 0 && pluralise(locale, w.decisions.lookBack, lookBack),
+        open > 0 && of(decides ? w.decisions.make : w.decisions.open, open),
+        withSponsor > 0 && (sponsor?.me ? of(w.decisions.yours, withSponsor) : sponsor?.name ? interpolate(w.decisions.with, { count: count(withSponsor), name: personName(locale, sponsor.name.split(/\s+/)[0]!) }) : of(w.decisions.sponsor, withSponsor)),
+      ]) || w.decisions.none,
+    /** Who or what nothing has been heard of, the first by name and how many more. */
+    notHeard: (lines: readonly { name: string; last: string | null }[]) => {
+      const [first] = lines;
+      if (!first) return w.heard.none;
+      const said = first.last ? interpolate(w.heard.since, { name: isolateName(locale, first.name), date: day(first.last) }) : interpolate(w.heard.never, { name: isolateName(locale, first.name) });
+      return lines.length === 1 ? said : pluralise(locale, w.heard.and, lines.length - 1, { first: said });
+    },
+  };
+}
+
+export type RunWords = ReturnType<typeof runWords>;
