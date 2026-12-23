@@ -267,6 +267,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
 
   // The live register (UX-51, step 2) says how many of the confirmed risks need attention, and the most serious
   // opens with its owner and its early sign. Today counts a risk only once a day to look at it again has passed.
+  await page.goto('/plan/risks');
   await expect(page.getByRole('heading', { level: 2, name: '3 risks need attention.' })).toBeVisible();
   await page.getByRole('main').getByRole('button', { name: /The testing release is planned for the wrong one of its two dates/ }).first().click();
   const worst = page.getByRole('dialog', { name: /The testing release is planned for the wrong one of its two dates\.$/ });
