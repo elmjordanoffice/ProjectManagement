@@ -340,12 +340,18 @@ export interface Column<R> {
   sort?: (row: R) => string | number | null;
 }
 
-/** `FullTable`: a workbench's table. Its heading stays, and so does its first column where the rest slides under it. On a phone the page gives the open list instead. */
+/** `FullTable`: a workbench's table. Its heading stays, and so does its first column where the rest slides under it. On a phone it is a list, which it makes itself. */
 export interface FullTableProps<R> {
   label: string;
+  /**
+   * In the order they are needed, dates before what is needed less: where there is no room for all, the last ones wait
+   * past the edge. Keep the same array from one render to the next (`useMemo`), and only the rows that change are drawn again.
+   */
   columns: readonly Column<R>[];
   rows: readonly R[];
   idOf: (row: R) => string;
+  /** What a phone shows of a row with its name, which is the first column's: its stone or its face, what is said under it, and what stands at its end. */
+  entry: (row: R) => Pick<RowProps, 'mark' | 'face' | 'note' | 'end'>;
   onOpen?: (row: R) => void;
   chosen?: string | null;
 }

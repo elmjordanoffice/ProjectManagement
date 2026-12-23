@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { columnDate, formatPercent, headlines, type HeadlineAt, type HeadlineSaid } from '@almodeer/i18n';
-import { Face } from '@/drawings';
+import { Face, Stone } from '@/drawings';
 import {
   Act,
   Acts,
@@ -54,6 +54,7 @@ import {
   useLook,
   Words,
   Workbench,
+  type Column,
   type MessageStep,
   type Source,
 } from '@/kit';
@@ -531,10 +532,24 @@ function Register({ many = false }: { many?: boolean }) {
   );
 }
 
+type Job = (typeof work)[number];
+const jobs = [...work, ...work.map((row) => ({ ...row, id: `${row.id}b` })), ...work.map((row) => ({ ...row, id: `${row.id}c` }))];
+
 function Table() {
   const say = useSay();
   const { locale } = useLook();
   const [open, setOpen] = useState<string | null>('3');
+  const columns = useMemo<readonly Column<Job>[]>(() => {
+    const words = (en: string, ar: string) => (locale === 'ar' ? ar : en);
+    return [
+      { id: 'name', title: words('Task', 'المهمة'), width: 'rest', cell: (row) => row.name, sort: (row) => row.name },
+      { id: 'due', title: words('Due', 'الموعد'), width: 100, end: true, cell: (row) => columnDate(locale, TODAY, { on: row.due }), sort: (row) => row.due },
+      { id: 'plan', title: words('If the rest goes to plan', 'إن سار الباقي حسب الخطة'), width: 168, end: true, cell: (row) => columnDate(locale, TODAY, { on: row.plan }), sort: (row) => row.plan },
+      { id: 'done', title: words('Done', 'المنجز'), width: 88, end: true, cell: (row) => formatPercent(locale, row.done / 100), sort: (row) => row.done },
+      { id: 'who', title: words('Owner', 'المسؤول'), width: 140, cell: (row) => row.who, sort: (row) => row.who },
+      { id: 'waits', title: words('Waits on', 'بانتظار'), width: 160, cell: (row) => row.waits ?? '' },
+    ];
+  }, [locale]);
   return (
     <Workbench
       name={say('The work', 'العمل')}
@@ -543,18 +558,16 @@ function Table() {
     >
       <FullTable
         label={say('The work', 'العمل')}
-        rows={[...work, ...work.map((row) => ({ ...row, id: `${row.id}b` })), ...work.map((row) => ({ ...row, id: `${row.id}c` }))]}
+        rows={jobs}
         idOf={(row) => row.id}
+        entry={(row) => ({
+          mark: <Stone state={row.done === 100 ? 'done' : row.due < TODAY ? 'late' : 'open'} />,
+          note: <Facts of={[row.who, say(`${formatPercent(locale, row.done / 100)} done`, `اكتمل ${formatPercent(locale, row.done / 100)}`)]} />,
+          end: columnDate(locale, TODAY, { on: row.due }),
+        })}
         chosen={open}
         onOpen={(row) => setOpen(row.id)}
-        columns={[
-          { id: 'name', title: say('Task', 'المهمة'), width: 'rest', cell: (row) => row.name, sort: (row) => row.name },
-          { id: 'who', title: say('Owner', 'المسؤول'), width: 140, cell: (row) => row.who, sort: (row) => row.who },
-          { id: 'waits', title: say('Waits on', 'بانتظار'), width: 160, cell: (row) => row.waits ?? '' },
-          { id: 'done', title: say('Done', 'المنجز'), width: 88, end: true, cell: (row) => formatPercent(locale, row.done / 100), sort: (row) => row.done },
-          { id: 'due', title: say('Due', 'الموعد'), width: 100, end: true, cell: (row) => columnDate(locale, TODAY, { on: row.due }), sort: (row) => row.due },
-          { id: 'plan', title: say('If the rest goes to plan', 'إن سار الباقي حسب الخطة'), width: 168, end: true, cell: (row) => columnDate(locale, TODAY, { on: row.plan }), sort: (row) => row.plan },
-        ]}
+        columns={columns}
       />
     </Workbench>
   );
