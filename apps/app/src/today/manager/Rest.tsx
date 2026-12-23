@@ -8,7 +8,7 @@ import { usePeoplePrompts } from '../../commitments/peoplePrompts';
 import { faceOf, sideOf } from '../faces';
 import type { Lead } from './leading';
 import { useDayPage } from '../day';
-import { StandupAgain } from '../Parts';
+import { SinceWay, StandupAgain } from '../Parts';
 import { canStart, underWay } from './ready';
 import { comingRow, laterThing } from './rows';
 
@@ -124,9 +124,7 @@ export function Foot({ rule }: { rule: boolean }) {
       <Act small onPress={() => open('meeting')}>
         {say.foot.meeting}
       </Act>
-      <Act small onPress={() => open('since')}>
-        {say.foot.since}
-      </Act>
+      <SinceWay />
       <StandupAgain />
     </>
   );

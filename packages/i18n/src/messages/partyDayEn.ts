@@ -78,6 +78,8 @@ export const partyDayEn = {
     you: 'You owe',
     them: '{party} owes you',
     is: 'done',
+    /** The group of the list that holds what either side has done. */
+    finished: 'Done',
   },
   delivery: {
     round: plural({ one: 'Delivered on {date}', other: 'Delivered again on {date}, round {count}' }),

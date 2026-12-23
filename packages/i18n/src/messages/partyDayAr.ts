@@ -64,6 +64,7 @@ export const partyDayAr: PartyDay = {
     you: 'عليك',
     them: 'لك على {party}',
     is: 'أُنجز',
+    finished: 'المنجز',
   },
   delivery: {
     round: { zero: 'سُلّم في {date}', one: 'سُلّم في {date}', two: 'أُعيد تسليمه في {date}، للمرة الثانية', few: 'أُعيد تسليمه في {date}، الجولة {count}', many: 'أُعيد تسليمه في {date}، الجولة {count}', other: 'أُعيد تسليمه في {date}، الجولة {count}' },

@@ -89,6 +89,9 @@ async function openSince(page: Page, locale: Locale = 'en') {
 /** The lines of that panel. */
 const linesOf = (panel: Locator) => panel.getByRole('list').getByRole('listitem');
 
+/** What Today writes for a line. The marks that hold a name's direction are the browser's own there, so none stand in the words. */
+const onToday = (words: string) => words.replace(/[\u2066-\u2069]/g, '');
+
 test.describe('C12, since you last looked', () => {
   test('Omar’s list on their Today starts empty, then holds the weekly status, the question and the note until each is opened or marked seen', async ({ page, browser, playwright }) => {
     const m = MESSAGES.en;
@@ -112,9 +115,9 @@ test.describe('C12, since you last looked', () => {
     await trpc(layla, 'status.writeNote', { projectId: DEMO.project, body: NOTE }, 'mutation');
     await layla.dispose();
 
-    const shared = (within: Locator) => within.getByRole('button', { name: sinceLineText('en', { kind: 'shared', title: WEEKLY }) });
-    const asked = (within: Locator) => within.getByRole('button', { name: sinceLineText('en', { kind: 'question', asks: 'decide', question: QUESTION }) });
-    const noted = (within: Locator) => within.getByRole('button', { name: sinceLineText('en', { kind: 'note', body: NOTE }) });
+    const shared = (within: Page | Locator) => within.getByRole('button', { name: sinceLineText('en', { kind: 'shared', title: WEEKLY }) });
+    const asked = (within: Page | Locator) => within.getByRole('button', { name: sinceLineText('en', { kind: 'question', asks: 'decide', question: QUESTION }) });
+    const noted = (within: Page | Locator) => within.getByRole('button', { name: sinceLineText('en', { kind: 'note', body: NOTE }) });
     await page.goto('/sponsor');
     // The three stand on the page itself, and in the panel that holds all that changed.
     const onPage = page.getByRole('region', { name: m.since.title });
@@ -123,7 +126,7 @@ test.describe('C12, since you last looked', () => {
     for (const line of [shared, asked, noted]) {
       await expect(line(panel)).toBeVisible();
       // Beneath each, who made the change: Layla.
-      await expect(line(panel)).toContainText(USERS.layla.name);
+      await expect(linesOf(panel).filter({ has: line(page) })).toContainText(USERS.layla.name);
     }
     await expect(linesOf(panel)).toHaveCount(3);
     await expectAccessible(page);
@@ -183,6 +186,23 @@ test.describe('C12, since you last looked', () => {
     await expect(linesOf(await openSince(page)).first()).toBeVisible();
   });
 
+  test('a first visit to Today starts the list, whether or not it is opened', async ({ page, playwright }) => {
+    await presetLook(page, 'en', 'light');
+    await forgetLastLook(USERS.yousef.email);
+    const visited = page.waitForResponse((answer) => answer.url().includes('since.list') && answer.ok());
+    await signInAs(page, USERS.yousef.email, '/today');
+    await setLanguage(page.request, 'en');
+    await visited;
+
+    // Weeks may pass before Yousef opens it: what happened meanwhile is in it.
+    const layla = await signedIn(await playwright.request.newContext({ baseURL: test.info().project.use.baseURL }), USERS.layla.email);
+    const sdd = (await planTasks(layla)).get(SDD)!;
+    await trpc(layla, 'tasks.addComment', { taskId: sdd.id, body: 'The date depends on the client’s test plan.', files: [] }, 'mutation');
+    await layla.dispose();
+    await page.reload();
+    await expect(linesOf(await openSince(page)).filter({ hasText: `New comment on ${SDD}.` })).toHaveCount(1);
+  });
+
   for (const locale of ['en', 'ar'] as const) {
     for (const appearance of ['light', 'dark'] as const) {
       test(`Yousef’s Today shows Layla’s new comment on their task, which clears when opened (${locale}, ${appearance})`, async ({ page, playwright }) => {
@@ -202,13 +222,13 @@ test.describe('C12, since you last looked', () => {
         await trpc(layla, 'tasks.addComment', { taskId: sdd.id, body: 'Section 5 is next, once the interface specification arrives.', files: [] }, 'mutation');
         await layla.dispose();
 
-        const words = sinceLineText(locale, { kind: 'task_comment', task: SDD });
-        const line = () => panel.getByRole('button', { name: words });
+        const words = onToday(sinceLineText(locale, { kind: 'task_comment', task: SDD }));
+        const line = () => panel.getByRole('button', { name: words, exact: true });
         await page.reload();
         panel = await openSince(page, locale);
         await expect(line()).toBeVisible();
         // Beneath it, who made the change and when.
-        await expect(line()).toContainText(USERS.layla.name);
+        await expect(linesOf(panel).filter({ has: page.getByRole('button', { name: words, exact: true }) })).toContainText(USERS.layla.name);
         await expectAccessible(page);
 
         // Leaving Today and coming back still lists it.
@@ -246,7 +266,7 @@ test.describe('C12, since you last looked', () => {
       await signInAs(page, USERS.hana.email, '/today');
       const panel = await openSince(page, locale);
       const list = panel.getByRole('list');
-      await expect(list.getByRole('button', { name: sinceLineText(locale, { kind: 'report_prepared', title: WEEKLY, scheduled: false }) }).first()).toBeVisible();
+      await expect(list.getByRole('button', { name: onToday(sinceLineText(locale, { kind: 'report_prepared', title: WEEKLY, scheduled: false })) }).first()).toBeVisible();
       await expect(list.getByRole('button', { name: new RegExp(`^${m.since.lines.note.split('{body}')[0]!.trim()}`) })).toBeVisible();
       await expectAccessible(page);
       await panel.getByRole('button', { name: m.since.markAll }).click();

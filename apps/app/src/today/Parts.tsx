@@ -67,10 +67,21 @@ export function StandupAgain() {
   ) : null;
 }
 
+/** The way to what changed. It is read with the page, not once it is opened: a person's list starts on their first visit, so whoever opens it weeks later finds those weeks in it. */
+export function SinceWay() {
+  const { open, projectId, say, space } = useDayPage();
+  useQuery(useTRPC().since.list.queryOptions({ projectId, space }));
+  return (
+    <Act small onPress={() => open('since')}>
+      {say.foot.since}
+    </Act>
+  );
+}
+
 /** The small ways out at the foot of a Today that manages nothing: what changed, their other projects, and the private reviews of whoever holds one. */
 export function SmallFoot({ others: names = true, since = true, children }: { /** The page has their other projects on it already. */ others?: boolean; /** The same for what changed. */ since?: boolean; children?: ReactNode }) {
   const { c, layout, locale } = useLook();
-  const { go, open, say, today } = useDayPage();
+  const { go, say, today } = useDayPage();
   const { chooseAllProjects, held } = useSession();
   const reviews = usePrivateReviews(false);
   const others = names && held.offered ? held.projects.length - 1 : 0;
@@ -78,11 +89,7 @@ export function SmallFoot({ others: names = true, since = true, children }: { /*
   return (
     <View style={{ marginTop: layout === 'phone' ? 20 : 28, paddingTop: 12, borderTopWidth: 1, borderColor: c.hair }}>
       <Acts>
-        {since ? (
-          <Act small onPress={() => open('since')}>
-            {say.foot.since}
-          </Act>
-        ) : null}
+        {since ? <SinceWay /> : null}
         {children}
         {others > 0 ? (
           <Act small onPress={chooseAllProjects}>

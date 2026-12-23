@@ -39,19 +39,27 @@ export function Owed() {
   const left = (ofMine: boolean) => undated.filter((p) => p.mine === ofMine && !p.kept).length;
   const heading = say.owes(openOf(youOwe).length + left(true), openOf(youAreOwed).length + left(false), us);
   const from = reads.project.data?.startsOn ?? [...mine, ...theirs].sort(byDue)[0]?.due.on ?? today;
+  const day = (due: SidesPiece['due']) => (
+    <Words as="note" piece>
+      {slipDue({ locale, today }, due, true)}
+    </Words>
+  );
   const list = (pieces: readonly SidesPiece[], ofMine: boolean) => [
-    ...pieces.map(({ id, name, due, done, stands }) => ({
-      id,
-      name,
-      note: whole.get(id) ?? (stands && !done ? stands.words : undefined),
-      end: (
-        <Words as="note" piece>
-          {slipDue({ locale, today }, due, true)}
-        </Words>
-      ),
-      state: done ? ('done' as const) : stands?.tone === 'late' ? ('late' as const) : stands?.tone === 'risk' ? ('risk' as const) : ('open' as const),
-    })),
-    ...undated.filter((p) => p.mine === ofMine).map((p) => ({ id: p.taskId, name: p.name, state: p.kept ? ('done' as const) : ('open' as const) })),
+    ...pieces
+      .filter((p) => !p.done)
+      .map(({ id, name, due, stands }) => ({
+        id,
+        name,
+        note: whole.get(id) ?? stands?.words,
+        end: day(due),
+        state: stands?.tone === 'late' ? ('late' as const) : stands?.tone === 'risk' ? ('risk' as const) : ('open' as const),
+      })),
+    ...undated.filter((p) => p.mine === ofMine && !p.kept).map((p) => ({ id: p.taskId, name: p.name, state: 'open' as const })),
+  ];
+  // What is done is owed by nobody, so it stands apart. Its day stays the agreed one, as drawn: the day we finished ours would say how late we were.
+  const finished = [
+    ...[...mine, ...theirs].filter((p) => p.done).sort(byDue).map((p) => ({ id: p.id, name: p.name, state: 'done' as const, end: day(p.due) })),
+    ...undated.filter((p) => p.kept).map((p) => ({ id: p.taskId, name: p.name, state: 'done' as const, end: undefined })),
   ];
   return (
     <View role="region" aria-label={heading}>
@@ -84,6 +92,7 @@ export function Owed() {
         groups={[
           { id: 'mine', title: say.owed.you, items: list(mine, true) },
           { id: 'theirs', title: say.them(us), items: list(theirs, false) },
+          { id: 'done', title: say.owed.finished, items: finished },
         ].filter((group) => group.items.length > 0)}
       />
     </View>

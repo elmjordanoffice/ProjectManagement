@@ -1002,7 +1002,7 @@ test('Today offers the project manager to move unfinished work, says where Go-li
 
   // Put off, it says so in its place with the way back, needs nobody, and is gone once the page is opened again.
   const link = mainNav(page).getByRole('link', { name: /^Today, \d+ things? needs? you$/ });
-  const before = Number(/\d+/.exec((await link.getAttribute('aria-label'))!)![0]);
+  const before = Number(/\d+/.exec(await link.innerText())![0]);
   await offer.getByRole('button', { name: 'Not this week', exact: true }).click();
   await expect(offer.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
   await expect(mainNav(page).getByRole('link', { name: new RegExp(`^Today, ${before - 1} things? needs? you$`) })).toBeVisible();
@@ -1025,13 +1025,20 @@ test('the sponsor sees Go-live’s forecast but is not offered the move; a clien
   await expect(page.getByRole('menuitem', { name: 'Move unfinished work to after today' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  // The client's page has the contract's date in the project's own button, and no other day for it anywhere.
+  // The client's page has the contract's date in the project's own button and in the list of what is owed, and no other day for it.
   await page.context().clearCookies();
   await signInAs(page, USERS.salma.email, '/today');
   await expectPage(page, 'Today');
   await expect(projectButton(page, 'Qamar patient portal')).toHaveAccessibleName(/31\sAug in the contract/);
   await expect(projectButton(page, 'Qamar patient portal')).not.toHaveAccessibleName(/Dec|Sep|pace|plan/);
-  await expect(page.getByRole('main')).not.toContainText(/26\sSep|8\sDec|at the pace|goes to plan/);
+  await expect(page.getByRole('main')).not.toContainText(/8\sDec|at the pace|goes to plan/);
+  await page.getByRole('main').getByRole('button', { name: 'Show as a list', exact: true }).click();
+  const owed = page.getByRole('dialog', { name: 'Between you and Sarab Systems' });
+  await expect(owed.getByRole('listitem').filter({ hasText: /^Go-\u2060?live/ })).toHaveText(/^Go-\u2060?live\s*31\sAug$/);
+  await expect(owed).not.toContainText(/8\sDec/);
+  // What is done stands apart from what is still owed, so the count in the page's words is the list's.
+  await expect(owed.getByRole('list', { name: 'Sarab Systems owes you' }).getByRole('listitem')).toHaveCount(7);
+  await expect(owed.getByRole('list', { name: 'Done' })).toContainText(/Project kick-off\s*17\sJan/);
 });
 
 test('the plan reads right to left in Arabic', async ({ page }) => {

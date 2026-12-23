@@ -23,9 +23,10 @@ export function useSince({ away, go, open, openTask, projectId, shut, space }: P
   const refresh = () => void qc.invalidateQueries({ queryKey: trpc.since.list.queryKey(input) });
   const openLine = useMutation(trpc.since.open.mutationOptions({ onSettled: refresh }));
   const markAll = useMutation(trpc.since.markAll.mutationOptions({ onSettled: refresh, meta: { saysWhy: true } }));
-  // The first visit stays said while its list is shown, though reading it again finds the visit made.
+  // The first visit stays said while its list is shown, though reading it again finds the visit made. Once a line has stood there, there has been something.
   const [first, setFirst] = useState(false);
   if (list.data?.firstVisit && !first) setFirst(true);
+  if (list.data?.lines.length && first) setFirst(false);
   const newest = list.data?.newest ?? null;
   const follow = (line: SinceLineView) => {
     openLine.mutate({ ...input, lineId: line.id, newest: newest ?? line.at });
