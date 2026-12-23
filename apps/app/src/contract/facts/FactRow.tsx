@@ -159,7 +159,7 @@ export function KeptFact(of: FactRowOf) {
   const left = fact.reviewStatus === 'rejected';
   const cited = fact.citations[0];
   const reason = left && fact.rejectionReason ? m.review.rejectReasons[fact.rejectionReason as keyof typeof m.review.rejectReasons] : null;
-  const changed = fact.reviewStatus === 'corrected' && fact.reviewedOn ? interpolate(paper.fact.changed, { date: formatDate(locale, fact.reviewedOn, 'medium') }) : null;
+  const changed = !now && fact.reviewStatus === 'corrected' && fact.reviewedOn ? interpolate(paper.fact.changed, { date: formatDate(locale, fact.reviewedOn, 'medium') }) : null;
   const under = [reason, changed, wasRead(m, locale, fact), fact.note ? isolate(fact.note) : null].filter(Boolean);
   const end = now ? (
     <Done words={now} landing={`fact:${fact.id}`} {...(readOnly ? {} : { undo: onReopen })} />

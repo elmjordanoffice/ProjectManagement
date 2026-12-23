@@ -39,8 +39,14 @@ function Facts() {
   const { manages } = contract;
   const items = useQuery(trpc.reading.items.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
   if (!manages) return <Brief name={name} top={<NotShared back={{ words: m.nav.documents, href: PAGE_HREF.documents }} />} />;
-  const failed = contract.failed ?? (items.isError && !items.data ? { error: items.error, retry: () => void items.refetch() } : null);
-  if (failed) return <Brief name={name} top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
+  const unread = items.isError && !items.data ? items : null;
+  const error = contract.failed?.error ?? unread?.error;
+  // One press asks again for everything that didn't come.
+  const retry = () => {
+    contract.failed?.retry();
+    void unread?.refetch();
+  };
+  if (error) return <Brief name={name} top={<NotLoaded error={error} onRetry={retry} />} />;
   if (!contract.data || !items.data) return <Brief name={name} top={<Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 6 }]} />} />;
   if (!items.data.length) return <Unread name={name} data={contract.data} />;
   return (
