@@ -22,7 +22,7 @@ import { usePrepareRegisters } from '../registers/data';
 import { usePeople, useProject } from '../screens/hooks';
 import { MovedLine } from '../since/MovedLine';
 import { RehearsalRow } from '../rehearsal/Offer';
-import { useNavBadges } from '../shell/badges';
+import { usePageBadges } from '../shell/badges';
 import { LANDING, useNav, type SpaceItem } from '../shell/nav';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -84,7 +84,7 @@ function PlanAnswer() {
 function Home({ item }: { item: SpaceItem }) {
   const t = useTheme();
   const { projectRole, project } = useSession();
-  const badges = useNavBadges();
+  const badges = usePageBadges();
   // Opening Plan or Run keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
   usePrepareRegisters();
   const label = item.label(t.m);
@@ -110,7 +110,7 @@ function Home({ item }: { item: SpaceItem }) {
               title={page.label(t.m)}
               subtitle={page.line?.(t.m, t.locale, { approves: projectRole === 'manager' })}
               leading={<RowIcon icon={page.icon} />}
-              trailing={badge ? <Badge count={badge.count} strong={badge.strong} /> : undefined}
+              trailing={badge ? <Badge count={badge.count} /> : undefined}
               description={badge?.label}
               href={page.href}
             />

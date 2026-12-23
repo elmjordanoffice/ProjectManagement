@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { BacklogMove } from '@almodeer/domain';
-import { backlogSentenceText, countedInItemsText, doneOfText, epicsSentenceText, formatDate, interpolate, isolate, pluralise, releasesSentenceText, releaseTitle } from '@almodeer/i18n';
+import { backlogSentenceText, countedInItemsText, doneOfText, epicsSentenceText, formatDate, interpolate, isolate, pluralise, releaseLeftText, releasesSentenceText, releaseTitle } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -396,7 +396,7 @@ function ReleasesView({ page }: { page: BacklogPage }) {
                     {[
                       doneOfText(t.locale, r.forecast.unit, r.forecast.done, r.forecast.scope),
                       r.deliveredOn ? interpolate(w.delivered, { date: date(r.deliveredOn) }) : w.notDelivered,
-                      r.items > 0 ? (r.notAccepted > 0 ? pluralise(t.locale, w.notAccepted, r.notAccepted) : w.allAccepted) : null,
+                      r.items > 0 ? (releaseLeftText(t.locale, r.left) ?? w.allAccepted) : null,
                     ]
                       .filter(Boolean)
                       .join(' · ')}

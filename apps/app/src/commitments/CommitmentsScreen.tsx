@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { byRisk, chainAround, datedReasons, isAtRisk, isLateOrAtRisk, mergeChains, type MergedChain } from '@almodeer/domain';
-import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { doneText, dueDayText, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -31,7 +31,7 @@ import { chainDrawing, chainSentence } from './chainDrawing';
 import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
 import { owedTo } from './owed';
-import { heldUp, linksBetween, partyDate, waitingSentence, type LinkedRow, type RowLinks } from './party';
+import { heldUp, linkItem, linksBetween, partyDate, waitingSentence, waitsOnBesides, waitsOnItSentence, type LinkedRow, type RowLinks } from './party';
 import { ExportCommitments } from './ExportCommitments';
 import { canCheckIn, commitmentDates, EstimateStatus, reasonText, type Estimate } from './estimate';
 import {
@@ -425,7 +425,7 @@ function ChainCard({ chain, data, first }: { chain: MergedChain; data: Commitmen
   const sheet = useTaskSheet();
   const index = new Map(data.commitments.map((c) => [c.taskId, c]));
   const people = new Map(data.people.map((p) => [p.id, p]));
-  const drawing = chainDrawing(chain, index);
+  const drawing = chainDrawing(chain, index, data.myPersonId);
   const nameOf = (id: string) => index.get(id)?.name ?? '';
   const sentence = chainSentence(t.locale, t.m, chain, nameOf);
   const items = drawing.ids.map((id) => {
@@ -434,8 +434,8 @@ function ChainCard({ chain, data, first }: { chain: MergedChain; data: Commitmen
       id,
       name: c.name,
       owner: { name: names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? '')) },
-      date: day(t.locale, c.due, 'short'),
-      late: drawing.late.has(id),
+      date: dueDayText(t.locale, c.due, c.otherDue, 'short'),
+      told: drawing.told.get(id),
     };
   });
   return (
@@ -483,7 +483,7 @@ function AllCommitments({ data }: { data: CommitmentsData }) {
       {/* What the view is for; a phone has no line of purpose under a page's title (docs/redesign.md section 4). */}
       {t.layout === 'phone' ? null : (
         <Text variant="footnote" tone="muted">
-          {t.m.commitments.listIntro}
+          {dated ? t.m.commitments.listIntroDated : t.m.commitments.listIntro}
         </Text>
       )}
       <FilterBar
@@ -751,21 +751,15 @@ function PartyCommitments() {
  * the reader's own side is named as theirs, so the client's late review and our late design work
  * read as one story, with both sides of the delay in view.
  */
-function LinkLines({ links, waits }: { links: RowLinks; /** What it waits for is already said, in the sentence above. */ waits: boolean }) {
+function LinkLines({ waitsOn, holdsUp }: { /** Without what the sentence above already names. */ waitsOn: LinkedRow[]; holdsUp: LinkedRow[] }) {
   const t = useTheme();
-  const item = (r: LinkedRow) =>
-    r.overdue
-      ? interpolate(t.m.commitments.linkOverdue, { name: r.name })
-      : r.due
-        ? interpolate(r.planned ? t.m.commitments.linkPlanned : t.m.commitments.linkDue, { name: r.name, date: day(t.locale, r.due, 'short') })
-        : r.name;
-  const items = (rows: LinkedRow[]) => joinList(t.locale, rows.map(item));
-  const yours = links.waitsOn.filter((r) => r.yours);
-  const others = links.waitsOn.filter((r) => !r.yours);
+  const items = (rows: LinkedRow[]) => joinList(t.locale, rows.map((r) => linkItem(t.m, t.locale, r)));
+  const yours = waitsOn.filter((r) => r.yours);
+  const others = waitsOn.filter((r) => !r.yours);
   const lines = [
-    others.length > 0 && !waits ? interpolate(t.m.commitments.linkWaitsOn, { items: items(others) }) : null,
-    yours.length > 0 && !waits ? interpolate(t.m.commitments.linkWaitsOnYours, { items: items(yours) }) : null,
-    links.holdsUp.length > 0 ? interpolate(t.m.commitments.linkHoldsUp, { items: items(links.holdsUp) }) : null,
+    others.length > 0 ? interpolate(t.m.commitments.linkWaitsOn, { items: items(others) }) : null,
+    yours.length > 0 ? interpolate(t.m.commitments.linkWaitsOnYours, { items: items(yours) }) : null,
+    holdsUp.length > 0 ? interpolate(t.m.commitments.linkHoldsUp, { items: items(holdsUp) }) : null,
   ].filter((l): l is string => l !== null);
   return (
     <>
@@ -800,18 +794,19 @@ function PartyRow({
   const owners = names(t.locale, c.owners.map((o) => o.name));
   // Their own side's work that earlier work holds up is told as waiting, with nothing asked of them.
   const waits = c.relation === 'owes' && heldUp(c, today);
+  const whoWaits = waitsOnItSentence(t.locale, c);
   return (
     <View style={{ gap: space[2], paddingVertical: space[2], paddingHorizontal: space[2] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
         <Text variant="body" weight="600" autoDirection style={{ flexShrink: 1 }}>
           {c.name}
         </Text>
-        {c.kept ? <Tag label={t.m.commitments.kept} /> : c.overdue ? <Tag label={t.m.commitments.overdue} /> : null}
+        {c.kept ? <Tag label={doneText(t.locale, c.doneOn, 'medium')} /> : c.overdue ? <Tag label={t.m.commitments.overdue} /> : null}
       </View>
       <DetailLine
         parts={[
           owners,
-          c.due ? { text: partyDate(t.m, t.locale, { due: c.due, planned: c.planned }), late: c.overdue } : null,
+          c.due ? { text: partyDate(t.m, t.locale, { due: c.due, agreed: c.agreed, otherDue: c.otherDue }), late: c.overdue } : null,
           interpolate(t.m.commitments.percentDone, { percent: formatPercent(t.locale, c.percentComplete / 100) }),
         ]}
       />
@@ -820,10 +815,10 @@ function PartyRow({
           {waitingSentence(t.m, t.locale, c, rows)}
         </Text>
       ) : null}
-      {links ? <LinkLines links={links} waits={waits} /> : null}
-      {c.waiting.length > 0 ? (
+      {links ? <LinkLines waitsOn={waitsOnBesides(c, links, today)} holdsUp={links.holdsUp} /> : null}
+      {whoWaits ? (
         <Text variant="footnote" tone="muted" autoDirection>
-          {interpolate(t.m.commitments.waitingOn, { names: names(t.locale, c.waiting.map((w) => w.name)) })}
+          {whoWaits}
         </Text>
       ) : null}
       {mine && !c.kept && !waits ? (
@@ -832,6 +827,7 @@ function PartyRow({
             taskId: c.taskId,
             name: c.name,
             due: c.due,
+            otherDue: c.otherDue,
             percentComplete: c.percentComplete,
             milestone: false,
             personId: mine.personId,

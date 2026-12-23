@@ -46,7 +46,7 @@ export async function loadNotHeard(tx: Tx, projectId: string, userId: string, pi
     if (!c || c.kept || !t) continue;
     const list = (r.facts.owners as OwnerFact[] | null) ?? [];
     owners.set(r.record_id, list);
-    commitments.push({ taskId: r.record_id, name: c.name, due: c.due, start: t.start, partyId: r.party_id, owners: list, lastCheckin: str(r.facts.lastCheckin) });
+    commitments.push({ taskId: r.record_id, name: c.name, due: c.due, start: t.start, partyId: r.party_id, owners: list, lastCheckin: str(r.facts.lastCheckin), heldUp: c.heldUp });
   }
 
   const parties = of('party').map((r) => ({ id: r.record_id, name: String(r.facts.name), kind: String(r.facts.partyKind), lastWord: str(r.facts.lastWord) }));

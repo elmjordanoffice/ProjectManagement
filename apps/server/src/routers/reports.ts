@@ -40,8 +40,9 @@ import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/c
 import { worksInSprints } from '../sprintRecords/load';
 import { CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
 import { draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
+import { draftNotes } from '../reports/draftNotes';
 import { titleIn } from '../reports/frozen';
-import { deputyLines, layoutReport, outsideCopy, type LaidReport } from '../reports/layout';
+import { deputyLines, layoutReport, outsideCopy, withoutLeftOut, type LaidReport } from '../reports/layout';
 import { loadSources } from '../reports/sources';
 import { composeAgain, composedFigures, createReport, customIdsOf, editFigure, mustReadReport, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
 import { queueRuleDates } from '../reports/sweep';
@@ -402,7 +403,7 @@ export const reportsRouter = router({
         // A client's or vendor's representative, and anyone reading a report written for a client, read exactly what its files say (section 12.4).
         const outside = who?.org === 'guest' || content.audience === 'client';
         const languages = content.language === 'both' ? (['en', 'ar'] as const) : ([content.language] as const);
-        const laid = languages.map((locale) => layoutReport(content, { locale, title: titleIn(content, shared.title, locale), today })).map((l) => (outside ? outsideCopy(l) : l));
+        const laid = languages.map((locale) => layoutReport(content, { locale, title: titleIn(content, shared.title, locale) })).map((l) => withoutLeftOut(outside ? outsideCopy(l) : l));
         return {
           view: 'shared' as const,
           id: shared.id,
@@ -421,14 +422,19 @@ export const reportsRouter = router({
           ).rows[0] ?? { team: false, sponsor: false },
         };
       }
+      // Read before the report: a run that ends while the page is being read then still counts as running, and the app reads again.
+      // The other way round, the page would say that nothing is being drafted and that there is no summary, and stop asking.
+      const drafting = await draftingNow(tx, input.id);
       const report = await mustReadReport(tx, input.id);
       if (report.project_id !== input.projectId) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const c = report.content;
       const languages = c.language === 'both' ? (['en', 'ar'] as const) : ([c.language] as const);
-      const laid = languages.map((locale) => layoutReport(c, { locale, title: titleIn(c, report.title, locale), today }));
+      const draft = report.status === 'draft';
+      const laid = languages.map((locale) => layoutReport(c, { locale, title: titleIn(c, report.title, locale) })).map((l) => (draft ? l : withoutLeftOut(l)));
+      // What the managers read beside a draft and its readers never do, from the Schedule as it stands now.
+      const notes = { language: input.locale, blocks: draft ? draftNotes(c, laid[0]!, (await loadDue(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY)).snapshot, input.locale) : [] };
       const linesKeys: Partial<Record<'en' | 'ar', string>> = Object.fromEntries(laid.map((l) => [l.language, deputyLines(c, l).key]));
       const pm = await isProjectManager(tx, report.project_id);
-      const draft = report.status === 'draft';
       const flagged = flaggedItems(c.audience, c.blocks);
       const present = new Set(c.blocks.map((b) => b.key));
       const sprints = await worksInSprints(tx, report.project_id);
@@ -471,8 +477,9 @@ export const reportsRouter = router({
         commentReaders: { team: report.shared_with_roles.includes('team'), sponsor: report.shared_with_roles.includes('sponsor') },
         recipients: report.recipients ?? [],
         laid,
+        notes,
         words: wordsView(c, laid, linesKeys),
-        drafting: await draftingNow(tx, report.id),
+        drafting,
         deputy: ctx.ai().available,
         flagged: { blocks: flagged.blocks, entries: flagged.entries, reason: flagOf(c.audience) },
         includedOnPurpose: c.includedOnPurpose,
@@ -513,7 +520,7 @@ export const reportsRouter = router({
   editFigure: orgProcedure.input(rowInput.extend({ key: z.string().min(1).max(120), value: figureValue })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const report = await draftOf(tx, input.id);
-      return { version: await editFigure(tx, ctx.config.ALMODEER_TODAY, report, input.version, input.key, input.value as FigureValue) };
+      return { version: await editFigure(tx, report, input.version, input.key, input.value as FigureValue) };
     }),
   ),
 
@@ -536,7 +543,7 @@ export const reportsRouter = router({
           summary: input.summary ? keep(before.summary, input.summary) : null,
           points: input.points.map((p, i) => keep(before.points.find((b) => b.text === p) ?? before.points[i], p)),
         };
-        return { version: await writeWords(tx, ctx.config.ALMODEER_TODAY, report, input.version, { ...report.content.words, [input.language]: words }) };
+        return { version: await writeWords(tx, report, input.version, { ...report.content.words, [input.language]: words }) };
       }),
     ),
 
@@ -690,7 +697,7 @@ export const reportsRouter = router({
       const needed = [...flagged.blocks, ...flagged.entries];
       if (needed.length > 0 && !input.includeOnPurpose) throw bad('flagsNotIncluded');
       // What is included on purpose, the logo and the words as they read today are written first, so the fingerprint covers them.
-      const version = await readyForApproval(tx, ctx.config.ALMODEER_TODAY, report, input.version, needed);
+      const version = await readyForApproval(tx, report, input.version, needed);
       const approved = (await tx.execute<{ v: number }>(sql`select app.approve_outgoing(${report.id}, ${version}) as v`)).rows[0]!.v;
       // Deputy's words, where it drafted them, are approved with the report.
       await recordEvent(tx, { type: 'outgoing', id: report.id }, 'approved');
@@ -750,8 +757,8 @@ export const reportsRouter = router({
       if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
       // Under the reader's access: what they may not read is not composed. The period runs to today.
       const composition = composeReport(sources, { ...requestOf({ to_party_id: toParty, content }, content.blocks.map((b) => b.key), []), period: { from: content.period.from, to: today } });
-      const live: ReportContent = { ...content, period: { from: content.period.from, to: today }, blocks: composition.blocks, figures: composedFigures(composition.figures), entries: composition.entries, words: {} };
-      return { sentOn, laid: layoutReport(live, { locale: input.locale, title: titleIn(live, title, input.locale), today }) };
+      const live: ReportContent = { ...content, composedOn: today, period: { from: content.period.from, to: today }, blocks: composition.blocks, figures: composedFigures(composition.figures), entries: composition.entries, words: {} };
+      return { sentOn, laid: withoutLeftOut(layoutReport(live, { locale: input.locale, title: titleIn(live, title, input.locale) })) };
     });
   }),
 

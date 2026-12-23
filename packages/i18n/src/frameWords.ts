@@ -58,6 +58,7 @@ const en = {
     every: 'Every action',
     decide: 'Add a question to decide',
     documents: 'In the documents',
+    passages: plural({ one: '1 more passage', other: '{count} more passages' }),
     move: 'to move',
     open: 'to open',
     close: 'to close',
@@ -85,6 +86,8 @@ const en = {
     unread: 'The answer didn’t load',
     sources: plural({ one: '{count} source you can read. Deputy can be wrong.', other: '{count} sources you can read. Deputy can be wrong.' }),
     source: 'Source {number}',
+    /** At the foot where a question got no answer. */
+    only: { here: 'Answers come from the project’s records only.', everywhere: 'Answers come from your projects’ records only.' },
     /** Why a question gets no answer: about a person, asking for something to be made, or beyond the records. */
     refused: {
       person: { words: 'Almodeer doesn’t compare people', why: 'It can say what is late and what waits on it, for everyone alike.' },
@@ -156,6 +159,7 @@ const ar: FrameWords = {
     every: 'كل الإجراءات',
     decide: 'إضافة سؤال للبتّ فيه',
     documents: 'في المستندات',
+    passages: plural({ one: 'مقطع آخر', two: 'مقطعان آخران', few: '{count} مقاطع أخرى', many: '{count} مقطعًا آخر', other: '{count} مقطع آخر' }),
     move: 'للتنقل',
     open: 'للفتح',
     close: 'للإغلاق',
@@ -184,6 +188,7 @@ const ar: FrameWords = {
       other: 'من {count} مصدر يمكنك قراءتها. وقد يخطئ النائب.',
     }),
     source: 'المصدر {number}',
+    only: { here: 'الإجابات من سجلات المشروع وحدها.', everywhere: 'الإجابات من سجلات مشاريعك وحدها.' },
     refused: {
       person: { words: 'لا يقارن التطبيق بين الأشخاص', why: 'يمكنه أن يقول ما المتأخر وما الذي ينتظره، للجميع على السواء.' },
       not_a_question: { words: 'هنا تُطرح الأسئلة عن السجلات', why: 'تُعدّ المسودات في الصفحة التي تُرسل منها.' },

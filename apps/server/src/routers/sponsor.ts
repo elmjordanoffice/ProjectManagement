@@ -17,7 +17,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { mustReadDecision, optionsOf } from '../decisions/load';
-import { evidenceFor } from './decisions';
+import { evidenceFor } from '../decisions/record';
 import { todayOf } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { refreshStatus, type StatusRun } from '../status/pipeline';
@@ -158,6 +158,7 @@ export const sponsorRouter = router({
         if (!view) return null;
         const today = await todayOf(tx, p.id, ctx.config.ALMODEER_TODAY);
         const asks = await asksOf(tx, p.id, today);
+        const contract = view.forecast?.contract ?? (p.finishes_on ? { date: p.finishes_on, source: null } : null);
         return {
           id: p.id,
           name: p.name,
@@ -166,12 +167,11 @@ export const sponsorRouter = router({
           status: view.status,
           shown: view.shown,
           since: view.since,
-          /** Once the key date's milestone is done: the day it was done against the contract date. */
-          finished: view.forecast?.case === 'finished' ? (view.forecast.done ?? null) : null,
+          /** When it finishes, each date with what it rests on; the day it finished once it has (packages/domain `finishOf`). */
+          finish: view.forecast ? finishOf({ ...view.forecast, contract }) : null,
           updated: view.updated,
           timeZone: view.timeZone,
-          likely: view.forecast?.likely ?? view.forecast?.earliest ?? null,
-          contract: view.forecast?.contract?.date ?? p.finishes_on,
+          contract: contract?.date ?? null,
           waiting: asks.length,
           asks,
           due: await dueToMe(tx, p.id, today),

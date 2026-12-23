@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { Line, Rect } from 'react-native-svg';
-import { Drawing, Face, Stone, Stones, Tick } from '@/drawings';
-import { Acts, Band, Brief, Glass, Go, Panel, Second, useLook, Words, type GlassProps } from '@/kit';
+import { Drawing, Face, Stone, Stones } from '@/drawings';
+import { Acts, Band, Brief, Glass, Go, Panel, Row, Rows, Second, useLook, Words, type GlassProps } from '@/kit';
 import { AskField } from '@/kit/frame/AskField';
 import { Shelf, useSay, type Stories } from '../story';
 import { manager, whole } from './frame';
@@ -46,24 +46,18 @@ function TaskLine() {
 }
 
 function Fact({ name, note, end, mark, tone = 'mute' }: { name: string; note: string; end: string; mark: ReactNode; tone?: 'mute' | 'lateInk' | 'riskInk' | 'accentInk' }) {
-  const { c } = useLook();
   return (
-    <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderColor: c.hair }}>
-      <View style={{ paddingTop: 6 }}>{mark}</View>
-      <View style={{ flex: 1 }}>
-        <Words record tight weight="500">
-          {name}
-        </Words>
-        <Words as="note" tone="mute">
-          {note}
-        </Words>
-      </View>
-      <View style={{ maxWidth: '40%' }}>
+    <Row
+      plain
+      name={name}
+      note={note}
+      mark={mark}
+      end={
         <Words as="note" align="end" tone={tone}>
           {end}
         </Words>
-      </View>
-    </View>
+      }
+    />
   );
 }
 
@@ -87,10 +81,12 @@ function TaskPanel() {
           <Words as="note" weight="600" heading={3}>
             {say('19 commitments wait on it and the prototype', '19 التزامًا تنتظرها وتنتظر النموذج')}
           </Words>
-          <Fact name="Client review of the design" note="Salma Rahman" end={say('waits for both', 'بانتظارهما')} mark={<Stone state="open" />} />
-          <Fact name="Set up development and test environments" note="Tariq Habib" end={say('17 days late', 'متأخرة 17 يومًا')} tone="lateInk" mark={<Stone state="late" />} />
-          <Fact name="Hosting approved in writing" note="Rami Aoun" end={say('at risk', 'في خطر')} tone="riskInk" mark={<Stone state="risk" />} />
-          <Fact name="Solution design accepted" note="Layla Haddad" end={say('yours', 'عليك')} tone="accentInk" mark={<Tick days={5} />} />
+          <Rows>
+            <Fact name="Client review of the design" note="Salma Rahman" end={say('waits for both', 'بانتظارهما')} mark={<Stone state="open" />} />
+            <Fact name="Set up development and test environments" note="Tariq Habib" end={say('17 days late', 'متأخرة 17 يومًا')} tone="lateInk" mark={<Stone state="late" />} />
+            <Fact name="Hosting approved in writing" note="Rami Aoun" end={say('at risk', 'في خطر')} tone="riskInk" mark={<Stone state="risk" />} />
+            <Fact name="Solution design accepted" note="Layla Haddad" end={say('yours', 'عليك')} tone="accentInk" mark={<Stone state="open" />} />
+          </Rows>
         </View>
       </View>
     </Panel>
@@ -120,9 +116,11 @@ function LongPage() {
             {say('What waits on it', 'ما ينتظرها')}
           </Words>
           <TaskLine />
-          {WORK.map((name, i) => (
-            <Fact key={name} name={name} note={WHO[(i + band) % 6]!} end={say(`${i + 3} days late`, `متأخرة ${i + 3} أيام`)} tone={i % 2 ? 'lateInk' : 'mute'} mark={<Stone state={i % 3 ? 'late' : 'open'} />} />
-          ))}
+          <Rows>
+            {WORK.map((name, i) => (
+              <Fact key={name} name={name} note={WHO[(i + band) % 6]!} end={say(`${i + 3} days late`, `متأخرة ${i + 3} أيام`)} tone={i % 2 ? 'lateInk' : 'mute'} mark={<Stone state={i % 3 ? 'late' : 'open'} />} />
+            ))}
+          </Rows>
           <View style={{ marginTop: 16 }}>
             <Stones of={Array.from({ length: 18 }, (_, i) => (i < 3 ? 'late' : 'open'))} />
           </View>

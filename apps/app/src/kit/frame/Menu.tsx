@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { corners } from '@almodeer/tokens';
 import { domProps, isWeb, web } from '../../ui/web';
 import { useLook } from '../look';
-import { firstStop, menuKey, type MenuKeyEvent } from '../parts/keys';
+import { firstStop, MENU_ITEMS, menuKey, type MenuKeyEvent } from '../parts/keys';
 import type { TargetNode } from '../Target';
 import { Words } from '../Words';
 import { Glass } from './Glass';
@@ -24,13 +24,15 @@ interface Box {
 /**
  * A menu of the frame. The project's opens over the head it belongs to, and the person's over what stands above their
  * name; each grows from its button. The keyboard goes to what is chosen, else to the first row, and back to the button.
+ * `find` is a field to find a row by its name. It stands over the rows and outside the menu itself, which holds only rows.
  */
-export function Menu({ of, label, width, onClose, children }: { of: 'projects' | 'account'; label: string; width: number; onClose: () => void; children: ReactNode }) {
+export function Menu({ of, label, width, onClose, find, children }: { of: 'projects' | 'account'; label: string; width: number; onClose: () => void; find?: ReactNode; children: ReactNode }) {
   const { rtl, dir, frame, layout, window, touch } = useLook();
   const insets = useSafeAreaInsets();
   const opener = useOpener(of);
   const [button, setButton] = useState<Box | null>(null);
   const surface = useRef<TargetNode>(null);
+  const rows = useRef<TargetNode>(null);
   useLayoutEffect(() => {
     if (!opener?.current) setButton({ x: rtl ? window.width - 22 : 22, y: of === 'projects' ? 22 : window.height, width: 0, height: 44 });
     else opener.current.measureInWindow((x, y, w, height) => setButton({ x, y, width: w, height }));
@@ -51,6 +53,9 @@ export function Menu({ of, label, width, onClose, children }: { of: 'projects' |
       else if (e.key === 'Tab') {
         (opener?.current as unknown as HTMLElement | null)?.focus();
         onClose();
+      } else if (e.key === 'ArrowDown' && document.activeElement?.tagName === 'INPUT') {
+        e.preventDefault();
+        (rows.current as unknown as HTMLElement).querySelector<HTMLElement>(MENU_ITEMS)?.focus();
       } else menuKey(e, e.currentTarget);
     },
     [onClose, opener],
@@ -77,10 +82,20 @@ export function Menu({ of, label, width, onClose, children }: { of: 'projects' |
       <View style={{ flex: 1, direction: dir }}>
         {/* A press anywhere else closes it. It is not a control, so nothing puts the keyboard on it. */}
         <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={onClose} style={{ position: 'absolute', inset: 0 }} />
-        <Grown ref={surface} how="menu" from={`${side} ${of === 'projects' || phone ? 'top' : 'bottom'}`} style={{ position: 'absolute', width: most, ...place }} {...((isWeb ? { onKeyDown: leave } : {}) as object)}>
-          <Glass kind="panel" radius={corners.card} role="menu" aria-label={label} style={{ maxHeight: height }}>
+        <Grown
+          ref={surface}
+          how="menu"
+          from={`${side} ${of === 'projects' || phone ? 'top' : 'bottom'}`}
+          style={{ position: 'absolute', width: most, ...place }}
+          // A field keeps its keys to itself on the way up, so they are heard on the way down.
+          {...((isWeb ? { onKeyDownCapture: leave } : {}) as object)}
+        >
+          <Glass kind="panel" radius={corners.card} style={{ maxHeight: height }}>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 8 }} style={web({ overscrollBehavior: 'contain' })}>
-              {children}
+              {find}
+              <View ref={rows} role="menu" aria-label={label}>
+                {children}
+              </View>
             </ScrollView>
           </Glass>
         </Grown>

@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { amountPhrase, countedInItemsText, formatDate, formatNumber, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { amountPhrase, comingOverText, countedInItemsText, formatDate, formatNumber, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { cardShadow, radius, space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -52,7 +52,7 @@ export default function PlanningScreen() {
 /**
  * The summary kept in view at the top of planning on every size (section 7.2): what is chosen against
  * the last three sprints' average, the plan past the best of them in words and no colour, and, while
- * the sprint before is still running, that starting waits for its close. It is a polite live region, so
+ * the sprint before is still running, what it may bring over and that starting waits for its close. It is a polite live region, so
  * what an item adds is heard as it is moved in.
  */
 function PlanningSummary({ page }: { page: PlanningPage }) {
@@ -65,6 +65,7 @@ function PlanningSummary({ page }: { page: PlanningPage }) {
   const notes = [
     g.moreThanBest ? t.m.agile.sprint.moreThanBest : null,
     g.unit === 'items' && g.unestimated > 0 && page.estimates === 'points' ? countedInItemsText(t.locale, g.unestimated) : null,
+    page.comingOver ? comingOverText(t.locale, page.comingOver) : null,
     page.active && page.can.plan ? interpolate(w.startsOnce, { next: String(page.sprint?.number ?? page.active.number + 1), number: String(page.active.number) }) : null,
   ].filter((x): x is string => !!x);
   return (
@@ -140,8 +141,10 @@ function Planning({ page }: { page: PlanningPage }) {
   const desktop = t.layout === 'desktop';
   const phone = t.layout === 'phone';
   const startAction = editable && page.startOffered ? { label: t.m.agile.sprint.start, icon: ArrowsClockwiseIcon, onPress: () => start.mutate() } : undefined;
+  // Side by side the columns share the row; one above the other each takes its own height, so neither lies over the other.
+  const column = { ...(desktop ? { flex: 1, minWidth: 0 } : null), alignSelf: 'stretch' as const, gap: space[2] };
   const backlogColumn = (
-    <View style={{ flex: 1, minWidth: 0, alignSelf: 'stretch', gap: space[2] }}>
+    <View style={column} testID="planning-backlog">
       <GroupTitle title={w.backlog} count={page.backlog.length} />
       <Card padding={space[2]}>
         <View role="list" aria-label={w.backlog}>
@@ -169,7 +172,7 @@ function Planning({ page }: { page: PlanningPage }) {
     </View>
   );
   const sprintColumn = (
-    <View style={{ flex: 1, minWidth: 0, alignSelf: 'stretch', gap: space[2] }}>
+    <View style={column} testID="planning-chosen">
       <GroupTitle title={interpolate(w.chosen, { number: String(s.number) })} count={page.chosen.length} />
       <Card padding={space[2]}>
         {page.chosen.length === 0 ? (

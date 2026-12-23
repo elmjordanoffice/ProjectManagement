@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Locale } from './format';
-import { headlineExamples } from './headlineExamples';
+import { headlineExamples } from './test/headlineExamples';
 import { headlines, type HeadlineAt, type HeadlineSaid } from './headlines';
 
 const TODAY = '2027-03-10';
@@ -83,6 +83,9 @@ describe('the large thing’s fixed forms', () => {
     expect(shown(headlines.today.waits(en, { held: 19, late: 2 }))).toEqual(['19 commitments wait', 'on two late tasks']);
     expect(shown(headlines.today.waits(en, { held: 19, late: 12 }))).toEqual(['19 commitments wait', 'on 12 late tasks']);
     expect(shown(headlines.today.waits(ar, { held: 19, late: 2 }))).toEqual(['19 التزامًا', 'بانتظار مهمتين متأخرتين']);
+    expect([3, 9, 11].map((late) => shown(headlines.today.waits(ar, { held: 19, late }))[1])).toEqual(['بانتظار ثلاث مهام متأخرة', 'بانتظار تسع مهام متأخرة', 'بانتظار 11 مهمة متأخرة']);
+    expect(shown(headlines.all.needs(ar, { n: 5, on: 3 }))).toEqual(['5 أمور بحاجة إليك', 'في ثلاثة مشاريع']);
+    expect([1, 2, 3, 12].map((n) => shown(headlines.stakeholders.unreached(ar, { n }))[1])).toEqual(['لطرف واحد', 'لطرفين', 'لثلاثة أطراف', 'لـ12 طرفًا']);
     expect(shown(headlines.team.who(ar, { people: 11, parties: 3 }))).toEqual(['11 شخصًا', 'في ثلاثة أطراف']);
     expect(shown(headlines.party.both(ar, { theirs: 2, ours: 7 }))).toEqual(['لنا التزامان،', 'وعلينا سبعة']);
   });
@@ -103,11 +106,27 @@ describe('the large thing’s fixed forms', () => {
     expect([1, 7, 10, 35].map((early) => shown(headlines.today.met(ar, { early }))[1])).toEqual(['قبل موعده بيوم واحد', 'قبل موعده بسبعة أيام', 'قبل موعده بعشرة أيام', 'قبل موعده بـ35 يومًا']);
   });
 
+  it('say in Arabic what each count and each sum asks for', () => {
+    expect([1, 2, 5].map((n) => shown(headlines.documents.full(ar, { n })))).toEqual([
+      ['ملف واحد،', 'ولا ينقص شيء'],
+      ['ملفان،', 'ولا ينقص شيء'],
+      ['5 ملفات،', 'ولا ينقص شيء'],
+    ]);
+    const over = (units: number) => headlines.budget.over(ar, { sum: { minor: '390865400', digits: 2, currency: 'SAR' }, by: { minor: String(units * 100), digits: 2, currency: 'SAR' } }).basis!.against!.words.replaceAll('\u00a0', ' ');
+    expect([308_654, 60_000, 60_005].map(over)).toEqual(['تتجاوز الميزانية بمبلغ 308,654 ريالًا', 'تتجاوز الميزانية بمبلغ 60,000 ريال', 'تتجاوز الميزانية بمبلغ 60,005 ريالات']);
+    expect(shown(headlines.benefit.short(ar, { left: '12', by: '2027-04-30' }))[1]).toBe('بحلول 30 أبريل');
+  });
+
+  it('write “milestone” so that it is never read as a teacher', () => {
+    const wrong = EVERY.flatMap(({ path, form, examples }) => examples.flatMap((v) => form(ar, v).lines.filter((line) => /(?<!مَ?)م(?!َ)ع[َ]?ل[َ]?م(?!ا)/.test(line)).map((line) => `${path}: ${line}`)));
+    expect(wrong).toEqual([]);
+  });
+
   it('say a date’s year only when it isn’t this one, with a short month so the line keeps its length', () => {
     expect(shown(headlines.run.first(en, { on: '2027-09-17' }))).toEqual(['The first commitment', 'is due 17 September']);
     expect(shown(headlines.run.first(en, { on: '2028-09-17' }))).toEqual(['The first commitment', 'is due 17 Sep 2028']);
     expect(shown(headlines.plan.pace(en, { on: '2028-09-17', late: 9 }))).toEqual(['17 September 2028']);
-    expect(shown(headlines.project.live(ar, { on: '2026-11-03' }))).toEqual(['بدأ التشغيل', 'في 3 نوفمبر 2026']);
+    expect(shown(headlines.project.live(ar, { on: '2026-10-28' }))).toEqual(['بدأ التشغيل', 'في 28 أكتوبر 2026']);
   });
 
   it('give a forecast its basis, and mark only what is late as late', () => {

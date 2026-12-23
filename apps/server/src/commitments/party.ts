@@ -2,7 +2,7 @@
  * The commitments between a client's or vendor's side and ours, as their own page may show them: the rows
  * of `app.my_party_commitments` and, for each, whether it can start (`partyWaitOf` over
  * `app.my_party_links`). Their page, their spreadsheet, their search and One Today all read them here, so
- * work that waits for earlier work is told as waiting on every one of them, never as late.
+ * their own work that waits for earlier work is told as waiting on every one of them, never as late.
  */
 import { sql, type Tx } from '@almodeer/db';
 import { lowNote, partyWaitOf, type Confidence, type PartyWait } from '@almodeer/domain';
@@ -12,16 +12,26 @@ export interface PartyRow extends PartyWait {
   taskId: string;
   name: string;
   due: string | null;
-  /** The date is our plan's saved baseline, not a deadline of the contract, so the page says "planned" (app.my_party_deadlines). */
-  planned: boolean;
+  /** The date is the one our saved baseline holds, not a deadline of the contract, so the page says "as first agreed", never "due" or "planned" (app.my_party_deadlines). */
+  agreed: boolean;
+  /** The contract's second date while neither is settled. */
+  otherDue: string | null;
   percent: number;
   status: 'not_started' | 'in_progress' | 'done';
   relation: 'owes' | 'owed' | 'waits_on';
   owners: { personId: string; name: string; partyName: string; confidence: Confidence | null; checkedOn: string | null }[];
+  /** The people of their own side who wait on it. */
   waiting: { personId: string; name: string }[];
+  /** Someone outside their side waits on it: told as the project team, never who (E165). */
+  teamWaits: boolean;
   version: number;
   kept: boolean;
-  /** Past its due date, not done, and able to start. */
+  /** The day it was done, once it is; null while it is open and when no day is recorded. */
+  doneOn: string | null;
+  /**
+   * Past its date and not done. Their own side's work that waits for earlier work is told as waiting, never as
+   * late: that rule protects them. What our side owes them is past its date even while it waits.
+   */
   overdue: boolean;
 }
 
@@ -37,21 +47,28 @@ export async function partyCommitments(tx: Tx, projectId: string, today: string)
       relation: PartyRow['relation'];
       owners: PartyRow['owners'];
       waiting: PartyRow['waiting'];
+      team_waits: boolean;
       version: number;
-    }>(sql`select task_id, name, due::text, percent, status, relation, owners, waiting, version from app.my_party_commitments(${projectId})`)
+    }>(sql`select task_id, name, due::text, percent, status, relation, owners, waiting, team_waits, version from app.my_party_commitments(${projectId})`)
   ).rows;
   const links = (
     await tx.execute<{ predecessor_id: string; successor_id: string; holds: boolean; late_behind: boolean }>(
       sql`select predecessor_id, successor_id, holds, late_behind from app.my_party_links(${projectId})`,
     )
   ).rows.map((l) => ({ predecessorId: l.predecessor_id, successorId: l.successor_id, holds: l.holds, lateBehind: l.late_behind }));
-  const contract = new Set((await tx.execute<{ task_id: string }>(sql`select task_id from app.my_party_deadlines(${projectId})`)).rows.map((r) => r.task_id));
+  const contract = new Map(
+    (await tx.execute<{ task_id: string; other: string | null }>(sql`select task_id, other::text from app.my_party_deadlines(${projectId})`)).rows.map((r) => [r.task_id, r.other]),
+  );
+  const doneOn = new Map(
+    (await tx.execute<{ task_id: string; done_on: string | null }>(sql`select task_id, done_on::text from app.my_party_done_days(${projectId})`)).rows.map((r) => [r.task_id, r.done_on]),
+  );
   const byId = new Map(rows.map((r) => [r.task_id, { name: r.name, due: r.due, kept: r.status === 'done' }]));
   return {
-    rows: rows.map(({ task_id, ...r }) => {
+    rows: rows.map(({ task_id, team_waits, ...r }) => {
       const wait = partyWaitOf(task_id, byId, links, today);
       const kept = r.status === 'done';
-      return { ...r, taskId: task_id, planned: r.due !== null && !contract.has(task_id), ...wait, kept, overdue: !kept && !wait.waitsToStart && r.due !== null && r.due < today };
+      const overdue = !kept && r.due !== null && r.due < today && !(r.relation === 'owes' && wait.waitsToStart);
+      return { ...r, taskId: task_id, teamWaits: team_waits, agreed: r.due !== null && !contract.has(task_id), otherDue: contract.get(task_id) ?? null, ...wait, kept, doneOn: doneOn.get(task_id) ?? null, overdue };
     }),
     links: links.map((l) => ({ predecessorId: l.predecessorId, successorId: l.successorId })),
   };

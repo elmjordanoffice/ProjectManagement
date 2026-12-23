@@ -8,9 +8,11 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { BUILT_IN_TEMPLATES } from '@almodeer/domain';
 import { approachLine, approachName, interpolate, templateWords } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { pickDocument } from '../lib/files';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode } from '../lib/trpc';
 import { DateField } from '../plan/DatePicker';
 import { Fact } from '../settings/parts';
@@ -45,8 +47,6 @@ type Form = NewProjectForm<PickedFile>;
 type Step = 'start' | 'about' | 'people';
 const STEPS: readonly Step[] = ['start', 'about', 'people'];
 
-const BUILT_IN_ORDER = ['blank', 'step_by_step', 'sprints', 'mixed'] as const;
-
 let keys = 0;
 const nextKey = () => `k${++keys}`;
 
@@ -57,11 +57,11 @@ function StartStep({ form, set, setup }: { form: Form; set: (patch: Partial<Form
   const t = useTheme();
   const w = t.m.projects.newProject;
   const options = [
-    ...BUILT_IN_ORDER.map((key) => ({ value: key as string, label: templateWords(t.locale, key).name, hint: templateWords(t.locale, key).line })),
+    ...BUILT_IN_TEMPLATES.map((key) => ({ value: key as string, label: templateWords(t.locale, key).name, hint: templateWords(t.locale, key).line })),
     ...setup.templates.map((tpl) => ({
       value: tpl.id,
       label: tpl.name,
-      hint: [approachName(t.locale, ({ predictive: 'step_by_step', agile: 'sprints', hybrid: 'mixed' } as const)[tpl.approach]), tpl.line].filter(Boolean).join(' · '),
+      hint: [approachName(t.locale, tpl.approach), tpl.line].filter(Boolean).join(' · '),
     })),
   ];
   const add = async () => {
@@ -161,7 +161,7 @@ function AboutStep({ form, set, setup, shown, reading }: { form: Form; set: (pat
           </Text>
           {reading === 'busy' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-              <Spinner size="small" />
+              <Spinner />
               <Text variant="footnote" weight="500">
                 {d.busy}
               </Text>
@@ -481,7 +481,7 @@ function Steps({ setup, onClose }: { setup: NewProjectSetup; onClose: () => void
       } else if (code === 'notAllowed') toast.error(w.notAllowed);
       else if (code === 'clientNeeded') toast.error(w.clientNeeded);
       else if (code === 'duplicate') toast.error(w.duplicateEmail);
-      else toast.error(t.m.common.errorBody);
+      else toast.error(saveErrorText(t, e));
     } finally {
       setBusy(false);
     }
@@ -537,7 +537,7 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
           <Skeleton height={56} />
         </View>
       ) : (
-        <ErrorState message={errorCode(setup.error) === 'notAllowed' ? t.m.projects.newProject.notAllowed : undefined} onRetry={() => void setup.refetch()} />
+        <ErrorState notAllowed={t.m.projects.newProject.notAllowed} onRetry={() => void setup.refetch()} detail={setup.error?.message} />
       )}
     </Sheet>
   );

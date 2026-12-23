@@ -8,6 +8,7 @@ import { budgetAmount } from './moneyWords';
 import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
+import { joinList } from './names';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).knowledge;
 // The stages' own words, as the archive names them: «التنفيذ» for Delivering, the word of the Run space.
@@ -23,7 +24,7 @@ export function knowledgePhrase(locale: Locale, kind: keyof ReturnType<typeof wo
   return pluralise(locale, words(locale).phrases[kind], n);
 }
 
-/** Knowledge → Lessons' answer: "3 lessons from 1 project; none added in the last 30 days.", or the sentence for none. */
+/** Knowledge → Lessons' answer: "3 lessons shared from 1 project; none added in the last 30 days.", or the sentence for none. */
 export function orgLessonsSentence(locale: Locale, f: { lessons: number; projects: number; recent: number }): string {
   const w = words(locale).lessons;
   if (f.lessons === 0) return w.none;
@@ -34,13 +35,19 @@ export function orgLessonsSentence(locale: Locale, f: { lessons: number; project
   });
 }
 
-/** The four bars' title: the stage with the most lessons, or that they are even. */
-export function stageBarsTitle(locale: Locale, counts: Readonly<Record<KnowledgeStage, number>>): string {
+/**
+ * The four bars' title: "most" for a stage with more than half of the lessons, "more than any other" for
+ * the largest that has not, the stages that share the largest number, or null when no stage has one.
+ * `total` counts every lesson, those recorded in no known stage too.
+ */
+export function stageBarsTitle(locale: Locale, counts: Readonly<Record<KnowledgeStage, number>>, total: number = KNOWLEDGE_STAGES.reduce((n, s) => n + counts[s], 0)): string | null {
   const w = words(locale).lessons.bars;
   const most = Math.max(...KNOWLEDGE_STAGES.map((s) => counts[s]));
+  if (most === 0) return null;
   const top = KNOWLEDGE_STAGES.filter((s) => counts[s] === most);
-  if (top.length !== 1) return w.even;
-  return interpolate(w.title, { stage: stages(locale)[top[0]!] });
+  if (top.length === KNOWLEDGE_STAGES.length) return w.even;
+  const stage = joinList(locale, top.map((s) => stages(locale)[s]));
+  return interpolate(top.length > 1 ? w.tied : most * 2 > total ? w.title : w.more, { stage });
 }
 
 /** One bar's label: "Delivering: 3". */
@@ -54,7 +61,7 @@ export function stageBarsText(locale: Locale, counts: Readonly<Record<KnowledgeS
   return interpolate(w.text, { parts: KNOWLEDGE_STAGES.map((s) => stageBarLabel(locale, s, counts[s])).join(w.partsJoin) });
 }
 
-/** "Recorded on 23 November 2026, while Delivering". */
+/** "Recorded on 23 November 2026, in the management stage Delivering": the stage a manager had set that day (E167). */
 export function recordedLine(locale: Locale, on: string, stage: KnowledgeStage | null): string {
   const w = words(locale).lessons;
   return stage ? interpolate(w.recorded, { date: longDate(locale, on), stage: stages(locale)[stage] }) : longDate(locale, on);
@@ -122,6 +129,23 @@ export function librarySentence(locale: Locale, c: { guide: number; term: number
     due: formatNumber(locale, c.due),
   };
   return interpolate(c.due === 0 ? w.noneDue : c.due === 1 ? w.sentenceOneDue : w.sentence, params);
+}
+
+/** What an item of the Library is called: a term by its own name in the reader's language, anything else by its title. */
+export function termName(locale: Locale, item: { kind: string; title: string; fields?: Readonly<Record<string, unknown>> | null }): string {
+  const name = item.kind === 'term' ? item.fields?.[locale === 'ar' ? 'arabic' : 'english'] : null;
+  return typeof name === 'string' && name.trim() ? name.trim() : item.title;
+}
+
+/** When an item is to be checked, or since when it has been due for its check. */
+export function reviewLine(locale: Locale, item: { reviewOn: string; due: boolean }): string {
+  const w = words(locale).library;
+  return interpolate(item.due ? w.dueSince : w.reviewLine, { date: longDate(locale, item.reviewOn) });
+}
+
+/** "Showing 20 of 43" over a list cut short; null when it is whole. */
+export function shownOfLine(locale: Locale, shown: number, count: number): string | null {
+  return shown < count ? interpolate(words(locale).library.shownOf, { shown: formatNumber(locale, shown), count: formatNumber(locale, count) }) : null;
 }
 
 const sentenceEnd = (text: string) => {

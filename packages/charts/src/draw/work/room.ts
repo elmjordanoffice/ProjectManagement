@@ -2,7 +2,7 @@ import { marks } from '@almodeer/tokens';
 import { estimateTextWidth } from '../../geometry';
 import { isoOfDay, monthStarts } from '../../time';
 import { countable, spanBar, ticks, type MarkTone } from '../marks';
-import { across, down, type DayScale, type Shape } from '../shapes';
+import { across, down, evenly, type DayScale, type Shape } from '../shapes';
 
 /**
  * What the drawings of people and work share: the room they are given, the places of their words, the axis of months,
@@ -75,9 +75,7 @@ export const monthKey = (day: number): string => `month:${isoOfDay(day)}`;
 export function monthAxis(room: WorkRoom, days: DayScale, from: number, to: number, y: number, monthName: (day: number) => string, { edge = Infinity, lines }: { edge?: number; lines?: number } = {}): Months {
   // A calendar that opens on the first of a month names that month too.
   const all = monthStarts(from - 1, to - 1).map((day) => ({ day, x: days.at(day), w: room.sizeOf(monthKey(day))?.width ?? estimateTextWidth(monthName(day), 13 * room.scale) }));
-  const fits = (each: number) => all.every((m, i) => i % each !== 0 || i + each >= all.length || m.x + 5 + m.w + 8 <= all[i + each]!.x);
-  const each = [1, 2, 3, 4].find(fits) ?? 6;
-  const shown = all.filter((m, i) => i % each === 0 && m.x + 5 + m.w <= edge);
+  const shown = evenly(all).filter((m) => m.x + 5 + m.w <= edge);
   return {
     shapes: shown.flatMap((m) => [
       { d: down(m.x, y + 3, y + 15 * room.scale), line: 'planned', width: 1 } as const,
@@ -126,15 +124,6 @@ export function fewRows<R extends { drives?: boolean | undefined }>(rows: readon
 
 /** A dotted line where something was planned. With no room for it, it is a line of no length. */
 export const trace = (from: number, to: number, y: number): Shape => ({ d: across(from, Math.max(from, to), y), ...thin, dash: '1.5 3' });
-
-/** A dashed line that begins and ends with a whole dash: a crumb of one reads as a mark of its own. */
-export function dashes(from: number, to: number, y: number, tone: MarkTone): Shape {
-  const [on, off] = [4, 3];
-  const length = Math.max(0, to - from);
-  const count = Math.max(1, Math.round((length + off) / (on + off)));
-  const k = length / (count * (on + off) - off);
-  return { d: across(from, from + length, y), line: tone, width: 1.5, dash: `${(on * k).toFixed(3)} ${(off * k).toFixed(3)}` };
-}
 
 /** Words hung on marks that stand close: each as near its own mark as the one before it allows, and all of them inside the drawing. `ats` are their middles. */
 export function apart(ats: readonly number[], widths: readonly number[], width: number, gap = 8): number[] {

@@ -34,7 +34,7 @@ How the rings read:
 - A check with no evidence yet is drawn as an outline, so a ring shows what is known without guessing the rest. A domain with no evidence at all says "Too little data".
 - Step 3c sets the exact checks (`docs/reports-and-sponsor.md` section 5.2).
 
-**What stays in Phase 4** (foresight): deeper probabilistic forecasts that build on step 3c's finish forecast, giving a spread with known chances; the signals that need a measure no earlier step has, such as "parties gone quiet", which needs the silence radar; and the rest of foresight, which is the rehearsal room, the time machine and the private milestone review (`docs/prd.md` section 7, Phase 4).
+**What stays in Phase 4** (foresight): deeper probabilistic forecasts that build on step 3c's finish forecast, giving a spread with known chances; the signals that need a measure no earlier step has, such as "parties gone quiet", which needs the silence radar; and the rest of foresight, which is the rehearsal room, "What if…" and the private milestone review (`docs/prd.md` section 7, Phase 4).
 
 The table lists the evidence each ring can draw on. Most of it comes from the registers of step 3b (`docs/spaces-and-registers.md` section 6). Step 3c checks most of it; the last column says what it leaves out, and why in short (`docs/reports-and-sponsor.md` sections 5.2 and 19).
 

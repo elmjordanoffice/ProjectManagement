@@ -3,7 +3,7 @@
  * QPP with its confirmed register fixture, Qamar lab results app played with its knowledge so its
  * lessons are offered to QPP, the day pinned to Wednesday 10 March 2027, and Deputy answering from the
  * HAND-WRITTEN end-to-end fixtures (apps/e2e/fixtures/demo-rehearsal.ts), never a model. The scenario
- * "Try it in the time machine" opened is kept on its answer once saved; and the outside view is a sign
+ * "Try it in What if…" opened is kept on its answer once saved; and the outside view is a sign
  * from three finished projects of the second test organisation (apps/e2e/fixtures/finished-projects.ts).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -67,7 +67,7 @@ describe('rehearsing QPP with Deputy (gate items 15 to 17)', () => {
     }
     // The demo organisation has no finished project to compare with, so the outside view is no sign.
     expect(view.signs.map((x) => x.key)).not.toContain('outside_view');
-    // Every sign has its sources and its fixed things to change; those that match a time machine change point at the sign's own record.
+    // Every sign has its sources and its fixed things to change; those that match a What if change point at the sign's own record.
     for (const sign of view.signs) {
       expect(sign.sources.length).toBeGreaterThan(0);
       expect(sign.options.length).toBeGreaterThan(0);
@@ -94,7 +94,10 @@ describe('rehearsing QPP with Deputy (gate items 15 to 17)', () => {
       expect(w.changes.length).toBeLessThanOrEqual(3);
       expect(w.signs.every((ref) => view.signs.some((x) => x.ref === ref))).toBe(true);
       expect(JSON.stringify(w)).not.toMatch(/likely|chance|%/i);
+      // The page of scenarios by its one name, though Deputy writes the name it is given (E166).
+      expect(JSON.stringify(w)).not.toMatch(/time machine/i);
     }
+    expect(view.ways[1]!.changes.map((c) => c.text)).toContain('Hold the production environment in What if…');
     // "Try it" on the hosting way holds Production environment ready until the approval arrives seven weeks after it is needed,
     // as the earlier project's lesson the way rests on says it did; the sign alone sets the date it is needed by.
     expect(view.ways[1]!.tryChange).toMatchObject({ kind: 'dependency', on: '2027-05-03', taskId: await task('Production environment ready') });
@@ -105,7 +108,7 @@ describe('rehearsing QPP with Deputy (gate items 15 to 17)', () => {
     expect(JSON.stringify(action.proposal)).not.toMatch(/Design acceptance/);
   });
 
-  it('answers each way: a draft risk linked to its signs’ tasks, a try in the time machine, covered and not likely with their reasons', async () => {
+  it('answers each way: a draft risk linked to its signs’ tasks, a try in What if, covered and not likely with their reasons', async () => {
     const view = await room();
     const [design, hosting, testing, holidays] = view.ways;
     const made = await layla().rehearsal.answer.mutate({ itemId: design!.id, answer: 'risk', language: 'en' });
@@ -131,7 +134,7 @@ describe('rehearsing QPP with Deputy (gate items 15 to 17)', () => {
     expect((await s.owner.query('select title from register_entry where id = $1', [fromSign.riskId])).rows[0]!.title).toMatch(/^Clause 4\.3 and Annex B, M4 give Release for user acceptance testing two dates/);
   });
 
-  it('keeps the scenario "Try it in the time machine" opened once a manager saves it, and the answer when the scenario is removed', async () => {
+  it('keeps the scenario "Try it in What if…" opened once a manager saves it, and the answer when the scenario is removed', async () => {
     const hosting = (await room()).ways[1]!;
     expect(hosting.answer).toMatchObject({ answer: 'tried', scenarioId: null });
     const change = hosting.tryChange as { entryId: string; on: string };

@@ -251,7 +251,7 @@ export function RetroScreen() {
   const query = useQuery(trpc.retrospective.get.queryOptions({ projectId, number: number ?? 1 }, { enabled: !!projectId && number !== null, retry: false }));
   const back = <PageBack label={number ? sprintName(t.locale, number) : t.m.agile.pages.sprint} onPress={() => router.push((number ? `/run/sprint/${number}` : '/run/sprint') as Href)} />;
   if (query.isPending) return <PageSkeleton rows={4} />;
-  if (!query.data) return <ErrorState message={ritualsErrorText(t.m, query.error)} onRetry={() => void query.refetch()} />;
+  if (!query.data) return <ErrorState onRetry={() => void query.refetch()} detail={query.error?.message} />;
   const v = query.data;
   const r = t.m.rituals.retro;
   const w = t.m.agile.retro;

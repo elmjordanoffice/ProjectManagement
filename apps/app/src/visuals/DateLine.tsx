@@ -100,7 +100,7 @@ function Drawn({ marks, today, width, dir, onOpen }: { marks: readonly DateLineM
 
 export function DateLine({ marks, today, title, summary, onOpen }: { marks: readonly DateLineMark[]; today: string; title: string; summary: string; onOpen?: (id: string) => void }) {
   return (
-    <Frame name={`${title} ${summary}`} group={!!onOpen && marks.length > 0}>
+    <Frame name={[title, summary].filter(Boolean).join(' ')} group={!!onOpen && marks.length > 0}>
       {(f) => <Drawn marks={marks} today={today} width={f.width} dir={f.dir} onOpen={onOpen} />}
     </Frame>
   );

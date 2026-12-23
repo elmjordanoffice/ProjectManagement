@@ -8,7 +8,7 @@ import type { TrackMilestone } from '../visuals';
 
 /** A milestone's dates from its row in the plan; `finish` is the project's own, which the key date reads. */
 export function datesOf(
-  task: Pick<PlanTask, 'id' | 'status' | 'doneOn' | 'deadline' | 'deadlineSource' | 'altDeadline' | 'expected' | 'atPace'>,
+  task: Pick<PlanTask, 'id' | 'status' | 'doneOn' | 'deadlines' | 'expected' | 'atPace'>,
   plan: Pick<PlanSnapshot, 'today'> & { keyDate: { taskId: string } | null },
   finish: Finish | null,
 ): MilestoneDates {
@@ -16,9 +16,9 @@ export function datesOf(
     {
       done: task.status === 'done',
       doneOn: task.doneOn,
-      due: task.deadline,
-      source: task.deadlineSource,
-      other: task.altDeadline,
+      due: task.deadlines[0]?.date ?? null,
+      source: task.deadlines[0]?.source ?? null,
+      other: task.deadlines[1] ?? null,
       moved: task.expected,
       release: task.atPace,
       finish: plan.keyDate?.taskId === task.id ? finish : null,

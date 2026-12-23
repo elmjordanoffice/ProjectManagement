@@ -176,11 +176,11 @@ describe('the demo figures (sections 12.11 and 18.4)', () => {
   const delays = (unit: 'quarter' | 'year') =>
     draft({ measures: ['tasks_late', 'working_days_late'], dimensions: ['party'], filters: [{ name: 'party_kind', values: ['vendor'] }], period: { kind: 'relative', which: 'this', unit } });
 
-  it('"show delays by vendor this quarter" has nothing to show; this year, Bayan Hosting has 1 task late by 25 working days', async () => {
+  it('"show delays by vendor this quarter" has nothing to show; this year, Bayan Hosting has 1 task late by 17 days', async () => {
     const quarter = ok(await run('layla', delays('quarter')));
     expect(quarter.result).toMatchObject({ empty: true, rows: [], totals: [0, 0], period: { from: '2027-01-01', to: '2027-03-31' } });
     const year = ok(await run('layla', delays('year')));
-    expect(year.result.rows.map((r) => [year.names[r.keys[0]!], ...r.values])).toEqual([['Bayan Hosting', 1, 25]]);
+    expect(year.result.rows.map((r) => [year.names[r.keys[0]!], ...r.values])).toEqual([['Bayan Hosting', 1, 17]]);
     expect(year.result.rows[0]!.items[0]).toEqual([{ type: 'task', id: planId('hosting'), label: 'Production environment ready' }]);
     expect(year.result.period).toEqual({ from: '2027-01-01', to: '2027-12-31' });
   });
@@ -188,7 +188,7 @@ describe('the demo figures (sections 12.11 and 18.4)', () => {
   it('a team member and the sponsor read the same Schedule, so they see the same late task', async () => {
     for (const who of ['yousef', 'omar'] as const) {
       const year = ok(await run(who, delays('year')));
-      expect([who, year.partial, year.result.rows.map((r) => r.values)]).toEqual([who, true, [[1, 25]]]);
+      expect([who, year.partial, year.result.rows.map((r) => r.values)]).toEqual([who, true, [[1, 17]]]);
     }
   });
 });
@@ -240,7 +240,7 @@ describe('Deputy’s custom_report_query job', () => {
     const year = await ask('show delays by vendor this year');
     if (year.answer.state !== 'answered' || !year.answer.draft) throw new Error('no answer');
     const result = ok(await run('layla', year.answer.draft));
-    expect(result.result.rows.map((r) => [result.names[r.keys[0]!], ...r.values])).toEqual([['Bayan Hosting', 1, 25]]);
+    expect(result.result.rows.map((r) => [result.names[r.keys[0]!], ...r.values])).toEqual([['Bayan Hosting', 1, 17]]);
     expect((await ask('Open risks by attention')).answer).toMatchObject({ answer: 'query', draft: { measures: ['risks_open'], dimensions: ['attention'] } });
   });
 
@@ -257,7 +257,7 @@ describe('Deputy’s custom_report_query job', () => {
   it('gives Deputy the catalogue in both languages and the parties by short number, fenced from the question', async () => {
     const last = sent.at(-1)!;
     expect(last.task).toBe('custom_report_query');
-    expect(last.documents).toContain('- tasks_late: "Late tasks" / «المهام التي فات موعدها»');
+    expect(last.documents).toContain('- tasks_overdue: "Late tasks" / «المهام التي فات موعدها»');
     expect(last.documents).toContain('P1: Sarab Systems (ours)');
     expect(last.documents).toContain('P3: Bayan Hosting (vendor)');
     expect(last.documents).toMatch(/<<<QUESTION\nShow each person’s overtime\nQUESTION>>>/);

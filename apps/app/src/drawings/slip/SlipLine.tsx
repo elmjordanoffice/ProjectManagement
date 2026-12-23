@@ -5,12 +5,13 @@ import {
   lying, lyingLeaders, lyingMarks, lyingPeeks, lyingStill, lyingWords, noMarks, SLIP_LAYERS, slipBetween, standing, standingMarks, standingStill, standingWords,
   type SlipPiece,
 } from '@almodeer/charts';
-import { goLiveSaid, slipResult, slipWords } from '@almodeer/i18n';
+import { goLiveSaid, slipResult, slipTold, slipWords } from '@almodeer/i18n';
 import { formOf } from '@almodeer/tokens';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
+import { useToldChange } from '../told';
 import { ClockProvider, Leaders, Travelling, useBend } from './bend';
 import type { SlipLineProps } from './contract';
 import { landingOf, leavesGoLive, useSlip, type SlipHand } from './facts';
@@ -45,13 +46,13 @@ function layLine(hand: SlipHand, arabic: boolean) {
  * The slip line: the contract is straight, and each day late or early is one step from it. It lies on a wide page and
  * stands up on a phone. A change bends it, and its frame, its names and its calendar never move.
  */
-export function SlipLine(props: SlipLineProps) {
+export function SlipLine({ onList, ...props }: SlipLineProps) {
   const { locale, rtl } = useLook();
   const hand = useSlip(props);
   const { facts, at, days, shown, plans, goLive } = hand;
   const bend = useBend(days, shown);
   const lay = useMemo(() => layLine(hand, rtl), [hand, rtl]);
-  const write = useCallback((piece: Piece) => (piece.is === 'caption' ? <Caption hand={hand} plan={piece.plan} show={piece.show} /> : <SlipWords piece={piece} of={hand} />), [hand]);
+  const write = useCallback((piece: Piece) => (piece.is === 'caption' ? <Caption hand={hand} plan={piece.plan} show={piece.show} /> : <SlipWords piece={piece} of={hand} onList={onList} />), [hand, onList]);
   const { onLayout, laid, pen, unseen } = useLaid(lay, write, hand.key + JSON.stringify(plans.map(({ change }) => change?.words)));
   const [lies, stands] = [laid?.lies ?? null, laid?.stands ?? null];
   const { from, to, along, clock, told } = bend;
@@ -61,10 +62,12 @@ export function SlipLine(props: SlipLineProps) {
   });
   const w = slipWords(locale);
   const change = plans[shown]!.change;
+  const said = goLiveSaid(at, goLive.due, landingOf(plans[shown]!.lands, goLive), goLive.metOn);
+  useToldChange(change ? `${w.withChange} ${changeSaid(hand)}` : said);
   const still = laid && (lies ? lyingStill(lies, facts, shown, pen) : standingStill(stands!, facts, shown));
   return (
     <View onLayout={onLayout}>
-      <View aria-live="polite" style={laid?.caption ? { minHeight: laid.caption, marginTop: CAPTION.over, marginBottom: CAPTION.under } : change ? { marginVertical: CAPTION.over } : null}>
+      <View style={laid?.caption ? { minHeight: laid.caption, marginTop: CAPTION.over, marginBottom: CAPTION.under } : change ? { marginVertical: CAPTION.over } : null}>
         {change && laid ? (
           <>
             <Heard>{`${w.withChange} `}</Heard>
@@ -74,7 +77,7 @@ export function SlipLine(props: SlipLineProps) {
       </View>
       <ClockProvider value={clock}>
         <Drawing
-          said={goLiveSaid(at, goLive.due, landingOf(plans[shown]!.lands, goLive), goLive.metOn)}
+          said={said}
           clock={clock}
           draw={({ width }) => ({
             height: laid?.height ?? 0,
@@ -92,7 +95,7 @@ export function SlipLine(props: SlipLineProps) {
                 <Travelling marks={marks} of={SLIP_LAYERS.lands} />
               </>
             ) : null,
-            labels: laid ? laid.words[told]!.map((label) => labelled(hand, label)) : [],
+            labels: laid ? laid.words[told]!.map((label) => labelled(hand, label, onList)) : [],
             press: lies ? <Peeks key={told} of={lyingPeeks(lies, facts, told)} hand={hand} width={width} /> : null,
           })}
         />
@@ -100,6 +103,14 @@ export function SlipLine(props: SlipLineProps) {
       {unseen}
     </View>
   );
+}
+
+/** The change by its name with both of go-live's dates, whichever of them the drawing has room to show. */
+function changeSaid({ at, plans, shown, goLive, open, apart }: SlipHand): string {
+  const { change, lands } = plans[shown]!;
+  const [was, gives] = [landingOf(plans[0]!.lands, goLive), landingOf(lands, goLive)];
+  const says = leavesGoLive([...open, ...apart], plans[0]!.lands, change!) ? [slipWords(at.locale).fixed] : slipTold(at, goLive.due, was, gives);
+  return `${[change!.words, ...says].join('. ')}.`;
 }
 
 /** The change by its name, then what it gives, so nobody reads the page's large date as its result. */
@@ -114,7 +125,7 @@ function Caption({ hand, plan, show }: { hand: SlipHand; plan: number; show: 'bo
       <Words as="note" weight="600" record="whole">
         {change.words}
       </Words>
-      <Heard>{': '}</Heard>
+      <Heard>{w.comma}</Heard>
       <Bits as="note" of={result} />
     </View>
   );

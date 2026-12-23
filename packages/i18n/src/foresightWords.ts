@@ -7,6 +7,7 @@
 import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { en } from './messages/en';
 import { ar } from './messages/ar';
+import type { ForecastReader } from './reportingWords';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).foresight;
 const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
@@ -57,7 +58,7 @@ export function stretchDate(locale: Locale, s: Pick<StretchForWords, 'finish' | 
  */
 export function chancesLine(locale: Locale, c: ChancesForWords, { dates = 'long' }: { dates?: 'long' | 'short' } = {}): string | null {
   const w = words(locale).chances;
-  // The forecast card gives its dates in full; a screen that writes every other date short, as the time machine
+  // The forecast card gives its dates in full; a screen that writes every other date short, as What if
   // does ("7 Oct 2027"), asks for them short, each held on one line, so the screen keeps one form of date.
   const longDate = (l: Locale, date: string) => (dates === 'short' ? formatDate(l, date, 'medium').replace(/ /g, '\u00a0') : formatDate(l, date, 'long'));
   if (c.case === 'none') return null;
@@ -88,12 +89,14 @@ export function chancesLine(locale: Locale, c: ChancesForWords, { dates = 'long'
  * "How the chances are worked out", in plain words (section 5.3); null unless there are stretches to
  * speak of. While it is too early (section 5.4) it says how many stretches there are and how many are
  * needed, and no date or count by the contract date: that is what the gate holds back. A pace is said
- * as the days of work done in every 100 owed, never as a bare decimal.
+ * as the days of work done in every 100 owed, never as a bare decimal. Only the managers' copy says that
+ * the owners' check-ins are left out: the sponsor is given none, so theirs does not speak of them.
  */
 export function chancesMethod(
   locale: Locale,
   c: ChancesForWords,
   keyName: string | null,
+  reader: ForecastReader,
 ): { title: string; stretchesTitle: string; stretchesBody: string; replayTitle: string; replayBody: string; limits: string; criticalTitle: string; critical: string } | null {
   if (c.case === 'none' || c.k === 0 || !c.paces || !c.firstStart) return null;
   const m = words(locale).method;
@@ -116,7 +119,7 @@ export function chancesMethod(
     stretchesBody: interpolate(m.stretchesBody, { date: longDate(locale, c.firstStart), lowest: per100(locale, c.paces.lowest), highest: per100(locale, c.paces.highest), last: per100(locale, c.paces.last) }),
     replayTitle: m.replayTitle,
     replayBody,
-    limits: m.limits,
+    limits: reader === 'manager' ? `${m.checkIns} ${m.limits}` : m.limits,
     criticalTitle: m.criticalTitle,
     critical: c.critical && c.allPace !== null ? interpolate(m.critical, { cp: per100(locale, c.critical.value), pace: per100(locale, c.allPace) }) : m.criticalTooLittle,
   };
@@ -176,7 +179,7 @@ export function releaseChancesLine(locale: Locale, c: ReleaseChancesForWords, re
   return c.nothing > 0 ? `${line} ${pluralise(locale, w.nothing, c.nothing)}` : line;
 }
 
-/** The outside view as `app.outside_view` returns it: counts and a range, never a project. */
+/** The outside view as `app.outside_view` returns it: counts and a range, never a project. The project it is read on is not counted. */
 export interface OutsideView {
   approach: 'step_by_step' | 'sprints' | 'mixed' | 'flow';
   n: number;
@@ -187,18 +190,23 @@ export interface OutsideView {
 
 /**
  * The outside view's card (section 5.6): its title states the answer (docs/design-system.md section
- * 14.5), and with too few projects its sentence says how many are needed and how many there are.
+ * 14.5), and with too few projects its sentence says how many are needed and how many there are, of
+ * those run the same way: only they are compared.
  */
 export function outsideCard(locale: Locale, o: OutsideView): { title: string; body: string | null; basis: string } {
   const w = words(locale).outside;
-  if (o.n < 3 || o.late === undefined) return { title: w.tooFewTitle, body: o.n === 0 ? w.tooFewNone : pluralise(locale, w.tooFewBody, o.n), basis: w.basis };
+  const approach = words(locale).approachRun[o.approach];
+  if (o.n < 3 || o.late === undefined) return { title: w.tooFewTitle, body: o.n === 0 ? interpolate(w.tooFewNone, { approach }) : pluralise(locale, w.tooFewBody, o.n, { approach }), basis: w.basis };
   return { title: outsideLine(locale, o), body: null, basis: w.basis };
 }
 
 /** The outside view's line (section 5.6), for the managers. */
 export function outsideLine(locale: Locale, o: OutsideView): string {
   const w = words(locale).outside;
-  if (o.n < 3 || o.late === undefined) return interpolate(w.tooFew, { n: formatNumber(locale, o.n) });
+  if (o.n < 3 || o.late === undefined) {
+    const few = outsideCard(locale, o);
+    return `${few.title}: ${few.body}`;
+  }
   const projects = pluralise(locale, words(locale).phrases.projects, o.n, { approach: words(locale).approach[o.approach] });
   if (o.late === 0) return interpolate(w.noneLate, { projects });
   const late = formatNumber(locale, o.late);

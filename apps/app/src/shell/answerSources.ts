@@ -2,6 +2,7 @@
 import type { RegisterKind } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
+import { answeringPart } from './answering';
 
 type Sentence = NonNullable<AppRouterOutputs['ask']['question']['answer']>['sentences'][number];
 export type Source = Sentence['quotes'][number]['source'];
@@ -32,6 +33,7 @@ export function sourcesOf(sentences: readonly Sentence[]) {
   const sources: { source: Source; quote: string; href: string }[] = [];
   const numbered = sentences.map(({ text, quotes }) => ({
     words: text,
+    answers: answeringPart(text, quotes.map(({ quote }) => quote)),
     rests: quotes.map(({ source, quote }) => {
       const at = sources.findIndex((s) => s.source.kind === source.kind && s.source.id === source.id && s.quote === quote);
       return at >= 0 ? at + 1 : sources.push({ source, quote, href: sourceHref(source, quote) });

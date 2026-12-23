@@ -15,7 +15,7 @@ import { AiError, draftReportWords, FIXTURE_MODEL, NO_USAGE, REPORT_PROMPT_VERSI
 import { reportAudience, reportDatesDue, type ReportAudience, type ReportKind } from '@almodeer/domain';
 import { reportKindName } from '@almodeer/i18n';
 import { recordAction, type Sent } from '../living/actions';
-import { loadDue, todayOf } from '../living/load';
+import { loadDue } from '../living/load';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import { languagesOf, type ReportContent, type Word, type Words } from './content';
 import { deputyLines, layoutReport, periodText } from './layout';
@@ -185,7 +185,7 @@ function asWords(w: ReportWords, handWritten: boolean, linesKey: string): Words 
   };
 }
 
-export async function runDraftReport(db: Db, ai: AiSetup, job: ClaimedJob, today: string | undefined): Promise<JobOutcome> {
+export async function runDraftReport(db: Db, ai: AiSetup, job: ClaimedJob): Promise<JobOutcome> {
   const sent: Sent = {};
   try {
     if (!ai.available) {
@@ -195,10 +195,8 @@ export async function runDraftReport(db: Db, ai: AiSetup, job: ClaimedJob, today
     const loaded = await withContext(db, asJob(job), async (tx) => {
       const report = await readReport(tx, job.subject_id);
       if (!report || report.status !== 'draft') return null;
-      // The project's own today, as the report's page lays it out, so Deputy's lines are the page's.
-      const day = await todayOf(tx, report.project_id, today);
       const runs = languagesOf(report.content.language).map((language) => {
-        const laid = layoutReport(report.content, { locale: language, title: report.title, today: day });
+        const laid = layoutReport(report.content, { locale: language, title: report.title });
         const lines = deputyLines(report.content, laid);
         return {
           language,
@@ -234,7 +232,7 @@ export async function runDraftReport(db: Db, ai: AiSetup, job: ClaimedJob, today
       }
       const words: ReportContent['words'] = { ...report.content.words };
       for (const [language, d] of Object.entries(drafted) as ['en' | 'ar', { words: ReportWords; key: string }][]) words[language] = asWords(d.words, model === FIXTURE_MODEL, d.key);
-      await writeWords(tx, today, report, report.version, words);
+      await writeWords(tx, report, report.version, words);
       await log(tx, job, {
         projectId: report.project_id,
         model,

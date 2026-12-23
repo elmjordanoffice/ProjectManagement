@@ -26,6 +26,7 @@ import {
   type MoveResult,
   type TaskStatus,
 } from '@almodeer/schedule';
+import { countedDeadline } from './deadlines';
 
 /** The thresholds of the forecast, rule version 1 (decision E25). */
 export const FORECAST_THRESHOLDS = {
@@ -60,12 +61,14 @@ export interface ScheduleTaskEvidence {
   /** Owed to a party outside the team, such as the client, to whom the contract's milestones are owed. */
   owedToParty: boolean;
   /**
-   * The day it was done, once it is done: its actual finish from the progress history; failing that, the day
-   * its acceptance was recorded, else the day it was delivered. Null while it is not done or no day is
-   * recorded; never a planned date. It moves no reason: once the key date's milestone is done, the forecast
-   * reads it in place of a forecast (case `finished`).
+   * The day it was done, once it is done, as the database's `app.milestone_done_day` gives it: the day it was
+   * delivered, where a delivery is recorded and stands (E164), else its actual finish. Null while it is not done
+   * or no day is recorded; never a planned date. It moves no reason: once the key date's milestone is done, the
+   * forecast reads it in place of a forecast (case `finished`).
    */
   finishedOn?: string | null;
+  /** The day its party accepted it, or it counted as accepted: a later day of its own, said beside the day it was done and never counted as our lateness. */
+  acceptedOn?: string | null;
 }
 
 export interface ScheduleLinkEvidence {
@@ -101,8 +104,8 @@ export interface ScheduleEvidence {
  *   planned less than 5% of its work by today;
  * - too_slow: a pace below 0.2, so no likely date is given;
  * - no_schedule: the Schedule has no task;
- * - finished: the key date's milestone is done, so nothing is forecast: its actual finish stands against
- *   the contract date (decision of 20 December 2026, docs/prd.md section 2.2).
+ * - finished: the key date's milestone is done, so nothing is forecast: the day it was done stands against
+ *   the contract date (E144 and E164, docs/prd.md section 2.2).
  */
 export type ForecastCase = 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'finished';
 
@@ -142,9 +145,10 @@ export interface FinishForecast {
   /**
    * Once the key date's milestone is done (case `finished`): the day it was done, and the calendar days from
    * the contract date to it, negative before it. The day is null when none is recorded, and the days null
-   * with no day or no contract date. Null in every other case.
+   * with no day or no contract date. `accepted` is the later day the client accepted it, there only when it is
+   * another day. Null in every other case.
    */
-  done: { on: string | null; days: number | null } | null;
+  done: { on: string | null; days: number | null; accepted?: string } | null;
 }
 
 /** The engine's calendar for the project's working week and holidays. */
@@ -166,7 +170,7 @@ export function moveInputOf(evidence: ScheduleEvidence, today: string, calendar:
       mode: t.mode,
       start: t.manualStart,
       constraint: { type: t.constraintType, date: t.constraintDate },
-      deadline: t.deadline,
+      deadline: countedDeadline(t),
       percentComplete: t.percentComplete,
       status: t.status,
     })),
@@ -253,7 +257,7 @@ export function finishForecast(evidence: ScheduleEvidence, today: string, given?
 export const calendarDaysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
 /**
- * Once the key date's milestone is done, nothing is forecast: its actual finish (`finishedOn`) stands in
+ * Once the key date's milestone is done, nothing is forecast: the day it was done (`finishedOn`) stands in
  * every date of the forecast, against the contract date, and never the date the Schedule planned for it.
  * Every reader of the forecast, the status rule's reasons, snapshot and words, reads the same. Any other
  * forecast is returned as it is.
@@ -263,6 +267,7 @@ export function finishedOf<F extends FinishForecast>(evidence: Pick<ScheduleEvid
   const task = evidence.tasks.find((t) => t.id === forecast.key!.taskId);
   if (!task || (task.status !== 'done' && task.percentComplete < 100)) return forecast;
   const on = task.finishedOn ?? null;
+  const accepted = task.acceptedOn && task.acceptedOn !== on ? { accepted: task.acceptedOn } : {};
   const contract = forecast.contract;
   return {
     ...forecast,
@@ -276,7 +281,7 @@ export function finishedOf<F extends FinishForecast>(evidence: Pick<ScheduleEvid
     needed: null,
     against: on && contract ? againstContract(on, contract.date, calendar) : null,
     oneDate: true,
-    done: { on, days: on && contract ? calendarDaysBetween(contract.date, on) : null },
+    done: { on, days: on && contract ? calendarDaysBetween(contract.date, on) : null, ...accepted },
   };
 }
 

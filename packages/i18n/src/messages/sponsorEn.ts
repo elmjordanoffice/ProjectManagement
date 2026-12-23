@@ -13,7 +13,7 @@ export const sponsorEn = {
       status: 'Status',
       milestones: 'Milestones done and next',
       budget: 'Budget spent against work done',
-      risks: 'The top three risks',
+      risks: 'The top risks',
       needs: 'What {name} needs from you',
       needsNoName: 'What the project manager needs from you',
     },
@@ -90,8 +90,11 @@ export const sponsorEn = {
     /** A sponsor of several projects: the short list, worst first. */
     projects: {
       title: 'Your projects',
-      likely: 'Likely {likely} · contract {contract}',
-      likelyNoContract: 'Likely {likely}',
+      likely: 'Likely {date}, at the pace so far',
+      /** With no pace measured: a date that is not called likely. */
+      restToPlan: 'If the rest goes to plan, {date}',
+      tooEarly: 'Too early to say when it will finish',
+      contract: 'contract {date}',
       waiting: plural({ one: '1 thing needs you', other: '{count} things need you' }),
       none: 'You are not the sponsor of any project yet.',
       open: 'Open {name}',
@@ -137,7 +140,7 @@ export const sponsorEn = {
   },
   /** Report's home (section 4). */
   report: {
-    eyebrow: 'Report · Stage {k} of 4 · {stage}',
+    eyebrow: 'Report · Management stage {k} of 4 · {stage}',
     sponsorSees: '{sponsor} sees {status}, since {date}.',
     projectIs: 'The project is {status}, since {date}.',
     waiting: plural({ one: '1 report waits for your approval.', other: '{count} reports wait for your approval.' }),
@@ -150,7 +153,7 @@ export const sponsorEn = {
     pages: { health: 'Health', sponsorView: 'What the sponsor sees' },
     pageLines: {
       health: 'The seven health rings, the finish forecast and budget against work done.',
-      sponsorView: 'The sponsor’s home, exactly as the sponsor sees it.',
+      sponsorView: 'The sponsor’s home as they see it, with a place for your note beside the status.',
     },
     things: { forecast: 'Finish forecast', budget: 'Budget against work done' },
     seeHealth: 'Open Health',
@@ -162,30 +165,31 @@ export const sponsorEn = {
   /** Report → Health (sections 5 to 7). */
   health: {
     reasonsHeading: 'Why each ring reads as it does',
-    noReasons: 'Every check with data is fine.',
+    noReasons: 'No check with data needs attention.',
     budgetHeading: 'Budget against work done',
     forecastHeading: 'Finish forecast',
     checkFine: 'Fine',
     checkNoData: 'No data yet',
     opensList: 'Opens the list',
   },
-  /** The project's confidence trend's title, which says which way it moves (docs/design-system.md section 14.4). */
+  /**
+   * The project's confidence trend's title, which says which way it moves (docs/design-system.md section 14.4).
+   * It counts what owners say, late work among it, so it names them: "at risk" alone is work not late yet.
+   */
   trend: {
-    up: plural({ one: 'More commitments are at risk this week than last week: 1.', other: 'More commitments are at risk this week than last week: {count}.' }),
-    down: plural({ one: 'Fewer commitments are at risk this week than last week: 1.', other: 'Fewer commitments are at risk this week than last week: {count}.' }),
-    same: plural({ one: 'As many commitments are at risk this week as last week: 1.', other: 'As many commitments are at risk this week as last week: {count}.' }),
-    none: 'No commitment is at risk this week or last week.',
-    point: plural({ one: 'Week of {date}: 1 at risk', other: 'Week of {date}: {count} at risk' }),
+    up: plural({ one: 'Owners say 1 commitment is at risk or will miss, more than last week.', other: 'Owners say {count} commitments are at risk or will miss, more than last week.' }),
+    down: plural({ one: 'Owners say 1 commitment is at risk or will miss, fewer than last week.', other: 'Owners say {count} commitments are at risk or will miss, fewer than last week.' }),
+    same: plural({ one: 'Owners say 1 commitment is at risk or will miss, as many as last week.', other: 'Owners say {count} commitments are at risk or will miss, as many as last week.' }),
+    none: 'No owner says that a commitment is at risk or will miss, this week or last week.',
+    point: plural({ one: 'Week of {date}: 1 at risk or will miss, its owner says', other: 'Week of {date}: {count} at risk or will miss, their owners say' }),
     summary: 'One point a week, from the week of {first} to this week.',
   },
   /** The finish forecast's and the budget's drawings, for screen readers. */
   visuals: {
-    forecastSummary: 'Earliest {earliest}, likely {likely}; the contract date is {contract}.',
-    forecastSummaryNoContract: 'Earliest {earliest}, likely {likely}.',
     contractLine: 'Contract date · {date}',
     contractLineSource: 'Contract date · {date} · {source}',
-    earliestLabel: 'If the rest goes to plan · {date}',
-    likelyLabel: 'Likely · {date}',
+    /** A forecast's date, `basis` what it rests on, as finishWords names it: "At the pace so far · 8 Dec 2027". */
+    dateLabel: '{basis} · {date}',
     today: 'Today',
     budgetForecast: 'Forecast {amount}',
     budgetSummary: 'Spent {spent}, work done {earned}, budget {budget}.',

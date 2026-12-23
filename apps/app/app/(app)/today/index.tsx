@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { partyColor, projectIdentity, radius, space } from '@almodeer/tokens';
-import { finishLine, formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { finishedText, formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { byRisk, isLateOrAtRisk, monthMarks, STAGES, positionIn, timeline } from '@almodeer/domain';
 import { useTRPC } from '../../../src/lib/trpc';
 import { usePlanList, useReadiness } from '../../../src/plans/data';
@@ -44,7 +44,7 @@ import { reasonText, troubleFlag } from '../../../src/commitments/estimate';
 import { useDatesView, useDeliveries, useOutgoing, usePrepareOnOpen } from '../../../src/living/data';
 import { livingNext } from '../../../src/living/rules';
 import { WaitingForAnswer } from '../../../src/living/WaitingForAnswer';
-import { todaySentence, type TodayTarget } from '../../../src/overview/answers';
+import { cardFinish, todaySentence, type TodayTarget } from '../../../src/overview/answers';
 import { contractOpened } from '../../../src/overview/contractOpened';
 import { nextStep, setupStep, type NextStep, type StepSource } from '../../../src/overview/nextStep';
 import { StatusStrip } from '../../../src/overview/StatusStrip';
@@ -380,9 +380,12 @@ function ActiveToday() {
     (manages && (reading.isLoading || plans.isLoading || briefs.isLoading || readiness.isLoading || contractWork.loading)) ||
     (guest && guestHome.query.isLoading);
   const action = step.action;
+  // The step's "Try again" reads again whatever Today could not read, so the cards after it offer no second one.
+  const retryAbove = step.rule === 'failed' && !stepLoading;
   const readAgain = () => {
     for (const q of [commitments, briefs, readiness, reading, documents, plans, guestHome.query]) if (unread(q)) void q.refetch();
     contractWork.retry();
+    decisions.retry();
   };
   const go = action ? () => ('retry' in action.target ? readAgain() : 'task' in action.target ? sheet.open(action.target.task) : router.push(action.target.href)) : null;
 
@@ -392,6 +395,7 @@ function ActiveToday() {
   // The days run to the contract date the plan's key date carries; a finished project has none left to count.
   const contractOn = finish?.contract?.date ?? p.finishesOn;
   const span = timeline(p.startsOn, contractOn, today);
+  const ends = cardFinish(finish, p.keyDate, contractOn, today);
   const stageIndex = STAGES.indexOf(p.phase as (typeof STAGES)[number]);
   const crowd = (people.data?.parties ?? []).flatMap((party) =>
     party.people.map((person) => ({
@@ -456,11 +460,11 @@ function ActiveToday() {
               <View style={{ gap: space[4] }}>
                 {finishLoading ? (
                   <Skeleton width="60%" height={phone ? 52 : 68} />
-                ) : finish?.finished ? (
+                ) : ends.says === 'finished' ? (
                   <Text variant="headline" weight="500" testID="overview-finished">
-                    {finishLine(t.locale, finish)}
+                    {finishedText(t.locale, ends.on, ends.days)}
                   </Text>
-                ) : (
+                ) : ends.says === 'nothing' ? null : (
                   <View
                     style={{
                       flexDirection: 'row',
@@ -488,7 +492,7 @@ function ActiveToday() {
                     </View>
                   </View>
                 )}
-                {phone || finishLoading || finish?.finished ? null : <Track startsOn={p.startsOn!} finishesOn={contractOn!} today={today} months={span.months} />}
+                {phone || finishLoading || ends.says !== 'days' ? null : <Track startsOn={p.startsOn!} finishesOn={contractOn!} today={today} months={span.months} />}
                 <View
                   style={{
                     flexDirection: 'row',
@@ -710,7 +714,7 @@ function ActiveToday() {
   ) : null;
   // What follows the Next step, by role: what waits for the managers' decision, or a team member's own commitments at risk.
   const second = manages ? (
-    <DecisionCards decisions={decisions} onPeople={openPeople} primary={!stepHasButton} />
+    <DecisionCards decisions={decisions} onPeople={openPeople} primary={!stepHasButton} retryAbove={retryAbove} />
   ) : ownCards.length > 0 ? (
     <View style={{ gap: space[3] }}>
       <View style={{ minHeight: 36, justifyContent: 'center' }}>
@@ -756,7 +760,7 @@ function ActiveToday() {
   const since = <SinceList projectId={p.id} />;
   // The rest of each role's Overview, under "Show more"; observers and people with no project role have the project at a glance alone, so it shows at once.
   const rest = manages ? (
-    <ManagerMore glance={glance} prompts={prompts} since={since} />
+    <ManagerMore glance={glance} prompts={prompts} since={since} retryAbove={retryAbove} />
   ) : p.myRole !== null && p.myRole !== 'observer' ? (
     <View style={{ gap: space[6] }}>
       {since}

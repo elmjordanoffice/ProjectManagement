@@ -6,7 +6,7 @@
  */
 import { writeXlsx, type WriteSheet } from '@almodeer/documents';
 import { hasSameOwners, isOwnCause, lowerConfidence, placeOf, type Commitment, type Confidence } from '@almodeer/domain';
-import { messages, placeLabel, troubleLabel, troubleReason, waitsForText, type Locale } from '@almodeer/i18n';
+import { contractDateText, doneText, messages, placeLabel, troubleLabel, troubleReason, waitsForText, whoWaitsText, type Locale } from '@almodeer/i18n';
 import type { PartyRow } from '../commitments/party';
 import type { PlanSnapshot } from '../plan/snapshot';
 
@@ -43,10 +43,12 @@ export function teamCommitmentsSheet(snapshot: Pick<PlanSnapshot, 'people' | 'pa
       join(language, x.owners.map((o) => nameOf(o.personId))),
       x.owedToPartyId ? (parties.get(x.owedToPartyId) ?? '') : '',
       date(x.due),
-      m.commitments.dueSource[x.dueSource],
+      // While the contract gives two dates, the column holds the earlier one and this says so.
+      x.otherDue ? contractDateText(language, { due: x.due, other: { date: x.otherDue } }, { start: true }) : m.commitments.dueSource[x.dueSource],
       date(x.finish),
       { percent: x.percentComplete / 100 },
-      x.kept ? m.commitments.kept : placeLabel(language, placeOf(x, snapshot.today)),
+      x.kept ? doneText(language, null) : placeLabel(language, placeOf(x, snapshot.today)),
+      date(x.doneOn),
       says(language, x.confidence, x.stale, x.owners.some((o) => accounts.has(o.personId))),
       date(x.confidenceOn),
       date(x.expectedOn),
@@ -55,8 +57,8 @@ export function teamCommitmentsSheet(snapshot: Pick<PlanSnapshot, 'people' | 'pa
     ]);
   return {
     name: m.transfer.commitmentsSheet,
-    rows: [[c.row, c.name, c.owners, c.owedTo, c.due, c.dueFrom, c.planned, c.percent, c.state, c.says, c.saidOn, c.expected, c.reason, c.waiting], ...rows],
-    widths: [6, 44, 28, 20, 13, 22, 13, 10, 12, 22, 13, 13, 44, 28],
+    rows: [[c.row, c.name, c.owners, c.owedTo, c.due, c.dueFrom, c.planned, c.percent, c.state, c.doneOn, c.says, c.saidOn, c.expected, c.reason, c.waiting], ...rows],
+    widths: [6, 44, 28, 20, 13, 22, 13, 10, 12, 13, 22, 13, 13, 44, 28],
     rtl: language === 'ar',
   };
 }
@@ -66,7 +68,7 @@ export type PartyCommitmentRow = Omit<PartyRow, 'owners' | 'taskId' | 'version'>
 
 const RELATIONS = ['owes', 'owed', 'waits_on'] as const;
 
-/** A representative's own side only, in the three groups of their page. What cannot start yet waits, and is never told as late. */
+/** A representative's own side only, in the three groups of their page. Their own work that cannot start yet waits, and is never told as late. Each date says what it rests on. */
 export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], language: Locale): WriteSheet {
   const m = messages(language);
   const c = m.transfer.commitmentColumns;
@@ -80,20 +82,23 @@ export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], langu
       r.name,
       m.commitments.partyGroups[r.relation],
       join(language, r.owners.map((o) => (o.partyName ? `${o.name} (${o.partyName})` : o.name))),
-      date(r.due),
+      // Two dates of the contract are words, not a date to sort by: neither is agreed.
+      r.due && r.otherDue ? contractDateText(language, { due: r.due, other: { date: r.otherDue } }, { start: true }) : date(r.due),
+      r.due === null ? '' : m.commitments.dueSource[r.agreed ? 'baseline' : 'deadline'],
       { percent: r.percent / 100 },
-      r.kept ? m.commitments.kept : r.overdue ? placeLabel(language, 'late') : troubleLabel(language, r.waitsToStart ? 'waiting' : 'open'),
+      r.kept ? doneText(language, null) : r.overdue ? placeLabel(language, 'late') : troubleLabel(language, r.waitsToStart ? 'waiting' : 'open'),
+      date(r.doneOn),
       says(language, lowest, r.overdue && lowest !== null && expected === null),
       date(speaker?.checkedOn),
       date(expected),
       (r.kept ? null : waitsForText(language, r.heldUpBy.map((h) => h.name), r.forProjectTeam)) ?? '',
-      join(language, r.waiting.map((w) => w.name)),
+      whoWaitsText(language, r.waiting.map((w) => w.name), r.teamWaits),
     ];
   });
   return {
     name: m.transfer.commitmentsSheet,
-    rows: [[c.name, c.group, c.owners, c.due, c.percent, c.state, c.says, c.saidOn, c.expected, c.waitsFor, c.waiting], ...body],
-    widths: [44, 26, 34, 13, 10, 12, 22, 13, 13, 44, 28],
+    rows: [[c.name, c.group, c.owners, c.due, c.dueFrom, c.percent, c.state, c.doneOn, c.says, c.saidOn, c.expected, c.waitsFor, c.waiting], ...body],
+    widths: [44, 26, 34, 13, 22, 10, 12, 13, 22, 13, 13, 44, 28],
     rtl: language === 'ar',
   };
 }

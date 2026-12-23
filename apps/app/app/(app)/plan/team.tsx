@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { partyColor, radius, space } from '@almodeer/tokens';
 import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
+import { saveErrorText } from '../../../src/lib/readErrorText';
 import { useTRPC } from '../../../src/lib/trpc';
 import { PersonButton, usePersonSheet } from '../../../src/people/PersonSheet';
 import { roleLine } from '../../../src/people/roleLine';
@@ -203,7 +204,7 @@ function People() {
         toast.success(t.m.team.withdrawn);
         await qc.invalidateQueries(trpc.invitations.list.queryFilter());
       },
-      onError: () => toast.error(t.m.common.errorTitle),
+      onError: (e) => toast.error(saveErrorText(t, e)),
     }),
   );
 

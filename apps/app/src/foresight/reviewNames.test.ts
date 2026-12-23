@@ -19,7 +19,7 @@ describe('a private review’s records with no name (docs/foresight.md section 9
     expect(milestoneName('en', { name: 'Go-live', on: '2027-08-31' })).toBe('Go-live');
     expect(decisionName('en', { name: null, on: '2027-02-24' })).toBe('Decision of 24 February 2027');
     expect(recordName('ar', fact('issue', null, null, '2027-02-20'))).toMatch(/^مشكلة سُجّلت في /);
-    expect(milestoneName('ar', { name: null, on: '2027-06-15' })).toMatch(/^معلَم موعده /);
+    expect(milestoneName('ar', { name: null, on: '2027-06-15' })).toMatch(/^مَعلَم موعده /);
   });
 
   it('says an outcome was recorded when its words cannot be kept, and none when none was', () => {

@@ -2,13 +2,13 @@
  * The brief for a call with the client (docs/ui/house-style.md sections 19 and 20): the questions still
  * open, each asked once, what was answered today, and what each side owes the other. It is read where
  * someone else may be looking, so it carries no colleague's name, no share done, no risk and no forecast
- * of ours: a date is the contract's, the Schedule's own, or a register's, and says which.
+ * of ours, and it counts nobody's lateness: a date is the contract's, the Schedule's own, or a register's,
+ * and says which.
  *
  * What the client is likely to ask is worked out apart (`callTopics`) and read apart, only when the
  * manager opens it. Every date in it stands with what it rests on.
  */
 import type { Commitment } from './commitments';
-import { calendarDaysBetween } from './forecast';
 import type { OpenQuestion, QuestionFor, QuestionQuote } from './matters';
 import type { TwoDates } from './whatIf';
 
@@ -48,8 +48,6 @@ export interface CallOwed {
   other: { on: string; source: string | null } | null;
   /** Where the date comes from: the contract, with its clause; the Schedule; or the register that says when it is needed. */
   from: { kind: 'contract'; source: string | null } | { kind: 'schedule' } | { kind: 'register' };
-  /** Calendar days past its date today: what has happened, not what is foreseen. */
-  daysLate: number;
 }
 
 export interface CallBrief {
@@ -77,7 +75,6 @@ export const callQuestion = (q: OpenQuestion): CallQuestion => ({
 });
 
 export interface OwedInput {
-  today: string;
   clientPartyId: string;
   /** The person records of the client's people. */
   clientPeople: ReadonlySet<string>;
@@ -107,7 +104,6 @@ export function callOwed(input: OwedInput): { weOwe: CallOwed[]; theyOwe: CallOw
       on: contract ? first.date : c.due,
       other: contract && second ? { on: second.date, source: second.source } : null,
       from: contract ? { kind: 'contract', source: first.source } : { kind: 'schedule' },
-      daysLate: c.overdue ? calendarDaysBetween(c.due, input.today) : 0,
     };
   };
   const open = input.commitments.filter((c) => !c.kept);
@@ -117,7 +113,7 @@ export function callOwed(input: OwedInput): { weOwe: CallOwed[]; theyOwe: CallOw
       ...open.filter((c) => isTheirs(c, input.clientPeople) && !(c.heldUp && c.overdue)).map(task),
       ...input.dependencies
         .filter((d) => d.partyId === input.clientPartyId || (d.personId !== null && input.clientPeople.has(d.personId)))
-        .map((d): CallOwed => ({ kind: 'entry', id: d.id, name: d.title, label: d.label, on: d.neededBy, other: null, from: { kind: 'register' }, daysLate: Math.max(0, calendarDaysBetween(d.neededBy, input.today)) })),
+        .map((d): CallOwed => ({ kind: 'entry', id: d.id, name: d.title, label: d.label, on: d.neededBy, other: null, from: { kind: 'register' } })),
     ].sort(byDay),
   };
 }

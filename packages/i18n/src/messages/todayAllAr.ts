@@ -15,6 +15,13 @@ export const todayAllAr = {
   couldNotLoad: 'تعذّر تحميل {project}.',
   lineName: '{project}: {line}',
   peopleWait: plural({ one: 'ينتظره شخص واحد', two: 'ينتظره شخصان', few: 'ينتظره {count} أشخاص', many: 'ينتظره {count} شخصًا', other: 'ينتظره {count} شخص' }),
+  yoursAndTeamWait: plural({
+    one: 'ينتظره شخص واحد من جانبكم وفريق المشروع',
+    two: 'ينتظره شخصان من جانبكم وفريق المشروع',
+    few: 'ينتظره {count} أشخاص من جانبكم وفريق المشروع',
+    many: 'ينتظره {count} شخصًا من جانبكم وفريق المشروع',
+    other: 'ينتظره {count} شخص من جانبكم وفريق المشروع',
+  }),
   chooseApproach: 'الاختيار',
   answerDelivery: 'الإجابة',
   fromEarlier: 'من مشاريع سابقة',

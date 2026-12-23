@@ -1,7 +1,7 @@
 /**
  * Report's home (docs/reports-and-sponsor.md section 4): "What do I tell people, and what do they
  * see?" One sentence, one visual, at most three things, then its pages, each with its own line. Its
- * eyebrow names the current stage, "Report · Stage 1 of 4 · Starting up", and opens Stages, where the
+ * eyebrow names the current stage, "Report · Management stage 1 of 4 · Starting up", and opens Stages, where the
  * lifecycle track lives.
  *
  * - The managers read what the sponsor sees and what waits in the reports, over the seven health
@@ -21,7 +21,7 @@
 import { View } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { STAGES, type ReadinessItem, type Stage } from '@almodeer/domain';
-import { formatNumber, interpolate, partyReportsSentence, pluralise, reportEyebrow, reportsLine, reportStatusSentence, ringsShowMore, sponsorStatusSentence } from '@almodeer/i18n';
+import { interpolate, managementStage, partyReportsSentence, reportEyebrow, reportsLine, reportStatusSentence, ringsShowMore, sponsorStatusSentence } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useReadiness } from '../plans/data';
 import { useProject } from '../screens/hooks';
@@ -34,7 +34,7 @@ import { useHealth, useManages, useReportHomeFacts, useSponsorHome, useStatus } 
 import { RingsCard } from './Health';
 import { StatusLine } from './StatusBlock';
 import { useReportsList } from '../reports/data';
-import { timelineMarks } from '../reports/figures';
+import { timelineMarks, timelineWords } from '../reports/figures';
 import { ReportList, ReportsTimeline } from '../reports/ReportsScreen';
 
 /** A stage's readiness: how many of its items are ready, of those that apply. */
@@ -95,7 +95,6 @@ function ReportsThing({ manages, timeline }: { manages: boolean; timeline: boole
   const marks = timelineMarks([...waiting, ...sent.data.reports], manages ? drafts.data!.rules : []);
   if (!manages && sent.data.reports.length === 0) return null;
   const counts = (manages ? drafts.data! : sent.data).counts;
-  const n = (x: number) => formatNumber(t.locale, x);
   if (manages && marks.length === 0) {
     return (
       <Card>
@@ -112,10 +111,7 @@ function ReportsThing({ manages, timeline }: { manages: boolean; timeline: boole
       </Card>
     );
   }
-  const late = marks.filter((m) => m.late).length;
-  const title = manages ? (late > 0 ? pluralise(t.locale, w.page.timelineTitle, late) : w.page.timelineNoneLate) : pluralise(t.locale, w.page.sentenceReader, sent.data.reports.length);
-  // Waiting for approval are the drafts; an approved report waits only to be sent.
-  const summary = interpolate(w.page.timelineSummary, { sent: n(counts.sent), waiting: n(waiting.filter((r) => r.status === 'draft').length), scheduled: n(counts.scheduled) });
+  const { title, summary } = timelineWords(t.m, t.locale, { manages, marks, sent: counts.sent, scheduled: counts.scheduled, drafts: waiting });
   // At most three, so the card stays one of the three things; Report → Reports holds them all.
   const rows = (manages ? [...waiting].sort((a, b) => Number(b.late) - Number(a.late)) : sent.data.reports).slice(0, 3);
   return (
@@ -150,7 +146,7 @@ function usePageLines(): Partial<Record<PageItem['key'], string>> {
   const lists = readiness.data?.visible ? readiness.data.lists : null;
   if (stage && lists) {
     const { ready, total } = readyOf(lists.find((l) => l.stage === stage)?.items ?? []);
-    lines.stages = interpolate(t.m.stagesPage.reportSentence, { stage: t.m.stages[stage], ready: formatNumber(t.locale, ready), total: formatNumber(t.locale, total) });
+    lines.stages = managementStage(t.locale, stage, { ready, total });
   }
   return lines;
 }
@@ -210,7 +206,7 @@ export function ReportHome() {
           <Text variant="title2" level={2} testID="report-sentence">
             {sentence}
           </Text>
-          {/* Beside the status, as on every screen that shows it: its stone, "Since", "Updated", "Why" and how it is set. */}
+          {/* Beside the status, as on every screen that shows it: its stone, "Since", "Last changed", "Why" and how it is set. */}
           {s ? <StatusLine view={s} /> : null}
         </View>
         {manages ? (

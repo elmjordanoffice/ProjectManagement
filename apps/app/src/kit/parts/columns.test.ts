@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { columnWidths } from './columns';
+import { columnWidths, movedOn } from './columns';
+
+describe('movedOn', () => {
+  it('counts from where the line starts', () => {
+    expect([0, 40, 300].map((at) => movedOn(at, 300, false))).toEqual([0, 40, 300]);
+    // From the right, the apps say 300 at the start and 0 at the end.
+    expect([300, 260, 0].map((at) => movedOn(at, 300, true))).toEqual([0, 40, 300]);
+  });
+
+  it('stays between its two ends while a finger pulls past one', () => {
+    expect([movedOn(-20, 300, false), movedOn(320, 300, false), movedOn(320, 300, true)]).toEqual([0, 300, 0]);
+    expect(movedOn(0, -50, true)).toBe(0);
+  });
+});
 
 describe('columnWidths', () => {
   it('gives the room that is left to the columns that take the rest', () => {

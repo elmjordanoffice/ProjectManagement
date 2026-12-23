@@ -33,6 +33,12 @@ describe('the private review', () => {
       ['Solution design accepted', 'passed', '2027-03-07', false],
       ['Project kick-off', 'done', '2027-01-21', false],
     ]);
+    // The page says a milestone "is not done" from the plan as it is, not from the day the review was prepared, and knows what day it is.
+    const design = await l.api('layla').privateReview.get.query({ id: list[0]!.id });
+    expect([design.milestoneOpen, design.today]).toEqual([true, '2027-03-10']);
+    await l.owner.query(`update plan_task set status = 'done', percent_complete = 100 where id = $1`, [design.milestoneTaskId]);
+    expect((await l.api('layla').privateReview.get.query({ id: list[0]!.id })).milestoneOpen).toBe(false);
+    await l.owner.query(`update plan_task set status = 'not_started', percent_complete = 0 where id = $1`, [design.milestoneTaskId]);
     // Project kick-off holds nothing caught early or late and no decision, from the project's start to the day it was done.
     const kickoff = await l.api('layla').privateReview.get.query({ id: list[1]!.id });
     expect([kickoff.periodFrom, kickoff.periodTo, kickoff.facts.early, kickoff.facts.late, kickoff.facts.decisions]).toEqual(['2027-01-10', '2027-01-21', [], [], []]);
@@ -158,7 +164,7 @@ describe('the private review', () => {
     try {
       expect((await l.api('layla').privateReview.list.query({ projectId: P })).length).toBeGreaterThan(0);
       const opened = await l.api('layla').privateReview.get.query({ id: review!.id });
-      expect([opened.id, opened.onProject, opened.archived]).toEqual([review!.id, false, false]);
+      expect([opened.id, opened.onProject, opened.archived, opened.milestoneOpen]).toEqual([review!.id, false, false, false]);
     } finally {
       await l.owner.query('insert into project_member select * from json_populate_record(null::project_member, $1)', [JSON.stringify(member)]);
     }

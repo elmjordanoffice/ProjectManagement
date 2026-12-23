@@ -193,11 +193,13 @@ export type BriefViewItem =
       owners: string[];
       due: string;
       dueSource: Commitment['dueSource'];
+      otherDue: Commitment['otherDue'];
       /** The plan's date, shown beside the agreed one when they differ. */
       finish: string;
       /** It carries the contract's finish date, so its planned day is not said (`Commitment.key`). */
       key: boolean;
       kept: boolean;
+      doneOn: string | null;
       overdue: boolean;
       reasons: RiskReason[];
       /** It cannot start until earlier work is done. */
@@ -236,9 +238,11 @@ export function briefView(composed: ComposedBrief, deputyAvailable: boolean) {
         owners: c.owners.map((o) => nameOf.get(o.personId) ?? ''),
         due: c.due,
         dueSource: c.dueSource,
+        otherDue: c.otherDue,
         finish: c.finish,
         key: c.key,
         kept: c.kept,
+        doneOn: c.doneOn,
         overdue: c.overdue,
         reasons: c.reasons,
         heldUp: c.heldUp,

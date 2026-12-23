@@ -10,6 +10,7 @@ import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { requireManager, requireProjectManager } from '../access';
+import { inBatches } from '../batches';
 import { orgProcedure, router } from '../trpc';
 import { loadCommitments } from '../commitments/load';
 import { loadDue } from '../living/load';
@@ -85,32 +86,36 @@ export const statusRouter = router({
    * (docs/ui/pages/sheets-states.md section 9): the status, the contract's date, and when it lands, each
    * date with what it rests on (packages/domain `finishOf`). The status and where it lands are there for
    * those who read them on the project itself: a leader of the organisation, who has no role in it, reads the
-   * status without the forecast. Anyone else gets the contract's date alone, as the list of projects gives it,
-   * and nothing that says the rest exists. Archived projects are left to the list.
+   * status without the forecast. Anyone else gets the contract's date, as the list of projects gives it,
+   * and nothing that says the rest exists. Whoever may know it also reads whether it went live, and the day
+   * (`app.key_date_done`); `live` is null for a vendor whose own page doesn't hold that milestone, and then
+   * nothing can be said past the contract's date. Archived projects are left to the list.
    */
   finishes: orgProcedure.query(async ({ ctx }) => {
     const mine = await ctx.run(
       async (tx) =>
         (
-          await tx.execute<{ id: string; finishes_on: string | null; reads: boolean }>(
-            sql`select p.id, p.finishes_on::text, app.status_reader(p.id) is not null as reads from project p
+          await tx.execute<{ id: string; finishes_on: string | null; reads: boolean; live: { done: boolean; on: string | null } | null }>(
+            sql`select p.id, p.finishes_on::text, app.status_reader(p.id) is not null as reads,
+                       (select jsonb_build_object('done', k.done, 'on', k.done_on) from app.key_date_done(p.id) k) as live from project p
                 where (app.project_role(p.id) is not null or app.status_reader(p.id) is not null) and p.archived_on is null order by p.created_at, p.id`,
           )
         ).rows,
     );
-    const finishes = [];
-    for (const p of mine) {
+    // Each status is read in a transaction of its own, so a few at a time.
+    return inBatches(mine, 4, async (p) => {
       const view = p.reads ? (await readStatus(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, p.id)).view : null;
       const contract = view?.forecast?.contract ?? (p.finishes_on ? { date: p.finishes_on, source: null } : null);
-      finishes.push({
+      const finish = view?.forecast ? finishOf({ ...view.forecast, contract }) : null;
+      return {
         projectId: p.id,
         contract: contract?.date ?? null,
         status: view?.shown ?? null,
         since: view?.since ?? null,
-        finish: view?.forecast ? finishOf({ ...view.forecast, contract }) : null,
-      });
-    }
-    return finishes;
+        finish,
+        live: finish?.finished ? { done: true, on: finish.finished.on } : p.live,
+      };
+    });
   }),
 
   /** The project manager's notes beside the status, newest first, for those who read the note. */
@@ -202,7 +207,7 @@ export const statusRouter = router({
         rings: healthRingsWithSprints(records, agile ? agileRingRecords(agile) : null),
         sprints: agile !== null,
         releases: agile ? releaseCards(agile).filter((r) => r.milestone !== null) : [],
-        forecast: forecastView(run),
+        forecast: forecastView(run, 'manager'),
         // The outside view (docs/foresight.md section 5.6): the organisation's finished projects, counts and a range only.
         outside: (await tx.execute<{ v: OutsideView | null }>(sql`select app.outside_view(${input.projectId}) as v`)).rows[0]?.v ?? null,
         budget: await readBudgetSummary(tx, input.projectId),
@@ -227,7 +232,8 @@ export const statusRouter = router({
         today: data.snapshot.today,
         weekStartsOn: weekStartOf(data.calendar.workingWeekdays),
         commitments: assigned.map((c) => ({
-          doneOn: c.kept ? c.finish : null,
+          // The day it was done, never the day the plan had it finish; done with no day recorded, it is done by today.
+          doneOn: c.kept ? (c.doneOn ?? data.snapshot.today) : null,
           checkins: data.checkins.filter((k) => k.taskId === c.taskId).map((k) => ({ owner: k.personId, on: k.checkedOn, at: k.createdAt, confidence: k.confidence })),
         })),
       });

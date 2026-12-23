@@ -98,7 +98,8 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
   };
 
   return (
-    <View style={{ alignSelf: 'stretch' }}>
+    // The buttons say how far they move, and the group says which date.
+    <View role="group" aria-label={label} style={{ alignSelf: 'stretch' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 }}>
           <Words as="title" tone={shown === null ? 'mute' : 'ink'} piece>

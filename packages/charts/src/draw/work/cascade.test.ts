@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber, isoOfDay } from '../../time';
 import { broken, crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
-import { layCascade, layMoves, pathAt, seenAt, shapesAt, wayOf, type CascadeData, type CascadeLaid, type CascadeRow } from './index';
+import { layCascade, layMoves, pathAt, seenAt, wayOf, type CascadeData, type CascadeLaid, type CascadeRow, type Moving, type Shape } from '../index';
 
 const d = dayNumber;
+/** What is drawn at `p`, 0 being the plan as it is and 1 the change. */
+const shapesAt = (marks: readonly Moving[], p: number): Shape[] => marks.filter((m) => seenAt(m.seen, m.turn, p) > 0).map((m) => ({ ...m.shape, d: pathAt(wayOf(m.shape.d, m.to), p) }));
 const TODAY = d('2027-03-10');
 const monthName = (day: number) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(isoOfDay(day).slice(5, 7)) - 1]!;
 const task = (id: string, planned: [string, string], lands: [string, string], tried: [string, string] | null = null): CascadeRow => ({
@@ -109,8 +111,8 @@ describe('the cascade', () => {
   it('leaves out a place that a landing stands on, where the two could not be told apart', () => {
     // Seven days are 18 on a page and 8 on a phone: the landing of 15 June covers 22 June there.
     const diamonds = (width: number, p: number) => marksOf(lay(width).laid, 'release', p).filter((s) => s.line === 'ink' && !s.dash).length;
-    expect(diamonds(1064, 1)).toBeGreaterThan(diamonds(350, 1));
-    const [corners] = [marksOf(lay(350).laid, 'release', 1).filter((s) => s.line === 'ink')];
+    expect(diamonds(1064, 1)).toBeGreaterThan(diamonds(320, 1));
+    const [corners] = [marksOf(lay(320).laid, 'release', 1).filter((s) => s.line === 'ink')];
     expect(corners.map((s) => span(s.d)).every(([a, b]) => b - a <= 15)).toBe(true);
   });
 
@@ -120,9 +122,25 @@ describe('the cascade', () => {
     const [from, to] = span(back.d);
     const landing = span(marksOf(laid, 'live', 1).find((s) => s.width === 1.9 && !s.round)!.d);
     const left = span(marksOf(laid, 'live', 1).find((s) => s.round)!.d);
-    expect(from - landing[1]).toBeGreaterThanOrEqual(3.5);
-    expect(left[0] - to).toBeGreaterThanOrEqual(3.5);
+    for (const gap of [from - landing[1], left[0] - to]) {
+      expect(gap).toBeGreaterThan(0);
+      expect(gap).toBeLessThan(2.5);
+    }
     expect(marksOf(laid, 'live', 0).some((s) => s.width === 1.25)).toBe(false);
+  });
+
+  it('draws both dates of the contract beside a landing on the first, and breaks the line back round the second', () => {
+    for (const width of [1064, 656]) {
+      const tried = marksOf(lay(width).laid, 'release', 1);
+      const second = span(tried.find((s) => s.width === 1.75)!.d);
+      const landing = span(tried.find((s) => s.width === 1.9 && !s.round)!.d);
+      // The two may touch, no more.
+      expect(second[0] - landing[1]).toBeGreaterThan(-2);
+      const back = pieces(tried.find((s) => s.width === 1.25)!.d);
+      expect(back.length).toBeGreaterThan(0);
+      for (const [a, , b] of back) expect(b < second[0] || a > second[1]).toBe(true);
+      expect(back.at(-1)![2]).toBeGreaterThan(second[1]);
+    }
   });
 
   it('gives a date the project does not hold no mark', () => {

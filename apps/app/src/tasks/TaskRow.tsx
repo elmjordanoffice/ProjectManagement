@@ -31,7 +31,7 @@ export function DoneTick({ snapshot, task }: { snapshot: PlanSnapshot; task: Pla
       aria-label={interpolate(done ? t.m.tasks.reopen : t.m.tasks.markDone, { name: task.name })}
       disabled={!can}
       onPress={async () => {
-        const saved = await actions.setProgress(task, { status: done ? 'not_started' : 'done' });
+        const saved = await actions.setProgress(task, { status: done && !task.recorded ? 'not_started' : 'done' });
         // The toast's Undo reverts this tick, even if other tasks were ticked since.
         if (saved && !done) toast.success(interpolate(t.m.tasks.doneToast, { name: task.name }), { label: t.m.plan.undo, run: saved.undo });
       }}

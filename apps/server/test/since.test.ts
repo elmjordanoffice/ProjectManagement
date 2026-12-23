@@ -474,7 +474,10 @@ describe('items newly overdue, and what each space lists', () => {
     expect(await overdue('omar')).toEqual(due.filter((c) => c.milestone).map((c) => c.name).sort());
     expect(await overdue('omar')).toContain('Solution design accepted');
     const line = (await look('omar')).lines.find((l) => l.kind === 'overdue' && l.task === 'Solution design accepted')!;
-    expect([line.kind === 'overdue' && line.due, line.overdueOn, line.who]).toEqual(['2027-03-07', '2027-03-08', null]);
+    expect([line.kind === 'overdue' && line.due, line.overdueOn, line.who, line.waits]).toEqual(['2027-03-07', '2027-03-08', null, undefined]);
+    // Layla owns it, and it waits for the two late designs: they are told that it waits, with no day it became late.
+    const own = (await look('layla')).lines.find((l) => l.kind === 'overdue' && l.task === 'Solution design accepted')!;
+    expect([own.waits, own.overdueOn]).toEqual([true, undefined]);
   });
 
   it('lists nothing as newly overdue when the last look was today', async () => {

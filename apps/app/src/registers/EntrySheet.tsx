@@ -296,7 +296,7 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
           <Skeleton height={80} />
         </View>
       ) : !d || !e ? (
-        <ErrorState message={p.sheet.notFound} />
+        <ErrorState notFound={p.sheet.notFound} detail={detail.error ? detail.error.message : 'notFound'} onRetry={() => void detail.refetch()} />
       ) : (
         <View style={{ gap: space[5] }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>

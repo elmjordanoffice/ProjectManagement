@@ -12,6 +12,7 @@ import { interpolate } from '@almodeer/i18n';
 import type { ReportFormat, ReportLanguage } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { openFileLink } from '../../lib/files';
+import { asksForFile } from '../../lib/query';
 import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { Notice } from '../../plans/Bits';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -40,6 +41,7 @@ export function ReportExportSheet({ reportId, onClose }: { reportId: string; onC
   const chosen = template === OWN ? null : (offered.find((o) => o.id === (template ?? data?.preparedWith))?.id ?? null);
 
   const download = useMutation({
+    meta: asksForFile,
     mutationFn: async () => {
       const { url } = await client.reportDelivery.exportLink.mutate({ id: reportId, format, language: chosenLanguage, template: chosen });
       await openFileLink(url);
@@ -75,7 +77,7 @@ export function ReportExportSheet({ reportId, onClose }: { reportId: string; onC
           <Skeleton height={36} />
         </View>
       ) : !data ? (
-        <ErrorState message={deliveryErrorText(t, options.error)} onRetry={() => void options.refetch()} />
+        <ErrorState onRetry={() => void options.refetch()} detail={options.error?.message} />
       ) : (
         <View style={{ gap: space[5] }}>
           {data.approved ? null : <Notice tone="warning">{t.m.reportDelivery.errors.notApproved}</Notice>}

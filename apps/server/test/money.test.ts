@@ -17,7 +17,7 @@ import { DEMO } from '@almodeer/db';
 import { readDocxLayout, readXlsx } from '@almodeer/documents';
 import { budgetAmount, interpolate, messages } from '@almodeer/i18n';
 import { budgetSentence, changeSentence, decisionSentence } from '../src/money/exports';
-import { decisionCounts } from '@almodeer/domain';
+import { decisionCounts, sponsorAsked } from '@almodeer/domain';
 import { ORG_HEADER } from '../src/app';
 import { DESIGN_REVIEW } from '../../../packages/db/seed/registers';
 import { planId } from '../../../packages/db/seed/plan';
@@ -43,6 +43,9 @@ async function upload(who: Who, bytes: Uint8Array) {
   );
   return { status: res.status, body: (await res.json()) as { error?: string; file: { key: string; sha256: string; name: string }; headings: string[]; mapping: Record<string, number> } };
 }
+
+/** Without the isolates that keep names in their own direction. */
+const plain = (s: string) => s.replace(/[\u2066-\u2069]/g, '');
 
 const download = (url: string) => l.built.app.fetch(new Request(`http://localhost:8787${url}`));
 
@@ -175,16 +178,34 @@ describe('the budget', () => {
 });
 
 describe('decisions', () => {
-  it('the seeded decision is to look back on today, and the two questions asked of the sponsor (step 3c) are not the project manager’s to make: "No decision to make; 1 to look back on."; who reads it follows who is involved', async () => {
+  it('the seeded decision is to look back on today, and the two questions asked of the sponsor (step 3c) are not the project manager’s to make; who reads it follows who is involved', async () => {
     const log = await l.api('layla').decisions.list.query({ projectId: P });
     expect(log.canDecide).toBe(true);
     const review = log.decisions.find((d) => d.id === DESIGN_REVIEW.id)!;
     expect(review).toMatchObject({ status: 'decided', toLookBack: true, chosen: { id: 'workshop', label: 'One review workshop with the client' }, decidedBy: 'Layla Haddad' });
     const counts = decisionCounts(log.decisions, log.today);
     expect(counts).toEqual({ toMake: 0, withSponsor: 2, toLookBack: 1, late: 0 });
-    const said = { open: counts.toMake, late: counts.late, lookBack: counts.toLookBack };
-    expect(decisionSentence('en', said, log.decisions.length)).toBe('No decision to make; 1 to look back on.');
-    expect(decisionSentence('ar', said, log.decisions.length)).toBe('لا قرار بانتظار البتّ، وقرار واحد للمراجعة.');
+    const reader = { decides: log.canDecide, sponsor: sponsorAsked(log.decisions) };
+    expect(plain(decisionSentence('en', counts, reader, log.decisions.length))).toBe('No decision is yours to make. 2 wait for Omar Saleh’s answer. 1 to look back on.');
+    expect(plain(decisionSentence('ar', counts, reader, log.decisions.length))).toBe('لا قرار بانتظارك. قراران بانتظار إجابة Omar Saleh. قرار واحد للمراجعة.');
+    // The open ones first, by the day to decide by.
+    expect(log.decisions.map((d) => [d.status, d.decideBy])).toEqual([['open', '2027-03-15'], ['open', '2027-03-24'], ['decided', review.decideBy]]);
+    // What it rested on: the client's review was to finish on 28 February, has not begun, and waits for two late pieces.
+    const page = await l.api('layla').decisions.get.query({ projectId: P, id: DESIGN_REVIEW.id });
+    expect(page.task).toMatchObject({ finish: '2027-02-28', percent: 0, doneOn: null, status: 'not_started' });
+    expect(page.changed).toEqual([
+      {
+        kind: 'passed',
+        taskId: page.task!.id,
+        field: 'finish',
+        on: '2027-02-28',
+        name: 'Client review of the design',
+        heldUpBy: [
+          { taskId: planId('sdd'), name: 'Write the solution design document', owners: ['Yousef Karim'], daysLate: 24 },
+          { taskId: planId('ux'), name: 'UX design and clickable prototype', owners: ['Dana Yassin'], daysLate: 28 },
+        ],
+      },
+    ]);
     expect((await l.api('yousef').decisions.list.query({ projectId: P })).decisions.map((d) => d.id)).toContain(DESIGN_REVIEW.id);
     expect((await l.api('omar').decisions.list.query({ projectId: P })).decisions.map((d) => d.id)).not.toContain(DESIGN_REVIEW.id);
     for (const who of ['salma', 'rami', 'faris'] as const) expect((await l.api(who).decisions.list.query({ projectId: P })).decisions).toEqual([]);

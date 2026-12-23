@@ -129,49 +129,6 @@ export function Tile({
   );
 }
 
-/** The brand glow as the edge of a small control (Deputy's buttons). Native draws a solid orange edge. */
-export function GlowFrame({
-  children,
-  radius: r,
-  fill,
-  style,
-}: {
-  children: ReactNode;
-  radius: number;
-  fill: string;
-  style?: StyleProp<ViewStyle>;
-}) {
-  if (!isWeb)
-    return (
-      <View
-        style={[
-          {
-            borderRadius: r,
-            ...corner,
-            borderWidth: GLOW_EDGE,
-            borderColor: brand.orange,
-            backgroundColor: fill,
-          },
-          style,
-        ]}
-      >
-        {children}
-      </View>
-    );
-  return (
-    <View
-      style={[
-        { borderRadius: r, ...corner, padding: GLOW_EDGE },
-        web({
-          backgroundImage: `linear-gradient(120deg, ${brand.glow.join(', ')})`,
-        }),
-      ]}
-    >
-      <View style={[{ borderRadius: r - GLOW_EDGE, ...corner, backgroundColor: fill }, style]}>{children}</View>
-    </View>
-  );
-}
-
 /**
  * Glass for controls that float over content. `menu` is the thin glass of menus, popovers and the
  * command palette; `floating` is the thicker glass of the sidebar, the Deputy panel and the tab bar.

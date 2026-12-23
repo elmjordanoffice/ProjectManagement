@@ -49,26 +49,27 @@ function useLately(): [Kept[], (row: Row, target: Target) => void] {
   return [lately, keep];
 }
 
+/** A question that was asked, of one of the person's projects or, without one, of them all. */
+type Asking = { id: string; question: string; projectId: string | null };
+
 /** The question that was asked, while its words stand in the field. */
-function useAsking(words: string, scope: Scope) {
+function useAsking(words: string) {
   const trpc = useTRPC();
-  const { project } = useSession();
-  const [asked, setAsked] = useState<{ id: string; question: string; scope: Scope } | null>(null);
-  const { mutate, isPending, isError, variables, reset } = useMutation(trpc.ask.ask.mutationOptions({ onSuccess: ({ id }, { question, projectId }) => setAsked({ id, question, scope: projectId ? 'project' : 'all' }) }));
-  const projectId = scope === 'all' ? null : (project?.id ?? null);
-  const ask = useCallback((question: string) => mutate({ question, projectId }), [mutate, projectId]);
+  const [asked, setAsked] = useState<Asking | null>(null);
+  // That it couldn't be sent is said where its answer would stand.
+  const { mutate: ask, isPending, isError, variables, reset } = useMutation(trpc.ask.ask.mutationOptions({ meta: { saysWhy: true }, onSuccess: ({ id }, { question, projectId }) => setAsked({ id, question, projectId }) }));
   const sent = isPending || isError ? variables.question === words : false;
   return {
     ask,
-    again: (q: { id: string; question: string; scope: Scope }) => {
+    again: ({ id, question, projectId }: Asking) => {
       reset();
-      setAsked(q);
+      setAsked({ id, question, projectId });
     },
     drop: () => {
       setAsked(null);
       reset();
     },
-    standing: asked?.question === words && !sent ? asked : sent ? { id: undefined, question: words, scope } : null,
+    standing: asked?.question === words && !sent ? asked : sent ? { id: undefined, question: words, projectId: variables?.projectId ?? null } : null,
     lost: sent && isError,
   };
 }
@@ -82,7 +83,7 @@ export function Search({ first, onAdd, onClose }: {
   const { locale, m } = useLook();
   const trpc = useTRPC();
   const router = useRouter();
-  const { project, setProject } = useSession();
+  const { project, projects, setProject } = useSession();
   const tasks = useTaskSheet();
   const person = usePersonSheet();
   const w = frameWords(locale).search;
@@ -107,16 +108,19 @@ export function Search({ first, onAdd, onClose }: {
 
   const offered = useQuery(trpc.ask.offered.queryOptions()).data?.offered === true;
   const mine = useQuery(trpc.ask.mine.queryOptions(undefined, { enabled: offered && !typed })).data;
-  const { ask, again, drop, standing, lost } = useAsking(typed, scope);
+  const { ask, again, drop, standing, lost } = useAsking(typed);
+  // Where search looks: in the project open, or, under the answer to a question about another of them, in that one.
+  const looksIn = everywhere ? null : (standing?.projectId ?? project?.id ?? null);
+  const projectNamed = (id: string) => projects.find((p) => p.id === id)?.name;
   const question = useQuestion(standing?.id).data;
   const foot = useAnswerFoot(question);
   const begun = useRef(false);
   useEffect(() => {
     if (first && !begun.current) {
       begun.current = true;
-      ask(first);
+      ask({ question: first, projectId: looksIn });
     }
-  }, [first, ask]);
+  }, [first, ask, looksIn]);
   // "Nothing in the records you can read supports an answer." stands over what the search Ask ran found (docs/knowledge-and-archive.md section 18.4).
   const unanswered = !!standing && question?.state === 'not_found';
   const beneath = useQuery(trpc.ask.results.queryOptions({ id: standing?.id ?? '' }, { enabled: unanswered && !!standing.id }));
@@ -184,23 +188,26 @@ export function Search({ first, onAdd, onClose }: {
       if (!hidden.length) return { id: group, title: title(group), found: cut };
       // What else can be done is named, so that the row says more than that there is more.
       if (group === 'actions') return { id: group, title: title(group), found: [...cut, { id: 'palette-more-actions', name: w.every, note: named(hidden.map((r) => r.label)), mark: { icon: ListBulletsIcon }, open: rest }] };
-      return { id: group, title: title(group), found: cut, more: { ...rest, words: pluralise(locale, m.memory.showMore, hidden.length) } };
+      return { id: group, title: title(group), found: cut, more: { ...rest, words: pluralise(locale, group === 'passages' ? w.passages : m.memory.showMore, hidden.length) } };
     });
-  const inAll = (hits: NonNullable<typeof across.data>['hits']) =>
+  // What was looked for in one project alone doesn't say which.
+  const inAll = (hits: NonNullable<typeof across.data>['hits'], only: string | null = null) =>
     hits.map((hit) => {
       const { row, projectId } = everywhereRow(hit, { m, locale });
       const { hit: it } = hit;
-      return it.kind === 'project' ? { ...row, target: { kind: 'run' as const, run: () => setProject(it.id) } } : { ...row, of: projectId };
+      return it.kind === 'project' ? { ...row, target: { kind: 'run' as const, run: () => setProject(it.id) } } : { ...row, of: projectId ?? only };
     });
 
   const recent = lately.map((k): Row => ({ id: `recent-${k.id}`, group: 'recent', label: k.label, detail: k.detail, lang: k.lang, mark: { icon: GROUP_ICONS[k.group] ?? FileTextIcon }, target: k.target }));
-  const asked = questionRows(mine?.questions ?? [], { project: w.here, all: m.ask.scopes.all }, (q) => {
+  // "This project" is the one the page is about; any other is named.
+  const about = (id: string | null) => (!id ? m.ask.scopes.all : id === project?.id && !outside ? w.here : projectNamed(id));
+  const asked = questionRows(mine?.questions ?? [], about, (q) => {
     setWords(q.question);
     setChosen(q.scope);
-    again({ id: q.id, question: q.question, scope: q.scope });
+    again(q);
   });
   const groups = standing
-    ? grouped(unanswered ? inAll(beneath.data?.hits ?? []) : [], PER_GROUP.found)
+    ? grouped(unanswered ? inAll(beneath.data?.hits ?? [], standing.projectId) : [], PER_GROUP.found)
     : typed
       ? grouped([...places, ...actions.filter((a) => textMatches(typed, a.label)), ...(everywhere ? inAll(across.data?.hits ?? []) : own), ...others], PER_GROUP.found)
       : grouped([...recent, ...asked, ...actions], PER_GROUP.offered);
@@ -226,6 +233,7 @@ export function Search({ first, onAdd, onClose }: {
         project
           ? {
               id: everywhere ? 'everywhere' : 'here',
+              project: outside || (looksIn && looksIn !== project.id) ? projectNamed(looksIn ?? project.id) : undefined,
               onChange: (to) => {
                 setChosen(to === 'here' ? 'project' : 'all');
                 setWhole(new Set());
@@ -234,16 +242,16 @@ export function Search({ first, onAdd, onClose }: {
           : null
       }
       groups={groups}
-      onAsk={offered ? () => ask(typed) : null}
+      onAsk={offered ? () => ask({ question: typed, projectId: everywhere ? null : (project?.id ?? null) }) : null}
       status={status}
       answer={
         standing ? (
           <Answer
             id={standing.id}
             lost={lost}
-            everywhere={standing.scope === 'all'}
+            everywhere={!standing.projectId}
             open={(projectId, href) => pressFor({ kind: 'href', href }, projectId)}
-            onAgain={() => ask(typed)}
+            onAgain={() => ask({ question: typed, projectId: standing.projectId })}
             onRemoved={drop}
           />
         ) : undefined

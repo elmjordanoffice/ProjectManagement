@@ -5,6 +5,7 @@
  * points says points, and one counted in items says items (decision E48). In an Arabic sentence,
  * names and other words written in English keep their own direction.
  */
+import { detachWaw } from './arabicJoin';
 import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale, type Plural } from './format';
 import { keptDroppedText } from './keptWords';
 import { ar } from './messages/ar';
@@ -95,7 +96,7 @@ export function releaseName(locale: Locale, n: number): string {
 /** The parts of Plan → Backlog's sentence its words read (packages/domain `BacklogSentence`). */
 export type BacklogSentenceForWords = { case: 'empty' } | { case: 'all_done' } | { case: 'open'; open: number; total: number; release: { name: string; likely: string } | null };
 
-/** "3 of 4 items are not done yet. Release 1 is likely done by 22 April 2027." */
+/** "3 of 4 items are not done yet. Release 1 is likely done by 22 April 2027 at the pace so far." */
 export function backlogSentenceText(locale: Locale, s: BacklogSentenceForWords, canAdd: boolean): string {
   const w = words(locale).backlog;
   if (s.case === 'empty') return canAdd ? w.emptyAdd : w.empty;
@@ -131,8 +132,8 @@ export function boardSentenceText(
 
 /**
  * The Releases view's answer (section 8.4): every release not yet delivered in one sentence, the first
- * against its milestone's due date, those after it by their likely dates, "Release 1 is likely done by
- * 22 Apr, before its due date; Release 2 by 3 Jun." A release with no likely date yet says why, as its
+ * against its milestone's due date, those after it by their likely dates, "At the pace so far, Release 1 is
+ * likely done by 22 Apr, before its due date; Release 2 by 3 Jun." A release with no likely date yet says why, as its
  * chart's title does; with every release delivered, so it says.
  */
 export function releasesSentenceText(locale: Locale, releases: readonly { name: string; case: ReleaseForWords['case']; likely: string | null; due: string | null }[]): string {
@@ -265,7 +266,9 @@ export function velocityAverageLabel(locale: Locale, average: number): string {
 
 /** The parts of a release's forecast its words read (packages/domain `ReleaseForecast`). */
 export interface ReleaseForWords {
+  /** Its own name, empty when it has none: then it reads "Release {number}". */
   name: string;
+  number: number;
   case: 'forecast' | 'too_early' | 'nothing_done' | 'delivered';
   unit: CountUnitWord;
   scope: number;
@@ -284,7 +287,7 @@ export interface ReleaseForWords {
 /** The release chart's title (section 12.3), against its milestone's due date when it has one. */
 export function releaseTitle(locale: Locale, r: ReleaseForWords, due: string | null): string {
   const t = words(locale).release.title;
-  const release = own(locale, r.name);
+  const release = own(locale, releaseNameOf(locale, r));
   if (r.case === 'delivered') return interpolate(t.delivered, { release, date: longDate(locale, r.deliveredOn!) });
   // In continuous flow (section 14.4) the forecast waits for four weeks with finished items, not three sprints.
   if (r.case === 'too_early') return r.flow ? all(locale).flow.forecast.tooEarly : t.tooEarly;
@@ -321,7 +324,7 @@ export function releaseMethod(locale: Locale, r: ReleaseForWords): { title: stri
     title: m.title,
     lines: [
       { lead: interpolate(u.perSprint, { average: amountPhrase(locale, r.unit, r.perSprint) }), body: interpolate(u.perSprintBody, { list: list(locale, r.lastThree.map((n) => number(locale, n))) }) },
-      { lead: interpolate(u.left, { left }), body: interpolate(u.leftBody, { release: own(locale, r.name) }) },
+      { lead: interpolate(u.left, { left }), body: interpolate(u.leftBody, { release: own(locale, releaseNameOf(locale, r)) }) },
       {
         lead: u.atPace,
         body: interpolate(u.atPaceBody, { left, sprints: countPhrase(locale, 'sprints', r.sprintsNeeded ?? 0, 'of'), likely: longDate(locale, r.likely!), planned: r.plannedOn ? longDate(locale, r.plannedOn) : '' }),
@@ -340,17 +343,30 @@ function flowMethod(locale: Locale, r: ReleaseForWords, f: NonNullable<ReleaseFo
     title: words(locale).release.method.title,
     lines: [
       { lead: interpolate(m.perWeek, { average: amountPhrase(locale, 'items', f.perWeek) }), body: interpolate(m.perWeekBody, { list: list(locale, f.weeks.map((n) => number(locale, n))) }) },
-      { lead: interpolate(m.left, { left }), body: interpolate(m.leftBody, { release: own(locale, r.name) }) },
+      { lead: interpolate(m.left, { left }), body: interpolate(m.leftBody, { release: own(locale, releaseNameOf(locale, r)) }) },
       { lead: m.atPace, body: interpolate(m.atPaceBody, { left, weeks: pluralise(locale, all(locale).flow.phrases.weeksOf, f.weeksNeeded ?? 0), likely: longDate(locale, r.likely!), planned: r.plannedOn ? longDate(locale, r.plannedOn) : '' }) },
     ],
     closing: m.closing,
   };
 }
 
-/** "Mark Release 1 delivered", and "{n} items are not accepted by the product owner yet." when some are not. */
-export function deliveryWords(locale: Locale, releaseNumber: number, notAccepted: number): { action: string; flag: string | null } {
-  const w = words(locale).release;
-  return { action: interpolate(w.markDelivered, { number: number(locale, releaseNumber) }), flag: notAccepted > 0 ? pluralise(locale, w.notAccepted, notAccepted) : null };
+/** "Mark Release 1 delivered". */
+export const markDeliveredText = (locale: Locale, releaseNumber: number): string => interpolate(words(locale).release.markDelivered, { number: number(locale, releaseNumber) });
+
+/** "9 items are not finished and 4 wait for the product owner.", a zero part left out; null when neither holds. */
+export function releaseLeftText(locale: Locale, left: { notDone: number; waiting: number }): string | null {
+  const w = words(locale).release.left;
+  const notDone = left.notDone > 0 ? pluralise(locale, w.notDone, left.notDone) : null;
+  if (notDone && left.waiting > 0) return detachWaw(interpolate(w.both, { notDone, waiting: pluralise(locale, w.alsoWaiting, left.waiting) }));
+  const part = notDone ?? (left.waiting > 0 ? pluralise(locale, w.waiting, left.waiting) : null);
+  return part ? interpolate(w.one, { part }) : null;
+}
+
+/** "3 unfinished items from Sprint 4, 9 points, may come over when it closes." */
+export function comingOverText(locale: Locale, c: { from: number; items: number; unit: CountUnitWord; amount: number }): string {
+  const w = words(locale).sprint;
+  const params = { number: number(locale, c.from) };
+  return c.unit === 'points' ? pluralise(locale, w.comingOverPoints, c.items, { ...params, points: amountPhrase(locale, 'points', c.amount, 'of') }) : pluralise(locale, w.comingOver, c.items, params);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -522,7 +538,7 @@ export function sprintRuleParagraph(locale: Locale): { heading: string; body: st
 export function releaseForecastLines(locale: Locale, releases: readonly ReleaseForWords[]): string[] {
   return releases
     .filter((r) => r.case === 'forecast' && r.perSprint !== null)
-    .map((r) => interpolate(words(locale).status.releaseLine, { release: own(locale, r.name), likely: longDate(locale, r.likely!), average: amountPhrase(locale, r.unit, r.perSprint!, 'of') }));
+    .map((r) => interpolate(words(locale).status.releaseLine, { release: own(locale, releaseNameOf(locale, r)), likely: longDate(locale, r.likely!), average: amountPhrase(locale, r.unit, r.perSprint!, 'of') }));
 }
 
 /** On a Mixed project, in place of step 3c's "At the pace so far" sentence. */
@@ -798,11 +814,11 @@ export function burnupMarkWords(
 }
 
 /** A release's figures in reading order: done of scope, then its planned and likely dates. */
-export function releaseListRows(locale: Locale, r: ReleaseForWords & { number: number }): string[] {
+export function releaseListRows(locale: Locale, r: ReleaseForWords): string[] {
   const c = rituals(locale).charts;
   return [
     interpolate(c.releaseDone, { release: own(locale, releaseNameOf(locale, r)), done: number(locale, r.done), scope: amountPhrase(locale, r.unit, r.scope, 'of') }),
     ...(r.plannedOn ? [interpolate(c.plannedOn, { date: longDate(locale, r.plannedOn) })] : []),
-    ...(r.case === 'forecast' && r.likely ? [interpolate(c.likelyOn, { date: longDate(locale, r.likely) })] : []),
+    ...(r.case === 'forecast' && r.likely ? [interpolate(c.likelyAtPace, { date: longDate(locale, r.likely) })] : []),
   ];
 }

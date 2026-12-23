@@ -56,7 +56,7 @@ type Say = (en: string, ar: string) => string;
 const TODAY = '2027-03-10';
 const QAMAR: GoLiveProps = { today: TODAY, start: '2026-12-01', due: { on: '2027-08-31' }, lands: { plan: '2027-10-05', pace: '2027-12-08' } };
 const WADI: GoLiveProps = { today: TODAY, start: '2026-11-22', due: { on: '2027-07-29' }, lands: { plan: '2027-07-15', pace: '2027-07-20' } };
-const LAB: GoLiveProps = { today: TODAY, start: '2026-05-03', due: { on: '2026-10-28' }, lands: { plan: null, pace: null }, metOn: '2026-10-28' };
+const LAB: GoLiveProps = { today: TODAY, start: '2026-05-03', due: { on: '2026-09-30' }, lands: { plan: null, pace: null }, metOn: '2026-10-28' };
 const LONG = 'National appointments and referrals platform for the health clusters of the central and eastern regions';
 const LONG_AR = 'منصة المواعيد والإحالات الوطنية للتجمعات الصحية في المنطقتين الوسطى والشرقية';
 
@@ -278,7 +278,7 @@ function Whole({ facts, open = null, kept: first, is, projects, deputy, search, 
           {...deputy?.(say)}
         />
       )}
-      search={<SearchPanel groups={[]} onAsk={() => undefined} {...given} onClose={close} words={words} onWords={setWords} where={{ id: where, onChange: setWhere }} />}
+      search={<SearchPanel groups={[]} onAsk={() => undefined} {...given} onClose={close} words={words} onWords={setWords} where={{ ...given.where, id: where, onChange: setWhere }} />}
     >
       {behind ?? <Behind is={{ name: say('Today', 'اليوم'), ...is }} />}
     </Frame>
@@ -376,7 +376,7 @@ const lately = (say: Say): FoundGroup[] => [
       { id: 'a1', name: say('Add a risk', 'إضافة خطر'), mark: { icon: WarningIcon }, open },
       { id: 'a2', name: say('Add a question to decide', 'إضافة سؤال للبتّ فيه'), mark: { icon: ScalesIcon }, open },
       { id: 'a3', name: say('Invite someone', 'دعوة شخص'), mark: { icon: UserPlusIcon }, open },
-      { id: 'a4', name: say('Every action', 'كل الإجراءات'), mark: { icon: ListBulletsIcon }, note: say('Add a task, a milestone or a document, prepare a meeting, and 8 more', 'إضافة مهمة أو معلَم أو مستند، والتحضير لاجتماع، و8 إجراءات أخرى'), open },
+      { id: 'a4', name: say('Every action', 'كل الإجراءات'), mark: { icon: ListBulletsIcon }, note: say('Add a task, a milestone or a document, prepare a meeting, and 8 more', 'إضافة مهمة أو مَعلَم أو مستند، والتحضير لاجتماع، و8 إجراءات أخرى'), open },
     ],
   },
 ];
@@ -408,8 +408,8 @@ const answered = (say: Say, judged: 'helped' | null) => (
   <SearchAnswer
     language={say('en', 'ar') as 'en' | 'ar'}
     sentences={[
-      { words: say('The agreement gave Qamar ten working days, about two weeks, to approve the hosting.', 'منحت الاتفاقية العميل عشرة أيام عمل، أي نحو أسبوعين، لاعتماد الاستضافة.'), rests: [1] },
-      { words: say('The approval came seven weeks after the request.', 'وجاء الاعتماد بعد سبعة أسابيع من الطلب.'), rests: [2] },
+      { words: say('The agreement gave Qamar ten working days, about two weeks, to approve the hosting.', 'منحت الاتفاقية العميل عشرة أيام عمل، أي نحو أسبوعين، لاعتماد الاستضافة.'), answers: say('ten working days', 'عشرة أيام عمل'), rests: [1] },
+      { words: say('The approval came seven weeks after the request.', 'وجاء الاعتماد بعد سبعة أسابيع من الطلب.'), answers: say('seven weeks', 'سبعة أسابيع'), rests: [2] },
     ]}
     sources={[
       { quote: 'approve the hosting environment within ten working days', where: say('Clause 4.1, Qamar lab results app', 'البند 4.1، Qamar lab results app'), open },
@@ -495,12 +495,19 @@ export default {
     search: (say) => ({
       words: say('Who on the team is the slowest?', 'من الأبطأ في الفريق؟'),
       answer: <SearchAnswer {...none} language="en" none={{ words: refused(say).words, why: refused(say).why, way: { ...open, words: say('Commitments late or at risk', 'التزامات فات موعدها أو في خطر') } }} />,
+      foot: say('Answers come from the project’s records only.', 'الإجابات من سجلات المشروع وحدها.'),
     }),
   }),
   'search-nothing': whole({
     facts: manager(),
     open: 'search',
     search: (say) => ({ words: 'telehealth', groups: [], status: { words: say('Nothing here mentions “telehealth”', 'لا نتائج عن «telehealth»'), ways: [{ ...open, words: say('Search all my projects', 'البحث في كل مشاريعي') }] } }),
+  }),
+  /** On a page about no project, the project that is open is named. */
+  'search-outside': whole({
+    facts: manager(),
+    open: 'search',
+    search: (say) => ({ words: 'hosting', groups: hosting(say), where: { id: 'everywhere', project: 'Qamar patient portal', onChange: open.onPress } }),
   }),
   /** Every project was searched, so it says what that search leaves out; and a search that couldn't be made, beside the pages it could still find. */
   'search-nothing-anywhere': whole({

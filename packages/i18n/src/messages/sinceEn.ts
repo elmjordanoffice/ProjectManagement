@@ -26,8 +26,8 @@ export const sinceEn = {
   preview: 'Since you last looked, by your own visits. {name}’s list is not shown here.',
   /** Beneath a line: who, where the record names them, and when. */
   detail: '{who} · {when}',
-  /** The day an item became overdue, beneath its line. */
-  overdueSince: 'Overdue since {date}',
+  /** The day an item became late, beneath its line. */
+  overdueSince: 'Late since {date}',
   lines: {
     taskComment: 'New comment on {task}.',
     comment: {
@@ -83,8 +83,8 @@ export const sinceEn = {
       other: 'Since you last looked, on {date}: {count} changes to the milestones.',
     }),
     run: plural({
-      one: 'Since you last looked, on {date}: 1 more commitment overdue.',
-      other: 'Since you last looked, on {date}: {count} more commitments overdue.',
+      one: 'Since you last looked, on {date}: 1 more late commitment.',
+      other: 'Since you last looked, on {date}: {count} more late commitments.',
     }),
   },
 };

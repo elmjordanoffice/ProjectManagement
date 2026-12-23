@@ -21,6 +21,7 @@ import {
   decisionsLine,
   formatNumber,
   interpolate,
+  managementStage,
   moneyText,
   portfolioBenefitsLine,
   projectSentence,
@@ -77,7 +78,7 @@ function Commitments({ data }: { data: PortfolioProject }) {
   const parts = [
     { key: 'done' as const, count: d.done, role: 'ink' as const, label: interpolate(w.part, { word: w.done, count: n(d.done) }) },
     { key: 'onTime' as const, count: d.onTime, role: 'inkMuted' as const, label: interpolate(w.part, { word: w.onTime, count: n(d.onTime) }) },
-    { key: 'behind' as const, count: d.behind, role: 'amber' as const, label: interpolate(w.part, { word: w.behind, count: n(d.behind) }) },
+    { key: 'atRisk' as const, count: d.atRisk, role: 'amber' as const, label: interpolate(w.part, { word: w.atRisk, count: n(d.atRisk) }) },
     { key: 'late' as const, count: d.late, role: 'red' as const, label: interpolate(w.part, { word: w.late, count: n(d.late) }) },
   ];
   // Titled with its answer, as every visual is (Phase 5's screen review); the visual's name is its accessible name.
@@ -179,7 +180,7 @@ function Benefits({ data }: { data: PortfolioProject }) {
 }
 
 /**
- * The page's body (Phase 5's screen review): the sentence with "Updated" alone under it, the visual of
+ * The page's body (Phase 5's screen review): the sentence with "Last changed" alone under it, the visual of
  * commitments by their dates, and three blocks, the rest under "Show more". In Closing the three are
  * closure, benefits and the register entries; otherwise the register entries, decisions and benefits.
  */
@@ -200,9 +201,7 @@ function Body({ data }: { data: PortfolioProject }) {
   const stage = counts ? (
     <Block title={p.stage.title} testID="portfolio-stage">
       <Text variant="body">
-        {counts.readyTotal > 0
-          ? interpolate(p.stage.line, { stage: t.m.stages[row.stage], ready: formatNumber(t.locale, counts.readyNow), total: formatNumber(t.locale, counts.readyTotal) })
-          : interpolate(p.stage.noItems, { stage: t.m.stages[row.stage] })}
+        {managementStage(t.locale, row.stage, { ready: counts.readyNow, total: counts.readyTotal })}
       </Text>
     </Block>
   ) : null;
@@ -350,7 +349,7 @@ export function PortfolioProjectPage({ projectId }: { projectId: string }) {
     return (
       <View>
         {back}
-        {missing ? <EmptyState icon={StackIcon} title={t.m.portfolio.project.notFoundTitle} body={t.m.portfolio.project.notFound} /> : <ErrorState message={t.m.portfolio.project.error} onRetry={() => void query.refetch()} />}
+        {missing ? <EmptyState icon={StackIcon} title={t.m.portfolio.project.notFoundTitle} body={t.m.portfolio.project.notFound} /> : <ErrorState message={t.m.portfolio.project.error} onRetry={() => void query.refetch()} detail={query.error?.message} />}
       </View>
     );
   }

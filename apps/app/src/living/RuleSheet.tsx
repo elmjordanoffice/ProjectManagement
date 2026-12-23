@@ -505,7 +505,7 @@ export function FactRuleSheet({
       initial={p ? formFromRule(existing ?? p.proposal.rule, label) : null}
       pending={
         proposal.isError ? (
-          <ErrorState message={livingErrorText(t, proposal.error)} onRetry={() => void proposal.refetch()} />
+          <ErrorState onRetry={() => void proposal.refetch()} detail={proposal.error?.message} />
         ) : (
           <View style={{ gap: space[3] }} aria-busy>
             <Skeleton width="70%" />

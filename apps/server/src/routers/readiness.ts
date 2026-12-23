@@ -15,6 +15,7 @@ import {
   READINESS_MARKS,
   STAGES,
   type AgileReadinessEvidence,
+  type PlanSummary,
   type ReadinessEvidence,
   type ReadinessMarkStatus,
   type Stage,
@@ -76,7 +77,13 @@ export const readinessRouter = router({
       if (!row?.evidence) return { visible: false as const };
       // A deadline the contract gives two dates for is an issue still open with the client (UX-79).
       // Reports going out on schedule are dated by the server, from the report rules (step 3c).
-      const evidence: ReadinessEvidence = { ...row.evidence, dateConflicts: row.conflicts ?? 0, reports: today ? await reportReadiness(tx, input.projectId, today) : undefined };
+      // The scope statement's draft is the managers' alone, so only they read what it still lacks.
+      const draftScope = (
+        await tx.execute<{ summary: PlanSummary }>(
+          sql`select v.summary from plan_document d join plan_version v on v.id = d.current_version_id where d.project_id = ${input.projectId} and d.kind = 'scope' and v.status = 'draft'`,
+        )
+      ).rows[0]?.summary;
+      const evidence: ReadinessEvidence = { ...row.evidence, dateConflicts: row.conflicts ?? 0, draftScope, reports: today ? await reportReadiness(tx, input.projectId, today) : undefined };
       const marks = (
         await tx.execute<{ key: string; status: ReadinessMarkStatus; note: string; marked_at: Date; marker: string | null }>(
           sql`select m.key, m.status, m.note, m.marked_at, u.name as marker from readiness_mark m left join app_user u on u.id = m.marked_by where m.project_id = ${input.projectId}`,

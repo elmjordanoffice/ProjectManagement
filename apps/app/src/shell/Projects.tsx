@@ -18,21 +18,24 @@ import { PORTFOLIO } from './navOrder';
 import { useAllProjectsShown, useInOrganisation } from './nav';
 import { orgName } from './useFrameFacts';
 
-/** Each project with what the person reads of it: its state and where it lands, or for a client or a vendor the contract's date. */
+/**
+ * Each project with what the person reads of it: its state and where it lands, or for a client or a vendor the contract's date and
+ * the day it went live. One that went live is finished, whether or not it has been archived since.
+ */
 function useProjectChoices(): ProjectChoice[] {
   const { m } = useLook();
   const { projects } = useSession();
   const day = useProject().data?.today;
   const { data, isLoading } = useQuery(useTRPC().status.finishes.queryOptions());
   return projects.map((p) => {
-    const { status = null, finish = null } = data?.find((f) => f.projectId === p.id) ?? {};
+    const { status = null, finish = null, live = null } = data?.find((f) => f.projectId === p.id) ?? {};
     const today = finish?.today ?? day;
     return {
       id: p.id,
       name: p.name,
       state: status ? { stone: stateStone(status), words: m.reporting.status.words[status] } : null,
-      goLive: today && !isLoading ? goLiveOf(finish, { today, startsOn: p.startsOn, finishesOn: p.finishesOn }) : null,
-      finished: !!p.archivedOn,
+      goLive: today && !isLoading ? goLiveOf(finish, live, { today, startsOn: p.startsOn, finishesOn: p.finishesOn }) : null,
+      finished: !!p.archivedOn || status === 'finished' || !!live?.done,
     };
   });
 }

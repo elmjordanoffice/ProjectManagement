@@ -55,12 +55,12 @@ describe('each line of "Since you last looked", in both languages', () => {
     ]);
   });
 
-  it('words an item newly overdue as the status reason does, with the day it became overdue beneath', () => {
+  it('words an item newly late as the status reason does, with the day it became late beneath', () => {
     expect(both((l) => sinceLineText(l, LINES[8]!))).toEqual([
       'Solution design accepted was due on 7 March 2027 and is not done.',
       'كان موعد «Solution design accepted» في 7 مارس 2027، ولم يُنجَز بعد.',
     ]);
-    expect(both((l) => overdueSinceText(l, '2027-03-08'))).toEqual(['Overdue since 8 March 2027', 'فات موعده منذ 8 مارس 2027']);
+    expect(both((l) => overdueSinceText(l, '2027-03-08'))).toEqual(['Late since 8 March 2027', 'فات موعده منذ 8 مارس 2027']);
   });
 
   it('says what the status became, and where the likely finish moved from and to', () => {
@@ -80,11 +80,11 @@ describe('each line of "Since you last looked", in both languages', () => {
   });
 
   it('says that a project finished, on the day it did, and gives no date it was once expected on', () => {
-    const done: SinceLineForWords = { kind: 'status', status: 'finished', since: '2026-11-03', likely: null, finished: { on: '2026-11-03', days: 34 }, before: { status: 'on_track', likely: null } };
-    expect(both((l) => sinceLineText(l, done))).toEqual(['Finished on 3 November 2026, 34 days after its contract date.', expect.stringMatching(/3 نوفمبر 2026.*34/)]);
+    const done: SinceLineForWords = { kind: 'status', status: 'finished', since: '2026-10-28', likely: null, finished: { on: '2026-10-28', days: 28 }, before: { status: 'on_track', likely: null } };
+    expect(both((l) => sinceLineText(l, done))).toEqual(['Finished on 28 October 2026, 28 days after its contract date.', expect.stringMatching(/28 أكتوبر 2026.*28/)]);
     // Something still counts against it: its status is said too, when it changed.
-    expect(sinceLineText('en', { ...done, status: 'at_risk' })).toBe('Finished on 3 November 2026, 34 days after its contract date. The status is now At risk, since 3 November 2026.');
-    expect(sinceLineText('en', { ...done, status: 'at_risk', before: { status: 'at_risk', likely: null } })).toBe('Finished on 3 November 2026, 34 days after its contract date.');
+    expect(sinceLineText('en', { ...done, status: 'at_risk' })).toBe('Finished on 28 October 2026, 28 days after its contract date. The status is now At risk, since 28 October 2026.');
+    expect(sinceLineText('en', { ...done, status: 'at_risk', before: { status: 'at_risk', likely: null } })).toBe('Finished on 28 October 2026, 28 days after its contract date.');
     expect(both((l) => sinceLineText(l, { ...done, finished: { on: null, days: null } }))).toEqual(['The project has finished.', 'انتهى المشروع.']);
   });
 
@@ -152,7 +152,7 @@ describe('around the lines', () => {
       'ما فات موعده من الالتزامات منذ زيارتك الأخيرة في 5 مارس 2027: 3 التزامات.',
       'ما فات موعده من الالتزامات منذ زيارتك الأخيرة في 5 مارس 2027: 11 التزامًا.',
     ]);
-    expect(movedText('en', 'run', 1, '2027-03-05')).toBe('Since you last looked, on 5 March 2027: 1 more commitment overdue.');
+    expect(movedText('en', 'run', 1, '2027-03-05')).toBe('Since you last looked, on 5 March 2027: 1 more late commitment.');
   });
 
   it('says in the managers’ preview that the list is their own', () => {

@@ -38,9 +38,12 @@ describe('finishOf: when a project finishes, each date with its basis', () => {
     expect(JSON.stringify(f)).not.toContain('2027-08-22');
   });
 
-  it('gives a finished project its actual day and how far it was from the contract date, and nothing else', () => {
-    const done = { ...base, case: 'finished' as const, today: '2027-03-10', contract: { date: '2026-09-30', source: 'Clause 4.3' }, earliest: '2026-11-03', likely: '2026-11-03', done: { on: '2026-11-03', days: 34 } };
-    expect(finishOf(done)).toEqual({ today: '2027-03-10', key: base.key, contract: { date: '2026-09-30', source: 'Clause 4.3' }, finished: { on: '2026-11-03', days: 34 }, restToPlan: null, atPace: null, oneDate: false, noDate: null });
+  it('gives a finished project the day it was done and how far it was from the contract date, its acceptance beside them, and nothing else', () => {
+    const done = { ...base, case: 'finished' as const, today: '2027-03-10', contract: { date: '2026-09-30', source: 'Clause 4.3' }, earliest: '2026-10-28', likely: '2026-10-28', done: { on: '2026-10-28', days: 28 } };
+    const finish = { today: '2027-03-10', key: base.key, contract: { date: '2026-09-30', source: 'Clause 4.3' }, finished: { on: '2026-10-28', days: 28 }, restToPlan: null, atPace: null, oneDate: false, noDate: null };
+    expect(finishOf(done)).toEqual(finish);
+    // Accepted on a later day, which is said beside it and moves no day and no distance.
+    expect(finishOf({ ...done, done: { ...done.done, accepted: '2026-11-03' } })).toEqual({ ...finish, finished: { on: '2026-10-28', days: 28, accepted: '2026-11-03' } });
     // Done with no day recorded: no day, and no forecast in its place.
     expect(finishOf({ ...done, earliest: null, likely: null, done: { on: null, days: null } })).toMatchObject({ finished: { on: null, days: null }, restToPlan: null, atPace: null });
   });

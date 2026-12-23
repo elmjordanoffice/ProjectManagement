@@ -1,5 +1,5 @@
 /**
- * The time machine's fixture scenarios on the Qamar patient portal (docs/foresight.md sections 1 and
+ * What if's fixture scenarios on the Qamar patient portal (docs/foresight.md sections 1 and
  * 14.2), hand-written for the journeys and the server's tests. The days off are dates as Layla types
  * them: Almodeer does not know holiday dates, and these are not called by a holiday's name.
  */

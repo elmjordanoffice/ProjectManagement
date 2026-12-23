@@ -9,6 +9,7 @@
  */
 import { moveUnfinishedWork, type Calendar, type MoveResult } from '@almodeer/schedule';
 import { calendarFor, moveInputOf, type FinishForecast, type ScheduleEvidence } from './forecast';
+import { contractDatesOf } from './status';
 
 export const SIGN_KEYS = [
   'party_task_on_critical_path',
@@ -84,7 +85,7 @@ export interface RehearsalSign {
   sources: SignSource[];
 }
 
-/** A time machine change a thing to change matches (section 6.2), with the record it points at. */
+/** A What if change a thing to change matches (section 6.2), with the record it points at. */
 export type TryChange =
   | { kind: 'duration'; taskId: string }
   | { kind: 'start'; taskId: string }
@@ -112,7 +113,7 @@ export const SIGN_OPTIONS: Readonly<Record<SignKey, readonly { key: string; trie
   forecast_after_date: [{ key: 'try_options', tries: 'base' }, { key: 'prepare_sponsor' }],
 };
 
-/** The time machine change a sign's fixed option matches, pointing at the sign's own records; null when it has none to point at. */
+/** The What if change a sign's fixed option matches, pointing at the sign's own records; null when it has none to point at. */
 export function tryChangeFor(sign: RehearsalSign, kind: TryKind): TryChange | null {
   const task = sign.facts.taskIds?.[0] ?? null;
   const entry = sign.facts.entryIds?.[0] ?? null;
@@ -132,7 +133,7 @@ export function tryChangeFor(sign: RehearsalSign, kind: TryKind): TryChange | nu
   }
 }
 
-/** The first time machine change a sign's fixed options match, for "Try it in the time machine" on the sign. */
+/** The first What if change a sign's fixed options match, for "Try it in What if…" on the sign. */
 export function signTry(sign: RehearsalSign): TryChange | null {
   for (const o of SIGN_OPTIONS[sign.key]) {
     if (!o.tries) continue;
@@ -162,7 +163,7 @@ export function lessonWeeks(title: string): number | null {
 }
 
 /**
- * The time machine change a way's "Try it in the time machine" opens (section 7.4). A dependency's sign
+ * The What if change a way's "Try it in What if…" opens (section 7.4). A dependency's sign
  * sets its arrival on the date it is needed by, which moves nothing; when the way also rests on another
  * project's lesson that says how many weeks the same wait took, the dependency arrives that many weeks
  * after it is needed, so the scenario shows what the way warns of. Anything else is the change as found.
@@ -177,14 +178,14 @@ export function wayTry(change: TryChange | null, signs: readonly RehearsalSign[]
 }
 
 /**
- * The address "Try it in the time machine" opens: the time machine's new scenario, Plan → What if…
+ * The address "Try it in What if…" opens: What if's new scenario, Plan → What if…
  * (`/plan/what-if/new`, on the project the app is open on, as every Plan page), with its name, the
  * matching change of section 6.2 and the record it points at (`change`, `task`, `entry`, `on`, and
  * `base` for "At the pace so far"), and the way or sign it was tried from (`rehearsal`), on whose
  * answer the scenario is kept once a manager saves it.
  */
 export function tryHref(name: string, change: TryChange | null, item: string | null = null): string {
-  // A scenario's name, as the time machine's are: the way's or sign's words without their full stop.
+  // A scenario's name, as What if's are: the way's or sign's words without their full stop.
   const q = new URLSearchParams({ name: name.trim().replace(/\.$/, '').slice(0, 80) });
   if (change) {
     q.set('change', change.kind);
@@ -286,15 +287,16 @@ export function findSigns(input: RehearsalInput): RehearsalSign[] {
   // A contract date's milestone with no room before it, or after it.
   const tight: string[] = [];
   for (const t of schedule.tasks) {
-    if (!t.deadline || !t.deadlineSource || !unfinished(t.id) || !isLeaf(moved, t.id)) continue;
+    const [counted] = contractDatesOf({ ...t, summary: !isLeaf(moved, t.id) });
+    if (!counted || !unfinished(t.id)) continue;
     const finish = after.get(t.id)!.finish;
-    const room = calendar.workdaysBetween(finish, t.deadline);
-    if (finish <= t.deadline && room >= SIGN_THRESHOLDS.room) continue;
+    const room = calendar.workdaysBetween(finish, counted.date);
+    if (finish <= counted.date && room >= SIGN_THRESHOLDS.room) continue;
     tight.push(t.id);
-    const side = finish > t.deadline ? 'after' : finish === t.deadline ? 'on' : 'before';
+    const side = finish > counted.date ? 'after' : finish === counted.date ? 'on' : 'before';
     signs.push({
       key: 'no_room_before_date',
-      facts: { taskIds: [t.id], task: t.name, date: t.deadline, source: t.deadlineSource, finish, side, workingDays: Math.abs(room), past: t.deadline < today },
+      facts: { taskIds: [t.id], task: t.name, date: counted.date, source: counted.source ?? undefined, finish, side, workingDays: Math.abs(room), past: counted.date < today },
       sources: [taskSource(t.id)],
     });
   }

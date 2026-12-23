@@ -4,6 +4,10 @@
  * with its versions and preview links; the managers' lifecycle, tags, details and sharing; the archive
  * check; archiving and restoring; and the export. Every write is a database function that checks the
  * caller's role again, and every file is read through a five-minute link signed after a permission check.
+ *
+ * Files sent in the project's conversation join the index for the people who read it, listed beside the
+ * archive's own (`conversationFiles`): each opens at its message, and none says who sent it
+ * (docs/conversation.md section 7.2).
  */
 import { createHash } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
@@ -34,8 +38,12 @@ import { requireManager } from '../access';
 import { archiveItems, type ArchiveItemRow } from '../archive/items';
 import { archivePaths, signArchiveLink } from '../archive/routes';
 import { packsHolding } from '../closure/store';
+import { keptFrom } from '../conversation/archive';
+import { conversationPaths } from '../conversation/paths';
+import { waitingCount } from '../conversationRecords/load';
 import { currentFacts } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
+import { signLink } from '../transfer/links';
 import { orgProcedure, router } from '../trpc';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -114,6 +122,7 @@ async function evidenceOf(tx: Tx, projectId: string): Promise<ArchiveEvidence> {
     instalments,
     outgoing: outgoing.map((o) => ({ id: o.id, label: label(o), status: o.status, signed: o.signed, signedCopy: o.copy })),
     closureReportSent: closure > 0,
+    lessons: entries.filter((e) => e.kind === 'lesson').length,
     lessonDrafts: entries.filter((e) => e.kind === 'lesson' && e.state === 'draft').map((e) => ({ id: e.id, label: e.title })),
     drafts: [
       ...entries.filter((e) => e.kind !== 'lesson' && e.state === 'draft').map((e) => ({ id: e.id, label: e.title, kind: 'entry' as const })),
@@ -121,7 +130,8 @@ async function evidenceOf(tx: Tx, projectId: string): Promise<ArchiveEvidence> {
     ],
     open: [
       ...entries.filter((e) => e.state === 'confirmed' && ['risk', 'issue', 'dependency'].includes(e.kind) && e.status === 'open').map((e) => ({ id: e.id, label: e.title, kind: 'entry' as const })),
-      ...commitments.map((c) => ({ id: c.id, label: c.name, kind: 'commitment' as const })),
+      // A milestone its party has accepted is done, before anyone marks it in the plan (docs/architecture.md section 3.19).
+      ...commitments.filter((c) => !milestones.some((m) => m.id === c.id && m.accepted)).map((c) => ({ id: c.id, label: c.name, kind: 'commitment' as const })),
     ],
   };
 }
@@ -146,8 +156,39 @@ async function checkLines(tx: Tx, projectId: string, pinned: string | undefined)
   return archiveCheckLines(results, byCheck);
 }
 
+/** One row of the index, as the Files view shows it. */
+const itemOf = (r: ArchiveItemRow, waits: boolean) => ({
+  type: r.item_type,
+  id: r.id,
+  title: r.title ?? '',
+  subKind: r.sub_kind,
+  label: r.label,
+  stage: r.stage,
+  lifecycle: r.lifecycle,
+  datedOn: r.dated_on,
+  addedOn: r.added_on,
+  version: r.version_number,
+  versions: r.version_count,
+  tags: r.tags,
+  addedBy: r.added_by_name,
+  access: r.access,
+  textState: r.text_state,
+  contentType: r.content_type,
+  size: r.size_bytes === null ? null : Number(r.size_bytes),
+  taskId: r.task_id,
+  taskName: r.task_name,
+  linkedId: r.linked_id,
+  hasThumbnail: r.has_thumbnail,
+  description: r.description,
+  fileName: r.file_name,
+  waits,
+});
+
 export const archiveRouter = router({
-  /** The Files view (section 4.2): every item the reader may read, ordered, with what waits for a manager first. */
+  /**
+   * The Files view (section 4.2): every item the reader may read, ordered, with what waits for a manager first; and
+   * beside them, for the readers of the project's conversation, the files sent in it, each with its message as `linkedId`.
+   */
   items: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const head = (
@@ -159,34 +200,8 @@ export const archiveRouter = router({
       if (!head) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const rows = await archiveItems(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const waits = head.manages ? await waitingIds(tx, input.projectId, rows, ctx.userId) : new Set<string>();
-      const items = filesOrder(
-        rows.map((r) => ({
-          type: r.item_type,
-          id: r.id,
-          title: r.title ?? '',
-          subKind: r.sub_kind,
-          label: r.label,
-          stage: r.stage,
-          lifecycle: r.lifecycle,
-          datedOn: r.dated_on,
-          addedOn: r.added_on,
-          version: r.version_number,
-          versions: r.version_count,
-          tags: r.tags,
-          addedBy: r.added_by_name,
-          access: r.access,
-          textState: r.text_state,
-          contentType: r.content_type,
-          size: r.size_bytes === null ? null : Number(r.size_bytes),
-          taskId: r.task_id,
-          taskName: r.task_name,
-          linkedId: r.linked_id,
-          hasThumbnail: r.has_thumbnail,
-          description: r.description,
-          fileName: r.file_name,
-          waits: waits.has(r.id),
-        })),
-      );
+      const sent = (r: ArchiveItemRow) => r.item_type === 'conversation_file';
+      const items = filesOrder(rows.filter((r) => !sent(r)).map((r) => itemOf(r, waits.has(r.id))));
       const parties = head.manages
         ? (await tx.execute<{ id: string; name: string; kind: string }>(sql`select id, name, kind::text as kind from party where project_id = ${input.projectId} and kind <> 'internal' order by name`)).rows
         : [];
@@ -195,6 +210,7 @@ export const archiveRouter = router({
       ).rows.map((r) => r.tag);
       return {
         items,
+        conversationFiles: filesOrder(rows.filter(sent).map((r) => itemOf(r, false))),
         manages: head.manages,
         isProjectManager: head.is_pm,
         archived: head.archived,
@@ -206,7 +222,7 @@ export const archiveRouter = router({
     }),
   ),
 
-  /** Short-lived links to the thumbnails the grid shows: files' first pages and pictures, and pictures on tasks. */
+  /** Short-lived links to the thumbnails the grid shows: files' first pages and pictures, and pictures on tasks and in the conversation. */
   thumbnails: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const rows = await archiveItems(tx, input.projectId, ctx.config.ALMODEER_TODAY);
@@ -216,6 +232,7 @@ export const archiveRouter = router({
         if (r.access !== 'content') continue;
         if ((r.item_type === 'file' || r.item_type === 'source') && r.has_thumbnail) out[r.id] = signArchiveLink(ctx.config, archivePaths.thumbnail(r.id), grant);
         if (r.item_type === 'task_file' && /\.(png|jpe?g)$/i.test(r.file_name ?? '')) out[r.id] = signArchiveLink(ctx.config, archivePaths.attachmentThumbnail(r.id), grant);
+        if (r.item_type === 'conversation_file' && r.has_thumbnail) out[r.id] = signLink(ctx.config.FILE_SIGNING_SECRET, conversationPaths.thumbnail(r.id), {}, grant);
       }
       return out;
     }),
@@ -300,6 +317,8 @@ export const archiveRouter = router({
         fromTask: d.task_id ? { id: d.task_id, name: d.task_name ?? '' } : null,
         /** The closure packs that hold it, for the managers; empty for anyone else. */
         packs: await packsHolding(tx, d.id),
+        // The message it was sent in, for the people who read the conversation and for nobody else.
+        fromConversation: await keptFrom(tx, d.id),
         manages: meta.manages,
         archived: meta.archived,
         // The preview's pictures and the download, each a link signed for five minutes.
@@ -448,7 +467,7 @@ export const archiveRouter = router({
       }),
     ),
 
-  /** The archive check (section 9), with the live links still open beneath it. */
+  /** The archive check (section 9), with the live links still open beneath it, and what was said and not recorded. */
   check: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
@@ -489,6 +508,8 @@ export const archiveRouter = router({
               order by pa.name, u.name`,
         )
       ).rows;
+      // What was said in the conversation and is not recorded yet, beneath the checks too: nought for a manager who does not read it.
+      const thingsSaid = await waitingCount(tx, input.projectId);
       return {
         lines: lines.map((l) => ({ check: l.check, state: l.state, items: l.items, answer: l.answer ? { reason: l.answer.reason, by: l.answer.by, on: l.answer.on } : null })),
         summary: archiveCheckSummary(lines),
@@ -496,6 +517,7 @@ export const archiveRouter = router({
         canArchive: head.is_pm && head.phase === 'closing' && !head.archived,
         archived: head.archived,
         links: links.map((l) => ({ id: l.id, title: l.title, expiresOn: projectDayOf(clock, l.expires_at) })),
+        thingsSaid,
         packs: packs.map((p) => ({ id: p.id, number: p.number, party: p.party, sentOn: p.sent_on })),
         packLinks: packLinks.map((l) => ({ id: l.id, number: l.number, party: l.party, expiresOn: projectDayOf(clock, l.expires_at) })),
         guests,

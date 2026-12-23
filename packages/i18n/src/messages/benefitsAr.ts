@@ -170,9 +170,7 @@ export const benefitsAr = {
   chart: {
     title: 'قيم المنفعة عبر الزمن',
     before: 'قبل · {value}',
-    startGoLive: 'التشغيل · {date}',
-    startMilestone: '{milestone} · {date}',
-    startDate: 'بدء القياس · {date}',
+    measuredFrom: 'بدء القياس: {date}',
     target: 'المستهدف {target} بحلول {date}',
     targetNoDate: 'المستهدف {target}',
     summary: plural({
@@ -207,7 +205,7 @@ export const benefitsAr = {
       unit: 'كما تُقرأ القيمة: «اتصال في الشهر»، «أيام»، «%».',
       targetValue: 'رقم، إلى جانب المستهدف بكلماته.',
       valuesFrom: 'مصدر القيم، مثل التقرير الشهري للعميل.',
-      measureFrom: 'افتراضيًا، عند اكتمال معلَم التشغيل.',
+      measureFrom: 'افتراضيًا، عند اكتمال مَعلَم التشغيل.',
     },
     better: { up: 'الأعلى أفضل', down: 'الأدنى أفضل' },
     every: { month: 'كل شهر', quarter: 'كل ربع سنة', recorded: 'عند التسجيل' },
@@ -216,7 +214,7 @@ export const benefitsAr = {
     fromGoLive: 'عند اكتمال التشغيل',
     fromDate: 'في {date}',
     onADate: 'في تاريخ',
-    noMilestone: 'لا معلَم في هذا المشروع بعد.',
+    noMilestone: 'لا مَعلَم في هذا المشروع بعد.',
     save: 'حفظ',
     saved: 'حُفظت.',
     invalid: 'تُراجَع الحقول: وحدة لا تزيد على 40 حرفًا، ورقم بمنزلتين عشريتين على الأكثر، وتاريخ.',

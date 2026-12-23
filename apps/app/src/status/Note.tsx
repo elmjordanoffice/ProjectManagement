@@ -10,7 +10,8 @@ import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { noteMeta } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
-import { errorCode, useTRPCClient } from '../lib/trpc';
+import { saveErrorText } from '../lib/readErrorText';
+import { useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Text, TextField, useToast } from '../ui';
 import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
@@ -68,7 +69,7 @@ function NoteBox({ projectId, onDone }: { projectId: string; onDone: () => void 
       toast.success(n.saved);
       onDone();
     },
-    onError: (e) => toast.error(errorCode(e) === 'notAllowed' ? t.m.common.notAllowed : t.m.common.errorBody),
+    onError: (e) => toast.error(saveErrorText(t, e)),
   });
   const tooLong = body.trim().length > MAX;
   return (

@@ -6,9 +6,8 @@
  * of any entry, decision, commitment, benefit or pack, and no amount of money: the rows are made from the
  * list's rows, which carry none of them (read.ts), and the budget's totals stay on a project's page.
  */
-import { shownStatus } from '@almodeer/domain';
+import { BENEFIT_STATES, datedCommitments, shownStatus } from '@almodeer/domain';
 import { writeXlsx } from '@almodeer/documents';
-import { BENEFIT_STATES } from '@almodeer/domain';
 import { approachName, formatDate, interpolate, isolate, messages, type Locale } from '@almodeer/i18n';
 import { renderHtml, type ExportDoc, type PdfRenderer } from '../exports/render';
 import type { PortfolioCounts, PortfolioRow } from './read';
@@ -24,11 +23,14 @@ export const PORTFOLIO_EXPORT_MEDIA: Record<PortfolioExportFormat, string> = {
 /** A column of the export, by the key of its heading. */
 type Head = keyof ReturnType<typeof messages>['portfolio']['export']['head'];
 
+/** A count of a row: one of its figures, or its commitments late or at risk by their dates, as the page counts them. */
+type Counted = keyof PortfolioCounts | 'late' | 'atRisk';
+
 /** The counts each row carries, in the order of their columns. */
-const COUNT_COLUMNS: readonly [keyof PortfolioCounts | 'late', Head][] = [
+const COUNT_COLUMNS: readonly [Counted, Head][] = [
   ['commitmentsOpen', 'open'],
   ['late', 'late'],
-  ['commitmentsBehind', 'behind'],
+  ['atRisk', 'atRisk'],
   ['commitmentsDone', 'commitmentsDone'],
   ['risksOpen', 'risksOpen'],
   ['risksNeedAttention', 'risksAttention'],
@@ -51,7 +53,7 @@ const COUNT_COLUMNS: readonly [keyof PortfolioCounts | 'late', Head][] = [
   ['packsAccepted', 'packsAccepted'],
 ];
 
-const countOf = (c: PortfolioCounts, key: keyof PortfolioCounts | 'late'): number => (key === 'late' ? c.commitmentsOverdue + c.commitmentsLandLate : c[key]);
+const countOf = (c: PortfolioCounts, key: Counted): number | undefined => (key === 'late' || key === 'atRisk' ? datedCommitments(c)[key] : c[key]);
 
 /** The benefits' columns: how many are confirmed, then how many in each state, in the Benefits page's order. */
 const BENEFIT_COLUMNS: readonly Head[] = ['benefits', ...BENEFIT_STATES];
@@ -85,8 +87,8 @@ export function portfolioTable(rows: readonly PortfolioRow[], language: Locale):
       r.doneOn ? null : date(r.likely),
       date(r.doneOn),
       date(r.contract),
-      // A row whose figures could not be worked out says so in its first count's place.
-      ...COUNT_COLUMNS.map(([key], i) => (r.counts ? countOf(r.counts, key) : r.figuresFailed && i === 0 ? m.portfolio.export.figuresFailed : null)),
+      // A row whose figures could not be worked out says so in its first count's place, and a register with no entry confirmed says that.
+      ...COUNT_COLUMNS.map(([key], i) => (r.counts ? (countOf(r.counts, key) ?? m.portfolio.project.registers.noneConfirmed) : r.figuresFailed && i === 0 ? m.portfolio.export.figuresFailed : null)),
       ...benefitCells(r),
     ]),
   };
@@ -122,7 +124,7 @@ export async function portfolioFile(
       ? [{ heading: '', blocks: [{ type: 'note', text: m.none }] }]
       : [
           { heading: p.status, blocks: [part(['project', 'client', 'stage', 'approach', 'status', 'likely', 'done', 'contract'])] },
-          { heading: p.work, blocks: [part(['open', 'late', 'behind', 'commitmentsDone', 'decisionsOpen', 'decisionsPast', 'ready', 'readyTotal'])] },
+          { heading: p.work, blocks: [part(['open', 'late', 'atRisk', 'commitmentsDone', 'decisionsOpen', 'decisionsPast', 'ready', 'readyTotal'])] },
           { heading: p.risks, blocks: [part(['risksOpen', 'risksAttention', 'risksPast', 'issuesOpen', 'issuesPast'])] },
           { heading: p.others, blocks: [part(['assumptionsOpen', 'assumptionsPast', 'dependenciesOpen', 'dependenciesPast', 'lessons'])] },
           { heading: p.closure, blocks: [part(['closureDone', 'closureTotal', 'packsSent', 'packsAnswered', 'packsAccepted'])] },

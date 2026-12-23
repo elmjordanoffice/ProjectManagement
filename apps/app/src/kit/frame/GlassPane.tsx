@@ -29,7 +29,7 @@ const liquid = iOS && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 export function Pane({ kind, radius: _radius, stands, round, style, inner, children, ...rest }: PaneProps) {
   const { appearance, c, float, plain } = useLook();
   const grows = useContext(GrowthContext);
-  const edge = stands === 'whole' ? undefined : glassEdges(kind, appearance);
+  const edge = stands === 'whole' ? undefined : glassEdges(kind, appearance, stands === 'beside');
   const content = grows ? (
     <Shown over={grows} style={inner}>
       {children}

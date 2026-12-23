@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { compareFacts, penaltyAt, scheduleEdits, WhatIfChange, WhatIfChanges, workOutPlanAsIs, workOutScenario, type WhatIfPlan } from './whatIf';
+import { finishOf } from './finish';
+import { calendarDaysBetween } from './forecast';
+import { compareFacts, penaltyAt, scheduleEdits, WhatIfChange, WhatIfChanges, workOutPlanAsIs, workOutScenario, type WhatIfPlan, type WhatIfResult } from './whatIf';
 import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
 import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { finishChances, type ProgressHistory } from './replay';
+import { projectStatus } from './status';
+import { wadiGhaim, WG_TODAY } from './test/wadiGhaim';
 
 const ID = (n: number) => `01a230c0-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const T = { design: ID(1), review: ID(2), build: ID(3), extra: ID(4), golive: ID(5), approval: ID(6), assumption: ID(7), line: ID(8), pay: ID(9), penalty: ID(10), duty: ID(11) };
@@ -37,9 +41,7 @@ function plan(over: Partial<WhatIfPlan> = {}): WhatIfPlan {
     task(T.extra, 'Messaging', 10, { position: 4 }),
     task(T.golive, 'Go-live', 0, { position: 5, deadline: '2027-03-25', deadlineSource: 'Clause 4.4', owedToParty: true }),
   ];
-  return {
-    today: '2027-01-03',
-    schedule: {
+  const schedule: ScheduleEvidence = {
       startsOn: '2027-01-03',
       finishesOn: '2027-03-25',
       calendar: { workingWeekdays: [0, 1, 2, 3, 4], holidays: [] },
@@ -52,9 +54,14 @@ function plan(over: Partial<WhatIfPlan> = {}): WhatIfPlan {
         { id: L.extraGolive, predecessorId: T.extra, successorId: T.golive, type: 'FS', lag: 0, lagUnit: 'd' },
       ],
       baseline: null,
-    },
+    };
+  return {
+    today: '2027-01-03',
+    schedule,
     pace: null,
     chances: null,
+    agile: null,
+    finish: finishOf(finishForecast(schedule, '2027-01-03')),
     people: { [T.build]: { owners: ['Tariq Habib'], owedTo: null }, [T.review]: { owners: ['Salma Rahman'], owedTo: 'Qamar Health Cluster' } },
     dependencies: [{ id: T.approval, title: 'Written approval', taskId: T.build, neededBy: '2027-02-01' }],
     assumptions: [{ id: T.assumption, title: 'Test environments are ready', taskId: T.build, verifyBy: null }],
@@ -124,12 +131,34 @@ describe('the changes (section 6.2)', () => {
   });
 });
 
+/** How far a scenario moves the key date from the plan as it is, in calendar days. */
+const movedBy = (r: WhatIfResult) => calendarDaysBetween(r.headline!.asIs, r.headline!.date);
+
+describe('what of the money could not be compared', () => {
+  const unread = { payments: null, instalments: [], penalties: null };
+
+  it('is said with its reason, so an empty list of payments is never read as "no payment moves"', () => {
+    const none = plan({ payments: [], penalties: [], unread: { payments: 'fee', instalments: [], penalties: 'fee' } });
+    expect(workOutScenario(none, [], 'plan').money).toMatchObject({ payments: [], unread: { payments: 'fee', instalments: [], penalties: 'fee' } });
+    expect(workOutScenario(plan({ unread }), [], 'plan').money).toMatchObject({ payments: [], unread });
+  });
+});
+
+describe('the dates the contract sets', () => {
+  it('says which are done, so a date met late is not counted with those still to come', () => {
+    const p = plan();
+    const done = plan({ schedule: { ...p.schedule, tasks: p.schedule.tasks.map((t) => (t.id === T.golive ? { ...t, status: 'done', percentComplete: 100, actualStart: '2027-01-02', actualFinish: '2027-01-02' } : t)) } });
+    expect(workOutScenario(p, [], 'plan').milestones.map((m) => m.done)).toEqual([false]);
+    expect(workOutScenario(done, [], 'plan').milestones.map((m) => m.done)).toEqual([true]);
+  });
+});
+
 describe('working out a scenario (section 6.3)', () => {
   it('reads the plan as it is with no change: nothing later, nothing moved', () => {
     const p = plan();
     const r = workOutScenario(p, [], 'plan');
     expect(r.key.name).toBe('Go-live');
-    expect(r.headline).toEqual({ date: r.key.asIs.earliest, asIs: r.key.asIs.earliest, workingDays: 0 });
+    expect(r.headline).toEqual({ date: r.key.asIs.earliest, asIs: r.key.asIs.earliest });
     expect(r.money.payments).toEqual([]);
     expect(r.tasks.every((t) => t.start === t.asIsStart && t.finish === t.asIsFinish)).toBe(true);
   });
@@ -138,7 +167,7 @@ describe('working out a scenario (section 6.3)', () => {
     const p = plan();
     const asIs = workOutPlanAsIs(p);
     const r = workOutScenario(p, [{ kind: 'duration', taskId: T.review, days: 15 }], 'plan', asIs);
-    expect(r.headline?.workingDays).toBe(5);
+    expect(movedBy(r)).toBe(7);
     expect(r.milestones[0]).toMatchObject({ name: 'Go-live', deadline: '2027-03-25', source: 'Clause 4.4' });
     expect(r.money.payments).toHaveLength(1);
     expect(r.money.payments[0]!.dueOn!.earliest).toBe(new Date(Date.parse(r.money.payments[0]!.on.earliest) + 45 * 86_400_000).toISOString().slice(0, 10));
@@ -157,6 +186,12 @@ describe('working out a scenario (section 6.3)', () => {
       ['Build', '2027-03-04', 'Clause 4.2', { date: '2027-03-11', source: 'Annex B' }],
       ['Go-live', '2027-03-25', 'Clause 4.4', null],
     ]);
+    // A commitment's line has both too, so neither is given as the one agreed.
+    const late = workOutScenario(plan({ schedule: { ...p.schedule, tasks } }), [{ kind: 'duration', taskId: T.review, days: 30 }], 'plan');
+    expect(late.commitments.late.map((c) => [c.name, c.due, c.otherDue])).toEqual([
+      ['Client review', expect.any(String), null],
+      ['Build', '2027-03-04', '2027-03-11'],
+    ]);
   });
 
   it('holds a task until a dependency arrives, and runs two tasks side by side', () => {
@@ -164,10 +199,10 @@ describe('working out a scenario (section 6.3)', () => {
     const held = workOutScenario(p, [{ kind: 'dependency', entryId: T.approval, on: '2027-03-01' }], 'plan');
     expect(held.tasks.find((t) => t.taskId === T.build)!.start).toBe('2027-03-01');
     const side = workOutScenario(p, [{ kind: 'overlap', linkId: L.reviewBuild, fromTaskId: T.review, percent: 50 }], 'plan');
-    expect(side.headline!.workingDays).toBe(-5);
+    expect(movedBy(side)).toBe(-7);
     // From work before the link: the build starts when the design is half done, not waiting for the review.
     const early = workOutScenario(p, [{ kind: 'overlap', linkId: L.reviewBuild, fromTaskId: T.design, percent: 50 }], 'plan');
-    expect(early.headline!.workingDays).toBe(-15);
+    expect(movedBy(early)).toBe(-21);
     // Never from work after the task: that would loop.
     expect(scheduleEdits(p, [{ kind: 'overlap', linkId: L.designReview, fromTaskId: T.build, percent: 50 }]).skipped).toEqual([0]);
   });
@@ -194,7 +229,7 @@ describe('working out a scenario (section 6.3)', () => {
   it('adds days off to the calendar copy, and moves work after go-live out of the network', () => {
     const p = plan();
     const off = workOutScenario(p, [{ kind: 'daysOff', from: '2027-01-10', to: '2027-01-14' }], 'plan');
-    expect(off.headline!.workingDays).toBe(5);
+    expect(movedBy(off)).toBe(7);
     const deferred = workOutScenario(p, [{ kind: 'defer', taskId: T.extra }], 'plan');
     expect(deferred.tasks.find((t) => t.taskId === T.extra)).toMatchObject({ start: deferred.tasks.find((t) => t.taskId === T.extra)!.asIsStart });
   });
@@ -259,7 +294,7 @@ describe('a scenario’s chances (section 6.3)', () => {
     }
     return { keptFrom: '2027-01-01', events };
   };
-  /** The build read on a day, with the chances its own stretches give, as the server reads it for the time machine. */
+  /** The build read on a day, with the chances its own stretches give, as the server reads it for What if. */
   const on = (today: string, weeks: number): WhatIfPlan => {
     const h = history(weeks);
     const schedule = build(h.events.at(-1)!.percent);
@@ -306,3 +341,50 @@ describe('a scenario’s chances (section 6.3)', () => {
   });
 });
 
+
+describe('a project that runs in sprints', () => {
+  const e = wadiGhaim('demo').evidenceOn(WG_TODAY);
+  const { forecast } = projectStatus({ day: WG_TODAY, evidence: e, previous: null });
+  const pace = forecast.pace && { doneHundredths: Math.round(forecast.pace.doneDays * 100), plannedDays: forecast.pace.plannedDays };
+  const wgr = plan({ today: WG_TODAY, schedule: e.schedule, agile: e.agile!, finish: finishOf(forecast), pace, people: {}, dependencies: [], assumptions: [], clientDuties: [], payments: [], penalties: [], duties: [] });
+
+  it('finishes, as it is, on the dates its own forecast gives, its releases among them', () => {
+    const { key, headline } = workOutScenario(wgr, [], 'plan');
+    expect(key).toMatchObject({ name: 'Rollout complete', dates: { earliest: '2027-07-15', likely: '2027-07-15' }, asIs: { earliest: forecast.earliest, likely: forecast.likely } });
+    expect(headline).toEqual({ date: '2027-07-15', asIs: '2027-07-15' });
+  });
+
+  it('moves the work after the sprints with a change, and keeps the pace it was measured at', () => {
+    const uat = e.schedule.tasks.find((t) => t.duration > 5 && !e.agile!.items.some((i) => i.id === t.id) && !e.agile!.phases.some((p) => p.id === t.id) && t.status === 'not_started')!;
+    const { key } = workOutScenario(wgr, [{ kind: 'duration', taskId: uat.id, days: uat.duration + 5 }], 'plan');
+    expect(key.dates.earliest > key.asIs.earliest).toBe(true);
+    expect(calendarDaysBetween(key.asIs.earliest, key.dates.earliest)).toBe(7);
+    expect(key.asIs.earliest).toBe('2027-07-15');
+  });
+
+  it('lets work moved after go-live out of its release, which then needs fewer points', () => {
+    const open = e.agile!.items.filter((i) => i.releaseId === e.agile!.releases[1]!.id && !i.done && i.estimateTenths);
+    expect(open.length).toBeGreaterThan(2);
+    const release = (changes: WhatIfChange[]) => workOutScenario({ ...wgr, schedule: { ...wgr.schedule, finishesOn: null } }, changes, 'pace').milestones.find((m) => m.taskId === e.agile!.releases[1]!.milestoneId)?.dates.likely;
+    const all = open.map((i) => ({ kind: 'defer' as const, taskId: i.id }));
+    expect(release([])).toBe('2027-06-03');
+    expect(release(all)! < '2027-06-03').toBe(true);
+  });
+});
+
+describe('when a commitment is due with nothing saved', () => {
+  it('is the day the plan gives it, never the day unfinished work would move to, so work past its day still lands late', () => {
+    // Three weeks in with nothing started and no baseline: every page says the client's review, planned to end on 28 January, is late.
+    const late = plan({ today: '2027-02-07' });
+    const { commitments } = workOutScenario(late, [], 'plan');
+    expect(commitments.late.map((c) => [c.name, c.due])).toEqual([['Client review', '2027-01-28'], ['Build', '2027-02-25']]);
+    expect(commitments.late.every((c) => c.finish > c.due)).toBe(true);
+    expect(commitments.asIsLate).toBe(2);
+  });
+
+  it('is the earlier of the contract’s two dates, whichever was entered second', () => {
+    const p = plan();
+    const two = plan({ schedule: { ...p.schedule, tasks: p.schedule.tasks.map((t) => (t.id === T.build ? { ...t, deadline: '2027-04-30', altDeadline: '2027-02-10' } : t)) } });
+    expect(workOutScenario(two, [], 'plan').commitments.late.map((c) => [c.name, c.due, c.otherDue])).toEqual([['Build', '2027-02-10', '2027-04-30']]);
+  });
+});

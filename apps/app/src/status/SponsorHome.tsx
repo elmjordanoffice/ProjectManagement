@@ -296,7 +296,7 @@ export function SponsorHomeView({ projectId, preview }: { projectId: string; pre
         beneath={
           <>
             {/* Its basis one tap away, beside the status's own buttons. */}
-            {h.status.forecast?.chances && chancesLine(t.locale, h.status.forecast.chances) ? <ForecastMethod forecast={h.status.forecast} /> : null}
+            {h.status.forecast?.chances && chancesLine(t.locale, h.status.forecast.chances) ? <ForecastMethod forecast={h.status.forecast} reader="other" /> : null}
             {waiting > 0 ? (
               <View style={{ alignItems: 'flex-start' }}>
                 <Button label={needsLine(t.locale, h.managerName, waiting)} variant="quiet" size="small" onPress={jump} />

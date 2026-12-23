@@ -12,8 +12,11 @@ export interface GlassProps extends Omit<ViewProps, 'ref'> {
   /** What floats: it sets the tint, the blur and the colours of the words. */
   kind: GlassKind;
   radius: number;
-  /** A sheet stands on the window's foot, so it is round at its head alone. What covers the `whole` window has no edge. */
-  stands?: 'foot' | 'whole';
+  /**
+   * A sheet stands on the window's foot, so it is round at its head alone. What covers the `whole` window has no edge. The
+   * rail stands `beside` a white page, so it has the line and the shadow that the sidebar, lit from behind, does without.
+   */
+  stands?: 'foot' | 'whole' | 'beside';
   /** Where the pane stands and how large it is. How its content lies is `inner`. */
   style?: StyleProp<ViewStyle>;
   inner?: StyleProp<ViewStyle>;

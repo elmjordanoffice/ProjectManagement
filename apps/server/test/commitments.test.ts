@@ -193,6 +193,26 @@ describe('the commitments on the project', () => {
     expect(vendor.commitments.some((c) => c.name === 'Client review of the design')).toBe(false);
   });
 
+  it('tells a client’s and a vendor’s representative that the project team waits on their work, and sends no name of who (E165)', async () => {
+    // Everyone on the project who is not of the reader's own party.
+    const others = async (party: string) =>
+      (await owner.query<{ name: string }>('select pe.name from person pe join party pa on pa.id = pe.party_id where pe.project_id = $1 and pa.name <> $2', [P, party])).rows.map((r) => r.name);
+    for (const [who, partyName, name] of [
+      ['salma', 'Qamar Health Cluster', 'Client review of the design'],
+      ['rami', 'Bayan Hosting', 'Production environment ready'],
+    ] as const) {
+      const party = await api(who).commitments.party.query({ projectId: P });
+      expect(party.partyName).toBe(partyName);
+      const waiting = JSON.stringify(party.commitments.map((c) => c.waiting));
+      expect([who, (await others(partyName)).filter((n) => waiting.includes(n))]).toEqual([who, []]);
+      expect(party.commitments.find((c) => c.name === name)).toMatchObject({ waiting: [], teamWaits: true });
+      // Nor on their own Today, which says the same.
+      const digest = await api(who).today.project.query({ projectId: P });
+      expect(digest.guest!.owes.find((c) => c.name === name)).toMatchObject({ waiting: 0, teamWaits: true });
+      expect([who, (await others(partyName)).filter((n) => JSON.stringify(digest.guest!.owes).includes(n))]).toEqual([who, []]);
+    }
+  });
+
   it('tells a client or vendor representative their party’s name and how the commitments on their page wait on one another', async () => {
     const party = await api('salma').commitments.party.query({ projectId: P });
     expect(party.partyName).toBe('Qamar Health Cluster');
@@ -229,7 +249,7 @@ describe('what is owed between two sides, on a representative’s own Today', ()
       ['Client review of the design', '2027-02-28', 2, true, false, [['Salma Rahman', 'sure']]],
       ['Anonymised test data from the client', '2027-05-23', 0, false, false, [['Salma Rahman', null]]],
     ]);
-    expect(salma.youAreOwed.filter((r) => !r.kept).map((r) => [r.name, r.planned, r.needsYou])).toEqual([
+    expect(salma.youAreOwed.filter((r) => !r.kept).map((r) => [r.name, r.agreed, r.needsYou])).toEqual([
       ['Solution design accepted', false, true],
       ['Integration complete', false, false],
       ['Release for user acceptance testing', false, false],
@@ -519,7 +539,7 @@ describe('people prompts', () => {
     expect(prompts.find((p) => p.personId === person('Salma'))!.facts).toMatchObject({ kind: 'conversation', reason: 'lowered', previous: 'sure', checkedOn: TODAY });
     expect(byPerson('Dana')).toEqual(['conversation']);
     const tariq = prompts.find((p) => p.personId === person('Tariq') && p.kind === 'overloaded')!;
-    expect(tariq.facts.kind === 'overloaded' && tariq.facts.weeks[0]).toEqual({ start: '2027-03-14', assignedDays: 9, capacityDays: 5 });
+    expect(tariq.facts.kind === 'overloaded' && tariq.facts.weeks[0]).toEqual({ start: '2027-03-14', assignedDays: 9, capacityDays: 5, waitingDays: 9 });
     expect(JSON.stringify(prompts)).not.toMatch(/score|percent/i);
   });
 

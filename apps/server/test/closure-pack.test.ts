@@ -13,8 +13,10 @@ import path from 'node:path';
 import { unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readXlsx } from '@almodeer/documents';
+import { ClosurePackContent } from '@almodeer/domain';
+import { layoutPack, packExportDoc } from '../src/closure/layout';
 import { LocalEncryptedStore } from '../src/files';
-import { code, message } from './helpers';
+import { code, message, whileReading } from './helpers';
 import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
 
 let p: PlayedQlr;
@@ -83,8 +85,8 @@ describe('the closure card and what goes in (gate items 1 and 2)', () => {
 describe('the document, from records (gate item 3)', () => {
   it('lists Go-live with its due date, clause, done day and acceptance, the two payment requests, nothing open, and the answer-by date', async () => {
     const v = await managerView();
-    // Done on its actual finish (Phase 4), the day Hana marked it done after Salma accepted it; delivered on 28 October 2026.
-    expect(lines(v, 'delivered').lines.map((l) => l.text)).toEqual(['Go-live: due 30 September 2026 (Clause 4.3); done on 3 November 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.']);
+    // Done the day it was delivered (E164); Salma's acceptance is its own, later day, said beside it.
+    expect(lines(v, 'delivered').lines.map((l) => l.text)).toEqual(['Go-live: due 30 September 2026 (Clause 4.3); done on 28 October 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.']);
     expect(lines(v, 'payments').lines.map((l) => l.text.replace(/\u00a0/g, ' '))).toEqual([
       'Payment request 1 (Signing): SAR 360,000.00, sent on 15 March 2026; no payment recorded.',
       'Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000.00, sent on 10 November 2026; no payment recorded.',
@@ -106,6 +108,30 @@ describe('the document, from records (gate item 3)', () => {
     expect(content.open).toEqual([]);
   });
 
+  it('leaves out of the party’s copy a section whose every line was taken out, and never says that nothing is open or no payment was sent', async () => {
+    const content = ClosurePackContent.parse((await p.owner.query('select content from outgoing where id = $1', [pack])).rows[0].content);
+    const item = { type: 'entry' as const, id: '01a2309e-0000-7000-8000-00000000c0de', text: 'The clinics still send some results by fax.', on: null, flagged: false };
+    const taken = (section: 'open' | 'payments', id: string) => ({ section, id, by: 'Hana Aziz' });
+    const without = { ...content, open: [item], removed: [taken('open', item.id), ...content.payments.map((x) => taken('payments', x.id))] };
+    for (const locale of ['en', 'ar'] as const) {
+      const party = layoutPack(without, locale, { outside: true, draft: false });
+      expect(party.sections.map((s) => s.key)).toEqual(['summary', 'delivered', 'handed', 'certificate']);
+      // Numbered with no gap, which would say that something was taken out.
+      expect(party.sections.at(-1)!.heading).toMatch(/^4\. /);
+      const exported = packExportDoc(without, locale);
+      expect(exported.sections.map((s) => s.heading)).toEqual(party.sections.map((s) => s.heading));
+      expect(JSON.stringify([party, exported])).not.toMatch(/Nothing is still open|No payment request was sent|لا شيء مفتوح|لم يُرسَل طلب دفعة|by fax|section 6|القسم 6/);
+    }
+    // The managers see the lines they took out, and that the section is not in the pack.
+    const mine = layoutPack(without, 'en', { outside: false, draft: true });
+    expect(mine.sections.filter((s) => s.takenOut).map((s) => [s.key, s.empty, s.lines.map((x) => x.removedBy)])).toEqual([
+      ['payments', null, content.payments.map(() => 'Hana Aziz')],
+      ['open', null, ['Hana Aziz']],
+    ]);
+    // With nothing recorded at all, it is still said.
+    expect(layoutPack({ ...content, open: [], removed: [] }, 'en', { outside: true, draft: false }).sections.find((s) => s.key === 'open')!.empty).toBe('Nothing is still open between Qamar Health Cluster and us.');
+  });
+
   it('lets a manager change the answer-by date while a draft, and code’s letter says it', async () => {
     const v = await managerView();
     await p.api('hana').closurePack.setAnswerBy.mutate({ id: pack, version: v.version, on: '2027-03-25' });
@@ -123,7 +149,7 @@ describe('the letter (gate item 4)', () => {
       ['ar', ['code']],
     ]);
     expect(v.documents[0]!.letter.sentences[0]!.text).toBe(
-      'This pack sets out what was delivered to Qamar Health Cluster by Sarab Systems under Qamar lab results app agreement, the acceptance recorded for each milestone, and the files handed over. Please review it, sign the certificate in section 6 and return it by 24 March 2027.',
+      'This pack sets out what was delivered to Qamar Health Cluster by Sarab Systems under Qamar lab results app agreement, the acceptance recorded for each milestone, and the files handed over. Please review it, sign the certificate at the end and return it by 24 March 2027.',
     );
     expect(message(await p.api('hana').closurePack.draftLetter.mutate({ id: pack }).catch((e: unknown) => e))).toBe('deputyOff');
   });
@@ -132,7 +158,9 @@ describe('the letter (gate item 4)', () => {
     p.deputy(true);
     try {
       await p.api('hana').closurePack.draftLetter.mutate({ id: pack });
-      await p.built.worker.drain();
+      // The letter arrives while Hana's page is being read: the page never says that the drafting is over beside the letter from before.
+      const during = await whileReading('decision', managerView, () => p.built.worker.drain());
+      expect(during.letter.drafting || during.letterFrom === 'deputy').toBe(true);
     } finally {
       p.deputy(false);
     }

@@ -18,6 +18,7 @@ import {
   releaseForecasts,
   releaseProgress,
   totalsOf,
+  releaseLeft,
   velocity,
   type Burndown,
   type BurndownSprint,
@@ -28,6 +29,7 @@ import {
   type ItemStateRow,
   type ProjectRole,
   type ReleaseForecast,
+  type ReleaseLeft,
   type ReleaseRow,
   type SprintRow,
   type SprintTotals,
@@ -472,6 +474,10 @@ export async function recordsOf(tx: Tx, projectId: string): Promise<Map<string, 
   ).rows;
   return new Map(rows.map((r) => [r.sprint_id, { review: r.review, retrospective: r.retrospective }]));
 }
+
+/** What a release still waits for: its items not finished, and those finished with no acceptance yet. */
+export const releaseLeftOf = (data: AgileData, releaseId: string): ReleaseLeft =>
+  releaseLeft(backlogItems(data).filter((i) => i.releaseId === releaseId).map((i) => ({ done: i.status === 'done', accepted: data.answers.get(i.id)?.outcome === 'accepted' })));
 
 /** The domain's release rows: the name is left to the app, which says "Release {n}" in the reader's language when the team named none. */
 export function releaseRows(data: AgileData): ReleaseRow[] {

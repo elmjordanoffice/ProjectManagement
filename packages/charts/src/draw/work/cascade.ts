@@ -1,6 +1,6 @@
 import { formOf, most } from '@almodeer/tokens';
 import { diamond, spanBar, type DiamondState } from '../marks';
-import { across, dayScale, down, type Shape } from '../shapes';
+import { across, clearOf, dayScale, down, type Shape } from '../shapes';
 import { fewRows, monthAxis, sizeIn, todayEnds, todayMark, trace, type WorkPlace, type WorkRoom } from './room';
 import type { Moving } from './travel';
 
@@ -50,8 +50,9 @@ export interface CascadeLaid {
 const DATES_UNDER = 236;
 /** Under this long dates would leave the marks too little to be told apart in. */
 const DATES_LONG = 600;
-/** What a dash keeps clear of a diamond. */
+/** What a dash keeps clear of a diamond, and a whole line, which may all but touch it. */
 const CLEAR = 4;
+const TOUCH = 1;
 const LANDING = 7;
 const PLACE = 6;
 
@@ -117,29 +118,36 @@ function taskMarks(r: CascadeRow, [from, to]: Stretch, at: (day: number) => numb
   return [...back, ...moving([old[0]!], [old[1]!]), ...moving([bar[0]!], [bar[1]!])];
 }
 
+/** Nearer to a place than its own size and this, a landing can't be told apart from it. */
+const TOLD = 3;
+
 /** A date the contract sets: the place it has left in eight dots, and where it lands in four corners, red while that is past its date. */
 function dateMarks(r: CascadeRow, at: (day: number) => number, y: number): Moving[] {
   const now = r.lands[1];
   const tried = (r.tried ?? r.lands)[1];
-  const corners = (day: number, tone: 'ink' | 'late') => diamond('forecast', at(day), y, { r: LANDING, tone });
+  const { on, or } = r.due ?? { on: null, or: null };
   const place = (state: DiamondState, day: number, size: number) => diamond(state, at(day), y, { r: size });
-  /** Whether a landing stands so close to a place that the two can't be told apart. Then only the landing is drawn. */
-  const covers = (landing: number, day: number, size: number) => Math.abs(at(landing) - at(day)) < LANDING + size;
-  const back: Moving[] =
-    now - tried > 1
-      ? [
-          { shape: { d: across(at(now) - PLACE - CLEAR, at(now) - PLACE - CLEAR, y), line: 'planned', width: 1.25 }, to: across(Math.min(at(tried) + LANDING + CLEAR, at(now) - PLACE - CLEAR), at(now) - PLACE - CLEAR, y), seen: [0, 1] },
-          ...place('left', now, PLACE).map((shape) => still(shape, [0, 1])),
-        ]
-      : [];
-  if (!r.due) return [...back, ...moving(corners(now, 'ink'), corners(tried, 'ink'))];
-
-  const { on, or } = r.due;
   // Where the contract holds two dates both places are drawn, small enough to be told apart.
+  const radius = on === null || or === null ? PLACE : Math.min(5, (at(or) - at(on)) / 2 + 0.2);
+  /** Whether a landing stands so close to a place that the two can't be told apart. Then only the landing is drawn. */
+  const covers = (landing: number, day: number) => Math.abs(at(landing) - at(day)) < radius + TOLD;
+  /** A landing beside one of its dates is drawn smaller, so that both are seen. */
+  const sizeAt = (landing: number) => Math.min(LANDING, ...[on, or].flatMap((day) => (day === null || covers(landing, day) ? [] : [Math.max(4, Math.abs(at(landing) - at(day)) - radius)])));
+  const corners = (day: number, tone: 'ink' | 'late') => diamond('forecast', at(day), y, { r: sizeAt(day), tone });
+  const back: Moving[] = [];
+  if (now - tried > 1) {
+    // A thin line from the landing's edge back to the place it left, broken round a date it passes.
+    const end = at(now) - PLACE - TOUCH;
+    const passed = [on, or].filter((day) => day !== null && day > tried && day < now && !covers(tried, day)).map((day) => at(day!));
+    const ways = clearOf(passed, at(tried) + sizeAt(tried) + TOUCH, end, radius + TOUCH, 2);
+    if (ways.length) back.push({ shape: { d: ways.map(() => across(end, end, y)).join(''), line: 'planned', width: 1.25 }, to: ways.map(([a, b]) => across(a, b, y)).join(''), seen: [0, 1] });
+    back.push(...place('left', now, PLACE).map((shape) => still(shape, [0, 1])));
+  }
+  if (on === null) return [...back, ...moving(corners(now, 'ink'), corners(tried, 'ink'))];
+
   const last = or ?? on;
-  const radius = or === null ? PLACE : Math.min(5, (at(or) - at(on)) / 2 + 0.2);
-  const seen = (day: number, when: (landing: number) => boolean) => [now, tried].map((landing) => (when(landing) && !covers(landing, day, radius) ? 1 : 0)) as [number, number];
-  const old = (day: number) => trace(at(last) + radius + CLEAR, at(day) - LANDING - CLEAR, y);
+  const seen = (day: number, when: (landing: number) => boolean) => [now, tried].map((landing) => (when(landing) && !covers(landing, day) ? 1 : 0)) as [number, number];
+  const old = (day: number) => trace(at(last) + radius + CLEAR, at(day) - sizeAt(day) - CLEAR, y);
   const second: Moving[] =
     or === null ? [] : [...place('left', or, radius).map((s) => still(s, seen(or, (day) => day > or))), ...place('promised', or, radius).map((s) => still(s, seen(or, (day) => day <= or)))];
   const first = place('left', on, radius).map((s) => still(s, seen(on, () => true)));

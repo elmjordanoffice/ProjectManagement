@@ -9,7 +9,7 @@
  * this way: register entries, decisions, stakeholders, change requests, the reading's issues, task
  * comments and documents sent, each a group of its own.
  */
-import { decisionQuestion, frameWords, interpolate, textDirection, type Locale, type Messages } from '@almodeer/i18n';
+import { decisionQuestion, doneText, dueDayText, frameWords, interpolate, termName, textDirection, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { Found } from '../kit';
 import type { IconComponent } from '../ui';
@@ -147,6 +147,15 @@ interface HitWords {
   row?: number | null;
 }
 
+/** An entry's own words around what was typed, under the field they were written in: "Early sign: No test endpoint by April". */
+function entrySnippet(h: Extract<SearchHit, { kind: 'entry' }>, { m, locale }: HitWords): string | null {
+  if (!h.snippet || h.snippet === h.title) return null;
+  if (!h.field) return isolate(locale, h.snippet);
+  const f = m.registerPages.fields as Record<string, string>;
+  const field = h.entryKind === 'issue' && h.field === 'impact' ? f.issueImpact : f[h.field];
+  return field ? interpolate(m.ask.foundIn, { field, words: isolate(locale, h.snippet) }) : isolate(locale, h.snippet);
+}
+
 type HitRow<K extends HitKind> = (hit: Extract<SearchHit, { kind: K }>, w: HitWords) => Row;
 
 /** One entry for every kind the server can find. */
@@ -164,10 +173,10 @@ const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
     id: `commitment-${h.id}`,
     group: 'commitments',
     label: h.name,
-    state: h.kept ? { words: m.commitments.kept } : h.overdue ? { words: m.commitments.overdue, late: true } : undefined,
+    state: h.kept ? { words: doneText(locale, h.doneOn, 'medium') } : h.overdue ? { words: m.commitments.overdue, late: true } : undefined,
     detail: join(
       names(locale, h.owners),
-      h.due && interpolate(m.commitments.due, { date: day(locale, h.due, 'short') }),
+      h.due && interpolate(h.agreed ? m.commitments.dueAgreed : m.commitments.due, { date: dueDayText(locale, h.due, h.otherDue, 'short') }),
       h.owedTo && interpolate(m.commitments.owedTo, { party: h.owedTo }),
       !h.opensTask && m.find.palette.onTheirPage,
     ),
@@ -192,13 +201,13 @@ const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
     mark: { icon: ShieldWarningIcon },
     target: { kind: 'href', href: registerHref('risks', h.id) },
   }),
-  entry: (h, { m, locale }) => ({
+  entry: (h, w) => ({
     id: `entry-${h.id}`,
     group: 'entries',
     label: h.label ? `${h.label} · ${h.title}` : h.title,
     // Words quoted from the entry keep their own direction beside the interface's (UX-49).
-    state: draft(m, h.draft),
-    detail: join(m.memory.entryKinds[h.entryKind], h.snippet !== h.title && isolate(locale, h.snippet)),
+    state: draft(w.m, h.draft),
+    detail: join(w.m.memory.entryKinds[h.entryKind], entrySnippet(h, w)),
     mark: { icon: ListChecksIcon },
     target: { kind: 'href', href: registerHref(ENTRY_PLACE[h.entryKind], h.id) },
   }),
@@ -248,7 +257,7 @@ const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
     group: 'sent',
     label: h.title,
     state: { words: h.sent ? m.memory.sent : m.memory.notSent },
-    detail: join(h.snippet && isolate(locale, h.snippet)),
+    detail: join(h.snippet && h.snippet !== h.title && isolate(locale, h.snippet)),
     mark: { icon: EnvelopeSimpleIcon },
     // A report opens in Report → Reports, its home; a closure pack under Closing, its own.
     target: { kind: 'href', href: h.report ? `/report/reports/${h.id}` : h.pack ? `/report/stages/closure/${h.id}` : `/plan/documents/outgoing/${h.id}` },
@@ -303,7 +312,7 @@ export function everywhereRow(h: EverywhereHit, w: HitWords): { row: Row; projec
       };
     case 'library':
       return {
-        row: { id: `all-library-${hit.id}`, group: 'library', label: hit.title, detail: join(m.ask.libraryKinds[hit.libraryKind as keyof Messages['ask']['libraryKinds']], hit.snippet && isolate(locale, hit.snippet)), mark: { icon: BooksIcon }, target: { kind: 'href', href: `/knowledge/library/${hit.id}` } },
+        row: { id: `all-library-${hit.id}`, group: 'library', label: termName(locale, { kind: hit.libraryKind, title: hit.title, fields: { ...hit.fields } }), detail: join(m.ask.libraryKinds[hit.libraryKind as keyof Messages['ask']['libraryKinds']], hit.snippet && isolate(locale, hit.snippet)), mark: { icon: BooksIcon }, target: { kind: 'href', href: `/knowledge/library/${hit.id}` } },
         projectId: null,
       };
     default: {

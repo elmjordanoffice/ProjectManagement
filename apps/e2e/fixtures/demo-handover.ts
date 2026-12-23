@@ -6,8 +6,9 @@
  * which licenses no state since the review of Phase 5 (finding 3), and the third says the app "serves 14
  * clinics", a figure in none of its lines, so code's checks drop both ("Kept 1, dropped 2"). In Arabic, the
  * first two, of which the second is kept. Any other pack gets one sentence citing its heading line, which the
- * checks drop, so its letter stays code's. Written by us, never model output, unchanged since they were
- * written, and labelled hand-written wherever it shows.
+ * checks drop, so its letter stays code's. Written by us, never model output, and unchanged since they
+ * were written but for one word: go-live is «التشغيل», the glossary's own word for it (22 December 2026).
+ * Labelled hand-written wherever it shows.
  */
 import type { AiRequest } from '@almodeer/ai';
 
@@ -20,14 +21,14 @@ export function demoHandover(request: AiRequest<unknown>): unknown {
   const lines = numbered(request.documents);
   const ar = /Write in Arabic/.test(request.instruction);
   const heading = lines.find((l) => l.kind === 'heading')?.ref ?? 'H1';
-  const goLive = lines.find((l) => l.kind === 'milestone' && /^\u2068?(Go-live|الإطلاق)/.test(l.text) && /3 (November|نوفمبر) 2026/.test(l.text));
+  const goLive = lines.find((l) => l.kind === 'milestone' && /^\u2068?(Go-live|التشغيل)/.test(l.text) && /3 (November|نوفمبر) 2026/.test(l.text));
   const qlr = /Qamar lab results app/.test(request.documents) && /Qamar Health Cluster/.test(request.documents);
   if (qlr && goLive) {
     return {
       sentences: ar
         ? [
             { text: 'يُسلِّم هذا الملف تطبيق نتائج المختبر المقدَّم إلى Qamar Health Cluster بموجب الاتفاقية.', refs: [heading] },
-            { text: 'قُبل الإطلاق في التطبيق في 3 نوفمبر 2026.', refs: [goLive.ref] },
+            { text: 'قُبل التشغيل في التطبيق في 3 نوفمبر 2026.', refs: [goLive.ref] },
           ]
         : [
             { text: 'This pack hands over the lab results app delivered to Qamar Health Cluster under the agreement.', refs: [heading] },

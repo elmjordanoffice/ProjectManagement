@@ -21,6 +21,14 @@ export async function projectClock(tx: Tx, projectId: string, pinned: string | u
   return clockIn(row.time_zone, pinned, new Date(row.now));
 }
 
+/**
+ * The project's day of a stored time, worked out in a query that reads many: the same rule as `projectDayOf`,
+ * the real day it fell on moved by as many days as the project's today is from the real one. `at` names a
+ * column of the query, which has the project as `p`.
+ */
+export const projectDaySql = (at: 'e.confirmed_at' | 'c.created_at' | 'l.first_opened_at' | 'a.created_at' | 'i.imported_at', today: string) =>
+  sql`((${sql.raw(at)} at time zone p.time_zone)::date + (${today}::date - (now() at time zone p.time_zone)::date))::text`;
+
 /** The project's day of a time that may not have come yet: none while there is none. */
 export function dayOrNone(clock: ProjectClock, at: Date | string | null): string | null {
   return at === null ? null : projectDayOf(clock, at);

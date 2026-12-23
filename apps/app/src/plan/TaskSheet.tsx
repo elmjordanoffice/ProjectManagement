@@ -11,7 +11,7 @@ import { MilestoneReviewLink } from '../foresight/MilestoneReviewLink';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { actualLines, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { actualLines, dueDayText, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, shadow, space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { InProject, useSession } from '../state/session';
@@ -44,7 +44,7 @@ import { useManages } from '../living/data';
 import { readyWord } from '../tasks/ready';
 import { taskLine } from './taskLine';
 import { PlanActionsProvider, usePlanActions, type Saved } from './actions';
-import { calendarOf, previewSchedule, usePlan, type PlanLink, type PlanSnapshot, type PlanTask, type Preview } from './data';
+import { calendarOf, previewSchedule, recordedProgress, usePlan, type PlanLink, type PlanSnapshot, type PlanTask, type Preview } from './data';
 import { day, durationToFinish, linkCode, linkLabel, names, parseDay, parseDuration, parseLag, taskNames } from './format';
 import { DeadlineTerms } from './DeadlineTerms';
 import { offersSprints, PhaseInSprints } from './PhaseInSprints';
@@ -414,9 +414,10 @@ function Overview({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }
   const t = useTheme();
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x]));
   const waiting = task.waitingOn.map((id) => byId.get(id)?.name).filter((n): n is string => !!n);
-  const passed = task.deadline !== null && task.status !== 'done' && snapshot.today > task.deadline;
+  const [deadline, other] = task.deadlines;
+  const passed = !!deadline && task.status !== 'done' && snapshot.today > deadline.date;
   // A late task whose deadline has passed says so in the sentence; any other missed deadline gets its tag.
-  const deadlineTag = task.deadlineMissed && task.deadline && !(passed && task.progress === 'late') ? task.deadline : null;
+  const deadlineTag = task.deadlineMissed && deadline && !(passed && task.progress === 'late') ? dueDayText(t.locale, deadline.date, other?.date, 'medium') : null;
   const commitments = useCommitments().data;
   const c = commitments?.commitments.find((x) => x.taskId === task.id) ?? null;
   const people = new Map(commitments?.people.map((p) => [p.id, p]));
@@ -431,7 +432,7 @@ function Overview({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }
       {(task.critical && !task.summary) || deadlineTag ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
           {task.critical && !task.summary ? <Tag label={t.m.task.critical} /> : null}
-          {deadlineTag ? <Tag label={interpolate(passed ? t.m.plan.deadlinePassed : t.m.plan.deadlineMissed, { date: day(t.locale, deadlineTag) })} /> : null}
+          {deadlineTag ? <Tag label={interpolate(passed ? t.m.plan.deadlinePassed : t.m.plan.deadlineMissed, { date: deadlineTag })} /> : null}
         </View>
       ) : null}
       {/* "Ready to start" only while it is news: not on a late task, where it would read as good news. */}
@@ -551,7 +552,7 @@ function ProgressSection({ snapshot, task }: { snapshot: PlanSnapshot; task: Pla
         <>
           <Segmented
             label={t.m.task.status}
-            value={task.status}
+            value={recordedProgress(task).status}
             segments={(['not_started', 'in_progress', 'done'] as const).map((s) => ({ value: s, label: t.m.task.statuses[s] }))}
             onChange={(status) => void actions.setProgress(task, { status })}
           />
@@ -576,6 +577,11 @@ function ProgressSection({ snapshot, task }: { snapshot: PlanSnapshot; task: Pla
           )}
         </View>
       )}
+      {task.recorded ? (
+        <Text variant="footnote" tone="muted">
+          {t.m.task.acceptedNotMarked}
+        </Text>
+      ) : null}
       <ProgressBar percent={can && !task.milestone ? percent : task.percentComplete} />
     </Section>
   );

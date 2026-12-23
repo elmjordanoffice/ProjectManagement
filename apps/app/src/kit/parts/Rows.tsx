@@ -1,6 +1,7 @@
-import { Children, useId, useState, type ReactNode } from 'react';
+import { Children, useContext, useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { columnDate, formatNumber, partsWords, rowPeople } from '@almodeer/i18n';
+import { marks } from '@almodeer/tokens';
 import { Stone, Stones } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
 import { CaretDownIcon, CaretRightIcon, CaretUpIcon, LockSimpleIcon } from '../../ui/icons';
@@ -9,7 +10,7 @@ import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words, type TextNode } from '../Words';
 import type { CountRowProps, DatedRowProps, FactsProps, LockedProps, RestsOnProps, RowProps, RowsProps, StonesKeyProps, StonesRowProps, SumProps } from './contract';
-import { Acts } from './Buttons';
+import { Acts, InPanel } from './Buttons';
 import { usePlace } from './landing';
 
 /**
@@ -47,7 +48,8 @@ export function Facts({ of }: FactsProps) {
       <View style={[LEVEL, { flexDirection: 'row', flexWrap: 'wrap', marginStart: -dot }]}>
         {of.filter(Boolean).map((fact, i) => (
           <View key={i} style={[LEVEL, { flexDirection: 'row', maxWidth: '100%' }]}>
-            <Words as="note" tone="mute" align="center" hidden style={{ width: dot }}>
+            {/* It keeps its width beside a fact that takes several lines, or their first letters would fall outside with it. */}
+            <Words as="note" tone="mute" align="center" hidden style={{ width: dot, flexShrink: 0 }}>
               ·
             </Words>
             <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
@@ -83,8 +85,9 @@ export function useStacked(): boolean {
 function Name({ name, weight, open, label, here, landing }: { name: ReactNode; weight: '500' | '600'; open: RowProps['open']; label?: string; here: boolean; landing: string | undefined }) {
   const link = usePlace<TargetNode>(open ? landing : undefined);
   const alone = usePlace<TextNode>(open ? undefined : landing);
+  const inPanel = useContext(InPanel);
   const words = (under: boolean) => (
-    <Words ref={alone} landing={!open && !!landing} record={typeof name === 'string'} balance tight weight={weight} style={under ? { textDecorationLine: 'underline' } : undefined}>
+    <Words ref={alone} landing={!open && !!landing} record={typeof name === 'string'} balance tight={inPanel ? 'panel' : true} weight={weight} style={under ? { textDecorationLine: 'underline' } : undefined}>
       {name}
     </Words>
   );
@@ -115,19 +118,24 @@ export function Under({ note }: { note: ReactNode }) {
 
 const frame = (phone: boolean) => ({ minHeight: phone ? 52 : 50, paddingVertical: 10 });
 
-/** One record: its mark, its name with what is said of it, and what stands at its end. */
-export function Row({ mark, name, plain = false, note, end, open, caret = false, here = false, landing }: RowProps) {
-  const { c, layout } = useLook();
+/** One record: its mark, its name with what is said of it, and what stands at its end. A stone and what is at the end stand on the name's own line, a face and the caret at the row's middle. */
+export function Row({ mark, face, name, plain = false, note, end, open, caret = false, here = false, landing }: RowProps) {
+  const { c, layout, scale } = useLook();
   const stacked = useStacked();
+  const gap = useContext(InPanel) ? 12 : 16;
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 16 }, frame(layout === 'phone')]}>
-      {mark}
-      <View style={[LEVEL, { flex: 1, minWidth: 0 }]}>
-        <Name name={name} weight={plain ? '500' : '600'} open={open} here={here} landing={landing} />
-        <Under note={note} />
-        {stacked ? <End under>{end}</End> : null}
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, frame(layout === 'phone')]}>
+      {face}
+      <View style={[LEVEL, { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap }]}>
+        {/* One column, whichever stone it is, so that every name starts at the same place. */}
+        {mark ? <View style={{ minWidth: marks.stone.flat[0] * scale, alignItems: 'center' }}>{mark}</View> : null}
+        <View style={[LEVEL, { flex: 1, minWidth: 0 }]}>
+          <Name name={name} weight={plain ? '500' : '600'} open={open} here={here} landing={landing} />
+          <Under note={note} />
+          {stacked ? <End under>{end}</End> : null}
+        </View>
+        {stacked ? null : <End>{end}</End>}
       </View>
-      {stacked ? null : <End>{end}</End>}
       {caret ? <Icon icon={CaretRightIcon} weight="bold" directional size={14} color={c.mute} /> : null}
     </View>
   );
@@ -159,8 +167,8 @@ export function DatedRow({ when, today, two = false, who = [], name, note, end, 
   const column = (wide ? COLUMN_OF_TWO[locale] : COLUMN[locale][layout === 'phone' ? 'phone' : 'other']) * scale;
   const facts = [who.length ? rowPeople(locale, who.map((person) => person.name)) : null, note].filter((fact) => fact !== null && fact !== undefined && fact !== '');
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }, frame(layout === 'phone')]}>
-      <View style={[LEVEL, { flex: 1, minWidth: 0 }, stacked ? null : { flexDirection: 'row', gap: 16 }]}>
+    <View style={[{ flexDirection: 'row', alignItems: 'baseline', gap: 16 }, frame(layout === 'phone')]}>
+      <View style={[LEVEL, { flex: 1, minWidth: 0 }, stacked ? null : { flexDirection: 'row', alignItems: 'baseline', gap: 16 }]}>
         <Words weight="600" tight style={stacked ? undefined : { width: column }}>
           {day}
         </Words>

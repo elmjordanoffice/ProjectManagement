@@ -129,7 +129,7 @@ test.describe('accessibility of the new screens', () => {
         await sheet.getByRole('radio', { name: new RegExp(`^${m.money.ask.asks.approve}`) }).click();
         await sheet.getByRole('button', { name: m.money.ask.prepare, exact: true }).click();
         await expect(sheet).toHaveCount(0);
-        await expect(section).toContainText(interpolate(m.money.ask.prepared, { name: omar, asks: m.money.ask.asks.approve }));
+        await expect(section).toContainText(interpolate(m.money.ask.prepared.approve, { name: omar }));
         await expect(page.getByTestId('comment-thread')).toBeVisible();
         await expectAccessible(page);
         const prepared = await trpc<{ decision: { version: number } }>(page.request, 'decisions.get', { projectId: DEMO.project, id: decision.id }, 'query');
@@ -165,23 +165,23 @@ test('C8: the sponsor’s home, on a phone: the status as Layla sees it, the not
   await layla.getByRole('textbox', { name: 'A note beside the status' }).fill(NOTE);
   await layla.getByRole('button', { name: 'Add the note', exact: true }).click();
   await expect(layla.getByTestId('status-note-body')).toHaveText(NOTE);
-  await expect(layla.getByTestId('status-updated')).toHaveText('Updated 10 March 2027, 09:00');
+  await expect(layla.getByTestId('status-updated')).toHaveText('Last changed 10 March 2027, 09:00');
   const laylaRule = await ruleWords(layla);
 
   // Omar lands on their own home, in place of Today, on a 390-wide phone.
   const omar = await open(browser, 'omar', '/', { phone: true });
   await expect(omar).toHaveURL(/\/sponsor$/);
   const home = omar.getByTestId('sponsor-home');
-  const order = ['Status', 'Milestones done and next', 'Budget spent against work done', 'The top three risks', 'What Layla Haddad needs from you'];
+  const order = ['Status', 'Milestones done and next', 'Budget spent against work done', 'The top risks', 'What Layla Haddad needs from you'];
   for (const name of order) await expect(home.getByRole('heading', { level: 2, name, exact: true })).toBeAttached();
   const tops: number[] = [];
   for (const name of order) tops.push((await home.getByRole('heading', { level: 2, name, exact: true }).boundingBox())!.y);
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
   await expect(home.getByTestId('status-word')).toHaveText('At risk');
   await expect(home.getByTestId('status-since')).toHaveText('Since 8 March 2027');
-  await expect(home.getByTestId('status-updated')).toHaveText('Updated 10 March 2027, 09:00');
+  await expect(home.getByTestId('status-updated')).toHaveText('Last changed 10 March 2027, 09:00');
   await expect(home.getByTestId('status-sentence')).toHaveText(
-    'At risk. Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
+    'At risk. Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
   );
   await expect(home.getByTestId('status-note-body')).toHaveText(NOTE);
   // The milestone track follows the status and its note, and is titled by the milestone that matters most.
@@ -274,7 +274,7 @@ test('C8: the sponsor’s home, on a phone: the status as Layla sees it, the not
   const salma = await open(browser, 'salma', '/');
   const read = await trpcStatus(salma.request, 'comments.list', { projectId: DEMO.project, subjectType: 'status_snapshot', subjectId: status.snapshotId }, 'query');
   if (read === 200) {
-    expect(await trpc(salma.request, 'comments.list', { projectId: DEMO.project, subjectType: 'status_snapshot', subjectId: status.snapshotId }, 'query')).toEqual({ canWrite: false, comments: [], timeZone: null });
+    expect(await trpc(salma.request, 'comments.list', { projectId: DEMO.project, subjectType: 'status_snapshot', subjectId: status.snapshotId }, 'query')).toEqual({ canWrite: false, comments: [] });
   } else refused(read);
   await Promise.all([layla, omar, salma].map((p) => p.context().close()));
 });
@@ -318,7 +318,7 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   test.setTimeout(180_000);
   const layla = await open(browser, 'layla', '/report', { project: DEMO.project });
   await expect(layla.getByTestId('report-sentence')).toContainText('Omar Saleh sees At risk, since 8 March 2027.');
-  await expect(layla.getByTestId('report-eyebrow')).toHaveText(/^Report · Stage 1 of 4 · Starting up$/i);
+  await expect(layla.getByTestId('report-eyebrow')).toHaveText(/^Report · Management stage 1 of 4 · Starting up$/i);
   await expect(layla.getByTestId('rings-title')).toBeVisible();
   await layla.getByTestId('report-eyebrow').click();
   await expect(layla).toHaveURL(/\/report\/stages$/);
@@ -330,11 +330,13 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   // Our contract duties have data from journey J1, and none is overdue; dependencies still have none.
   await expect(schedule).toContainText('Schedule · 4 need attention · 1 without data');
   await expect(schedule).toContainText('1 contract date already missed:');
-  await expect(schedule.getByRole('button', { name: /^Solution design accepted, due 7 March 2027/ })).toBeVisible();
+  await expect(schedule.getByRole('button', { name: 'Solution design accepted, due 7 March 2027 (Annex B, M2)', exact: true })).toBeVisible();
   await expect(schedule).toContainText('5 contract dates expected to be missed:');
   await expect(schedule.getByRole('button', { name: /^Go-live is expected on 26 September 2027 if the rest goes to plan/ })).toBeVisible();
-  await expect(schedule.getByRole('button', { name: `${UX}, which Dana Yassin said was at risk on 4 March 2027` })).toBeVisible();
-  await expect(schedule).toContainText('The likely finish, 8 December 2027, is after the contract date, 31 August 2027');
+  // Work past its date on the critical path is called late, each piece with its day, and never at risk.
+  await expect(schedule).toContainText('4 pieces of critical-path work late:');
+  await expect(schedule.getByRole('button', { name: `${UX}, due 10 February 2027, which Dana Yassin said was at risk on 4 March 2027`, exact: true })).toBeVisible();
+  await expect(schedule).toContainText('The likely finish at the pace so far, 8 December 2027, is after the contract date, 31 August 2027');
   await expect(layla.getByTestId('ring-finance')).toContainText('Finance · 1 needs attention');
   await expect(layla.getByTestId('ring-governance')).toContainText('Governance · All fine');
   await expect(layla.getByTestId('ring-risk')).toContainText('Risk · Too little data');
@@ -346,7 +348,7 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   await task.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(task).toHaveCount(0);
   await expect(layla.getByTestId('health-forecast-sentence')).toHaveText(
-    'Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
+    'Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
   );
   await layla.getByTestId('health-forecast').getByRole('button', { name: 'How this forecast is worked out' }).click();
   await expect(layla.getByTestId('forecast-method')).toContainText('a pace of 0.73');
@@ -368,7 +370,7 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   const ux = (await tasksOf(layla)).get(UX)!;
   await trpc(layla.request, 'commitments.checkIn', { projectId: DEMO.project, taskId: ux.id, personId: DANA, confidence: 'at_risk' }, 'mutation');
   await layla.reload();
-  await expect(layla.getByTestId('project-trend-title')).toHaveText('As many commitments are at risk this week as last week: 1.');
+  await expect(layla.getByTestId('project-trend-title')).toHaveText('Owners say 1 commitment is at risk or will miss, as many as last week.');
   await expect(layla.getByTestId('project-trend-few')).toHaveCount(0);
 
   // Yousef and Omar get no project trend, no Health, and no ring on Report's home.

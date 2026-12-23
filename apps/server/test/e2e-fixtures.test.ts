@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parseDocument } from '@almodeer/documents';
+import { signSentence } from '@almodeer/i18n';
 import {
   ApproachOutput,
   approachInstruction,
@@ -28,6 +29,7 @@ import {
 } from '@almodeer/ai';
 import { DEMO_DAILY } from '../../e2e/fixtures/demo-daily';
 import { DEMO_DECISIONS } from '../../e2e/fixtures/demo-decisions';
+import { demoRehearsal } from '../../e2e/fixtures/demo-rehearsal';
 import { wadiGhaimApproach, wadiGhaimApproachDropped } from '../../e2e/fixtures/wadi-ghaim-reading';
 import { WADI_CONTRACT } from './new-project-setup';
 
@@ -113,6 +115,19 @@ describe('the end-to-end answers for decisions', () => {
       const checked = checkOptions(raw, input);
       expect(checked.ok && checked.value.options.length, language).toBe(3);
       expect(checked.ok && checked.value.questions.length, language).toBe(1);
+    }
+  });
+});
+
+describe('the end-to-end answers for a rehearsal', () => {
+  it('say the design milestone lands after its date, as its own sign does, and never that room is left before it', () => {
+    const sign = { key: 'no_room_before_date', facts: { task: 'Solution design accepted', date: '2027-03-07', source: 'Annex B, M2', finish: '2027-03-18', workingDays: 9, side: 'after' as const } };
+    for (const locale of ['en', 'ar'] as const) {
+      const documents = `S1: ${signSentence(locale, sign)}\nO1 (for S1): ${locale === 'en' ? 'Ask for the date to be moved' : 'طلب نقل الموعد'}`;
+      const answer = demoRehearsal({ documents, instruction: locale === 'en' ? 'Write in English.' : 'Write in Arabic.' } as AiRequest<unknown>) as { ways: { how: string; signs: string[] }[] };
+      const way = answer.ways.find((w) => w.signs.includes('S1'))!;
+      expect(way.how, locale).not.toMatch(/no room before|لا هامش قبل/);
+      expect(way.how, locale).toMatch(locale === 'en' ? /lands after its date/ : /يقع بعد موعده/);
     }
   });
 });

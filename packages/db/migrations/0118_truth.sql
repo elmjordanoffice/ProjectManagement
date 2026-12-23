@@ -12,7 +12,8 @@
 -- - `app.outside_view(project)`: how late the organisation's finished projects of the same approach
 --   were, in calendar days, as lateness is counted everywhere. It returned a range already counted in
 --   working days, which nothing after it could turn back. Its keys stay the same; the status snapshots
---   already kept stay as they were recorded.
+--   already kept stay as they were recorded. The day a project was done is the rule's,
+--   `app.milestone_done_day` (0127): the day its key date's milestone was delivered (E164).
 
 drop function app.my_party_links(uuid);
 create function app.my_party_links(p_project uuid)
@@ -60,8 +61,8 @@ grant execute on function app.my_party_links(uuid) to almodeer_app;
 
 -- The outside view: the organisation's finished projects of the same approach, against their first
 -- baseline. Finished means archived, or in Closing with its key date's milestone done. A project counts
--- when its first baseline holds its key date's milestone and that milestone has an actual finish. Below
--- three, only the count; never an id, a name, or a figure per project.
+-- when its first baseline holds its key date's milestone and the day that milestone was done is recorded
+-- (app.milestone_done_day). Below three, only the count; never an id, a name, or a figure per project.
 create or replace function app.outside_view(p uuid) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -84,11 +85,11 @@ begin
     where pr.org_id = v_org and pr.id <> p and app.approach_key(pr.id) = v_approach
   ), measured as (
     -- Calendar days from the first baseline's finish to the day it was done.
-    select k.actual_finish_on
+    select d.on_day
              - ((select b.tasks from public.plan_baseline b where b.project_id = f.id order by b.saved_at, b.id limit 1) -> f.key_id::text ->> 'finish')::date as late_by
-    from finished f join public.plan_task k on k.id = f.key_id join public.project pr on pr.id = f.id
-    where k.actual_finish_on is not null
-      and (pr.archived_at is not null or (pr.phase = 'closing' and k.percent_complete = 100))
+    from finished f join public.project pr on pr.id = f.id
+    cross join lateral (select app.milestone_done_day(f.key_id) as on_day) d
+    where d.on_day is not null and (pr.archived_at is not null or pr.phase = 'closing')
       and exists (select 1 from public.plan_baseline b where b.project_id = f.id)
       and ((select b.tasks from public.plan_baseline b where b.project_id = f.id order by b.saved_at, b.id limit 1) ? f.key_id::text)
   )

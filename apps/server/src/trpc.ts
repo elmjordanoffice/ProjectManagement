@@ -1,7 +1,7 @@
 import { initTRPC, TRPCError } from '@trpc/server';
 import superjson from 'superjson';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
-import type { OrgRole } from '@almodeer/domain';
+import { CONVERSATION_RECORD_REFUSALS, CONVERSATION_REFUSALS, type OrgRole } from '@almodeer/domain';
 import type { AiSetup } from '@almodeer/ai';
 import type { Env } from './env';
 import type { FileStore } from './files';
@@ -25,7 +25,7 @@ export interface Context {
  * registers' (migrations 0021 and 0025) that the app explains one by one. Each is a fixed code the database raises, never text from a row; any other
  * refusal of that kind reads as "no longer valid".
  */
-const NAMED_REFUSALS = new Set([
+const NAMED_REFUSALS = new Set<string>([
   'alreadyAsked',
   'noteRequired',
   'notOurSide',
@@ -151,10 +151,14 @@ const NAMED_REFUSALS = new Set([
   'alreadyRequested',
   'noRequest',
   'notDue',
-  // The time machine (migration 0102): an eleventh scenario not applied, counted under the project's lock.
+  // What if (migration 0102): an eleventh scenario not applied, counted under the project's lock.
   'tooMany',
   // The closure pack (migration 0108).
   'packLive', 'notOwed', 'notReturned', 'itemChanged', 'itemsChanged', 'alreadyAnswered', 'reasonNeeded', 'badRecipients', 'deputyOff', 'dateInPast',
+  // The project conversation (migration 0112).
+  ...CONVERSATION_REFUSALS,
+  // What is said there becoming a record (migration 0113).
+  ...CONVERSATION_RECORD_REFUSALS,
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */

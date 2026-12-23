@@ -48,11 +48,11 @@ async function adjustWith(page: Page, title: RegExp) {
 }
 
 /**
- * Answers every point still waiting. Identical checks are accepted together; a gap the journey does
- * not fill in cannot be accepted, so it is adjusted with a reason; every other point is accepted.
+ * Answers every point still waiting. Identical checks are promised a fix together; a gap the journey does
+ * not fill in cannot be promised, so it is adjusted with a reason; every other point is promised a fix.
  */
 async function acceptAll(page: Page) {
-  await answerEach(page, /^Accept all: /, (b) => b.click());
+  await answerEach(page, /^I will fix them all: /, (b) => b.click());
   await answerEach(page, /^Adjust all: /, async (b) => {
     await b.click();
     await adjustWith(page, /^Adjust the fix for \d+ points?$/);
@@ -61,20 +61,20 @@ async function acceptAll(page: Page) {
     await b.locator('xpath=ancestor::*[@role="group"][1]').getByRole('button', { name: /^Adjust: / }).click();
     await adjustWith(page, /^Adjust the fix$/);
   });
-  await answerEach(page, /^Accept: /, (b) => b.click());
+  await answerEach(page, /^I will fix it: /, (b) => b.click());
   await expect(page.getByText('Every point is answered.').first()).toBeVisible();
 }
 
 /**
  * The contract gives acceptance criteria for no deliverable by name, so the second opinion finds all
- * five without one: one group, answered by filling each in (UX-58). It cannot be accepted all at
+ * five without one: one group, answered by filling each in (UX-58). It cannot be promised all at
  * once. The contract's general criterion is offered as a start for the first; the rest are typed.
  * The fixes change the plan, so the second opinion is asked again, and the gaps are gone from it.
  */
 async function fillAcceptance(page: Page) {
   const group = page.getByRole('group', { name: '5 deliverables have no acceptance criteria' });
   await expect(group.getByText('5 still open')).toBeVisible();
-  await expect(group.getByRole('button', { name: /^Accept all: / })).toHaveCount(0);
+  await expect(group.getByRole('button', { name: /^I will fix them all: / })).toHaveCount(0);
   const fixNow = group.getByRole('button', { name: /^Fix now: / });
   const sheet = page.getByRole('dialog', { name: 'Fill in “Accepted when”' });
   const field = sheet.getByLabel('Accepted when', { exact: true });
@@ -84,19 +84,19 @@ async function fillAcceptance(page: Page) {
   await expect(offered).toHaveCount(1);
   await expect(offered).toContainText('For every deliverable');
   // Saving nothing is refused: the gap would still be there.
-  await sheet.getByRole('button', { name: 'Save and accept' }).click();
-  await expect(sheet.getByText('Fill it in first. This point is accepted once the plan has what it asks for.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(sheet.getByText('Fill it in first. This point is closed once the plan has what it asks for.')).toBeVisible();
   await offered.getByRole('button', { name: /^Use this: / }).click();
   await expect(field).toHaveValue('A deliverable is deemed accepted if the Client does not respond within the review period');
   await field.fill('The client signs the acceptance form within its review period.');
-  await sheet.getByRole('button', { name: 'Save and accept' }).click();
+  await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(sheet).toBeHidden();
   await expect(group.getByText('4 still open')).toBeVisible();
 
   for (let open = 4; open > 0; open--) {
     await fixNow.first().click();
     await field.fill('The client signs the acceptance form within its review period.');
-    await sheet.getByRole('button', { name: 'Save and accept' }).click();
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(sheet).toBeHidden();
     await expect(fixNow).toHaveCount(open - 1);
   }
@@ -191,7 +191,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await askForSecondOpinion(page);
   await expect(page.getByText('3 points waiting')).toBeVisible();
   // Under the title, one line says what the points are and what to do with each (UX-24).
-  await expect(page.getByText('Points raised by Almodeer’s checks and by Deputy. Accept, adjust or dismiss each one.')).toBeVisible();
+  await expect(page.getByText('Points raised by Almodeer’s checks and by Deputy. Say that you will fix each one, adjust the fix, or dismiss it.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
   await expect(page.getByText('Answer the 3 open points in the second opinion first.')).toBeVisible();
 
@@ -218,7 +218,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await expect(panel.getByRole('button', { name: 'How Deputy works' })).toBeVisible();
   await page.getByRole('button', { name: 'Close Deputy' }).click();
 
-  await page.getByRole('button', { name: /^Accept: Success is not tied to patients/ }).click();
+  await page.getByRole('button', { name: /^I will fix it: Success is not tied to patients/ }).click();
   await expect(page.getByText('2 points waiting')).toBeVisible();
 
   await page.getByRole('button', { name: /^Dismiss: The risks leave out/ }).click();
@@ -446,7 +446,7 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await page.getByRole('button', { name: /^Starting up: Now/ }).click();
   await page.getByRole('button', { name: 'Move to Planning' }).click();
   await page.getByRole('dialog', { name: 'Move the project to Planning' }).getByRole('button', { name: 'Move to Planning' }).click();
-  await expect(page.getByText('The project is now in Planning.')).toBeVisible();
+  await expect(page.getByText('The management stage is now Planning.')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Planning: Now/ })).toBeVisible();
 });
 

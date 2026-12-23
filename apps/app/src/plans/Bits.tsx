@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { radius, space } from '@almodeer/tokens';
 import type { EntryCheck, EntryOrigin, PlanRef } from '@almodeer/domain';
@@ -77,14 +77,35 @@ const ORIGIN_ICONS: Record<Exclude<EntryOrigin, 'deputy'>, IconComponent> = {
   manager: PencilSimpleIcon,
 };
 
+/**
+ * What an entry marked as Deputy's is, on the plan being shown: a suggestion still to weigh, one a manager
+ * has confirmed in the register the plan is composed from, or text written by hand for the demo, which is
+ * never called Deputy's.
+ */
+export type DeputyWords = 'suggested' | 'confirmed' | 'handWritten';
+export const DeputyWordsContext = createContext<DeputyWords>('suggested');
+
+/** An origin's name, and whether it carries Deputy's mark. */
+function useOrigin(origin: EntryOrigin): { label: string; deputys: boolean } {
+  const t = useTheme();
+  const words = useContext(DeputyWordsContext);
+  const o = t.m.plans.origins;
+  if (origin !== 'deputy') return { label: o[origin], deputys: false };
+  return { label: words === 'handWritten' ? o.handWritten : words === 'confirmed' ? o.deputyConfirmed : o.deputy, deputys: words !== 'handWritten' };
+}
+
+/** An origin's icon: hand-written text has the hand's. */
+const iconOf = (origin: EntryOrigin): IconComponent => ORIGIN_ICONS[origin === 'deputy' ? 'manager' : origin];
+
 /** Where an entry came from: Deputy's stone for its suggestions, an icon for the rest. */
 export function Origin({ origin }: { origin: EntryOrigin }) {
   const t = useTheme();
+  const { label, deputys } = useOrigin(origin);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
-      {origin === 'deputy' ? <DeputyStone size={10} /> : <Icon icon={ORIGIN_ICONS[origin]} size={14} color={t.c.inkMuted} />}
-      <Text variant="footnote" tone={origin === 'deputy' ? 'deputy' : 'muted'} weight="500" style={{ flexShrink: 1 }}>
-        {t.m.plans.origins[origin]}
+      {deputys ? <DeputyStone size={10} /> : <Icon icon={iconOf(origin)} size={14} color={t.c.inkMuted} />}
+      <Text variant="footnote" tone={deputys ? 'deputy' : 'muted'} weight="500" style={{ flexShrink: 1 }}>
+        {label}
       </Text>
     </View>
   );
@@ -118,10 +139,11 @@ export function RefChips({ refs }: { refs: readonly PlanRef[] }) {
  */
 export function OriginMark({ origin }: { origin: EntryOrigin }) {
   const t = useTheme();
+  const { label, deputys } = useOrigin(origin);
   return (
-    <View role="img" aria-label={t.m.plans.origins[origin]} style={{ width: 14, alignItems: 'center' }}>
+    <View role="img" aria-label={label} style={{ width: 14, alignItems: 'center' }}>
       {/* The named wrapper is the picture; what draws it is hidden, so the mark reads as one image, not two. */}
-      <View aria-hidden>{origin === 'deputy' ? <DeputyStone size={8} /> : <Icon icon={ORIGIN_ICONS[origin]} size={12} color={t.c.inkMuted} />}</View>
+      <View aria-hidden>{deputys ? <DeputyStone size={8} /> : <Icon icon={iconOf(origin)} size={12} color={t.c.inkMuted} />}</View>
     </View>
   );
 }
@@ -140,9 +162,10 @@ export function OriginKey({ origins }: { origins: readonly EntryOrigin[] }) {
 /** Deputy's reason for an entry and anything to check about it. */
 export function EntryNotes({ why, check }: { why: string | null; check: EntryCheck | null }) {
   const t = useTheme();
+  const words = useContext(DeputyWordsContext);
   return (
     <>
-      {why ? <LabelledText label={t.m.plans.why} text={why} /> : null}
+      {why ? <LabelledText label={words === 'handWritten' ? t.m.secondOpinion.reasonLabel : t.m.plans.why} text={why} /> : null}
       {check ? (
         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
           <Icon icon={WarningIcon} size={16} color={t.c.amberEdge} weight="fill" />

@@ -7,7 +7,7 @@ import { failAnswer, rewriteAnswer } from './shot-states';
  * The screenshot matrix's shots of the rehearsal room (docs/foresight.md section 7), into
  * docs/design-review/phase-4b/after: QPP rehearsed with Deputy's HAND-WRITTEN ways (apps/e2e/fixtures/
  * demo-rehearsal.ts) in the language of the shot, labelled as such on the page; its ways answered;
- * the signs Almodeer found shown; "Try it in the time machine" opening the time machine's new scenario with
+ * the signs Almodeer found shown; "Try it in What if…" opening What if's new scenario with
  * the way's change set, the hosting approval seven weeks late as the lesson says; an earlier rehearsal,
  * read-only; a new project in Starting up never rehearsed, with the room's empty state, Today's offer and
  * Starting up's readiness item; and the room's error state. Each QPP shot rehearses afresh, so the latest
@@ -106,7 +106,7 @@ export function rehearsalShots(): RehearsalShot[] {
       },
     },
     {
-      // "Try it in the time machine" on the hosting way: the time machine's new scenario with the way's name and its change set, not yet kept.
+      // "Try it in What if…" on the hosting way: What if's new scenario with the way's name and its change set, not yet kept.
       name: 'rehearsal-try-scenario',
       signedIn: true,
       path: async (request, ar) => {
@@ -115,7 +115,7 @@ export function rehearsalShots(): RehearsalShot[] {
       },
       ready: async (page, ar) => {
         await ways(page, ar);
-        await page.getByTestId('rehearsal-way').nth(1).getByRole('button', { name: ar ? 'تجربته في آلة الزمن' : 'Try it in the time machine', exact: true }).click();
+        await page.getByTestId('rehearsal-way').nth(1).getByRole('button', { name: ar ? 'تجربته في «ماذا لو…»' : 'Try it in What if…', exact: true }).click();
         // The approval arrives seven weeks after it is needed, as the earlier project's lesson says it did.
         await expect(page).toHaveURL(/\/plan\/what-if\/new\?.*&on=2027-05-03&/);
         await expect(page.getByTestId('scenario-sentence').first()).toBeVisible();

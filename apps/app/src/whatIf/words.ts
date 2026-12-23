@@ -1,10 +1,10 @@
 /**
- * The time machine's sentences, worded from a result by code (docs/foresight.md sections 3.2 and 6):
+ * What if's sentences, worded from a result by code (docs/foresight.md sections 3.2 and 6):
  * the list's answer, a scenario's first sentence, each change in a line, the refusals, the comparison's
  * sentence and the money. Apart from React so they can be checked on their own.
  */
-import { budgetAmount, detachWaw, interpolate, isolate, noBreak, pluralise, quoteMarksInside, wholeName, type Locale, type Messages } from '@almodeer/i18n';
-import type { WhatIfChange, WhatIfNames, WhatIfPlan, WhatIfResult } from '@almodeer/domain';
+import { budgetAmount, detachWaw, expectedText, finishSentence, interpolate, isolate, noBreak, pluralise, quoteMarksInside, wholeName, type Locale, type Messages } from '@almodeer/i18n';
+import { calendarDaysBetween, type Finish, type WhatIfBase, type WhatIfChange, type WhatIfNames, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
 import { day, personName, weekdayName } from '../plan/format';
 
 type M = Messages['whatIf'];
@@ -35,40 +35,48 @@ export function amount(locale: Locale, plan: Pick<WhatIfPlan, 'money'>, minor: s
   return money ? budgetAmount(locale, minor, money.digits, money.currency) : minor;
 }
 
-/**
- * The list's answer, in two sentences: how many scenarios are kept, then the plan as it is with its
- * basis named, beside the Schedule's own key date when the two differ, so the two never seem to
- * disagree: "4 scenarios kept. The plan as it is, with unfinished work moved to start from today,
- * finishes Go-live on 26 Sep 2027; the Schedule shows 22 Aug 2027."
- */
-export function listSentence(m: M, locale: Locale, count: number, planAsIs: Pick<WhatIfResult, 'key'> & { scheduled: string }): string {
-  const kept = count === 0 ? m.list.countNone : say(locale, m.list.count, { scenarios: pluralise(locale, m.phrases.scenarios, count) });
-  const date = dateIn(locale, planAsIs.key.dates.earliest);
-  const same = planAsIs.scheduled === planAsIs.key.dates.earliest;
-  const scheduled = dateIn(locale, planAsIs.scheduled);
-  const asIs = planAsIs.key.name
-    ? say(locale, same ? m.list.asIsSame : m.list.asIs, { key: nameIn(planAsIs.key.name), date, scheduled })
-    : say(locale, same ? m.list.asIsNoKeySame : m.list.asIsNoKey, { date, scheduled });
-  return `${kept} ${asIs}`;
+/** A key date's day with what it rests on, as every page words it, held on one line: "26 Sep 2027 if the rest goes to plan". */
+function dateWithBasis(locale: Locale, base: WhatIfBase, iso: string): string {
+  const said = expectedText(locale, base === 'pace' ? { restToPlan: null, atPace: iso } : { restToPlan: iso, atPace: null }, 'medium')!;
+  return said.replace(day(locale, iso, 'medium'), dateIn(locale, iso));
 }
 
 /**
- * A scenario's answer, first (section 3.2): "Go-live on 4 October 2027, 6 working days later than the
- * plan as it is; 24 commitments land after their due dates."
+ * The list's answer, in two sentences: how many scenarios are kept, then when the plan as it is
+ * finishes, with what that date rests on, as every page of the project has it: "4 scenarios kept. The plan
+ * as it is finishes Go-live on 26 Sep 2027 if the rest goes to plan." A finished project says when it
+ * finished, and with no date to give, why.
  */
-export function firstSentence(m: M, locale: Locale, result: Pick<WhatIfResult, 'key' | 'headline'> & { late: number }): string {
+export function listSentence(m: M, locale: Locale, count: number, planAsIs: Finish): string {
+  const kept = count === 0 ? (planAsIs.finished ? null : m.list.countNone) : say(locale, m.list.count, { scenarios: pluralise(locale, m.phrases.scenarios, count) });
+  return [kept, asIsSentence(m, locale, planAsIs)].filter(Boolean).join(' ');
+}
+
+function asIsSentence(m: M, locale: Locale, f: Finish): string {
+  if (f.finished || !f.restToPlan) return finishSentence(locale, f);
+  const when = dateWithBasis(locale, 'plan', f.restToPlan.on);
+  return f.key ? say(locale, m.list.asIs, { key: nameIn(f.key.name), when }) : say(locale, m.list.asIsNoKey, { when });
+}
+
+/**
+ * A scenario's answer, first (section 3.2): "Go-live on 4 October 2027 if the rest goes to plan, 8 days
+ * later than the plan as it is; 24 commitments land after their due dates." The distance is in calendar
+ * days, as every page counts distance in time.
+ */
+export function firstSentence(m: M, locale: Locale, result: Pick<WhatIfResult, 'key' | 'headline' | 'base'> & { late: number }): string {
   const h = result.headline;
   if (!h) return m.sentence.noPace;
-  const date = dateIn(locale, h.date);
-  if (!result.key.name) return say(locale, m.sentence.noKey, { date });
+  const when = dateWithBasis(locale, result.base, h.date);
+  if (!result.key.name) return say(locale, m.sentence.noKey, { when });
   const late = result.late === 0 ? m.sentence.noneLate : pluralise(locale, m.phrases.commitmentsLate, result.late);
-  const days = pluralise(locale, m.phrases.workingDays, Math.abs(h.workingDays));
-  const template = h.workingDays > 0 ? m.sentence.later : h.workingDays < 0 ? m.sentence.earlier : m.sentence.same;
-  return say(locale, template, { key: nameIn(result.key.name), date, days, late });
+  const moved = calendarDaysBetween(h.asIs, h.date);
+  const days = pluralise(locale, m.results.calendarDays, Math.abs(moved));
+  const template = moved > 0 ? m.sentence.later : moved < 0 ? m.sentence.earlier : m.sentence.same;
+  return say(locale, template, { key: nameIn(result.key.name), when, days, late });
 }
 
 /** A result's first sentence, from the result itself. */
-export const resultSentence = (m: M, locale: Locale, result: WhatIfResult): string => firstSentence(m, locale, { key: result.key, headline: result.headline, late: result.commitments.late.length });
+export const resultSentence = (m: M, locale: Locale, result: WhatIfResult): string => firstSentence(m, locale, { key: result.key, base: result.base, headline: result.headline, late: result.commitments.late.length });
 
 /**
  * Each change in a line, naming the records it changes by their own names: from the plan the page
@@ -193,9 +201,24 @@ export function compareSentence(m: M, locale: Locale, key: string | null, scenar
   return say(locale, m.compare.sentence, { first: nameIn(first.name), key: nameIn(key), date, keeps: nameIn(keeps.name) });
 }
 
+/**
+ * What is said of the payments that move when none does, and of those that could not be compared: "No
+ * payment moves" only when every instalment was, otherwise the reason.
+ */
+export function paymentsNote(m: M, locale: Locale, money: Pick<WhatIfResult['money'], 'payments' | 'unread'>): string[] {
+  const r = m.results;
+  const unread = money.unread;
+  if (unread?.payments) return [r.paymentsUnread[unread.payments]];
+  const left = unread?.instalments ?? [];
+  const lines: string[] = [];
+  if (money.payments.length === 0) lines.push(unread && left.length === 0 ? r.noPayment : r.noPaymentCompared);
+  if (left.length > 0) lines.push(pluralise(locale, r.notCompared, left.length, { names: left.map(nameIn).join(locale === 'ar' ? '، ' : ', ') }));
+  return lines;
+}
+
 /** "26 days after its date": how far past its contract date a date falls, in words beside it. */
 export function lateBy(m: M, locale: Locale, deadline: string, date: string): string {
-  const days = Math.round((Date.parse(date) - Date.parse(deadline)) / 86_400_000);
+  const days = calendarDaysBetween(deadline, date);
   // The count and its word stay together on one line: "26 days", «26 يومًا».
   return say(locale, m.results.lateBy, { days: noBreak(pluralise(locale, m.results.calendarDays, days)) });
 }

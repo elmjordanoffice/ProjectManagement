@@ -5,6 +5,9 @@
  * Its output holds counts and weeks only: no person, no task and no check-in. The route that returns
  * it refuses everyone else, the sponsor included (decision E32).
  *
+ * It counts what owners say, whether or not the work is late, so its words name them. The page's own "at
+ * risk" (`isAtRisk`) is what is not late yet and has a reason to be, an owner's word among them.
+ *
  * The same count per day, over the commitments owed to a party or carrying a date the contract sets,
  * is what the status rule's confidence reason reads (`StatusEvidence.confidence`).
  */

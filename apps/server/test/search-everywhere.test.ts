@@ -35,6 +35,15 @@ describe('search across all my projects', () => {
     expect(hits.some((h) => h.hit.kind === 'risk' || (h.hit.kind === 'entry' && h.hit.title === TITLES.hosting))).toBe(true);
   });
 
+  it('finds a term by either of its names and gives both, so the reader’s language chooses which is shown', async () => {
+    const term = (hits: EverywhereHit[]) => hits.flatMap((h) => (h.hit.kind === 'library' && h.hit.libraryKind === 'term' ? [[h.hit.title, h.hit.fields]] : []));
+    const goLive = ['Go-live', { english: 'Go-live', arabic: 'التشغيل' }];
+    expect(term(await find('layla', 'التشغيل'))).toEqual([goLive]);
+    expect(term(await find('layla', 'Go-live'))).toContainEqual(goLive);
+    // Only a term has names of its own.
+    expect((await find('layla', 'hosting')).flatMap((h) => (h.hit.kind === 'library' && h.hit.libraryKind !== 'term' ? [h.hit.fields] : [])).every((f) => f === null)).toBe(true);
+  });
+
   it('gives Yousef what he reads on each project, the organisation’s copy of lessons he does not read there, and nothing of the risk he does not read', async () => {
     const hits = await find('yousef', 'hosting');
     expect(hits.some((h) => h.project?.name === 'Qamar lab results app')).toBe(true);
@@ -80,6 +89,21 @@ describe('search across all my projects', () => {
       const hits = await find(who, 'acceptance certificate');
       expect([who, hits.some(certificate), hits.some((h) => h.hit.kind === 'title' && h.hit.title === 'Acceptance certificate')]).toEqual([who, false, true]);
     }
+  });
+
+  it('shows a document sent and a register entry in their own sentences, never the keys, hashes and dates they are kept with', async () => {
+    const machine = /[a-z]_[a-z]|[{}]|\d{4}-\d{2}-\d{2}|[0-9a-f]{16}/;
+    const shown = new Set<string>();
+    for (const [who, typed] of [['hana', 'agreement signed'], ['hana', 'acceptance'], ['hana', 'arabic'], ['salma', 'agreement signed'], ['omar', 'acceptance'], ['layla', 'hosting']] as const) {
+      for (const h of await find(who, typed)) {
+        if (h.hit.kind !== 'document' && h.hit.kind !== 'entry') continue;
+        shown.add(h.hit.kind);
+        expect([who, h.hit.title, h.hit.snippet, machine.test(h.hit.snippet)]).toEqual([who, h.hit.title, h.hit.snippet, false]);
+      }
+    }
+    expect([...shown].sort()).toEqual(['document', 'entry']);
+    const [payment] = (await find('hana', 'agreement signed')).filter((h) => h.hit.kind === 'document');
+    expect(payment!.hit).toMatchObject({ snippet: 'The agreement was signed.' });
   });
 
   describe('once Hana archives Qamar lab results app', () => {

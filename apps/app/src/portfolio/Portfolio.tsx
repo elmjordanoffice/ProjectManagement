@@ -56,7 +56,7 @@ export function Portfolio({ filters, list, onNew }: { filters: PortfolioFilters;
   const phone = t.layout === 'phone';
   const inBar = useBarActions(phone && data && data.total > 0 ? [{ key: 'export', label: p.export.action, icon: DownloadSimpleIcon, onPress: () => setExporting(true) }] : null);
   if (list.isPending) return <Loading />;
-  if (!data) return <ErrorState message={p.error} onRetry={() => void list.refetch()} />;
+  if (!data) return <ErrorState message={p.error} onRetry={() => void list.refetch()} detail={list.error?.message} />;
   // The way forward sits under the empty state's sentence, where the eye is.
   if (data.total === 0) return <EmptyState icon={StackIcon} title={p.empty.title} body={p.empty.body} action={onNew ? { label: t.m.projects.organisation.projectList.newProject, onPress: onNew } : undefined} />;
   const counts = portfolioCounts(data.rows);

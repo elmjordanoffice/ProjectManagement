@@ -130,7 +130,7 @@ export function sinceDetail(locale: Locale, who: string | null, when: string): s
   return detailLine(locale, [who, when]);
 }
 
-/** "Overdue since 8 March 2027": when an item became overdue, the day after it was due. */
+/** "Late since 8 March 2027": when an item became late, the day after it was due. */
 export function overdueSinceText(locale: Locale, day: string): string {
   return interpolate(words(locale).overdueSince, { date: longDate(locale, day) });
 }

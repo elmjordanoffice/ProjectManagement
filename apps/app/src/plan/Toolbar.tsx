@@ -377,7 +377,7 @@ export function Toolbar(p: ToolbarProps) {
                   p.onMoveUnfinished();
                 }}
               />
-              {/* The time machine: scenarios worked out on a copy of the plan, the managers' (docs/foresight.md section 3.1). */}
+              {/* What if: scenarios worked out on a copy of the plan, the managers' (docs/foresight.md section 3.1). */}
               <MenuItem
                 icon={ArrowsSplitIcon}
                 label={t.m.whatIf.title}

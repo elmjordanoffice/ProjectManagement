@@ -1,0 +1,31 @@
+{
+  "key": "4c3449b39a47a45c9b565e8e59119f7543c0daed7a3560d96566925df29764d4",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.964Z",
+  "output": {
+    "commitments": [
+      {
+        "quotes": [
+          {
+            "message": "M2",
+            "words": "Yousef will finish section 5 on Sunday."
+          }
+        ],
+        "owner": "T3",
+        "title": "Finish section 5",
+        "dateWords": "on Sunday",
+        "why": "The message says who will finish the section and when.",
+        "repeats": "none"
+      }
+    ],
+    "decisions": []
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

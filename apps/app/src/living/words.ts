@@ -4,7 +4,7 @@
  * date comes from; and a rule as a sentence. Everything here only words what code computed.
  */
 import { weekdayOf, type CalendarRow, type DueRule, type Occurrence, type Offset, type SourceLabel } from '@almodeer/domain';
-import { contractSource, formatDate, formatMoneyMinor, intlTag, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { contractSource, doneText, formatDate, formatMoneyMinor, intlTag, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 
 /** A calendar date as words with its weekday: "Wednesday 24 March 2027". */
 export function fullDay(locale: Locale, iso: string): string {
@@ -174,9 +174,16 @@ export function rowWhen(
   if (row.group === 'needs_a_date') return { when: row.needs ? m.dates.needs[row.needs] : m.dates.needs.rule, rule: reading };
   const dated = row.occurrence ? occurrenceWords(locale, m, row.occurrence) : null;
   const sentence = row.rule ? ruleWords(locale, m, row.rule, tasks) : null;
+  // Beside "Done", the contract's date is said to be the date it was due, never read as the day it was done.
+  if (dated && row.occurrence?.mark) return { when: interpolate(m.dates.dueWas, { date: dated }), rule: sentence };
   if (row.group === 'when_it_happens' && dated) return { when: dated, rule: sentence };
   if (row.group === 'when_it_happens' || row.group === 'always') return { when: sentence ?? m.dates.words.always, rule: null };
   return { when: dated ?? m.dates.words.missing, rule: null };
+}
+
+/** What a marked row says of itself: "Done 28 October 2026", "Done" with no day recorded, or "Not needed". */
+export function markWords(locale: Locale, m: Messages, mark: NonNullable<Occurrence['mark']>): string {
+  return mark.status === 'done' ? doneText(locale, mark.on) : m.dates.marked[mark.status];
 }
 
 /**

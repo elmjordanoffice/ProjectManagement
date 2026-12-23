@@ -1,0 +1,5 @@
+/* Report's own arrangement; every part is the kit's. */
+.hl .nm{width:112px;flex:none} .hl .grow{text-wrap:balance} .hl .stn{width:124px;flex:none} html[lang=ar] .hl .nm{width:118px}
+html[data-size=phone] .hl{flex-wrap:wrap;gap:4px 12px;padding-block:12px} html[data-size=phone] .hl .nm{width:auto!important;flex:1} html[data-size=phone] .hl .stn{width:auto} html[data-size=phone] .hl .car{order:1} html[data-size=phone] .hl .grow{order:2;text-wrap:balance} html[data-size=phone] .hl .grow{flex:none;width:100%}
+/* The question's heading takes the same row as the heading beside it. */
+.owed .q>div:first-child{display:flex;align-items:center;min-height:48px} html[data-size=phone] .owed .q>div:first-child{min-height:0}

@@ -211,6 +211,7 @@ export function entryInclusion(block: ReportBlock, audience: ReportAudience, ent
  */
 export const MEASURE_BLOCK: Readonly<Record<Measure, ReportBlock | null>> = {
   tasks: 'work',
+  tasks_overdue: 'work',
   tasks_late: 'work',
   working_days_late: 'work',
   work_done_days: 'work',
@@ -218,6 +219,7 @@ export const MEASURE_BLOCK: Readonly<Record<Measure, ReportBlock | null>> = {
   commitments_overdue: 'work',
   commitments_at_risk: null,
   milestones_due: 'milestones',
+  milestones_overdue: 'milestones',
   milestones_missed: 'milestones',
   risks_open: 'risks_issues',
   risks_attention: 'risks_issues',

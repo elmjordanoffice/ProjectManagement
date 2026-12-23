@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { columnDate, formatPercent, headlines, type HeadlineAt, type HeadlineSaid } from '@almodeer/i18n';
-import { Face } from '@/drawings';
+import { Face, Stone } from '@/drawings';
 import {
   Act,
   Acts,
@@ -54,11 +54,12 @@ import {
   useLook,
   Words,
   Workbench,
+  type Column,
   type MessageStep,
   type Source,
 } from '@/kit';
 import { CopyIcon, DownloadSimpleIcon, TrashIcon, UploadSimpleIcon } from '@/ui/icons';
-import { headlineExamples } from '../../../../packages/i18n/src/headlineExamples';
+import { headlineExamples } from '../../../../packages/i18n/src/test/headlineExamples';
 import { page, Shelf, useSay, type Stories } from '../story';
 import { clauses, long, people, register, TODAY, work } from './partsRecords';
 
@@ -364,11 +365,7 @@ function Fields() {
       <Shelf name={say('a menu', 'قائمة')}>
         <Menu
           label={say('More', 'المزيد')}
-          button={({ open, onPress }) => (
-            <Act onPress={onPress} opens={{ id: 'more', open }}>
-              {say('More', 'المزيد')}
-            </Act>
-          )}
+          button={(way) => <Act {...way}>{say('More', 'المزيد')}</Act>}
           groups={[
             [
               { words: say('Copy as text', 'نسخ كنص'), icon: CopyIcon, onPress: nothing },
@@ -417,8 +414,9 @@ function Lists() {
       <Shelf name={say('rows: a person, a page behind this one, a plain way in', 'صفوف: شخص، وصفحة خلف هذه الصفحة، ومدخل عادي')}>
         <View style={width}>
           <Rows label={say('The team', 'الفريق')}>
-            <Row mark={<Face initials="YK" side="us" />} name="Yousef Karim" note={<Facts of={[say('Solution architect', 'مهندس الحلول'), say('two tasks', 'مهمتان')]} />} end={say('Tasks, risks', 'المهام والمخاطر')} open={{ href: '/people/yk' }} />
-            <Row mark={<Face initials="SR" side="client" />} name="Salma Rahman" note="Qamar Health Cluster" open={{ href: '/people/sr' }} here />
+            <Row face={<Face initials="YK" side="us" size="small" />} name="Yousef Karim" note={<Facts of={[say('Solution architect', 'مهندس الحلول'), say('two tasks', 'مهمتان')]} />} end={say('Tasks, risks', 'المهام والمخاطر')} open={{ href: '/people/yk' }} />
+            <Row face={<Face initials="DY" side="us" size="small" />} name="Dana Yassin" note={<Facts of={[say('Designer', 'مصممة'), say('waits for the client to say which of the two records of consent is the one the hospital keeps, and in which language', 'بانتظار أن يحدد العميل أيّ السجلين للموافقة هو المعتمد لدى المستشفى، وبأي لغة')]} />} open={{ href: '/people/dy' }} />
+            <Row face={<Face initials="SR" side="client" size="small" />} name="Salma Rahman" note="Qamar Health Cluster" open={{ href: '/people/sr' }} here />
           </Rows>
           <Rows>
             <Row plain name={<>{say('The client’s side of the plan', 'جانب العميل من الخطة')}</>} note={say('What each side owes the other', 'ما على كل طرف للآخر')} open={{ href: '/plan/client' }} caret />
@@ -530,10 +528,24 @@ function Register({ many = false }: { many?: boolean }) {
   );
 }
 
+type Job = (typeof work)[number];
+const jobs = [...work, ...work.map((row) => ({ ...row, id: `${row.id}b` })), ...work.map((row) => ({ ...row, id: `${row.id}c` }))];
+
 function Table() {
   const say = useSay();
   const { locale } = useLook();
   const [open, setOpen] = useState<string | null>('3');
+  const columns = useMemo<readonly Column<Job>[]>(() => {
+    const words = (en: string, ar: string) => (locale === 'ar' ? ar : en);
+    return [
+      { id: 'name', title: words('Task', 'المهمة'), width: 'rest', cell: (row) => row.name, sort: (row) => row.name },
+      { id: 'due', title: words('Due', 'الموعد'), width: 100, end: true, cell: (row) => columnDate(locale, TODAY, { on: row.due }), sort: (row) => row.due },
+      { id: 'plan', title: words('If the rest goes to plan', 'إن سار الباقي حسب الخطة'), width: 168, end: true, cell: (row) => columnDate(locale, TODAY, { on: row.plan }), sort: (row) => row.plan },
+      { id: 'done', title: words('Done', 'المنجز'), width: 88, end: true, cell: (row) => formatPercent(locale, row.done / 100), sort: (row) => row.done },
+      { id: 'who', title: words('Owner', 'المسؤول'), width: 140, cell: (row) => row.who, sort: (row) => row.who },
+      { id: 'waits', title: words('Waits on', 'بانتظار'), width: 160, cell: (row) => row.waits ?? '' },
+    ];
+  }, [locale]);
   return (
     <Workbench
       name={say('The work', 'العمل')}
@@ -542,18 +554,16 @@ function Table() {
     >
       <FullTable
         label={say('The work', 'العمل')}
-        rows={[...work, ...work.map((row) => ({ ...row, id: `${row.id}b` })), ...work.map((row) => ({ ...row, id: `${row.id}c` }))]}
+        rows={jobs}
         idOf={(row) => row.id}
+        entry={(row) => ({
+          mark: <Stone state={row.done === 100 ? 'done' : row.due < TODAY ? 'late' : 'open'} />,
+          note: <Facts of={[row.who, say(`${formatPercent(locale, row.done / 100)} done`, `اكتمل ${formatPercent(locale, row.done / 100)}`)]} />,
+          end: columnDate(locale, TODAY, { on: row.due }),
+        })}
         chosen={open}
         onOpen={(row) => setOpen(row.id)}
-        columns={[
-          { id: 'name', title: say('Task', 'المهمة'), width: 'rest', cell: (row) => row.name, sort: (row) => row.name },
-          { id: 'who', title: say('Owner', 'المسؤول'), width: 140, cell: (row) => row.who, sort: (row) => row.who },
-          { id: 'waits', title: say('Waits on', 'بانتظار'), width: 160, cell: (row) => row.waits ?? '' },
-          { id: 'done', title: say('Done', 'المنجز'), width: 88, end: true, cell: (row) => formatPercent(locale, row.done / 100), sort: (row) => row.done },
-          { id: 'due', title: say('Due', 'الموعد'), width: 100, end: true, cell: (row) => columnDate(locale, TODAY, { on: row.due }), sort: (row) => row.due },
-          { id: 'plan', title: say('If the rest goes to plan', 'إن سار الباقي حسب الخطة'), width: 168, end: true, cell: (row) => columnDate(locale, TODAY, { on: row.plan }), sort: (row) => row.plan },
-        ]}
+        columns={columns}
       />
     </Workbench>
   );
@@ -596,10 +606,12 @@ function Strips() {
   );
 }
 
-function PhoneDeck() {
+/** `many` of them: the same four over and over, each a matter of its own. */
+function PhoneDeck({ many = 4 }: { many?: number }) {
   const say = useSay();
   const { columns, locale } = useLook();
-  const matters = useMatters();
+  const four = useMatters();
+  const matters = Array.from({ length: many }, (_, i) => ({ ...four[i % 4]!, id: i < 4 ? four[i]!.id : `${four[i % 4]!.id}-${i}`, of: four[i % 4]!.id as 'late' | 'salma' | 'past' | 'look' }));
   const [settled, setSettled] = useState<string[]>([]);
   const settle = (id: string) => setSettled((all) => [...all, id]);
   const turned = say('How did it turn out?', 'كيف كانت النتيجة؟');
@@ -607,8 +619,8 @@ function PhoneDeck() {
     late: {
       proof: (
         <Rows>
-          <Row mark={<Face initials="YK" side="us" size="phone" />} name="Write the solution design document" plain note={<Facts of={['Yousef Karim', say('60% done', 'أُنجز 60%'), <Words key="l" weight="600" tone="lateInk">{say('24 days late', 'متأخرة 24 يومًا')}</Words>]} />} open={{ href: '/tasks/1' }} />
-          <Row mark={<Face initials="DY" side="us" size="phone" />} name="UX design and clickable prototype" plain note={<Facts of={['Dana Yassin', say('50% done', 'أُنجز 50%'), <Words key="l" weight="600" tone="lateInk">{say('28 days late', 'متأخرة 28 يومًا')}</Words>]} />} open={{ href: '/tasks/2' }} />
+          <Row face={<Face initials="YK" side="us" size="small" />} name="Write the solution design document" plain note={<Facts of={['Yousef Karim', say('60% done', `أُنجز ${formatPercent('ar', 0.6)}`), <Words key="l" weight="600" tone="lateInk">{say('24 days late', 'متأخرة 24 يومًا')}</Words>]} />} open={{ href: '/tasks/1' }} />
+          <Row face={<Face initials="DY" side="us" size="small" />} name="UX design and clickable prototype" plain note={<Facts of={['Dana Yassin', say('50% done', `أُنجز ${formatPercent('ar', 0.5)}`), <Words key="l" weight="600" tone="lateInk">{say('28 days late', 'متأخرة 28 يومًا')}</Words>]} />} open={{ href: '/tasks/2' }} />
         </Rows>
       ),
       foot: (
@@ -630,7 +642,7 @@ function PhoneDeck() {
           </View>
           <Rows>
             <Row name={<Words>{say('Is Bayan Hosting approved in writing?', 'هل اعتُمدت شركة الاستضافة كتابيًا؟')}</Words>} note={say('Needed in 5 days. It took seven weeks last time.', 'مطلوبة خلال 5 أيام، واستغرقت سبعة أسابيع في المرة السابقة.')} open={{ onPress: nothing }} caret />
-            <Row name={<Words>{say('Which date holds for testing?', 'أي الموعدين هو المعتمد للاختبار؟')}</Words>} note={say('15 or 22 June. 30% of the fee rests on it.', '15 أو 22 يونيو، وقبول الإصدار يُطلق 30% من الأتعاب.')} open={{ onPress: nothing }} caret />
+            <Row name={<Words>{say('Which date holds for testing?', 'أي الموعدين هو المعتمد للاختبار؟')}</Words>} note={say('15 or 22 June. 30% of the fee rests on it.', `15 أو 22 يونيو، وقبول الإصدار يُطلق ${formatPercent('ar', 0.3)} من الأتعاب.`)} open={{ onPress: nothing }} caret />
             <Row name={<Words>{say('Where is Annex A?', 'أين الملحق A؟')}</Words>} note={say('The contract defines the portal by it.', 'يعرّف العقد البوابة به.')} open={{ onPress: nothing }} caret />
             <Row name={<Words>{say('How often is a report owed?', 'كل كم يُرفع التقرير؟')}</Words>} note={say('Every two weeks, or every month?', 'كل أسبوعين أم كل شهر؟')} open={{ onPress: nothing }} caret />
           </Rows>
@@ -695,7 +707,7 @@ function PhoneDeck() {
       <Ground of="quiet" style={{ paddingTop: 56, paddingHorizontal: columns.start }}>
         {left.length ? null : <LargeThing says={headlines.today.more({ locale, today: TODAY })} />}
         <Deck
-          cards={left.map((matter) => ({ ...matter, ...cards[matter.id as keyof typeof cards] }))}
+          cards={left.map(({ of, ...matter }) => ({ ...matter, ...cards[of] }))}
           settled={settled.map((id) => ({ id, words: done[id]!, undo: () => setSettled((all) => all.filter((one) => one !== id)) }))}
         />
       </Ground>
@@ -817,7 +829,7 @@ function UnderPanel({ of: kind }: { of: 'plain' | 'list' | 'long' | 'message' | 
           open={open}
           onClose={close}
           title={say('What waits on them', 'ما ينتظرهما')}
-          note={say('In the order of the drawing, with where each lands if the rest goes to plan.', 'بترتيب الرسم، مع موعد كل منها إن سار الباقي حسب الخطة.')}
+          note={say('In the order of the drawing, with where each lands if the rest goes to plan.', 'بترتيب الرسم، مع موعد كل منها إذا سار باقي العمل وفق الخطة.')}
           groups={
             kind === 'long'
               ? [
@@ -845,13 +857,15 @@ function States() {
         <Loading blocks={[{ kind: 'large' }, { kind: 'title' }, { kind: 'drawing', height: 160 }, { kind: 'rows', count: 3 }, { kind: 'button' }]} />
       </Shelf>
       <Shelf name={say('didn’t load', 'تعذّر التحميل')}>
-        <NotLoaded onRetry={nothing} />
+        <NotLoaded error={new Error('Failed to fetch')} onRetry={nothing} />
+        <NotLoaded error={new Error('It broke.')} onRetry={nothing} />
       </Shelf>
       <Shelf name={say('not saved', 'لم يُحفظ')}>
         <View style={{ flexDirection: layout === 'phone' ? 'column' : 'row', gap: 16, alignItems: layout === 'phone' ? 'stretch' : 'center' }}>
           <Second onPress={nothing}>{say('Save', 'حفظ')}</Second>
           <NotSaved />
         </View>
+        <NotSaved error={new Error('Failed to fetch')} />
         <NotSaved why={say('The budget is locked until the board has met.', 'الميزانية مقفلة إلى أن يجتمع المجلس.')} />
       </Shelf>
       <Shelf name={say('nothing in a list', 'لا شيء في القائمة')}>
@@ -882,6 +896,8 @@ export default {
   table: page(() => <Table />),
   strip: Strips,
   deck: page(() => <PhoneDeck />),
+  'deck-eight': page(() => <PhoneDeck many={8} />),
+  'deck-twelve': page(() => <PhoneDeck many={12} />),
   questions: Questions,
   panel: page(() => <UnderPanel of="plain" />),
   listpanel: page(() => <UnderPanel of="list" />),

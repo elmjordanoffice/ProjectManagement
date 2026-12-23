@@ -28,7 +28,7 @@ import { dayNumber, isoOf } from '../plan/scale';
 import { alpha } from '../plan/Timeline';
 import { loadLevel, weeksToFit, WEEKS_MIN, type LoadLevel } from './load';
 import { TaskRow } from './TaskRow';
-import { weekLoad } from '../visuals/names';
+import { overloadText, weekLoad } from '../visuals/names';
 
 const NAME_WIDTH = 200;
 const CELL_WIDTH = 104;
@@ -400,12 +400,7 @@ function EarlyWarning({ today }: { today: string }) {
         <View role="list" style={{ gap: space[1] }}>
           {over.map(({ person, cell, start }) => (
             <Text key={person.personId} role="listitem" variant="footnote">
-              {interpolate(mine ? t.m.tasks.warningMine : t.m.tasks.warningLine, {
-                name: person.name,
-                date: day(t.locale, start),
-                days: days(t.locale, t.m, cell.assignedDays),
-                capacity: days(t.locale, t.m, cell.capacityDays),
-              })}
+              {overloadText(t, mine ? t.m.tasks.warningMine : t.m.tasks.warningLine, { ...cell, start }, person.name)}
             </Text>
           ))}
         </View>

@@ -1,15 +1,15 @@
 /**
  * The rehearsal room (docs/foresight.md section 7): Plan → Rehearsal room, for the project's managers
  * alone (section 10). "Rehearse the project" keeps code's signs at once and, with Deputy on, asks Deputy
- * to join them into ways; each way and each sign is answered "Make it a risk", "Try it in the time
- * machine", "We have this covered" or "Not likely here"; "Rehearse again" makes a new rehearsal and the
- * earlier ones stay, read-only, with their answers. Today offers it once in Starting up and once in
- * Planning (section 7.5).
+ * to join them into ways; each way and each sign is answered "Make it a risk", "Try it in What if…",
+ * "We have this covered" or "Not likely here"; "Rehearse again" makes a new rehearsal and the earlier
+ * ones stay, read-only, with their answers. Today offers it once in Starting up and once in Planning
+ * (section 7.5).
  */
 import { TRPCError } from '@trpc/server';
 import { sql, type Tx } from '@almodeer/db';
 import { SIGN_OPTIONS, signTry, tryChangeFor, wayTry, type RehearsalSign, type SignKey, type TryChange } from '@almodeer/domain';
-import { signSentence, type Locale } from '@almodeer/i18n';
+import { signSentence, wayText, type Locale } from '@almodeer/i18n';
 import { z } from 'zod';
 import { requireManager } from '../access';
 import { projectToday } from '../commitments/load';
@@ -62,7 +62,7 @@ async function signsOf(tx: Tx, rehearsalId: string): Promise<SignRow[]> {
   return (await tx.execute<SignRow>(sql`select id, ref, key, facts, sources from rehearsal_sign where rehearsal_id = ${rehearsalId} order by position`)).rows;
 }
 
-/** One rehearsal as the managers read it: its signs in code's order, each with its fixed things to change; its ways in code's order; every answer. */
+/** One rehearsal as the managers read it: its signs in code's order, each with its fixed things to change; its ways in code's order, with the page of scenarios by its one name (`wayText`); every answer. */
 async function rehearsalView(tx: Tx, projectId: string, r: RehearsalRow, previous: RehearsalRow | null, latest: boolean) {
   const signs = await signsOf(tx, r.id);
   const ways = (await tx.execute<WayRow>(sql`select id, position, title, how, changes, signs from rehearsal_way where rehearsal_id = ${r.id} order by position`)).rows;
@@ -96,10 +96,10 @@ async function rehearsalView(tx: Tx, projectId: string, r: RehearsalRow, previou
     ways: ways.map((w) => ({
       id: w.id,
       position: w.position,
-      title: w.title,
-      how: w.how,
+      title: wayText(w.title),
+      how: wayText(w.how),
       signs: w.signs,
-      changes: w.changes,
+      changes: w.changes.map((c) => ({ ...c, text: wayText(c.text), moves: wayText(c.moves) })),
       // A dependency the way rests on arrives as late as the lesson it also rests on says it did before (section 7.4).
       tryChange: wayTry(
         w.changes.find((c) => c.tryChange)?.tryChange ?? null,
@@ -188,8 +188,8 @@ export const rehearsalRouter = router({
 
   /**
    * An answer to a way or a sign of the latest rehearsal, kept with who and when. "Make it a risk" makes
-   * a draft risk titled as the way, or as the sign reads in the language asked; "Try it in the time
-   * machine" keeps the scenario the time machine saved, when there is one; the last two need a reason.
+   * a draft risk titled as the way, or as the sign reads in the language asked; "Try it in What if…"
+   * keeps the scenario saved there, when there is one; the last two need a reason.
    */
   answer: orgProcedure
     .input(
@@ -212,7 +212,7 @@ export const rehearsalRouter = router({
         ).rows[0];
         if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         await requireManager(tx, item.project_id);
-        const title = item.title ?? signSentence(input.language as Locale, { key: item.key!, facts: item.facts! }, { forReader: true }).replace(/[\u2066-\u2069]/g, '').slice(0, 300);
+        const title = item.title === null ? signSentence(input.language as Locale, { key: item.key!, facts: item.facts! }, { forReader: true }).replace(/[\u2066-\u2069]/g, '').slice(0, 300) : wayText(item.title);
         const today = await projectToday(tx, item.project_id, ctx.config.ALMODEER_TODAY);
         try {
           await tx.execute(

@@ -1,7 +1,9 @@
 /**
  * The archive export (docs/knowledge-and-archive.md section 12): one ZIP of everything the manager who
  * asked may read, built as that manager, in the standard folders of a stage and a kind:
- * - files as they are: sources, archive files and task files;
+ * - files as they are: sources, archive files, task files and, for a manager who reads the project's
+ *   conversation, the files sent in it. Its messages are in no export, and the index says so in one line
+ *   where there are any (docs/conversation.md section 7.3; decision E158);
  * - approved documents as approved: each plan version and each sent outgoing document as the PDF of its
  *   frozen copy, made by the existing exports (fetched in process through their own signed links);
  * - every register as its Excel export on the export's date, the managers' version;
@@ -14,6 +16,7 @@ import { sql, withContext, type Db } from '@almodeer/db';
 import { ARCHIVE_EXTENSIONS, writeXlsx, type ArchiveFormat } from '@almodeer/documents';
 import { groupKindOf, type Stage } from '@almodeer/domain';
 import { formatDate, interpolate, messages, type Locale } from '@almodeer/i18n';
+import { hasMessages, sentFiles } from '../conversation/archive';
 import type { FileStore } from '../files';
 import { renderHtml, type ExportDoc, type PdfRenderer } from '../exports/render';
 import { signLink as signExportScope, signReportLink } from '../exports/links';
@@ -105,10 +108,11 @@ export async function buildArchiveExport(
         )
       ).rows.map((r) => [r.id, r] as const),
     );
-    return { ex, project, rows, stored };
+    for (const f of await sentFiles(tx, ex.project_id)) stored.set(f.id, f);
+    return { ex, project, rows, stored, talked: await hasMessages(tx, ex.project_id) };
   });
   if (!loaded) return null;
-  const { ex, project, rows, stored } = loaded;
+  const { ex, project, rows, stored, talked } = loaded;
   // The export's date, in the project's own day.
   const { today } = clockIn(project.time_zone, pinned);
   const lang: Locale = ex.language === 'ar' ? 'ar' : 'en';
@@ -139,7 +143,7 @@ export async function buildArchiveExport(
   };
 
   const index: { n: number; title: string; kind: string; stage: string; lifecycle: string; date: string; version: string; by: string; sha: string; path: string }[] = [];
-  const planName = (k: string) => (m.planNames as Record<string, string>)[k] ?? k;
+  const planName = (k: string) => (messages(lang).planKinds as Record<string, string>)[k] ?? k;
   const outgoingName = (r: ArchiveItemRow) => {
     const label = interpolate((m.outgoingLabels as Record<string, string>)[r.sub_kind ?? ''] ?? '{n}', { n: r.label ?? '' });
     return r.title ? `${label}: ${r.title}` : label;
@@ -150,7 +154,7 @@ export async function buildArchiveExport(
     let bytes: Uint8Array | null = null;
     let file = '';
     let title = r.title ?? '';
-    if (r.item_type === 'source' || r.item_type === 'file' || r.item_type === 'task_file') {
+    if (r.item_type === 'source' || r.item_type === 'file' || r.item_type === 'task_file' || r.item_type === 'conversation_file') {
       const s = stored.get(r.id);
       if (!s) continue;
       // Refused before reading a file that would take it past the limit.
@@ -205,8 +209,10 @@ export async function buildArchiveExport(
   const table = index.map((i) => [String(i.n), i.title, i.kind, i.stage, i.lifecycle, i.date, i.version, i.by, i.sha, i.path]);
   const title = interpolate(m.export.indexTitle, { project: project.name });
   const meta = interpolate(m.export.indexMeta, { organisation: project.org, project: `${project.name} (${project.code})`, date: formatDate(lang, today, 'long') });
+  // What is left out, said once.
+  const without = talked ? (both ? (['en', 'ar'] as const) : [lang]).map((l) => messages(l).conversation.notInExport) : [];
   const indexXlsx = writeXlsx(
-    [{ name: m.export.index, rows: [[m.export.internal], [meta], [], header, ...index.map((i) => [i.n, i.title, i.kind, i.stage, i.lifecycle, i.date, i.version, i.by, i.sha, i.path])], rtl: lang === 'ar' }],
+    [{ name: m.export.index, rows: [[m.export.internal], [meta], ...without.map((line) => [line]), [], header, ...index.map((i) => [i.n, i.title, i.kind, i.stage, i.lifecycle, i.date, i.version, i.by, i.sha, i.path])], rtl: lang === 'ar' }],
     { title, creator: 'Almodeer' },
   );
   count(indexXlsx);
@@ -214,7 +220,7 @@ export async function buildArchiveExport(
   const doc: ExportDoc = {
     language: lang,
     title,
-    meta: [m.export.internal, meta],
+    meta: [m.export.internal, meta, ...without],
     sections: [{ heading: '', blocks: [{ type: 'table', header, rows: table }] }],
     footer: m.export.internal,
     landscape: true,

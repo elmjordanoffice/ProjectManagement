@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { CONFIDENCE_LEVELS, type Confidence } from '@almodeer/domain';
-import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { dueDayText, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -31,6 +31,8 @@ export interface CheckInTarget {
   taskId: string;
   name: string;
   due: string | null;
+  /** The contract's second date while neither is settled: the question names both. */
+  otherDue: string | null;
   percentComplete: number;
   milestone: boolean;
   personId: string;
@@ -399,7 +401,7 @@ export function CheckIn({
   };
 
   const question = target.due
-    ? interpolate(target.self ? t.m.commitments.howSure : t.m.commitments.howSureFor, { name: target.personName, date: day(t.locale, target.due, 'short') })
+    ? interpolate(target.self ? t.m.commitments.howSure : t.m.commitments.howSureFor, { name: target.personName, date: dueDayText(t.locale, target.due, target.otherDue, 'short') })
     : interpolate(t.m.commitments.levelFor, { level: target.name, name: target.personName });
   const caption = ready
     ? t.m.commitments.tapToSaveDraft
@@ -431,7 +433,7 @@ export function CheckIn({
       {showName && target.due ? (
         <DetailLine
           parts={[
-            ...(target.dates ?? [{ text: interpolate(t.m.commitments.due, { date: day(t.locale, target.due, 'short') }), late: !!target.overdue }]),
+            ...(target.dates ?? [{ text: interpolate(t.m.commitments.due, { date: dueDayText(t.locale, target.due, target.otherDue, 'short') }), late: !!target.overdue }]),
             target.self ? null : interpolate(t.m.commitments.recordFor, { name: target.personName }),
           ]}
         />
@@ -672,7 +674,7 @@ function WhenWillItLand({
       </Text>
       <Text variant="caption" tone="muted">
         {[
-          interpolate(t.m.commitments.whenLandHelp, { date: day(t.locale, target.due!, 'short') }),
+          interpolate(t.m.commitments.whenLandHelp, { date: dueDayText(t.locale, target.due!, target.otherDue, 'short') }),
           // What was said last: the date given, or else the confidence from before the due date. It follows a
           // full sentence here, so it ends with a full stop too.
           target.expectedOn

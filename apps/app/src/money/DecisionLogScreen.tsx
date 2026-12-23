@@ -16,7 +16,7 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { ErrorState, PageHeader, PageSkeleton, Segmented } from '../ui';
 import { PlusIcon } from '../ui/icons';
-import { moneyErrorText, useDecisionLog } from './data';
+import { useDecisionLog } from './data';
 import { DecisionsList, filtered } from './DecisionsList';
 import { ExportSheet } from './ExportSheet';
 import { RecordDecisionSheet } from './RecordDecisionSheet';
@@ -37,7 +37,7 @@ export function DecisionLogScreen({ offered }: { offered: readonly RegisterView[
   const p = t.m.registerPages;
   const chrome = useChrome('plan');
   if (log.isPending) return <PageSkeleton rows={3} />;
-  if (!log.data) return <ErrorState message={moneyErrorText(t, log.error)} onRetry={() => void log.refetch()} />;
+  if (!log.data) return <ErrorState onRetry={() => void log.refetch()} detail={log.error?.message} />;
   return (
     <RegisterShell
       title={p.pages.decisions}
@@ -68,7 +68,7 @@ export function RunDecisionsScreen() {
   const w = t.m.money.decisions;
   const chrome = useChrome('run');
   if (log.isPending) return <PageSkeleton rows={3} />;
-  if (!log.data) return <ErrorState message={moneyErrorText(t, log.error)} onRetry={() => void log.refetch()} />;
+  if (!log.data) return <ErrorState onRetry={() => void log.refetch()} detail={log.error?.message} />;
   if (!log.data.canManage && log.data.decisions.length === 0) return <Redirect href={'/run' as Href} />;
   return (
     <View>

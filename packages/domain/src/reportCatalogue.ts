@@ -8,20 +8,24 @@
  *
  * Version 2 (docs/delivery-and-agile.md section 17.5) adds the items and points done of a project
  * with sprints, by sprint, release, epic and kind of item. A report saved under version 1 names only
- * what version 1 holds, all of which version 2 keeps as it was, so it runs as it did.
+ * what version 1 holds, all of which versions 2 and 3 keep as it was, so it runs as it did.
  */
 import { z } from 'zod';
 import { isIsoDate } from './contract';
+import { calendarDaysBetween } from './forecast';
+import type { DueSource } from './trouble';
 import { addCalendarDays, addMonthsClamped, weekdayOf, type Weekday } from './workCalendar';
 
 /** The catalogue's version, saved with every saved report. */
-export const CATALOGUE_VERSION = 2;
+export const CATALOGUE_VERSION = 3;
 
 export const MEASURES = [
   'tasks',
+  'tasks_overdue',
   'tasks_late',
   'working_days_late',
   'milestones_due',
+  'milestones_overdue',
   'milestones_missed',
   'work_done_days',
   'commitments',
@@ -66,7 +70,6 @@ export const PARTY_KIND_VALUES = ['ours', 'client', 'vendor'] as const;
 /** The day a measure is dated by, for the time dimensions and the period; null when it has none. */
 export type MeasureDate =
   | 'schedule_finish'
-  | 'baseline_finish'
   | 'deadline'
   | 'due'
   | 'confirmed'
@@ -87,9 +90,9 @@ export type MeasureReaders = 'schedule' | 'commitments' | 'commitments_not_spons
 
 export interface MeasureInfo {
   date: MeasureDate | null;
-  unit: 'count' | 'working_days' | 'days_of_work' | 'amount' | 'points';
+  unit: 'count' | 'calendar_days' | 'days_of_work' | 'amount' | 'points';
   readers: MeasureReaders;
-  /** Lateness is measured against the baseline: refused when none is saved. */
+  /** Lateness of a task no contract dates is measured against the baseline: refused when none is saved. */
   needsBaseline: boolean;
   /** The dimensions and filters it accepts, besides the time dimensions when it has a date. */
   accepts: readonly (Exclude<Dimension, 'week' | 'month' | 'quarter'> | 'party_kind')[];
@@ -97,12 +100,18 @@ export interface MeasureInfo {
 
 const PARTY = ['party', 'party_kind'] as const;
 
-/** The catalogue, version 2: what each measure counts by, and what it may be grouped and filtered by. */
+/** The catalogue, version 3: what each measure counts by, and what it may be grouped and filtered by. */
 export const MEASURE_INFO: Readonly<Record<Measure, MeasureInfo>> = {
   tasks: { date: 'schedule_finish', unit: 'count', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
-  tasks_late: { date: 'baseline_finish', unit: 'count', readers: 'schedule', needsBaseline: true, accepts: [...PARTY, 'phase', 'state'] },
-  working_days_late: { date: 'baseline_finish', unit: 'working_days', readers: 'schedule', needsBaseline: true, accepts: [...PARTY, 'phase', 'state'] },
+  /** Late, as every page counts it (`isLate`): past the due date and not done. */
+  tasks_overdue: { date: 'due', unit: 'count', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
+  /** Wider than late, and named so: finished after the due date, or expected to (`finishingLate`). The key is the one saved reports and recorded answers hold. */
+  tasks_late: { date: 'due', unit: 'count', readers: 'schedule', needsBaseline: true, accepts: [...PARTY, 'phase', 'state'] },
+  /** For the tasks of `tasks_late`, in calendar days, as every lateness is; the key is kept as theirs is. */
+  working_days_late: { date: 'due', unit: 'calendar_days', readers: 'schedule', needsBaseline: true, accepts: [...PARTY, 'phase', 'state'] },
   milestones_due: { date: 'deadline', unit: 'count', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
+  milestones_overdue: { date: 'due', unit: 'count', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
+  /** Milestones with a contract date, finished after it or expected to; the key is the one saved reports hold. */
   milestones_missed: { date: 'deadline', unit: 'count', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
   work_done_days: { date: null, unit: 'days_of_work', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase'] },
   commitments: { date: 'due', unit: 'count', readers: 'commitments', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
@@ -302,26 +311,25 @@ export function periodNamedIn(period: Period, request: string): boolean {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Lateness, as tasks_late and working_days_late count it
+// Finishing late, as tasks_late, working_days_late and milestones_missed count it
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Tasks that finish after their baseline finish: a done task's finish is its finish on the Schedule,
- * an unfinished task's its finish with unfinished work moved after today (section 6.1). Each with
- * the working days from its baseline finish to that finish. Summaries are left out, and tasks added
- * after the baseline have nothing to be late against.
+ * Tasks that finished after their due date or are expected to, by the one rule for due (trouble.ts): the
+ * contract's deadline, else the finish in the saved baseline. It is wider than late, which is past due and not
+ * done, so what counts it never says "late" alone. A done task's finish is the day it was done, never its planned
+ * day, and an unfinished task's its finish with unfinished work moved after today (section 6.1). Each with
+ * the calendar days from its due date to that finish, the number its status and Health give. Summaries are
+ * left out, a task neither the contract nor the baseline dates has nothing to be late against, and one
+ * done on no recorded day cannot be measured.
  */
-export function lateTasks(
-  tasks: readonly { id: string; status: 'not_started' | 'in_progress' | 'done' }[],
-  baseline: Readonly<Record<string, { finish: string }>>,
-  schedule: { before: { tasks: readonly { id: string; summary: boolean; finish: string }[] }; after: { tasks: readonly { id: string; finish: string }[] } },
-  calendar: { workdaysBetween(a: string, b: string): number },
-): { taskId: string; baselineFinish: string; finish: string; workingDaysLate: number }[] {
-  const done = new Set(tasks.filter((t) => t.status === 'done').map((t) => t.id));
-  const moved = new Map(schedule.after.tasks.map((t) => [t.id, t.finish]));
-  return schedule.before.tasks
-    .filter((t) => !t.summary && baseline[t.id])
-    .map((t) => ({ taskId: t.id, baselineFinish: baseline[t.id]!.finish, finish: done.has(t.id) ? t.finish : moved.get(t.id)! }))
-    .filter((t) => t.finish > t.baselineFinish)
-    .map((t) => ({ ...t, workingDaysLate: calendar.workdaysBetween(t.baselineFinish, t.finish) }));
+export function finishingLate(
+  tasks: readonly { id: string; summary: boolean; status: 'not_started' | 'in_progress' | 'done'; doneOn: string | null; due: string | null; dueSource: DueSource | null }[],
+  moved: ReadonlyMap<string, string>,
+): { taskId: string; due: string; finish: string; daysLate: number }[] {
+  return tasks.flatMap((t) => {
+    const finish = t.status === 'done' ? t.doneOn : moved.get(t.id);
+    if (t.summary || !t.due || t.dueSource === 'plan' || !finish || finish <= t.due) return [];
+    return [{ taskId: t.id, due: t.due, finish, daysLate: calendarDaysBetween(t.due, finish) }];
+  });
 }

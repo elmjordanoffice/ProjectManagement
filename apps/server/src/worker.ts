@@ -21,6 +21,8 @@ import { failHabitJob, runHabitJob } from './foresight/habitJobs';
 import { runArchiveExport, runArchiveText, runThumbnail } from './archive/jobs';
 import { expirePackages, failHandoverLetter, runHandoverLetter, runPackExport } from './closure/jobs';
 import { deleteDueProjects, expireExports } from './archive/retention';
+import { runMessageThumbnail, sweepConversation } from './conversation/sweep';
+import { failConversationJob, runConversationJob } from './conversationRecords/jobs';
 import type { ExportFetch } from './archive/export';
 import type { PdfRenderer } from './exports/render';
 import type { PreviewDrawer } from './archive/preview';
@@ -92,6 +94,11 @@ export class Worker {
     return expirePackages(this.db, this.files);
   }
 
+  /** Removes from storage the files of the conversation's removed messages, and those never sent (docs/conversation.md section 8.1), with the sweep above. */
+  async sweepConversation(): Promise<number> {
+    return sweepConversation(this.db, this.files, this.today);
+  }
+
   private get today(): string | undefined {
     return typeof this.pinned === 'function' ? this.pinned() : this.pinned;
   }
@@ -149,7 +156,7 @@ export class Worker {
       case 'prepare_report':
         return runPrepareReport(this.db, this.ai(), job, this.today);
       case 'draft_report':
-        return runDraftReport(this.db, this.ai(), job, this.today);
+        return runDraftReport(this.db, this.ai(), job);
       case 'suggest_approach':
         return runApproachJob(this.db, this.ai(), job);
       case 'answer_question':
@@ -158,11 +165,16 @@ export class Worker {
         return runRehearsalJob(this.db, this.ai(), job);
       case 'suggest_habit':
         return runHabitJob(this.db, this.ai(), job);
+      case 'propose_from_conversation':
+        return runConversationJob(this.db, this.ai(), job, this.today);
       case 'read_archive_text':
         return runArchiveText(this.db, this.files, job);
       case 'make_thumbnail':
         if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
         return runThumbnail(this.db, this.files, this.archive.preview, job);
+      case 'message_thumbnail':
+        if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
+        return runMessageThumbnail(this.db, this.files, this.archive.preview, job);
       case 'export_archive':
         if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
         return runArchiveExport(this.db, this.files, this.archive, job, this.today);
@@ -208,6 +220,8 @@ export class Worker {
         return failRehearsalJob(this.db, job, 'internal');
       case 'suggest_habit':
         return failHabitJob(this.db, job, 'internal');
+      case 'propose_from_conversation':
+        return failConversationJob(this.db, job, 'internal');
       case 'draft_handover_letter':
         return failHandoverLetter(this.db, job, 'internal');
     }
@@ -258,6 +272,7 @@ export class Worker {
         this.sweepDeletions().catch((error: unknown) => log('warn', 'archive.deletion_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
         this.sweepExports().catch((error: unknown) => log('warn', 'archive.export_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
         this.sweepPackages().catch((error: unknown) => log('warn', 'closure.package_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+        this.sweepConversation().catch((error: unknown) => log('warn', 'conversation.sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
       ]);
     };
     sweep();

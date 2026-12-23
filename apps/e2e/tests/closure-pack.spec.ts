@@ -78,7 +78,7 @@ test('C1: the closure card for the managers, Pack 1 prepared with what Qamar had
   await expect(page.getByTestId('pack-sentence')).toHaveText('9 items and 1 milestone for Qamar Health Cluster; 1 flag to settle before approval.');
   await expect(items.getByText('Not shared with Qamar Health Cluster before.')).toBeVisible();
   const doc = page.getByTestId('pack-document-en');
-  await expect(doc.getByText('Go-live: due 30 September 2026 (Clause 4.3); done on 3 November 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.')).toBeVisible();
+  await expect(doc.getByText('Go-live: due 30 September 2026 (Clause 4.3); done on 28 October 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.')).toBeVisible();
   await expect(doc.getByText('Nothing is still open between Qamar Health Cluster and us.')).toBeVisible();
   await expect(doc.getByText('Please answer by 24 March 2027.')).toBeVisible();
   await expectAccessible(page);
@@ -146,7 +146,7 @@ test('C3: the PDF side by side and the Word file, the package, and the pack link
   await presetLook(reader, 'en', 'light');
   await reader.goto(new URL(url).pathname);
   await expect(reader.getByRole('heading', { level: 1, name: 'Handover and acceptance from Sarab Systems to Qamar Health Cluster.' })).toBeVisible();
-  await expect(reader.getByText('Approved by Hana Aziz on 10 March 2027. This is the version that was sent, and it does not change.')).toBeVisible();
+  await expect(reader.getByText('Approved by Hana Aziz on 10 March 2027. This is the approved version, and it does not change.')).toBeVisible();
   await expect(reader.getByRole('list').first().getByRole('listitem')).toHaveCount(9);
   const item = reader.waitForEvent('download');
   await reader.getByRole('button', { name: `Download ${PHOTO}` }).click();

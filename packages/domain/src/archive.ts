@@ -9,8 +9,8 @@ import type { Stage } from './path';
 export const ARCHIVE_FILE_KINDS = ['deliverable', 'correspondence', 'approval', 'signed_copy', 'drawing', 'photo', 'other'] as const;
 export type ArchiveFileKind = (typeof ARCHIVE_FILE_KINDS)[number];
 
-/** Every lifecycle word of the index; `on_task` and `cancelled` are read from their records, never set. */
-export const FILE_LIFECYCLES = ['received', 'draft', 'approved', 'sent', 'signed', 'replaced', 'on_task', 'cancelled'] as const;
+/** Every lifecycle word of the index; `on_task`, `in_conversation` and `cancelled` are read from their records, never set. */
+export const FILE_LIFECYCLES = ['received', 'draft', 'approved', 'sent', 'signed', 'replaced', 'on_task', 'in_conversation', 'cancelled'] as const;
 export type FileLifecycle = (typeof FILE_LIFECYCLES)[number];
 /** What a manager sets on a file; Replaced comes from adding its next version. */
 export const FILE_LIFECYCLES_SET = ['received', 'draft', 'approved', 'sent', 'signed'] as const;
@@ -25,11 +25,14 @@ export function defaultLifecycle(kind: ArchiveFileKind): SettableLifecycle {
 }
 
 /** The index's kinds (section 4.1), in the order the "By kind" group shows them. */
-export const ARCHIVE_GROUP_KINDS = ['sources', 'plans', 'outgoing', 'files', 'task_files'] as const;
+export const ARCHIVE_GROUP_KINDS = ['sources', 'plans', 'outgoing', 'files', 'task_files', 'conversation_files'] as const;
 export type ArchiveGroupKind = (typeof ARCHIVE_GROUP_KINDS)[number];
 
-export type ArchiveItemType = 'source' | 'file' | 'plan' | 'outgoing' | 'task_file';
-export const groupKindOf: Record<ArchiveItemType, ArchiveGroupKind> = { source: 'sources', plan: 'plans', outgoing: 'outgoing', file: 'files', task_file: 'task_files' };
+/** `conversation_file`: a file sent in the project's conversation, for the people who read it (docs/conversation.md section 7.2). */
+export type ArchiveItemType = 'source' | 'file' | 'plan' | 'outgoing' | 'task_file' | 'conversation_file';
+export const groupKindOf: Record<ArchiveItemType, ArchiveGroupKind> = {
+  source: 'sources', plan: 'plans', outgoing: 'outgoing', file: 'files', task_file: 'task_files', conversation_file: 'conversation_files',
+};
 
 export const MAX_TAGS = 10;
 export const MAX_TAG_LENGTH = 40;

@@ -150,7 +150,8 @@ export function postShapes(frame: PostFrame, shares: readonly PostShare[]): { un
     if (share > 0) over.push(spanBar(frame.x0, used, y, { height: marks.bar.thick }));
     // Past the promise: red, to where it lands at the pace or the cost so far.
     if (paced?.past) {
-      let start = Math.max(post + (onPost ? 9 : CLEAR), used + CLEAR);
+      // The post is two wide, and the first dash stands as clear of its edge as the last does of the diamond.
+      let start = Math.max(post + (onPost ? 9 : 1 + CLEAR), used + CLEAR);
       for (const mark of lands.filter(({ x }) => x > post)) {
         over.push(...dashes(start, mark.x - mark.r - CLEAR, y, DASH, { line: 'late', width: 6 }));
         start = Math.max(start, mark.x + mark.r + CLEAR);

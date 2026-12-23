@@ -1,7 +1,8 @@
 import { View } from 'react-native';
 import { isoOfDay, type SlipLabel, type SlipOf, type SlipPiece } from '@almodeer/charts';
-import { formatDate, interpolate, landedLateness, slipBasis, slipDated, slipDay, slipDue, slipLanded, slipLive, slipRoom, slipText, slipWords, type SlipBasis, type SlipBit } from '@almodeer/i18n';
+import { formatDate, interpolate, landedLateness, slipBasis, slipDated, slipDay, slipDue, slipLanded, slipLive, slipMore, slipRoom, slipText, slipWords, type SlipBasis, type SlipBit } from '@almodeer/i18n';
 import { useLook } from '../../kit/look';
+import { Act } from '../../kit/parts/Buttons';
 import { Words } from '../../kit/Words';
 import type { Label } from '../Drawing';
 import { Fades } from './bend';
@@ -50,12 +51,21 @@ function rowLines(hand: SlipHand, i: number, lands: readonly [number | null, num
 }
 
 /** What the drawing of dates says at each of its places, in the reader's words. */
-export function SlipWords({ piece, of: hand }: { piece: SlipPiece; of: SlipHand }) {
+export function SlipWords({ piece, of: hand, onList }: { piece: SlipPiece; of: SlipHand; /** What the line that counts the rest opens. Only the standing line has it. */ onList?: () => void }) {
   const { rtl } = useLook();
   const { at, open, met, apart, goLive } = hand;
   const { locale } = at;
   const w = slipWords(locale);
   switch (piece.is) {
+    case 'more': {
+      if (!onList) return null;
+      const more = slipMore(locale, piece.left);
+      return (
+        <Act small said={more.said} onPress={onList}>
+          {more.words}
+        </Act>
+      );
+    }
     case 'month':
       return (
         <Words as="small" tone="mute" piece>
@@ -73,7 +83,7 @@ export function SlipWords({ piece, of: hand }: { piece: SlipPiece; of: SlipHand 
       const one = piece.is === 'flag' ? open[piece.i]! : met[piece.i]!;
       const date = piece.is === 'flag' ? slipDue(at, one.due) : slipDay(at, one.metOn!, true);
       return (
-        <Said words={`${one.name}${w.then}${piece.is === 'flag' ? interpolate(w.due, { date }) : date}`}>
+        <Said words={`${one.name}${w.of}${piece.is === 'flag' ? interpolate(w.due, { date }) : date}`}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: rtl ? 8 : 5 }}>
             <Words as="note" weight="600" piece style={{ flexShrink: 0 }}>
               {date}
@@ -89,7 +99,7 @@ export function SlipWords({ piece, of: hand }: { piece: SlipPiece; of: SlipHand 
       const { name, due } = open[piece.i]!;
       const bits: SlipBit[] = [{ words: slipDue(at, due, true), strong: true }, quiet(` ${w.basis.due}`)];
       return (
-        <Said words={`${name}${w.then}${slipText(bits)}`}>
+        <Said words={`${name}${w.of}${slipText(bits)}`}>
           <Bits of={bits} />
         </Said>
       );
@@ -98,7 +108,7 @@ export function SlipWords({ piece, of: hand }: { piece: SlipPiece; of: SlipHand 
       const { name, due } = open[piece.i]!;
       const on = isoOfDay(piece.on);
       const [date, late] = slipLanded(at, on, due);
-      const said = `${name}${w.then}${slipDay(at, on)}${w.then}${landedLateness(locale, on, due)}`;
+      const said = `${name}${w.of}${slipDay(at, on)}${w.comma}${landedLateness(locale, on, due)}`;
       if (piece.part === 'late') return <Bits of={[{ ...late!, words: late!.words.trim() }]} />;
       return (
         <Said words={said}>
@@ -132,7 +142,7 @@ export function SlipWords({ piece, of: hand }: { piece: SlipPiece; of: SlipHand 
       return <Bits balance of={dayOf(hand, isoOfDay(piece.on), piece.of, true)} />;
     case 'old':
       return (
-        <Said words={`${goLive.name}${w.then}${slipDay(at, isoOfDay(piece.on))} ${w.asItIs}`}>
+        <Said words={`${goLive.name}${w.of}${slipDay(at, isoOfDay(piece.on))} ${w.asItIs}`}>
           <Words as="note" weight="600" tone="mute" piece>
             {slipDay(at, isoOfDay(piece.on))}
           </Words>
@@ -175,9 +185,9 @@ export function SlipWords({ piece, of: hand }: { piece: SlipPiece; of: SlipHand 
 }
 
 /** A layout's label with its words. */
-export const labelled = (hand: SlipHand, { piece, ...label }: SlipLabel): Label => ({
+export const labelled = (hand: SlipHand, { piece, ...label }: SlipLabel, onList?: () => void): Label => ({
   ...label,
   // Go-live's own days and Today are in the sentence a screen reader hears for the drawing, and a count is in its date's.
   silent: label.silent ?? (piece.is === 'end' || piece.is === 'brief' || piece.is === 'today' || (piece.is === 'landed' && piece.part === 'late')),
-  words: <SlipWords piece={piece} of={hand} />,
+  words: <SlipWords piece={piece} of={hand} onList={onList} />,
 });

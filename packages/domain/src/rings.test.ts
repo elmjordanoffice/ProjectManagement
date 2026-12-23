@@ -107,11 +107,26 @@ describe('the health rings', () => {
     expect(states(ring(healthRings({ ...empty(), budget: budgetForecast({ lines: 1, plannedMinor: 100n, spentMinor: 0n, earnedMinor: 0n, costs: 0, costsTo: null, digits: 2 }) }), 'finance')).forecast_over).toBe('no_data');
   });
 
+  it('schedule: critical-path work past its date is late, whatever its owner says of it, and only the rest can be at risk', () => {
+    const owner = (confidence: 'likely' | 'at_risk' | null) => [{ name: 'Dana Yassin', confidence, on: confidence ? '2027-03-04' : null }];
+    const work = (taskId: string, late: boolean, confidence: 'likely' | 'at_risk' | null) => ({ taskId, name: taskId, done: false, late, due: late ? '2027-02-28' : '2027-04-01', otherDue: null, owners: owner(confidence) });
+    const of = (commitments: RingRecords['commitments']) => ring(healthRings({ ...empty(), criticalPath: ['a', 'b', 'c', 'd'], commitments }), 'schedule').checks.find((c) => c.key === 'critical_at_risk')!;
+    const both = of([work('a', false, 'at_risk'), work('b', true, 'at_risk'), work('c', true, 'likely'), work('d', false, 'likely')]);
+    expect([both.state, both.items.map((i) => [i.id, i.late ?? false, i.owners!.length])]).toEqual(['late', [['b', true, 1], ['c', true, 0], ['a', false, 1]]]);
+    expect(of([work('a', false, 'at_risk')]).state).toBe('attention');
+    // Late is told by its date, so it needs no check-in; with neither, nothing is known.
+    expect([of([work('a', true, null)]).state, of([work('a', false, null)]).state]).toEqual(['late', 'no_data']);
+  });
+
   it('stakeholders and resources count people only as numbers', () => {
     const r = healthRings({
       ...empty(),
       reports: { rules: 1, late: [{ id: 'r1', name: 'Client progress report', due: '2027-03-11' }] },
-      owedToClient: [{ taskId: 't1', name: 'Solution design accepted', reasons: ['overdue'] }, { taskId: 't2', name: 'Integration complete', reasons: [] }],
+      owedToClient: [
+        { taskId: 't0', name: 'Go-live', late: false, reasons: ['lands_late'] },
+        { taskId: 't1', name: 'Solution design accepted', late: true, reasons: ['overdue'] },
+        { taskId: 't2', name: 'Integration complete', late: false, reasons: [] },
+      ],
       communication: { items: 2, unreached: [{ id: 'v', name: 'Bayan Hosting' }] },
       engagement: { set: 2, gaps: 1 },
       partiesQuiet: [{ id: 'q', name: 'Qamar Health Cluster', since: '2027-02-17' }],
@@ -121,11 +136,13 @@ describe('the health rings', () => {
     });
     expect(states(ring(r, 'stakeholders'))).toEqual({
       reports_late: 'late',
-      owed_to_client_at_risk: 'attention',
+      owed_to_client_at_risk: 'late',
       parties_unreached: 'attention',
       engagement_gaps: 'attention',
       parties_quiet: 'attention',
     });
+    // What is late comes first and is told from what is at risk; late is never at risk (trouble.ts).
+    expect(ring(r, 'stakeholders').checks[1]!.items.map((i) => [i.id, i.late ?? false])).toEqual([['t1', true], ['t0', false]]);
     expect(ring(r, 'stakeholders').checks[3]).toEqual({ key: 'engagement_gaps', state: 'attention', count: 1, items: [] });
     // Parties gone quiet names each party and opens its Not heard yet line (docs/foresight.md section 8.5).
     expect(ring(r, 'stakeholders').checks[4]).toEqual({
@@ -191,11 +208,11 @@ function seedRecords(seed: SeedProject): RingRecords {
     decisions: [{ id: DESIGN_REVIEW.id, question: DESIGN_REVIEW.question, status: 'decided', decideBy: null, raisedOn: DESIGN_REVIEW.decidedOn, addressedTo: null }],
     contractDates: contractDates(evidence, forecast, moved),
     criticalPath: moved.after.criticalPath,
-    commitments: commitments.map((c) => ({ taskId: c.taskId, name: c.name, done: c.kept, owners: c.owners.map((o) => ({ name: names[o.personId] ?? o.personId, confidence: o.confidence, on: o.checkedOn })) })),
+    commitments: commitments.map((c) => ({ taskId: c.taskId, name: c.name, done: c.kept, late: c.overdue, due: c.due, otherDue: c.otherDue, owners: c.owners.map((o) => ({ name: names[o.personId] ?? o.personId, confidence: o.confidence, on: o.checkedOn })) })),
     forecast,
     lines: seed.lines,
     budget: budgetForecast({ ...seed.budget, digits: 2 }),
-    owedToClient: commitments.filter((c) => c.owedToPartyId === SEED_IDS.clientParty && !c.kept).map((c) => ({ taskId: c.taskId, name: c.name, reasons: c.reasons })),
+    owedToClient: commitments.filter((c) => c.owedToPartyId === SEED_IDS.clientParty && !c.kept).map((c) => ({ taskId: c.taskId, name: c.name, late: c.overdue, reasons: c.reasons })),
     tasks: { count: plan.tasks.filter((t) => !parents.has(t.id) && t.status !== 'done').length, unassigned: plan.tasks.filter((t) => !parents.has(t.id) && t.status !== 'done' && assignees(t.id).length === 0).map((t) => ({ id: t.id, name: t.name })) },
   };
 }
@@ -205,7 +222,7 @@ describe('the seeded patient portal on 10 March 2027 (section 5.4)', () => {
     const rings = healthRings(seedRecords(await seedProject()));
     const s = ring(rings, 'schedule');
     expect([s.attention, s.noData]).toEqual([4, 2]);
-    expect(states(s)).toEqual({ dates_missed: 'late', dates_expected_missed: 'attention', critical_at_risk: 'attention', finish_after_contract: 'late', dependencies_late: 'no_data', duties_late: 'no_data' });
+    expect(states(s)).toEqual({ dates_missed: 'late', dates_expected_missed: 'attention', critical_at_risk: 'late', finish_after_contract: 'late', dependencies_late: 'no_data', duties_late: 'no_data' });
     const items = (key: string) => s.checks.find((c) => c.key === key)!.items;
     expect(items('dates_missed')).toEqual([{ kind: 'task', id: planId('m2'), name: 'Solution design accepted', date: '2027-03-07', source: 'Annex B, M2', other: null, expected: '2027-04-04' }]);
     expect(items('dates_expected_missed').map((i) => [i.name, i.expected, i.date, i.source])).toEqual([
@@ -217,7 +234,13 @@ describe('the seeded patient portal on 10 March 2027 (section 5.4)', () => {
     ]);
     // The contract gives two dates for the release: the earlier counts, and the second stays beside it.
     expect(items('dates_expected_missed').filter((i) => i.other).map((i) => [i.name, i.other])).toEqual([['Release for user acceptance testing', { date: '2027-06-22', source: 'Annex B, M4' }]]);
-    expect(items('critical_at_risk')).toEqual([{ kind: 'task', id: planId('ux'), name: 'UX design and clickable prototype', owners: [{ name: 'Dana Yassin', confidence: 'at_risk', on: '2027-03-04' }] }]);
+    // Four of the five late pieces are on the critical path, each by its due date; what an owner said of one stays with it.
+    expect(items('critical_at_risk').map((i) => [i.name, i.date, i.late, i.owners])).toEqual([
+      ['UX design and clickable prototype', '2027-02-10', true, [{ name: 'Dana Yassin', confidence: 'at_risk', on: '2027-03-04' }]],
+      ['Write the solution design document', '2027-02-14', true, []],
+      ['Client review of the design', '2027-02-28', true, []],
+      ['Solution design accepted', '2027-03-07', true, []],
+    ]);
     expect(items('finish_after_contract')).toEqual([{ kind: 'forecast', id: planId('m6'), name: 'Go-live', date: '2027-08-31', source: 'Clause 4.4', expected: '2027-12-08' }]);
   });
 
@@ -238,7 +261,7 @@ describe('the seeded patient portal on 10 March 2027 (section 5.4)', () => {
   it('stakeholders: Solution design accepted, owed to Qamar Health Cluster and overdue; the rest without data', async () => {
     const st = ring(healthRings(seedRecords(await seedProject())), 'stakeholders');
     // Parties gone quiet is read by the server from Not heard yet; the records alone hold none of it.
-    expect(states(st)).toEqual({ reports_late: 'no_data', owed_to_client_at_risk: 'attention', parties_unreached: 'no_data', engagement_gaps: 'no_data', parties_quiet: 'no_data' });
+    expect(states(st)).toEqual({ reports_late: 'no_data', owed_to_client_at_risk: 'late', parties_unreached: 'no_data', engagement_gaps: 'no_data', parties_quiet: 'no_data' });
     // Overdue, and held up by the design work it waits for, as Run → Commitments says.
     expect(st.checks[1]!.items.map((i) => [i.name, i.reasons])).toEqual([['Solution design accepted', ['overdue', 'held_up']]]);
   });

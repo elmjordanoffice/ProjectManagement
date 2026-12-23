@@ -4,7 +4,7 @@
  * composed from what the server computed. Names, clauses and words in another language keep their
  * own direction inside an Arabic sentence; counts take the plural forms Arabic grammar sets.
  */
-import { contractDateText, expectedText } from './finishWords';
+import { contractDateText, expectedText, finishBasis, finishedText, type FinishForWords } from './finishWords';
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -18,7 +18,7 @@ const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'lon
 // Report's home
 // ---------------------------------------------------------------------------------------------
 
-/** Report's eyebrow, which names the current stage and links to Stages: "Report · Stage 1 of 4 · Starting up". */
+/** Report's eyebrow, which names the current stage and links to Stages: "Report · Management stage 1 of 4 · Starting up". */
 export function reportEyebrow(locale: Locale, stageNumber: number, stageName: string): string {
   return interpolate(words(locale).report.eyebrow, { k: String(stageNumber), stage: stageName });
 }
@@ -65,9 +65,21 @@ export function partyReportsSentence(locale: Locale, input: { party: string; sen
 export function sponsorStatusSentence(locale: Locale, status: ProjectStatusWord, forecast: ForecastForWords | null): string {
   const word = projectStatusWord(locale, status);
   if (!forecast) return `${word}.`;
-  // "Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.", never "Finished. Finished on…".
+  // "Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.", never "Finished. Finished on…".
   if (status === 'finished') return forecastSentence(locale, forecast, 'other');
   return interpolate(words(locale).home.statusSentence, { status: word, forecast: forecastSentence(locale, forecast, 'other') });
+}
+
+/**
+ * A project's finish on the sponsor's list, on one line: "Likely 8 December 2027, at the pace so far · contract
+ * 31 August 2027". With no pace measured, the date if the rest goes to plan, which is not called likely; with no
+ * date at all, that it is too early to say; and once finished, the day it finished alone.
+ */
+export function sponsorFinishLine(locale: Locale, f: FinishForWords): string {
+  const w = words(locale).home.projects;
+  if (f.finished) return finishedText(locale, f.finished.on, f.finished.days, f.contract?.date);
+  const when = f.atPace ? interpolate(w.likely, { date: longDate(locale, f.atPace.on) }) : f.restToPlan ? interpolate(w.restToPlan, { date: longDate(locale, f.restToPlan.on) }) : w.tooEarly;
+  return f.contract ? `${when} · ${interpolate(w.contract, { date: longDate(locale, f.contract.date) })}` : when;
 }
 
 /** Block 5's heading: "What Layla Haddad needs from you", the role before the name in Arabic. */
@@ -176,7 +188,7 @@ export function commentReaders(locale: Locale, subject: CommentSubject): string 
 
 /**
  * The labels on the finish forecast's drawing (docs/reports-and-sponsor.md section 6.2): today, the
- * contract date with its source, the likely and the earliest dates, and "Likely to miss the contract
+ * contract date with its source, the two forecast dates by what each rests on, and "Likely to miss the contract
  * date". The app's drawing and a report's take them from here, so the two carry the same words.
  */
 export function forecastChartWords(
@@ -194,8 +206,8 @@ export function forecastChartWords(
   return {
     today: v.today,
     contract,
-    likely: marks.likely ? interpolate(v.likelyLabel, { date: short(marks.likely) }) : null,
-    earliest: interpolate(v.earliestLabel, { date: short(marks.earliest) }),
+    likely: marks.likely ? interpolate(v.dateLabel, { basis: finishBasis(locale, 'atPace'), date: short(marks.likely) }) : null,
+    earliest: interpolate(v.dateLabel, { basis: finishBasis(locale, 'restToPlan'), date: short(marks.earliest) }),
     miss: likelyToMissLabel(locale),
   };
 }

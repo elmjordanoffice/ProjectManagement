@@ -1,0 +1,31 @@
+{
+  "key": "9d366c17b762c175244b4d575bbbe6aa961352281bc1272fe9861726a8356d98",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.919Z",
+  "output": {
+    "commitments": [
+      {
+        "quotes": [
+          {
+            "message": "M4",
+            "words": "I will fix the server clock and run the tests again."
+          }
+        ],
+        "owner": "T1",
+        "title": "Fix the test server clock and run the tests again",
+        "dateWords": "none",
+        "why": "The writer takes on the fix. No day is named.",
+        "repeats": "none"
+      }
+    ],
+    "decisions": []
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

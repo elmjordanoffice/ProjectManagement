@@ -6,7 +6,7 @@
  * on its own (lines.test.ts).
  */
 import { acrossOrder, ringKeys, riskFirst, type SponsorQuestion, type TodayArchivedDue, type TodayCommitment, type TodayDelivery, type TodayDigest, type TodayLessonOffer, type TodayPlace } from '@almodeer/domain';
-import { askCaption, benefitDueCaption, benefitDueLine, interpolate, pluralise, suggestionWords, troubleReason, waitsForText, type Locale, type Messages } from '@almodeer/i18n';
+import { askCaption, benefitDueCaption, benefitDueLine, interpolate, pluralise, suggestionWords, troubleReason, waitsForText, waitsOnItText, type Locale, type Messages } from '@almodeer/i18n';
 import { briefTitle } from '../commitments/briefWords';
 import { decisionAction, decisionRows } from '../commitments/decisions';
 import { troubleFlag } from '../commitments/estimateWords';
@@ -155,7 +155,8 @@ function decisionLines(m: Messages, locale: Locale, d: TodayDigest, counted: Rea
  */
 function ownLine(m: Messages, locale: Locale, d: TodayDigest, c: TodayCommitment, guest: boolean): Line {
   const reason = guest ? guestReason(m, locale, c) : reasonOf(locale, c);
-  const waiting = c.waiting > 0 ? pluralise(locale, m.todayAll.peopleWait, c.waiting) : null;
+  // To a client or vendor ours are the project team, neither named nor counted (E165).
+  const waiting = c.waiting > 0 ? pluralise(locale, c.teamWaits ? m.todayAll.yoursAndTeamWait : m.todayAll.peopleWait, c.waiting) : waitsOnItText(locale, [], c.teamWaits);
   return line(d.project.id, `commitment:${c.taskId}`, {
     date: c.due,
     title: c.name,
@@ -238,7 +239,7 @@ export function allLines(m: Messages, locale: Locale, digests: readonly TodayDig
         title: c.name,
         userTitle: true,
         detail: [reasonOf(locale, c), c.owners.length > 0 ? c.owners.map((o) => o.name).join(locale === 'ar' ? '، ' : ', ') : null].filter(Boolean).join(' · ') || undefined,
-        flag: troubleFlag(locale, c),
+        flag: troubleFlag(locale, c, c.mine),
         action: { label: m.overview.openTask, open: { kind: 'task', taskId: c.taskId } },
       }),
       risk: c as TodayCommitment,

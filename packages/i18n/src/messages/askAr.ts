@@ -12,6 +12,7 @@ const plural = (p: Plural): Plural => p;
 export const askAr: typeof askEn = {
   scopeLabel: 'البحث في',
   scopes: { all: 'كل مشاريعي' },
+  foundIn: '{field}: {words}',
   askAbout: 'طرح السؤال على النائب: {question}',
   answerLabel: 'إجابة النائب',
   quotedFrom: 'مقتبس من {source}',

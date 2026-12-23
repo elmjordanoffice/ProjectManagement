@@ -595,8 +595,8 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
   });
 
   it('dates the approval with the project’s day, in the document as on its page', async () => {
-    // Half past midnight on 10 March in Riyadh is still 9 March in UTC.
-    await l.owner.query("update outgoing set approved_at = '2027-03-09T21:30:00Z' where id = $1", [requestId]);
+    // Half past midnight today in Riyadh is still yesterday in UTC, and today is 10 March on the project's calendar.
+    await l.owner.query("update outgoing set approved_at = ((now() at time zone 'Asia/Riyadh')::date + time '00:30') at time zone 'Asia/Riyadh' where id = $1", [requestId]);
     const doc = await managerDoc('layla', requestId);
     expect(doc).toMatchObject({ status: 'approved', approvedOn: '2027-03-10' });
     expect(docText(doc.doc)).toContain('Approved by Layla Haddad on 10 March 2027');
@@ -609,8 +609,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     // The form's bounds: no later than today, and not before the day of the approval in the project's time zone.
     const approvedOn = (
       await l.owner.query(
-        `select case when (o.approved_at at time zone p.time_zone)::date = (now() at time zone p.time_zone)::date then $2::date
-                     else least((o.approved_at at time zone p.time_zone)::date, $2::date) end::text as on
+        `select ((o.approved_at at time zone p.time_zone)::date + ($2::date - (now() at time zone p.time_zone)::date))::text as on
          from outgoing o join project p on p.id = o.project_id where o.id = $1`,
         [requestId, TODAY],
       )

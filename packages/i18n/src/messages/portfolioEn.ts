@@ -9,34 +9,45 @@ const plural = (p: Plural): Plural => p;
  * a project's own page, as who to ask.
  */
 export const portfolioEn = {
-  /** "3 projects: 1 at risk; 1 likely to finish after its contract date." A part with none is left out. */
+  /** "3 projects: 1 at risk; 1 likely to finish after its contract date; 1 finished after it." A part with none is left out. */
   sentence: {
-    flagsAndAfter: '{projects}: {flags}; {after}.',
-    flags: '{projects}: {flags}.',
-    after: '{projects}: {after}.',
+    parts: '{projects}: {parts}.',
+    /** Two parts of a sentence, each a fact of its own; the visual's title joins its parts the same way. */
+    next: '{before}; {part}',
     allOnTrack: plural({ one: '{projects}, on track.', other: '{projects}, all on track.' }),
     /** Every project shown finished (E144): never "on track" for a project nothing is left to be on track for. */
     allFinished: plural({ one: '{projects}, finished.', other: '{projects}, all finished.' }),
     noneFlagged: '{projects}: none off track or at risk.',
+    /** None flagged, while some have no status yet: only those with one are spoken for. */
+    noneFlaggedOf: plural({ one: 'the one with a status is not off track or at risk', other: 'none of the {count} with a status is off track or at risk' }),
+    noStatus: plural({ one: '1 has no status yet', other: '{count} have no status yet' }),
     projects: plural({ one: '1 project', other: '{count} projects' }),
     offTrack: plural({ one: '1 off track', other: '{count} off track' }),
     atRisk: plural({ one: '1 at risk', other: '{count} at risk' }),
     both: '{off} and {risk}',
     likelyAfter: plural({ one: '1 likely to finish after its contract date', other: '{count} likely to finish after their contract dates' }),
-    /** Projects counted after "of", as the visual's title reads them. */
-    ofProjects: plural({ one: '1 project', other: '{count} projects' }),
+    finishedAfter: plural({ one: '1 finished after its contract date', other: '{count} finished after their contract dates' }),
+    /** The same, said straight after `likelyAfter`. */
+    finishedAfterIt: plural({ one: '1 finished after it', other: '{count} finished after theirs' }),
     filtered: plural({ one: 'Showing 1 of {total} projects.', other: 'Showing {count} of {total} projects.' }),
   },
   /** The visual, finish against the contract date. */
   finish: {
     name: 'Finish against the contract date',
-    /** The count after the contract date choosing the form; {ofProjects} is `sentence.ofProjects` for every project drawn. */
-    title: plural({
-      one: '1 of {ofProjects} is likely to finish, or finished, after its contract date.',
-      other: '{count} of {ofProjects} are likely to finish, or finished, after their contract date.',
-    }),
+    /** Its title: the sentence's own `likelyAfter` and `finishedAfter`, then what is not known. */
+    title: '{parts}.',
+    /** Said only when every project drawn has a finish to compare with its contract date. */
     allBy: 'Every project is likely to finish by its contract date.',
-    likely: 'Likely {date}',
+    allFinishedBy: 'Every project finished by its contract date.',
+    allEitherBy: 'Every project finished, or is likely to finish, by its contract date.',
+    /** With some not known, only those with a forecast, and those finished, are spoken for. */
+    likelyBy: plural({ one: 'The one with a forecast is likely to finish by its contract date', other: 'None of the {count} with a forecast is likely to finish late' }),
+    finishedBy: plural({ one: '1 finished by its contract date', other: '{count} finished by their contract dates' }),
+    unknownEarly: plural({ one: '1 is too early to forecast', other: '{count} are too early to forecast' }),
+    unknownContract: plural({ one: '1 has no contract date', other: '{count} have no contract date' }),
+    unknownManager: plural({ one: '1 waits for a project manager', other: '{count} wait for a project manager' }),
+    /** With what it rests on, as every page gives a likely date (packages/i18n/src/finishWords.ts). */
+    likely: 'Likely {date} at the pace so far',
     done: 'Finished {date}',
     contract: 'contract {date}',
     noContract: 'No contract date',
@@ -53,10 +64,14 @@ export const portfolioEn = {
     attention: 'Risks needing attention',
     decisions: 'Open decisions',
     none: 'None',
+    /** No risk is confirmed, so none can be said to need attention or not to. */
+    noRegister: 'No register yet',
+    /** Read out where a project's figures could not be worked out and the cell shows a dash. */
+    unknown: 'Not known',
   },
   filters: {
     label: 'Filter the projects',
-    stage: 'Stage',
+    stage: 'Management stage',
     status: 'Status',
     client: 'Client',
     approach: 'How the work runs',
@@ -79,8 +94,8 @@ export const portfolioEn = {
     notFound: 'This project is not among the projects in progress. It may have been archived.',
     error: 'This project couldn’t load.',
     sentence: {
-      likely: '{status} since {since}. Likely to finish on {likely}, {side} its contract date, {contract}.',
-      on: '{status} since {since}. Likely to finish on its contract date, {contract}.',
+      likely: '{status} since {since}. Likely to finish on {likely} at the pace so far, {side} its contract date, {contract}.',
+      on: '{status} since {since}. Likely to finish on its contract date, {contract}, at the pace so far.',
       /** Before a finished project's finish (reporting.forecast.finished), while a reason still counts. */
       statusOnly: '{status} since {since}.',
       tooEarly: '{status} since {since}. Too early to forecast its finish; its contract date is {contract}.',
@@ -91,25 +106,25 @@ export const portfolioEn = {
     },
     commitments: {
       name: 'Commitments by their dates',
-      /** "{late} of {open} open commitments are late by their dates; {behind}.", the count of late choosing the form. */
+      /** "{late} of {open} open commitments are late by their dates; {atRisk}.", the count of late choosing the form. */
       title: plural({
-        one: '1 of {openNoun} is late by its dates; {behind}.',
-        other: '{count} of {openNoun} are late by their dates; {behind}.',
+        one: '1 of {openNoun} is late by its dates; {atRisk}.',
+        other: '{count} of {openNoun} are late by their dates; {atRisk}.',
       }),
-      titleNone: 'None of the {openNoun} is late by its dates; {behind}.',
+      titleNone: 'None of the {openNoun} is late by its dates; {atRisk}.',
       /** The open commitments counted after "of". */
       openNoun: plural({ one: '1 open commitment', other: '{count} open commitments' }),
-      behindCount: plural({ one: '1 behind', other: '{count} behind' }),
-      behindNone: 'none behind',
+      atRiskCount: plural({ one: '1 at risk', other: '{count} at risk' }),
+      atRiskNone: 'none at risk',
       noneOpen: 'No open commitment.',
       noneYet: 'No commitment yet.',
       done: 'Done',
       onTime: 'On time',
-      behind: 'Behind',
+      atRisk: 'At risk',
       late: 'Late',
       part: '{word} {count}',
-      summary: '{done} done, {onTime} on time, {behind} behind and {late} late, counted by their dates only.',
-      basis: 'Counted from the commitments’ dates only, never from anyone’s check-in.',
+      summary: '{done} done, {onTime} on time, {atRisk} at risk and {late} late, counted by their dates only.',
+      basis: 'Late is past the due date; at risk is planned to finish after it, held up by late work, or behind the plan. Counted from the dates only, never from anyone’s check-in.',
     },
     registers: {
       title: 'Register entries',
@@ -124,7 +139,8 @@ export const portfolioEn = {
       pastReview: plural({ one: '1 past its review date', other: '{count} past their review date' }),
       pastVerify: plural({ one: '1 past its verify-by date', other: '{count} past their verify-by date' }),
       pastNeeded: plural({ one: '1 past its needed-by date', other: '{count} past their needed-by date' }),
-      confirmed: plural({ one: '1 confirmed', other: '{count} confirmed' }),
+      /** Of lessons: every one confirmed in the project, whether or not it is shared with the organisation. */
+      confirmed: plural({ one: '1 confirmed in the project', other: '{count} confirmed in the project' }),
       noneOpen: 'None open',
       noneConfirmed: 'None confirmed',
     },
@@ -147,8 +163,6 @@ export const portfolioEn = {
     },
     stage: {
       title: 'Stage and readiness',
-      line: '{stage}: {ready} of {total} readiness items are ready.',
-      noItems: '{stage}.',
     },
     /** Closure (Phase 5's join): closure work, Closing's readiness items, and the closure packs sent, as counts. */
     closure: {
@@ -204,16 +218,16 @@ export const portfolioEn = {
       project: 'Project',
       code: 'Code',
       client: 'Client',
-      stage: 'Stage',
+      stage: 'Management stage',
       approach: 'How the work runs',
       status: 'Status',
       since: 'Status since',
-      likely: 'Likely finish',
+      likely: 'Likely finish at the pace so far',
       done: 'Finished',
       contract: 'Contract date',
       open: 'Open commitments',
       late: 'Late by their dates',
-      behind: 'Behind',
+      atRisk: 'At risk by their dates',
       commitmentsDone: 'Commitments done',
       risksOpen: 'Risks open',
       risksAttention: 'Risks needing attention',
@@ -224,7 +238,7 @@ export const portfolioEn = {
       assumptionsPast: 'Assumptions past their verify-by date',
       dependenciesOpen: 'Dependencies open',
       dependenciesPast: 'Dependencies past their needed-by date',
-      lessons: 'Lessons confirmed',
+      lessons: 'Lessons confirmed in the project',
       decisionsOpen: 'Open decisions',
       decisionsPast: 'Decisions past their decide-by date',
       ready: 'Readiness ready',

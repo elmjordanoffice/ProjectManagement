@@ -97,7 +97,7 @@ const VALUES: Record<string, FillValue> = {
   'risks.top': { kind: 'list', items: [text('Hosting is not approved.') as { text: string; rtl: boolean }, { text: 'المرفق أ غير موجود.', rtl: true }] },
   'budget.forecast': { kind: 'omit' },
   'budget.spent': { kind: 'omit' },
-  'chart.forecast': { kind: 'image', png, svg: SVG, width: 600, height: 120, alt: 'Likely to finish on 8 December 2027, after the contract date.' },
+  'chart.forecast': { kind: 'image', png, svg: SVG, width: 600, height: 120, alt: 'Likely to finish on 8 December 2027 at the pace so far, after the contract date.' },
 };
 const continued = (t: string) => `${t} (continued)`;
 
@@ -148,7 +148,7 @@ describe('filling a Word template', () => {
   it('embeds a chart as its SVG with the PNG fallback and alternative text, and the logo as a picture', () => {
     expect(layout.pictures.map((p) => [p.alt, p.svg])).toEqual([
       ['Sarab Systems', null],
-      ['Likely to finish on 8 December 2027, after the contract date.', SVG],
+      ['Likely to finish on 8 December 2027 at the pace so far, after the contract date.', SVG],
     ]);
     expect(layout.pictures.every((p) => p.png && p.png.length === png.length)).toBe(true);
     const types = strFromU8(files['[Content_Types].xml']!);

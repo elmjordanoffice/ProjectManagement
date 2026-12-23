@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
 import {
   askCaption,
   commentReaders,
+  forecastChartWords,
   milestonesTitle,
   needsHeading,
   needsLine,
@@ -12,10 +15,41 @@ import {
   reportStatusSentence,
   reportsLine,
   riskLines,
+  sponsorFinishLine,
   sponsorStatusSentence,
   trendTitle,
 } from './sponsorWords';
 import { updatedLine, type ForecastForWords } from './reportingWords';
+
+describe('the sponsor’s list of projects', () => {
+  const contract = { date: '2027-08-31', source: 'Clause 4.4' };
+  const open = { key: { name: 'Go-live' }, contract, finished: null, oneDate: false, noDate: null };
+
+  it('says "likely" only of a date at the pace so far, and each date with what it rests on', () => {
+    const range = { ...open, restToPlan: { on: '2027-09-26', days: 26 }, atPace: { on: '2027-12-08', days: 99 } };
+    expect(sponsorFinishLine('en', range)).toBe('Likely 8 December 2027, at the pace so far · contract 31 August 2027');
+    expect(sponsorFinishLine('ar', range)).toBe('المتوقَّع 8 ديسمبر 2027 بالوتيرة الحالية · العقد 31 أغسطس 2027');
+    const earliest = { ...open, restToPlan: { on: '2027-09-26', days: 26 }, atPace: null, noDate: 'no_baseline' as const };
+    expect(sponsorFinishLine('en', earliest)).toBe('If the rest goes to plan, 26 September 2027 · contract 31 August 2027');
+    expect(sponsorFinishLine('ar', earliest)).toBe('إذا سار باقي العمل وفق الخطة: 26 سبتمبر 2027 · العقد 31 أغسطس 2027');
+    expect(sponsorFinishLine('en', { ...earliest, contract: null })).toBe('If the rest goes to plan, 26 September 2027');
+  });
+
+  it('gives no date when none can be given, and a finished project’s day alone', () => {
+    const none = { ...open, restToPlan: null, atPace: null, noDate: 'no_schedule' as const };
+    expect(sponsorFinishLine('en', none)).toBe('Too early to say when it will finish · contract 31 August 2027');
+    expect(sponsorFinishLine('ar', none)).toBe('من السابق لأوانه تحديد موعد الانتهاء · العقد 31 أغسطس 2027');
+    expect(sponsorFinishLine('en', { ...none, contract: { date: '2026-09-30', source: null }, finished: { on: '2026-10-28', days: 28 }, noDate: null })).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026');
+  });
+});
+
+describe('the sponsor’s pages’ titles', () => {
+  it('claim no number of risks and no exactness', () => {
+    expect([en.sponsor.home.blocks.risks, ar.sponsor.home.blocks.risks]).toEqual(['The top risks', 'أهم المخاطر']);
+    expect(en.sponsor.report.pageLines.sponsorView).toBe('The sponsor’s home as they see it, with a place for your note beside the status.');
+    expect(ar.sponsor.report.pageLines.sponsorView).toBe('الصفحة الرئيسية للراعي كما يراها، مع مكان لملاحظتك بجانب الحالة.');
+  });
+});
 
 /** The text as read, without the marks that keep a name's own direction in Arabic. */
 const plain = (s: string) => s.replaceAll(FSI, '').replaceAll(PDI, '');
@@ -31,7 +65,7 @@ const DEMO_FORECAST: ForecastForWords = {
   remaining: 142,
   needed: 195,
   baselineSavedOn: '2026-12-01',
-  against: { side: 'after', workingDays: 71 },
+  against: { side: 'after', days: 99, workingDays: 71 },
   oneDate: false,
 };
 
@@ -48,10 +82,10 @@ describe('the sponsor’s home and Report’s words', () => {
     expect(reportStatusSentence('en', { status: 'at_risk', since: '2027-03-08', sponsor: 'Omar Saleh' })).toBe('Omar Saleh sees At risk, since 8 March 2027.');
     expect(plain(reportStatusSentence('ar', { status: 'at_risk', since: '2027-03-08', sponsor: 'عمر صالح' }))).toBe('حالة المشروع كما تظهر لـعمر صالح: «معرّض للخطر»، منذ 8 مارس 2027.');
     expect(reportStatusSentence('en', { status: 'at_risk', since: '2027-03-08', sponsor: null, forecast: DEMO_FORECAST })).toBe(
-      'The project is At risk, since 8 March 2027. Likely to finish on 8 December 2027, after the contract date.',
+      'The project is At risk, since 8 March 2027. Likely to finish on 8 December 2027 at the pace so far, after the contract date.',
     );
     expect(plain(reportStatusSentence('ar', { status: 'at_risk', since: '2027-03-08', sponsor: null, forecast: DEMO_FORECAST }))).toBe(
-      'حالة المشروع «معرّض للخطر» منذ 8 مارس 2027. يُتوقَّع الانتهاء في 8 ديسمبر 2027، بعد موعد العقد.',
+      'حالة المشروع «معرّض للخطر» منذ 8 مارس 2027. يُتوقَّع الانتهاء في 8 ديسمبر 2027 بالوتيرة الحالية، بعد موعد العقد.',
     );
     expect(reportsLine('en', { waiting: 0, nextDue: null })).toBe('No report is scheduled yet.');
     expect(reportsLine('en', { waiting: 2, nextDue: '2027-03-11' })).toBe('2 reports wait for your approval.');
@@ -60,20 +94,26 @@ describe('the sponsor’s home and Report’s words', () => {
     // The party's name is one unit, never broken across lines.
     expect(plain(partyReportsSentence('ar', { party: 'Qamar Health Cluster', sent: 0 }))).toBe('لم يُرسَل أي تقرير إلى Qamar\u00a0Health\u00a0Cluster بعد.');
     expect(partyReportsSentence('en', { party: 'Qamar Health Cluster', sent: 1 })).toBe('1 report has been sent to Qamar\u00a0Health\u00a0Cluster.');
-    expect(reportEyebrow('en', 1, 'Starting up')).toBe('Report · Stage 1 of 4 · Starting up');
-    expect(reportEyebrow('ar', 1, 'الانطلاق')).toBe('التقارير · المرحلة 1 من 4 · الانطلاق');
+    expect(reportEyebrow('en', 1, 'Starting up')).toBe('Report · Management stage 1 of 4 · Starting up');
+    expect(reportEyebrow('ar', 1, 'الانطلاق')).toBe('التقارير · مرحلة الإدارة 1 من 4 · الانطلاق');
+  });
+
+  it('labels each date the forecast’s drawing marks with what it rests on, and never calls a forecast the plan’s own date', () => {
+    const marks = { earliest: '2027-09-26', likely: '2027-12-08', contract: { date: '2027-08-31', source: 'Clause 4.4' } };
+    expect(forecastChartWords('en', marks)).toMatchObject({ earliest: 'If the rest goes to plan · 26\u00A0Sep\u00A02027', likely: 'At the pace so far · 8\u00A0Dec\u00A02027' });
+    expect(forecastChartWords('ar', marks)).toMatchObject({ earliest: 'إذا سار باقي العمل وفق الخطة · 26\u00A0سبتمبر\u00A02027', likely: 'بالوتيرة الحالية · 8\u00A0ديسمبر\u00A02027' });
   });
 
   it('block 1 reads the status and the forecast as the sponsor reads them', () => {
     expect(sponsorStatusSentence('en', 'at_risk', DEMO_FORECAST)).toBe(
-      'At risk. Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
+      'At risk. Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
     );
-    expect(updatedLine('en', '2026-12-11T06:00:00.000Z', 'Asia/Riyadh', '2027-03-10')).toBe('Updated 10 March 2027, 09:00');
+    expect(updatedLine('en', '2026-12-11T06:00:00.000Z', 'Asia/Riyadh', '2027-03-10')).toBe('Last changed 10 March 2027, 09:00');
     // A finished project's sentence is its finish alone, never "On track" with a planned date.
-    const finished = { ...DEMO_FORECAST, case: 'finished' as const, key: { name: 'Go-live' }, contract: { date: '2026-09-30', source: 'Clause 4.3' }, done: { on: '2026-11-03', days: 34 } };
-    expect(sponsorStatusSentence('en', 'finished', finished)).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
-    expect(sponsorStatusSentence('en', 'at_risk', finished)).toBe('At risk. Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
-    expect(reportStatusSentence('en', { status: 'finished', since: '2026-11-10', sponsor: 'Omar Saleh', forecast: finished })).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
+    const finished = { ...DEMO_FORECAST, case: 'finished' as const, key: { name: 'Go-live' }, contract: { date: '2026-09-30', source: 'Clause 4.3' }, done: { on: '2026-10-28', days: 28 } };
+    expect(sponsorStatusSentence('en', 'finished', finished)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
+    expect(sponsorStatusSentence('en', 'at_risk', finished)).toBe('At risk. Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
+    expect(reportStatusSentence('en', { status: 'finished', since: '2026-11-10', sponsor: 'Omar Saleh', forecast: finished })).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
   });
 
   it('block 2 is titled by the milestone that matters most, and says what the date it is expected on rests on', () => {
@@ -128,10 +168,12 @@ describe('the sponsor’s home and Report’s words', () => {
     expect(commentReaders('en', { kind: 'report', team: false, sponsor: false })).toBe('Only the project manager and the co-manager can read this.');
   });
 
-  it('the trend’s title says which way the line moves', () => {
-    expect(trendTitle('en', [{ count: 0 }, { count: 0 }, { count: 1 }, { count: 1 }])).toBe('As many commitments are at risk this week as last week: 1.');
-    expect(trendTitle('en', [{ count: 0 }, { count: 2 }])).toBe('More commitments are at risk this week than last week: 2.');
-    expect(trendTitle('ar', [{ count: 3 }, { count: 1 }])).toBe('الالتزامات التي في خطر هذا الأسبوع أقل منها في الأسبوع الماضي: التزام واحد.');
-    expect(trendTitle('en', [{ count: 0 }, { count: 0 }])).toBe('No commitment is at risk this week or last week.');
+  it('the trend’s title says which way the line moves, and that it counts what owners say', () => {
+    // Late work whose owner says "at risk" is in this count and not in the page's own "at risk", so the title names whose word it is.
+    expect(trendTitle('en', [{ count: 0 }, { count: 0 }, { count: 1 }, { count: 1 }])).toBe('Owners say 1 commitment is at risk or will miss, as many as last week.');
+    expect(trendTitle('en', [{ count: 0 }, { count: 4 }])).toBe('Owners say 4 commitments are at risk or will miss, more than last week.');
+    expect(trendTitle('ar', [{ count: 3 }, { count: 1 }])).toBe('التزام واحد يقول المسؤولون عنه إنه في خطر أو سيتأخر، أقل من الأسبوع الماضي.');
+    expect(trendTitle('ar', [{ count: 1 }, { count: 4 }])).toBe('4 التزامات يقول المسؤولون عنها إنها في خطر أو ستتأخر، أكثر من الأسبوع الماضي.');
+    expect(trendTitle('en', [{ count: 0 }, { count: 0 }])).toBe('No owner says that a commitment is at risk or will miss, this week or last week.');
   });
 });

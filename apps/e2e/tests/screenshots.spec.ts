@@ -263,8 +263,8 @@ const reportDraft = (request: APIRequestContext) =>
     const page = await trpc<Draft>(request, 'reports.get', { projectId: DEMO.project, id: created.id, locale: 'en' }, 'query');
     const penalty = page.entryChoices.find((e) => e.title === 'A late go-live triggers the delay penalty.')!;
     const added = await trpc<{ version: number }>(request, 'reports.setEntries', { id: created.id, version: page.version, add: [penalty.id], remove: [] }, 'mutation');
-    const planned = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures.find((f) => f.label === 'Integration complete: planned')!;
-    await trpc(request, 'reports.editFigure', { id: created.id, version: added.version, key: planned.key, value: '2027-05-20' }, 'mutation');
+    const due = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures.find((f) => f.label === 'Integration complete: due')!;
+    await trpc(request, 'reports.editFigure', { id: created.id, version: added.version, key: due.key, value: '2027-05-20' }, 'mutation');
     return created.id;
   })());
 
@@ -350,7 +350,7 @@ function registerShots(): Shot[] {
       prepare: registers,
       ready: async (p, ar) => {
         await planReady(p, ar);
-        await expect(p.getByTestId('track-note')).toBeVisible();
+        await expect(p.getByTestId('track-card')).toBeVisible();
       },
     },
     page('scope', '/plan/scope', scope),
@@ -987,7 +987,7 @@ const SHOTS: Shot[] = [
     ready: async (p, ar) => {
       await planReadyAt(p, ar, 'Scope statement', 'بيان النطاق');
       const panel = p.locator('#second-opinion');
-      await expect(panel.getByRole('button', { name: ar ? /^قبول: / : /^Accept: / }).first()).toBeVisible();
+      await expect(panel.getByRole('button', { name: ar ? /^سأعالجها: / : /^I will fix it: / }).first()).toBeVisible();
       // Leave room for the bar along the top, so the panel's title shows below it.
       await panel.evaluate((el) => {
         el.style.scrollMarginTop = '96px';
@@ -1202,11 +1202,11 @@ const SHOTS: Shot[] = [
   // Phase 4a's forecast chances on the Qamar patient portal as seeded on 10 March 2027.
   ...FORECAST.filter((s) => !s.prepare),
   // The rehearsal room (Phase 4b) after the archive: QPP with Qamar lab results app's lessons, its own fixture played once. Its
-  // signs read the Schedule as seeded, so it comes before the time machine applies a scenario.
+  // signs read the Schedule as seeded, so it comes before What if applies a scenario.
   ...rehearsalShots(),
   // Phase 4b's Not heard yet and the private review, on the Qamar patient portal on 10 March 2027 (docs/foresight.md sections 8 and 9).
   ...foresightBShots(),
-  // Phase 4a's time machine after every shot of the Qamar patient portal's Schedule as seeded: its last shot applies a scenario.
+  // Phase 4a's What if after every shot of the Qamar patient portal's Schedule as seeded: its last shot applies a scenario.
   ...whatIfShots(),
   // Then the forecast's chances drawn: the scenario applied above undone, so the Schedule is as seeded, and the Qamar patient
   // portal's fixture progress played to 28 March 2027, which moves the day, so it comes last.

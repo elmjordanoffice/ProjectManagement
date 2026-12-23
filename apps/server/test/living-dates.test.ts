@@ -15,6 +15,9 @@ let rules: J1;
 let delivery: { id: string; version: number };
 /** The calendar with every fact confirmed and before any rule is: what each clause reads as, and nothing decided. */
 let unsorted: Awaited<ReturnType<typeof page>>;
+/** The same once the manager has kept one of the testing release's two dates in the plan, which then has both again. */
+let oneKept: Awaited<ReturnType<typeof page>>;
+const RELEASE = 'Release for user acceptance testing';
 const M2 = planId('m2');
 
 beforeAll(async () => {
@@ -22,6 +25,10 @@ beforeAll(async () => {
   await readAndConfirm(l);
   await confirmContract(l);
   unsorted = await page();
+  const task = (await l.api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.name === RELEASE)!;
+  const settled = await l.api('layla').plan.updateTask.mutate({ taskId: task.id, version: task.version, altDeadline: null });
+  oneKept = await page();
+  await l.api('layla').plan.updateTask.mutate({ taskId: task.id, version: settled.version, altDeadline: task.altDeadline });
   rules = await confirmJ1Rules(l);
   const forTask = await l.api('hana').acceptance.forTask.query({ taskId: M2 });
   const pay = await instalment(l, 'Acceptance of the solution design document');
@@ -67,22 +74,20 @@ describe('the contract’s own dates, as the plan carries them', () => {
   });
 
   it('gives both dates of the testing release while the contract holds two, and one once it is settled', async () => {
-    const release = 'Release for user acceptance testing';
     const issue = (await l.api('layla').reading.findings.query({ projectId: P })).find((f) => f.title === 'Two dates for the testing release')!;
-    expect(planRow(await view(), release)).toMatchObject({
+    expect(planRow(unsorted.groups, RELEASE)).toMatchObject({
       issueIds: [issue.id],
       occurrence: {
         on: '2027-06-15', issueIds: [issue.id],
         candidates: [{ date: '2027-06-15', clause: '4.3', document: null, nonWorking: false }, { date: '2027-06-22', clause: 'B.2', document: 'Annex B', nonWorking: false }],
       },
     });
-    const task = (await l.api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.name === release)!;
-    const settled = await l.api('layla').plan.updateTask.mutate({ taskId: task.id, version: task.version, altDeadline: null });
-    try {
-      expect(planRow(await view(), release)).toMatchObject({ issueIds: [], occurrence: { on: '2027-06-15', candidates: null, issueIds: [] } });
-    } finally {
-      await l.api('layla').plan.updateTask.mutate({ taskId: task.id, version: settled.version, altDeadline: task.altDeadline });
-    }
+    expect(planRow(oneKept.groups, RELEASE)).toMatchObject({ issueIds: [], occurrence: { on: '2027-06-15', candidates: null, issueIds: [] } });
+  });
+
+  it('gives the release one row once its rule is confirmed, with the plan’s task to open from it', async () => {
+    const rows = Object.values(await view()).flat().filter((r) => r.label === RELEASE);
+    expect(rows.map((r) => [r.source, r.rule?.id, r.planTask?.name])).toEqual([['rule', rules['4.3'], RELEASE]]);
   });
 
   it('leaves two of its criteria tied to no deliverable, and says which clauses they are', async () => {

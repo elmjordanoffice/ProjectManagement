@@ -52,11 +52,17 @@ describe('a line’s words', () => {
     expect(lineWords('en', line('s', { day: '2027-09-14' })).detail).toMatch(/^Hana Aziz · 14 Sep, \d\d:\d\d$/);
   });
 
-  it('gives when alone where no one is named, and the day an item became overdue', () => {
+  it('gives when alone where no one is named, and the day an item became late', () => {
     expect(lineWords('en', line('b', { who: null })).detail).toMatch(/^10 Mar, \d\d:\d\d$/);
     const overdue = line('c', { kind: 'overdue', task: 'Solution design accepted', due: '2027-03-07', overdueOn: '2027-03-08', who: null } as Partial<SinceLineView>);
-    expect(lineWords('en', overdue)).toEqual({ text: 'Solution design accepted was due on 7 March 2027 and is not done.', detail: 'Overdue since 8 March 2027' });
+    expect(lineWords('en', overdue)).toEqual({ text: 'Solution design accepted was due on 7 March 2027 and is not done.', detail: 'Late since 8 March 2027' });
     expect(plain(lineWords('ar', overdue).text)).toBe('كان موعد «Solution design accepted» في 7 مارس 2027، ولم يُنجَز بعد.');
+  });
+
+  it('says of the reader’s own held-up work that it waits, never that it is late', () => {
+    const own = line('d', { kind: 'overdue', task: 'Solution design accepted', due: '2027-03-07', waits: true, who: null } as Partial<SinceLineView>);
+    expect(lineWords('en', own)).toEqual({ text: 'Solution design accepted was due on 7 March 2027 and is not done.', detail: 'It cannot start until earlier work is done' });
+    expect(lineWords('ar', own).detail).toBe('لا يمكن أن يبدأ حتى يُنجز عمل قبله');
   });
 });
 
@@ -64,7 +70,7 @@ describe('the line under a visual’s title', () => {
   const view = (lines: SinceLineView[], extra: Partial<SinceView> = {}): SinceView => ({ firstVisit: false, lastLookDay: '2027-03-05', lines, earlier: 0, olderCut: false, newest: null, ...extra });
 
   it('says how much moved since the last look there, and on what day', () => {
-    expect(movedLine('en', 'run', view([line('a'), line('b')]))).toBe('Since you last looked, on 5 March 2027: 2 more commitments overdue.');
+    expect(movedLine('en', 'run', view([line('a'), line('b')]))).toBe('Since you last looked, on 5 March 2027: 2 more late commitments.');
     expect(movedLine('en', 'plan', view([line('a')], { earlier: 2 }))).toBe('Since you last looked, on 5 March 2027: 3 changes to the milestones.');
   });
 

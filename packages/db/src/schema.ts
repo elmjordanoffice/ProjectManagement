@@ -50,7 +50,10 @@ import type {
   Attitude,
   BriefItemKey,
   BudgetLineOrigin,
+  CardOrigin,
+  CardState,
   ChangeOrigin,
+  ChannelKind,
   ClientEmail,
   CommunicationKind,
   CostSource,
@@ -69,6 +72,9 @@ import type {
   Level,
   LinkEnd,
   LinkRelation,
+  MessageFileKind,
+  MessageOrigin,
+  MessageRecord,
   OfferAnswer,
   PlanContent,
   PlanRef,
@@ -80,8 +86,14 @@ import type {
   QualitySubjectKind,
   RaciLetter,
   RaciSubjectKind,
+  RecordFields,
+  RecordKind,
+  RecordQuote,
+  RecordTable,
   RegisterRef,
   RegisterTable,
+  RemovedHow,
+  SaidWhere,
   Sharing,
 } from '@almodeer/domain';
 
@@ -474,7 +486,10 @@ export type JobKind =
   | 'suggest_habit'
   // The closure pack (migration 0108): Deputy drafts its covering letter, and the worker builds its package.
   | 'draft_handover_letter'
-  | 'export_closure_pack';
+  | 'export_closure_pack'
+  // The project conversation: a photo's thumbnail (migration 0112), and the commitments and decisions Deputy reads in it (0113).
+  | 'message_thumbnail'
+  | 'propose_from_conversation';
 
 export const job = pgTable('job', {
   id: uuid('id').primaryKey(),
@@ -968,8 +983,12 @@ export type AssistantTask =
   | 'rehearse_failures'
   | 'suggest_habit'
   // Phase 5a (assistant_action_5a, migration 0108): a closure pack's covering letter, about the pack's document.
-  | 'draft_handover_letter';
-export type AssistantSubject = 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief' | 'decision' | 'project' | 'outgoing' | 'organisation';
+  | 'draft_handover_letter'
+  // Step 3g-a (assistant_action_3ga, migration 0113): commitments and decisions read in a project's channel, about
+  // the channel and read by its readers alone.
+  | 'propose_from_conversation';
+export type AssistantSubject =
+  | 'extraction_run' | 'plan_run' | 'kickoff_draft' | 'progress_draft' | 'meeting_brief' | 'decision' | 'project' | 'outgoing' | 'organisation' | 'conversation_channel';
 
 export const assistantAction = pgTable('assistant_action', {
   id: uuid('id').primaryKey(),
@@ -980,7 +999,8 @@ export const assistantAction = pgTable('assistant_action', {
   task: text('task').notNull().$type<AssistantTask>(),
   subjectType: text('subject_type').notNull().$type<AssistantSubject>(),
   subjectId: uuid('subject_id').notNull(),
-  requestedBy: uuid('requested_by').notNull(),
+  /** Null for Deputy's reading of the conversation alone, which nobody asks for (docs/conversation.md section 10). */
+  requestedBy: uuid('requested_by'),
   model: text('model'),
   promptVersion: text('prompt_version'),
   /** Null when the job stopped before Deputy was asked. */
@@ -1294,7 +1314,8 @@ export const recordLink = pgTable('record_link', {
   id: uuid('id').primaryKey(),
   orgId: uuid('org_id').notNull(),
   projectId: uuid('project_id').notNull(),
-  fromType: text('from_type').notNull().$type<LinkEnd>(),
+  /** A message only ever became a record (migration 0113): that link is app.settle_proposal's alone to write. */
+  fromType: text('from_type').notNull().$type<LinkEnd | 'message'>(),
   fromId: uuid('from_id'),
   ...factLink('from'),
   toType: text('to_type').notNull().$type<LinkEnd>(),
@@ -1794,7 +1815,7 @@ export const lessonOffer = pgTable('lesson_offer', {
 });
 
 /**
- * A scenario of the time machine (Phase 4a, docs/foresight.md section 6): a named set of changes worked
+ * A scenario of What if (Phase 4a, docs/foresight.md section 6): a named set of changes worked
  * out on a copy of the plan, the plan's fingerprint and each task's version then, and, once a manager
  * applied it, what applying wrote so undo can put it back.
  */
@@ -1833,4 +1854,146 @@ export const penaltyAnchor = pgTable('penalty_anchor', {
   setBy: uuid('set_by').notNull(),
   setAt: ts('set_at').notNull().defaultNow(),
   version: integer('version').notNull().default(1),
+});
+
+/**
+ * The project conversation (step 3g-a, migration 0112; docs/architecture.md section 3.20). Read through
+ * app.reads_channel; every write is a definer function, so the app role holds no insert, update or delete
+ * on any of these. A project's channel: the team's, made with its first message.
+ */
+export const conversationChannel = pgTable('conversation_channel', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  kind: text('kind').notNull().$type<ChannelKind>(),
+  partyId: uuid('party_id'),
+  whoWrites: text('who_writes').$type<'managers' | 'everyone'>(),
+  deputyReads: boolean('deputy_reads').notNull(),
+  teamsUrl: text('teams_url'),
+  state: text('state').notNull().default('open').$type<'open' | 'closed'>(),
+  openedBy: uuid('opened_by'),
+  openedAt: ts('opened_at'),
+  lastNumber: integer('last_number').notNull().default(0),
+  /** Deputy reads messages after this number: moved to the last one when its switch is turned on again (migration 0113). */
+  deputyReadsAfter: integer('deputy_reads_after').notNull().default(0),
+});
+
+/** A message, a reply to one, or what was said elsewhere and added by hand. Removed, it keeps its place and no words. */
+export const message = pgTable('message', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  channelId: uuid('channel_id').notNull(),
+  number: integer('number').notNull(),
+  replyTo: uuid('reply_to'),
+  authorId: uuid('author_id').notNull(),
+  authorPersonId: uuid('author_person_id'),
+  words: text('words'),
+  origin: text('origin').notNull().$type<MessageOrigin>(),
+  saidByPersonId: uuid('said_by_person_id'),
+  saidWhere: text('said_where').$type<SaidWhere>(),
+  saidOn: date('said_on', { mode: 'string' }),
+  onDay: date('on_day', { mode: 'string' }).notNull(),
+  savedAt: ts('saved_at').notNull().defaultNow(),
+  editedAt: ts('edited_at'),
+  editedOn: date('edited_on', { mode: 'string' }),
+  removedAt: ts('removed_at'),
+  removedHow: text('removed_how').$type<RemovedHow>(),
+  pinned: boolean('pinned').notNull().default(false),
+  announcedUntil: date('announced_until', { mode: 'string' }),
+  announcementEnded: boolean('announcement_ended').notNull().default(false),
+  /** The messages Deputy is to read this one again beside. The app's role reads no value of it: app.messages_to_read_again tells the managers' own runs. */
+  deputyReadsAgain: uuid('deputy_reads_again').array(),
+});
+
+/** A person a message names with "@". */
+export const messageMention = pgTable('message_mention', {
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  channelId: uuid('channel_id').notNull(),
+  messageId: uuid('message_id').notNull(),
+  personId: uuid('person_id').notNull(),
+});
+
+/** A record a message names with "#", by type and id and never by title, in the order of the marks in its words. */
+export const messageRef = pgTable('message_ref', {
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  channelId: uuid('channel_id').notNull(),
+  messageId: uuid('message_id').notNull(),
+  place: integer('place').notNull(),
+  recordType: text('record_type').notNull().$type<MessageRecord>(),
+  recordId: uuid('record_id').notNull(),
+});
+
+/** A file of a message; until it is sent, its uploader's alone. */
+export const messageFile = pgTable('message_file', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  channelId: uuid('channel_id').notNull(),
+  messageId: uuid('message_id'),
+  place: smallint('place'),
+  kind: text('kind').notNull().$type<MessageFileKind>(),
+  fileKey: text('file_key').notNull(),
+  sha256: text('sha256').notNull(),
+  fileName: text('file_name').notNull(),
+  fileSize: integer('file_size').notNull(),
+  contentType: text('content_type').notNull(),
+  thumbnailKey: text('thumbnail_key'),
+  uploadedBy: uuid('uploaded_by').notNull(),
+  uploadedAt: ts('uploaded_at').notNull().defaultNow(),
+  /** The file of the archive this one was kept as (0114): written here alone, since the archive's copy may be read by people who do not read the conversation. */
+  keptAs: uuid('kept_as'),
+});
+
+/** "Got it", read by the person who pressed it alone. It holds no time, and nothing counts it. */
+export const announcementRead = pgTable('announcement_read', {
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  channelId: uuid('channel_id').notNull(),
+  messageId: uuid('message_id').notNull(),
+  userId: uuid('user_id').notNull(),
+});
+
+/** Where a person left off in a channel, read by that person alone. It holds no time. */
+export const channelPlace = pgTable('channel_place', {
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  channelId: uuid('channel_id').notNull(),
+  userId: uuid('user_id').notNull(),
+  lastNumber: integer('last_number').notNull(),
+});
+
+/**
+ * A record a message was turned into, or one waiting for a manager's decision (step 3g-a, migration 0113;
+ * docs/architecture.md section 3.20): proposed by a person, or read by Deputy. Read by the managers, by the
+ * person who proposed it, and while it waits by the person whose own commitment Deputy read. Set aside, it
+ * holds a digest of each sentence and nothing else, and nobody reads it. Every write is a definer function.
+ */
+export const messageProposal = pgTable('message_proposal', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  channelId: uuid('channel_id').notNull(),
+  kind: text('kind').notNull().$type<RecordKind>(),
+  state: text('state').notNull().$type<CardState>(),
+  /** Digests, for the database alone to compare: never given in an answer. */
+  keys: text('keys').array().notNull(),
+  origin: text('origin').$type<CardOrigin>(),
+  proposedBy: uuid('proposed_by'),
+  proposedOn: date('proposed_on', { mode: 'string' }),
+  messages: uuid('messages').array().notNull().default(sql`'{}'`),
+  quotes: jsonb('quotes').notNull().default([]).$type<RecordQuote[]>(),
+  fields: jsonb('fields').$type<RecordFields>(),
+  /** Whether its title is the sentence itself, for a person to shorten. */
+  needsTitle: boolean('needs_title').notNull().default(false),
+  speakerPersonId: uuid('speaker_person_id'),
+  speakerAgreed: boolean('speaker_agreed').notNull().default(false),
+  recordType: text('record_type').$type<RecordTable>(),
+  recordId: uuid('record_id'),
+  recordMade: boolean('record_made').notNull().default(false),
+  waitedAs: text('waited_as').$type<RecordKind>(),
+  changed: boolean('changed').notNull().default(false),
+  pressId: uuid('press_id'),
 });

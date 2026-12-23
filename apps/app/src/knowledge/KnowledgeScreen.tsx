@@ -23,6 +23,7 @@ import {
   stageBarsText,
   stageBarsTitle,
   type KnowledgeStage,
+  termName,
 } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
@@ -98,7 +99,7 @@ function LessonsView() {
   const [words, setWords] = useState('');
   const page = useOrgLessons(filters);
   if (page.isPending) return <PageSkeleton rows={4} />;
-  if (!page.data) return <ErrorState message={k.loadError} onRetry={() => void page.refetch()} />;
+  if (!page.data) return <ErrorState message={k.loadError} onRetry={() => void page.refetch()} detail={page.error?.message} />;
   const d = page.data;
   const sentence = orgLessonsSentence(t.locale, d.counts);
   if (d.counts.lessons === 0) {
@@ -111,7 +112,8 @@ function LessonsView() {
       </View>
     );
   }
-  const barsTitle = stageBarsTitle(t.locale, d.stages);
+  // Null when no lesson was recorded in a known stage: there is then nothing to compare.
+  const barsTitle = stageBarsTitle(t.locale, d.stages, d.counts.lessons);
   const bars: PartsBarsRow[] = KNOWLEDGE_STAGES.map((s) => ({
     key: s,
     label: stageBarLabel(t.locale, s, d.stages[s]),
@@ -122,14 +124,16 @@ function LessonsView() {
   return (
     <View style={{ gap: space[5] }}>
       <Sentence text={sentence} testID="knowledge-sentence" />
-      <Card padding={t.layout === 'phone' ? space[4] : space[5]}>
-        <View style={{ gap: space[3] }}>
-          <Text variant="headline" level={2}>
-            {barsTitle}
-          </Text>
-          <PartsBars tracks bars={bars} title={barsTitle} summary={stageBarsText(t.locale, d.stages)} onPartPress={(bar) => setStage((now) => (now === bar ? null : (bar as KnowledgeStage)))} />
-        </View>
-      </Card>
+      {barsTitle ? (
+        <Card padding={t.layout === 'phone' ? space[4] : space[5]}>
+          <View style={{ gap: space[3] }}>
+            <Text variant="headline" level={2}>
+              {barsTitle}
+            </Text>
+            <PartsBars tracks bars={bars} title={barsTitle} summary={stageBarsText(t.locale, d.stages)} onPartPress={(bar) => setStage((now) => (now === bar ? null : (bar as KnowledgeStage)))} />
+          </View>
+        </Card>
+      ) : null}
       <View style={{ gap: space[3] }}>
         <TextField
           label={t.m.nav.search}
@@ -238,7 +242,7 @@ function LibraryView({ data, kind, onKind }: { data: Library; kind: KnowledgeKin
                 {items.map((i) => (
                   <GroupRow
                     key={i.id}
-                    title={i.title}
+                    title={termName(t.locale, i)}
                     subtitle={i.answer || null}
                     subtitleAuto
                     trailing={i.due ? <Tag label={k.due} outline /> : undefined}
@@ -278,7 +282,7 @@ export function KnowledgeScreen() {
       ) : library.isPending ? (
         <PageSkeleton rows={4} />
       ) : !library.data ? (
-        <ErrorState message={t.m.knowledge.loadError} onRetry={() => void library.refetch()} />
+        <ErrorState message={t.m.knowledge.loadError} onRetry={() => void library.refetch()} detail={library.error?.message} />
       ) : (
         <LibraryView data={library.data} kind={kind} onKind={(k) => router.setParams({ kind: k ?? undefined })} />
       )}

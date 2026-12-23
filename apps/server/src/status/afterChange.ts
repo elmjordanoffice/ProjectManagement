@@ -21,7 +21,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
  */
 // Not heard yet's answers and asks, and the private review, change nothing the status reads (docs/foresight.md sections 8 and 9).
 // One Today's opening steps are each a project's own route, called in process, which runs the rule itself where it changes evidence.
-const QUIET_ROUTERS = ['status.', 'comments.', 'sponsor.', 'me.', 'invitations.', 'search.', 'deputy.', 'briefs.', 'drafting.', 'kickoff.', 'since.', 'customReports.', 'organisation.', 'notHeard.', 'privateReview.', 'today.'];
+// Nor does the conversation: the rule run at each message would leave a time others could count (docs/conversation.md section 10).
+const QUIET_ROUTERS = ['status.', 'comments.', 'sponsor.', 'me.', 'invitations.', 'search.', 'deputy.', 'briefs.', 'drafting.', 'kickoff.', 'since.', 'customReports.', 'organisation.', 'notHeard.', 'privateReview.', 'today.', 'conversation.'];
 
 /**
  * Routes of routers that also change the evidence, which change none themselves. A report's own
@@ -59,6 +60,15 @@ const QUIET_ROUTES = new Set([
   'retrospective.editNote',
   'retrospective.removeNote',
   'retrospective.toLesson',
+  // A card that waits, or leaves the lists, is no record yet; a link to a message, or the words kept with a record, changes nothing the status
+  // reads (docs/conversation.md section 10). Recording and undoing change the project's records, so they are not here.
+  'conversationRecords.propose',
+  'conversationRecords.sayRight',
+  'conversationRecords.notACommitment',
+  'conversationRecords.dismiss',
+  'conversationRecords.link',
+  'conversationRecords.dropQuotes',
+  'conversationRecords.prepare',
   'reports.setCustom',
   'reports.draftWords',
   'reports.approve',

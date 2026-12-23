@@ -53,6 +53,8 @@ const BESIDE = 52;
 const GAP = 12;
 /** What a phone keeps of its height for its two bars and the line over the deck, with 12 clear of the tab bar. */
 const BARS = 198;
+/** The line over the deck, where the count and the stones share it. */
+const HEAD = 44;
 /** Arabic stands one step smaller over a card, so its two lines hold. */
 const ARABIC = 32 / 36;
 /** No scrolling for this long, and the deck has come to rest. */
@@ -71,6 +73,7 @@ export function Deck({ cards, settled = [] }: DeckProps) {
   const tell = useTell();
   const held = useLeaving(cards);
   const [asked, setAsked] = useState(0);
+  const [head, setHead] = useState(HEAD);
   const at = Math.min(asked, Math.max(0, cards.length - 1));
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const deck = useRef<ComponentRef<typeof View>>(null);
@@ -162,8 +165,9 @@ export function Deck({ cards, settled = [] }: DeckProps) {
   return (
     <View ref={deck} {...(isWeb ? ({ onKeyDown: keys } as object) : null)}>
       {cards.length ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
-          <Words as="note" weight="500">
+        // Where the stones have no room beside the count they stand under it, on as many lines as they need.
+        <View onLayout={(e) => setHead(e.nativeEvent.layout.height)} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', minHeight: HEAD }}>
+          <Words as="note" weight="500" style={{ maxWidth: '100%' }}>
             {w.needs(cards.length)}
           </Words>
           {cards.length > 1 ? (
@@ -178,7 +182,7 @@ export function Deck({ cards, settled = [] }: DeckProps) {
                     accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
                     onAccessibilityAction: adjust,
                   })}
-              style={{ flexDirection: 'row', marginEnd: -11 }}
+              style={{ flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, marginHorizontal: -11 }}
             >
               {cards.map((card, i) => (
                 <Dot key={card.id} state={card.state} on={i === at} label={about(i)} onPress={() => go(i)} />
@@ -208,7 +212,7 @@ export function Deck({ cards, settled = [] }: DeckProps) {
             contentContainerStyle={{ gap: GAP, paddingStart: columns.start, paddingEnd: BESIDE - columns.start, paddingTop: 4, paddingBottom: 26 }}
           >
             {held.map(({ item, leaving }) => (
-              <Leaf key={item.id} card={item} leaving={leaving} first={item.id === held[0]!.item.id} on={!leaving && item.id === cards[at]?.id} />
+              <Leaf key={item.id} card={item} under={head - HEAD} leaving={leaving} first={item.id === held[0]!.item.id} on={!leaving && item.id === cards[at]?.id} />
             ))}
           </ScrollView>
         </Together.Provider>
@@ -238,7 +242,7 @@ function Dot({ state, on, label, onPress }: { state: DeckProps['cards'][number][
 }
 
 /** One matter: its large words over its card, the proof on it and the action at the thumb. */
-function Leaf({ card, first, on, leaving }: { card: DeckProps['cards'][number]; first: boolean; on: boolean; leaving: boolean }) {
+function Leaf({ card, under, first, on, leaving }: { card: DeckProps['cards'][number]; /** How much further down it starts than under one line of stones. */ under: number; first: boolean; on: boolean; leaving: boolean }) {
   const { lift, letters, locale, still, window } = useLook();
   const width = window.width - BESIDE;
   const { says, proof, foot } = card;
@@ -252,7 +256,7 @@ function Leaf({ card, first, on, leaving }: { card: DeckProps['cards'][number]; 
   const { basis, ...large } = says;
   const going = useGoing();
   return (
-    <Animated.View style={[{ width, minHeight: window.height - BARS, opacity: leaving ? 0 : 1, marginEnd: leaving ? -(width + GAP) : 0 }, going, web({ scrollSnapAlign: leaving ? undefined : 'start', scrollSnapStop: 'always' })]}>
+    <Animated.View style={[{ width, minHeight: window.height - BARS - under, opacity: leaving ? 0 : 1, marginEnd: leaving ? -(width + GAP) : 0 }, going, web({ scrollSnapAlign: leaving ? undefined : 'start', scrollSnapStop: 'always' })]}>
       <View
         ref={place}
         role="group"

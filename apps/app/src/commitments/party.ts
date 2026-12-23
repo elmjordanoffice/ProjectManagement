@@ -4,18 +4,22 @@
  * their page wait on one another. Only commitments already on their page are ever named.
  */
 import type { Confidence } from '@almodeer/domain';
-import { interpolate, piecesText, pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import { day, names } from '../plan/format';
+import { contractDateText, dueDayText, interpolate, piecesText, pluralise, waitsOnItText, type Locale, type Messages } from '@almodeer/i18n';
+import { day } from '../plan/format';
 
 /** The parts of a party commitment these rules read. */
 export interface PartyRow {
   taskId: string;
   name: string;
   due: string | null;
-  /** The date is our plan's, not the contract's. */
-  planned: boolean;
+  /** The date is the one first agreed in our plan, not the contract's. */
+  agreed: boolean;
+  /** The contract's second date while neither is settled. */
+  otherDue: string | null;
   kept: boolean;
-  /** Past its date and able to start. */
+  /** The day it was done; null while it is open and when no day is recorded. */
+  doneOn: string | null;
+  /** Past its date and not done; their own side's work only once it can start. */
   overdue: boolean;
   /** Earlier work must be done first (`partyWaitOf`, packages/domain). */
   waitsToStart: boolean;
@@ -23,6 +27,10 @@ export interface PartyRow {
   heldUpBy: { taskId: string; name: string; daysLate: number }[];
   /** Late work that is not on their page stands before it: said as the project team, never which or how much. */
   forProjectTeam: boolean;
+  /** The people of their own side who wait on it. */
+  waiting: { name: string }[];
+  /** Someone outside their side waits on it: said as the project team, never who (E165). */
+  teamWaits: boolean;
   relation: 'owes' | 'owed' | 'waits_on';
   owners: { personId: string; name: string; confidence: Confidence | null }[];
 }
@@ -57,9 +65,10 @@ export function mostUrgent<T extends PartyRow>(rows: readonly T[], myPersonId: s
   return sorted[0] ?? null;
 }
 
-/** A date on their page, by what it rests on: "Due 7 Mar" for the contract's, "23 May, planned" for our plan's. */
-export function partyDate(m: Messages, locale: Locale, c: { due: string; planned: boolean }): string {
-  return interpolate(c.planned ? m.commitments.duePlanned : m.commitments.due, { date: day(locale, c.due, 'short') });
+/** A date on their page, by what it rests on: "Due 7 Mar" for the contract's, both while it gives two, and "23 May, as first agreed" for the one our saved plan holds. */
+export function partyDate(m: Messages, locale: Locale, c: { due: string; agreed: boolean; otherDue: string | null }): string {
+  if (c.otherDue) return contractDateText(locale, { due: c.due, other: { date: c.otherDue } }, { length: 'short', start: true });
+  return interpolate(c.agreed ? m.commitments.dueAgreed : m.commitments.due, { date: day(locale, c.due, 'short') });
 }
 
 /** Whole days from one ISO date to a later one. */
@@ -90,31 +99,47 @@ export function waitingSentence(m: Messages, locale: Locale, c: PartyRow, rows: 
   return ours ? waits : `${waits} ${o.guestNothingYet}`;
 }
 
+/** Who waits on a row, as a sentence: "The project team waits on it.", with their own people by name and never ours (E165). Null when nobody waits. */
+export function waitsOnItSentence(locale: Locale, c: Pick<PartyRow, 'waiting' | 'teamWaits'>): string | null {
+  const text = waitsOnItText(locale, c.waiting.map((w) => w.name), c.teamWaits);
+  return text ? `${text}.` : null;
+}
+
 /**
- * The guest's Next step, in words: "Client review of the design is 10 days past its date. Layla
- * Haddad waits on it." Days are calendar days, as a client counts them; who waits is named only
- * when someone does. Work of theirs that is held up says what it waits for instead.
+ * The guest's Next step, in words: "Client review of the design is 10 days past its date. The project
+ * team waits on it." Days are calendar days, as a client counts them; who waits is said only when
+ * someone does. Work of theirs that is held up says what it waits for instead.
  */
-export function urgentSentence(m: Messages, locale: Locale, c: PartyRow & { waiting: { name: string }[] }, today: string, rows: readonly PartyRow[] = []): string {
+export function urgentSentence(m: Messages, locale: Locale, c: PartyRow, today: string, rows: readonly PartyRow[] = []): string {
   if (heldUp(c, today)) return waitingSentence(m, locale, c, rows);
   const when =
     c.overdue && c.due
       ? pluralise(locale, m.overview.guestOverdue, daysBetween(c.due, today), { name: c.name })
       : c.due
-        ? interpolate(c.planned ? m.overview.guestPlanned : m.overview.guestDue, { name: c.name, date: day(locale, c.due) })
+        ? interpolate(c.agreed ? m.overview.guestAgreed : m.overview.guestDue, { name: c.name, date: dueDayText(locale, c.due, c.otherDue, 'medium') })
         : interpolate(m.overview.guestNoDate, { name: c.name });
-  if (c.waiting.length === 0) return when;
-  return `${when} ${pluralise(locale, m.overview.guestWaits, c.waiting.length, { names: names(locale, c.waiting.map((w) => w.name)) })}`;
+  return [when, waitsOnItSentence(locale, c)].filter(Boolean).join(' ');
 }
 
 export interface LinkedRow {
   taskId: string;
   name: string;
   due: string | null;
-  planned: boolean;
+  agreed: boolean;
+  otherDue: string | null;
   overdue: boolean;
   /** The commitment is the person's own side's. */
   yours: boolean;
+  /** Their own side's piece that cannot start until something of the project team's is done: said, so what waits on it is not read as their doing. */
+  waitsForTeam: boolean;
+}
+
+/** A linked piece in the lines under a row: overdue, waiting for the project team, or with its date and what it rests on. */
+export function linkItem(m: Messages, locale: Locale, r: LinkedRow): string {
+  const c = m.commitments;
+  if (r.overdue) return interpolate(c.linkOverdue, { name: r.name });
+  if (r.waitsForTeam) return interpolate(c.linkWaitsForTeam, { name: r.name });
+  return r.due ? interpolate(r.agreed ? c.linkAgreed : c.linkDue, { name: r.name, date: dueDayText(locale, r.due, r.otherDue, 'short') }) : r.name;
 }
 
 export interface RowLinks {
@@ -132,7 +157,10 @@ export interface RowLinks {
 export function linksBetween(rows: readonly PartyRow[], links: readonly { predecessorId: string; successorId: string }[]): Map<string, RowLinks> {
   const byId = new Map(rows.map((r) => [r.taskId, r]));
   const out = new Map<string, RowLinks>(rows.map((r) => [r.taskId, { waitsOn: [], holdsUp: [] }]));
-  const view = (r: PartyRow): LinkedRow => ({ taskId: r.taskId, name: r.name, due: r.due, planned: r.planned, overdue: r.overdue, yours: r.relation === 'owes' });
+  const waitsForTeam = (r: PartyRow) => r.relation === 'owes' && !r.kept && r.waitsToStart && (r.forProjectTeam || r.heldUpBy.some((h) => byId.get(h.taskId)?.relation !== 'owes'));
+  const view = (r: PartyRow): LinkedRow => ({
+    taskId: r.taskId, name: r.name, due: r.due, agreed: r.agreed, otherDue: r.otherDue, overdue: r.overdue, yours: r.relation === 'owes', waitsForTeam: waitsForTeam(r),
+  });
   for (const l of links) {
     const before = byId.get(l.predecessorId);
     const after = byId.get(l.successorId);
@@ -146,4 +174,14 @@ export function linksBetween(rows: readonly PartyRow[], links: readonly { predec
     v.holdsUp.sort(order);
   }
   return out;
+}
+
+/**
+ * What a commitment waits on that its own waiting sentence has not named: the sentence names the late
+ * pieces that hold it up, and a piece on the page that comes before it without being late is said here.
+ */
+export function waitsOnBesides(c: PartyRow, links: RowLinks, today: string): LinkedRow[] {
+  if (c.relation !== 'owes' || !heldUp(c, today)) return links.waitsOn;
+  const named = new Set(c.heldUpBy.map((h) => h.taskId));
+  return links.waitsOn.filter((r) => !named.has(r.taskId));
 }

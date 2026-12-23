@@ -10,6 +10,7 @@ import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -42,7 +43,7 @@ function AddSheet({ data, onClose }: { data: NonNullable<ReturnType<typeof useCo
     },
     onError: async (e) => {
       await refresh();
-      toast.error(errorCode(e) === 'changedElsewhere' ? t.m.projects.settings.changedElsewhere : t.m.common.errorBody);
+      toast.error(errorCode(e) === 'changedElsewhere' ? t.m.projects.settings.changedElsewhere : saveErrorText(t, e));
     },
   });
   const add = useMutation({
@@ -54,7 +55,7 @@ function AddSheet({ data, onClose }: { data: NonNullable<ReturnType<typeof useCo
     },
     onError: async (e) => {
       await refresh();
-      toast.error(errorCode(e) === 'changedElsewhere' ? t.m.projects.settings.changedElsewhere : t.m.common.errorBody);
+      toast.error(errorCode(e) === 'changedElsewhere' ? t.m.projects.settings.changedElsewhere : saveErrorText(t, e));
     },
   });
   return (

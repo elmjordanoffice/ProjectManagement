@@ -35,8 +35,8 @@ export interface HeadingProps {
   id?: string;
 }
 
-/** `useTell`: the one live line. It says what changed once the page has settled. */
-export type Tell = (words: string) => void;
+/** `useTell`: the one live line. It says what changed once the page has settled, in the reader's language unless the words are in another. */
+export type Tell = (words: string, language?: Locale) => void;
 
 /** `useLanding`: where the keyboard goes after a press takes its own control away. `Land` is given the key of what took its place. */
 export type Land = (key: string) => void;
@@ -64,8 +64,8 @@ export type ActProps = Press & {
   children: string;
   /** 14 where it is tight. */
   small?: boolean;
-  /** Whether the block it opens on the page is open, and that block's id. */
-  opens?: { id: string; open: boolean };
+  /** Whether what it opens is open: a block of the page, by its id, or a `menu`. */
+  opens?: { id: string; open: boolean } | { menu: true; open: boolean };
   /** One of several, and whether it is the one that holds. */
   on?: boolean;
   /** What a screen reader hears when the words alone don't say where it goes. */
@@ -220,8 +220,8 @@ export interface StepperProps {
 
 /** `Menu`: small ways out of a button. It opens beside it, and gives the keyboard back. */
 export interface MenuProps {
-  /** The button it opens from, given whether it is open. */
-  button: (at: { open: boolean; onPress: () => void }) => ReactNode;
+  /** The button it opens from: `(way) => <Act {...way}>More</Act>`. */
+  button: (way: { opens: { menu: true; open: boolean }; onPress: () => void }) => ReactNode;
   label: string;
   /** Groups with a line between them. */
   groups: readonly (readonly (Way & { on?: boolean; quiet?: boolean })[])[];
@@ -243,8 +243,10 @@ export interface FactsProps {
 
 /** `Row`: one record. The whole of it is pressed; a source in its note keeps its own press. */
 export interface RowProps {
-  /** Before its name: a face, a stone. */
+  /** Before its name, on the name's own line and in a column of its own: a stone. */
   mark?: ReactNode;
+  /** Before its name, at the row's middle: a face, 32 across. */
+  face?: ReactNode;
   /** A string is a record's own name, as it was typed: two lines, then cut at a word's end. The app's own words come as a node and are never cut. */
   name: ReactNode;
   /** 500 where every row is alike. */
@@ -261,7 +263,7 @@ export interface RowProps {
 }
 
 /** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. */
-export interface DatedRowProps extends Omit<RowProps, 'mark' | 'plain'> {
+export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'> {
   when: Due;
   /** The project's day: a date in another year says its year. */
   today: Day;
@@ -338,12 +340,18 @@ export interface Column<R> {
   sort?: (row: R) => string | number | null;
 }
 
-/** `FullTable`: a workbench's table. Its heading stays, and so does its first column where the rest slides under it. On a phone the page gives the open list instead. */
+/** `FullTable`: a workbench's table. Its heading stays, and so does its first column where the rest slides under it. On a phone it is a list, which it makes itself. */
 export interface FullTableProps<R> {
   label: string;
+  /**
+   * In the order they are needed, dates before what is needed less: where there is no room for all, the last ones wait
+   * past the edge. Keep the same array from one render to the next (`useMemo`), and only the rows that change are drawn again.
+   */
   columns: readonly Column<R>[];
   rows: readonly R[];
   idOf: (row: R) => string;
+  /** What a phone shows of a row with its name, which is the first column's: its stone or its face, what is said under it, and what stands at its end. */
+  entry: (row: R) => Pick<RowProps, 'mark' | 'face' | 'note' | 'end'>;
   onOpen?: (row: R) => void;
   chosen?: string | null;
 }
@@ -455,12 +463,16 @@ export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose'> 
 export interface LoadingProps {
   blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number } | { kind: 'drawing'; height: number })[];
 }
-/** `NotLoaded`: in the place of that part only. */
+/** `NotLoaded`: in the place of that part only. It says why, and offers to try again only where that could help. */
 export interface NotLoadedProps {
+  /** What the read failed with. */
+  error: unknown;
   onRetry: () => void;
 }
 /** `NotSaved`: beside the button that was pressed. What was typed stays. */
 export interface NotSavedProps {
+  /** What the save failed with. When no answer came nobody knows whether it was kept, so that is what it says; the change's `meta` has `saysWhy`, or the app says it a second time. */
+  error?: unknown;
   /** When the server says why in words a person can use. */
   why?: string;
 }

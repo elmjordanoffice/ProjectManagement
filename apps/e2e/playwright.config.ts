@@ -97,7 +97,7 @@ export default defineConfig({
     { name: 'knowledge', testMatch: /\/knowledge\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'knowledge', testMatch: /\/ask\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // Phase 4a's foresight (docs/foresight.md section 14.3): F1, the progress history and the forecast's chances on the seeded
-    // Qamar patient portal (forecast-chances.spec.ts), then the time machine's journey F4 (what-if.spec.ts), on a desktop and a
+    // Qamar patient portal (forecast-chances.spec.ts), then What if's journey F4 (what-if.spec.ts), on a desktop and a
     // 390-wide phone, and the roles' journey F5 (foresight-roles.spec.ts). Each file makes the database afresh before it starts.
     // Projects run in the order listed, so they are two projects of the same name: `playwright test --project=foresight`.
     { name: 'foresight', testMatch: /\/forecast-chances\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
@@ -125,6 +125,12 @@ export default defineConfig({
     // as `pnpm db:seed` leaves them. Projects run in the order listed, so they are two projects of the same name: `playwright test --project=today-all`.
     { name: 'today-all', testMatch: /\/today-all\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'today-all', testMatch: /\/today-all-roles\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // One answer to each question on Today, Plan and Run (docs/architecture.md section 3.19): TA1 to TA6 on a database made afresh with
+    // the seed, Wadi Ghaim refill app and Qamar lab results app with its knowledge: `playwright test --project=truth-a`.
+    { name: 'truth-a', testMatch: /\/truth-a\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // What the pages of the truth-first work say (docs/architecture.md section 3.19), on a database the file makes afresh:
+    // `playwright test --project=truth-b`.
+    { name: 'truth-b', testMatch: /\/truth-b\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting

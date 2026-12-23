@@ -31,6 +31,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ConfirmDialog, DeputyStone, ErrorState, Icon, MoreActions, PageBack, PageHeader, PageSkeleton, Press, Segmented, Sheet, Status, Text, domProps, useToast } from '../ui';
 import { ArrowsClockwiseIcon, CheckSquareIcon, PencilSimpleIcon, PlusIcon, SealCheckIcon, SquareIcon, TrashIcon } from '../ui/icons';
 import { CommentThread } from '../status/Comments';
+import { ReportChart } from './delivery/ReportChart';
 import { ReportDeliveryActions } from './delivery/ReportDeliveryActions';
 import { reportsErrorText, useRefreshReports, useReport, useReportLive, type LaidBlock, type LaidFigure, type LaidReport, type ManagedReport, type ReportWords } from './data';
 import { FigureSheet, WordsSheet } from './EditSheets';
@@ -146,6 +147,7 @@ function BlockCard({
   flagReason,
   onEditFigure,
   onRemove,
+  notes = null,
   children,
 }: {
   block: LaidBlock;
@@ -154,6 +156,8 @@ function BlockCard({
   flagReason: string | null;
   onEditFigure: ((f: LaidFigure) => void) | null;
   onRemove: (() => void) | null;
+  /** What the managers read beside a draft and its readers never do. */
+  notes?: { language: Locale; lines: readonly string[] } | null;
   children?: React.ReactNode;
 }) {
   const t = useTheme();
@@ -213,6 +217,14 @@ function BlockCard({
             {block.empty}
           </Text>
         ) : null}
+        {[...(block.chart ? [block.chart] : []), ...(block.moreCharts ?? [])].map((chart, i) => (
+          <ReportChart key={i} chart={chart} lang={language} />
+        ))}
+        {notes ? (
+          <View {...inReport(notes.language)}>
+            <Notice>{notes.lines.join(' ')}</Notice>
+          </View>
+        ) : null}
         {block.figures.length > 0 ? (
           <View style={{ gap: space[1], marginTop: space[2] }}>
             <Text variant="footnote" weight="600">
@@ -244,6 +256,8 @@ function WordMark({ origin, by }: { origin: 'deputy' | 'edited' | 'added'; by: s
   );
 }
 
+const noWords = (words: ReportWords | null) => !words || (!words.summary && words.points.length === 0);
+
 function SummaryCard({
   words,
   language,
@@ -261,7 +275,7 @@ function SummaryCard({
 }) {
   const t = useTheme();
   const w = t.m.reports.report;
-  const empty = !words || (!words.summary && words.points.length === 0);
+  const empty = noWords(words);
   return (
     <Card padding={t.layout === 'phone' ? space[5] : space[6]}>
       <View style={{ gap: space[3] }}>
@@ -497,13 +511,18 @@ function Blocks({
   const status = laid.blocks.find((b) => b.key === 'status');
   const open = useOpener(status, () => setReasons(true), readerOpens);
   const flagReason = page?.flagged.reason ? t.m.reporting.flags[page.flagged.reason] : null;
+  const notesOf = (key: LaidBlock['key']) => {
+    const lines = page?.notes.blocks.find((n) => n.block === key)?.notes;
+    return page && lines ? { language: page.notes.language, lines } : null;
+  };
   return (
     <View style={{ gap: space[4] }} {...inReport(laid.language)}>
       {laid.blocks.map((b) =>
         b.key === 'summary' ? (
-          words === 'none' ? null : <SummaryCard key={b.key} words={words} language={laid.language} page={page} onEdit={onEditWords} onDraft={onDraft} drafting={page?.drafting ?? false} />
+          // Only someone who can write it is told that there is none: the copy its readers get has no such part.
+          words === 'none' || (onEditWords === null && noWords(words)) ? null : <SummaryCard key={b.key} words={words} language={laid.language} page={page} onEdit={onEditWords} onDraft={onDraft} drafting={page?.drafting ?? false} />
         ) : (
-          <BlockCard key={b.key} block={b} language={laid.language} open={readerOpens === 'none' ? null : open} flagReason={flagReason} onEditFigure={onEditFigure} onRemove={onRemove && b.key !== 'heading' ? () => onRemove(b.key) : null} />
+          <BlockCard key={b.key} block={b} language={laid.language} open={readerOpens === 'none' ? null : open} flagReason={flagReason} onEditFigure={onEditFigure} onRemove={onRemove && b.key !== 'heading' ? () => onRemove(b.key) : null} notes={notesOf(b.key)} />
         ),
       )}
       {reasons && status ? <ReasonsSheet block={status} language={laid.language} onClose={() => setReasons(false)} /> : null}
@@ -516,7 +535,7 @@ function LiveView({ id, locale, onBack }: { id: string; locale: 'en' | 'ar'; onB
   const w = t.m.reports.live;
   const live = useReportLive(id, locale, true);
   if (live.isPending) return <PageSkeleton rows={3} />;
-  if (!live.data) return <ErrorState message={reportsErrorText(t, live.error)} onRetry={() => void live.refetch()} />;
+  if (!live.data) return <ErrorState onRetry={() => void live.refetch()} detail={live.error?.message} />;
   return (
     <View style={{ gap: space[4] }}>
       <Notice action={<Button label={w.back} size="small" onPress={onBack} />}>{live.data.sentOn ? interpolate(w.banner, { date: day(t.locale, live.data.sentOn) }) : w.bannerUnsent}</Notice>
@@ -697,7 +716,7 @@ export function ReportScreen() {
     return (
       <View>
         {back}
-        <ErrorState message={reportsErrorText(t, page.error)} onRetry={() => void page.refetch()} />
+        <ErrorState notFound={t.m.reports.errors.notFound} onRetry={() => void page.refetch()} detail={page.error?.message} />
       </View>
     );
   }

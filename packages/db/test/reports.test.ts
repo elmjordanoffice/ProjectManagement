@@ -8,6 +8,7 @@
  * live links; templates and the logo; saved custom reports; comments no guest or observer reads;
  * "Since you last looked" and its bounds; the report jobs and the worker's sweep.
  */
+import { customBlockRule, MEASURES, type Measure, type ReportAudience } from '@almodeer/domain';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { roleUrl } from '../scripts/env';
@@ -969,6 +970,12 @@ describe('templates and the logo', () => {
 });
 
 describe('saved custom reports', () => {
+  it('reach an audience by the same rule in the database as in the app, for every measure of the catalogue', async () => {
+    const rows = (await owner.query('select m, a::text as audience, app.custom_measure_rule(m, a) as rule from unnest($1::text[]) m, unnest(enum_range(null::report_audience)) a', [[...MEASURES]])).rows as { m: Measure; audience: ReportAudience; rule: string }[];
+    expect(rows).toHaveLength(MEASURES.length * 3);
+    for (const r of rows) expect([r.m, r.audience, r.rule]).toEqual([r.m, r.audience, customBlockRule([r.m], r.audience)]);
+  });
+
   const save = (q: Query, by: string, query: unknown = { measures: ['tasks_late'], dimensions: ['party'], filters: [], period: { kind: 'this_year' } }) =>
     q("insert into saved_report (id, org_id, project_id, owner_id, name, query, catalogue_version) values (app.uuidv7(), $1, $2, $3, 'Delays by party', $4, 1) returning id", [
       DEMO.org, DEMO.project, by, JSON.stringify(query),
@@ -1249,9 +1256,9 @@ describe('the report jobs and the worker’s sweep', () => {
         ]);
       await action('draft_report', 'outgoing', REPORTS.draft);
       await action('custom_report_query', 'project', DEMO.project);
-      await expect(action('custom_report_query', 'outgoing', REPORTS.draft)).rejects.toThrow(/assistant_action_5a/);
-      await expect(action('draft_report', 'project', DEMO.project)).rejects.toThrow(/assistant_action_5a/);
-      await expect(action('draft_minutes', 'outgoing', REPORTS.draft)).rejects.toThrow(/assistant_action_5a/);
+      await expect(action('custom_report_query', 'outgoing', REPORTS.draft)).rejects.toThrow(/assistant_action_3ga/);
+      await expect(action('draft_report', 'project', DEMO.project)).rejects.toThrow(/assistant_action_3ga/);
+      await expect(action('draft_minutes', 'outgoing', REPORTS.draft)).rejects.toThrow(/assistant_action_3ga/);
     });
   });
 

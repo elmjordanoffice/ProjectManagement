@@ -13,11 +13,14 @@ export const foresightEn = {
     stretchesShort: plural({ one: '1 stretch', other: '{count} stretches' }),
     sprintsClosed: plural({ one: '1 has closed', other: '{count} have closed' }),
     lastSprints: plural({ one: 'the last sprint', other: 'the last {count}' }),
-    projects: plural({ one: '1 finished {approach} project', other: '{count} finished {approach} projects' }),
+    /** The project the line is read on is not among them, so each says "other". */
+    projects: plural({ one: '1 other finished {approach} project', other: '{count} other finished {approach} projects' }),
     days: plural({ one: '1 day', other: '{count} days' }),
     daysOfWork: plural({ one: '1 day of work', other: '{count} days of work' }),
   },
   approach: { step_by_step: 'step-by-step', sprints: 'sprints', mixed: 'mixed', flow: 'continuous flow' },
+  /** The same, after "run": "no other finished project run in sprints". */
+  approachRun: { step_by_step: 'step by step', sprints: 'in sprints', mixed: 'with a mixed approach', flow: 'in continuous flow' },
   /** Chances need eight stretches (section 5.4), so a count here is always plural. */
   chances: {
     some: 'If the rest went like each of the {k} four-week stretches so far, {m} would finish by the contract date, {contract}, and the slowest on {slowest}.',
@@ -57,8 +60,10 @@ export const foresightEn = {
     replayBodyTooEarly: 'Once the project has eight stretches, Almodeer plays the rest of the Schedule at each one\'s pace, keeping the links and the project\'s working days, and reads when {key} would finish. It has {k} so far, so no date is worked out from them yet.',
     replayBodyNoContract: 'For each stretch, Almodeer plays the rest of the Schedule at that stretch\'s pace, keeping the links and the project\'s working days, and reads when {key} would finish.',
     theFinish: 'the work',
+    /** For those who read the owners' check-ins; the sponsor's copy says nothing of them. */
+    checkIns: 'Owners\' check-ins are not used, so saying "at risk" never moves these dates.',
     limits:
-      'Owners\' check-ins are not used, so saying "at risk" never moves these dates. A stretch in which less than 5 days of work were owed is left out. The chances say how the rest goes if it goes like the weeks so far; they cannot see what has not happened yet, such as a change request, holidays missing from the calendar, or someone leaving the team.',
+      'A stretch in which less than 5 days of work were owed is left out. The chances say how the rest goes if it goes like the weeks so far; they cannot see what has not happened yet, such as a change request, holidays missing from the calendar, or someone leaving the team.',
     criticalTitle: 'The critical path\'s own pace',
     critical: 'since the baseline: {cp} days done in every 100 planned, against {pace} for all work free to go ahead.',
     criticalTooLittle: 'The critical path has had too little planned work to measure yet.',
@@ -86,12 +91,12 @@ export const foresightEn = {
     line: 'Of our {projects}, {late} finished after their first baseline\'s date, by {min} to {days}.',
     lineOne: 'Of our {projects}, {late} finished after their first baseline\'s date, by {days}.',
     noneLate: 'Of our {projects}, none finished after their first baseline\'s date.',
-    tooFew: 'Too few finished projects to compare with: 3 are needed, and the organisation has {n}.',
     title: 'The outside view',
     /** The card's title states its answer (docs/design-system.md section 14.5); its sentence says what is missing. */
     tooFewTitle: 'Too few finished projects to compare with',
-    tooFewBody: plural({ one: '3 are needed, and the organisation has 1.', other: '3 are needed, and the organisation has {count}.' }),
-    tooFewNone: '3 are needed, and the organisation has none finished yet.',
+    /** Only projects run the same way are compared, so the approach is always named: another finished project may be there. */
+    tooFewBody: plural({ one: '3 are needed, and the organisation has 1 other finished project run {approach}.', other: '3 are needed, and the organisation has {count} other finished projects run {approach}.' }),
+    tooFewNone: '3 are needed, and the organisation has no other finished project run {approach}.',
     basis: 'From the organisation’s finished projects, against their first baselines; no project is named.',
   },
   actual: {

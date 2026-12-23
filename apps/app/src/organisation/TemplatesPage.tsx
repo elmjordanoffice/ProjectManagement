@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { approachName, formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { saveErrorText } from '../lib/readErrorText';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { ReportTemplates, useOrganisationFiles } from '../settings/OrganisationSettings';
 import { useTheme } from '../theme/ThemeProvider';
@@ -44,7 +45,7 @@ function TemplateCard({ template }: { template: Template }) {
       await refresh();
       toast.success(interpolate(w.retired, { name: template.name }));
     },
-    onError: () => toast.error(t.m.common.errorBody),
+    onError: (e) => toast.error(saveErrorText(t, e)),
   });
   const date = formatDate(t.locale, template.madeOn, 'long');
   const made = template.madeFrom ? interpolate(w.madeFrom, { project: template.madeFrom, name: template.madeBy, date }) : interpolate(w.madeBy, { name: template.madeBy, date });
@@ -117,12 +118,12 @@ export function TemplatesPage() {
         ) : files.data ? (
           <ReportTemplates templates={files.data.templates} />
         ) : (
-          <ErrorState onRetry={() => void files.refetch()} />
+          <ErrorState onRetry={() => void files.refetch()} detail={files.error?.message} />
         )
       ) : templates.isPending ? (
         <PageSkeleton rows={2} />
       ) : !data ? (
-        <ErrorState onRetry={() => void templates.refetch()} />
+        <ErrorState onRetry={() => void templates.refetch()} detail={templates.error?.message} />
       ) : data.templates.length === 0 ? (
         <EmptyState icon={NotepadIcon} title={w.templateList.noneTitle} body={w.templateList.none} />
       ) : (

@@ -30,20 +30,20 @@ describe('the brief for a call', () => {
 
   it('says what we owe them and what they owe us, each with the contract’s date, the Schedule’s or the register’s', async () => {
     const b = await brief();
-    const rows = (list: typeof b.weOwe) => list.map((r) => [r.on, r.other?.on ?? null, r.name, r.from.kind === 'contract' ? r.from.source : r.from.kind, r.daysLate]);
+    const rows = (list: typeof b.weOwe) => list.map((r) => [r.on, r.other?.on ?? null, r.name, r.from.kind === 'contract' ? r.from.source : r.from.kind]);
     expect(rows(b.weOwe)).toEqual([
-      ['2027-03-07', null, 'Solution design accepted', 'Annex B, M2', 3],
-      ['2027-04-30', null, 'Integration complete', 'Annex B, M3', 0],
-      ['2027-06-15', '2027-06-22', 'Release for user acceptance testing', 'Clause 4.3', 0],
-      ['2027-07-18', null, 'Train forty client staff as trainers', 'schedule', 0],
-      ['2027-08-03', null, 'User acceptance testing complete', 'Annex B, M5', 0],
-      ['2027-08-31', null, 'Go-live', 'Clause 4.4', 0],
-      ['2027-09-26', null, 'Hand over and close the project', 'schedule', 0],
+      ['2027-03-07', null, 'Solution design accepted', 'Annex B, M2'],
+      ['2027-04-30', null, 'Integration complete', 'Annex B, M3'],
+      ['2027-06-15', '2027-06-22', 'Release for user acceptance testing', 'Clause 4.3'],
+      ['2027-07-18', null, 'Train forty client staff as trainers', 'schedule'],
+      ['2027-08-03', null, 'User acceptance testing complete', 'Annex B, M5'],
+      ['2027-08-31', null, 'Go-live', 'Clause 4.4'],
+      ['2027-09-26', null, 'Hand over and close the project', 'schedule'],
     ]);
     // Their review of the design is not owed yet: it waits for late work of ours.
     expect(rows(b.theyOwe)).toEqual([
-      ['2027-03-15', null, 'The client’s written approval of the hosting company.', 'register', 0],
-      ['2027-05-23', null, 'Anonymised test data from the client', 'schedule', 0],
+      ['2027-03-15', null, 'The client’s written approval of the hosting company.', 'register'],
+      ['2027-05-23', null, 'Anonymised test data from the client', 'schedule'],
     ]);
   });
 
@@ -52,7 +52,7 @@ describe('the brief for a call', () => {
     const ours = (await p.owner.query<{ name: string }>("select pe.name from person pe join party pa on pa.id = pe.party_id where pe.project_id = $1 and pa.kind <> 'client'", [P])).rows.map((r) => r.name);
     const risks = (await p.owner.query<{ title: string }>("select title from register_entry where project_id = $1 and kind = 'risk'", [P])).rows.map((r) => r.title);
     expect(ours.length).toBeGreaterThan(5);
-    expect([...ours, ...risks, 'percent', 'confidence', 'likely', '2027-09-22', '2027-12-08'].filter((w) => text.includes(w))).toEqual([]);
+    expect([...ours, ...risks, 'percent', 'confidence', 'likely', 'late', '2027-09-22', '2027-12-08'].filter((w) => text.includes(w))).toEqual([]);
   });
 
   it('keeps what the client is likely to raise apart: their ten days, the decision with the sponsor, and go-live with what brings it back', async () => {

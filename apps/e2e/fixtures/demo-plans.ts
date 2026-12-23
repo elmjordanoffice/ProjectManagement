@@ -202,7 +202,7 @@ function draft(brief: string, kind: Kind, lang: Lang) {
             omar,
             { en: 'Delivery on budget, and no penalty.', ar: 'التسليم ضمن الميزانية ودون غرامة.' },
             'high',
-            { en: 'The monthly steering committee, and a call for any decision on scope or cost.', ar: 'اجتماع اللجنة التوجيهية الشهري، واتصال عند أي قرار يخص النطاق أو التكلفة.' },
+            { en: 'The steering committee, and a call for any decision on scope or cost.', ar: 'اجتماع اللجنة التوجيهية، واتصال عند أي قرار يخص النطاق أو التكلفة.' },
           ),
           ...person(
             b.person('Khalid Mansour'),
@@ -275,7 +275,8 @@ function draft(brief: string, kind: Kind, lang: Lang) {
             ? [
                 {
                   deliverable: '',
-                  activity: lang === 'ar' ? 'تقرير التقدم كل أسبوعين' : 'Progress report every two weeks',
+                  // The contract gives two rhythms for its reports, so the plan names none here.
+                  activity: lang === 'ar' ? 'تقرير التقدم' : 'Progress report',
                   cells: refs(hana, layla, salma).map((p, i) => ({ person: p, letter: (['R', 'A', 'I'] as const)[i]! })),
                   refs: refs(report),
                   why: '',
@@ -523,7 +524,7 @@ function email(brief: string, lang: Lang) {
       body: [
         'Dear Salma,',
         '',
-        'I am Layla Haddad, and I will manage the patient portal project for Sarab Systems. Yousef Karim leads the technical work, and Hana Aziz will send you our progress report every two weeks.',
+        'I am Layla Haddad, and I will manage the patient portal project for Sarab Systems. Yousef Karim leads the technical work, and Hana Aziz will send you our progress reports.',
         '',
         'We would like to hold the kickoff meeting soon. Could you suggest two or three times that suit you and your team?',
         '',
@@ -541,7 +542,7 @@ function email(brief: string, lang: Lang) {
       body: [
         'الأستاذة سلمى المحترمة،',
         '',
-        'أنا ليلى حداد، وسأدير مشروع بوابة المرضى من جانب سراب للأنظمة. ويقود يوسف كريم الأعمال التقنية، وسترسل إليكم هناء عزيز تقرير التقدم كل أسبوعين.',
+        'أنا ليلى حداد، وسأدير مشروع بوابة المرضى من جانب سراب للأنظمة. ويقود يوسف كريم الأعمال التقنية، وسترسل إليكم هناء عزيز تقارير التقدم.',
         '',
         'نودّ عقد اجتماع الانطلاق قريبًا، فهل تقترحون موعدين أو ثلاثة تناسبكم وتناسب فريقكم؟',
         '',

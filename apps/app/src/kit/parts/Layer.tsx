@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Modal } from 'react-native';
+import { SheetToasts } from '../../ui/Toast';
 import { OwnWords } from '../Words';
 
 export interface LayerProps {
@@ -18,6 +19,7 @@ export function Layer({ here = false, onClose, children }: LayerProps) {
   return (
     <Modal transparent visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <OwnWords>{children}</OwnWords>
+      <SheetToasts open />
     </Modal>
   );
 }

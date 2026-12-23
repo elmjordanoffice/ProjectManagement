@@ -1,0 +1,194 @@
+/* The moments between pages: what they add to the kit's own arrangement. Every colour and size comes from the kit's variables. */
+.part{margin-top:44px} html[data-size=phone] .part{margin-top:36px}
+.ruler{touch-action:pan-y;cursor:grab;user-select:none;border-radius:var(--r-field)} .ruler:active{cursor:grabbing} .given{display:flex;align-items:flex-start;gap:8px;min-height:68px} .given .grow{flex:1;min-width:0} .given .dayf{max-width:220px;margin-block:-2px 0;font-size:1.25rem} .given>.sq{margin-top:-2px} .given+.ruler{margin-top:10px}
+.dayin{min-height:44px;border-radius:var(--r-field);text-decoration:underline dotted 2px;text-decoration-color:var(--control);text-underline-offset:7px} .dayin:hover{text-decoration-color:var(--ink)}
+.grow{flex:1;min-width:0}
+
+/* ---- a panel for a record ---- */
+.panel>header.phd{align-items:flex-start;gap:12px} .phd .pmk{flex:none;padding-top:5px} .phd .sq{margin:-8px;flex:none} .phd .sq.x{margin-inline-start:0} .phd .sq+.sq{margin-inline-start:-4px} .phd .grow+.sq{margin-inline-start:4px}
+.opened .panel{animation:none} .panel h2{text-wrap:balance}
+.panel>footer .acts{min-height:44px} .panel>footer>.t-small{margin-top:-2px}
+.panel .part{margin-top:28px} .panel .sec1{margin-top:24px}
+html[data-size=tablet] .panel{width:460px}
+.unsaved{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--r-field);background:var(--quiet);font-size:.875rem;line-height:1.25rem} .unsaved .ic{margin-top:1px} html[lang=ar] .unsaved{line-height:1.4375rem}
+.btn.busy{cursor:default} .btn.busy:active{transform:none} .spin{width:18px;height:18px;border-radius:50%;border:2.5px solid currentColor;border-inline-end-color:transparent;flex:none;animation:turn .8s linear infinite} .spin.ink{width:16px;height:16px;border-width:2px} @keyframes turn{to{rotate:360deg}}
+@media (prefers-reduced-motion:reduce){.spin{animation:turn 4s linear infinite!important}}
+
+/* ---- facts, folds, a share, faces to choose, a switch ---- */
+.fact1{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;border-top:1px solid var(--hair)} .fact1:first-child{border-top:0} .fact1>.t-note{flex:none} .val1{display:inline-flex;align-items:center;gap:8px;min-height:44px;text-align:end;min-width:0} button.val1:hover span{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}
+.fold1{border-top:1px solid var(--hair)} .foldrow{display:flex;align-items:center;gap:12px;width:100%;min-height:52px} .foldrow .val{flex:1;min-width:0;text-align:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .foldrow .ic{color:var(--mute)} .foldrow:hover .m5{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px} .foldin{padding-bottom:16px}
+.pcth{display:flex;align-items:center;gap:8px} .pbar{height:8px;border-radius:4px;background:var(--fill);margin-top:8px;overflow:hidden} .pbar i{display:block;height:100%;border-radius:4px;background:var(--ink);transition:width .25s var(--curve)}
+.seats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-inline:-8px} .more1{background:none!important;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--control)} .seat{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;min-height:78px;padding:6px 2px;border-radius:var(--r-choice);text-align:center} .seat:hover{background:var(--hover)} .seat .ring1{padding:3px;border-radius:50%} .seat .ring1{position:relative} .seat .tk{position:absolute;inset-block-end:-1px;inset-inline-end:-1px;width:22px;height:22px;border-radius:11px;background:var(--ink);color:var(--paper);box-shadow:0 0 0 2px var(--paper);display:none;align-items:center;justify-content:center} .seat:is([aria-checked=true],[aria-pressed=true]) .tk{display:flex} .seat:is([aria-checked=true],[aria-pressed=true]) .ring1{box-shadow:0 0 0 2px var(--ink)} .seat:is([aria-checked=true],[aria-pressed=true]) .t-small{font-weight:600} html[dir=rtl] .seat bdi[lang=en]{text-align:center}
+.swrow{display:flex;align-items:center;gap:20px;width:100%;min-height:56px;padding:8px 0} .sw{flex:none;width:46px;height:28px;border-radius:14px;padding:3px;background:var(--control);transition:background-color .15s} .sw i{display:block;width:22px;height:22px;border-radius:11px;background:#fff;transition:translate .15s} [aria-checked=true]>.sw{background:var(--ink)} [aria-checked=true]>.sw i{translate:18px 0;background:var(--paper)} html[dir=rtl] [aria-checked=true]>.sw i{translate:-18px 0}
+.area{padding:11px 14px;align-items:flex-start} .area textarea{flex:1;min-width:0;width:100%;font:inherit;color:inherit;background:none;border:0;outline:0;resize:none;field-sizing:content;min-height:calc(1lh*var(--rows,1))} .area textarea::placeholder{color:var(--mute);opacity:1} html[dir=rtl] textarea[dir=ltr]{text-align:left}
+.from{display:flex;gap:8px;align-items:flex-start} .from svg{margin-top:5px}
+.pick1{position:relative} .pickb{text-align:start} .pickb:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.lab{display:block;margin-bottom:6px}
+.stack1>*+*{margin-top:20px}
+
+/* ---- the switcher and the account ---- */
+.menu.wide{width:392px;max-width:calc(100vw - 16px);--paper-here:var(--raised)} .menu .prow{flex-direction:column;align-items:stretch;gap:6px;padding:9px 12px 11px} .pl{display:flex;align-items:center;gap:10px} .prow .pl .end{text-align:end} .prow .st1{display:inline-flex;align-items:center;gap:7px;white-space:nowrap} .mcal{padding:4px 12px 0;height:24px} .mcal span{display:inline-block} .menu .prow+.prow{border-top:0}
+.menu .prow[aria-current]{background:var(--hover)} .mwho{display:flex;flex-direction:column;padding:8px 12px 10px} .mhead{padding:8px 12px 2px} .menu [role=menuitemradio]{gap:11px} .menu [role=menuitemradio][aria-checked=true]{font-weight:600}
+/* Every menu row's sign has one slot of 20, so the words of all rows start on one line. The project menu opens over the head it belongs to, and the account's covers Deputy's button whole. */
+.menu :is(a,button)>.ic:first-child{width:20px!important;flex:none;box-sizing:border-box} #projects{top:14px!important} html[data-size=phone] #projects{top:8px!important} #account{min-width:264px;margin-inline-start:-14px;margin-top:3px}
+
+/* ---- Deputy's panel ---- */
+.dl{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;line-height:1.375rem}
+.dwords{display:flex;align-items:flex-start;gap:14px;width:100%;padding:4px 0} .dwords .t-name{flex:1;font-size:1.5rem;line-height:1.9375rem} .dwords .ic{margin-top:4px} .dwords:hover .t-name{text-decoration:underline;text-decoration-color:var(--control);text-decoration-thickness:1.5px;text-underline-offset:5px}
+.proof{margin:18px 0 10px} .said1{margin-top:6px;padding-inline-start:14px;border-inline-start:2px solid var(--hair)} .said1[dir=ltr]{text-align:left}
+.calm{display:flex;align-items:center;gap:12px;min-height:52px} .log li{display:flex;justify-content:space-between;gap:16px;padding:10px 0}
+
+/* ---- search ---- */
+.scrim.show{display:block!important} .panel.finder{inset-inline:0;margin-inline:auto;top:72px;bottom:auto;width:680px;max-width:calc(100vw - 48px);height:auto;max-height:calc(100vh - 88px);padding:0;gap:0;transform-origin:50% 0;animation-name:grow;border-radius:var(--r-card)}
+.fhead{display:flex;align-items:center;gap:12px;min-height:64px;padding:0 20px} .fhead :is(input,textarea){flex:1;min-width:0;height:56px;font:inherit;font-size:1.25rem;line-height:1.75rem;color:inherit;background:none;border:0;outline:0} .fhead textarea{height:auto;min-height:56px;padding:14px 0;resize:none;field-sizing:content;max-height:calc(4lh + 28px)} .fhead :is(input,textarea)::placeholder{color:var(--mute);opacity:1} .fhead .act{display:none} .finder:has(:is(input,textarea):focus-visible) .fhead{box-shadow:0 2px 0 var(--focus)}
+.fscope.seg{margin:0;padding:0 7px;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)} .fscope button{font-size:.875rem;line-height:1.25rem}
+.finder .inner{margin:0!important;padding:8px 8px 14px!important;mask-image:none!important} .hh{padding:12px 12px 4px} .hit{display:flex;align-items:flex-start;gap:14px;min-height:48px;padding:10px 12px;border-radius:var(--r-choice)} .hit>.keys,.hit>.car{align-self:center;flex:none} .hit:hover{background:var(--hover)} .hit.on{background:var(--fill)} .hm{flex:none;width:32px;min-height:1.5rem;display:flex;justify-content:center;align-items:center} .hn{display:block;font-weight:500;line-height:1.5rem;text-wrap:pretty} .hn.quiet{font-weight:400;color:var(--mute)} .hl{font-weight:600;color:var(--ink)} .hit.on .hn.quiet{color:var(--ink-2,var(--mute))} .cite .car{align-self:center;flex:none;color:var(--mute)}
+.finder>footer.t-small{flex-direction:row;flex-wrap:wrap;gap:4px 20px;padding:12px 20px;border-top:1px solid var(--hair)} .finder>footer>span:nth-child(2):last-child{margin-inline-start:auto}
+.ans{padding:14px 12px 6px} .anstext{font-size:1.5rem;line-height:2.125rem;font-weight:400;letter-spacing:-.01em;text-wrap:pretty} .anstext b{font-weight:600} html[lang=ar] .anstext{line-height:2.5rem;letter-spacing:0} .anstext sup{font-size:.8125rem;line-height:0;color:var(--mute);font-weight:600;margin-inline-start:2px} .cites{margin-top:16px} .cites>li{border-top:1px solid var(--hair)} .cite{display:flex;gap:14px;width:100%;padding:12px 0;align-items:flex-start} .cite>b{width:16px;color:var(--mute);line-height:1.5rem} .cite .quote[dir=ltr]{text-align:left} html[dir=rtl] .cite .quote{text-align:right} .cite:hover .quote{text-decoration:underline;text-decoration-color:var(--control);text-underline-offset:4px}
+html[data-size=phone] .panel.finder{inset:0;max-width:none;width:auto;height:auto;max-height:none;border-radius:0;box-shadow:none;background:var(--paper)} html[data-size=phone] .fhead{padding:4px 12px 0 20px} html[data-size=phone] .fhead .act{display:inline-flex} html[data-size=phone] .fhead>.ic{display:none} html[data-size=phone] .fhead :is(input,textarea){font-size:1.125rem;line-height:1.5rem} html[data-size=phone] .fhead .x1{display:none} html[data-size=phone] .finder .inner{flex:1;padding:4px 8px!important} html[data-size=phone] .finder .keys{display:none} html[data-size=phone] .finder>footer:not(:has(>:not(.keys))){display:none} html[data-size=phone] .anstext{font-size:1.25rem;line-height:1.8125rem} html[data-size=phone][lang=ar] .anstext{line-height:2.1875rem} html[data-size=phone] .fscope.seg{padding-inline:7px}
+
+/* ---- steps ---- */
+.steps{display:flex;align-items:center;gap:8px 28px} .steps li{display:flex;align-items:center;color:var(--mute);font-weight:500} .steps :is(button,.s1){display:inline-flex;align-items:center;gap:8px;min-height:44px} .steps i{font-style:normal;width:24px;height:24px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;font-size:.8125rem;font-weight:600;box-shadow:inset 0 0 0 1.5px var(--control)} .steps .on{color:var(--ink);font-weight:600} .steps .on i{background:var(--ink);color:var(--paper);box-shadow:none} .steps button .ic{width:24px;height:24px;padding:6px;border-radius:12px;background:var(--fill);color:var(--ink)} .steps button:hover span{text-decoration:underline;text-underline-offset:4px} html[data-size=phone] .steps{gap:4px 16px} html[data-size=phone] .steps li:not(.on) span:not(.s1){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} html[data-size=phone] .steps li:not(.on){min-width:32px;justify-content:center}
+
+/* ---- pages without the app's frame: a new project, an invitation, sign-in ---- */
+.alone{min-height:100vh;display:flex;flex-direction:column} .abar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;min-height:72px;padding:12px 40px} html[data-size=phone] .abar{padding:6px 20px;min-height:56px} .abar .sq{margin:0;justify-self:start} .abar>:last-child{justify-self:end} .abar:not(:has(>:nth-child(3))){grid-template-columns:1fr auto}
+.aw{width:100%;max-width:1200px;margin-inline:auto;padding-inline:40px} html[data-size=tablet] .aw{padding-inline:32px} html[data-size=phone] .aw{padding-inline:20px}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:0 72px;align-items:start} html.mid .duo{grid-template-columns:minmax(0,1fr)} html[data-size=phone] .duo{grid-template-columns:minmax(0,1fr)}
+/* The first step takes the contract on the whole page: the project's own card says where a file would go while it is held over it. */
+.pcard.over{box-shadow:inset 0 0 0 2px var(--ink)}
+.pcard{border-radius:var(--r-card);background:var(--quiet);--paper-here:var(--quiet);padding:28px 28px 24px} html[data-size=phone] .pcard{padding:20px;border-radius:var(--r-choice)} .pcard .blank{display:block;height:12px;border-radius:6px;background:var(--fill)} .pcard .two3{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px} .field input{min-width:0;width:100%} html[data-size=phone] .fgrid{grid-template-columns:minmax(0,1fr);gap:18px} .fgrid .full{grid-column:1/-1}
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px} .ways.row4{grid-template-columns:repeat(4,minmax(0,1fr))} .way1{position:relative;display:flex;flex-direction:column;gap:12px;padding:16px 16px 14px;border-radius:var(--r-choice);background:var(--raised);box-shadow:var(--lift);text-align:start;--paper:var(--raised)} .way1:hover{box-shadow:inset 0 0 0 1.5px var(--control),var(--lift)} .way1[aria-checked=true]{box-shadow:inset 0 0 0 2px var(--ink)} .way1 .tk{position:absolute;top:12px;inset-inline-end:12px;opacity:0} .way1[aria-checked=true] .tk{opacity:1} html[data-size=phone] .ways{grid-template-columns:1fr} html[data-size=phone] .way1{flex-direction:row;align-items:center;gap:16px} .way1 .grow{flex:none} html[data-size=phone] .way1 .grow{flex:1;padding-inline-end:20px}
+.sides>*+*{margin-top:32px}
+.signs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);flex:1;min-height:100vh} .signs .sl{display:flex;flex-direction:column;padding:40px 64px 40px} .signs .sr1{background:var(--quiet);--paper-here:var(--quiet);display:flex;flex-direction:column;justify-content:center;padding:64px} html.mid .signs{grid-template-columns:minmax(0,1fr);min-height:0} html[data-size=phone] .signs{grid-template-columns:minmax(0,1fr);min-height:0} html[data-size=phone] .signs .sl{padding:24px 20px 28px;min-height:calc(100vh - 230px)} html.mid .signs .sl{padding:48px 80px} html.mid .signs .sr1{padding:48px 80px} html[data-size=phone] .signs .sr1{padding:24px 20px 32px}
+.line3{box-shadow:inset 0 0 0 1.5px var(--control)} .line3:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.devs{display:grid;grid-template-columns:1fr 1fr;gap:0 24px} .devs button{display:flex;align-items:center;gap:12px;min-height:52px;width:100%;border-top:1px solid var(--hair)} .devs button:hover .m5{text-decoration:underline;text-underline-offset:4px} html[data-size=phone] .devs{grid-template-columns:1fr}
+
+/* ---- settings ---- */
+.sets>section{display:grid;grid-template-columns:260px minmax(0,640px);gap:0 48px;padding-block:32px;border-top:1px solid var(--hair)} .sets>section:first-child{border-top:0;padding-top:8px} html.mid .sets>section{grid-template-columns:200px minmax(0,1fr);gap:0 28px} html[data-size=phone] .sets>section{display:block;padding-block:24px} html[data-size=phone] .sets>section>:first-child{margin-bottom:12px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px} .tiles.t2{grid-template-columns:repeat(2,minmax(0,1fr))} .tile{display:block;text-align:start} .tile .pv{display:block;position:relative;border-radius:var(--r-choice);overflow:hidden;box-shadow:0 0 0 1px var(--hair)} .tile:hover .pv{box-shadow:0 0 0 1.5px var(--control)} .tile[aria-checked=true] .pv{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink)} .tile .tw{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:500} .tile[aria-checked=true] .tw{font-weight:600} .tile .tk{opacity:0} .tile[aria-checked=true] .tk{opacity:1} .tile .lg{display:flex;align-items:center;justify-content:center;height:112px} html[data-size=phone] .tile .lg{height:84px} html[data-size=phone] .tile .tw{font-size:.875rem;line-height:1.25rem;gap:4px} html[data-size=phone] .tiles{gap:12px}
+/* What an outsider opens: the words, and what they are about beside them. */
+.guest1{grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:0 56px;align-items:start} html:is([data-size=phone],.mid) .guest1{grid-template-columns:minmax(0,1fr);gap:28px} html[data-size=tablet] .guest1{grid-template-columns:minmax(0,1fr);gap:32px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px} .week button{min-width:0;overflow:hidden;padding:0;min-height:56px;border-radius:var(--r-field);font-weight:600;text-align:center;box-shadow:inset 0 0 0 1.5px var(--control);color:var(--mute)} .week button[aria-pressed=true]{background:var(--ink);color:var(--paper);box-shadow:none} html[data-size=phone] .week{gap:4px;grid-template-columns:repeat(auto-fit,minmax(44px,1fr))} html[data-size=phone] .week button{min-height:48px;font-size:.875rem;font-weight:500}
+.lrow{display:flex;align-items:center;gap:16px;min-height:56px;border-top:1px solid var(--hair)} .lrow:first-child{border-top:0}
+
+/* ---- the conversation ---- */
+.dayl{display:flex;align-items:center;gap:16px;margin:26px 0 6px} .dayl::after{content:"";flex:1;height:1px;background:var(--hair)} .dayl:first-child{margin-top:0}
+.msg{position:relative;display:grid;grid-template-columns:32px minmax(0,1fr);gap:0 14px;padding:10px 0} .msg .face{margin-top:2px} .msg .by1{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap} .msg .tx{font-size:1rem;line-height:1.5rem;text-wrap:pretty} .msg .tx{text-align:start} .msg .re{display:flex;gap:8px;align-items:baseline;margin:2px 0 4px;color:var(--mute)} .msg .mo{position:absolute;top:2px;inset-inline-end:-8px;opacity:0;display:flex;background:var(--raised);border-radius:var(--r-field);box-shadow:0 0 0 1px var(--glass-edge),var(--float)} .msg:is(:hover,:focus-within) .mo{opacity:1} html[data-size=phone] .msg .mo{display:none} .msg.lit1{background:var(--quiet);--paper-here:var(--quiet);border-radius:var(--r-choice);margin-inline:-14px;padding-inline:14px}
+.prop{position:relative;padding:14px 16px 8px;border-radius:var(--r-choice);background:var(--raised);box-shadow:var(--lift)} .prop .t-body{line-height:1.375rem} .prop.done1{background:none;box-shadow:inset 0 0 0 1px var(--hair);padding-block:6px} .notes1>*+*{margin-top:16px} .mine1{margin:6px 0 4px;margin-inline-start:46px}
+.pic1{display:block;margin-top:8px;width:min(100%,360px);border-radius:var(--r-choice);overflow:hidden;box-shadow:inset 0 0 0 1px var(--hair)} .rec1{display:inline-flex;align-items:center;gap:8px;min-height:32px;margin-top:4px;font-size:.875rem;line-height:1.25rem;font-weight:500}
+/* One writing field for Deputy, a comment and the conversation: the house field, and an arrow that is quiet until something is written. */
+.wbox{padding:4px 4px 4px 14px;align-items:flex-end;min-height:52px} html[dir=rtl] .wbox{padding:4px 14px 4px 4px} .wbox textarea{flex:1;min-width:0;font:inherit;color:inherit;background:none;border:0;outline:0;resize:none;field-sizing:content;max-height:calc(6lh);padding:10px 0;line-height:1.5rem} .wbox textarea::placeholder{color:var(--mute);opacity:1} .wbox .sq{margin:0} .wbox .send{border-radius:calc(var(--r-field) - 4px);background:var(--accent);color:var(--on-accent)} .wbox .send:hover{background:var(--accent)} .wbox .send[aria-disabled=true]{background:var(--fill);color:var(--mute)}
+
+/* ---- the day a page stands for something else ---- */
+.void{max-width:640px} .void .acts{margin-top:8px} .wide1{max-width:560px}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:12px} html[data-size=phone] .vs{grid-template-columns:1fr} .vs .choice{align-items:flex-start;padding:16px 18px}
+.ghost{color:var(--mute)} .ghost .field{box-shadow:inset 0 0 0 1.5px var(--hair)} .late3{display:flex;align-items:center;gap:12px;min-height:44px}
+.opts2{display:grid;grid-template-columns:1fr 1fr;gap:12px} html[data-size=phone] .opts2{grid-template-columns:1fr} .opt2{padding:18px 20px;border-radius:var(--r-choice);box-shadow:inset 0 0 0 1px var(--hair)} .opt2.took{box-shadow:inset 0 0 0 2px var(--ink)} .opt2.not .nm{color:var(--mute)}
+.crumb{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:500;color:var(--mute)} .crumb:hover{color:var(--ink)} .qline{max-width:640px}
+
+/* ---- one of several, each with what it means; and the logo, which is a file and never drawn ---- */
+.rl{display:grid;gap:8px} .rl1{display:flex;gap:14px;align-items:center;width:100%;min-height:44px;padding:10px 14px;border-radius:var(--r-choice);text-align:start;box-shadow:inset 0 0 0 1px var(--control)} .rl1:hover{background:var(--hover)} .rl1 .tk{opacity:0;flex:none} .rl1[aria-checked=true]{box-shadow:inset 0 0 0 2px var(--ink)} .rl1[aria-checked=true] .tk{opacity:1} .rl1[aria-checked=true] .m5{font-weight:600}
+.logo{display:block;width:176px;aspect-ratio:1600/254;background:url(../../../../apps/app/assets/brand/logo.png) center/contain no-repeat} html.dark .logo{background-image:url(../../../../apps/app/assets/brand/logo-reverse.png)} html[lang=ar] .logo{width:138px;aspect-ratio:1600/588;background-image:url(../../../../apps/app/assets/brand/logo-ar.png)} html.dark[lang=ar] .logo{background-image:url(../../../../apps/app/assets/brand/logo-ar-reverse.png)} html[data-size=phone] .logo{width:140px} html[data-size=phone][lang=ar] .logo{width:112px}
+.kb{min-width:36px;padding:4px 10px;border-radius:8px;background:var(--fill);font:inherit;font-size:.875rem;line-height:1.25rem;font-weight:500;text-align:center} .hol{padding:20px 24px 24px;border-radius:var(--r-choice);background:var(--quiet);--paper-here:var(--quiet)} html[data-size=phone] .hol{margin-inline:-20px;border-radius:0;padding:20px}
+.mv{width:100%;border-collapse:collapse;table-layout:fixed} .mv th{text-align:start;font-weight:inherit;vertical-align:bottom} .mv thead th{padding-bottom:6px;color:var(--mute)} .mv tbody tr:first-child th{border-top:1px solid var(--hair);padding-top:10px} .mv td{padding:2px 0 10px}
+.sk{display:block;border-radius:6px;background:var(--fill)}
+.said1 mark{background:none;color:inherit;font-weight:600;border-bottom:2px solid var(--ink)}
+/* A workbench's compact line: its name, the one thing it says, and its actions at the far end. On a phone the words stand under the name. */
+.cline{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 16px;align-items:center;min-height:48px} .cline>.t-note{padding-top:6px} .cline>.end{grid-column:3} html[data-size=phone] .cline{grid-template-columns:minmax(0,1fr) auto} html[data-size=phone] .cline>.t-note{grid-row:2;grid-column:1/-1;padding-top:0} html[data-size=phone] .cline>.end{grid-column:2;grid-row:1}
+.panel .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px} .panel .choice{align-items:flex-start;min-width:0;padding:16px}
+
+/* English words on an Arabic page: they start at the page's own start, beside their name, and still read from the left. */
+/* English words on an Arabic page keep the side of the face they belong to: the block is as wide as its own words, 34 letters at most, and stands at the page's start; the lines in it keep their own direction. */
+.msg .tx,.said1,.pin1 .tx{width:fit-content;max-width:min(100%,34em)}
+.field input[lang=en]{font-family:Inter,sans-serif} [lang=ar]{font-family:"IBM Plex Sans Arabic",sans-serif}
+html.mid .duo>aside{position:static!important;margin-top:56px}
+.lrow>.act,.row>.act{justify-content:flex-end;padding-inline:0}
+.rows .by2{display:block}
+
+/* ---- the third round ---- */
+/* A row's stone stands on the middle of its words, and in a row with a date on the first line of them, as its caret does. */
+.row>.st{display:flex;justify-content:center;flex:none;min-width:16px} .row:not(.by)>.st svg{translate:0 -2px} .by>.st{padding-top:2px} .by>.st+.car{align-self:flex-start;margin-top:4px}
+.field textarea[lang=en]{font-family:Inter,sans-serif} html[dir=rtl] input[dir=ltr]{text-align:right}
+/* English titles and drafts on an Arabic page start at the page's own start. */
+html[dir=rtl] :is(.dl,.dwords .t-name)[dir=ltr]{text-align:right}
+/* A short act at the end of a row or a bar ends where the row ends. */
+.who>.act:last-child,header>.act:last-child,.delrow>.act{justify-content:flex-end;margin-inline-start:auto;padding-inline:0}
+/* Two notes under search stand one under the other where they don't fit on one line. */
+html[data-size=phone] .finder>footer.t-small:not(:has(>.keys)){flex-direction:column;align-items:flex-start;gap:2px;padding-bottom:20px} html[data-size=phone] .finder>footer>span:nth-child(2):last-child{margin-inline-start:0} html[data-size=phone] .ans{padding-top:18px}
+/* What is typed stands at the field's own start, on the right of an Arabic page even when it is a Latin word. */
+.finder .fhead :is(input,textarea){text-align:start} html[dir=rtl] .finder .fhead :is(input,textarea){text-align:right} html[data-size=phone] .fhead{padding-inline:20px 12px}
+/* Offline: the line sits on the page's own ground, and a button that waits for the connection says so. */
+
+.delrow:not(.d-row){display:flex;align-items:center;gap:12px;min-height:65px}
+.prop.done1{padding-block:14px 6px} .kept1{margin-top:2px;justify-content:space-between} .kept1 .said{font-size:.875rem;line-height:1.25rem;font-weight:500}
+.panel .choice{justify-content:flex-start}
+.rec1 svg{translate:0 -3px} :is(.who,.row)>.sq:last-child{justify-content:flex-end} :is(.who,.row)>.sq:last-child:hover{background:none;color:var(--mute)} html[data-size=tablet] .abar{padding-inline:32px} html[data-size=tablet] .abar>.sq:first-child{margin-inline-start:-13px}
+.open1{display:grid;grid-template-columns:minmax(0,1fr);gap:28px} html[data-size=desktop] .open1{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start} html[data-size=desktop] .own1{padding-top:8px} html[data-size=desktop] .next1>section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px} html[data-size=desktop] .next1>section>*{margin-top:0!important} .mast .end>.sq:last-child{margin-inline-end:-11px} .next1{margin-top:44px} html[data-size=desktop] .next1{margin-top:56px} html[data-size=tablet] .next1{max-width:640px} html[data-size=tablet] .own1{max-width:640px}
+.rolep{display:inline-flex;gap:6px;align-items:center;min-height:28px} .steps button{min-width:44px;justify-content:center} .msg .re{min-height:24px;align-items:center} @media (pointer:coarse){.rolep,.msg .re{min-height:44px}} html:is([data-size=phone],[data-size=tablet]) :is(.dayin,.rolep,.msg .re){min-height:44px} html:is([data-size=phone],[data-size=tablet]) .rolep{margin-block:-10px} html:is([data-size=phone],[data-size=tablet]) .msg .re{margin-block:-8px -6px}
+.named{padding-top:6px;margin-bottom:-3px} :is(.choices,.answers) button[aria-disabled=true]{box-shadow:none;background:var(--fill);color:var(--mute);cursor:default}
+.said1,.dl{text-wrap:pretty}
+.msg .re{max-width:100%;text-align:start} .msg .re .one{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* The path of a milestone owed to the client: four steps joined by a line, solid as far as it has come. */
+.path4 li{position:relative;display:flex;gap:12px;padding-bottom:16px} .path4 li:last-child{padding-bottom:0} .path4 .st{width:20px;display:flex;justify-content:center;padding-top:7px;flex:none}
+.path4 li:not(:last-child)::after{content:"";position:absolute;inset-inline-start:9px;top:26px;bottom:-1px;border-inline-start:2px solid var(--planned)} .path4 li.was::after{border-color:var(--ink)}
+html[data-size=tablet] .sets .t-note{text-wrap:balance}
+a.foldrow{color:inherit;text-decoration:none}
+
+/* ---- while a panel is open ---- */
+/* One rule: the page's own orange turns to an outline for as long as any panel is open, whether or not the panel has an orange action yet, so it never goes out and comes back as the panel changes. */
+body:has(>.panel:not(.finder)) main .btn.go{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--control)}
+/* A phone's sheet can be pulled to the whole screen, and the short line at its top says so. */
+.grab{position:absolute;top:8px;inset-inline:0;margin-inline:auto;width:36px;height:5px;border-radius:3px;background:var(--control)} html[data-size=phone] .panel:not(.finder)>header.phd{padding-top:6px}
+/* What runs under the foot fades over the last 28 points at every width, so no line of words is ever cut by an edge. */
+.panel:not(.finder)>.inner{mask-image:linear-gradient(to top,transparent 2px,#000 30px);padding-bottom:30px}
+/* At a large text size the foot is no longer held: it follows what is above it, and the whole sheet moves. */
+html.big .panel:not(.finder){overflow-y:auto;display:block} html.big .panel:not(.finder)>.inner{overflow:visible;mask-image:none;flex:none} html.big .panel:not(.finder)>footer{position:static}
+/* Latin names on an Arabic page keep the Latin line height, so a name of two lines stays one thing. */
+html[lang=ar] :is(.t-name,.t-title,.t-body,.nm)>bdi[lang=en]:only-child{line-height:1.3;display:inline-block;max-width:100%}
+.lb.hot{background:none} .gem{vertical-align:-.2em;flex:none}
+.offer{display:flex;gap:10px;align-items:flex-start;margin-top:10px} .offer>.ic,.offer>svg{margin-top:4px;flex:none} .offer .act{margin-top:-10px;flex:none}
+/* What was just added is lit for a moment in its place, then stands as any other row. */
+.entry.new1{box-shadow:inset 0 0 0 2px var(--ink);background:var(--paper)} html:not(.still) .entry.new1{animation:lit-new 6s var(--curve) forwards} @keyframes lit-new{70%{box-shadow:inset 0 0 0 2px var(--ink)}to{box-shadow:inset 0 0 0 2px transparent}}
+.val1.pickb{justify-content:space-between;width:100%;padding:8px 12px;margin-top:4px}
+/* The quiet end of a page: what else there is, side by side on its own ground. */
+.foot2{margin-top:64px} html[data-size=phone] .foot2{margin-top:44px} .two2{display:grid;gap:36px 24px;max-width:640px} html[data-size=desktop] .two2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:none} .two2 .rows{margin-top:6px}
+/* Starting a project: the step and its foot, with the project's card beside it. The foot stays on the screen while the step moves under it. */
+.new2{grid-template-columns:minmax(0,1fr) 368px;gap:0 48px} .new2>aside{position:sticky;top:24px} .stepin{display:flex;flex-direction:column;min-height:calc(100vh - 96px)} .stepin>div:first-child{flex:1} .afoot{position:sticky;bottom:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;padding:16px 24px 28px;margin:20px -24px 0;background:linear-gradient(to top,var(--paper) calc(100% - 20px),transparent);z-index:2}
+html[data-size=phone] .afoot{padding:16px 20px 24px;margin-inline:-20px} html[data-size=desktop] .ways.row4 .way1{padding-inline:14px}
+.alone>.aw{padding-top:24px} html[data-size=phone] .alone>.aw{padding-top:8px} html:not([data-size=desktop]) .new2{grid-template-columns:minmax(0,1fr)} html:not([data-size=desktop]) .stepin{min-height:calc(100vh - 80px)} html.big .afoot{position:static}
+.fgrid.three{grid-template-columns:repeat(3,minmax(0,1fr))} .fgrid .wide2{grid-column:span 2} html[data-size=phone] .fgrid.three{grid-template-columns:minmax(0,1fr)} html[data-size=phone] .fgrid .wide2{grid-column:auto} .ways.row4{gap:24px} html[data-size=phone] .ways.row4{grid-template-columns:minmax(0,1fr);gap:12px}
+.abar.one{display:flex;gap:8px} .abar.one>.grow{flex:1;min-width:0} .abar.one>.sq:first-child{margin-inline-start:-12px} .abar.one>.sq:last-child{margin-inline-end:-10px}
+.pline{display:flex;align-items:baseline;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;padding:12px 16px;margin-bottom:20px;border-radius:var(--r-choice);background:var(--quiet)} .pline .blank{display:inline-block;height:12px;border-radius:6px;background:var(--fill)}
+/* Sign-in: the words keep their place whatever opens under them. */
+.sm1{margin-top:max(48px,18vh);width:100%;max-width:560px} .two1{display:flex;flex-direction:column;gap:12px;margin-top:28px;max-width:440px} .signs .sl>footer{margin-top:40px} .signs .sr1>*{position:relative} html[data-size=phone] .sm1{margin-top:36px} html[data-size=phone] .signs .sl>footer{margin-top:16px} html[data-size=phone] .signs .sl{min-height:0;padding-bottom:16px} html[data-size=phone] .signs{grid-template-rows:auto 1fr;min-height:100vh} html[data-size=phone] .signs .sr1{padding:20px 20px 20px} html.mid:not([data-size=phone]) .signs{grid-template-rows:auto 1fr;min-height:100vh}
+/* The conversation: the page is as tall as the window, its messages scroll in their own area, and the notice above them and the writing box under them stay. The three stand on the house's twelve columns, eight for the words and four for what is beside them. */
+.cv>.in{display:flex;flex-direction:column;height:max(100dvh,36rem);margin-bottom:-8px;padding-top:32px} html[data-size=phone] .cv>.in{height:max(calc(100dvh - 56px),36rem);margin-bottom:-120px;padding:4px 0 94px} html[data-size=tablet] .cv>.in{padding-top:28px}
+.cv .cline{flex:none} .cv .cline .seg{margin:0;padding:0} .cv .cline .end{gap:4px 20px;flex-wrap:nowrap} .cv .nl{padding-top:4px} html[data-size=phone] .cv .nl{grid-row:2;grid-column:1/-1;padding-top:0;margin-top:-6px}
+.talk{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:0 24px;flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;outline-offset:-3px;margin-inline:-14px;padding:24px 14px 18px;mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 18px),transparent)} .talk>.rows1{grid-column:span 8;display:flex;flex-direction:column} .talk>.rows1>:first-child{margin-top:auto} .talk>.level{grid-column:span 4;position:relative} .level>.prop{position:absolute;inset-inline:0} html:is(.mid,[data-size=phone],.big) .talk>.rows1{grid-column:1/-1}
+.write{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:0 24px;flex:none;padding:8px 0 20px;align-items:center} .write>:first-child{grid-column:span 8} .readby{grid-column:span 4} html:is(.mid,[data-size=phone],.big) :is(.write>:first-child,.readby){grid-column:1/-1} html:is(.mid,[data-size=phone],.big) .readby{display:flex;min-height:44px;align-items:center;justify-content:space-between;gap:0 16px;flex-wrap:wrap} html[data-size=phone] .write{padding:6px 0 0}
+.told{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin-top:6px;border-block:1px solid var(--hair);text-align:start;flex:none} .told>.one{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} html[dir=rtl] .told>.one{text-align:right} .told .ic{flex:none} .told.open{align-items:flex-start;padding:10px 0} .told.open .tx{width:fit-content;max-width:100%} html[data-size=phone] .told{margin-top:2px} html[data-size=phone] .told:not(.open)>.nb{flex:1} html[data-size=phone] .told.open{flex-wrap:wrap} html[data-size=phone] .told.open>.act{margin-inline-start:30px}
+.dayl.fresh{color:var(--ink)} .dayl.fresh b{order:2} .dayl.fresh::after{background:var(--ink)}
+.msg{outline:0;border-radius:var(--r-choice);transition:background-color .6s} .msg.lit1{margin:0;margin-inline:-14px 0;padding-inline:14px 0} .msg .by1 .num{font-variant-numeric:tabular-nums} .msg .tm{position:absolute;top:0;inset-inline-end:-12px;color:var(--mute)} html:not([data-size=desktop]) .msg .by1{padding-inline-end:36px} .msg .prop{margin-top:8px;max-width:460px} .kd{display:flex;gap:8px;align-items:center} .msg .kept1{justify-content:flex-start;gap:0 20px;margin-top:2px}
+.q1{display:block;width:100%;margin:8px 0 2px;padding-inline-start:12px;border-inline-start:2px solid var(--hair);text-align:start;line-height:1.3125rem} .q1>span{display:block} .q1:hover{border-color:var(--ink)} .prop .acts{margin-top:4px}
+.first1{max-width:544px} .first1 .t-body{margin-top:6px}
+html[data-size=phone] .msg.lit1{margin-inline:-14px;padding-inline:14px} html:is([data-size=phone],[data-size=tablet]) .msg .re{margin-block:0 4px;align-items:flex-start;min-height:0;position:relative} html:is([data-size=phone],[data-size=tablet]) .msg .re::after{content:"";position:absolute;inset:-12px 0} .msg .re .ic{margin-top:3px;flex:none} html[dir=rtl] .field textarea[dir=ltr]{text-align:right}
+/* In place of a page: what is held has Today's own heights; what is old says so in the date's place. */
+.ld0{display:block} .ld1{display:flex;align-items:center;height:1lh} .leaf>.ld0{min-height:calc(2lh + 14px);padding-bottom:14px} .ld2{display:flex;flex-direction:column;gap:14px;padding:8px 0 22px} .hold1 .sk{flex:none;max-width:100%} html:not(.still) .hold1 :is(.sk,svg){animation:wait 1.2s ease-in-out infinite alternate}
+.aged{display:flex;align-items:center;gap:10px} .aged .ic{flex:none} small .aged{gap:6px} .mast>.b,.mast .mcount{white-space:nowrap} .aged .spin{flex:none} [aria-disabled=true]:is(.act,.find,.dep){color:var(--mute);text-decoration-color:var(--hair)} [aria-disabled=true]:is(.dep,.depb){filter:grayscale(1);opacity:.7}
+.sq5{grid-column:8/span 5} html.mid .sq5{grid-column:1/-1;margin-top:40px}
+.del1{position:absolute;z-index:2;transform:translateY(-50%);display:flex;align-items:center;gap:0 12px;white-space:nowrap} .del1 .said{font-size:.875rem;gap:6px} .del1 .act{min-height:36px}
+.why2{display:block;line-height:1.25rem} .why2 small{display:block;font-weight:400;line-height:1.125rem!important} .sec1{margin-top:48px} html[data-size=phone] .sec1{margin-top:36px}
+/* On a phone a sheet that is filled in stands taller than one that is read, so its foot never cuts a field. */
+html[data-size=phone] .panel.form{height:88vh} .btn:has(.why2){padding-block:0}
+html[dir=rtl] .said1[dir=ltr]{padding-inline:0 14px;border-inline-start:0;border-inline-end:2px solid var(--hair)}
+html[data-size=phone] .tile .tw{gap:4px}
+html[data-size=phone] .tile[aria-checked=false] .tk{display:none}
+/* The line that is only heard has no place of its own under the page. */
+body>.sr{top:0}
+
+/* At 200%: a field grows with its value, the notice wraps, and the calendar's one word has its own line. */
+.field textarea.in1{flex:1;min-width:0;font:inherit;color:inherit;background:none;border:0;outline:0;resize:none;padding:8px 0;field-sizing:content} html.big .told>.nb{white-space:normal;flex:1} html.big .mcal{height:auto;padding-bottom:10px}
+@media (max-width:345px){.wb-row{flex-wrap:wrap}}
+html[data-size=phone] .msg.lit1 .tm{inset-inline-end:2px}
+html[data-size=tablet] .cline .nl .act{white-space:nowrap}

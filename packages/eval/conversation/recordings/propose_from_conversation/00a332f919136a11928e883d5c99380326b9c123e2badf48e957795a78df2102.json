@@ -1,0 +1,17 @@
+{
+  "key": "00a332f919136a11928e883d5c99380326b9c123e2badf48e957795a78df2102",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.958Z",
+  "output": {
+    "commitments": [],
+    "decisions": []
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

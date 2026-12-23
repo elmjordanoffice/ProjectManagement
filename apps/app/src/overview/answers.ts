@@ -6,8 +6,8 @@
  * thing. Kept apart from the screens so each rule can be checked on its own.
  */
 import type { WorkCounts, WorkPartKind } from '@almodeer/charts';
-import { countsInRing, isLateOrAtRisk, placeOf, type Finish, type Place } from '@almodeer/domain';
-import { ar, contractDateText, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { asksItsOwner, calendarDaysBetween, countsInRing, placeOf, type Finish, type Place } from '@almodeer/domain';
+import { ar, contractDateText, dueDayText, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { briefTitle } from '../commitments/briefWords';
 import type { BriefListItem, Commitment, CommitmentsData, PartyData } from '../commitments/data';
 import type { DecisionRow } from '../commitments/decisions';
@@ -120,6 +120,23 @@ export function trackTitle(m: Messages, locale: Locale, finish: Finish | null, m
 }
 
 /**
+ * What Today's project card says about the contract date: when the project finished and how far from that date,
+ * the days to it or past it, or neither. A reader with no forecast (a client, a vendor, the organisation's
+ * leaders) has `keyDate` instead, whether the date's milestone is done; with that unknown to them, no days past
+ * are counted, since the project may have finished.
+ */
+export function cardFinish(
+  finish: Finish | null,
+  keyDate: { done: boolean; doneOn: string | null } | null,
+  contractOn: string | null,
+  today: string,
+): { says: 'finished'; on: string | null; days: number | null } | { says: 'days' } | { says: 'nothing' } {
+  if (finish?.finished) return { says: 'finished', ...finish.finished };
+  if (!finish && keyDate?.done) return { says: 'finished', on: keyDate.doneOn, days: keyDate.doneOn && contractOn ? calendarDaysBetween(contractOn, keyDate.doneOn) : null };
+  return !finish && !keyDate && contractOn !== null && contractOn < today ? { says: 'nothing' } : { says: 'days' };
+}
+
+/**
  * The status strip's first fact: the contract's date and when the project is expected to finish, each date
  * with what it rests on, coloured by the dates it names (`finishTone`); for a finished one the day it was
  * done. The contract's date alone where no milestone carries it, or its finish is not at hand.
@@ -173,19 +190,19 @@ export function decisionItems(rows: readonly DecisionRow[]): TodayItem[] {
 }
 
 /**
- * A team member's items on the Today ring: each of their own open commitments late or at risk, until they
- * record a check-in on it today or it is done (docs/spaces-and-registers.md section 4).
+ * A team member's items on the Today ring: each of their own open commitments late or at risk that can
+ * start, until they record a check-in on it today or it is done (docs/spaces-and-registers.md section 4).
  */
 export function teamItems(m: Messages, data: Pick<CommitmentsData, 'commitments' | 'myPersonId' | 'today'>): TodayItem[] {
   const me = data.myPersonId;
   if (!me) return [];
   return data.commitments
-    .filter(isLateOrAtRisk)
+    .filter(asksItsOwner)
     .filter((c) => {
       const mine = c.owners.find((o) => o.personId === me);
       return mine !== undefined && mine.checkedOn !== data.today;
     })
-    .map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: c.heldUp ? m.riskReasons.held_up : m.riskReasons[c.reasons[0]!], target: { task: c.taskId } }));
+    .map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: m.riskReasons[c.reasons[0]!], target: { task: c.taskId } }));
 }
 
 /**
@@ -346,9 +363,17 @@ export function guestPlanSentence(m: Messages, locale: Locale, party: Pick<Party
   const open = between.filter((c) => !c.kept);
   if (open.length === 0) return interpolate(s.planGuestDone, { sides });
   const count = pluralise(locale, open.length === 1 ? s.planGuestOne : s.planGuest, between.length, { open: formatNumber(locale, open.length), sides });
-  // The open one due soonest from today on; one whose date has passed, or with no date yet, is never the next.
-  const next = open.filter((c): c is typeof c & { due: string } => !!c.due && c.due >= party.today).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name))[0];
-  return next ? `${count} ${interpolate(next.planned ? s.planGuestNextPlanned : s.planGuestNext, { name: next.name, date: long(locale, next.due) })}` : count;
+  const dated = open.filter((c): c is typeof c & { due: string } => !!c.due).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
+  const date = (c: (typeof dated)[number]) => dueDayText(locale, c.due, c.otherDue);
+  // First what has passed its date and is not done; their own work that waits for ours is not among it (`overdue`).
+  const passed = dated.filter((c) => c.overdue);
+  const first = passed[0];
+  const late = first
+    ? pluralise(locale, s.planGuestPassed, passed.length, { name: first.name, when: interpolate(first.agreed ? s.planGuestWasAgreed : s.planGuestWasDue, { date: date(first) }) })
+    : null;
+  // Then the open one due soonest from today on; one whose date has passed, or with no date yet, is never the next.
+  const next = dated.find((c) => c.due >= party.today);
+  return [count, late, next ? interpolate(next.agreed ? s.planGuestNextAgreed : s.planGuestNext, { name: next.name, date: date(next) }) : null].filter((x) => x !== null).join(' ');
 }
 
 /** Plan's sentence for an observer, or someone without a project role: the contract's date and the team. */

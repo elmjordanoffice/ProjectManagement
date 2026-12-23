@@ -4,7 +4,7 @@ import { frameWords } from '@almodeer/i18n';
 import { Tooltip } from '../../ui';
 import { Icon, type IconComponent } from '../../ui/Icon';
 import { MagnifyingGlassIcon, SidebarSimpleIcon } from '../../ui/icons';
-import { domProps } from '../../ui/web';
+import { domProps, web } from '../../ui/web';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
@@ -14,6 +14,7 @@ import { DeputyButton } from './DeputyButton';
 import { Glass } from './Glass';
 import { Heard } from '../Heard';
 import { useOpener } from './openers';
+import { useSamePlace } from './samePlace';
 import { FOLD_KEYS, MyFace, SEARCH_KEYS } from './Sidebar';
 import { Tab } from './Tabs';
 import { Tile } from './Tile';
@@ -26,18 +27,20 @@ const NAME_LINE = 17;
 const RAIL_GROWS = 1.15;
 
 /** The rail: all a tablet has, and what the sidebar folds to. It shows no forecast, and no project's name while one project is open. */
-export function Rail({ facts, opened, onOpen, onUnfold }: RailProps) {
+export function Rail({ facts, opened, onOpen, onUnfold, shared = false }: RailProps) {
   const { m, locale } = useLook();
   const { around, spaces, others, here, needs, deputy, me, invited } = facts;
   const [projects, search, account] = [useOpener('projects'), useOpener('search'), useOpener('account')];
+  const bar = useSamePlace();
+  const and = locale === 'ar' ? '، ' : ', ';
   return (
-    <Glass role="navigation" aria-label={m.nav.mainNavigation} kind="side" radius={corners.card} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: RAIL }}>
+    <Glass ref={bar} role="navigation" aria-label={m.nav.mainNavigation} kind="side" stands="beside" radius={corners.card} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: RAIL }}>
       <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', gap: 4, paddingVertical: 10, paddingHorizontal: 8 }}>
         <Target
           ref={projects}
           to={{ onPress: () => onOpen(opened === 'projects' ? null : 'projects') }}
           off={!around}
-          aria-label={around ? `${around.kind === 'project' ? `${around.initials}, ` : ''}${headSaid(around, locale, m, false)}` : m.shell.switcher}
+          aria-label={around ? `${around.kind === 'project' ? around.initials + and : ''}${headSaid(around, locale, m, !shared)}` : m.shell.switcher}
           aria-expanded={opened === 'projects'}
           {...domProps({ 'aria-haspopup': 'menu' })}
           style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
@@ -64,7 +67,7 @@ export function Rail({ facts, opened, onOpen, onUnfold }: RailProps) {
           <Target
             ref={account}
             to={{ onPress: () => onOpen(opened === 'account' ? null : 'account') }}
-            aria-label={[me.initials, me.name, ...(invited ? [invited] : [])].join(locale === 'ar' ? '، ' : ', ')}
+            aria-label={[me.initials, me.name, ...(invited ? [invited] : [])].join(and)}
             aria-expanded={opened === 'account'}
             {...domProps({ 'aria-haspopup': 'menu' })}
             style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
@@ -109,7 +112,7 @@ function Whose({ name, said }: { name: string; said: string }) {
   return (
     <View style={{ width: 68, marginTop: 6, marginBottom: 4, paddingTop: 8, borderTopWidth: 1, borderColor: c.hair }}>
       <Heard>{said}</Heard>
-      <Words record as="small" tone="mute" align="center">
+      <Words record as="small" tone="mute" align="center" grows={RAIL_GROWS} style={web({ hyphens: 'auto' })}>
         {name}
       </Words>
     </View>

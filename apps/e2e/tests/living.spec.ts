@@ -58,6 +58,8 @@ const SECRECY_DUTY = "Keep the other party's confidential information secret";
 const REPORT = 'Send the Client a written progress report';
 const STEERING = 'Report progress to the steering committee';
 const TEST_DATA = 'Provide anonymised test data for user acceptance testing';
+/** The group of confirmed facts nobody has placed: it may turn out that one has no date at all. */
+const UNSORTED = 'Not sorted yet: dated, on an event, or always';
 const HANDBOOK = 'Operations handbook';
 const CHANGE_RULE = 'Assess a requested change';
 const SDD = 'Write the solution design document';
@@ -158,9 +160,9 @@ async function markTaskDone(panel: Locator) {
   await expect(status.getByRole('radio', { name: 'Done', checked: true })).toBeVisible();
 }
 
-/** Opens the rule sheet of a confirmed fact listed under Needs a date, once code's proposal has loaded. */
+/** Opens the rule sheet of a confirmed fact that is not sorted yet, once code's proposal has loaded. */
 async function setDate(page: Page, label: string) {
-  await region(page, 'Needs a date').getByRole('button', { name: `Set the date: ${label}` }).click();
+  await region(page, UNSORTED).getByRole('button', { name: `Set the date: ${label}` }).click();
   const sheet = page.getByRole('dialog', { name: `Set the date for “${label}”` });
   await expect(sheet.getByRole('textbox', { name: 'What is due' })).toHaveValue(/\S/);
   return sheet;
@@ -344,9 +346,9 @@ test('J1: the project manager confirms About the contract and every date the con
   await confirmRule(sheet);
 
   // Every confirmed fact has its place on the calendar.
-  await expect(region(page, 'Needs a date')).toHaveCount(0);
+  await expect(region(page, UNSORTED)).toHaveCount(0);
   const later = region(page, 'Later');
-  await expect(release).toContainText('15 June 2027 (clause 4.3) or 22 June 2027 (Annex B, B.2): the issue is open');
+  await expect(release).toContainText('15 June 2027 (clause 4.3) or 22 June 2027 (Annex B, B.2), not settled');
   await expect(release).toContainText('Open issue');
   await expect(release).toContainText(`This relies on “${CONTRACT_ISSUES.release}”`);
   for (const [label, task] of FOLLOW_TASKS) await expect(later.getByRole('listitem').filter({ hasText: label })).toContainText(inWords(tasks.get(task)!.finish));
@@ -407,7 +409,7 @@ test('J1: the project manager confirms About the contract and every date the con
   await setIssue(page.request, CONTRACT_ISSUES.rhythms, 'resolved', 'The client confirmed these are two reports: one to the client, one to the steering committee.');
   await page.reload();
   await expect(release).toContainText('Tuesday, 15 June 2027');
-  await expect(release).not.toContainText('the issue is open');
+  await expect(release).not.toContainText('not settled');
   await expect(release).toContainText('Reminder from Tuesday, 8 June 2027');
 
   // Overview lists what comes up next, worked out by the server, under "Show more".
@@ -423,7 +425,7 @@ test('J1 in Arabic: the contract’s dates read right to left, under the same gr
   await expect(heading(page, 'العقد')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   for (const group of ['المواعيد القادمة', 'لاحقًا', 'سابقًا', 'عند وقوعه', 'سارٍ دائمًا']) await expect(region(page, group)).toBeVisible();
-  await expect(region(page, 'يحتاج إلى موعد')).toHaveCount(0);
+  await expect(region(page, 'لم يُصنَّف بعد: بموعد، أو عند وقوع حدث، أو سارٍ دائمًا')).toHaveCount(0);
   await expect(region(page, 'المواعيد القادمة').getByRole('listitem').filter({ hasText: REPORT })).toContainText('الخميس، 11 مارس 2027');
   await page.goto('/today');
   await showMore(page, { more: 'عرض المزيد', less: 'عرض أقل' });
@@ -557,7 +559,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expectAccessible(page);
 
   // Opening the project composes the request once, and it waits for the project manager's approval.
-  // The next step still leads with Layla's overdue milestone (UX-10), so the way in is the decision row.
+  // The next step leads with the late work that holds the most up (UX-10), so the way in is the decision row.
   await switchTo(page, 'layla', '/today');
   await (await waitingForDecision(page, (list) => list.getByText('1 document to approve', { exact: true }))).click();
   await expect(page).toHaveURL(/\/plan\/documents\?view=outgoing/);
@@ -659,13 +661,15 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(page.getByText(SHARE_QUOTE)).toHaveCount(0);
   await expect(page.getByText(FEE_QUOTE)).toHaveCount(0);
 
-  // The accepted milestone is still open in the plan, past its date and Layla's: the next step opens it (UX-10).
+  // The client's acceptance makes the milestone done on every page before anyone marks it in the plan, so the late prototype
+  // holds up only the client's review now. The next step names the late work that most others wait on, and not the milestone
+  // (UX-10). Layla marks it done on the Schedule.
   await switchTo(page, 'layla', '/today');
-  await expect(page.getByTestId('next-step')).toContainText(M2);
-  await page.getByRole('button', { name: 'Open the task' }).click();
-  await markTaskDone(page.getByRole('dialog', { name: M2 }));
-  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('next-step')).toContainText('Set up development and test environments');
   await expect(page.getByTestId('next-step')).not.toContainText(M2);
+  await page.goto('/plan/schedule');
+  await page.getByRole('button', { name: `Open: ${M2}` }).click();
+  await markTaskDone(page.getByRole('dialog', { name: M2 }));
 });
 
 test('the project manager records the payment; the co-manager reads it', async ({ page }) => {
@@ -816,7 +820,7 @@ test('J3: the co-manager stops a rule and confirms one in its place; keeping a f
   await signInAs(page, USERS.hana.email, '/plan/contract?view=dates');
   await stopRule(page, HANDBOOK);
   // Its fact needs a date again; the co-manager can set one, not keep it off the calendar.
-  const needs = region(page, 'Needs a date');
+  const needs = region(page, UNSORTED);
   await expect(needs.getByRole('button', { name: `Set the date: ${HANDBOOK}` })).toBeVisible();
   await expect(needs.getByRole('button', { name: `Keep off the calendar: ${HANDBOOK}` })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Prepare the payment request: / })).toHaveCount(0);
@@ -832,7 +836,7 @@ test('J3: the co-manager stops a rule and confirms one in its place; keeping a f
   await pickTask(sheet, 'A plan task finishes', 'Go-live');
   await expect(sheet.getByRole('region', { name: 'Next dates' })).toContainText(goLive);
   await confirmRule(sheet);
-  await expect(region(page, 'Needs a date')).toHaveCount(0);
+  await expect(region(page, UNSORTED)).toHaveCount(0);
   await expect(region(page, 'Later').getByRole('listitem').filter({ hasText: HANDBOOK })).toContainText(goLive);
   const confirmed = await ruleOf(page, HANDBOOK);
   expect([confirmed.confirmedByName, confirmed.confirmedOn]).toEqual([USERS.hana.name, '2027-03-10']);
@@ -840,13 +844,13 @@ test('J3: the co-manager stops a rule and confirms one in its place; keeping a f
   // The project manager settles it with the client: the warranty plan covers the handbook, so it stays off the calendar.
   await switchTo(page, 'layla', '/plan/contract?view=dates');
   await stopRule(page, HANDBOOK);
-  await region(page, 'Needs a date').getByRole('button', { name: `Keep off the calendar: ${HANDBOOK}` }).click();
+  await region(page, UNSORTED).getByRole('button', { name: `Keep off the calendar: ${HANDBOOK}` }).click();
   const keepOff = page.getByRole('dialog', { name: `Keep “${HANDBOOK}” off the calendar` });
   await expect(keepOff.getByRole('button', { name: 'Keep off the calendar' })).toBeDisabled();
   await keepOff.getByRole('textbox', { name: 'Why it stays off the calendar' }).fill('Covered by the warranty plan');
   await keepOff.getByRole('button', { name: 'Keep off the calendar' }).click();
   await expect(page.getByText('Kept off the calendar.')).toBeVisible();
-  await expect(region(page, 'Needs a date')).toHaveCount(0);
+  await expect(region(page, UNSORTED)).toHaveCount(0);
   const off = region(page, 'Kept off the calendar');
   await expect(off).toContainText(HANDBOOK);
   await expect(off).toContainText('Covered by the warranty plan');

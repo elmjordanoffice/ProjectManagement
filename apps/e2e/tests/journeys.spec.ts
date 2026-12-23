@@ -20,7 +20,7 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   // The status strip says how the project stands, each fact opening its page (UX-12).
   const status = page.getByRole('list', { name: 'Project status' });
   await expect(status.getByTestId('status-key-date')).toHaveText('Go-live due 31 Aug 2027: 26 Sep 2027 if the rest goes to plan, or 8 Dec 2027 at the pace so far');
-  await expect(status.getByTestId('status-stage')).toHaveText('Stage: Starting up');
+  await expect(status.getByTestId('status-stage')).toHaveText('Management stage: Starting up');
   await expect(status.getByTestId('status-late')).toHaveText(/^\d+ late tasks$/);
   // The commitments late and at risk in the work bar's words and numbers (one word for one thing), opening exactly the commitments counted.
   const troubleFact = status.getByTestId('status-commitments');
@@ -119,7 +119,7 @@ test('shows the stages: current stage, the monitoring band and what should be re
   await expect(page.getByRole('button', { name: /^Starting up: Now, \d+ of \d+ ready$/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('The contract read and understood')).toBeVisible();
   // Almodeer's own note on how the list is checked is not Deputy speaking, so it carries no orange mark (UX-66).
-  const note = page.getByText(/^Almodeer checks the first two stages/).locator('..');
+  const note = page.getByText(/^Almodeer checks the items it can see in the project/).locator('..');
   await expect(note.locator('svg')).toHaveCount(1);
   await expect(note.locator('svg [fill="#FF5F1A"]')).toHaveCount(0);
   // An item not ready yet links to the page that clears it (UX-25).
@@ -567,25 +567,24 @@ test('a sponsor with nothing assigned opens Tasks on the Board’s cards, and an
   await expect(page.getByText('Every task by phase: who does it, and whether it can start.')).toBeVisible();
 });
 
-/** Today's sentence's count, which the number on Today repeats: "4 things need you today." gives 4, "Nothing needs you today." 0. */
-async function todayCount(page: Page): Promise<number> {
-  const sentence = page.getByTestId('today-sentence');
-  await expect(sentence).toHaveText(/^(\d+ things? needs? you today|Nothing needs you today|Nothing is late; \d+ things? to set up)\.$/);
-  return Number(/^(\d+)/.exec((await sentence.textContent()) ?? '')?.[1] ?? 0);
+/** How many matters need the person on the project named, as the server counts them. */
+async function mattersOn(page: Page, project: string): Promise<number> {
+  const { id } = (await trpc<{ id: string; name: string }[]>(page.request, 'projects.list', undefined, 'query')).find((p) => p.name === project)!;
+  return (await trpc<{ matters: unknown[] }>(page.request, 'matters.list', { projectId: id }, 'query')).matters.length;
 }
 
 /** What Today is called in the navigation for that count: its name alone when nothing needs the person. */
 const todayNamed = (n: number) => (n === 0 ? 'Today' : n === 1 ? 'Today, 1 thing needs you' : `Today, ${n} things need you`);
 
-test('one number stands in the navigation, what needs you on Today, the same as Today’s own sentence says', async ({ page }) => {
+test('one number stands in the navigation, beside Today: what needs you on the project it names, as the server counts it', async ({ page }) => {
   await signInAs(page, USERS.layla.email);
   await expect(heading(page, 'Today')).toBeVisible();
   const nav = mainNav(page);
-  // Today's number counts what Today's sentence and ring count: one definition, so the two never disagree.
-  const needs = await todayCount(page);
+  // One definition for every page and the frame, so no two of them can disagree.
+  const needs = await mattersOn(page, 'Qamar patient portal');
   expect(needs).toBeGreaterThan(0);
   await expect(nav.getByRole('link', { name: todayNamed(needs), exact: true })).toContainText(String(needs));
-  // Nothing else in the navigation carries a number: how many commitments are late or at risk stands on Run's own home.
+  // Nothing else in the navigation carries a number: how many decisions wait stands on Run's own home.
   for (const space of ['Run', 'Plan', 'Report'] as const) {
     await openSpace(page, space);
     await expect(heading(page, space)).toBeVisible();
@@ -593,15 +592,21 @@ test('one number stands in the navigation, what needs you on Today, the same as 
     for (const link of await nav.getByRole('link', { name: /^(?!Today)/ }).all()) await expect(link).not.toContainText(/\d/);
   }
   await openSpace(page, 'Run');
-  await expect(homeList(page, 'Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/\d+ of yours late or at risk$/);
-  // A team member's number counts their own Today too: their commitments at risk not checked in on today.
+  await expect(homeList(page, 'Run').getByRole('link', { name: 'Decisions', exact: true })).toHaveAccessibleDescription(/1 decision waiting$/);
+  // Layla's one commitment past its date waits for others' late work, so nothing of theirs is late and Commitments carries no count.
+  await expect(homeList(page, 'Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription('What each side owes, and who waits on whom.');
+  // A team member's number counts what needs them, by their own role.
   await page.context().clearCookies();
   await signInAs(page, USERS.yousef.email, null);
   await setLanguage(page.request, 'en');
   await page.goto('/');
   await expect(heading(page, 'Today')).toBeVisible();
-  const own = await todayCount(page);
+  const own = await mattersOn(page, 'Qamar patient portal');
   await expect(mainNav(page).getByRole('link', { name: todayNamed(own), exact: true })).toBeVisible();
+  // The design document is late and theirs to act on, so Run's home counts it. Their integration work waits for that document
+  // and for Dana's designs, so it is not counted.
+  await openSpace(page, 'Run');
+  await expect(homeList(page, 'Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/1 of yours late or at risk$/);
 });
 
 test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, and every sub-page is two taps from it: its tab, then its row', async ({ page }) => {
@@ -650,7 +655,9 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await bar.getByRole('link', { name: 'Run', exact: true }).click();
   await expect(heading(page, 'Run')).toBeVisible();
   expect(await namesIn(pages('Run'), 'link')).toEqual(SPACES.layla.Run);
-  await expect(pages('Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/\d+ of yours late or at risk$/);
+  // Its rows carry what waits in them: one decision, and nothing of Layla's late, since their milestone waits for others.
+  await expect(pages('Run').getByRole('link', { name: 'Decisions', exact: true })).toHaveAccessibleDescription(/1 decision waiting$/);
+  await expect(pages('Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription('What each side owes, and who waits on whom.');
   // Report opens on its home, which lists its pages: Reports, Health and What the sponsor sees among them (docs/reports-and-sponsor.md section 3).
   await bar.getByRole('link', { name: 'Report', exact: true }).click();
   await expect(heading(page, 'Report')).toBeVisible();

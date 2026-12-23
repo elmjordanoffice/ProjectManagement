@@ -27,6 +27,10 @@ describe('Ask’s words', () => {
     expect(pluralise('en', english, 1)).toBe('1 source you can read. Deputy can be wrong.');
   });
 
+  it('gives no number of sources while it reads, since it searches again with its own terms', () => {
+    expect([frameWords('en').search.reading, frameWords('ar').search.reading]).toEqual(['Reading what was found…', 'جارٍ قراءة ما عُثر عليه…']);
+  });
+
   it('words the refusals and nothing found as section 18 gives them', () => {
     expect(en.ask.notFound).toBe('Nothing in the records you can read supports an answer.');
     const [arabic, english] = [frameWords('ar').search.refused, frameWords('en').search.refused];

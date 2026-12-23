@@ -1,5 +1,5 @@
 /**
- * The time machine, "What if…" (docs/foresight.md section 6; decisions E95 to E97): the project's
+ * What if… (docs/foresight.md section 6; decisions E95 to E97): the project's
  * managers only, the project manager and co-manager. Every procedure checks first, so the refusal
  * reads clearly, and row-level security and the definer functions of migration 0102 refuse anyone
  * else anyway. A scenario is worked out on a copy of the plan in memory and changes nothing until a
@@ -11,7 +11,6 @@ import {
   changeDates,
   changeFacts,
   compareFacts,
-  planAsIsWithSchedule,
   scheduleEdits,
   WHAT_IF_BASES,
   WHAT_IF_LIMITS,
@@ -152,14 +151,14 @@ export const whatIfRouter = router({
     ctx.run(async (tx) => {
       // The list shows each scenario's first sentence, never its chances: none is replayed here.
       const { plan, fingerprint } = await contextOf(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, { chances: false });
-      // The plan as it is plans the rest from today; the Schedule's own key date is named beside it.
-      const { asIs, result: planAsIs, scheduled } = planAsIsWithSchedule(plan, { chances: false });
+      const asIs = workOutPlanAsIs(plan);
       const rows = await readScenarios(tx, input.projectId);
       // An applied scenario reads as it was applied, never worked out again.
       const applied = await readApplied(tx, input.projectId);
       return {
         today: plan.today,
-        planAsIs: { key: planAsIs.key, headline: planAsIs.headline, scheduled },
+        // The plan as it is finishes when every other page says it does (docs/architecture.md section 3.19).
+        planAsIs: plan.finish,
         limit: WHAT_IF_LIMITS.kept,
         kept: counted(rows),
         scenarios: rows.map((r) => {
@@ -220,7 +219,7 @@ export const whatIfRouter = router({
   /**
    * Keeps a scenario as worked out now: new without an id, or changed at the version read. At most 10 not
    * applied are kept: the database counts them under the project's lock and refuses an eleventh
-   * ('tooMany'). A new one opened by the rehearsal room's "Try it in the time machine" names the way or
+   * ('tooMany'). A new one opened by the rehearsal room's "Try it in What if…" names the way or
    * sign it was tried from, and is kept on that answer (docs/foresight.md section 7.4).
    */
   save: orgProcedure
@@ -274,8 +273,6 @@ export const whatIfRouter = router({
       return {
         today: plan.today,
         money: plan.money,
-        // The working days each date moves are counted on the project's calendar, as a scenario's first sentence counts them.
-        calendar: plan.schedule.calendar,
         planAsIs: workOutScenario(plan, [], 'plan', asIs),
         scenarios,
         facts: compareFacts(scenarios.map((s) => ({ id: s.scenario.id, result: s.result }))),

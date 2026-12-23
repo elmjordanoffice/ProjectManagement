@@ -33,9 +33,9 @@ export { landsText, reasonText, troubleFlag, type Reasoned } from './estimateWor
 export function commitmentDates(
   locale: Locale,
   m: Messages,
-  c: { due: string; dueSource: 'deadline' | 'baseline' | 'plan'; finish: string; overdue: boolean; kept: boolean; key: boolean; inProgressSince?: string | null },
+  c: { due: string; dueSource: 'deadline' | 'baseline' | 'plan'; otherDue: string | null; finish: string; overdue: boolean; kept: boolean; key: boolean; inProgressSince?: string | null },
   today: string,
 ): DetailPart[] {
   if (c.inProgressSince && !c.kept) return [inProgressSince(locale, c.inProgressSince)];
-  return dueParts(locale, m.commitments, { due: c.dueSource === 'plan' ? null : c.due, planned: c.finish, today, overdue: c.overdue, done: c.kept, key: c.key });
+  return dueParts(locale, m.commitments, { due: c.dueSource === 'plan' ? null : c.due, other: c.otherDue, planned: c.finish, today, overdue: c.overdue, done: c.kept, key: c.key });
 }

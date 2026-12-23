@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, startRegisters, trpc } from './helpers';
+import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, finishDesigns, startRegisters, trpc } from './helpers';
 import { failAnswer, rewriteAnswer } from './shot-states';
 import { dependencyRaisedOn } from './database-clock';
 import { moveDay } from './wadi-ghaim';
@@ -10,8 +10,9 @@ import { moveDay } from './wadi-ghaim';
  * the dependencies confirmed, as journey F7 sets them up, the dependency raised on 24 February 2027:
  * Run → Not heard yet, its "We heard" and "Not needed" sheets; Today with the review's locked cards and
  * the three soonest lines; the review of Solution design accepted and of Project kick-off (whose
- * sections are empty); "Your private reviews"; Report → Health's "Parties gone quiet"; the message to
- * Qamar Health Cluster that "Prepare a message" drafts; on 24 March, Yousef Karim's Today with Layla's
+ * sections are empty); "Your private reviews"; with both designs done, so the client's review can start,
+ * Report → Health's "Parties gone quiet" and the message to Qamar Health Cluster that "Prepare a message"
+ * drafts; on 24 March, Yousef Karim's Today with Layla's
  * ask for word; and Not heard yet's error state. Each shot leaves what the next ones expect, in this order.
  *
  * The review opens with its habit; on a phone it is one section per screen, and a shot pages to what was
@@ -33,9 +34,14 @@ export interface ForesightShot {
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
 
+/** Puts the two designs back as seeded, while a shot has them done. */
+let designsBack: ((request: APIRequestContext) => Promise<void>) | null = null;
+
 /** The project as journey F7 has it, on 10 March 2027; each step is skipped once done. */
 async function radar(request: APIRequestContext): Promise<void> {
   await moveDay(request, '2027-03-10');
+  await designsBack?.(request);
+  designsBack = null;
   await ensureReading(request);
   await confirmFacts(request);
   await confirmDates(request);
@@ -43,6 +49,12 @@ async function radar(request: APIRequestContext): Promise<void> {
   await confirmRegisters(request, ['dependencies']);
   // Journey F7 drafts the registers on 24 February 2027; the matrix drafted them on 10 March for the registers' own shots.
   await dependencyRaisedOn('The client’s written approval of the hosting company.', '2027-02-24');
+}
+
+/** Both designs done, so the client's review can start: nothing is asked of Qamar Health Cluster before. */
+async function reviewCanStart(request: APIRequestContext): Promise<void> {
+  await radar(request);
+  designsBack = await finishDesigns(request);
 }
 
 type Line = { key: string; kind: string; name: string; asked: unknown };
@@ -135,8 +147,8 @@ export function foresightBShots(): ForesightShot[] {
       prepare: radar,
       ready: async (page, ar) => {
         await notHeard(page, ar);
-        // The duty under clause 5.1, whose plan task is done: the manager says it is not needed.
-        await page.getByRole('button', { name: ar ? /^لا حاجة: / : /^Not needed: / }).nth(1).click();
+        // The duty under clause 5.1, whose plan task is done and which is now the first line: the manager says it is not needed.
+        await page.getByRole('button', { name: ar ? /^لا حاجة: .*Name a project sponsor/ : /^Not needed: Name a project sponsor/ }).click();
         await expect(page.getByRole('dialog')).toBeVisible();
       },
     },
@@ -290,7 +302,7 @@ export function foresightBShots(): ForesightShot[] {
       name: 'parties-gone-quiet',
       signedIn: true,
       path: '/report/health?ring=stakeholders',
-      prepare: radar,
+      prepare: reviewCanStart,
       ready: async (page) => {
         await expect(page.getByRole('button', { name: /Qamar Health Cluster/ }).first()).toBeVisible();
         await toTop(page.getByTestId('ring-reasons'));
@@ -301,7 +313,7 @@ export function foresightBShots(): ForesightShot[] {
       name: 'not-heard-message',
       signedIn: true,
       path: '/run/not-heard',
-      prepare: radar,
+      prepare: reviewCanStart,
       ready: async (page, ar) => {
         await notHeard(page, ar);
         const party = page.getByRole('listitem').filter({ hasText: 'Qamar Health Cluster' }).first();

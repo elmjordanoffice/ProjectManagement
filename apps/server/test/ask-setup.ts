@@ -25,6 +25,8 @@ export type Who = (typeof PEOPLE)[number] | 'observer';
 
 export interface AskSetup {
   built: ReturnType<typeof createApp>;
+  /** The server's own settings, which a test may change. */
+  env: ReturnType<typeof loadEnv>;
   /** The worker's own connection, with no one signed in, as the sweep runs. */
   db: Db;
   owner: pg.Client;
@@ -63,7 +65,7 @@ export async function askSetup(): Promise<AskSetup> {
   const off: AiSetup = { available: false, reason: 'off', effort: 'high' };
   let ai: AiSetup = off;
   const built = createApp(env, pools, { ai: () => ai });
-  const qlr = await playQamarLab({ app: built.app, env, drain: () => built.worker.drain(), deputy: (yes) => (ai = yes ? on : off) });
+  const qlr = await playQamarLab({ app: built.app, env, database: TEST_DB, drain: () => built.worker.drain(), deputy: (yes) => (ai = yes ? on : off) });
   await playKnowledge({ app: built.app, env });
   env.ALMODEER_TODAY = QLR_TODAY;
   ai = on;
@@ -73,6 +75,7 @@ export async function askSetup(): Promise<AskSetup> {
   const api = (who: Who) => client(built.app, cookies.get(who)!);
   return {
     built,
+    env,
     db: createDb(pools.app),
     owner,
     qlr,

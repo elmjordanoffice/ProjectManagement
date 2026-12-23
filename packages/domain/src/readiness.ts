@@ -29,11 +29,14 @@ export interface ReadinessEvidence {
   clientEmailSent: boolean;
   /**
    * Deadlines the contract still gives two dates for, open with the client (app.open_date_conflicts).
-   * Each is an issue not yet settled.
+   * The second date comes from an issue the reading raised, so a deadline with two dates and an open
+   * issue are one matter: it adds to the count only when more deadlines have two dates than issues are open.
    */
   dateConflicts?: number;
   /** The summary of each plan's approved version. */
   approved: Partial<Record<PlanKind, PlanSummary>>;
+  /** The scope statement's draft, for those who may read it: what it lacks is said beside its waiting to be approved. */
+  draftScope?: PlanSummary | null;
   /** Deliveries recorded, and how many are not accepted yet: delivered and waiting for the client's answer, or with defects listed and waiting to be delivered again. */
   acceptances: { recorded: number; waiting: number };
   /** Payment requests due (acceptances with an instalment, and payment events entered) and how many of them were sent. */
@@ -118,6 +121,7 @@ export type ReadinessReason =
   | 'issues_open'
   | 'issues_settled'
   | 'email_sent'
+  | 'scope_draft_without_acceptance'
   | 'deliverables_without_acceptance'
   | 'acceptance_complete'
   | 'milestones_late'
@@ -186,6 +190,8 @@ export interface ReadinessItem {
   reason: ReadinessReason;
   /** The number the reason speaks of, when it has one. */
   count: number | null;
+  /** For `issues_open`: the questions still open, said apart from the issues `count` gives. */
+  questions?: number;
   /** The plan the item depends on, when it depends on one. */
   plan: PlanKind | null;
   /** The release a key of work in sprints names, for "{n} items in {release} have no estimate." */
@@ -196,7 +202,7 @@ export interface ReadinessItem {
   handover?: { on: string; party: string; via: 'app' | 'paper' } | null;
 }
 
-type Outcome = Pick<ReadinessItem, 'status' | 'reason'> & { count?: number; plan?: PlanKind };
+type Outcome = Pick<ReadinessItem, 'status' | 'reason' | 'questions'> & { count?: number; plan?: PlanKind };
 
 const ready = (reason: ReadinessReason, count?: number, plan?: PlanKind): Outcome => ({ status: 'ready', reason, count, plan });
 const missing = (reason: ReadinessReason, count?: number, plan?: PlanKind): Outcome => ({ status: 'missing', reason, count, plan });
@@ -225,14 +231,17 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
   },
   gapsRaised: (e) => {
     if (!e.reading.finished) return missing('reading_not_done');
-    const open = e.findings.open + e.questions.open + (e.dateConflicts ?? 0);
-    if (open === 0) return ready('issues_settled');
+    const issues = Math.max(e.findings.open, e.dateConflicts ?? 0);
+    if (issues + e.questions.open === 0) return ready('issues_settled');
     if (e.clientEmailSent) return ready('email_sent');
-    return missing('issues_open', open);
+    return { ...missing('issues_open', issues), questions: e.questions.open };
   },
   acceptanceCriteria: (e) => {
     const scope = e.approved.scope;
-    if (!scope) return missing('plan_not_approved', undefined, 'scope');
+    if (!scope) {
+      const without = e.draftScope?.deliverablesWithoutAcceptance ?? 0;
+      return without > 0 ? missing('scope_draft_without_acceptance', without, 'scope') : missing('plan_not_approved', undefined, 'scope');
+    }
     if (scope.deliverablesWithoutAcceptance > 0) return missing('deliverables_without_acceptance', scope.deliverablesWithoutAcceptance, 'scope');
     return ready('acceptance_complete', undefined, 'scope');
   },
@@ -352,6 +361,6 @@ export function assessReadiness(stage: Stage | 'monitoring', evidence: Readiness
       return { key, status: 'missing', auto, reason: 'needs_your_mark', count: null, plan: null, note: null };
     }
     const outcome = check(evidence);
-    return { key, status: outcome.status, auto, reason: outcome.reason, count: outcome.count ?? null, plan: outcome.plan ?? null, note: null };
+    return { key, status: outcome.status, auto, reason: outcome.reason, count: outcome.count ?? null, ...(outcome.questions !== undefined ? { questions: outcome.questions } : {}), plan: outcome.plan ?? null, note: null };
   });
 }

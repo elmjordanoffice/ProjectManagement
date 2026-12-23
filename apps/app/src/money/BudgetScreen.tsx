@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { budgetAmount, budgetSentence, budgetWords, detailLine, formatDate, formatPercent, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { budgetAmount, budgetDriverText, budgetSentence, budgetWords, detailLine, formatDate, formatPercent, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { minorToDecimal, toMinor } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { useTRPCClient } from '../lib/trpc';
@@ -79,7 +79,7 @@ export default function BudgetScreen() {
   const b = t.m.money.budget;
   if (!manages) return <Redirect href={'/plan' as Href} />;
   if (budget.isPending) return <PageSkeleton rows={3} />;
-  if (!budget.data) return <ErrorState message={moneyErrorText(t, budget.error)} onRetry={() => void budget.refetch()} />;
+  if (!budget.data) return <ErrorState onRetry={() => void budget.refetch()} detail={budget.error?.message} />;
   const page = budget.data;
   return (
     <View>
@@ -147,7 +147,9 @@ function Lines({ page, onExport }: { page: BudgetPage; onExport: () => void }) {
     { key: 'earned', label: b.columns.earned, text: (l) => money(l.earnedMinor), width: 150 },
     { key: 'counts', label: b.columns.counts, text: (l) => (l.countsRest ? b.countsRest : (l.taskName ?? '')) },
   ];
-  const linesTitle = page.overLines > 0 ? pluralise(t.locale, b.overLines, page.overLines) : b.noneOver;
+  // Above the budget by the forecast alone, the line that drives it most stands beside it.
+  const driver = summary.data?.forecast.overMinor ? budgetDriverText(t.locale, page.lines, page) : null;
+  const linesTitle = page.overLines > 0 ? pluralise(t.locale, b.overLines, page.overLines) : driver ? b.linesTitle : b.noneOver;
   return (
     <View style={{ gap: space[6] }}>
       <AnswerCard sentence={sentence} sentenceTestID="budget-sentence" onTable={() => setTable(true)} onExport={onExport}>
@@ -167,7 +169,7 @@ function Lines({ page, onExport }: { page: BudgetPage; onExport: () => void }) {
             earned: interpolate(b.earnedLabel, { amount: money(earned) }),
             budget: interpolate(b.budgetLabel, { amount: money(planned) }),
             forecast: atRate !== null ? interpolate(t.m.sponsor.visuals.budgetForecast, { amount: money(atRate) }) : null,
-            over: forecastWords?.overBy ?? (spent > planned ? interpolate(b.overBy, { amount: money(spent - planned) }) : null),
+            over: forecastWords ? forecastWords.overBy : spent > planned ? interpolate(b.overBy, { amount: money(spent - planned) }) : null,
             summary: sentence,
           }}
           onSpent={() => router.setParams({ view: 'costs' })}
@@ -176,6 +178,11 @@ function Lines({ page, onExport }: { page: BudgetPage; onExport: () => void }) {
         {forecastWords ? (
           <View style={{ gap: space[1] }} testID="budget-forecast">
             {forecastWords.case === 'forecast' && forecastWords.forecastLine ? <Text variant="body">{forecastWords.forecastLine}</Text> : null}
+            {driver ? (
+              <Text variant="body" testID="budget-driver">
+                {driver}
+              </Text>
+            ) : null}
             {[forecastWords.asBudgeted, forecastWords.rate, forecastWords.costsTo, forecastWords.case === 'too_early' ? t.m.reporting.budget.tooEarly : null]
               .filter((x): x is string => !!x)
               .map((line) => (
@@ -198,7 +205,7 @@ function Lines({ page, onExport }: { page: BudgetPage; onExport: () => void }) {
         </View>
         <Card padding={t.layout === 'phone' ? space[4] : space[5]}>
           <LineBars
-            title={`${linesTitle} ${b.linesTitle}`}
+            title={linesTitle === b.linesTitle ? linesTitle : `${linesTitle} ${b.linesTitle}`}
             onOpen={(id) => setOpen(page.lines.find((l) => l.id === id) ?? null)}
             rows={page.lines.map((l) => {
               const params = { name: l.name, spent: money(l.spentMinor), budget: money(l.plannedMinor), earned: money(l.earnedMinor), over: money(l.overMinor) };

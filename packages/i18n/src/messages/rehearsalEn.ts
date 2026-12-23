@@ -61,13 +61,13 @@ export const rehearsalEn = {
   /** The four answers (section 7.4). */
   answers: {
     risk: 'Make it a risk',
-    tried: 'Try it in the time machine',
+    tried: 'Try it in What if…',
     covered: 'We have this covered',
     not_likely: 'Not likely here',
   },
   answered: {
     risk: 'Made a draft risk',
-    tried: 'Tried in the time machine',
+    tried: 'Tried in What if…',
     covered: 'Covered',
     not_likely: 'Not likely here',
   },
@@ -144,15 +144,15 @@ export const rehearsalEn = {
     side_by_side: 'Try running tasks side by side',
     move_by_change_request: 'Move work after the date by a change request',
     raise_with_sponsor: 'Raise it with the sponsor now',
-    try_penalty_readings: 'Try it in the time machine with its penalty readings',
+    try_penalty_readings: 'Try it in What if… with its penalty readings',
     risk_with_response: 'Make it a risk with a response',
     verify_now: 'Verify it now',
     plan_if_wrong: 'Set what happens if it proves wrong',
     ask_for_word: 'Ask for word now',
-    hold_task: 'Hold the task in the time machine to see the effect',
+    hold_task: 'Hold the task in What if… to see the effect',
     ask_which_governs: 'Ask the client which governs, in writing',
     enter_holidays: 'Enter the holidays',
-    try_holidays: 'Try them in the time machine',
+    try_holidays: 'Try them in What if…',
     ask_silence_rule: 'Ask for one in writing',
     plan_chase: 'Plan the chase before the period ends',
     share_knowledge: 'Share the knowledge',
@@ -161,8 +161,18 @@ export const rehearsalEn = {
     make_risk: 'Make it a risk',
     try_effect: 'Try its effect',
     hold_time_back: 'Hold time back before the contract date',
-    try_options: 'Try the options in the time machine',
+    try_options: 'Try the options in What if…',
     prepare_sponsor: 'Prepare the sponsor',
+  },
+  /**
+   * The four of those that name the page of scenarios, as Deputy reads them: the words its recorded
+   * evaluation was run on, kept until a live run records them again. No page shows them (E166).
+   */
+  recordedOptions: {
+    try_penalty_readings: 'Try it in the time machine with its penalty readings',
+    hold_task: 'Hold the task in the time machine to see the effect',
+    try_holidays: 'Try them in the time machine',
+    try_options: 'Try the options in the time machine',
   },
   sources: { forecast: 'The finish forecast', outside_view: 'The outside view' },
 };

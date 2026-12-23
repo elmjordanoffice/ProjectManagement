@@ -3,6 +3,7 @@
  * seen as a promise: who owes it, who waits on it, by when, and how sure its owners are. These are
  * the words the product, the database and Deputy share.
  */
+import { deadlinesOf } from './deadlines';
 import { calendarDaysBetween } from './forecast';
 import { heldBackBy, isAtRisk, isLateOrAtRisk, nextStepsTo, troubleOf, type DueSource } from './trouble';
 
@@ -55,6 +56,8 @@ export interface CommitmentTaskInput {
   start: string;
   finish: string;
   deadline: string | null;
+  /** The contract's second date for it, while the contract gives two and neither is settled. */
+  altDeadline?: string | null;
   /** The finish in the saved baseline, if there is one. */
   baselineFinish: string | null;
   percentComplete: number;
@@ -74,6 +77,8 @@ export interface CommitmentTaskInput {
    * since {date}".
    */
   inProgressSince?: string | null;
+  /** The day it was done, once it is; null or left out when no day is recorded. */
+  doneOn?: string | null;
 }
 
 export interface CommitmentLinkInput {
@@ -172,12 +177,16 @@ export interface Commitment {
   /** Its due date (`dueOf`). For an item of continuous flow with none (`inProgressSince`), today, so it sorts with today's work; it is shown no due date. */
   due: string;
   dueSource: DueSource;
+  /** The later of the contract's two dates for it, while it gives two and neither is settled: `due`, the earlier, is then never said alone. */
+  otherDue: string | null;
   /** An item of continuous flow in progress with no deadline: the day it first entered progress; it is never late. */
   inProgressSince: string | null;
   /** The plan's current start and finish. */
   start: string;
   finish: string;
   kept: boolean;
+  /** The day it was done, once kept; null while it is open and when no day is recorded. Never its due or planned day. */
+  doneOn: string | null;
   /** Late (`isLate`): not done and past its due date. */
   overdue: boolean;
   /** Calendar days: how late it is when late, else how late the plan lands it. */
@@ -341,10 +350,12 @@ export function buildCommitments(input: {
       waitedOnBy: kept ? [] : stillWaiting.map((s) => s.id),
       due,
       dueSource: dueSource ?? 'plan',
+      otherDue: dueSource === 'deadline' ? (deadlinesOf({ deadline: t.deadline, altDeadline: t.altDeadline ? { date: t.altDeadline, source: null } : null })[1]?.date ?? null) : null,
       inProgressSince: dueOn === null ? (t.inProgressSince ?? null) : null,
       start: t.start,
       finish: t.finish,
       kept,
+      doneOn: kept ? (t.doneOn ?? null) : null,
       overdue,
       lateBy: overdue ? daysLate : landsLateBy,
       waitsToStart,
@@ -633,10 +644,10 @@ export interface WhatMattersNow {
 }
 
 /** Someone other than `me` waits on it through a link, or a party outside the team is owed it. */
-const linkedWait = (c: Commitment, me: string) => (c.waitingSource === 'linked' && c.waiting.some((p) => p !== me)) || c.owedToPartyId !== null;
+export const othersWaitOn = (c: Pick<Commitment, 'waitingSource' | 'waiting' | 'owedToPartyId'>, me: string): boolean => (c.waitingSource === 'linked' && c.waiting.some((p) => p !== me)) || c.owedToPartyId !== null;
 
 function urgency(a: Commitment, b: Commitment, me: string): number {
-  const othersWait = (c: Commitment) => linkedWait(c, me);
+  const othersWait = (c: Commitment) => othersWaitOn(c, me);
   return (
     Number(b.overdue) - Number(a.overdue) ||
     Number(b.reasons.length > 0) - Number(a.reasons.length > 0) ||
@@ -656,7 +667,7 @@ export function whatMattersNow(list: readonly Commitment[], personId: string): W
   return {
     next: mine[0]?.taskId ?? null,
     mine: mine.map((c) => c.taskId),
-    focus: mine.filter((c) => c.critical || linkedWait(c, personId)).slice(0, 3).map((c) => c.taskId),
+    focus: mine.filter((c) => c.critical || othersWaitOn(c, personId)).slice(0, 3).map((c) => c.taskId),
     waitingOnMe: [...waiting.entries()].map(([p, taskIds]) => ({ personId: p, taskIds })).sort((a, b) => b.taskIds.length - a.taskIds.length),
     iWaitOn: [...upstream].map((id) => index.get(id)!).sort((a, b) => a.due.localeCompare(b.due) || a.row - b.row).map((c) => c.taskId),
   };
@@ -689,7 +700,7 @@ export function checkInReason(c: Commitment, personId: string, today: string): C
   if (c.overdue) return 'overdue';
   if (owner.confidence === 'at_risk' || owner.confidence === 'will_miss') return 'low';
   if (calendarDaysBetween(today, c.due) <= CHECK_IN_SOON_DAYS) return 'soon';
-  if (linkedWait(c, personId) && (c.waitsOn.length === 0 || c.percentComplete > 0)) return 'waited_on';
+  if (othersWaitOn(c, personId) && (c.waitsOn.length === 0 || c.percentComplete > 0)) return 'waited_on';
   if (owner.checkedOn && calendarDaysBetween(owner.checkedOn, today) >= CHECK_IN_AGE_DAYS) return 'quiet';
   return null;
 }

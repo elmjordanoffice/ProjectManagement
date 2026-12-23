@@ -87,7 +87,7 @@ export const ASK_FIXTURES: Record<string, AskFixture> = {
   'What penalty applies if the app is late?': { terms: ['penalty', 'late delivery', 'delay penalty', 'غرامة التأخير'], answer: 'not_found' },
   // Q5, Hana: the second sentence's quote is not in clause 4.3, so code drops it: "Kept 1, dropped 1".
   'When was the app due to go live?': {
-    terms: ['go-live', 'deliver lab results app', 'due date', 'موعد الإطلاق'],
+    terms: ['go-live', 'deliver lab results app', 'due date', 'موعد التشغيل'],
     answer: {
       sentences: [
         {

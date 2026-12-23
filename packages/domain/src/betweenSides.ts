@@ -10,21 +10,19 @@ export interface SidesRow {
   taskId: string;
   name: string;
   due: string | null;
-  /** The date is the plan's saved baseline, not the contract's. */
-  planned: boolean;
+  /** The date is the one our saved baseline holds, not a deadline of the contract: "as first agreed", never "due". */
+  agreed: boolean;
+  /** The contract's second date while neither is settled. */
+  otherDue: string | null;
   relation: 'owes' | 'owed' | 'waits_on';
   kept: boolean;
+  /** The day it was done; null while it is open and when no day is recorded. */
+  doneOn: string | null;
   overdue: boolean;
   waitsToStart: boolean;
 }
 
-interface Promised {
-  taskId: string;
-  name: string;
-  due: string | null;
-  planned: boolean;
-  kept: boolean;
-}
+type Promised = Pick<SidesRow, 'taskId' | 'name' | 'due' | 'agreed' | 'otherDue' | 'kept' | 'doneOn'>;
 
 export interface YouOwe extends Promised {
   /** Past its date, and nothing earlier keeps it from starting. */
@@ -42,7 +40,7 @@ export interface YouAreOwed extends Promised {
 export function betweenSides(rows: readonly SidesRow[], links: readonly { predecessorId: string; successorId: string }[]): { youOwe: YouOwe[]; youAreOwed: YouAreOwed[] } {
   const byId = new Map(rows.map((r) => [r.taskId, r]));
   const before = (id: string) => links.flatMap((l) => (l.successorId === id ? [byId.get(l.predecessorId)] : [])).filter((r) => r !== undefined && !r.kept) as SidesRow[];
-  const promised = ({ taskId, name, due, planned, kept }: SidesRow): Promised => ({ taskId, name, due, planned, kept });
+  const promised = ({ taskId, name, due, agreed, otherDue, kept, doneOn }: SidesRow): Promised => ({ taskId, name, due, agreed, otherDue, kept, doneOn });
   return {
     youOwe: rows.filter((r) => r.relation === 'owes').map((r) => ({ ...promised(r), overdue: r.overdue, waitsToStart: r.waitsToStart, needs: r.kept ? 0 : before(r.taskId).filter((b) => b.relation !== 'owes').length })),
     youAreOwed: rows.filter((r) => r.relation === 'owed').map((r) => ({ ...promised(r), needsYou: !r.kept && before(r.taskId).some((b) => b.relation === 'owes') })),

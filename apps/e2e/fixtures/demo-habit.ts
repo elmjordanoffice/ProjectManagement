@@ -33,7 +33,7 @@ export function demoHabit(request: AiRequest<unknown>): unknown {
   }
   const first = facts[0];
   return {
-    habit: ar ? 'قراءة وقائع هذه المراجعة مرة أخرى قبل المعلَم التالي.' : 'Read this review’s facts again before the next milestone.',
+    habit: ar ? 'قراءة وقائع هذه المراجعة مرة أخرى قبل المَعلَم التالي.' : 'Read this review’s facts again before the next milestone.',
     reasoning: ar ? 'ما جرى في هذه الفترة يتكرر إن لم يُنظر فيه.' : 'What happened in this period repeats unless it is looked at.',
     facts: first ? [first.ref] : [],
     from: 'none',

@@ -10,6 +10,8 @@ import path from 'node:path';
 export interface FileStore {
   put(orgId: string, bytes: Uint8Array): Promise<{ key: string; sha256: string }>;
   get(key: string): Promise<Uint8Array>;
+  /** Whether a file is stored under a key. */
+  has(key: string): Promise<boolean>;
   /**
    * Removes a stored file; one already gone is not an error. With `untouchedSince`, only if it was not
    * stored again since then: identical bytes share one key, so a file put again while no row used it is
@@ -81,6 +83,13 @@ export class LocalEncryptedStore implements FileStore {
     decipher.setAAD(Buffer.from(key));
     decipher.setAuthTag(data.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
     return new Uint8Array(Buffer.concat([decipher.update(data.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]));
+  }
+
+  async has(key: string): Promise<boolean> {
+    return stat(this.location(key)).then(
+      () => true,
+      () => false,
+    );
   }
 
   async remove(key: string, untouchedSince?: Date): Promise<boolean> {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Finish } from '@almodeer/domain';
-import { aroundOf, goLiveOf, hereOf, stateStone } from './frameFacts';
+import { aroundOf, countedOf, goLiveOf, hereOf, stateStone } from './frameFacts';
 import { PAGE_HREF, type Section } from './navOrder';
 
 const spaces = [
@@ -99,23 +99,55 @@ describe('go-live in the frame', () => {
   };
   const project = { today: '2027-03-10', startsOn: '2026-11-01', finishesOn: '2027-08-31' };
 
+  const running = { done: false, on: null };
+
   it('is the contract’s date with what the rest of the plan and the pace so far give', () => {
-    expect(goLiveOf(finish, project)).toEqual({ today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: { plan: '2027-10-05', pace: '2027-12-08' }, metOn: null });
+    expect(goLiveOf(finish, null, project)).toEqual({ today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: { plan: '2027-10-05', pace: '2027-12-08' }, metOn: null });
   });
 
-  it('keeps the day it was reached, and forecasts nothing after it', () => {
-    expect(goLiveOf({ ...finish, finished: { on: '2027-08-20', days: -11 }, restToPlan: null, atPace: null }, project)).toMatchObject({ lands: { plan: null, pace: null }, metOn: '2027-08-20' });
+  it('ends on the day it went live, and forecasts nothing after it', () => {
+    const live = { today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: null, metOn: '2027-08-20' };
+    expect(goLiveOf({ ...finish, finished: { on: '2027-08-20', days: -11 }, restToPlan: null, atPace: null }, null, project)).toEqual(live);
+    // The same day for whoever reads no forecast: the project is over for them too.
+    expect(goLiveOf(null, { done: true, on: '2027-08-20' }, project)).toEqual(live);
   });
 
   it('is the contract’s date alone for whoever reads no forecast, and where no milestone carries it', () => {
     const alone = { today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: null, metOn: null };
-    expect(goLiveOf(null, project)).toEqual(alone);
-    expect(goLiveOf({ ...finish, key: null, contract: null }, project)).toEqual(alone);
+    expect(goLiveOf(null, running, project)).toEqual(alone);
+    expect(goLiveOf({ ...finish, key: null, contract: null }, null, project)).toEqual(alone);
   });
 
-  it('is nothing without a contract date or a first day, rather than a date the project doesn’t hold', () => {
-    expect(goLiveOf(null, { ...project, finishesOn: null })).toBeNull();
-    expect(goLiveOf(finish, { ...project, startsOn: null })).toBeNull();
+  it('says nothing past the contract’s date to a reader who isn’t told whether it is live, or where nobody gave the day', () => {
+    const untold = { today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: null, metOn: null, untold: true };
+    expect(goLiveOf(null, null, project)).toEqual(untold);
+    expect(goLiveOf(null, { done: true, on: null }, project)).toEqual(untold);
+    expect(goLiveOf({ ...finish, finished: { on: null, days: null }, restToPlan: null, atPace: null }, null, project)).toEqual(untold);
+  });
+
+  it('is nothing without a contract date, and keeps the date where only the first day is missing', () => {
+    expect(goLiveOf(null, running, { ...project, finishesOn: null })).toBeNull();
+    expect(goLiveOf(finish, null, { ...project, startsOn: null })).toMatchObject({ start: null, due: { on: '2027-08-31' }, lands: { plan: '2027-10-05', pace: '2027-12-08' } });
+  });
+});
+
+describe('the number beside Today', () => {
+  const portal = { id: 'qpp', archivedOn: null, myRole: 'manager' };
+  const held = [portal, { id: 'wgr', archivedOn: null, myRole: 'manager' }];
+
+  it('counts what the frame’s head names: every project of the person’s, or the one that is open', () => {
+    expect(countedOf(true, held, portal)).toEqual({ matters: ['qpp', 'wgr'], values: null });
+    // Today opened by its address on one project counts that one, whatever was chosen the last time.
+    expect(countedOf(false, held, portal)).toEqual({ matters: ['qpp'], values: null });
+  });
+
+  it('counts the values still due on an archived project, which has no matters', () => {
+    expect(countedOf(false, held, { ...portal, archivedOn: '2026-12-01' })).toEqual({ matters: [], values: 'qpp' });
+  });
+
+  it('counts nothing without a project, or on one the person has no part in', () => {
+    expect(countedOf(false, [], null)).toEqual({ matters: [], values: null });
+    expect(countedOf(false, held, { ...portal, myRole: null })).toEqual({ matters: [], values: null });
   });
 });
 

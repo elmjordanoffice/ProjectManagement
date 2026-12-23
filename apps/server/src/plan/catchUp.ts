@@ -106,8 +106,8 @@ export function planMoveUnfinished(data: PlanData, today: string): MovePreview {
         : null,
     planEnd: { before: before.planEnd.finish, after: after.planEnd.finish },
     missed: after.tasks
-      .filter((t) => t.deadlineMissed && t.deadline)
-      .map((t) => ({ taskId: t.id, name: t.name, deadline: t.deadline!, finish: t.finish, newly: !was.get(t.id)!.deadlineMissed })),
+      .filter((t) => t.deadlineMissed && t.deadlines.length > 0)
+      .map((t) => ({ taskId: t.id, name: t.name, deadline: t.deadlines[0]!.date, finish: t.finish, newly: !was.get(t.id)!.deadlineMissed })),
     closeFirst: (data.agile?.sprints ?? []).filter((x) => x.state === 'active' && x.endsOn < today).map((x) => ({ number: x.number, name: x.name })),
   };
 }

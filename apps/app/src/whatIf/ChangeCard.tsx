@@ -107,6 +107,12 @@ const leaf = (plan: WhatIfPlan) => {
   return plan.schedule.tasks.filter((t) => !parents.has(t.id));
 };
 
+/** The tasks whose own days a change can move: an item in a sprint takes its sprint's days, and a phase in sprints lasts until its releases, so neither is offered. */
+const dated = (plan: WhatIfPlan) => {
+  const inSprints = new Set([...(plan.agile?.items ?? []), ...(plan.agile?.phases ?? [])].map((x) => x.id));
+  return leaf(plan).filter((t) => !inSprints.has(t.id));
+};
+
 /** The controls of one change. `onChange` gives the change as it now is, at every step of a control. */
 export function ChangeCard({
   change,
@@ -124,7 +130,7 @@ export function ChangeCard({
   const t = useTheme();
   const m = t.m.whatIf;
   const c = m.controls;
-  const tasks = leaf(plan);
+  const tasks = dated(plan);
   const work = tasks.filter((x) => x.duration > 0 && x.status !== 'done');
   const named = (id: string) => plan.schedule.tasks.find((x) => x.id === id)?.name ?? '';
   const calendar = plan.schedule.calendar;
@@ -278,7 +284,7 @@ function Controls({
     case 'defer':
       return (
         <>
-          <Pick label={c.task} value={change.taskId} options={options(tasks.filter((x) => x.status !== 'done'))} onChange={(taskId) => set({ ...change, taskId })} />
+          <Pick label={c.task} value={change.taskId} options={options(leaf(plan).filter((x) => x.status !== 'done'))} onChange={(taskId) => set({ ...change, taskId })} />
           <Text variant="footnote" tone="muted">
             {c.deferred}
           </Text>
@@ -329,8 +335,8 @@ function upstream(plan: WhatIfPlan, from: string | null): WhatIfPlan['schedule']
 
 /** A new change of a kind, filled in from the plan so it can be worked out at once; null when the plan holds nothing it could change. */
 export function newChange(kind: WhatIfChange['kind'], plan: WhatIfPlan): WhatIfChange | null {
-  const tasks = leaf(plan).filter((x) => x.status !== 'done');
-  const work = tasks.find((x) => x.duration > 0);
+  const open = leaf(plan).filter((x) => x.status !== 'done' && x.duration > 0);
+  const work = dated(plan).find((x) => x.status !== 'done' && x.duration > 0);
   const today = plan.today;
   switch (kind) {
     case 'duration':
@@ -358,7 +364,7 @@ export function newChange(kind: WhatIfChange['kind'], plan: WhatIfPlan): WhatIfC
     case 'weekdays':
       return { kind, workingWeekdays: [...plan.schedule.calendar.workingWeekdays] };
     case 'defer':
-      return work ? { kind, taskId: work.id } : null;
+      return open[0] ? { kind, taskId: open[0].id } : null;
     case 'cost': {
       const line = plan.lines[0];
       return line ? { kind, lineId: line.id, amountMinor: String(10 ** (plan.money?.digits ?? 2) * 1000) } : null;

@@ -79,6 +79,8 @@ export function keptFrom(text: string | null): Kept[] {
 
 /** How many of a group stand before the rest is asked for: three of what is offered with nothing typed, five of what is found. */
 export const PER_GROUP = { offered: 3, found: 5 } as const;
+/** A passage takes three lines, and asking Deputy stands under them all. */
+const PASSAGES = 2;
 
 /**
  * Rows by their groups, in the groups' order, each cut to so many unless the person asked for that group in full; `hidden` is
@@ -87,7 +89,7 @@ export const PER_GROUP = { offered: 3, found: 5 } as const;
 export function inGroups<R extends { group: Group }>(rows: readonly R[], per: number, whole: ReadonlySet<Group>): { group: Group; rows: R[]; hidden: R[] }[] {
   return GROUPS.flatMap((group) => {
     const own = rows.filter((r) => r.group === group);
-    const shown = whole.has(group) ? own.length : per;
+    const shown = whole.has(group) ? own.length : group === 'passages' ? Math.min(per, PASSAGES) : per;
     return own.length ? [{ group, rows: own.slice(0, shown), hidden: own.slice(shown) }] : [];
   });
 }

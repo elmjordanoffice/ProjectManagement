@@ -4,12 +4,13 @@ const plural = (p: Plural): Plural => p;
 
 /** The Charter and plans pages, the second opinion, the kickoff, and the Stages page with its readiness, in English. `plansAr.ts` has exactly the same shape; `en.ts` spreads it in, so its keys are the messages' own. */
 export const plansEn = {
+  /** What each stage is for. Aims, never a claim that they are met: the readiness list says what is. */
   stageSummaries: {
-    initiating: 'The contract is understood and the right people are known.',
-    planning: 'Every deliverable has a plan, an owner and a way to be accepted.',
-    executing: 'Work is delivered, commitments are kept and every change goes through a change request.',
-    closing: 'The work is accepted, paid for and handed over, and the lessons are written down.',
-    monitoring: 'Slips are seen early and requests are checked against the contract.',
+    initiating: 'The contract is to be understood and the right people are to be known.',
+    planning: 'Every deliverable is to have a plan, an owner and a way to be accepted.',
+    executing: 'Work is to be delivered, commitments are to be kept and every change is to go through a change request.',
+    closing: 'The work is to be accepted, paid for and handed over, and the lessons are to be written down.',
+    monitoring: 'Slips are to be seen early and requests are to be checked against the contract.',
   },
   readiness: {
     contractUnderstood: 'The contract read and understood',
@@ -38,19 +39,20 @@ export const plansEn = {
   },
   stagesPage: {
     title: 'Stages',
-    intro: 'Where the project stands, and what a strong project manager has ready at each stage.',
+    intro: 'The management stage, and what a strong project manager has ready at each one.',
     /** A stage's readiness beside it on the lifecycle track. */
     readyCount: '{ready} of {total} ready',
     now: 'Now',
-    done: 'Done',
+    /** A stage behind the current one: the project moved on from it, whatever was ready in it. */
+    done: 'Passed',
     ahead: 'Ahead',
     /** Keeping on course, the band beneath the stages it runs alongside, when it is chosen. */
     band: 'Runs alongside Planning and Delivering.',
     readyTitle: 'What a strong project manager has ready',
-    readyNote: 'Almodeer checks the first two stages against the project itself, and from delivery on it checks the acceptance evidence and the payments claimed. The rest are confirmed by the project manager until Almodeer can see their evidence.',
-    /** Report's sentence, until step 3c the Stages page's own (docs/spaces-and-registers.md section 3.2). */
-    reportSentence: 'The project is in {stage}: {ready} of {total} readiness items are ready.',
-    reportSentenceStage: 'The project is in {stage}.',
+    readyNote: 'Almodeer checks the items it can see in the project; the project manager confirms the rest.',
+    /** The stage a manager set, wherever it is stated: never as a fact about the work (E167). `managementStage` words it. */
+    stated: 'Management stage: {stage}',
+    statedWithReadiness: 'Management stage: {stage}. {ready} of {total} readiness items are ready.',
     statuses: { ready: 'Ready', missing: 'Not yet', not_applicable: 'Doesn’t apply' },
     auto: 'Checked by Almodeer',
     manual: 'Confirmed by the project manager',
@@ -68,7 +70,7 @@ export const plansEn = {
     moveTitle: 'Move the project to {stage}',
     moveBody: 'The stage changes for everyone on the project.',
     moveMissing: plural({ one: '1 item for {stage} isn’t ready yet.', other: '{count} items for {stage} aren’t ready yet.' }),
-    moved: 'The project is now in {stage}.',
+    moved: 'The management stage is now {stage}.',
     /** The current stage, once fully ready, offers the move on in its own header (UX-25). */
     stageReady: '{stage} is ready.',
     stageReadyOther: '{stage} is ready. The project manager moves the project on.',
@@ -99,7 +101,7 @@ export const plansEn = {
     charter: 'Why the project exists, what it hands over and who has the authority to decide.',
     scope: 'What is in and what is out, and how each deliverable is accepted.',
     schedule: 'Each milestone’s planned date against the contract’s, and the time held back.',
-    stakeholders: 'Everyone with a stake, what they need and how to keep them engaged.',
+    stakeholders: 'Everyone with a stake, their role and their influence.',
     responsibilities: 'For each deliverable: who does it, who answers for it, who is asked and who is told.',
     risks: 'What could go wrong, how likely and how serious it is, and who watches for it.',
     communication: 'Who hears what from the project, how often and from whom.',
@@ -151,7 +153,7 @@ export const plansEn = {
     stakeholders: {
       register: {
         title: 'Register',
-        why: 'Each person, what they need from the project and how to keep them on side.',
+        why: 'Each person, their organisation and their role, and the influence of those outside our own side.',
         columns: { name: 'Name', organisation: 'Organisation', role: 'Role', needs: 'What they need', influence: 'Influence', engagement: 'How to engage them' },
       },
     },
@@ -218,8 +220,8 @@ export const plansEn = {
   plans: {
     title: 'Charter and plans',
     /** Taglines keep the page names apart: plans you approve, not the files on Documents (UX-32). */
-    subtitle: plural({ one: 'The charter and 1 plan you approve, drafted from the contract.', other: 'The charter and {count} plans you approve, drafted from the contract.' }),
-    subtitleOther: plural({ one: 'The charter and 1 plan the project manager approves, drafted from the contract.', other: 'The charter and {count} plans the project manager approves, drafted from the contract.' }),
+    subtitle: plural({ one: 'The charter and 1 plan you approve, from the contract, the Schedule and the registers.', other: 'The charter and {count} plans you approve, from the contract, the Schedule and the registers.' }),
+    subtitleOther: plural({ one: 'The charter and 1 plan the project manager approves, from the contract, the Schedule and the registers.', other: 'The charter and {count} plans the project manager approves, from the contract, the Schedule and the registers.' }),
     scheduleFrom: 'Dates from the Schedule',
     levels: { high: 'High', medium: 'Medium', low: 'Low' },
     raci: {
@@ -228,7 +230,7 @@ export const plansEn = {
       C: { short: 'C', name: 'Consulted', hint: 'Asked before it is decided' },
       I: { short: 'I', name: 'Informed', hint: 'Told once it is done' },
     },
-    origins: { contract: 'From the contract', plan: 'From the Schedule', team: 'From the team list', deputy: 'Suggested by Deputy', manager: 'Edited by hand' },
+    origins: { contract: 'From the contract', plan: 'From the Schedule', team: 'From the team list', deputy: 'Suggested by Deputy', deputyConfirmed: 'Suggested by Deputy, confirmed', handWritten: 'Written by hand for the demo', manager: 'Edited by hand' },
     refKinds: { fact: 'Fact', answer: 'Answer', finding: 'Issue' },
     statuses: { none: 'Not drafted', draft: 'Draft', approved: 'Approved', changes: 'Approved, new version in draft' },
     version: 'Version {number}',
@@ -236,7 +238,7 @@ export const plansEn = {
     updatedOn: 'Updated on {date}',
     filled: plural({ one: '{filled} of 1 section written', other: '{filled} of {total} sections written' }),
     draftAll: 'Draft the plans',
-    draftAllWhy: 'Deputy drafts every plan from the facts you confirmed and the answers you gave. You check and approve each one.',
+    draftAllWhy: 'Deputy drafts the charter, the scope statement and the Schedule baseline from the facts you confirmed and the answers you gave. The other plans come from their registers. You check and approve each one.',
     draftMissing: 'Draft the rest',
     redraft: 'Draft again',
     redraftTitle: 'Draft {plan} again',
@@ -276,6 +278,16 @@ export const plansEn = {
     approveBody: 'Version {number} becomes the approved version of {plan}. The team and the sponsor can read it.',
     approveScheduleBody: 'A baseline of the Schedule is saved with it, so later slips are measured against what you approved.',
     lateWarning: 'Planned dates assume late work catches up.',
+    /** What the project's records say today of a date or a rhythm a plan gives (planWords.ts). */
+    marks: {
+      late: '{date}, {late}',
+      rhythm: '“{rhythm}” ({source})',
+      rhythmNoSource: '“{rhythm}”',
+      openRhythm: 'Not settled: the contract gives {rhythms}',
+      note: '{name}: {says}',
+      /** Above the notes beside an approved version, which keeps the words it was approved with. */
+      beside: 'What the project’s records say today. The approved version itself has not changed.',
+    },
     lateDetail: plural({ one: '1 unfinished task is still planned before today.', other: '{count} unfinished tasks are still planned before today.' }),
     openProjectPlan: 'Open the Schedule',
     scheduleOutOfDate: 'The Schedule’s milestone dates have changed since this draft. Use them before you approve it.',
@@ -363,7 +375,7 @@ export const plansEn = {
       noLongerValid: 'This version is no longer a draft. The latest is shown.',
       invalid: 'Some entries aren’t valid. Check that each one has words and that dates read like 2027-06-15.',
       scheduleOutOfDate: 'The Schedule’s milestone dates have changed. Use them in the Schedule baseline first.',
-      stillMissing: 'Fill it in first. This point is accepted once the plan has what it asks for.',
+      stillMissing: 'Fill it in first. This point is closed once the plan has what it asks for.',
       fromRegisters: 'This plan is composed from its register. Make the change in the register.',
       other: 'That didn’t work. Try again.',
     },
@@ -381,7 +393,7 @@ export const plansEn = {
   },
   secondOpinion: {
     title: 'Second opinion',
-    intro: 'Points raised by Almodeer’s checks and by Deputy. Accept, adjust or dismiss each one.',
+    intro: 'Points raised by Almodeer’s checks and by Deputy. Say that you will fix each one, adjust the fix, or dismiss it.',
     ask: 'Ask for a second opinion',
     askAgain: 'Ask again',
     running: 'Reviewing the plan',
@@ -396,14 +408,18 @@ export const plansEn = {
     whyItMatters: 'Why it matters',
     usually: 'What usually goes wrong',
     fix: 'Suggested fix',
-    accept: 'Accept',
+    /** A promise, not a fix: approving lists what was promised and does not wait for it. */
+    accept: 'I will fix it',
     adjust: 'Adjust',
     dismiss: 'Dismiss',
     reopen: 'Reopen',
     adjustLabel: 'How you will fix it instead',
     dismissLabel: 'Why it doesn’t apply',
     reasonRequired: 'Say why, so the reason is kept with the plan.',
-    responses: { open: 'Waiting for you', accepted: 'Accepted', adjusted: 'Adjusted', dismissed: 'Dismissed' },
+    responses: { open: 'Waiting for you', accepted: 'To fix', adjusted: 'Adjusted', dismissed: 'Dismissed' },
+    /** A gap's own answer: the plan now has what the point asked for. */
+    filledIn: 'Filled in',
+    toFixListed: plural({ one: '1 point you said you would fix, and it is not checked again:', other: '{count} points you said you would fix, and they are not checked again:' }),
     answered: '{response} by {name} on {date}',
     open: plural({ one: '1 point waiting', other: '{count} points waiting' }),
     allAnswered: 'Every point is answered.',
@@ -428,7 +444,7 @@ export const plansEn = {
     },
     groupOpen: plural({ one: '1 still open', other: '{count} still open' }),
     answerAll: 'Answer all',
-    acceptAll: 'Accept all',
+    acceptAll: 'I will fix them all',
     adjustAll: 'Adjust all',
     dismissAll: 'Dismiss all',
     oneByOne: 'Answer one by one',
@@ -442,8 +458,8 @@ export const plansEn = {
     fixForAll: 'For every deliverable',
     fixFor: 'For {deliverable}',
     fixUse: 'Use this',
-    fixSave: 'Save and accept',
-    fixed: 'Filled in, and the point is accepted.',
+    fixSave: 'Save',
+    fixed: 'Filled in, and the point is closed.',
   },
   kickoff: {
     title: 'Kickoff drafts',
@@ -458,6 +474,12 @@ export const plansEn = {
     failed: 'Drafting stopped before it finished.',
     deputyOff: 'Deputy isn’t set up on this server, so it can’t draft these.',
     needsCharter: 'Approve the charter first. Both drafts are built from it.',
+    /** Once the work has started, nothing here comes first any more. */
+    /** {date} is the day the kick-off's milestone was done; the project's work starts before it. */
+    heldOn: 'The kick-off was held on {date}. These drafts are for it.',
+    started: 'Work on the project has started. These drafts are for the kick-off.',
+    needsCharterStarted: 'Both are built from the approved charter.',
+    sendsNothing: 'Almodeer sends nothing: you copy what you need and send it yourself.',
     slide: 'Slide {number}',
     subject: 'Subject',
     copy: 'Copy the email',
@@ -485,6 +507,13 @@ export const plansEn = {
     redraftEmailTitle: 'Draft the email again',
     redraftBody: 'Deputy’s new draft replaces this one, with any changes you made. The current text isn’t kept.',
   },
+  /** The reading's open issues and open questions, counted apart: a question often asks about an issue, and nothing yet says which. */
+  openCounts: {
+    issues: plural({ one: '1 issue', other: '{count} issues' }),
+    questions: plural({ one: '1 question', other: '{count} questions' }),
+    both: '{issues} and {questions}',
+    stillOpen: plural({ one: '{what} is still open.', other: '{what} are still open.' }),
+  },
   readinessReasons: {
     rehearsal_held: 'A rehearsal is held, and each of its ways or signs answered.',
     rehearsal_not_held: 'Not held yet: rehearse the project and answer each way or sign.',
@@ -498,9 +527,10 @@ export const plansEn = {
     purpose_stated: 'Stated in the approved charter.',
     sponsor_missing: 'No one on the team is the sponsor.',
     sponsor_named: 'The sponsor is on the team.',
-    issues_open: plural({ one: '1 issue or question is still open.', other: '{count} issues and questions are still open.' }),
     issues_settled: 'Every issue and question is settled.',
     email_sent: 'Raised in the first email to the client.',
+    /** The scope statement is still a draft, and its deliverables lack criteria: both are said. */
+    scope_draft_without_acceptance: plural({ one: '1 deliverable has no acceptance criteria, and {plan} is not approved yet.', other: '{count} deliverables have no acceptance criteria, and {plan} is not approved yet.' }),
     deliverables_without_acceptance: plural({ one: '1 deliverable has no acceptance criteria.', other: '{count} deliverables have no acceptance criteria.' }),
     acceptance_complete: 'Every deliverable in the approved scope has acceptance criteria.',
     milestones_late: plural({ one: '1 milestone is planned after the contract’s date.', other: '{count} milestones are planned after the contract’s date.' }),

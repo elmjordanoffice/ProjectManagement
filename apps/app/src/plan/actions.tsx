@@ -23,7 +23,7 @@ import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { useToast } from '../ui';
-import { calendarOf, refreshFromPlan, type PlanLink, type PlanSnapshot, type PlanTask } from './data';
+import { calendarOf, recordedProgress, refreshFromPlan, type PlanLink, type PlanSnapshot, type PlanTask } from './data';
 import { readPredecessors } from './format';
 import { outdentKeepsRows, sequenceLinks, shiftedStarts, tasksIn, topMost } from './selection';
 import type { ImportPlan } from './transferFiles';
@@ -114,7 +114,7 @@ export interface PlanActions {
    */
   moveUnfinished: (expected: { taskId: string; version: number }[]) => Promise<{ saved: Saved; moved: number } | null>;
   /**
-   * Applies a time machine scenario's Schedule changes as one change (docs/foresight.md section 6.7),
+   * Applies a What if scenario's Schedule changes as one change (docs/foresight.md section 6.7),
    * kept in the Schedule's own undo as well as on the scenario, at the scenario's version the preview
    * showed. Answers what the server answered: the refusal names what changed since, and who changed it.
    */
@@ -648,7 +648,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           task,
           (version) => client.tasks.updateProgress.mutate({ taskId: task.id, version, ...progress }),
           ({ from, was, result }) => {
-            const before = { status: was.status, percent: was.percentComplete };
+            const before = recordedProgress(was);
             return taskStep(
               { id: task.id, version: from },
               { id: task.id, version: result.version },
@@ -786,12 +786,12 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       },
 
       setStatusMany: async (selected, status) => {
-        const tasks = tasksIn(snapshotTasks(), selected).filter((x) => x.status !== status);
+        const tasks = tasksIn(snapshotTasks(), selected).filter((x) => recordedProgress(x).status !== status);
         if (tasks.length === 0) {
           toast.success(t.m.plan.bulk.nothingChanged);
           return true;
         }
-        const before = new Map(tasks.map((x) => [x.id, { status: x.status, percent: x.percentComplete }]));
+        const before = new Map(tasks.map((x) => [x.id, recordedProgress(x)]));
         const result = await attempt(() => client.plan.setProgressMany.mutate({ projectId, tasks: tasks.map((x) => ({ taskId: x.id, version: x.version, status })) }));
         if (!result) return false;
         const id = keep(

@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ringKeys, type TodayArchivedDue, type TodayDigest } from '@almodeer/domain';
+import { type TodayArchivedDue, type TodayDigest } from '@almodeer/domain';
 import { useTRPC } from '../lib/trpc';
 import { useSession, type ProjectSummary } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -23,25 +23,14 @@ export interface HeldDigest {
 }
 
 /** Each held project's digest, one query each, sent together as one request by the batching link. */
-export function useHeldDigests(enabled = true): HeldDigest[] {
+function useHeldDigests(): HeldDigest[] {
   const trpc = useTRPC();
   const { held } = useSession();
-  const queries = useQueries({ queries: held.projects.map((p) => trpc.today.project.queryOptions({ projectId: p.id }, { enabled })) });
+  const queries = useQueries({ queries: held.projects.map((p) => trpc.today.project.queryOptions({ projectId: p.id })) });
   return held.projects.map((project, i) => {
     const q = queries[i]!;
     return { project, digest: q.data, loading: q.isPending, failed: q.isError && !q.data, retry: () => void q.refetch() };
   });
-}
-
-/**
- * What needs the person today across their projects, as the Today badge counts it while Today is scoped to
- * All my projects (docs/one-today.md section 5.4): each project's ring items open now, added together;
- * null until every project's lines have come, so the badge never counts wrongly.
- */
-export function useAllNeeds(enabled: boolean): number | null {
-  const held = useHeldDigests(enabled);
-  if (!enabled || held.some((h) => !h.digest)) return null;
-  return held.reduce((n, h) => n + ringKeys(h.digest!).length, 0);
 }
 
 export function useAllToday(): { held: HeldDigest[]; archived: TodayArchivedDue[]; refresh: (projectId: string) => Promise<unknown> } {

@@ -1,0 +1,4 @@
+.find0{width:260px;min-height:44px;padding-inline-end:6px;background:var(--raised)} .find0 input{flex:1;min-width:0} .find0 .sq{width:32px;height:36px;margin:0} .find0 .count1{color:var(--mute)}
+.pline:has(.count1) .find0{width:340px} html[data-size=tablet] .find0{width:168px} html[data-size=tablet] .pline:has(.count1) .find0{width:236px} html[data-size=phone] .find0{width:100%}
+.cl h3{margin-bottom:-2px} .cl.part{margin-top:32px} .pagebreak+.cl.part{margin-top:28px}
+html:not([data-size=desktop]) .clause0 .strip{margin-left:calc(-2.75rem - var(--in));margin-right:calc(var(--in)*-1)}

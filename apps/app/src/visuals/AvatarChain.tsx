@@ -3,11 +3,12 @@
  * 2, from Holding others up): each item a 10-radius box with its owner's avatar, its name and date,
  * joined by connectors in the reading direction. Chains that meet are drawn once with their
  * starting points on top; the longest chain is ink at 1.5 and the rest muted at 1. A link that makes
- * a date late is red, with "Late" on the item it delays. Down on a phone; across, wrapping, wider.
+ * a date late is red; "Late" stands only on an item past its date. Down on a phone; across, wrapping, wider.
  */
 import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { layoutChain, MARK, SIZES, STROKE, type ChainLinkInput, type Dir, type Drawing } from '@almodeer/charts';
+import { troubleLabel } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { shortName } from '../plan/data';
 import { useTheme } from '../theme/ThemeProvider';
@@ -22,8 +23,8 @@ export interface ChainItem {
   owner: { name: string; color?: string };
   /** Its date as the page shows it ("10 Mar"). */
   date?: string | null;
-  /** Its own date is late, whatever leads into it; it carries "Late" as an item a late link delays does. */
-  late?: boolean;
+  /** The word on its box: late, past its own date, whatever leads into it; or waiting, the reader's own work that earlier work holds up. */
+  told?: 'late' | 'waiting';
 }
 
 const ITEM_HEIGHT = { down: 56, across: 72 } as const;
@@ -32,18 +33,19 @@ const AVATAR = 28;
 /** Marks that keep a name's own direction in a sentence; a name alone on its line takes its direction itself. */
 const ISOLATES = /[\u2066-\u2069]/g;
 
-function Box({ item, late, width, height }: { item: ChainItem; late: boolean; width: number; height: number }) {
+function Box({ item, width, height }: { item: ChainItem; width: number; height: number }) {
   const t = useTheme();
   const labelWidth = useLabelWidth();
   // The owner's name in full where the box has room for it, else the first name and an initial (always
-  // beside "Late"). It runs in its own direction, so where even that is cut, it is cut at its end: an
+  // beside a word). It runs in its own direction, so where even that is cut, it is cut at its end: an
   // English name in an Arabic box never loses its beginning. Where not even the short name fits, the
-  // avatar's initials stand for the owner, and the date and "Late" stay whole on their one line.
+  // avatar's initials stand for the owner, and the date and the word stay whole on their one line.
+  const word = item.told === 'late' ? t.m.visuals.late : item.told === 'waiting' ? troubleLabel(t.locale, 'waiting') : null;
   const plain = item.owner.name.replace(ISOLATES, '');
   const room =
-    width - space[2] * 2 - AVATAR - space[2] - (item.date ? labelWidth(`· ${item.date}`, 'caption') + space[1] : 0) - (late ? labelWidth(t.m.visuals.late, 'caption') + space[1] : 0);
+    width - space[2] * 2 - AVATAR - space[2] - (item.date ? labelWidth(`· ${item.date}`, 'caption') + space[1] : 0) - (word ? labelWidth(word, 'caption') + space[1] : 0);
   const short = shortName(plain);
-  const owner = !late && labelWidth(plain, 'caption') <= room ? plain : late && labelWidth(short, 'caption') > room ? null : short;
+  const owner = !word && labelWidth(plain, 'caption') <= room ? plain : word && labelWidth(short, 'caption') > room ? null : short;
   // The box sits in the drawing's left-to-right space; its own avatar and words follow the interface's direction.
   return (
     <View {...domProps({ dir: t.dir })} style={{ direction: t.dir, width, height, borderRadius: MARK.boxRadius, borderCurve: 'continuous', backgroundColor: t.c.fill, padding: space[2], flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
@@ -53,7 +55,7 @@ function Box({ item, late, width, height }: { item: ChainItem; late: boolean; wi
           {item.name}
         </Text>
         <View style={{ flexDirection: 'row', gap: space[1] }}>
-          {/* When room is short the owner's name gives way, never the date: beside "Late" it is the first name and an initial at most, never a cut name. */}
+          {/* When room is short the owner's name gives way, never the date: beside a word it is the first name and an initial at most, never a cut name. */}
           {owner ? (
             <Text variant="caption" tone="mutedOnFill" numberOfLines={1} style={{ flexShrink: 1 }} autoDirection>
               {owner}
@@ -64,9 +66,9 @@ function Box({ item, late, width, height }: { item: ChainItem; late: boolean; wi
               {owner ? `· ${item.date}` : item.date}
             </Text>
           ) : null}
-          {late ? (
-            <Text variant="caption" tone="danger" numberOfLines={1} style={{ flexShrink: 0 }}>
-              {t.m.visuals.late}
+          {word ? (
+            <Text variant="caption" tone={item.told === 'late' ? 'danger' : 'mutedOnFill'} numberOfLines={1} style={{ flexShrink: 0 }}>
+              {word}
             </Text>
           ) : null}
         </View>
@@ -103,11 +105,10 @@ function Drawn({
     dir,
   });
   const byId = new Map(items.map((i) => [i.id, i]));
-  const name = (id: string, late: boolean) => {
+  const name = (id: string) => {
     const item = byId.get(id)!;
-    return chainItemName({ m: t.m, locale: t.locale }, { name: item.name, owner: item.owner.name, date: item.date, late });
+    return chainItemName({ m: t.m, locale: t.locale }, { name: item.name, owner: item.owner.name, date: item.date, told: item.told });
   };
-  const late = (n: { id: string; late: boolean }) => n.late || !!byId.get(n.id)?.late;
   // Reading order: by step along the chain, starting points first.
   const ordered = [...layout.nodes].sort((a, b) => a.level - b.level || a.y - b.y);
   return (
@@ -127,15 +128,15 @@ function Drawn({
         <View
           key={n.id}
           accessible={!onItemPress}
-          aria-label={onItemPress ? undefined : name(n.id, late(n))}
+          aria-label={onItemPress ? undefined : name(n.id)}
           style={{ position: 'absolute', start: n.x, top: n.y }}
         >
-          <Box item={byId.get(n.id)!} late={late(n)} width={n.width} height={n.height} />
+          <Box item={byId.get(n.id)!} width={n.width} height={n.height} />
         </View>
       ))}
       {onItemPress ? (
         <MarkTargets
-          marks={ordered.map((n) => ({ key: n.id, label: name(n.id, late(n)), x: n.x, y: n.y, width: n.width, height: n.height, onPress: () => onItemPress(n.id) }))}
+          marks={ordered.map((n) => ({ key: n.id, label: name(n.id), x: n.x, y: n.y, width: n.width, height: n.height, onPress: () => onItemPress(n.id) }))}
         />
       ) : null}
     </View>
@@ -149,7 +150,7 @@ export function AvatarChain({
   onItemPress,
 }: {
   items: readonly ChainItem[];
-  /** `to` waits on `from`; a late link makes `to` late. */
+  /** `to` waits on `from`; a late link makes `to` land late. */
   links: readonly ChainLinkInput[];
   /** The visual's title, which states the answer ("Two of yours hold up five others."). */
   title: string;

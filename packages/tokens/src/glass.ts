@@ -5,7 +5,6 @@ import type { Appearance } from './color';
  * and drawings are solid, and no pane lies in another: what is lit inside one is a plain patch (`here` and `field` of the
  * roles). `apps/app/src/kit/frame/Glass.tsx` is the one part that makes it.
  */
-export const GLASS_KINDS = ['side', 'tabs', 'top', 'panel'] as const;
 export type GlassKind =
   /** The sidebar and the rail. */
   | 'side'
@@ -108,12 +107,13 @@ export function glassSheen(appearance: Appearance): string {
 }
 
 /**
- * The `boxShadow` of a pane: its line, the light along its edges, and the shadow it casts. The sidebar and the rail have the
- * window's side to themselves, so they have neither line nor shadow: they are lit from behind, and a shadow would grey it.
+ * The `boxShadow` of a pane: its line, the light along its edges, and the shadow it casts. The sidebar has the
+ * window's side to itself, so it has neither line nor shadow: it is lit from behind, and a shadow would grey it. The rail
+ * stands `beside` the page, whose white would run into it without them.
  */
-export function glassEdges(kind: GlassKind, appearance: Appearance): string {
+export function glassEdges(kind: GlassKind, appearance: Appearance, beside = false): string {
   const { line, lit, float, headFloat } = liquidGlass[appearance];
-  const apart = kind !== 'side';
+  const apart = kind !== 'side' || beside;
   return [
     ...(apart ? [`0px 0px 0px 0.5px ${line}`] : []),
     `inset 0px 1.5px 1px -0.5px ${lit.head}`,

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { slipByDay, slipChanged, slipDated, slipText, slipWords, type SlipBit, type SlipReader } from '@almodeer/i18n';
+import { interpolate, slipByDay, slipChanged, slipDated, slipMoves, slipTold, slipWords, type SlipBit, type SlipReader } from '@almodeer/i18n';
 import { corners, formOf } from '@almodeer/tokens';
 import { edge } from '../../kit/edge';
 import { useLook } from '../../kit/look';
@@ -43,11 +43,8 @@ function useOptions({ today, milestones, lands, changes }: ChangesProps): { opti
       const gives = landingOf(change?.lands ?? lands, goLive);
       const stays = !!change && leavesGoLive(milestones, lands, change);
       const cell = (basis: Basis) => (gives[basis] ? slipChanged(at, due, change ? was[basis] : null, gives[basis]) : null);
-      const told = bases.flatMap((basis) => {
-        const says = cell(basis);
-        return says ? [[slipText(slipDated(at, gives[basis]!, [basis])), says.moved, says.against.words].filter(Boolean).join(w.then)] : [];
-      });
-      const moves = change?.moves ? [`${change.moves.by}${w.then}${change.moves.what}`] : [];
+      const told = slipTold(at, due, change ? was : null, gives);
+      const moves = change?.moves ? [interpolate(w.changes.movesSaid, change.moves)] : [];
       const name = change?.words ?? w.changes.asItIs;
       return {
         id: change?.id ?? null,
@@ -249,7 +246,7 @@ function Rows({ options, bases, at, radio, ends, under }: FormProps) {
                   <Name option={option} as="body" hovered={hovered} />
                   {ends ? null : option.stays ? (
                     <>
-                      {option.change?.moves ? <Bits as="note" strong="500" of={[{ words: option.change.moves.by, strong: true }, { words: ` ${option.change.moves.what}` }]} /> : null}
+                      {option.change?.moves ? <Bits as="note" strong="500" of={slipMoves(locale, option.change.moves)} /> : null}
                       <Words as="note" tone="mute">
                         {words.fixed}
                       </Words>

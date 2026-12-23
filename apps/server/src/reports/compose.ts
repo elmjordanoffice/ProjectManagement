@@ -23,18 +23,21 @@ import {
   wholeOf,
   countUnit,
   customBlockRule,
+  finishOf,
   foldRating,
+  milestoneDates,
   MEASURE_INFO,
   REPORT_KIND_INFO,
   riskNeedsAttention,
   type BlockRule,
+  type MilestoneDates,
   type ReportAudience,
   type ReportBlock,
   type ReportKind,
   type RiskRating,
   type StatusReason,
 } from '@almodeer/domain';
-import { isListBlock, keyPart, type ContentBlock, type ContentBlockKey, type ContentRow, type CustomTable, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReleasesBlock, type SprintsBlock, type StoredReasonWords, type VelocityBlock } from './content';
+import { isListBlock, keyPart, type ListBlock, type ContentBlock, type ContentBlockKey, type ContentRow, type CustomTable, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReleasesBlock, type SprintsBlock, type StoredReasonWords, type VelocityBlock } from './content';
 import type { ReportSources } from './sources';
 import { burndownOf, releaseCharts, velocityOf } from '../sprintRecords/charts';
 import { burndownInput, burnupInput, velocityInput } from '../sprintRecords/chartInputs';
@@ -247,7 +250,7 @@ function storedReason(r: StatusReason, amounts: boolean): StoredReasonWords {
   switch (r.key) {
     case 'key_date_missed':
     case 'contract_date_missed':
-      return { key: r.key, items: r.items.map((i) => ({ taskId: i.taskId, name: i.name, due: i.due, source: i.source, owedToParty: i.owedToParty })) };
+      return { key: r.key, items: r.items.map((i) => ({ taskId: i.taskId, name: i.name, due: i.due, source: i.source, ...(i.other ? { other: i.other } : {}), owedToParty: i.owedToParty })) };
     case 'duty_missed':
       return { key: r.key, items: r.items.map((i) => ({ label: i.label, due: i.due, clause: i.clause })) };
     case 'payment_overdue':
@@ -270,54 +273,97 @@ function storedReason(r: StatusReason, amounts: boolean): StoredReasonWords {
 const inPeriod = (on: string | null, period: { from: string; to: string }) => on !== null && on >= period.from && on <= period.to;
 const byDate = <T>(of: (x: T) => string) => (a: T, b: T) => (of(a) < of(b) ? -1 : of(a) > of(b) ? 1 : 0);
 
-/** The milestones of the Schedule that are not summaries, with what code knows of each. */
-function milestonesOf(s: ReportSources) {
-  const dates = new Map(s.dates.map((d) => [d.taskId, d]));
+type PlanTask = ReportSources['plan']['tasks'][number];
+
+/** Whether something was done in a period. One with no recorded day is known to be only in a period that runs from the project's start. */
+const doneIn = (s: ReportSources, on: string | null, period: { from: string; to: string }) => (on === null ? s.schedule.startsOn !== null && period.from <= s.schedule.startsOn : inPeriod(on, period));
+
+/** The milestones of the Schedule that are not summaries, each with its dates and what they rest on (`milestoneDates`), as every page reads them, and the day its party accepted it. */
+function milestonesOf(s: ReportSources): { task: PlanTask; dates: MilestoneDates; accepted: boolean; acceptedOn: string | null; at: string }[] {
+  const contract = new Map(s.dates.map((d) => [d.taskId, d]));
+  const answered = new Map(s.acceptances.map((a) => [a.taskId, a.acceptedOn ?? a.deemedOn]));
+  const forecast = s.status?.forecast ?? null;
   return s.plan.tasks
     .filter((t) => t.milestone && !t.summary)
     .map((t) => {
-      const d = dates.get(t.id);
-      return { task: t, due: d?.due ?? t.deadline, source: d?.source ?? t.deadlineSource, met: d?.met ?? t.status === 'done', accepted: d?.accepted ?? false };
+      const d = contract.get(t.id);
+      const dates = milestoneDates(
+        {
+          done: d?.met ?? t.status === 'done',
+          doneOn: t.doneOn,
+          due: d?.due ?? t.deadlines[0]?.date ?? null,
+          source: d?.source ?? t.deadlines[0]?.source ?? null,
+          other: d ? d.other : (t.deadlines[1] ?? null),
+          moved: t.expected,
+          release: t.atPace,
+          finish: forecast && forecast.key?.taskId === t.id ? finishOf(forecast) : null,
+        },
+        s.today,
+      );
+      // Where it falls among the others: the day it was done, else its due date, else when it is expected.
+      return { task: t, dates, accepted: d?.accepted ?? false, acceptedOn: answered.get(t.id) ?? null, at: (dates.done ? dates.doneOn : dates.due) ?? dates.restToPlan ?? dates.atPace ?? '' };
     });
+}
+
+/**
+ * An open milestone's dates as figures: its due date and the second one while the contract gives two and,
+ * for our own readers and the sponsor, when it is expected. A client reads the due date alone: a date the
+ * Schedule only expects would read as an admission of delay (docs/reports-and-sponsor.md section 12.3).
+ */
+function openDates(m: ReturnType<typeof milestonesOf>[number], req: ComposeRequest, f: Figures): { figures: Record<string, string>; otherSource?: string | null } {
+  const { task: t, dates: d } = m;
+  const id = keyPart(t.id);
+  const source: FigureSource = { measure: 'task', taskId: t.id };
+  const figures: Record<string, string> = {};
+  if (d.due) figures.due = f.add(`milestones.${id}.due`, `${t.name}: due date`, 'date', source, d.due);
+  if (d.other) figures.other = f.add(`milestones.${id}.other`, `${t.name}: second due date`, 'date', source, d.other.date);
+  if (req.audience !== 'client') Object.assign(figures, expectedDates(m, f));
+  return { figures, ...(d.other ? { otherSource: d.other.source } : {}) };
+}
+
+/** When an open milestone is expected, as figures: if the rest goes to plan, and at the pace so far. */
+function expectedDates({ task: t, dates: d }: ReturnType<typeof milestonesOf>[number], f: Figures): Record<string, string> {
+  const id = keyPart(t.id);
+  const figures: Record<string, string> = {};
+  if (d.restToPlan) figures.expected = f.add(`milestones_expected.${id}.expected`, `${t.name}: expected if the rest goes to plan`, 'date', { measure: 'moved_schedule', taskId: t.id }, d.restToPlan);
+  if (d.atPace) figures.atPace = f.add(`milestones_expected.${id}.at_pace`, `${t.name}: expected at the pace so far`, 'date', { measure: 'forecast', taskId: t.id }, d.atPace);
+  return figures;
 }
 
 /** The milestone rows of a report: done in its period, then the next two open, for a client only those owed to its party. */
 function milestoneRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
   const all = milestonesOf(s).filter((m) => req.audience !== 'client' || m.task.owedToPartyId === req.partyId);
   const deemed = new Set(s.acceptances.filter((a) => a.status === 'deemed').map((a) => a.taskId));
-  let done = all.filter((m) => m.task.status === 'done' && inPeriod(m.task.finish, req.period));
+  // Accepted in this period, one delivered in an earlier one is told in this report: it was not done in that one.
+  let done = all.filter((m) => m.dates.done && (doneIn(s, m.dates.doneOn, req.period) || inPeriod(m.acceptedOn, req.period)));
   // The sponsor's one page shows the last two done, whenever they were.
-  if (req.kind === 'sponsor_summary') done = all.filter((m) => m.task.status === 'done').sort(byDate((m) => m.task.finish)).slice(-2);
+  if (req.kind === 'sponsor_summary') done = all.filter((m) => m.dates.done).sort(byDate((m) => m.at)).slice(-2);
   if (req.kind === 'milestone_closure') done = all.filter((m) => m.task.owedToPartyId !== null);
-  const open = req.kind === 'milestone_closure' ? [] : all.filter((m) => !m.met).sort(byDate((m) => m.task.finish)).slice(0, 2);
-  return [...done.sort(byDate((m) => m.task.finish)), ...open].map((m) => {
+  const open = req.kind === 'milestone_closure' ? [] : all.filter((m) => !m.dates.done).sort(byDate((m) => m.at)).slice(0, 2);
+  return [...done.sort(byDate((m) => m.at)), ...open].map((m) => {
     const id = keyPart(m.task.id);
-    const source: FigureSource = { measure: 'task', taskId: m.task.id };
-    const figures: Record<string, string> = {};
-    if (m.due) figures.due = f.add(`milestones.${id}.due`, `${m.task.name}: due date`, 'date', source, m.due);
-    figures.planned = f.add(`milestones.${id}.planned`, `${m.task.name}: planned date`, 'date', source, m.task.finish);
-    if (m.task.status === 'done') figures.done = f.add(`milestones.${id}.done_on`, `${m.task.name}: done`, 'date', source, m.task.finish);
+    const { figures, otherSource } = openDates(m, req, f);
+    if (m.dates.doneOn) figures.done = f.add(`milestones.${id}.done_on`, `${m.task.name}: done`, 'date', { measure: 'task', taskId: m.task.id }, m.dates.doneOn);
     const tags = [
-      m.task.status === 'done' ? 'done' : null,
+      m.dates.done ? 'done' : null,
       m.accepted ? (deemed.has(m.task.id) ? 'deemed' : 'accepted') : null,
-      !m.met && m.due !== null && m.due < s.today ? 'late' : null,
+      m.dates.late ? 'late' : null,
     ].filter((x): x is string => x !== null);
-    return { id: m.task.id, name: m.task.name, figures, tags, source: m.source ?? null };
+    return { id: m.task.id, name: m.task.name, figures, tags, source: m.dates.source, ...(otherSource !== undefined ? { otherSource } : {}) };
   });
 }
 
-/** The expected dates of the open milestones, on the Schedule with unfinished work moved after today. */
+/** When the open milestones are expected, on the Schedule with unfinished work moved after today, and at the pace so far. */
 function expectedRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
   return milestonesOf(s)
-    .filter((m) => !m.met)
-    .sort(byDate((m) => m.task.finish))
+    .filter((m) => !m.dates.done && (m.dates.restToPlan !== null || m.dates.atPace !== null))
+    .sort(byDate((m) => m.dates.restToPlan ?? m.dates.atPace ?? ''))
     .slice(0, 4)
     .map((m) => {
-      const id = keyPart(m.task.id);
-      const expected = s.moved.get(m.task.id) ?? m.task.finish;
-      const figures: Record<string, string> = { expected: f.add(`milestones_expected.${id}.expected`, `${m.task.name}: expected date`, 'date', { measure: 'moved_schedule', taskId: m.task.id }, expected) };
-      if (m.due) figures.due = f.add(`milestones.${id}.due`, `${m.task.name}: due date`, 'date', { measure: 'task', taskId: m.task.id }, m.due);
-      return { id: m.task.id, name: m.task.name, figures, tags: m.due && expected > m.due ? ['expected_after'] : [], source: m.source ?? null };
+      const { figures, otherSource } = openDates(m, req, f);
+      // Flagged for a client: once a manager includes it on purpose, it says when each is expected.
+      Object.assign(figures, expectedDates(m, f));
+      return { id: m.task.id, name: m.task.name, figures, tags: m.dates.after ? ['expected_after'] : [], source: m.dates.source, ...(otherSource !== undefined ? { otherSource } : {}) };
     });
 }
 
@@ -405,23 +451,31 @@ function entryRows(s: ReportSources, req: ComposeRequest, kind: 'risk' | 'issue'
   });
 }
 
+/** A register's section when the project has confirmed no entry of its kind (`ListBlock.noneConfirmed`); a client's or the team's report leaves the section out and is told nothing of it. */
+const unconfirmed = (req: ComposeRequest, any: boolean): { noneConfirmed?: true } => (any || flagOf(req.audience) !== null ? {} : { noneConfirmed: true });
+
 /** Leaf tasks of the Schedule that are not milestones. */
 const workTasks = (s: ReportSources) => s.plan.tasks.filter((t) => !t.summary && !t.milestone);
 
 function workBlock(s: ReportSources, req: ComposeRequest, f: Figures): ContentBlock {
   const nextTo = addCalendarDays(req.period.to, nextWindow(req.kind, req.period));
-  const done = workTasks(s).filter((t) => t.status === 'done' && inPeriod(t.finish, req.period)).sort(byDate((t) => t.finish));
-  const next = workTasks(s).filter((t) => t.status !== 'done' && t.finish > req.period.to && t.finish <= nextTo).sort(byDate((t) => t.finish));
-  const row = (prefix: string) => (t: (typeof done)[number]) => ({
-    id: t.id,
-    name: t.name,
-    figures: { finish: f.add(`work.${prefix}.${keyPart(t.id)}`, `${t.name}: finish`, 'date', { measure: 'task', taskId: t.id }, t.finish) },
-    tags: [],
-  });
+  const doneAt = (t: PlanTask) => t.doneOn ?? '';
+  const done = workTasks(s).filter((t) => t.status === 'done' && doneIn(s, t.doneOn, req.period)).sort(byDate(doneAt));
+  const next = workTasks(s).filter((t) => t.status !== 'done' && t.due !== null && t.due > req.period.to && t.due <= nextTo).sort(byDate((t) => t.due!));
   return {
     key: 'work',
-    done: done.slice(0, 10).map(row('done')),
-    next: next.slice(0, 10).map(row('next')),
+    done: done.slice(0, 10).map((t): ContentRow => {
+      const on = t.doneOn;
+      const source: FigureSource = { measure: 'task', taskId: t.id };
+      return { id: t.id, name: t.name, figures: on ? { finish: f.add(`work.done.${keyPart(t.id)}`, `${t.name}: finish`, 'date', source, on) } : ({} as Record<string, string>), tags: [] };
+    }),
+    next: next.slice(0, 10).map((t): ContentRow => {
+      const id = keyPart(t.id);
+      const figures: Record<string, string> = { due: f.add(`work.next.${id}`, `${t.name}: due`, 'date', { measure: 'task', taskId: t.id }, t.due) };
+      // Expected only where that is another day than the one it is due.
+      if (t.expected !== null && t.expected > t.due!) figures.expected = f.add(`work.next.${id}_expected`, `${t.name}: expected if the rest goes to plan`, 'date', { measure: 'moved_schedule', taskId: t.id }, t.expected);
+      return { id: t.id, name: t.name, figures, tags: [] };
+    }),
     figures: {
       done: f.add('work.done_count', 'Work finished', 'count', { measure: 'tasks', taskIds: done.map((t) => t.id) }, done.length),
       next: f.add('work.next_count', 'Work due next', 'count', { measure: 'tasks', taskIds: next.map((t) => t.id) }, next.length),
@@ -454,16 +508,28 @@ function changeRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentR
   });
 }
 
-/** What we owe the report's party (or any party outside the team), and what they owe us: open commitments and contract dates in the next two periods. */
-function oweRows(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: Figures): ContentRow[] {
+/** The most a list of what one side owes holds. */
+const OWED_AT_MOST = 10;
+
+/**
+ * What we owe the report's party (or any party outside the team), and what they owe us: open commitments
+ * and contract dates in the next two periods, with where the list stops and how many open commitments it
+ * leaves out (`upTo`), so nobody takes it for everything. "Due" is said to a client only of a date the
+ * contract gives, as on their page: a date of ours is the one first agreed, and a day the plan alone gives
+ * is no date for them.
+ */
+function owed(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: Figures): Pick<ListBlock, 'rows' | 'upTo'> {
   const until = addCalendarDays(s.today, 2 * nextWindow(req.kind, req.period));
   const outside = new Set(s.parties.filter((p) => p.kind !== 'internal' && p.kind !== 'sponsor').map((p) => p.id));
   const counted = (party: string | null) => (req.partyId ? party === req.partyId : party !== null && outside.has(party));
-  const tasks = workTasks(s)
+  const open = workTasks(s)
     .concat(s.plan.tasks.filter((t) => t.milestone && !t.summary))
     .filter((t) => t.status !== 'done')
-    .filter((t) => (side === 'we' ? counted(t.owedToPartyId) : (s.ownerParties.get(t.id) ?? []).some((p) => counted(p))))
-    .filter((t) => (t.deadline ?? t.finish) <= until);
+    .filter((t) => (side === 'we' ? counted(t.owedToPartyId) : (s.ownerParties.get(t.id) ?? []).some((p) => counted(p))));
+  const dateFor = (t: PlanTask) => (req.audience === 'client' && t.dueSource === 'plan' ? null : t.due);
+  const tasks = open.filter((t) => dateFor(t) !== null && t.due! <= until);
+  const undated = open.filter((t) => dateFor(t) === null).length;
+  const names = new Map(s.plan.tasks.map((t) => [t.id, t.name]));
   // A recurring duty is owed once at a time: each date gone by unmarked, and the next one.
   const next = new Set<string>();
   const dates = s.calendar
@@ -472,30 +538,37 @@ function oweRows(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: 
     .filter((d) => d.on < s.today || (!next.has(d.ruleId) && next.add(d.ruleId)));
   const rows: (ContentRow & { on: string })[] = [
     ...tasks.map((t) => {
-      const on = t.deadline ?? t.finish;
-      return {
-        id: t.id,
-        name: t.name,
-        on,
-        figures: { due: f.add(`${side === 'we' ? 'we_owe' : 'you_owe'}.${keyPart(t.id)}`, `${t.name}: due`, 'date', { measure: 'task', taskId: t.id }, on) },
-        tags: on < s.today ? ['overdue'] : [],
-        source: t.deadlineSource,
-      };
+      const on = t.due!;
+      const key = `${side === 'we' ? 'we_owe' : 'you_owe'}.${keyPart(t.id)}`;
+      const source: FigureSource = { measure: 'task', taskId: t.id };
+      const [first, other] = t.deadlines;
+      const figures: Record<string, string> = { due: f.add(key, `${t.name}: due`, 'date', source, on) };
+      if (other) figures.other = f.add(`${key}_other`, `${t.name}: second due date`, 'date', source, other.date);
+      const agreed = req.audience === 'client' && t.dueSource === 'baseline' ? ['agreed'] : [];
+      const row = { id: t.id, name: t.name, on, figures, source: first?.source ?? null, ...(other ? { otherSource: other.source } : {}) };
+      if (on >= s.today) return { ...row, tags: agreed };
+      // Work of theirs that waits for earlier work is told as waiting, never as late. A client reads their own earlier pieces by name, and anything else as the project team's.
+      if (side === 'they' && t.waiting) {
+        const theirs = t.waitingOn.filter((id) => req.audience !== 'client' || (s.ownerParties.get(id) ?? []).some((p) => counted(p)));
+        return { ...row, tags: [...agreed, 'waits', ...(theirs.length < t.waitingOn.length ? ['waits_for_team'] : [])], waitsFor: theirs.map((id) => names.get(id) ?? '').filter((n) => n !== '') };
+      }
+      return { ...row, tags: [...agreed, 'late'] };
     }),
     ...dates.map((d) => ({
       id: d.ruleId,
       name: d.label,
       on: d.on,
       figures: { due: f.add(`${side === 'we' ? 'we_owe' : 'you_owe'}.${keyPart(d.ruleId)}_${d.on.replace(/-/g, '')}`, `${d.label}: due`, 'date', { measure: 'contract_date', ruleId: d.ruleId, on: d.on }, d.on) },
-      tags: d.on < s.today ? ['overdue'] : [],
+      tags: d.on < s.today ? ['late'] : [],
       source: d.clause,
     })),
   ];
-  // Overdue first, then by date.
-  return rows
-    .sort((a, b) => Number(b.on < s.today) - Number(a.on < s.today) || byDate<{ on: string }>((x) => x.on)(a, b))
-    .slice(0, 10)
-    .map(({ on: _on, ...row }) => row);
+  // Past their date first, then by date.
+  const listed = rows.sort((a, b) => Number(b.on < s.today) - Number(a.on < s.today) || byDate<{ on: string }>((x) => x.on)(a, b)).slice(0, OWED_AT_MOST);
+  return {
+    rows: listed.map(({ on: _on, ...row }) => row),
+    upTo: { on: until, later: open.length - tasks.length - undated, undated, cut: rows.length - listed.length },
+  };
 }
 
 function deliveryRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
@@ -531,20 +604,27 @@ function paymentRows(s: ReportSources, req: ComposeRequest, final: boolean, f: F
 /** What comes next: milestones planned or due in the next period, and the contract's dates in it; for a client, theirs and ours owed to them. */
 function comingUpRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
   const until = addCalendarDays(s.today, nextWindow(req.kind, req.period));
+  // A milestone by its due date; past it, or with none, by the day it is expected, which a client's report leaves out.
   const milestones = milestonesOf(s)
-    .filter((m) => !m.met && (req.audience !== 'client' || m.task.owedToPartyId === req.partyId))
-    .map((m) => ({ m, on: m.due && m.due >= s.today ? m.due : m.task.finish }))
-    .filter((x) => x.on > s.today && x.on <= until);
+    .filter((m) => !m.dates.done && (req.audience !== 'client' || m.task.owedToPartyId === req.partyId))
+    .map((m) => {
+      const ahead = m.dates.due !== null && m.dates.due > s.today ? m.dates.due : null;
+      return { m, ahead, on: ahead ?? (req.audience === 'client' ? null : (m.dates.restToPlan ?? m.dates.atPace)) };
+    })
+    .filter((x): x is typeof x & { on: string } => x.on !== null && x.on > s.today && x.on <= until);
   const dates = s.calendar.filter((d) => d.on > s.today && d.on <= until && d.state !== 'marked' && (req.audience !== 'client' || d.owedBy !== 'other'));
   const rows = [
-    ...milestones.map(({ m, on }) => ({
-      id: m.task.id,
-      name: m.task.name,
-      on,
-      figures: { on: f.add(`coming_up.${keyPart(m.task.id)}`, `${m.task.name}: date`, 'date', { measure: 'task', taskId: m.task.id }, on) },
-      tags: ['milestone'],
-      source: m.source ?? null,
-    })),
+    ...milestones.map(({ m, ahead, on }): ContentRow & { on: string } => {
+      const key = `coming_up.${keyPart(m.task.id)}`;
+      const source: FigureSource = { measure: 'task', taskId: m.task.id };
+      const figures: Record<string, string> = {};
+      if (ahead) {
+        figures.due = f.add(key, `${m.task.name}: due date`, 'date', source, ahead);
+        if (m.dates.other) figures.other = f.add(`${key}_other`, `${m.task.name}: second due date`, 'date', source, m.dates.other.date);
+      } else if (m.dates.restToPlan) figures.expected = f.add(key, `${m.task.name}: expected if the rest goes to plan`, 'date', { measure: 'moved_schedule', taskId: m.task.id }, m.dates.restToPlan);
+      else figures.atPace = f.add(key, `${m.task.name}: expected at the pace so far`, 'date', { measure: 'forecast', taskId: m.task.id }, on);
+      return { id: m.task.id, name: m.task.name, on, figures, tags: ['milestone'], source: m.dates.source, ...(ahead && m.dates.other ? { otherSource: m.dates.other.source } : {}) };
+    }),
     ...dates.map((d) => ({
       id: d.ruleId,
       name: d.label,
@@ -577,8 +657,12 @@ function sponsorNeedRows(s: ReportSources, f: Figures): ContentRow[] {
 function changedRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
   const since = { from: req.period.from, to: s.today };
   const milestones = milestonesOf(s)
-    .filter((m) => m.task.status === 'done' && inPeriod(m.task.finish, since))
-    .map((m) => ({ id: m.task.id, name: m.task.name, on: m.task.finish, tags: ['milestone_done'], source: { measure: 'task', taskId: m.task.id } as FigureSource }));
+    .filter((m) => m.dates.done)
+    .flatMap((m) => {
+      // Done since then, or delivered before it and accepted since.
+      const [on, tag] = inPeriod(m.dates.doneOn, since) ? [m.dates.doneOn, 'milestone_done'] : [m.acceptedOn, 'milestone_accepted'];
+      return on !== null && inPeriod(on, since) ? [{ id: m.task.id, name: m.task.name, on, tags: [tag], source: { measure: 'task', taskId: m.task.id } as FigureSource }] : [];
+    });
   const decided = s.decisions
     .filter((d) => d.status === 'decided' && inPeriod(d.decidedOn, since) && d.kind !== 'request')
     .map((d) => ({ id: d.id, name: d.question, on: d.decidedOn!, tags: ['decided'], source: { measure: 'decision', decisionId: d.id } as FigureSource }));
@@ -591,25 +675,43 @@ function changedRows(s: ReportSources, req: ComposeRequest, f: Figures): Content
     .map((r) => ({ id: r.id, name: r.name, figures: { on: f.add(`changed_since.${keyPart(r.id)}`, `${r.name}: date`, 'date', r.source, r.on) }, tags: r.tags, source: null }));
 }
 
+/** The milestone a milestone report is about: its baseline and contract dates, both while the contract gives two, and the day it was done or, for the sponsor, when it is expected. */
 function milestoneRow(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
   const t = s.plan.tasks.find((x) => x.id === req.milestoneTaskId);
   if (!t) return [];
+  const m = milestonesOf(s).find((x) => x.task.id === t.id) ?? null;
   const source: FigureSource = { measure: 'task', taskId: t.id };
   const id = keyPart(t.id);
   const figures: Record<string, string> = {};
   if (t.baseline) figures.baseline = f.add(`milestone.${id}.baseline`, `${t.name}: baseline date`, 'date', source, t.baseline.finish);
-  if (t.deadline) figures.contract = f.add(`milestone.${id}.contract`, `${t.name}: contract date`, 'date', source, t.deadline);
-  if (t.status === 'done') figures.done = f.add(`milestone.${id}.done_on`, `${t.name}: done`, 'date', source, t.finish);
+  if (t.deadline) figures.contract = f.add(`milestone.${id}.contract`, `${t.name}: contract date`, 'date', source, m?.dates.due ?? t.deadline);
+  if (t.deadline && m?.dates.other) figures.other = f.add(`milestone.${id}.other`, `${t.name}: second contract date`, 'date', source, m.dates.other.date);
+  const done = m?.dates.done ?? t.status === 'done';
+  const doneOn = done ? (m?.dates.doneOn ?? t.doneOn) : null;
+  if (doneOn) figures.done = f.add(`milestone.${id}.done_on`, `${t.name}: done`, 'date', source, doneOn);
+  if (!done && m && req.audience !== 'client') Object.assign(figures, expectedDates(m, f));
   const accepted = s.acceptances.find((a) => a.taskId === t.id);
-  return [{ id: t.id, name: t.name, figures, tags: [t.status === 'done' ? 'done' : 'open', ...(accepted && accepted.status !== 'delivered' ? [accepted.status] : [])], source: t.deadlineSource }];
+  return [
+    {
+      id: t.id,
+      name: t.name,
+      figures,
+      tags: [done ? 'done' : 'open', ...(accepted && accepted.status !== 'delivered' ? [accepted.status] : [])],
+      source: m?.dates.source ?? t.deadlineSource,
+      ...(m?.dates.other ? { otherSource: m.dates.other.source } : {}),
+    },
+  ];
 }
 
-/** The open work that follows the milestone: tasks that wait on it and are not done. */
+/** The open work that follows the milestone: tasks that wait on it and are not done, with the day each is expected. Only our own side reads it. */
 function followUpRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
   const after = new Set(s.plan.links.filter((l) => l.predecessorId === req.milestoneTaskId).map((l) => l.successorId));
   return s.plan.tasks
     .filter((t) => after.has(t.id) && t.status !== 'done')
-    .map((t) => ({ id: t.id, name: t.name, figures: { finish: f.add(`follow_ups.${keyPart(t.id)}`, `${t.name}: planned finish`, 'date', { measure: 'task', taskId: t.id }, t.finish) }, tags: [], source: null }));
+    .map((t) => {
+      const figures: Record<string, string> = t.expected !== null ? { expected: f.add(`follow_ups.${keyPart(t.id)}`, `${t.name}: expected if the rest goes to plan`, 'date', { measure: 'moved_schedule', taskId: t.id }, t.expected) } : {};
+      return { id: t.id, name: t.name, figures, tags: [], source: null };
+    });
 }
 
 function stillOpenBlock(s: ReportSources, f: Figures): ContentBlock {
@@ -815,10 +917,10 @@ export function composeReport(s: ReportSources, req: ComposeRequest): Compositio
         blocks.push(budgetBlock(s, f));
         break;
       case 'risks':
-        blocks.push({ key, rows: entryRows(s, req, 'risk', f) });
+        blocks.push({ key, rows: entryRows(s, req, 'risk', f), ...unconfirmed(req, s.entries.some((e) => e.kind === 'risk')) });
         break;
       case 'issues':
-        blocks.push({ key, rows: entryRows(s, req, 'issue', f) });
+        blocks.push({ key, rows: entryRows(s, req, 'issue', f), ...unconfirmed(req, s.entries.some((e) => e.kind === 'issue')) });
         break;
       case 'decisions':
         blocks.push({ key, rows: decisionRows(s, req, f) });
@@ -827,10 +929,10 @@ export function composeReport(s: ReportSources, req: ComposeRequest): Compositio
         blocks.push({ key, rows: changeRows(s, req, f) });
         break;
       case 'we_owe':
-        blocks.push({ key, rows: oweRows(s, req, 'we', f) });
+        blocks.push({ key, ...owed(s, req, 'we', f) });
         break;
       case 'you_owe':
-        blocks.push({ key, rows: oweRows(s, req, 'they', f) });
+        blocks.push({ key, ...owed(s, req, 'they', f) });
         break;
       case 'deliveries':
         blocks.push({ key, rows: deliveryRows(s, req, f) });
@@ -864,7 +966,11 @@ export function composeReport(s: ReportSources, req: ComposeRequest): Compositio
         break;
       case 'benefits':
         // Each benefit's latest value and what its values show (docs/closure-and-portfolio.md section 5.10).
-        blocks.push({ key, rows: benefitRows(s.benefits, flagOf(req.audience) !== null, req.addedEntries, (k, label, unit, source, value) => f.add(k, label, unit, source, value)) });
+        blocks.push({
+          key,
+          rows: benefitRows(s.benefits, flagOf(req.audience) !== null, req.addedEntries, (k, label, unit, source, value) => f.add(k, label, unit, source, value)),
+          ...unconfirmed(req, s.benefits.length > 0),
+        });
         break;
       case 'custom': {
         const tables = req.custom.flatMap((id) => customTable(s, req, id, f));

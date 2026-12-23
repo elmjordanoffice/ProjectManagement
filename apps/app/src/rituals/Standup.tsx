@@ -291,7 +291,7 @@ export function StandupView({ flow = false }: { flow?: boolean }) {
       </Card>
     );
   }
-  if (!summary.data) return <ErrorState message={ritualsErrorText(t.m, summary.error)} onRetry={() => void summary.refetch()} />;
+  if (!summary.data) return <ErrorState onRetry={() => void summary.refetch()} detail={summary.error?.message} />;
   const s = summary.data;
   return (
     <View style={{ gap: space[4] }}>

@@ -12,6 +12,8 @@ export const askEn = {
   /** The search sheet's scope (decision E79). */
   scopeLabel: 'Search in',
   scopes: { all: 'All my projects' },
+  /** The words of a record a result was found by, with the field they were written in. */
+  foundIn: '{field}: {words}',
   askAbout: 'Ask Deputy: {question}',
   answerLabel: 'Deputy’s answer',
   quotedFrom: 'Quoted from {source}',

@@ -5,6 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { openFileLink } from '../../../../src/lib/files';
+import { asksForFile } from '../../../../src/lib/query';
 import { errorCode, useTRPC } from '../../../../src/lib/trpc';
 import { markContractOpened } from '../../../../src/overview/contractOpened';
 import { DocumentState } from '../../../../src/screens/reading/DocumentState';
@@ -52,6 +53,7 @@ export default function DocumentScreen() {
   );
   const download = useMutation(
     trpc.projects.fileLink.mutationOptions({
+      meta: asksForFile,
       // The link can still be refused (it expired, or access changed since it was made), and on the web that is only known once the file is fetched.
       onSuccess: (link) => openFileLink(link.path).catch(() => toast.error(t.m.documents.downloadFailed)),
       onError: () => toast.error(t.m.documents.downloadFailed),

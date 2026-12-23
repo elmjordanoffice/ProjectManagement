@@ -39,18 +39,16 @@ describe('the chain drawn across', () => {
   it('draws nothing for no items, and one item alone', () => {
     expect(layoutChain({ ids: [], links: [], width: 628, drawing: 'across', itemWidth: 160, itemHeight: 64 }).nodes).toEqual([]);
     const one = layoutChain({ ids: ['a'], links: [], width: 628, drawing: 'across', itemWidth: 160, itemHeight: 64 });
-    expect(one.nodes).toEqual([{ id: 'a', level: 0, x: 0, y: 0, width: 160, height: 64, late: false, longest: false }]);
+    expect(one.nodes).toEqual([{ id: 'a', level: 0, x: 0, y: 0, width: 160, height: 64, longest: false }]);
     expect(one.height).toBe(64);
   });
 
-  it('puts each level in a column with the starting points on top, and marks what a late link delays', () => {
+  it('puts each level in a column with the starting points on top, and marks the late link', () => {
     const layout = layoutChain({ ids, links, width: 1016, drawing: 'across', itemWidth: 180, itemHeight: 64 });
     const at = Object.fromEntries(layout.nodes.map((n) => [n.id, n]));
     expect([at.a!.x, at.b!.x, at.c!.x, at.d!.x]).toEqual([0, 212, 424, 636]);
     expect(at.x!.x).toBe(0);
     expect(at.x!.y).toBe(64 + 16);
-    expect(at.c!.late).toBe(true);
-    expect(at.d!.late).toBe(false);
     expect(layout.links.find((l) => l.from === 'x')!.late).toBe(true);
     expect(layout.links.filter((l) => l.longest)).toHaveLength(3);
   });

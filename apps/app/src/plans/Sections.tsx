@@ -1,6 +1,6 @@
 import { ScrollView, View } from 'react-native';
 import { radius, space } from '@almodeer/tokens';
-import { formatDate, pluralise, type Messages } from '@almodeer/i18n';
+import { formatDate, planCellText, planMarkNote, pluralise, type Messages } from '@almodeer/i18n';
 import {
   isIsoDate,
   RACI,
@@ -9,7 +9,9 @@ import {
   type Level,
   type ListSection,
   type MatrixSection,
+  type PlanGap,
   type PlanKind,
+  type PlanMark,
   type RaciLetter,
   type SectionDef,
   type SectionValue,
@@ -38,9 +40,19 @@ export function sectionWords(m: Messages, kind: PlanKind, key: string): SectionW
 }
 
 
-/** A table cell as it reads: a level as a status, a date in the person's language, words as written. */
-function Cell({ column, value }: { column: ColumnDef; value: string }) {
+/**
+ * A table cell as it reads: a level as a status, a date in the person's language, words as written; and on
+ * a draft, both dates or rhythms when the contract gives two, and how late the date is.
+ */
+function Cell({ column, value, marks }: { column: ColumnDef; value: string; marks: readonly PlanMark[] }) {
   const t = useTheme();
+  if (marks.length > 0) {
+    return (
+      <Text variant="body">
+        {planCellText(t.locale, isIsoDate(value) ? formatDate(t.locale, value) : value, marks)}
+      </Text>
+    );
+  }
   if (column.type === 'level') {
     return value ? <Status tone={LEVEL_TONE[value as Level]} label={t.m.plans.levels[value as Level]} /> : <Text variant="footnote" tone="muted">{t.m.plans.notSet}</Text>;
   }
@@ -111,9 +123,12 @@ function TableBlock({
   columns: all,
   words,
   composed = false,
+  marks,
   read = (_column, text) => text,
 }: {
   value: TableSection;
+  /** On a draft, what the records say of its dates and rhythms; none on an approved version, whose rows stay as approved. */
+  marks: readonly PlanMark[];
   columns: readonly ColumnDef[];
   words: SectionWords;
   composed?: boolean;
@@ -122,6 +137,7 @@ function TableBlock({
 }) {
   const t = useTheme();
   const name = (c: ColumnDef) => words.columns?.[c.key] ?? c.key;
+  const marksAt = (row: string, column: string) => marks.filter((m) => m.entryId === row && m.column === column);
   // A copy composed from a register leaves some columns out on purpose (the stakeholder register's
   // assessments, docs/spaces-and-registers.md section 13): a column it holds empty in every row is not drawn.
   const columns = composed ? all.filter((c, i) => i === 0 || c.type === 'level' || value.rows.some((r) => (r.cells[c.key] ?? '') !== '')) : all;
@@ -144,7 +160,7 @@ function TableBlock({
                     <Text variant="footnote" tone="muted">
                       {name(c)}
                     </Text>
-                    <Cell column={c} value={read(c.key, row.cells[c.key] ?? '')} />
+                    <Cell column={c} value={read(c.key, row.cells[c.key] ?? '')} marks={marksAt(row.id, c.key)} />
                   </View>
                 ))}
               <EntryMeta origin={row.origin} refs={row.refs} why={row.why} check={row.check} />
@@ -169,7 +185,7 @@ function TableBlock({
         <View key={row.id} nativeID={entryId(row.id)} role="row" style={{ flexDirection: 'row', borderTopWidth: i === 0 ? 0 : 1, borderTopColor: t.c.cardEdge }}>
           {columns.map((c, j) => (
             <View key={c.key} role="cell" style={{ flex: flexOf(c), paddingVertical: space[3], paddingHorizontal: space[3], gap: space[2] }}>
-              <Cell column={c} value={read(c.key, row.cells[c.key] ?? '')} />
+              <Cell column={c} value={read(c.key, row.cells[c.key] ?? '')} marks={marksAt(row.id, c.key)} />
               {/* Where the entry came from sits with its first cell, so it is read with the entry. */}
               {j === 0 ? <EntryMeta origin={row.origin} refs={row.refs} why={row.why} check={row.check} /> : null}
             </View>
@@ -310,7 +326,7 @@ function MatrixBlock({ value, title }: { value: MatrixSection; title: string }) 
   );
 }
 
-function Block({ def, value, words, composed }: { def: SectionDef; value: SectionValue; words: SectionWords; composed: boolean }) {
+function Block({ def, value, words, composed, marks }: { def: SectionDef; value: SectionValue; words: SectionWords; composed: boolean; marks: readonly PlanMark[] }) {
   const t = useTheme();
   if (sectionIsEmpty(value)) {
     return (
@@ -331,6 +347,7 @@ function Block({ def, value, words, composed }: { def: SectionDef; value: Sectio
           columns={def.block === 'table' ? def.columns : []}
           words={words}
           composed={composed}
+          marks={marks}
           read={def.key === 'releases' ? (column, text) => releaseCell(t.locale, column, text) : undefined}
         />
       );
@@ -347,6 +364,9 @@ export function SectionView({
   openPoints,
   onEdit,
   composed = false,
+  marks,
+  gaps,
+  draft,
 }: {
   kind: PlanKind;
   def: SectionDef;
@@ -355,6 +375,12 @@ export function SectionView({
   onEdit: (() => void) | null;
   /** Composed from a register: the columns the copy leaves empty are not drawn. */
   composed?: boolean;
+  /** What the project's records say today of this section's dates and rhythms. */
+  marks: readonly PlanMark[];
+  /** What this section lacks, by the second opinion's own checks: said beside what the section asks for. */
+  gaps: readonly PlanGap[];
+  /** A draft says it in the row; an approved version keeps its rows, and it stands beside them. */
+  draft: boolean;
 }) {
   const t = useTheme();
   const words = sectionWords(t.m, kind, def.key);
@@ -381,6 +407,11 @@ export function SectionView({
           <Text variant="footnote" tone="muted" style={{ maxWidth: 640 }}>
             {words.why}
           </Text>
+          {gaps.map((g) => (
+            <Text key={g.code} variant="footnote" weight="600" testID={`section-gap-${def.key}`}>
+              {pluralise(t.locale, t.m.secondOpinion.groups[g.code], g.count)}
+            </Text>
+          ))}
         </View>
         {phone ? (
           points || edit ? (
@@ -397,7 +428,19 @@ export function SectionView({
           </>
         )}
       </View>
-      <Block def={def} value={value} words={words} composed={composed} />
+      <Block def={def} value={value} words={words} composed={composed} marks={draft ? marks : []} />
+      {!draft && marks.length > 0 ? (
+        <View testID={`plan-marks-${def.key}`} style={{ gap: space[1] }}>
+          <Text variant="footnote" weight="600">
+            {t.m.plans.marks.beside}
+          </Text>
+          {marks.map((m) => (
+            <Text key={`${m.kind}:${m.entryId}`} variant="footnote" tone="muted">
+              {planMarkNote(t.locale, m.name, m)}
+            </Text>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }

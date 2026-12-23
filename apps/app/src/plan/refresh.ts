@@ -18,6 +18,8 @@ export function refreshFromPlan(qc: QueryClient, trpc: ReturnType<typeof useTRPC
     qc.invalidateQueries(trpc.commitments.pathFilter()),
     qc.invalidateQueries(trpc.people.pathFilter()),
     qc.invalidateQueries(trpc.briefs.pathFilter()),
+    // What needs the person, whose number stands in the frame.
+    qc.invalidateQueries(trpc.matters.pathFilter()),
     // Someone else's edit, approval or answer in the plan set, or a change it is checked against.
     qc.invalidateQueries(trpc.plans.pathFilter()),
     qc.invalidateQueries(trpc.kickoff.pathFilter()),

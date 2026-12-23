@@ -1,7 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { corner, radius, shadow, space } from '@almodeer/tokens';
+import { onSaveUnanswered } from '../lib/query';
+import { saveErrorText } from '../lib/readErrorText';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon } from './Icon';
 import { CheckIcon, WarningIcon } from './icons';
@@ -17,34 +19,86 @@ interface ToastItem {
 
 const ToastContext = createContext<(t: Omit<ToastItem, 'id'>) => void>(() => undefined);
 
+/** What is on show, and the open sheets that can show it: a sheet covers the page, so the one on top shows it in the page's place. */
+interface Shown {
+  items: ToastItem[];
+  dismiss: (id: number) => void;
+  sheets: readonly string[];
+  enter: (sheet: string) => () => void;
+}
+const ShownContext = createContext<Shown>({ items: [], dismiss: () => undefined, sheets: [], enter: () => () => undefined });
+
 const VISIBLE_MS = 5000;
+
+/** A page's own words for a save, said this soon after the notice that no answer came, are about the same save. */
+const SAME_SAVE_MS = 1000;
 
 /** Short confirmations in a polite live region. Each stays at least five seconds and pauses while hovered. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
   const [items, setItems] = useState<ToastItem[]>([]);
+  const [sheets, setSheets] = useState<readonly string[]>([]);
   const next = useRef(1);
-  const show = useCallback((item: Omit<ToastItem, 'id'>) => {
+  const add = useCallback((item: Omit<ToastItem, 'id'>) => {
     const id = next.current++;
-    setItems((list) => [...list.slice(-2), { ...item, id }]);
+    setItems((list) => [...list.filter((i) => i.message !== item.message).slice(-2), { ...item, id }]);
   }, []);
+  const words = useRef(t);
+  words.current = t;
+  const noAnswerAt = useRef(0);
+  useEffect(
+    () =>
+      onSaveUnanswered((error) => {
+        noAnswerAt.current = Date.now();
+        add({ tone: 'error', message: saveErrorText(words.current, error) });
+      }),
+    [add],
+  );
+  const show = useCallback(
+    (item: Omit<ToastItem, 'id'>) => {
+      if (item.tone === 'error' && Date.now() - noAnswerAt.current < SAME_SAVE_MS) return;
+      add(item);
+    },
+    [add],
+  );
   const dismiss = useCallback((id: number) => setItems((list) => list.filter((i) => i.id !== id)), []);
-  const bottom = (t.layout === 'phone' ? 96 : space[6]) + insets.bottom;
+  const enter = useCallback((sheet: string) => {
+    setSheets((list) => [...list, sheet]);
+    return () => setSheets((list) => list.filter((s) => s !== sheet));
+  }, []);
+  const shown = useMemo(() => ({ items, dismiss, sheets, enter }), [items, dismiss, sheets, enter]);
   return (
     <ToastContext.Provider value={show}>
-      {children}
-      <View
-        aria-live="polite"
-        accessibilityLiveRegion="polite"
-        pointerEvents="box-none"
-        style={{ position: 'absolute', bottom, start: 0, end: 0, alignItems: 'center', gap: space[2], paddingHorizontal: space[4] }}
-      >
-        {items.map((item) => (
-          <ToastView key={item.id} item={item} onDone={() => dismiss(item.id)} />
-        ))}
-      </View>
+      <ShownContext.Provider value={shown}>
+        {children}
+        <Toasts here={sheets.length === 0} />
+      </ShownContext.Provider>
     </ToastContext.Provider>
+  );
+}
+
+/** The toasts of an open sheet, at its top so they never cover its buttons. */
+export function SheetToasts({ open }: { open: boolean }) {
+  const id = useId();
+  const { sheets, enter } = useContext(ShownContext);
+  useEffect(() => (open ? enter(id) : undefined), [open, enter, id]);
+  return <Toasts here={sheets[sheets.length - 1] === id} top />;
+}
+
+function Toasts({ here, top = false }: { here: boolean; top?: boolean }) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const { items, dismiss } = useContext(ShownContext);
+  const at = top ? { top: space[4] + insets.top } : { bottom: (t.layout === 'phone' ? 96 : space[6]) + insets.bottom };
+  return (
+    <View
+      aria-live="polite"
+      accessibilityLiveRegion="polite"
+      pointerEvents="box-none"
+      style={{ position: 'absolute', ...at, start: 0, end: 0, alignItems: 'center', gap: space[2], paddingHorizontal: space[4] }}
+    >
+      {here ? items.map((item) => <ToastView key={item.id} item={item} onDone={() => dismiss(item.id)} />) : null}
+    </View>
   );
 }
 

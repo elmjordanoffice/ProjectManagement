@@ -9,7 +9,7 @@ import { Shapes } from '../../drawings/Shapes';
 import { GoLiveDay } from '../../drawings/slip/GoLive';
 import { Icon } from '../../ui/Icon';
 import { CheckIcon, ClockCounterClockwiseIcon, MagnifyingGlassIcon } from '../../ui/icons';
-import { domProps, isWeb, web } from '../../ui/web';
+import { domProps, web } from '../../ui/web';
 import { edge } from '../edge';
 import type { Press } from '../hand';
 import { useLook } from '../look';
@@ -52,9 +52,9 @@ export function ProjectMenu({ open, projects, onProject, organisations, onOrgani
     [ways.together, ways.all, ways.start],
     [ways.settings, ways.organisation, ways.knowledge],
   ].map((group) => group.filter((way) => way !== null));
-  return (
-    <Menu of="projects" label={w.menu.projects} width={wide} onClose={onClose}>
-      {running.length >= FIND_FROM ? (
+  const field =
+    running.length >= FIND_FROM ? (
+      <>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginBottom: 6, paddingHorizontal: 12, borderRadius: corners.field, ...edge(c.control) }}>
           <Icon icon={MagnifyingGlassIcon} color={c.mute} />
           <TextInput
@@ -64,25 +64,22 @@ export function ProjectMenu({ open, projects, onProject, organisations, onOrgani
             placeholder={w.menu.find}
             placeholderTextColor={c.mute}
             autoCorrect={false}
-            onKeyPress={(e) => {
-              if (e.nativeEvent.key !== 'ArrowDown') return;
-              const field = e.target as unknown as HTMLElement;
-              if (isWeb) field.closest('[role="menu"]')?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
-            }}
             onSubmitEditing={() => (sought && shown[0] ? choose(shown[0].id).onPress?.() : undefined)}
             style={[letters('body'), { flex: 1, minWidth: 0, minHeight: 44, padding: 0, color: c.ink, textAlign: rtl ? 'right' : 'left' }, web({ outlineStyle: 'none' })]}
           />
         </View>
-      ) : null}
+        {/* It stands there empty from the start, so that a screen reader hears it when it speaks. */}
+        <View role="status" style={sought && !shown.length ? { paddingVertical: 11, paddingHorizontal: 12 } : undefined}>
+          {sought && !shown.length ? <Words tone="mute">{w.menu.noneFound}</Words> : null}
+        </View>
+      </>
+    ) : null;
+  return (
+    <Menu of="projects" label={w.menu.projects} width={wide} onClose={onClose} find={field}>
       {calendar && today && !sought ? <CalendarHead at={calendar.at(today)} words={w.today} scale={scale} /> : null}
       {shown.map((project) => (
         <ProjectRow key={project.id} project={project} open={project.id === open} calendar={calendar} width={width} to={choose(project.id)} />
       ))}
-      {sought && !shown.length ? (
-        <View role="status" style={{ paddingVertical: 11, paddingHorizontal: 12 }}>
-          <Words tone="mute">{w.menu.noneFound}</Words>
-        </View>
-      ) : null}
       {finished.length ? (
         <>
           <Target
@@ -151,7 +148,7 @@ function ProjectRow({ project, open, calendar, width, to }: { project: ProjectCh
   const inOrder = goLive?.lands?.pace && goLive.lands.pace < goLive.due.on ? [...days].reverse() : days;
   const line = goLive && calendar ? projectLine(width, goLive, calendar) : null;
   const standing = state ? (
-    <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+    <View aria-hidden style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7 }}>
       <Stone state={state.stone} />
       <Words as="small" piece>
         {state.words}
@@ -170,7 +167,8 @@ function ProjectRow({ project, open, calendar, width, to }: { project: ProjectCh
       style={({ hovered }) => ({ gap: 6, paddingTop: 9, paddingBottom: 11, paddingHorizontal: 12, borderRadius: corners.field, backgroundColor: hovered || open ? c.hover : undefined })}
     >
       {heard.words}
-      <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      {/* The state stands on the name's first line, however many the name takes. */}
+      <View aria-hidden style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
         <View style={{ flex: 1 }}>
           <Words record tight weight="600">
             {name}

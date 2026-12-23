@@ -10,7 +10,8 @@ type Words = { m: Messages };
 
 export function itemTitle(t: Words, item: Pick<ArchiveItem, 'type' | 'title' | 'subKind' | 'label' | 'fileName'>): string {
   const a = t.m.archive;
-  if (item.type === 'plan') return a.planNames[item.subKind as keyof typeof a.planNames] ?? item.title;
+  // By the plan's one name, as Charter and plans has it.
+  if (item.type === 'plan') return t.m.planKinds[item.subKind as keyof Messages['planKinds']] ?? item.title;
   if (item.type === 'outgoing') {
     const template = a.outgoingLabels[item.subKind as keyof typeof a.outgoingLabels];
     const label = template ? interpolate(template, { n: item.label ?? '' }) : '';

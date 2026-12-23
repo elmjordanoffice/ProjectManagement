@@ -3,7 +3,7 @@
  * system 8.1): the items its ring showed them today on this project, so the ring can count those
  * since handled, and whether they left "Show more" open. Nothing of either is sent anywhere, and
  * both are forgotten at sign-out. Also the one list of what needs the person today, which Today's
- * sentence and ring count and the Today badge in the navigation counts too.
+ * sentence and ring count.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';

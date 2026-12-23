@@ -47,8 +47,3 @@ export function seenAt(seen: readonly [number, number], turn: number | undefined
   if (turn === undefined) return seen[0] + (seen[1] - seen[0]) * p;
   return p < turn ? seen[0] : seen[1];
 }
-
-/** What is drawn at `p`: at 0 and at 1 it is what stands still. */
-export function shapesAt(marks: readonly Moving[], p: number): Shape[] {
-  return marks.filter((m) => seenAt(m.seen, m.turn, p) > 0).map((m) => ({ ...m.shape, d: pathAt(wayOf(m.shape.d, m.to), p) }));
-}

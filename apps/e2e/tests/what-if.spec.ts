@@ -5,7 +5,7 @@ import { REVIEW_LONGER, WHAT_IF_NAMES } from '../fixtures/what-if';
 import { confirmRegisters, DEMO, expectAccessible, presetLook, setUpContract, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
 
 /**
- * Journey F4, the time machine (docs/foresight.md sections 1.1 items 8 to 12, 6 and 14.3), on the Qamar
+ * Journey F4, What if (docs/foresight.md sections 1.1 items 8 to 12, 6 and 14.3), on the Qamar
  * patient portal on Wednesday 10 March 2027, with the contract read and "About the contract" confirmed
  * and the dependency log confirmed from step 3b's drafts, as the journeys of steps 3a and 3b leave them:
  *
@@ -91,15 +91,15 @@ async function save(page: Page, name: keyof typeof WHAT_IF_NAMES) {
   ids[name] = page.url().split('/').at(-1)!;
 }
 
-test('F4a: the time machine changes nothing until applied: "Hosting approved seven weeks late"', async ({ browser }) => {
+test('F4a: What if changes nothing until applied: "Hosting approved seven weeks late"', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/schedule');
   const before = fingerprint(await planOf(page.request));
   await page.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'What if…' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'What if…' })).toBeVisible();
-  // The plan as it is plans the rest from today; the Schedule's own date is named beside it.
+  // The plan as it is finishes on the one date every page gives, with what it rests on.
   await expect(page.getByTestId('what-if-answer')).toHaveText(
-    `No scenario kept yet. The plan as it is, with unfinished work moved to start from today, finishes \u2068${GO_LIVE}\u2069 on ${day('2027-09-26')}; the Schedule shows ${day('2027-08-22')}.`,
+    `No scenario kept yet. The plan as it is finishes \u2068${GO_LIVE}\u2069 on ${day('2027-09-26')} if the rest goes to plan.`,
   );
   await expectAccessible(page);
 
@@ -112,16 +112,21 @@ test('F4a: the time machine changes nothing until applied: "Hosting approved sev
   await addChange(page, 'A dependency arrives on a date');
   await typeDate(page, 'Arrives on', '2027-05-03');
   const sentence = await rested(page);
-  expect(sentence).toContain(`${GO_LIVE}\u2069 on ${held('2027-09-26')}, the same day as the plan as it is; 24 commitments land after their due dates.`);
+  expect(sentence).toContain(`${GO_LIVE}\u2069 on ${held('2027-09-26')} if the rest goes to plan, the same day as the plan as it is; 24 commitments land after their due dates.`);
   // The key date drawn against the contract date: the plan as it is and the scenario.
   await expect(page.getByTestId('key-date-row')).toHaveCount(2);
   // The result, answer first: the key date, each contract milestone against its date and clause, the commitments, the money and what else moves.
   await expect(page.getByTestId('key-date')).toContainText(`Due ${day('2027-08-31')} (Clause 4.4)`);
   // The forecast's chances for the scenario: QPP has five of the eight four-week stretches they need.
   await expect(page.getByTestId('scenario-chances')).toHaveText('Too early for chances: they need eight four-week stretches of work, and this project has 5.');
-  await expect(page.getByTestId('milestone')).toHaveCount(4);
+  // Every date the contract sets on open work, whether a milestone or a task, beside Go-live's above: the six that Health counts.
+  await expect(page.getByTestId('milestone')).toHaveCount(5);
   await expect(page.getByTestId('milestone').first()).toContainText('Solution design accepted');
-  await expect(page.getByText('No payment moves.')).toBeVisible();
+  // Three of the five instalments have no milestone or no share of the fee to compare, so the page doesn't say that none moves.
+  await expect(page.getByTestId('payments-note').first()).toHaveText('No payment that could be compared moves.');
+  await expect(page.getByTestId('payments-note').last()).toHaveText(
+    '3 instalments could not be compared, because the plan has no milestone for them or the contract gives no share of the fee: \u2068Signature\u2069, \u2068Acceptance of the solution design document\u2069, \u2068End of the warranty period\u2069.',
+  );
   // A short name in a sentence is held on one line: its spaces do not break.
   await expect(page.getByText(/hosting company.*Production\senvironment\sready.* starts /)).toContainText(`starts ${day('2027-05-03')}`);
   await expectAccessible(page);
@@ -137,7 +142,7 @@ test('F4b: two more options, and the penalty read both ways once its date is nam
   await addChange(page, 'Run two tasks side by side');
   await pick(page, 'Link', 'Solution design accepted → Build appointment booking');
   await pick(page, 'Start when', 'UX design and clickable prototype');
-  expect(await rested(page)).toContain(`on ${held('2027-08-31')}, 18 working days earlier than the plan as it is; 21 commitments land after their due dates.`);
+  expect(await rested(page)).toContain(`on ${held('2027-08-31')} if the rest goes to plan, 26 days earlier than the plan as it is; 21 commitments land after their due dates.`);
   await expect(page.getByTestId('payment')).toHaveCount(2);
   await expect(page.getByTestId('payment').last()).toContainText('Go-live (Clause 8.2): SAR 1,440,000.00');
   await expect(page.getByTestId('payment').last()).toContainText(`Invoiced when \u2068${GO_LIVE}\u2069 is done: ${day('2027-08-31')} · due by ${day('2027-10-15')}`);
@@ -149,7 +154,7 @@ test('F4b: two more options, and the penalty read both ways once its date is nam
   await addChange(page, 'Days off');
   await typeDate(page, 'From', '2027-05-16');
   await typeDate(page, 'To', '2027-05-20');
-  expect(await rested(page)).toContain(`on ${held('2027-10-03')}, 5 working days later than the plan as it is`);
+  expect(await rested(page)).toContain(`on ${held('2027-10-03')} if the rest goes to plan, 7 days later than the plan as it is`);
   // Go-live moves, so the question is asked, once.
   const question = page.getByTestId('penalty-question');
   await expect(question).toContainText('Which date does the delay penalty count from?');
@@ -193,7 +198,7 @@ test('F4c: moving work after go-live drafts a change request and applies nothing
 
 test('F4d: up to three compared with the plan as it is; a fourth refused', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/what-if');
-  await expect(page.getByTestId('what-if-answer')).toContainText('4 scenarios kept. The plan as it is, with unfinished work moved to start from today, finishes');
+  await expect(page.getByTestId('what-if-answer')).toContainText('4 scenarios kept. The plan as it is finishes');
   for (const name of Object.values(WHAT_IF_NAMES)) await page.getByRole('checkbox', { name: `Choose ${name} to compare` }).click();
   await expect(page.getByTestId('compare-refused')).toHaveText('Compare up to three at a time.');
   await expect(page.getByRole('button', { name: 'Compare 4' })).toBeDisabled();
@@ -229,7 +234,7 @@ test('F4e: applying as one change, undo, and the apply refused once Hana changed
   await expect(page.getByRole('slider')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add a change' })).toHaveCount(0);
   // Its result is the one worked out when it was applied, not against the plan it changed.
-  await expect(page.getByTestId('scenario-sentence').first()).toContainText(`on ${day('2027-08-31')}, 18 working days earlier than the plan as it is`);
+  await expect(page.getByTestId('scenario-sentence').first()).toContainText(`on ${day('2027-08-31')} if the rest goes to plan, 26 days earlier than the plan as it is`);
   const after = await planOf(page.request);
   const booking = after.tasks.find((t) => t.name === 'Build appointment booking')!;
   const ux = after.tasks.find((t) => t.name === 'UX design and clickable prototype')!;
@@ -315,7 +320,7 @@ test('F4g: an applied scenario is removed from the list from its page, and what 
   await page.getByRole('button', { name: 'Remove from the list' }).click();
   await page.getByRole('menuitem', { name: 'Remove from the list' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('What it applied stays in the Schedule and the project’s history; it can no longer be undone from the time machine.');
+  await expect(dialog).toContainText('What it applied stays in the Schedule and the project’s history; What if… can no longer undo it.');
   await expectAccessible(page);
   await dialog.getByRole('button', { name: 'Remove from the list', exact: true }).click();
   await expect(page.getByText('Scenario removed.')).toBeVisible();

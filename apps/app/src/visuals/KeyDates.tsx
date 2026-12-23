@@ -1,5 +1,5 @@
 /**
- * The time machine's key date against the contract date (docs/foresight.md sections 6.3 and 6.6),
+ * What if's key date against the contract date (docs/foresight.md sections 6.3 and 6.6),
  * drawn as the finish forecast draws it (docs/design-system.md section 14.4) from the one layout
  * (layoutKeyDates): one row per option, the plan as it is first, on one time axis with today in the
  * link blue and the contract date as a 1.5 line in muted ink through every row, labelled with its

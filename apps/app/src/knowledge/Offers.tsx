@@ -115,7 +115,7 @@ export function OffersScreen({ offered }: { offered: readonly RegisterView[] }) 
   const p = t.m.registerPages;
   const offers = useOffers();
   if (offers.isPending) return <PageSkeleton rows={3} />;
-  if (!offers.data) return <ErrorState message={t.m.knowledge.loadError} onRetry={() => void offers.refetch()} />;
+  if (!offers.data) return <ErrorState message={t.m.knowledge.loadError} onRetry={() => void offers.refetch()} detail={offers.error?.message} />;
   const all = offers.data.offers;
   const open = all.filter((x) => x.answer === null).length;
   return (

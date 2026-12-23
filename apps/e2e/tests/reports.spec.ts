@@ -38,12 +38,18 @@ test('C1: Layla prepares each of the six reports, each holding a summary worded 
   await sheet.getByRole('button', { name: 'Prepare the report' }).click();
   await expect(page).toHaveURL(/\/report\/reports\/[0-9a-f-]{36}$/);
   ids.client_progress = page.url().split('/').at(-1)!;
-  await expect(page.getByText('Project kick-off was completed on 17 January 2027. Solution design accepted was due on 7 March 2027 and is not yet accepted.')).toBeVisible({ timeout: 30_000 });
+  // The hand-written summary gives the kick-off the day it was planned for, 17 January. The report's own line says the day it
+  // was done, 21 January, so code's check drops that paragraph and says so. The two points under it stand.
+  await expect(page.getByText('Kept 2, dropped 1', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Integration complete is the next milestone, due on 30 April 2027.')).toBeVisible();
+  await expect(page.getByText(/17 January 2027/)).toHaveCount(0);
   await expect(page.getByRole('note').filter({ hasText: 'written by hand for the demo' })).toBeVisible();
   await expect(page.getByText('Drafted by Deputy').first()).toBeVisible();
-  // The client's report shows due and planned dates, never an expected date.
+  // The client's report gives contract dates, never when a milestone is now expected. Only the draft's reader, the manager, has that in a note.
   await expect(page.getByRole('heading', { name: 'Milestones', level: 2 })).toBeVisible();
-  await expect(page.getByText(/expected/i)).toHaveCount(0);
+  const note = page.getByRole('note').filter({ hasText: 'This note is not in the report.' });
+  await expect(note.filter({ hasText: 'Solution design accepted is due 7 March 2027 and is now expected 4 April 2027 if the rest goes to plan.' })).toBeVisible();
+  await expect(page.getByText(/expected/i).filter({ hasNotText: 'This note is not in the report.' })).toHaveCount(0);
   // The other five, each drafted with the fixture's words.
   for (const kind of KINDS.filter((k) => k !== 'client_progress')) {
     const created = await createReport(page.request, kind);
@@ -60,7 +66,8 @@ test('C1: Layla prepares each of the six reports, each holding a summary worded 
       continue;
     }
     await expect(page.getByRole('note').filter({ hasText: 'written by hand for the demo' })).toBeVisible();
-    await expect(page.getByText(/^Kept \d+, dropped \d+$/)).toBeVisible();
+    // What was dropped is counted only where something was.
+    await expect(page.getByText(/^Kept \d+(, dropped \d+)?$/)).toBeVisible();
   }
 });
 
@@ -84,13 +91,13 @@ test('C1: a milestone opens its task, the status its reasons, the budget the bud
 test('C1: Hana edits a figure by hand, and it shows "Edited by hand" with the value Almodeer computed', async ({ page }) => {
   await signInAs(page, USERS.hana.email, `/report/reports/${ids.monthly}`);
   const figures = page.getByRole('list', { name: 'The figures of Milestones' });
-  await figures.getByRole('button', { name: 'Change Integration complete: planned' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Change Integration complete: planned' });
+  await figures.getByRole('button', { name: 'Change Integration complete: expected if the rest goes to plan' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Change Integration complete: expected if the rest goes to plan' });
   await sheet.getByRole('textbox', { name: 'Value' }).fill('2027-05-20');
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toBeHidden();
   await expect(figures.getByText('Edited by hand', { exact: true })).toBeVisible();
-  await expect(figures.getByText(/^By Hana Aziz\. Almodeer computed 25 April 2027\.$/)).toBeVisible();
+  await expect(figures.getByText(/^By Hana Aziz\. Almodeer computed 30 May 2027\.$/)).toBeVisible();
   await expect(figures.getByText('20 May 2027')).toBeVisible();
 });
 

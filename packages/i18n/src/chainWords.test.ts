@@ -37,6 +37,7 @@ describe('counts of days', () => {
     expect(en.stands(5, -2)).toEqual({ words: 'up to 5 days late', late: true });
     expect([ar.stands(8, 1).words, ar.stands(9, 2).words, ar.stands(10, 3).words]).toEqual(['متأخر يومًا واحدًا أو 8 أيام', 'متأخر يومين أو 9 أيام', 'متأخر 3 أو 10 أيام']);
     expect(ar.stands(-3, -10).words).toBe('ضمن الموعدين كليهما');
+    expect([1, 2, 3, 11, 100].map((n) => ar.stands(n, -3).words)).toEqual(['متأخر حتى يوم واحد', 'متأخر حتى يومين', 'متأخر حتى 3 أيام', 'متأخر حتى 11 يومًا', 'متأخر حتى 100 يوم']);
   });
 
   it('says what moves as later or sooner', () => {
@@ -78,10 +79,10 @@ describe('the chain', () => {
   });
 
   it('says which late task the others wait on alone', () => {
-    expect(en.alone(2, 0, 2)).toEqual({ count: '2 more', rest: 'wait on the first alone' });
-    expect(en.andAlone(1, 1, 2)).toBe(', and 1 waits on the second alone');
-    expect(en.alone(3, 0, 1).rest).toBe('wait on the late one alone');
-    expect(ar.andAlone(2, 0, 2)).toBe('، والتزامان ينتظران الأولى وحدها');
+    expect(en.alone(2, 0, 2)).toEqual({ count: '2 more', rest: 'wait on the first task alone' });
+    expect(en.andAlone(1, 1, 2)).toBe(', and 1 waits on the second task alone');
+    expect(en.alone(3, 0, 1).rest).toBe('wait on the late task alone');
+    expect(ar.andAlone(2, 0, 2)).toBe('، والتزامان ينتظران المهمة الأولى وحدها');
   });
 
   it('counts the late tasks it doesn’t name', () => {
@@ -96,7 +97,9 @@ describe('the chain', () => {
   });
 
   it('is one sentence for a screen reader', () => {
-    expect(en.chainSaid({ late: 2, behind: 19, last: null, freed: 0 })).toBe('19 commitments wait on 2 late tasks');
+    expect(en.chainSaid({ late: 2, behind: 19, last: null, freed: 0 })).toBe('19 commitments wait on two late tasks');
+    expect(en.chainSaid({ late: 12, behind: 19, last: null, freed: 0 })).toBe('19 commitments wait on 12 late tasks');
+    expect(ar.chainSaid({ late: 3, behind: 19, last: null, freed: 0 })).toBe('19 التزامًا تنتظر ثلاث مهام متأخرة');
     expect(ar.chainSaid({ late: 2, behind: 19, last: null, freed: 0 })).toBe('19 التزامًا تنتظر مهمتين متأخرتين');
     expect(en.chainSaid({ late: 0, behind: 17, last: { name: 'Solution design accepted', on: '2027-02-28', days: -7 }, freed: 15 })).toBe('Solution design accepted was done on 28 February, 7 days early. 15 others no longer wait');
   });
@@ -122,7 +125,8 @@ describe('the other drawings', () => {
 
   it('says a date on the ruler in words', () => {
     expect(en.ruler.value('2027-04-13', 34)).toBe('13 April, in 34 days');
-    expect(ar.ruler.value('2027-03-12', 2)).toBe('12 مارس، بعد يومين');
+    expect([1, 2, 3, 11, 100].map(ar.ruler.from)).toEqual(['بعد يوم واحد', 'بعد يومين', 'بعد 3 أيام', 'بعد 11 يومًا', 'بعد 100 يوم']);
+    expect([ar.ruler.value('2027-03-11', 1), ar.ruler.value('2027-03-12', 2)]).toEqual(['11 مارس، بعد يوم واحد', '12 مارس، بعد يومين']);
     expect(en.ruler.outside('2027-03-11', '2028-03-10')).toBe('Give a day from 11 March to 10 March 2028.');
   });
 
@@ -133,7 +137,8 @@ describe('the other drawings', () => {
 
   it('names a list’s groups by their number', () => {
     expect([en.lists.late(2), en.lists.both(2), en.lists.chain(2), en.lists.chain(12)]).toEqual(['The two late tasks', 'Wait on both', 'What waits on two late tasks', 'What waits on 12 late tasks']);
-    expect(en.lists.alone(2, 'Write the solution design document')).toBe('Wait on Write the solution design document alone');
+    expect(en.lists.alone(2, 'Write the solution design document')).toBe('Wait on “Write the solution design document” alone');
+    expect(plain(ar.lists.alone(2, 'Write the solution design document'))).toBe('ينتظران «Write the solution design document» وحدها');
     expect(ar.lists.chain(2)).toBe('ما ينتظر المهمتين المتأخرتين');
   });
 });

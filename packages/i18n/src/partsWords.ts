@@ -99,8 +99,6 @@ export function partsWords(locale: Locale) {
     taller: handheld.sheetTaller,
     shorter: handheld.sheetShorter,
     loading: common.loading,
-    retry: common.retry,
-    notLoaded: { title: common.errorTitle, body: common.errorBody },
     offline: common.offline,
     notShared: common.notFound,
     /** Nothing here answers what was typed. */

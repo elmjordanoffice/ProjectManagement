@@ -6,7 +6,7 @@
 import { interpolate, pluralise, type Locale } from './format';
 import { troubleAr } from './messages/troubleAr';
 import { troubleEn } from './messages/troubleEn';
-import { joinList, names } from './names';
+import { joinList, names, personName } from './names';
 
 const words = (locale: Locale) => (locale === 'ar' ? troubleAr : troubleEn);
 
@@ -111,4 +111,23 @@ export function piecesText(locale: Locale, pieces: readonly string[], projectTea
   const w = words(locale);
   const list = pieces.map((name) => interpolate(w.pieceAlone, { name }));
   return joinList(locale, projectTeam ? [...list, w.projectTeam] : list);
+}
+
+/**
+ * Who waits on a client's or vendor's own work, as a cell of their spreadsheet lists them: the people of
+ * their own side by name, and everyone else as "the project team", so none of our people is named to
+ * them (E165; `app.my_party_commitments` sends no other name). Empty when nobody waits.
+ */
+export function whoWaitsText(locale: Locale, own: readonly string[], projectTeam: boolean): string {
+  const w = words(locale);
+  if (own.length === 0) return projectTeam ? w.projectTeamAlone : '';
+  const people = own.map((name) => personName(locale, name));
+  return joinList(locale, projectTeam ? [...people, w.projectTeam] : people);
+}
+
+/** The same as the page says it: "The project team waits on it", or "Khalid Mansour and the project team wait on it". Null when nobody waits. */
+export function waitsOnItText(locale: Locale, own: readonly string[], projectTeam: boolean): string | null {
+  const w = words(locale);
+  if (own.length === 0) return projectTeam ? w.teamWaitsOnIt : null;
+  return pluralise(locale, w.waitOnIt, own.length + (projectTeam ? 1 : 0), { who: whoWaitsText(locale, own, projectTeam) });
 }

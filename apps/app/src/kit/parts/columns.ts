@@ -4,8 +4,17 @@
 const REST = 200;
 /** The least the first column gets where the rest slide under it: a long word. */
 const WORD = 100;
-/** Before the window's edge, where the rows go on under it: only their own lines. */
+/** Before the window's edge, where the rows go on past it: only their own lines, which fade out over it. */
 export const EDGE = 28;
+
+/**
+ * How far a table has slid from where it starts. In a line that runs from the right the apps count from the left all
+ * the same, so there it starts at its end. `far` is the most it can slide.
+ */
+export function movedOn(offset: number, far: number, rtl: boolean): number {
+  'worklet';
+  return Math.min(Math.max(rtl ? far - offset : offset, 0), Math.max(far, 0));
+}
 
 const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
 

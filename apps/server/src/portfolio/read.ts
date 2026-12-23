@@ -32,6 +32,7 @@ import {
   type Stage,
 } from '@almodeer/domain';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
+import { inBatches } from '../batches';
 import { log } from '../logger';
 import { todayIn } from '../plan/snapshot';
 import { actingManager, refreshStatus, type StatusRun } from '../status/pipeline';
@@ -52,13 +53,6 @@ const BATCH = 4;
 const KEPT = 500;
 const KEPT_FOR = 10 * 60_000;
 const runs = new Map<string, { key: string; run: StatusRun; at: number }>();
-
-/** Runs `fn` over the list a batch at a time, keeping the list's order in the answer. */
-async function inBatches<T, R>(list: readonly T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = [];
-  for (let i = 0; i < list.length; i += size) out.push(...(await Promise.all(list.slice(i, i + size).map(fn))));
-  return out;
-}
 
 /** Who asks: a leader of the organisation, signed in, with the pinned day where tests pin it. */
 export interface Reader {
@@ -103,7 +97,7 @@ export interface PortfolioRow {
   stage: Stage;
   status: ProjectStatus | null;
   since: string | null;
-  /** "Updated": the project's day the status was worked out for, and the moment it was recorded. */
+  /** "Last changed": the project's day the status was worked out for, and the moment it was recorded. */
   updated: { on: string; at: string } | null;
   contract: string | null;
   likely: string | null;

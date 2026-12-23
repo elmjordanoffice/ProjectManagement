@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ar } from './index';
+import { ar, en } from './index';
 
 /**
  * One Arabic word for each idea, on every page (UX-28). The glossary itself is in docs/prd.md
@@ -15,6 +15,9 @@ function leaves(obj: unknown, prefix = ''): [string, string][] {
 
 /** Estimate strings of work in sprints: the counted points, the estimates setting, the forecast's method in points, and the points done a custom report counts. */
 const isEstimate = (key: string) => (key.startsWith('agile.') && /points/i.test(key)) || /\.points_done(\.|$)/.test(key);
+
+/** The project conversation's strings, and the words for what a message becomes. */
+const isConversation = (key: string) => /^conversation(Records)?\./.test(key);
 
 interface Rule {
   /** The idea, in English, and the Arabic word kept for it. */
@@ -48,7 +51,7 @@ const RULES: Rule[] = [
   { idea: 'sprint', use: 'دورة، دورات', rejects: /سبرنت/ },
   // An epic is a piece of work, «محور»: «ملحمة» names a story told in verse.
   { idea: 'epic', use: 'محور، محاور', rejects: /ملحم/ },
-  { idea: 'milestone', use: 'معلَم، معالم', rejects: /معلم(?!َ)|مرحلة رئيسية|مراحل رئيسية/ },
+  { idea: 'milestone', use: 'مَعلَم، معالم', rejects: /معلَ?م|مرحلة رئيسية|مراحل رئيسية/ },
   { idea: 'draft', use: 'مسودة، مسودات', rejects: /مسوّد/ },
   { idea: 'slack', use: 'الفائض الزمني', rejects: /فسحة/ },
   { idea: 'slack, never the buffer’s word', use: 'الفائض الزمني', rejects: /هامش/, allowed: (key) => !/^(plan\.slack|plan\.noSlack|task\.slackLine)/.test(key) },
@@ -83,6 +86,12 @@ const RULES: Rule[] = [
   },
   // The ZIP of a pack and its files is «الملف المضغوط», a file: «حقيبة» reads as a bag, and «حزمة» is the pack itself.
   { idea: 'package', use: 'الملف المضغوط', rejects: /حقيب/ },
+  // The conversation's own words (docs/conversation.md section 16.2): «المحادثة» and «إشارة», and what someone owes is a commitment.
+  { idea: 'the conversation', use: 'المحادثة', rejects: /دردش|(?<![\u0621-\u064A])(?:ال)?شات(?![\u0621-\u064A])/ },
+  { idea: 'mention', use: 'إشارة، إشارات', rejects: /منشن|منشنة/ },
+  { idea: 'commitment, in the conversation', use: 'التزام، التزامات', rejects: /(?<![\u0621-\u064A])(?:ال|و|بال)?وع(?:د|ود)(?![\u0621-\u064A])/, allowed: (key) => !isConversation(key) },
+  // No string may say who has read, or that anyone has: «يقرؤها» names the channel's readers, never what they read.
+  { idea: 'who has read, which nothing says', use: 'nothing', rejects: /شوهد|شاهد[هت]|قُ?رئت?(?![\u0621-\u064A])|تمت القراءة|اطّلع عليها \{/, allowed: (key) => !isConversation(key) },
   // Go-live is «التشغيل» on every page: «الإطلاق» was a second word for it (decision of 20 December 2026).
   { idea: 'go-live', use: 'التشغيل', rejects: /إطلاق/ },
   // All my projects has one name, the one search already uses for the same projects (docs/one-today.md section 13.2).
@@ -106,19 +115,26 @@ const RULES: Rule[] = [
     rejects: /معرّ?ض/,
     allowed: (key) => key === 'reporting.status.words.at_risk' || key.startsWith('portfolio.sentence.') || RECORDED_AT_RISK.has(key),
   },
+  // «وفق الخطة» alone is the plan's own date; a forecast from it is said in full, or its reader takes it for the plan's.
+  {
+    idea: 'a date if the rest goes to plan',
+    use: 'إذا سار باقي العمل وفق الخطة',
+    rejects: /(?<!باقي العمل )وفق الخطة/,
+    allowed: (key) => key.endsWith('.slipDue'),
+  },
   // Only what a person said blocks them, from a stand-up.
-  { idea: 'stuck', use: 'متعثّر', rejects: /تعثّ?ر/, allowed: (key) => /^(?:trouble\.stuck|agile\.(?:board|standup|since)\.|rituals\.|sprints\.sprint\.things\.)/.test(key) },
+  { idea: 'stuck', use: 'متعثّر', rejects: /تعثّ?ر/, allowed: (key) => /^(?:trouble\.stuck|agile\.(?:board|standup|since)\.|rituals\.|sprints\.sprint\.(?:things\.|nothingListed$))/.test(key) },
 ];
 
 /**
- * Phase 5's words and the link pages address their reader without a gender (decision of 20 December 2026): no
+ * Phase 5's words, the link pages and the conversation address their reader without a gender (decision of 20 December 2026): no
  * imperative such as «اطلب», and no «تملك» or «لديك», whose reader is one gender. A passive or a verbal noun
  * says the same: «يمكن طلب رابط جديد من …», «لا صلاحية للوصول إليها».
  */
 const GENDERED = /(?:^|[\s«(،])(?:اطلب|اطلبي|تملك|تملكين|لديك|أنت)(?=[\s.،؛:»)]|$)/;
-const PHASE_5 = (key: string) => /^(closure|benefits|portfolio)\./.test(key) || key.startsWith('reportDelivery.page.');
+const NEUTRAL = (key: string) => /^(closure|benefits|portfolio)\./.test(key) || key.startsWith('reportDelivery.page.') || isConversation(key);
 
-/** «و» stands apart before digits, Latin letters and a count, as joinList writes it («و 6 معالم»، «Excel و PDF»), in Phase 5's words. */
+/** «و» stands apart before digits, Latin letters and a count, as joinList writes it («و 6 معالم»، «Excel و PDF»), in Phase 5's words and the conversation's. */
 const JOINED_WAW = /(^|[\s(«،])و(?=[A-Za-z0-9]|\{count\})/;
 
 /** Commands that open a button's label; buttons are verbal nouns ("إضافة مهمة", not "أضف مهمة") (UX-20). */
@@ -134,6 +150,49 @@ const isSentence = (value: string) => /[.؟:…]$/.test(value.trim()) || /\. /.t
 /** Hints inside or beside a field, which are instructions rather than buttons. */
 const isHint = (key: string) => /placeholder|Placeholder|tapTo|Hint|hint|Help|help/.test(key);
 
+/**
+ * Where "overdue" stays in English, because it is said of something other than work past its due date,
+ * which is "late" everywhere (docs/architecture.md section 3.19): money a client owes, news that has not
+ * come by the day it was needed, and a risk past its review date.
+ */
+const STILL_OVERDUE = [
+  'visuals.riskMap.overdue',
+  'reporting.readerReasons.payment_overdue',
+  'reporting.custom.measures.amount_overdue',
+  'customReports.values.amount_overdue',
+  'reports.lines.overdue',
+  'notHeard.overdue',
+];
+
+describe('the English glossary', () => {
+  it('says "overdue" of nothing that is late', () => {
+    expect(leaves(en).filter(([, value]) => /overdue/i.test(value)).map(([key]) => key.replace(/\.(one|other)$/, ''))).toEqual(STILL_OVERDUE);
+  });
+});
+
+/** The page of scenarios has one name, "What if…" «ماذا لو…» (E166). Only the words Deputy's recorded evaluation reads keep the other. */
+const isRecordedOption = (key: string) => key.startsWith('rehearsal.recordedOptions.');
+
+describe('the page of scenarios', () => {
+  it.each([
+    ['English', en, /time machine/i],
+    ['Arabic', ar, /آلة (?:ال)?زمن/],
+  ] as const)('has one name in %s', (_, messages, rejects) => {
+    const named = leaves(messages).filter(([, value]) => rejects.test(value));
+    expect(named.filter(([key]) => !isRecordedOption(key)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
+    expect(named).toHaveLength(4);
+  });
+});
+
+describe('the stage a manager set', () => {
+  it.each([
+    ['English', en, /(?:project is (?:now )?in|while) (?:\{stage\}|Starting up|Planning|Delivering|Closing)/],
+    ['Arabic', ar, /المشروع (?:الآن )?في مرحلة|وهو في مرحلة/],
+  ] as const)('is never said in %s as where the project is, a fact about the work (E167)', (_, messages, rejects) => {
+    expect(leaves(messages).filter(([, value]) => rejects.test(value)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
+  });
+});
+
 describe('the Arabic glossary', () => {
   const strings = leaves(ar);
 
@@ -142,12 +201,12 @@ describe('the Arabic glossary', () => {
     expect(wrong.map(([key, value]) => `${key}: ${value}`)).toEqual([]);
   });
 
-  it('addresses the reader of Phase 5’s words and the link pages without a gender', () => {
-    expect(strings.filter(([key, value]) => PHASE_5(key) && GENDERED.test(value)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
+  it('addresses the reader of Phase 5’s words, the link pages and the conversation without a gender', () => {
+    expect(strings.filter(([key, value]) => NEUTRAL(key) && GENDERED.test(value)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
   });
 
-  it('keeps «و» apart from digits and Latin letters in Phase 5’s words', () => {
-    expect(strings.filter(([key, value]) => PHASE_5(key) && JOINED_WAW.test(value)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
+  it('keeps «و» apart from digits and Latin letters in Phase 5’s words and the conversation’s', () => {
+    expect(strings.filter(([key, value]) => NEUTRAL(key) && JOINED_WAW.test(value)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
   });
 
   it('gives no stage the name of a space', () => {
@@ -205,6 +264,13 @@ describe('the Arabic glossary', () => {
       ['sponsor.trend.none', 'لا التزام معرّضًا للخطر هذا الأسبوع ولا في الأسبوع الماضي.'],
       ['visuals.workBar.trouble', 'متعثّر {late}'],
       ['readiness.earlyWarning', 'إنذار مبكر بالالتزامات المتعثرة'],
+      // What the conversation's words turn down (docs/conversation.md section 16.2).
+      ['conversation.title', 'الدردشة'],
+      ['conversation.teamChannel', 'شات الفريق'],
+      ['conversation.mentions.people', 'منشن'],
+      ['conversation.states.emptyHelp', 'ما يقال هنا يمكن أن يصبح وعدًا'],
+      ['conversation.message.pinned', 'شوهدت'],
+      ['conversation.announcement.gotIt', 'قُرئت'],
     ];
     for (const [key, value] of before) {
       expect(RULES.some((rule) => rule.rejects.test(value) && !(rule.allowed?.(key, value) ?? false)), value).toBe(true);

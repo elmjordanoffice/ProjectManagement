@@ -280,7 +280,7 @@ describe('project templates hold structure, never facts (section 4.3, decision E
       const q = guarded(raw);
       const id = (await q("select app.save_project_template($1, 'Releases in sprints', 'Mixed.') as id", [WG.project]))[0]!.id as string;
       await actAs(q, U.hana.id);
-      expect(await q('select id, name, line, approach from app.project_templates()')).toEqual([{ id, name: 'Releases in sprints', line: 'Mixed.', approach: 'hybrid' }]);
+      expect(await q('select id, name, line, approach, cadence from app.project_templates()')).toEqual([{ id, name: 'Releases in sprints', line: 'Mixed.', approach: 'hybrid', cadence: 'sprints' }]);
       expect(await count(q, 'select count(*) as n from project_template')).toBe(0);
       await actAs(q, U.layla.id);
       expect(await count(q, 'select count(*) as n from project_template')).toBe(0);
@@ -448,7 +448,7 @@ describe('how the work runs (sections 4.4 and 5)', () => {
         { action_id: a, event: 'approved' },
         { action_id: b, event: 'rejected' },
       ]);
-      await expect(suggest(first, 'agile', second)).rejects.toThrow(/assistant_action_5a/);
+      await expect(suggest(first, 'agile', second)).rejects.toThrow(/assistant_action_3ga/);
     });
   });
 

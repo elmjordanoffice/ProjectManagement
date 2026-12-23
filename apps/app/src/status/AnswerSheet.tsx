@@ -10,6 +10,7 @@ import { View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { codeOptionText, interpolate, isolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
+import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, RadioGroup, Sheet, Text, TextField, useToast } from '../ui';
@@ -52,7 +53,7 @@ export function AnswerSheet({ ask, managerName, onClose, projectId }: { ask: Spo
       setReason('');
       onClose();
     },
-    onError: (e) => toast.error(errorCode(e) === 'oneLineReason' ? a.oneLine : errorCode(e) === 'notAllowed' ? t.m.common.notAllowed : t.m.common.errorBody),
+    onError: (e) => toast.error(errorCode(e) === 'oneLineReason' ? a.oneLine : saveErrorText(t, e)),
   });
   if (!ask) return <Sheet open={false} onClose={onClose} title={a.sheetTitle.decide} />;
   const options = ask.options.map((o) => ({ id: o.id, ...choiceLabel(t, ask, o) }));

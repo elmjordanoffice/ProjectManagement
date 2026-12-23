@@ -4,8 +4,10 @@
  * square. The drawings work out the days; this only says them, in both languages, so that one, two, three and eleven
  * are right in each. In Arabic a task is late in the feminine and a date of the contract in the masculine.
  */
+import { secondCount } from './counts';
 import { formatDate, formatPercent, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { isolateName } from './names';
+import { slipLateness } from './slipWords';
 
 /** A count with its own words, so that the count can stand out: "15 more" and "start after it". */
 export interface Counted {
@@ -22,19 +24,15 @@ export interface Stands {
 interface Phrases {
   today: string;
   day: Plural;
-  /** The count as it stands after "late", "after" and "since": Arabic's one and two change there. */
-  dayOf: Plural;
+  /** The count as it stands after "late". */
+  dayLate: Plural;
+  /** The count as it stands after "in". */
+  dayIn: Plural;
   /** By how much. */
   byDay: Plural;
   workingDay: Plural;
   workLate: string;
-  dateLate: string;
-  dateEarly: string;
-  onDate: string;
-  meetsBoth: string;
-  upTo: string;
   either: string;
-  eitherLate: string;
   later: string;
   sooner: string;
   notMoved: string;
@@ -46,6 +44,7 @@ interface Phrases {
   percent: string;
   finished: string;
   yours: string;
+  nobody: string;
   releases: string;
   releasesToo: string;
   onceIn: { one: string; both: string; all: string };
@@ -74,17 +73,12 @@ interface Phrases {
 const en: Phrases = {
   today: 'Today',
   day: { one: '{count} day', other: '{count} days' },
-  dayOf: { one: '{count} day', other: '{count} days' },
+  dayLate: { one: '{count} day', other: '{count} days' },
+  dayIn: { one: '{count} day', other: '{count} days' },
   byDay: { one: '{count} day', other: '{count} days' },
   workingDay: { one: '{count} working day', other: '{count} working days' },
   workLate: '{days} late',
-  dateLate: '{days} late',
-  dateEarly: '{days} early',
-  onDate: 'on its date',
-  meetsBoth: 'meets both dates',
-  upTo: 'up to {days} late',
   either: '{first} or {second}',
-  eitherLate: '{first} or {days} late',
   later: '{days} later',
   sooner: '{days} sooner',
   notMoved: 'not moved',
@@ -96,6 +90,7 @@ const en: Phrases = {
   percent: '{percent}\u00A0done',
   finished: 'Finished {date}',
   yours: 'Yours',
+  nobody: 'No one yet',
   releases: 'Releases {percent} of the fee',
   releasesToo: 'releases {percent} of the fee',
   onceIn: { one: 'once it is in', both: 'once both are in', all: 'once all are in' },
@@ -105,11 +100,11 @@ const en: Phrases = {
   waiting: { count: { other: '{count} more' }, rest: { one: 'starts after it', other: 'start after it' } },
   freed: { count: { one: '{count} other', other: '{count} others' }, rest: { one: 'no longer waits', other: 'no longer wait' } },
   alone: { one: 'waits on {which} alone', other: 'wait on {which} alone' },
-  which: ['the first', 'the second'],
-  onlyLate: 'the late one',
+  which: ['the first task', 'the second task'],
+  onlyLate: 'the late task',
   andAlone: ', and {count} {rest}',
   chain: {
-    late: { one: '{behind} on {count} late task', other: '{behind} on {count} late tasks' },
+    late: { one: '{behind} on {late} late task', other: '{behind} on {late} late tasks' },
     behind: { one: '{count} commitment waits', other: '{count} commitments wait' },
     none: 'Nothing here is late',
     step: '{name} was done on {date}',
@@ -152,7 +147,7 @@ const en: Phrases = {
     late: { one: 'The late task', two: 'The two late tasks', other: 'The {count} late tasks' },
     both: { one: 'Waits on it', two: 'Wait on both', other: 'Wait on all of them' },
     after: 'Start after that',
-    alone: { one: 'Waits on {which} alone', other: 'Wait on {which} alone' },
+    alone: { one: 'Waits on “{which}” alone', other: 'Wait on “{which}” alone' },
     startsAfter: { one: 'Starts when it is in', both: 'Starts when both are in', all: 'Starts when all are in' },
     cascade: 'What the change of date reaches',
     cascadeNote: 'Where each one lands if the rest goes to plan.',
@@ -163,17 +158,12 @@ const en: Phrases = {
 const ar: Phrases = {
   today: 'اليوم',
   day: { one: 'يوم واحد', two: 'يومان', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' },
-  dayOf: { one: 'يومًا واحدًا', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' },
+  dayLate: { one: 'يومًا واحدًا', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' },
+  dayIn: { one: 'يوم واحد', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' },
   byDay: { one: 'بيوم واحد', two: 'بيومين', few: 'بـ{count} أيام', many: 'بـ{count} يومًا', other: 'بـ{count} يوم' },
   workingDay: { one: 'يوم عمل واحد', two: 'يوما عمل', few: '{count} أيام عمل', other: '{count} يوم عمل' },
   workLate: 'متأخرة {days}',
-  dateLate: 'متأخر {days}',
-  dateEarly: 'قبل موعده {by}',
-  onDate: 'في موعده',
-  meetsBoth: 'ضمن الموعدين كليهما',
-  upTo: 'متأخر حتى {days}',
   either: '{first} أو {second}',
-  eitherLate: 'متأخر {first} أو {days}',
   later: 'أبعد {by}',
   sooner: 'أبكر {by}',
   notMoved: 'لم يتغيّر',
@@ -185,6 +175,7 @@ const ar: Phrases = {
   percent: 'اكتمل\u00A0{percent}',
   finished: 'أُنجزت في {date}',
   yours: 'ضمن التزاماتك',
+  nobody: 'لا أحد بعد',
   releases: 'يُطلق {percent} من الأتعاب',
   releasesToo: 'يُطلق {percent} من الأتعاب',
   onceIn: { one: 'بعد وصولها', both: 'بعد وصولهما', all: 'بعد وصولها كلها' },
@@ -200,11 +191,11 @@ const ar: Phrases = {
     rest: { one: 'لم يعد ينتظر', two: 'لم يعودا ينتظران', other: 'لم تعد تنتظر' },
   },
   alone: { one: 'ينتظر {which} وحدها', two: 'ينتظران {which} وحدها', other: 'تنتظر {which} وحدها' },
-  which: ['الأولى', 'الثانية'],
-  onlyLate: 'المتأخرة',
+  which: ['المهمة الأولى', 'المهمة الثانية'],
+  onlyLate: 'المهمة المتأخرة',
   andAlone: '، و{count} {rest}',
   chain: {
-    late: { one: '{behind} مهمة متأخرة واحدة', two: '{behind} مهمتين متأخرتين', few: '{behind} {count} مهام متأخرة', other: '{behind} {count} مهمة متأخرة' },
+    late: { one: '{behind} مهمة متأخرة واحدة', two: '{behind} مهمتين متأخرتين', few: '{behind} {late} مهام متأخرة', other: '{behind} {late} مهمة متأخرة' },
     behind: { one: 'التزام واحد ينتظر', two: 'التزامان ينتظران', few: '{count} التزامات تنتظر', many: '{count} التزامًا تنتظر', other: '{count} التزام تنتظر' },
     none: 'لا شيء متأخر هنا',
     step: '{name}: أُنجز في {date}',
@@ -257,7 +248,7 @@ const ar: Phrases = {
     late: { one: 'المهمة المتأخرة', two: 'المهمتان المتأخرتان', few: '{count} مهام متأخرة', other: '{count} مهمة متأخرة' },
     both: { one: 'تنتظرها', two: 'تنتظرهما معًا', other: 'تنتظرها كلها' },
     after: 'تبدأ بعد ذلك',
-    alone: { one: 'ينتظر {which} وحدها', two: 'ينتظران {which} وحدها', other: 'تنتظر {which} وحدها' },
+    alone: { one: 'ينتظر «{which}» وحدها', two: 'ينتظران «{which}» وحدها', other: 'تنتظر «{which}» وحدها' },
     startsAfter: { one: 'تبدأ بعد وصولها', both: 'تبدأ بعد وصولهما', all: 'تبدأ بعد وصولها كلها' },
     cascade: 'ما يصل إليه تغيّر الموعد',
     cascadeNote: 'موعد كل منها إذا سار باقي العمل وفق الخطة.',
@@ -274,7 +265,7 @@ export function chainWords(locale: Locale, today: string) {
   /** English has no plural of its own for two, so a phrase that has words for it ("both") gives them. */
   const count = (message: Plural, n: number, params?: Record<string, string>) => pluralise(locale, n === 2 && message.two ? { ...message, other: message.two } : message, n, params);
   /** Days in a phrase, in each of the shapes it may need them. */
-  const inDays = (phrase: string, n: number) => interpolate(phrase, { days: count(w.dayOf, n), by: count(w.byDay, n) });
+  const inDays = (phrase: string, n: number) => interpolate(phrase, { days: count(w.dayLate, n), by: count(w.byDay, n) });
   const near = (on: string) => on.slice(0, 4) === today.slice(0, 4);
   const date = (on: string, short = false): string => (near(on) ? formatDate(locale, on, short ? 'short' : 'dayMonth') : formatDate(locale, on, short ? 'medium' : 'long'));
   const share = (of: number) => isolate(formatPercent(locale, of));
@@ -283,16 +274,7 @@ export function chainWords(locale: Locale, today: string) {
   const named = (name: string) => isolateName(locale, name);
 
   /** How a date the contract sets is kept: `days` past it, below 0 before it. `or` is how it stands to the later of two dates nobody has settled: then both counts are said. */
-  const stands = (days: number, or?: number): Stands => {
-    if (or !== undefined && or !== days) {
-      if (days <= 0) return { words: w.meetsBoth, late: false };
-      if (or <= 0) return { words: inDays(w.upTo, days), late: true };
-      const first = locale === 'ar' && or <= 2 ? count(w.dayOf, or) : String(or);
-      return { words: interpolate(w.eitherLate, { first, days: count(w.dayOf, days) }), late: true };
-    }
-    if (days === 0) return { words: w.onDate, late: false };
-    return days > 0 ? { words: inDays(w.dateLate, days), late: true } : { words: inDays(w.dateEarly, -days), late: false };
-  };
+  const stands = (days: number, or?: number): Stands => ({ words: slipLateness(locale, days, or), late: days > 0 });
 
   return {
     today: w.today,
@@ -321,6 +303,8 @@ export function chainWords(locale: Locale, today: string) {
     done: (part: number) => interpolate(w.percent, { percent: share(part) }),
     finished: (on: string) => interpolate(w.finished, { date: date(on) }),
     yours: w.yours,
+    /** Where nobody has a step yet. */
+    nobody: w.nobody,
     /** On a line of its own, or after a dot. */
     releases: (part: number, after = false) => interpolate(after ? w.releasesToo : w.releases, { percent: share(part) }),
     /** "10 more late tasks"; `and` where it goes on from the rows above it. */
@@ -333,7 +317,7 @@ export function chainWords(locale: Locale, today: string) {
     andAlone: (n: number, at: number, of: number) => interpolate(w.andAlone, { count: locale === 'ar' ? count(w.waiting.count, n) : String(n), rest: count(w.alone, n, { which: whichLate(at, of) }) }),
     /** What a screen reader hears for the chain: how much waits on how much, or what was done and by how much early. */
     chainSaid(c: { late: number; behind: number; last: { name: string; on: string; days: number | null } | null; freed: number }): string {
-      if (c.late > 0) return count(w.chain.late, c.late, { behind: count(w.chain.behind, c.behind) });
+      if (c.late > 0) return count(w.chain.late, c.late, { behind: count(w.chain.behind, c.behind), late: secondCount(locale, c.late, 'feminine') });
       const last = c.last && interpolate(c.last.days === null ? w.chain.step : w.chain.early, { name: named(c.last.name), date: date(c.last.on), stands: c.last.days === null ? '' : stands(c.last.days).words });
       const freed = c.freed > 0 && interpolate(w.chain.freed, { count: count(w.freed.count, c.freed), rest: count(w.freed.rest, c.freed) });
       return [last || w.chain.none, freed].filter(Boolean).join('. ');
@@ -368,9 +352,9 @@ export function chainWords(locale: Locale, today: string) {
       give: w.ruler.give,
       clear: w.ruler.clear,
       /** "in 34 days", which only counts from today. */
-      from: (n: number) => (locale === 'ar' ? `بعد ${count(w.dayOf, n)}` : `in ${count(w.dayOf, n)}`),
+      from: (n: number) => (locale === 'ar' ? `بعد ${count(w.dayIn, n)}` : `in ${count(w.dayIn, n)}`),
       /** What the slider says of the date in hand. */
-      value: (on: string, n: number) => interpolate(w.ruler.value, { date: date(on), days: count(w.dayOf, n) }),
+      value: (on: string, n: number) => interpolate(w.ruler.value, { date: date(on), days: count(w.dayIn, n) }),
       unread: (example: string) => interpolate(w.ruler.unread, { example: date(example) }),
       outside: (first: string, last: string) => interpolate(w.ruler.outside, { first: date(first), last: date(last) }),
     },

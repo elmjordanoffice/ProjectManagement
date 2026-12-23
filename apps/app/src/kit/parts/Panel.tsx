@@ -2,7 +2,7 @@ import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { Animated as Pulled, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { formatNumber, partsWords } from '@almodeer/i18n';
-import { corners } from '@almodeer/tokens';
+import { corners, growthOf, styleOf } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
 import { XIcon } from '../../ui/icons';
 import { web } from '../../ui/web';
@@ -28,6 +28,8 @@ const WIDTH = { desktop: 420, tablet: 460 } as const;
 /** Between the panel and the window's edges, off a phone. */
 const IN = 12;
 const PAD = 20;
+/** Of its close button's 44, what the title's line gives it: the rest reaches into the air round it. */
+const SHUT = 32;
 /** So the shadow or the focus ring of the first thing in it isn't cut. */
 const AIR = 8;
 /** Of a phone's height, for a sheet that is read and for one that is filled in: its foot never stands on the field being asked for. */
@@ -69,6 +71,9 @@ export function Opened({ onClose, title, mark, foot, fills = false, inFrame = fa
   const last = foot && !held ? foot : null;
   const share = fills ? FILLED : READ;
   const pull = usePull(share, onClose);
+  // A title's first line, with the room its close button takes. What stands beside the title keeps to the middle of it.
+  const letters = styleOf('name', locale, layout).line * growthOf('name', scale);
+  const line = Math.max(SHUT, letters);
 
   const close = useRef(onClose);
   useEffect(() => {
@@ -112,12 +117,12 @@ export function Opened({ onClose, title, mark, foot, fills = false, inFrame = fa
             >
               <InPanel.Provider value>
                 {phone ? <Handle pull={pull} /> : null}
-                <View {...(phone ? pull.handlers : null)} style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: PAD }, phone ? PULLED : null]}>
-                  {mark}
-                  <Words as="name" heading={2} landing ref={heading} style={{ flex: 1 }}>
+                <View {...(phone ? pull.handlers : null)} style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: PAD }, phone ? PULLED : null]}>
+                  {mark ? <View style={{ height: line, justifyContent: 'center' }}>{mark}</View> : null}
+                  <Words as="name" heading={2} landing ref={heading} style={{ flex: 1, paddingVertical: (line - letters) / 2 }}>
                     {title}
                   </Words>
-                  <View style={{ margin: -6 }}>
+                  <View style={{ height: line, justifyContent: 'center', marginHorizontal: -6 }}>
                     <Round icon={XIcon} label={shut ?? partsWords(locale).close} onPress={onClose} size={18} />
                   </View>
                 </View>
@@ -204,7 +209,7 @@ function Listed({ note, groups }: Pick<ListPanelProps, 'note' | 'groups'>) {
 }
 
 function ListGroup({ title, counted = false, items, first, all }: ListPanelProps['groups'][number] & { first: boolean; all: boolean }) {
-  const { locale, scale } = useLook();
+  const { locale } = useLook();
   const own = useId();
   const keyOf = (id: string) => `${own}${id}`;
   const { shown, more } = useFold(items, all, keyOf);
@@ -220,7 +225,7 @@ function ListGroup({ title, counted = false, items, first, all }: ListPanelProps
         {shown.map((item) => (
           <Row
             key={item.id}
-            mark={item.state ? <View style={{ width: 16 * scale }}><Stone state={item.state} /></View> : undefined}
+            mark={item.state ? <Stone state={item.state} /> : undefined}
             name={item.name}
             plain
             note={item.note}

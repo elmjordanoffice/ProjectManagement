@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { space } from '@almodeer/tokens';
 import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { saveErrorText } from '../../lib/readErrorText';
 import { errorCode, useTRPC } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -29,8 +30,7 @@ export function useStartReading() {
         if (code === 'aiNotConfigured') toast.error(t.m.reading.notConfigured);
         else if (code === 'noDocuments') toast.error(t.m.reading.noDocuments);
         else if (code === 'readingInProgress') void qc.invalidateQueries(trpc.reading.state.queryFilter());
-        else if (code === 'notAllowed') toast.error(t.m.common.notAllowed);
-        else toast.error(t.m.common.errorTitle);
+        else toast.error(saveErrorText(t, e));
       },
     }),
   );

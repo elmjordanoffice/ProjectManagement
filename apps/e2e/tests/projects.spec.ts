@@ -325,7 +325,7 @@ test('F6: Layla, the Qamar patient portal’s project manager, saves its outline
   await maha.context().close();
   const hana = await open(browser, 'hana', null);
   const offered = await trpc<{ templates: { id: string; name: string; approach: string }[] }>(hana.request, 'newProject.setup', undefined, 'query');
-  expect(offered.templates).toEqual([expect.objectContaining({ name: 'Contract delivery, phases', approach: 'predictive' })]);
+  expect(offered.templates).toEqual([expect.objectContaining({ name: 'Contract delivery, phases', approach: 'step_by_step' })]);
   // Hana makes a project from it: the outline with its durations and links, starting on its own start date, and no deadline, person or progress.
   const made = await trpc<{ projectId: string }>(
     hana.request,

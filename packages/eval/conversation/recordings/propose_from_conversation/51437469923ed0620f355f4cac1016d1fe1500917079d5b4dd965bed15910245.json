@@ -1,0 +1,31 @@
+{
+  "key": "51437469923ed0620f355f4cac1016d1fe1500917079d5b4dd965bed15910245",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.946Z",
+  "output": {
+    "commitments": [],
+    "decisions": [
+      {
+        "quotes": [
+          {
+            "message": "M2",
+            "words": "قررنا أن يرى الأطباء مسار الحجز قبل مراجعة التصميم لا بعدها."
+          }
+        ],
+        "question": "متى يرى الأطباء مسار الحجز؟",
+        "chosen": "قبل مراجعة التصميم",
+        "reasonWords": "none",
+        "why": "الرسالة تذكر القرار صراحة.",
+        "repeats": "none"
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

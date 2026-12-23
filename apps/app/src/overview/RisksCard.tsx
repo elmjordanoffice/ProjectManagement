@@ -44,7 +44,7 @@ export function RisksCard() {
   const registerOf = (id?: string) => registerHref(ENTRY_PLACE.risk, id);
 
   const risks = () => {
-    if (entries.isError && !entries.data) return <ErrorState onRetry={() => void entries.refetch()} />;
+    if (entries.isError && !entries.data) return <ErrorState onRetry={() => void entries.refetch()} detail={entries.error?.message} />;
     if (!entries.data) {
       return (
         <View style={{ gap: space[3], padding: space[3] }} aria-busy>

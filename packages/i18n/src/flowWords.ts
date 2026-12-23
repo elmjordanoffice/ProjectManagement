@@ -4,7 +4,7 @@
  * A count that can be nought has a sentence of its own. Names written in English keep their own
  * direction in an Arabic line, and no line guesses anyone's gender.
  */
-import { amountPhrase, countPhrase, type ApproachWord, type ReleaseForWords } from './agileWords';
+import { amountPhrase, countPhrase, releaseNameOf, type ApproachWord, type ReleaseForWords } from './agileWords';
 import { formatDate, formatDateSpan, formatNumber, FSI, interpolate, isolate, PDI, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -124,7 +124,7 @@ export function flowWeeksSoFar(locale: Locale, weeks: readonly number[]): string
 export function flowReleaseForecastLines(locale: Locale, releases: readonly FlowReleaseForWords[]): string[] {
   return releases
     .filter((r) => r.case === 'forecast' && r.flow.perWeek !== null)
-    .map((r) => interpolate(words(locale).forecast.releaseLine, { release: own(locale, r.name), likely: longDate(locale, r.likely!), average: amountPhrase(locale, 'items', r.flow.perWeek!, 'of') }));
+    .map((r) => interpolate(words(locale).forecast.releaseLine, { release: own(locale, releaseNameOf(locale, r)), likely: longDate(locale, r.likely!), average: amountPhrase(locale, 'items', r.flow.perWeek!, 'of') }));
 }
 
 /** Version 2's paragraph of "How this status is set", in its continuous flow form (section 17.3). */

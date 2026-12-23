@@ -51,8 +51,10 @@ export const slipEn = {
   withChange: 'With this change:',
   fixed: 'Go-live doesn’t move',
   goLive: 'Go-live',
-  /** Between two dates of one sentence. */
+  /** Between two dates of one sentence, between a date and how it stands, and after the name of the thing a date is of. */
   then: ', ',
+  comma: ', ',
+  of: ', ',
   said: {
     goLive: 'Go-live: {dates}.',
     room: '{name}: go-live waits for it, and it has room before go-live.',
@@ -62,6 +64,9 @@ export const slipEn = {
   },
   list: {
     title: 'Every contract date',
+    /** Under a drawing that hasn't the room to name them all: it opens the list. */
+    more: plural({ one: '1 more contract date', other: '{count} more contract dates' }),
+    moreSaid: '{more}, show as a list',
     pace: 'Where each one lands at the pace so far.',
     paceChange: 'Where each one lands at the pace so far, with the change chosen.',
     plan: 'Where each one lands if the rest goes to plan.',
@@ -103,5 +108,7 @@ export const slipEn = {
     sooner: plural({ one: '1 day sooner', other: '{count} days sooner' }),
     later: plural({ one: '1 day later', other: '{count} days later' }),
     onDate: 'on the contract’s date',
+    /** What a change moves when go-live stays: by how much, and the thing. */
+    movesSaid: '{by}, {what}',
   },
 };

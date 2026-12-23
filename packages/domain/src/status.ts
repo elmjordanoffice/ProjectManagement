@@ -19,8 +19,10 @@
  */
 import { moveUnfinishedWork, type Calendar } from '@almodeer/schedule';
 import { likelySchedule, type AgileEvidence } from './agile/likelySchedule';
+import { isMet } from './acceptance';
 import { currencyDigits } from './budget';
 import { budgetForecast, type BudgetForecast } from './budgetForecast';
+import { deadlinesOf, type GivenDate } from './deadlines';
 import { calendarFor, finishedOf, finishForecast, moveInputOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { addCalendarDays } from './workCalendar';
 
@@ -218,6 +220,8 @@ export interface MissedDate {
   name: string;
   due: string;
   source: string | null;
+  /** The contract's second date for it, while it gives two and neither is settled: `due` is the earlier, which counts. */
+  other: GivenDate | null;
   /** A milestone owed to a party: met once done or accepted. */
   owedToParty: boolean;
 }
@@ -260,7 +264,7 @@ export type StatusReason = ReasonTiming &
  * of `app.budget_summary` only. One Today's warning carries it as the project's Today does.
  */
 export type StatusReasonView = { since: string; counting: boolean; countsFrom: string | null; count: number } & (
-  | { key: 'key_date_missed' | 'contract_date_missed'; items: { name: string; due: string; source: string | null; owedToParty: boolean }[] }
+  | { key: 'key_date_missed' | 'contract_date_missed'; items: Omit<MissedDate, 'taskId'>[] }
   | { key: 'duty_missed'; items: { label: string; due: string; clause: string | null }[] }
   | { key: 'payment_overdue'; items: { label: string | null; due: string; amountMinor: bigint | null }[] }
   | { key: 'spent_over_budget'; spentMinor: bigint | null; plannedMinor: bigint | null; currency: string; digits: number }
@@ -426,15 +430,16 @@ export interface DatedTask {
   summary: boolean;
 }
 
-/** The dates the contract gives for a task, the earlier first: one, or two until they are settled. `key`: the key date is the contract's finish date, whether or not its milestone names a clause. */
-export function contractDatesOf(t: DatedTask, key = false): { date: string; source: string | null }[] {
+/**
+ * The dates the contract gives for a task, the earlier first: one, or two until they are settled. A task
+ * carries a contract date when either of them names where the contract sets it, and then both are the
+ * contract's, since the second is only ever kept as the contract's second date for the same thing. `key`:
+ * the key date is the contract's finish date, whether or not its milestone names a clause.
+ */
+export function contractDatesOf(t: DatedTask, key = false): GivenDate[] {
   if (t.summary) return [];
-  const dates = [
-    t.deadline && (t.deadlineSource || key) ? { date: t.deadline, source: t.deadlineSource } : null,
-    t.altDeadline && t.altDeadlineSource ? { date: t.altDeadline, source: t.altDeadlineSource } : null,
-  ].filter((d): d is { date: string; source: string | null } => d !== null);
-  dates.sort((a, b) => a.date.localeCompare(b.date));
-  return dates.length === 2 && dates[0]!.date === dates[1]!.date ? [dates[0]!] : dates;
+  const given = t.deadlineSource || key || t.altDeadlineSource;
+  return given ? deadlinesOf({ ...t, altDeadline: t.altDeadline ? { date: t.altDeadline, source: t.altDeadlineSource ?? null } : null }) : [];
 }
 
 /** A contract date: a task with none under it whose deadline names where the contract sets it, whatever its length; and the key date. */
@@ -466,7 +471,7 @@ export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accep
       key,
       done,
       accepted: isAccepted,
-      met: done || isAccepted,
+      met: isMet({ status: done ? 'done' : t.status, owedToParty: t.owedToParty }, isAccepted),
       expected: expected.get(t.id)!,
     });
   }
@@ -526,9 +531,10 @@ export function projectStatus(input: StatusInput): StatusResult {
   const timing = (key: StatusReasonKey, since: string, count: number): ReasonTiming => ({ status: STATUS_REASON_RULES[key].status, since, counting: true, countsFrom: null, count });
 
   // At once, from the day after the date.
-  const missedKey = dates.filter((d) => d.key && !d.done && d.due < day).map(({ taskId, name, due, source, owedToParty }) => ({ taskId, name, due, source, owedToParty }));
+  const missedDate = ({ taskId, name, due, source, other, owedToParty }: ContractDate): MissedDate => ({ taskId, name, due, source, other, owedToParty });
+  const missedKey = dates.filter((d) => d.key && !d.done && d.due < day).map(missedDate);
   if (missedKey.length > 0) all.push({ key: 'key_date_missed', items: missedKey, ...timing('key_date_missed', dayAfter(minDate(missedKey.map((d) => d.due))), missedKey.length) });
-  const missed = dates.filter((d) => !d.key && !d.met && d.due < day).map(({ taskId, name, due, source, owedToParty }) => ({ taskId, name, due, source, owedToParty }));
+  const missed = dates.filter((d) => !d.key && !d.met && d.due < day).map(missedDate);
   if (missed.length > 0) all.push({ key: 'contract_date_missed', items: missed, ...timing('contract_date_missed', dayAfter(minDate(missed.map((d) => d.due))), missed.length) });
   const duties = evidence.duties.filter((d) => d.on < day).map((d) => ({ id: d.id, label: d.label, due: d.on, clause: d.clause }));
   if (duties.length > 0) all.push({ key: 'duty_missed', items: duties, ...timing('duty_missed', dayAfter(minDate(duties.map((d) => d.due))), duties.length) });

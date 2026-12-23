@@ -49,6 +49,11 @@ interface MatterBase<K extends MatterKind> {
   state: MatterState;
   /** The day it was due, or is needed; null for what can be done any day. Orders matters across projects. */
   on: string | null;
+  /**
+   * What it is made of: its tasks, its questions, the day one of them passed. "Not this week" puts these off and
+   * not the matter's name, so it comes back as soon as anything is added to it (`matterLeft`).
+   */
+  parts: string[];
 }
 
 /**
@@ -65,6 +70,8 @@ export interface MatterTask {
   taskId: string;
   name: string;
   due: string;
+  /** The contract's second date for it while neither is settled: `due`, the earlier, is then never said alone. */
+  otherDue: string | null;
   daysLate: number;
   percent: number;
   owners: MatterPerson[];
@@ -158,8 +165,9 @@ export interface ManagerSources {
   /** The project manager; a co-manager is not given what is theirs alone: unanswered deliveries and decisions to make. */
   pm: boolean;
   today: string;
-  /** Facts of the reading that nobody has checked. */
+  /** Facts of the reading that nobody has checked, and which reading they are from. */
   factsToCheck: number;
+  reading: string | null;
   commitments: readonly Commitment[];
   people: ReadonlyMap<string, { name: string; side: MatterPerson['side'] }>;
   /** The late commitments asked about, while the ask stands. */
@@ -177,18 +185,23 @@ export interface ManagerSources {
   sprint: TodayMoments | null;
   due: readonly TodayValueDue[];
   lookBacks: readonly DecisionToLookBackOn[];
-  /** The keys the person has put off, until their day comes. */
-  left: ReadonlySet<string>;
 }
 
 const earliest = (days: readonly (string | null)[]): string | null => days.filter((d): d is string => d !== null).sort()[0] ?? null;
 const stateOn = (on: string | null, today: string): MatterState => (on !== null && on < today ? 'late' : 'open');
 
+/** A part of a matter. One whose day has passed since it was put off is another part, so its matter comes back. */
+const part = (id: string, state: MatterState = 'open'): string => (state === 'late' ? `${id}:late` : id);
+const oneOf = (key: string, state: MatterState) => ({ key, state, parts: [part(key, state)] });
+
+/** Whether the person has put off everything the matter is made of. The matters of every role are left by this one rule. */
+export const matterLeft = (matter: Pick<Matter, 'parts'>, putOff: ReadonlySet<string>): boolean => matter.parts.every((p) => putOff.has(p));
+
 /** A sprint's cards and a value due, which every role that has them is given the same way. */
 function momentMatters(moments: TodayMoments | null): Matter[] {
-  return (moments?.cards ?? []).map((card) => ({ kind: 'sprint', key: sprintMomentKey(card, moments?.sprint ?? null), state: 'open', on: 'on' in card ? card.on : null, card, sprint: moments?.sprint ?? null }));
+  return (moments?.cards ?? []).map((card) => ({ kind: 'sprint', ...oneOf(sprintMomentKey(card, moments?.sprint ?? null), 'open'), on: 'on' in card ? card.on : null, card, sprint: moments?.sprint ?? null }));
 }
-const valueMatters = (due: readonly TodayValueDue[]): Matter[] => due.map((value) => ({ kind: 'value', key: `value:${value.benefitId}`, state: 'open', on: value.since, value }));
+const valueMatters = (due: readonly TodayValueDue[]): Matter[] => due.map((value) => ({ kind: 'value', ...oneOf(`value:${value.benefitId}`, 'open'), on: value.since, value }));
 
 /** The matters of someone who manages the project. */
 export function managerMatters(s: ManagerSources): Matter[] {
@@ -200,6 +213,7 @@ export function managerMatters(s: ManagerSources): Matter[] {
       taskId: c.taskId,
       name: c.name,
       due: c.due,
+      otherDue: c.otherDue,
       daysLate: c.overdue ? calendarDaysBetween(c.due, s.today) : 0,
       percent: c.percentComplete,
       owners: c.owners.flatMap((o) => {
@@ -212,9 +226,6 @@ export function managerMatters(s: ManagerSources): Matter[] {
     };
   };
   const out: Matter[] = [];
-  const put = (m: Matter) => {
-    if (!s.left.has(m.key)) out.push(m);
-  };
 
   // Late work that others wait on: one matter a path, while a late piece of it has no day and nobody has been asked for one.
   const inChain = new Set<string>();
@@ -224,41 +235,42 @@ export function managerMatters(s: ManagerSources): Matter[] {
     for (const c of late) inChain.add(c.taskId);
     const tasks = late.map(taskOf).sort((a, b) => a.daysLate - b.daysLate || a.name.localeCompare(b.name));
     if (!tasks.some((t) => t.needsDay)) continue;
-    put({
-      kind: 'chain', key: `chain:${tasks.map((t) => t.taskId).sort().join('+')}`, state: 'late', on: earliest(tasks.map((t) => t.due)),
+    out.push({
+      // Named for the work that has been late longest, which is on no other path.
+      kind: 'chain', key: `chain:${tasks.at(-1)!.taskId}`, state: 'late', on: earliest(tasks.map((t) => t.due)), parts: tasks.map((t) => part(`chain:${t.taskId}`)),
       tasks, holds: chain.downstream, next: chain.steps.map((id) => ({ taskId: id, name: byId.get(id)!.name })),
     });
   }
   const late = s.commitments.filter((c) => c.overdue && !inChain.has(c.taskId)).map(taskOf).filter((t) => t.needsDay);
-  if (late.length > 0) put({ kind: 'late', key: 'late', state: 'late', on: earliest(late.map((t) => t.due)), tasks: late.sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name)) });
+  if (late.length > 0) out.push({ kind: 'late', key: 'late', state: 'late', on: earliest(late.map((t) => t.due)), parts: late.map((t) => part(`late:${t.taskId}`)), tasks: late.sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name)) });
   for (const c of s.commitments) {
     if (c.kept || c.overdue || c.confidence !== 'will_miss') continue;
-    put({ kind: 'will_miss', key: `will_miss:${c.taskId}`, state: 'open', on: c.due, tasks: [taskOf(c)], decisionId: s.slips.find((d) => d.taskId === c.taskId)?.id ?? null });
+    out.push({ kind: 'will_miss', ...oneOf(`will_miss:${c.taskId}`, 'open'), on: c.due, tasks: [taskOf(c)], decisionId: s.slips.find((d) => d.taskId === c.taskId)?.id ?? null });
   }
 
   // What another company has to answer. No question is asked from facts nobody has checked: checking them is the matter then.
   const asks = s.factsToCheck > 0 ? [] : s.questions;
   if (asks.length > 0) {
     const on = earliest(asks.map((q) => q.neededBy));
-    put({ kind: 'questions', key: `questions:${s.questionsFor?.partyId ?? ''}`, state: stateOn(on, s.today), on, for: s.questionsFor, questions: [...asks] });
+    out.push({ kind: 'questions', key: `questions:${s.questionsFor?.partyId ?? ''}`, state: stateOn(on, s.today), on, parts: asks.map((q) => part(q.key, stateOn(q.neededBy, s.today))), for: s.questionsFor, questions: [...asks] });
   }
-  if (s.pm) for (const d of s.deliveries) put({ kind: 'delivery', key: `delivery:${d.id}`, state: 'late', on: d.reviewDue, delivery: d });
+  if (s.pm) for (const d of s.deliveries) out.push({ kind: 'delivery', ...oneOf(`delivery:${d.id}`, 'late'), on: d.reviewDue, delivery: d });
   for (const d of s.sponsorAsks) {
-    if (d.decideBy !== null && d.decideBy < s.today) put({ kind: 'sponsor', key: `sponsor:${d.decisionId}`, state: 'late', on: d.decideBy, decision: d });
+    if (d.decideBy !== null && d.decideBy < s.today) out.push({ kind: 'sponsor', ...oneOf(`sponsor:${d.decisionId}`, 'late'), on: d.decideBy, decision: d });
   }
 
   // What our side has to check, decide or plan again.
-  if (s.factsToCheck > 0) put({ kind: 'facts', key: 'facts', state: 'open', on: null, count: s.factsToCheck });
-  for (const r of s.requests) put({ kind: 'request', key: `request:${r.changeId}`, state: stateOn(r.assessBy, s.today), on: r.assessBy, request: r });
+  if (s.factsToCheck > 0) out.push({ kind: 'facts', key: 'facts', state: 'open', on: null, parts: [part(`facts:${s.reading ?? ''}`)], count: s.factsToCheck });
+  for (const r of s.requests) out.push({ kind: 'request', ...oneOf(`request:${r.changeId}`, stateOn(r.assessBy, s.today)), on: r.assessBy, request: r });
   const held = new Set(asks.flatMap((q) => [...q.entries.map((e) => e.id), ...(q.decisionId ? [q.decisionId] : [])]));
   if (s.pm) {
-    for (const d of s.decisions) if (!held.has(d.decisionId)) put({ kind: 'decision', key: `decision:${d.decisionId}`, state: stateOn(d.decideBy, s.today), on: d.decideBy, decision: d });
+    for (const d of s.decisions) if (!held.has(d.decisionId)) out.push({ kind: 'decision', ...oneOf(`decision:${d.decisionId}`, stateOn(d.decideBy, s.today)), on: d.decideBy, decision: d });
   }
-  for (const e of s.entries) if (!held.has(e.entryId)) put({ kind: 'entry', key: `entry:${e.entryId}`, state: 'late', on: e.dueOn, entry: e });
-  if (s.replan) put({ kind: 'replan', key: `replan:${s.replan.week}`, state: 'open', on: null, replan: s.replan });
-  for (const m of [...momentMatters(s.sprint), ...valueMatters(s.due)]) put(m);
+  for (const e of s.entries) if (!held.has(e.entryId)) out.push({ kind: 'entry', ...oneOf(`entry:${e.entryId}`, 'late'), on: e.dueOn, entry: e });
+  if (s.replan) out.push({ kind: 'replan', ...oneOf(`replan:${s.replan.week}`, 'open'), on: null, replan: s.replan });
+  for (const m of [...momentMatters(s.sprint), ...valueMatters(s.due)]) out.push(m);
 
-  for (const d of s.lookBacks) put({ kind: 'look_back', key: `look_back:${d.decisionId}`, state: 'open', on: d.lookBackOn, decision: d });
+  for (const d of s.lookBacks) out.push({ kind: 'look_back', ...oneOf(`look_back:${d.decisionId}`, 'open'), on: d.lookBackOn, decision: d });
   return out;
 }
 
@@ -267,12 +279,14 @@ function ownMatters(own: readonly TodayCommitment[], asks: TodayDigest['wordAsks
   const askOf = (taskId: string) => asks.find((a) => a.taskId === taskId) ?? null;
   const mine = own.filter((c) => !c.heldUp && !c.checkedToday);
   const shown = new Set(mine.map((c) => c.taskId));
+  const asked = (ask: { taskId: string; askedOn: string }) => part(`asked:${ask.taskId}:${ask.askedOn}`);
   return [
     ...mine.map((commitment): Matter => {
       const ask = askOf(commitment.taskId);
-      return { kind: 'own', key: `own:${commitment.taskId}`, state: commitment.overdue ? 'late' : 'open', on: commitment.due, commitment, askedBy: ask?.askedBy ?? null, askedOn: ask?.askedOn ?? null };
+      const one = oneOf(`own:${commitment.taskId}`, commitment.overdue ? 'late' : 'open');
+      return { kind: 'own', ...one, parts: [...one.parts, ...(ask ? [asked(ask)] : [])], on: commitment.due, commitment, askedBy: ask?.askedBy ?? null, askedOn: ask?.askedOn ?? null };
     }),
-    ...asks.filter((a) => !shown.has(a.taskId)).map((a): Matter => ({ kind: 'asked', key: `own:${a.taskId}`, state: 'open', on: a.askedOn, taskId: a.taskId, taskName: a.taskName, askedBy: a.askedBy, askedOn: a.askedOn })),
+    ...asks.filter((a) => !shown.has(a.taskId)).map((a): Matter => ({ kind: 'asked', key: `own:${a.taskId}`, state: 'open', on: a.askedOn, parts: [asked(a)], taskId: a.taskId, taskName: a.taskName, askedBy: a.askedBy, askedOn: a.askedOn })),
   ];
 }
 
@@ -290,11 +304,18 @@ export function mattersOf(d: TodayDigest): Matter[] {
       return [...ownMatters(d.own, d.wordAsks), ...momentMatters(d.moments), ...valueMatters(d.due)];
     case 'client_rep':
     case 'vendor_rep': {
-      const answers = (d.guest?.deliveries ?? []).map((delivery): Matter => ({ kind: 'answer', key: `answer:${delivery.id}`, state: stateOn(delivery.reviewDue, d.today), on: delivery.reviewDue, delivery }));
+      const answers = (d.guest?.deliveries ?? []).map((delivery): Matter => ({ kind: 'answer', ...oneOf(`answer:${delivery.id}`, stateOn(delivery.reviewDue, d.today)), on: delivery.reviewDue, delivery }));
       return [...answers, ...ownMatters((d.guest?.owes ?? []).filter((c) => c.overdue), d.wordAsks), ...momentMatters(d.moments), ...valueMatters(d.due)];
     }
     case 'sponsor':
-      return [...d.asks.map((ask): Matter => ({ kind: 'decide', key: `decide:${ask.id}`, state: ask.late ? 'late' : 'open', on: ask.decideBy, ask })), ...valueMatters(d.due)];
+      return [
+        ...d.asks.map((ask): Matter => {
+          const one = oneOf(`decide:${ask.id}`, ask.late ? 'late' : 'open');
+          // A reminder is asked anew.
+          return { kind: 'decide', ...one, parts: [...one.parts, ...(ask.remindedOn ? [part(`reminded:${ask.id}:${ask.remindedOn}`)] : [])], on: ask.decideBy, ask };
+        }),
+        ...valueMatters(d.due),
+      ];
     case 'observer':
       return [];
   }
@@ -344,8 +365,8 @@ export const COMING_UP_DAYS = 14;
 
 /** What falls on a day, for the managers: everything the project holds with a date in the next two weeks. */
 export type ComingUp =
-  /** `confidence` is null while no owner has checked in on it; `waits` while the work before it isn't done. */
-  | { kind: 'commitment'; on: string; taskId: string; name: string; milestone: boolean; owners: MatterPerson[]; confidence: Confidence | null; waits: boolean }
+  /** `other`: the contract's second date for it. `confidence` is null while no owner has checked in on it; `waits` while the work before it isn't done. */
+  | { kind: 'commitment'; on: string; other: string | null; taskId: string; name: string; milestone: boolean; owners: MatterPerson[]; confidence: Confidence | null; waits: boolean }
   | { kind: 'decision'; on: string; decisionId: string; question: string; withSponsor: boolean }
   /** The day a dependency is needed by, an assumption verified by, or a risk or an issue looked at again. */
   | { kind: 'entry'; on: string; entryId: string; entryKind: RaidKind; label: string | null; title: string }

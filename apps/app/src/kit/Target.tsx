@@ -36,6 +36,9 @@ type Click = GestureResponderEvent & { metaKey?: boolean; ctrlKey?: boolean; shi
 /** A click meant for the browser itself: a new tab, a new window, a download. */
 const forBrowser = (e: Click) => isWeb && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (e.button ?? 0) !== 0);
 
+/** What React Native's own press takes Space for, on the web, is a button alone. These are pressed by it too, as every browser's own are. */
+const BY_SPACE = new Set(['radio', 'checkbox', 'option', 'tab', 'menuitem', 'menuitemradio', 'menuitemcheckbox']);
+
 /** Whatever is pressed in the new look: every button, link, row and mark is one of these, so a pointer, a finger and the keyboard find them all alike. */
 export function Target({ to, off = false, ring = 'around', gives = false, style, children, role, ref, ...rest }: TargetProps) {
   const { c, focusRing, keyboard, still } = useLook();
@@ -64,7 +67,15 @@ export function Target({ to, off = false, ring = 'around', gives = false, style,
     e.preventDefault();
     if (off) return;
     to.onPress?.();
-    router.navigate(to.href as Href);
+    // A place on this page is one the press has gone to already.
+    if (!to.href.startsWith('#')) router.navigate(to.href as Href);
+  };
+  const bySpace = (e: KeyboardEvent & GestureResponderEvent) => {
+    const on = e.currentTarget as unknown as HTMLElement;
+    if (e.key !== ' ' || (e.target as unknown) !== on || !BY_SPACE.has(on.getAttribute('role') ?? '')) return;
+    // Or the page would scroll.
+    e.preventDefault();
+    if (!e.repeat) press(e);
   };
   return (
     <Pressable
@@ -73,6 +84,7 @@ export function Target({ to, off = false, ring = 'around', gives = false, style,
       aria-disabled={off || undefined}
       {...(link ? ({ href: to.href } as object) : null)}
       {...rest}
+      {...((isWeb ? { onKeyDown: bySpace } : {}) as object)}
       onPress={press}
       style={(s) => {
         const state = read(s);

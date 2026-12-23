@@ -457,15 +457,23 @@ describe('exporting commitments', () => {
     const list = await api('yousef').commitments.list.query({ projectId: P });
     const rows = await rowsOf('yousef');
     const c = messages('en').transfer.commitmentColumns;
-    expect(rows[0]).toEqual([c.row, c.name, c.owners, c.owedTo, c.due, c.dueFrom, c.planned, c.percent, c.state, c.says, c.saidOn, c.expected, c.reason, c.waiting]);
+    expect(rows[0]).toEqual([c.row, c.name, c.owners, c.owedTo, c.due, c.dueFrom, c.planned, c.percent, c.state, c.doneOn, c.says, c.saidOn, c.expected, c.reason, c.waiting]);
     expect(rows.slice(1).map((r) => r[1]).sort()).toEqual(list.commitments.map((x) => x.name).sort());
     // Each sits in the one place the pages count it in, and a held-up row names what holds it up.
     const today = (await api('yousef').plan.get.query({ projectId: P })).today;
-    const words = { done: messages('en').commitments.kept, late: 'Late', at_risk: 'At risk', on_track: 'On track', later: 'Starts later' };
+    const words = { done: 'Done', late: 'Late', at_risk: 'At risk', on_track: 'On track', later: 'Starts later' };
     for (const x of list.commitments) expect(rows.find((r) => r[0] === x.row)![8]).toBe(words[placeOf(x, today)]);
+    // Work that is done says the day, whether or not it was on time.
+    const kickoff = list.commitments.find((x) => x.name === 'Project kick-off')!;
+    expect([kickoff.due, kickoff.doneOn, rows.find((r) => r[0] === kickoff.row)![9]]).toEqual(['2027-01-17', '2027-01-21', { date: '2027-01-21' }]);
+    for (const x of list.commitments) expect(rows.find((r) => r[0] === x.row)![9] ?? null).toEqual(x.doneOn && { date: x.doneOn });
     expect(rows.slice(1).filter((r) => r[8] === 'Late')).toHaveLength(list.commitments.filter((x) => x.overdue).length);
+    // The release's contract date is not settled: the list holds both days, and the sheet says so beside the earlier one.
+    const release = list.commitments.find((x) => x.name === 'Release for user acceptance testing')!;
+    expect([release.due, release.otherDue]).toEqual(['2027-06-15', '2027-06-22']);
+    expect(rows.find((r) => r[1] === release.name)![5]).toBe('Due 15 June or 22 June 2027; the contract gives two dates');
     const review = rows.find((r) => r[1] === 'Client review of the design')!;
-    expect(review[12]).toMatch(/^Held up by two late pieces: Write the solution design document \(Yousef Karim, \d+ days\) and UX design and clickable prototype \(Dana Yassin, \d+ days\)$/);
+    expect(review[13]).toMatch(/^Held up by two late pieces: Write the solution design document \(Yousef Karim, \d+ days\) and UX design and clickable prototype \(Dana Yassin, \d+ days\)$/);
     const ar = await rowsOf('yousef', 'ar');
     expect(ar[0]![1]).toBe(messages('ar').transfer.commitmentColumns.name);
   });
@@ -476,15 +484,24 @@ describe('exporting commitments', () => {
       const rows = await rowsOf(who);
       expect(rows[0]![1]).toBe(messages('en').transfer.commitmentColumns.group);
       expect(rows.slice(1).map((r) => r[0]).sort()).toEqual(party.commitments.map((x) => x.name).sort());
-      // What cannot start yet waits, and is never told as late.
+      // Their own work that cannot start yet waits, and is never told as late.
       for (const x of party.commitments) {
         const row = rows.find((r) => r[0] === x.name)!;
-        expect(row[5]).toBe(x.kept ? messages('en').commitments.kept : x.overdue ? 'Late' : x.waitsToStart ? 'Waiting' : 'Open');
-        expect(row[9] ?? '').toMatch(x.kept || !x.waitsToStart ? /^$/ : /^Waits for /);
+        expect(row[4] ?? '').toBe(x.due === null ? '' : x.agreed ? 'the date first agreed' : 'the date in the contract');
+        expect(row[6]).toBe(x.kept ? 'Done' : x.overdue ? 'Late' : x.waitsToStart ? 'Waiting' : 'Open');
+        expect(row[7] ?? null).toEqual(x.doneOn && { date: x.doneOn });
+        expect(row[11] ?? '').toMatch(x.kept || !x.waitsToStart ? /^$/ : /^Waits for /);
       }
     }
+    // The testing release has two dates in the contract, and the client's page and file hold both.
+    const release = (await api('salma').commitments.party.query({ projectId: P })).commitments.find((x) => x.name === 'Release for user acceptance testing')!;
+    expect([release.due, release.otherDue]).toEqual(['2027-06-15', '2027-06-22']);
+    expect((await rowsOf('salma')).find((r) => r[0] === release.name)![3]).toBe('Due 15 June or 22 June 2027; the contract gives two dates');
     const review = (await rowsOf('salma')).find((r) => r[0] === 'Client review of the design')!;
-    expect(review.slice(5, 6).concat(review.slice(9, 10))).toEqual(['Waiting', 'Waits for UX design and clickable prototype and Write the solution design document']);
+    // Who waits on it is the project team, and not which of our people (E165).
+    expect(review.slice(6, 7).concat(review.slice(11, 13))).toEqual(['Waiting', 'Waits for UX design and clickable prototype and Write the solution design document', 'The project team']);
+    // What we owe them is past its date even while it waits: the design milestone waits for their review, which waits for our designs.
+    expect((await rowsOf('salma')).find((r) => r[0] === 'Solution design accepted')![6]).toBe('Late');
     const team = await api('layla').commitments.list.query({ projectId: P });
     const salma = (await rowsOf('salma')).slice(1).map((r) => r[0]);
     expect(salma.length).toBeLessThan(team.commitments.length);

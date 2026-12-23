@@ -28,7 +28,7 @@ const answer = (query: Partial<NonNullable<ReportQueryOutput['query']>> | null, 
 describe('what Deputy is given', () => {
   it('the catalogue with what each measure accepts, the parties by short number, and the question fenced as data', () => {
     const text = renderReportQueryInput(input('show delays by vendor this year'));
-    expect(text).toContain('- tasks_late: "tasks_late" / «tasks_late». Dated by the baseline finish. Grouped or filtered by: week, month, quarter, party, party_kind, phase, state.');
+    expect(text).toContain('- tasks_late: "tasks_late" / «tasks_late». Dated by the due date. Grouped or filtered by: week, month, quarter, party, party_kind, phase, state.');
     expect(text).toContain('- budget: "budget" / «budget». Dated by nothing, so no period and no time grouping. Grouped or filtered by: budget_line.');
     expect(text).toContain('P3: Bayan Hosting (vendor)');
     expect(text).toContain('H1: Design');

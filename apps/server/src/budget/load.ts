@@ -7,6 +7,7 @@
  */
 import { budgetFigures, budgetTasksWithSprints, currencyDigits, type BudgetLineView, type CostSource, type CostView, type EstimateMode } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
+import { projectDaySql } from '../plan/clock';
 
 export interface BudgetLinePage extends BudgetLineView {
   earnedMinor: string;
@@ -82,9 +83,9 @@ export async function loadBudget(tx: Tx, projectId: string, today: string): Prom
   const imports = (
     await tx.execute<{ id: string; file_name: string; rows_read: number; rows_kept: number; imported_by: string; imported_on: string; total: string }>(
       sql`select i.id, i.file_name, i.rows_read, i.rows_kept, u.name as imported_by,
-                 least((i.imported_at at time zone (select time_zone from project where id = ${projectId}))::date, ${today}::date)::text as imported_on,
+                 ${projectDaySql('i.imported_at', today)} as imported_on,
                  coalesce((select sum(c.amount_minor) from cost_entry c where c.import_id = i.id), 0)::text as total
-          from cost_import i join app_user u on u.id = i.imported_by
+          from cost_import i join app_user u on u.id = i.imported_by join project p on p.id = i.project_id
           where i.project_id = ${projectId} order by i.imported_at desc, i.id`,
     )
   ).rows;

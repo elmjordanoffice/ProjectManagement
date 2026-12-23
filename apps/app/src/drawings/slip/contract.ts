@@ -38,7 +38,10 @@ export interface SlipProps {
 }
 
 /** `SlipLine`, lying or standing by its own width, with the change's result as its caption. */
-export type SlipLineProps = SlipProps;
+export interface SlipLineProps extends SlipProps {
+  /** Opens the list, from the line that says how many dates a phone's drawing left out. */
+  onList: () => void;
+}
 
 /** `RoomLine`: on a phone, the date with room before go-live, as a row under the page's action. */
 export type RoomLineProps = SlipProps;
@@ -52,12 +55,15 @@ export type SlipListProps = Omit<SlipProps, 'start'>;
 /** `GoLiveLine`: go-live's small line with its two dates under it. `GoLiveWords`: the same in one line, for a phone's bar. */
 export interface GoLiveProps {
   today: Day;
-  start: Day;
+  /** The project's first day. Null while nobody has given it: the line then has no part that is over. */
+  start: Day | null;
   due: Due;
   /** Both null while it is too early to forecast. Null where the reader reads no forecast: nothing then says there is one. */
   lands: Landing | null;
   /** The day it went live. Nothing is forecast after it. */
   metOn?: Day | null;
+  /** The reader isn't told whether it is live, so nothing is drawn past the contract's date. */
+  untold?: boolean;
 }
 
 /** One promise. Its lane is a share of the promise, so the post stands in one place for all of them. */

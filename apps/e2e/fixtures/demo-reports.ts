@@ -34,7 +34,7 @@ const KINDS: [string, RegExp][] = [
   ['weekly_status', /^(Weekly status|تقرير الحالة الأسبوعي)\./],
   ['monthly', /^(Monthly report|التقرير الشهري)\./],
   ['steering_pack', /^(Steering committee pack|ملف اللجنة التوجيهية)\./],
-  ['milestone_closure', /^(Milestone and closure report|تقرير المعلَم والإغلاق)\./],
+  ['milestone_closure', /^(Milestone and closure report|تقرير المَعلَم والإغلاق)\./],
 ];
 
 /** The slides of a steering committee pack, as the instruction lists them. */
@@ -71,7 +71,7 @@ export const DEMO_REPORTS = {
           },
         ])[0] ?? { text: '', refs: [] };
         const points = cited([
-          { text: ar ? 'Integration complete هو المعلَم التالي، وموعده 30 أبريل 2027.' : 'Integration complete is the next milestone, due on 30 April 2027.', refs: [integration] },
+          { text: ar ? 'Integration complete هو المَعلَم التالي، وموعده 30 أبريل 2027.' : 'Integration complete is the next milestone, due on 30 April 2027.', refs: [integration] },
           { text: ar ? 'يعرض هذا التقرير ما على كل جانب تجاه الآخر.' : 'This report sets out what each side owes the other.', refs: [first] },
           // The one Arabic point with a date its lines do not hold: the check drops it.
           ...(ar ? [{ text: 'يُتوقَّع قبول التصميم في 21 مارس 2027.', refs: [design] }] : []),
@@ -94,7 +94,7 @@ export const DEMO_REPORTS = {
         // The weekly status and the monthly report.
         return {
           summary: cited([designWords])[0] ?? cited([{ text: ar ? 'تُعرض أدناه حالة المشروع ومعالمه.' : 'The project’s status and milestones are set out below.', refs: [first] }])[0]!,
-          points: cited([{ text: ar ? 'Integration complete هو المعلَم التالي، وموعده 30 أبريل 2027.' : 'Integration complete is the next milestone, due on 30 April 2027.', refs: [integration] }]),
+          points: cited([{ text: ar ? 'Integration complete هو المَعلَم التالي، وموعده 30 أبريل 2027.' : 'Integration complete is the next milestone, due on 30 April 2027.', refs: [integration] }]),
           slides: [],
         };
     }

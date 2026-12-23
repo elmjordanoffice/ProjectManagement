@@ -46,21 +46,24 @@ describe('the list, worst first, and each finish against its contract date (gate
     expect(rows.map((r) => [r.code, r.status, r.since, r.likely, r.doneOn, r.contract, r.needsManager])).toEqual([
       ['QPP', 'at_risk', '2027-03-08', '2027-12-08', null, '2027-08-31', false],
       // Qamar lab results app is on track, and its contract date is the nearest, so it comes before Wadi Ghaim refill app. Its key
-      // date's milestone, Go-live, was done on 3 November 2026, the day the progress history saw it reach 100% once Qamar accepted it,
-      // and its finish is that day, never the 30 April 2026 the Schedule planned (decision of 20 December 2026): it reads Finished.
-      ['QLR', 'on_track', '2026-11-10', '2026-11-03', '2026-11-03', '2026-09-30', false],
+      // date's milestone, Go-live, was done on 28 October 2026, the day it was delivered, and its finish is that day: not the day Qamar
+      // accepted it, and never the 30 April 2026 the Schedule planned (E144 and E164). It reads Finished.
+      ['QLR', 'on_track', '2026-11-10', '2026-10-28', '2026-10-28', '2026-09-30', false],
       ['WGR', 'on_track', '2026-12-31', '2027-07-15', null, '2027-07-29', false],
     ]);
     const counts = portfolioCounts(rows);
-    expect(counts).toEqual({ n: 3, off: 0, risk: 1, likelyAfter: 1, after: 2 });
-    expect(portfolioSentence('en', { ...counts, allOnTrack: false })).toBe('3 projects: 1 at risk; 1 likely to finish after its contract date.');
-    expect(finishTitle('en', counts)).toBe('2 of 3 projects are likely to finish, or finished, after their contract date.');
+    // Likely after and finished after are two facts, so the page never adds them into one number.
+    expect(counts).toMatchObject({ n: 3, off: 0, risk: 1, noStatus: 0, likelyAfter: 1, finishedAfter: 1, likelyBy: 1, unknown: 0 });
+    expect(portfolioSentence('en', { ...counts, allOnTrack: false })).toBe('3 projects: 1 at risk; 1 likely to finish after its contract date; 1 finished after it.');
+    expect(finishTitle('en', counts)).toBe('1 likely to finish after its contract date; 1 finished after it.');
   });
 
   it('carries each row’s counts for the desktop’s columns, and no budget', async () => {
     const { rows } = await p.api('faris').portfolio.list.query();
     const qpp = rows.find((r) => r.code === 'QPP')!;
-    expect(qpp.counts).toMatchObject({ commitmentsOverdue: 5, commitmentsLandLate: 1, risksNeedAttention: 0, decisionsOpen: 2 });
+    expect(qpp.counts).toMatchObject({ commitmentsOverdue: 5, commitmentsLandLate: 1, decisionsOpen: 2 });
+    // No risk is confirmed on the seed alone, so none is counted as needing attention or not.
+    expect('risksNeedAttention' in qpp.counts!).toBe(false);
     for (const r of rows) expect(Object.keys(r.counts!).some((k) => k.startsWith('budget'))).toBe(false);
   });
 });
@@ -70,7 +73,9 @@ describe('each project’s finish in the project menu, for those who lead the or
     for (const who of LEADERS) {
       const finishes = await p.api(who).status.finishes.query();
       expect([who, finishes.length]).toEqual([who, 3]);
-      expect([who, finishes.find((f) => f.projectId === p.ids.qpp)]).toEqual([who, { projectId: p.ids.qpp, contract: '2027-08-31', status: 'at_risk', since: '2027-03-08', finish: null }]);
+      expect([who, finishes.find((f) => f.projectId === p.ids.qpp)]).toEqual([who, { projectId: p.ids.qpp, contract: '2027-08-31', status: 'at_risk', since: '2027-03-08', finish: null, live: { done: false, on: null } }]);
+      // They read no forecast, and still read that a project went live, and the day.
+      expect([who, finishes.find((f) => f.projectId === p.ids.qlr)]).toMatchObject([who, { contract: '2026-09-30', finish: null, live: { done: true, on: '2026-10-28' } }]);
     }
   });
 });
@@ -79,13 +84,13 @@ describe('a finished project in the portfolio (E144)', () => {
   it('QLR reads its done day against its contract date, Finished, updated when its status last changed', async () => {
     const qlr = await p.api('noura').portfolio.project.query({ projectId: p.ids.qlr });
     // The status rule's finish is the done day, never the Schedule's planned 30 April 2026; the row and the word agree.
-    expect(qlr.row).toMatchObject({ status: 'on_track', since: '2026-11-10', likely: '2026-11-03', doneOn: '2026-11-03', contract: '2026-09-30' });
-    expect(portfolioFinish(qlr.row)).toEqual({ at: '2026-11-03', done: true, side: 'after', doneDays: 34 });
+    expect(qlr.row).toMatchObject({ status: 'on_track', since: '2026-11-10', likely: '2026-10-28', doneOn: '2026-10-28', contract: '2026-09-30' });
+    expect(portfolioFinish(qlr.row)).toEqual({ at: '2026-10-28', done: true, side: 'after', doneDays: 28 });
     expect(portfolioStatus(qlr.row)).toBe('finished');
     expect(projectSentence('en', { ...qlr.row, status: portfolioStatus(qlr.row), doneDays: portfolioFinish(qlr.row).doneDays })).toBe(
-      'Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.',
+      'Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.',
     );
-    // "Updated" is when its status, finish or reasons last changed: the snapshot of 10 November 2026, which already holds the
+    // "Last changed" is when its status, finish or reasons last changed: the snapshot of 10 November 2026, which already holds the
     // done day as its finish, read on 10 March 2027 with nothing changed since.
     expect(qlr.row.updated?.on).toBe('2026-11-10');
   });
@@ -96,9 +101,11 @@ describe('a project in the portfolio, in counts (gate item 26)', () => {
     const qpp = await p.api('noura').portfolio.project.query({ projectId: p.ids.qpp });
     expect(qpp.row).toMatchObject({ name: 'Qamar patient portal', status: 'at_risk', since: '2027-03-08', likely: '2027-12-08', contract: '2027-08-31', stage: 'initiating' });
     expect(qpp.row.updated?.on).toBe('2027-03-10');
-    // By their dates alone: 6 late (5 overdue, 1 landing late) and 2 behind of 24 open, 4 done. The managers' work bar, with
-    // check-ins counted, reads 6 late and 2 at risk among its 8 stuck: the two at risk are behind by their dates too.
-    expect(datedCommitments(qpp.row.counts!)).toEqual({ done: 4, onTime: 16, behind: 2, late: 6, open: 24 });
+    // By their dates alone: 5 late, past their due date, and 3 at risk (1 the plan lands late, 2 behind) of 24 open, 4 done. The
+    // commitment planned to land late is due on a day still to come, so it is not among the late, as on Commitments.
+    expect(datedCommitments(qpp.row.counts!)).toEqual({ done: 4, onTime: 16, atRisk: 3, late: 5, open: 24 });
+    const own = await p.api('layla').commitments.list.query({ projectId: p.ids.qpp });
+    expect(own.commitments.filter((c) => !c.kept && c.overdue)).toHaveLength(5);
     // The two decisions asked of the sponsor, due 15 and 24 March 2027.
     expect([qpp.row.counts!.decisionsOpen, qpp.row.counts!.decisionsPastDecideBy]).toEqual([2, 0]);
     // On the seed alone no register entry is confirmed.
@@ -114,7 +121,7 @@ describe('a project in the portfolio, in counts (gate item 26)', () => {
 
   it('QLR: done after its contract date, its lessons confirmed, closing readiness, no budget; WGR: nothing late', async () => {
     const qlr = await p.api('maha').portfolio.project.query({ projectId: p.ids.qlr });
-    expect(qlr.row).toMatchObject({ stage: 'closing', doneOn: '2026-11-03', contract: '2026-09-30' });
+    expect(qlr.row).toMatchObject({ stage: 'closing', doneOn: '2026-10-28', contract: '2026-09-30' });
     expect(qlr.row.counts).toMatchObject({ commitmentsOpen: 0, commitmentsDone: 5, lessonsConfirmed: 4, entriesConfirmed: 4, readyNow: 2, readyTotal: 4, decisionsOpen: 0 });
     expect([qlr.budget, qlr.manager]).toEqual([null, 'Hana Aziz']);
     // Phase 5's join: closure work is Closing's readiness, 2 of 4 before any pack, and its benefits by state, as the Benefits page counts them.
@@ -124,7 +131,7 @@ describe('a project in the portfolio, in counts (gate item 26)', () => {
     const page = await p.api('hana').benefits.list.query({ projectId: p.ids.qlr });
     expect(qlr.row.benefits).toEqual(stateCounts(page.benefits.map((b) => b.state)));
     const wgr = await p.api('faris').portfolio.project.query({ projectId: p.ids.wgr });
-    expect(datedCommitments(wgr.row.counts!)).toEqual({ done: 19, onTime: 5, behind: 0, late: 0, open: 5 });
+    expect(datedCommitments(wgr.row.counts!)).toEqual({ done: 19, onTime: 5, atRisk: 0, late: 0, open: 5 });
     expect([wgr.row.counts!.readyNow, wgr.row.counts!.readyTotal, wgr.manager]).toEqual([2, 6, 'Layla Haddad']);
     expect(wgr.row.benefits).toEqual([]);
   });
@@ -195,7 +202,8 @@ describe('the export (gate item 31)', () => {
       expect(body.map((r) => r[1])).toEqual(['QPP', 'QLR', 'WGR']);
       const qpp = Object.fromEntries(header.map((h, i) => [h, body[0]![i]]));
       const late = language === 'en' ? 'Late by their dates' : 'فات موعدها';
-      expect(qpp[late]).toBe('6');
+      expect(qpp[late]).toBe('5');
+      expect(qpp[language === 'en' ? 'At risk by their dates' : 'في خطر بحسب مواعيدها']).toBe('3');
       // Phase 5's join: closure work, the packs and the benefits by state, as counts.
       const qlr = Object.fromEntries(header.map((h, i) => [h, body[1]![i]]));
       const h = language === 'en' ? { work: 'Closure work done', sent: 'Closure packs sent', benefits: 'Benefits', realised: 'Realised', short: 'Short of their target' } : { work: 'أعمال إغلاق منجزة', sent: 'حزم إغلاق مُرسَلة', benefits: 'المنافع', realised: 'تحققت', short: 'دون المستهدف' };

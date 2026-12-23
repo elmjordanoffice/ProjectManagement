@@ -37,7 +37,7 @@ export const archiveEn = {
   waitsForYou: 'Waits for you',
   groupsLabel: 'Group the files',
   groups: { none: 'Newest first', kind: 'By kind', stage: 'By stage', month: 'By month' },
-  kinds: { sources: 'Contract and sources', plans: 'Plans', outgoing: 'Outgoing', files: 'Files', task_files: 'Task files' },
+  kinds: { sources: 'Contract and sources', plans: 'Plans', outgoing: 'Outgoing', files: 'Files', task_files: 'Task files', conversation_files: 'In the conversation' },
   fileKinds: {
     deliverable: 'Deliverable',
     correspondence: 'Correspondence',
@@ -56,6 +56,7 @@ export const archiveEn = {
     signed: 'Signed',
     replaced: 'Replaced',
     on_task: 'On a task',
+    in_conversation: 'In the conversation',
     cancelled: 'Cancelled',
   },
   lifecycleLabel: 'Lifecycle',
@@ -71,7 +72,7 @@ export const archiveEn = {
     addedBy: 'Added by',
     anyone: 'Anyone',
     words: 'Words',
-    wordsHint: 'Titles, descriptions, tags and the words inside files that were read',
+    wordsHint: 'Titles, descriptions, tags and file names',
     clear: 'Clear the filters',
     noMatch: 'No file matches these filters.',
   },
@@ -93,15 +94,6 @@ export const archiveEn = {
   sizeKb: '{size} KB',
   sizeMb: '{size} MB',
   outgoingLabels: { payment_request: 'Payment request {n}', change_request: 'CR-{n}', report: 'Report', minutes: 'Minutes', closure_pack: 'Closure pack {n}' },
-  planNames: {
-    charter: 'Project charter',
-    scope: 'Scope statement',
-    schedule: 'Schedule baseline',
-    stakeholders: 'Stakeholder register',
-    responsibilities: 'Responsibility matrix',
-    risks: 'Risk register',
-    communication: 'Communication plan',
-  },
 
   file: {
     question: 'Is this the right file, and the latest?',
@@ -120,7 +112,7 @@ export const archiveEn = {
     history: 'History',
     lifecycleSet: '{lifecycle} on {date}, set by {name}.',
     /** The lifecycle as the history line names it. */
-    lifecycleAs: { received: 'Received', draft: 'Draft', approved: 'Approved', sent: 'Sent', signed: 'Signed', replaced: 'Replaced', on_task: 'On a task', cancelled: 'Cancelled' },
+    lifecycleAs: { received: 'Received', draft: 'Draft', approved: 'Approved', sent: 'Sent', signed: 'Signed', replaced: 'Replaced', on_task: 'On a task', in_conversation: 'In the conversation', cancelled: 'Cancelled' },
     added: 'Added on {date} by {name}.',
     signedCopyOf: 'The signed copy of {document}',
     fromTask: 'Kept from the task “{task}”',
@@ -246,6 +238,15 @@ export const archiveEn = {
       drafts_left: 'No draft is left.',
       items_open: 'Nothing is left open.',
     },
+    /** The checks that look at every record of a kind, while there is none: never "every" over nothing. */
+    nothing: {
+      plan_not_approved: 'No plan was drafted.',
+      acceptance_missing: 'No milestone is owed to a party.',
+      final_payment_unclaimed: 'No instalment is recorded from the contract.',
+      signed_copy_missing: 'No document was recorded as signed.',
+      outgoing_unsent: 'No document was drafted.',
+      lessons_unconfirmed: 'No lesson is recorded.',
+    },
     answered: 'Answered: {reason}',
     cameBack: 'This came back since it was answered: {reason}',
     dismiss: 'Answer with a reason',
@@ -262,7 +263,7 @@ export const archiveEn = {
     stopped: 'Every live link is stopped.',
     linksNote: 'Archiving does not stop them, because a client may be reading the closure report through one.',
     managersOnly: 'The archive check is for the project’s managers.',
-    notClosing: 'The archive check runs once the project is in Closing.',
+    notClosing: 'The archive check runs once the management stage is Closing.',
   },
 
   archiving: {
@@ -273,6 +274,8 @@ export const archiveEn = {
     whoReads: 'People on our side keep reading what they read now, read-only.',
     guestsLose: '{party}’s representatives lose access: {names}.',
     noGuests: 'No one outside our organisation has access to lose.',
+    /** Where the project has a conversation (docs/conversation.md section 7.4). */
+    messagesStay: 'Nobody can remove a message from the conversation once the project is archived, unless it is restored first.',
     confirm: 'Archive',
     archived: 'Archived. Every space is read-only now.',
     onlyPm: 'Only the project manager archives the project.',
@@ -296,7 +299,7 @@ export const archiveEn = {
     manager: 'The project manager',
     managerHint: 'Chosen from the people on our side of the project. You are not added to it.',
     confirm: 'Restore',
-    restored: 'Restored. The project is in Closing and can be changed again.',
+    restored: 'Restored. The management stage is Closing, and the project can be changed again.',
   },
 
   history: {
@@ -343,6 +346,10 @@ export const archiveEn = {
     question: 'Which archived projects need a decision?',
     sentence: plural({ one: '1 project archived, and it is past the keeping period.', other: '{count} projects archived; {past} past the keeping period.' }),
     sentenceNone: plural({ one: '1 project archived, and it is not past the keeping period.', other: '{count} projects archived; none past the keeping period.' }),
+    /** With no keeping period set, no sentence speaks of one. */
+    sentenceKept: plural({ one: '1 project archived, kept until an owner deletes it.', other: '{count} projects archived, each kept until an owner deletes it.' }),
+    keptFor: 'Archived projects are kept for {period}; owners and admins are told when one passes it.',
+    keptUntilOwner: 'Archived projects are kept until an owner deletes them.',
     empty: 'No project is archived.',
     keepUntil: 'Kept until {date}',
     keptUntilDeleted: 'Kept until deleted',

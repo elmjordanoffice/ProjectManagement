@@ -27,7 +27,7 @@ import type { ReadEvidence } from './evidence';
  * calendar and baseline), the progress history up to the day and step 3c's forecast for that day, and
  * gives the same answer whenever those are the same; so each answer is kept under a fingerprint of
  * exactly those inputs (sha-256 of their JSON) and reused by every read, the status pipeline's and the
- * time machine's alike, until one of them changes. A change to the plan, a new progress event or a new
+ * What if's alike, until one of them changes. A change to the plan, a new progress event or a new
  * day makes a new fingerprint, and the replay is worked out again. Kept in this process only, the most
  * recent first, at most `KEPT` answers.
  */

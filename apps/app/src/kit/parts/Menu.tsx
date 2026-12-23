@@ -18,7 +18,7 @@ export function Menu({ button, label, groups }: MenuProps) {
   return (
     <>
       <View ref={from} style={{ alignSelf: 'flex-start' }}>
-        {button({ open, onPress: () => setOpen(!open) })}
+        {button({ opens: { menu: true, open }, onPress: () => setOpen(!open) })}
       </View>
       {open ? (
         <Floating

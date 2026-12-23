@@ -80,7 +80,7 @@ export function ContractSetupSheet({ onClose }: { onClose: () => void }) {
           <Skeleton width="70%" />
         </View>
       ) : !setup.data ? (
-        <ErrorState message={livingErrorText(t, setup.error)} onRetry={() => void setup.refetch()} />
+        <ErrorState onRetry={() => void setup.refetch()} detail={setup.error?.message} />
       ) : (
         <SetupSummary data={setup.data} />
       )}
@@ -162,7 +162,7 @@ function ConfirmSetup({ current, onDone, onClose }: { current: ContractSetup; on
     return (
       <Sheet open onClose={onClose} title={c.title} width={560}>
         {proposal.isError ? (
-          <ErrorState message={livingErrorText(t, proposal.error)} onRetry={() => void proposal.refetch()} />
+          <ErrorState onRetry={() => void proposal.refetch()} detail={proposal.error?.message} />
         ) : (
           <View style={{ gap: space[3] }} aria-busy>
             <Skeleton width="50%" />

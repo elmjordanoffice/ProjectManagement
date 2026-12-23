@@ -55,7 +55,7 @@ describe('the words of continuous flow (sections 5.1, 4.3 and 24.2)', () => {
 
   it('take Arabic’s plural forms, with their own forms after a preposition or as an object', () => {
     expect([1, 2, 3, 12, 100].map((n) => flowPhrase('ar', 'rows', n))).toEqual(['صف واحد', 'صفان', '3 صفوف', '12 صفًا', '100 صف']);
-    expect([1, 2, 3, 12, 100].map((n) => flowPhrase('ar', 'milestones', n))).toEqual(['معلَم واحد', 'معلَمان', '3 معالم', '12 معلَمًا', '100 معلَم']);
+    expect([1, 2, 3, 12, 100].map((n) => flowPhrase('ar', 'milestones', n))).toEqual(['مَعلَم واحد', 'مَعلَمان', '3 معالم', '12 مَعلَمًا', '100 مَعلَم']);
     expect([1, 2, 3, 12, 100].map((n) => flowPhrase('ar', 'workingDaysOf', n))).toEqual(['يوم عمل واحد', 'يومَي عمل', '3 أيام عمل', '12 يوم عمل', '100 يوم عمل']);
     expect([1, 2, 3, 12, 100].map((n) => flowPhrase('ar', 'weeksOf', n))).toEqual(['أسبوع واحد', 'أسبوعين', '3 أسابيع', '12 أسبوعًا', '100 أسبوع']);
     expect([1, 2].map((n) => flowPhrase('en', 'rows', n))).toEqual(['1 row', '2 rows']);
@@ -122,6 +122,7 @@ describe('Run → Flow (section 14)', () => {
 describe('the forecast in continuous flow (section 14.4)', () => {
   const r: FlowReleaseForWords = {
     name: 'Release 1',
+    number: 1,
     case: 'forecast',
     unit: 'items',
     scope: 9,
@@ -141,7 +142,7 @@ describe('the forecast in continuous flow (section 14.4)', () => {
       'Too early to forecast: items finished per week are measured once four weeks have finished items.',
       'من السابق لأوانه التوقّع: يُقاس ما يُنجز أسبوعيًا بعد أربعة أسابيع فيها بنود منجزة.',
     ]);
-    expect(releaseTitle('en', r, '2027-04-29')).toBe('Release 1 is likely done by 6 May 2027, after its due date, 29 April 2027.');
+    expect(releaseTitle('en', r, '2027-04-29')).toBe('Release 1 is likely done by 6 May 2027 at the pace so far, after its due date, 29 April 2027.');
     expect(both((l) => flowWeeksSoFar(l, [1, 0, 1, 0, 1, 0]))).toEqual(['So far, 3 of the last six weeks hold a finished item.', 'الأسابيع التي فيها بنود منجزة من آخر ستة حتى الآن: 3 أسابيع.']);
   });
 
@@ -205,7 +206,7 @@ describe('converting (section 15)', () => {
     expect(sprintsAddedText('en', [])).toBeNull();
     expect(both((l) => sprintEndedText(l, { number: 4, becomes: 'closed' }))).toEqual(['Sprint 4 closes today, as on its last day.', 'تُغلق الدورة 4 اليوم، كما تُغلق في آخر أيامها.']);
     expect(both((l) => sprintEndedText(l, { number: 5, becomes: 'cancelled' }))).toEqual(['Sprint 5 ends before it starts.', 'تنتهي الدورة 5 قبل أن تبدأ.']);
-    expect(both((l) => milestonesStayText(l, 2))).toEqual(['2 milestones at the top stay where they are.', 'يبقى معلَمان في مكانهما أعلى الجدول الزمني.']);
+    expect(both((l) => milestonesStayText(l, 2))).toEqual(['2 milestones at the top stay where they are.', 'يبقى مَعلَمان في مكانهما أعلى الجدول الزمني.']);
     expect(milestonesStayText('en', 0)).toBeNull();
     expect(both((l) => conversionSummary(l, 3))).toEqual(['3 rows of the plan change. Nothing is deleted.', 'تتغيّر 3 صفوف في الخطة، ولا يُحذف شيء.']);
     expect(both((l) => approachesList(l, ['mixed', 'sprints', 'flow']))).toEqual(['Mixed, Sprints and Continuous flow', 'مختلط، دورات قصيرة وتدفّق مستمر']);

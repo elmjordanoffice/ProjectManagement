@@ -64,8 +64,8 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   // Report → Health: each release against its milestone, and done per sprint, which the forecast rests on.
   const layla = await open(browser, 'layla', '/report/health');
   await expect(layla.getByTestId('velocity-title')).toHaveText('The last three sprints finished 13, 18 and 17 points: 16 on average.');
-  await expect(layla.getByTestId('release-1-title')).toHaveText('Release 1 is likely done by 22 April 2027, before its due date, 29 April 2027.');
-  await expect(layla.getByTestId('release-2-title')).toHaveText('Release 2 is likely done by 3 June 2027, before its due date, 1 July 2027.');
+  await expect(layla.getByTestId('release-1-title')).toHaveText('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
+  await expect(layla.getByTestId('release-2-title')).toHaveText('Release 2 is likely done by 3 June 2027 at the pace so far, before its due date, 1 July 2027.');
   await expect(layla.getByText('60 of 96 points are done. It was planned for 8 April 2027.')).toBeVisible();
   await expect(layla.getByTestId('health-forecast')).toContainText('15 July 2027');
   // How the forecast is worked out, in plain words.
@@ -81,12 +81,13 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   const omar = await open(browser, 'omar', '/sponsor');
   const forSponsor = await trpc<{ status: string }>(omar.request, 'status.read', { projectId: project }, 'query');
   expect(forSponsor.status).toBe(forManager.status);
-  const rows = omar.getByTestId('sponsor-projects').getByRole('listitem');
+  // The questions they are asked across their projects stand above that list, in one of their own.
+  const rows = omar.getByTestId('sponsor-projects').getByRole('list', { name: 'Your projects', exact: true }).getByRole('listitem');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('Qamar patient portal');
   await expect(rows.nth(1)).toContainText('Wadi Ghaim refill app');
   await rows.nth(1).getByRole('button').click();
-  await expect(omar.getByTestId('sponsor-milestones').getByText('First release accepted · Release 1, 60 of 96 points · likely 22 Apr · due 29 Apr', { exact: true })).toBeVisible();
+  await expect(omar.getByTestId('sponsor-milestones').getByText('First release accepted · Release 1, 60 of 96 points · likely 22 Apr at the pace so far · due 29 Apr', { exact: true })).toBeVisible();
   await omar.context().close();
 });
 
@@ -101,8 +102,8 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
   await lina.getByRole('button', { name: 'Open the stand-up', exact: true }).click();
   await expect(card).toBeFocused();
   // Nothing of Lina's is late a day before Sprint 4 ends: the strip reads as the Schedule does.
-  await expect(lina.getByTestId('status-late')).toHaveText('No late tasks');
-  await expect(lina.getByTestId('status-key-date')).toHaveText('Rollout complete due 29 Jul 2027, planned 15 Jul 2027');
+  await expect(lina.getByTestId('status-late')).toHaveText('No late tasks in the project');
+  await expect(lina.getByTestId('status-key-date')).toHaveText('Rollout complete due 29 Jul 2027: 15 Jul 2027 if the rest goes to plan');
   // Every item of Lina's in Sprint 4 is done, so the card asks only for the line for the day.
   await expect(card.getByText('Your items in this sprint are done.')).toBeVisible();
   await expect(card.getByRole('radiogroup')).toHaveCount(0);
@@ -163,7 +164,11 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   const reem = await open(browser, 'reem', '/today');
   // Sprint 4's four done items: Reem accepts two and returns one, and "Reorder a refill from the prescription history" is left for later.
   await expect(reem.getByRole('heading', { name: '4 items wait for your acceptance.' })).toBeVisible();
-  await reem.getByRole('button', { name: 'Accept or return' }).click();
+  // The Next step opens the same list as the card below it, and never the sprint, which a client's product owner is not shown.
+  await expect(reem.getByRole('button', { name: 'Open the sprint' })).toHaveCount(0);
+  const answers = reem.getByRole('button', { name: 'Accept or return' });
+  await expect(answers).toHaveCount(2);
+  await answers.first().click();
   const sheet = reem.getByRole('dialog', { name: 'Waiting for your acceptance' });
   const returned = 'Pay on pick-up or online';
   for (const [n, accepted] of ['See when a refill is ready', 'The refill list shows expired prescriptions'].entries()) {

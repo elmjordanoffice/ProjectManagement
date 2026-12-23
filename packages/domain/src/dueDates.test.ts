@@ -148,6 +148,7 @@ const PAYMENT: ExtraDate = {
   owedBy: 'client',
   sourceLabel: { kind: 'clause', clause: '8.3' },
   done: false,
+  doneOn: null,
   remindDays: 5,
 };
 
@@ -403,7 +404,7 @@ describe('the demo’s dates (docs/living-plans.md 4.6)', () => {
     const assessment = groups.when_it_happens.find((r) => r.rule?.id === R.change.id && r.occurrence !== null)!;
     expect(assessment).toMatchObject({ source: 'rule', sourceLabel: { kind: 'clause', clause: '10.1' }, occurrence: { on: '2027-03-24', remindFrom: '2027-03-17', subject: request.subject } });
     const assessed = calendarView(RULES, [], context({ today: '2027-03-25', events: [DELIVERY, { ...request, closed: true }] }));
-    expect(assessed.groups.earlier.find((r) => r.rule?.id === R.change.id)!.occurrence!.mark).toEqual({ status: 'done', note: null });
+    expect(assessed.groups.earlier.find((r) => r.rule?.id === R.change.id)!.occurrence!.mark).toEqual({ status: 'done', note: null, on: null });
   });
 
   it('keeps hours as a duration: an event in hours gives no date', () => {
@@ -441,7 +442,7 @@ describe('the states of a date as the weeks pass', () => {
     // Once the client answers, the review is done and has passed with an answer.
     const answered = calendarView(RULES, [], context({ today: '2027-03-25', events: [{ ...DELIVERY, closed: true }] }));
     expect(answered.groups.passed.some((r) => r.source === 'review')).toBe(false);
-    expect(answered.groups.earlier.find((r) => r.source === 'review')!.occurrence!.mark).toEqual({ status: 'done', note: null });
+    expect(answered.groups.earlier.find((r) => r.source === 'review')!.occurrence!.mark).toEqual({ status: 'done', note: null, on: null });
   });
 
   it('shows a passed date as passed until it is marked, and a marked one under Earlier', () => {
@@ -477,12 +478,18 @@ describe('the states of a date as the weeks pass', () => {
   });
 
   it('shows a plan milestone that is late as passed, and a done one under Earlier', () => {
-    const milestone: ExtraDate = { source: 'plan', id: M2, on: '2027-03-07', label: 'Solution design accepted', owedBy: 'supplier', sourceLabel: { kind: 'plan', taskName: 'Solution design accepted' }, done: false, remindDays: 5 };
+    const milestone: ExtraDate = { source: 'plan', id: M2, on: '2027-03-07', label: 'Solution design accepted', owedBy: 'supplier', sourceLabel: { kind: 'plan', taskName: 'Solution design accepted' }, done: false, doneOn: null, remindDays: 5 };
     expect(calendarView([], [], context({ extra: [milestone] })).groups.passed[0]).toMatchObject({ source: 'plan', occurrence: { state: 'passed' } });
     expect(calendarView([], [], context({ extra: [{ ...milestone, done: true }] })).groups.earlier[0]).toMatchObject({ source: 'plan', occurrence: { state: 'marked' } });
   });
 
-  const extra = (over: Partial<ExtraDate>): ExtraDate => ({ source: 'plan', id: uuid(), on: '2027-03-07', label: 'Solution design accepted', owedBy: 'supplier', sourceLabel: { kind: 'plan', taskName: 'Solution design accepted' }, done: false, remindDays: 5, ...over });
+  it('gives a done milestone the day it was done beside the day it was due, and none when no day is recorded', () => {
+    const goLive = (over: Partial<ExtraDate>) => calendarView([], [], context({ extra: [extra({ on: '2026-09-30', label: 'Go-live', done: true, ...over })] })).groups.earlier[0]!.occurrence;
+    expect(goLive({ doneOn: '2026-10-28' })).toMatchObject({ on: '2026-09-30', mark: { status: 'done', on: '2026-10-28' } });
+    expect(goLive({})).toMatchObject({ on: '2026-09-30', mark: { status: 'done', on: null } });
+  });
+
+  const extra = (over: Partial<ExtraDate>): ExtraDate => ({ source: 'plan', id: uuid(), on: '2027-03-07', label: 'Solution design accepted', owedBy: 'supplier', sourceLabel: { kind: 'plan', taskName: 'Solution design accepted' }, done: false, doneOn: null, remindDays: 5, ...over });
 
   it('keeps a date gone by out of Coming up, and a date due today in it', () => {
     const { groups } = calendarView([], [], context({ extra: [extra({}), extra({ on: '2027-03-10', label: 'Due today' })] }));
@@ -511,6 +518,47 @@ describe('the states of a date as the weeks pass', () => {
     expect(row.occurrence).toMatchObject({
       on: '2027-06-15', issueIds: [releaseIssue!.findingId], remindFrom: '2027-06-08',
       candidates: [{ date: '2027-06-15', clause: '4.3', nonWorking: false }, { date: '2027-06-19', clause: 'B.2', document: 'Annex B', nonWorking: true }],
+    });
+  });
+
+  describe('a contract date that a confirmed rule gives and the plan carries too', () => {
+    const inPlan = extra({ on: '2027-06-15', label: 'Release for user acceptance testing', sourceLabel: { kind: 'written', source: 'Clause 4.3' } });
+    const both = (plan: ExtraDate, over: Partial<DueContext> = {}, from: DueRule = R.release) =>
+      Object.values(calendarView([from], [], context({ events: [], extra: [plan], ...over })).groups).flat().map((r) => [r.source, r.group, r.planTask?.id ?? null]);
+
+    it('stands once, as the rule’s row, with the plan’s task to open from it', () => {
+      expect(both(inPlan)).toEqual([['rule', 'coming_up', inPlan.id]]);
+      // Settled in the contract, and both dates still kept in the plan until the manager keeps one: the page says one thing.
+      const kept = { ...inPlan, candidates: [{ date: '2027-06-15', clause: '4.3' }, { date: '2027-06-22', clause: 'B.2', document: 'Annex B' }] };
+      const [row] = calendarView([R.release], [], context({ events: [], issues: [], extra: [kept] })).groups.coming_up;
+      expect(row!.occurrence).toMatchObject({ on: '2027-06-15', candidates: null, issueIds: [] });
+    });
+
+    it('says the day the plan’s task was done once both are done', () => {
+      const marks = [{ ruleId: R.release.id, occursOn: '2027-06-15', status: 'done' as const, note: null }];
+      const rows = Object.values(calendarView([R.release], [], context({ events: [], marks, extra: [{ ...inPlan, done: true, doneOn: '2027-06-18' }] })).groups).flat();
+      expect(rows.map((r) => [r.source, r.occurrence!.on, r.occurrence!.mark])).toEqual([['rule', '2027-06-15', { status: 'done', note: null, on: '2027-06-18' }]]);
+    });
+
+    it('goes with one task of the plan, and a second on the same clause and day keeps its own row', () => {
+      const handover = { ...inPlan, id: uuid(), label: 'Handover of the source code' };
+      const rows = (extras: ExtraDate[]) =>
+        Object.values(calendarView([R.release], [], context({ events: [], extra: extras })).groups).flat().map((r) => [r.source, r.label, r.planTask?.name ?? null]);
+      const each = [['plan', handover.label, null], ['rule', R.release.label, inPlan.label]];
+      // Whichever the plan lists first, the rule's row goes with the task named as it is.
+      expect(rows([inPlan, handover]).sort()).toEqual(each);
+      expect(rows([handover, inPlan]).sort()).toEqual(each);
+      // With one task alone on that clause and day the rule's row takes it, and names it.
+      expect(rows([handover])).toEqual([['rule', R.release.label, handover.label]]);
+    });
+
+    it('stands twice where the two differ: another day, another clause, done in the plan alone, marked on the calendar alone, or late in the plan alone', () => {
+      expect(both({ ...inPlan, on: '2027-06-22' })).toHaveLength(2);
+      expect(both({ ...inPlan, sourceLabel: { kind: 'written', source: 'Annex B, M4' } })).toHaveLength(2);
+      expect(both({ ...inPlan, done: true })).toHaveLength(2);
+      expect(both(inPlan, { marks: [{ ruleId: R.release.id, occursOn: '2027-06-15', status: 'done', note: null }] })).toHaveLength(2);
+      // The rule was confirmed after its date, so it is only on record; the plan's piece is still not done.
+      expect(both(inPlan, { today: '2027-07-01' }, { ...R.release, confirmedOn: '2027-06-20' })).toEqual([['plan', 'passed', null], ['rule', 'earlier', null]]);
     });
   });
 

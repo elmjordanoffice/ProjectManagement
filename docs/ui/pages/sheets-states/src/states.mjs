@@ -1,0 +1,99 @@
+/**
+ * What stands in the place of a page, or of a part of one, when it can't be itself. Each is drawn on the page where it is met, because a state is a moment of a page and not a page of its own:
+ * (none) loading, the last copy at once with its time · first, a first visit, Today's own frame held · slow, the same after ten seconds · part, one part didn't load · offline ·
+ * waits, asked while offline · little, too little recorded · refused, kept for another role · nowhere, no such page · missing, no such entry · gone, deleted · deleted, a task just deleted in
+ * the Schedule, with Undo · empty, nothing in it yet · conflict, somebody else changed the same value
+ */
+import { L, env, date, percent, typed, phone, late, shortDate } from '../../../kit/lib/env.mjs';
+import { icon } from '../../../kit/lib/html.mjs';
+import { go, act, done, lead, pageName, head, field, choices, src } from '../../../kit/parts/controls.mjs';
+import { face, stone } from '../../../kit/draw/marks.mjs';
+import today from '../../src/today.mjs';
+import schedule from '../../workbench/src/schedule.mjs';
+import { moment } from '../../../kit/sheets-states/moments.mjs';
+import { sheet, input, notYet } from '../../../kit/sheets-states/parts.mjs';
+import { weeks, place, gem } from '../../../kit/sheets-states/draw.mjs';
+import { held, today1 } from '../../../kit/sheets-states/waiting.mjs';
+import { say } from '../../../kit/sheets-states/forms.mjs';
+
+/** On a phone a page with no name over its large thing leaves the name's room. */
+const top = (bare) => (phone() ? (bare ? '<div style="height:20px"></div>' : '') : '<div class="mast"></div>');
+const wrap = (body, bare) => `<section class="wrap"><div class="in">${top(bare)}${body}</div></section>`;
+const note = (words) => `<p class="t-body mute" style="margin-top:14px;max-width:520px">${words}</p>`;
+
+const parse = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t; };
+/** What the greeting's row says instead of the date while the page is not the newest. It takes the date's own place, and on a phone the small line in the bar takes it, so the large words stay where they are. */
+const copyOf = (s, words) => { const t = parse(today.render(s)); const day1 = t.content.querySelector('.mast>.mute'); if (day1) day1.outerHTML = `<span class="t-note mute aged">${words}</span>`; return t; };
+const AGED = () => ({ loading: L('As it was yesterday at 17:40. Updating now.', 'كما كانت أمس في 17:40، ويجري التحديث الآن.'), offline: L('You’re offline. This is as it was at 09:12. Answers go when you’re online again.', 'لا يوجد اتصال، والصفحة كما كانت في 09:12. تُرسل الإجابات عند عودة الاتصال.') });
+const INBAR = () => ({ loading: L('As it was yesterday at 17:40, updating', 'كما كانت أمس في 17:40، ويجري التحديث'), offline: L('Offline, as it was at 09:12', 'لا يوجد اتصال، كما كانت في 09:12') });
+/** Loading, for somebody who has been here before: the last copy stands at once and says how old it is. What is new replaces it in the same places. */
+const loading = (s) => copyOf(s, `<i class="spin" aria-hidden="true"></i>${AGED().loading}`).innerHTML;
+/** One part that didn't load leaves the rest of the page as it is. It keeps the height it had the last time (`known`), whose it is and its name, so nothing moves when it comes. */
+const which = (root) => (phone() ? root.querySelector('.pile>section') : [...root.children].filter((n) => n.matches('section'))[1]);
+const part = (s) => { const t = parse(today.render(s)); const el = which(t.content); if (!el || !s.known) return t.innerHTML; const lost = `<div role="alert" style="margin-top:${phone() ? 8 : 24}px"><p class="t-body"><b class="b">${L('This didn’t load.', 'تعذّر تحميل هذا الجزء.')}</b> <span class="mute">${L('The rest of the page is up to date.', 'بقية الصفحة محدّثة.')}</span></p><div class="acts">${act(L('Try again', 'إعادة المحاولة'), 'none')}</div></div>`; el.style.minHeight = `${s.known}px`; el.innerHTML = phone() ? `${head(L('Coming up', 'المواعيد القادمة'))}${lost}` : `<div class="in"><div class="who" style="gap:16px">${face('SR', 'client', 'large')}<h2 class="t-title">${L('Questions for Salma', 'أسئلة للعميل')}</h2></div>${lost}</div>`; return t.innerHTML; };
+/**
+ * No connection: the page stays, says how old it is, and goes on. What can wait is as alive as before, and once pressed it says when it goes. Only what the server has to work out is shut, with
+ * the reason once in each part.
+ */
+const NEEDS = () => L('Needs the connection', 'يحتاج إلى الاتصال'); const LATER = () => L('Goes when you’re online again', 'تُرسل عند عودة الاتصال');
+const SHUT = () => ['[data-do="move"]', '[data-do="file"]', ...[L('Prepare another meeting', 'التحضير لاجتماع آخر'), L('What changed since you last looked', 'ما تغيّر منذ آخر زيارة')]];
+const off = (s) => { const t = copyOf(s, `${icon('CloudSlash')}<span>${AGED().offline}</span>`); const told = new Set();
+  for (const el of [...t.content.querySelectorAll('button,a.act')].filter((x) => SHUT().some((q) => (q.startsWith('[') ? x.matches(q) : x.textContent.trim() === q)))) {
+    el.setAttribute('aria-disabled', 'true'); el.setAttribute('aria-description', NEEDS()); el.removeAttribute('href'); el.dataset.do = 'none'; el.removeAttribute('data-key'); if (el.matches('.go,.wide,.line2,.second')) el.dataset.was = 'big'; el.classList.remove('go', 'line2');
+    let part1 = el.closest('.leaf'); if (!part1) { part1 = el.parentElement; while (part1.parentElement && !part1.querySelector('h1,h2')) part1 = part1.parentElement; } if (told.has(part1)) continue; told.add(part1); if (el.matches('[data-was=big]')) el.innerHTML = `<span class="why2"><span>${el.innerHTML}</span><small class="t-small">${NEEDS()}</small></span>`; else el.insertAdjacentHTML('beforebegin', `<span class="t-note mute">${NEEDS()}</span>`);
+  }
+  for (const el of t.content.querySelectorAll('.said')) { const ic = el.querySelector('svg'); el.innerHTML = `${ic ? icon('ClockCounterClockwise', { size: 16 }) : ''}${LATER()}`; }
+  return t.innerHTML; };
+/** Too little to say how the project goes, on its 21st day: what is missing, how much of it there is, and what can already be said. No forecast, no status and no grey placeholder of one. */
+const EARLY = '2027-01-31';
+const little = () => wrap(`${pageName(L('Project health', 'صحة المشروع'))}${lead(say('states', 'little'))}${note(L('The pace is measured after 4 weeks of work.', 'تُقاس الوتيرة بعد 4 أسابيع من العمل.'))}
+  <div data-draw="weeks" style="margin-top:32px;max-width:640px"></div><section class="sec1"><h2 class="t-name">${L('What can be said today', 'ما يمكن قوله اليوم')}</h2><ul class="rows" style="max-width:640px;margin-top:8px">${[[gem('done'), typed('Project kick-off'), L('Done 21 January, 4 days after its date', 'أُنجز في 21 يناير، بعد موعده بأربعة أيام')], [stone('open'), typed('Requirements workshops'), L('40% done, due today', `اكتمل ${percent(40)}، والموعد اليوم`)], [gem('open'), typed('Go-live'), `${L(`Due ${date('2027-08-31')}`, `الموعد ${date('2027-08-31')}`)} ${src('4.4')}`]].map(([k, a, c]) => `<li class="row"><span class="st" style="min-width:20px">${k}</span><span class="grow"><span class="m5" style="display:block">${a}</span><span class="t-note mute">${c}</span></span></li>`).join('')}</ul></section>`);
+/** A page kept for another role: whose it is, and a way to write to them. Nobody is offered a share the budget doesn't have. No picture of what is behind it and no hint of a figure. */
+const refused = () => wrap(`${pageName(L('Budget', 'الميزانية'))}${lead(say('states', 'refused'))}<div class="who" style="gap:16px;margin-top:28px">${face('LH', 'us', 'large')}<div><p class="t-name">${typed('Layla Haddad')}</p><p class="t-body mute">${L('Project manager', 'مدير المشروع')}</p></div></div><div class="acts" style="margin-top:24px"><a class="btn line2" href="./conversation.html">${L('Write to Layla', 'الكتابة إلى مدير المشروع')}</a>${act(L('Back to Today', 'العودة إلى «اليوم»'), '../today.html')}</div>`);
+/** No such page: search, and the last places this person was. */
+const nowhere = () => wrap(`${lead(say('states', 'nowhere'))}<button class="field" data-do="find" data-key="find" style="margin-top:28px;max-width:480px;text-align:start;width:100%">${icon('MagnifyingGlass', { cls: 'mute' })}<span class="mute grow">${L('Search for it', 'البحث عنها')}</span></button><section style="margin-top:32px;max-width:480px"><h2 class="t-note mute">${L('Where you were', 'آخر ما فتحته')}</h2><ul class="rows">${[['today', L('Today', 'اليوم'), '../today.html'], ['risk', L('Risks and issues', 'المخاطر والمشكلات'), '../risks.html'], ['plan', L('Schedule', 'الجدول الزمني'), '../plan.html']].map(([, w, to]) => `<li><a class="row" href="${to}" style="align-items:center"><span class="grow m5">${w}</span>${icon('CaretRightBold', { size: 14, flip: true, cls: 'car' })}</a></li>`).join('')}</ul></section>`, true);
+const missing = () => wrap(`${lead(say('states', 'missing'))}${note(L('Whoever sent you the link can say which.', 'يمكن لمن أرسل الرابط توضيح ذلك.'))}<div class="acts" style="margin-top:20px">${act(L('All risks and issues', 'كل المخاطر والمشكلات'), '../risks.html')}${act(L('Back to Today', 'العودة إلى «اليوم»'), '../today.html')}</div>`, true);
+/** The person who deleted it can bring it back for a day, with everything that was on it. Anybody else reads who deleted it and when, without the button. */
+const GONE = 'Train forty client staff as trainers';
+const goneOne = (s) => wrap(`${pageName(L('Task', 'مهمة'))}${lead(say('states', 'gone'))}<p class="t-name" style="margin-top:18px;max-width:560px">${typed(GONE)}</p>${note(L('You deleted it today. It can be brought back until tomorrow, with its links and comments.', 'حذفتها اليوم، ويمكن استعادتها حتى الغد بارتباطاتها وتعليقاتها.'))}<div class="acts" style="margin-top:20px">${s.back ? done(L('Brought back', 'استُعيدت'), 'unback', 'bring') : go(L('Bring it back', 'استعادتها'), 'bring')}${act(L('Open the Schedule', 'فتح الجدول الزمني'), '../plan.html')}</div>`);
+/** Nothing in it yet: the first one's own form stands where the list will, so the way to start is the starting. */
+const ASK = () => L('What could go wrong?', 'ما الذي قد يحدث؟');
+const empty = (s) => `<section class="wrap"><div class="in"><div style="height:${phone() ? 8 : 32}px"></div><header class="hd"><h1 class="t-title" tabindex="-1">${L('Risks and issues', 'المخاطر والمشكلات')}</h1></header><div class="cols" style="margin-top:${phone() ? 20 : 40}px"><div class="c6">${field(ASK(), input({ name: 'first', label: ASK(), first: true }))}<div class="acts" data-foot="first" style="margin-top:16px">${s.typed?.first?.trim() ? go(L('Add the first risk', 'إضافة أول خطر'), 'none') : notYet(L('Add the first risk', 'إضافة أول خطر'), L('One line is enough.', 'يكفي سطر واحد.'), { to: 'missing:first' })}</div>
+  <section style="margin-top:${phone() ? 36 : 56}px"><h2 class="t-name">${L('Or start from the contract', 'أو البدء من العقد')}</h2><ul class="rows" style="margin-top:4px">${[['Hosting needs the Client’s written approval', 'B.4'], ['Each review may take ten working days', '7.1']].map(([w, c]) => `<li class="row"><span class="grow"><span class="m5" style="display:block">${typed(w)}</span><span class="t-note">${src(c)}</span></span>${act(L('Make it a risk', 'تحويله إلى خطر'), 'none', { sm: true })}</li>`).join('')}</ul></section></div>${phone() ? '' : `<div class="sq5"><div data-draw="place"></div><p class="t-note mute" style="margin-top:10px">${L('Each risk takes its place here once it is rated.', 'يأخذ كل خطر موضعه هنا بعد تقييمه.')}</p></div>`}</div></div></section>`;
+/**
+ * Deleted: the row keeps its place in the real Schedule until the person leaves the page, so nothing under it moves. Its bar becomes the dotted place it has left, and what the deletion moved
+ * stands where the row's own words were, with Undo. Undo puts back its links, people and comments.
+ */
+const ROW = 27; const NOMOVE = () => L('No date moves', 'لا يتغيّر أي موعد');
+const plan1 = () => schedule.state({}); let plan0 = null;
+const deleted = (s) => { plan0 ??= { ...plan1(), folded: [1, 5, 11] }; const t = parse(schedule.render(plan0)); if (s.undone) return t.innerHTML; const root = t.content; const back = act(L('Undo', 'تراجع'), 'undel', { sm: true }); const said = `<span class="said t-note" tabindex="-1" data-took="del">${phone() ? '' : icon('Trash', { size: 16 })}${L('Deleted', 'حُذفت')}</span><span class="t-note mute">${NOMOVE()}</span>`;
+  for (const el of root.querySelectorAll('.wb-n,.wb-row button')) el.innerHTML = el.innerHTML.replace(/\b28\b/, '27');
+  const undo = root.querySelector('[data-key=undo]'); if (undo) { undo.dataset.do = 'undel'; undo.removeAttribute('aria-disabled'); }
+  const row = root.querySelector(`[data-row="${ROW}"]`); const li = root.querySelector(`.d-row[data-do="open:${ROW}"]`);
+  if (li) li.outerHTML = `<div class="d-row delrow">${li.querySelector('.dt').outerHTML}<span class="grow"><span class="mute" style="display:block">${typed(GONE)}</span><span class="acts" style="min-height:0;gap:0 12px">${said}</span></span>${back}</div>`;
+  if (row) { const rows = [...root.querySelectorAll('[data-row]')]; const box1 = root.querySelector('.gantt'); const h = parseFloat(box1.style.getPropertyValue('--h')); const y = rows.indexOf(row) * h + h / 2; row.classList.add('off1'); row.querySelector('.g-name').innerHTML = `<span class="t-note mute one" style="padding-inline-start:28px">${typed(GONE)}</span>`;
+    const near = (el, k, tall) => Math.abs(parseFloat(el.getAttribute(k)) + (tall ? parseFloat(el.getAttribute('height')) / 2 : 0) - y) < h / 3; const bar1 = [...root.querySelectorAll('.g-chart svg.over rect')].find((el) => near(el, 'y', true)); const x = parseFloat(bar1.getAttribute('x')); const w = parseFloat(bar1.getAttribute('width'));
+    for (const [k, v] of Object.entries({ stroke: 'var(--mute)', 'stroke-width': 2, 'stroke-dasharray': '.1 5', 'stroke-linecap': 'round' })) bar1.setAttribute(k, v); bar1.removeAttribute('style');
+    for (const el of [...root.querySelectorAll('.g-chart>.lb')]) if (Math.abs(parseFloat(el.style.top) - y) < h / 3) el.remove(); root.querySelector('.g-chart').insertAdjacentHTML('beforeend', `<div class="del1" style="top:${y}px;inset-inline-end:calc(100% - ${x - 10}px)">${said}${back}</div>`); }
+  return t.innerHTML; };
+/** Two people changed the same value: both stand, each with who set it, and one press keeps one. Neither is marked as the right one, and what was kept can still be undone. */
+const conflict = (s) => { const DAY = { mine: '2027-03-17', theirs: '2027-03-21' }; const one = (d, f, words) => `<b class="t-title">${date(d)}</b><span class="who t-note mute" style="margin-top:8px">${f}<span>${words}</span></span>`;
+  const after = `<section style="margin-top:28px"><h3 class="t-note b">${L('Then, by the Schedule', 'ثم، حسب الجدول الزمني')}</h3><p class="t-body" style="margin-top:8px">${typed('Client review of the design')}</p><p class="t-note mute">${s.hold ? L('Starts on 22 March, after the prototype', 'تبدأ في 22 مارس، بعد النموذج الأولي') : L('Starts on 22 March with either day, because it also waits for the prototype', 'تبدأ في 22 مارس في الحالتين، لأنها تنتظر النموذج الأولي أيضًا')}</p></section>`;
+  return sheet({ title: typed('Write the solution design document'), mark: stone('late', 1.25), sub: `<b class="b latew">${late(24)}</b>`, back: ['totask', L('the task', 'المهمة')], body: `${s.hold ? `<div class="acts">${done(L(`It lands on ${date(DAY[s.hold])}`, `موعد الإنجاز ${date(DAY[s.hold])}`), 'unhold', 'hold:mine hold:theirs')}</div>` : `<p class="t-body" style="margin-bottom:18px"><b class="b">${L('Your day isn’t saved yet.', 'لم يُحفظ موعدك بعد.')}</b> ${L('Another was given a moment ago.', 'سُجّل موعد آخر قبل لحظات.')}</p><h3 class="t-note b lab">${L('Which day holds?', 'أي موعد يُعتمد؟')}</h3>${choices('hold', [['mine', one(DAY.mine, face('LH', 'you', 'small'), L('Yours', 'موعدك'))], ['theirs', one(DAY.theirs, face('HA', 'us', 'small'), typed('Hana Aziz'))]], null, { label: L('Which day holds?', 'أي موعد يُعتمد؟') })}`}${after}<p class="t-note mute" style="margin-top:28px;border-top:1px solid var(--hair);padding-top:14px">${L('The other change you made is saved: 60% done', `حُفظ تغييرك الآخر: اكتمل ${percent(60)}`)}</p>` }); };
+
+const b = { ...today };
+const VIEWS = { loading, first: () => today1(false), slow: () => today1(true), part, offline: off, waits: off, little, refused, nowhere, missing, gone: goneOne, deleted, empty, conflict: (s) => today.render(s) };
+const HOLD = ['first', 'slow']; const AGE = { loading: 'loading', offline: 'offline', waits: 'offline' };
+const AT = { little: ['report', 'health', ['report', L('Report', 'التقارير')]], refused: ['plan', 'budget', ['plan', L('Plan', 'الخطة')]], nowhere: ['none'], missing: ['plan', 'risks', ['plan', L('Risks and issues', 'المخاطر والمشكلات')]], gone: ['plan', 'schedule', ['plan', L('Schedule', 'الجدول الزمني')]], deleted: ['plan', 'schedule', ['plan', L('Plan', 'الخطة')]], empty: ['plan', 'risks', ['plan', L('Plan', 'الخطة')]] };
+export default moment({
+  title: ['States', 'الحالات'], alone: (s) => s.v === 'deleted', state: (o) => ({ ...b.state?.({}), v: o.state && VIEWS[o.state] ? o.state : 'loading', ...(o.state === 'waits' ? { asked: true } : {}) }),
+  frame: (s) => { const [space, sub, back] = AT[s.v] ?? ['today']; return space === 'today' && !HOLD.includes(s.v) ? { ...(typeof b.frame === 'function' ? b.frame(s) : b.frame), ...(AGE[s.v] && phone() ? { golive: `<span class="aged">${s.v === 'loading' ? '' : icon('CloudSlash', { size: 14 })}${INBAR()[AGE[s.v]]}</span>` } : {}) } : { space, sub, ...(HOLD.includes(s.v) ? { band: true } : {}), ...(s.v === 'refused' ? { who: 'yousef', count: 1, drafts: 0 } : { count: HOLD.includes(s.v) || s.v === 'empty' ? 0 : 4 }), ...(['empty', 'little'].includes(s.v) ? { early: true, drafts: 0, today: EARLY, count: 0 } : {}), ...(back ? { back } : {}) }; },
+  render: (s) => VIEWS[s.v](s), draw: { ...schedule.draw, ...b.draw, held, place: (w) => place({ w, l: 0, i: 0, most: 64, act: '', said: L('Likelihood up the side, impact along the foot', 'الاحتمال على الجانب والأثر في الأسفل') }), weeks: (w) => weeks(w, { heard: 3, need: 4, next: L(`The fourth ends ${shortDate('2027-02-07')}`, `ينتهي الرابع في ${shortDate('2027-02-07')}`) }) }, lists: b.lists, opens: (s) => (s.v === 'conflict' ? () => conflict(s) : null),
+  settle: (s, a) => {
+    /* The part's last height, measured on the page as it was, at this width. */
+    if (s.v === 'part' && s.wide !== `${env.width}${document.fonts.status}`) { s.wide = `${env.width}${document.fonts.status}`; s.known = null; a.render(); s.known = Math.round(which(document.querySelector('main')).getBoundingClientRect().height); a.render(); if (document.fonts.status !== 'loaded') document.fonts.ready.then(() => a.render()); }
+    if (AGE[s.v] === 'offline') for (const el of document.querySelectorAll('.find,.dep,.depb,.top [aria-label="Search"],.top [aria-label="بحث"]')) { el.setAttribute('aria-disabled', 'true'); el.setAttribute('aria-description', NEEDS()); el.title = NEEDS(); for (const k of ['do', 'deputy']) delete el.dataset[k]; }
+    if (s.v === 'deleted' && !s.shown) { s.shown = true; document.querySelector('.del1,.delrow')?.scrollIntoView({ block: 'center' }); }
+  },
+  on: { ...b.on, bring: (_, a) => { a.state.back = true; a.render(); a.land('bring'); }, unback: (_, a) => { a.state.back = false; a.render(); a.land('bring'); }, undel: (_, a) => { a.state.undone = true; a.render(); a.land(`open:${ROW}`); a.tell(L('Brought back', 'استُعيدت')); }, totask: () => { location.href = 'task.html'; }, hold: (v, a) => { a.state.hold = v; a.render(); a.land(`hold:${v}`); a.tell(L('Saved', 'حُفظ')); }, unhold: (_, a) => { const was = a.state.hold; a.state.hold = null; a.render(); a.land(`hold:${was}`); a.tell(L('Undone', 'تُراجع عنه')); } },
+});

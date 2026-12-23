@@ -99,7 +99,7 @@ The design asks for these changes to what is already built. They are made in thi
 - the Delivering stage becomes «التسليم» in `packages/i18n`, because «التنفيذ» is now the Run space, and the Keeping on course band ends «والتسليم» (decision E23; `docs/design-system.md` section 14.4);
 - the Phase 1b plan "Schedule" becomes "Schedule baseline" «خط الأساس للجدول الزمني» in the plan names of `packages/i18n` (decision E22);
 - the heading of the risks page becomes «المخاطر والمشكلات», the sub-page's name;
-- a milestone is «معلَم», plural «معالم», in every string of `packages/i18n`: every string that says «المراحل الرئيسية» or «المرحلة الرئيسية», and every one that writes the singular without its vowel, changes to match, and the words that agree with it are masculine (section 6.9);
+- a milestone is «مَعلَم», plural «معالم», in every string of `packages/i18n`: every string that says «المراحل الرئيسية» or «المرحلة الرئيسية», and every one that writes the singular without its vowel, changes to match, and the words that agree with it are masculine (section 6.9);
 - Deputy moves from the toolbar to the sidebar and the rail (`docs/design-system.md` section 8.2);
 - the stage ring's done segments become ink, with an outline on the current one (`docs/design-system.md` section 9);
 - the Schedule timeline's colours follow the table in `docs/design-system.md` section 14.2;
@@ -156,7 +156,7 @@ The rule is the same on phone, tablet and desktop, as the additions ask. On Toda
 | Run | Everyone who has Run | Decisions the person may read that are past their "decide by" date; their own late or at-risk commitments that others wait on; the late and at-risk commitments that matter most, ranked as on Today (overdue first, then those more people wait on, then the soonest due). Each only where the person may read it. Who needs you also heads Tasks → Workload |
 | Report | Those who see readiness | Readiness items still missing for the current stage, in the stage's order. Client and vendor representatives see the track only, so their Report home shows no three things. From step 3c, the three things of `docs/reports-and-sponsor.md` section 4.2, by role |
 
-**The lifecycle path lives on Report → Stages**, with readiness and, from step 3c, closure work (`docs/reports-and-sponsor.md` section 8). In this step Report's home is Stages, so the track is its visual. From step 3c Report's home is the one `docs/reports-and-sponsor.md` section 4 designs; its eyebrow line names the current stage ("Report · Stage 1 of 4 · Starting up" «التقارير · المرحلة 1 من 4 · الانطلاق») and links to Stages, where the track stays.
+**The lifecycle path lives on Report → Stages**, with readiness and, from step 3c, closure work (`docs/reports-and-sponsor.md` section 8). In this step Report's home is Stages, so the track is its visual. From step 3c Report's home is the one `docs/reports-and-sponsor.md` section 4 designs; its eyebrow line names the current stage ("Report · Management stage 1 of 4 · Starting up" «التقارير · مرحلة الإدارة 1 من 4 · الانطلاق») and links to Stages, where the track stays.
 
 ### 3.2 Opening sentences
 
@@ -224,10 +224,10 @@ How it is computed:
 
 | Case | English | Arabic |
 |---|---|---|
-| Those who see readiness | The project is in {stage}: {ready} of {total} readiness items are ready. | المشروع في مرحلة {stage}، وبنود الجاهزية المكتملة {ready} من أصل {total}. |
-| Client or vendor representative | The project is in {stage}. | المشروع في مرحلة {stage}. |
+| Those who see readiness | Management stage: {stage}. {ready} of {total} readiness items are ready. | مرحلة الإدارة: {stage}. بنود الجاهزية المكتملة {ready} من أصل {total}. |
+| Client or vendor representative | Management stage: {stage} | مرحلة الإدارة: {stage} |
 
-The counts come from `app.readiness_evidence` and `packages/domain/src/readiness.ts`, as on Stages now. `{stage}` is the stage's interface name: Starting up «الانطلاق», Planning «التخطيط», Delivering «التسليم» or Closing «الإغلاق» (`docs/design-system.md` section 14.4, `docs/pmi-alignment.md` section 2.2).
+A manager sets the stage; it is not a fact about the work, so no page says where the project "is" (E167; `managementStage` in `packages/i18n/src/stageWords.ts`). The counts come from `app.readiness_evidence` and `packages/domain/src/readiness.ts`, as on Stages now. `{stage}` is the stage's interface name: Starting up «الانطلاق», Planning «التخطيط», Delivering «التسليم» or Closing «الإغلاق» (`docs/design-system.md` section 14.4, `docs/pmi-alignment.md` section 2.2).
 
 ### 3.3 Sub-pages and views
 
@@ -396,7 +396,7 @@ The four spaces are the same for every project role, each showing only the sub-p
 - one ordered list per role drives the sidebar, the rail, the phone tab bar, the sub-page rows, each space's home and the command palette, so they always agree;
 - a page the role cannot use is not offered;
 - Documents is offered outside the managers only when a document's text is shared with the person, and roles that normally read documents keep the link while the list loads;
-- badges count only what needs action, with the same four rules. Today, formerly the Overview, shows the things that need the person today, in the strong style: the open items of section 4, the same count as Today's sentence and ring (decided at the redesign review, 7 December 2026), so "33 facts to review" is one. Commitments in Run counts the at-risk commitments the person owns; Documents counts facts to review; Team and roles counts invitations waiting. A space shows a dot while one of its sub-pages has a count. The new rows of section 4 are items of Today's badge in the same way;
+- badges count only what needs action, with the same four rules. Today, formerly the Overview, shows the things that need the person today, in the strong style: the open items of section 4, the same count as Today's sentence and ring (decided at the redesign review, 7 December 2026), so "33 facts to review" is one. Commitments in Run counts the commitments the person owns that are late or at risk and can start (`asksItsOwner`), never one that earlier work holds up; Documents counts facts to review; Team and roles counts invitations waiting. A space shows a dot while one of its sub-pages has a count. The new rows of section 4 are items of Today's badge in the same way;
 - the role "none" for owners, admins and portfolio leads without a project role;
 - the labelled tablet rail, 96 wide, with captions under the icons;
 - an invitation waiting is the first item in the account menu;
@@ -465,7 +465,7 @@ Each row opens the list it counts, filtered to what it counts. The rows only the
 | Who | Counts as one item | Handled when |
 |---|---|---|
 | Project manager, co-manager | Each row of "Waiting for your decision" that is theirs to act on, whatever its number, but the people to talk to, who are shown and not counted | The row is empty |
-| Team member | Each of their own open commitments that is late or at risk for any reason | They record a check-in on it today, at any level, or it is done |
+| Team member | Each of their own open commitments that is late or at risk for any reason and can start; one that earlier work holds up is shown as waiting and not counted | They record a check-in on it today, at any level, or it is done |
 | Client representative | Each delivery waiting for their answer, and each of their side's commitments that is late and can start | They answer, or record a check-in on it today |
 | Vendor representative | Each of their side's commitments that is late and can start | They record a check-in on it today |
 | Sponsor, observer, roles without a project role | Nothing in this step | – |
@@ -688,8 +688,8 @@ Plan → Stakeholders → Communication plan.
 Plan → Schedule.
 
 - **Purpose.** The existing Schedule (was "Project plan"), unchanged: tasks, milestones, links, dates, the critical path and the baseline (`docs/plan-and-tasks.md`).
-- **The word for a milestone.** In Arabic a milestone is «معلَم», plural «معالم», everywhere in the product, and the words that agree with it are masculine. The singular carries its vowel so that it is not read as «معلِّم», a teacher. «المراحل» names only the stages on Report → Stages, never milestones (`docs/reports-and-sponsor.md` section 11.1).
-- **Plain view.** When the project is expected to finish, each date with what it rests on (`finishSentence`, `docs/architecture.md` section 3.19). On the demo: "If the rest goes to plan, Go-live is on 26 September 2027, 26 days after its contract date, 31 August 2027. At the pace so far, it is on 8 December 2027, 99 days after it." The day the untouched plan gives the key date, 22 August, is said only where a person moves unfinished work and in the plan's own fields for it, as "planned". Once the key date is done: "Finished on 3 November 2026, 34 days after its contract date, 30 September 2026." With no key date: "The next milestone is {name}: {date} if the rest goes to plan." «المعلَم التالي «{name}»: {date} إذا سار باقي العمل وفق الخطة.»
+- **The word for a milestone.** In Arabic a milestone is «مَعلَم», plural «معالم», everywhere in the product, and the words that agree with it are masculine. The singular carries its vowel so that it is not read as «معلِّم», a teacher. «المراحل» names only the stages on Report → Stages, never milestones (`docs/reports-and-sponsor.md` section 11.1).
+- **Plain view.** When the project is expected to finish, each date with what it rests on (`finishSentence`, `docs/architecture.md` section 3.19). On the demo: "If the rest goes to plan, Go-live is on 26 September 2027, 26 days after its contract date, 31 August 2027. At the pace so far, it is on 8 December 2027, 99 days after it." The day the untouched plan gives the key date, 22 August, is said only where a person moves unfinished work and in the plan's own fields for it, as "planned". Once the key date is done: "Finished on 3 November 2026, 34 days after its contract date, 30 September 2026." With no key date: "The next milestone is {name}: {date} if the rest goes to plan." «المَعلَم التالي «{name}»: {date} إذا سار باقي العمل وفق الخطة.»
 - **Full table.** The Schedule's own grid.
 - **Visual.** The timeline of milestones and phases above the grid, with the contract date as a line, a deadline tick on each milestone that has one, and the key date named at every size (`docs/design-system.md` section 14.4). The Chains view draws the chains with the longest chain to the finish.
 - **Where each milestone is drawn.** On the day it was done, or, while it is open, on the day it is expected if the rest goes to plan, and for a release's milestone at the pace so far (`milestoneDates`): the same days the sponsor's home gives. A milestone with two dates in the contract carries both, "due 15 June or 22 June 2027; the contract gives two dates", until its issue is settled. A muted line under the timeline says where the open ones are drawn.
@@ -888,7 +888,7 @@ Every Plan and Run page in the table below, Today and Report → Stages follow t
 | Page | Question | Visual (`docs/design-system.md` section 14.4) | Title-as-answer | Too little data | Tapping opens |
 |---|---|---|---|---|---|
 | Today | How much needs me? | Today ring | The Today sentence (section 3.2) | No item all day: no ring, and "Nothing needs you today." «لا شيء ينتظرك اليوم.» | – |
-| Plan's home | When does everything happen? | Timeline (section 6.9) | The Schedule's sentence (section 6.9), as the muted line under Plan's own | No milestone: "Add a milestone to see the timeline." «أضف معلَمًا لترى المخطط الزمني.» | A milestone opens its task sheet; a phase opens the grid filtered to it |
+| Plan's home | When does everything happen? | Timeline (section 6.9) | The Schedule's sentence (section 6.9), as the muted line under Plan's own | No milestone: "Add a milestone to see the timeline." «أضف مَعلَمًا لترى المخطط الزمني.» | A milestone opens its task sheet; a phase opens the grid filtered to it |
 | Schedule | When does everything happen? | Timeline (section 6.9) | The Schedule's sentence (section 6.9) | As Plan's home | As Plan's home |
 | Schedule → Chains | What depends on what? | Chains, the longest chain to the finish heavier, with register dependencies linked into their tasks | "The longest chain to the finish runs through {n} tasks with no time to spare." «أطول سلسلة حتى النهاية تمرّ بـ{n مهمة} دون أي هامش.» Or "… with {d} working days to spare." «… وهامشها {d يوم عمل}.» | No links: "No task waits on another yet." «لا مهمة تنتظر أخرى بعد.» | A task opens its sheet; a dependency opens its entry |
 | Contract → What we committed to | What did we commit to, and to whom? | Lanes, one per party, each commitment a dot on its due date | "The next commitment owed to {client}, {name}, is {days} days past its date." «فات موعد الالتزام التالي تجاه {client}، «{name}»، بـ{days يوم}.» Or "… is due {date}." «الالتزام التالي تجاه {client}، «{name}»، موعده {date}.» | Nothing owed: "Nothing is owed to another party yet." «لا التزام تجاه أي طرف آخر حتى الآن.» | A mark opens the commitment |

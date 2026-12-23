@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { archivePhrase } from '@almodeer/i18n';
+import { archivePhrase, keepingLine } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { SettingsCard } from '../settings/parts';
@@ -38,7 +38,8 @@ export function KeepingPeriod() {
     <SettingsCard title={w.settingsTitle}>
       <View style={{ gap: space[3] }}>
         <Text variant="body" tone="muted">
-          {w.settingsNote}
+          {/* A period is spoken of only once one is chosen. */}
+          {current === 'none' ? keepingLine(t.locale, null) : w.settingsNote}
         </Text>
         {settings.data.canSet ? (
           <>

@@ -3,7 +3,7 @@ import type { Plural } from '../format';
 const plural = (p: Plural): Plural => p;
 
 /**
- * The time machine, "What if…" (docs/foresight.md section 6), in English: the list of scenarios, a
+ * The page of scenarios, "What if…" (docs/foresight.md section 6), in English: the list of scenarios, a
  * scenario with its changes and results, comparing, applying and undo, and the penalty's question.
  * `whatIfAr.ts` has exactly the same shape. Code fills every count, date, amount and name; a count
  * that can be nought has a sentence of its own.
@@ -24,14 +24,15 @@ export const whatIfEn = {
   list: {
     countNone: 'No scenario kept yet.',
     count: '{scenarios} kept.',
-    /** The plan as it is plans the rest from today; the Schedule shows the plan's own dates, so both are named when they differ. */
-    asIs: 'The plan as it is, with unfinished work moved to start from today, finishes {key} on {date}; the Schedule shows {scheduled}.',
-    asIsSame: 'The plan as it is, with unfinished work moved to start from today, finishes {key} on {date}, as the Schedule shows.',
-    asIsNoKey: 'The plan as it is, with unfinished work moved to start from today, ends on {date}; the Schedule shows {scheduled}.',
-    asIsNoKeySame: 'The plan as it is, with unfinished work moved to start from today, ends on {date}, as the Schedule shows.',
+    /** `when` is the date with what it rests on, as every page words it (finishWords.ts): "26 Sep 2027 if the rest goes to plan". */
+    asIs: 'The plan as it is finishes {key} on {when}.',
+    asIsNoKey: 'The plan as it is ends on {when}.',
     newScenario: 'New scenario',
     emptyTitle: 'No scenario yet',
     emptyBody: 'Change one thing, such as an approval that arrives late, days off or two tasks run side by side, and see the dates, the money and every commitment move. Nothing changes in the plan until it is applied.',
+    /** On a finished project, in place of an offer to make one. */
+    finishedTitle: 'The project has finished',
+    finishedBody: 'A scenario moves work that is still to come, and none is left, so there is none to make.',
     choose: 'Choose to compare',
     chooseNamed: 'Choose {name} to compare',
     compare: 'Compare',
@@ -46,11 +47,12 @@ export const whatIfEn = {
   },
 
   sentence: {
-    later: '{key} on {date}, {days} later than the plan as it is; {late}.',
-    earlier: '{key} on {date}, {days} earlier than the plan as it is; {late}.',
-    same: '{key} on {date}, the same day as the plan as it is; {late}.',
+    /** `when` is the date with its basis; the distance is in calendar days. */
+    later: '{key} on {when}, {days} later than the plan as it is; {late}.',
+    earlier: '{key} on {when}, {days} earlier than the plan as it is; {late}.',
+    same: '{key} on {when}, the same day as the plan as it is; {late}.',
     noneLate: 'every commitment lands on its date',
-    noKey: 'The plan ends on {date}.',
+    noKey: 'The plan ends on {when}.',
     noPace: 'At the pace so far gives no date yet: the finish forecast has too little data. Read it if the rest goes to plan.',
   },
 
@@ -86,7 +88,7 @@ export const whatIfEn = {
     question: 'What happens if…?',
     removeFromList: 'Remove from the list',
     removeTitle: 'Remove {name}?',
-    removeApplied: 'What it applied stays in the Schedule and the project’s history; it can no longer be undone from the time machine.',
+    removeApplied: 'What it applied stays in the Schedule and the project’s history; What if… can no longer undo it.',
     removeDraft: 'It was never applied, so nothing in the plan changes.',
     /** Applied, a scenario is a record of what was applied, frozen then (section 6.7). */
     appliedBanner: 'Applied to the Schedule on {date} · {name}.',
@@ -184,6 +186,16 @@ export const whatIfEn = {
     money: 'Money',
     payments: 'Payments that move',
     noPayment: 'No payment moves.',
+    /** What could not be compared, and why: "No payment moves" is said only when every instalment was. */
+    noPaymentCompared: 'No payment that could be compared moves.',
+    notCompared: plural({
+      one: '1 instalment could not be compared, because the plan has no milestone for it or the contract gives no share of the fee: {names}.',
+      other: '{count} instalments could not be compared, because the plan has no milestone for them or the contract gives no share of the fee: {names}.',
+    }),
+    paymentsUnread: {
+      fee: 'The contract’s fee is not confirmed yet, so payments can’t be worked out.',
+      terms: 'No payment term is confirmed, so there is no payment to compare.',
+    },
     payment: '{label} ({clause}): {amount}',
     paymentNoClause: '{label}: {amount}',
     invoiced: 'Invoiced when {milestone} is done: {date} · due by {due}',
@@ -261,7 +273,7 @@ export const whatIfEn = {
     scope: 'Moving work after go-live changes the scope, so it never applies to the Schedule. Drafting a change request under {clause} sends nothing until it is approved.',
     draftChange: 'Draft a change request',
     drafted: 'Change request drafted. Nothing is sent.',
-    changeText: '{name}: {changes}. Worked out in the time machine on {date}: {result}',
+    changeText: '{name}: {changes}. Worked out in What if… on {date}: {result}',
     cost: 'A typed cost never applies to the budget from here: the budget form keeps the budget.',
     addToBudget: 'Add to the budget',
     register: 'A new date for a dependency or an assumption is recorded on its entry, as a proposed change.',
@@ -281,8 +293,8 @@ export const whatIfEn = {
     groups: { plan: 'If the rest goes to plan', pace: 'At the pace so far', money: 'Money' },
     rows: {
       keyNoName: 'The plan’s end',
-      milestonesLate: 'Contract milestones after their dates',
-      commitmentsLate: 'Commitments late',
+      milestonesLate: 'Contract dates after their day',
+      commitmentsLate: 'Commitments that land after their due dates',
       payments: 'Payments that move',
       costs: 'Extra costs',
       penaltyFull: 'Delay penalty, full weeks only',
@@ -290,7 +302,10 @@ export const whatIfEn = {
     },
     none: 'None',
     noPenalty: 'No delay',
+    noneCompared: 'None of those compared',
+    paymentsUnread: { fee: 'Not worked out until the fee is confirmed', terms: 'No payment term is confirmed' },
     penaltyNotAsked: 'Not counted until its date is named',
+    penaltyUnread: { fee: 'Not counted until the fee is confirmed', none: 'No delay penalty is confirmed' },
     tooEarly: 'Too early to say',
     later: '{days} later',
     earlier: '{days} earlier',
@@ -322,7 +337,7 @@ export const whatIfEn = {
     list: 'The scenarios could not be loaded.',
     scenario: 'This scenario could not be loaded.',
     compare: 'The options could not be compared.',
-    notAllowed: 'Only the project manager and co-manager use the time machine.',
+    notAllowed: 'What if… is for the project manager and co-manager only.',
     tooMany: 'Up to 10 scenarios not applied are kept. Remove one first.',
     compareThree: 'Compare up to three at a time.',
     changedElsewhere: 'Someone changed this scenario since you opened it. It has been loaded again.',

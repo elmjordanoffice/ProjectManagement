@@ -34,12 +34,38 @@ export function down(x: number, from: number, to: number): string {
   return `M${round(x)} ${round(from)}V${round(to)}`;
 }
 
-/** A level line from end to end in whole dashes, `gap` apart or a little more: a crumb of a dash would read as a mark of its own. */
+/**
+ * A level line in whole dashes, because a crumb of a dash would read as a mark of its own: as many as come nearest to
+ * filling it. The dashes and the gaps share what is over or short, so none is seen to differ. One or two can't share it
+ * unseen: they keep their gap and stand in the middle, as clear of what is before them as of what is after.
+ */
 export function dashes(from: number, to: number, y: number, [long, gap]: readonly [long: number, gap: number], look: Omit<Shape, 'd'>): Shape[] {
-  const count = Math.floor((to - from + gap) / (long + gap));
+  const room = to - from;
+  const count = Math.round((room + gap) / (long + gap));
   if (count < 1) return [];
-  const step = count > 1 ? (to - from - long) / (count - 1) : 0;
-  return [{ ...look, d: Array.from({ length: count }, (_, i) => across(to - long - i * step, to - i * step, y)).reverse().join('') }];
+  const k = room / (count * (long + gap) - gap);
+  const [on, off] = count > 2 ? [long * k, gap * k] : [Math.min(long, (room - gap * (count - 1)) / count), gap];
+  const start = from + (room - count * (on + off) + off) / 2;
+  return [{ ...look, d: Array.from({ length: count }, (_, i) => across(start + i * (on + off), start + i * (on + off) + on, y)).join('') }];
+}
+
+/** The stretches of a line that are clear of the marks standing on it, by as much as `by` from the middle of each. A mark on glass has no ground that could hide a line under it. */
+export function clearOf(marks: readonly number[], from: number, to: number, by: number, least = 6): [from: number, to: number][] {
+  const out: [number, number][] = [];
+  let at = from;
+  for (const x of [...marks].sort((a, b) => a - b)) {
+    out.push([at, Math.min(to, x - by)]);
+    at = Math.max(at, x + by);
+  }
+  out.push([at, to]);
+  return out.filter(([a, b]) => b - a >= least);
+}
+
+/** The marks of an axis with their names beside them: every one while all of them have room, else every second or third, always evenly. `w` is a name's width. */
+export function evenly<T extends { x: number; w: number }>(all: readonly T[]): T[] {
+  const fits = (each: number) => all.every(({ x, w }, i) => i % each !== 0 || i + each >= all.length || x + 5 + w + 8 <= all[i + each]!.x);
+  const each = [1, 2, 3, 4].find(fits) ?? 6;
+  return all.filter((_, i) => i % each === 0);
 }
 
 /** A box with round corners, as one path. */

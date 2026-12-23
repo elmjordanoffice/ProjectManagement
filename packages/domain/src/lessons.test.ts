@@ -59,12 +59,13 @@ describe('a lesson’s cost or saving and tags (section 13.1)', () => {
 });
 
 describe('the moments that draft a lesson (section 13.3)', () => {
-  it('a contract date is missed when it passed and the milestone was not accepted by then', () => {
-    expect(missedContractDate({ dueOn: '2026-09-30', acceptedOn: null }, '2026-10-01')).toBe(true);
-    expect(missedContractDate({ dueOn: '2026-09-30', acceptedOn: '2026-11-03' }, '2027-03-10')).toBe(true);
-    expect(missedContractDate({ dueOn: '2026-09-30', acceptedOn: '2026-09-29' }, '2027-03-10')).toBe(false);
-    expect(missedContractDate({ dueOn: '2026-09-30', acceptedOn: null }, '2026-09-30')).toBe(false);
-    expect(missedContractDate({ dueOn: null, acceptedOn: null }, '2027-03-10')).toBe(false);
+  it('a contract date is missed when it passed and the milestone was not delivered by then', () => {
+    expect(missedContractDate({ dueOn: '2026-09-30', deliveredOn: null }, '2026-10-01')).toBe(true);
+    expect(missedContractDate({ dueOn: '2026-09-30', deliveredOn: '2026-10-28' }, '2027-03-10')).toBe(true);
+    expect(missedContractDate({ dueOn: '2026-09-30', deliveredOn: '2026-09-29' }, '2027-03-10')).toBe(false);
+    expect(missedContractDate({ dueOn: '2026-09-30', deliveredOn: '2026-09-30' }, '2027-03-10')).toBe(false);
+    expect(missedContractDate({ dueOn: '2026-09-30', deliveredOn: null }, '2026-09-30')).toBe(false);
+    expect(missedContractDate({ dueOn: null, deliveredOn: null }, '2027-03-10')).toBe(false);
   });
 
   it('keys each moment by its record, and a contract date also by its date', () => {

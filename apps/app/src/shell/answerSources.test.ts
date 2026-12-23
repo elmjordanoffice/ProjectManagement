@@ -16,6 +16,11 @@ describe('what an answer rests on', () => {
     expect(records).toBe(2);
   });
 
+  it('says which part of a sentence the record’s own figure stands in', () => {
+    const { sentences } = sourcesOf([{ text: 'Approval took seven weeks, not two.', quotes: [{ quote: 'seven weeks after our request', source: source('a') }] }] as Parameters<typeof sourcesOf>[0]);
+    expect(sentences[0]?.answers).toBe('seven weeks');
+  });
+
   it('opens each kind of record in its own place', () => {
     expect(sourceHref(source('a'), 'ten & more')).toBe('/plan/documents/doc-1?passage=a&quote=ten%20%26%20more');
     expect(sourceHref(source('d', { kind: 'decision' }), '')).toBe('/plan/decisions/d');

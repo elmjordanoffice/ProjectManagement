@@ -12,6 +12,7 @@ import { MEDIA_TYPES } from '../exports/links';
 import { renderDocx, renderHtml, type PdfRenderer } from '../exports/render';
 import { lateWorkIn } from '../plan/catchUp';
 import { clockIn, keptDay } from '../plan/clock';
+import { planMarks } from './brief';
 import { layoutPlan, planTitle, verifyExportLink } from './export';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -44,14 +45,18 @@ export function exportRoutes({ env, db, pdf }: Deps) {
       if (!found) return undefined;
       // The exported Schedule carries the same warning as its page while late work sits before today.
       const lateWork = found.kind === 'schedule' ? await lateWorkIn(tx, found.project_id, grant.userId, env.ALMODEER_TODAY) : 0;
-      return { ...found, lateWork };
+      const content = parsePlanContent(found.kind, found.content);
+      // A draft's file says what its page says of a date the contract gives twice; an approved version's file is what was approved.
+      const marks = found.status === 'draft' ? await planMarks(tx, found.project_id, grant.userId, found.kind, content, env.ALMODEER_TODAY) : [];
+      return { ...found, content, lateWork, marks };
     });
     if (!row) return c.json({ error: 'not_found' }, 404);
     const clock = clockIn(row.time_zone, env.ALMODEER_TODAY);
     const doc = layoutPlan(
       {
         kind: row.kind,
-        content: parsePlanContent(row.kind, row.content),
+        content: row.content,
+        marks: row.marks,
         number: row.number,
         status: row.status,
         approvedBy: row.approver,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
-import { contractDateText, doneText, expectedText, finishBasis, finishDateLabel, finishLine, finishSentence, missedCountText, noDateText, type FinishForWords } from './finishWords';
+import { contractDateText, doneText, dueDayText, expectedText, finishBasis, finishDateLabel, finishLine, finishSentence, missedCountText, noDateText, type FinishForWords } from './finishWords';
 
 const plain = (s: string | null) => s?.replaceAll(FSI, '').replaceAll(PDI, '').replaceAll('\u00A0', ' ') ?? null;
 
@@ -13,7 +13,7 @@ const DEMO: FinishForWords = {
   oneDate: false,
   noDate: null,
 };
-const LAB: FinishForWords = { ...DEMO, contract: { date: '2026-09-30', source: 'Clause 4.3' }, finished: { on: '2026-11-03', days: 34 }, restToPlan: null, atPace: null };
+const LAB: FinishForWords = { ...DEMO, contract: { date: '2026-09-30', source: 'Clause 4.3' }, finished: { on: '2026-10-28', days: 28 }, restToPlan: null, atPace: null };
 
 describe('when a project finishes, in one set of words', () => {
   it('says each date with what it rests on, in calendar days from the contract date', () => {
@@ -37,9 +37,14 @@ describe('when a project finishes, in one set of words', () => {
   });
 
   it('says the actual day of a finished project, and nothing expected', () => {
-    expect(finishSentence('en', LAB)).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
-    expect(finishLine('en', LAB)).toBe('Finished on 3 November 2026, 34 days after its contract date');
-    expect(plain(finishLine('ar', LAB))).toBe('انتهى في 3 نوفمبر 2026، بعد موعد العقد بـ34 يومًا');
+    expect(finishSentence('en', LAB)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
+    expect(finishLine('en', LAB)).toBe('Finished on 28 October 2026, 28 days after its contract date');
+    expect(plain(finishLine('ar', LAB))).toBe('انتهى في 28 أكتوبر 2026، بعد موعد العقد بـ28 يومًا');
+    // In full, the client's acceptance is said beside it, on its own later day; on one line, the day it was done alone.
+    const accepted: FinishForWords = { ...LAB, finished: { on: '2026-10-28', days: 28, accepted: '2026-11-03' } };
+    expect(finishSentence('en', accepted)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026. Accepted on 3 November 2026.');
+    expect(plain(finishSentence('ar', accepted))).toBe('انتهى في 28 أكتوبر 2026، بعد موعد العقد 30 سبتمبر 2026 بـ28 يومًا. وقُبل في 3 نوفمبر 2026.');
+    expect(finishLine('en', accepted)).toBe(finishLine('en', LAB));
     expect(finishLine('en', { ...LAB, finished: { on: '2026-09-29', days: -1 } })).toBe('Finished on 29 September 2026, 1 day before its contract date');
     expect(finishLine('en', { ...LAB, finished: { on: '2026-09-30', days: 0 } })).toBe('Finished on 30 September 2026, its contract date');
     expect(finishLine('en', { ...LAB, contract: null, finished: { on: '2026-09-30', days: null } })).toBe('Finished on 30 September 2026');
@@ -78,6 +83,11 @@ describe('a milestone’s dates', () => {
     const two = { due: '2027-06-15', other: { date: '2027-06-22' } };
     expect(contractDateText('en', two)).toBe('due 15 June or 22 June 2027; the contract gives two dates');
     expect(contractDateText('ar', two)).toBe('الاستحقاق 15 يونيو أو 22 يونيو 2027؛ وفي العقد موعدان');
+    // Inside a sentence with its own words, the two days alone; the earlier first, whichever the plan keeps first.
+    expect(dueDayText('en', '2027-06-15', null, 'medium')).toBe('15 Jun 2027');
+    expect(dueDayText('en', '2027-06-22', '2027-06-15', 'medium')).toBe('15\u00A0Jun or 22 Jun 2027');
+    expect(dueDayText('ar', '2027-06-15', '2027-06-22')).toBe('15 يونيو أو 22 يونيو 2027');
+    expect(dueDayText('en', '2027-12-28', '2028-01-04')).toBe('28 December 2027 or 4 January 2028');
     expect(plain(contractDateText('en', two, { length: 'short' }))).toBe('due 15 Jun or 22 Jun; the contract gives two dates');
     expect(contractDateText('en', { due: '2027-03-07', other: null }, { length: 'short' })).toBe('due 7\u00A0Mar');
     expect(contractDateText('en', { due: '2027-03-07', other: null }, { start: true })).toBe('Due 7 March 2027');
@@ -100,6 +110,8 @@ describe('a milestone’s dates', () => {
 
   it('counts the dates already missed and those expected to be, in words that tell them apart', () => {
     expect([missedCountText('en', 'missed', 1), missedCountText('en', 'expected', 3)]).toEqual(['1 contract date already missed', '3 contract dates expected to be missed']);
+    expect([missedCountText('en', 'metLate', 1), missedCountText('en', 'metLate', 2)]).toEqual(['1 contract date met late', '2 contract dates met late']);
+    expect([missedCountText('ar', 'metLate', 1), missedCountText('ar', 'metLate', 2)]).toEqual(['موعد واحد في العقد أُنجز عمله بعد فواته', 'موعدان في العقد أُنجز عملهما بعد فواتهما']);
     expect([missedCountText('ar', 'missed', 1), missedCountText('ar', 'missed', 2), missedCountText('ar', 'expected', 3)]).toEqual(['فات موعد واحد في العقد', 'فات موعدان في العقد', 'يُتوقَّع أن تفوت 3 مواعيد في العقد']);
   });
 });

@@ -14,7 +14,7 @@
  * A limit never refuses a move (decision E51): the answer says how many the column now holds.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { closeSheet, columnsProblems, columnsToMoveTo, inSprint, limitState, planningGuide, closedSprints, statesBefore, type CloseChoice, type ColumnCategory } from '@almodeer/domain';
+import { closeSheet, columnsProblems, columnsToMoveTo, comingOver, inSprint, limitState, planningGuide, closedSprints, statesBefore, type CloseChoice, type ColumnCategory } from '@almodeer/domain';
 import { laySprints, sprintWorkingDays, weekStartOnOrAfter } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -314,6 +314,8 @@ export const sprintsRouter = router({
         addSprints: data.approach === 'agile' && data.facts.runsSprints ? { weeks: data.setup.sprintWeeks, lastEndsOn: laidOut.at(-1) ?? null, weekStart: data.calendar.workingWeekdays.includes(0) ? 0 : 1 } : null,
         sprint: sprint ? sprintOut(sprint) : null,
         active: active ? sprintOut(active) : null,
+        /** What the sprint that runs may still bring over when it closes, so a plan is never read as all the sprint will hold. */
+        comingOver: comingOver(active ? { number: active.number, items: items.filter((i) => i.sprintId === active.id).map((i) => ({ id: i.id, estimateTenths: i.estimateTenths, category: i.status })) } : null, data.setup.estimates),
         /** Starting is offered once no other sprint is active. */
         startOffered: !!sprint && !active && data.today <= sprint.endsOn,
         chosen: chosen.map(present),

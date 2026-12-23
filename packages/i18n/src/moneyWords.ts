@@ -20,6 +20,25 @@ export function budgetSentence(
   return interpolate(b.sentence, { spent: amount(figures.spentMinor), budget: amount(figures.plannedMinor), earned: amount(figures.earnedMinor), currency });
 }
 
+/**
+ * Beside a forecast above the budget, how that can be while no line has spent more than its own: "No line has
+ * spent more than its budget so far. Design has spent SAR 33,600.00 more than its work is worth." The line is
+ * the one whose spending runs furthest ahead of what its work is worth; null when none does. A line that has
+ * spent more than its budget is counted apart, so the first sentence is then left out.
+ */
+export function budgetDriverText(
+  locale: Locale,
+  lines: readonly { name: string; plannedMinor: string; spentMinor: string; earnedMinor: string }[],
+  money: { currency: string; digits: number },
+): string | null {
+  const b = messages(locale).money.budget;
+  const ahead = (l: (typeof lines)[number]) => BigInt(l.spentMinor) - BigInt(l.earnedMinor);
+  const most = lines.reduce<(typeof lines)[number] | null>((m, l) => (ahead(l) > (m ? ahead(m) : 0n) ? l : m), null);
+  if (!most) return null;
+  const driver = interpolate(b.driver, { line: locale === 'ar' ? isolate(most.name) : most.name, amount: budgetAmount(locale, ahead(most), money.digits, money.currency) });
+  return lines.some((l) => BigInt(l.spentMinor) > BigInt(l.plannedMinor)) ? driver : `${b.noneOver} ${driver}`;
+}
+
 /** One amount of the budget as its sentence writes it: "SAR 64,000.00", «64,000.00 ريال». Whole minor units. */
 export function budgetAmount(locale: Locale, minor: bigint | string, digits: number, currency: string): string {
   const b = messages(locale).money.budget;
@@ -43,18 +62,33 @@ export function decisionQuestion(locale: Locale, d: { kind: string; question: st
   return d.kind === 'slip' ? interpolate(messages(locale).money.decisions.slipQuestion, { task: isolate(d.question) }) : d.question;
 }
 
-/** "{open} decisions to make, {late} past their date; {lookBack} to look back on.", the parts at zero said in words. */
-export function decisionSentence(locale: Locale, counts: { open: number; late: number; lookBack: number }, total: number): string {
+/** Whose decisions a reader of the log is told of: whether they decide, and who was asked (`sponsorAsked`). */
+export interface DecisionReader {
+  /** The project manager, who decides. */
+  decides: boolean;
+  sponsor: { name: string | null; me: boolean } | null;
+}
+
+/**
+ * Where the decisions stand, from `decisionCounts`: "No decision is yours to make. 2 wait for Omar
+ * Saleh’s answer. 1 to look back on." What waits for the sponsor is never said to be the project
+ * manager's, and anyone who does not decide reads whom each waits for.
+ */
+export function decisionSentence(locale: Locale, counts: { toMake: number; late: number; withSponsor: number; toLookBack: number }, reader: DecisionReader, total: number): string {
   const d = messages(locale).money.decisions;
   if (total === 0) return d.none;
-  const open =
-    counts.open === 0
-      ? d.noneToMake
-      : counts.late === 0
-        ? pluralise(locale, d.toMake, counts.open)
-        : pluralise(locale, d.toMakeLate, counts.open, { late: pluralise(locale, d.pastDate, counts.late) });
-  const back = counts.lookBack === 0 ? d.noneToLookBack : pluralise(locale, d.toLookBack, counts.lookBack);
-  return interpolate(d.sentence, { open, back });
+  const whose = reader.decides ? d.yours : d.managers;
+  const open = counts.toMake === 0 ? whose.none : pluralise(locale, whose.some, counts.toMake);
+  const parts = [`${counts.late === 0 ? open : interpolate(d.toMakeLate, { open, late: pluralise(locale, d.pastDate, counts.late) })}.`];
+  if (counts.withSponsor > 0) {
+    parts.push(
+      reader.sponsor?.me
+        ? pluralise(locale, d.withYou, counts.withSponsor)
+        : pluralise(locale, d.withSponsor, counts.withSponsor, { name: reader.sponsor?.name ? isolate(reader.sponsor.name) : d.theSponsor }),
+    );
+  }
+  if (counts.toLookBack > 0) parts.push(pluralise(locale, d.toLookBack, counts.toLookBack));
+  return parts.join(' ');
 }
 
 export type ChangeStatusKey = 'assessing' | 'in_scope' | 'waiting' | 'drafted' | 'sent' | 'signed' | 'declined' | 'withdrawn';

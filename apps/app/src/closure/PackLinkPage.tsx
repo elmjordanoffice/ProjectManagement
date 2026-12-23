@@ -1,7 +1,7 @@
 /**
  * The pack link, /p/[token] (docs/closure-and-portfolio.md section 4.6), for whoever holds it, with no account
  * and no session: "What was handed over to us?" answered first ("Handover and acceptance from Sarab Systems to
- * Qamar Health Cluster."), who approved it and that this is the version that was sent and does not change, the
+ * Qamar Health Cluster."), who approved it and that this is the approved version and does not change, the
  * pack as PDF, each item to download through a link signed for five minutes, and the document itself. Opening
  * counts, so the page asks once. An expired, revoked or unknown link keeps the live page's header (the
  * organisation and the language) over an icon tile and one sentence naming the organisation. The pack's PDF is

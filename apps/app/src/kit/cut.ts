@@ -34,6 +34,31 @@ export function cutFromLines(lines: readonly SetLine[], most: number, room: numb
   return tidy([...kept.slice(0, -1).map((line) => line.text.trim()), ...words]);
 }
 
+/** What the system has said of a name so far. */
+export interface Told {
+  width: number;
+  /** The lines of the whole name, never those of the name once it is cut. */
+  lines: readonly SetLine[] | null;
+  /** They were said after the last width, so they are already those of the next one. */
+  ahead: boolean;
+}
+export const UNTOLD: Told = { width: 0, lines: null, ahead: false };
+
+/** The cut, once the name's width and its lines are both known. Null until then, and where the name fits. */
+export const cutAsTold = ({ width, lines }: Pick<Told, 'width' | 'lines'>, most: number, size: number): string | null => (lines && width > 0 ? cutFromLines(lines, most, width, size) : null);
+
+/**
+ * Takes in the next thing the system says. The lines come first, while the name is laid out, and they don't come again
+ * once its width is known, so whichever comes first is kept for the other. A new width asks for the whole name's lines
+ * anew only where the name stands cut, whose own lines say nothing of the rest.
+ */
+export function hear(was: Told, news: { width: number } | { lines: readonly SetLine[] }, most: number, size: number): Told {
+  const cut = cutAsTold(was, most, size) !== null;
+  if ('lines' in news) return cut ? was : { ...was, lines: news.lines, ahead: true };
+  if (news.width === was.width) return { ...was, ahead: false };
+  return { width: news.width, lines: cut && !was.ahead ? null : was.lines, ahead: false };
+}
+
 /**
  * On a page, the words are tried in a copy nobody sees, set as the name itself is. Null when the name fits its lines.
  * It runs before the browser paints, so the uncut name never shows.

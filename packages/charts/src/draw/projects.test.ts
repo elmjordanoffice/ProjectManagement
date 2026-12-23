@@ -45,7 +45,7 @@ describe('projects on one calendar', () => {
   });
 
   it('draw what is past the contract in red and dashed, and nothing red on a project in time', () => {
-    expect(place(344, late).shapes.filter((s) => s.line === 'late').map((s) => s.dash)).toEqual(['5 4', undefined]);
+    expect(place(344, late).shapes.filter((s) => s.line === 'late')).toHaveLength(2);
     expect(place(344, early).shapes.some((s) => s.line === 'late')).toBe(false);
   });
 
@@ -59,7 +59,7 @@ describe('projects on one calendar', () => {
   it('start the red line at today when the contract’s date has already passed', () => {
     const overdue: ProjectDates = { ...late, due: { on: '2027-02-20' } };
     const drawn = place(344, overdue, [overdue]);
-    const red = drawn.shapes.find((s) => s.dash)!;
+    const red = drawn.shapes.find((s) => s.line === 'late' && s.width === 2.5)!;
     expect(numbers(red.d)[0]).toBeGreaterThan(drawn.today);
     expect(drawn.shapes.some((s) => s.line === 'planned')).toBe(false);
   });
@@ -72,11 +72,35 @@ describe('projects on one calendar', () => {
     for (const { d } of outlined) expect(numbers(d)[0]).toBeLessThanOrEqual(296);
   });
 
+  it('break the heavy line round an open diamond, which ink on ink would hide', () => {
+    const overdue: ProjectDates = { ...late, due: { on: '2027-02-20' } };
+    const drawn = place(344, overdue, [overdue]);
+    const bars = drawn.shapes.filter((s) => s.fill === 'ink');
+    expect(bars).toHaveLength(2);
+    const wide = (d: string) => numbers(d.split(/[A-Za-z]/)[1]!)[0]!;
+    expect(wide(bars[1]!.d)).toBeGreaterThan(drawn.due + 5.5);
+  });
+
+  it('draw one diamond where two would lie on each other', () => {
+    const outlines = (dates: ProjectDates) => place(344, dates, [late, dates]).shapes.filter((s) => s.fill === 'ground').length;
+    expect(outlines({ ...early, lands: { plan: null, pace: '2027-07-24' } })).toBe(1);
+    expect(outlines({ ...early, due: { on: '2027-07-29', or: '2027-08-02' }, lands: null })).toBe(1);
+    expect(outlines({ ...late, metOn: '2027-08-31' })).toBe(0);
+  });
+
+  it('stop at the contract’s date for a reader who isn’t told whether it is live, and start nowhere without a start', () => {
+    const drawn = place(344, { ...early, today: '2027-12-01', lands: null, untold: true });
+    expect(drawn.shapes.some((s) => s.line === 'planned')).toBe(false);
+    const bar = drawn.shapes.filter((s) => s.fill === 'ink');
+    expect(bar).toHaveLength(1);
+    expect(place(344, { ...early, start: null }).shapes.some((s) => s.fill === 'ink')).toBe(false);
+  });
+
   it('end in a solid diamond on the day a project went live', () => {
     const live: ProjectDates = { ...late, metOn: '2027-03-01' };
     const drawn = place(344, live, [live, early]);
     expect(drawn.lands).toBeNull();
-    expect(drawn.shapes.some((s) => s.dash || s.line === 'planned')).toBe(false);
+    expect(drawn.shapes.some((s) => s.line === 'late' || s.line === 'planned')).toBe(false);
     expect(drawn.shapes.at(-2)).toMatchObject({ fill: 'ink' });
   });
 });

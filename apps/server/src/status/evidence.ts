@@ -4,13 +4,13 @@
  * rests on, to the managers of the project only, with no person, name or amount beyond the budget's
  * totals, and the database's own fingerprint of them. The rule (packages/domain `StatusEvidence`) also needs what
  * its reasons name: each task's name, each payment request's title and amount, the dates our duties
- * fall on with their labels and clauses, the costs by the day they were incurred, and the day each done
- * task was done. Those are read here, beside the evidence, by a manager of the project, who reads them all;
+ * fall on with their labels and clauses, the costs by the day they were incurred, the day each done
+ * task was done, and the day its party accepted it. Those are read here, beside the evidence, by a manager of the project, who reads them all;
  * none of them changes the status, and the fingerprint stays the database's.
  *
  * The evidence stays on the server: nothing here is returned by a route.
  */
-import { ALL_DATES, occurrences, projectDayOf, type AgileEvidence, type DueRule, type ItemKind, type ScheduleEvidence, type StatusEvidence } from '@almodeer/domain';
+import { ALL_DATES, isAccepted, isMet, occurrences, projectDayOf, type AcceptanceStatus, type AgileEvidence, type DueRule, type ItemKind, type ScheduleEvidence, type StatusEvidence } from '@almodeer/domain';
 import type { ConstraintType, LinkType, SprintState } from '@almodeer/schedule';
 import { sql, type Tx } from '@almodeer/db';
 import { sprintTotals, tenthsOf } from '../agile/totals';
@@ -65,7 +65,7 @@ export interface RawEvidence {
   }[];
   links: { id: string; predecessorId: string; successorId: string; type: LinkType; lag: number; lagUnit: 'd' | '%' }[];
   baseline: { id: string; savedAt: string; tasks: Record<string, { start: string; finish: string; duration: number }> } | null;
-  acceptances: { id: string; taskId: string; partyId: string | null; status: string }[];
+  acceptances: { id: string; taskId: string; partyId: string | null; status: AcceptanceStatus; acceptedOn: string | null }[];
   requests: { id: string; receivedOn: string; decided: boolean }[];
   payments: { id: string; toPartyId: string | null; sentOn: string | null; dueOn: string | null; outcome: string | null; outcomeOn: string | null }[];
   duties: EvidenceDuty[];
@@ -132,9 +132,6 @@ export function agileEvidenceOf(raw: RawAgileEvidence, approach: 'agile' | 'hybr
 /** The parties outside the team: a task owed to one of them is owed to another party. */
 const OUR_SIDE = new Set(['internal', 'sponsor']);
 
-/** An acceptance that counts as met: accepted, or counted as accepted under the contract. */
-const ACCEPTED = new Set(['accepted', 'deemed']);
-
 /** Our duties' kinds: the contract's own duties and its reports (a report rule's date is marked done when its report is sent). */
 const DUTY_KINDS = new Set(['duty', 'report']);
 
@@ -143,6 +140,8 @@ export interface ReadEvidence {
   raw: RawEvidence;
   fingerprint: string;
   evidence: StatusEvidence;
+  /** The first day each done task counted as done: when the plan was marked, or its party accepted it. The day it was done can be earlier, the day it was delivered. */
+  doneFrom: ReadonlyMap<string, string>;
 }
 
 /**
@@ -164,12 +163,19 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
   if (!row) return null;
   const raw = row.evidence;
 
-  const names = new Map(
-    (await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where project_id = ${projectId}`)).rows.map((r) => [r.id, r.name]),
-  );
+  const plan = (await tx.execute<{ id: string; name: string; marked: string | null }>(sql`select id, name, actual_finish_on::text as marked from plan_task where project_id = ${projectId}`)).rows;
+  const names = new Map(plan.map((r) => [r.id, r.name]));
   // The day each done task was done. It moves no reason: the forecast reads it once the key date's milestone is done.
   const finished = await doneDays(tx, projectId);
   const outside = new Set(raw.parties.filter((p) => !OUR_SIDE.has(p.kind)).map((p) => p.id));
+  const acceptedOn = new Map(raw.acceptances.filter((a) => isAccepted(a.status)).map((a) => [a.taskId, a.acceptedOn]));
+  const accepted = new Set(acceptedOn.keys());
+  const doneFrom = new Map(
+    plan.flatMap((t) => {
+      const first = [t.marked, acceptedOn.get(t.id) ?? null].filter((on): on is string => on !== null).sort()[0];
+      return finished.has(t.id) && first ? [[t.id, first] as const] : [];
+    }),
+  );
   const schedule: ScheduleEvidence = {
     startsOn: raw.project.startsOn,
     finishesOn: raw.project.finishesOn,
@@ -177,6 +183,9 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
     // The order the plan reads them in: parents first, then by position, so the engine numbers them as the Schedule does.
     tasks: [...raw.tasks]
       .sort((a, b) => (a.parentId === null ? 0 : 1) - (b.parentId === null ? 0 : 1) || (a.parentId ?? '').localeCompare(b.parentId ?? '') || a.position - b.position || a.id.localeCompare(b.id))
+      .map((t) => ({ ...t, owedToParty: t.owedToPartyId !== null && outside.has(t.owedToPartyId) }))
+      // A milestone its party has accepted is done for the forecast and the critical path too (`isMet`), as on the plan's own pages.
+      .map((t) => (t.status !== 'done' && isMet(t, accepted.has(t.id)) ? { ...t, status: 'done' as const, percentComplete: 100 } : t))
       .map((t) => ({
         id: t.id,
         parentId: t.parentId,
@@ -193,8 +202,9 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
         altDeadlineSource: t.altDeadlineSource,
         percentComplete: t.percentComplete,
         status: t.status,
-        owedToParty: t.owedToPartyId !== null && outside.has(t.owedToPartyId),
+        owedToParty: t.owedToParty,
         ...(finished.has(t.id) ? { finishedOn: finished.get(t.id) ?? null } : {}),
+        ...(finished.has(t.id) && acceptedOn.has(t.id) ? { acceptedOn: acceptedOn.get(t.id)! } : {}),
       })),
     links: raw.links.map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: l.lag, lagUnit: l.lagUnit })),
     baseline: raw.baseline ? { savedOn: projectDayOf(clockIn(raw.project.timeZone, pinned), raw.baseline.savedAt), tasks: raw.baseline.tasks } : null,
@@ -240,7 +250,7 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
 
   const evidence: StatusEvidence = {
     schedule,
-    accepted: [...new Set(raw.acceptances.filter((a) => ACCEPTED.has(a.status)).map((a) => a.taskId))],
+    accepted: [...accepted],
     duties,
     payments: sent.map((p) => ({
       id: p.id,
@@ -263,5 +273,5 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
     );
     evidence.agile = agileEvidenceOf(raw.agile, project.approach === 'agile' ? 'agile' : 'hybrid', releaseNames);
   }
-  return { raw, fingerprint: row.fingerprint, evidence };
+  return { raw, fingerprint: row.fingerprint, evidence, doneFrom };
 }

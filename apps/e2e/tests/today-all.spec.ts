@@ -80,15 +80,18 @@ test('T1: Layla lands on All my projects on a fresh browser and reads what needs
   const yours = page.getByTestId('all-yours');
   await expect(yours.getByRole('button', { name: /^Qamar patient portal: Solution design accepted/ })).toBeVisible();
   await expect(yours.getByText(/3 people wait on it/).first()).toBeVisible();
-  // Her private reviews, with their lock, and Not heard yet's first line.
+  // Her private reviews, with their lock.
   await expect(page.getByText('Your private review of Project kick-off is ready. Only you can see it.')).toBeVisible();
-  await expect(page.getByTestId('all-not-heard').getByText('Nothing recorded from Qamar Health Cluster since 17 February 2027. Needed by 28 February 2027.')).toBeVisible();
+  // The client's review waits for two late tasks of ours, so it is among the work held up, with what holds it, and Not
+  // heard yet asks nobody for word on it: its line comes once the review can start (not-heard.spec.ts).
+  await expect(page.getByRole('button', { name: /^Qamar patient portal: Client review of the design Held up by two late pieces/ })).toBeVisible();
+  await expect(page.getByTestId('all-not-heard')).toHaveCount(0);
   // Your projects, worst first: QPP at risk, then WGR on track.
   await expect(projectRows(page)).toHaveCount(2);
   await expect(projectRows(page).nth(0)).toContainText('Qamar patient portal');
-  await expect(projectRows(page).nth(0)).toContainText('Likely 8 Dec 2027 · contract 31 Aug 2027');
+  await expect(projectRows(page).nth(0)).toContainText('26 Sep 2027 if the rest goes to plan, or 8 Dec 2027 at the pace so far · Contract date: 31 Aug 2027');
   await expect(projectRows(page).nth(1)).toContainText('Wadi Ghaim refill app');
-  await expect(projectRows(page).nth(1)).toContainText('Likely 15 Jul 2027 · contract 29 Jul 2027');
+  await expect(projectRows(page).nth(1)).toContainText('15 Jul 2027 if the rest goes to plan · Contract date: 29 Jul 2027');
   // From earlier projects, under Show more, as QPP's Today offers it.
   await page.getByRole('button', { name: 'Show more', exact: true }).click();
   await expect(page.getByTestId('all-earlier').getByText('Training clinic staff in groups of eight worked.')).toBeVisible();
@@ -188,7 +191,8 @@ test('T1: Hana’s and Salma’s projects in their order; Lina, Rami and Reem se
   await expect(projectRows(hana)).toHaveCount(3);
   await expect(projectRows(hana).nth(0)).toContainText('Qamar patient portal');
   await expect(projectRows(hana).nth(1)).toContainText('Qamar lab results app');
-  await expect(projectRows(hana).nth(1)).toContainText('Done 3 Nov 2026 · contract 30 Sep 2026');
+  // The day it was delivered, not 3 November when Qamar accepted it (E164).
+  await expect(projectRows(hana).nth(1)).toContainText('Finished on 28 October 2026, 28 days after its contract date');
   await expect(projectRows(hana).nth(2)).toContainText('Wadi Ghaim refill app');
   await hana.context().close();
 
@@ -198,8 +202,8 @@ test('T1: Hana’s and Salma’s projects in their order; Lina, Rami and Reem se
   await expect(projectRows(salma)).toHaveCount(2);
   await expect(projectRows(salma).nth(0)).toContainText('Qamar lab results app');
   await expect(projectRows(salma).nth(1)).toContainText('Qamar patient portal');
-  await expect(salma.getByTestId('your-projects')).not.toContainText(/On track|At risk|Likely/);
-  await expect(salma.getByTestId('all-yours').getByRole('button', { name: /^Qamar patient portal: Client review of the design/ })).toBeVisible();
+  await expect(salma.getByTestId('your-projects')).not.toContainText(/On track|At risk|Finished|if the rest goes to plan|at the pace so far/);
+  await expect(salma.getByTestId('all-yours').getByRole('link', { name: /^Qamar patient portal: Client review of the design Waits for/ })).toBeVisible();
   await expectAccessible(salma);
   await salma.context().close();
 

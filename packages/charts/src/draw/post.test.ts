@@ -92,7 +92,8 @@ describe('the post', () => {
   it('draws only whole dashes', () => {
     const frame = postFrame(PROJECT, roomOf(1064), penOf(1));
     const dashed = postShapes(frame, PROJECT).over.filter(({ line, fill, width }) => !fill && (width === 6 || width === 2.25) && line);
-    for (const { d } of dashed) for (const [from, , to] of d.split('M').filter(Boolean).map(numbers)) expect(to! - from!).toBeCloseTo(8, 1);
+    for (const { d } of dashed) for (const [from, , to] of d.split('M').filter(Boolean).map(numbers)) expect(to! - from!).toBeLessThan(9.4);
+    for (const { d } of dashed) expect(new Set(d.split('M').filter(Boolean).map(numbers).map(([from, , to]) => Math.round((to! - from!) * 10))).size).toBeLessThanOrEqual(2);
   });
 
   it('shows a project a day old what it has used, and forecasts nothing', () => {

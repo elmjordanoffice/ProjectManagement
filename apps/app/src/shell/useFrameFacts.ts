@@ -1,13 +1,17 @@
 /**
  * The facts of the frame round every page (frameFacts.ts), read for the person and the project that is open. Who is offered which
- * space and page is navOrder's to say, and the number on Today is the one its page counts (badges.ts).
+ * space and page is navOrder's to say, and the number on Today is how many matters the server counts (matters/data.ts).
  */
 import { useMemo } from 'react';
 import { usePathname } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { runsProject } from '@almodeer/domain';
 import { pluralise, type Messages } from '@almodeer/i18n';
 import type { FrameFacts, PageLink, Space } from '../kit';
+import { useBenefitsDue } from '../benefits/data';
 import { KNOWLEDGE_HOME } from '../knowledge/place';
+import { useTRPC } from '../lib/trpc';
+import { useMatters } from '../matters/data';
 import { ORGANISATION_HOME, ORG_PAGE_HREF, organisationPages } from '../organisation/pages';
 import { useFinish } from '../plan/finish';
 import { useProject } from '../screens/hooks';
@@ -15,8 +19,7 @@ import { useSession, type Organisation } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { initialsOf } from '../ui';
 import { BookOpenTextIcon, BuildingsIcon, SquaresFourIcon } from '../ui/icons';
-import { useNavBadges } from './badges';
-import { aroundOf, goLiveOf, hereOf } from './frameFacts';
+import { aroundOf, countedOf, goLiveOf, hereOf, type WentLive } from './frameFacts';
 import { PAGES, useAllProjectsShown, useInOrganisation, useNav } from './nav';
 import { groupsOf, REHEARSAL } from './navOrder';
 
@@ -73,6 +76,26 @@ function useProjectSpaces(allShown: boolean): Space[] {
   }, [m, spaces, manages, allShown, held.projects, setProject]);
 }
 
+/** How many things need the person on what the frame's head names; 0 until every one of them has come, so that no smaller number is shown first. */
+function useNeeds(): number {
+  const { project, held } = useSession();
+  const { matters, values } = countedOf(useAllProjectsShown(), held.projects, project);
+  const due = useBenefitsDue(values).data?.lines.length ?? 0;
+  const read = useMatters(matters).map((p) => p.read.data);
+  return read.reduce<number | null>((n, p) => (n === null || !p ? null : n + p.matters.length), due) ?? 0;
+}
+
+/** Go-live's dates for the project open. Whoever reads no forecast asks whether it is live. */
+function useGoLive(): ReturnType<typeof goLiveOf> {
+  const { project } = useSession();
+  const details = useProject().data;
+  const { finish, loading } = useFinish(project?.id);
+  const asks = !!project && !loading && !finish;
+  const { data, isLoading } = useQuery(useTRPC().status.finishes.queryOptions(undefined, { enabled: asks }));
+  const live: WentLive = data?.find((p) => p.projectId === project?.id)?.live ?? null;
+  return useMemo(() => (details && !loading && !(asks && isLoading) ? goLiveOf(finish, live, details) : null), [details, loading, asks, isLoading, finish, live]);
+}
+
 export function useFrameFacts(waiting: number): FrameFacts {
   const { m } = useTheme();
   const pathname = usePathname();
@@ -81,9 +104,8 @@ export function useFrameFacts(waiting: number): FrameFacts {
   const allShown = useAllProjectsShown();
   const guest = useGuest();
   const invited = useInvited();
-  const needs = useNavBadges().today?.count ?? 0;
-  const details = useProject().data;
-  const { finish, loading: reading } = useFinish(project?.id);
+  const needs = useNeeds();
+  const goLive = useGoLive();
   const running = projects.filter((p) => !p.archivedOn).length;
   const organisation = useOrganisationSpaces();
   const own = useProjectSpaces(allShown);
@@ -96,7 +118,7 @@ export function useFrameFacts(waiting: number): FrameFacts {
         allShown,
         held: held.projects.length,
         project: project ? { name: project.name, initials: initialsOf(project.name) } : null,
-        goLive: details && !reading ? goLiveOf(finish, details) : null,
+        goLive,
         org: { name: orgName(m, org), projects: running },
       }),
       spaces,
@@ -108,5 +130,5 @@ export function useFrameFacts(waiting: number): FrameFacts {
       me: { name: me.user.name, initials: initialsOf(me.user.name), side: 'you' },
       invited,
     };
-  }, [m, pathname, me.user.name, org, orgRole, project, running, loading, held.projects.length, inOrganisation, allShown, guest, invited, needs, details, finish, reading, organisation, own, waiting]);
+  }, [m, pathname, me.user.name, org, orgRole, project, running, loading, held.projects.length, inOrganisation, allShown, guest, invited, needs, goLive, organisation, own, waiting]);
 }

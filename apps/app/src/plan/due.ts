@@ -7,7 +7,7 @@
  * plan is later than the promise. The key date's planned day is never said: when it lands is the
  * project's finish (src/plan/finish.ts).
  */
-import { doneText, interpolate, type Locale, type Messages } from '@almodeer/i18n';
+import { contractDateText, doneText, interpolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
 import type { DetailPart } from '../commitments/DetailLine';
 import type { PlanSnapshot, PlanTask } from './data';
@@ -20,10 +20,17 @@ export function agreedDate(task: Pick<PlanTask, 'due' | 'dueSource'>): string | 
   return task.dueSource === 'plan' ? null : task.due;
 }
 
+/** Both of the contract's dates for a task while it gives two and neither is settled; null when its due date stands. */
+export function openContractDates(task: Pick<PlanTask, 'deadlines'>): { due: string; other: { date: string } } | null {
+  const [first, second] = task.deadlines;
+  return first && second ? { due: first.date, other: { date: second.date } } : null;
+}
+
 /** A task's dates on its row, card or table line, as the plan snapshot holds them. */
 export const taskDates = (locale: Locale, m: Messages, snapshot: Pick<PlanSnapshot, 'today' | 'keyDate'>, task: PlanTask): DetailPart[] =>
   dueParts(locale, m.tasks, {
     due: agreedDate(task),
+    other: openContractDates(task)?.other.date ?? null,
     planned: task.finish,
     today: snapshot.today,
     overdue: task.late,
@@ -36,6 +43,8 @@ export const taskDates = (locale: Locale, m: Messages, snapshot: Pick<PlanSnapsh
 export interface RowDates {
   /** The agreed date; null when nothing was agreed. */
   due: string | null;
+  /** The contract's second date, while it gives two and neither is settled: the row then gives both. */
+  other?: string | null;
   /** The plan's own finish. */
   planned: string;
   today: string;
@@ -50,7 +59,12 @@ export interface RowDates {
 
 /** The parts of a "Due 18 Apr · planned 25 Apr" line. */
 export function dueParts(locale: Locale, words: Words, d: RowDates): DetailPart[] {
-  const due: DetailPart[] = d.due ? [{ text: interpolate(words.due, { date: day(locale, d.due, 'short') }), late: d.overdue }] : [];
+  const dueText = !d.due
+    ? null
+    : d.other
+      ? contractDateText(locale, { due: d.due, other: { date: d.other } }, { length: 'short', start: true })
+      : interpolate(words.due, { date: day(locale, d.due, 'short') });
+  const due: DetailPart[] = dueText ? [{ text: dueText, late: d.overdue }] : [];
   // What is done was planned for a day that no longer matters: its agreed date, or else the day it was done.
   if (d.done) return d.due ? due : d.doneOn ? [doneText(locale, d.doneOn, 'short')] : [];
   if (d.key || d.due === d.planned) return due;
