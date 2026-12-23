@@ -167,6 +167,8 @@ export interface ChoicesProps<Id extends string = string> {
   choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean }[];
   chosen: Id | null;
   onChoose: (id: Id) => void;
+  /** Side by side, they share the width they stand in. */
+  across?: boolean;
 }
 
 /** `Tries`: changes that a drawing beside them bends to. Pressed again, one lets go. */

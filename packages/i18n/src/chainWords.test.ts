@@ -117,10 +117,12 @@ describe('the other drawings', () => {
 
   it('says what a move does to go-live, against the contract', () => {
     expect(en.movesGoLive(16)).toBe('With the 16 that follow them, go-live in the Schedule moves');
+    expect([en.movesGoLive(16, true), en.movesGoLive(0, true), ar.movesGoLive(16, true)]).toEqual(['With the 16 that follow, go-live moves', 'Go-live moves', 'مع 16 مهمة تليها، ينتقل موعد التشغيل']);
+    expect(en.afterContract(26, undefined, true)).toEqual({ words: '26 days late', late: true });
     expect(en.afterContract(26)).toEqual({ words: '26 days after the contract', late: true });
     expect(ar.afterContract(26).words).toBe('بعد موعد العقد بـ26 يومًا');
     expect(en.afterContract(-9)).toEqual({ words: '9 days early', late: false });
-    expect([1, 2, 8].map(ar.movesGoLive)[1]).toBe('مع مهمتين تليانها، ينتقل موعد التشغيل في الجدول الزمني');
+    expect(ar.movesGoLive(2)).toBe('مع مهمتين تليانها، ينتقل موعد التشغيل في الجدول الزمني');
   });
 
   it('says a date on the ruler in words', () => {

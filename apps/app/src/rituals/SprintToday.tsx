@@ -24,7 +24,7 @@ const quoted = (locale: Locale, text: string) => (locale === 'ar' ? isolate(`«$
 
 
 /** The items done that wait for the product owner: Accept with one tap, Return with a reason. */
-function AcceptSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AcceptSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTheme();
   const trpc = useTRPC();
   const client = useTRPCClient();

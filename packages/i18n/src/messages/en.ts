@@ -24,6 +24,7 @@ import { notHeardEn, privateReviewEn } from './foresightBEn';
 import { portfolioEn } from './portfolioEn';
 import { benefitsEn } from './benefitsEn';
 import { closureEn } from './closureEn';
+import { dayEn } from './dayEn';
 import { todayAllEn } from './todayAllEn';
 import { plansEn } from './plansEn';
 import { readingEn } from './readingEn';
@@ -3065,6 +3066,7 @@ export const en = {
   portfolio: portfolioEn,
   benefits: benefitsEn,
   closure: closureEn,
+  day: dayEn,
   todayAll: todayAllEn,
   ...plansEn,
   ...readingEn,

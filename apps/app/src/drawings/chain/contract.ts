@@ -141,6 +141,8 @@ export interface MovingWorkProps {
   /** How many follow them, and what it does to go-live in the Schedule. */
   follow: number;
   goLive: { from: Day; to: Day; due: Due } | null;
+  /** The way to what would bring go-live back, after what the move does to it. */
+  way?: ReactNode;
   onList: () => void;
 }
 

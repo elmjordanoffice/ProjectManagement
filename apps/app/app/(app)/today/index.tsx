@@ -69,6 +69,7 @@ import { SprintToday } from '../../../src/rituals/SprintToday';
 import { momentButton } from '../../../src/rituals/todayItems';
 import { NotHeardTodayCard, PrivateReviewCards, PrivateReviewsLink, WordRequestCards } from '../../../src/foresight/TodayCards';
 import { ArchivedDue, BenefitsDueCard } from '../../../src/benefits/DueCards';
+import { ManagerToday } from '../../../src/today/manager/ManagerToday';
 
 /** The Today ring's size where it leads the screen. */
 const HERO_RING = 136;
@@ -210,7 +211,9 @@ function livingStep(t: ReturnType<typeof useTheme>, work: ReturnType<typeof useC
  */
 export default function Today() {
   const session = useSession();
-  return session.project?.archivedOn ? <ArchivedToday on={session.project.archivedOn} /> : <ActiveToday />;
+  if (session.project?.archivedOn) return <ArchivedToday on={session.project.archivedOn} />;
+  if (session.project && (session.projectRole === 'manager' || session.projectRole === 'co_manager')) return <ManagerToday projectId={session.project.id} />;
+  return <ActiveToday />;
 }
 
 function ArchivedToday({ on }: { on: string }) {

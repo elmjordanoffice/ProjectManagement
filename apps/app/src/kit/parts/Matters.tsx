@@ -33,7 +33,7 @@ export function Strip({ matters }: StripProps) {
   if (!matters.length) return null;
   const gap = marks.stone.gap * scale;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, minHeight: 44 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 12, minHeight: 44 }}>
       <Words as={layout === 'phone' ? 'note' : 'body'} weight="500">
         {partsWords(locale).needs(matters.length)}
       </Words>
