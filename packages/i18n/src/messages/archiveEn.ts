@@ -94,6 +94,8 @@ export const archiveEn = {
   sizeKb: '{size} KB',
   sizeMb: '{size} MB',
   outgoingLabels: { payment_request: 'Payment request {n}', change_request: 'CR-{n}', report: 'Report', minutes: 'Minutes', closure_pack: 'Closure pack {n}' },
+  /** At the head of a page that our organisation wrote. */
+  coverKinds: { plan: 'Plan', payment_request: 'Payment request', change_request: 'Change request', report: 'Report', closure_pack: 'Closure pack' },
 
   file: {
     question: 'Is this the right file, and the latest?',
