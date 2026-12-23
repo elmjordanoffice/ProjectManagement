@@ -383,8 +383,8 @@ function Piece({ page, row, first }: { page: TasksPage; row: Row; first: boolean
   const { touch } = useLook();
   const { task } = row;
   const place = usePlace<TargetNode>(`task:${task.id}`);
-  // One that was delivered waits for its party alone.
-  const before = task.delivered ? [] : task.waitingOn.flatMap((id) => every.get(id) ?? []).filter((x) => x.task.status !== 'done');
+  // One that has started no longer waits, and one that was delivered waits for its party alone.
+  const before = !task.waiting ? [] : task.waitingOn.flatMap((id) => every.get(id) ?? []).filter((x) => x.task.status !== 'done');
   return (
     <View style={{ marginTop: first ? 18 : 30 }}>
       <Target ref={place} to={{ onPress: () => openTask(task.id) }} style={{ alignSelf: 'flex-start', minHeight: touch ? 44 : 24, justifyContent: 'center' }}>

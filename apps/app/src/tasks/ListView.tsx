@@ -205,7 +205,7 @@ function Phase({ group, page, shape, faces, first }: { group: Group; page: Tasks
             <ListRow
               key={row.task.id}
               row={row}
-              waits={row.task.waitingOn.flatMap((x) => every.get(x) ?? [])}
+              waits={row.task.waiting ? row.task.waitingOn.flatMap((x) => every.get(x) ?? []) : []}
               first={i === 0}
               shape={shape}
               w={w}

@@ -133,7 +133,8 @@ export function rowsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'people' | 'partie
           work: workOf(task, snapshot.today, now, under),
           phase: task.summary ? { done: under.filter((x) => x.status === 'done').length, all: under.length } : null,
           holds: task.summary && under.length > 0,
-          waits: task.waitingOn.map((id) => byId.get(id)?.name).filter((name): name is string => !!name),
+          // Once it has started it no longer waits, whatever before it is unfinished.
+          waits: task.waiting ? task.waitingOn.map((id) => byId.get(id)?.name).filter((name): name is string => !!name) : [],
           party: task.delivered?.to === 'party' ? (snapshot.parties.find((x) => x.id === task.owedToPartyId)?.name ?? null) : null,
           owners: owners.map((x) => x.name),
           sides: owners.map((x) => (x.id === snapshot.myPersonId ? 'you' : x.partyKind === 'client' || x.partyKind === 'vendor' ? x.partyKind : 'us')),

@@ -104,6 +104,9 @@ describe('what a row says', () => {
       return sayingsOf({ ...rows.get('a')!, folded: false }, 'plan', today, scheduleWords('en', today), { names: true }).map(({ parts }) => parts.map((p) => p.words).join(''));
     };
     expect(waits('2027-03-01')[0]).toBe('Waits for Client review');
+    // Once it has started, what before it is unfinished holds it up no longer.
+    const begun = rowsOf(plan([task({ start: '2027-03-01', status: 'in_progress', percentComplete: 30, waiting: false, waitingOn: ['b'], behind: true }), task({ id: 'b', name: 'Client review' })])).get('a')!;
+    expect(standingOf(begun, today, scheduleWords('en', today))).toMatchObject({ words: 'Behind plan', why: '' });
     expect(waits('2027-04-01')).toEqual([]);
   });
   it('says when it should have started, and what is still due', () => {

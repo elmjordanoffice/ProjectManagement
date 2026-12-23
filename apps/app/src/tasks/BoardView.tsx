@@ -100,7 +100,7 @@ export function BoardView({ page, after }: { page: TasksPage; after: ReactNode }
   // What ended lately stands in the column. The rest is behind its count until it is asked for, or is all there is.
   const open = doneShown || empty.length === 2;
   const thin = (id: Column) => empty.includes(id) || (id === 'done' && !open && !board.recent.length);
-  const columns = (of: Board, heads: boolean) => <Columns {...part} board={of} heads={heads} thin={thin} open={open} onDone={() => showDone(!doneShown)} />;
+  const columns = (of: Board, lane?: string) => <Columns {...part} board={of} lane={lane} thin={thin} open={open} onDone={() => showDone(!doneShown)} />;
   return (
     <ScrollView style={{ flex: 1, marginHorizontal: -AIR }} contentContainerStyle={{ paddingHorizontal: AIR, paddingTop: 4, paddingBottom: 40 + foot }}>
       {style}
@@ -109,10 +109,10 @@ export function BoardView({ page, after }: { page: TasksPage; after: ReactNode }
           ? lanes.map((lane, i) => (
               <View key={lane.id} style={{ marginTop: i ? 34 : 10 }}>
                 <LaneName page={page} id={lane.id} name={laneName(lane.name)} />
-                {columns(lane.board, true)}
+                {columns(lane.board, laneName(lane.name))}
               </View>
             ))
-          : columns(board, true)}
+          : columns(board)}
       </View>
       {after}
     </ScrollView>
@@ -131,7 +131,7 @@ function LaneName({ page, id, name }: { page: TasksPage; id: string; name: strin
   );
 }
 
-function Columns({ board, heads, thin, open, onDone, ...part }: Part & { board: Board; heads: boolean; thin: (id: Column) => boolean; open: boolean; onDone: () => void }) {
+function Columns({ board, lane, thin, open, onDone, ...part }: Part & { board: Board; /** The row of the board they stand in, where it has rows. */ lane: string | undefined; thin: (id: Column) => boolean; open: boolean; onDone: () => void }) {
   const { layout, scale } = useLook();
   const { w } = part.page;
   const narrow = 96 * Math.min(scale, 1.6);
@@ -144,7 +144,7 @@ function Columns({ board, heads, thin, open, onDone, ...part }: Part & { board: 
       count={told ? inColumn(board, id) : null}
       name={w.schedule.statuses[id]}
       thin={thin(id)}
-      heads={heads}
+      lane={lane}
       style={[thin(id) && (layout === 'desktop' || id === 'not_started') ? { width: narrow } : layout === 'desktop' || id === 'not_started' ? { flex: 1, minWidth: 0 } : null, style ?? null]}
     >
       {id === 'done' && !open ? <DoneRows rows={board.recent} page={part.page} faces={part.faces} /> : <InColumn {...part} board={board} column={id} />}
@@ -167,22 +167,20 @@ function Columns({ board, heads, thin, open, onDone, ...part }: Part & { board: 
   );
 }
 
-function Column({ id, name, count, thin, heads, style, children }: { id: Column; name: string; /** Nothing where the work is one person's: nobody's is counted. */ count: number | null; thin: boolean; heads: boolean; style: object; children: ReactNode }) {
+function Column({ id, name, count, thin, lane, style, children }: { id: Column; name: string; /** Nothing where the work is one person's: nobody's is counted. */ count: number | null; thin: boolean; lane: string | undefined; style: object; children: ReactNode }) {
   const { c } = useLook();
   return (
-    <View role="region" aria-label={name} {...mark({ column: id })} style={style}>
-      {heads ? (
-        <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, backgroundColor: c.paper }, web({ position: 'sticky', top: -4, zIndex: 3 })]}>
-          <Words weight={thin ? '500' : '600'} tone={thin ? 'mute' : 'ink'} heading={2} balance={false}>
-            {name}
+    <View role="region" aria-label={lane === undefined ? name : `${lane}: ${name}`} {...mark({ column: id })} style={style}>
+      <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, backgroundColor: c.paper }, web({ position: 'sticky', top: -4, zIndex: 3 })]}>
+        <Words weight={thin ? '500' : '600'} tone={thin ? 'mute' : 'ink'} heading={lane === undefined ? 2 : 3} balance={false}>
+          {name}
+        </Words>
+        {count === null ? null : (
+          <Words as="note" tone="mute" figures>
+            {String(count)}
           </Words>
-          {count === null ? null : (
-            <Words as="note" tone="mute" figures>
-              {String(count)}
-            </Words>
-          )}
-        </View>
-      ) : null}
+        )}
+      </View>
       {children}
     </View>
   );

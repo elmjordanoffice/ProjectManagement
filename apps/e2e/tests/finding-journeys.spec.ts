@@ -250,12 +250,13 @@ test('the List’s filters combine, live in the address, come back on the next v
   const yousef = plan.people.find((p) => p.name === USERS.yousef.name)!.id;
   // The words over the list each say how many they leave. The rest stand in one panel.
   const late = page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: /^Late \d+$/ });
-  await expect(late).toHaveText('Late 5');
+  await expect(late).toHaveAccessibleName('Late 5');
   const filter = page.getByRole('main').getByRole('button', { name: /^Filter/ });
   await filter.click();
   const panel = page.getByRole('dialog', { name: 'Which tasks' });
   const group = (name: string) => panel.getByRole('group', { name, exact: true });
-  await expect(group('Only those that').getByRole('checkbox')).toHaveText(['decide the end date', 'wait for other work', 'are late or at risk']);
+  await expect(group('Only those that').getByRole('checkbox')).toHaveCount(3);
+  for (const words of ['decide the end date', 'wait for other work', 'are late or at risk']) await expect(group('Only those that').getByRole('checkbox', { name: words, exact: true })).toBeVisible();
 
   // Person (several may be chosen) and a word together.
   const his = group('Whose work').getByRole('checkbox', { name: USERS.yousef.name });
@@ -273,7 +274,7 @@ test('the List’s filters combine, live in the address, come back on the next v
   const names = page.getByRole('table', { name: 'Every task, by phase' }).getByRole('checkbox', { name: /^Done: / });
   await expect(names).toHaveCount(1);
   await expect(names).toHaveAccessibleName(`Done: ${SDD}`);
-  await expect(late).toHaveText('Late 1');
+  await expect(late).toHaveAccessibleName('Late 1');
 
   // A reload keeps the filter; so does coming back to the page without one in the address.
   await page.reload();

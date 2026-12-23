@@ -56,7 +56,7 @@ test('The Schedule says when Go-live is expected and what the date rests on, bef
     // From today on, the same answer stands in the page's own bar, with the day the Schedule holds until the work is moved.
     await page.getByRole('button', { name: 'From today', exact: true }).click();
     const foot = page.getByRole('region', { name: 'Schedule', exact: true });
-    if (who === 'layla') await expect(foot).toContainText(/Go-.?live lands on 26\sSeptember if the rest goes to plan22\sAugust in the Schedule until the work is moved\./);
+    if (who === 'layla') await expect(foot).toContainText(/Go-.?live lands on 26\sSeptember\sif\sthe\srest\sgoes\sto\splan22\sAugust in the Schedule until the work is moved\./);
     else await expect(page.getByRole('button', { name: /^Move \d+ tasks$/ })).toHaveCount(0);
   }
   await openAs(page, 'layla', 'ar', '/plan/schedule');
@@ -151,7 +151,7 @@ test('the Schedule says in words how work stands today: what waits is never told
   await expect(line(page, 'Write the solution design document')).toHaveAccessibleName(/\. 24\sdays late\. Yousef Karim/);
   await expect(line(page, 'Design')).toHaveAccessibleName(/^Design\. 18\sJan to 28\sFeb\. 1 of 5 done$/);
 
-  // Once work on one of them starts, it is in progress, said in its name.
+  // Once work on one of them starts, how it stands against its plan is said in its name, and no longer that it waits.
   type Task = { id: string; name: string; version: number };
   const tasks = (await trpc<{ tasks: Task[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks;
   const messaging = tasks.find((x) => x.name === 'Build secure messaging')!;
@@ -163,8 +163,8 @@ test('the Schedule says in words how work stands today: what waits is never told
   );
   try {
     await page.reload();
-    await expect(line(page, 'Build secure messaging')).toHaveAccessibleName(/\. In progress, 30% done\. Sami Odeh$/);
-    // It waits on unfinished work before it, but it has started: it reads as in progress, not as waiting.
+    await expect(line(page, 'Build secure messaging')).toHaveAccessibleName(/\. Behind plan\. Sami Odeh$/);
+    // It waits on unfinished work before it, but it has started, so nothing of the row speaks of waiting.
     await expect(line(page, 'Build secure messaging')).not.toHaveAccessibleName(/[Ww]ait/);
     // On a phone the two stand under the word for each, the started one with how much of it is done.
     await page.setViewportSize({ width: 390, height: 844 });
