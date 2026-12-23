@@ -436,6 +436,15 @@ describe('the project’s confidence trend, once a third week holds a check-in',
       expect(trend.points.map((p) => p.count)).toEqual([0, 0, 1, 1]);
       // Counts only: no task, person or check-in behind a point.
       expect(Object.keys(trend.points[0]!).sort()).toEqual(['count', 'weekOf']);
+      // Done today, ahead of the finish the plan gives it, it leaves the count today.
+      const plan = await layla.plan.get.query({ projectId: P });
+      const ahead = plan.tasks.find((t) => t.name === 'Integrate with the hospital information system')!;
+      expect(ahead.finish > '2027-03-10').toBe(true);
+      await layla.commitments.checkIn.mutate({ projectId: P, taskId: ahead.id, personId: DEMO.people.sami, confidence: 'will_miss' });
+      expect((await layla.status.trend.query({ projectId: P })).points.at(-1)!.count).toBe(2);
+      const { version } = (await layla.plan.get.query({ projectId: P })).tasks.find((t) => t.id === ahead.id)!;
+      await layla.tasks.updateProgress.mutate({ taskId: ahead.id, version, status: 'done' });
+      expect((await layla.status.trend.query({ projectId: P })).points.at(-1)!.count).toBe(1);
     } finally {
       env.ALMODEER_TODAY = before;
     }
