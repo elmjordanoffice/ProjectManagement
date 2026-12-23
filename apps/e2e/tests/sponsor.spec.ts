@@ -330,10 +330,12 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   // Our contract duties have data from journey J1, and none is overdue; dependencies still have none.
   await expect(schedule).toContainText('Schedule · 4 need attention · 1 without data');
   await expect(schedule).toContainText('1 contract date already missed:');
-  await expect(schedule.getByRole('button', { name: /^Solution design accepted, due 7 March 2027/ })).toBeVisible();
+  await expect(schedule.getByRole('button', { name: 'Solution design accepted, due 7 March 2027 (Annex B, M2)', exact: true })).toBeVisible();
   await expect(schedule).toContainText('5 contract dates expected to be missed:');
   await expect(schedule.getByRole('button', { name: /^Go-live is expected on 26 September 2027 if the rest goes to plan/ })).toBeVisible();
-  await expect(schedule.getByRole('button', { name: `${UX}, which Dana Yassin said was at risk on 4 March 2027` })).toBeVisible();
+  // Work past its date on the critical path is called late, each piece with its day, and never at risk.
+  await expect(schedule).toContainText('4 pieces of critical-path work late:');
+  await expect(schedule.getByRole('button', { name: `${UX}, due 10 February 2027, which Dana Yassin said was at risk on 4 March 2027`, exact: true })).toBeVisible();
   await expect(schedule).toContainText('The likely finish at the pace so far, 8 December 2027, is after the contract date, 31 August 2027');
   await expect(layla.getByTestId('ring-finance')).toContainText('Finance · 1 needs attention');
   await expect(layla.getByTestId('ring-governance')).toContainText('Governance · All fine');
