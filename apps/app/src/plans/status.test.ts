@@ -11,8 +11,8 @@ describe('what the plan pages say of the set', () => {
   });
 
   it('says once the work has started that the drafts are for the kick-off, with its day only when one is recorded', () => {
-    expect(startedText(en, 'en', { on: '2027-01-21' })).toBe('The project started on 21 January 2027. These drafts are for the kick-off.');
-    expect(startedText(ar, 'ar', { on: '2027-01-21' })).toBe('بدأ المشروع في 21 يناير 2027. هاتان المسودتان لاجتماع الانطلاق.');
+    expect(startedText(en, 'en', { on: '2027-01-21' })).toBe('The kick-off was held on 21 January 2027. These drafts are for it.');
+    expect(startedText(ar, 'ar', { on: '2027-01-21' })).toBe('عُقد اجتماع الانطلاق في 21 يناير 2027. هاتان المسودتان لذلك الاجتماع.');
     expect(startedText(en, 'en', { on: null })).toBe('Work on the project has started. These drafts are for the kick-off.');
     for (const m of [en, ar]) expect(m.kickoff.needsCharterStarted).not.toMatch(/first|أولًا/);
   });

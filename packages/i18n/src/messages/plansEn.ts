@@ -475,7 +475,8 @@ export const plansEn = {
     deputyOff: 'Deputy isn’t set up on this server, so it can’t draft these.',
     needsCharter: 'Approve the charter first. Both drafts are built from it.',
     /** Once the work has started, nothing here comes first any more. */
-    startedOn: 'The project started on {date}. These drafts are for the kick-off.',
+    /** {date} is the day the kick-off's milestone was done; the project's work starts before it. */
+    heldOn: 'The kick-off was held on {date}. These drafts are for it.',
     started: 'Work on the project has started. These drafts are for the kick-off.',
     needsCharterStarted: 'Both are built from the approved charter.',
     sendsNothing: 'Almodeer sends nothing: you copy what you need and send it yourself.',

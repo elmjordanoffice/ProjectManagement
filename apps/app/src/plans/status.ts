@@ -12,6 +12,6 @@ export const plansCounted = (projectRole: string | null): number => (projectRole
 /** Deputy's work on a plan (drafting, a second opinion, a kickoff draft) is under way. Kept free of React so pure modules can use it. */
 export const isRunning = (status: string | null | undefined): boolean => status === 'queued' || status === 'running';
 
-/** Once the work has started: the day its kick-off was held, and that the drafts are for it. */
+/** Once the work has started: the day its kick-off was held, never as the day the project started, and that the drafts are for it. */
 export const startedText = (m: Messages, locale: Locale, started: { on: string | null }): string =>
-  started.on ? interpolate(m.kickoff.startedOn, { date: formatDate(locale, started.on, 'long') }) : m.kickoff.started;
+  started.on ? interpolate(m.kickoff.heldOn, { date: formatDate(locale, started.on, 'long') }) : m.kickoff.started;

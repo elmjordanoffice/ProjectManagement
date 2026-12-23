@@ -139,7 +139,7 @@ Every answer is kept with the version. Approving with a point still unanswered i
 
 ## 7. Drafts for the kickoff
 
-Once any task has started, the drafts' card and page say so before anything else, "The project started on 21 January 2027. These drafts are for the kick-off." (the day the Schedule's kick-off was done, or no date when it records none), and they never ask for the charter "first": while it is not approved they say "Both are built from the approved charter."
+Once any task has started, the drafts' card and page say so before anything else, "The kick-off was held on 21 January 2027. These drafts are for it." (the day the Schedule's kick-off was done, or no date when it records none), and they never ask for the charter "first": while it is not approved they say "Both are built from the approved charter."
 
 From Charter and plans, Deputy drafts two things:
 - the **kickoff deck outline**: slides with their points;
