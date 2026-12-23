@@ -309,12 +309,19 @@ test('TA3: a client’s piece that waits for our late work asks nothing of the c
       const page = await open(browser, 'salma', '/today', { size, locale });
       const main = page.getByRole('main');
       await expect(main).toContainText(waiting);
-      for (const words of refused[locale]) await expect(main, `${locale} ${size}`).not.toContainText(words);
+      // One thing is past its date, and it is ours: Solution design accepted, counted under what is owed to their side.
+      const ours = `${pluralise(locale, m.commitments.owes, 7)} · ${pluralise(locale, m.overview.guestPastDate, 1)}`;
+      await expect(main).toContainText(ours);
+      const theirs = (await main.innerText()).replace(ours, '');
+      for (const words of refused[locale]) expect(theirs, `${locale} ${size}`).not.toContain(words);
       await expect(page.getByRole('navigation').filter({ visible: true }).first()).not.toContainText(/\d/);
       await page.goto('/run/commitments');
       const owes = page.getByRole('list', { name: m.commitments.partyGroups.owes });
       await expect(owes).toContainText(waiting);
-      for (const words of refused[locale]) await expect(owes, `${locale} ${size}`).not.toContainText(words);
+      // Their own rows carry no Late tag and ask for no date; what their piece holds up, our milestone, is named as late.
+      await expect(owes.getByText(m.commitments.overdue, { exact: true })).toHaveCount(0);
+      await expect(owes, `${locale} ${size}`).not.toContainText(m.commitments.whenLand);
+      await expect(owes).toContainText(interpolate(m.commitments.linkHoldsUp, { items: interpolate(m.commitments.linkOverdue, { name: own(locale, 'Solution design accepted') }) }));
       await page.context().close();
     }
   }
