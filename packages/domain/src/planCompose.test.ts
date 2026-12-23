@@ -123,6 +123,8 @@ describe('what the Project plan says of a drafted date (planDateMarks)', () => {
     expect(marksOn('schedule', [design])).toEqual([{ kind: 'late', section: 'milestones', column: 'contract', name: design.name, due: '2027-03-07', days: 3 }]);
     expect(marksOn('schedule', [{ ...design, done: true }])).toEqual([]);
     expect(marksOn('schedule', [{ ...design, deadline: '2027-03-10' }])).toEqual([]);
+    // Delivered and waiting for its party, it is not late (E168).
+    expect(marksOn('schedule', [{ ...design, deliveredOn: '2027-03-09' }])).toEqual([]);
   });
 
   it('tells two milestones of one name apart by their dates', () => {

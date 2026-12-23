@@ -65,6 +65,13 @@ describe('"Due" is the agreed date and "planned" is the plan’s', () => {
     expect(said(dueParts('en', words, { due: '2027-08-31', planned: '2027-08-22', today: TODAY, overdue: false, key: true }))).toEqual(['Due 31 Aug']);
   });
 
+  it('says a milestone delivered and waiting for its party, in place of the plan’s own day', () => {
+    const m2 = { due: '2027-03-07', planned: '2027-04-04', today: TODAY, overdue: false, delivered: { on: '2027-03-10', daysAfter: 3, to: 'client' as const } };
+    const plain = (parts: ReturnType<typeof dueParts>) => said(parts).map((x) => String(x).replace(/\u00a0/g, ' '));
+    expect(plain(dueParts('en', words, m2))).toEqual(['Due 7 Mar', 'Delivered on 10 Mar, 3 days after its date, waiting for the client']);
+    expect(plain(dueParts('ar', ar.tasks, m2))).toEqual(['الاستحقاق 7 مارس', 'سُلِّم في 10 مارس، بعد موعده بـ3 أيام، وهو بانتظار العميل']);
+  });
+
   it('reads in Arabic with Western digits', () => {
     expect(said(dueParts('ar', ar.tasks, { due: '2027-04-18', planned: '2027-04-25', today: TODAY, overdue: false }))).toEqual(['الاستحقاق 18 أبريل', 'المخطط 25 أبريل']);
   });

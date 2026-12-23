@@ -38,6 +38,21 @@ export const finishEn = {
   finished: 'Finished on {date}{distance}',
   /** After it, where the finish is told in full: the client's acceptance, a later day of its own. */
   accepted: 'Accepted on {date}.',
+  /** A delivery that waits (E168; `isDelivered` in packages/domain/src/trouble.ts): its day, how late that was, and whom it waits for. */
+  delivered: {
+    on: 'Delivered on {date}{after}',
+    after: plural({ one: ', 1 day after its date', other: ', {count} days after its date' }),
+    client: '{delivered}, waiting for the client',
+    party: '{delivered}, waiting for {party}',
+    /** Where the reader is not told whom it waits for. */
+    acceptance: '{delivered}, waiting to be accepted',
+    /** Owed to nobody outside the team. */
+    nobody: '{delivered}, not marked done yet',
+    /** To the one who answers it, with the last day of the review where the contract gives one. */
+    yours: '{delivered}. It waits for your answer.',
+    yoursBy: '{delivered}. Your answer is due by {day}.',
+    yoursWasBy: '{delivered}. Your answer was due by {day}.',
+  },
   done: 'Done {date}',
   doneNoDate: 'Done',
   noDate: {

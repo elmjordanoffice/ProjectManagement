@@ -7,7 +7,9 @@
  * among them: with work late, it is not when anything will happen. The words are in
  * packages/i18n/src/finishWords.ts.
  */
-import { calendarDaysBetween, type FinishForecast } from './forecast';
+import type { FinishForecast } from './forecast';
+import { deliveredOf, type Delivered, type DeliveredTo } from './trouble';
+import { calendarDaysBetween } from './workCalendar';
 
 /**
  * Why a date is missing:
@@ -35,6 +37,11 @@ export interface Finish {
    * `accepted`: the later day the client accepted it, for those who read acceptances; it is never counted.
    */
   finished: NonNullable<FinishForecast['done']> | null;
+  /**
+   * Delivered, and waiting for its party (E168): said in place of the dates below, which are then when it is
+   * accepted at best and not when it lands. Left out for anything else.
+   */
+  delivered?: Delivered;
   /** If the rest goes to plan. */
   restToPlan: FinishDate | null;
   /** At the pace so far. */
@@ -46,8 +53,8 @@ export interface Finish {
 }
 
 /** The project's finish from its forecast, the one source of every go-live date. */
-export function finishOf(f: Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'done'>): Finish {
-  const base: Finish = { today: f.today, key: f.key, contract: f.contract, finished: null, restToPlan: null, atPace: null, oneDate: false, noDate: null };
+export function finishOf(f: Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'done' | 'delivered'>): Finish {
+  const base: Finish = { today: f.today, key: f.key, contract: f.contract, finished: null, ...(f.delivered ? { delivered: f.delivered } : {}), restToPlan: null, atPace: null, oneDate: false, noDate: null };
   if (f.case === 'finished') return { ...base, finished: f.done ?? { on: null, days: null } };
   if (f.earliest !== null && f.earliest < f.today) return { ...base, noDate: 'held_before_today' };
   const dated = (on: string | null): FinishDate | null => (on === null ? null : { on, days: f.contract ? calendarDaysBetween(f.contract.date, on) : null });
@@ -71,6 +78,10 @@ export interface MilestoneFacts {
   release: string | null;
   /** For the key date's milestone, the project's own finish. */
   finish: Finish | null;
+  /** The day of its delivery that stands, where one is recorded (`isDelivered` in trouble.ts). */
+  deliveredOn?: string | null;
+  /** Whom that delivery waits for. */
+  deliveredTo?: DeliveredTo;
 }
 
 /** A milestone's dates, as every track, row and report reads them. */
@@ -84,7 +95,9 @@ export interface MilestoneDates {
   restToPlan: string | null;
   /** When it is expected at the pace so far: a release's forecast, or the key date's when it is another day than `restToPlan`. */
   atPace: string | null;
-  /** Not done and past its due date. */
+  /** Delivered, and waiting for its party: neither late nor expected after its date, and no day is given for it to land. */
+  delivered?: Delivered;
+  /** Not done and past its due date (`isLate`). */
   late: boolean;
   /** Not late yet, and expected after its due date. */
   after: boolean;
@@ -95,6 +108,8 @@ export function milestoneDates(m: MilestoneFacts, today: string): MilestoneDates
   const { done, due, source, other } = m;
   const base = { done, doneOn: done ? m.doneOn : null, due, source, other };
   if (done) return { ...base, restToPlan: null, atPace: null, late: false, after: false };
+  const delivered = deliveredOf({ status: 'not_started', deliveredOn: m.deliveredOn, deliveredTo: m.deliveredTo, dates: [due, other?.date ?? null].filter((d): d is string => d !== null).sort() });
+  if (delivered) return { ...base, delivered, restToPlan: null, atPace: null, late: false, after: false };
   const ahead = (on: string | null) => (on !== null && on >= today ? on : null);
   const { restToPlan, atPace } = m.finish
     ? { restToPlan: m.finish.restToPlan?.on ?? null, atPace: m.finish.oneDate ? null : (m.finish.atPace?.on ?? null) }

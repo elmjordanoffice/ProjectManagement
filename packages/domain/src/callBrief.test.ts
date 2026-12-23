@@ -28,6 +28,16 @@ describe('what each side owes, on the brief for a call', () => {
     ]);
   });
 
+  it('keeps what we delivered in what we owe, with its day, and leaves what they delivered out of what they owe (E168)', () => {
+    const delivered = { on: '2027-03-09', daysAfter: 2 };
+    const { weOwe, theyOwe } = owed({
+      commitments: [work('Design accepted', '2027-03-07', { delivered }), work('Handover', '2027-09-26'), work('Test data', '2027-05-23', { owners: [owner('salma')], owedToPartyId: null, delivered })],
+      contractDates: new Map(),
+    });
+    expect(weOwe.map((r) => [r.name, r.delivered])).toEqual([['Design accepted', delivered], ['Handover', undefined]]);
+    expect(theyOwe).toEqual([]);
+  });
+
   it('holds the client’s own work and the dependencies on them, and leaves out what waits for late work of ours', () => {
     const { weOwe, theyOwe } = owed({
       commitments: [

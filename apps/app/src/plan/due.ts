@@ -7,7 +7,8 @@
  * plan is later than the promise. The key date's planned day is never said: when it lands is the
  * project's finish (src/plan/finish.ts).
  */
-import { contractDateText, doneText, interpolate, type Locale, type Messages } from '@almodeer/i18n';
+import type { Delivered } from '@almodeer/domain';
+import { contractDateText, deliveredText, doneText, interpolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
 import type { DetailPart } from '../commitments/DetailLine';
 import type { PlanSnapshot, PlanTask } from './data';
@@ -36,6 +37,7 @@ export const taskDates = (locale: Locale, m: Messages, snapshot: Pick<PlanSnapsh
     overdue: task.late,
     done: task.status === 'done',
     doneOn: task.doneOn,
+    delivered: task.delivered,
     key: task.id === snapshot.keyDate?.taskId,
   });
 
@@ -53,6 +55,8 @@ export interface RowDates {
   done?: boolean;
   /** The day it was done, where the reader has it. */
   doneOn?: string | null;
+  /** Delivered and waiting for its party (E168): said in place of the plan's own day, which no longer matters. */
+  delivered?: Delivered | null;
   /** It carries the contract's finish date. */
   key?: boolean;
 }
@@ -67,6 +71,7 @@ export function dueParts(locale: Locale, words: Words, d: RowDates): DetailPart[
   const due: DetailPart[] = dueText ? [{ text: dueText, late: d.overdue }] : [];
   // What is done was planned for a day that no longer matters: its agreed date, or else the day it was done.
   if (d.done) return d.due ? due : d.doneOn ? [doneText(locale, d.doneOn, 'short')] : [];
+  if (d.delivered) return [...due, deliveredText(locale, d.delivered, { length: 'short' })];
   if (d.key || d.due === d.planned) return due;
   const passed = d.planned < d.today;
   const template = d.due ? (passed ? words.wasPlanned : words.planned) : passed ? words.wasPlannedOnly : words.plannedOnly;

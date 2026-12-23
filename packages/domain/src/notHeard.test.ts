@@ -129,6 +129,12 @@ describe('the lines', () => {
     expect(lines.map((l) => l.key).sort()).toEqual(['commitment:c-2027-02-24', 'dependency:d15']);
   });
 
+  it('asks nobody for word on a milestone that was delivered and waits for its party (E168)', () => {
+    const owed = { taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', start: '2027-02-21', partyId: null, owners: [yousef], lastCheckin: null, heldUp: false };
+    expect(notHeardLines(base({ commitments: [owed] })).lines.map((l) => l.key)).toEqual(['commitment:m2']);
+    expect(notHeardLines(base({ commitments: [{ ...owed, delivered: true }] })).lines).toEqual([]);
+  });
+
   it('shows the project manager’s own commitments as anyone’s, and asks only someone other than the reader', () => {
     const layla = { personId: 'p-layla', ourSide: true, hasAccount: true };
     const own = { taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', start: '2027-02-21', partyId: null, owners: [layla], lastCheckin: null, heldUp: false };

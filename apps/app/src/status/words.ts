@@ -67,14 +67,15 @@ export function statusTone(status: ShownStatus): 'ink' | 'amber' | 'red' {
 /**
  * A portfolio row's status as shown and its finish in days: "Finished" once its key date's milestone is
  * done with nothing counting (packages/domain `shownStatus`), and the calendar days from its contract date
- * to the day it was done.
+ * to the day it was done, or, while that milestone waits for its party, how many after it the delivery was.
  */
-export function rowFinish(row: { status: ProjectStatus | null; contract: string | null; doneOn: string | null }): { shown: ShownStatus | null; doneDays: number | null } {
-  return { shown: portfolioStatus({ ...row, likely: null }), doneDays: portfolioFinish({ ...row, likely: null }).doneDays };
+export function rowFinish(row: { status: ProjectStatus | null; contract: string | null; doneOn: string | null; deliveredOn?: string | null }): { shown: ShownStatus | null; doneDays: number | null; deliveredDays: number | null } {
+  const { doneDays, deliveredDays } = portfolioFinish({ ...row, likely: null });
+  return { shown: portfolioStatus({ ...row, likely: null }), doneDays, deliveredDays };
 }
 
-/** When an open milestone is expected, else when it is due. */
-const openOn = (m: SponsorMilestone) => m.restToPlan ?? m.atPace ?? m.due ?? '9999-12-31';
+/** The day an open milestone was delivered, while it waits; when one is expected, else when it is due. */
+const openOn = (m: SponsorMilestone) => m.delivered?.on ?? m.restToPlan ?? m.atPace ?? m.due ?? '9999-12-31';
 
 /** Block 2's rows: the last two milestones done and the next two open, each in date order. */
 export function milestoneRows(milestones: readonly SponsorMilestone[]): { done: SponsorMilestone[]; next: SponsorMilestone[] } {

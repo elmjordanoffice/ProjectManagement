@@ -10,6 +10,7 @@
  */
 import type { Commitment } from './commitments';
 import type { OpenQuestion, QuestionFor, QuestionQuote } from './matters';
+import type { Delivered } from './trouble';
 import type { TwoDates } from './whatIf';
 
 /** A question as the brief for a call holds it: what is asked, what it stands on, and what an answer closes. */
@@ -48,6 +49,8 @@ export interface CallOwed {
   other: { on: string; source: string | null } | null;
   /** Where the date comes from: the contract, with its clause; the Schedule; or the register that says when it is needed. */
   from: { kind: 'contract'; source: string | null } | { kind: 'schedule' } | { kind: 'register' };
+  /** There when what we owe them was delivered and waits to be accepted (`isDelivered`, trouble.ts): it is said in place of its date. */
+  delivered?: Delivered;
 }
 
 export interface CallBrief {
@@ -78,7 +81,7 @@ export interface OwedInput {
   clientPartyId: string;
   /** The person records of the client's people. */
   clientPeople: ReadonlySet<string>;
-  commitments: readonly Pick<Commitment, 'taskId' | 'name' | 'due' | 'dueSource' | 'overdue' | 'heldUp' | 'kept' | 'owners' | 'owedToPartyId'>[];
+  commitments: readonly Pick<Commitment, 'taskId' | 'name' | 'due' | 'dueSource' | 'overdue' | 'heldUp' | 'kept' | 'owners' | 'owedToPartyId' | 'delivered'>[];
   /** Each task's dates in the contract, the earlier first (`contractDatesOf`). */
   contractDates: ReadonlyMap<string, readonly { date: string; source: string | null }[]>;
   /** The open dependencies we wait for someone else on, dated. */
@@ -90,7 +93,9 @@ const isTheirs = (c: Pick<Commitment, 'owners'>, people: ReadonlySet<string>) =>
 
 /**
  * What each side owes the other, the soonest first. Work of the client's that cannot start until late
- * work of ours is done is not owed now: it is in `callTopics`, with the days it would run.
+ * work of ours is done is not owed now: it is in `callTopics`, with the days it would run. Nor is what they
+ * have delivered and wait to have accepted. What we delivered stays in what we owe, since it is not done, with
+ * the day it was delivered.
  */
 export function callOwed(input: OwedInput): { weOwe: CallOwed[]; theyOwe: CallOwed[] } {
   const task = (c: OwedInput['commitments'][number]): CallOwed => {
@@ -104,13 +109,14 @@ export function callOwed(input: OwedInput): { weOwe: CallOwed[]; theyOwe: CallOw
       on: contract ? first.date : c.due,
       other: contract && second ? { on: second.date, source: second.source } : null,
       from: contract ? { kind: 'contract', source: first.source } : { kind: 'schedule' },
+      ...(c.delivered ? { delivered: c.delivered } : {}),
     };
   };
   const open = input.commitments.filter((c) => !c.kept);
   return {
     weOwe: open.filter((c) => c.owedToPartyId === input.clientPartyId && !isTheirs(c, input.clientPeople)).map(task).sort(byDay),
     theyOwe: [
-      ...open.filter((c) => isTheirs(c, input.clientPeople) && !(c.heldUp && c.overdue)).map(task),
+      ...open.filter((c) => isTheirs(c, input.clientPeople) && !c.delivered && !(c.heldUp && c.overdue)).map(task),
       ...input.dependencies
         .filter((d) => d.partyId === input.clientPartyId || (d.personId !== null && input.clientPeople.has(d.personId)))
         .map((d): CallOwed => ({ kind: 'entry', id: d.id, name: d.title, label: d.label, on: d.neededBy, other: null, from: { kind: 'register' } })),

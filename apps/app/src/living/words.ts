@@ -4,7 +4,7 @@
  * date comes from; and a rule as a sentence. Everything here only words what code computed.
  */
 import { weekdayOf, type CalendarRow, type DueRule, type Occurrence, type Offset, type SourceLabel } from '@almodeer/domain';
-import { contractSource, doneText, formatDate, formatMoneyMinor, intlTag, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { contractSource, deliveredText, doneText, formatDate, formatMoneyMinor, intlTag, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 
 /** A calendar date as words with its weekday: "Wednesday 24 March 2027". */
 export function fullDay(locale: Locale, iso: string): string {
@@ -174,8 +174,8 @@ export function rowWhen(
   if (row.group === 'needs_a_date') return { when: row.needs ? m.dates.needs[row.needs] : m.dates.needs.rule, rule: reading };
   const dated = row.occurrence ? occurrenceWords(locale, m, row.occurrence) : null;
   const sentence = row.rule ? ruleWords(locale, m, row.rule, tasks) : null;
-  // Beside "Done", the contract's date is said to be the date it was due, never read as the day it was done.
-  if (dated && row.occurrence?.mark) return { when: interpolate(m.dates.dueWas, { date: dated }), rule: sentence };
+  // Beside "Done" or "Delivered", the contract's date is said to be the date it was due, never read as the day it was done.
+  if (dated && (row.occurrence?.mark || row.occurrence?.delivered)) return { when: interpolate(m.dates.dueWas, { date: dated }), rule: sentence };
   if (row.group === 'when_it_happens' && dated) return { when: dated, rule: sentence };
   if (row.group === 'when_it_happens' || row.group === 'always') return { when: sentence ?? m.dates.words.always, rule: null };
   return { when: dated ?? m.dates.words.missing, rule: null };
@@ -186,6 +186,12 @@ export function markWords(locale: Locale, m: Messages, mark: NonNullable<Occurre
   return mark.status === 'done' ? doneText(locale, mark.on) : m.dates.marked[mark.status];
 }
 
+/** What a row says beside its name: its mark, or, for a milestone that waits for its party, "Delivered on 10 March 2027, waiting for the client". */
+export function stateWords(locale: Locale, m: Messages, o: Pick<Occurrence, 'mark' | 'delivered'>): string | null {
+  if (o.mark) return markWords(locale, m, o.mark);
+  return o.delivered ? deliveredText(locale, o.delivered) : null;
+}
+
 /**
  * What a row says about its reminder: none for a date that fell before its rule was confirmed, and a
  * warning for one that passed unmarked. A rule set to remind no days ahead says nothing more. A
@@ -194,7 +200,7 @@ export function markWords(locale: Locale, m: Messages, mark: NonNullable<Occurre
  */
 export function reminderWords(locale: Locale, m: Messages, row: Pick<CalendarRow, 'rule' | 'occurrence'>): { text: string; late?: boolean } | null {
   const o = row.occurrence;
-  if (!o || o.mark) return null;
+  if (!o || o.mark || o.delivered) return null;
   if (o.state === 'earlier') return { text: m.dates.noReminder };
   if (o.state === 'passed') return { text: m.dates.passed, late: true };
   if (o.remindFrom && (!row.rule || row.rule.remindDays > 0)) return { text: interpolate(m.dates.reminderFrom, { date: fullDay(locale, o.remindFrom) }) };

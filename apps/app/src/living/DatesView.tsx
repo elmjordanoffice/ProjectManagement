@@ -55,7 +55,7 @@ import { PaymentEventSheet } from './PaymentEventSheet';
 import { IssueNotice } from './IssueNotice';
 import { EditRuleSheet, FactRuleSheet } from './RuleSheet';
 import { markTarget } from './rules';
-import { calendarLine, fullDay, markWords, monthWords, readsAs, reminderWords, rowTitle, rowWhen, sourceWords } from './words';
+import { calendarLine, fullDay, monthWords, readsAs, reminderWords, rowTitle, rowWhen, sourceWords, stateWords } from './words';
 
 type Open =
   | { kind: 'fact'; factId: string; label: string; ruleId?: string; version?: number; issueIds?: readonly string[] }
@@ -233,6 +233,7 @@ function DateRow({ row, data, issueNotice, onOpen }: { row: CalendarRowView; dat
   const o = row.occurrence;
   const tasks = useMemo(() => new Map(row.planTask ? [[row.planTask.id, row.planTask.name]] : []), [row.planTask]);
   const reminder = reminderWords(t.locale, t.m, row);
+  const state = o ? stateWords(t.locale, t.m, o) : null;
   const version = row.rule ? data.versions[row.rule.id] : undefined;
   const pm = data.isProjectManager;
 
@@ -276,7 +277,7 @@ function DateRow({ row, data, issueNotice, onOpen }: { row: CalendarRowView; dat
             <Text variant="body" weight="600" autoDirection style={{ flexShrink: 1 }}>
               {title}
             </Text>
-            {o?.mark ? <Status tone="ink" label={markWords(t.locale, t.m, o.mark)} /> : null}
+            {state ? <Status tone="ink" label={state} /> : null}
             {row.linkState === 'changed' ? <Status tone="amber" label={t.m.dates.checkAgain} /> : null}
             {row.issueIds.length > 0 ? <Status tone="amber" label={t.m.dates.openIssue} /> : null}
           </View>

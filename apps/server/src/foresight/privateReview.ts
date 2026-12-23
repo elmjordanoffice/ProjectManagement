@@ -39,6 +39,7 @@ export async function prepareReviews(tx: Tx, projectId: string, userId: string, 
       name: t.name,
       done: t.status === 'done',
       doneOn: t.doneOn,
+      delivered: !!t.delivered,
       dateOn: due.get(t.id)?.due ?? t.deadline ?? t.baseline?.finish ?? t.finish,
     }));
   const made = (
@@ -71,7 +72,8 @@ export async function prepareReviews(tx: Tx, projectId: string, userId: string, 
       taskId: c.taskId,
       name: c.name as string | null,
       due: c.due,
-      done: c.kept,
+      // Delivered and waiting for its party, it was not missed.
+      done: c.kept || !!c.delivered,
       party: c.owners.some((o) => otherParty.has(partyOf.get(o.personId) ?? '')),
       contractDate: c.owedToPartyId !== null && c.dueSource === 'deadline',
     }));

@@ -491,6 +491,45 @@ describe('the seeded patient portal (sections 9.8 and 10; section 1, items 11 an
     expect(warning.reasons.map((r) => r.key)).toEqual(['likely_after_contract']);
   });
 
+  describe('a milestone delivered and waiting for its party (E168)', () => {
+    const withDelivery = (seed: Awaited<ReturnType<typeof seedProject>>, id: string, deliveredOn: string | null) => {
+      const evidence = seedEvidence(seed);
+      return { ...evidence, schedule: { ...evidence.schedule, tasks: evidence.schedule.tasks.map((t) => (t.id === id ? { ...t, deliveredOn } : t)) } };
+    };
+
+    it('misses no contract date, on time or late, while the client has not answered, and misses it again once they send it back', async () => {
+      const seed = await seedProject();
+      const m2 = planId('m2');
+      const first = projectStatus({ day: '2027-03-10', evidence: seedEvidence(seed), previous: null });
+      expect(keys(first)).toEqual(['contract_date_missed']);
+      for (const [on, daysAfter] of [['2027-03-07', 0], ['2027-03-09', 2]] as const) {
+        const evidence = withDelivery(seed, m2, on);
+        const waiting = projectStatus({ day: '2027-03-10', evidence, previous: first.stored });
+        expect(waiting).toMatchObject({ status: 'on_track', since: '2027-03-10', reasons: [] });
+        expect(contractDates(evidence, waiting.forecast, moveUnfinishedWork(moveInputOf(evidence.schedule, '2027-03-10'))).find((d) => d.taskId === m2)).toMatchObject({ met: false, done: false, delivered: { on, daysAfter } });
+        // Sent back a month later: its delivery does not stand, and the reason is there again from the day after its date.
+        const back = projectStatus({ day: '2027-04-11', evidence: withDelivery(seed, m2, null), previous: waiting.stored });
+        expect(back.reasons.find((r) => r.key === 'contract_date_missed')).toMatchObject({ since: '2027-03-08', items: [{ taskId: m2, due: '2027-03-07' }] });
+      }
+    });
+
+    it('the key date itself: past its contract date it is not Off track, and the likely date no longer counts against it', () => {
+      const live = (deliveredOn: string | null) =>
+        jabalSahr({}, [
+          task('load', 10, { name: 'Load the clinic list', constraintType: 'SNET', constraintDate: '2027-03-01', percentComplete: 100, status: 'done' }),
+          task('live', 0, { name: 'Booking live', deadline: '2027-06-30', deadlineSource: 'Clause 3.4', owedToParty: true, deliveredOn }),
+        ]);
+      const evidence = (deliveredOn: string | null) => ({ ...live(deliveredOn), schedule: { ...live(deliveredOn).schedule, links: [fs('load', 'live')] } });
+      const missed = projectStatus({ day: '2027-07-04', evidence: evidence(null), previous: null });
+      expect(missed).toMatchObject({ status: 'off_track' });
+      expect(keys(missed)).toContain('key_date_missed');
+      const waiting = projectStatus({ day: '2027-07-04', evidence: evidence('2027-06-29'), previous: null });
+      expect(waiting).toMatchObject({ status: 'on_track', reasons: [], building: [] });
+      expect(waiting.forecast).toMatchObject({ delivered: { on: '2027-06-29', daysAfter: 0 }, done: null });
+      expect(waiting.forecast.case).not.toBe('finished');
+    });
+  });
+
   it("clears Solution design accepted's reason at once when Salma Rahman's acceptance is recorded", async () => {
     const seed = await seedProject();
     const first = projectStatus({ day: '2027-03-10', evidence: seedEvidence(seed), previous: null });

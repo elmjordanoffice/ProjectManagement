@@ -203,6 +203,9 @@ describe('the demo (section 12.11)', () => {
       { taskId: 'open', due: '2027-03-10', finish: '2027-03-15', daysLate: 5 },
       { taskId: 'done', due: '2027-03-02', finish: '2027-03-07', daysLate: 5 },
     ]);
+    // A milestone delivered and waiting for its party finished late, or did not, on the day it was delivered (E168).
+    expect(finishingLate([task('open', { deliveredOn: '2027-03-04' })], moved)).toEqual([{ taskId: 'open', due: '2027-03-02', finish: '2027-03-04', daysLate: 2 }]);
+    expect(finishingLate([task('open', { deliveredOn: '2027-03-02' })], moved)).toEqual([]);
   });
 });
 

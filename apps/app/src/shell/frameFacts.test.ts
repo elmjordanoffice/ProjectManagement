@@ -125,6 +125,12 @@ describe('go-live in the frame', () => {
     expect(goLiveOf({ ...finish, finished: { on: null, days: null }, restToPlan: null, atPace: null }, null, project)).toEqual(untold);
   });
 
+  it('counts no days past the contract’s date while its milestone is delivered and waits for its party, and lands it nowhere', () => {
+    const waits = { today: '2027-09-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: null, metOn: null, untold: true };
+    expect(goLiveOf({ ...finish, today: '2027-09-10', delivered: { on: '2027-08-30', daysAfter: 0, to: 'client' }, restToPlan: null, atPace: null }, null, project)).toEqual(waits);
+    expect(goLiveOf(null, { done: false, on: null, deliveredOn: '2027-08-30' }, { ...project, today: '2027-09-10' })).toEqual(waits);
+  });
+
   it('is nothing without a contract date, and keeps the date where only the first day is missing', () => {
     expect(goLiveOf(null, running, { ...project, finishesOn: null })).toBeNull();
     expect(goLiveOf(finish, null, { ...project, startsOn: null })).toMatchObject({ start: null, due: { on: '2027-08-31' }, lands: { plan: '2027-10-05', pace: '2027-12-08' } });

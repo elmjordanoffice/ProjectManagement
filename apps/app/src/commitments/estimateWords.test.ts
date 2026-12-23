@@ -32,6 +32,14 @@ describe('work that is done', () => {
   });
 });
 
+describe('a milestone delivered and waiting for its party', () => {
+  it('says the day it was delivered, and nothing its owner said of when it would land', () => {
+    const waiting = { kept: false, doneOn: null, delivered: { on: '2027-03-05', daysAfter: 0, to: 'client' as const }, confidence: null, confidenceOn: null, expectedOn: null, stale: false };
+    expect(estimateStatus('en', en, waiting)).toEqual({ tone: 'grey', label: 'Delivered on 5 Mar 2027' });
+    expect(plain(estimateStatus('ar', ar, waiting).label)).toBe('سُلِّم في 5 مارس 2027');
+  });
+});
+
 describe('the reason a held-up commitment shows', () => {
   const people: Record<string, string> = { yousef: 'Yousef Karim', dana: 'Dana Yassin' };
   const nameOf = (id: string) => people[id] ?? '';
