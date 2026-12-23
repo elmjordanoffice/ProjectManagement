@@ -3,7 +3,7 @@
  * place of a pile of labels (UX-46). "Late: due 10 Feb, 50% done, owner says at risk." Its dot
  * takes the state's colour from the one map of status colours (docs/design-system.md, 3.2).
  */
-import { contractDateText, doneText, formatPercent, interpolate, type Locale, type Messages } from '@almodeer/i18n';
+import { contractDateText, deliveredText, doneText, formatPercent, interpolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { Confidence } from '@almodeer/domain';
 import type { PlanSnapshot, PlanTask } from './data';
 import { agreedDate, openContractDates } from './due';
@@ -25,12 +25,13 @@ export interface LineCommitment {
   canCheckIn: boolean;
 }
 
-type LineTask = Pick<PlanTask, 'id' | 'status' | 'progress' | 'summary' | 'milestone' | 'percentComplete' | 'due' | 'dueSource' | 'deadlines' | 'start' | 'finish' | 'doneOn' | 'late' | 'waiting' | 'behind'>;
+type LineTask = Pick<PlanTask, 'id' | 'status' | 'progress' | 'summary' | 'milestone' | 'percentComplete' | 'due' | 'dueSource' | 'deadlines' | 'start' | 'finish' | 'doneOn' | 'late' | 'waiting' | 'behind'> & Partial<Pick<PlanTask, 'delivered'>>;
 
 export function taskLine(locale: Locale, m: Messages, plan: Pick<PlanSnapshot, 'today' | 'keyDate'>, task: LineTask, c: LineCommitment | null): { tone: (typeof PROGRESS_TONE)[keyof typeof PROGRESS_TONE]; text: string } {
   const w = m.task.line;
   const date = (iso: string) => day(locale, iso, 'short');
   if (task.status === 'done') return { tone: PROGRESS_TONE.done, text: task.doneOn ? interpolate(w.doneOn, { date: date(task.doneOn) }) : doneText(locale, null) };
+  if (task.delivered) return { tone: stateTone(task, plan.today), text: `${deliveredText(locale, task.delivered)}.` };
   const state = stateWord(m, task, plan.today);
   const facts: string[] = [];
   // The agreed date when there is one, else the plan's: a planned day that has passed is said as what it

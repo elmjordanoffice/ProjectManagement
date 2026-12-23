@@ -80,7 +80,7 @@ export const reportingEn = {
     },
     onTrack: '{status} when none of these applies.',
     closing:
-      'The worst status that applies is shown. A reason that comes from a date counts from the day after it. A reason that must hold for some days stops counting once it has not held for 5 working days in a row. Days are working days on the project’s calendar, in {zone}.',
+      'The worst status that applies is shown. A milestone delivered and waiting to be accepted counts for none of these reasons unless it is sent back. A reason that comes from a date counts from the day after it. A reason that must hold for some days stops counting once it has not held for 5 working days in a row. Days are working days on the project’s calendar, in {zone}.',
     version: 'Rule version {version}, in use since {date}.',
     /** The project's time zone as the closing paragraph names it. */
     zone: '{city} time',

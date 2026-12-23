@@ -135,6 +135,11 @@ describe('which milestones call for a review', () => {
     ]);
   });
 
+  it('not for one delivered and waiting for its party, which was not missed (E168)', () => {
+    const waits = milestones.map((m) => (m.taskId === 'm2' ? { ...m, delivered: true } : m));
+    expect(reviewsDue({ today: '2027-03-10', milestones: waits, made: [] }).map((r) => r.taskId)).toEqual(['kickoff']);
+  });
+
   it('after that, each one done or passed since, and never again one already prepared, deleted or not', () => {
     const made = [
       { taskId: 'kickoff', occasion: 'done' as const, on: '2027-01-17' },

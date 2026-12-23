@@ -9,6 +9,7 @@ import { SIDES, isIsoDate, type Side } from './contract';
 import { resolveFactLink, worstState, type CurrentFact, type FactLink, type FactLinkState } from './factLink';
 import { foldText } from './textFold';
 import { readTiming, type DueEvent, type DueMode, type Offset, type Rhythm, type TimingReading } from './timing';
+import type { Delivered } from './trouble';
 import { addCalendarDays, addMonthsClamped, addWorkingDays, monthOf, type WorkCalendar } from './workCalendar';
 
 /** A reminder starts this many working days before its date unless the manager changes it. */
@@ -159,6 +160,8 @@ export interface ExtraDate {
   done: boolean;
   /** The day it was done or paid; null while it is not, and when no day is recorded. */
   doneOn: string | null;
+  /** There while it is a milestone delivered and waiting for its party (`deliveredOf` in trouble.ts): it is not late then, and nobody is reminded of it. */
+  delivered?: Delivered | null;
   remindDays: number;
 }
 
@@ -180,7 +183,7 @@ export interface DueContext {
  * - window: its reminder has started and the date has not passed;
  * - passed: the date passed after the rule was confirmed, and it is not marked;
  * - earlier: the date fell before the rule was confirmed, so it takes no reminder and is never late;
- * - marked: done or not needed.
+ * - marked: done or not needed, or, for a milestone of the plan, delivered and waiting for its party (`delivered`, E168).
  */
 export type OccurrenceState = 'upcoming' | 'window' | 'passed' | 'earlier' | 'marked';
 
@@ -197,6 +200,8 @@ export interface Occurrence {
   state: OccurrenceState;
   /** `on`: the day it was done, where the plan or the payment records one; never the day it was due. */
   mark: { status: DueMarkStatus; note: string | null; on: string | null } | null;
+  /** There for a milestone of the plan delivered and waiting for its party: it has no mark, and is neither late nor reminded of. */
+  delivered?: Delivered;
   linkState: FactLinkState;
   /** The open issues the date relies on: those whose quotes hold dates first, then the rest. */
   issueIds: readonly string[];
@@ -396,6 +401,7 @@ function dated(
     remindDays: number;
     confirmedOn: string | null;
     mark: Occurrence['mark'];
+    delivered?: Delivered;
     linkState: FactLinkState;
     issueIds: readonly string[];
   },
@@ -410,8 +416,9 @@ function dated(
     candidates: input.candidates && input.candidates.map((c) => ({ ...c, nonWorking: !ctx.calendar.isWorkday(c.date) })),
     nonWorking: !ctx.calendar.isWorkday(on),
     remindFrom: earlier ? null : reminder,
-    state: stateOf(on, confirmedOn, input.mark !== null, reminder, ctx.today),
+    state: stateOf(on, confirmedOn, input.mark !== null || input.delivered !== undefined, reminder, ctx.today),
     mark: input.mark,
+    ...(input.delivered ? { delivered: input.delivered } : {}),
     linkState: input.linkState,
     issueIds: input.issueIds,
   };
@@ -596,6 +603,7 @@ export function calendarView(rules: readonly DueRule[], unplaced: readonly Unpla
     occurrence: dated(ctx, {
       ruleId: null, subject: { kind: x.source === 'plan' ? 'task' : 'payment', id: x.id, label: x.label }, on: x.on, candidates: x.candidates ?? null,
       remindDays: x.remindDays, confirmedOn: null, mark: x.done ? { status: 'done', note: null, on: x.doneOn } : null, linkState: 'current', issueIds: x.issueIds ?? [],
+      ...(!x.done && x.delivered ? { delivered: x.delivered } : {}),
     }),
   }));
   const ruleRows = DATED_GROUPS.flatMap((g) => groups[g]);

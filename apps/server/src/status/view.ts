@@ -30,7 +30,7 @@ export type ReasonView = StatusReasonView;
  * project with sprints, each release's forecast and why it may be too early (docs/delivery-and-agile.md
  * section 17.3), which its method text names before step 3c's.
  */
-export type ForecastView = Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'latest' | 'pace' | 'remaining' | 'needed' | 'baselineSavedOn' | 'against' | 'oneDate' | 'done'> & {
+export type ForecastView = Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'latest' | 'pace' | 'remaining' | 'needed' | 'baselineSavedOn' | 'against' | 'oneDate' | 'done' | 'delivered'> & {
   calendar: { workingWeekdays: number[]; holidays: string[] };
   agile: Pick<AgileFinishForecast['agile'], 'method' | 'releases' | 'tooEarly' | 'stepPace'> | null;
   /**
@@ -132,6 +132,7 @@ export function forecastView(run: StatusRun, reader: Exclude<StatusReaderKind, '
     against: f.against,
     oneDate: f.oneDate,
     done: f.done && reader === 'other' ? { on: f.done.on, days: f.done.days } : f.done,
+    ...(f.delivered ? { delivered: f.delivered } : {}),
     calendar: { workingWeekdays: [...cal.workingWeekdays], holidays: [...cal.holidays] },
     agile: 'agile' in f ? { method: (f as AgileFinishForecast).agile.method, releases: (f as AgileFinishForecast).agile.releases, tooEarly: (f as AgileFinishForecast).agile.tooEarly, stepPace: (f as AgileFinishForecast).agile.stepPace } : null,
     chances: run.replay.finish,

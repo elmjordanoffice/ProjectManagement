@@ -316,10 +316,11 @@ describe('each kind of line, for each role who gets it and for those who must no
   });
 
   it('runs the status rule before it lists the status, as every read of the status does', () => {
-    // The move to off track was written by hand; the list's own read ran the rule on the evidence, which records At risk again.
+    // The move to off track was written by hand; the list's own read ran the rule on the evidence. The one date missed was the design's,
+    // delivered since and waiting for the client, so nothing puts the project at risk any more (E168).
     for (const who of ['omar', 'faris'] as const) {
       const newest = lists[who].find((l) => l.kind === 'status')!;
-      expect(newest.kind === 'status' && [newest.status, newest.before?.status], who).toEqual(['at_risk', 'off_track']);
+      expect(newest.kind === 'status' && [newest.status, newest.before?.status], who).toEqual(['on_track', 'off_track']);
       // Dated on the day the rule ran for, as the status block's "Updated" line is.
       expect(newest.day, who).toBe(TODAY);
     }
@@ -462,6 +463,15 @@ describe('beyond 200 lines (E29)', () => {
 });
 
 describe('items newly overdue, and what each space lists', () => {
+  it('lists nothing as late of a milestone delivered and waiting for the client, and lists it once the client sends it back (E168)', async () => {
+    const design = async () => (await look('omar')).lines.filter((l) => l.kind === 'overdue' && l.task === 'Solution design accepted').length;
+    await lookedAgo('omar', 'today', '5 days');
+    expect(await design()).toBe(0);
+    await as('layla', (q) => q("update acceptance set status = 'defects', defects_on = $2, defects_note = 'Two screens are missing.', version = version + 1 where task_id = $1", [planId('m2'), TODAY]));
+    await lookedAgo('omar', 'today', '5 days');
+    expect(await design()).toBe(1);
+  });
+
   it('lists the commitments due after the day of the last look and before today, by role: every one, their own, milestones', async () => {
     for (const who of ['layla', 'yousef', 'omar'] as const) await lookedAgo(who, 'today', '5 days');
     const all = (await api('layla').commitments.list.query({ projectId: P })).commitments;

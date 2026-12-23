@@ -37,6 +37,13 @@ describe('the one state a row says', () => {
     expect(stateTone(both, TODAY)).toBe('red');
   });
 
+  it('says that a milestone waiting for its party is delivered, whatever its planned day, and washes no row for it', () => {
+    const m2 = { ...task, milestone: true, start: '2027-02-28', finish: '2027-02-28', delivered: { on: '2027-03-05', daysAfter: 0, to: 'client' as const } };
+    expect([word(m2), stateWord(ar, m2, TODAY), stateTone(m2, TODAY), todayState(m2, TODAY)]).toEqual(['Delivered', 'سُلِّم', 'grey', null]);
+    // Sent back, it is late again.
+    expect(word({ ...m2, delivered: null, late: true } as typeof task)).toBe('Late');
+  });
+
   it('calls work late by its due date, and work past only the day it was planned for says so', () => {
     expect(word({ ...task, late: true })).toBe('Late');
     expect(word({ ...task, finish: '2027-03-09', progress: 'late', behind: true })).toBe('Past its planned day');

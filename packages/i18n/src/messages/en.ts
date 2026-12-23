@@ -468,6 +468,7 @@ export const en = {
     linkHoldsUp: 'Holds up: {items}',
     linkOverdue: '{name} (late)',
     linkDue: '{name} (due {date})',
+    linkDelivered: '{name} (delivered on {date})',
     linkAgreed: '{name} ({date}, as first agreed)',
     /** Their own piece that our side's unfinished work keeps from starting. */
     linkWaitsForTeam: '{name} (it waits for the project team first)',
@@ -911,7 +912,7 @@ export const en = {
     /** What a task is doing today, on the Schedule's rows (docs/plan-and-tasks.md, "Today in the Schedule"). */
     todayState: { underway: 'Under way today', startsToday: 'Starts today', dueToday: 'Due today' },
     /** A row's state where it is neither a stage of the plan's progress nor one of today's: the shared words (troubleWords.ts), agreeing in Arabic with a task. */
-    rowState: { waiting: troubleEn.waiting, pastPlannedDay: troubleEn.pastPlannedDay, shouldHaveStarted: troubleEn.shouldHaveStarted },
+    rowState: { waiting: troubleEn.waiting, pastPlannedDay: troubleEn.pastPlannedDay, shouldHaveStarted: troubleEn.shouldHaveStarted, delivered: 'Delivered' },
     expand: 'Show the tasks under {name}',
     collapse: 'Hide the tasks under {name}',
     editCell: 'Edit {column} of {name}',

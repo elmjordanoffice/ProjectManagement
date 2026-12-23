@@ -24,6 +24,7 @@ import { currencyDigits } from './budget';
 import { budgetForecast, type BudgetForecast } from './budgetForecast';
 import { deadlinesOf, type GivenDate } from './deadlines';
 import { calendarFor, finishedOf, finishForecast, moveInputOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
+import { deliveredOf, type Delivered } from './trouble';
 import { addCalendarDays } from './workCalendar';
 
 /** The rule's version and the day it came into use. A change to the rule is a new version, shown with its date. */
@@ -416,6 +417,8 @@ export interface ContractDate {
   accepted: boolean;
   /** Done, or for a milestone owed to a party, done or accepted. */
   met: boolean;
+  /** Delivered, and waiting for its party (`isDelivered` in trouble.ts): its date is neither missed nor going to be. */
+  delivered?: Delivered;
   /** Its finish with unfinished work moved after today. */
   expected: string;
 }
@@ -461,6 +464,8 @@ export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accep
     if (!first || !expected.has(t.id)) continue;
     const done = (percent.get(t.id) ?? t.percentComplete) >= 100;
     const isAccepted = t.owedToParty && accepted.has(t.id);
+    const met = isMet({ status: done ? 'done' : t.status, owedToParty: t.owedToParty }, isAccepted);
+    const delivered = met ? null : deliveredOf({ ...t, dates: second ? [first.date, second.date] : [first.date] });
     out.push({
       taskId: t.id,
       name: t.name,
@@ -471,7 +476,8 @@ export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accep
       key,
       done,
       accepted: isAccepted,
-      met: isMet({ status: done ? 'done' : t.status, owedToParty: t.owedToParty }, isAccepted),
+      met,
+      ...(delivered ? { delivered } : {}),
       expected: expected.get(t.id)!,
     });
   }
@@ -530,11 +536,11 @@ export function projectStatus(input: StatusInput): StatusResult {
   const all: StatusReason[] = [];
   const timing = (key: StatusReasonKey, since: string, count: number): ReasonTiming => ({ status: STATUS_REASON_RULES[key].status, since, counting: true, countsFrom: null, count });
 
-  // At once, from the day after the date.
+  // At once, from the day after the date. A milestone delivered and waiting for its party met its date, or did not, on the day it was delivered.
   const missedDate = ({ taskId, name, due, source, other, owedToParty }: ContractDate): MissedDate => ({ taskId, name, due, source, other, owedToParty });
-  const missedKey = dates.filter((d) => d.key && !d.done && d.due < day).map(missedDate);
+  const missedKey = dates.filter((d) => d.key && !d.done && !d.delivered && d.due < day).map(missedDate);
   if (missedKey.length > 0) all.push({ key: 'key_date_missed', items: missedKey, ...timing('key_date_missed', dayAfter(minDate(missedKey.map((d) => d.due))), missedKey.length) });
-  const missed = dates.filter((d) => !d.key && !d.met && d.due < day).map(missedDate);
+  const missed = dates.filter((d) => !d.key && !d.met && !d.delivered && d.due < day).map(missedDate);
   if (missed.length > 0) all.push({ key: 'contract_date_missed', items: missed, ...timing('contract_date_missed', dayAfter(minDate(missed.map((d) => d.due))), missed.length) });
   const duties = evidence.duties.filter((d) => d.on < day).map((d) => ({ id: d.id, label: d.label, due: d.on, clause: d.clause }));
   if (duties.length > 0) all.push({ key: 'duty_missed', items: duties, ...timing('duty_missed', dayAfter(minDate(duties.map((d) => d.due))), duties.length) });
@@ -555,9 +561,9 @@ export function projectStatus(input: StatusInput): StatusResult {
     return { status, since: h.firstOn, counting: false, countsFrom: countsFrom(cal, h.firstOn, STATUS_REASON_RULES[key].holdDays), count };
   };
   if (forecast.contract) {
-    // A finished project's finish is a fact, not a likely date: the key date's own reason has already counted it.
-    const t = timed('likely_after_contract', figureHeld(cal, 'likely_after_contract', previous, day, forecast.case !== 'finished' && forecast.against?.side === 'after'), 1);
-    if (t) all.push({ key: 'likely_after_contract', firstOn: held.get('likely_after_contract')!.firstOn!, likely: forecast.finish, contract: forecast.contract.date, back: backOf(cal, held.get('likely_after_contract')!), ...t });
+    // A finished project's finish is a fact, not a likely date: the key date's own reason has already counted it. So is the day a key date still waiting for its party was delivered.
+    const t = timed('likely_after_contract', figureHeld(cal, 'likely_after_contract', previous, day, forecast.case !== 'finished' && !forecast.delivered && forecast.against?.side === 'after'), 1);
+    if (t) all.push({ key: 'likely_after_contract', firstOn: held.get('likely_after_contract')!.firstOn!, likely: forecast.delivered?.on ?? forecast.finish, contract: forecast.contract.date, back: backOf(cal, held.get('likely_after_contract')!), ...t });
   }
   if (budget) {
     const t = timed('cost_forecast_over', figureHeld(cal, 'cost_forecast_over', previous, day, budget.forecast.forecastOver), 1);

@@ -68,8 +68,8 @@ describe('the contract’s own dates, as the plan carries them', () => {
     expect(planRow(groups, 'Go-live')).toMatchObject({ owedBy: 'supplier', sourceLabel: { kind: 'written', source: 'Clause 4.4' }, occurrence: { on: '2027-08-31' } });
     // The contract gives the kick-off no date, so its day is the plan's alone.
     expect(planRow(groups, 'Project kick-off')).toMatchObject({ group: 'earlier', sourceLabel: { kind: 'plan', taskName: 'Project kick-off' } });
-    // The date gone by stands apart from those coming up.
-    expect(planRow(groups, 'Solution design accepted')).toMatchObject({ group: 'passed', occurrence: { on: '2027-03-07', state: 'passed' } });
+    // The date gone by stands apart from those coming up. Its milestone was delivered on 10 March and waits for the client, so nothing about it is passed (E168).
+    expect(planRow(groups, 'Solution design accepted')).toMatchObject({ group: 'earlier', occurrence: { on: '2027-03-07', state: 'marked', mark: null, delivered: { on: '2027-03-10', daysAfter: 3, to: 'client' } } });
     expect(groups.coming_up!.every((r) => r.occurrence!.on! >= '2027-03-10')).toBe(true);
   });
 

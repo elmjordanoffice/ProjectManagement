@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { finishOf } from '@almodeer/domain';
-import { datesOf, expectedTrack } from './finishDates';
+import { datesOf, expectedTrack, finishTone } from './finishDates';
 
 const TODAY = '2027-03-10';
 const plan = { today: TODAY, keyDate: { taskId: 'g' } };
@@ -33,5 +33,18 @@ describe('the dates of a milestone in the plan', () => {
     // Done with no day recorded: counted, and drawn nowhere.
     expect(track[0]).toMatchObject({ done: true, date: null });
     expect(track[1]).toMatchObject({ date: '2027-07-11', due: '2027-06-15', other: { date: '2027-06-22' }, restToPlan: '2027-07-11', expectedAfter: true });
+  });
+
+  it('are the day it was delivered while it waits for its party, neither late nor expected', () => {
+    const delivered = { on: '2027-03-05', daysAfter: 0, to: 'client' as const };
+    const dates = datesOf({ ...row, deadlines: [{ date: '2027-03-07', source: null }], expected: '2027-04-04', delivered }, plan, null);
+    expect(dates).toMatchObject({ done: false, delivered, late: false, after: false, restToPlan: null });
+    expect(expectedTrack([{ id: 'b', name: 'Design', key: false, ...dates }])[0]).toMatchObject({ date: '2027-03-05', done: false, delivered, late: false });
+  });
+
+  it('are judged for the key date by the day it was delivered, whatever today is', () => {
+    const on = (day: string) => finishTone({ ...finish, today: '2027-10-01', delivered: { on: day, daysAfter: 0 }, restToPlan: null, atPace: null });
+    expect([on('2027-08-31'), on('2027-09-01')]).toEqual(['green', 'red']);
+    expect(finishTone({ ...finish, today: '2027-10-01' })).toBe('red');
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
-import { contractDateText, doneText, dueDayText, expectedText, finishBasis, finishDateLabel, finishLine, finishSentence, missedCountText, noDateText, type FinishForWords } from './finishWords';
+import { contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishDateLabel, finishLine, finishSentence, missedCountText, noDateText, type FinishForWords } from './finishWords';
 
 const plain = (s: string | null) => s?.replaceAll(FSI, '').replaceAll(PDI, '').replaceAll('\u00A0', ' ') ?? null;
 
@@ -50,6 +50,13 @@ describe('when a project finishes, in one set of words', () => {
     expect(finishLine('en', { ...LAB, contract: null, finished: { on: '2026-09-30', days: null } })).toBe('Finished on 30 September 2026');
     // Done, with no day recorded: no day is made up.
     expect([finishLine('en', { ...LAB, finished: { on: null, days: null } }), finishLine('ar', { ...LAB, finished: { on: null, days: null } })]).toEqual(['Done', 'أُنجز']);
+  });
+
+  it('says a delivery that waits in place of the dates it was expected (E168)', () => {
+    const waits: FinishForWords = { ...DEMO, delivered: { on: '2027-09-05', daysAfter: 5, to: 'client' } };
+    expect(finishSentence('en', waits)).toBe('Delivered on 5 September 2027, 5 days after its date, waiting for the client.');
+    expect(finishLine('en', waits, 'medium')).toBe('Delivered on 5 Sep 2027, 5 days after its date, waiting for the client');
+    expect(finishSentence('ar', waits)).toBe('سُلِّم في 5 سبتمبر 2027، بعد موعده بـ5 أيام، وهو بانتظار العميل.');
   });
 
   it('gives the reason where there is too little to go on', () => {
@@ -113,5 +120,39 @@ describe('a milestone’s dates', () => {
     expect([missedCountText('en', 'metLate', 1), missedCountText('en', 'metLate', 2)]).toEqual(['1 contract date met late', '2 contract dates met late']);
     expect([missedCountText('ar', 'metLate', 1), missedCountText('ar', 'metLate', 2)]).toEqual(['موعد واحد في العقد أُنجز عمله بعد فواته', 'موعدان في العقد أُنجز عملهما بعد فواتهما']);
     expect([missedCountText('ar', 'missed', 1), missedCountText('ar', 'missed', 2), missedCountText('ar', 'expected', 3)]).toEqual(['فات موعد واحد في العقد', 'فات موعدان في العقد', 'يُتوقَّع أن تفوت 3 مواعيد في العقد']);
+  });
+});
+
+describe('a milestone delivered and waiting for its party (E168)', () => {
+  const on = '2027-03-10';
+  it('says the day it was delivered, how late that was, and whom it waits for', () => {
+    expect(deliveredText('en', { on, daysAfter: 0, to: 'client' })).toBe('Delivered on 10 March 2027, waiting for the client');
+    expect(deliveredText('en', { on: '2027-03-20', daysAfter: 5, to: 'client' })).toBe('Delivered on 20 March 2027, 5 days after its date, waiting for the client');
+    expect(deliveredText('en', { on, daysAfter: 1, to: 'party' }, { party: 'Najd Cloud Services', length: 'medium' })).toBe('Delivered on 10 Mar 2027, 1 day after its date, waiting for Najd Cloud Services');
+    expect(deliveredText('ar', { on, daysAfter: 0, to: 'client' })).toBe('سُلِّم في 10 مارس 2027، وهو بانتظار العميل');
+    expect(deliveredText('ar', { on, daysAfter: 2, to: 'party' }, { party: 'الاعتماد' })).toBe('سُلِّم في 10 مارس 2027، بعد موعده بيومين، وهو بانتظار الاعتماد');
+    expect([1, 2, 5, 12, 100].map((n) => deliveredText('ar', { on, daysAfter: n, to: null }))).toEqual([
+      'سُلِّم في 10 مارس 2027، بعد موعده بيوم واحد، ولم يُسجَّل منجزًا بعد',
+      'سُلِّم في 10 مارس 2027، بعد موعده بيومين، ولم يُسجَّل منجزًا بعد',
+      'سُلِّم في 10 مارس 2027، بعد موعده بـ5 أيام، ولم يُسجَّل منجزًا بعد',
+      'سُلِّم في 10 مارس 2027، بعد موعده بـ12 يومًا، ولم يُسجَّل منجزًا بعد',
+      'سُلِّم في 10 مارس 2027، بعد موعده بـ100 يوم، ولم يُسجَّل منجزًا بعد',
+    ]);
+  });
+
+  it('says that it only waits to be marked done when it is owed to nobody, and no more than is known where the party is not', () => {
+    expect(deliveredText('en', { on, daysAfter: null, to: null })).toBe('Delivered on 10 March 2027, not marked done yet');
+    expect([deliveredText('en', { on, daysAfter: null }), deliveredText('en', { on, daysAfter: null, to: 'party' })]).toEqual(Array(2).fill('Delivered on 10 March 2027, waiting to be accepted'));
+  });
+
+  it('tells the client’s own representative by when their answer is due, and nothing of a delivery they were not asked about', () => {
+    const d = { on, daysAfter: 0, answerBy: '2027-03-24' };
+    expect(deliveredToYouText('en', d, '2027-03-12')).toBe('Delivered on 10 March 2027. Your answer is due by 24 March.');
+    expect(deliveredToYouText('en', d, '2027-03-24')).toBe('Delivered on 10 March 2027. Your answer is due by 24 March.');
+    expect(deliveredToYouText('en', { ...d, daysAfter: 3 }, '2027-03-25')).toBe('Delivered on 10 March 2027, 3 days after its date. Your answer was due by 24 March.');
+    expect(deliveredToYouText('en', { ...d, on: '2027-12-28', answerBy: '2028-01-11' }, '2027-12-28')).toBe('Delivered on 28 December 2027. Your answer is due by 11 January 2028.');
+    expect(deliveredToYouText('en', { ...d, answerBy: null }, on)).toBe('Delivered on 10 March 2027. It waits for your answer.');
+    expect(deliveredToYouText('ar', d, on)).toBe('سُلِّم في 10 مارس 2027. وموعد ردّك أقصاه 24 مارس.');
+    expect(deliveredToYouText('en', { on: null, daysAfter: null, answerBy: null }, on)).toBeNull();
   });
 });

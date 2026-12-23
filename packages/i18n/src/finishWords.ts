@@ -2,7 +2,8 @@
  * When something finishes, in one set of words for every page, file and panel (docs/architecture.md
  * section 3.19). A date is never said without what it rests on: the contract's, "if the rest goes to plan",
  * or "at the pace so far"; a finished project's is the day it was done, which is the day it was delivered
- * where a delivery is recorded (E164). The dates are worked out by
+ * where a delivery is recorded (E164), and a milestone's delivered and waiting for its party is said as that
+ * and never as a date still to come (E168). The dates are worked out by
  * packages/domain/src/finish.ts and `contractDates` of packages/domain/src/status.ts; this only says them.
  */
 import { formatDate, interpolate, pluralise, type Locale } from './format';
@@ -33,6 +34,15 @@ export interface FinishForWords {
   atPace: DateForWords | null;
   oneDate: boolean;
   noDate: keyof typeof finishEn.noDate | null;
+  /** Delivered, and waiting for its party: said in place of the dates it is expected. */
+  delivered?: DeliveredForWords;
+}
+
+/** A delivery that waits, as its words read it (packages/domain `Delivered`). `to` is left out where the reader is not told whom it waits for. */
+export interface DeliveredForWords {
+  on: string;
+  daysAfter: number | null;
+  to?: 'client' | 'party' | null;
 }
 
 /** A date's label: "Contract date", "If the rest goes to plan", "At the pace so far", "Finished". */
@@ -77,14 +87,50 @@ export function finishedInFull(locale: Locale, f: NonNullable<FinishForWords['fi
 }
 
 /**
+ * A milestone delivered and waiting for its party (E168), for every page, file and report: "Delivered on 10 March
+ * 2027, waiting for the client", or "Delivered on 20 March 2027, 5 days after its date, waiting for the client" when
+ * it was late. Another party is named where `party` gives its name; one owed to nobody waits only to be marked done.
+ */
+export function deliveredText(locale: Locale, d: DeliveredForWords, options: { party?: string | null; length?: DateLength } = {}): string {
+  const w = words(locale).delivered;
+  const delivered = deliveredOnText(locale, d, options.length);
+  if (d.to === null) return interpolate(w.nobody, { delivered });
+  if (d.to === 'client') return interpolate(w.client, { delivered });
+  return d.to === 'party' && options.party ? interpolate(w.party, { delivered, party: isolateName(locale, options.party) }) : interpolate(w.acceptance, { delivered });
+}
+
+/** The day alone, where there is no room for the rest, as beside a mark on a track: "Delivered on 10 Mar 2027". */
+export const deliveredDayText = (locale: Locale, on: string, length: DateLength = 'long'): string => deliveredOnText(locale, { on, daysAfter: null }, length);
+
+const deliveredOnText = (locale: Locale, d: { on: string; daysAfter: number | null }, length: DateLength = 'long'): string => {
+  const w = words(locale).delivered;
+  return interpolate(w.on, { date: dateOf(locale, d.on, length), after: d.daysAfter ? pluralise(locale, w.after, d.daysAfter) : '' });
+};
+
+/**
+ * The same to the one who answers it, the client's own representative: "Delivered on 10 March 2027. Your answer is
+ * due by 24 March.", by the review's last day where the contract gives one. Null when they were not asked yet, so
+ * their page says nothing of a delivery (packages/domain `PartyDelivery`).
+ */
+export function deliveredToYouText(locale: Locale, d: { on: string | null; daysAfter: number | null; answerBy: string | null }, today: string, length: DateLength = 'long'): string | null {
+  if (d.on === null) return null;
+  const w = words(locale).delivered;
+  const delivered = deliveredOnText(locale, { on: d.on, daysAfter: d.daysAfter }, length);
+  if (d.answerBy === null) return interpolate(w.yours, { delivered });
+  return interpolate(d.answerBy < today ? w.yoursWasBy : w.yoursBy, { delivered, day: dateOf(locale, d.answerBy, firstOfTwo(d.on, d.answerBy, length)) });
+}
+
+/**
  * The finish in one or two sentences, every date with its basis and its distance from the contract date:
  * "If the rest goes to plan, Go-live is on 26 September 2027, 26 days after its contract date, 31 August
  * 2027. At the pace so far, it is on 8 December 2027, 99 days after it." One date when the two are the same
- * day; the reason where there is none; for a finished project, the day it finished.
+ * day; the reason where there is none; for a finished project, the day it finished; for one whose key date's
+ * milestone was delivered and waits, that.
  */
 export function finishSentence(locale: Locale, f: FinishForWords): string {
   const w = words(locale);
   if (f.finished) return finishedInFull(locale, f.finished, f.contract?.date);
+  if (f.delivered) return `${deliveredText(locale, f.delivered)}.`;
   if (!f.restToPlan) return noDateText(locale, f.noDate ?? 'no_schedule');
   const name = f.key ? interpolate(w.named, { name: isolateName(locale, f.key.name) }) : w.theFinish;
   const first = interpolate(w.sentence, { name, date: formatDate(locale, f.restToPlan.on, 'long'), distance: distance(locale, f.restToPlan.days, f.contract?.date) });
@@ -95,10 +141,12 @@ export function finishSentence(locale: Locale, f: FinishForWords): string {
 
 /**
  * The finish on one short line: "26 September 2027 if the rest goes to plan, or 8 December 2027 at the pace
- * so far", "Finished on 28 October 2026, 28 days after its contract date", or the reason there is no date.
+ * so far", "Finished on 28 October 2026, 28 days after its contract date", "Delivered on 10 March 2027, waiting
+ * for the client", or the reason there is no date.
  */
 export function finishLine(locale: Locale, f: FinishForWords, length: DateLength = 'long'): string {
   if (f.finished) return finishedText(locale, f.finished.on, f.finished.days);
+  if (f.delivered) return deliveredText(locale, f.delivered, { length });
   return expectedText(locale, { restToPlan: f.restToPlan?.on ?? null, atPace: f.oneDate ? null : (f.atPace?.on ?? null) }, length) ?? noDateText(locale, f.noDate ?? 'no_schedule');
 }
 

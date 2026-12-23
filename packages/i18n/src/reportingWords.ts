@@ -10,7 +10,7 @@ import { formatAmountMinor, formatDate, formatNumber, interpolate, intlTag, isol
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { nameList } from './registerWords';
-import { contractDateText, dueDayText, expectedText, finishedInFull, missedCountText } from './finishWords';
+import { contractDateText, deliveredText, dueDayText, expectedText, finishedInFull, missedCountText, type DeliveredForWords } from './finishWords';
 import { agileCheckReason, type AgileCheckForWords } from './agileWords';
 
 const all = (locale: Locale) => (locale === 'ar' ? ar : en);
@@ -321,6 +321,8 @@ export interface ForecastForWords {
   oneDate: boolean;
   /** Once the key date's milestone is done: the day it was done, the calendar days from the contract date, and the later day the client accepted it (packages/domain `FinishForecast.done`). */
   done?: { on: string | null; days: number | null; accepted?: string } | null;
+  /** While the key date's milestone is delivered and waits for its party: said in place of the dates (packages/domain `FinishForecast.delivered`). */
+  delivered?: DeliveredForWords;
 }
 
 /** Whether the reader can act on a missing piece: the managers are told what to do; everyone else, the sponsor included, what is missing. */
@@ -368,6 +370,7 @@ export function finishedSentence(locale: Locale, f: Pick<ForecastForWords, 'case
 const atPaceText = (locale: Locale, on: string): string => expectedText(locale, { restToPlan: null, atPace: on })!;
 
 export function forecastTitle(locale: Locale, f: ForecastForWords, reader: ForecastReader): string {
+  if (f.delivered) return `${deliveredText(locale, f.delivered)}.`;
   const missing = tooLittle(locale, f, reader);
   if (missing) return missing;
   if (f.case === 'finished') {
@@ -378,8 +381,9 @@ export function forecastTitle(locale: Locale, f: ForecastForWords, reader: Forec
   return interpolate(f.against ? t[f.against.side] : t.noContract, { likely: atPaceText(locale, f.likely!) });
 }
 
-/** The sentence under the band: the range against the contract date, or one date with the calendar days between. */
+/** The sentence under the band: the range against the contract date, or one date with the calendar days between; the delivery alone while it waits for its party. */
 export function forecastSentence(locale: Locale, f: ForecastForWords, reader: ForecastReader): string {
+  if (f.delivered) return `${deliveredText(locale, f.delivered)}.`;
   const w = words(locale).forecast;
   const missing = tooLittle(locale, f, reader);
   if (missing) return f.case === 'no_baseline' && !f.contract ? `${missing} ${w.noContract}` : missing;

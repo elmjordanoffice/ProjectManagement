@@ -89,6 +89,8 @@ export function composeBrief(input: {
       .map((p) => p.id),
   );
   const ownedByThem = (c: Commitment) => c.owners.some((o) => them.has(o.personId));
+  // What they delivered waits for its party: it is owed by nobody on their side any more.
+  const theyStillOwe = (c: Commitment) => !c.delivered && ownedByThem(c);
   const ownedByMe = (c: Commitment) => !!manager && c.owners.some((o) => o.personId === manager);
   const theyWait = (c: Commitment) => c.waiting.some((p) => them.has(p));
 
@@ -100,13 +102,13 @@ export function composeBrief(input: {
     case 'client':
     case 'vendor':
       waitingAll = open.filter((c) => (c.owedToPartyId === input.partyId || theyWait(c)) && !ownedByThem(c));
-      theyOwe = open.filter(ownedByThem);
+      theyOwe = open.filter(theyStillOwe);
       decisionFindings = input.with === 'client' ? [...input.findings] : [];
       break;
     case 'team': {
       waitingAll = open.filter((c) => theyWait(c) && !ownedByThem(c));
       const soon = plusDays(input.today, 14);
-      theyOwe = open.filter((c) => ownedByThem(c) && (isLateOrAtRisk(c) || c.due <= soon));
+      theyOwe = open.filter((c) => theyStillOwe(c) && (isLateOrAtRisk(c) || c.due <= soon));
       decisionFindings = [...input.findings];
       decisionCommitments = open.filter((c) => c.reasons.includes('will_miss'));
       break;
@@ -116,7 +118,7 @@ export function composeBrief(input: {
       // client, on what is owed to the client.
       const owedParties = new Set(input.parties.filter((p) => p.kind === 'sponsor' || p.kind === 'client').map((p) => p.id));
       waitingAll = open.filter((c) => ((c.owedToPartyId !== null && owedParties.has(c.owedToPartyId)) || theyWait(c)) && !ownedByThem(c));
-      theyOwe = open.filter(ownedByThem);
+      theyOwe = open.filter(theyStillOwe);
       decisionFindings = [...input.findings];
       decisionCommitments = open.filter((c) => c.reasons.includes('will_miss'));
       break;

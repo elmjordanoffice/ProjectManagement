@@ -2,8 +2,8 @@
  * The words of a commitment's status, kept apart from the components that show them so lists, cards
  * and printed copies can share them and they can be tested without a renderer.
  */
-import { doneText, expectedText, interpolate, placeLabel, troubleLabel, troubleReason, type Locale, type Messages } from '@almodeer/i18n';
-import { hasSameOwners, isOwnCause, type Confidence, type HeldUpBy, type RiskReason } from '@almodeer/domain';
+import { deliveredDayText, doneText, expectedText, interpolate, placeLabel, troubleLabel, troubleReason, type Locale, type Messages } from '@almodeer/i18n';
+import { hasSameOwners, isOwnCause, type Confidence, type Delivered, type HeldUpBy, type RiskReason } from '@almodeer/domain';
 import { day } from '../plan/format';
 import { CONFIDENCE_TONE, KEPT_TONE } from '../ui/statusColours';
 
@@ -11,6 +11,8 @@ export interface Estimate {
   kept: boolean;
   /** The day it was done; null when no day is recorded. */
   doneOn: string | null;
+  /** Delivered and waiting for its party (E168): nothing its owner said of when it would land counts any more. */
+  delivered?: Delivered | null;
   confidence: Confidence | null;
   /** The date of the check-in that gave the confidence. */
   confidenceOn: string | null;
@@ -27,6 +29,7 @@ export const canCheckIn = (owners: readonly { personId: string }[], people: Read
 export function estimateStatus(locale: Locale, m: Messages, c: Estimate): { tone: 'green' | 'amber' | 'red' | 'grey' | 'ink'; label: string } {
   // Done is green like every other finished thing (UX-46), and says the day: work finished late was not kept to its date.
   if (c.kept) return { tone: KEPT_TONE, label: doneText(locale, c.doneOn, 'medium') };
+  if (c.delivered) return { tone: 'grey', label: deliveredDayText(locale, c.delivered.on, 'medium') };
   if (c.expectedOn) return { tone: 'red', label: interpolate(m.commitments.expected, { date: day(locale, c.expectedOn, 'short') }) };
   if (!c.confidence) return { tone: 'grey', label: c.canCheckIn === false ? m.commitments.noAccount : m.commitments.noCheckin };
   const says = ownerSays(locale, m, c.confidence, c.confidenceOn);

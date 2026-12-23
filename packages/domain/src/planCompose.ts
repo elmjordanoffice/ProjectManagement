@@ -37,6 +37,8 @@ export interface BriefMilestone {
   /** When the plan has it now. */
   planned: string;
   done: boolean;
+  /** The day of its delivery that stands, while it waits for its party (`isDelivered` in trouble.ts): it is not late then. */
+  deliveredOn?: string | null;
 }
 
 /**
@@ -288,7 +290,7 @@ export function planDateMarks(kind: PlanKind, content: PlanContent, milestones: 
       const [first, second] = [{ date: m.deadline!, source: m.source }, ...(m.other ? [m.other] : [])].sort((a, b) => a.date.localeCompare(b.date));
       const place = { section: table.section, entryId: r.id, column: table.date, name: m.name };
       if (second) marks.push({ kind: 'two_dates', ...place, due: first!.date, source: first!.source, other: second });
-      const days = daysLate({ status: m.done ? 'done' : 'not_started', due: first!.date }, today);
+      const days = daysLate({ status: m.done ? 'done' : 'not_started', due: first!.date, deliveredOn: m.deliveredOn }, today);
       if (kind === 'schedule' && table.section === 'milestones' && days > 0) marks.push({ kind: 'late', ...place, due: first!.date, days });
     }
   }

@@ -3,7 +3,7 @@
  * side's commitments is most urgent, which they own that are at risk, and how the commitments on
  * their page wait on one another. Only commitments already on their page are ever named.
  */
-import type { Confidence } from '@almodeer/domain';
+import type { Confidence, PartyDelivery } from '@almodeer/domain';
 import { contractDateText, dueDayText, interpolate, piecesText, pluralise, waitsOnItText, type Locale, type Messages } from '@almodeer/i18n';
 import { day } from '../plan/format';
 
@@ -19,6 +19,8 @@ export interface PartyRow {
   kept: boolean;
   /** The day it was done; null while it is open and when no day is recorded. */
   doneOn: string | null;
+  /** Delivered and waiting for an answer (E168): never late, and nothing more is asked of whoever delivered it. */
+  delivered?: PartyDelivery;
   /** Past its date and not done; their own side's work only once it can start. */
   overdue: boolean;
   /** Earlier work must be done first (`partyWaitOf`, packages/domain). */
@@ -42,12 +44,12 @@ const LOW: readonly (Confidence | null)[] = ['at_risk', 'will_miss'];
  * is told as waiting, and nothing is asked of its owner: no check-in, no landing date and no mark.
  */
 export function heldUp(c: PartyRow, today: string): boolean {
-  return !c.kept && c.waitsToStart && ((c.due !== null && c.due < today) || c.forProjectTeam || c.heldUpBy.some((h) => h.daysLate > 0));
+  return !c.kept && !c.delivered && c.waitsToStart && ((c.due !== null && c.due < today) || c.forProjectTeam || c.heldUpBy.some((h) => h.daysLate > 0));
 }
 
 /** One of the person's own open commitments that is past its date or that they said is at risk, and that can move. */
 export function ownAtRisk(c: PartyRow, myPersonId: string | null, today: string): boolean {
-  if (c.relation !== 'owes' || c.kept || !myPersonId || heldUp(c, today)) return false;
+  if (c.relation !== 'owes' || c.kept || c.delivered || !myPersonId || heldUp(c, today)) return false;
   const mine = c.owners.find((o) => o.personId === myPersonId);
   return !!mine && (c.overdue || LOW.includes(mine.confidence));
 }
@@ -58,7 +60,7 @@ export function ownAtRisk(c: PartyRow, myPersonId: string | null, today: string)
  * they can check in on it there and then. Nothing open means nothing urgent.
  */
 export function mostUrgent<T extends PartyRow>(rows: readonly T[], myPersonId: string | null): T | null {
-  const open = rows.filter((c) => c.relation === 'owes' && !c.kept);
+  const open = rows.filter((c) => c.relation === 'owes' && !c.kept && !c.delivered);
   const mine = (c: T) => (myPersonId && c.owners.some((o) => o.personId === myPersonId) ? 0 : 1);
   const waits = (c: T) => (c.waitsToStart ? 1 : 0);
   const sorted = [...open].sort((a, b) => waits(a) - waits(b) || (a.due ?? '9999').localeCompare(b.due ?? '9999') || mine(a) - mine(b) || a.name.localeCompare(b.name));
@@ -128,6 +130,8 @@ export interface LinkedRow {
   agreed: boolean;
   otherDue: string | null;
   overdue: boolean;
+  /** The day it was delivered, while it waits for their answer. */
+  deliveredOn?: string;
   /** The commitment is the person's own side's. */
   yours: boolean;
   /** Their own side's piece that cannot start until something of the project team's is done: said, so what waits on it is not read as their doing. */
@@ -138,6 +142,7 @@ export interface LinkedRow {
 export function linkItem(m: Messages, locale: Locale, r: LinkedRow): string {
   const c = m.commitments;
   if (r.overdue) return interpolate(c.linkOverdue, { name: r.name });
+  if (r.deliveredOn) return interpolate(c.linkDelivered, { name: r.name, date: day(locale, r.deliveredOn, 'short') });
   if (r.waitsForTeam) return interpolate(c.linkWaitsForTeam, { name: r.name });
   return r.due ? interpolate(r.agreed ? c.linkAgreed : c.linkDue, { name: r.name, date: dueDayText(locale, r.due, r.otherDue, 'short') }) : r.name;
 }
@@ -159,7 +164,7 @@ export function linksBetween(rows: readonly PartyRow[], links: readonly { predec
   const out = new Map<string, RowLinks>(rows.map((r) => [r.taskId, { waitsOn: [], holdsUp: [] }]));
   const waitsForTeam = (r: PartyRow) => r.relation === 'owes' && !r.kept && r.waitsToStart && (r.forProjectTeam || r.heldUpBy.some((h) => byId.get(h.taskId)?.relation !== 'owes'));
   const view = (r: PartyRow): LinkedRow => ({
-    taskId: r.taskId, name: r.name, due: r.due, agreed: r.agreed, otherDue: r.otherDue, overdue: r.overdue, yours: r.relation === 'owes', waitsForTeam: waitsForTeam(r),
+    taskId: r.taskId, name: r.name, due: r.due, agreed: r.agreed, otherDue: r.otherDue, overdue: r.overdue, ...(r.delivered?.on ? { deliveredOn: r.delivered.on } : {}), yours: r.relation === 'owes', waitsForTeam: waitsForTeam(r),
   });
   for (const l of links) {
     const before = byId.get(l.predecessorId);

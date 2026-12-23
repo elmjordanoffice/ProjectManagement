@@ -45,7 +45,8 @@ export function peopleSignals(input: {
 }): PeopleSignal[] {
   const signals: PeopleSignal[] = [];
   const history = checkinHistory(input.checkins);
-  const open = input.commitments.filter((c) => !c.kept);
+  // What is delivered and waits for its party asks nothing of its owner, whatever they said of it before.
+  const open = input.commitments.filter((c) => !c.kept && !c.delivered);
   const owns = (personId: string) => open.filter((c) => c.owners.some((o) => o.personId === personId));
   // Work held up by something earlier says nothing about its owner: they cannot start it, so nobody is asked to talk to them about it.
   const canDo = (personId: string) => owns(personId).filter((c) => !c.heldUp);

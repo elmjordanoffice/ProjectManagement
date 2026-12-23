@@ -18,7 +18,7 @@
 import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { View } from 'react-native';
 import { IMPACT_WORDS, LIKELIHOOD_WORDS } from '@almodeer/domain';
-import { askCaption, chancesLine, contractDateText, doneText, expectedText, interpolate, milestonesTitle, needsHeading, needsLine, pluralise, releaseMilestoneLine, releaseNameOf, riskLines, sponsorStatusSentence } from '@almodeer/i18n';
+import { askCaption, chancesLine, contractDateText, deliveredText, doneText, expectedText, interpolate, milestonesTitle, needsHeading, needsLine, pluralise, releaseMilestoneLine, releaseNameOf, riskLines, sponsorStatusSentence } from '@almodeer/i18n';
 import type { RiskRating } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { clauseOf } from '../overview/answers';
@@ -73,7 +73,7 @@ function Milestones({ home }: { home: SponsorHome }) {
   const { done, next } = milestoneRows(home.milestones);
   const contract = home.status.forecast?.contract ?? null;
   const releases = home.status.forecast?.agile?.releases ?? [];
-  const releaseOf = (x: { id: string; done: boolean; due: string | null }) => (x.done || !x.due ? undefined : releases.find((r) => r.milestoneId === x.id && r.likely !== null));
+  const releaseOf = (x: { id: string; done: boolean; delivered?: unknown; due: string | null }) => (x.done || x.delivered || !x.due ? undefined : releases.find((r) => r.milestoneId === x.id && r.likely !== null));
   return (
     <Block heading={t.m.sponsor.home.blocks.milestones} testID="sponsor-milestones">
       <Text variant="headline" weight="500" testID="sponsor-milestones-title">
@@ -120,6 +120,11 @@ function Milestones({ home }: { home: SponsorHome }) {
                     {!x.done && x.due ? (
                       <Text variant="footnote" tone="muted" tabular>
                         {contractDateText(t.locale, { due: x.due, source: x.source, other: x.other }, { sources: true, start: true })}
+                      </Text>
+                    ) : null}
+                    {x.delivered ? (
+                      <Text variant="footnote" tone="muted" tabular>
+                        {deliveredText(t.locale, x.delivered)}
                       </Text>
                     ) : null}
                     {expectedText(t.locale, x) ? (

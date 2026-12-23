@@ -241,7 +241,7 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
           const named = chosen ? interpolate(t.m.plan.bulk.chosenRow, { label: rowLabel }) : rowLabel;
           // What the row is doing today is said in its name as well as washed across it.
           const today = todayState(task, snapshot.today);
-          const waits = rowState(task, snapshot.today) === 'waiting';
+          const waits = ['waiting', 'delivered'].includes(rowState(task, snapshot.today));
           const said = today === 'underway' ? t.m.plan.todayState.underway : today || waits ? stateWord(t.m, task, snapshot.today) : null;
           const label = said ? interpolate(t.m.plan.rowLabelToday, { label: named, state: said }) : named;
           const wash = todayWash(today, t.c);
