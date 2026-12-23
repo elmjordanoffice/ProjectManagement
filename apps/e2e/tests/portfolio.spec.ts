@@ -50,9 +50,9 @@ test('PF1: Noura lands on the portfolio, reads its sentence and each finish agai
   // Each row is named by what it shows: the project, its status and its dates in words.
   // Spaces may be kept unbroken inside a date, so any space matches.
   const named = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')}$`);
-  await expect(rows(page).nth(0)).toHaveAccessibleName(named('Qamar patient portal At risk Likely 8 Dec 2027 · contract 31 Aug 2027 · After its contract date'));
+  await expect(rows(page).nth(0)).toHaveAccessibleName(named('Qamar patient portal At risk Likely 8 Dec 2027 at the pace so far · contract 31 Aug 2027 · After its contract date'));
   await expect(rows(page).nth(1)).toHaveAccessibleName(named('Qamar lab results app Finished Finished 3 Nov 2026 · contract 30 Sep 2026 · After its contract date'));
-  await expect(rows(page).nth(2)).toHaveAccessibleName(named('Wadi Ghaim refill app On track Likely 15 Jul 2027 · contract 29 Jul 2027'));
+  await expect(rows(page).nth(2)).toHaveAccessibleName(named('Wadi Ghaim refill app On track Likely 15 Jul 2027 at the pace so far · contract 29 Jul 2027'));
   // The desktop's columns beside each row: open commitments late by their dates, risks needing attention, open decisions.
   await expect(page.getByRole('group', { name: 'Late by their dates: 5' })).toHaveCount(1);
   await expect(page.getByRole('group', { name: 'Open decisions: 2' })).toHaveCount(1);
@@ -146,7 +146,7 @@ test('PF2: Qamar lab results app’s page, in Closing: closure work and its pack
 test('PF2: on a phone, one block per project with its dates in words, and the project’s page; in Arabic too', async ({ browser }) => {
   const page = await open(browser, 'noura', '/', { phone: true });
   await expect(page).toHaveURL(/\/organisation\/projects$/);
-  await expect(rows(page).first()).toContainText('Likely 8 Dec 2027 · contract 31 Aug 2027');
+  await expect(rows(page).first()).toContainText('Likely 8 Dec 2027 at the pace so far · contract 31 Aug 2027');
   await expect(rows(page).first()).toContainText('After its contract date');
   await expectAccessible(page);
   await rows(page).first().click();

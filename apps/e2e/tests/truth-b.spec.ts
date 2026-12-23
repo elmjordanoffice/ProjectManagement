@@ -96,7 +96,7 @@ test('the plans: the scope’s card names what it lacks and is not full, the kic
   await expect(page.getByText(/Suggested by Deputy/)).toHaveCount(0);
 
   await page.goto('/plan/plans/kickoff');
-  await expect(page.getByText(/These drafts are for the kick-off\./)).toBeVisible();
+  await expect(page.getByText('The kick-off was held on 21 January 2027. These drafts are for it.')).toBeVisible();
   await expect(page.getByText(/Approve the charter first/)).toHaveCount(0);
   await page.context().close();
 });

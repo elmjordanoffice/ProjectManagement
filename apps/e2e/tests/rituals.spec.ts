@@ -64,8 +64,8 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   // Report → Health: each release against its milestone, and done per sprint, which the forecast rests on.
   const layla = await open(browser, 'layla', '/report/health');
   await expect(layla.getByTestId('velocity-title')).toHaveText('The last three sprints finished 13, 18 and 17 points: 16 on average.');
-  await expect(layla.getByTestId('release-1-title')).toHaveText('Release 1 is likely done by 22 April 2027, before its due date, 29 April 2027.');
-  await expect(layla.getByTestId('release-2-title')).toHaveText('Release 2 is likely done by 3 June 2027, before its due date, 1 July 2027.');
+  await expect(layla.getByTestId('release-1-title')).toHaveText('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
+  await expect(layla.getByTestId('release-2-title')).toHaveText('Release 2 is likely done by 3 June 2027 at the pace so far, before its due date, 1 July 2027.');
   await expect(layla.getByText('60 of 96 points are done. It was planned for 8 April 2027.')).toBeVisible();
   await expect(layla.getByTestId('health-forecast')).toContainText('15 July 2027');
   // How the forecast is worked out, in plain words.
@@ -87,7 +87,7 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   await expect(rows.nth(0)).toContainText('Qamar patient portal');
   await expect(rows.nth(1)).toContainText('Wadi Ghaim refill app');
   await rows.nth(1).getByRole('button').click();
-  await expect(omar.getByTestId('sponsor-milestones').getByText('First release accepted · Release 1, 60 of 96 points · likely 22 Apr · due 29 Apr', { exact: true })).toBeVisible();
+  await expect(omar.getByTestId('sponsor-milestones').getByText('First release accepted · Release 1, 60 of 96 points · likely 22 Apr at the pace so far · due 29 Apr', { exact: true })).toBeVisible();
   await omar.context().close();
 });
 
