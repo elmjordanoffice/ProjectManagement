@@ -189,15 +189,13 @@ test('T2: what needs Salma is her side’s, on QPP and QLR, and nothing is asked
   await expect(row).toContainText('Late');
   await expect(row).toContainText('Qamar patient portal');
   await expect(row).toContainText('Client review of the design');
-  // It is her own work, so she says when over the list, and the project open stays as it was.
+  // It is her own side's work, so its row opens that project's Today, where she says when it will be done.
   await row.getByRole('button').first().click();
-  await expect(page.getByRole('dialog', { name: 'Client review of the design' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(projectButton(page, 'All my projects')).toBeVisible();
-  // Put off on its own project's Today, it no longer leads there or needs her, and what comes next does.
-  await projectButton(page, 'All my projects').click();
-  await page.getByRole('menuitemradio', { name: /^Qamar patient portal/ }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
   await expect(heading(page, 'One of your tasks is past its date')).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'The day it will be done' })).toBeVisible();
+  // Put off, it no longer leads there or needs her, and what comes next does.
   await page.getByRole('main').getByRole('button', { name: 'Not this week', exact: true }).click();
   await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
   await page.reload();

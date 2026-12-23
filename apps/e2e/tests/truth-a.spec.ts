@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { ar, en, finishBasis, interpolate, isolate, piecesText, type Locale } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
-import { confirmFacts, confirmRegisters, DEMO, ensureReading, expectAccessible, expectPage, heading, mainNav, planTasks, presetLook, projectButton, signInAs, startRegisters, trpc, USERS } from './helpers';
+import { confirmFacts, confirmRegisters, DEMO, ensureReading, expectAccessible, expectPage, heading, planTasks, presetLook, projectButton, signInAs, startRegisters, trpc, USERS } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
 import { onProject } from './new-projects';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -308,7 +308,7 @@ test('TA3: a client’s piece that waits for our late work asks nothing of the c
       // Nothing on their page is said to be past its date, theirs or ours.
       await expect(main, `${locale} ${size}`).not.toContainText(late[locale]);
       // No place in the navigation carries a number: nothing needs them.
-      const places = mainNav(page).getByRole('link');
+      const places = page.getByRole('navigation', { name: m.nav.mainNavigation }).getByRole('link');
       await expect(places.first()).toBeVisible();
       expect((await places.allInnerTexts()).join(' '), `${locale} ${size}`).not.toMatch(/\d/);
       await page.goto('/run/commitments');
