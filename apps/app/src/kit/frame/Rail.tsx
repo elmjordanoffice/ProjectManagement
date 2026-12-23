@@ -12,7 +12,7 @@ import { headSaid } from './around';
 import type { RailProps } from './contract';
 import { DeputyButton } from './DeputyButton';
 import { Glass } from './Glass';
-import { Heard } from './Heard';
+import { Heard } from '../Heard';
 import { useOpener } from './openers';
 import { FOLD_KEYS, MyFace, SEARCH_KEYS } from './Sidebar';
 import { Tab } from './Tabs';

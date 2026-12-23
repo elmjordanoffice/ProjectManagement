@@ -10,7 +10,7 @@ import { Act, Acts, Second } from '../parts/Buttons';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import type { SearchAnswerProps } from './contract';
-import { heardAs } from './Heard';
+import { heardAs } from '../Heard';
 
 const QUOTES = { en: ['“', '”'], ar: ['«', '»'] } as const;
 

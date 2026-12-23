@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, t
 import type { ScrollView } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
-import { Frame, opening, useLook, type KeptFold, type Opened, type Standing } from '../kit';
+import { Frame, NoConnection, opening, useLook, type KeptFold, type Opened, type Standing } from '../kit';
 import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
@@ -17,7 +17,7 @@ import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
 import { EntryForm } from '../registers/EntryForm';
 import { useSession } from '../state/session';
-import { OfflineBanner, ReadOnlyContext, isWeb } from '../ui';
+import { ReadOnlyContext, isWeb } from '../ui';
 import { AboutSheet } from './About';
 import { Account } from './Account';
 import { Deputy } from './Deputy';
@@ -177,7 +177,7 @@ function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentR
       beside={beside}
       onOpen={openAnew}
       byPath={byPath}
-      notice={online ? null : <OfflineBanner />}
+      notice={online ? null : <NoConnection />}
       scroller={scroller}
       projects={<Projects onNewProject={openNewProject} onClose={close} />}
       account={<Account onClose={close} />}

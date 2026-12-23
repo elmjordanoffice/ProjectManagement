@@ -8,7 +8,7 @@ import type { Press } from '../hand';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
-import { heardAs } from './Heard';
+import { heardAs } from '../Heard';
 
 /** A space on the rail or in a phone's tab bar: its icon over its name, which stops growing before the bar would. */
 export function Tab({ to, words, icon, on, current, count = 0, line, grows = BAR_GROWS, countTop, ring, lit = false, style }: {

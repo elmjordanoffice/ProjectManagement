@@ -16,7 +16,8 @@ import type { SlipLineProps } from './contract';
 import { landingOf, leavesGoLive, useSlip, type SlipHand } from './facts';
 import { Peeks } from './Peeks';
 import { useLaid, type Pen, type PenRoom } from './pen';
-import { Bits, Heard } from './said';
+import { Heard } from '../../kit/Heard';
+import { Bits } from './said';
 import { labelled, SlipWords } from './words';
 
 /** Beside what the drawing says itself: the change being tried and what it gives, over the drawing. */

@@ -11,7 +11,7 @@ import { Words } from '../Words';
 import { headOf, headSaid } from './around';
 import type { ByPath, FrameFacts, PageBarProps } from './contract';
 import { barForm } from './fold';
-import { heardAs } from './Heard';
+import { heardAs } from '../Heard';
 import { useOpener } from './openers';
 import { MyFace, SEARCH_KEYS } from './Sidebar';
 import { PIECE, TopBar } from './TopBar';

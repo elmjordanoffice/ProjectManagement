@@ -17,7 +17,7 @@ import type { FrameFacts, PageLink, SidebarProps, Space } from './contract';
 import { DeputyButton } from './DeputyButton';
 import { SIDE_GROWS } from './fold';
 import { Glass } from './Glass';
-import { Heard, heardAs } from './Heard';
+import { Heard, heardAs } from '../Heard';
 import { Keys } from './Keys';
 import { useOpener } from './openers';
 

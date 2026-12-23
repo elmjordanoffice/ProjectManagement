@@ -6,7 +6,7 @@ import { BarActionsContext, useBarActions } from './BarActions';
 import { Description } from './Bits';
 import { Button } from './Button';
 import { Icon, type IconComponent } from './Icon';
-import { ArrowLeftIcon, WarningIcon, WifiSlashIcon } from './icons';
+import { ArrowLeftIcon, WarningIcon } from './icons';
 import { Press } from './Press';
 import { PressLink } from './PressLink';
 import { Text } from './Text';
@@ -150,31 +150,6 @@ export function PageSkeleton({ rows = 4 }: { rows?: number }) {
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} height={88} round={radius.l} />
       ))}
-    </View>
-  );
-}
-
-/** Shown while offline. Says what still works. */
-export function OfflineBanner() {
-  const t = useTheme();
-  return (
-    <View
-      role="status"
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[2],
-        paddingVertical: space[2],
-        paddingHorizontal: space[4],
-        backgroundColor: t.c.surface,
-        borderBottomWidth: 1,
-        borderBottomColor: t.c.line,
-      }}
-    >
-      <Icon icon={WifiSlashIcon} size={16} color={t.c.inkMuted} />
-      <Text variant="footnote" tone="muted">
-        {t.m.common.offline}
-      </Text>
     </View>
   );
 }

@@ -11,7 +11,7 @@ import { Words } from '../Words';
 import type { FrameActions } from './contract';
 import { SIDE_GROWS } from './fold';
 import { Glass } from './Glass';
-import { heardAs } from './Heard';
+import { heardAs } from '../Heard';
 import { Keys } from './Keys';
 import { useOpener } from './openers';
 import { TAB_BAR } from './room';

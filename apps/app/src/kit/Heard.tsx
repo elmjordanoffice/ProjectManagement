@@ -1,5 +1,5 @@
-import { isWeb } from '../../ui/web';
-import { HEARD, Words } from '../Words';
+import { isWeb } from '../ui/web';
+import { HEARD, Words } from './Words';
 
 /** Words that only a screen reader needs on the web, because the eye has them from where a thing stands. */
 export function Heard({ children }: { children: string }) {

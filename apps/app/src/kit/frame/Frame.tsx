@@ -90,7 +90,7 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
       <MovedContext.Provider value={moved}>
         <Ground of={phone && page?.quiet ? 'quiet' : 'paper'} style={{ flex: 1, direction: dir, paddingTop: insets.top - inset }}>
           <SkipLink />
-          {notice}
+          {notice ? <View style={{ paddingHorizontal: 20 }}>{notice}</View> : null}
           <View style={{ flex: 1, minHeight: 0 }}>
             <PageInFrameContext.Provider value={inFrame}>
               {phone ? (

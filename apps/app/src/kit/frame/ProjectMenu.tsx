@@ -18,7 +18,7 @@ import { Target } from '../Target';
 import { Words } from '../Words';
 import type { ProjectChoice, ProjectMenuProps } from './contract';
 import { VERY_LARGE } from './fold';
-import { heardAs } from './Heard';
+import { heardAs } from '../Heard';
 import { Menu, MenuGroup } from './Menu';
 
 const WIDE = 392;

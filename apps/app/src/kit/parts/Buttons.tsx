@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
@@ -108,9 +108,18 @@ function Button({ look, children, wide = false, waiting = false, notYet, said, l
 
 const turn = { to: { transform: [{ rotate: '360deg' }] } };
 
-/** Something is being done. It turns; where less motion is asked for it stands. */
+/** An answer that comes sooner needs no sign that it is on its way. */
+const SPINS_AFTER = 500;
+
+/** Something is being done, and not at once. It turns; where less motion is asked for it stands. */
 function Spinner({ colour }: { colour: string }) {
   const { still } = useLook();
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const wait = setTimeout(() => setLong(true), SPINS_AFTER);
+    return () => clearTimeout(wait);
+  }, []);
+  if (!long) return null;
   return (
     <Animated.View aria-hidden style={[{ width: 20, height: 20 }, still ? null : { animationName: turn, animationDuration: 800, animationIterationCount: 'infinite', animationTimingFunction: 'linear' }]}>
       <Svg width={20} height={20} viewBox="0 0 20 20">

@@ -22,11 +22,6 @@ export function Said({ words, children }: { words: string; children: ReactNode }
   );
 }
 
-/** A word for a screen reader alone, on the web. In the apps a part's own label says it. */
-export function Heard({ children }: { children: string }) {
-  return isWeb ? <Text style={HEARD}>{children}</Text> : null;
-}
-
 /** A line of dates and what they rest on: what it is for is strong, a day past its own is red, and the rest is quiet. */
 export function Bits({ of, as = 'small', strong: heavy = '600', rest = 'mute', ...line }: { of: readonly SlipBit[]; as?: StyleName; strong?: StyleWeight; /** The colour of what a date rests on. */ rest?: 'ink' | 'mute' } & Pick<WordsProps, 'balance' | 'style'>) {
   return (
