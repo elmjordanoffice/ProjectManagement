@@ -25,6 +25,7 @@ import {
   worstFirst,
   type ApproachChoice,
   type BenefitStateKey,
+  type DeliveredTo,
   type DeliveryApproach,
   type PortfolioFigures,
   type ProjectStatus,
@@ -36,6 +37,7 @@ import { inBatches } from '../batches';
 import { log } from '../logger';
 import { todayIn } from '../plan/snapshot';
 import { actingManager, refreshStatus, type StatusRun } from '../status/pipeline';
+import { keyDateDelivered } from '../status/doneDays';
 import { composeStatus } from '../status/view';
 import { workOutFigures } from './figures';
 
@@ -103,6 +105,9 @@ export interface PortfolioRow {
   likely: string | null;
   /** The day the milestone carrying the contract date was done; null while it is not. */
   doneOn: string | null;
+  /** Only while that milestone is delivered and waits for its party (E168): the day, in place of the likely finish, and whom it waits for. */
+  deliveredOn?: string;
+  deliveredTo?: DeliveredTo;
   /** No project manager: neither status nor figures are worked out. */
   needsManager: boolean;
   /** Its figures could not be worked out this time: the row says so, and the rest of the portfolio stands. */
@@ -202,6 +207,7 @@ async function rowOf(reader: Reader, p: ProjectRow, benefits: ReadonlyMap<string
   return withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, async (tx) => {
     const status = p.managed ? await composeStatus(tx, p.id, run, reader.pinned) : null;
     const likely = p.managed ? ((await tx.execute<{ likely_on: string | null }>(sql`select likely_on::text from app.project_status(${p.id})`)).rows[0]?.likely_on ?? null) : null;
+    const delivered = p.managed && !failed ? await keyDateDelivered(tx, p.id) : null;
     // Figures that could not be worked out this time are not shown as if current.
     const figures = p.managed && !failed ? await figuresOf(tx, p.id) : null;
     return {
@@ -220,6 +226,7 @@ async function rowOf(reader: Reader, p: ProjectRow, benefits: ReadonlyMap<string
         contract: p.finishes_on,
         likely,
         doneOn: figures?.key_done_on ?? null,
+        ...(delivered ?? {}),
         needsManager: !p.managed,
         figuresFailed: failed,
         counts: figures ? countsOf(figures.figures) : null,

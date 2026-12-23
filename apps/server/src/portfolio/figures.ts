@@ -79,6 +79,8 @@ async function readSources(tx: Tx, projectId: string, managerId: string, day: st
   const read = {
     day,
     plan,
+    // Kept by milestone in the plan, a map, which this digest would not read.
+    delivered: plan ? [...plan.delivered] : null,
     acceptances,
     entries: rows,
     people: [...people.values()],
