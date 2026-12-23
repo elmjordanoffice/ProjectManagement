@@ -52,7 +52,8 @@ export function thenBy(snapshot: PlanSnapshot, calendar: Calendar, taskId: strin
   if (!direct.length) return [];
   const plan = landing(snapshot, calendar, taskId, day);
   const byDay = (ids: readonly string[]) => [...ids].filter((id) => plan.has(id)).sort((a, b) => plan.get(a)!.start.localeCompare(plan.get(b)!.start) || byId.get(a)!.row - byId.get(b)!.row);
-  const next = byDay(direct);
+  // Those that start once it has landed come before one that only leans on it and starts sooner, whatever the day.
+  const next = byDay(direct).sort((a, b) => Number(plan.get(a)!.start <= day) - Number(plan.get(b)!.start <= day));
   // The nearest first: a step at a time, until one of a step has a date in the contract.
   const seen = new Set([taskId]);
   let owed: string | undefined;

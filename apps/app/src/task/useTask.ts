@@ -1,0 +1,200 @@
+/** All that a task's panel shows and does, read once and handed to its parts: the plan, what its owners said, and what may be done here. */
+import { createContext, useContext, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { taskPanelWords, type Locale, type Messages, type TaskPanelWords } from '@almodeer/i18n';
+import type { StoneState } from '@almodeer/charts';
+import type { Calendar } from '@almodeer/schedule';
+import { useCommitments, type Commitment, type CommitmentsData } from '../commitments/data';
+import { useLook } from '../kit/look';
+import { useManages, type ForTask } from '../living/data';
+import { useTRPC } from '../lib/trpc';
+import { calendarOf, usePlan, type PlanSnapshot, type PlanTask } from '../plan/data';
+import { useHeard, type PlanSaid } from '../plan/said';
+import { refreshFromPlan } from '../plan/refresh';
+import { rowsOf, standingOf, type ScheduleRow } from '../schedule/work';
+import { ReadOnlyContext } from '../ui';
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import { leadOf, ownersOf, stoneOf, waiterOf, type Lead, type Owner } from './view';
+
+export type Activity = AppRouterOutputs['tasks']['activity'];
+export type ActivityItem = Activity['items'][number];
+
+/** What the panel shows of itself: the task, or one thing about it that is filled in or read by itself. */
+export type Step =
+  | { at: 'task' }
+  | { at: 'name' }
+  | { at: 'who' }
+  /** Everything that waits on it. */
+  | { at: 'list' }
+  /** The day it lands, for one of its owners. */
+  | { at: 'give'; owner: string }
+  /** How sure one of its owners is, written down for them. */
+  | { at: 'answer'; owner: string }
+  | { at: 'link'; id: string }
+  | { at: 'addLink' }
+  | { at: 'deliver' | 'again' | 'record' | 'count' | 'undeliver' };
+
+export type FoldId = 'waits' | 'order' | 'dates' | 'sprints' | 'said' | 'notes';
+
+export interface TaskPage {
+  w: TaskPanelWords;
+  m: Messages;
+  locale: Locale;
+  today: string;
+  projectId: string;
+  snapshot: PlanSnapshot;
+  calendar: Calendar;
+  task: PlanTask;
+  row: ScheduleRow;
+  byId: ReadonlyMap<string, PlanTask>;
+  data: CommitmentsData | null;
+  c: CommitmentsData['commitments'][number] | null;
+  owners: readonly Owner[];
+  /** The reader, where they have it. */
+  mine: Owner | null;
+  /** The reader keeps the plan: they change it, ask for dates and write down answers. */
+  canEdit: boolean;
+  /** Its project is archived: it is read, and nothing in it changes. */
+  readOnly: boolean;
+  lead: Lead;
+  stone: StoneState;
+  /** How another piece of the plan stands. */
+  stoneFor: (taskId: string) => StoneState;
+  /** How its delivery and acceptance stand, for the managers of what a party is owed. */
+  acceptance: { data: ForTask | null; error: unknown; retry: () => void } | null;
+  /** The day a date was last asked for of a piece of work, by its id. */
+  asked: ReadonlyMap<string, string>;
+  activity: { data: Activity | null; error: unknown; retry: () => void };
+  step: Step;
+  go: (step: Step) => void;
+  open: ReadonlySet<FoldId>;
+  toggle: (id: FoldId, open?: boolean) => void;
+  /** Opens another task in this one's place. */
+  see: (taskId: string) => void;
+  close: () => void;
+  refresh: () => Promise<unknown>;
+  /** What the last change to the plan did or why it couldn't be made, and the part it was made in. */
+  said: PlanSaid | null;
+  saidAt: string | null;
+  /** Makes a change to the plan from a part of the panel, so that what came of it is said there. */
+  change: <R>(at: string, run: () => Promise<R>) => Promise<R>;
+  say: (at: string, said: PlanSaid) => void;
+  hush: () => void;
+}
+
+const Page = createContext<TaskPage | null>(null);
+export const TaskPageProvider = Page.Provider;
+export function useTaskPage(): TaskPage {
+  const page = useContext(Page);
+  if (!page) throw new Error('useTaskPage outside a task');
+  return page;
+}
+
+const NONE: ReadonlySet<FoldId> = new Set();
+
+/** The task on its page, `gone` once somebody deleted it, or null while it loads. */
+export function useTask(taskId: string, { see, close }: { see: (taskId: string) => void; close: () => void }) {
+  const { locale, m } = useLook();
+  const trpc = useTRPC();
+  const qc = useQueryClient();
+  const plan = usePlan();
+  const snapshot = plan.data;
+  const commitments = useCommitments().data;
+  const manages = useManages();
+  const readOnly = useContext(ReadOnlyContext);
+  const [step, setStep] = useState<Step>({ at: 'task' });
+  const [open, setOpen] = useState(NONE);
+  const [heard, letGo] = useHeard();
+  const [own, setOwn] = useState<PlanSaid | null>(null);
+  const [saidAt, setSaidAt] = useState<string | null>(null);
+  // Another task in this one's place opens as itself, with nothing of the last one's.
+  const [shown, setShown] = useState(taskId);
+  if (shown !== taskId) {
+    setShown(taskId);
+    setStep({ at: 'task' });
+    setOpen(NONE);
+    setOwn(null);
+    setSaidAt(null);
+  }
+  const task = snapshot?.tasks.find((t) => t.id === taskId);
+  const owed = !!task?.milestone && task.owedToPartyId !== null && manages;
+  const acceptance = useQuery(trpc.acceptance.forTask.queryOptions({ taskId }, { enabled: owed }));
+  const activity = useQuery(trpc.tasks.activity.queryOptions({ taskId }));
+  const asks = useQuery(trpc.notHeard.askedForDate.queryOptions({ projectId: snapshot?.projectId ?? '' }, { enabled: !!snapshot?.canEdit }));
+  const today = snapshot?.today ?? '';
+  const w = useMemo(() => taskPanelWords(locale, today), [locale, today]);
+  const rows = useMemo(() => (snapshot ? rowsOf(snapshot) : null), [snapshot]);
+  const calendar = useMemo(() => (snapshot ? calendarOf(snapshot) : null), [snapshot]);
+  const byId = useMemo(() => new Map(snapshot?.tasks.map((t) => [t.id, t])), [snapshot]);
+  const asked = useMemo(() => new Map(asks.data?.map((a) => [a.taskId, a.askedOn])), [asks.data]);
+
+  if (!snapshot || !rows || !calendar) return { plan, w, page: null, gone: false } as const;
+  const row = rows.get(taskId);
+  if (!task || !row) return { plan, w, page: null, gone: true } as const;
+  const c = commitments?.commitments.find((x) => x.taskId === taskId) ?? null;
+  const owners = ownersOf(task, snapshot, c);
+  const mine = owners.find((o) => o.me) ?? null;
+  const canEdit = snapshot.canEdit && !readOnly;
+  const page: TaskPage = {
+    w,
+    m,
+    locale,
+    today,
+    projectId: snapshot.projectId,
+    snapshot,
+    calendar,
+    task,
+    row: { ...row, folded: false },
+    byId,
+    data: commitments ?? null,
+    c,
+    owners,
+    mine,
+    canEdit,
+    readOnly,
+    lead: leadOf({ task, c, today, mine: mine !== null && !readOnly, manages: canEdit, path: owed }),
+    stone: stoneOf(standingOf(row, today, w.schedule).stone, owners),
+    stoneFor: (id) => {
+      const its = rows.has(id) ? standingOf(rows.get(id)!, today, w.schedule).stone : 'open';
+      const given = commitments?.commitments.find((x) => x.taskId === id);
+      // Another company's work that only waits for ours is never told as late.
+      return its === 'late' && given && commitments && !waiterOf(given, commitments, w).late ? 'open' : its;
+    },
+    acceptance: owed ? { data: acceptance.data ?? null, error: acceptance.error, retry: () => void acceptance.refetch() } : null,
+    asked,
+    activity: { data: activity.data ?? null, error: activity.error, retry: () => void activity.refetch() },
+    step,
+    go: setStep,
+    open,
+    toggle: (id, on) =>
+      setOpen((was) => {
+        const next = new Set(was);
+        if (on ?? !was.has(id)) next.add(id);
+        else next.delete(id);
+        return next;
+      }),
+    see,
+    close,
+    refresh: () => Promise.all([refreshFromPlan(qc, trpc), qc.invalidateQueries(trpc.notHeard.pathFilter())]),
+    said: own ?? heard,
+    saidAt,
+    change: (at, run) => {
+      setOwn(null);
+      letGo();
+      setSaidAt(at);
+      return run();
+    },
+    say: (at, said) => {
+      letGo();
+      setSaidAt(at);
+      setOwn(said);
+    },
+    hush: () => {
+      setOwn(null);
+      letGo();
+    },
+  };
+  return { plan, w, page, gone: false } as const;
+}
+
+export type { Commitment };

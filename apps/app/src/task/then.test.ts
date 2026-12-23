@@ -13,7 +13,8 @@ const TASKS: Task[] = [
   { id: 'accepted', milestone: true, from: '2027-02-28', deadline: '2027-03-07' },
   { id: 'build', days: 20, from: '2027-03-01' },
 ];
-const LINKS: [string, string][] = [
+type Link = [before: string, after: string, lag?: number];
+const LINKS: Link[] = [
   ['doc', 'review'],
   ['proto', 'review'],
   ['review', 'accepted'],
@@ -43,7 +44,7 @@ const plan = (tasks = TASKS, links = LINKS) => {
       sprintDated: false,
       inSprints: false,
     })),
-    links: links.map(([predecessorId, successorId], i) => ({ id: `l${i}`, predecessorId, successorId, type: 'FS', lag: 0, lagUnit: 'd' })),
+    links: links.map(([predecessorId, successorId, lag = 0], i) => ({ id: `l${i}`, predecessorId, successorId, type: 'FS', lag, lagUnit: 'd' })),
   } as unknown as PlanSnapshot;
   return { snapshot, calendar: calendarOf(snapshot) };
 };
@@ -62,6 +63,11 @@ describe('what a day does to the ones that wait', () => {
     const [review] = then('2027-03-11');
     // Half of ten working days is left of the prototype, from today.
     expect(review).toEqual({ taskId: 'review', from: '2027-03-17', to: '2027-03-30', long: true, also: { taskId: 'proto', on: '2027-03-16' } });
+  });
+
+  it('names what starts once it has landed before what only leans on it and starts sooner', () => {
+    const tasks = [...TASKS, { id: 'tools', days: 10, from: '2027-02-21' }];
+    expect(then('2027-03-24', plan(tasks, [...LINKS, ['doc', 'tools', -5]]))[0]!.taskId).toBe('review');
   });
 
   it('carries work that lands on a day off to the next working day', () => {

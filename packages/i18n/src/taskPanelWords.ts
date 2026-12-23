@@ -25,6 +25,8 @@ export function taskPanelWords(locale: Locale, today: string) {
     comma: s.comma,
     day: s.day,
     long: s.long,
+    /** The day it is due, or both while the contract gives two. */
+    due: (dates: readonly string[]) => (dates.length === 1 ? s.long(dates[0]!) : s.dueDays(dates)),
     late: (days: number, or?: number, milestone = false) => s.past(days, or, milestone),
     fill,
     count,
