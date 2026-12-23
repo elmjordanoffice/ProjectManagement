@@ -238,7 +238,7 @@ export function allLines(m: Messages, locale: Locale, digests: readonly TodayDig
         title: c.name,
         userTitle: true,
         detail: [reasonOf(locale, c), c.owners.length > 0 ? c.owners.map((o) => o.name).join(locale === 'ar' ? '، ' : ', ') : null].filter(Boolean).join(' · ') || undefined,
-        flag: troubleFlag(locale, c),
+        flag: troubleFlag(locale, c, c.mine),
         action: { label: m.overview.openTask, open: { kind: 'task', taskId: c.taskId } },
       }),
       risk: c as TodayCommitment,

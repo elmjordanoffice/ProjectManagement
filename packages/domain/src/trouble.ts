@@ -177,6 +177,12 @@ export const isAtRisk = (c: TroubleReasons): boolean => !c.kept && !c.overdue &&
 /** Late or at risk: what a list of trouble holds, each piece once. */
 export const isLateOrAtRisk = (c: TroubleReasons): boolean => !c.kept && (c.overdue || c.reasons.length > 0);
 
+/**
+ * What asks something of its owner: it is late or at risk, and it can start. Work held up asks nothing of
+ * them until it can (`troubleOf`), so no count of what needs a person holds it: not the Today ring, not a badge.
+ */
+export const asksItsOwner = (c: TroubleReasons & { heldUp: boolean }): boolean => isLateOrAtRisk(c) && !c.heldUp;
+
 /** Stuck: a person said that something blocks them, on today's stand-up. It is counted inside at risk; no count or sentence uses the word for anything else. */
 export const isStuck = (c: Pick<TroubleReasons, 'kept' | 'reasons'>): boolean => !c.kept && c.reasons.includes('stuck_today');
 

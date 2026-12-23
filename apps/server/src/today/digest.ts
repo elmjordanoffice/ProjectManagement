@@ -103,9 +103,10 @@ function commitmentLine(c: Commitment, me: string | null, today: string, nameOf:
   };
 }
 
-function atRiskLine(c: Commitment, today: string, nameOf: (personId: string) => string): TodayAtRisk {
+function atRiskLine(c: Commitment, me: string | null, today: string, nameOf: (personId: string) => string): TodayAtRisk {
   return {
-    ...commitmentLine(c, null, today, nameOf),
+    ...commitmentLine(c, me, today, nameOf),
+    mine: me !== null && c.owners.some((o) => o.personId === me),
     owners: c.owners.map((o) => ({ name: nameOf(o.personId), confidence: o.confidence, checkedOn: o.checkedOn })),
     confidence: c.confidence,
     confidenceOn: c.confidenceOn,
@@ -270,7 +271,7 @@ async function compose(ctx: DigestContext, projectId: string): Promise<TodayDige
     const approach = await call.approach.get({ projectId });
     digest.chooseApproach = !!approach.asks && !!approach.suggestion;
     digest.own = managersOwn(list, nameOf);
-    digest.atRisk = list.commitments.filter(isLateOrAtRisk).sort(byRisk).slice(0, AT_RISK_SHOWN).map((c) => atRiskLine(c, today, nameOf));
+    digest.atRisk = list.commitments.filter(isLateOrAtRisk).sort(byRisk).slice(0, AT_RISK_SHOWN).map((c) => atRiskLine(c, list.myPersonId, today, nameOf));
     const notHeard = await call.notHeard.list({ projectId });
     digest.notHeard = { lines: notHeardOnToday(notHeard.lines), more: notHeardMoreThanToday(notHeard.lines) };
     if (pm) digest.reviews = (await call.privateReview.list({ projectId })).filter((r) => !r.read).map((r) => ({ id: r.id, milestone: r.milestone, milestoneOn: r.milestoneOn }));

@@ -6,7 +6,7 @@
  * thing. Kept apart from the screens so each rule can be checked on its own.
  */
 import type { WorkCounts, WorkPartKind } from '@almodeer/charts';
-import { calendarDaysBetween, countsInRing, isLateOrAtRisk, placeOf, type Finish, type Place } from '@almodeer/domain';
+import { asksItsOwner, calendarDaysBetween, countsInRing, placeOf, type Finish, type Place } from '@almodeer/domain';
 import { ar, contractDateText, dueDayText, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { briefTitle } from '../commitments/briefWords';
 import type { BriefListItem, Commitment, CommitmentsData, PartyData } from '../commitments/data';
@@ -190,19 +190,19 @@ export function decisionItems(rows: readonly DecisionRow[]): TodayItem[] {
 }
 
 /**
- * A team member's items on the Today ring: each of their own open commitments late or at risk, until they
- * record a check-in on it today or it is done (docs/spaces-and-registers.md section 4).
+ * A team member's items on the Today ring: each of their own open commitments late or at risk that can
+ * start, until they record a check-in on it today or it is done (docs/spaces-and-registers.md section 4).
  */
 export function teamItems(m: Messages, data: Pick<CommitmentsData, 'commitments' | 'myPersonId' | 'today'>): TodayItem[] {
   const me = data.myPersonId;
   if (!me) return [];
   return data.commitments
-    .filter(isLateOrAtRisk)
+    .filter(asksItsOwner)
     .filter((c) => {
       const mine = c.owners.find((o) => o.personId === me);
       return mine !== undefined && mine.checkedOn !== data.today;
     })
-    .map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: c.heldUp ? m.riskReasons.held_up : m.riskReasons[c.reasons[0]!], target: { task: c.taskId } }));
+    .map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: m.riskReasons[c.reasons[0]!], target: { task: c.taskId } }));
 }
 
 /**

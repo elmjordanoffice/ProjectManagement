@@ -396,7 +396,7 @@ The four spaces are the same for every project role, each showing only the sub-p
 - one ordered list per role drives the sidebar, the rail, the phone tab bar, the sub-page rows, each space's home and the command palette, so they always agree;
 - a page the role cannot use is not offered;
 - Documents is offered outside the managers only when a document's text is shared with the person, and roles that normally read documents keep the link while the list loads;
-- badges count only what needs action, with the same four rules. Today, formerly the Overview, shows the things that need the person today, in the strong style: the open items of section 4, the same count as Today's sentence and ring (decided at the redesign review, 7 December 2026), so "33 facts to review" is one. Commitments in Run counts the at-risk commitments the person owns; Documents counts facts to review; Team and roles counts invitations waiting. A space shows a dot while one of its sub-pages has a count. The new rows of section 4 are items of Today's badge in the same way;
+- badges count only what needs action, with the same four rules. Today, formerly the Overview, shows the things that need the person today, in the strong style: the open items of section 4, the same count as Today's sentence and ring (decided at the redesign review, 7 December 2026), so "33 facts to review" is one. Commitments in Run counts the commitments the person owns that are late or at risk and can start (`asksItsOwner`), never one that earlier work holds up; Documents counts facts to review; Team and roles counts invitations waiting. A space shows a dot while one of its sub-pages has a count. The new rows of section 4 are items of Today's badge in the same way;
 - the role "none" for owners, admins and portfolio leads without a project role;
 - the labelled tablet rail, 96 wide, with captions under the icons;
 - an invitation waiting is the first item in the account menu;
@@ -465,7 +465,7 @@ Each row opens the list it counts, filtered to what it counts. The rows only the
 | Who | Counts as one item | Handled when |
 |---|---|---|
 | Project manager, co-manager | Each row of "Waiting for your decision" that is theirs to act on, whatever its number, but the people to talk to, who are shown and not counted | The row is empty |
-| Team member | Each of their own open commitments that is late or at risk for any reason | They record a check-in on it today, at any level, or it is done |
+| Team member | Each of their own open commitments that is late or at risk for any reason and can start; one that earlier work holds up is shown as waiting and not counted | They record a check-in on it today, at any level, or it is done |
 | Client representative | Each delivery waiting for their answer, and each of their side's commitments that is late and can start | They answer, or record a check-in on it today |
 | Vendor representative | Each of their side's commitments that is late and can start | They record a check-in on it today |
 | Sponsor, observer, roles without a project role | Nothing in this step | – |

@@ -573,7 +573,11 @@ export const en = {
     checkInBody: 'One tap says how sure you are it lands on time. Here is what needs a word now: overdue, due within four weeks, holding someone up, or not answered for two weeks.',
     nothingNow: 'Nothing needs a word from you today.',
     laterTitle: 'Later commitments ({count})',
-    laterHelp: 'Not due for four weeks or more, and not holding anyone up yet. Answer any of them whenever you like.',
+    /** Someone may wait on some of them: nothing is said of who does. */
+    laterHelp: 'Not due for four weeks or more. Answer any of them whenever you like.',
+    /** Only when nobody waits on any of them. */
+    laterHelpFree: 'Not due for four weeks or more, and not holding anyone up yet. Answer any of them whenever you like.',
+    laterHeld: 'Waiting for earlier work, so nothing is asked of you yet.',
   },
   today: {
     decisionsTitle: 'Waiting for your decision',
@@ -615,6 +619,9 @@ export const en = {
     yourPast: plural({ one: '1 past its due date', other: '{count} past their due dates' }),
     /** The same when there are exactly two, where Arabic says "of the two" (UX-70). */
     yourPastOfTwo: plural({ one: '1 past its due date', other: 'both past their due dates' }),
+    /** The person's own work that cannot start until earlier work is done: it waits, and is never told to them as late. */
+    yourWaits: plural({ one: '1 waits for earlier work', other: '{count} wait for earlier work' }),
+    yourWaitsOfTwo: plural({ one: '1 waits for earlier work', other: 'both wait for earlier work' }),
     yourNext: 'next {name} ({date})',
     /** One row per plan, opening it at its second opinion (UX-23). */
     secondOpinionPlan: plural({ one: '{plan}: 1 review point', other: '{plan}: {count} review points' }),

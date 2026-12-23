@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { byRisk, isLateOrAtRisk, MEETING_WITH, todayCounts, type MeetingWith } from '@almodeer/domain';
-import { dueDayText, interpolate, pluralise } from '@almodeer/i18n';
+import { interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { RisksCard } from '../overview/RisksCard';
@@ -23,7 +23,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Avatar, Button, Card, DeputyStone, ErrorState, Icon, ListRow, Sheet, Skeleton, Text, TextField, domProps, useToast } from '../ui';
 import { ArrowRightIcon, CalendarBlankIcon, LockSimpleIcon, PlusIcon } from '../ui/icons';
 import { ActionStack, type ActionCard } from '../visuals';
-import { countOf, day, days, quotedName, taskNames } from '../plan/format';
+import { day, days, taskNames } from '../plan/format';
 import { Chip, useTaskSheet } from '../plan/TaskSheet';
 import { useCalendar, usePlan } from '../plan/data';
 import { DateField, weekStartOf } from '../plan/DatePicker';
@@ -36,6 +36,7 @@ import { CommitmentRow } from './CommitmentsScreen';
 import { useCommitments, type BriefListItem, type CommitmentsData, type PeoplePrompt } from './data';
 import { PreparedReports } from '../reports/PreparedReports';
 import { decisionAction, decisionRows, type DecisionRow } from './decisions';
+import { yoursText } from './waiting';
 import { markStep, stepRan } from '../today/prepared';
 
 const AT_RISK_SHOWN = 5;
@@ -267,15 +268,7 @@ function YourCommitments({ data }: { data: CommitmentsData }) {
   if (!mine || mine.mine.length === 0) return null;
   const index = new Map(data.commitments.map((c) => [c.taskId, c]));
   const open = mine.mine.map((id) => index.get(id)).filter((c) => c !== undefined);
-  const late = open.filter((c) => c.overdue).length;
-  const next = mine.next ? index.get(mine.next) : undefined;
-  const subtitle = [
-    pluralise(t.locale, t.m.today.yourOpen, open.length),
-    late > 0 ? countOf(t.locale, { of: t.m.today.yourPast, ofTwo: t.m.today.yourPastOfTwo }, late, open.length) : null,
-    next ? interpolate(t.m.today.yourNext, { name: quotedName(t.locale, next.name), date: dueDayText(t.locale, next.due, next.otherDue, 'short') }) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const subtitle = yoursText(t.m, t.locale, open, mine.next ? index.get(mine.next) : undefined);
   return (
     <Card padding={space[2]}>
       <ListRow

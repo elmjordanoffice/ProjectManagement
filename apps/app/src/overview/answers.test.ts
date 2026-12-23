@@ -255,6 +255,8 @@ describe('the Today ring', () => {
         commitment('c', { reasons: ['overdue'], overdue: true, owners: [owner('someone', null)] }),
         commitment('d', { owners: [owner('me', null)] }),
         commitment('e', { kept: true, reasons: [], owners: [owner('me', null)] }),
+        // Held up by earlier work: nothing is asked of its owner until it can start, so it is not one of the things that need them.
+        commitment('f', { reasons: ['overdue', 'held_up'], overdue: true, heldUp: true, owners: [owner('me', null)] }),
       ],
     } as unknown as CommitmentsData;
     expect(teamItems(en, data)).toEqual([{ key: 'commitment:a', label: 'a', detail: 'Past its due date', target: { task: 'a' } }]);

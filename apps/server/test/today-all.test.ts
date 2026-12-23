@@ -145,10 +145,10 @@ async function asToday(who: Person, projectId: string, role: ProjectRole): Promi
     out.ring = [...out.rows.filter((r) => r.key !== 'people').map((r) => `row:${r.key}`), ...(out.warning ? [out.warning] : []), ...out.moments];
   }
   if (role === 'team' && list) {
-    // Today's own commitments at risk, and its ring: those not checked in on today.
+    // Today's own commitments late or at risk, and its ring: those that can start and are not checked in on today.
     const mine = list.commitments.filter((c) => !c.kept && c.reasons.length > 0 && c.owners.some((o) => o.personId === me)).sort(byRisk);
     out.own = mine.map((c) => c.taskId);
-    out.ring = [...mine.filter((c) => c.owners.find((o) => o.personId === me)!.checkedOn !== list.today).map((c) => `commitment:${c.taskId}`), ...out.moments];
+    out.ring = [...mine.filter((c) => !c.heldUp && c.owners.find((o) => o.personId === me)!.checkedOn !== list.today).map((c) => `commitment:${c.taskId}`), ...out.moments];
   }
   if (guest) {
     const party = await api.commitments.party.query({ projectId });
@@ -258,7 +258,14 @@ describe('what the demo holds (gate items 5, 8 to 10, 13, 17 and 19)', () => {
     const yousef = digestOf('yousef', 'QPP');
     expect(yousef.own[0]).toMatchObject({ name: 'Write the solution design document', due: '2027-02-14', overdue: true, checkedToday: false });
     expect(yousef.personId).not.toBeNull();
-    expect(ringKeys(yousef)).toContain(`commitment:${yousef.own[0]!.taskId}`);
+    // His other piece waits for Dana's prototype too: it is shown, and is not one of the things that need him.
+    const waits = yousef.own.find((c) => c.heldUp)!;
+    expect(waits).toMatchObject({ name: 'Integrate with the hospital information system', overdue: false });
+    expect(ringKeys(yousef).filter((k) => k.startsWith('commitment:'))).toEqual([`commitment:${yousef.own[0]!.taskId}`]);
+    // Layla's milestone is among the project's late work, and marked as hers, so she is told that it waits; Hana reads it as late.
+    const milestone = (who: Person) => digestOf(who, 'QPP').atRisk.find((c) => c.name === 'Solution design accepted')!;
+    expect(milestone('layla')).toMatchObject({ mine: true, overdue: true, heldUp: true });
+    expect(milestone('hana')).toMatchObject({ mine: false, overdue: true, heldUp: true });
     const salma = digestOf('salma', 'QPP').guest!;
     // Her review waits for two late pieces of ours, both on her page: it is told as waiting, is not late to her, and gives her ring no key.
     expect(salma.owes.map((c) => [c.name, c.due, c.overdue, c.heldUp])).toContainEqual(['Client review of the design', '2027-02-28', false, true]);

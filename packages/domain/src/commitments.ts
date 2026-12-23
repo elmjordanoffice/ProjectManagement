@@ -622,10 +622,10 @@ export interface WhatMattersNow {
 }
 
 /** Someone other than `me` waits on it through a link, or a party outside the team is owed it. */
-const linkedWait = (c: Commitment, me: string) => (c.waitingSource === 'linked' && c.waiting.some((p) => p !== me)) || c.owedToPartyId !== null;
+export const othersWaitOn = (c: Pick<Commitment, 'waitingSource' | 'waiting' | 'owedToPartyId'>, me: string): boolean => (c.waitingSource === 'linked' && c.waiting.some((p) => p !== me)) || c.owedToPartyId !== null;
 
 function urgency(a: Commitment, b: Commitment, me: string): number {
-  const othersWait = (c: Commitment) => linkedWait(c, me);
+  const othersWait = (c: Commitment) => othersWaitOn(c, me);
   return (
     Number(b.overdue) - Number(a.overdue) ||
     Number(b.reasons.length > 0) - Number(a.reasons.length > 0) ||
@@ -645,7 +645,7 @@ export function whatMattersNow(list: readonly Commitment[], personId: string): W
   return {
     next: mine[0]?.taskId ?? null,
     mine: mine.map((c) => c.taskId),
-    focus: mine.filter((c) => c.critical || linkedWait(c, personId)).slice(0, 3).map((c) => c.taskId),
+    focus: mine.filter((c) => c.critical || othersWaitOn(c, personId)).slice(0, 3).map((c) => c.taskId),
     waitingOnMe: [...waiting.entries()].map(([p, taskIds]) => ({ personId: p, taskIds })).sort((a, b) => b.taskIds.length - a.taskIds.length),
     iWaitOn: [...upstream].map((id) => index.get(id)!).sort((a, b) => a.due.localeCompare(b.due) || a.row - b.row).map((c) => c.taskId),
   };
@@ -678,7 +678,7 @@ export function checkInReason(c: Commitment, personId: string, today: string): C
   if (c.overdue) return 'overdue';
   if (owner.confidence === 'at_risk' || owner.confidence === 'will_miss') return 'low';
   if (calendarDaysBetween(today, c.due) <= CHECK_IN_SOON_DAYS) return 'soon';
-  if (linkedWait(c, personId) && (c.waitsOn.length === 0 || c.percentComplete > 0)) return 'waited_on';
+  if (othersWaitOn(c, personId) && (c.waitsOn.length === 0 || c.percentComplete > 0)) return 'waited_on';
   if (owner.checkedOn && calendarDaysBetween(owner.checkedOn, today) >= CHECK_IN_AGE_DAYS) return 'quiet';
   return null;
 }
