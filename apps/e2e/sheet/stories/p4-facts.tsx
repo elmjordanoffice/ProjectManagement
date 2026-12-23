@@ -1,0 +1,55 @@
+import FactsPage from '@/contract/facts/FactsPage';
+import { as, counts, said, state, type Said } from '../answers/contract';
+import { Refused, served, type Answers } from '../served';
+
+type Facts = Said['reading.items'];
+const page = (over: { [K in keyof Said]?: Said[K] | Refused | undefined } & Answers = {}, params?: Record<string, string>) => served({ at: '/plan/documents/review', ...(params ? { params } : {}), answers: { ...said, ...over } }, FactsPage);
+
+const facts = said['reading.items'];
+const waiting = (f: Facts[number]) => ({ ...f, reviewStatus: 'proposed' as const, reviewedOn: null, note: null });
+const read = (all: Facts, over: Partial<Said['reading.state']> = {}) => {
+  const of = (is: string) => all.filter((f) => f.reviewStatus === is).length;
+  return { 'reading.items': all, 'reading.state': { ...state, counts: { ...counts, proposed: of('proposed'), confirmed: of('confirmed'), corrected: of('corrected'), rejected: of('rejected') }, ...over } };
+};
+/** As the reading came: nobody has checked anything, and one date isn't in the words it was read from. */
+const all = facts.map((f, i) => ({ ...waiting(f), needsConfirmation: i === facts.findIndex((x) => x.kind === 'milestone') + 2 ? ('date_not_in_quote' as const) : null }));
+/** Half of it checked, one left out and one changed. */
+const some = facts.map((f, i): Facts[number] => (i % 2 ? waiting(f) : i === 8 ? { ...f, reviewStatus: 'rejected', rejectionReason: 'duplicate', note: 'The annex says it with its date.' } : i === 14 ? { ...f, reviewStatus: 'corrected' } : f));
+const long = 'Release of the patient portal for user acceptance testing at every hospital and clinic of the cluster, with the hospital information system connected and every reported severity 1 defect closed';
+const many = [0, 1, 2, 3].flatMap((n) => all.map((f) => ({ ...f, id: `${f.id}${n}`, ...(n === 1 && f.kind === 'milestone' ? { fields: { ...f.fields, title: long } } : {}) }))) as Facts;
+
+/** What is said of a fact stands, as it does on the server, so the page can be worked through to its end. */
+const kept = (() => {
+  let now: Facts = all;
+  const is = { confirm: 'confirmed', correct: 'corrected', reject: 'rejected', reopen: 'proposed' } as const;
+  return {
+    ...read(all),
+    'reading.items': () => now,
+    'reading.state': () => read(now)['reading.state'],
+    'reading.review': ({ itemId, action, reason }: { itemId: string; action: keyof typeof is; reason?: string }) => {
+      now = now.map((f) => (f.id === itemId ? { ...f, reviewStatus: is[action], rejectionReason: reason ?? null, reviewedOn: action === 'reopen' ? null : '2027-03-10', version: f.version + 1 } : f)) as Facts;
+      return { version: 2 };
+    },
+  } as unknown as Parameters<typeof page>[0];
+})();
+
+export default {
+  toCheck: page(read(all)),
+  /** What is pressed is kept. */
+  kept: page(kept),
+  some: page(read(some)),
+  checked: page(read(facts)),
+  many: page(read(many)),
+  /** Answers were given, and Deputy reads the files once more. */
+  again: page({ ...read(some), ...read(some, { run: { ...state.run!, status: 'running', step: 'extract' } }) }),
+  unread: page({ 'reading.items': [], 'reading.state': { ...state, run: null, counts: null } }),
+  noReader: page({ 'reading.items': [], 'reading.state': { ...state, ai: { available: false, reason: 'no_key' }, run: null, counts: null } }),
+  reading: page({ 'reading.items': [], 'reading.state': { ...state, run: { ...state.run!, status: 'running', step: 'extract' }, counts: null } }),
+  stopped: page({ 'reading.items': [], 'reading.state': { ...state, run: { ...state.run!, status: 'failed', errorCode: 'unavailable' }, counts: null } }),
+  nothing: page({ 'reading.items': [], 'reading.state': { ...state, counts: { ...counts, proposed: 0, confirmed: 0 } } }),
+  none: page({ 'projects.documents': [], 'reading.items': [], 'reading.state': { ...state, run: null, counts: null, documents: { parsed: 0, pending: 0 } } }),
+  archived: page({ ...as({ archivedOn: '2027-03-01', archivedBy: 'Hana Aziz' }), ...read(some) }),
+  notShared: page(as({ myRole: 'team' })),
+  loading: page({ 'reading.items': undefined }),
+  failed: page({ 'reading.items': new Refused('INTERNAL_SERVER_ERROR') }),
+};

@@ -331,6 +331,8 @@ export const headlines = {
     /** Nothing is open. */
     clear: fixed(['Nothing is open', 'in the contract'], ['لا مسائل معلّقة', 'في العقد']),
     contract: noContract,
+    /** Every fact read from the files was confirmed or left out. */
+    checked: fixed(['Every fact', 'is checked'], ['كل المعلومات', 'رُوجعت']),
     /** Every question the contract leaves has its answer. */
     answered: fixed(['No question', 'is open'], ['لا سؤال', 'مفتوح في العقد']),
   },
