@@ -728,6 +728,8 @@ for (const locale of ['en', 'ar'] as const) {
 
       // The phone and tablet layouts (UX-09, UX-19, UX-52, UX-53, UX-54).
       test('the outline, quick add, a task, the calendar, the board and the workload on a phone, and the upright tablet', async ({ page }) => {
+        // Twelve screens, each measured, in one walk.
+        test.setTimeout(120_000);
         const en = locale === 'en';
         await page.setViewportSize({ width: 390, height: 844 });
         await signInAs(page, USERS.layla.email, '/plan/schedule');

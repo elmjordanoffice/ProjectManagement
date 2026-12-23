@@ -136,6 +136,7 @@ async function inEveryLook(browser: Browser, who: keyof typeof USERS, path: stri
 async function openTask(page: Page, name: string) {
   await page.goto('/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();
+  if (name === KICKOFF) await openPhase(page, STARTED);
   return pressTask(page, name);
 }
 
@@ -144,7 +145,6 @@ const way = (panel: Locator, step: 'Delivered' | 'In review' | 'Accepted' | 'Inv
 
 /** Opens a milestone, with its delivery and acceptance. */
 async function openMilestone(page: Page, name: string) {
-  if (name === KICKOFF) await openPhase(page, STARTED);
   const panel = await openTask(page, name);
   await expect(way(panel, 'Delivered')).toBeVisible();
   return panel;
