@@ -37,7 +37,7 @@ export type MineLead =
   /** The next piece is due this week. */
   | { kind: 'next'; next: Commitment }
   /** `next` is null where all that is open was delivered and waits to be accepted. */
-  | { kind: 'clear'; next: Commitment | null };
+  | { kind: 'clear' | 'rest'; next: Commitment | null };
 
 /** How near a date has to be to lead the page. */
 const SOON = 7;
@@ -62,9 +62,11 @@ export function mineLead(work: Work, matters: readonly Matter[]): MineLead {
   if (!mine.length) return { kind: 'none' };
   // Work that waits for others has no date of its own to lead with while something else can move.
   const [next] = stillMine(work).filter((c) => !c.overdue);
-  if (!next) return ownOpen(work).length ? { kind: 'clear', next: stillMine(work)[0] ?? null } : { kind: 'done' };
+  // Late work that isn't theirs to move is no reason to say more is due; late work they put off is.
+  const quiet = ownOpen(work).some((c) => c.overdue && !c.heldUp) ? 'rest' : 'clear';
+  if (!next) return ownOpen(work).length ? { kind: quiet, next: stillMine(work)[0] ?? null } : { kind: 'done' };
   if (calendarDaysBetween(work.today, dateOf(work, next)) <= SOON && !next.waitsToStart) return { kind: 'next', next };
-  return mine.some((c) => c.kept || c.overdue) ? { kind: 'clear', next } : { kind: 'first', next };
+  return mine.some((c) => c.kept || c.overdue) ? { kind: quiet, next } : { kind: 'first', next };
 }
 
 /** The piece the page asks about: late work, one it was asked about, or the next one that can be worked on and is due soon. */

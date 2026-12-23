@@ -22,8 +22,13 @@ describe('what someone on the team opens on', () => {
 
   it('is not late work they put off, which stands in what comes next', () => {
     const lead = mineLead(work, []);
-    expect(lead.kind).toBe('clear');
+    // The page doesn't say that nothing is due over a piece it says is late.
+    expect(lead).toMatchObject({ kind: 'rest', next: { overdue: false } });
     expect(shownNext(work, askedAbout(lead)).map((c) => c.name)).toContain(DOC);
+    const alone = { ...work, commitments: work.commitments.filter((c) => c.name === DOC) };
+    expect(mineLead(alone, [])).toMatchObject({ kind: 'rest', next: { name: DOC } });
+    // Where it waits for others, nothing is due from them.
+    expect(mineLead(withOwn((c) => (c.name === DOC ? { heldUp: true } : {})), []).kind).toBe('clear');
   });
 
   it('is what they were asked about when it isn’t late, then a moment of the sprint', () => {

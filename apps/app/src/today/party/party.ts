@@ -49,23 +49,26 @@ export type PartyLead =
   | { kind: 'first'; next: Owe }
   | { kind: 'next'; next: Owe }
   | { kind: 'done' }
-  /** Nothing is owed by them. */
-  | { kind: 'clear' };
+  /** Nothing is owed by them; `rest` where something still is and they have put it off. */
+  | { kind: 'clear' | 'rest' };
 
-export function partyLead({ youOwe, undated }: Sides, today: string, matters: readonly Matter[], settled: (key: string) => boolean): PartyLead {
+export function partyLead({ youOwe, youAreOwed, undated }: Sides, today: string, matters: readonly Matter[], settled: (key: string) => boolean): PartyLead {
   const answers = matters.filter((m) => m.kind === 'answer');
   const waiting = answers.filter((m) => !settled(m.key)).length;
   if (waiting) return { kind: 'answer', n: waiting };
   const open = toCome(youOwe);
-  const late = open.filter((p) => p.overdue);
+  // Late work that was put off is no matter until it comes back. What was said about it today is none either, and it still leads.
+  const isMatter = (p: Owe) => matters.some((m) => m.kind === 'own' && m.commitment.taskId === p.taskId) || p.owners.some((o) => o.checkedOn === today);
+  const late = open.filter((p) => p.overdue && isMatter(p));
   if (late.length) return { kind: 'past', late };
   const aside = matters.find(isAside);
   if (aside) return { kind: 'aside', key: aside.key };
   const mine = undated.filter((p) => p.mine);
-  if (!open.length) return { kind: youOwe.length + mine.length && !openOf(youOwe).length && mine.every((p) => p.kept) ? 'done' : 'clear' };
+  const quiet = open.some((p) => p.overdue) || (openOf(youAreOwed).some((p) => p.delivered) && !answers.length) ? 'rest' : 'clear';
+  if (!open.length) return { kind: youOwe.length + mine.length && !openOf(youOwe).length && mine.every((p) => p.kept) ? 'done' : quiet };
   // A day that has gone by without being late waits for somebody else, and only what waits for our side is said to.
   const next = open.find((p) => p.needs > 0 || dayOf(p, today) >= today);
-  if (!next) return { kind: 'clear' };
+  if (!next) return { kind: quiet };
   if (next.needs > 0 && next.due <= addCalendarDays(today, SOON)) return { kind: 'ours', next };
   return { kind: youOwe.some((p) => p.kept) ? 'next' : 'first', next };
 }

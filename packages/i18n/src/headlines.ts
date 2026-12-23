@@ -636,6 +636,8 @@ export const headlines = {
     none: fixed(['No tasks for you yet'], ['لا مهام لك بعد']),
     /** None of the above. */
     clear: fixed(['Nothing is due', 'from you this week'], ['لا شيء مطلوب منك', 'هذا الأسبوع']),
+    /** The same, once they have put off work of theirs that is past its date. */
+    rest: fixed(['Nothing else is due', 'from you this week'], ['لا شيء آخر مطلوب', 'منك هذا الأسبوع']),
   },
   /** Today, for the client and for a vendor. Nothing here says that anyone else is late. */
   client: {
@@ -651,6 +653,8 @@ export const headlines = {
     ),
     /** Nothing on their side waits for an answer or is late. */
     clear: fixed(['Nothing waits', 'for your answer'], ['لا شيء', 'بانتظار ردك']),
+    /** The same, once they have put off a delivery that waits for it. */
+    rest: fixed(['Nothing else waits', 'for your answer'], ['لا شيء آخر', 'بانتظار ردك']),
     /** The first thing they owe is still ahead. */
     first: form<{ on: string }>(
       ({ on: due }, on) => ['Your first date', `is ${on(due)}`],
