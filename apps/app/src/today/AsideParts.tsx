@@ -15,7 +15,7 @@ export function AsideBody({ matter, lead = false, above = 0 }: { matter: AsideMa
   const { locale, m } = useLook();
   const { say, today } = useDayPage();
   const { record, words, note } = asideOf(matter, { locale, m, say, today });
-  const late = lead && matter.on !== null && matter.on < today ? calendarDaysBetween(matter.on, today) : 0;
+  const late = lead && matter.state === 'late' && matter.on !== null ? calendarDaysBetween(matter.on, today) : 0;
   if (!record && !words && !note.length && !late) return null;
   return (
     <View style={{ marginTop: above }}>
@@ -77,9 +77,11 @@ export function AsideActs({ matter, lead = false }: { matter: AsideMatter; lead?
           {say.matter.remind}
         </Act>
       ) : null}
-      <Act small={phone} waiting={busy} landing={matter.key} onPress={() => void visit.act(matter.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) }))}>
-        {say.notNow.act}
-      </Act>
+      {matter.parts.length ? (
+        <Act small={phone} waiting={busy} landing={matter.key} onPress={() => void visit.act(matter.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) }))}>
+          {say.notNow.act}
+        </Act>
+      ) : null}
     </>
   );
   return (

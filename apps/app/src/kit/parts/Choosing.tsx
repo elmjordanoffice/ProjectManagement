@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { formatNumber, partsWords } from '@almodeer/i18n';
+import { formatNumber, partsWords, textDirection } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Icon, type IconComponent } from '../../ui/Icon';
 import { CheckIcon, MinusIcon, PlusIcon } from '../../ui/icons';
@@ -91,8 +91,10 @@ const TICK = 8;
 
 /** Things to choose one from: one stop for the keyboard, and the arrows choose between them. */
 export function Choices<Id extends string>({ label, choices, chosen, onChoose, across = false }: ChoicesProps<Id>) {
-  const { c, lift, rtl } = useLook();
+  const { c, dir, lift, rtl } = useLook();
   const settled = useContext(Settled);
+  // What somebody wrote in the other language is a line of that language, with its stops at its own end.
+  const written = (text: ReactNode) => (typeof text === 'string' && textDirection(text, dir) !== dir ? 'whole' : undefined);
   const at = Math.max(0, choices.findIndex((choice) => choice.id === chosen));
   const keys = (e: KeyPress & { currentTarget: unknown }) => {
     const next = moveTo(e.key, at, choices.length, rtl);
@@ -119,11 +121,11 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose, a
               settled && !on ? null : { backgroundColor: c.raised },
             ]}
           >
-            <Words as={date ? 'title' : 'body'} weight="600" tight={!date} tone={settled && !on ? 'mute' : 'ink'}>
+            <Words as={date ? 'title' : 'body'} weight="600" tight={!date} tone={settled && !on ? 'mute' : 'ink'} record={written(words)}>
               {words}
             </Words>
             {note ? (
-              <Words as="small" tone="mute">
+              <Words as="small" tone="mute" record={written(note)}>
                 {note}
               </Words>
             ) : null}

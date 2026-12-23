@@ -1,5 +1,6 @@
 /** The parts of a page: the large thing, things to press, lists, matters, the panel, and what shows when a part can't. */
 export type * from './contract';
+export { BackTo } from './BackTo';
 export { Act, Acts, Done, Go, Second } from './Buttons';
 export { Answers, Choices, Filter, Stepper, Tries } from './Choosing';
 export { DayChoice } from './DayChoice';

@@ -13,12 +13,12 @@ import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { AcceptSheet } from '../rituals/SprintToday';
 import { OwnStandup } from '../rituals/Standup';
-import { lineWords, shownLines, sinceOpen, type SinceLineView } from '../since/lines';
-import { useSession } from '../state/session';
+import { lineWords, shownLines } from '../since/lines';
 import { faceOf, sideOf } from './faces';
 import { useDayPage } from './day';
 import { promptWords } from './manager/prompts';
 import { MovesPanel } from './manager/Replan';
+import { useSince } from './useSince';
 
 /** Whatever stands open over the day, one at a time. */
 export function Panels() {
@@ -50,7 +50,7 @@ export function Panels() {
         <OwnStandup onSaved={shut} />
       </Panel>
       <AcceptSheet open={over === 'accept'} onClose={shut} />
-      {over !== null && typeof over === 'object' ? <RecordSheet benefitId={over.value} onClose={shut} /> : null}
+      {over !== null && typeof over === 'object' && 'value' in over ? <RecordSheet benefitId={over.value} onClose={shut} /> : null}
     </>
   );
 }
@@ -131,39 +131,20 @@ function PeoplePanel() {
 /** What changed since the reader last cleared this list. A line leaves it once it is opened. */
 function SincePanel() {
   const { locale, m } = useLook();
-  const { projectId, openTask, say, shut } = useDayPage();
-  const trpc = useTRPC();
-  const qc = useQueryClient();
-  const router = useRouter();
-  const { projectRole } = useSession();
-  const input = { projectId, space: 'today' as const };
-  const list = useQuery(trpc.since.list.queryOptions(input));
-  const refresh = () => void qc.invalidateQueries({ queryKey: trpc.since.list.queryKey(input) });
-  const openLine = useMutation(trpc.since.open.mutationOptions({ onSettled: refresh }));
-  const markAll = useMutation(trpc.since.markAll.mutationOptions({ onSettled: refresh, meta: { saysWhy: true } }));
+  const { say, shut } = useDayPage();
+  const { list, first, follow, markAll } = useSince();
   const [all, setAll] = useState(false);
-  // The first visit stays said while the panel is open, though reading it again finds the visit made.
-  const [first, setFirst] = useState(false);
-  if (list.data?.firstVisit && !first) setFirst(true);
   const words = m.since;
   const view = list.data;
   const { shown, more } = shownLines(view?.lines ?? [], all);
-  const newest = view?.newest ?? null;
-  const follow = (line: SinceLineView) => {
-    openLine.mutate({ ...input, lineId: line.id, newest: newest ?? line.at });
-    const to = sinceOpen(line.opens, projectRole);
-    shut();
-    if ('task' in to) (openTask(to.task) as { onPress: () => void }).onPress();
-    else if ('href' in to) router.push(to.href as never);
-  };
   return (
     <Panel
       open
       onClose={shut}
       title={say.foot.since}
       foot={
-        newest && shown.length ? (
-          <Second onPress={() => markAll.mutate({ ...input, newest })} waiting={markAll.isPending}>
+        markAll.offered && shown.length ? (
+          <Second onPress={markAll.run} waiting={markAll.waiting}>
             {words.markAll}
           </Second>
         ) : undefined

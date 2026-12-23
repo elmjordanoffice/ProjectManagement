@@ -24,6 +24,7 @@ import { benefitsAr } from './benefitsAr';
 import { closureAr } from './closureAr';
 import { dayAr } from './dayAr';
 import { mineDayAr } from './mineDayAr';
+import { sponsorDayAr } from './sponsorDayAr';
 import { todayAllAr } from './todayAllAr';
 import { conversationAr } from './conversationAr';
 import { conversationRecordsAr } from './conversationRecordsAr';
@@ -3772,6 +3773,7 @@ export const ar: Messages = {
   closure: closureAr,
   day: dayAr,
   mineDay: mineDayAr,
+  sponsorDay: sponsorDayAr,
   todayAll: todayAllAr,
   ...plansAr,
   ...readingAr,

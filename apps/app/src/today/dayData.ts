@@ -24,13 +24,13 @@ export type Word = { taskId: string; personId: string; /** How far it is, where 
  * What a project's Today reads, whoever it is for. The matters come first and everything else hangs on them, so a part's own read is
  * asked for only where the part is there, and each part waits or fails by itself.
  */
-export function useDay(projectId: string) {
+export function useDay(projectId: string, { plan: readsPlan = true, archived = false }: { /** Left out for a page that shows nobody's work. */ plan?: boolean; /** Nothing in it needs anyone, and it has no matters to ask for. */ archived?: boolean } = {}) {
   const trpc = useTRPC();
-  const { read } = useMatters([projectId])[0]!;
+  const { read } = useMatters([projectId], !archived)[0]!;
   const list = read.data;
   const has = (kind: Matter['kind']) => !!list?.matters.some((m) => m.kind === kind);
-  const work = useCommitments();
-  const plan = usePlan();
+  const work = useCommitments(readsPlan);
+  const plan = usePlan(readsPlan);
   const calendar = useCalendar(plan.data);
   const call = useQuery(trpc.briefs.forCall.queryOptions({ projectId }, { enabled: has('questions') }));
   const moves = useQuery(trpc.plan.moveUnfinishedPreview.queryOptions({ projectId }, { enabled: has('replan') }));
@@ -83,6 +83,13 @@ export function useDayActs(projectId: string, today: string) {
   const outcome = useMutation(
     change('outcome', (input: { id: string; version: number; outcome: DecisionOutcome }) => client.decisions.recordOutcome.mutate({ ...input, note: null }), () => qc.invalidateQueries(trpc.decisions.pathFilter())),
   );
+  const decide = useMutation(
+    change(
+      'decide',
+      (input: { id: string; version: number; optionId: string; reason: string }) => client.sponsor.answer.mutate(input),
+      () => Promise.all([trpc.sponsor, trpc.status, trpc.decisions, trpc.comments].map((part) => qc.invalidateQueries(part.pathFilter()))),
+    ),
+  );
   const word = useMutation(
     change(
       'word',
@@ -109,6 +116,8 @@ export function useDayActs(projectId: string, today: string) {
     },
     /** Moves the work as the preview showed it. Null when the plan has changed since: it is read again then. */
     move: (preview: MovePreview) => plan.moveUnfinished(preview.updates.map(({ taskId, version }) => ({ taskId, version }))),
+    /** The sponsor's answer, with its reason. It is a decision, so it stands: there is no way back from here. */
+    decide: (input: { id: string; version: number; optionId: string; reason: string }) => decide.mutateAsync(input),
     word: (said: Word) => word.mutateAsync(said),
     outcome: (id: string, version: number, turned: DecisionOutcome) => outcome.mutateAsync({ id, version, outcome: turned }),
     remind: async (id: string) => {

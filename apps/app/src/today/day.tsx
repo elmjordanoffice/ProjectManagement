@@ -16,7 +16,7 @@ import { movesOf, type MovePreview, type Moves } from './manager/moves';
 import type { Opens } from './manager/rows';
 
 /** What opens over the page. One at a time. */
-export type Over = 'chain' | 'moves' | 'message' | 'people' | 'since' | 'meeting' | 'standup' | 'accept' | { value: string };
+export type Over = 'chain' | 'moves' | 'message' | 'people' | 'since' | 'meeting' | 'standup' | 'accept' | 'dates' | 'ends' | 'know' | { value: string } | { ask: string };
 
 export interface DayPage {
   projectId: string;
@@ -26,6 +26,8 @@ export interface DayPage {
   me: string;
   pm: boolean;
   day: Day;
+  /** Which of the reader's lists of what changed is this page's. */
+  space: 'today' | 'sponsor_home';
   acts: DayActs;
   visit: Visit;
   say: DayWords;
@@ -97,6 +99,7 @@ export function DayProvider({ day, asked, children }: { day: Day; /** What the a
     me: me.user.name,
     pm: role === 'manager',
     day,
+    space: role === 'sponsor' ? 'sponsor_home' : 'today',
     acts,
     visit,
     say,

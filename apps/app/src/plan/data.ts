@@ -40,11 +40,11 @@ export function useSeesPlan(): boolean {
   return projectRole !== null && PLAN_ROLES.includes(projectRole);
 }
 
-export function usePlan() {
+export function usePlan(enabled = true) {
   const trpc = useTRPC();
   const { project } = useSession();
   const sees = useSeesPlan();
-  return useQuery(trpc.plan.get.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && sees }));
+  return useQuery(trpc.plan.get.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && sees && enabled }));
 }
 
 export { refreshFromPlan };

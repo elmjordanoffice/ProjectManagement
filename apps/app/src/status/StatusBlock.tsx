@@ -1,21 +1,17 @@
 /**
- * The status as every screen shows it (docs/reports-and-sponsor.md sections 9.6 and 9.7): the word
+ * The status as Report's home shows it (docs/reports-and-sponsor.md sections 9.6 and 9.7): the word
  * with its stone, then "Since", "Last changed" and "Why", and "How this status is set", which opens the
  * rule's plain words, the same for every reader. "Why" lists the reasons that count in the reader's
- * words and, for the managers, those still building up under "Not counting yet". The project
- * manager's note sits beside the status on tablet and desktop and beneath it on a phone; with no note
- * written, no box is drawn in its place. Nothing here changes, hides or holds back the status: the
- * only control the project manager has is the note.
+ * words and, for the managers, those still building up under "Not counting yet".
  */
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { flowRuleParagraph, projectStatusWord, ruleWording, sinceLine, sprintRuleParagraph, updatedLine } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Sheet, Status, Text } from '../ui';
+import { Button, Sheet, Status, Text } from '../ui';
 import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
 import type { StatusView } from './data';
-import { NotePanel } from './Note';
 import { buildingLines, statusTone, whyLines } from './words';
 
 /**
@@ -23,7 +19,7 @@ import { buildingLines, statusTone, whyLines } from './words';
  * Version 2, for work in sprints or in continuous flow, adds its one paragraph after the statuses
  * (docs/delivery-and-agile.md section 17.3).
  */
-export function HowSetSheet({ open, onClose, view }: { open: boolean; onClose: () => void; view: Pick<StatusView, 'rule' | 'timeZone'> }) {
+function HowSetSheet({ open, onClose, view }: { open: boolean; onClose: () => void; view: Pick<StatusView, 'rule' | 'timeZone'> }) {
   const t = useTheme();
   const rule = ruleWording(t.locale, { key: view.rule.key, timeZone: view.timeZone, rule: { version: view.rule.version, since: view.rule.since } });
   const agile = view.rule.agile === 'flow' ? flowRuleParagraph(t.locale) : view.rule.agile === 'sprints' ? sprintRuleParagraph(t.locale) : null;
@@ -135,108 +131,5 @@ export function StatusLine({ view }: { view: StatusView }) {
       {why && hasWhy ? <WhyList view={view} /> : null}
       <HowSetSheet open={rule} onClose={() => setRule(false)} view={view} />
     </View>
-  );
-}
-
-/**
- * The status block. `sentence` follows the word (the sponsor's home carries the forecast in it), and
- * `underSentence` directly under it (the forecast's chances, docs/foresight.md section 5.2);
- * `beneath` sits under the status (the line that jumps to what waits for the sponsor); `notes` shows
- * the note, and lets the project manager write one when `canWrite`; `comments` is the thread on the
- * status for those who comment: its button joins "Why" and "How this status is set" in one row, and
- * what it shows while open follows them. On a phone the controls sit close together, so the status,
- * its note and the milestone track all show above the fold. With no note, the status takes the
- * card's full width.
- */
-export function StatusBlock({
-  view,
-  sentence,
-  underSentence,
-  beneath,
-  heading,
-  notes = true,
-  canWrite = false,
-  comments,
-}: {
-  view: StatusView;
-  sentence?: string;
-  underSentence?: ReactNode;
-  beneath?: ReactNode;
-  heading?: string;
-  notes?: boolean;
-  canWrite?: boolean;
-  comments?: { toggle: ReactNode; panel: ReactNode };
-}) {
-  const t = useTheme();
-  const [why, setWhy] = useState(false);
-  const [rule, setRule] = useState(false);
-  const wide = t.layout !== 'phone';
-  const word = projectStatusWord(t.locale, view.shown);
-  const full = view.reader !== 'leader';
-  const hasWhy = full && (view.reasons.length > 0 || view.building.length > 0);
-  // The note is absent with no note written, unless the project manager may write one here.
-  const note = full && notes && (view.note || canWrite) ? <NotePanel view={view} canWrite={canWrite} /> : null;
-  const status = (
-    <View style={{ gap: wide ? space[3] : space[2], flex: wide ? 1 : undefined, minWidth: 0 }}>
-      {/* The block's heading with the status word and its stone beside it. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: space[3], rowGap: space[2], flexWrap: 'wrap' }}>
-        {heading ? (
-          <Text variant="headline" level={2}>
-            {heading}
-          </Text>
-        ) : null}
-        <View testID="status-word">
-          <Status tone={statusTone(view.shown)} label={word} />
-        </View>
-      </View>
-      {sentence ? (
-        <Text variant={wide ? 'title2' : 'headline'} level={3} testID="status-sentence">
-          {sentence}
-        </Text>
-      ) : null}
-      {underSentence ?? null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[3], rowGap: space[1] }}>
-        {/* A finished project's day is in its sentence; "Since" would date a status nothing is left to be on track for. */}
-        {view.shown === 'finished' ? null : (
-          <Text variant="caption" weight="500" tone="muted" testID="status-since">
-            {sinceLine(t.locale, view.since)}
-          </Text>
-        )}
-        <Text variant="caption" weight="500" tone="muted" tabular testID="status-updated">
-          {updatedLine(t.locale, view.updated.at, view.timeZone, view.updated.on)}
-        </Text>
-      </View>
-      {/* The controls sit close together: one row of quiet buttons, wrapping where it must, with the line to what waits under it. */}
-      <View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[1], marginStart: -space[3] }}>
-          {hasWhy ? (
-            <Button label={t.m.reporting.status.why} variant="quiet" size="small" icon={why ? CaretUpIcon : CaretDownIcon} iconEnd aria-expanded={why} onPress={() => setWhy(!why)} />
-          ) : null}
-          <Button label={t.m.reporting.status.howSet} variant="quiet" size="small" onPress={() => setRule(true)} />
-          {comments?.toggle ?? null}
-        </View>
-        {beneath ? <View style={{ marginStart: -space[3] }}>{beneath}</View> : null}
-      </View>
-      {why && hasWhy ? <WhyList view={view} /> : null}
-      {comments?.panel ? <View testID="comment-thread">{comments.panel}</View> : null}
-    </View>
-  );
-  return (
-    <Card padding={wide ? space[6] : space[5]}>
-      <View style={{ gap: space[5] }}>
-        {wide && note ? (
-          <View style={{ flexDirection: 'row', gap: space[6], alignItems: 'flex-start' }}>
-            {status}
-            <View style={{ flex: 1, minWidth: 0 }}>{note}</View>
-          </View>
-        ) : (
-          <>
-            {status}
-            {note}
-          </>
-        )}
-      </View>
-      <HowSetSheet open={rule} onClose={() => setRule(false)} view={view} />
-    </Card>
   );
 }

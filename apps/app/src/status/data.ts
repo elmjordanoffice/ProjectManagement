@@ -88,17 +88,15 @@ export function useSponsorProjects(enabled: boolean) {
 }
 
 /**
- * The sponsor's projects at /sponsor and the one open there: the one its link names, or the only one.
- * With none chosen /sponsor is the short list across their projects, which belongs to no one project.
+ * The one of the sponsor's projects that is open at /sponsor: the one its link names, or the only one. With none chosen
+ * /sponsor is every project of theirs, which belongs to no one project.
  */
-export function useSponsorChoice() {
-  const { projectRole } = useSession();
+export function useSponsorChoice(): { sponsor: boolean; chosen: string | null } {
+  const { project, projectRole, projects } = useSession();
   const params = useLocalSearchParams<{ project?: string }>();
-  const sponsor = projectRole === 'sponsor';
-  const projects = useSponsorProjects(sponsor);
-  const list = projects.data ?? [];
-  const chosen = params.project && list.some((p) => p.id === params.project) ? params.project : list.length === 1 ? list[0]!.id : null;
-  return { sponsor, projects, list, chosen };
+  const theirs = projects.filter((p) => p.myRole === 'sponsor');
+  const chosen = theirs.find((p) => p.id === params.project) ?? (theirs.length === 1 ? theirs[0]! : null);
+  return { sponsor: project !== null && projectRole === 'sponsor', chosen: chosen?.id ?? null };
 }
 
 export function useBudgetSummary() {

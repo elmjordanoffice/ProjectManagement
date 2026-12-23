@@ -1,4 +1,4 @@
-import { Children, useContext, useId, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useContext, useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { columnDate, formatNumber, partsWords, rowPeople } from '@almodeer/i18n';
 import { marks } from '@almodeer/tokens';
@@ -8,7 +8,7 @@ import { CaretDownIcon, CaretRightIcon, CaretUpIcon, LockSimpleIcon } from '../.
 import { domProps, web } from '../../ui/web';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
-import { Words, type TextNode } from '../Words';
+import { Words, type TextNode, type WordsProps } from '../Words';
 import type { CountRowProps, DatedRowProps, FactsProps, LockedProps, RestsOnProps, RowProps, RowsProps, StonesKeyProps, StonesRowProps, SumProps } from './contract';
 import { Acts, InPanel } from './Buttons';
 import { usePlace } from './landing';
@@ -105,6 +105,8 @@ function Name({ name, weight, open, label, here, landing }: { name: ReactNode; w
 /** What is said under a name. `Facts` and `Lines` set their own words. */
 export function Under({ note }: { note: ReactNode }) {
   if (note === null || note === undefined || note === false || note === '') return null;
+  // What somebody wrote is a line in its own language, not a run inside the reader's.
+  if (isValidElement<WordsProps>(note) && note.type === Words && note.props.record) return <Words as="note" tone="mute" balance={false} {...note.props} />;
   return typeof note === 'object' && 'type' in note && (note.type === Facts || note.type === Lines) ? (
     note
   ) : (

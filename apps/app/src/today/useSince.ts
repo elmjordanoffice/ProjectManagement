@@ -1,0 +1,36 @@
+import { useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTRPC } from '../lib/trpc';
+import { sinceOpen, type SinceLineView } from '../since/lines';
+import { PAGE_HREF } from '../shell/navOrder';
+import { useSession } from '../state/session';
+import { useDayPage } from './day';
+
+/** What changed since the reader last cleared this page's list, and the two ways a line leaves it: it is opened, or all of them are marked as seen. */
+export function useSince() {
+  const { open, openTask, projectId, shut, space } = useDayPage();
+  const { projectRole } = useSession();
+  const trpc = useTRPC();
+  const qc = useQueryClient();
+  const router = useRouter();
+  const input = { projectId, space };
+  const list = useQuery(trpc.since.list.queryOptions(input));
+  const refresh = () => void qc.invalidateQueries({ queryKey: trpc.since.list.queryKey(input) });
+  const openLine = useMutation(trpc.since.open.mutationOptions({ onSettled: refresh }));
+  const markAll = useMutation(trpc.since.markAll.mutationOptions({ onSettled: refresh, meta: { saysWhy: true } }));
+  // The first visit stays said while its list is shown, though reading it again finds the visit made.
+  const [first, setFirst] = useState(false);
+  if (list.data?.firstVisit && !first) setFirst(true);
+  const newest = list.data?.newest ?? null;
+  const follow = (line: SinceLineView) => {
+    openLine.mutate({ ...input, lineId: line.id, newest: newest ?? line.at });
+    const to = sinceOpen(line.opens, projectRole);
+    // The sponsor reads the status and the money on this page: what is behind them is its own panel.
+    if ('href' in to && to.href === PAGE_HREF.sponsorHome) return open('know');
+    shut();
+    if ('task' in to) (openTask(to.task) as { onPress: () => void }).onPress();
+    else if ('href' in to) router.push(to.href as never);
+  };
+  return { list, first, follow, markAll: { run: () => (newest ? markAll.mutate({ ...input, newest }) : undefined), waiting: markAll.isPending, error: markAll.error, offered: newest !== null } };
+}
