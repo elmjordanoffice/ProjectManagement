@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { benefitCount, benefitName, benefitPageWords, benefitsHeadline, benefitWhen, interpolate, isolateName, pluralise, slipDay, type SlipReader } from '@almodeer/i18n';
 import { Tracks } from '../drawings/benefit';
-import { Act, Acts, Band, DatedRow, Facts, Go, Heading, ListPanel, Row, Rows, Second, useLook, Words } from '../kit';
+import { Act, Acts, Band, DatedRow, Facts, Go, Heading, Lines, ListPanel, Row, Rows, Second, useLook, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
 import type { Entry, OpenGap } from '../registers/data';
 import { ExportPanel } from '../registers/ExportPanel';
@@ -208,9 +208,11 @@ function Next({ at, benefits, tableHref, onRecord }: { at: SlipReader; benefits:
 function Coming({ one, at, two, onRecord }: { one: NextUp; at: SlipReader; two: boolean; onRecord: (id: string, on: string) => void }) {
   const { locale, today } = at;
   const w = benefitPageWords(locale).next;
+  // A phone has no room for two of them on a line.
+  const Told = useLook().layout === 'phone' ? Lines : Facts;
   const row = (name: string, note: ReactNode, more: { end?: ReactNode; open?: { href: string } }) => <DatedRow when={{ on: one.on }} today={today} two={two} name={<>{name}</>} note={note} {...more} />;
   if (one.is === 'soon') {
-    const names = one.benefits.length > 2 ? benefitCount(locale, one.benefits.length) : <Facts of={one.benefits.map(({ title }) => isolateName(locale, benefitName(title)))} />;
+    const names = one.benefits.length > 2 ? benefitCount(locale, one.benefits.length) : <Told of={one.benefits.map(({ title }) => isolateName(locale, benefitName(title)))} />;
     return row(pluralise(locale, w.soon, one.benefits.length, { period: benefitWhen(at, one.every, one.for) }), names, one.benefits.length === 1 ? { open: { href: benefitHref(one.benefits[0]!.id) } } : {});
   }
   const { benefit } = one;
@@ -218,7 +220,7 @@ function Coming({ one, at, two, onRecord }: { one: NextUp; at: SlipReader; two: 
   const open = { href: benefitHref(benefit.id) };
   if (one.is !== 'due') {
     const owner = benefit.owner ? interpolate(w.owner, { name: isolateName(locale, benefit.owner.name) }) : w.nobody;
-    return row(one.is === 'target' ? w.target : w.starts, <Facts of={[isolateName(locale, name), owner]} />, { open });
+    return row(one.is === 'target' ? w.target : w.starts, <Told of={[isolateName(locale, name), owner]} />, { open });
   }
   const period = benefitWhen(at, benefit.measure.every, one.for);
   const record = (
