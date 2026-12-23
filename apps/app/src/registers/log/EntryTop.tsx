@@ -3,8 +3,8 @@ import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { calendarDaysBetween, type RaidKind } from '@almodeer/domain';
 import { dependencyLetter, headlines, interpolate, isolate, isolateName, questionLetter, type RiskPageWords } from '@almodeer/i18n';
-import { Countdown, Wait } from '../../drawings';
-import { Act, Acts, Go, LargeThing, Loading, Menu, Target, Tool, useLook, Words, type Person } from '../../kit';
+import { Countdown } from '../../drawings';
+import { Act, Acts, Go, LargeThing, Loading, Menu, Tool, useLook, Words, type Person } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { askQuestion, type OpenQuestion } from '../../matters/questions';
 import { Clause } from '../../contract/clauses';
@@ -14,6 +14,7 @@ import { useSession } from '../../state/session';
 import { DotsThreeIcon } from '../../ui/icons';
 import { comesLater, type ComesLater } from '../../whatIf/comesLater';
 import type { Entry } from '../data';
+import { againSaid, LateAgain } from './LateAgain';
 import { ByDeputy, Failed } from './Part';
 import type { EntryChanges, LogPage } from './useLog';
 import { aheadOf, lacksWho, questionsOf, tasksOf, weWait, type EntryDate } from './view';
@@ -57,7 +58,7 @@ export function EntryTop({ page, e, date, w, changes, onGive, onAside, menu }: T
   const draft = e.state === 'draft';
   const ahead = aheadOf(e, date, page.log.today);
   const wait = useComesLater({ page, e, date, w });
-  const again = wait.of?.again ? w.again({ days: wait.of.again.waited, task: wait.of.task.name, now: wait.of.inTime.work[1], then: wait.of.again.work[1], goLive: wait.of.goLive }) : null;
+  const again = againSaid(wait.of, w);
   const task = tasksOf(e, page.log.links)[0]?.name ?? null;
   return (
     <>
@@ -119,7 +120,7 @@ function Told({ e, date, w, task, proof, today, again, large }: { e: Entry; proo
 
 /** What the wait does to the work behind it, or the days to a date that is near. Nothing for a date that has passed or is far. */
 function Drawn({ page, e, date, w, wait, near }: Top & { wait: ReturnType<typeof useComesLater>; near: boolean }) {
-  const { c, layout } = useLook();
+  const { layout } = useLook();
   const { today } = page.log;
   if (!near || !date.on || date.on <= today || e.state === 'draft') return null;
   const at = { marginTop: layout === 'phone' ? 16 : 26 };
@@ -130,40 +131,12 @@ function Drawn({ page, e, date, w, wait, near }: Top & { wait: ReturnType<typeof
       </View>
     );
   const { of, lesson } = wait;
-  if (of) {
-    const task = page.plan?.tasks.find((t) => t.id === of.task.id);
-    const idle = (work: readonly [string, string], from: string) => (work[0] > from ? { over: [from, work[0]] as const, words: w.startsOn(work[0]) } : null);
+  if (of)
     return (
       <View style={at}>
-        <Wait
-          today={today}
-          what={of.task.name}
-          due={task?.due ?? of.inTime.work[1]}
-          rows={[
-            { id: 'time', words: w.onTime(of.neededBy), idle: idle(of.inTime.work, of.neededBy), work: { over: of.inTime.work, days: of.inTime.days } },
-            ...(of.again
-              ? [
-                  {
-                    id: 'again',
-                    words: w.takesAgain(of.again.waited),
-                    source: lesson ? (
-                      <Target to={{ href: `/knowledge/lessons/${lesson.id}` }} aria-label={interpolate(w.record.lesson, { project: lesson.project })} hitSlop={13} style={{ borderRadius: 6 }}>
-                        <Words as="small" tone="mute" record style={{ borderBottomWidth: 1.5, borderStyle: 'dotted', borderColor: c.control }}>
-                          {lesson.project}
-                        </Words>
-                      </Target>
-                    ) : undefined,
-                    wait: { over: [of.neededBy, of.again.comes] as const, words: w.longAlone(of.again.waited) },
-                    idle: idle(of.again.work, of.again.comes),
-                    work: { over: of.again.work, days: of.again.days },
-                  },
-                ]
-              : []),
-          ]}
-        />
+        <LateAgain of={of} lesson={lesson} due={page.plan?.tasks.find((t) => t.id === of.task.id)?.due ?? null} today={today} w={w} />
       </View>
     );
-  }
   if (!page.plan || calendarDaysBetween(today, date.on) < 2) return null;
   const { workingWeekdays, holidays } = page.plan.calendar;
   return (
