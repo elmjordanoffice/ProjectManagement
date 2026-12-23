@@ -1,5 +1,5 @@
 /** What the pages on screen ask for again after a change, whichever page it was made on (lib/query.ts). */
-import type { QueryClient } from '@tanstack/react-query';
+import type { MutationKey, QueryClient } from '@tanstack/react-query';
 import { httpStatus } from './trpc';
 
 /**
@@ -11,5 +11,8 @@ export function rereadAfterConflict(qc: QueryClient, error: unknown): Promise<vo
   return httpStatus(error) === 409 ? qc.invalidateQueries() : undefined;
 }
 
-/** What needs the person: almost anything they do can settle a matter or bring one, so it is asked again after every change that is kept. */
-export const rereadMatters = (qc: QueryClient): Promise<void> => qc.invalidateQueries({ queryKey: [['matters']] });
+/** The person's own settings (`me.…`): their language, their appearance, their name. */
+const ownSettings = (change: MutationKey | undefined): boolean => Array.isArray(change?.[0]) && change[0][0] === 'me';
+
+/** What needs the person: almost anything they do can settle a matter or bring one, so it is asked again after every change that is kept, except to their own settings. */
+export const rereadMatters = (qc: QueryClient, change?: MutationKey): Promise<void> | undefined => (ownSettings(change) ? undefined : qc.invalidateQueries({ queryKey: [['matters']] }));

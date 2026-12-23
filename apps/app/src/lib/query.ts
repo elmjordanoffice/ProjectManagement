@@ -11,7 +11,7 @@ import { httpStatus, setRequestOrg } from './trpc';
 
 export const queryClient: QueryClient = new QueryClient({
   // A change refused because someone changed the record meanwhile reads the pages on screen again, and one that is kept reads what needs the person.
-  mutationCache: new MutationCache({ onError: (error) => void rereadAfterConflict(queryClient, error), onSuccess: () => void rereadMatters(queryClient) }),
+  mutationCache: new MutationCache({ onError: (error) => void rereadAfterConflict(queryClient, error), onSuccess: (_data, _sent, _context, change) => void rereadMatters(queryClient, change.options.mutationKey) }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,
