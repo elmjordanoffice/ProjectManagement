@@ -298,7 +298,9 @@ export function listState(w: CommitmentPageWords, c: Piece): { first: Bit; under
   if (c.state === 'late') return { first: { words: w.lateBy(c.lateBy), tone: 'late', strong: true }, under: c.group === 'behind' && c.waitsFor.length > 0 ? fill(w.waitsOn, { what: w.works(c.waitsFor.slice(0, 1)) }) : null };
   if (c.state === 'risk') {
     const [first, second] = why(w, c);
-    if (first) return { first, under: second?.words ?? null };
+    // Where its owner's word is the reason, what they wrote with it says the most.
+    const theirs = c.reason === 'at_risk' || c.reason === 'will_miss' ? c.word?.note : null;
+    if (first) return { first, under: second?.words ?? (theirs ? w.quoted(theirs) : null) };
   }
   if (c.underway) return { first: { words: w.underway }, under: null };
   if (c.waitsFor.length > 0) return { first: mute(fill(w.afterAlone, { name: w.works(c.waitsFor.slice(0, 1)) })), under: null };

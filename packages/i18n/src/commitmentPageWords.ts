@@ -3,7 +3,7 @@
  * list by cause and each party's own. A commitment is masculine in Arabic, so it is «متأخر». Where a piece lands is
  * never said as a date alone: the page gives what it rests on once, under the view that uses it.
  */
-import { formatDate, formatNumber, formatPercent, interpolate, pluralise, type Locale, type Plural } from './format';
+import { formatDate, formatNumber, formatPercent, interpolate, pluralise, textDirection, type Locale, type Plural } from './format';
 import { isolateName, joinList, names, personName } from './names';
 import { slipLateness } from './slipWords';
 
@@ -143,6 +143,10 @@ const words = {
 export type CommitmentPageWords = ReturnType<typeof commitmentPageWords>;
 
 /** The page's words for a reader on a day: a date says its year only when it isn't this one's. */
+/** The most letters a name takes inside a sentence about something else. */
+const NAME_IN_LINE = 64;
+const atWordsEnd = (name: string) => (name.length <= NAME_IN_LINE ? name : `${name.slice(0, NAME_IN_LINE).replace(/\s+\S*$/, '')}…`);
+
 export function commitmentPageWords(locale: Locale, today: string) {
   const w = words[locale];
   const near = (on: string) => on.slice(0, 4) === today.slice(0, 4);
@@ -168,9 +172,11 @@ export function commitmentPageWords(locale: Locale, today: string) {
     first,
     name,
     number: count,
+    /** What a person wrote, in the marks of the language it is written in, since it stands on a line of its own. */
+    quoted: (words: string) => (textDirection(words, locale === 'ar' ? 'rtl' : 'ltr') === 'rtl' ? `«${words}»` : `“${words}”`),
     names: (all: readonly string[]) => names(locale, all),
-    /** Pieces of work in a sentence. A long name may take two lines, so it isn't held on one as a person's is. */
-    works: (all: readonly string[]) => joinList(locale, all.map((name) => isolateName(locale, name))),
+    /** Pieces of work in a sentence. A long name may take two lines, so it isn't held on one as a person's is, and a very long one is cut at a word's end: its own row has the whole of it. */
+    works: (all: readonly string[]) => joinList(locale, all.map((name) => isolateName(locale, atWordsEnd(name)))),
     lateBy: (days: number) => slipLateness(locale, days),
     askedOn: (on: string) => (on === today ? w.asked.today : interpolate(w.asked.on, { date: day(on) })),
     percentDone: (percent: number) => interpolate(w.done, { percent: formatPercent(locale, percent / 100) }),

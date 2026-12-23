@@ -28,7 +28,7 @@ export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingPr
   const { layout, scale } = useLook();
   const tablet = layout === 'tablet';
   const phone = layout === 'phone';
-  const [folded, setFolded] = useState<Partial<Record<CauseGroup, boolean>>>({ kept: true });
+  const [folded, setFolded] = useState<Partial<Record<CauseGroup, boolean>>>({});
   const rows = useMemo(() => kept.filter((c) => isShown(c, show)), [kept, show]);
   const groups = useMemo(
     () =>
@@ -36,13 +36,15 @@ export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingPr
         const own = rows.filter((c) => c.group === key).sort((a, b) => (key === 'kept' ? (b.doneOn ?? b.due).localeCompare(a.doneOn ?? a.due) : a.due.localeCompare(b.due)) || a.row - b.row);
         if (own.length === 0) return [];
         const folds = show === 'all' && (key === 'open' || key === 'kept');
+        // What was kept stands folded behind the rest, unless it is all there is.
+        const isFolded = folded[key] ?? (key === 'kept' && own.length < rows.length);
         const past = key === 'open' ? w.landAfter(own.filter((c) => c.lands && c.lands > (c.otherDue ?? c.due)).length, own.length) : null;
         return [
           {
             id: key,
             name: w.groups[key],
             rows: own,
-            ...(folds ? { fold: { open: !folded[key], onFold: () => setFolded((was) => ({ ...was, [key]: !was[key] })) } } : null),
+            ...(folds ? { fold: { open: !isFolded, onFold: () => setFolded((was) => ({ ...was, [key]: !isFolded })) } } : null),
             ...(past
               ? {
                   end: (

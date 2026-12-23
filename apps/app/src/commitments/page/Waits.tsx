@@ -22,7 +22,7 @@ interface WaitsProps {
 
 /** Whose promises: everyone who has one, by name, whoever opened the page first. */
 export function Cast({ w, pieces, who, onWho }: Pick<WaitsProps, 'w' | 'pieces' | 'who' | 'onWho'>) {
-  const { c, layout } = useLook();
+  const { c, layout, scale } = useLook();
   const tell = useTell();
   const phone = layout === 'phone';
   return (
@@ -38,7 +38,7 @@ export function Cast({ w, pieces, who, onWho }: Pick<WaitsProps, 'w' | 'pieces' 
               ring="inside"
               aria-label={p.name}
               {...pressedIn(on)}
-              style={({ hovered }) => ({ width: 68, alignItems: 'center', gap: 5, paddingTop: 8, paddingBottom: 7, borderRadius: 14, backgroundColor: hovered && !on ? c.hover : undefined })}
+              style={({ hovered }) => ({ width: 68 * scale, alignItems: 'center', gap: 5, paddingTop: 8, paddingBottom: 7, borderRadius: 14, backgroundColor: hovered && !on ? c.hover : undefined })}
             >
               <View style={{ borderRadius: 99, boxShadow: on ? `0 0 0 2.5px ${c.paper}, 0 0 0 4.5px ${c.ink}` : undefined }}>
                 <Face initials={p.initials} side={p.side} size="small" />

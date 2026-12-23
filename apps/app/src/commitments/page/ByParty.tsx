@@ -2,7 +2,7 @@ import { interpolate, type CommitmentPageWords } from '@almodeer/i18n';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Face } from '../../drawings';
-import { Act, Nothing, Rows, Target, useLook, Words } from '../../kit';
+import { Act, HEARD, Nothing, Rows, Target, useLook, Words } from '../../kit';
 import { web } from '../../ui/web';
 import { PieceRow } from './Holding';
 import { Say } from './Say';
@@ -82,43 +82,47 @@ function Ledger({ w, party, today, onOpen, phone }: { w: CommitmentPageWords; pa
   const half = { flex: 1, minWidth: 0 } as const;
   const days = DAYS * Math.min(scale, 1.5);
   const head = (words: string) => (
-    <View style={half}>
-      <Words as="note" weight="600" heading={3}>
+    <View role={words ? 'columnheader' : 'cell'} style={half}>
+      <Words as="note" weight="600">
         {words}
       </Words>
     </View>
   );
   return (
     <>
-      <View style={{ flexDirection: 'row', paddingVertical: 8, borderBottomWidth: 1, borderColor: c.planned }}>
-        {head(they.length ? w.theyOwe : '')}
-        <View style={{ width: days }} />
-        {head(we.length ? w.weOwe : '')}
-      </View>
-      {lines.map(({ p, theirs }, i) => (
-        <View key={p.id}>
-          {i > 0 && i === turn ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={{ flex: 1, height: 2, backgroundColor: c.today }} />
-              <View style={{ width: days, alignItems: 'center' }}>
-                <Words as="small" weight="600" tone="today">
-                  {w.today}
+      <View role="table" aria-label={party.name}>
+        <View role="row" style={{ flexDirection: 'row', paddingVertical: 8, borderBottomWidth: 1, borderColor: c.planned }}>
+          {head(they.length ? w.theyOwe : '')}
+          <View role="columnheader" style={{ width: days }}>
+            <Words style={HEARD}>{w.list.due}</Words>
+          </View>
+          {head(we.length ? w.weOwe : '')}
+        </View>
+        {lines.map(({ p, theirs }, i) => (
+          <View key={p.id} role="rowgroup">
+            {i > 0 && i === turn ? (
+              <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flex: 1, height: 2, backgroundColor: c.today }} />
+                <View style={{ width: days, alignItems: 'center' }}>
+                  <Words as="small" weight="600" tone="today">
+                    {w.today}
+                  </Words>
+                </View>
+                <View style={{ flex: 1, height: 2, backgroundColor: c.today }} />
+              </View>
+            ) : null}
+            <View role="row" style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, borderBottomWidth: i + 1 === turn ? 0 : 1, borderColor: c.hair }}>
+              <View role="cell" style={half}>{theirs ? <Owed w={w} p={p} onOpen={onOpen} /> : null}</View>
+              <View role="cell" style={{ width: days }}>
+                <Words as="note" weight="500" align="center" figures tone={p.state === 'late' ? 'lateInk' : 'ink'}>
+                  {w.due(p.due, p.otherDue)}
                 </Words>
               </View>
-              <View style={{ flex: 1, height: 2, backgroundColor: c.today }} />
+              <View role="cell" style={half}>{theirs ? null : <Owed w={w} p={p} onOpen={onOpen} />}</View>
             </View>
-          ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, borderBottomWidth: i + 1 === turn ? 0 : 1, borderColor: c.hair }}>
-            <View style={half}>{theirs ? <Owed w={w} p={p} onOpen={onOpen} /> : null}</View>
-            <View style={{ width: days }}>
-              <Words as="note" weight="500" align="center" figures tone={p.state === 'late' ? 'lateInk' : 'ink'}>
-                {w.due(p.due, p.otherDue)}
-              </Words>
-            </View>
-            <View style={half}>{theirs ? null : <Owed w={w} p={p} onOpen={onOpen} />}</View>
           </View>
-        </View>
-      ))}
+        ))}
+      </View>
       {more}
     </>
   );

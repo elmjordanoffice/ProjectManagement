@@ -1,4 +1,4 @@
-import { interpolate, type CommitmentPageWords } from '@almodeer/i18n';
+import { interpolate, joinList, type CommitmentPageWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -25,7 +25,7 @@ const SAID: readonly Switch[] = ['late', 'risk'];
 
 /** Whose, for which party, in which phase, by when: each narrows the list as it is pressed. A set worth keeping is kept under a name. */
 export function FilterPanel({ w, open, onClose, choices, filters, onChange, saved, onSave, onRemove }: FilterPanelProps) {
-  const { m } = useLook();
+  const { m, locale } = useLook();
   const [name, setName] = useState('');
   const f = m.find.filters;
   const one = (key: 'party' | 'phase' | 'due', id: string) => () => onChange({ ...filters, [key]: filters[key] === id ? null : id });
@@ -83,6 +83,8 @@ export function FilterPanel({ w, open, onClose, choices, filters, onChange, save
           ))}
         </Group>
         <Group label={f.status}>
+          {/* The part of the work bar the list was opened from: there to turn off, as any filter is. */}
+          {filters.work.length ? <Pill words={interpolate(f.workPart, { parts: joinList(locale, filters.work.map((k) => f.parts[k])) })} on onPress={() => onChange({ ...filters, work: [] })} /> : null}
           {SWITCHES.filter((k) => !SAID.includes(k) || filters.switches.includes(k)).map((k) => (
             <Pill key={k} words={m.tasks.filters[k]} on={filters.switches.includes(k)} onPress={() => onChange({ ...filters, switches: flip(filters.switches, k) })} />
           ))}

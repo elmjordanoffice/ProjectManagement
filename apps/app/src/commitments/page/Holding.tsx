@@ -138,7 +138,7 @@ function Holder({ w, c, pieces, asks, sayFor, onSay, onOpen, wide }: Pick<Holdin
           <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderColor: colours.hair, gap: 2 }}>
             {word.note ? (
               <Words as="note" record="whole" balance={false}>
-                {`“${word.note}”`}
+                {w.quoted(word.note)}
               </Words>
             ) : null}
             <Words as="note" tone="mute">

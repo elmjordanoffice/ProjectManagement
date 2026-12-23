@@ -48,4 +48,10 @@ describe('the words of the Commitments page', () => {
   it('calls a person by their first name', () => {
     expect(en.first('Yousef Karim')).toBe('Yousef');
   });
+
+  it('keeps a long name in a sentence short, cut where a word ends', () => {
+    const long = 'Write the solution design document with the interface specification of the national exchange';
+    expect(en.works([long])).toBe('Write the solution design document with the interface…');
+    expect(en.works(['Go-live', 'Hypercare support'])).toBe('Go-live and Hypercare support');
+  });
 });

@@ -10,6 +10,7 @@ import { usePersonSheet } from '../../people/PersonSheet';
 import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../../plan/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSession } from '../../state/session';
+import { initialsOf } from '../../ui/initials';
 import { useManages } from '../../status/data';
 import { ProjectTrend } from '../../status/Trend';
 import { filterChoices } from '../../tasks/FilterBar';
@@ -17,6 +18,7 @@ import { activeCount, filterFacts, keeps, NO_FILTERS, type Filters } from '../..
 import { useFilters } from '../../tasks/useFilters';
 import { useRefreshCommitments } from '../CheckIn';
 import { lowersConfidence, useCommitments, usePartyCommitments, type CommitmentsData, type PartyCommitment, type PartyData } from '../data';
+import { daysBetween } from '../party';
 import type { Asks } from './asks';
 import { CommitmentsView, VIEWS, type CommitmentsTab } from './CommitmentsView';
 import { FilterPanel } from './FilterPanel';
@@ -90,10 +92,9 @@ function Team() {
 const isOf = <T extends string>(all: readonly T[], id: unknown): id is T => all.includes(id as T);
 
 /** Which kinds the list shows, from its own address or from what an older link named: a part of the work bar, or a status. */
-function shownFrom(params: { show?: string; work?: string; status?: string }): Shown {
+function shownFrom(params: { show?: string; status?: string }): Shown {
   if (isOf(SHOWN, params.show)) return params.show;
-  const work = params.work ? ({ late: 'late', atRisk: 'risk', done: 'kept' } as Record<string, Shown | undefined>)[params.work] : undefined;
-  return work ?? (params.status === 'done' ? 'kept' : 'all');
+  return params.status === 'done' ? 'kept' : 'all';
 }
 
 function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
@@ -116,7 +117,7 @@ function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
 
   const state = useFilters('commitments', NO_FILTERS);
   // What the list's own words choose isn't counted as a filter over again.
-  const filters: Filters = { ...state.filters, work: [], status: null };
+  const filters: Filters = { ...state.filters, status: null };
   const on = activeCount(filters);
   const facts = useMemo(() => filterFacts(plan, new Set(), { today: data.today, dated }), [plan, data.today, dated]);
   const weekStart = plan.calendar.workingWeekdays.includes(0) ? 0 : 1;
@@ -188,7 +189,7 @@ function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
       who={who}
       onWho={(id) => set({ view: 'people', who: id })}
       show={shownFrom(params)}
-      onShow={(show) => router.setParams({ view: 'list', show, work: undefined, status: undefined })}
+      onShow={(show) => router.setParams({ view: 'list', show, status: undefined })}
       filtered={{ rows: pieces.all.filter((c) => left.has(c.id)), on, open: filtering, onOpen: () => setFiltering(true), onClear: () => state.set(NO_FILTERS) }}
       asks={asks}
       sayFor={sayFor}
@@ -297,7 +298,7 @@ function PartyLoaded({ data }: { data: PartyData }) {
       />
       <SayWhen
         w={w}
-        about={asked && mine && asked.overdue ? { id: asked.taskId, name: asked.name, who: { name: mine.name, initials: '', side: 'you' }, state: null, first: null, expected: mine.expectedOn, percent: asked.percentComplete } : null}
+        about={asked && mine && asked.overdue ? { id: asked.taskId, name: asked.name, who: { name: mine.name, initials: initialsOf(mine.name), side: 'you' }, state: asked.due ? <Say of={[{ words: w.lateBy(daysBetween(asked.due, data.today)), tone: 'late', strong: true }]} /> : null, first: null, expected: mine.expectedOn, percent: asked.percentComplete } : null}
         today={data.today}
         last={later(data.today, YEAR)}
         calendar={calendarOf(data.calendar.workingWeekdays, data.calendar.holidays)}
