@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ar, en } from '@almodeer/i18n';
 import type { PlanItem } from './data';
-import { byNextAction, planAction, planActionText, waitsOnYou } from './nextAction';
+import { nextOf, planAction, waitsOnYou } from './nextAction';
 
 type Review = { status: string; open: number; stale: boolean } | null;
 const item = (kind: string, extra: { current?: string | null; review?: Review; draftRun?: string; approvedOn?: string } = {}) =>
@@ -27,34 +26,29 @@ describe('a plan’s next action', () => {
     expect(planAction(item('charter', { review: { status: 'succeeded', open: 0, stale: false } }), pm)).toEqual({ key: 'approve' });
   });
 
-  it('leaves approval to the project manager, and shows readers when each plan was approved', () => {
+  it('leaves approval to the project manager, and shows readers what was approved', () => {
     const ready = item('charter', { review: { status: 'succeeded', open: 0, stale: false } });
     expect(planAction(ready, coManager)).toEqual({ key: 'approveOther' });
     expect(waitsOnYou(planAction(ready, coManager))).toBe(false);
-    expect(planAction(item('charter', { current: 'approved', approvedOn: '2027-02-01' }), reader)).toEqual({ key: 'approved', on: '2027-02-01' });
+    expect(planAction(item('charter', { current: 'approved', approvedOn: '2027-02-01' }), reader)).toEqual({ key: 'approved' });
     expect(planAction(item('charter'), reader)).toEqual({ key: 'none' });
   });
 
-  it('is worded for the card’s foot', () => {
-    expect(planActionText(en, 'en', { key: 'answer', count: 6 })).toBe('6 points to answer');
-    expect(planActionText(en, 'en', { key: 'askAgain' })).toBe('Changed since its second opinion: ask again');
-    expect(planActionText(en, 'en', { key: 'approved', on: '2027-02-01' })).toMatch(/^Approved 1 Feb/);
-    const arabic = planActionText(ar, 'ar', { key: 'answer', count: 3 });
-    expect(arabic).toContain('3');
-    expect(arabic.replace(/\d+/g, '')).not.toMatch(/[A-Za-z]/);
+  it('comes back to a draft that Deputy didn’t finish, and says why', () => {
+    expect(planAction({ ...item('charter'), draftRun: { status: 'failed', errorCode: 'unavailable', handWritten: false } }, pm)).toEqual({ key: 'failed', code: 'unavailable' });
   });
 });
 
-describe('the order of the plan cards', () => {
-  it('puts what waits on the manager first, keeping the plan set’s order within each', () => {
-    const plans = [
-      item('charter', { current: 'approved', approvedOn: '2027-02-01' }),
-      item('scope', { review: { status: 'succeeded', open: 0, stale: false } }),
-      item('responsibilities', { review: { status: 'running', open: 0, stale: false } }),
-      item('risks', { review: { status: 'succeeded', open: 2, stale: false } }),
-      item('schedule'),
-      item('communication', { review: { status: 'succeeded', open: 1, stale: false } }),
-    ];
-    expect(byNextAction(plans, pm).map((p) => p.kind)).toEqual(['risks', 'communication', 'schedule', 'scope', 'responsibilities', 'charter']);
+describe('whose turn it is', () => {
+  const of = (...plans: PlanItem[]) => nextOf(plans.map((p) => ({ kind: p.kind, action: planAction(p, pm) })))?.kind ?? null;
+  it('is the first plan with points to answer, before one that has no opinion or only waits to be approved', () => {
+    const ready = item('scope', { review: { status: 'succeeded', open: 0, stale: false } });
+    const points = (kind: string) => item(kind, { review: { status: 'succeeded', open: 2, stale: false } });
+    expect(of(item('charter', { current: 'approved', approvedOn: '2027-02-01' }), ready, item('schedule'), points('risks'), points('communication'))).toBe('risks');
+    expect(of(ready, item('schedule'))).toBe('schedule');
+    expect(of(ready)).toBe('scope');
+  });
+  it('is nobody’s while Deputy works, or once every plan is approved', () => {
+    expect(of(item('charter', { draftRun: 'running' }), item('risks', { review: { status: 'running', open: 0, stale: false } }), item('scope', { current: 'approved', approvedOn: '2027-02-01' }))).toBeNull();
   });
 });

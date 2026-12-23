@@ -61,7 +61,7 @@ export function List({ of, files, open, gaps, only = null }: ListProps) {
           ))}
           {shown.map((f, i) => (
             <Line key={f.id} first={!i && !gaps.length} role="listitem">
-              <FiledRow cover={() => <Cover {...of.cover(f)} photo={f.photo} width={40} />} name={f.name} record={f.record} notes={[f.what, of.readingOf(f) ?? (f.toSend ? w.state.toSend : fileOn(at, f.state, f.on))]} to={open(f)} />
+              <FiledRow cover={() => <Cover {...of.cover(f)} photo={f.photo} width={40} />} name={f.name} record={f.record} notes={[[f.what, of.readingOf(f) ?? (f.toSend ? w.state.toSend : fileOn(at, f.state, f.on))].join(locale === 'ar' ? '، ' : ', ')]} to={open(f)} />
             </Line>
           ))}
         </View>

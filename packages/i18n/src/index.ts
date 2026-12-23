@@ -52,3 +52,4 @@ export * from './contractPaperWords';
 export * from './documentsPageWords';
 export * from './factsPageWords';
 export * from './outgoingPageWords';
+export * from './plansPageWords';

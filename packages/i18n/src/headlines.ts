@@ -461,8 +461,24 @@ export const headlines = {
       ({ n }) => [atStart(n, 'plan is', 'plans are'), 'not approved yet'],
       ({ n }) => [counted(n, ['خطة واحدة', 'خطتان', 'خطط', 'خطة']), n === 2 ? 'لم تُعتمدا بعد' : 'لم تُعتمد بعد'],
     ),
+    /** Nothing is written yet, and the facts to write from are confirmed. */
+    unwritten: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'plan is', 'plans are'), 'not written yet'],
+      ({ n }) => [counted(n, ['خطة واحدة', 'خطتان', 'خطط', 'خطة']), n === 2 ? 'لم تُكتبا بعد' : 'لم تُكتب بعد'],
+    ),
     /** Every plan is approved. */
     approved: fixed(['Every plan', 'is approved'], ['الخطط كلها', 'معتمدة']),
+    /** Every plan is approved, and some have a draft that came after. */
+    newer: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'plan has', 'plans have'), n === 1 ? 'a newer draft' : 'newer drafts'],
+      ({ n }) => [counted(n, ['خطة واحدة', 'خطتان', 'خطط', 'خطة']), n === 2 ? 'لهما مسودة أحدث' : 'لها مسودة أحدث'],
+    ),
+    /** What someone who only reads the plans finds here. */
+    open: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'plan', 'plans'), 'you can read'],
+      ({ n }) => [counted(n, ['خطة واحدة', 'خطتان', 'خطط', 'خطة']), n === 2 ? 'متاحتان للقراءة' : 'متاحة للقراءة'],
+    ),
+    none: fixed(['No plan is', 'approved yet'], ['لم تُعتمد', 'أي خطة بعد']),
     /** The contract is still being checked. */
     wait: fixed(['The plans wait', 'for the contract'], ['تنتظر الخطط', 'قراءة العقد']),
   },

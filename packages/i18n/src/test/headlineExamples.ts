@@ -39,7 +39,7 @@ export const headlineExamples: Examples = {
     declined: [{ on: '2027-03-10' }],
     turned: [{ how: 'better' }, { how: 'expected' }, { how: 'worse' }, { how: 'mixed' }],
   },
-  plans: { unapproved: [{ n: 7 }] },
+  plans: { unapproved: [{ n: 7 }], unwritten: [{ n: 7 }], newer: [{ n: 1 }, { n: 2 }], open: [{ n: 1 }, { n: 3 }] },
   team: { empty: [{ n: 3 }], who: [{ people: 11, parties: 3 }] },
   duties: { lack: [{ n: 5 }] },
   stakeholders: { unreached: [{ n: 2 }] },

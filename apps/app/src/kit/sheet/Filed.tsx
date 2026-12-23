@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import { Stone } from '../../drawings/marks';
 import { web } from '../../ui/web';
 import type { Press } from '../hand';
 import { useLook } from '../look';
@@ -14,10 +15,27 @@ export interface FiledProps {
   record?: boolean;
   /** What happened to it and when, each on a line of its own. */
   notes: readonly string[];
+  /** What it waits for, in ink beside an open stone. */
+  waits?: string | null | undefined;
   /** Where it opens. A file that holds nothing for this reader opens nothing. */
   to: Press | null;
   /** What a screen reader hears when its name and its notes don't say it. */
   said?: string;
+}
+
+/** What a file waits for. The stone stands on its first line. */
+function Waits({ children }: { children: string }) {
+  const { letters } = useLook();
+  return (
+    <View style={{ flexDirection: 'row', gap: 6 }}>
+      <View style={{ height: letters('note').lineHeight, justifyContent: 'center' }}>
+        <Stone state="open" size={0.8} />
+      </View>
+      <Words as="note" weight="600" balance={false} style={{ flexShrink: 1 }}>
+        {children}
+      </Words>
+    </View>
+  );
 }
 
 const UNDERLINED = web({ textDecorationThickness: '1.5px', textUnderlineOffset: '4px' });
@@ -29,7 +47,7 @@ function Lifted({ on, children }: { on: boolean; children: ReactNode }) {
 }
 
 /** A file on its shelf: its page, its name under it, and what happened to it. The whole of it is pressed. */
-export function Filed({ cover, name, record = false, notes, to, said, width, tall }: FiledProps & { width: number; /** The highest page on its line: they all stand on one foot. */ tall?: number }) {
+export function Filed({ cover, name, record = false, notes, waits, to, said, width, tall }: FiledProps & { width: number; /** The highest page on its line: they all stand on one foot. */ tall?: number }) {
   const { scale } = useLook();
   // In large letters a date is wider than its page, so it may turn a line between its words.
   const turns = (note: string) => (scale >= 1.5 ? note.replaceAll('\u00a0', ' ') : note);
@@ -47,6 +65,7 @@ export function Filed({ cover, name, record = false, notes, to, said, width, tal
             {turns(note)}
           </Words>
         ))}
+        {waits ? <Waits>{waits}</Waits> : null}
       </View>
     </>
   );
@@ -60,8 +79,7 @@ export function Filed({ cover, name, record = false, notes, to, said, width, tal
 }
 
 /** The same as a row, where a line has no room for pages beside each other: the page small, and its words beside it. */
-export function FiledRow({ cover, name, record = false, notes, to, said, high = 88, children }: FiledProps & { high?: number; /** More words, in the place of its notes. */ children?: ReactNode }) {
-  const { rtl } = useLook();
+export function FiledRow({ cover, name, record = false, notes, waits, to, said, high = 88, children }: FiledProps & { high?: number; /** More words, in the place of its notes. */ children?: ReactNode }) {
   const inside = (on: boolean) => (
     <>
       {cover(on)}
@@ -69,11 +87,12 @@ export function FiledRow({ cover, name, record = false, notes, to, said, high = 
         <Words weight="600" tight record={record} balance={false} style={on ? [{ textDecorationLine: 'underline' }, UNDERLINED] : null}>
           {name}
         </Words>
-        {notes.length ? (
-          <Words as="note" tone="mute">
-            {notes.join(rtl ? '، ' : ', ')}
+        {notes.map((note) => (
+          <Words key={note} as="note" tone="mute">
+            {note}
           </Words>
-        ) : null}
+        ))}
+        {waits ? <Waits>{waits}</Waits> : null}
         {children}
       </View>
     </>
