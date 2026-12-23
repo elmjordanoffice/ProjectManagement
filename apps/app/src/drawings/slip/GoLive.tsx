@@ -44,8 +44,8 @@ export function GoLiveLine(props: GoLiveProps) {
   );
 }
 
-/** The same in one line, under the project's name in a phone's bar: the forecast where there is one, and the contract's date until then. */
-export function GoLiveWords({ today, due, metOn, lands }: GoLiveProps) {
+/** The same in one line, under the project's name in a phone's bar: the forecast where there is one, and the contract's date until then. `brief` where the way back takes the room its name needs. */
+export function GoLiveWords({ today, due, metOn, lands, brief = false }: GoLiveProps & { brief?: boolean }) {
   const { locale } = useLook();
   const [contract, now] = goLiveDays({ locale, today }, due, lands, metOn);
   const bits = metOn || lands?.pace ? (now ?? contract!) : contract!;
@@ -53,7 +53,7 @@ export function GoLiveWords({ today, due, metOn, lands }: GoLiveProps) {
   const words = slipText(bits);
   return (
     <Words as="small" weight="400" tone="mute">
-      {metOn ? null : `${slipWords(locale).goLive} `}
+      {metOn || brief ? null : `${slipWords(locale).goLive} `}
       {late ? (
         <Words weight="500" tone="lateInk">
           {words}

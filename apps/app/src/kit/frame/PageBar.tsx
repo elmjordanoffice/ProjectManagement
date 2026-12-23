@@ -16,14 +16,17 @@ import { useOpener } from './openers';
 import { MyFace, SEARCH_KEYS } from './Sidebar';
 import { PIECE, TopBar } from './TopBar';
 
+/** From this width the way back leaves the whole of go-live's line its room. */
+const BESIDE_BACK = 390;
+
 /** What stands under the name at the head of a phone: go-live's words, or how many projects there are and which is open. Null where there is nothing to say. */
 export function useHeadLine(facts: FrameFacts, page: ByPath | null) {
-  const { locale } = useLook();
+  const { locale, window } = useLook();
   const { around } = facts;
   const w = frameWords(locale);
   if (!around) return null;
   // Read beside someone else, a page says no forecast.
-  if (around.kind === 'project') return around.goLive && !page?.shared ? <GoLiveWords {...around.goLive} /> : null;
+  if (around.kind === 'project') return around.goLive && !page?.shared ? <GoLiveWords {...around.goLive} brief={!!page?.back && window.width < BESIDE_BACK} /> : null;
   if (around.count === null) return null;
   const projects = pluralise(locale, w.projects, around.count);
   const words = around.kind === 'projects' && around.open ? interpolate(w.isOpen, { projects, name: isolate(around.open) }) : projects;
@@ -65,7 +68,7 @@ export function PageBar({ facts, page, opened, onOpen, height, onHeight }: PageB
             aria-label={heard.label}
             aria-expanded={opened === 'projects'}
             {...domProps({ 'aria-haspopup': 'menu' })}
-            style={{ minHeight: PIECE, justifyContent: 'center', paddingVertical: 4, paddingHorizontal: 18, borderRadius: PIECE / 2 }}
+            style={{ minHeight: PIECE, justifyContent: 'center', paddingVertical: 4, paddingHorizontal: back ? 12 : 18, borderRadius: PIECE / 2 }}
           >
             {heard.words}
             <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
