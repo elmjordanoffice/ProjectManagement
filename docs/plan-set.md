@@ -103,6 +103,7 @@ Asking for a second opinion runs two things on the current version.
    - why it matters;
    - what usually goes wrong;
    - the fix it suggests;
+   - where one more line would settle it, that line, ready to add. A figure, date or name that no record gives is left blank in it for the manager;
    - the facts it relies on.
 
 The manager answers each point:

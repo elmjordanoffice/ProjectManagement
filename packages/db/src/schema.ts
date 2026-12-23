@@ -682,6 +682,7 @@ export const planChallenge = pgTable('plan_challenge', {
   why: text('why'),
   usually: text('usually'),
   fix: text('fix'),
+  words: text('words'),
   refs: jsonb('refs').notNull().default([]).$type<PlanRef[]>(),
   unverified: jsonb('unverified').notNull().default([]).$type<string[]>(),
   response: challengeResponse('response').notNull().default('open'),

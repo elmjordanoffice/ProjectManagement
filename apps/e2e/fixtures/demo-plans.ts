@@ -414,12 +414,13 @@ const SECTIONS: Record<Kind, string> = {
 
 function challenge(brief: string, kind: Kind, lang: Lang) {
   const b = lookup(brief);
-  const point = (section: string, w: Words, why: Words, usually: Words, fix: Words, cite: (string | null)[]) => ({
+  const point = (section: string, w: Words, why: Words, usually: Words, fix: Words, words: Words | null, cite: (string | null)[]) => ({
     section,
     weakness: w[lang],
     why: why[lang],
     usually: usually[lang],
     fix: fix[lang],
+    words: words?.[lang] ?? '',
     refs: refs(...cite),
   });
   if (kind === 'charter') {
@@ -431,6 +432,7 @@ function challenge(brief: string, kind: Kind, lang: Lang) {
           { en: 'A portal can be accepted and still go unused, and the client will judge the project by use.', ar: 'قد تُقبل البوابة ثم لا تُستخدم، والعميل سيحكم على المشروع بمدى استخدامها.' },
           { en: 'The project closes on time, and the client calls it a failure a quarter later.', ar: 'يُغلق المشروع في موعده، ثم يعدّه العميل إخفاقًا بعد ربع سنة.' },
           { en: 'Add a measure of use agreed with the client, such as the share of appointments booked online.', ar: 'إضافة مقياس استخدام يُتفق عليه مع العميل، كنسبة المواعيد المحجوزة عبر الإنترنت.' },
+          { en: 'At least ____% of appointments booked online within three months of go-live.', ar: 'حجز ____% من المواعيد على الأقل عبر الإنترنت خلال ثلاثة أشهر من التشغيل.' },
           [b.fact('scope', 'patient portal')],
         ),
         point(
@@ -439,6 +441,7 @@ function challenge(brief: string, kind: Kind, lang: Lang) {
           { en: 'Each review can take ten working days, and five deliverables pass through review.', ar: 'قد تستغرق كل مراجعة عشرة أيام عمل، وتمر خمسة مُخرَجات بالمراجعة.' },
           { en: 'Reviews stack up near the end and squeeze testing.', ar: 'تتراكم المراجعات قرب النهاية فتضغط وقت الاختبار.' },
           { en: 'Add the review periods as a risk owned by the project manager, and plan them as tasks.', ar: 'إضافة مُدد المراجعة خطرًا تتولاه مديرة المشروع، وجدولتها مهامَّ في الخطة.' },
+          { en: 'The client’s reviews take longer than the ten working days the contract gives them.', ar: 'تستغرق مراجعات العميل أكثر من عشرة أيام العمل التي يحددها العقد.' },
           [b.fact('obligation', 'Review each deliverable')],
         ),
       ],
@@ -452,6 +455,7 @@ function challenge(brief: string, kind: Kind, lang: Lang) {
         { en: 'The client and the team may prepare for different weeks.', ar: 'قد يستعد العميل والفريق لأسبوعين مختلفين.' },
         { en: 'Testing starts late, and the dispute surfaces when the instalment is due.', ar: 'يبدأ الاختبار متأخرًا، ويظهر الخلاف عند استحقاق الدفعة.' },
         { en: 'Name the date the client confirms, and refer to it here.', ar: 'تسمية الموعد الذي يؤكده العميل والإشارة إليه هنا.' },
+        null,
         [b.issue('Two dates')],
       ),
     ],
