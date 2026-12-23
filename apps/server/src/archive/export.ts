@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { zipSync } from 'fflate';
 import { sql, withContext, type Db } from '@almodeer/db';
 import { ARCHIVE_EXTENSIONS, writeXlsx, type ArchiveFormat } from '@almodeer/documents';
-import { groupKindOf, type Stage } from '@almodeer/domain';
+import { exportLanguages, groupKindOf, type ReportLanguage, type Stage } from '@almodeer/domain';
 import { formatDate, interpolate, messages, type Locale } from '@almodeer/i18n';
 import { hasMessages, sentFiles } from '../conversation/archive';
 import type { FileStore } from '../files';
@@ -109,10 +109,13 @@ export async function buildArchiveExport(
       ).rows.map((r) => [r.id, r] as const),
     );
     for (const f of await sentFiles(tx, ex.project_id)) stored.set(f.id, f);
-    return { ex, project, rows, stored, talked: await hasMessages(tx, ex.project_id) };
+    const reportsIn = new Map(
+      (await tx.execute<{ id: string; language: ReportLanguage }>(sql`select id, language from outgoing where project_id = ${ex.project_id} and kind = 'report'`)).rows.map((x) => [x.id, x.language] as const),
+    );
+    return { ex, project, rows, stored, reportsIn, talked: await hasMessages(tx, ex.project_id) };
   });
   if (!loaded) return null;
-  const { ex, project, rows, stored, talked } = loaded;
+  const { ex, project, rows, stored, reportsIn, talked } = loaded;
   // The export's date, in the project's own day.
   const { today } = clockIn(project.time_zone, pinned);
   const lang: Locale = ex.language === 'ar' ? 'ar' : 'en';
@@ -144,6 +147,11 @@ export async function buildArchiveExport(
 
   const index: { n: number; title: string; kind: string; stage: string; lifecycle: string; date: string; version: string; by: string; sha: string; path: string }[] = [];
   const planName = (k: string) => (messages(lang).planKinds as Record<string, string>)[k] ?? k;
+  // A report approved in one language alone goes in as it was written, whichever language the copy's list is in.
+  const reportLanguage = (id: string): ReportLanguage => {
+    const written = reportsIn.get(id) ?? lang;
+    return exportLanguages(written).includes(lang) ? lang : written;
+  };
   const outgoingName = (r: ArchiveItemRow) => {
     const label = interpolate((m.outgoingLabels as Record<string, string>)[r.sub_kind ?? ''] ?? '{n}', { n: r.label ?? '' });
     return r.title ? `${label}: ${r.title}` : label;
@@ -172,7 +180,7 @@ export async function buildArchiveExport(
       title = outgoingName(r);
       bytes = await fetched(
         r.sub_kind === 'report'
-          ? signReportLink(secret, { id: r.id, format: 'pdf', language: lang, template: null, ...grant })
+          ? signReportLink(secret, { id: r.id, format: 'pdf', language: reportLanguage(r.id), template: null, ...grant })
           : signExportScope(secret, 'outgoing', { id: r.id, format: 'pdf', language: lang, ...grant }),
       );
       file = `${title}.pdf`;
