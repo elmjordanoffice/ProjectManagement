@@ -90,11 +90,11 @@ function TheDay() {
         {asides.map((matter) => (
           <AsidePart key={matter.key} matter={matter} />
         ))}
-        <Around />
+        <Around reads={reads} />
       </Pile>
       <SmallFoot>
         {stage ? (
-          <Act small {...go({ href: '/stages' })}>
+          <Act small {...go({ href: '/report/stages' })}>
             {party.stageIs(m.stages[stage])}
           </Act>
         ) : null}

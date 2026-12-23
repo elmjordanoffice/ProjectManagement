@@ -9,10 +9,10 @@ import { whyLines } from '../../status/words';
 import { useSession } from '../../state/session';
 import { useDayPage, spoken } from '../day';
 import { useSponsorWords } from './Asks';
-import { lanesOf, statusSaid } from './sponsor';
+import { lanesOf, statusSaid, type Stood } from './sponsor';
 
 /** How the project stands, in the words of the page's large thing. */
-export function useStanding(home: SponsorHome): Headline {
+export function useStanding(home: Stood): Headline {
   const { locale } = useLook();
   const { today } = useDayPage();
   const start = useStart();
@@ -49,7 +49,7 @@ function reasonsOf(locale: Locale, status: SponsorHome['status'], say: SponsorDa
 const REASONS = 2;
 
 /** How the project stands and why, against what was promised in time and in money. `leads`: its words are the page's large thing already. */
-export function Standing({ home, leads }: { home: SponsorHome; leads: boolean }) {
+export function Standing({ home, leads, preview = false }: { home: Stood; leads: boolean; /** The managers are reading the sponsor's page. */ preview?: boolean }) {
   const { layout, locale } = useLook();
   const say = useSponsorWords();
   const says = useStanding(home);
@@ -88,7 +88,7 @@ export function Standing({ home, leads }: { home: SponsorHome; leads: boolean })
           ) : null}
         </View>
         <Acts>
-          <WaysIn home={home} small={phone} />
+          <WaysIn preview={preview} small={phone} />
         </Acts>
       </View>
       {home.status.note ? <TheNote note={home.status.note} /> : null}
@@ -102,14 +102,14 @@ export function Standing({ home, leads }: { home: SponsorHome; leads: boolean })
 }
 
 /** Whether there is more to say of how it stands than the page's large thing. */
-export const standsAlone = (home: SponsorHome, start: string | null): boolean => !home.status.reasons.length && !home.status.note && !lanesOf(home, start).length;
+export const standsAlone = (home: Stood, start: string | null): boolean => !home.status.reasons.length && !home.status.note && !lanesOf(home, start).length;
 
 /** Behind the status: how it was reached, and the last report that was sent. */
-export function WaysIn({ home, small }: { home: SponsorHome; small: boolean }) {
+export function WaysIn({ preview = false, small }: { preview?: boolean; small: boolean }) {
   const { go, open, projectId } = useDayPage();
   const say = useSponsorWords();
   // The managers read other reports than the sponsor does, so theirs isn't offered in the preview.
-  const reports = useQuery(useTRPC().reports.list.queryOptions({ projectId, view: 'sent' }, { enabled: !home.preview }));
+  const reports = useQuery(useTRPC().reports.list.queryOptions({ projectId, view: 'sent' }, { enabled: !preview }));
   const latest = reports.data?.reports[0];
   return (
     <>

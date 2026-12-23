@@ -30,7 +30,7 @@ export function SponsorToday({ projectId }: { projectId: string }) {
   const { m } = useLook();
   const project = useSession().projects.find((p) => p.id === projectId);
   const archived = !!project?.archivedOn;
-  const read = useDay(projectId, { plan: false, archived });
+  const read = useDay(projectId, { plan: false, matters: !archived });
   const home = useSponsorHome(projectId);
   const due = useBenefitsDue(projectId, archived).data?.lines;
   // An archived project has no matters. How it ended can still be read, and what its benefits came to is still asked for.
@@ -97,7 +97,7 @@ function TheDay({ home, preview }: { home: ReturnType<typeof useSponsorHome>; pr
         beside={words.day(today)}
         home={!preview || phone}
         back={preview ? <BackTo {...report} /> : undefined}
-        ends={others.length && !preview ? 'quiet' : 'paper'}
+        ends={(others.length && !preview) || !data ? 'quiet' : 'paper'}
         end={strip ?? (phone ? <View /> : undefined)}
         top={
           <>
@@ -127,7 +127,7 @@ function TheDay({ home, preview }: { home: ReturnType<typeof useSponsorHome>; pr
       >
         {alone ? null : (
           <Band ground="quiet">
-            {data ? <Standing home={data} leads={lead.kind === 'status'} /> : home.isError ? <NotLoaded error={home.error} onRetry={() => void home.refetch()} /> : <Loading blocks={[{ kind: 'drawing', height: 260 }]} />}
+            {data ? <Standing home={data} leads={lead.kind === 'status'} preview={!!preview} /> : home.isError ? <NotLoaded error={home.error} onRetry={() => void home.refetch()} /> : <Loading blocks={[{ kind: 'drawing', height: 260 }]} />}
             {preview && data ? (
               <View style={{ marginTop: phone ? 36 : 44 }}>
                 <WriteNote projectId={projectId} canWrite={projectRole === 'manager'} />
@@ -140,13 +140,13 @@ function TheDay({ home, preview }: { home: ReturnType<typeof useSponsorHome>; pr
             <DatesAndRisks home={data} />
             {preview ? null : (
               <SmallFoot others={false} since={!news.length}>
-                {alone ? <WaysIn home={data} small /> : null}
+                {alone ? <WaysIn small /> : null}
               </SmallFoot>
             )}
           </Band>
         ) : null}
         {others.length && !preview ? (
-          <Band ground="quiet">
+          <Band ground="quiet" close={!data}>
             <View role="region" aria-label={say.otherProjects(others.length)}>
               <Heading>{say.otherProjects(others.length)}</Heading>
               <View style={{ marginTop: 16 }}>

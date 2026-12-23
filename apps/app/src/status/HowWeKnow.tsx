@@ -192,7 +192,7 @@ function Money({ budget }: { budget: NonNullable<SponsorHome['budget']> }) {
 }
 
 /** `How we know`: the working behind the status, its dates and its money, and what was said about it. */
-export function HowWeKnow({ open, onClose, view, budget }: { open: boolean; onClose: () => void; view: StatusView; budget: SponsorHome['budget'] }) {
+export function HowWeKnow({ open, onClose, view, budget, talk = true }: { open: boolean; onClose: () => void; view: StatusView; budget: SponsorHome['budget']; /** What was said about it is between the managers, the team and the sponsor. */ talk?: boolean }) {
   const { locale, m } = useLook();
   const say = sponsorDayWords(locale, view.updated.on);
   return (
@@ -204,7 +204,7 @@ export function HowWeKnow({ open, onClose, view, budget }: { open: boolean; onCl
         <Words as="note" tone="mute">
           {say.know.from}
         </Words>
-        {view.snapshotId ? (
+        {talk && view.snapshotId ? (
           <View style={{ gap: 12 }}>
             <Words weight="600" heading={3}>
               {m.sponsor.comments.heading}

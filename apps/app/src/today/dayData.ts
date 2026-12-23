@@ -24,9 +24,9 @@ export type Word = { taskId: string; personId: string; /** How far it is, where 
  * What a project's Today reads, whoever it is for. The matters come first and everything else hangs on them, so a part's own read is
  * asked for only where the part is there, and each part waits or fails by itself.
  */
-export function useDay(projectId: string, { plan: readsPlan = true, archived = false }: { /** Left out for a page that shows nobody's work. */ plan?: boolean; /** Nothing in it needs anyone, and it has no matters to ask for. */ archived?: boolean } = {}) {
+export function useDay(projectId: string, { plan: readsPlan = true, matters = true }: { /** Left out for a page that shows nobody's work. */ plan?: boolean; /** Left out where nothing can need the reader: an archived project, or one they only follow. */ matters?: boolean } = {}) {
   const trpc = useTRPC();
-  const { read } = useMatters([projectId], !archived)[0]!;
+  const { read } = useMatters([projectId], matters)[0]!;
   const list = read.data;
   const has = (kind: Matter['kind']) => !!list?.matters.some((m) => m.kind === kind);
   const work = useCommitments(readsPlan);

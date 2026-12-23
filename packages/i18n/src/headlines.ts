@@ -821,8 +821,20 @@ export const headlines = {
       ({ on: day }, on) => ['Live since', on(day)],
       ({ on: day }, on) => ['بدأ التشغيل', `في ${on(day)}`],
     ),
+    /** It was closed and put in the archive. */
+    archived: form<{ on: string }>(
+      ({ on: day }, on) => ['Archived', `on ${on(day)}`],
+      ({ on: day }, on) => ['في الأرشيف', `منذ ${on(day)}`],
+    ),
     /** No status yet. */
     none: fixed(['No status yet'], ['لا حالة بعد']),
+    /** For whoever isn't told the status: the contract's date for go-live. */
+    goLive: form<{ on: string }>(
+      ({ on: day }, on) => ['Go-live is', `on ${on(day)}`],
+      ({ on: day }, on) => ['بدء التشغيل', `في ${on(day)}`],
+    ),
+    /** The same, before the contract's date is known. */
+    undated: fixed(['Go-live has', 'no date yet'], ['لم يُحدَّد بعد', 'موعد بدء التشغيل']),
   },
   /** A milestone looked back on in private. */
   review: {

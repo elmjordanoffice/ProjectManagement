@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Matter } from '@almodeer/domain';
 import type { SponsorHome } from '../../status/data';
-import { everyDate, lanesOf, otherDates, sponsorLead, statusSaid, valueDue, waitingFirst } from './sponsor';
+import { everyDate, lanesOf, otherDates, sponsorLead, statusSaid, stoodOf, valueDue, waitingFirst } from './sponsor';
 
 type Milestone = SponsorHome['milestones'][number];
 const milestone = (over: Partial<Milestone> & Pick<Milestone, 'id'>): Milestone => ({ name: over.id, key: false, done: false, doneOn: null, due: null, source: null, other: null, restToPlan: null, atPace: null, late: false, after: false, ...over });
@@ -15,6 +15,18 @@ const status = (over: Partial<SponsorHome['status']> = {}) => ({ shown: 'at_risk
 const budget = (over: Record<string, unknown> = {}) =>
   ({ money: { currency: 'SAR', digits: 2 }, forecast: { case: 'over', plannedMinor: 360000000n, spentMinor: 40650000n, asBudgetedMinor: 363210000n, atRateMinor: 390865385n, costsTo: '2027-02-28', ...over } }) as unknown as SponsorHome['budget'];
 const matter = (key: string, kind: 'decide' | 'value') => ({ key, kind }) as Matter;
+
+describe('how it stands, for someone who only follows the project', () => {
+  const read = (over: object) => statusSaid(stoodOf(status({ shown: 'on_track', ...over }), '2027-03-10'), '2027-01-10').kind;
+  it('says the status they were given, though no milestone was given with it', () => {
+    expect([read({}), read({ forecast: null }), read({ shown: 'at_risk' }), read({ forecast: { case: 'no_schedule' } })]).toEqual(['track', 'track', 'trouble', 'began']);
+  });
+  it('draws the time against the contract, and never says that the money isn’t theirs', () => {
+    const lanes = lanesOf(stoodOf(status({ forecast: { case: 'range', contract: { date: '2027-08-31', source: 'Clause 4.4' }, earliest: '2027-09-26', likely: '2027-12-08' } as SponsorHome['status']['forecast'] }), '2027-03-10'), '2027-01-10');
+    expect(lanes).toEqual([{ kind: 'time', start: '2027-01-10', today: '2027-03-10', due: { on: '2027-08-31' }, lands: { plan: '2027-09-26', pace: '2027-12-08' } }]);
+    expect(lanesOf(stoodOf(status({ forecast: null }), '2027-03-10'), '2027-01-10')).toEqual([]);
+  });
+});
 
 describe('what the sponsor’s Today leads with', () => {
   const none = () => false;

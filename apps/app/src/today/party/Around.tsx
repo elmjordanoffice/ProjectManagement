@@ -4,17 +4,17 @@ import { Act, Col, Cols, Heading, Loading, NotLoaded, Row, Rows, useLook, Words 
 import { useDayPage } from '../day';
 import { faceOf } from '../faces';
 import { whoToAsk } from './party';
-import { usePartySides, usePartyWords } from './usePartyDay';
+import { usePartyWords, type PartyReads } from './usePartyDay';
 
 const FEW = 4;
 
-/** The documents that were shared with the reader's side, beside who to ask. A part with nothing in it isn't there. */
-export function Around() {
+/** The documents that were shared with the reader, beside who to ask. A part with nothing in it isn't there. */
+export function Around({ reads }: { reads: Pick<PartyReads, 'papers' | 'people'> }) {
   const { m } = useLook();
   const { go, me } = useDayPage();
-  const { reads } = usePartySides();
   const say = usePartyWords();
-  const papers = reads.papers.data ?? [];
+  // One they know of without being given it to read isn't shared with them.
+  const papers = (reads.papers.data ?? []).filter((d) => d.access === 'content');
   const people = whoToAsk(reads.people.data?.parties ?? []).filter((p) => p.name !== me);
   const [papersThere, peopleThere] = [papers.length > 0 || reads.papers.isError || reads.papers.isPending, people.length > 0 || reads.people.isError || reads.people.isPending];
   const shared = papersThere ? (
@@ -68,8 +68,8 @@ export function Around() {
   if (!shared && !asked) return null;
   return (
     <Cols apart={40}>
-      {shared ? <Col of={asked ? 6 : 12}>{shared}</Col> : null}
-      {asked ? <Col of={shared ? 6 : 12}>{asked}</Col> : null}
+      {shared ? <Col of={asked ? 6 : 7}>{shared}</Col> : null}
+      {asked ? <Col of={shared ? 6 : 7}>{asked}</Col> : null}
     </Cols>
   );
 }

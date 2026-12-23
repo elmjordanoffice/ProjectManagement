@@ -40,14 +40,14 @@ export function useStrip(): ReactNode {
 }
 
 /** A moment of the sprint or a benefit's value, under its own heading, for whoever has one beside what leads their page. */
-export function AsidePart({ matter }: { matter: Matter }) {
+export function AsidePart({ matter, lead = false }: { matter: Matter; /** Its button is the page's action. */ lead?: boolean }) {
   const says = useSays();
   if (!isAside(matter)) return null;
   return (
     <Part heading={spoken(says(matter))} drawn={false}>
       <AsideBody matter={matter} />
       <View style={{ marginTop: 16 }}>
-        <AsideActs matter={matter} />
+        <AsideActs matter={matter} lead={lead} />
       </View>
     </Part>
   );

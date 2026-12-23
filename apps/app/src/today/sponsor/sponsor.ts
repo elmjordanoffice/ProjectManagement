@@ -23,17 +23,23 @@ export function sponsorLead(matters: readonly Matter[], settled: (key: string) =
   return value ? { kind: 'value', matter: value } : { kind: 'status' };
 }
 
+/** What the page knows of how the project stands. The sponsor's own read holds all of it; whoever only follows the project reads the status. */
+export type Stood = Pick<SponsorHome, 'status' | 'milestones' | 'budget' | 'today'> & { /** Whether the plan is in, where the milestones can't tell. */ planned?: boolean };
+
+/** The same from the status alone, for someone who isn't given the milestones or the money. */
+export const stoodOf = (status: SponsorHome['status'], today: string): Stood => ({ status, today, milestones: [], budget: null, planned: status.forecast?.case !== 'no_schedule' });
+
 /** How the status is said large: a project whose plan isn't in yet has only begun. */
-export function statusSaid({ status, milestones }: Pick<SponsorHome, 'status' | 'milestones'>, start: string | null): { kind: 'began'; on: string } | { kind: 'live'; on: string } | { kind: 'track'; on: string } | { kind: 'trouble'; status: 'risk' | 'off'; on: string } {
+export function statusSaid({ status, milestones, planned = milestones.length > 0 }: Pick<Stood, 'status' | 'milestones' | 'planned'>, start: string | null): { kind: 'began'; on: string } | { kind: 'live'; on: string } | { kind: 'track'; on: string } | { kind: 'trouble'; status: 'risk' | 'off'; on: string } {
   if (status.shown === 'finished') return { kind: 'live', on: status.forecast?.done?.on ?? milestones.find((m) => m.key)?.doneOn ?? status.since };
   if (status.shown !== 'on_track') return { kind: 'trouble', status: status.shown === 'at_risk' ? 'risk' : 'off', on: status.since };
-  return start && !milestones.length ? { kind: 'began', on: start } : { kind: 'track', on: status.since };
+  return start && !planned ? { kind: 'began', on: start } : { kind: 'track', on: status.since };
 }
 
 const due = (m: SponsorHome['milestones'][number]) => ({ on: m.due!, ...(m.other ? { or: m.other.date } : {}) });
 
 /** What was promised, a lane each: the contract's date for go-live, and the budget. A lane whose promise nobody has given isn't drawn. */
-export function lanesOf({ status, milestones, budget, today }: Pick<SponsorHome, 'status' | 'milestones' | 'budget' | 'today'>, start: string | null): Lane[] {
+export function lanesOf({ status, milestones, budget, today }: Stood, start: string | null): Lane[] {
   const key = milestones.find((m) => m.key);
   const { forecast } = status;
   const promised = key?.due ? due(key) : forecast?.contract ? { on: forecast.contract.date } : null;

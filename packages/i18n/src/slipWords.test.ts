@@ -178,7 +178,7 @@ describe('the post, said', () => {
 
   it('gives time, money and work as the design does', () => {
     expect(read('en', time)).toEqual(['31 August', '8 December', '99 days late at the pace so far', '26 September, 26 days late if the rest goes to plan', '25% used']);
-    expect(read('en', money)).toEqual(['SAR 3.6M', 'SAR 3.91M', 'SAR 308,654 over at the cost so far', 'SAR 3.63M, 32,100 over if the rest is on budget', '11% · SAR 406,500 spent to 28 February']);
+    expect(read('en', money)).toEqual(['SAR 3.6M', 'SAR 3.91M', 'SAR 308,654 over if the rest costs the same as so far', 'SAR 3.63M, 32,100 over if the rest is on budget', '11% · SAR 406,500 spent to 28 February']);
     expect(read('en', work)).toEqual(['All of it', '10% done', 'counted at its budget', '', 'SAR 374,400 worth']);
     expect(read('ar', money)).toEqual(['3.6 مليون ريال', '3.91 مليون ريال', 'تجاوز بمبلغ 308,654 ريالًا بمعدل الإنفاق الحالي', '3.63 مليون ريال، تجاوز بمبلغ 32,100 إن جرى الباقي وفق الميزانية', '11% · صُرف 406,500 ريال حتى 28 فبراير']);
   });
@@ -190,7 +190,7 @@ describe('the post, said', () => {
 
   it('says as much on a good day, and none of it is late', () => {
     const good = postLaneWords('en', { ...money, lands: { plan: '359311000', pace: '354000000' } });
-    expect([good.large.words, slipText(good.says)].map(seen)).toEqual(['SAR 3.54M', 'SAR 60,000 under at the cost so far']);
+    expect([good.large.words, slipText(good.says)].map(seen)).toEqual(['SAR 3.54M', 'SAR 60,000 under if the rest costs the same as so far']);
     expect([good.large, ...good.says, ...good.also].some((bit) => bit.late)).toBe(false);
     expect(seen(slipText(postLaneWords('en', { ...time, lands: { plan: '2027-08-22', pace: '2027-08-24' } }).says))).toBe('7 days early at the pace so far');
   });
