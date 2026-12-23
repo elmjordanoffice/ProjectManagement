@@ -1,13 +1,15 @@
 import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { AccessibilityInfo, PanResponder, View } from 'react-native';
+import { dayWords } from '@almodeer/i18n';
 import { dayNumber, dayOnRuler, isoOfDay, layRuler, rulerCentre, rulerPitch, withinRuler } from '@almodeer/charts';
 import { useLook } from '../../kit/look';
 import { Act, Acts } from '../../kit/parts/Buttons';
 import { Round } from '../../kit/parts/Choosing';
 import { Field } from '../../kit/parts/Fields';
 import { useTell } from '../../kit/parts/tell';
+import { Target } from '../../kit/Target';
 import { Words } from '../../kit/Words';
-import { CaretLeftIcon, CaretRightIcon } from '../../ui/icons';
+import { CaretLeftIcon, CaretRightIcon, MinusIcon, PlusIcon } from '../../ui/icons';
 import { isWeb, web } from '../../ui/web';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
@@ -24,7 +26,7 @@ const WEEK = 7;
  * Gives a date: by pulling the days under one mark, by pressing a day, with the arrow keys, with the two buttons at its
  * ends, or by typing it. No day before the first, which is tomorrow unless the page says another. A screen reader finds one slider that says the date.
  */
-export function DayRuler({ today, value, onChange, onClear, label, first, last, says, calendar, notes }: DayRulerProps) {
+export function DayRuler({ today, value, onChange, onClear, label, first, last, says, calendar, notes, centred = false }: DayRulerProps) {
   const { c, locale, rtl, scale, keyboard, focusRing } = useLook();
   const say = useChainWords(today);
   const roomOf = useWorkRoom();
@@ -101,20 +103,39 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
   return (
     // The buttons say how far they move, and the group says which date.
     <View role="group" aria-label={label} style={{ alignSelf: 'stretch' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 }}>
-          <Words as="title" tone={shown === null ? 'mute' : 'ink'} piece>
-            {shown === null ? say.ruler.none : say.date(isoOfDay(shown))}
-          </Words>
-          {shown === null ? null : (
-            <Words as="note" tone="mute" piece>
-              {far(shown)}
-            </Words>
-          )}
+      {centred ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Round icon={MinusIcon} label={say.ruler.back} off={given === null || given <= bounds.first} onPress={step(-1)} ringed />
+          <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
+            <Target to={{ onPress: () => setTyping(!typing) }} aria-expanded={typing} aria-label={`${shown === null ? say.ruler.none : dayWords(locale, isoOfDay(shown), today)}${say.comma}${say.ruler.type}`} style={{ minHeight: 32, justifyContent: 'center' }}>
+              <Words as="name" align="center" tone={shown === null ? 'mute' : 'ink'} style={web({ textDecorationLine: 'underline', textDecorationThickness: '1.5px', textUnderlineOffset: '6px', textDecorationColor: c.control })}>
+                {shown === null ? say.ruler.none : dayWords(locale, isoOfDay(shown), today)}
+              </Words>
+            </Target>
+            {shown === null ? null : (
+              <Words as="note" tone="mute" align="center" style={{ marginTop: 6 }}>
+                {far(shown)}
+              </Words>
+            )}
+          </View>
+          <Round icon={PlusIcon} label={say.ruler.on} off={given === bounds.last} onPress={step(1)} ringed />
         </View>
-        <Round icon={CaretLeftIcon} label={say.ruler.back} off={given === null || given <= bounds.first} onPress={step(-1)} ringed directional />
-        <Round icon={CaretRightIcon} label={say.ruler.on} off={given === bounds.last} onPress={step(1)} ringed directional />
-      </View>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 }}>
+            <Words as="title" tone={shown === null ? 'mute' : 'ink'} piece>
+              {shown === null ? say.ruler.none : say.date(isoOfDay(shown))}
+            </Words>
+            {shown === null ? null : (
+              <Words as="note" tone="mute" piece>
+                {far(shown)}
+              </Words>
+            )}
+          </View>
+          <Round icon={CaretLeftIcon} label={say.ruler.back} off={given === null || given <= bounds.first} onPress={step(-1)} ringed directional />
+          <Round icon={CaretRightIcon} label={say.ruler.on} off={given === bounds.last} onPress={step(1)} ringed directional />
+        </View>
+      )}
       <View
         ref={slider}
         role="slider"
@@ -133,7 +154,7 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
         {...({ onKeyDown } as object)}
         {...hand.panHandlers}
         style={[
-          { marginTop: 10, borderRadius: 6 },
+          { marginTop: centred ? 12 : 10, borderRadius: 6 },
           web({ cursor: pulled === null ? 'grab' : 'grabbing', touchAction: 'pan-y', userSelect: 'none', outlineStyle: 'none' }),
           on && keyboard ? web({ outlineStyle: 'solid', outlineWidth: focusRing, outlineColor: c.focus, outlineOffset: 4 }) : null,
         ]}
@@ -180,7 +201,7 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
             land();
           }}
         />
-      ) : (
+      ) : centred ? null : (
         <View style={{ marginTop: 4 }}>
           <Acts>
             {given !== null && onClear ? (

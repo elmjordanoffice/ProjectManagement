@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanTask } from '../plan/data';
 import { rowsOf } from '../schedule/work';
-import { behindEach, boardOf, canStart, heldBy, inColumn, lanesOf, shouldHaveStarted, stacksOf, type Row } from './board';
+import { behindEach, boardOf, canStart, heldBy, inColumn, inPlanOrder, lanesOf, shouldHaveStarted, stacksOf, type Row } from './board';
 import { plan, task, today } from './fixture';
 
 const read = (tasks: PlanTask[], shown = tasks) => {
   const every = rowsOf(plan(tasks));
   const held = heldBy(tasks);
-  return { every, held, board: boardOf(shown.map((x) => every.get(x.id)!), every, held, today) };
+  return {
+    every,
+    held,
+    board: boardOf(
+      shown.map((x) => every.get(x.id)!),
+      every,
+      held,
+      today,
+    ),
+  };
 };
 const ids = (rows: readonly Row[]) => rows.map((x) => x.task.id);
 
@@ -67,7 +76,10 @@ describe('the stacks of what waits', () => {
   });
 
   it('stay whole while a filter hides the piece they are behind', () => {
-    const { board } = read(tasks, tasks.filter((x) => x.id === 'build'));
+    const { board } = read(
+      tasks,
+      tasks.filter((x) => x.id === 'build'),
+    );
     expect(board.waiting.stacks.map((s) => [s.root.task.id, ids(s.rows)])).toEqual([['design', ['build']]]);
   });
 });
@@ -89,10 +101,21 @@ describe('the board', () => {
     expect(ids(board.toStart)).toEqual(['b']);
     expect(ids(board.can)).toEqual(['a']);
     expect(ids(board.done)).toEqual(['f', 'e']);
+    // Today is 10 March: the seventh day before it is over.
+    expect(ids(board.recent)).toEqual(['f']);
   });
 
   it('is split by person or by phase in the plan’s own order, with nothing that is empty', () => {
-    const tasks = [task('a', { assignees: [{ personId: 'q', allocation: 100 }] }), task('b', { assignees: [{ personId: 'q', allocation: 100 }, { personId: 'p', allocation: 50 }] }), task('c')];
+    const tasks = [
+      task('a', { assignees: [{ personId: 'q', allocation: 100 }] }),
+      task('b', {
+        assignees: [
+          { personId: 'q', allocation: 100 },
+          { personId: 'p', allocation: 50 },
+        ],
+      }),
+      task('c'),
+    ];
     const every = rowsOf(plan(tasks));
     const rows = [...every.values()];
     const people = [
@@ -110,4 +133,16 @@ describe('the board', () => {
       [null, ['c']],
     ]);
   });
+});
+
+it('puts under way first what the most waits behind, then what is due first', () => {
+  const going = { status: 'in_progress' as const };
+  const { board } = read([task('a', { ...going, due: '2027-03-01' }), task('b', { ...going, due: '2027-04-01' }), task('c', { ...going, due: '2027-02-01' }), task('d', { waitingOn: ['b'] })]);
+  expect(ids(board.doing)).toEqual(['b', 'c', 'a']);
+});
+
+it('names people as the plan comes to them, and those with nothing in it last', () => {
+  const has = (personId: string) => ({ assignees: [{ personId, allocation: 100 }] });
+  const tasks = [task('a', { row: 2, ...has('omar') }), task('b', { row: 5, ...has('dana') }), task('c', { row: 7, ...has('omar') })];
+  expect(inPlanOrder(['adam', 'dana', 'omar'], (x) => x, tasks)).toEqual(['omar', 'dana', 'adam']);
 });

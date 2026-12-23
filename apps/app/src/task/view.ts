@@ -57,6 +57,17 @@ export function ownersOf(task: Pick<PlanTask, 'assignees'>, { people, myPersonId
   });
 }
 
+/** What an owner last said of it, while it still holds: how sure they are, or the day they gave. */
+export function sayingOf(o: Pick<Owner, 'checkedOn' | 'stale' | 'expectedOn' | 'confidence' | 'recordedBy'>, today: string, w: TaskPanelWords): string | null {
+  if (!o.checkedOn || o.stale) return null;
+  const date = w.day(o.checkedOn);
+  const s = w.who;
+  if (o.expectedOn) return o.expectedOn < today ? null : o.recordedBy ? w.person(s.toldLand, o.recordedBy, { date: w.day(o.expectedOn), on: date }) : w.fill(s.willLand, { date: w.day(o.expectedOn), on: date });
+  if (!o.confidence) return null;
+  const level = w.question.levels[o.confidence].words;
+  return o.recordedBy ? w.person(s.told, o.recordedBy, { level, date }) : w.fill(s.said, { level, date });
+}
+
 /** Whether this person may tick the task done or set its percent (the database checks the same). */
 export const canUpdateProgress = (snapshot: Pick<PlanSnapshot, 'canEdit' | 'myPersonId'>, task: Pick<PlanTask, 'summary' | 'assignees'>): boolean =>
   !task.summary && (snapshot.canEdit || (snapshot.myPersonId !== null && task.assignees.some((a) => a.personId === snapshot.myPersonId)));

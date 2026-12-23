@@ -228,6 +228,8 @@ export interface DayRulerProps {
   calendar: Pick<WorkCalendar, 'isWorkday'>;
   /** Dates the app holds, standing taller with their words. */
   notes: readonly { on: Day; words: string }[];
+  /** The day stands between the two buttons with its weekday, over what it means, and is pressed to type another: where it is the one thing a page asks. */
+  centred?: boolean;
 }
 
 /** 1 to 5: rare to almost certain, negligible to severe. */

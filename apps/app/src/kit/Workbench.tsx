@@ -66,7 +66,7 @@ export function Workbench({ name, count, back, views, end, row, foot, flow = fal
         {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 }}>{end}</View> : null}
       </View>
       {views && phone ? <View style={{ marginTop: 2, marginBottom: 8 }}>{views}</View> : null}
-      {row ? <View style={[{ minHeight: phone ? 44 : 48, flexDirection: 'row', flexWrap: phone && scale < 1.6 ? 'nowrap' : 'wrap', alignItems: 'center', columnGap: 16, rowGap: 8 }, after]}>{row}</View> : null}
+      {row ? <View style={[{ minHeight: phone ? 44 : 48, flexDirection: 'row', flexWrap: phone && scale < 1.6 ? 'nowrap' : 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 16, rowGap: 8 }, after]}>{row}</View> : null}
     </>
   );
   const bar = foot ? (

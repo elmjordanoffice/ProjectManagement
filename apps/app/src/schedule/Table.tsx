@@ -19,7 +19,7 @@ import { canChange, nextCell, textOf, widthsOf, type Cell } from './cells';
 import { Surface, type Place, type Still, type SurfaceHandle } from './Surface';
 import { mark, useRowPresses } from './mark';
 import { indentOf, Names, Ring } from './TimelineRow';
-import { nameIn, runs, useFaces, type Faces } from './type';
+import { Name, runs, useFaces, type Faces } from './type';
 import { daysOf, owes, pastFromToday, standingOf, type ScheduleRow } from './work';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 
@@ -441,19 +441,6 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
     </View>
   );
 }, same);
-
-function Name({ faces, name, weight, hovered }: { faces: Faces; name: string; weight: '500' | '600'; hovered: boolean }) {
-  const { c } = useLook();
-  const { script } = nameIn(faces, name, 'note', weight, Infinity, 1);
-  return (
-    <Text
-      {...domProps({ dir: script === 'ar' ? 'rtl' : 'ltr', lang: script })}
-      style={[{ ...faces.of('note', weight, script), color: c.ink, textDecorationLine: hovered ? 'underline' : 'none', textAlign: faces.dir === 'rtl' ? 'right' : 'left', flexShrink: 1 }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '4px', overflowWrap: 'anywhere' })]}
-    >
-      {name}
-    </Text>
-  );
-}
 
 /** Where a cell is left for: its own row, the next cell or the one before, or wherever was pressed. */
 type Leaving = 'stay' | 'on' | 'back' | 'gone';

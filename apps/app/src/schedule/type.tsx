@@ -90,6 +90,37 @@ export const Say = memo(function Say({ parts, faces, colours, end = false, two =
   );
 });
 
+/** What stays whole on its line: a state or a date, not another task's name. */
+const SHORT = 26;
+
+/** A line of words in their own inks, light enough for hundreds of rows. */
+export function Parts({ of, faces, as = 'note' }: { of: readonly SayPart[]; faces: Faces; as?: 'note' | 'small' }) {
+  const { c } = useLook();
+  return (
+    <Text style={[faces.of(as, '400', faces.locale), { textAlign: faces.dir === 'rtl' ? 'right' : 'left' }]}>
+      {of.map((part, i) => (
+        <Text key={i} style={[{ color: c[part.tone], fontFamily: faces.of(as, part.weight ?? '400', faces.locale).fontFamily }, web({ whiteSpace: part.words.length < SHORT && !(i && part.tone === 'mute') ? 'nowrap' : undefined })]}>
+          {runs(faces, part.words, as, part.weight ?? '400')}
+        </Text>
+      ))}
+    </Text>
+  );
+}
+
+/** A name somebody typed, in its own language, on as many lines as it takes. */
+export function Name({ faces, name, weight, hovered }: { faces: Faces; name: string; weight: '500' | '600'; hovered: boolean }) {
+  const { c } = useLook();
+  const { script } = nameIn(faces, name, 'note', weight, Infinity, 1);
+  return (
+    <Text
+      {...domProps({ dir: script === 'ar' ? 'rtl' : 'ltr', lang: script })}
+      style={[{ ...faces.of('note', weight, script), color: c.ink, textDecorationLine: hovered ? 'underline' : 'none', textAlign: faces.dir === 'rtl' ? 'right' : 'left', flexShrink: 1 }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '4px', overflowWrap: 'anywhere', textWrap: 'balance' })]}
+    >
+      {name}
+    </Text>
+  );
+}
+
 /** The lines words take in a width, breaking at their ends. */
 export function linesIn(text: string, width: number, wide: (text: string) => number): number {
   let lines = 1;

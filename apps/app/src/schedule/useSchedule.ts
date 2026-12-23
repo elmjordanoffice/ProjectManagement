@@ -5,15 +5,16 @@ import type { GanttReading } from '@almodeer/charts';
 import { interpolate, scheduleWords, type SayPart } from '@almodeer/i18n';
 import { useTell } from '../kit/parts';
 import { useLook } from '../kit/look';
-import { local } from '../lib/local';
 import { useTRPC } from '../lib/trpc';
+import { useKept } from '../lib/useKept';
 import { incomingLinks, usePlanActions, type PredecessorsEdit } from '../plan/actions';
 import { previewSchedule, useCalendar, usePlan, type PlanSnapshot, type PlanTask } from '../plan/data';
 import { visibleRows, type PlanFilter } from '../plan/visibleRows';
 import { useSaid } from '../plan/said';
-import { rangeOf, tasksIn, toggled } from '../plan/selection';
+import { tasksIn, toggled } from '../plan/selection';
 import { laneSprints } from '../plan/sprintRows';
 import { useTaskSheet } from '../plan/TaskSheet';
+import { NONE, useChoosing } from '../plan/useChoosing';
 import { usePlanFilter } from '../plan/usePlanFilter';
 import { useSession } from '../state/session';
 import { sprintLabel } from '../sprints/words';
@@ -38,23 +39,7 @@ export interface Layers {
   baseline: boolean;
 }
 
-const NONE: ReadonlySet<string> = new Set();
 const ZOOMS: readonly Zoom[] = ['fit', 'months', 'weeks'];
-
-/** One of a few, kept on this device. */
-function useKept<T extends string>(key: string, all: readonly T[], first: T): [T, (value: T) => void] {
-  const [value, setValue] = useState<T>(() => all.find((x) => x === local.get(key)) ?? first);
-  return [
-    value,
-    useCallback(
-      (next) => {
-        setValue(next);
-        local.set(key, next);
-      },
-      [key],
-    ),
-  ];
-}
 
 /** The day the contract sets for the project, or the two it holds while they aren't settled. */
 export function contractOf(snapshot: Pick<PlanSnapshot, 'keyDate' | 'tasks' | 'contractFinish'>): { on: string; or: string | null } | null {
@@ -125,49 +110,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
 
   /* ---- what is chosen, and the row the keyboard is on ---- */
 
-  const [current, setCurrent] = useState<string | null>(null);
-  const [picked, setPicked] = useState<ReadonlySet<string>>(NONE);
-  const [several, setSeveral] = useState(false);
-  const anchor = useRef<string | null>(null);
-  // A row that is folded away, filtered out or deleted elsewhere is no longer chosen.
-  const chosen = useMemo<ReadonlySet<string>>(() => {
-    const shown = new Set(order);
-    const live = [...picked].filter((id) => shown.has(id));
-    return live.length ? new Set(live) : NONE;
-  }, [picked, order]);
-  const orderNow = useRef({ order, chosen, current });
-  useEffect(() => {
-    orderNow.current = { order, chosen, current };
-  });
-  const choose = useCallback(
-    (id: string, how: 'toggle' | 'range') => {
-      if (!canEdit) return;
-      const now = orderNow.current;
-      if (how === 'range') setPicked(new Set(rangeOf(now.order, anchor.current ?? now.current ?? id, id)));
-      else {
-        setPicked(toggled(new Set(now.chosen), id));
-        anchor.current = id;
-      }
-      setCurrent(id);
-    },
-    [canEdit],
-  );
-  const extendTo = useCallback((id: string) => {
-    const now = orderNow.current;
-    anchor.current ??= now.current ?? id;
-    setPicked(new Set(rangeOf(now.order, anchor.current, id)));
-    setCurrent(id);
-  }, []);
-  const chooseAll = useCallback(() => setPicked(new Set(orderNow.current.order)), []);
-  const chooseNone = useCallback(() => {
-    setPicked(NONE);
-    setSeveral(false);
-    anchor.current = null;
-  }, []);
-  const stand = useCallback((id: string) => {
-    if (orderNow.current.chosen.size === 0) anchor.current = null;
-    setCurrent(id);
-  }, []);
+  const { current, setCurrent, chosen, several, chooseSeveral, choose, extendTo, chooseAll, chooseNone, stand, now: rowsNow } = useChoosing(order, canEdit);
   const hold = useCallback(
     (id: string) => {
       if (canEdit) setStarting(id);
@@ -323,7 +266,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
       if (phone && !milestone) return setOpen('quickAdd');
       // A project under way gets its new work from today, rather than on its first day and late at once.
       const born = snapshot.projectStart < snapshot.today ? { start: snapshot.today } : {};
-      const id = await actions.addTask({ name: milestone ? m.plan.newMilestone : m.plan.newTask, afterTaskId: orderNow.current.current, milestone, ...born });
+      const id = await actions.addTask({ name: milestone ? m.plan.newMilestone : m.plan.newTask, afterTaskId: rowsNow.current.current, milestone, ...born });
       if (!id) return;
       setCurrent(id);
       setReturnTo(id);
@@ -412,7 +355,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
     chosen,
     changed,
     several,
-    chooseSeveral: () => setSeveral(true),
+    chooseSeveral,
     choose,
     extendTo,
     chooseAll,

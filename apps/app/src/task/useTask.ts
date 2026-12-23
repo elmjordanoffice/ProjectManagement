@@ -98,7 +98,7 @@ export function useTaskPage(): TaskPage {
 const NONE: ReadonlySet<FoldId> = new Set();
 
 /** The task on its page, `gone` once somebody deleted it, or null while it loads. */
-export function useTask(taskId: string, { see, close }: { see: (taskId: string) => void; close: () => void }) {
+export function useTask(taskId: string, { see, close, hears = true }: { see: (taskId: string) => void; close: () => void; /** What the plan says of a change is said in it, and not by the page it stands on. */ hears?: boolean }) {
   const { locale, m } = useLook();
   const trpc = useTRPC();
   const qc = useQueryClient();
@@ -110,7 +110,7 @@ export function useTask(taskId: string, { see, close }: { see: (taskId: string) 
   const actions = usePlanActions();
   const [step, setStep] = useState<Step>({ at: 'task' });
   const [open, setOpen] = useState(NONE);
-  const [heard, letGo] = useHeard();
+  const [heard, letGo] = useHeard(hears);
   const [own, setOwn] = useState<PlanSaid | null>(null);
   const [saidAt, setSaidAt] = useState<string | null>(null);
   const [notDone, setNotDone] = useState<Saved | null>(null);

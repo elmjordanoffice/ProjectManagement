@@ -17,7 +17,7 @@ import { CaretDownIcon, CaretRightIcon } from '../ui/icons';
 import { domProps, web } from '../ui/web';
 import { mark } from './mark';
 import type { Lane } from './SprintLane';
-import { nameIn, runs, useFaces, type Faces } from './type';
+import { nameIn, Parts, runs, useFaces, type Faces } from './type';
 import { RingMark } from './TimelineRow';
 import { byDate, daysOf, endedOn, lateParts, owes, pastFromToday, type DateSection, type ScheduleRow } from './work';
 
@@ -36,23 +36,6 @@ const DOT: SayPart = { words: ' · ', tone: 'mute' };
 const quiet = (words: string): SayPart => ({ words, tone: 'mute' });
 const ink = (words: string, weight?: '500' | '600'): SayPart => ({ words, tone: 'ink', ...(weight ? { weight } : {}) });
 const bad = (words: string): SayPart => ({ words, tone: 'lateInk', weight: '600' });
-
-/** What stays whole on its line: a state or a date, not another task's name. */
-const SHORT = 26;
-
-/** A line of words in their own inks, light enough for hundreds of rows. */
-function Parts({ of, faces }: { of: readonly SayPart[]; faces: Faces }) {
-  const { c } = useLook();
-  return (
-    <Text style={[faces.of('note', '400', faces.locale), { textAlign: faces.dir === 'rtl' ? 'right' : 'left' }]}>
-      {of.map((part, i) => (
-        <Text key={i} style={[{ color: c[part.tone], fontFamily: faces.of('note', part.weight ?? '400', faces.locale).fontFamily }, web({ whiteSpace: part.words.length < SHORT && !(i && part.tone === 'mute') ? 'nowrap' : undefined })]}>
-          {runs(faces, part.words, 'note', part.weight ?? '400')}
-        </Text>
-      ))}
-    </Text>
-  );
-}
 
 const dueOf = (row: ScheduleRow, w: ScheduleWords): string | null => {
   const dates = owes(row.task);

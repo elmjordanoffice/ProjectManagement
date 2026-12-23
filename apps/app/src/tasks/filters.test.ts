@@ -50,6 +50,7 @@ describe('the filter in the address', () => {
       switches: ['late', 'risk'],
       work: [],
       group: 'phase',
+      start: null,
     });
     // The work bar's parts, as a part of the bar opens the list.
     expect(filtersFrom({ view: 'list', work: 'atRisk,late,nonsense' })).toEqual(with_({ work: ['late', 'atRisk'] }));
@@ -142,6 +143,35 @@ describe('the Late filter', () => {
     expect(kept.map((x) => x.id)).toEqual(['late', 'lateAndWaiting']);
     expect(kept.length).toBe(snapshot.counts.late);
     expect(visibleRows(snapshot.tasks, new Set(), 'late', null).map((x) => x.id)).toEqual(['late', 'lateAndWaiting']);
+  });
+});
+
+describe('the words for what can start', () => {
+  const rows = [
+    { id: 'gone' },
+    { id: 'ahead', start: '2027-03-20', finish: '2027-03-30' },
+    { id: 'waits', ready: false, waiting: true, waitingOn: ['gone'] },
+    { id: 'begun', status: 'in_progress' },
+    { id: 'given', milestone: true, delivered: { on: today, daysAfter: 1, to: 'client' } },
+  ].map((x) => ({ parentId: null, status: 'not_started', critical: false, ready: true, start: '2027-02-01', finish: '2027-02-20', due: '2027-03-20', assignees: [], waitingOn: [], late: false, waiting: false, ...x }));
+  const snapshot = { tasks: rows, people: [], today } as unknown as PlanSnapshot;
+  const kept = (start: Filters['start']) => {
+    const facts = filterFacts(snapshot, new Set());
+    return snapshot.tasks.filter((x) => keeps(facts.task(x), with_({ start }), today, week)).map((x) => x.id);
+  };
+
+  it('parts what should have started from what can, and holds neither what waits nor what was delivered', () => {
+    expect(kept('should')).toEqual(['gone']);
+    expect(kept('can')).toEqual(['ahead']);
+    expect(kept(null)).toHaveLength(5);
+  });
+
+  it('stands in the address and is kept with the rest', () => {
+    expect(filtersFrom({ start: 'can' })).toEqual(with_({ start: 'can' }));
+    expect(paramsOf(with_({ start: 'should' })).start).toBe('should');
+    expect(filtersParse(JSON.stringify(with_({ start: 'can' })))).toEqual(with_({ start: 'can' }));
+    expect(activeCount(with_({ start: 'can' }))).toBe(1);
+    expect(sameFilters(with_({ start: 'can' }), NO_FILTERS)).toBe(false);
   });
 });
 

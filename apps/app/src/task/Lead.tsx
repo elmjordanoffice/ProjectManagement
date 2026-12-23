@@ -17,32 +17,17 @@ import { Question } from './Question';
 import { ThenRows } from './ThenRows';
 import { useAnswer } from './useAnswer';
 import { useTaskPage } from './useTask';
-import { ownersOf, pastDates, toRecord, type Owner } from './view';
-
-/** What an owner last said, where the plan's readers may read it. */
-function useSaying() {
-  const { w, today } = useTaskPage();
-  return (o: Owner): string | null => {
-    if (!o.checkedOn || o.stale) return null;
-    const date = w.day(o.checkedOn);
-    const s = w.who;
-    if (o.expectedOn) return o.expectedOn < today ? null : o.recordedBy ? w.person(s.toldLand, o.recordedBy, { date: w.day(o.expectedOn), on: date }) : w.fill(s.willLand, { date: w.day(o.expectedOn), on: date });
-    if (!o.confidence) return null;
-    const level = w.question.levels[o.confidence].words;
-    return o.recordedBy ? w.person(s.told, o.recordedBy, { level, date }) : w.fill(s.said, { level, date });
-  };
-}
+import { ownersOf, pastDates, sayingOf, toRecord } from './view';
 
 /** Who has it, and how late it is. A press shows them all, with how full their weeks are. */
 export function PersonRow() {
   const { c: colour, layout, scale } = useLook();
   const { w, owners, task, c, canEdit, go, lead, today } = useTaskPage();
-  const saying = useSaying();
   const names = w.names(owners.map((o) => o.name));
   const [first] = owners;
   const late = task.late && c ? pastDates(today, c.otherDue ? [c.due, c.otherDue] : [c.due], w, task.milestone) : null;
   // What was said of a day to come no longer matters once it is delivered.
-  const said = task.delivered ? [] : owners.map((o) => ({ o, words: saying(o) })).filter((x) => x.words !== null);
+  const said = task.delivered ? [] : owners.map((o) => ({ o, words: sayingOf(o, today, w) })).filter((x) => x.words !== null);
   const large = scale >= LARGE;
   const end = late ? (
     <Words weight="600" tone="lateInk" align={large ? undefined : 'end'}>

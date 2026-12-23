@@ -1,7 +1,7 @@
 /** The board's columns: what has begun, what can begin, and what waits, stacked behind the piece that holds it. Apart from React, so that it can be tested. */
-import { heldBackBy, isWaiting } from '@almodeer/domain';
+import { calendarDaysBetween, heldBackBy, isWaiting } from '@almodeer/domain';
 import type { PlanTask } from '../plan/data';
-import type { ScheduleRow } from '../schedule/work';
+import { endedOn, type ScheduleRow } from '../schedule/work';
 
 export type Row = Omit<ScheduleRow, 'folded'>;
 export type Column = PlanTask['status'];
@@ -45,9 +45,14 @@ export interface Board {
   can: Row[];
   doing: Row[];
   done: Row[];
+  /** Those of them that ended in the last seven days. */
+  recent: Row[];
 }
 
 const dueOf = ({ task }: Row): string => task.due ?? task.finish;
+/** What ended in this many days stays in sight on the board. */
+const LATELY = 7;
+const endOf = ({ task }: Row): string => endedOn(task) ?? task.finish;
 const byDue = (a: Row, b: Row) => dueOf(a).localeCompare(dueOf(b)) || a.task.row - b.task.row;
 const byStart = (a: Row, b: Row) => a.task.start.localeCompare(b.task.start) || a.task.row - b.task.row;
 
@@ -83,16 +88,32 @@ export function boardOf(rows: readonly Row[], every: ReadonlyMap<string, Row>, h
   const todo = rows.filter(({ task }) => task.status === 'not_started');
   const given = todo.filter(({ task }) => task.delivered).sort(byDue);
   const waits = todo.filter(({ task }) => !task.delivered && held.has(task.id));
+  const behind = behindEach(held);
+  const holds = ({ task }: Row) => behind.get(task.id) ?? 0;
+  const done = rows.filter(({ task }) => task.status === 'done').sort((a, b) => endOf(b).localeCompare(endOf(a)) || b.task.row - a.task.row);
   return {
     waiting: { given, stacks: stacksOf(waits, every, held), count: given.length + waits.length },
     toStart: todo.filter(({ task }) => shouldHaveStarted(task, today)).sort(byStart),
     can: todo.filter(({ task }) => canStart(task, today)).sort(byDue),
-    doing: rows.filter(({ task }) => task.status === 'in_progress').sort(byDue),
-    done: rows.filter(({ task }) => task.status === 'done').sort((a, b) => (b.task.doneOn ?? b.task.finish).localeCompare(a.task.doneOn ?? a.task.finish) || b.task.row - a.task.row),
+    // First what the most waits behind.
+    doing: rows.filter(({ task }) => task.status === 'in_progress').sort((a, b) => holds(b) - holds(a) || byDue(a, b)),
+    done,
+    recent: done.filter((row) => calendarDaysBetween(endOf(row), today) < LATELY),
   };
 }
 
 export const inColumn = (board: Board, column: Column): number => ({ not_started: board.waiting.count + board.toStart.length + board.can.length, in_progress: board.doing.length, done: board.done.length })[column];
+
+/** People as the plan comes to them, each where their first piece is: an order that ranks nobody. */
+export function inPlanOrder<T>(people: readonly T[], idOf: (person: T) => string, tasks: readonly Pick<PlanTask, 'summary' | 'row' | 'assignees'>[]): T[] {
+  const first = new Map<string, number>();
+  for (const task of tasks) if (!task.summary) for (const { personId } of task.assignees) first.set(personId, Math.min(first.get(personId) ?? Infinity, task.row));
+  const at = (person: T) => first.get(idOf(person)) ?? Infinity;
+  return people
+    .map((person, i) => ({ person, i }))
+    .sort((a, b) => at(a.person) - at(b.person) || a.i - b.i)
+    .map(({ person }) => person);
+}
 
 /** The board's rows, where it is split by person or by phase: in the plan's own order, never ranked, and none that is empty. */
 export interface Lane {

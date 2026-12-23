@@ -26,8 +26,10 @@ export function tasksWords(locale: Locale, today: string) {
     /** A task's or a phase's name inside a sentence. */
     named,
     person: (text: string, name: string) => interpolate(text, { name: personName(locale, name) }),
+    /** People beside their faces, where there is little room: their first names, one after another. */
+    briefly: (list: readonly string[]) => (list.length === 1 ? nameList(locale, list) : list.map((name) => personName(locale, name.trim().split(/\s+/)[0]!)).join(s.comma)),
     names: (list: readonly string[], short = false) => nameList(locale, short ? list.map((name) => name.trim().split(/\s+/)[0]!) : list),
-    list: (items: readonly string[]) => joinList(locale, items),
+    join: (items: readonly string[]) => joinList(locale, items),
     /** One's own work beside the page's name: "1 late, 2 later", or how much is left while none of it is late. */
     ownCount: ({ late, later, waiting }: { late: number; later: number; waiting: number }): string => {
       const all = late + later + waiting;
@@ -35,10 +37,14 @@ export function tasksWords(locale: Locale, today: string) {
       // «و» already joins the parts in Arabic, after its comma.
       return [count(w.own.late, late), later ? count(w.own.later, later) : '', waiting ? count(w.own.waiting, waiting) : ''].filter(Boolean).join(s.comma);
     },
-    /** What can't give: the work that decides the end date. */
-    allDecide: (list: readonly string[]) => {
+    /** What could give, or the work that can't because it decides the end date. Where the names have lines of their own, as in Arabic since most are written the other way, they come apart. */
+    gives: ({ canWait, decide }: { canWait: { name: string; until: string } | null; decide: readonly string[] }): { names: readonly string[]; words: string } => {
+      const list = canWait ? [canWait.name] : decide;
       const by = w.load.allDecide;
-      return list.length === 1 ? named(by.one, list[0]!) : interpolate(list.length === 2 ? by.two : by.other, { names: joinList(locale, list.map((name) => isolateName(locale, name))) });
+      const text = canWait ? w.load.canWait : list.length === 1 ? by.one : list.length === 2 ? by.two : by.other;
+      const inside = list.map((name) => isolateName(locale, name));
+      const [whole, after] = text.split('\n') as [string, string?];
+      return { names: after ? list : [], words: interpolate(after ?? whole, { name: inside[0] ?? '', names: joinList(locale, inside), date: canWait ? s.long(canWait.until) : '' }) };
     },
     /** Someone and how many others. */
     others: (name: string, more: number) => (more ? count(w.mine.others, more, { name: personName(locale, name) }) : personName(locale, name)),

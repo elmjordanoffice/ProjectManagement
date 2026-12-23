@@ -1,330 +1,236 @@
 /**
- * Tasks: who does what, and what can start now (docs/redesign.md section 3). The page answers with
- * cards first: My tasks shows the person's own as cards by when they are due (who does each, the
- * due date and how sure its owner is), then What matters now (the next commitment, who waits on
- * whom, and a one-tap check-in on each); the Board shows the same cards in columns by status. All
- * tasks is one tap deeper: every task by phase with filters, as a table on a wide screen, where a
- * manager can choose tasks and change them together from the same selection bar as the Project
- * plan. Workload shows each person's working days week by week, with an early warning of overload.
- * All tasks and the Board share the filter bar of Commitments (UX-45), a sheet from the navigation
- * bar on a phone; each view is its own entry in the browser's history, so Back returns to the view
- * before.
+ * Tasks: the same work as the Schedule, by who does it and whether it can start (docs/ui/pages/workbench.md section 2).
+ * Four ways to look at it, each its own entry of the browser's history: one's own, the list by phase, the board, and
+ * each person's weeks. The list and the board share one filter, which stands in the address and is kept on the device.
  */
-import { useMemo, useRef, useState } from 'react';
-import { isLateOrAtRisk } from '@almodeer/domain';
+import { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { interpolate, pluralise } from '@almodeer/i18n';
-import { radius, space } from '@almodeer/tokens';
-import { useTheme } from '../theme/ThemeProvider';
-import { Button, EmptyState, ErrorState, PageHeader, PageSkeleton, Segmented, Text, TextField, useTableRoom, web } from '../ui';
-import { CheckSquareOffsetIcon, FunnelIcon, PlusIcon, UserPlusIcon } from '../ui/icons';
-import { usePlanActions } from '../plan/actions';
-import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot, type PlanTask } from '../plan/data';
-import { PlanHidden } from '../plan/PlanHidden';
-import { SelectionBar } from '../plan/SelectionBar';
-import { pickHow, rangeOf, toggled } from '../plan/selection';
-import { useCommitments } from '../commitments/data';
-import { WhatMattersNow } from '../commitments/WhatMattersNow';
-import { Board } from './Board';
-import { commitmentEstimates, ownEstimates } from './estimates';
-import { FilterBar, filterChoices } from './FilterBar';
-import { activeCount, filterFacts, keeps, NOBODY, NO_FILTERS, sameFilters, type Filters } from './filters';
-import { groupByDue, headerCounts, myTasks } from './groups';
-import { CardGrid, TaskCard } from './TaskCard';
-import { TaskRow } from './TaskRow';
-import { phaseOf } from './phase';
-import { TaskTable } from './TaskTable';
-import { useFilters, type FilterPage } from './useFilters';
-import { Workload } from './Workload';
+import { useQueryClient } from '@tanstack/react-query';
+import { tasksWords } from '@almodeer/i18n';
 import { KeptSprints } from '../flow/KeptSprints';
+import { useInFrame } from '../kit/frame/FrameTop';
+import { useLook } from '../kit/look';
+import { Act, Filter, Go, Loading, Menu, NotLoaded, NotShared, Second, Tool } from '../kit/parts';
+import type { MenuWay } from '../kit/parts/contract';
+import { Words } from '../kit/Words';
+import { Workbench } from '../kit/Workbench';
+import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { useCanUndo } from '../plan/actions';
+import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../plan/data';
+import { QuickAddSheet } from '../plan/QuickAdd';
+import { useHeard } from '../plan/said';
+import { rowAfter } from '../plan/selection';
+import { PickBar, SaidBar } from '../schedule/Bars';
+import { AssignPanel, RemovePanel, ShiftPanel } from '../schedule/Panels';
 import { useProject } from '../screens/hooks';
+import { ArrowUUpLeftIcon, ArrowUUpRightIcon, CheckCircleIcon, DotsThreeIcon, FunnelSimpleIcon, PlusIcon } from '../ui/icons';
+import { BoardView } from './BoardView';
+import { COLUMNS, inColumn } from './board';
+import { Chips, FilterButton, FilterPanel, NoneShown, Whose, WordsMenu, WordsOver } from './FilterTools';
+import { ListView } from './ListView';
+import { LoadView, WeeksRow } from './LoadView';
+import { MineView } from './MineView';
+import { useLoad } from './useLoad';
+import { useTasks, type TasksPage } from './useTasks';
 
-type TasksView = 'mine' | 'board' | 'list' | 'workload';
-const VIEWS: TasksView[] = ['mine', 'board', 'list', 'workload'];
-
-function Card({ children }: { children: React.ReactNode }) {
-  const t = useTheme();
-  return (
-    <View
-      style={{
-        borderRadius: radius.l,
-        borderCurve: 'continuous',
-        borderWidth: 1,
-        borderColor: t.c.cardEdge,
-        backgroundColor: t.c.card,
-        paddingHorizontal: t.layout === 'phone' ? space[2] : space[4],
-        paddingVertical: space[2],
-      }}
-    >
-      {children}
-    </View>
-  );
-}
-
-function GroupTitle({ title, count }: { title: string; count: number }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space[2], paddingHorizontal: space[1], marginTop: space[2] }}>
-      <Text variant="headline" level={2}>
-        {title}
-      </Text>
-      <Text variant="footnote" tone="muted" tabular>
-        {count}
-      </Text>
-    </View>
-  );
-}
+/** A face's place in the row of them, and what the words and the filter beside them take. */
+const FACE = 38;
+const BESIDE = 640;
 
 export default function TasksScreen() {
-  const t = useTheme();
+  const { locale, m, layout } = useLook();
   const sees = useSeesPlan();
   const plan = usePlan();
   usePlanLive();
-  const router = useRouter();
-  const params = useLocalSearchParams<{ view?: string }>();
-  const snapshot = plan.data;
-  const project = useProject();
-  // Everyone starts on cards: their own, or the Board when nothing is assigned to them, as an empty
-  // My tasks would only be a dead end. Every task as a table is one tap deeper.
-  const hasOwn = !!snapshot && myTasks(snapshot).length > 0;
-  const defaultView: TasksView = hasOwn ? 'mine' : 'board';
-  const asked: TasksView = VIEWS.includes(params.view as TasksView) ? (params.view as TasksView) : defaultView;
-
-  if (!sees) return <PlanHidden />;
-  if (plan.isPending) return <PageSkeleton rows={6} />;
-  if (!snapshot) return <ErrorState onRetry={() => void plan.refetch()} detail={plan.error?.message} />;
-  // The server says whose workload this person sees (none for the sponsor, or for a team member not
-  // yet on the team list), so the view is never offered where it would only be refused. A link that
-  // asks for the workload then opens the person's usual view instead, so the selected tab always
-  // matches what shows.
-  const canSeeWorkload = !!snapshot.workload;
-  const view: TasksView = asked === 'workload' && !canSeeWorkload ? defaultView : asked;
-  const segments = [
-    { value: 'mine' as const, label: t.m.tasks.tabs.mine },
-    { value: 'board' as const, label: t.m.tasks.tabs.board },
-    { value: 'list' as const, label: t.m.tasks.tabs.list },
-    ...(canSeeWorkload ? [{ value: 'workload' as const, label: t.m.tasks.tabs.workload }] : []),
-  ];
-
-  const { count, late } = headerCounts(snapshot, view);
-
+  const w = useMemo(() => tasksWords(locale, plan.data?.today ?? ''), [locale, plan.data?.today]);
+  useInFrame({ name: w.name });
+  if (plan.data && sees) return <Desk snapshot={plan.data} />;
   return (
-    <View style={{ gap: space[4] }}>
-      {/* A working page: the compact title and what the view below holds, so the lists start higher (UX-62). */}
-      <PageHeader
-        compact
-        title={t.m.tasks.title}
-        count={[pluralise(t.locale, t.m.tasks.count, count), late > 0 ? pluralise(t.locale, t.m.tasks.lateCount, late) : null].filter(Boolean).join(' · ')}
-      />
-      <View style={{ marginTop: -space[4] }}>
-        <Segmented label={t.m.tasks.title} value={view} segments={segments} onChange={(v) => router.push(`/run/tasks?view=${v}`)} views />
+    <Workbench name={w.name} flow>
+      {!sees ? (
+        <NotShared back={{ words: m.nav.spaces.today, href: '/today' }} />
+      ) : plan.isError ? (
+        <NotLoaded error={plan.error} onRetry={() => void plan.refetch()} />
+      ) : (
+        <Loading blocks={layout === 'phone' ? [{ kind: 'button' }, { kind: 'rows', count: 6 }] : [{ kind: 'button' }, { kind: 'rows', count: 8 }]} />
+      )}
+    </Workbench>
+  );
+}
+
+/** Once a visit Deputy writes the drafts of what the reader said in comments since they last answered. */
+function useDraftsReady(projectId: string, on: boolean) {
+  const trpc = useTRPC();
+  const client = useTRPCClient();
+  const qc = useQueryClient();
+  const asked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!on || asked.current === projectId) return;
+    asked.current = projectId;
+    client.commitments.prepareDrafts
+      .mutate({ projectId })
+      .then((r) => (r.queued > 0 ? qc.invalidateQueries(trpc.commitments.drafts.pathFilter()) : undefined))
+      // The page asks its question with a draft or without one.
+      .catch(() => undefined);
+  }, [projectId, on, client, qc, trpc]);
+}
+
+function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
+  const page = useTasks(snapshot);
+  const { w, phone, view, views, go, canEdit, chosen, board, mine } = page;
+  const { layout, columns, window: size, scale } = useLook();
+  const load = useLoad(snapshot, view === 'workload');
+  const [said, hush] = useHeard(!page.taskOpen);
+  const kept = !!useProject().data?.keptSprints;
+  useDraftsReady(snapshot.projectId, view === 'mine' && snapshot.myPersonId !== null);
+  const empty = !snapshot.tasks.some((task) => !task.summary);
+  // While an answer is asked for, that is the page's one action.
+  const waits = chosen.size > 0 || (view === 'mine' && !!mine.lead && mine.lead.asks !== 'told');
+  const AddButton = waits ? Second : Go;
+  const add = () => page.setOpen('add');
+  const after = kept ? (
+    <View style={{ marginTop: 40 }}>
+      <KeptSprints shown />
+    </View>
+  ) : null;
+  const count = empty ? undefined : view === 'mine' ? w.ownCount(mine.count) || undefined : w.schedule.count(w.schedule.tasks, snapshot.counts.tasks);
+  const faces = Math.floor((size.width - columns.start - BESIDE * Math.max(1, scale)) / FACE);
+  const row = empty ? undefined : view === 'workload' ? (
+    <WeeksRow page={page} load={load} />
+  ) : view === 'mine' ? undefined : phone && view === 'board' ? (
+    <Filter small label={w.board.column} kinds={COLUMNS.map((id) => ({ id, words: w.schedule.statuses[id], count: inColumn(board, id) }))} chosen={page.column} onChoose={page.setColumn} />
+  ) : phone ? (
+    <>
+      <View style={{ marginStart: -12 }}>
+        <WordsMenu page={page} />
       </View>
-      {view === 'mine' ? <MyTasks snapshot={snapshot} onSeeAll={() => router.push('/run/tasks?view=list')} /> : null}
-      {view === 'list' ? <AllTasks snapshot={snapshot} /> : null}
-      {view === 'board' ? <BoardView snapshot={snapshot} /> : null}
-      {view === 'workload' ? <Workload snapshot={snapshot} /> : null}
-      {/* The sprints kept read-only once the work no longer runs in sprints (docs/delivery-and-agile.md section 15). */}
-      <KeptSprints shown={!!project.data?.keptSprints} />
-    </View>
-  );
-}
-
-function MyTasks({ snapshot, onSeeAll }: { snapshot: PlanSnapshot; onSeeAll: () => void }) {
-  const t = useTheme();
-  const weekStart = snapshot.calendar.workingWeekdays.includes(0) ? 0 : 1;
-  const mine = useMemo(() => myTasks(snapshot), [snapshot]);
-  const commitments = useCommitments().data;
-  const seeAll = { label: t.m.tasks.seeAll, onPress: onSeeAll };
-  // The viewer's own last word on each task, so the cards show it as a stone rather than repeat the check-ins.
-  const estimates = ownEstimates(t.locale, t.m, commitments?.commitments ?? [], commitments?.myPersonId ?? null);
-  if (!snapshot.myPersonId) return <EmptyState icon={UserPlusIcon} title={t.m.tasks.notOnTeamTitle} body={t.m.tasks.notOnTeamBody} action={seeAll} />;
-  if (mine.length === 0) return <EmptyState icon={CheckSquareOffsetIcon} title={t.m.tasks.emptyMineTitle} body={t.m.tasks.emptyMineBody} action={seeAll} />;
-  const groups = groupByDue(mine, snapshot.today, weekStart);
-  return (
-    <View style={{ gap: space[4] }}>
-      {groups.map((g) => (
-        <View key={g.group} style={{ gap: space[2] }}>
-          <GroupTitle title={t.m.tasks.groups[g.group]} count={g.tasks.length} />
-          <CardGrid label={t.m.tasks.groups[g.group]}>
-            {g.tasks.map((task) => (
-              <TaskCard key={task.id} snapshot={snapshot} task={task} detail={phaseOf(snapshot, task)?.name} estimate={estimates.get(task.id)} tick />
-            ))}
-          </CardGrid>
-        </View>
-      ))}
-      <WhatMattersNow />
-    </View>
-  );
-}
-
-/**
- * The filter bar's choices for a list of tasks, and the tasks it keeps. "At risk" reads the
- * commitments, so it means the same here as on the Commitments page.
- */
-function useTaskFilter(snapshot: PlanSnapshot, page: Exclude<FilterPage, 'commitments'>) {
-  const state = useFilters(page);
-  const commitments = useCommitments().data;
-  const atRisk = useMemo(() => new Set((commitments?.commitments ?? []).filter(isLateOrAtRisk).map((c) => c.taskId)), [commitments]);
-  const facts = useMemo(() => filterFacts(snapshot, atRisk), [snapshot, atRisk]);
-  const weekStart = snapshot.calendar.workingWeekdays.includes(0) ? 0 : 1;
-  const all = snapshot.tasks.filter((x) => !x.summary);
-  const kept = all.filter((x) => keeps(facts.task(x), state.filters, snapshot.today, weekStart));
-  const bar = (
-    <FilterBar
-      choices={filterChoices(snapshot, { nobody: true, status: page === 'tasks', group: page === 'board' })}
-      filters={state.filters}
-      onChange={state.set}
-      saved={state.saved}
-      onSave={state.save}
-      onRemove={state.remove}
-      shown={kept.length}
-      total={all.length}
-    />
-  );
-  return { filters: state.filters, kept, bar };
-}
-
-/** What an empty filtered list says. Nothing waiting for someone to take it on is good news, so it says so (UX-71). */
-function NoMatch({ filters }: { filters: Filters }) {
-  const t = useTheme();
-  return sameFilters(filters, { ...NO_FILTERS, people: [NOBODY], group: filters.group }) ? (
-    <EmptyState icon={CheckSquareOffsetIcon} title={t.m.tasks.allAssignedTitle} body={t.m.tasks.allAssignedBody} />
+      <Chips page={page} />
+    </>
   ) : (
-    <EmptyState icon={FunnelIcon} title={t.m.tasks.noMatchTitle} body={t.m.tasks.noMatchBody} />
+    <>
+      <WordsOver page={page} />
+      <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {layout === 'desktop' && faces > 3 ? <Whose page={page} most={faces} /> : null}
+        <FilterButton page={page} />
+      </View>
+    </>
+  );
+  const bar =
+    chosen.size && canEdit ? <PickBar snapshot={snapshot} chosen={chosen} w={w.schedule} outline={false} onAssign={() => page.setOpen('assign')} onShift={() => page.setOpen('shift')} onDelete={() => page.setOpen('remove')} onClear={page.letGo} /> : null;
+
+  return (
+    <Workbench
+      name={w.name}
+      count={count}
+      views={empty ? undefined : <Filter label={w.schedule.views} kinds={views.map((id) => ({ id, words: w.view[id] }))} chosen={view} onChoose={(id) => go(id)} />}
+      end={
+        <>
+          <MoreMenu page={page} />
+          {!canEdit ? null : phone ? (
+            <Tool icon={PlusIcon} label={w.schedule.add} onPress={add} />
+          ) : (
+            <View style={{ marginStart: 10 }}>
+              <AddButton onPress={add}>{w.schedule.add}</AddButton>
+            </View>
+          )}
+        </>
+      }
+      row={row}
+      foot={
+        said || bar ? (
+          <View style={{ gap: 8 }}>
+            {said ? <SaidBar said={said} w={w.schedule} onGone={hush} /> : null}
+            {bar}
+          </View>
+        ) : undefined
+      }
+      flow={view === 'mine' || empty}
+    >
+      {empty ? (
+        <Empty page={page} />
+      ) : view === 'mine' ? (
+        <MineView page={page} after={after} />
+      ) : view === 'workload' ? (
+        <LoadView page={page} load={load} />
+      ) : (
+        <>
+          {phone && view === 'board' && page.narrowed ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginStart: -12, marginTop: 4 }}>
+              <WordsMenu page={page} />
+              <Chips page={page} />
+            </View>
+          ) : null}
+          {!page.kept.length ? <NoneShown page={page} /> : view === 'list' ? <ListView page={page} after={after} /> : <BoardView page={page} after={after} />}
+        </>
+      )}
+      <Panels page={page} />
+    </Workbench>
   );
 }
 
-/** The Board with the filter bar; Status is left out, as the columns are the status. */
-function BoardView({ snapshot }: { snapshot: PlanSnapshot }) {
-  const t = useTheme();
-  const { filters, kept, bar } = useTaskFilter(snapshot, 'board');
-  const commitments = useCommitments().data;
-  const estimates = useMemo(() => commitmentEstimates(t.locale, t.m, commitments?.commitments ?? []), [t.locale, t.m, commitments]);
+/** What is done now and then: the way back, and choosing several to change together. */
+function MoreMenu({ page }: { page: TasksPage }) {
+  const { w, canEdit, actions, several, chooseNone, chooseSeveral, phone, view, setOpen } = page;
+  const s = w.schedule;
+  const can = useCanUndo();
+  const groups: MenuWay[][] = [
+    phone && view === 'board' ? [{ words: w.narrow.title, icon: FunnelSimpleIcon, onPress: () => setOpen('filter') }] : [],
+    canEdit
+      ? [
+          { words: s.undo, icon: ArrowUUpLeftIcon, directional: true, off: !can.undo, onPress: () => void actions.undo() },
+          { words: s.redo, icon: ArrowUUpRightIcon, directional: true, off: !can.redo, onPress: () => void actions.redo() },
+        ]
+      : [],
+    canEdit ? [{ words: several ? s.stopChoosing : s.chooseSeveral, icon: CheckCircleIcon, onPress: several ? chooseNone : chooseSeveral }] : [],
+  ];
+  if (!groups.some((group) => group.length)) return null;
   return (
-    <View style={{ gap: space[3] }}>
-      {bar}
-      {activeCount(filters) > 0 && kept.length === 0 ? (
-        <NoMatch filters={filters} />
-      ) : (
-        <Board snapshot={snapshot} tasks={kept} group={filters.group} estimates={estimates} />
-      )}
+    <View>
+      <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={groups} />
     </View>
   );
 }
 
-function AllTasks({ snapshot }: { snapshot: PlanSnapshot }) {
-  const t = useTheme();
-  const { filters, kept, bar } = useTaskFilter(snapshot, 'tasks');
-  const filtered = activeCount(filters) > 0;
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [deleting, setDeleting] = useState(false);
-  const anchor = useRef<string | null>(null);
-  // Choosing tasks is for those who change the plan, on a tablet or a desktop; a phone has no room for the bar.
-  const canChoose = snapshot.canEdit && t.layout !== 'phone';
-  const room = useTableRoom();
-  const leaves = kept;
-  // Phases are the top-level summary tasks; tasks at the top level sit in a group of their own.
-  const phases = snapshot.tasks.filter((x) => x.parentId === null && x.summary);
-  const groups = [
-    ...phases.map((p) => ({ phase: p as PlanTask | null, tasks: leaves.filter((x) => phaseOf(snapshot, x)?.id === p.id) })),
-    { phase: null, tasks: leaves.filter((x) => x.parentId === null) },
-  ].filter((g) => g.tasks.length > 0 || (!filtered && g.phase && snapshot.canEdit));
-  // Only tasks still listed count as chosen: changing the filter or a task deleted elsewhere drops them out.
-  const order = groups.flatMap((g) => g.tasks.map((x) => x.id));
-  const chosen = new Set(order.filter((id) => picked.has(id)));
-  const choose = (id: string, range: boolean) => {
-    setPicked(range ? new Set([...chosen, ...rangeOf(order, anchor.current, id)]) : toggled(chosen, id));
-    anchor.current = id;
-  };
-
+function Empty({ page: { w, canEdit } }: { page: TasksPage }) {
   return (
-    <View style={{ gap: space[3] }} onLayout={room.onLayout}>
-      {/* What the view is for; a phone says it on Run's home instead, under the page's name. */}
-      {t.layout === 'phone' ? null : (
-        <Text variant="footnote" tone="muted">
-          {t.m.tasks.listIntro}
-        </Text>
-      )}
-      {bar}
-      {snapshot.tasks.length === 0 ? (
-        <EmptyState icon={CheckSquareOffsetIcon} title={t.m.plan.emptyTitle} body={snapshot.canEdit ? t.m.plan.emptyBody : t.m.plan.emptyReadOnlyBody} />
-      ) : groups.length === 0 ? (
-        <NoMatch filters={filters} />
-      ) : room.wide ? (
-        // On a wide screen, one table with the phases as its groups (UX-48).
-        <Card>
-          <TaskTable
-            snapshot={snapshot}
-            groups={groups}
-            footer={(phase) => (snapshot.canEdit ? <AddToPhase phase={phase} /> : null)}
-            choice={canChoose ? (task) => ({ chosen: chosen.has(task.id), always: true, onPress: (e) => choose(task.id, pickHow(e) === 'range') }) : undefined}
-          />
-        </Card>
-      ) : (
-        groups.map((g) => (
-          <View key={g.phase?.id ?? 'top'} style={{ gap: space[2] }}>
-            {g.phase ? <GroupTitle title={g.phase.name} count={g.tasks.length} /> : null}
-            <Card>
-              {g.tasks.length > 0 ? (
-                <View role="list" aria-label={g.phase?.name ?? t.m.tasks.tabs.list}>
-                  {g.tasks.map((task) => (
-                    <TaskRow
-                      key={task.id}
-                      snapshot={snapshot}
-                      task={task}
-                      choice={
-                        canChoose
-                          ? { chosen: chosen.has(task.id), always: t.layout === 'tablet' || chosen.size > 0, onPress: (e) => choose(task.id, pickHow(e) === 'range') }
-                          : undefined
-                      }
-                    />
-                  ))}
-                </View>
-              ) : null}
-              {snapshot.canEdit && g.phase ? <AddToPhase phase={g.phase} /> : null}
-            </Card>
-          </View>
-        ))
-      )}
-      {/* Stays at the foot of the window while the list scrolls under it. */}
-      {canChoose && chosen.size > 0 ? (
-        <View style={[{ alignItems: 'center', zIndex: 2 }, web({ position: 'sticky', bottom: space[3] })]}>
-          <SelectionBar snapshot={snapshot} selected={chosen} onClear={() => setPicked(new Set())} deleting={deleting} onDeleting={setDeleting} />
+    <View style={{ paddingTop: 20, gap: 6, maxWidth: 560 }}>
+      <Words as="title" heading={2}>
+        {w.empty.title}
+      </Words>
+      <Words tone="mute">{canEdit ? w.empty.body : w.empty.read}</Words>
+      {canEdit ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Act href="/plan/schedule">{w.empty.schedule}</Act>
         </View>
       ) : null}
     </View>
   );
 }
 
-/** Adds a task at the end of a phase by typing its name. */
-function AddToPhase({ phase }: { phase: PlanTask }) {
-  const t = useTheme();
-  const actions = usePlanActions();
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const label = interpolate(t.m.tasks.addToPhase, { phase: phase.name });
-  if (!open) {
-    return (
-      <View style={{ alignItems: 'flex-start', paddingVertical: space[1] }}>
-        <Button label={label} variant="quiet" size="small" icon={PlusIcon} onPress={() => setOpen(true)} />
-      </View>
-    );
-  }
-  const add = async () => {
-    if (!name.trim()) return;
-    setBusy(true);
-    const id = await actions.addTask({ name: name.trim(), parentId: phase.id });
-    setBusy(false);
-    if (id) setName('');
-  };
+function Panels({ page }: { page: TasksPage }) {
+  const { open, close, snapshot, chosen, w, canEdit, land } = page;
+  const some = { snapshot, chosen, w: w.schedule, onClose: close };
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space[2], paddingVertical: space[2] }}>
-      <View style={{ flex: 1 }}>
-        <TextField label={label} labelHidden placeholder={t.m.tasks.taskName} value={name} onChangeText={setName} autoFocus onSubmitEditing={() => void add()} blurOnSubmit={false} />
-      </View>
-      <Button label={t.m.tasks.add} size="small" loading={busy} disabled={!name.trim()} onPress={() => void add()} />
-      <Button label={t.m.common.done} size="small" variant="secondary" onPress={() => setOpen(false)} />
-    </View>
+    <>
+      {open === 'filter' ? <FilterPanel page={page} /> : null}
+      {canEdit ? (
+        <>
+          {open === 'assign' ? <AssignPanel {...some} /> : null}
+          {open === 'shift' ? <ShiftPanel {...some} /> : null}
+          {open === 'remove' ? (
+            <RemovePanel
+              {...some}
+              onDone={() => {
+                const next = rowAfter(page.listed, chosen);
+                close();
+                page.chooseNone();
+                if (next) land(`row:${next}`);
+              }}
+            />
+          ) : null}
+          <QuickAddSheet open={open === 'add'} snapshot={snapshot} onClose={close} onAdded={(id) => land(`task:${id}`)} />
+        </>
+      ) : null}
+    </>
   );
 }
