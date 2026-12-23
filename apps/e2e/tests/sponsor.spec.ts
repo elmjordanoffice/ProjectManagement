@@ -331,7 +331,7 @@ test('C11: Report and Project health: the status Omar sees, the eyebrow to Stage
   // The worst area is open. Our contract duties have data from journey J1, and none is late; dependencies still have none.
   const areas = layla.getByRole('group', { name: 'The seven areas' });
   await expect(areas.getByRole('button')).toHaveCount(7);
-  await expect(areas.getByRole('button').first()).toHaveAccessibleName(/^Schedule \d missed or over, .+ 99 days late at the pace so far$/);
+  await expect(areas.getByRole('button').first()).toHaveAccessibleName(/^Schedule \d missed or over, .+ 99\s+days late at the pace so far$/);
   await expect(areas.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
   const schedule = layla.getByTestId('health-schedule');
   await expect(schedule.getByRole('heading', { name: 'Six contract dates land late' })).toBeVisible();
