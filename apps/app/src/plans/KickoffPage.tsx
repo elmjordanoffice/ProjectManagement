@@ -8,7 +8,7 @@ import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { interpolate, isolate, kickoffPageWords, kickoffStands, partsWords, personName, planPageWords, plansPageWords, slipDay } from '@almodeer/i18n';
 import { ClauseSources } from '../contract/clauses';
-import { Act, Acts, BackTo, Brief, Either, Go, Loading, NotLoaded, NotSaved, NotShared, Nothing, Panel, Paper, Part, Second, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
+import { Act, Acts, BackTo, Brief, Either, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Part, Second, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
 import { Letterhead, OnFoot, PaperMore, SheetTitle, useSpots } from '../kit/sheet';
 import { ForClient } from '../living/outgoing/ForClient';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
@@ -18,6 +18,7 @@ import { useSession } from '../state/session';
 import { isRunning, runErrorText, useKickoff } from './data';
 import { Head, Say } from './Head';
 import { letterOf, plainText, slidesOf } from './kickoffContent';
+import { NotHere } from './NotHere';
 import { SaveState, unsaved } from './PlanLine';
 import { NoteName, Ways } from './PointNote';
 import { BothStand } from './SectionPanel';
@@ -55,7 +56,7 @@ export function KickoffPage({ email = false }: { /** The address opens the email
   const says = () => {
     if (!state) return <NotLoaded error={read.error} onRetry={() => void read.refetch()} />;
     if (!state.visible) return <NotShared back={back} />;
-    return <Nothing words={w.needs.words} start={project?.archivedOn ? undefined : { words: w.needs.go, href: `${PAGE_HREF.plans}/charter` }} />;
+    return <NotHere words={w.needs.words} start={project?.archivedOn ? undefined : { words: w.needs.go, href: `${PAGE_HREF.plans}/charter` }} />;
   };
   return <Brief name={w.name} back={<BackTo {...back} />} top={says()} />;
 }

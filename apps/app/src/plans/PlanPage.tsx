@@ -8,7 +8,7 @@ import { useRouter } from 'expo-router';
 import { PLAN_KINDS, PLAN_REGISTER, isRegisterPlan, type PlanKind } from '@almodeer/domain';
 import { interpolate, messages, personName, planPageWords, planVersion, pluralise } from '@almodeer/i18n';
 import { ClauseSources } from '../contract/clauses';
-import { Act, Acts, BackTo, Brief, Loading, NotLoaded, NotSaved, NotShared, Nothing, Paper, Second, Tool, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
+import { Act, Acts, BackTo, Brief, Loading, NotLoaded, NotSaved, NotShared, Paper, Second, Tool, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
 import { Outline, OutlineChip, PaperMore, useSpots } from '../kit/sheet';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
@@ -21,6 +21,7 @@ import { aboutPlan } from './About';
 import { ApprovePlan, type Approving } from './ApprovePlan';
 import { usePlanList, type PlanPage as Served } from './data';
 import { FillPanel } from './FillPanel';
+import { NotHere } from './NotHere';
 import { partName, partsOf, partWith, type PlanPart } from './parts';
 import { canAct, PlanAction, SaveState, unsaved, useVersions, VersionChip } from './PlanLine';
 import { NoteName, PointNote } from './PointNote';
@@ -92,10 +93,10 @@ function Unwritten({ page, name, named }: { page: Served; name: string; named: s
   const of = list?.plans.find((p) => p.kind === kind);
   const says = (): ReactNode => {
     if (canManage) {
-      return <Nothing words={interpolate(w.write, { plan: locale === 'en' ? named.charAt(0).toUpperCase() + named.slice(1) : named })} start={of && !project?.archivedOn ? { words: w.go, onPress: () => setWriting(true) } : undefined} />;
+      return <NotHere words={interpolate(w.write, { plan: locale === 'en' ? named.charAt(0).toUpperCase() + named.slice(1) : named })} start={of && !project?.archivedOn ? { words: w.go, onPress: () => setWriting(true) } : undefined} />;
     }
-    if (isRegisterPlan(kind)) return <Nothing words={w.register} start={{ words: planPageWords(locale).register.go, href: registerHref(PLAN_REGISTER[kind]) }} />;
-    return <Nothing words={manager ? interpolate(w.wait, { name: personName(locale, manager) }) : w.waitAnyone} />;
+    if (isRegisterPlan(kind)) return <NotHere words={w.register} start={{ words: planPageWords(locale).register.go, href: registerHref(PLAN_REGISTER[kind]) }} />;
+    return <NotHere words={manager ? interpolate(w.wait, { name: personName(locale, manager) }) : w.waitAnyone} />;
   };
   return (
     <>

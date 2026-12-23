@@ -7,6 +7,18 @@ import type { Held } from './held';
 import type { Shelved } from './useShelf';
 
 const WIDE = { desktop: [232, 168], tablet: [212, 150], phone: [132, 92] } as const;
+const GAP = 32;
+/** The least a readout needs beside the pages, and the most it takes. */
+const READOUT = [288, 340] as const;
+
+/** How wide a readout stands beside so many pages; null where it goes under them. */
+export function useRoomBeside(pages: number): number | null {
+  const { layout, scale } = useLook();
+  const { wide, width } = usePage();
+  const [first, rest] = WIDE[layout];
+  const room = width - first - (pages - 1) * rest - pages * GAP;
+  return wide && room >= READOUT[0] * Math.max(1, scale) ? Math.min(READOUT[1] * Math.max(1, scale), room) : null;
+}
 
 /** A place for a file that isn't here, with what asks for it. */
 export interface Gap {
@@ -23,7 +35,7 @@ export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly H
   const { width } = usePage();
   const w = documentsPageWords(locale);
   const phone = layout === 'phone';
-  const gap = phone ? 14 : 32;
+  const gap = phone ? 14 : GAP;
   const n = files.length + gaps.length;
   // One page is the larger. Where they don't fit beside each other they are all as wide as the line allows.
   const [first, rest] = WIDE[layout];
@@ -56,9 +68,9 @@ export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly H
 }
 
 /** Two counts, each the way to what it counts. */
-export function Readout({ title, rows, under = false }: { title: string; rows: readonly { count: number; words: string; open: Press }[]; under?: boolean }) {
+export function Readout({ title, rows, width }: { title: string; rows: readonly { count: number; words: string; open: Press }[]; /** Beside the pages; without it, under them. */ width?: number }) {
   return (
-    <View style={under ? { maxWidth: 560, marginTop: 28 } : { width: 340, marginStart: 'auto', alignSelf: 'flex-end', paddingBottom: 52 }}>
+    <View style={width ? { width, marginStart: 'auto', alignSelf: 'flex-end', paddingBottom: 52 } : { maxWidth: 560, marginTop: 28 }}>
       <Heading size="name">{title}</Heading>
       <View style={{ marginTop: 6 }}>
         <Rows label={title}>

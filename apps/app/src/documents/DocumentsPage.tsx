@@ -11,7 +11,7 @@ import { clauseLabel, contractPaperWords, documentsPageWords, formatNumber, head
 import { corners } from '@almodeer/tokens';
 import { Clause, ClauseSources } from '../contract/clauses';
 import { useRefreshContract } from '../contract/useContract';
-import { Act, Acts, Band, Brief, Done, edge, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Target, Tool, useInFrame, useLanding, useLook, usePage, Words, type Headline, type Press } from '../kit';
+import { Act, Acts, Band, Brief, Done, edge, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Target, Tool, useInFrame, useLanding, useLook, Words, type Headline, type Press } from '../kit';
 import { DropPlace, useSpots } from '../kit/sheet';
 import type { PickedFile } from '../lib/files';
 import { local } from '../lib/local';
@@ -32,7 +32,7 @@ import { List } from './List';
 import { Newest, Shelves, SmallShelf } from './Shelf';
 import { isNarrowed, narrowed, WHOLE, type Held, type Narrowing, type Order } from './held';
 import { SignedPanel, WhyPanel } from './SignedPanel';
-import { Pages, Readout, useGaps, type Gap } from './Top';
+import { Pages, Readout, useGaps, useRoomBeside, type Gap } from './Top';
 import { useShelf, type MissingFile, type Shelved } from './useShelf';
 
 type Open = { is: 'add'; adding: Adding; first?: PickedFile | null } | { is: 'signed' | 'why' | 'export' } | { is: 'keep'; file: Held };
@@ -171,7 +171,7 @@ function Said({ data, manages, sees, added, pages, gaps, readout, onOpen }: {
   onOpen: (open: Open) => void;
 }) {
   const { locale, layout, scale, m } = useLook();
-  const { wide } = usePage();
+  const room = useRoomBeside(pages.length + gaps.length);
   const w = documentsPageWords(locale);
   const trpc = useTRPC();
   const refresh = useRefreshContract();
@@ -241,11 +241,7 @@ function Said({ data, manages, sees, added, pages, gaps, readout, onOpen }: {
     ) : null;
   const beside = readout && readout.rows.length ? readout : null;
   const shown = pages.length + gaps.length ? (
-    <Pages key="pages" of={data} files={pages} gaps={gaps} end={beside && wide ? <Readout {...beside} /> : null} />
-  ) : beside && wide ? (
-    <View key="pages" style={{ maxWidth: 560, marginTop: 28 }}>
-      <Readout {...beside} under />
-    </View>
+    <Pages key="pages" of={data} files={pages} gaps={gaps} end={beside && room ? <Readout {...beside} width={room} /> : null} />
   ) : null;
   return (
     <>
@@ -258,7 +254,7 @@ function Said({ data, manages, sees, added, pages, gaps, readout, onOpen }: {
       ) : null}
       {/* On a phone in large letters the pages take the whole window, so what can be done stands before them. */}
       {phone && scale >= 1.5 ? [actions, shown] : [shown, actions]}
-      {beside && !wide ? <Readout {...beside} under /> : null}
+      {beside && !(shown && room) ? <Readout {...beside} /> : null}
     </>
   );
 }
