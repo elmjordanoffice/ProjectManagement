@@ -25,15 +25,22 @@ function useRatingWords() {
 }
 
 /** Five by five places. A pointer or a finger may press one; the keyboard and a screen reader have what stands beside it, and hear the square as one sentence. */
-function Square({ value, heard, onChange }: { value: Rating | null; heard: string; onChange?: ((value: Rating) => void) | undefined }) {
-  const { say, said } = useRatingWords();
+function Square({ value, heard, named = false, onChange }: { value: Rating | null; heard: string; /** Its ends are said too, for whoever rates for the first time. */ named?: boolean; onChange?: ((value: Rating) => void) | undefined }) {
+  const { say, words, said } = useRatingWords();
   const tell = useTell();
   const laid = layRating(value, needs);
-  return (
+  const end = (words_: string, tone: 'ink' | 'mute' = 'mute') => (
+    <Words as="small" tone={tone} weight={tone === 'ink' ? '600' : '400'} hidden style={{ flexShrink: 1 }}>
+      {words_}
+    </Words>
+  );
+  const square = (
     <View style={{ width: laid.side }}>
-      <Words as="small" tone="mute" hidden style={{ marginBottom: 6 }}>
-        {say.rating.likelihood}
-      </Words>
+      {named ? null : (
+        <Words as="small" tone="mute" hidden style={{ marginBottom: 6 }}>
+          {say.rating.likelihood}
+        </Words>
+      )}
       <Drawing
         said={heard}
         draw={() => ({
@@ -61,10 +68,30 @@ function Square({ value, heard, onChange }: { value: Rating | null; heard: strin
             : null,
         })}
       />
-      <Words as="small" tone="mute" hidden align="end" style={{ marginTop: 6 }}>
-        {say.rating.impact}
-      </Words>
+      {named ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+          {end(words.impact(1))}
+          {end(say.rating.impact, 'ink')}
+          {end(words.impact(5))}
+        </View>
+      ) : (
+        <Words as="small" tone="mute" hidden align="end" style={{ marginTop: 6 }}>
+          {say.rating.impact}
+        </Words>
+      )}
     </View>
+  );
+  return named ? (
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ height: laid.side, justifyContent: 'space-between', alignItems: 'flex-end', paddingVertical: laid.side / 10 - 9 }}>
+        {end(words.likelihood(5))}
+        {end(say.rating.likelihood, 'ink')}
+        {end(words.likelihood(1))}
+      </View>
+      {square}
+    </View>
+  ) : (
+    square
   );
 }
 
@@ -103,27 +130,28 @@ export function RatingSquare({ value, onChange }: RatingSquareProps) {
 
 /** Rating something for the first time: nothing is chosen until a place is pressed, or a word in each list. */
 export function RatingPick({ value, onChange, error }: RatingPickProps) {
-  const { m } = useLook();
+  const { scale } = useLook();
   const { say, words, said } = useRatingWords();
   const { likelihood, impact } = value;
   const rated = likelihood && impact ? { likelihood, impact } : null;
   return (
-    <View style={BESIDE}>
-      <Square value={rated} heard={rated ? said(rated) : say.rating.none} onChange={onChange} />
-      <View style={{ flexGrow: 1, flexBasis: 200, gap: 14 }}>
+    <View style={{ maxWidth: 400, gap: 14 }}>
+      <Square named={scale < 1.3} value={rated} heard={rated ? said(rated) : say.rating.none} onChange={onChange} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
         {OF.map((of) => (
-          <PickField
-            key={of}
-            label={say.rating[of]}
-            groups={[GRADES.map((n) => ({ id: String(n), words: words[of](n) }))]}
-            chosen={value[of] ? String(value[of]) : null}
-            onChoose={(id) => onChange({ ...value, [of]: Number(id) as Grade })}
-            none={m.registerPages.form.none}
-            error={error && !value[of] ? error : null}
-          />
+          <View key={of} style={{ flexGrow: 1, flexBasis: 150 * scale }}>
+            <PickField
+              label={say.rating[of]}
+              groups={[GRADES.map((n) => ({ id: String(n), words: words[of](n) }))]}
+              chosen={value[of] ? String(value[of]) : null}
+              onChoose={(id) => onChange({ ...value, [of]: Number(id) as Grade })}
+              none={say.rating.choose}
+              error={error && !value[of] ? error : null}
+            />
+          </View>
         ))}
-        {rated ? <Attention of={rated} /> : null}
       </View>
+      {rated ? <Attention of={rated} /> : null}
     </View>
   );
 }

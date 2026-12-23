@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type { RiskPageWords } from '@almodeer/i18n';
 import { Heading, NotSaved, useLook, Words } from '../../kit';
+import { DeputyStone } from '../../ui';
 import { httpStatus } from '../../lib/trpc';
 
 /** A part of an entry: its name, and what it holds. The space over it is the same for every one. */
@@ -38,3 +39,10 @@ export function Failed({ error, w, why = w.changedNow }: { error: unknown; w: Ri
     </View>
   );
 }
+
+/** Deputy's mark beside its words, at its own size however large the words are. */
+export const ByDeputy = ({ size = 14 }: { size?: number }) => (
+  <View style={{ flexShrink: 0 }}>
+    <DeputyStone size={size} />
+  </View>
+);

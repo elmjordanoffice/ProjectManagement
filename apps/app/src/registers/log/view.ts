@@ -117,12 +117,12 @@ export const openCounts = (show: Show, log: Log): { all: number; attention: numb
 /** How far ahead a date is worth a large word. */
 const SOON = 42;
 type RiskForm = keyof typeof headlines.risks;
-const FORMS: Record<DateIsFor, { left: RiskForm; today: RiskForm; over: RiskForm }> = {
-  act: { left: 'left', today: 'today', over: 'over' },
-  review: { left: 'reviewLeft', today: 'reviewToday', over: 'reviewOver' },
-  check: { left: 'checkLeft', today: 'checkToday', over: 'checkOver' },
-  need: { left: 'needLeft', today: 'needToday', over: 'needOver' },
-  give: { left: 'giveLeft', today: 'giveToday', over: 'giveOver' },
+const FORMS: Record<DateIsFor, { ahead: RiskForm; today: RiskForm; over: RiskForm }> = {
+  act: { ahead: 'left', today: 'today', over: 'over' },
+  review: { ahead: 'reviewLeft', today: 'reviewToday', over: 'reviewOver' },
+  check: { ahead: 'checkLeft', today: 'checkToday', over: 'checkOver' },
+  need: { ahead: 'needLeft', today: 'needToday', over: 'needOver' },
+  give: { ahead: 'giveLeft', today: 'giveToday', over: 'giveOver' },
 };
 
 /** The large thing over an open entry: the days left to its date, or gone past it. Null where nothing is near, and then its own title is the large thing. */
@@ -132,7 +132,7 @@ export function aheadOf(e: Entry, date: EntryDate, today: string): { form: RiskF
   if (!date.on) return null;
   const n = calendarDaysBetween(today, date.on);
   if (n > SOON) return null;
-  return n === 0 ? { form: FORMS[date.for].today, n } : n > 0 ? { form: FORMS[date.for].left, n } : { form: FORMS[date.for].over, n: -n };
+  return n === 0 ? { form: FORMS[date.for].today, n } : n > 0 ? { form: FORMS[date.for].ahead, n } : { form: FORMS[date.for].over, n: -n };
 }
 
 /** The one open first: what was asked for, else what bites first beside the list; on a phone the list itself. */

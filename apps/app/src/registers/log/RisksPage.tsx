@@ -1,0 +1,222 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { entryLabel, RAID_KINDS, type RaidKind } from '@almodeer/domain';
+import { interpolate, riskPageWords, type RiskPageWords } from '@almodeer/i18n';
+import { Act, Acts, Brief, Facts, Filter, Loading, Nothing, NotLoaded, NotShared, OpenList, StonesKey, useInFrame, useLook, useTell, Words } from '../../kit';
+import { Round } from '../../kit/parts/Choosing';
+import { land } from '../../kit/parts/landing';
+import { useSession } from '../../state/session';
+import { PlusIcon } from '../../ui/icons';
+import { useTaskSheet } from '../../plan/TaskSheet';
+import { ExportOf } from './ExportOf';
+import { useGaps, useRegisterReach } from '../data';
+import { viewsOffered } from '../views';
+import { EntryPanel, type EntryAsked } from './EntryPanel';
+import { FirstDay } from './FirstDay';
+import { OpenEntry, type Beside } from './OpenEntry';
+import { AsidePanel, CommentsPanel, GapsPanel, GivePanel, gapsIn } from './SmallPanels';
+import { useEntryChanges, useLog, type LogPage } from './useLog';
+import { groupsOf, isOf, lacksWho, openCounts, openFirst, SHOWS, showFrom, stoneOf, type Dated, type Show } from './view';
+
+const HERE = '/plan/risks';
+export const TABLE = '/plan/risks/table';
+const PLAN = '/plan';
+/** What a view adds when nobody says otherwise. */
+const ADDS: Record<Show, RaidKind> = { all: 'risk', risks: 'risk', issues: 'issue', relied: 'assumption' };
+
+/** Risks and issues: the log as a list, and the entry that bites first open beside it. */
+export function RisksPage() {
+  const { locale, m } = useLook();
+  const { projectRole } = useSession();
+  const reach = useRegisterReach();
+  const offered = viewsOffered('risks', projectRole, reach.data?.views ?? null).length > 0;
+  const { page, failed } = useLog(offered);
+  const w = riskPageWords(locale, page?.log.today ?? '');
+  const back = { words: m.nav.spaces.plan, href: PLAN };
+  if (!offered && !reach.isLoading)
+    return (
+      <Alone name={w.title} back={back}>
+        <NotShared back={back} />
+      </Alone>
+    );
+  if (failed)
+    return (
+      <Alone name={w.title} back={back}>
+        <NotLoaded error={failed.error} onRetry={failed.retry} />
+      </Alone>
+    );
+  if (!page)
+    return <Coming name={w.title} back={back} />;
+  return <Loaded page={page} w={w} />;
+}
+
+/** The page's frame while there is no list to stand in it. */
+export function Alone({ name, back, children }: { name: string; back: { words: string; href: string }; children: React.ReactNode }) {
+  useInFrame({ name, back });
+  return <Brief name={name} top={children} />;
+}
+
+/** The list and the entry beside it while they are on their way, each in its own place. */
+function Coming({ name, back }: { name: string; back: { words: string; href: string } }) {
+  useInFrame({ name, back });
+  return (
+    <OpenList
+      open={null}
+      onOpen={() => undefined}
+      groups={[]}
+      above={
+        <>
+          <Words as="title" heading={1}>
+            {name}
+          </Words>
+          <View style={{ marginTop: 28 }}>
+            <Loading blocks={[{ kind: 'rows', count: 6 }]} />
+          </View>
+        </>
+      }
+    >
+      <Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 280 }]} />
+    </OpenList>
+  );
+}
+
+function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
+  const { m, layout } = useLook();
+  const router = useRouter();
+  const tell = useTell();
+  const params = useLocalSearchParams<{ show?: string; view?: string; filter?: string; entry?: string; add?: string; task?: string }>();
+  const show = showFrom(params);
+  const changes = useEntryChanges();
+  const sheet = useTaskSheet();
+  const gaps = useGaps();
+  const [asked, setAsked] = useState<EntryAsked | null>(() => ((RAID_KINDS as readonly string[]).includes(params.add ?? '') && page.edits ? { kind: params.add as RaidKind, taskId: params.task ?? null } : null));
+  const [beside, setBeside] = useState<Beside | null>(null);
+  const [all, setAll] = useState<'gaps' | 'export' | null>(null);
+  const [added, setAdded] = useState<{ id: string; words: string } | null>(null);
+  const { log } = page;
+  const groups = groupsOf(show, log);
+  const phone = layout === 'phone';
+  const open = openFirst(params.entry, groups, !phone);
+  const entry = [...log.entries, ...log.drafts].find((e) => e.id === open) ?? null;
+  const back = { words: m.nav.spaces.plan, href: PLAN };
+  // On a phone an open entry is a page of its own, and the bar leads back to the list.
+  useInFrame({ name: w.title, back: phone && params.entry ? { words: w.title, href: HERE } : back });
+  const openAt = (id: string | null) => router.setParams({ entry: id ?? undefined });
+  const empty = !log.entries.length && !log.drafts.length;
+
+  const panels = (
+    <>
+      <EntryPanel
+        asked={asked}
+        page={page}
+        w={w}
+        changes={changes}
+        onClose={() => setAsked(null)}
+        onAdded={(row) => {
+          const words = interpolate(w.panel.added[row.kind], { label: entryLabel(row.kind, row.number) ?? '' });
+          setAdded({ id: row.id, words });
+          if (!isOf(show, { kind: row.kind })) router.setParams({ show: 'all', view: undefined, filter: undefined, entry: row.id });
+          else openAt(row.id);
+          tell(words);
+          land(`added:${row.id}`);
+        }}
+      />
+      <GivePanel e={beside === 'give' ? entry : null} page={page} w={w} changes={changes} onClose={() => setBeside(null)} />
+      <AsidePanel e={beside === 'aside' ? entry : null} w={w} changes={changes} onClose={() => setBeside(null)} onDone={() => openAt(null)} />
+      <CommentsPanel e={beside === 'comments' ? entry : null} w={w} onClose={() => setBeside(null)} />
+      <GapsPanel open={beside === 'gaps' || all === 'gaps'} id={beside === 'gaps' ? open : null} w={w} onClose={() => (setBeside(null), setAll(null))} onOpen={(id) => router.setParams({ show: 'all', view: undefined, filter: undefined, entry: id })} />
+      <ExportOf open={all === 'export'} show={show} name={w.title} onClose={() => setAll(null)} />
+    </>
+  );
+
+  if (empty)
+    return (
+      <>
+        <FirstDay page={page} w={w} onAdd={() => setAsked({ kind: 'risk' })} />
+        {panels}
+      </>
+    );
+
+  const counts = openCounts(show, log);
+  const issues = [...log.entries, ...log.drafts].some((e) => e.kind === 'issue');
+  const lacking = page.edits ? gapsIn(gaps.data, null).length : 0;
+  const stones = [...new Set(groups.flatMap((g) => g.entries.map((x) => stoneOf(x.entry))))];
+  const keys = (['late', 'risk', 'open', 'forecast'] as const).filter((s) => stones.includes(s));
+  return (
+    <>
+      <OpenList
+        open={params.entry && entry ? entry.id : phone ? null : (entry?.id ?? null)}
+        onOpen={openAt}
+        groups={groups.map((g) => ({ id: g.id, title: w.groups[g.id], entries: g.entries.map((x) => listed(x, w)) }))}
+        above={
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              {/* Beside an open entry the entry's own words are the page's first heading. */}
+              <Words as={layout === 'tablet' ? 'name' : 'title'} heading={phone || !entry ? 1 : 2} style={{ flexShrink: 1 }}>
+                {w.title}
+              </Words>
+              {page.edits ? (
+                <View style={{ marginEnd: -8 }}>
+                  <Round icon={PlusIcon} label={w.add} onPress={() => setAsked({ kind: ADDS[show] })} />
+                </View>
+              ) : null}
+            </View>
+            <Words as="note" tone="mute" style={{ marginTop: 2, marginBottom: 6 }}>
+              {[w.inHand(counts.all, counts.attention), ...(counts.drafts ? [w.confirmOf(counts.drafts)] : [])].join(' · ')}
+            </Words>
+            <Filter label={w.show.label} kinds={SHOWS.filter((id) => id !== 'issues' || issues || show === 'issues').map((id) => ({ id, words: w.show[id] }))} chosen={show} onChoose={(id) => router.setParams({ show: id === 'all' ? undefined : id, view: undefined, filter: undefined, entry: undefined })} />
+            {groups.length ? null : (
+              <Words tone="mute" style={{ marginTop: 20 }}>
+                {w.noneOf[show]}
+              </Words>
+            )}
+          </View>
+        }
+        below={
+          <View style={{ marginTop: 20, gap: 12 }}>
+            {keys.length ? <StonesKey of={keys.map((state) => ({ state, words: w.key[state] }))} /> : null}
+            <Acts>
+              <Act small href={tableHref(show)}>{w.table}</Act>
+              <Act small onPress={() => setAll('export')}>{w.export}</Act>
+              {lacking ? <Act small onPress={() => setAll('gaps')}>{w.gapsOf(lacking)}</Act> : null}
+            </Acts>
+          </View>
+        }
+      >
+        {entry ? (
+          <OpenEntry
+            key={entry.id}
+            page={page}
+            e={entry}
+            w={w}
+            changes={changes}
+            justAdded={added?.id === entry.id ? added.words : null}
+            onUndoAdd={() => changes.aside.mutate({ of: entry, reason: null }, { onSuccess: () => (setAdded(null), tell(w.asideDone), openAt(null)) })}
+            onBeside={(what) => (what === 'correct' ? setAsked({ entry }) : setBeside(what))}
+            onOpen={(id) => router.setParams({ show: 'all', view: undefined, filter: undefined, entry: id })}
+            onTask={page.plan ? sheet.open : null}
+          />
+        ) : params.entry ? (
+          <NotShared back={{ words: w.title, href: HERE }} />
+        ) : (
+          <Nothing words={w.choose} />
+        )}
+      </OpenList>
+      {panels}
+    </>
+  );
+}
+
+const tableHref = (show: Show) => (show === 'all' ? TABLE : `${TABLE}?show=${show}`);
+
+const listed = ({ entry: e, date }: Dated, w: RiskPageWords) => {
+  const state = stoneOf(e);
+  return {
+    id: e.id,
+    name: e.title,
+    state,
+    said: state === 'done' ? w.groups.closed : state === 'none' ? w.key.open : w.key[state],
+    note: e.state === 'draft' ? w.unconfirmed[e.kind as RaidKind] : e.open ? <Facts of={w.entryNote({ lacks: lacksWho(e), on: date.on, for: date.for, asks: e.asksIfHeld })} /> : e.closedOn ? w.day(e.closedOn) : w.groups.closed,
+  };
+};

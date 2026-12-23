@@ -27,9 +27,9 @@ describe('the words of Risks and issues', () => {
 
   it('say what waiting as long as last time does, and what it does to go-live', () => {
     const at = { days: 49, task: 'Production environment ready', now: '2027-05-30', then: '2027-06-13' };
-    expect(bare(en.again({ ...at, goLive: { from: '2027-09-26', to: '2027-09-26' } }))).toBe('If it takes seven weeks again, Production environment ready is done on 13 June, not 30 May. Go-live doesn’t move.');
-    expect(bare(en.again({ ...at, then: '2027-05-30', goLive: null }))).toBe('If it takes seven weeks again, Production environment ready is still done on 30 May.');
-    expect(bare(ar.again({ ...at, goLive: { from: '2027-09-26', to: '2027-10-03' } }))).toBe('وإذا استغرق ذلك سبعة أسابيع مجددًا، يكتمل Production environment ready في 13 يونيو بدلًا من 30 مايو. وينتقل التشغيل من 26 سبتمبر إلى 3 أكتوبر.');
+    expect(bare(en.again({ ...at, goLive: { from: '2027-09-26', to: '2027-09-26' } }))).toBe('If it takes seven weeks again, “Production environment ready” lands on 13 June, not 30 May. Go-live doesn’t move.');
+    expect(bare(en.again({ ...at, then: '2027-05-30', goLive: null }))).toBe('If it takes seven weeks again, “Production environment ready” still lands on 30 May.');
+    expect(bare(ar.again({ ...at, goLive: { from: '2027-09-26', to: '2027-10-03' } }))).toBe('وإذا استغرق ذلك سبعة أسابيع مجددًا، تكتمل «Production environment ready» في 13 يونيو بدلًا من 30 مايو. وينتقل التشغيل من 26 سبتمبر إلى 3 أكتوبر.');
   });
 
   it('name the columns that hold nothing in one line', () => {
@@ -41,6 +41,16 @@ describe('the words of Risks and issues', () => {
   it('say how late an entry is and what an earlier project’s lesson cost', () => {
     expect([en.lateBy(1), en.lateBy(59), ar.lateBy(2), ar.lateBy(59)]).toEqual(['1 day late', '59 days late', 'متأخر يومين', 'متأخر 59 يومًا']);
     expect([en.lessonSaid({ kind: 'cost', sum: 'SAR 64,000' }), en.lessonSaid(null)]).toEqual(['Last time this cost SAR 64,000', 'An earlier project learned from this']);
+  });
+});
+
+describe('what an entry is tied to', () => {
+  it('says what the other lacks, whose it is, or how it ended', () => {
+    expect([
+      en.tiedAs('Dependency', { lacks: 'owner', owner: null, status: 'Open' }),
+      en.tiedAs('Risk', { lacks: null, owner: 'Yousef Karim', status: 'Open' }),
+      en.tiedAs('Risk', { lacks: null, owner: null, status: 'Closed' }),
+    ]).toEqual(['Dependency, no owner', 'Risk, Yousef Karim', 'Risk, closed']);
   });
 });
 

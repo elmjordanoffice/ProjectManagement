@@ -66,7 +66,7 @@ interface Phrases {
   countdown: { said: string };
   far: { row: string; and: string };
   ruler: { none: string; value: string; back: string; on: string; type: string; give: string; clear: string; unread: string; outside: string };
-  rating: { likelihood: string; impact: string; said: string; attention: string; below: string; none: string };
+  rating: { likelihood: string; impact: string; said: string; attention: string; below: string; none: string; choose: string };
   lists: { chain: Plural; freed: string; finished: string; chainNote: string; late: Plural; both: Plural; after: string; alone: Plural; startsAfter: { one: string; both: string; all: string }; cascade: string; cascadeNote: string; cascadeTried: string };
 }
 
@@ -138,7 +138,7 @@ const en: Phrases = {
     unread: 'That is not one day. Write it like {example}.',
     outside: 'Give a day from {first} to {last}.',
   },
-  rating: { likelihood: 'Likelihood', impact: 'Impact', said: 'Likelihood {likelihood}, impact {impact}', attention: 'needs attention', below: 'Below the line', none: 'Not rated yet' },
+  rating: { likelihood: 'Likelihood', impact: 'Impact', said: 'Likelihood {likelihood}, impact {impact}', attention: 'needs attention', below: 'Below the line', none: 'Not rated yet', choose: 'Choose' },
   lists: {
     chain: { one: 'What waits on the late task', two: 'What waits on two late tasks', other: 'What waits on {count} late tasks' },
     freed: 'What no longer waits',
@@ -239,7 +239,7 @@ const ar: Phrases = {
     unread: 'هذا ليس يومًا واحدًا. يُكتب مثل {example}.',
     outside: 'المتاح من {first} إلى {last}.',
   },
-  rating: { likelihood: 'الاحتمال', impact: 'الأثر', said: 'الاحتمال {likelihood}، والأثر {impact}', attention: 'بحاجة إلى انتباه', below: 'دون الخط', none: 'لم يُقدَّر بعد' },
+  rating: { likelihood: 'الاحتمال', impact: 'الأثر', said: 'الاحتمال {likelihood}، والأثر {impact}', attention: 'بحاجة إلى انتباه', below: 'دون الخط', none: 'لم يُقدَّر بعد', choose: 'اختيار' },
   lists: {
     chain: { one: 'ما ينتظر المهمة المتأخرة', two: 'ما ينتظر المهمتين المتأخرتين', few: 'ما ينتظر {count} مهام متأخرة', other: 'ما ينتظر {count} مهمة متأخرة' },
     freed: 'ما لم يعد ينتظر',

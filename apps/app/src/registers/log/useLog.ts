@@ -9,8 +9,7 @@ import { httpStatus, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { usePlan, useSeesPlan, type PlanSnapshot } from '../../plan/data';
 import { usePeople } from '../../screens/hooks';
 import { useSession } from '../../state/session';
-import { useClauses, useDraftingState, useEntries, useGaps, useLinks, useProposals, useRefreshRegisters, type Entry, type EntriesData, type OpenGap, type Proposal } from '../data';
-import { useManagesRegisters } from '../data';
+import { useClauses, useDraftingState, useEntries, useGaps, useLinks, useManagesRegisters, useProposals, useRefreshRegisters, type Entry, type EntriesData, type OpenGap, type Proposal } from '../data';
 import type { OpenQuestions } from '../../matters/questions';
 import type { Log } from './view';
 
@@ -52,8 +51,10 @@ export function useLog(reads: boolean): { page: LogPage | null; failed: { error:
     if (!data?.today || waits) return null;
     const ids = new Set([...data.entries, ...(data.drafts ?? [])].map((e) => e.id));
     const deputy = drafting.data?.visible ? drafting.data : null;
+    // Nothing in a project in the archive can be answered, by its owner either.
+    const entries = project?.archivedOn ? data.entries.map((e) => ({ ...e, canSetStatus: false })) : data.entries;
     return {
-      log: { today: data.today, entries: data.entries, drafts: data.drafts ?? [], links: links.data?.links ?? [], questions: questions.data?.questions ?? [] },
+      log: { today: data.today, entries, drafts: data.drafts ?? [], links: links.data?.links ?? [], questions: questions.data?.questions ?? [] },
       manages,
       edits: manages && !project?.archivedOn,
       proposals: (proposals.data?.proposals ?? []).filter((x) => x.subjectTable === 'register_entry' && ids.has(x.subjectId)),
