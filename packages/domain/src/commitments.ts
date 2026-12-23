@@ -5,7 +5,7 @@
  */
 import { deadlinesOf } from './deadlines';
 import { calendarDaysBetween } from './workCalendar';
-import { heldBackBy, isAtRisk, isLateOrAtRisk, nextStepsTo, troubleOf, type Delivered, type DueSource } from './trouble';
+import { heldBackBy, isAtRisk, isLateOrAtRisk, nextStepsTo, troubleOf, type Delivered, type DeliveredTo, type DueSource } from './trouble';
 
 /** An owner's own estimate that a commitment lands on its due date, from most to least sure. */
 export const CONFIDENCE_LEVELS = ['sure', 'likely', 'at_risk', 'will_miss'] as const;
@@ -81,6 +81,8 @@ export interface CommitmentTaskInput {
   doneOn?: string | null;
   /** The day of a milestone's delivery that stands, while it is not done (`isDelivered` in trouble.ts); null or left out for anything else. */
   deliveredOn?: string | null;
+  /** Whom that delivery waits for. */
+  deliveredTo?: DeliveredTo;
 }
 
 export interface CommitmentLinkInput {

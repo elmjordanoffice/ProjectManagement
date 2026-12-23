@@ -97,6 +97,12 @@ describe('delivered and waiting (E168)', () => {
     expect(at('2027-03-05', { altDeadline: '2027-03-07' }).delivered).toEqual({ on: '2027-03-05', daysAfter: null });
   });
 
+  it('says whom it waits for, where the reader is told: the client, another party, or nobody', () => {
+    const to = (deliveredTo?: 'client' | 'party' | null) => deliveredOf({ status: 'not_started', deliveredOn: DUE, deliveredTo, dates: [DUE] });
+    expect([to('client'), to('party'), to(null)]).toEqual([{ on: DUE, daysAfter: 0, to: 'client' }, { on: DUE, daysAfter: 0, to: 'party' }, { on: DUE, daysAfter: 0, to: null }]);
+    expect('to' in to()!).toBe(false);
+  });
+
   it('meets a contract date on the day it was delivered: kept or met late, never missed', () => {
     const state = (deliveredOn: string, dates = [DUE]) => contractDateState({ done: false, doneOn: null, deliveredOn, dates }, TODAY);
     expect([state('2027-02-20'), state('2027-03-01'), state('2027-03-05', [DUE, '2027-03-07'])]).toEqual(['kept', 'met_late', 'unknown']);

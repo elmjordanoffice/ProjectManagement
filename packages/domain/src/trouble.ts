@@ -48,23 +48,31 @@ export function dueDatesOf(t: Parameters<typeof dueOf>[0]): string[] {
 export const isDelivered = (t: { status: WorkStatus; deliveredOn?: string | null }): boolean => t.status !== 'done' && !!t.deliveredOn;
 
 /**
+ * Whom a delivery waits for: the client, another party outside the team, or nobody, when it is owed to none of them
+ * and only waits to be marked done.
+ */
+export type DeliveredTo = 'client' | 'party' | null;
+
+/**
  * A delivery that waits, as a page says it: its day, and how many calendar days after its due date that was, which
  * is how late the milestone was and no longer grows; 0 by its date. Null with no due date, and between the two
- * dates of a contract that gives two, where nobody can say.
+ * dates of a contract that gives two, where nobody can say. `to` is left out where the reader is not told.
  */
 export interface Delivered {
   on: string;
   daysAfter: number | null;
+  to?: DeliveredTo;
 }
 
 /** The delivery of a milestone that waits, or null for one that is done or not delivered. `dates` are its due dates, the earlier first. */
-export function deliveredOf(t: { status: WorkStatus; deliveredOn?: string | null; dates: readonly string[] }): Delivered | null {
+export function deliveredOf(t: { status: WorkStatus; deliveredOn?: string | null; deliveredTo?: DeliveredTo; dates: readonly string[] }): Delivered | null {
   if (!isDelivered(t)) return null;
   const on = t.deliveredOn!;
+  const to = t.deliveredTo === undefined ? {} : { to: t.deliveredTo };
   const [first] = t.dates;
-  if (first === undefined) return { on, daysAfter: null };
-  if (on <= first) return { on, daysAfter: 0 };
-  return { on, daysAfter: on > t.dates.at(-1)! ? calendarDaysBetween(first, on) : null };
+  if (first === undefined) return { on, daysAfter: null, ...to };
+  if (on <= first) return { on, daysAfter: 0, ...to };
+  return { on, daysAfter: on > t.dates.at(-1)! ? calendarDaysBetween(first, on) : null, ...to };
 }
 
 /** Late: not done and not delivered, and its due date is before today. Due today is not late yet. */
@@ -132,8 +140,9 @@ export interface TroubleTask {
   progress: 'not_started' | 'on_track' | 'behind' | 'late' | 'done';
   /** The pieces that still keep it from starting (`waitingOnOf`), in the plan's order. */
   waitingOn: readonly string[];
-  /** The day of its delivery that stands, for a milestone (`isDelivered`). */
+  /** The day of its delivery that stands, for a milestone (`isDelivered`), and whom it waits for. */
   deliveredOn?: string | null;
+  deliveredTo?: DeliveredTo;
 }
 
 /** What the dates and links say of one piece of work. Nobody's own mark is in it, so it reads the same for every reader. */

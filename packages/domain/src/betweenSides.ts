@@ -5,6 +5,19 @@
  * work is not named to them.
  */
 
+/**
+ * A milestone of their page delivered and waiting (E168, `isDelivered` in trouble.ts): never late there, for them or
+ * for us. The day, how late it was and the last day to answer are theirs to read once they were asked to answer it in
+ * the app; until then all three are null, and their page says nothing of a delivery.
+ */
+export interface PartyDelivery {
+  on: string | null;
+  /** Calendar days after its date on the day it was delivered: 0 by its date, null when nobody can say. */
+  daysAfter: number | null;
+  /** The last day of the review the contract gives them. */
+  answerBy: string | null;
+}
+
 /** A row of `app.my_party_commitments` with whether it can start. */
 export interface SidesRow {
   taskId: string;
@@ -20,9 +33,11 @@ export interface SidesRow {
   doneOn: string | null;
   overdue: boolean;
   waitsToStart: boolean;
+  /** Delivered and waiting for them; left out for anything else. */
+  delivered?: PartyDelivery;
 }
 
-type Promised = Pick<SidesRow, 'taskId' | 'name' | 'due' | 'agreed' | 'otherDue' | 'kept' | 'doneOn'>;
+type Promised = Pick<SidesRow, 'taskId' | 'name' | 'due' | 'agreed' | 'otherDue' | 'kept' | 'doneOn' | 'delivered'>;
 
 export interface YouOwe extends Promised {
   /** Past its date, and nothing earlier keeps it from starting. */
@@ -40,9 +55,11 @@ export interface YouAreOwed extends Promised {
 export function betweenSides(rows: readonly SidesRow[], links: readonly { predecessorId: string; successorId: string }[]): { youOwe: YouOwe[]; youAreOwed: YouAreOwed[] } {
   const byId = new Map(rows.map((r) => [r.taskId, r]));
   const before = (id: string) => links.flatMap((l) => (l.successorId === id ? [byId.get(l.predecessorId)] : [])).filter((r) => r !== undefined && !r.kept) as SidesRow[];
-  const promised = ({ taskId, name, due, agreed, otherDue, kept, doneOn }: SidesRow): Promised => ({ taskId, name, due, agreed, otherDue, kept, doneOn });
+  const promised = ({ taskId, name, due, agreed, otherDue, kept, doneOn, delivered }: SidesRow): Promised => ({ taskId, name, due, agreed, otherDue, kept, doneOn, ...(delivered ? { delivered } : {}) });
+  // What was delivered needs nothing before it any more: it waits for their answer, or for nothing.
+  const open = (r: SidesRow) => !r.kept && !r.delivered;
   return {
-    youOwe: rows.filter((r) => r.relation === 'owes').map((r) => ({ ...promised(r), overdue: r.overdue, waitsToStart: r.waitsToStart, needs: r.kept ? 0 : before(r.taskId).filter((b) => b.relation !== 'owes').length })),
-    youAreOwed: rows.filter((r) => r.relation === 'owed').map((r) => ({ ...promised(r), needsYou: !r.kept && before(r.taskId).some((b) => b.relation === 'owes') })),
+    youOwe: rows.filter((r) => r.relation === 'owes').map((r) => ({ ...promised(r), overdue: r.overdue, waitsToStart: r.waitsToStart, needs: !open(r) ? 0 : before(r.taskId).filter((b) => b.relation !== 'owes').length })),
+    youAreOwed: rows.filter((r) => r.relation === 'owed').map((r) => ({ ...promised(r), needsYou: open(r) && before(r.taskId).some((b) => b.relation === 'owes') })),
   };
 }

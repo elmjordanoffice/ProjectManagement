@@ -27,7 +27,7 @@ import {
   type TaskStatus,
 } from '@almodeer/schedule';
 import { countedDeadline, deadlinesOf } from './deadlines';
-import { deliveredOf, type Delivered } from './trouble';
+import { deliveredOf, type Delivered, type DeliveredTo } from './trouble';
 import { calendarDaysBetween } from './workCalendar';
 
 /** The thresholds of the forecast, rule version 1 (decision E25). */
@@ -73,6 +73,8 @@ export interface ScheduleTaskEvidence {
   acceptedOn?: string | null;
   /** The day it was delivered, while it waits for its party (`isDelivered` in trouble.ts): it is not done, and no reason counts its date as missed. */
   deliveredOn?: string | null;
+  /** Whom that delivery waits for. */
+  deliveredTo?: DeliveredTo;
 }
 
 export interface ScheduleLinkEvidence {

@@ -196,8 +196,8 @@ describe('the list, worst first, and the finish against the contract date', () =
     expect(finishSide({ contract: '2027-07-29', likely: '2027-07-15', doneOn: null })).toBe('before');
     expect(finishSide({ contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-10-28' })).toBe('after');
     // Once done, the done day stands, whatever the likely date says, and its days from the contract date are counted (E144).
-    expect(portfolioFinish({ contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-10-28' })).toEqual({ at: '2026-10-28', done: true, delivered: false, side: 'after', doneDays: 28 });
-    expect(portfolioFinish({ contract: '2027-08-31', likely: '2027-12-08', doneOn: null })).toEqual({ at: '2027-12-08', done: false, delivered: false, side: 'after', doneDays: null });
+    expect(portfolioFinish({ contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-10-28' })).toEqual({ at: '2026-10-28', done: true, delivered: false, side: 'after', doneDays: 28, deliveredDays: null });
+    expect(portfolioFinish({ contract: '2027-08-31', likely: '2027-12-08', doneOn: null })).toEqual({ at: '2027-12-08', done: false, delivered: false, side: 'after', doneDays: null, deliveredDays: null });
     expect(portfolioStatus({ status: 'on_track', contract: '2026-09-30', likely: '2026-10-28', doneOn: '2026-10-28' })).toBe('finished');
     expect(portfolioStatus({ status: 'at_risk', contract: '2026-09-30', likely: '2026-10-28', doneOn: '2026-10-28' })).toBe('at_risk');
     expect(portfolioStatus({ status: 'on_track', contract: '2027-07-29', likely: '2027-07-15', doneOn: null })).toBe('on_track');
@@ -208,7 +208,7 @@ describe('the list, worst first, and the finish against the contract date', () =
 
   it('measures a key date delivered and waiting from the day it was delivered: not finished, and never likely after (E168)', () => {
     const waits = { status: 'on_track' as const, contract: '2027-08-31', likely: '2027-12-08', doneOn: null, deliveredOn: '2027-08-29' };
-    expect(portfolioFinish(waits)).toEqual({ at: '2027-08-29', done: false, delivered: true, side: 'before', doneDays: null });
+    expect(portfolioFinish(waits)).toEqual({ at: '2027-08-29', done: false, delivered: true, side: 'before', doneDays: null, deliveredDays: 0 });
     expect(portfolioStatus(waits)).toBe('on_track');
     expect(portfolioCounts([waits, { ...waits, deliveredOn: '2027-09-05' }])).toMatchObject({ n: 2, deliveredBy: 1, deliveredAfter: 1, likelyAfter: 0, likelyBy: 0, finishedAfter: 0, finishedBy: 0, unknown: 0 });
     // Once done, the day it was done is read, whatever was delivered.

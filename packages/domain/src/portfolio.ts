@@ -16,6 +16,7 @@ import type { Commitment } from './commitments';
 import type { RegisterKind } from './registers';
 import { calendarDaysBetween } from './workCalendar';
 import { shownStatus, type ProjectStatus, type ShownStatus } from './status';
+import type { DeliveredTo } from './trouble';
 
 /** The keys of a project's figures, as `app.portfolio_figure_keys()` admits them (migration 0110, with the closure keys of the join's 0111). */
 export const PORTFOLIO_FIGURE_KEYS = [
@@ -217,20 +218,28 @@ export interface PortfolioFinish {
   doneOn: string | null;
   /** While it is not done: the day the key date's milestone was delivered, waiting for its party (E168). It takes the likely finish's place, which would be when it is accepted. */
   deliveredOn?: string | null;
+  deliveredTo?: DeliveredTo;
 }
 
 /**
  * The finish the portfolio reads, by the status rule (E144): the done day once the key date's milestone is done,
  * whatever the likely date says; the delivered day while it waits for its party, which is not finished; else the
  * likely finish; where it falls against the contract date; and, once done, the calendar days from the contract
- * date, as every screen words it ("28 days after its contract date").
+ * date, as every screen words it ("28 days after its contract date"); once delivered, how many after it, 0 by it.
  */
-export function portfolioFinish(f: PortfolioFinish): { at: string | null; done: boolean; delivered: boolean; side: 'before' | 'on' | 'after' | null; doneDays: number | null } {
+export function portfolioFinish(f: PortfolioFinish): { at: string | null; done: boolean; delivered: boolean; side: 'before' | 'on' | 'after' | null; doneDays: number | null; deliveredDays: number | null } {
   const done = f.doneOn !== null;
   const delivered = !done && !!f.deliveredOn;
   const at = done ? f.doneOn : delivered ? f.deliveredOn! : f.likely;
   const side = !f.contract || !at ? null : at === f.contract ? 'on' : at < f.contract ? 'before' : 'after';
-  return { at, done, delivered, side, doneDays: done && f.contract ? calendarDaysBetween(f.contract, f.doneOn!) : null };
+  return {
+    at,
+    done,
+    delivered,
+    side,
+    doneDays: done && f.contract ? calendarDaysBetween(f.contract, f.doneOn!) : null,
+    deliveredDays: delivered && f.contract ? Math.max(0, calendarDaysBetween(f.contract, f.deliveredOn!)) : null,
+  };
 }
 
 /** Where the finish falls against the contract date; null with no contract date, or no likely finish while not done. */

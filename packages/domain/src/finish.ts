@@ -8,7 +8,7 @@
  * packages/i18n/src/finishWords.ts.
  */
 import type { FinishForecast } from './forecast';
-import { deliveredOf, type Delivered } from './trouble';
+import { deliveredOf, type Delivered, type DeliveredTo } from './trouble';
 import { calendarDaysBetween } from './workCalendar';
 
 /**
@@ -80,6 +80,8 @@ export interface MilestoneFacts {
   finish: Finish | null;
   /** The day of its delivery that stands, where one is recorded (`isDelivered` in trouble.ts). */
   deliveredOn?: string | null;
+  /** Whom that delivery waits for. */
+  deliveredTo?: DeliveredTo;
 }
 
 /** A milestone's dates, as every track, row and report reads them. */
@@ -106,7 +108,7 @@ export function milestoneDates(m: MilestoneFacts, today: string): MilestoneDates
   const { done, due, source, other } = m;
   const base = { done, doneOn: done ? m.doneOn : null, due, source, other };
   if (done) return { ...base, restToPlan: null, atPace: null, late: false, after: false };
-  const delivered = deliveredOf({ status: 'not_started', deliveredOn: m.deliveredOn, dates: [due, other?.date ?? null].filter((d): d is string => d !== null).sort() });
+  const delivered = deliveredOf({ status: 'not_started', deliveredOn: m.deliveredOn, deliveredTo: m.deliveredTo, dates: [due, other?.date ?? null].filter((d): d is string => d !== null).sort() });
   if (delivered) return { ...base, delivered, restToPlan: null, atPace: null, late: false, after: false };
   const ahead = (on: string | null) => (on !== null && on >= today ? on : null);
   const { restToPlan, atPace } = m.finish
