@@ -358,7 +358,7 @@ describe('what a client or vendor representative waits on, and what links it', (
     });
   });
 
-  it('counts a milestone the party accepted as done, on the day they accepted it, before anyone marks it done; team members read that it is accepted and nobody else does', async () => {
+  it('counts a milestone the party accepted as done, on the day it was delivered, before anyone marks it done; team members read that it is accepted and nobody else does', async () => {
     const page = (q: Query) => q('select task_id, percent, status from app.my_party_commitments($1) where task_id = $2', [DEMO.project, planId('m2')]);
     const done = (q: Query) => q('select task_id, done_on::text from app.my_party_done_days($1) where task_id = $2', [DEMO.project, planId('m2')]);
     const accepted = (q: Query) => q('select task_id from app.accepted_milestones($1)', [DEMO.project]);
@@ -378,12 +378,12 @@ describe('what a client or vendor representative waits on, and what links it', (
       expect((await q('select status, percent_complete from plan_task where id = $1', [planId('m2')]))[0]).toEqual({ status: 'not_started', percent_complete: 0 });
       for (const reader of [U.layla.id, U.hana.id, U.yousef.id, U.omar.id]) {
         await actAs(q, reader);
-        expect((await q('select app.milestone_done_on($1)::text as on', [planId('m2')]))[0]).toEqual({ on: '2027-03-09' });
+        expect((await q('select app.milestone_done_on($1)::text as on', [planId('m2')]))[0]).toEqual({ on: '2027-03-08' });
         expect(await accepted(q)).toEqual([{ task_id: planId('m2') }]);
       }
       await actAs(q, U.salma.id);
       expect(await page(q)).toEqual([{ task_id: planId('m2'), percent: 100, status: 'done' }]);
-      expect(await done(q)).toEqual([{ task_id: planId('m2'), done_on: '2027-03-09' }]);
+      expect(await done(q)).toEqual([{ task_id: planId('m2'), done_on: '2027-03-08' }]);
       expect(await accepted(q)).toEqual([]);
       // The vendor's page does not hold the milestone, and the leaders read no plan.
       for (const other of [U.rami.id, U.faris.id, U.noura.id]) {
