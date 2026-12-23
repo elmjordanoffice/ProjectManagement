@@ -81,11 +81,12 @@ export const statusRouter = router({
   }),
 
   /**
-   * Each of the caller's own projects with its finish against its contract, for the project switcher
+   * Each of the caller's projects with its finish against its contract, for the project switcher
    * (docs/ui/pages/sheets-states.md section 9): the status, the contract's date, and when it lands, each
    * date with what it rests on (packages/domain `finishOf`). The status and where it lands are there for
-   * those who read them on the project itself; anyone else gets the contract's date alone, as the list of
-   * projects gives it, and nothing that says the rest exists. Archived projects are left to the list.
+   * those who read them on the project itself: a leader of the organisation, who has no role in it, reads the
+   * status without the forecast. Anyone else gets the contract's date alone, as the list of projects gives it,
+   * and nothing that says the rest exists. Archived projects are left to the list.
    */
   finishes: orgProcedure.query(async ({ ctx }) => {
     const mine = await ctx.run(
@@ -93,7 +94,7 @@ export const statusRouter = router({
         (
           await tx.execute<{ id: string; finishes_on: string | null; reads: boolean }>(
             sql`select p.id, p.finishes_on::text, app.status_reader(p.id) is not null as reads from project p
-                where app.project_role(p.id) is not null and p.archived_on is null order by p.created_at, p.id`,
+                where (app.project_role(p.id) is not null or app.status_reader(p.id) is not null) and p.archived_on is null order by p.created_at, p.id`,
           )
         ).rows,
     );

@@ -2,8 +2,7 @@
  * The project menu (docs/ui/pages/sheets-states.md section 9): the person's projects, each with its state in words and its dates
  * from the one place that works them out, and what else they are offered from here.
  */
-import { useQueries } from '@tanstack/react-query';
-import { finishOf } from '@almodeer/domain';
+import { useQuery } from '@tanstack/react-query';
 import { frameWords } from '@almodeer/i18n';
 import { ProjectMenu, useLook, type ProjectChoice } from '../kit';
 import { KNOWLEDGE_HOME } from '../knowledge/place';
@@ -13,29 +12,25 @@ import { ORGANISATION_HOME, organisationPages } from '../organisation/pages';
 import { useProject } from '../screens/hooks';
 import { offersProjectSettings } from '../settings/projectDetails';
 import { useSession } from '../state/session';
-import { readsStatus } from '../status/data';
 import { BookOpenTextIcon, BuildingsIcon, GearSixIcon, PlusIcon, SquaresFourIcon, StackIcon } from '../ui/icons';
 import { goLiveOf, stateStone } from './frameFacts';
 import { PORTFOLIO } from './navOrder';
 import { useAllProjectsShown, useInOrganisation } from './nav';
 import { orgName } from './useFrameFacts';
 
-/** Each project with what the person reads of it: its state and forecast, or for a client or a vendor the contract's date. */
+/** Each project with what the person reads of it: its state and where it lands, or for a client or a vendor the contract's date. */
 function useProjectChoices(): ProjectChoice[] {
   const { m } = useLook();
-  const trpc = useTRPC();
-  const { projects, orgRole } = useSession();
+  const { projects } = useSession();
   const day = useProject().data?.today;
-  const reads = projects.map((p) => !p.archivedOn && readsStatus(p.myRole, orgRole));
-  const read = useQueries({ queries: projects.map((p, i) => trpc.status.read.queryOptions({ projectId: p.id }, { enabled: reads[i] })) });
-  return projects.map((p, i) => {
-    const { data, isLoading } = read[i]!;
-    const finish = data?.forecast ? finishOf(data.forecast) : null;
+  const { data, isLoading } = useQuery(useTRPC().status.finishes.queryOptions());
+  return projects.map((p) => {
+    const { status = null, finish = null } = data?.find((f) => f.projectId === p.id) ?? {};
     const today = finish?.today ?? day;
     return {
       id: p.id,
       name: p.name,
-      state: data ? { stone: stateStone(data.status), words: m.reporting.status.words[data.status] } : null,
+      state: status ? { stone: stateStone(status), words: m.reporting.status.words[status] } : null,
       goLive: today && !isLoading ? goLiveOf(finish, { today, startsOn: p.startsOn, finishesOn: p.finishesOn }) : null,
       finished: !!p.archivedOn,
     };

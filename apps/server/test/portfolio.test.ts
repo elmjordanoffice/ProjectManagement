@@ -65,6 +65,16 @@ describe('the list, worst first, and each finish against its contract date (gate
   });
 });
 
+describe('each project’s finish in the project menu, for those who lead the organisation', () => {
+  it('has the word and since when for a project they have no role in, and never where it is likely to finish', async () => {
+    for (const who of LEADERS) {
+      const finishes = await p.api(who).status.finishes.query();
+      expect([who, finishes.length]).toEqual([who, 3]);
+      expect([who, finishes.find((f) => f.projectId === p.ids.qpp)]).toEqual([who, { projectId: p.ids.qpp, contract: '2027-08-31', status: 'at_risk', since: '2027-03-08', finish: null }]);
+    }
+  });
+});
+
 describe('a finished project in the portfolio (E144)', () => {
   it('QLR reads its done day against its contract date, Finished, updated when its status last changed', async () => {
     const qlr = await p.api('noura').portfolio.project.query({ projectId: p.ids.qlr });
