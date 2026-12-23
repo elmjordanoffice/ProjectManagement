@@ -4,6 +4,7 @@
  * them. In Arabic a task is feminine throughout, a date of the contract and a milestone masculine.
  */
 import { chainWords } from './chainWords';
+import { deliveredDayText, deliveredText, type DeliveredForWords } from './finishWords';
 import { formatDate, formatPercent, intlTag, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { scheduleAr } from './messages/scheduleAr';
 import { scheduleEn } from './messages/scheduleEn';
@@ -25,6 +26,8 @@ export function scheduleWords(locale: Locale, today: string) {
   const count = (message: Plural, n: number, params?: Record<string, string | number>) => pluralise(locale, message, n, params);
   const day = (on: string) => chain.date(on, true);
   const long = (on: string) => chain.date(on);
+  /** The year is said only where it isn't this one. */
+  const near = (on: string) => (on.slice(0, 4) === today.slice(0, 4) ? 'short' : 'long');
   const due = (dates: readonly string[]) => chain.due(dates[0]!, dates[1], true);
   return {
     ...w,
@@ -46,6 +49,11 @@ export function scheduleWords(locale: Locale, today: string) {
       const by = alone ? w.waitsFor : w.because;
       return waits.length === 1 ? interpolate(by.one, { name: isolateName(locale, waits[0]!) }) : count(by.many, waits.length);
     },
+    /** A milestone that was delivered and waits for its party (E168): the whole of it, the day alone, and whom it waits for alone. */
+    delivered: (d: DeliveredForWords, party: string | null = null) => deliveredText(locale, d, { party, length: near(d.on) }),
+    deliveredOn: (on: string) => deliveredDayText(locale, on, near(on)),
+    answerOf: (d: DeliveredForWords, party: string | null = null) =>
+      d.to === null ? w.answer.nobody : d.to === 'client' ? w.answer.client : d.to === 'party' && party ? interpolate(w.answer.party, { party: isolateName(locale, party) }) : w.answer.acceptance,
     share: (percent: number) => interpolate(w.done, { percent: isolate(formatPercent(locale, percent / 100)) }),
     phase: (done: number, all: number) => (done === all ? w.phaseDone : done ? interpolate(w.phaseOf, { done, all }) : ''),
     between: (from: string, to: string) => (from === to ? day(from) : interpolate(w.span, { from: day(from), to: day(to) })),

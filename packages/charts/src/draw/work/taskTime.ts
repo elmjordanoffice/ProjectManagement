@@ -16,6 +16,8 @@ export interface TaskTimeData {
   to: number;
   /** The day it was done. */
   done?: number | undefined;
+  /** The day a milestone was delivered, while it waits for its party: it is still open, and nothing about it is late. */
+  delivered?: number | undefined;
   /** The day its owner gave for it. */
   lands?: number | undefined;
   /** A milestone has a date and no length. */
@@ -44,16 +46,17 @@ function lost(from: number, to: number, days: number, y: number): Shape[] {
  * One task in time (docs/ui/pages/sheets-states.md section 1). What has happened is solid; a red tick stands for every
  * day past its date; what is planned is an outline, and the day its owner gave a dashed landing. Each word stands under
  * the mark it names. The keys of its words: `today`, `from`, `due`, `to` where the plan ends on another day than its
- * date, and `lands`.
+ * date, `lands`, and `delivered`.
  */
 export function layTaskTime(room: WorkRoom, data: TaskTimeData): TaskTimeLaid {
   const { width: w, small: s } = room;
   const size = sizeIn(room);
-  const { today, from, due, or, to, done, lands, started, milestone = false } = data;
+  const { today, from, due, or, to, done, delivered, started, milestone = false } = data;
+  const lands = delivered === undefined ? data.lands : undefined;
   const last = or ?? due;
-  const late = done === undefined && today > due;
+  const late = done === undefined && delivered === undefined && today > due;
   const y = s + 26;
-  const all = [from, due, last, to, ...(done === undefined ? [today] : [done]), ...(lands === undefined ? [] : [lands])];
+  const all = [...(delivered === undefined ? [from, to] : [delivered]), due, last, ...(done === undefined ? [today] : [done]), ...(lands === undefined ? [] : [lands])];
   const first = Math.min(...all);
   const edge = lands !== undefined || milestone ? 10 : 4;
   const days = dayScale(first, Math.max(...all, first + 1), milestone ? 10 : 4, w - edge);
@@ -69,7 +72,7 @@ export function layTaskTime(room: WorkRoom, data: TaskTimeData): TaskTimeLaid {
     if (b > a) shapes.push(spanBar(a, b, y - MIDDLE, { height: marks.bar.thick }));
   };
   if (milestone) {
-    if (done === undefined && !late) shapes.push({ d: across(xt + 4, xd - 10, y - MIDDLE), line: 'planned', width: 1 });
+    if (done === undefined && delivered === undefined && !late) shapes.push({ d: across(xt + 4, xd - 10, y - MIDDLE), line: 'planned', width: 1 });
   } else if (done !== undefined) {
     lived(x1, Math.max(x1 + 1.5, days.at(done)));
   } else if (started) {
@@ -81,11 +84,13 @@ export function layTaskTime(room: WorkRoom, data: TaskTimeData): TaskTimeLaid {
   }
   if (late) shapes.push(...lost(xd + (milestone ? 7 : 0), xt, today - due, y));
 
-  if (milestone) over.push(...diamond(done === undefined ? 'promised' : 'met', xd, y - MIDDLE, { r: 7 }));
+  // Once it is delivered the diamond stands on that day, and its date is a tick beside it.
+  const stone = (at: number): Shape[] => (delivered === undefined ? diamond(done === undefined ? 'promised' : 'met', at, y - MIDDLE, { r: 7 }) : [{ d: down(at, y - REACH.due, y + REACH.under), line: 'ink', width: 2, round: true }]);
+  if (milestone) over.push(...stone(xd));
   else over.push({ d: down(xd, y - REACH.due, y + REACH.under), line: 'ink', width: 2, round: true });
   if (or !== undefined) {
     const x = days.at(or);
-    over.push(...(milestone ? diamond('promised', x, y - MIDDLE, { r: 7 }) : [{ d: down(x, y - REACH.due, y + REACH.under), line: 'ink', width: 2, round: true } as const]));
+    over.push(...(milestone ? stone(x) : [{ d: down(x, y - REACH.due, y + REACH.under), line: 'ink', width: 2, round: true } as const]));
   }
 
   const put = (key: string, at: number, top: number, a: 'start' | 'end' = 'start') => places.push({ key, s: at, y: top, w, a });
@@ -104,6 +109,12 @@ export function layTaskTime(room: WorkRoom, data: TaskTimeData): TaskTimeLaid {
     const tone = lands > last ? 'late' : 'ink';
     const x = Math.max(days.at(lands), Math.min(w - edge, xt + 13));
     over.push(...dashes(xt + 4, x - 11, y - MIDDLE, [5, 4], { line: tone, width: 2.5 }), ...diamond('forecast', x, y - MIDDLE, { r: 7.5, tone }));
+  }
+
+  if (delivered !== undefined) {
+    const x = days.at(delivered);
+    // Clear of its date, where it was delivered on that day or just beside it.
+    over.push(...diamond('promised', delivered === due ? x : x < xd ? Math.min(x, xd - 11) : Math.max(x, xd + 11), y - MIDDLE, { r: 7 }));
   }
 
   /** What stands under the days, line by line: each as far up as those before it leave room. */
@@ -137,6 +148,7 @@ export function layTaskTime(room: WorkRoom, data: TaskTimeData): TaskTimeLaid {
     const wide = size('to').width;
     stand('to', inside(xe - wide, wide), 'end');
   }
+  if (delivered !== undefined) stand('delivered', inside(days.at(delivered) - size('delivered').width / 2, size('delivered').width));
   // The start is said where it doesn't meet the date: the days of the task have it as well.
   if (!milestone && from <= due && fits(0, 0, fromWide)) stand('from', 0);
 

@@ -75,6 +75,7 @@ export const scheduleAr: typeof scheduleEn = {
   done: 'اكتمل\u00A0{percent}',
   waitsFor: { one: 'بانتظار {name}', many: { zero: 'لا تنتظر شيئًا', one: 'بانتظار مهمة واحدة', two: 'بانتظار مهمتين', few: 'بانتظار {count} مهام', many: 'بانتظار {count} مهمة', other: 'بانتظار {count} مهمة' } },
   because: { one: 'بانتظار {name}', many: { zero: 'لا تنتظر شيئًا', one: 'بانتظار مهمة واحدة', two: 'بانتظار مهمتين', few: 'بانتظار {count} مهام', many: 'بانتظار {count} مهمة', other: 'بانتظار {count} مهمة' } },
+  answer: { client: 'بانتظار العميل', party: 'بانتظار {party}', acceptance: 'بانتظار القبول', nobody: 'لم يُسجَّل منجزًا بعد' },
   due: 'والاستحقاق {date}',
   dueStart: 'الاستحقاق {date}',
   shouldHave: 'كان بدؤها مقررًا في {date}',

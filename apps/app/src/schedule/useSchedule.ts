@@ -63,10 +63,10 @@ export function contractOf(snapshot: Pick<PlanSnapshot, 'keyDate' | 'tasks' | 'c
   return on ? { on, or: dates[1]?.date ?? null } : null;
 }
 
-/** Where the project lands if the rest goes to plan. Null once it has, and while nothing says. */
+/** Where the project lands if the rest goes to plan. Null once it has, once it was delivered and waits, and while nothing says. */
 export function landingOf(snapshot: Pick<PlanSnapshot, 'keyDate' | 'planEnd' | 'counts' | 'contractFinish'>): Landing | null {
   const { keyDate: key, planEnd: end, counts } = snapshot;
-  if (key?.doneOn) return null;
+  if (key?.doneOn || key?.delivered) return null;
   const on = key ? key.expected : end.expected;
   if (!on) return null;
   const contract = key?.deadline ?? snapshot.contractFinish;

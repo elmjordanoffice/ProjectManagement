@@ -377,7 +377,7 @@ function Facts({ task, started }: { task: PlanTask; started: string | null }) {
           ) : null}
         </>
       ) : null}
-      {task.summary || task.status === 'done' ? null : <Fact name={d.slack} value={task.totalSlack <= 0 ? d.none : w.count(d.days, task.totalSlack)} />}
+      {task.summary || task.status === 'done' || task.delivered ? null : <Fact name={d.slack} value={task.totalSlack <= 0 ? d.none : w.count(d.days, task.totalSlack)} />}
       {task.sprintDated || task.inSprints || task.summary ? (
         <Words as="note" tone="mute" style={{ marginTop: 8 }}>
           {task.sprintDated ? d.sprint : task.inSprints ? d.sprints : d.fromTasks}

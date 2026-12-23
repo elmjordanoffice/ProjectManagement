@@ -102,6 +102,8 @@ function Way({ data }: { data: ForTask }) {
       </Words>
     </>
   ) : null;
+  // Delivered, it waits for its party: the days after its date are said, and none of them in red (E168).
+  const waiting = !!task.delivered;
   const accepted = d?.status === 'accepted' || d?.status === 'deemed';
   const roots = c?.heldUpBy.length ?? 0;
 
@@ -142,7 +144,7 @@ function Way({ data }: { data: ForTask }) {
     if (by)
       return by > due ? (
         <>
-          <Words weight="600" tone="lateInk">
+          <Words weight="600" tone={waiting ? 'ink' : 'lateInk'}>
             {w.fill(p.byAfter, { date: w.long(by), days: w.count(p.after, calendarDaysBetween(due, by)), due: w.long(due) })}
           </Words>
           {source}
@@ -153,7 +155,7 @@ function Way({ data }: { data: ForTask }) {
           {source}
         </>
       );
-    const late = pastDates(today, dates, w, true);
+    const late = waiting ? null : pastDates(today, dates, w, true);
     return late ? (
       <>
         <Words weight="600" tone="lateInk">
@@ -186,7 +188,7 @@ function Way({ data }: { data: ForTask }) {
     );
   };
 
-  const lateNow = !accepted && due !== undefined && (today > due || (d?.status === 'delivered' && d.reviewDue !== null && d.reviewDue > due));
+  const lateNow = !accepted && !waiting && due !== undefined && (today > due || (d?.status === 'delivered' && d.reviewDue !== null && d.reviewDue > due));
   const steps: Step[] = [
     {
       id: 'delivered',

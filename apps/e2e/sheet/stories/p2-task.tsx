@@ -102,6 +102,15 @@ const delivery = (over: Partial<Delivery>): ForTask => ({
 });
 /** With both its tasks done, nothing is left before it. */
 const clear = commitments({ id: ACCEPTED, with: { heldUp: false, heldUpBy: [] } });
+/** Delivered today, and waiting for the client: its plan and its commitment as the server then gives them (E168). */
+const waiting = (on: string, daysAfter: number) => {
+  const delivered = { on, daysAfter, to: 'client' } as const;
+  return {
+    'plan.get': { ...plan, tasks: plan.tasks.map((t) => (t.id === ACCEPTED ? { ...t, delivered, late: false, behind: false, waiting: false, deadlineMissed: false, expected: null, left: null, canStartOn: null } : t)) },
+    'commitments.list': commitments({ id: ACCEPTED, with: { heldUp: false, heldUpBy: [], overdue: false, lateBy: 0, expectedOn: null, delivered } }),
+  };
+};
+const given = waiting(TODAY, 3);
 
 /* ---- what was said today ---- */
 
@@ -173,8 +182,10 @@ const stories: Stories = {
   name: task(DESIGN, { press: [its((w) => w.named(w.name.press, 'Write the solution design document'))] }),
   recorded: task(PROTOTYPE),
   milestone: task(ACCEPTED, { over: { 'acceptance.forTask': owed } }),
-  delivered: task(ACCEPTED, { over: { 'acceptance.forTask': delivery({}), 'commitments.list': clear } }),
-  ended: task(ACCEPTED, { over: { 'acceptance.forTask': delivery({ reviewState: 'ended', reviewDue: '2027-03-08', deliveredOn: '2027-02-22', actions: { ...NONE_YET, countAsAccepted: true, record: true, remove: true } }), 'commitments.list': clear } }),
+  delivered: task(ACCEPTED, { over: { ...given, 'acceptance.forTask': delivery({}) } }),
+  deliveredRead: task(ACCEPTED, { by: own, over: { ...given, 'plan.get': { ...given['plan.get'], canEdit: false, myRole: 'team', myPersonId: YOUSEF.id } } }),
+  deliveredBefore: task(idOf('Client review of the design'), { over: given }),
+  ended: task(ACCEPTED, { over: { ...waiting('2027-02-22', 0), 'acceptance.forTask': delivery({ reviewState: 'ended', reviewDue: '2027-03-08', deliveredOn: '2027-02-22', actions: { ...NONE_YET, countAsAccepted: true, record: true, remove: true } }) } }),
   defects: task(ACCEPTED, { over: { 'acceptance.forTask': delivery({ status: 'defects', defectsOn: '2027-03-09', defectsNote: 'Section 5 names no owner for the interface.', deliveredOn: '2027-03-01', actions: { ...NONE_YET, deliverAgain: true } }), 'commitments.list': clear } }),
   accepted: task(ACCEPTED, {
     over: {
@@ -183,7 +194,7 @@ const stories: Stories = {
     },
   }),
   deliver: task(ACCEPTED, { over: { 'acceptance.forTask': owed }, press: [its((w) => w.more.deliver)] }),
-  answer: task(ACCEPTED, { over: { 'acceptance.forTask': delivery({}), 'commitments.list': clear }, press: [its((w) => w.path.record), its((w) => w.path.form.kinds.accepted)] }),
+  answer: task(ACCEPTED, { over: { ...given, 'acceptance.forTask': delivery({}) }, press: [its((w) => w.path.record), its((w) => w.path.form.kinds.accepted)] }),
   mine: task(INTEGRATE, { by: own }),
   risk: task(INTEGRATE, { by: own, over: risk }),
   notSaved: task(INTEGRATE, { by: own, over: { 'commitments.checkIn': new Refused('INTERNAL_SERVER_ERROR') }, press: [its((w) => w.question.levels.at_risk.words)] }),

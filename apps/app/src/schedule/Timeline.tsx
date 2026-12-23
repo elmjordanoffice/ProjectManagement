@@ -97,7 +97,7 @@ export function Timeline(p: TimelineProps) {
   );
   const contract = p.contract ? dayNumber(p.contract.on) : null;
   const span = useMemo(() => {
-    const days = every.flatMap(({ work }) => [work.from, work.to, ...(work.now ?? []), ...work.dues, ...(work.began ? [work.began] : []), ...(work.ended ? [work.ended] : []), ...(work.baseline ?? [])]);
+    const days = every.flatMap(({ work }) => [work.from, work.to, ...(work.now ?? []), ...work.dues, ...(work.began ? [work.began] : []), ...(work.ended ? [work.ended] : []), ...(work.delivered ? [work.delivered] : []), ...(work.baseline ?? [])]);
     for (const sprint of p.lane?.sprints ?? []) days.push(dayNumber(sprint.startsOn), dayNumber(sprint.endsOn));
     return [Math.min(...days), Math.max(...days)] as const;
   }, [every, p.lane]);

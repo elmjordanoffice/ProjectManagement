@@ -75,6 +75,8 @@ export const scheduleEn = {
   /** A task that nothing would let start, though the day it was planned to has come. */
   waitsFor: { one: 'Waits for {name}', many: p('Waits for {count} task', 'Waits for {count} tasks') },
   because: { one: 'waits for {name}', many: p('waits for {count} task', 'waits for {count} tasks') },
+  /** Whom a milestone waits for once it was delivered. */
+  answer: { client: 'waiting for the client', party: 'waiting for {party}', acceptance: 'waiting to be accepted', nobody: 'not marked done yet' },
   due: 'due {date}',
   dueStart: 'Due {date}',
   shouldHave: 'Should have started {date}',

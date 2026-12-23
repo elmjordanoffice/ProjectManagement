@@ -11,7 +11,7 @@ import type { TaskTimeProps } from './contract';
 import { placed, useAxisWords, useWorkRoom } from './shared';
 
 /** One task in time: what has happened, its date, a red tick a day past it, today, and the day given for it. */
-export function TaskTime({ today, from, started, due, or, to, done, lands, milestone = false }: TaskTimeProps) {
+export function TaskTime({ today, from, started, due, or, to, done, delivered, lands, milestone = false }: TaskTimeProps) {
   const { locale } = useLook();
   const w = useMemo(() => taskPanelWords(locale, today), [locale, today]);
   const roomOf = useWorkRoom();
@@ -28,6 +28,7 @@ export function TaskTime({ today, from, started, due, or, to, done, lands, miles
     ...(or ? { or: dayNumber(or) } : {}),
     to: dayNumber(to),
     ...(done ? { done: dayNumber(done) } : {}),
+    ...(delivered ? { delivered: dayNumber(delivered) } : {}),
     ...(lands ? { lands: dayNumber(lands) } : {}),
     milestone,
   };
@@ -68,6 +69,12 @@ export function TaskTime({ today, from, started, due, or, to, done, lands, miles
             {landsLate ? `${w.day(lands)}${w.comma}${past(lands)}` : w.day(lands)}
           </Words>
         ) : null;
+      case 'delivered':
+        return delivered ? (
+          <Words as="small" weight="600" piece>
+            {w.schedule.deliveredOn(delivered)}
+          </Words>
+        ) : null;
       default:
         return axis(key);
     }
@@ -75,8 +82,8 @@ export function TaskTime({ today, from, started, due, or, to, done, lands, miles
   const said = [
     milestone ? null : fromWords,
     dueWords,
-    done ? w.fill(milestone ? w.done.metOn : w.done.on, { date: w.long(done) }) : today > due ? past(today) : null,
-    !done && to !== due ? (after ? `${toWords}${w.comma}${after}` : toWords) : null,
+    done ? w.fill(milestone ? w.done.metOn : w.done.on, { date: w.long(done) }) : delivered ? w.schedule.deliveredOn(delivered) : today > due ? past(today) : null,
+    !done && !delivered && to !== due ? (after ? `${toWords}${w.comma}${after}` : toWords) : null,
     lands ? w.fill(w.lands.on, { date: w.long(lands) }) : null,
   ];
   return (

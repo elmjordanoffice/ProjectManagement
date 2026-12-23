@@ -70,6 +70,7 @@ function noteOf(row: ScheduleRow, section: DateSection['id'], { reading, today, 
   const due = dueOf(row, w);
   const waits = row.waits.length > 0;
   if (section === 'done') return [[who]];
+  if (task.delivered) return [[ink(w.delivered(task.delivered, row.party))]];
   if (section === 'late') return waits ? [lateParts(row, today, w), [who]] : [[...lateParts(row, today, w), DOT, who]];
   if (section === 'waiting') return [[ink(w.because(row.waits, true)), ...(due ? [ink(`${w.comma}${w.fill(w.due, { date: due })}`)] : [])], [who]];
   if (section === 'progress') return [[ink(w.share(task.percentComplete)), DOT, who]];
@@ -92,7 +93,7 @@ function Press({ row, picked, w, onOpen, onChoose, ...rest }: { row: ScheduleRow
   return picked === null ? <Target to={{ onPress: () => onOpen(id) }} {...mark({ row: id })} ring="inside" {...rest} /> : <Target to={{ onPress: () => onChoose(id, 'toggle') }} role="checkbox" aria-checked={picked} aria-label={w.named(w.choose, name)} {...mark({ row: id })} ring="inside" {...rest} />;
 }
 
-const DayRow = memo(function DayRow({ row, picked, on, what, note, first, late, day, wide, w, faces, big, onOpen, onChoose }: { row: ScheduleRow; picked: boolean | null; on: string; what: 'due' | 'planned' | 'starts' | 'ends'; note: SayPart[][]; first: boolean; late: boolean; day: 'met' | 'promised' | 'late' | 'forecast'; wide: number; w: ScheduleWords; faces: Faces; big: boolean; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
+const DayRow = memo(function DayRow({ row, picked, on, what, note, first, late, day, wide, w, faces, big, onOpen, onChoose }: { row: ScheduleRow; picked: boolean | null; on: string; what: DateSection['rows'][number]['what']; note: SayPart[][]; first: boolean; late: boolean; day: 'met' | 'promised' | 'late' | 'forecast'; wide: number; w: ScheduleWords; faces: Faces; big: boolean; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
   const { c, scale, locale } = useLook();
   const { task } = row;
   const column = (locale === 'ar' ? 68 : 52) * scale;
@@ -114,7 +115,7 @@ const DayRow = memo(function DayRow({ row, picked, on, what, note, first, late, 
               <Diamond state={day === 'late' ? 'forecast' : day} {...(day === 'late' ? { tone: 'late' as const } : {})} />
             </View>
           ) : (
-            <Text style={{ ...faces.of('small', '400', locale), color: c.mute }}>{runs(faces, w.phone[what], 'small', '400')}</Text>
+            <Text style={{ ...faces.of('small', '400', locale), color: c.mute }}>{what === 'delivered' ? null : runs(faces, w.phone[what], 'small', '400')}</Text>
           )}
         </View>
         <View style={{ flex: big ? undefined : 1, minWidth: 0 }}>
@@ -180,7 +181,7 @@ export function ByDate(p: PhoneProps) {
                           note={noteOf(row, section.id, p)}
                           first={n === 0}
                           late={section.id === 'late'}
-                          day={past ? 'met' : over ? 'late' : reading === 'today' ? 'forecast' : 'promised'}
+                          day={past ? 'met' : over ? 'late' : reading === 'today' && !row.task.delivered ? 'forecast' : 'promised'}
                           wide={wide}
                           w={w}
                           faces={faces}
@@ -226,6 +227,7 @@ function laneSays(row: ScheduleRow, { reading, today, w }: Pick<PhoneProps, 'rea
   const past = reading === 'today' ? pastFromToday(row, w) : null;
   const due = dueOf(row, w);
   if (endedOn(task)) return { end: w.day(to), under: [] };
+  if (task.delivered) return { end: null, under: [ink(w.delivered(task.delivered, row.party))] };
   if (past) return { end: null, under: [ink(w.day(to), '600'), ink(w.comma), bad(past)] };
   if (task.late && reading === 'plan') return { end: null, under: [...lateParts(row, today, w), ...(task.percentComplete ? [DOT, quiet(w.share(task.percentComplete))] : [])] };
   if (due) return { end: null, under: [ink(w.day(to)), quiet(`${w.comma}${w.fill(w.due, { date: due })}`)] };
@@ -269,7 +271,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
   const [wide, setWide] = useState(0);
   const due = contract ? dayNumber(contract.on) : null;
   const [from, to] = useMemo(
-    () => ganttRange([...every.flatMap(({ work }) => [work.from, work.to, ...(work.now ?? []), ...work.dues, ...(work.began ? [work.began] : []), ...(work.ended ? [work.ended] : [])]), ...(due === null ? [] : [due])], dayNumber(today)),
+    () => ganttRange([...every.flatMap(({ work }) => [work.from, work.to, ...(work.now ?? []), ...work.dues, ...(work.began ? [work.began] : []), ...(work.ended ? [work.ended] : []), ...(work.delivered ? [work.delivered] : [])]), ...(due === null ? [] : [due])], dayNumber(today)),
     [every, due, today],
   );
   const scale = useMemo(() => dayScale(from, to, 0, Math.max(1, wide)), [from, to, wide]);

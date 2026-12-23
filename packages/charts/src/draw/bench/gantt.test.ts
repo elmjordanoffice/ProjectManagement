@@ -66,6 +66,19 @@ describe('ganttMarks', () => {
     expect(lands.at(-1)).toMatchObject({ line: 'late' });
   });
 
+  it('stands a delivered milestone open in ink on the day it was delivered, never solid and never red, with its date beside it', () => {
+    const at = day('2027-04-28');
+    for (const reading of ['plan', 'today'] as const) {
+      const m = ganttMarks(work({ kind: 'milestone', from: day('2027-04-25'), to: day('2027-04-25'), dues: [day('2027-04-20')], delivered: at }), scale, 18, { ...look, reading });
+      expect(m.over.at(-1)).toMatchObject({ fill: 'ground', line: 'ink' });
+      expect(m.grip[0]).toBeCloseTo(scale.at(at) + scale.per / 2 - 7);
+      expect(m.over.some((s) => s.fill === 'ink' || s.line === 'late' || s.fill === 'late' || s.dash)).toBe(false);
+      expect(m.over.filter((s) => s.round)).toHaveLength(1);
+      // The day the plan had for it no longer matters.
+      expect(m.over).toHaveLength(2);
+    }
+  });
+
   it('stands two marks where the contract holds two dates', () => {
     const m = ganttMarks(work({ kind: 'milestone', from: day('2027-06-06'), to: day('2027-06-06'), dues: [day('2027-06-15'), day('2027-06-22')] }), scale, 18, look);
     expect(m.over.filter((s) => s.round)).toHaveLength(2);

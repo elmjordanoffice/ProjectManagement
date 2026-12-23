@@ -28,5 +28,6 @@ describe('changeOf', () => {
     expect(canPull(task({ summary: true }))).toBe(false);
     expect(canPull(task({ sprintDated: true }))).toBe(false);
     expect(canPull(task({ status: 'done' }))).toBe(false);
+    expect(canPull(task({ milestone: true, delivered: { on: '2027-03-10', daysAfter: 3, to: 'client' } }))).toBe(false);
   });
 });

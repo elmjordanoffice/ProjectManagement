@@ -61,8 +61,19 @@ const CHOSEN = [...(window.innerWidth < 1100 ? [MORE, its((w) => w.chooseSeveral
 
 const empty: Plan = { ...plan, tasks: [], links: [], criticalPath: [], keyDate: null, counts: { ...plan.counts, tasks: 0, late: 0, behind: 0, critical: 0, datesMissed: 0, datesExpectedMissed: 0, done: 0 }, baseline: null };
 
+/** A milestone the client was handed today and has still to answer (E168), as the server gives it. */
+const given: Plan = {
+  ...plan,
+  tasks: plan.tasks.map((t) => (t.name === 'Solution design accepted' ? { ...t, delivered: { on: plan.today, daysAfter: 3, to: 'client' }, late: false, behind: false, waiting: false, deadlineMissed: false, expected: null, left: null, canStartOn: null } : t)),
+  counts: { ...plan.counts, late: plan.counts.late - 1 },
+};
+
 const stories: Stories = {
   plan: page(),
+  delivered: page({ over: { 'plan.get': given } }),
+  deliveredToday: page({ over: { 'plan.get': given }, press: [FROM_TODAY] }),
+  deliveredTable: page({ over: { 'plan.get': given }, press: [TABLE] }),
+  deliveredPhase: page({ over: { 'plan.get': given }, press: [PHASE] }),
   today: page({ press: [FROM_TODAY] }),
   table: page({ press: [TABLE] }),
   tableToday: page({ press: [TABLE, FROM_TODAY] }),

@@ -178,6 +178,8 @@ export interface TaskTimeProps {
   to: Day;
   /** The day it was done. */
   done?: Day;
+  /** The day a milestone was delivered, while it waits for its party. */
+  delivered?: Day | undefined;
   /** The day given for it, while it hasn't landed. */
   lands?: Day;
   milestone?: boolean;

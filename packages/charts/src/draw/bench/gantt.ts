@@ -21,6 +21,8 @@ export interface GanttWork {
   began: number | null;
   ended: number | null;
   done: boolean;
+  /** The day a milestone was delivered, while it waits for its party: still open, and nothing about it is late or still expected. */
+  delivered?: number | null;
   /** How much of it is done, in percent. */
   share: number;
   /** Its days if everything unfinished starts today, where they differ from the plan's. */
@@ -107,7 +109,7 @@ export function ganttMarks(work: GanttWork, scale: DayScale, y: number, { readin
   const end = (day: number) => scale.at(day) + scale.per;
   const now = scale.at(today);
   const planned = [scale.at(work.from), end(work.to)] as const;
-  const next = reading === 'today' && !work.done ? work.now : null;
+  const next = reading === 'today' && !work.done && !work.delivered ? work.now : null;
   const [from, to] = next ? ([scale.at(next[0]), end(next[1])] as const) : planned;
   const heavy = path && work.critical ? HEAVY : OUTLINE;
   const under: Shape[] = [];
@@ -130,7 +132,8 @@ export function ganttMarks(work: GanttWork, scale: DayScale, y: number, { readin
 
   if (work.kind === 'milestone') {
     const plannedAt = middle(work.to);
-    const x = middle(work.done ? (work.ended ?? work.to) : next ? next[1] : work.to);
+    const given = work.done ? null : (work.delivered ?? null);
+    const x = middle(given ?? (work.done ? (work.ended ?? work.to) : next ? next[1] : work.to));
     reached.splice(0, 2, x - 7, x + 7);
     if (work.done && work.ended !== null && work.ended !== work.to) {
       over.push({ d: diamond('promised', plannedAt, y, { r: 5 })[0]!.d, line: 'planned', width: BEHIND });

@@ -168,7 +168,7 @@ export function useTask(taskId: string, { see, close }: { see: (taskId: string) 
     canEdit,
     readOnly,
     lead: leadOf({ task, c, today, mine: mine !== null && !readOnly, manages: canEdit, path: owed }),
-    stone: stoneOf(standingOf(row, today, w.schedule).stone, owners),
+    stone: task.delivered ? 'open' : stoneOf(standingOf(row, today, w.schedule).stone, owners),
     stoneFor: (id) => {
       const its = rows.has(id) ? standingOf(rows.get(id)!, today, w.schedule).stone : 'open';
       const given = commitments?.commitments.find((x) => x.taskId === id);

@@ -8,8 +8,8 @@ const d = dayNumber;
 const today = d('2027-03-10');
 const small = (text: string): Said => [{ text, size: 13, line: 18 }];
 const said: Record<'en' | 'ar', Record<string, Said>> = {
-  en: { today: small('Today'), begun: small('Started 2 Feb'), from: small('Planned from 1 Mar'), due: small('Due 14 Feb'), to: small('Planned 25 Apr, 7 days after'), lands: small('17 Mar, 31 days late') },
-  ar: { today: small('اليوم'), begun: small('بدأت 2 فبراير'), from: small('مخططة من 1 مارس'), due: small('موعدها 14 فبراير'), to: small('مخططة حتى 25 أبريل، بعده بـ7 أيام'), lands: small('17 مارس، متأخرة 31 يومًا') },
+  en: { today: small('Today'), begun: small('Started 2 Feb'), from: small('Planned from 1 Mar'), due: small('Due 14 Feb'), to: small('Planned 25 Apr, 7 days after'), lands: small('17 Mar, 31 days late'), delivered: small('Delivered on 10 Mar') },
+  ar: { today: small('اليوم'), begun: small('بدأت 2 فبراير'), from: small('مخططة من 1 مارس'), due: small('موعدها 14 فبراير'), to: small('مخططة حتى 25 أبريل، بعده بـ7 أيام'), lands: small('17 مارس، متأخرة 31 يومًا'), delivered: small('سُلِّم في 10 مارس') },
 };
 const wordsOf = (data: Partial<TaskTimeData>, script: 'en' | 'ar') => (key: string) => said[script][key === 'from' && data.started !== false ? 'begun' : key]!;
 const lay = (data: Partial<TaskTimeData>, width = 380, scale = 1, script: 'en' | 'ar' = 'en') =>
@@ -37,6 +37,9 @@ const cases: [string, Partial<TaskTimeData>][] = [
   ['done', { done: d('2027-02-08') }],
   ['a milestone ahead', { milestone: true, from: d('2027-04-25'), due: d('2027-04-25'), to: d('2027-04-25'), started: false }],
   ['a milestone that passed', { milestone: true, from: d('2027-03-07'), due: d('2027-03-07'), to: d('2027-03-07'), started: false }],
+  ['a milestone delivered today', { milestone: true, from: d('2027-04-04'), due: d('2027-03-07'), to: d('2027-04-04'), started: false, delivered: today }],
+  ['a milestone delivered on its date', { milestone: true, from: d('2027-04-04'), due: d('2027-03-07'), to: d('2027-04-04'), started: false, delivered: d('2027-03-07') }],
+  ['a milestone delivered ahead of either date', { milestone: true, from: d('2027-04-04'), due: d('2027-06-15'), or: d('2027-06-22'), to: d('2027-04-04'), started: false, delivered: d('2027-03-02') }],
 ];
 
 describe('one task in time', () => {
@@ -96,6 +99,13 @@ describe('one task in time', () => {
     const { shapes, places } = lay({ done: d('2027-02-20') }).laid;
     expect(shapes.filter((s) => s.line === 'late' || s.fill === 'late' || s.line === 'today')).toEqual([]);
     expect(places.map((p) => p.key).sort()).toEqual(['due', 'from']);
+  });
+
+  it('stands open on the day it was delivered while it waits, with nothing red, nothing solid and no day still expected', () => {
+    const { shapes, places } = lay({ milestone: true, from: d('2027-04-04'), due: d('2027-02-25'), to: d('2027-04-04'), started: false, delivered: d('2027-03-02'), lands: d('2027-03-20') }).laid;
+    expect(shapes.filter((s) => s.line === 'late' || s.fill === 'late' || s.fill === 'ink')).toEqual([]);
+    expect(shapes.filter((s) => s.fill === 'ground' && s.line === 'ink')).toHaveLength(1);
+    expect(places.map((p) => p.key).sort()).toEqual(['delivered', 'due', 'today']);
   });
 
   it('has the plain diamond of a promise where a milestone was due, and the full one once it is met', () => {

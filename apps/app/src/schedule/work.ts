@@ -24,6 +24,9 @@ export function daysFromToday(task: Pick<PlanTask, 'status' | 'milestone' | 'sta
 /** The day a piece of work ended, as far as the project holds it. */
 export const endedOn = (task: Pick<PlanTask, 'status' | 'doneOn' | 'actualFinishOn'>): string | null => (task.status === 'done' ? (task.doneOn ?? task.actualFinishOn) : null);
 
+/** The day a milestone was delivered, while it waits for its party (E168): the day it stands on, whatever the plan had. */
+export const deliveredOn = (task: Pick<PlanTask, 'status'> & Partial<Pick<PlanTask, 'delivered'>>): string | null => (task.status === 'done' ? null : (task.delivered?.on ?? null));
+
 /** A day a row owes to its baseline alone, where the plan now has it later. */
 export const ownDue = (task: Pick<PlanTask, 'status' | 'summary' | 'due' | 'dueSource' | 'finish'>): string | null =>
   task.status !== 'done' && !task.summary && task.dueSource === 'baseline' && task.due !== null && task.due < task.finish ? task.due : null;
@@ -53,6 +56,8 @@ export interface ScheduleRow {
   folded: boolean;
   /** The pieces it still waits for, by name. */
   waits: string[];
+  /** The party it was delivered to and waits for, by name, where that isn't the client. */
+  party: string | null;
   owners: string[];
   /** Whose side each of them stands on, in the same order: the reader's own face is in ink. */
   sides: ('you' | 'us' | 'client' | 'vendor')[];
@@ -63,7 +68,7 @@ const n = dayNumber;
 function workOf(task: PlanTask, today: string, now: readonly [string, string] | null, under: readonly PlanTask[]): GanttWork {
   const kind = task.summary ? 'phase' : task.milestone ? 'milestone' : 'task';
   const done = task.status === 'done';
-  const own = ownDue(task);
+  const own = deliveredOn(task) ? null : ownDue(task);
   const moved = task.baseline && (task.baseline.start !== task.start || task.baseline.finish !== task.finish) ? task.baseline : null;
   const of = (days: (string | null)[]) => days.filter((d): d is string => d !== null).sort();
   if (task.summary && under.length) {
@@ -95,6 +100,7 @@ function workOf(task: PlanTask, today: string, now: readonly [string, string] | 
     began: task.actualStartOn ? n(task.actualStartOn) : null,
     ended: endedOn(task) ? n(endedOn(task)!) : null,
     done,
+    delivered: deliveredOn(task) ? n(deliveredOn(task)!) : null,
     share: task.percentComplete,
     now: now ? [n(now[0]), n(now[1])] : null,
     dues: task.deadlines.map((d) => n(d.date)),
@@ -106,7 +112,7 @@ function workOf(task: PlanTask, today: string, now: readonly [string, string] | 
 }
 
 /** Every row of the plan as the drawing needs it, by its id. */
-export function rowsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'people' | 'today' | 'myPersonId'>): Map<string, Omit<ScheduleRow, 'folded'>> {
+export function rowsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'people' | 'parties' | 'today' | 'myPersonId'>): Map<string, Omit<ScheduleRow, 'folded'>> {
   const people = new Map(snapshot.people.map((p) => [p.id, p]));
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x]));
   const pieces = new Map<string, PlanTask[]>();
@@ -128,6 +134,7 @@ export function rowsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'people' | 'today'
           phase: task.summary ? { done: under.filter((x) => x.status === 'done').length, all: under.length } : null,
           holds: task.summary && under.length > 0,
           waits: task.waitingOn.map((id) => byId.get(id)?.name).filter((name): name is string => !!name),
+          party: task.delivered?.to === 'party' ? (snapshot.parties.find((x) => x.id === task.owedToPartyId)?.name ?? null) : null,
           owners: owners.map((x) => x.name),
           sides: owners.map((x) => (x.id === snapshot.myPersonId ? 'you' : x.partyKind === 'client' || x.partyKind === 'vendor' ? x.partyKind : 'us')),
         },
@@ -213,7 +220,9 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
   const past = next ? pastFromToday(row, w) : null;
   const how = rowState(task, today);
   if (task.status === 'done') state = null;
-  else if (next && past) state = [ink(w.day(next[1]), '600'), quiet(w.comma), { words: past, tone: 'lateInk', weight: '600' }];
+  else if (task.delivered) {
+    state = [ink(w.delivered(task.delivered, row.party))];
+  } else if (next && past) state = [ink(w.day(next[1]), '600'), quiet(w.comma), { words: past, tone: 'lateInk', weight: '600' }];
   else if (next && due.length) {
     state = [ink(w.day(next[1]), '600'), ink(andDue)];
     brief = [ink(w.day(next[1]))];
@@ -237,6 +246,8 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
   const share = task.status !== 'done' && task.percentComplete > 0 && reading === 'plan' && (task.late || how === 'behind') ? [quiet(w.share(task.percentComplete))] : null;
   const more = detail ? [quiet(detail)] : null;
   const own = (short: boolean) => (names && row.owners.length ? [quiet(w.names(row.owners, short))] : null);
+  // One that was delivered asks nothing more of anyone here, so whose it is gives way to whom it waits for.
+  const given = task.delivered && state ? [state, [ink(`${w.deliveredOn(task.delivered.on)}${w.comma}${w.answerOf(task.delivered, row.party)}`)], [ink(w.deliveredOn(task.delivered.on))]] : null;
   const all: { parts: SayPart[]; state: boolean }[] = [
     { parts: join(state, share, more, own(false)), state: !!state },
     { parts: join(state, share, own(true)), state: !!state },
@@ -247,7 +258,7 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
     { parts: brief ?? [], state: true },
   ];
   const seen = new Set<string>();
-  return all.filter(({ parts }) => {
+  return (given ? [all[0]!, ...given.map((parts) => ({ parts, state: true }))] : all).filter(({ parts }) => {
     const text = parts.map((p) => p.words).join('');
     if (!text || seen.has(text)) return false;
     seen.add(text);
@@ -260,7 +271,7 @@ export interface DateSection {
   id: 'late' | 'toStart' | 'waiting' | 'progress' | 'done' | string;
   /** The first day of the month it is, for a month. */
   month: string | null;
-  rows: { row: ScheduleRow; on: string; what: 'due' | 'planned' | 'starts' | 'ends' }[];
+  rows: { row: ScheduleRow; on: string; what: 'due' | 'planned' | 'starts' | 'ends' | 'delivered' }[];
 }
 
 export function byDate(rows: readonly ScheduleRow[], reading: GanttReading, today: string): DateSection[] {
@@ -274,6 +285,7 @@ export function byDate(rows: readonly ScheduleRow[], reading: GanttReading, toda
     return got;
   };
   const plan = reading === 'plan';
+  const given = take(({ task }) => !!task.delivered);
   const late = take(({ task }) => plan && task.late && task.due !== null).sort((a, b) => a.task.due!.localeCompare(b.task.due!));
   const toStart = take(({ task }) => plan && rowState(task, today) === 'shouldHaveStarted').sort((a, b) => a.task.start.localeCompare(b.task.start));
   const waiting = take((row) => plan && row.waits.length > 0 && row.task.start <= today).sort((a, b) => a.task.start.localeCompare(b.task.start));
@@ -285,7 +297,7 @@ export function byDate(rows: readonly ScheduleRow[], reading: GanttReading, toda
   const sections: DateSection[] = [
     { id: 'late', month: null, rows: late.map((row) => ({ row, on: row.task.due!, what: 'due' })) },
     { id: 'toStart', month: null, rows: toStart.map((row) => ({ row, on: row.task.start, what: 'planned' })) },
-    { id: 'waiting', month: null, rows: waiting.map((row) => ({ row, on: row.task.start, what: 'planned' })) },
+    { id: 'waiting', month: null, rows: [...given.map((row) => ({ row, on: row.task.delivered!.on, what: 'delivered' as const })), ...waiting.map((row) => ({ row, on: row.task.start, what: 'planned' as const }))] },
     { id: 'progress', month: null, rows: progress.map((row) => ({ row, on: daysNow(row)[1], what: 'ends' })) },
     ...months.map((m): DateSection => ({ id: m, month: `${m}-01`, rows: rest.filter((row) => next(row).startsWith(m)).map((row) => ({ row, on: next(row), what: 'starts' })) })),
     { id: 'done', month: null, rows: done.map((row) => ({ row, on: daysNow(row)[1], what: 'ends' })) },
@@ -301,12 +313,13 @@ export interface Standing {
   why: string;
 }
 
-export function standingOf(row: Pick<ScheduleRow, 'task' | 'waits'>, today: string, w: ScheduleWords): Standing {
+export function standingOf(row: Pick<ScheduleRow, 'task' | 'waits'> & Partial<Pick<ScheduleRow, 'party'>>, today: string, w: ScheduleWords): Standing {
   const { task } = row;
   const how = rowState(task, today);
   const why = row.waits.length ? w.because(row.waits) : '';
   const own = ownDue(task);
   const after = own ? w.count(w.state.after, calendarDaysBetween(own, task.finish)) : '';
+  if (task.delivered && how === 'delivered') return { stone: 'open', words: w.deliveredOn(task.delivered.on), tone: 'ink', why: w.answerOf(task.delivered, row.party) };
   if (how === 'done') return { stone: 'done', words: w.state.done, tone: 'mute', why: '' };
   if (task.late) {
     const [late] = lateParts({ task, waits: [] }, today, w);
@@ -327,5 +340,7 @@ export function standingOf(row: Pick<ScheduleRow, 'task' | 'waits'>, today: stri
 export function daysOf(row: Pick<ScheduleRow, 'task' | 'now' | 'work'>, reading: GanttReading): readonly [start: string, finish: string] {
   const { task, now } = row;
   const next = reading === 'today' ? now : null;
+  const given = deliveredOn(task);
+  if (given) return [given, given];
   return [task.actualStartOn ?? next?.[0] ?? task.start, endedOn(task) ?? next?.[1] ?? task.finish];
 }

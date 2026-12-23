@@ -415,7 +415,7 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
           </Text>
         ) : null;
       case 'room':
-        return done ? null : task.totalSlack > 0 ? said(w.count(w.days, task.totalSlack)) : said(w.noRoom, 'mute');
+        return done || task.delivered ? null : task.totalSlack > 0 ? said(w.count(w.days, task.totalSlack)) : said(w.noRoom, 'mute');
     }
   };
   const cell = (column: Column, i: number) => {

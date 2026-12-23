@@ -33,6 +33,11 @@ describe('the one thing a task is opened for', () => {
     expect(lead({ task: task({ status: 'done' }) })).toBe('done');
     expect(lead({ task: task({}) })).toBe('nobody');
   });
+  it('asks nothing of anyone once it was delivered and waits for its party', () => {
+    const task = { summary: false, status: 'not_started', assignees: [{ personId: 'y', allocation: 100 }], delivered: { on: today, daysAfter: 3, to: 'client' } } as LeadOf['task'];
+    for (const mine of [true, false]) expect(lead({ task, mine, c: c({ expectedOn: '2027-04-04' }) })).toBe('delivered');
+    expect(lead({ task, path: true })).toBe('path');
+  });
 });
 
 const people = [
@@ -89,6 +94,7 @@ describe('what waits on it', () => {
     expect(waiterOf(c({ ...held, owners: [{ personId: 'q' }] } as unknown as Partial<Commitment>), data, w)).toMatchObject({ end: 'waits for both', late: false, state: 'open', owners: ['Salma Nasser'] });
     expect(waiterOf(c({ ...held, owners: [{ personId: 'y' }] } as unknown as Partial<Commitment>), data, w)).toMatchObject({ end: '10 days late', late: true, state: 'late' });
     expect(waiterOf(c({ owners: [{ personId: 'y' }] } as unknown as Partial<Commitment>), data, w)).toMatchObject({ end: 'Due 18 Apr', late: false });
+    expect(waiterOf(c({ delivered: { on: today, daysAfter: 0 } }), data, w).end.replaceAll('\u00A0', ' ')).toBe('Delivered on 10 Mar');
   });
 });
 

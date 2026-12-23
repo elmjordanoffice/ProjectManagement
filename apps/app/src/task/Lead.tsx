@@ -41,7 +41,8 @@ export function PersonRow() {
   const names = w.names(owners.map((o) => o.name));
   const [first] = owners;
   const late = task.late && c ? pastDates(today, c.otherDue ? [c.due, c.otherDue] : [c.due], w, task.milestone) : null;
-  const said = owners.map((o) => ({ o, words: saying(o) })).filter((x) => x.words !== null);
+  // What was said of a day to come no longer matters once it is delivered.
+  const said = task.delivered ? [] : owners.map((o) => ({ o, words: saying(o) })).filter((x) => x.words !== null);
   const large = scale >= LARGE;
   const end = late ? (
     <Words weight="600" tone="lateInk" align={large ? undefined : 'end'}>
@@ -83,7 +84,8 @@ export function Time() {
   const { task, c, today } = useTaskPage();
   const [first, second] = task.deadlines;
   const done = task.status === 'done';
-  const lands = !done && c?.expectedOn && c.expectedOn >= today ? c.expectedOn : undefined;
+  const delivered = done ? undefined : task.delivered?.on;
+  const lands = !done && !delivered && c?.expectedOn && c.expectedOn >= today ? c.expectedOn : undefined;
   return (
     <TaskTime
       today={today}
@@ -93,6 +95,7 @@ export function Time() {
       or={second?.date}
       to={task.finish}
       done={done ? (task.doneOn ?? undefined) : undefined}
+      delivered={delivered}
       lands={lands}
       milestone={task.milestone}
     />
@@ -101,8 +104,15 @@ export function Time() {
 
 /** How work that isn't late stands, where there is something to say: it should have started, it waits for another piece, it can start. */
 export function Stands() {
-  const { w, row, today, task } = useTaskPage();
+  const { w, row, today, task, lead } = useTaskPage();
   if (task.summary || task.late || task.status === 'done') return null;
+  if (task.delivered)
+    return (
+      <Words as="note" weight="600" style={{ marginTop: 10 }}>
+        {w.schedule.delivered(task.delivered, row.party)}
+      </Words>
+    );
+  if (lead === 'path') return null;
   const stands = standingOf(row, today, w.schedule);
   if (stands.tone === 'mute' && !row.waits.length) return null;
   const waits = w.schedule.because(row.waits, true);

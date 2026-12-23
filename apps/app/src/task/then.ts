@@ -47,7 +47,7 @@ export function thenBy(snapshot: PlanSnapshot, calendar: Calendar, taskId: strin
     follow.set(l.predecessorId, [...(follow.get(l.predecessorId) ?? []), l.successorId]);
     before.set(l.successorId, [...(before.get(l.successorId) ?? []), l.predecessorId]);
   }
-  const open = (id: string) => byId.get(id)?.status !== 'done' && byId.get(id)?.sprintDated === false;
+  const open = (id: string) => byId.get(id)?.status !== 'done' && !byId.get(id)?.delivered && byId.get(id)?.sprintDated === false;
   const direct = (follow.get(taskId) ?? []).filter(open);
   if (!direct.length) return [];
   const plan = landing(snapshot, calendar, taskId, day);

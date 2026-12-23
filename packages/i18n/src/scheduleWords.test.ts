@@ -43,6 +43,15 @@ describe('what a row says', () => {
     expect(bare(ar.past(24, undefined, true))).toMatch(/متأخر(?!ة)/);
   });
 
+  it('says a milestone that was delivered, how late that was and whom it waits for', () => {
+    const d = { on: '2027-03-10', daysAfter: 3, to: 'party' as const };
+    expect(bare(en.delivered(d, 'Bayan Hosting')).replaceAll('\u00A0', ' ')).toBe('Delivered on 10 Mar, 3 days after its date, waiting for Bayan Hosting');
+    expect([bare(en.deliveredOn(d.on)).replaceAll('\u00A0', ' '), bare(en.answerOf(d, 'Bayan Hosting'))]).toEqual(['Delivered on 10 Mar', 'waiting for Bayan Hosting']);
+    expect(en.answerOf({ ...d, to: 'client' })).toBe('waiting for the client');
+    expect([ar.answerOf({ ...d, to: 'client' }), ar.answerOf({ ...d, to: null }), ar.answerOf({ ...d, to: undefined })]).toEqual(['بانتظار العميل', 'لم يُسجَّل منجزًا بعد', 'بانتظار القبول']);
+    expect(en.deliveredOn('2026-12-30')).toContain('2026');
+  });
+
   it('gives both lengths while the contract holds two dates', () => {
     expect(bare(en.past(24, 17))).toMatch(/17.*24/);
     expect(bare(en.past(24, 24))).toBe(bare(en.past(24)));

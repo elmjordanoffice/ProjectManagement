@@ -66,6 +66,8 @@ export type Lead =
   | 'phase'
   | 'path'
   | 'done'
+  /** Delivered, and its party's to answer: nothing more is asked of anyone here (E168). */
+  | 'delivered'
   | 'nobody'
   /** The day its owner gave is still to come. */
   | 'lands'
@@ -80,7 +82,7 @@ export type Lead =
   | 'still';
 
 export interface LeadOf {
-  task: Pick<PlanTask, 'summary' | 'status' | 'assignees'>;
+  task: Pick<PlanTask, 'summary' | 'status' | 'assignees'> & Partial<Pick<PlanTask, 'delivered'>>;
   c: Pick<Commitment, 'overdue' | 'heldUp' | 'expectedOn'> | null;
   today: string;
   mine: boolean;
@@ -93,6 +95,7 @@ export function leadOf({ task, c, today, mine, manages, path }: LeadOf): Lead {
   if (task.summary) return 'phase';
   if (path) return 'path';
   if (task.status === 'done') return 'done';
+  if (task.delivered) return 'delivered';
   if (!task.assignees.length) return 'nobody';
   if (!c) return 'still';
   if (c.expectedOn !== null && c.expectedOn >= today) return 'lands';
@@ -158,13 +161,14 @@ export function waiterOf(c: CommitmentsData['commitments'][number], data: Listed
   const theirs = c.owners.length > 0 && c.owners.every((o) => outside(o.personId));
   const late = c.overdue && !(theirs && roots > 0);
   const waits = roots > 2 ? w.waits.several : roots === 2 ? w.waits.both : w.waits.it;
+  const given = c.kept ? null : (c.delivered ?? null);
   const due = w.schedule.fill(w.schedule.dueStart, { date: w.schedule.dueDays(c.otherDue ? [c.due, c.otherDue] : [c.due]) });
   return {
     id: c.taskId,
     name: c.name,
     owners: c.owners.map((o) => people.get(o.personId)?.name ?? '').filter(Boolean),
     state: c.kept ? 'done' : late ? 'late' : 'open',
-    end: c.kept ? w.done.plain : late ? w.late(c.lateBy, undefined, c.milestone) : theirs && roots > 0 ? waits : due,
+    end: c.kept ? w.done.plain : given ? w.schedule.deliveredOn(given.on) : late ? w.late(c.lateBy, undefined, c.milestone) : theirs && roots > 0 ? waits : due,
     late,
     roots,
   };
