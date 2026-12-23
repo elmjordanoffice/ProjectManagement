@@ -18,7 +18,7 @@ export interface Letter {
   body: string;
 }
 
-export function useLetter(key: string, letter: Letter): { button: (as: Pick<MessageButtonProps, 'name' | 'as' | 'wide'>) => ReactNode; panel: ReactNode } {
+export function useLetter(key: string, letter: Letter): { button: (as: Pick<MessageButtonProps, 'name' | 'as' | 'wide' | 'small'>) => ReactNode; panel: ReactNode } {
   const place = `letter:${key}`;
   const written = JSON.stringify([letter.subject, letter.body]);
   const [mine, setMine] = useState<{ from: string; subject: string; body: string } | null>(null);

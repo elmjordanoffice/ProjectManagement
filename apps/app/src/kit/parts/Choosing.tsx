@@ -25,17 +25,20 @@ const DOES = 112;
 
 const round = (here: boolean, corner: 'TopStart' | 'TopEnd' | 'BottomStart' | 'BottomEnd') => (here ? { [`border${corner}Radius`]: corners.choice } : null);
 
-/** Two to four answers of equal weight, in equal parts of one frame: beside each other, four two by two, and one under the other where one of them doesn't fit. */
+/** Two to four answers of equal weight, in equal parts of one frame: beside each other, four two by two unless each says what it does and has the room, and one under the other where one of them doesn't fit. */
 export function Answers<Id extends string>({ label, answers, chosen, onAnswer }: AnswersProps<Id>) {
   const { c, scale, focusRing } = useLook();
   const settled = useContext(Settled);
   const [room, setRoom] = useState(0);
   const { widths, measure } = useWidths(answers.length);
-  const beside = answers.length === 4 ? 2 : answers.length;
-  const inside = room / beside - PAD * 2 - 2;
-  const least = answers.some((a) => a.does) ? DOES * scale : 0;
-  const fits = !widths || !room || (inside >= least && widths.every((w) => w <= inside));
-  const across = fits ? beside : 1;
+  const does = answers.some((a) => a.does);
+  const least = does ? DOES * scale : 0;
+  const fit = (n: number) => {
+    const inside = room / n - PAD * 2 - 2;
+    return !widths || !room || (inside >= least && widths.every((w) => w <= inside));
+  };
+  const beside = answers.length === 4 && !(does && fit(4)) ? 2 : answers.length;
+  const across = fit(beside) ? beside : 1;
   const four = answers.length === 4 && across === 2;
   const lines = Array.from({ length: Math.ceil(answers.length / across) }, (_, i) => answers.slice(i * across, (i + 1) * across));
   const line = { borderColor: c.control, borderStyle: 'solid' } as const;
@@ -153,11 +156,11 @@ export function Tries({ label, tries, chosen, onTry, others = [] }: TriesProps) 
   const line = (first: boolean) => (first ? null : { borderTopWidth: 1, borderColor: c.hair });
   const words = (name: string, note: ReactNode, hovered = false) => (
     <>
-      <Words weight="600" tight balance style={hovered ? { textDecorationLine: 'underline' } : undefined}>
+      <Words weight="600" record="whole" tight balance style={hovered ? { textDecorationLine: 'underline' } : undefined}>
         {name}
       </Words>
       {note ? (
-        <Words as="note" tone="mute">
+        <Words as="note" tone="mute" record={typeof note === 'string' ? 'whole' : undefined}>
           {note}
         </Words>
       ) : null}
@@ -181,9 +184,9 @@ export function Tries({ label, tries, chosen, onTry, others = [] }: TriesProps) 
         );
       })}
       {others.map(({ id, words: name, note, action }, i) => (
-        <View key={id} role="listitem" style={[line(i === 0 && !tries.length), { paddingTop: 12, paddingBottom: 2, paddingStart: choiceRing(scale) + RING_GAP }]}>
+        <View key={id} role="listitem" style={[line(i === 0 && !tries.length), { paddingTop: 12, paddingBottom: action ? 2 : 12, paddingStart: choiceRing(scale) + RING_GAP }]}>
           {words(name, note)}
-          <Acts>{action}</Acts>
+          {action ? <Acts>{action}</Acts> : null}
         </View>
       ))}
     </View>

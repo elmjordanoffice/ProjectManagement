@@ -130,6 +130,8 @@ export interface MessageButtonProps {
   step: MessageStep;
   as: 'go' | 'second' | 'act';
   wide?: boolean;
+  /** An `act` in the letters of a note, in a list of them. */
+  small?: boolean;
   onDraft: () => void;
   onRead: () => void;
   onUndo: () => void;
@@ -143,7 +145,7 @@ export interface Answer<Id extends string = string> {
   does?: string;
 }
 
-/** `Answers`: two to four of equal weight in one frame. They stand one under the other when one of them doesn't fit. */
+/** `Answers`: two to four of equal weight in one frame; four stand two by two, or beside each other where each says what it does and there is room. They stand one under the other when one of them doesn't fit. */
 export interface AnswersProps<Id extends string = string> {
   /** The question they answer. */
   label: string;
@@ -173,7 +175,7 @@ export interface ChoicesProps<Id extends string = string> {
 /** `Tries`: changes that a drawing beside them bends to. Pressed again, one lets go. */
 export interface TriesProps {
   label: string;
-  tries: readonly { id: string; words: string; note?: string }[];
+  tries: readonly { id: string; words: string; note?: ReactNode }[];
   chosen: string | null;
   onTry: (id: string | null) => void;
   /** Ways that move no date: rows with no ring, each with what a person can do about it. */
