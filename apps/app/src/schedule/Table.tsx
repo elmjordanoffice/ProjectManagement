@@ -17,7 +17,7 @@ import { initialsOf } from '../ui';
 import { domProps, isWeb, web } from '../ui/web';
 import { canChange, nextCell, textOf, widthsOf, type Cell } from './cells';
 import { Surface, type Place, type Still, type SurfaceHandle } from './Surface';
-import { mark, useRowPresses } from './mark';
+import { mark, useFinger, useRowPresses } from './mark';
 import { indentOf, Names, Ring } from './TimelineRow';
 import { Name, runs, useFaces, type Faces } from './type';
 import { daysOf, owes, pastFromToday, standingOf, type ScheduleRow } from './work';
@@ -86,8 +86,9 @@ export function Table(p: TableProps) {
   const faces = useFaces();
   const foot = useFootRoom();
   const [room, setRoom] = useState(0);
-  const touch = layout !== 'desktop';
-  const narrow = touch || k >= 1.4;
+  const small = layout !== 'desktop';
+  const touch = useFinger();
+  const narrow = small || k >= 1.4;
   const surface = useRef<SurfaceHandle>(null);
   useImperativeHandle(p.ref, () => ({ show: (id) => surface.current?.show(id) }));
 
@@ -104,7 +105,7 @@ export function Table(p: TableProps) {
   const columns = useMemo(() => {
     const t = w.columns;
     const all: Record<ColumnId, Column> = {
-      n: { id: 'n', title: t.row, width: touch ? 74 : 56, end: true },
+      n: { id: 'n', title: t.row, width: small ? 74 : 56, end: true },
       name: { id: 'name', title: t.name, width: narrow ? 206 : 268, grow: true },
       state: { id: 'state', title: t.state, width: narrow ? 236 : 288 },
       sprint: { id: 'sprint', title: t.sprint, width: 220 },
@@ -117,13 +118,13 @@ export function Table(p: TableProps) {
       after: { id: 'after', title: t.after, width: 150, ltr: true },
       room: { id: 'room', title: t.room, width: 148, end: true },
     };
-    const order: ColumnId[] = touch ? ['name', 'state', 'finish', 'start', 'due', 'who', 'done', 'length', 'sprint', 'n', 'after', 'room'] : ['n', 'name', 'state', 'start', 'finish', 'due', 'who', 'sprint', 'done', 'length', 'after', 'room'];
+    const order: ColumnId[] = small ? ['name', 'state', 'finish', 'start', 'due', 'who', 'done', 'length', 'sprint', 'n', 'after', 'room'] : ['n', 'name', 'state', 'start', 'finish', 'due', 'who', 'sprint', 'done', 'length', 'after', 'room'];
     return order.filter((id) => id !== 'sprint' || detailOf).map((id) => all[id]);
-  }, [w, touch, narrow, rtl, detailOf]);
+  }, [w, small, narrow, rtl, detailOf]);
 
   const pick = plan.canEdit ? PICK * k + (touch ? 8 : 0) : 0;
   const { widths, wide, fit } = useMemo(() => widthsOf(columns.map((x) => x.width * k), columns.map((x) => !!x.grow), Math.max(0, room - pick), EDGE), [columns, k, room, pick]);
-  const pins = touch ? 1 : 2;
+  const pins = small ? 1 : 2;
   const pane = pick + widths.slice(0, pins).reduce((sum, x) => sum + x, 0);
   const width = pick + widths.reduce((sum, x) => sum + x, 0);
   const head = Math.round((touch ? 44 : 40) * k);

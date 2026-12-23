@@ -101,7 +101,7 @@ export function Whose({ page, most }: { page: TasksPage; most: number }) {
 
 /** What else narrows the list, and how many of those are on. */
 export function FilterButton({ page }: { page: TasksPage }) {
-  const { c, layout, locale } = useLook();
+  const { c, touch, locale } = useLook();
   const { w, more, open, setOpen } = page;
   const shown = open === 'filter';
   return (
@@ -110,7 +110,7 @@ export function FilterButton({ page }: { page: TasksPage }) {
       aria-expanded={shown}
       aria-label={more ? `${w.filter}: ${new Intl.NumberFormat(locale).format(more)}` : undefined}
       {...domProps({ 'aria-haspopup': 'dialog' })}
-      style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: layout === 'desktop' ? 36 : 44, paddingHorizontal: 12, borderRadius: corners.field, backgroundColor: hovered || shown ? c.hover : undefined })}
+      style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: touch ? 44 : 36, paddingHorizontal: 12, borderRadius: corners.field, backgroundColor: hovered || shown ? c.hover : undefined })}
     >
       <Icon icon={FunnelSimpleIcon} size={18} color={more ? c.ink : c.mute} />
       <Words as="note" weight={more ? '600' : '500'} piece figures>

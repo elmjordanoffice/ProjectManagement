@@ -290,6 +290,8 @@ export interface MenuProps {
   label: string;
   /** Groups with a line between them. */
   groups: readonly (readonly MenuWay[])[];
+  /** Any number of those with `on` can be on together, so it stays open while they are chosen. */
+  many?: boolean;
 }
 
 /** One way of a menu. */

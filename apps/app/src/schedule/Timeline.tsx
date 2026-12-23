@@ -10,7 +10,7 @@ import type { PlanSnapshot } from '../plan/data';
 import { dayNumber, isoOf } from '../plan/scale';
 import { web } from '../ui/web';
 import { drawRow, groundOf, opensAt, paneOf, type Drawn, type Zoom } from './layout';
-import { chooses, useRowPresses } from './mark';
+import { chooses, useFinger, useRowPresses } from './mark';
 import { canPull, type Pull } from './pull';
 import { SprintLane, type Lane } from './SprintLane';
 import { Surface, type Place, type Still, type SurfaceHandle } from './Surface';
@@ -76,7 +76,8 @@ export function Timeline(p: TimelineProps) {
   const faces = useFaces();
   const [room, setRoom] = useState(0);
   const tablet = layout !== 'desktop';
-  const rings: TimelineRowProps['rings'] = !p.canEdit ? 'none' : tablet ? (p.several ? 'always' : 'none') : 'hover';
+  const finger = useFinger();
+  const rings: TimelineRowProps['rings'] = !p.canEdit ? 'none' : finger ? (p.several ? 'always' : 'none') : 'hover';
   const before = beforeName(rings !== 'none');
 
   const pane = useMemo(() => {
@@ -85,7 +86,7 @@ export function Timeline(p: TimelineProps) {
   }, [every, faces, tablet, room, k, before]);
   // Where the pane can't hold the longest name, every row has room for two lines of one.
   const cut = useMemo(() => !tablet && every.some((row) => !row.phase && faces.wide(row.task.name, 'note', '500') + indentOf(row) + before + (row.task.commentCount ? 38 : 0) + 12 > pane), [every, faces, tablet, before, pane]);
-  const height = Math.round((tablet ? 48 : cut ? 44 : 36) * k);
+  const height = Math.round((finger ? 48 : cut ? 44 : 36) * k);
   const head = Math.round(HEAD * k);
 
   const nameOfDay = useCallback(

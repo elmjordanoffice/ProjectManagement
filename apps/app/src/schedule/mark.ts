@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import type { View } from 'react-native';
+import { useLook } from '../kit/look';
 import { isWeb } from '../ui/web';
 
 /** What a part of the Schedule is, written on its element, so that one listener on the whole drawing finds it (`data-row`, `data-line`). */
@@ -40,4 +41,10 @@ export function useRowPresses(area: RefObject<ComponentRef<typeof View> | null>,
       node.removeEventListener('dblclick', twice);
     };
   }, [area]);
+}
+
+/** Whether the drawing and the table are sized for a finger: on a touch screen of any width, and in a window as narrow as a tablet. */
+export function useFinger(): boolean {
+  const { layout, touch } = useLook();
+  return touch || layout !== 'desktop';
 }

@@ -363,7 +363,7 @@ function Panels({ page }: { page: SchedulePage }) {
         <>
           <CalendarSheet open={open === 'days'} snapshot={snapshot} onClose={close} />
           <PlanImportSheet open={open === 'import'} onClose={close} />
-          <QuickAddSheet open={open === 'quickAdd'} snapshot={snapshot} onClose={close} onAdded={page.stand} />
+          <QuickAddSheet open={open === 'quickAdd'} snapshot={snapshot} onClose={close} onAdded={page.setReturnTo} />
           {paste ? <PasteSheet snapshot={snapshot} text={paste.text} afterTaskId={paste.afterTaskId} onClose={() => page.setPaste(null)} /> : null}
           {starting ? <StartPanel key={starting.task.id} row={starting} snapshot={snapshot} w={w} onClose={page.stopStarting} /> : null}
         </>

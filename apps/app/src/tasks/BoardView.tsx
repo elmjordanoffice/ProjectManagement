@@ -45,7 +45,7 @@ interface Part {
 /** What waits, what can start, what is under way and what is done. A card is moved by its menu or pulled to a column. */
 export function BoardView({ page, after }: { page: TasksPage; after: ReactNode }) {
   const { w, phone, board, column, filters, snapshot, move, showDone, doneShown, rows } = page;
-  const { layout, float, c, locale } = useLook();
+  const { touch, float, c, locale } = useLook();
   const faces = useFaces();
   const foot = useFootRoom();
   const area = useRef<ComponentRef<typeof View>>(null);
@@ -70,7 +70,7 @@ export function BoardView({ page, after }: { page: TasksPage; after: ReactNode }
   );
   const laneName = (name: string | null) => name ?? (filters.group === 'person' ? w.narrow.nobody : w.list.outside);
 
-  const style = <CardStyle lifted={float} over={c.ink} quiet={layout === 'desktop'} />;
+  const style = <CardStyle lifted={float} over={c.ink} quiet={!touch} />;
 
   if (phone) {
     const held = lanes ? lanes.filter((lane) => inColumn(lane.board, column)) : null;
@@ -315,7 +315,7 @@ function Card({ row, page, body, end }: { row: Row; page: TasksPage; body?: Reac
 
 function MoveMenu({ row: { task }, page }: { row: Row; page: TasksPage }) {
   const { w, move, doneShown, phone } = page;
-  const { layout } = useLook();
+  const { touch } = useLook();
   const land = useLanding();
   const label = w.named(w.move, task.name);
   const to = async (status: Column) => {
@@ -326,14 +326,14 @@ function MoveMenu({ row: { task }, page }: { row: Row; page: TasksPage }) {
   return (
     <Menu
       label={label}
-      button={({ opens, onPress }) => <MoveButton id={task.id} label={label} open={opens.open} size={layout === 'desktop' ? 40 : 44} onPress={onPress} />}
+      button={({ opens, onPress }) => <MoveButton id={task.id} label={label} open={opens.open} size={touch ? 44 : 40} onPress={onPress} />}
       groups={[COLUMNS.map((status) => ({ words: w.schedule.statuses[status], on: status === task.status, onPress: () => void to(status) }))]}
     />
   );
 }
 
 function MoveButton({ id, label, open, size, onPress }: { id: string; label: string; open: boolean; size: number; onPress: () => void }) {
-  const { c, layout } = useLook();
+  const { c, touch } = useLook();
   const place = usePlace<TargetNode>(`move:${id}`);
   return (
     <Target
@@ -345,7 +345,7 @@ function MoveButton({ id, label, open, size, onPress }: { id: string; label: str
       {...mark({ more: '' })}
       style={({ hovered }) => ({ width: size, height: size, alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: hovered || open ? c.hover : undefined })}
     >
-      <Icon icon={DotsThreeIcon} weight="bold" size={18} color={layout === 'desktop' ? c.ink : c.mute} />
+      <Icon icon={DotsThreeIcon} weight="bold" size={18} color={touch ? c.mute : c.ink} />
     </Target>
   );
 }

@@ -24,6 +24,7 @@ import {
   UserPlusIcon,
 } from '../ui/icons';
 import type { Zoom } from './layout';
+import { useFinger } from './mark';
 import type { SchedulePage } from './useSchedule';
 
 /** The words and numbers of the filters. What is late has a red number; one that would leave nothing isn't offered. */
@@ -85,7 +86,7 @@ export function ZoomMenu({ page, onToday }: { page: SchedulePage; onToday: () =>
 
 export function LayersMenu({ page }: { page: SchedulePage }) {
   const { layout } = useLook();
-  return <Menu label={page.w.show} button={(way) => <Drop {...way}>{page.w.show}</Drop>} groups={[layersOf(page, layout === 'desktop')]} />;
+  return <Menu many label={page.w.show} button={(way) => <Drop {...way}>{page.w.show}</Drop>} groups={[layersOf(page, layout === 'desktop')]} />;
 }
 
 /** A phone has no room for a line of filters, so they stand in a menu with their numbers. */
@@ -110,13 +111,15 @@ export function FilterMenu({ page }: { page: SchedulePage }) {
 export function MoreMenu({ page }: { page: SchedulePage }) {
   const { w, snapshot, canEdit, actions, setOpen, view, phoneView } = page;
   const { layout, locale } = useLook();
+  const finger = useFinger();
   const can = useCanUndo();
   const desktop = layout === 'desktop';
   const phone = layout === 'phone';
+  const several: MenuWay = { words: page.several ? w.stopChoosing : w.chooseSeveral, icon: CheckCircleIcon, onPress: page.several ? page.chooseNone : page.chooseSeveral };
   const back: MenuWay[] = [
     { words: w.undo, icon: ArrowUUpLeftIcon, directional: true, off: !can.undo, onPress: () => void actions.undo() },
     { words: w.redo, icon: ArrowUUpRightIcon, directional: true, off: !can.redo, onPress: () => void actions.redo() },
-    { words: page.several ? w.stopChoosing : w.chooseSeveral, icon: CheckCircleIcon, onPress: page.several ? page.chooseNone : page.chooseSeveral },
+    several,
   ];
   const drawn = phone ? phoneView === 'phase' : view === 'timeline';
   const adds: MenuWay[] = [
@@ -124,7 +127,7 @@ export function MoreMenu({ page }: { page: SchedulePage }) {
     ...(page.lane?.onAdd ? [{ words: w.addSprints, icon: CalendarPlusIcon, onPress: page.lane.onAdd }] : []),
   ];
   const groups: MenuWay[][] = [
-    canEdit && !desktop ? back : [],
+    !canEdit ? [] : !desktop ? back : finger ? [several] : [],
     !desktop && !phone && drawn ? layersOf(page, false) : [],
     canEdit ? adds : (page.lane?.onAdd ? [{ words: w.addSprints, icon: CalendarPlusIcon, onPress: page.lane.onAdd }] : []),
     canEdit
@@ -140,5 +143,5 @@ export function MoreMenu({ page }: { page: SchedulePage }) {
     ],
     phone ? [] : [{ words: w.shortcuts, icon: ListBulletsIcon, onPress: () => setOpen('keys') }],
   ];
-  return <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={groups} />;
+  return <Menu many label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={groups} />;
 }

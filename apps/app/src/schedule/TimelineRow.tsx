@@ -11,7 +11,7 @@ import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretRightIcon, ChatCircleIcon, CheckIcon } from '../ui/icons';
 import { domProps, isWeb, web } from '../ui/web';
 import type { Drawn } from './layout';
-import { mark } from './mark';
+import { mark, useFinger } from './mark';
 import type { Still } from './Surface';
 import { nameIn, runs, Say, type Faces } from './type';
 import { grip } from './usePulls';
@@ -103,6 +103,7 @@ export function Names({ still, style, cell, children, ...rest }: Pick<ViewProps,
 export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
   const { row, drawn, w, faces, height, pane, chosen, faint } = p;
   const { c, scale } = useLook();
+  const finger = useFinger();
   const { task, phase } = row;
   const ground = chosen ? c.fill : p.changed ? c.quiet : c.paper;
   const before = indentOf(row) + (phase ? 0 : beforeName(p.rings !== 'none'));
@@ -188,7 +189,7 @@ export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
               {...taps}
               aria-label={`${task.name}. ${p.said}`}
               tabIndex={p.current ? 0 : -1}
-              style={{ flex: 1, minWidth: 0, minHeight: Math.min(height, 24), justifyContent: 'center' }}
+              style={{ flex: 1, minWidth: 0, minHeight: finger ? 44 : Math.min(height, 24), justifyContent: 'center' }}
             >
               {({ hovered }) => title(hovered)}
             </Target>
@@ -229,16 +230,16 @@ export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
   );
 });
 
-/** The ring that chooses a row: seen under a pointer, with the keyboard on it, and while it is full. */
 /** The ring alone, where the whole row is what is pressed. */
 export function RingMark({ on }: { on: boolean }) {
   const { c } = useLook();
   return <View style={[{ width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }, on ? { backgroundColor: c.ink } : { boxShadow: `inset 0px 0px 0px 1.5px ${c.control}` }]}>{on ? <Icon icon={CheckIcon} weight="bold" size={10} color={c.paper} /> : null}</View>;
 }
 
+/** The ring that chooses a row: seen under a pointer, with the keyboard on it, and while it is full. A finger has it always, and has room for it. */
 export function Ring({ on, always, label, onPress }: { on: boolean; always: boolean; label: string; onPress: () => void }) {
-  const { layout } = useLook();
-  const size = always && layout !== 'desktop' ? 44 : 24;
+  const finger = useFinger();
+  const size = always && finger ? 44 : 24;
   return (
     <Target
       to={{ onPress }}
