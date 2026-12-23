@@ -8,6 +8,7 @@ import { contractDateText } from './finishWords';
 import { interpolate, isolate, type Locale } from './format';
 import { plansAr } from './messages/plansAr';
 import { plansEn } from './messages/plansEn';
+import { joinList } from './names';
 import { contractSource } from './reportingWords';
 import { lateByText } from './troubleWords';
 
@@ -23,7 +24,7 @@ function rhythmText(locale: Locale, rhythms: readonly { rhythm: string; source: 
   const w = words(locale);
   const own = (text: string) => (locale === 'ar' ? isolate(text) : text);
   const each = rhythms.map((r) => (r.source ? interpolate(w.rhythm, { rhythm: own(r.rhythm), source: contractSource(locale, r.source) }) : interpolate(w.rhythmNoSource, { rhythm: own(r.rhythm) })));
-  return interpolate(w.openRhythm, { rhythms: new Intl.ListFormat(locale === 'ar' ? 'ar' : 'en', { type: 'conjunction' }).format(each) });
+  return interpolate(w.openRhythm, { rhythms: joinList(locale, each) });
 }
 
 const twoDates = (locale: Locale, m: Extract<MarkForWords, { kind: 'two_dates' }>) => contractDateText(locale, m, { sources: true, start: true });
