@@ -20,7 +20,7 @@ import { useTaskPage } from './useTask';
 type Form = 'deliver' | 'again' | 'record' | 'count' | 'undeliver';
 const NONE = 'none';
 /** What came of drafting its payment request, where a payment rests on it. */
-type Payment = { ok: true; id: string } | { ok: false; problem: PaymentProblem } | null | undefined;
+type Payment = { ok: true; id: string | null } | { ok: false; problem: PaymentProblem } | null | undefined;
 
 const Label = ({ children }: { children: ReactNode }) => (
   <Words as="note" weight="600" style={{ marginBottom: 8 }}>
@@ -95,7 +95,9 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
     meta: { saysWhy: true },
     onSuccess: async (payment) => {
       await refresh();
-      if (payment) say('delivered', payment.ok ? { tone: 'success', words: w.path.composed } : { tone: 'error', words: w.fill(w.path.notComposed, { reason: m.payment.problems[payment.problem] }) });
+      // An answer on a delivery that no payment rests on drafts no request, and says nothing of one.
+      if (payment && !payment.ok) say('delivered', { tone: 'error', words: w.fill(w.path.notComposed, { reason: m.payment.problems[payment.problem] }) });
+      else if (payment?.ok && payment.id !== null) say('delivered', { tone: 'success', words: w.path.composed });
       else if (at === 'deliver' || at === 'again') say('delivered', { tone: 'success', words: m.acceptance.recorded });
       go({ at: 'task' });
     },
