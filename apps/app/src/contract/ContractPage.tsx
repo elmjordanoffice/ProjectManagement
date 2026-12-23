@@ -24,8 +24,9 @@ import { FromClausePanel } from './FromClause';
 import { Point, SettledPoints, useAnswering } from './Points';
 import { EditRulePanel, FactRulePanel } from './RulePanel';
 import { BeforePayment, SetupPanel } from './Setup';
+import { milestoneOf, termsOf } from './terms';
 import { PromisePanel, UndatedList, UndatedSection, useUndated } from './Undated';
-import { termsOf, useContract, useRefreshContract, useSettledPoints, type ContractData, type ContractStage, type FactClauses } from './useContract';
+import { useContract, useRefreshContract, useSettledPoints, type ContractData, type ContractStage, type FactClauses } from './useContract';
 
 type Open =
   | { is: 'dates' | 'undated' | 'setup' | 'clause' }
@@ -65,7 +66,7 @@ export default function ContractPage() {
 function useAsked({ dates, questions, view }: ContractData): AskedQuestion[] {
   const { locale } = useLook();
   const rows = rowsOf(dates);
-  const nameOf = (taskId: string) => rows.find((r) => r.occurrence?.subject?.id === taskId)?.label ?? null;
+  const nameOf = (taskId: string) => rows.flatMap((r) => milestoneOf(r) ?? []).find((t) => t.id === taskId)?.name ?? null;
   return questions.questions.map((q) => askQuestion(locale, dates.today, q, { missing: view.missing, nameOf }));
 }
 
@@ -192,7 +193,7 @@ function IfLate({ data, clauses }: { data: ContractData; clauses: FactClauses })
   const { today } = data.dates;
   const rows = rowsOf(data.dates);
   const costs = data.view.penalties.flatMap((p) => {
-    const row = p.taskId ? rows.find((r) => r.occurrence?.subject?.id === p.taskId) : undefined;
+    const row = p.taskId ? rows.find((r) => milestoneOf(r)?.id === p.taskId) : undefined;
     const on = row?.occurrence?.on ?? null;
     const said = penaltyWords(locale, today, p, on);
     return said ? [{ p, said, goLive: on !== null && on === project?.finishesOn }] : [];

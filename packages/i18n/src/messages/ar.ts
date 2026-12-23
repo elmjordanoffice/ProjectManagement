@@ -2069,7 +2069,6 @@ export const ar: Messages = {
     rule: {
       newTitle: 'تحديد موعد «{label}»',
       editTitle: 'تعديل قاعدة «{label}»',
-      clauseTitle: 'موعد من البند {clause}',
       quoteTitle: 'ما ينص عليه العقد',
       noQuote: 'لا اقتباس محفوظ لهذه المعلومة.',
       label: 'المطلوب',

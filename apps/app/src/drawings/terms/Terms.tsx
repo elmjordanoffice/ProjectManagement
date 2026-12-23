@@ -90,10 +90,11 @@ export function Terms(props: TermsProps) {
   }, [key]);
   const { locale, scale } = useLook();
   const lay = useCallback(
-    (room: PenRoom, pen: Pen<Piece>): { narrow: true; width: number } | ({ narrow: false } & TermsDrawn) => {
+    (room: PenRoom, pen: Pen<Piece>): { narrow: true; width: number } | ({ narrow: false; of: TermsProps } & TermsDrawn) => {
       if (room.width < TERMS_WIDE * room.scale) return { narrow: true, width: room.width };
       return {
         narrow: false,
+        of: facts,
         ...terms(factsOf(facts), {
           width: room.width,
           scale: room.scale,
@@ -113,7 +114,7 @@ export function Terms(props: TermsProps) {
       {laid === null ? null : laid.narrow ? (
         <Standing of={facts} said={said} />
       ) : (
-        <Drawing said={said} draw={() => ({ height: laid.height, under: <Shapes of={laid.under} />, over: <Shapes of={laid.over} />, labels: labelsOf(laid, facts, scale) })} />
+        <Drawing said={said} draw={() => ({ height: laid.height, under: <Shapes of={laid.under} />, over: <Shapes of={laid.over} />, labels: labelsOf(laid, laid.of, scale) })} />
       )}
       {unseen}
     </View>

@@ -32,13 +32,13 @@ function layLine(hand: SlipHand, arabic: boolean) {
     const { facts, plans } = hand;
     if (formOf('slip', room.width, room.scale) === 0) {
       const frame = standing(facts, room, pen, arabic ? 15 : 17);
-      return { lies: null, stands: frame, height: frame.height, caption: null, show: 'plan' as const, words: plans.map((_, told) => standingWords(frame, facts, told, pen)) };
+      return { of: hand, lies: null, stands: frame, height: frame.height, caption: null, show: 'plan' as const, words: plans.map((_, told) => standingWords(frame, facts, told, pen)) };
     }
     const frame = lying(facts, room, pen);
     // A desktop's caption gives both dates; a tablet's the one the page's large date can be held against.
     const show = formOf('slip', room.width, room.scale) === 2 ? ('both' as const) : ('pace' as const);
     const caption = Math.max(room.lines.note, ...plans.map((plan, i) => (plan.change ? pen.height({ is: 'caption', plan: i, show }, room.width) : 0)));
-    return { lies: frame, stands: null, height: frame.height, caption: plans.length > 1 ? caption : null, show, words: plans.map((_, told) => lyingWords(frame, facts, told, pen)) };
+    return { of: hand, lies: frame, stands: null, height: frame.height, caption: plans.length > 1 ? caption : null, show, words: plans.map((_, told) => lyingWords(frame, facts, told, pen)) };
   };
 }
 
@@ -49,11 +49,12 @@ function layLine(hand: SlipHand, arabic: boolean) {
 export function SlipLine({ onList, ...props }: SlipLineProps) {
   const { locale, rtl } = useLook();
   const hand = useSlip(props);
-  const { facts, at, days, shown, plans, goLive } = hand;
-  const bend = useBend(days, shown);
   const lay = useMemo(() => layLine(hand, rtl), [hand, rtl]);
   const write = useCallback((piece: Piece) => (piece.is === 'caption' ? <Caption hand={hand} plan={piece.plan} show={piece.show} /> : <SlipWords piece={piece} of={hand} onList={onList} />), [hand, onList]);
-  const { onLayout, laid, pen, unseen } = useLaid(lay, write, hand.key + JSON.stringify(plans.map(({ change }) => change?.words)));
+  const { onLayout, laid, pen, unseen } = useLaid(lay, write, hand.key + JSON.stringify(hand.plans.map(({ change }) => change?.words)));
+  const drawn = laid?.of ?? hand;
+  const { facts, shown } = drawn;
+  const bend = useBend(drawn.days, shown);
   const [lies, stands] = [laid?.lies ?? null, laid?.stands ?? null];
   const { from, to, along, clock, told } = bend;
   const marks = useDerivedValue(() => {
@@ -61,8 +62,9 @@ export function SlipLine({ onList, ...props }: SlipLineProps) {
     return lies ? lyingMarks(lies, now) : stands ? standingMarks(stands, now) : noMarks();
   });
   const w = slipWords(locale);
-  const change = plans[shown]!.change;
-  const said = goLiveSaid(at, goLive.due, landingOf(plans[shown]!.lands, goLive), goLive.metOn);
+  const { at, goLive, plans } = hand;
+  const change = plans[hand.shown]!.change;
+  const said = goLiveSaid(at, goLive.due, landingOf(plans[hand.shown]!.lands, goLive), goLive.metOn);
   useToldChange(change ? `${w.withChange} ${changeSaid(hand)}` : said);
   const still = laid && (lies ? lyingStill(lies, facts, shown, pen) : standingStill(stands!, facts, shown));
   return (
@@ -71,7 +73,7 @@ export function SlipLine({ onList, ...props }: SlipLineProps) {
         {change && laid ? (
           <>
             <Heard>{`${w.withChange} `}</Heard>
-            <Caption hand={hand} plan={shown} show={laid.show} />
+            <Caption hand={hand} plan={hand.shown} show={laid.show} />
           </>
         ) : null}
       </View>
@@ -95,8 +97,8 @@ export function SlipLine({ onList, ...props }: SlipLineProps) {
                 <Travelling marks={marks} of={SLIP_LAYERS.lands} />
               </>
             ) : null,
-            labels: laid ? laid.words[told]!.map((label) => labelled(hand, label, onList)) : [],
-            press: lies ? <Peeks key={told} of={lyingPeeks(lies, facts, told)} hand={hand} width={width} /> : null,
+            labels: laid ? laid.words[told]!.map((label) => labelled(drawn, label, onList)) : [],
+            press: lies ? <Peeks key={told} of={lyingPeeks(lies, facts, told)} hand={drawn} width={width} /> : null,
           })}
         />
       </ClockProvider>

@@ -204,8 +204,11 @@ function Choosing({ setup, proposal, onClose }: { setup: ContractSetup; proposal
   const [fee, setFee] = useState<string | null>(s ? (feeAt >= 0 ? String(feeAt) : s.fee ? null : NONE) : null);
   const [vat, setVat] = useState<string | null>(s ? (vatAt >= 0 ? String(vatAt) : s.vat.basis === 'not_stated' ? NONE : null) : null);
   const [pay, setPay] = useState<string | null>(s ? (proposal.paymentPeriods.find((p) => p.fact.key === s.payment?.fact.key)?.fact.id ?? (s.payment ? null : NONE)) : null);
+  // Where more than one file gives them, each says which: two files can have a clause of the same number.
+  const files = new Set([...proposal.fees, ...proposal.vat, ...proposal.paymentPeriods.flatMap((p) => p.quotes.slice(0, 1))].map((f) => f.documentTitle));
   const said = (quote: string, clause: string | null, title: string) => {
-    const place = clausePlace(locale, clause, title);
+    const annex = clausePlace(locale, null, title) !== null;
+    const place = [clausePlace(locale, clause, title), files.size > 1 && !annex ? isolate(title) : null].filter(Boolean).join(' · ');
     // The marks are the quote's own, so they stand at its ends whichever way the page reads.
     return `${isolate(`“${quote}”`)}${place ? ` ${place}` : ''}`;
   };

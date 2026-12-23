@@ -75,6 +75,8 @@ export const contractPageEn = {
     readOnly: 'The project manager confirms these.',
     check: 'This changed in the latest reading. Check it again.',
   },
+  /** What a field of a rule says until one is chosen. */
+  pick: { fact: 'Choose a date', task: 'Choose a task', event: 'Choose what it counts from', unit: 'Choose a unit', clause: 'Choose a clause' },
   late: {
     goLive: 'If go-live is late',
     other: 'If a date is missed',

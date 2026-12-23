@@ -18,6 +18,7 @@ import { PAGE_HREF } from '../shell/nav';
 import { Clause } from './clauses';
 import { Pairs } from './Pairs';
 import { useRefusal } from './RulePanel';
+import { milestoneOf } from './terms';
 import { useRefreshContract, type ContractShare, type FactClauses } from './useContract';
 
 type Item = ListPanelProps['groups'][number]['items'][number];
@@ -228,7 +229,7 @@ export function SharePanel({ share, view, clauses, readOnly, onPrepare, onClose 
   const w = words.day;
   const instalment = view.instalments.find((i) => i.fact.id === share.id);
   const requests = instalment?.requests.filter((r) => r.status !== 'cancelled') ?? [];
-  const task = rowsOf(view).find((r) => r.occurrence?.subject?.id === share.taskId);
+  const task = rowsOf(view).find((r) => milestoneOf(r)?.id === share.taskId);
   return (
     <Panel
       open

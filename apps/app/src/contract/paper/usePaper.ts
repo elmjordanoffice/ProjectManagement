@@ -9,6 +9,7 @@ import { moneyWords } from '../../living/words';
 import { askQuestion, type AskedQuestion } from '../../matters/questions';
 import { markContractOpened } from '../../overview/contractOpened';
 import { useSession } from '../../state/session';
+import { milestoneOf } from '../terms';
 import { settledPoints, useContract } from '../useContract';
 import { besideClauses, isKept, isOpen, type BesideClause } from './beside';
 
@@ -45,7 +46,7 @@ export function useBeside(document: NonNullable<ReturnType<typeof usePaperDocume
   const asked = useMemo<AskedQuestion[]>(() => {
     if (!data) return [];
     const rows = Object.values(data.dates.groups).flat();
-    const nameOf = (taskId: string) => rows.find((r) => r.occurrence?.subject?.id === taskId)?.label ?? null;
+    const nameOf = (taskId: string) => rows.flatMap((r) => milestoneOf(r) ?? []).find((t) => t.id === taskId)?.name ?? null;
     return data.questions.questions.map((q) => askQuestion(locale, data.dates.today, q, { missing: data.view.missing, nameOf }));
   }, [data, locale]);
 

@@ -1607,7 +1607,6 @@ export const en = {
     rule: {
       newTitle: 'Set the date for “{label}”',
       editTitle: 'Change the rule for “{label}”',
-      clauseTitle: 'A date from clause {clause}',
       quoteTitle: 'What the contract says',
       noQuote: 'No quote is kept for this fact.',
       label: 'What is due',

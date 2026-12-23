@@ -44,6 +44,7 @@ import { asItem } from '../facts/FactPanels';
 import type { Facts } from '../facts/useFacts';
 import { wasRead } from '../facts/wasRead';
 import { AnswerWays, WriteAnswer, type Answered } from '../Points';
+import { milestoneOf } from '../terms';
 import { useRefreshContract, type ContractData, type SettledPoint } from '../useContract';
 import { isOpen, pointHere, type BesideClause, type Fact, type FactHere, type Passage, type PaperDocument } from './beside';
 
@@ -394,7 +395,7 @@ function usedIn({ data }: CardOf, fact: Fact): 'schedule' | 'contract' | null {
   const { date, dueDate } = fact.fields as { date?: string | null; dueDate?: string | null };
   const on = date ?? dueDate;
   const rows = Object.values(data.dates.groups).flat();
-  if ((fact.kind === 'milestone' || fact.kind === 'deliverable') && on && rows.some((r) => r.source === 'plan' && r.occurrence && (r.occurrence.on === on || r.occurrence.candidates?.some((x) => x.date === on)))) return 'schedule';
+  if ((fact.kind === 'milestone' || fact.kind === 'deliverable') && on && rows.some((r) => milestoneOf(r) && r.occurrence && (r.occurrence.on === on || r.occurrence.candidates?.some((x) => x.date === on)))) return 'schedule';
   const { shares, penalties, undated } = data.view;
   return [...shares, ...penalties, ...undated].some((x) => x.id === fact.id) ? 'contract' : null;
 }

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { DUE_EVENTS, itemTitle, SIDES, type AnyItem, type DueRule, type DueRuleSource, type DueUnit } from '@almodeer/domain';
-import { interpolate, pluralise } from '@almodeer/i18n';
+import { contractPageWords, interpolate, pluralise } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Act, Acts, Answers, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Quote, Stepper, useLook, useTell, Words } from '../kit';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
@@ -157,9 +157,20 @@ function useConfirmed() {
   return useQuery(trpc.reading.items.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project, select: (items) => items.filter((i) => i.reviewStatus === 'confirmed' || i.reviewStatus === 'corrected') }));
 }
 
+/** The plan's work in its own order, each piece under its phase. */
+const underPhases = (tasks: readonly { id: string; name: string; wbs: string }[]) => {
+  const phases = new Map<string, { id: string; words: string; record: true; under: boolean }[]>();
+  for (const { id, name, wbs } of tasks) {
+    const phase = wbs.split('.')[0]!;
+    phases.set(phase, [...(phases.get(phase) ?? []), { id, words: name, record: true, under: wbs !== phase }]);
+  }
+  return [...phases.values()];
+};
+
 function RuleFields({ form, set, problem, initial, base, title, anchorMatched }: { form: RuleForm; set: (patch: Partial<RuleForm>) => void; problem: RuleProblem | null; initial: RuleForm; base: EditorProps['base']; title: string; anchorMatched: boolean }) {
   const { m, locale } = useLook();
   const r = m.dates.rule;
+  const { pick } = contractPageWords(locale);
   const items = useConfirmed();
   const plan = usePlan();
   const error = (...of: RuleProblem[]) => (problem && of.includes(problem) ? r.errors[problem] : null);
@@ -196,6 +207,7 @@ function RuleFields({ form, set, problem, initial, base, title, anchorMatched }:
                 label={r.anchorFact}
                 groups={[anchors.map(named)]}
                 chosen={form.anchorFactId}
+                none={pick.fact}
                 onChoose={(anchorFactId) => set({ anchorFactId })}
                 help={
                   from
@@ -213,7 +225,7 @@ function RuleFields({ form, set, problem, initial, base, title, anchorMatched }:
             plan.isPending ? (
               <Loading blocks={[{ kind: 'rows', count: 1 }]} />
             ) : (
-              <PickField label={r.anchorTask} groups={[(plan.data?.tasks ?? []).map((t) => ({ id: t.id, words: t.name, record: true }))]} chosen={form.anchorTaskId} onChoose={(anchorTaskId) => set({ anchorTaskId })} />
+              <PickField label={r.anchorTask} groups={underPhases(plan.data?.tasks ?? [])} chosen={form.anchorTaskId} none={pick.task} onChoose={(anchorTaskId) => set({ anchorTaskId })} />
             )
           ) : null}
           {form.anchorKind === 'date' ? <DayField label={r.anchorOn} value={form.anchorOn} onChange={(anchorOn) => set({ anchorOn })} error={error('anchorDate')} /> : null}
@@ -229,15 +241,15 @@ function RuleFields({ form, set, problem, initial, base, title, anchorMatched }:
       ) : null}
       {form.mode === 'on_event' ? (
         <>
-          <PickField label={r.event} groups={[DUE_EVENTS.map((id) => ({ id, words: r.events[id] }))]} chosen={form.event} onChoose={(event) => set({ event })} error={error('event')} />
+          <PickField label={r.event} groups={[DUE_EVENTS.map((id) => ({ id, words: r.events[id] }))]} chosen={form.event} none={pick.event} onChoose={(event) => set({ event })} error={error('event')} />
           <Field label={r.offset} kind="number" value={form.offsetN} onChange={(offsetN) => set({ offsetN })} error={error('offset')} />
-          <PickField label={r.unit} groups={[units(EVENT_UNITS)]} chosen={form.unit} onChoose={(unit) => set({ unit })} error={error('unit')} />
+          <PickField label={r.unit} groups={[units(EVENT_UNITS)]} chosen={form.unit} none={pick.unit} onChoose={(unit) => set({ unit })} error={error('unit')} />
           {form.event === 'delivery' ? (
             <Ask label={r.silence} answers={(['nothing', 'deemed_accepted'] as const).map((id) => ({ id, words: r.silenceOptions[id] }))} chosen={form.onSilence} onAnswer={(onSilence) => set({ onSilence })} />
           ) : null}
           {form.event === 'delivery' && form.onSilence === 'deemed_accepted' ? (
             criteria.length ? (
-              <PickField label={r.silenceClause} groups={[criteria.map(named)]} chosen={form.silenceFactId} onChoose={(silenceFactId) => set({ silenceFactId })} help={r.silenceClauseHint} error={error('silenceClause')} />
+              <PickField label={r.silenceClause} groups={[criteria.map(named)]} chosen={form.silenceFactId} none={pick.clause} onChoose={(silenceFactId) => set({ silenceFactId })} help={r.silenceClauseHint} error={error('silenceClause')} />
             ) : (
               <Words as="note" tone="mute">
                 {r.noSilenceClauses}
