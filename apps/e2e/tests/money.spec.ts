@@ -208,7 +208,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   // Deputy's hand-written reading: a change, relying on clauses 2.3 and 2.4, labelled as a test answer.
   await expect(page.getByText('Deputy reads this as a change')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText('Hand-written test answer').first()).toBeVisible();
-  await expect(page.getByText(drawn('train up to forty (40) Client staff as trainers before Go-live')).first()).toBeVisible();
+  await expect(page.getByText(/train up to forty \(40\) Client staff as trainers before Go-\u2060?live/).first()).toBeVisible();
   await expect(page.getByText('is outside the scope of this Agreement and may be added only through clause 10', { exact: false }).first()).toBeVisible();
   // The co-manager records and reads what the answer can be; only the project manager answers.
   await expect(page.getByRole('list', { name: 'What the answer can be' }).getByRole('listitem')).toHaveCount(3);
