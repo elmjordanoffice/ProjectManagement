@@ -5,7 +5,7 @@
  * their own work that waits for earlier work is told as waiting on every one of them, never as late.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { lowNote, partyWaitOf, type Confidence, type PartyWait } from '@almodeer/domain';
+import { deliveredOf, lowNote, partyWaitOf, type Confidence, type PartyDelivery, type PartyWait } from '@almodeer/domain';
 import { myPerson } from './load';
 
 export interface PartyRow extends PartyWait {
@@ -28,8 +28,10 @@ export interface PartyRow extends PartyWait {
   kept: boolean;
   /** The day it was done, once it is; null while it is open and when no day is recorded. */
   doneOn: string | null;
+  /** Delivered and waiting for them (E168); left out for anything else. It holds nothing until they were asked to answer it. */
+  delivered?: PartyDelivery;
   /**
-   * Past its date and not done. Their own side's work that waits for earlier work is told as waiting, never as
+   * Past its date, not done and not delivered. Their own side's work that waits for earlier work is told as waiting, never as
    * late: that rule protects them. What our side owes them is past its date even while it waits.
    */
   overdue: boolean;
@@ -62,13 +64,24 @@ export async function partyCommitments(tx: Tx, projectId: string, today: string)
   const doneOn = new Map(
     (await tx.execute<{ task_id: string; done_on: string | null }>(sql`select task_id, done_on::text from app.my_party_done_days(${projectId})`)).rows.map((r) => [r.task_id, r.done_on]),
   );
-  const byId = new Map(rows.map((r) => [r.task_id, { name: r.name, due: r.due, kept: r.status === 'done' }]));
+  const delivered = new Map(
+    (await tx.execute<{ task_id: string; on: string | null; answer_by: string | null }>(sql`select task_id, delivered_on::text as on, review_due::text as answer_by from app.my_party_delivered(${projectId})`)).rows.map((r) => [r.task_id, r]),
+  );
+  /** What they may read of a row's delivery, how late it was counted against the date their page gives it. */
+  const deliveryOf = (taskId: string, r: Pick<(typeof rows)[number], 'due' | 'status'>): PartyDelivery | undefined => {
+    const d = delivered.get(taskId);
+    if (!d) return undefined;
+    const dates = [r.due, contract.get(taskId) ?? null].filter((on): on is string => on !== null).sort();
+    return { on: d.on, daysAfter: deliveredOf({ status: r.status, deliveredOn: d.on, dates })?.daysAfter ?? null, answerBy: d.answer_by };
+  };
+  const byId = new Map(rows.map((r) => [r.task_id, { name: r.name, due: r.due, kept: r.status === 'done', delivered: delivered.has(r.task_id) }]));
   return {
     rows: rows.map(({ task_id, team_waits, ...r }) => {
       const wait = partyWaitOf(task_id, byId, links, today);
       const kept = r.status === 'done';
-      const overdue = !kept && r.due !== null && r.due < today && !(r.relation === 'owes' && wait.waitsToStart);
-      return { ...r, taskId: task_id, teamWaits: team_waits, agreed: r.due !== null && !contract.has(task_id), otherDue: contract.get(task_id) ?? null, ...wait, kept, doneOn: doneOn.get(task_id) ?? null, overdue };
+      const delivery = deliveryOf(task_id, r);
+      const overdue = !kept && !delivery && r.due !== null && r.due < today && !(r.relation === 'owes' && wait.waitsToStart);
+      return { ...r, taskId: task_id, teamWaits: team_waits, agreed: r.due !== null && !contract.has(task_id), otherDue: contract.get(task_id) ?? null, ...wait, kept, doneOn: doneOn.get(task_id) ?? null, ...(delivery ? { delivered: delivery } : {}), overdue };
     }),
     links: links.map((l) => ({ predecessorId: l.predecessorId, successorId: l.successorId })),
   };
