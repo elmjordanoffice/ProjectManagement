@@ -23,7 +23,7 @@ const KINDS: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
 };
 
 /** Something to write in: its label over it, and under it help, or what is wrong and how to put it right. What was typed always stays. */
-export function Field({ label, value, onChange, onSubmit, kind = 'text', placeholder, help, error, end, unlabelled = false, focused = false }: FieldProps) {
+export function Field({ label, value, onChange, onSubmit, kind = 'text', placeholder, help, error, end, unlabelled = false, focused = false, onLeave }: FieldProps) {
   const { c, dir, rtl, focusRing, letters, scale } = useLook();
   const [on, setOn] = useState(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -58,7 +58,10 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
           submitBehavior={lines ? 'newline' : 'submit'}
           autoFocus={focused}
           onFocus={() => setOn(true)}
-          onBlur={() => setOn(false)}
+          onBlur={() => {
+            setOn(false);
+            onLeave?.();
+          }}
           placeholder={placeholder}
           placeholderTextColor={c.mute}
           selectionColor={c.focus}

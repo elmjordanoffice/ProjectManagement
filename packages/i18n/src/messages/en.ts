@@ -23,6 +23,7 @@ import { whatIfEn } from './whatIfEn';
 import { notHeardEn, privateReviewEn } from './foresightBEn';
 import { portfolioEn } from './portfolioEn';
 import { benefitsEn } from './benefitsEn';
+import { exportPanelEn } from './exportPanelEn';
 import { closureEn } from './closureEn';
 import { todayAllEn } from './todayAllEn';
 import { plansEn } from './plansEn';
@@ -31,6 +32,8 @@ import { shellEn } from './shellEn';
 import { troubleEn } from './troubleEn';
 import { conversationEn } from './conversationEn';
 import { conversationRecordsEn } from './conversationRecordsEn';
+import { contractPageEn } from './contractPageEn';
+import { questionEn } from './questionEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -3039,6 +3042,7 @@ export const en = {
     },
   },
   money: moneyEn,
+  exportPanel: exportPanelEn,
   reporting: reportingEn,
   reportFiles: reportFilesEn,
   customReports: customReportsEn,
@@ -3070,6 +3074,8 @@ export const en = {
   ...shellEn,
   conversation: conversationEn,
   conversationRecords: conversationRecordsEn,
+  contractPage: contractPageEn,
+  openQuestion: questionEn,
 };
 
 export type Messages = typeof en;

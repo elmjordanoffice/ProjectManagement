@@ -21,10 +21,13 @@ import { whatIfAr } from './whatIfAr';
 import { notHeardAr, privateReviewAr } from './foresightBAr';
 import { portfolioAr } from './portfolioAr';
 import { benefitsAr } from './benefitsAr';
+import { exportPanelAr } from './exportPanelAr';
 import { closureAr } from './closureAr';
 import { todayAllAr } from './todayAllAr';
 import { conversationAr } from './conversationAr';
 import { conversationRecordsAr } from './conversationRecordsAr';
+import { contractPageAr } from './contractPageAr';
+import { questionAr } from './questionAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
 import { plansAr } from './plansAr';
@@ -3735,6 +3738,7 @@ export const ar: Messages = {
     },
   },
   money: moneyAr,
+  exportPanel: exportPanelAr,
   reporting: reportingAr,
   reportFiles: reportFilesAr,
   customReports: customReportsAr,
@@ -3766,4 +3770,6 @@ export const ar: Messages = {
   ...shellAr,
   conversation: conversationAr,
   conversationRecords: conversationRecordsAr,
+  contractPage: contractPageAr,
+  openQuestion: questionAr,
 };
