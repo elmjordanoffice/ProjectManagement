@@ -15,7 +15,7 @@ describe('the Budget page’s sentences', () => {
       const { lines, basis } = budgetHeadline(at, values, MONEY);
       return plain([lines.join(' '), basis?.words, basis?.against?.words, basis?.against?.late].filter((part) => part !== undefined).join(' | '));
     };
-    expect(said({ case: 'forecast', ...of })).toBe('SAR 3.91 million | Final cost at the cost so far | SAR 308,654 over the budget | true');
+    expect(said({ case: 'forecast', ...of })).toBe('SAR 3.91 million | Final cost if the rest costs what the work so far has | SAR 308,654 over the budget | true');
     expect(said({ case: 'forecast', ...of, atRateMinor: 359_850_000n })).toContain('SAR 1,500 inside the budget | false');
     expect(said({ case: 'forecast', ...of, atRateMinor: 360_000_000n })).toContain('on the budget | false');
     expect(said({ case: 'too_early', ...of, atRateMinor: null })).toBe('SAR 406,500 | Spent so far | Too early to forecast the final cost | false');
@@ -90,7 +90,7 @@ describe('the Budget page’s sentences', () => {
     const of = { plannedMinor: '360000000', planMinor: 360_010_000n, paceMinor: 390_865_385n };
     expect(plain(budgetEnds('en', of, MONEY).plan!)).toBe('SAR 3,600,100');
     expect(plain(budgetEnds('en', { ...of, planMinor: 363_210_000n }, MONEY).plan!)).toBe('SAR 3.63M');
-    expect(plain(budgetSaid('en', { ...of, planMinor: 363_210_000n }, MONEY))).toBe('The budget, SAR 3,600,000, cut by its lines. SAR 3,632,100 if the rest is on budget. SAR 3,908,654 at the cost so far.');
+    expect(plain(budgetSaid('en', { ...of, planMinor: 363_210_000n }, MONEY))).toBe('The budget, SAR 3,600,000, cut by its lines. SAR 3,632,100 if the rest is on budget. SAR 3,908,654 if the rest costs the same as so far.');
     expect(plain(budgetSaid('en', { ...of, planMinor: null, paceMinor: null }, MONEY))).toBe('The budget, SAR 3,600,000, cut by its lines.');
   });
 });

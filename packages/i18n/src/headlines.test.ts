@@ -138,7 +138,7 @@ describe('the large thing’s fixed forms', () => {
     const by = { minor: '30865400', digits: 2, currency: 'SAR' };
     expect(shown(headlines.budget.over(en, { sum, by }))).toEqual(['SAR 3.91 million']);
     expect(shown(headlines.budget.over(ar, { sum, by }))).toEqual(['3.91 مليون ريال']);
-    expect(plain(headlines.budget.over(en, { sum, by }))).toEqual({ words: 'Final cost at the cost so far', against: { words: 'SAR 308,654 over the budget', late: true } });
+    expect(plain(headlines.budget.over(en, { sum, by }))).toEqual({ words: 'Final cost if the rest costs what the work so far has', against: { words: 'SAR 308,654 over the budget', late: true } });
     expect(shown(headlines.budget.unspent(en, { sum: { ...sum, minor: '84000000' } }))).toEqual(['SAR 840,000']);
     for (const page of [headlines.plan, headlines.budget]) for (const [key, form] of Object.entries(page)) if (key !== 'none') expect((form as AnyForm)(en, { on: TODAY, late: 1, early: 1, sum, by }).basis, key).toBeTruthy();
   });

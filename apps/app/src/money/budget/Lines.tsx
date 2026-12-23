@@ -147,12 +147,12 @@ export function LineList({ seen: { page, forecast, readOnly }, tableHref, onLine
   );
 }
 
-/** A name with its amount at the end, on one line while both fit. */
+/** A name with its amount at the end, on one line while both fit, and at the end of the next one where they don't. */
 function Sided({ name, children }: { name: ReactNode; children: ReactNode }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 16, marginBottom: 6 }}>
       {name}
-      {children}
+      <View style={{ marginStart: 'auto' }}>{children}</View>
     </View>
   );
 }

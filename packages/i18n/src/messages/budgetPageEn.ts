@@ -16,11 +16,11 @@ export const budgetPageEn = {
   drawing: {
     said: 'The budget, {budget}, cut by its lines.',
     saidPlan: '{amount} if the rest is on budget.',
-    saidPace: '{amount} at the cost so far.',
+    saidPace: '{amount} if the rest costs the same as so far.',
     budget: 'The budget',
     plan: 'if the rest is on budget',
     over: 'Over',
-    pace: 'at the cost so far',
+    pace: 'if the rest costs the same as so far',
     rest: plural({ one: '1 more line', other: '{count} more lines' }),
   },
   /** The unit of a column of amounts, by its currency's code; any other says its code. */
@@ -58,7 +58,7 @@ export const budgetPageEn = {
   },
   sums: {
     title: 'How this is worked out',
-    pace: 'At the cost so far',
+    pace: 'If the rest costs what the work so far has',
     plan: 'If the rest is on budget',
     same: 'The work done has cost no more than it is worth, so the rest is counted at its budget.',
     rests: 'Work done is worth its share of its line’s budget. It is counted to today, and costs only to {date}. Both rest on the first {percent} of the work.',

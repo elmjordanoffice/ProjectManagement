@@ -368,26 +368,61 @@ export const headlines = {
     /** Nothing asked for yet. */
     none: fixed(['No change', 'asked for yet'], ['لم يُطلب', 'أي تغيير بعد']),
   },
+  /** One thing the client asked to change: where it stands. */
+  change: {
+    /** Nobody has answered it, and the contract gives the day to. */
+    yours: form<{ by: string }>(
+      ({ by }, on) => ['Your answer', `by ${on(by)}`],
+      ({ by }, on) => ['ردك مطلوب', `بحلول ${on(by)}`],
+    ),
+    today: fixed(['Your answer', 'is due today'], ['موعد ردك', 'اليوم']),
+    past: form<{ n: number }>(
+      ({ n }) => ['Your answer is', `${inLine(n, 'day', 'days')} late`],
+      ({ n }) => ['تأخر ردك', counted(n, DAY_LONG)],
+    ),
+    undated: fixed(['It waits', 'for your answer'], ['بانتظار', 'ردك']),
+    /** The client was asked what they mean. */
+    client: fixed(['The client is', 'to say more'], ['بانتظار', 'توضيح العميل']),
+    /** Answered: it is in the contract already. */
+    inScope: fixed(['It is in', 'the contract'], ['الطلب', 'ضمن العقد']),
+    /** Answered with a change request, by how far that has come. */
+    draft: fixed(['Its change request', 'isn’t whole yet'], ['طلب التغيير', 'لم يكتمل بعد']),
+    ready: fixed(['Its change request', 'waits for approval'], ['طلب التغيير', 'بانتظار الاعتماد']),
+    approved: fixed(['Its change request', 'can be sent'], ['طلب التغيير', 'جاهز للإرسال']),
+    sent: fixed(['It waits for', 'their signature'], ['بانتظار', 'توقيع العميل']),
+    signed: form<{ on: string }>(
+      ({ on: day }, on) => ['Signed', `on ${on(day)}`],
+      ({ on: day }, on) => ['وُقّع', `في ${on(day)}`],
+    ),
+    declined: form<{ on: string }>(
+      ({ on: day }, on) => ['They declined', `on ${on(day)}`],
+      ({ on: day }, on) => ['رفضه العميل', `في ${on(day)}`],
+    ),
+    withdrawn: form<{ on: string }>(
+      ({ on: day }, on) => ['Withdrawn', `on ${on(day)}`],
+      ({ on: day }, on) => ['سُحب الطلب', `في ${on(day)}`],
+    ),
+  },
   budget: {
-    /** The final cost at the cost so far is over the budget. */
+    /** The final cost, if the rest costs what the work so far has, is over the budget. */
     over: costed<{ sum: HeadlineSum; by: HeadlineSum }>(({ by }, locale) =>
       locale === 'ar'
         ? { words: 'التكلفة النهائية بمعدل الإنفاق الحالي', against: { words: `تتجاوز الميزانية بمبلغ ${amount(locale, by)}`, late: true } }
-        : { words: 'Final cost at the cost so far', against: { words: `${amount(locale, by)} over the budget`, late: true } },
+        : { words: 'Final cost if the rest costs what the work so far has', against: { words: `${amount(locale, by)} over the budget`, late: true } },
     ),
     /** It is inside the budget. */
     inside: costed<{ sum: HeadlineSum; by: HeadlineSum }>(({ by }, locale) =>
       locale === 'ar'
         ? { words: 'التكلفة النهائية بمعدل الإنفاق الحالي', against: { words: `دون الميزانية بمبلغ ${amount(locale, by)}`, late: false } }
-        : { words: 'Final cost at the cost so far', against: { words: `${amount(locale, by)} inside the budget`, late: false } },
+        : { words: 'Final cost if the rest costs what the work so far has', against: { words: `${amount(locale, by)} inside the budget`, late: false } },
     ),
     /** A budget and no costs. */
     unspent: costed((_, locale) =>
       locale === 'ar' ? { words: 'الميزانية', against: { words: 'لم يُصرف منها شيء بعد', late: false } } : { words: 'The budget', against: { words: 'Nothing is spent yet', late: false } },
     ),
-    /** The final cost at the cost so far is the budget itself. */
+    /** The final cost, if the rest costs what the work so far has, is the budget itself. */
     even: costed((_, locale) =>
-      locale === 'ar' ? { words: 'التكلفة النهائية بمعدل الإنفاق الحالي', against: { words: 'بقدر الميزانية', late: false } } : { words: 'Final cost at the cost so far', against: { words: 'on the budget', late: false } },
+      locale === 'ar' ? { words: 'التكلفة النهائية بمعدل الإنفاق الحالي', against: { words: 'بقدر الميزانية', late: false } } : { words: 'Final cost if the rest costs what the work so far has', against: { words: 'on the budget', late: false } },
     ),
     /** Costs, and too little work done to say where they lead: `sum` is what is spent. */
     early: costed((_, locale) =>
