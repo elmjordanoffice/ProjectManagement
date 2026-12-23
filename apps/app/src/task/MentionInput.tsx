@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { TextInput, View, type TextInputKeyPressEvent } from 'react-native';
-import { mentionMatches, mentionQuery } from '@almodeer/domain';
+import { mentionMatches, mentionQuery, mentionRuns } from '@almodeer/domain';
 import { corner, corners } from '@almodeer/tokens';
 import { edge } from '../kit/edge';
 import { useLook } from '../kit/look';
@@ -29,6 +29,7 @@ export function MentionInput({ label, value, onChange, onSend, end, focused = fa
   const query = mentionQuery(value, caret);
   const matches = useMemo(() => (query ? mentionMatches(snapshot.people, query.query) : []), [query, snapshot.people]);
   const open = on && !!query && matches.length > 0 && closedAt !== query.start;
+  const naming = open || mentionRuns(value, snapshot.people).some((run) => run.personId);
   const at = Math.min(active, Math.max(0, matches.length - 1));
 
   const pick = (person: { name: string }) => {
@@ -142,6 +143,11 @@ export function MentionInput({ label, value, onChange, onSend, end, focused = fa
         />
         {end}
       </View>
+      {naming ? (
+        <Words as="small" tone="mute" style={{ marginTop: 6 }}>
+          {w.said.namesNote}
+        </Words>
+      ) : null}
     </View>
   );
 }

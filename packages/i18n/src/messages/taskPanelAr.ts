@@ -168,6 +168,7 @@ export const taskPanelAr: typeof taskPanelEn = {
     send: 'إرسال',
     attach: 'إرفاق ملف أو صورة',
     names: 'أشخاص يمكن ذكرهم',
+    namesNote: 'ذِكر الشخص يُظهر اسمه فقط، ولا يصله أي إشعار.',
     sent: 'أُرسل',
     edited: 'معدَّل',
     ways: 'خيارات هذا التعليق',

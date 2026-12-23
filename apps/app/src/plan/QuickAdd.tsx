@@ -5,18 +5,22 @@
  */
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { interpolate } from '@almodeer/i18n';
-import { Act, DayField, Field, Go, Panel, PickField } from '../kit/parts';
+import { formatDate, interpolate } from '@almodeer/i18n';
+import { DayRuler } from '../drawings/chain';
+import { Field, Go, Panel, PickField } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { phaseOf } from '../tasks/phase';
 import { usePlanActions } from './actions';
-import type { PlanSnapshot } from './data';
-import { day, parseDay } from './format';
+import { calendarOf, type PlanSnapshot } from './data';
+import { day } from './format';
 import { todayRow } from './outline';
 import { useSaid } from './said';
+import { dayNumber, isoOf } from './scale';
 
 const NONE = '';
+/** How far ahead a task can be due, in days. */
+const FAR = 1500;
 
 export function QuickAddSheet({ open, ...rest }: { open: boolean; onClose: () => void; snapshot: PlanSnapshot; onAdded: (taskId: string) => void }) {
   return open ? <Opened {...rest} /> : null;
@@ -35,18 +39,18 @@ function Opened({ onClose, snapshot, onAdded }: { onClose: () => void; snapshot:
     return (today && phaseOf(snapshot, today)?.id) ?? NONE;
   });
   const [person, setPerson] = useState<string>(NONE);
-  const [due, setDue] = useState('');
+  const [due, setDue] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const from = snapshot.today > snapshot.projectStart ? snapshot.today : snapshot.projectStart;
-  const on = due.trim() ? parseDay(due) : null;
+  const calendar = useMemo(() => calendarOf(snapshot), [snapshot]);
 
   const submit = async () => {
     const trimmed = name.trim();
     setTried(true);
-    if (!trimmed || (due.trim() && !on)) return;
+    if (!trimmed) return;
     setSaving(true);
-    const id = await actions.addTask({ name: trimmed, parentId: phase || null, start: from, ...(on ? { deadline: on } : {}), ...(person ? { assignees: [{ personId: person, allocation: 100 }] } : {}) });
+    const id = await actions.addTask({ name: trimmed, parentId: phase || null, start: from, ...(due ? { deadline: due } : {}), ...(person ? { assignees: [{ personId: person, allocation: 100 }] } : {}) });
     setSaving(false);
     if (!id) return;
     onClose();
@@ -71,12 +75,24 @@ function Opened({ onClose, snapshot, onAdded }: { onClose: () => void; snapshot:
         {phases.length ? <PickField label={q.phase} groups={[phases.map((p) => ({ id: p.id, words: p.name, record: true })), [{ id: NONE, words: q.noPhase }]]} chosen={phase} onChoose={setPhase} /> : null}
         {snapshot.people.length ? <PickField label={q.person} groups={[snapshot.people.map((p) => ({ id: p.id, words: p.name, record: true })), [{ id: NONE, words: q.noOne }]]} chosen={person} onChoose={setPerson} /> : null}
         <View>
-          <DayField label={q.due} value={due} onChange={setDue} help={q.dueHelp} />
-          {due ? (
-            <Act small onPress={() => setDue('')}>
-              {q.noDue}
-            </Act>
-          ) : null}
+          <Words as="note" weight="600" style={{ marginBottom: 6 }}>
+            {q.due}
+          </Words>
+          <DayRuler
+            label={q.due}
+            today={snapshot.today}
+            value={due}
+            onChange={setDue}
+            onClear={() => setDue(null)}
+            first={from}
+            last={isoOf(dayNumber(from) + FAR)}
+            says={(on) => formatDate(locale, on, 'full')}
+            calendar={calendar}
+            notes={[]}
+          />
+          <Words as="small" tone="mute" style={{ marginTop: 4 }}>
+            {q.dueHelp}
+          </Words>
         </View>
         <Words as="note" tone="mute">
           {interpolate(q.planned, { date: day(locale, from) })}

@@ -167,6 +167,7 @@ export const taskPanelEn = {
     send: 'Send',
     attach: 'Attach a file or a photo',
     names: 'People to name',
+    namesNote: 'Naming someone shows their name. Nobody is notified.',
     sent: 'Sent',
     edited: 'edited',
     ways: 'What to do with this comment',

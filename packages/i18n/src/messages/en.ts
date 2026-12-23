@@ -2818,8 +2818,6 @@ export const en = {
       noOne: 'No one yet',
       due: 'Due date',
       dueHelp: 'The date it is agreed for. Leave it empty if there is none.',
-      dueNone: 'No due date',
-      noDue: 'Remove the due date',
       add: 'Add task',
       added: 'Added “{name}”',
     },
