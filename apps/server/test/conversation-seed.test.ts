@@ -98,7 +98,8 @@ describe('the demo’s conversations', () => {
       }
     }
     // Every kind was met: tasks with a date of their own, phases at each stage, and items of a backlog that have no date at all.
-    expect(seen).toEqual({ alone: 85, phases: { not_started: 5, in_progress: 4, done: 3 }, noDate: 18 });
+    // An epic whose items in sprints are all done is still in progress while others of its items wait in the backlog.
+    expect(seen).toEqual({ alone: 85, phases: { not_started: 5, in_progress: 5, done: 2 }, noDate: 18 });
   });
 
   it('move no figure of the demo’s projects', async () => {

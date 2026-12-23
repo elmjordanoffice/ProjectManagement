@@ -32,6 +32,13 @@ describe('forty more messages by one person and none by another', () => {
   let p: PlayedPortfolio;
   beforeAll(async () => {
     p = await playedPortfolio();
+    // A dependency nobody has said a word on, needed within the week, so "Not heard yet" has a line: work that waits for something late is not asked about.
+    await p.owner.query(
+      `insert into register_entry (id, org_id, project_id, kind, number, title, owner_person_id, status, raised_on, fields, state, origin, confirmed_by, confirmed_at, created_by)
+       select app.uuidv7(), $1, $2, 'dependency', coalesce(max(number), 0) + 1, 'The client’s written approval of the hosting company.', $3, 'open', '2027-02-24', '{"neededBy": "2027-03-15"}', 'confirmed', 'manager', $4, now(), $4
+       from register_entry where project_id = $2 and kind = 'dependency'`,
+      [DEMO.org, P, DEMO.people.hana, DEMO.users.layla.id],
+    );
     // One announcement, so the channel is there and everyone has something to press "Got it" on.
     await p.api('layla').conversation.announce.mutate({ projectId: P, id: uuidv7(), words: 'The design review has not started.' });
   }, 600_000);

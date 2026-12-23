@@ -223,14 +223,15 @@ describe('“Turn into…”, with Deputy off', () => {
     const open = await openCommitments();
     expect(open).toBe(24);
     // Yousef's weeks of 7 and 14 March, as days given, percent of the week and of the fullest day.
-    expect(await figures()).toEqual({ started: 12, stuck: 8, yousef: [[5, 100, 100], [5, 100, 100]] });
+    // Late work takes the days it still needs, from today: two of his are late, so a day can already hold two things.
+    expect(await figures()).toEqual({ started: 12, stuck: 8, yousef: [[7, 140, 200], [9, 180, 200]] });
     const s = await sheet('layla', M(2), 'commitment');
     const done = await records('layla').record.mutate({ projectId: P, messageId: M(2), proposalId: null, ...press(s), draft: filled(s, { title: 'Send the interface list' }), language: 'en' });
     expect(done).toMatchObject({ kind: 'commitment', record: { open: true, type: 'plan_task', name: 'Send the interface list', owners: ['Yousef Karim'], due: THURSDAY, overdue: false } });
     expect(await made()).toEqual({ ...before, tasks: before.tasks + 1, links: before.links + 1, proposals: before.proposals + 1 });
     expect(await openCommitments()).toBe(25);
-    // One more started, no more stuck, and one day of Yousef's holds two things.
-    expect(await figures()).toEqual({ started: 13, stuck: 8, yousef: [[6, 120, 200], [5, 100, 100]] });
+    // One more started, no more stuck, and one more day given to Yousef, on a day that now holds three things.
+    expect(await figures()).toEqual({ started: 13, stuck: 8, yousef: [[8, 160, 300], [9, 180, 200]] });
 
     // The task: under Design, Yousef's, with the day as its agreed date, planned from today.
     const id = done.record.open ? done.record.id : '';
