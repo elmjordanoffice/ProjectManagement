@@ -6,7 +6,7 @@
  */
 import { writeXlsx, type WriteSheet } from '@almodeer/documents';
 import { hasSameOwners, isOwnCause, lowerConfidence, placeOf, type Commitment, type Confidence } from '@almodeer/domain';
-import { contractDateText, doneText, messages, placeLabel, troubleLabel, troubleReason, waitsForText, type Locale } from '@almodeer/i18n';
+import { contractDateText, doneText, messages, placeLabel, troubleLabel, troubleReason, waitsForText, whoWaitsText, type Locale } from '@almodeer/i18n';
 import type { PartyRow } from '../commitments/party';
 import type { PlanSnapshot } from '../plan/snapshot';
 
@@ -92,7 +92,7 @@ export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], langu
       date(speaker?.checkedOn),
       date(expected),
       (r.kept ? null : waitsForText(language, r.heldUpBy.map((h) => h.name), r.forProjectTeam)) ?? '',
-      join(language, r.waiting.map((w) => w.name)),
+      whoWaitsText(language, r.waiting.map((w) => w.name), r.teamWaits),
     ];
   });
   return {

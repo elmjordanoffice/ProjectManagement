@@ -47,4 +47,7 @@ export const troubleAr: typeof troubleEn = {
   heldUpByTwo: 'معطّل بسبب عملين: {pieces}',
   heldUpByMany: plural({ few: 'معطّل بسبب {count} أعمال: {pieces}', many: 'معطّل بسبب {count} عملًا: {pieces}', other: 'معطّل بسبب {count} عمل: {pieces}' }),
   projectTeam: 'فريق المشروع',
+  projectTeamAlone: 'فريق المشروع',
+  teamWaitsOnIt: 'ينتظره فريق المشروع',
+  waitOnIt: plural({ one: 'بانتظاره: {who}', two: 'بانتظاره: {who}', few: 'بانتظاره: {who}', many: 'بانتظاره: {who}', other: 'بانتظاره: {who}' }),
 };

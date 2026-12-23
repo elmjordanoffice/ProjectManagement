@@ -151,7 +151,6 @@ export const en = {
     guestDue: '{name} is due {date}.',
     guestAgreed: '{name} was first agreed for {date}.',
     guestNoDate: '{name} is next on your side’s list.',
-    guestWaits: plural({ one: '{names} waits on it.', other: '{names} wait on it.' }),
     /**
      * Their side's work that earlier work holds up: what it waits for, by the names their own page already
      * lists, and that nothing is asked of them. Never that it is late.

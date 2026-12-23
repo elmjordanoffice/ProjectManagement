@@ -193,6 +193,26 @@ describe('the commitments on the project', () => {
     expect(vendor.commitments.some((c) => c.name === 'Client review of the design')).toBe(false);
   });
 
+  it('tells a client’s and a vendor’s representative that the project team waits on their work, and sends no name of who (E165)', async () => {
+    // Everyone on the project who is not of the reader's own party.
+    const others = async (party: string) =>
+      (await owner.query<{ name: string }>('select pe.name from person pe join party pa on pa.id = pe.party_id where pe.project_id = $1 and pa.name <> $2', [P, party])).rows.map((r) => r.name);
+    for (const [who, partyName, name] of [
+      ['salma', 'Qamar Health Cluster', 'Client review of the design'],
+      ['rami', 'Bayan Hosting', 'Production environment ready'],
+    ] as const) {
+      const party = await api(who).commitments.party.query({ projectId: P });
+      expect(party.partyName).toBe(partyName);
+      const waiting = JSON.stringify(party.commitments.map((c) => c.waiting));
+      expect([who, (await others(partyName)).filter((n) => waiting.includes(n))]).toEqual([who, []]);
+      expect(party.commitments.find((c) => c.name === name)).toMatchObject({ waiting: [], teamWaits: true });
+      // Nor on their own Today, which says the same.
+      const digest = await api(who).today.project.query({ projectId: P });
+      expect(digest.guest!.owes.find((c) => c.name === name)).toMatchObject({ waiting: 0, teamWaits: true });
+      expect([who, (await others(partyName)).filter((n) => JSON.stringify(digest.guest!.owes).includes(n))]).toEqual([who, []]);
+    }
+  });
+
   it('tells a client or vendor representative their party’s name and how the commitments on their page wait on one another', async () => {
     const party = await api('salma').commitments.party.query({ projectId: P });
     expect(party.partyName).toBe('Qamar Health Cluster');

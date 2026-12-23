@@ -21,6 +21,8 @@ export const todayAllEn = {
   lineName: '{project}: {line}',
   /** How many people wait on one of the person's own commitments: never who, across projects (docs/one-today.md section 5.1). */
   peopleWait: plural({ one: '1 person waits on it', other: '{count} people wait on it' }),
+  /** The same for a client or vendor, some of whose own side wait beside ours: ours are the project team, neither named nor counted (E165). */
+  yoursAndTeamWait: plural({ one: '1 person on your side and the project team wait on it', other: '{count} people on your side and the project team wait on it' }),
   /** The button of "Choose how the work will run", which opens the project's Today where the choices are. */
   chooseApproach: 'Choose',
   /** The button of a delivery waiting for the client's answer, whose sheet offers Accept and List defects. */

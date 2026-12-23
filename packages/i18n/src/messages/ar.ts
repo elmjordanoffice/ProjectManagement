@@ -167,14 +167,6 @@ export const ar: Messages = {
     guestDue: '«{name}»: الاستحقاق {date}.',
     guestAgreed: '«{name}»: {date}، بحسب المتفق عليه أولًا.',
     guestNoDate: '«{name}» هو التالي في قائمة جانبكم.',
-    guestWaits: {
-      zero: 'بانتظاره: {names}.',
-      one: 'بانتظاره: {names}.',
-      two: 'بانتظاره: {names}.',
-      few: 'بانتظاره: {names}.',
-      many: 'بانتظاره: {names}.',
-      other: 'بانتظاره: {names}.',
-    },
     guestWaitsForOne: '«{name}» ينتظر عملًا واحدًا من فريق المشروع: {pieces}.',
     guestWaitsForTwo: '«{name}» ينتظر عملين من فريق المشروع: {pieces}.',
     guestWaitsForMany: {

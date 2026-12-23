@@ -171,7 +171,7 @@ function digest(over: Partial<TodayDigest>): TodayDigest {
   };
 }
 const mine = (taskId: string, over: object = {}) => ({
-  taskId, name: taskId, due: '2027-02-14', otherDue: null, overdue: true, lateBy: 24, reasons: ['overdue' as const], heldUp: false, heldUpBy: [], forProjectTeam: false, waiting: 0, downstream: 0, row: 1, checkedToday: false, ...over,
+  taskId, name: taskId, due: '2027-02-14', otherDue: null, overdue: true, lateBy: 24, reasons: ['overdue' as const], heldUp: false, heldUpBy: [], forProjectTeam: false, waiting: 0, teamWaits: false, downstream: 0, row: 1, checkedToday: false, ...over,
 });
 
 describe('mattersOf', () => {

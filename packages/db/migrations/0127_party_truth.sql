@@ -19,6 +19,9 @@
 --   Their page said only that it was kept, and the date it had been due.
 -- - `app.key_date_done(project)`: whether the milestone on the contract's finish date is done, and the day,
 --   for those who read no forecast and so counted the days past the contract date of a finished project.
+-- - `app.my_party_commitments(project)` names who waits on a piece only where they are of the reader's own
+--   party, and says of anyone else that the project team waits (`team_waits`; E165, 23 December 2026). It
+--   gave a client the name of every one of our people whose work waited on theirs.
 -- - The status's evidence (migration 0038) no longer counts an owner's "at risk" on a milestone already accepted.
 
 -- A milestone owed to a party outside the team whose acceptance is recorded. Internal: it does not ask who reads.
@@ -54,9 +57,11 @@ $$;
 
 revoke all on function app.milestone_met(uuid), app.work_pieces(uuid) from public;
 
--- What a representative's page lists (migration 0011), read from the rule above.
-create or replace function app.my_party_commitments(p_project uuid)
-returns table (task_id uuid, name text, due date, percent smallint, status task_status, relation text, owners jsonb, waiting jsonb, version integer)
+-- What a representative's page lists (migration 0011), read from the rule above. Dropped first: it gives one
+-- column more, whether anyone outside the reader's party waits on the piece.
+drop function app.my_party_commitments(uuid);
+create function app.my_party_commitments(p_project uuid)
+returns table (task_id uuid, name text, due date, percent smallint, status task_status, relation text, owners jsonb, waiting jsonb, team_waits boolean, version integer)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   with me as (
     select app.guest_party(p_project) as party where app.can_see_project(p_project)
@@ -85,6 +90,16 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     select id, 'owes' as relation from owes
     union all select id, 'owed' from owed
     union all select id, 'waits_on' from waits
+  ),
+  -- Who waits on each: whoever is assigned to the unfinished work after it, other than its own owners.
+  waiter as (
+    select distinct k.predecessor_id as id, pe.id as person_id, pe.name, pe.party_id = (select party from me) as own
+    from chosen c
+    join public.task_link k on k.predecessor_id = c.id and k.type in ('FS', 'SS')
+    join public.plan_task s on s.id = k.successor_id and s.status <> 'done'
+    join public.task_assignment a on a.task_id = k.successor_id
+    join public.person pe on pe.id = a.person_id
+    where pe.id not in (select a2.person_id from public.task_assignment a2 where a2.task_id = c.id)
   )
   select l.id, l.name, l.due, l.percent, l.status, c.relation,
     (select coalesce(jsonb_agg(jsonb_build_object(
@@ -98,17 +113,14 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
          select x.confidence, x.checked_on from public.commitment_checkin x
          where x.task_id = l.id and x.person_id = pe.id order by x.checked_on desc, x.created_at desc limit 1) ci on true
        where a.task_id = l.id),
-    (select coalesce(jsonb_agg(distinct jsonb_build_object('personId', pe.id, 'name', pe.name)), '[]'::jsonb)
-       from public.task_link k
-       join public.plan_task s on s.id = k.successor_id
-       join public.task_assignment a on a.task_id = k.successor_id
-       join public.person pe on pe.id = a.person_id
-       where k.predecessor_id = l.id and k.type in ('FS', 'SS') and s.status <> 'done'
-         and pe.id not in (select a2.person_id from public.task_assignment a2 where a2.task_id = l.id)),
+    (select coalesce(jsonb_agg(jsonb_build_object('personId', w.person_id, 'name', w.name) order by w.name), '[]'::jsonb) from waiter w where w.id = l.id and w.own),
+    exists (select 1 from waiter w where w.id = l.id and not w.own),
     l.version
   from chosen c join leaf l on l.id = c.id
   order by 3 nulls last, l.name
 $$;
+revoke all on function app.my_party_commitments(uuid) from public;
+grant execute on function app.my_party_commitments(uuid) to almodeer_app;
 
 -- How the pieces of a representative's page wait on one another (migration 0118), by the same rule.
 create or replace function app.my_party_links(p_project uuid)
