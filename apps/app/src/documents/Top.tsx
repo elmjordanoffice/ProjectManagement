@@ -51,6 +51,7 @@ export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly H
     const pages = pagesOf(f);
     const reading = of.readingOf(f);
     if (!f.shared) return [reading ?? w.reading.notShared];
+    if (of.reading && reading) return [reading];
     return pages ? [`${pluralise(locale, w.page.pages, pages)}${locale === 'ar' ? '، ' : ', '}${day}`] : [interpolate(w.on[f.state as keyof typeof w.on] ?? '{date}', { date: day })];
   };
   return (
@@ -87,8 +88,7 @@ export function Readout({ title, rows, width }: { title: string; rows: readonly 
 export function useGaps(of: Shelved, onAdd: ((file: string) => void) | null): Gap[] {
   const { locale } = useLook();
   const w = documentsPageWords(locale);
-  if (of.asks.is !== 'missing') return [];
-  return of.asks.files.map((f) => {
+  return of.missing.map((f) => {
     const words = clauseLabel(locale, f.name);
     return { key: f.name, words, note: w.page.asked, said: `${words}: ${w.page.missing}. ${interpolate(w.go.add, { file: words })}`, onPress: onAdd ? () => onAdd(f.name) : null };
   });

@@ -36,6 +36,8 @@ export interface Shelved {
   /** The contract and what came with it, the contract first. */
   sources: { file: Held; of: SourceFile }[];
   asks: Asks;
+  /** What the contract names and nobody has added. */
+  missing: readonly MissingFile[];
   reading: boolean;
   canRead: boolean;
   today: string;
@@ -74,10 +76,10 @@ export function useShelf() {
   const packs = useClosureList();
 
   // A cover that isn't here yet leaves the page's shape as it is; only the files themselves are waited for.
-  const main = [items, documents, covers, ...(manages ? [missing] : [])] as const;
+  const main = [items, documents, covers, ...(manages ? [missing, state] : [])] as const;
   const failed = main.find((q) => q.isError && !q.data);
   const data = useMemo<Shelved | null>(() => {
-    if (!items.data || !documents.data || !covers.data || (manages && !missing.data)) return null;
+    if (!items.data || !documents.data || !covers.data || (manages && (!missing.data || !state.data))) return null;
     const words = covers.data.covers as Record<string, FirstWords | undefined>;
     const files = items.data.items.map((i) => heldOf(locale, m, i, words[i.id]));
     const sourceOf = new Map(documents.data.map((d) => [d.id, d]));
@@ -90,6 +92,9 @@ export function useShelf() {
     const gap = closing && manages ? check.data?.lines.find((l) => l.check === 'signed_copy_missing' && l.state === 'gap')?.items[0] : undefined;
     const unsigned = gap ? files.find((f) => f.id === gap.id) : undefined;
     const named = missing.data ?? [];
+    const toRead = running || waiting ? [] : unread;
+    // Everything else here rests on what the contract says, so it is read before anyone looks for what it names.
+    const contractFirst = !!state.data?.ai.available && toRead.some((f) => sourceOf.get(f.id)?.kind === 'contract');
     const asks: Asks = !files.length
       ? { is: 'none' }
       : !manages
@@ -98,10 +103,10 @@ export function useShelf() {
           ? { is: 'contract' }
           : unsigned
             ? { is: 'unsigned', file: unsigned, code: unsigned.item.subKind === 'change_request' ? changeCode(unsigned.item.label) : unsigned.name }
-            : named.length
+            : named.length && !contractFirst
               ? { is: 'missing', files: named }
-              : unread.length && !running && !waiting
-                ? { is: 'unread', files: unread }
+              : toRead.length
+                ? { is: 'unread', files: toRead }
                 : closing
                   ? { is: 'full', n: files.length }
                   : { is: 'here' };
@@ -113,6 +118,7 @@ export function useShelf() {
       files,
       sources,
       asks,
+      missing: named,
       reading: running || waiting,
       canRead: state.data?.ai.available ?? false,
       today: covers.data.today,
