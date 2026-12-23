@@ -44,7 +44,7 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
       )}
       <View
         style={[
-          { flexDirection: 'row', alignItems: lines ? 'flex-start' : 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: corners.field, backgroundColor: c.paper },
+          { flexDirection: 'row', alignItems: lines ? 'flex-start' : 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: corners.field, backgroundColor: c.field },
           error && !on ? edge(c.late, 2) : on ? edge(c.focus, focusRing) : edge(c.control),
         ]}
       >

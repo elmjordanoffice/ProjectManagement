@@ -1,13 +1,13 @@
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { Animated as Pulled, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
-import Animated from 'react-native-reanimated';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { formatNumber, partsWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
 import { XIcon } from '../../ui/icons';
 import { web } from '../../ui/web';
-import { Ground } from '../Ground';
+import { Glass } from '../frame/Glass';
+import { Grown } from '../frame/Grown';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words, type TextNode } from '../Words';
@@ -18,7 +18,6 @@ import { Field } from './Fields';
 import { useFold } from './Fold';
 import { putOn } from './landing';
 import { Layer } from './Layer';
-import { useComing } from './motion';
 import { Row, Rows } from './Rows';
 import { useTell } from './tell';
 import { usePull, type Pull } from './usePull';
@@ -34,8 +33,9 @@ const READ = 0.78;
 const FILLED = 0.88;
 /** A finger here moves the sheet, not the page behind it, and a pointer selects no words on the way. */
 const PULLED = web({ touchAction: 'none', userSelect: 'none' });
-/** The words fade into the foot, so no line is cut through. */
+/** The words fade out before the foot, so no line is cut through. */
 const FADE = 28;
+const FADED = `linear-gradient(#000 calc(100% - ${FADE}px), transparent)`;
 
 /** The one that is open. Another takes its place. */
 let current: (() => void) | null = null;
@@ -46,7 +46,7 @@ export function Panel({ open, ...rest }: PanelProps) {
 }
 
 function Opened({ onClose, title, mark, foot, fills = false, children }: Omit<PanelProps, 'open'>) {
-  const { c, dir, rtl, layout, locale, float, window, scale } = useLook();
+  const { c, dir, rtl, layout, locale, window, scale } = useLook();
   const insets = useContext(SafeAreaInsetsContext);
   const heading = useRef<TextNode>(null);
   const phone = layout === 'phone';
@@ -54,7 +54,6 @@ function Opened({ onClose, title, mark, foot, fills = false, children }: Omit<Pa
   const over = layout !== 'desktop';
   const share = fills ? FILLED : READ;
   const pull = usePull(share, onClose);
-  const coming = useComing(phone ? { transform: [{ translateY: window.height * share }] } : { opacity: 0, transform: [{ scale: 0.3 }] });
 
   const close = useRef(onClose);
   useEffect(() => {
@@ -72,26 +71,26 @@ function Opened({ onClose, title, mark, foot, fills = false, children }: Omit<Pa
   }, []);
 
   const under = PAD + (phone ? (insets?.bottom ?? 0) : 0);
-  const round = phone ? { borderTopStartRadius: corners.sheet, borderTopEndRadius: corners.sheet } : { borderRadius: corners.card };
   return (
     <Layer modal={over} onClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={[{ position: 'absolute', inset: 0, zIndex: 30, direction: dir }, web({ position: 'fixed' })]}>
         {over ? <Pressable aria-hidden tabIndex={-1} accessible={false} onPress={onClose} style={[{ position: 'absolute', inset: 0, backgroundColor: c.scrim }, web({ cursor: 'default' })]} /> : null}
-        <Animated.View
-          style={[
-            phone ? { marginTop: 'auto', maxHeight: '100%' } : { position: 'absolute', top: IN + (insets?.top ?? 0), bottom: IN + (insets?.bottom ?? 0), end: IN, width: Math.min(WIDTH * Math.min(scale, 1.5), window.width - IN * 2) },
-            // From Deputy's button, at the foot of the page's reading side.
-            { transformOrigin: phone ? '50% 100%' : rtl ? '100% 100%' : '0% 100%' },
-            coming,
-          ]}
+        {/* From Deputy's button, at the foot of the page's reading side. */}
+        <Grown
+          how={phone ? 'foot' : 'button'}
+          from={phone ? '50% 100%' : rtl ? '100% 100%' : '0% 100%'}
+          style={phone ? { marginTop: 'auto', maxHeight: '100%' } : { position: 'absolute', top: IN + (insets?.top ?? 0), bottom: IN + (insets?.bottom ?? 0), end: IN, width: Math.min(WIDTH * Math.min(scale, 1.5), window.width - IN * 2) }}
         >
           <Pulled.View style={phone ? [{ flexShrink: 1 }, pull.style] : { flex: 1 }}>
-            <Ground
-              of="raised"
+            <Glass
+              kind="panel"
+              radius={phone ? corners.sheet : corners.card}
+              stands={phone ? 'foot' : undefined}
               role="dialog"
               aria-modal={over || undefined}
               aria-label={title}
-              style={[{ flex: 1, gap: 14, paddingTop: phone ? PAD + 6 : PAD, boxShadow: `0px 0px 0px 1px ${c.glassEdge}, ${float}` }, round]}
+              style={{ flex: 1 }}
+              inner={{ gap: 14, paddingTop: phone ? PAD + 6 : PAD }}
             >
               <InPanel.Provider value>
                 {phone ? <Handle pull={pull} /> : null}
@@ -105,17 +104,16 @@ function Opened({ onClose, title, mark, foot, fills = false, children }: Omit<Pa
                   </View>
                 </View>
                 {/* With no foot under them its words run on to the panel's own edge. */}
-                <View style={[{ flex: 1, minHeight: 0, overflow: 'hidden', marginTop: -AIR }, foot || phone ? null : { borderBottomStartRadius: corners.card, borderBottomEndRadius: corners.card }]}>
+                <View style={[{ flex: 1, minHeight: 0, overflow: 'hidden', marginTop: -AIR }, foot ? web({ maskImage: FADED, WebkitMaskImage: FADED }) : null]}>
                   <ScrollView keyboardShouldPersistTaps="handled" style={web({ overscrollBehavior: 'contain' })} contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: AIR, paddingBottom: foot ? FADE : under }}>
                     {children}
                   </ScrollView>
-                  {foot ? <View pointerEvents="none" style={{ position: 'absolute', start: 0, end: 0, bottom: 0, height: FADE, backgroundImage: `linear-gradient(transparent, ${c.raised})` }} /> : null}
                 </View>
                 {foot ? <View style={{ gap: 8, paddingHorizontal: PAD, paddingBottom: under, marginTop: -14 }}>{foot}</View> : null}
               </InPanel.Provider>
-            </Ground>
+            </Glass>
           </Pulled.View>
-        </Animated.View>
+        </Grown>
       </KeyboardAvoidingView>
     </Layer>
   );

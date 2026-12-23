@@ -1,13 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ScrollView, View, type ViewStyle } from 'react-native';
-import Animated from 'react-native-reanimated';
 import { corners } from '@almodeer/tokens';
 import { domProps, isWeb, web } from '../../ui/web';
-import { Ground } from '../Ground';
+import { Glass } from '../frame/Glass';
+import { Grown } from '../frame/Grown';
 import { useLook } from '../look';
 import type { TargetNode } from '../Target';
 import { Layer } from './Layer';
-import { useComing } from './motion';
 import { placeBeside, type Box } from './place';
 
 /** The control that something opened from, so it can stand beside it. */
@@ -50,12 +49,11 @@ export interface FloatingProps {
  * the page scrolls, and closes on Escape, on a press elsewhere and when the keyboard leaves it.
  */
 export function Floating({ anchor, onClose, role, label, width, pad, onOpen, onKeyDown, children }: FloatingProps) {
-  const { c, dir, rtl, float, window } = useLook();
+  const { dir, rtl, window } = useLook();
   const [box, setBox] = useState<Box | null>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const node = useRef<TargetNode>(null);
   const within = () => node.current as unknown as HTMLElement | null;
-  const coming = useComing({ opacity: 0, transform: [{ scale: 0.96 }] });
 
   const look = useCallback(() => {
     anchor.current?.measureInWindow((x, y, w, h) => setBox((was) => (was && was.x === x && was.y === y && was.width === w && was.height === h ? was : { x, y, width: w, height: h })));
@@ -104,19 +102,20 @@ export function Floating({ anchor, onClose, role, label, width, pad, onOpen, onK
     <Layer modal={false} onClose={onClose}>
       <View pointerEvents="box-none" style={[{ position: 'absolute', inset: 0, zIndex: 50, direction: dir }, web({ position: 'fixed' })]}>
         {isWeb ? null : <View accessible={false} onStartShouldSetResponder={() => true} onResponderRelease={onClose} style={{ position: 'absolute', inset: 0 }} />}
-        <Animated.View style={[{ position: 'absolute', start: place?.start ?? 0, top: place?.top ?? 0, opacity: shown ? 1 : 0, borderRadius: corners.card }, shown ? coming : null]}>
-          <Ground
-            of="raised"
+        <Grown how="menu" from={rtl ? '100% 0%' : '0% 0%'} style={{ position: 'absolute', start: place?.start ?? 0, top: place?.top ?? 0, opacity: shown ? 1 : 0 }}>
+          <Glass
+            kind="panel"
+            radius={corners.card}
             onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
-            style={{ minWidth: width.min, maxWidth: most, width: width.min ? undefined : most, borderRadius: corners.card, boxShadow: `0px 0px 0px 1px ${c.glassEdge}, ${float}` }}
+            style={{ minWidth: width.min, maxWidth: most, width: width.min ? undefined : most }}
           >
-            <View ref={node} role={role} aria-label={label} {...domProps({ tabIndex: -1 })} {...(isWeb ? ({ onKeyDown: keys } as object) : null)} style={[{ borderRadius: corners.card, overflow: 'hidden' }, web({ outlineStyle: 'none' })]}>
+            <View ref={node} role={role} aria-label={label} {...domProps({ tabIndex: -1 })} {...(isWeb ? ({ onKeyDown: keys } as object) : null)} style={web({ outlineStyle: 'none' })}>
               <ScrollView style={{ maxHeight: place?.most }} contentContainerStyle={pad}>
                 {children}
               </ScrollView>
             </View>
-          </Ground>
-        </Animated.View>
+          </Glass>
+        </Grown>
       </View>
     </Layer>
   );

@@ -33,6 +33,7 @@ const words = {
     more: plural({ one: 'Show 1 more', other: 'Show {count} more' }),
     find: 'Find a name',
     found: plural({ one: '1 name', other: '{count} names' }),
+    nothingFound: 'Nothing matches “{query}”.',
     asList: 'Show as a list',
     toList: 'Back to the list',
     private: 'Private to you',
@@ -73,6 +74,7 @@ const words = {
     more: plural({ one: 'عرض واحد آخر', two: 'عرض اثنين آخرين', other: 'عرض {count} أخرى' }),
     find: 'البحث عن اسم',
     found: plural({ zero: 'لا أسماء', one: 'اسم واحد', two: 'اسمان', few: '{count} أسماء', many: '{count} اسمًا', other: '{count} اسم' }),
+    nothingFound: 'لا نتائج تطابق «{query}».',
     asList: 'عرضها كقائمة',
     toList: 'العودة إلى القائمة',
     private: 'خاص بك',
@@ -89,7 +91,7 @@ const words = {
 /** The parts' own words in one language, with those that count or name something as functions. */
 export function partsWords(locale: Locale) {
   const w = words[locale];
-  const { common, handheld, palette } = locale === 'ar' ? ar : en;
+  const { common, handheld } = locale === 'ar' ? ar : en;
   return {
     ...w,
     close: common.close,
@@ -102,7 +104,7 @@ export function partsWords(locale: Locale) {
     offline: common.offline,
     notShared: common.notFound,
     /** Nothing here answers what was typed. */
-    nothingFound: (query: string) => interpolate(palette.noResults, { query }),
+    nothingFound: (query: string) => interpolate(w.nothingFound, { query }),
     /** "4 things need you", «4 أمور بحاجة إليك». */
     needs: (count: number) => pluralise(locale, w.needs, count),
     /** A card's button: "2 of 4: Four questions for Salma". */

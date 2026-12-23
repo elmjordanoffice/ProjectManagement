@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { partsWords } from '@almodeer/i18n';
-import { corners } from '@almodeer/tokens';
+import { corners, litAction } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
 import { domProps, web } from '../../ui/web';
@@ -82,7 +82,7 @@ function Button({ look, children, wide = false, waiting = false, notYet, landing
           maxWidth: '100%',
           zIndex: 2,
         },
-        look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent } : look === 'line' ? edge(hovered ? c.ink : c.control) : { backgroundColor: c.fill },
+        look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction.held : litAction.ground, boxShadow: litAction.edges } : look === 'line' ? edge(hovered ? c.ink : c.control) : { backgroundColor: c.fill },
       ]}
     >
       {waiting ? <Spinner colour={look === 'go' ? c.onAccent : c.ink} /> : null}
