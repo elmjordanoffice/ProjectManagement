@@ -58,6 +58,8 @@ export type SecondProps = Press & {
 export type GoProps = SecondProps & {
   /** Why it can't be pressed yet. It stands beside the button, which keeps its place and can still be reached. */
   notYet?: string | null;
+  /** Where a press goes until then: to what is missing. */
+  missing?: () => void;
 };
 
 /** `Act`: the plain underlined action. */

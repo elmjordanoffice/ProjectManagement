@@ -22,6 +22,8 @@ export interface TargetProps extends Omit<PressableProps, 'style' | 'children' |
   to: Press;
   /** It can't be pressed yet. It is still reached by the keyboard, so that the reason beside it is found. */
   off?: boolean;
+  /** What a press does while it is `off`: it goes to what is missing. */
+  lacks?: (() => void) | undefined;
   /** Where the ring of the keyboard stands: around it, or inside it where a list would cut it. `none` where the part draws its own. */
   ring?: 'around' | 'inside' | 'none';
   /** A button gives a little under a press. A row doesn't. */
@@ -40,7 +42,7 @@ const forBrowser = (e: Click) => isWeb && (e.metaKey || e.ctrlKey || e.shiftKey 
 const BY_SPACE = new Set(['radio', 'checkbox', 'option', 'tab', 'menuitem', 'menuitemradio', 'menuitemcheckbox']);
 
 /** Whatever is pressed in the new look: every button, link, row and mark is one of these, so a pointer, a finger and the keyboard find them all alike. */
-export function Target({ to, off = false, ring = 'around', gives = false, style, children, role, ref, ...rest }: TargetProps) {
+export function Target({ to, off = false, lacks, ring = 'around', gives = false, style, children, role, ref, ...rest }: TargetProps) {
   const { c, focusRing, keyboard, still } = useLook();
   const router = useRouter();
   const link = to.href !== undefined;
@@ -60,7 +62,8 @@ export function Target({ to, off = false, ring = 'around', gives = false, style,
   };
   const press = (e: GestureResponderEvent) => {
     if (to.href === undefined) {
-      if (!off) to.onPress();
+      if (off) lacks?.();
+      else to.onPress();
       return;
     }
     if (!off && forBrowser(e)) return;

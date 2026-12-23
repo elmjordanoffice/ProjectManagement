@@ -6,7 +6,7 @@ import { corners, growthOf, styleOf } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
 import { CaretLeftIcon, DotsThreeIcon, XIcon } from '../../ui/icons';
 import { Icon } from '../../ui/Icon';
-import { domProps, web } from '../../ui/web';
+import { domProps, isWeb, web } from '../../ui/web';
 import { VERY_LARGE } from '../frame/fold';
 import { Glass } from '../frame/Glass';
 import { Grown } from '../frame/Grown';
@@ -98,7 +98,8 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
     if (shown.current === step) return;
     shown.current = step;
     body.current?.scrollTo({ y: 0, animated: false });
-    if (heading.current) putOn(heading.current);
+    // A field to fill in, or what a press led to, may have the keyboard already.
+    if (heading.current && !holds(body.current)) putOn(heading.current);
   }, [step]);
 
   const under = PAD + (phone ? (insets?.bottom ?? 0) : 0);
@@ -193,6 +194,9 @@ function More({ opens, onPress }: { opens: { menu: true; open: boolean }; onPres
     </Target>
   );
 }
+
+/** The keyboard is somewhere in this part of the page. */
+const holds = (part: unknown) => isWeb && (part as HTMLElement | null)?.contains(document.activeElement) === true;
 
 /** The short line at the top of a phone's sheet: it can be pulled, or pressed for the same. */
 function Handle({ pull }: { pull: Pull }) {
