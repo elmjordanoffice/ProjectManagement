@@ -72,18 +72,27 @@ export function Spare({ heading, beside = true }: { heading: string; /** In two 
   );
 }
 
-/** On a day with nothing late: what can begin, what is under way, or what comes after the first facts. */
+/** What a day with nothing late goes on with: what can begin where a date has just been met, and what is under way otherwise. */
+const goesOn = (commitments: readonly Commitment[], lead: Lead, today: string): Commitment[] => {
+  const until = addCalendarDays(today, SOON);
+  return lead.kind === 'met' ? canStart(commitments, today, (on) => on <= until) : underWay(commitments);
+};
+
+/** Whether anything stands in that part of the page; it does while it isn't known. */
+export function useGoesOn(lead: Lead): boolean {
+  const { day, today } = useDayPage();
+  return !day.work.data || goesOn(day.work.data.commitments, lead, today).length > 0;
+}
+
+/** On a day with nothing late: what can begin, or what is under way. */
 export function NextUp({ lead }: { lead: Lead }) {
   const { me, day, say, today, openTask } = useDayPage();
-  if (lead.kind === 'facts' || lead.kind === 'contract') return <Spare heading={say.parts.after} beside={false} />;
   const { work } = day;
   if (work.isError && !work.data) return <NotLoaded error={work.error} onRetry={() => void work.refetch()} />;
   if (!work.data) return <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} />;
   const { commitments, people } = work.data;
   const starts = lead.kind === 'met';
-  const until = addCalendarDays(today, SOON);
-  const rows: Commitment[] = starts ? canStart(commitments, today, (on) => on <= until) : underWay(commitments);
-  if (!rows.length) return null;
+  const rows = goesOn(commitments, lead, today);
   const byId = new Map(people.map((p) => [p.id, p]));
   return (
     <View>

@@ -22,7 +22,7 @@ import { spoken } from '../says';
 import { QuestionsBand, QuestionsCard, QuestionsFoot } from './Questions';
 import { ReplanActs, ReplanDrawing } from './Replan';
 import { useRetrospective } from '../Retrospective';
-import { ComingUp, Foot, NextUp, Spare } from './Rest';
+import { ComingUp, Foot, NextUp, Spare, useGoesOn } from './Rest';
 
 /**
  * Today for the people who run a project (docs/ui/house-style.md section 7): the one thing that matters most, drawn, with
@@ -151,7 +151,15 @@ function UnderLead({ lead }: { lead: Lead }) {
   const retrospective = useRetrospective();
   const parts = visit.shown.filter((matter) => !leads(lead, matter));
   const coming = (day.list!.comingUp ?? []).length > 0;
-  const after = (day.list!.later ?? []).length > 0 || (lead.kind !== 'facts' && lead.kind !== 'contract');
+  const quietDay = lead.kind === 'met' || lead.kind === 'open' || lead.kind === 'clear';
+  const goesOn = useGoesOn(lead) && quietDay;
+  const spare = (day.list!.later ?? []).length > 0;
+  const after = goesOn || spare;
+  // A day with nothing late has the time for what has no date, so that follows what is under way.
+  const next = (halves: boolean) => [
+    goesOn ? <NextUp key="next" lead={lead} /> : null,
+    spare ? <Spare key="spare" heading={lead.kind === 'facts' || lead.kind === 'contract' ? say.parts.after : say.parts.spare} beside={halves} /> : null,
+  ];
   if (!parts.length && !retrospective && !['chain', 'late', 'aside'].includes(lead.kind)) {
     return (
       <>
@@ -160,7 +168,7 @@ function UnderLead({ lead }: { lead: Lead }) {
             <Cols apart={36}>
               {after ? (
                 <Col of={6}>
-                  <NextUp lead={lead} />
+                  <Pile>{next(false)}</Pile>
                 </Col>
               ) : null}
               {coming ? (
@@ -190,11 +198,9 @@ function UnderLead({ lead }: { lead: Lead }) {
   );
   const looks = parts.filter((matter) => matter.kind === 'look_back').map(part);
   const others = parts.filter((matter) => matter.kind !== 'questions' && matter.kind !== 'look_back').map(part);
-  const quietDay = lead.kind === 'met' || lead.kind === 'open' || lead.kind === 'clear';
-  const next = quietDay ? <NextUp key="next" lead={lead} /> : (day.list!.later ?? []).length ? <Spare key="spare" heading={lead.kind === 'facts' ? say.parts.after : say.parts.spare} /> : null;
   const ahead = coming ? <ComingUp key="ahead" /> : null;
   // What needs a person has the wider side: a decision to look back on stands beside work, or in its place.
-  const first = [...(others.length ? others : looks), retrospective, next].filter(Boolean);
+  const first = [...(others.length ? others : looks), retrospective, ...next(true)].filter(Boolean);
   const beside = [...(others.length ? looks : []), ahead].filter(Boolean);
   return (
     <>
@@ -224,8 +230,8 @@ function UnderLead({ lead }: { lead: Lead }) {
             {others}
             {looks}
             {retrospective}
-            {quietDay ? next : ahead}
-            {quietDay ? ahead : next}
+            {quietDay ? next(true) : ahead}
+            {quietDay ? ahead : next(true)}
           </Pile>
         )}
         <Foot rule />

@@ -76,11 +76,13 @@ const good = on('2027-02-28', {
   done: DESIGNED,
 });
 
-const clear = on('2027-04-18', {
+const quiet = {
   coming: [coming('Production environment ready', '2027-05-13'), coming('Anonymised test data from the client', '2027-05-23'), coming('Release for user acceptance testing', '2027-06-15', '2027-06-22')],
   done: BUILT,
   part: { 'Integrate with the hospital information system': 70, 'Build test results and prescription renewals': 60, 'Production environment ready': 40 },
-});
+};
+
+const SPARE: Matters['later'] = [{ key: 'approach', kind: 'approach', count: 1 }, { key: 'second-charter', kind: 'secondOpinion', count: 3, plan: 'charter' }, { key: 'lessons', kind: 'lessons', count: 5 }];
 
 const KINDS = { scope: 4, deliverable: 5, acceptance_criterion: 2, milestone: 7, payment_term: 6, penalty: 1, obligation: 8 };
 const fresh: Answers = {
@@ -133,7 +135,10 @@ const flowing: Answers = {
 export default {
   trouble: page(living(matters)),
   good: page(good),
-  clear: page(clear),
+  clear: page(on('2027-04-18', quiet)),
+  /** A quiet day has the time for what has no date: after what is under way, or alone where nothing is. */
+  spare: page(on('2027-04-18', { ...quiet, later: SPARE })),
+  idle: page({ ...on('2027-01-11', { later: SPARE.slice(0, 1) }), 'commitments.list': { ...work, commitments: [] } }),
   new: page(fresh),
   due: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') } }),
   asides: page(living({ ...matters, matters: asides })),
