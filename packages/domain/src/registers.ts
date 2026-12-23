@@ -188,6 +188,9 @@ const words = (max: number = LIMIT.text) => z.string().trim().min(1).max(max).nu
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
 const rating = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.enum(LEVELS)]).nullable();
 
+/** The longest each of an entry's words may be, for whoever types them. */
+export const ENTRY_LIMITS = LIMIT;
+
 export const DEPENDENCY_DIRECTIONS = ['we_wait', 'they_wait'] as const;
 export type DependencyDirection = (typeof DEPENDENCY_DIRECTIONS)[number];
 

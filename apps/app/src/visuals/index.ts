@@ -12,7 +12,6 @@ export { ThumbnailGrid, type Thumbnail } from './ThumbnailGrid';
 export { TimeBlocks, type TimeItem } from './TimeBlocks';
 export { TodayRing } from './TodayRing';
 export { WorkBar } from './WorkBar';
-export { BenefitLinks, type BenefitNode, type DeliverableNode } from './BenefitLinks';
 export { DateDots, type DateDot } from './DateDots';
 export { Lanes, type Lane, type LaneMark } from './Lanes';
 export { PartsBars, type PartsBar as PartsBarsRow } from './PartsBars';

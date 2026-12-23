@@ -68,6 +68,7 @@ const spelt = (n: number, noun: Noun, names: readonly string[] = ARABIC.masculin
 /** A verb before its count: «بقي يوم», «بقيت 5 أيام», «بقي 11 يومًا». */
 const stays = (n: number, noun: Noun) => `${pick(n, ['بقي', 'بقي', 'بقيت', 'بقي'])} ${counted(n, noun)}`;
 
+const BENEFIT: Noun = ['منفعة واحدة', 'منفعتان', 'منافع', 'منفعة'];
 const DAY: Noun = ['يوم واحد', 'يومان', 'أيام', 'يومًا', 'يوم'];
 /** After «منذ», «خلال», «بـ» and as the length of a delay. */
 const DAY_OF: Noun = ['يوم واحد', 'يومين', 'أيام', 'يومًا', 'يوم'];
@@ -745,17 +746,47 @@ export const headlines = {
     /** A benefit is short of its target. */
     short: form<{ n: number }>(
       ({ n }) => (n < 100 ? [atStart(n, 'benefit is short', 'benefits are short'), n === 1 ? 'of its target' : 'of their targets'] : [atStart(n, 'benefit', 'benefits'), 'short of their target']),
-      ({ n }) => [counted(n, ['منفعة واحدة', 'منفعتان', 'منافع', 'منفعة']), 'دون المستهدف'],
+      ({ n }) => [counted(n, BENEFIT), 'دون المستهدف'],
     ),
     /** Every benefit that can be judged has met its target. */
     met: form<{ n: number }>(
       ({ n }) => [atStart(n, 'benefit', 'benefits'), 'met, none short'],
       ({ n }) => [`تحققت ${counted(n, ['منفعة', 'منفعتان', 'منافع', 'منفعة'])}`, 'ولا منفعة دون المستهدف'],
     ),
-    /** Go-live hasn't happened, or too few values to judge. */
+    /** A benefit's target date came with its value short of it. */
+    missed: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'benefit missed', 'benefits missed'), n === 1 ? 'its target date' : 'their target dates'],
+      ({ n }) => [counted(n, BENEFIT), 'دون المستهدف في موعده'],
+    ),
+    /** The only ones with an answer were marked as not realised. */
+    notRealised: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'benefit', 'benefits'), 'not realised'],
+      ({ n }) => [counted(n, BENEFIT), n === 2 ? 'غير محققتين' : 'غير محققة'],
+    ),
+    /** Too few values to judge any of them. */
+    few: fixed(['Too early to say what', 'the benefits show'], ['من المبكر الحكم', 'على المنافع']),
+    /** Measuring has started, and nothing is recorded. */
+    empty: fixed(['No benefit has', 'a value yet'], ['لا قيمة مسجَّلة', 'لأي منفعة بعد']),
+    /** Go-live hasn't happened. */
     early: fixed(['Benefits are measured', 'after go-live'], ['تُقاس المنافع', 'بعد التشغيل']),
+    /** The same where one waits for something other than go-live. */
+    waits: fixed(['No benefit is', 'measured yet'], ['لم يبدأ بعد', 'قياس المنافع']),
+    /** Measuring has stopped for all of them. */
+    stopped: fixed(['No benefit is', 'still measured'], ['لم تعد أي منفعة', 'قيد القياس']),
     /** No benefit recorded. */
     none: fixed(['No benefits yet'], ['لا منافع بعد']),
+    /** Importing their values: before a file is chosen, and what the chosen one adds. */
+    bring: fixed(['Bring in values', 'from a file'], ['استيراد القيم', 'من ملف']),
+    adds: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'value', 'values'), 'will be added'],
+      ({ n }) => [`تُضاف ${counted(n, ['قيمة واحدة', 'قيمتان', 'قيم', 'قيمة'])}`, 'من هذا الملف'],
+    ),
+    /** It adds nothing, and holds other figures than the ones that are recorded. */
+    differs: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'value differs', 'values differ'), 'from what is recorded'],
+      ({ n }) => [`${counted(n, ['قيمة واحدة', 'قيمتان', 'قيم', 'قيمة'])} ${n === 2 ? 'تختلفان' : 'تختلف'}`, 'عمّا سُجّل'],
+    ),
+    nothing: fixed(['Nothing new', 'in this file'], ['لا جديد', 'في هذا الملف']),
   },
   /** One benefit. `left` is a value as `formatPercent` or `formatMoney` writes it, so that Arabic keeps a sign on its own side of the figure; what it counts is said in the line under the large thing. */
   benefit: {
@@ -764,6 +795,32 @@ export const headlines = {
       ({ left, by }, on) => [`${left} to go`, `by ${on(by)}`],
       ({ left, by }, on) => [`المتبقي ${left}`, `بحلول ${on(by)}`],
     ),
+    /** The same without a day its target is due. */
+    open: form<{ left: string }>(
+      ({ left }) => [`${left} to go`],
+      ({ left }) => [`المتبقي ${left}`],
+    ),
+    /** Its target date came with its value short of it. */
+    missed: form<{ left: string; by: string }>(
+      ({ left, by }, on) => [`${left} short`, `on ${on(by)}`],
+      ({ left, by }, on) => [`ينقصها ${left}`, `في موعدها ${on(by)}`],
+    ),
+    /** The same where its target has no figure to be short of. */
+    passed: fixed(['Its target date', 'has passed'], ['مضى الموعد', 'المحدد للمستهدف']),
+    /** It is measured, and nothing says what it should reach. */
+    noTarget: fixed(['Measured, without', 'a target'], ['تُقاس دون', 'قيمة مستهدفة']),
+    /** Someone marked it as realised. */
+    realised: form<{ on: string }>(
+      ({ on: day }, on) => ['Realised', `on ${on(day)}`],
+      ({ on: day }, on) => ['تحققت', `في ${on(day)}`],
+    ),
+    /** Someone stopped its measuring. */
+    stopped: form<{ on: string }>(
+      ({ on: day }, on) => ['Measuring stopped', `on ${on(day)}`],
+      ({ on: day }, on) => ['توقف القياس', `في ${on(day)}`],
+    ),
+    /** Someone marked it as not realised, without a figure to say by how much. */
+    unrealised: fixed(['Not realised'], ['غير محققة']),
     /** Someone marked it as not realised. */
     no: form<{ left: string }>(
       ({ left }) => ['Not realised,', `${left} short`],
@@ -779,6 +836,19 @@ export const headlines = {
       ({ n }) => ['Too early to say:', `${word(n)} more ${n === 1 ? 'value' : 'values'}`],
       ({ n }) => ['من المبكر الحكم', `بقيت ${pick(n, ['قيمة واحدة', 'قيمتان', 'ثلاث قيم', ''])}`],
     ),
+    /** Measuring has started, and it has no value. */
+    empty: fixed(['No value', 'recorded yet'], ['لم تُسجَّل', 'أي قيمة بعد']),
+    /** Measuring hasn't started: after go-live, after another milestone, or on a day. */
+    live: fixed(['Measured', 'after go-live'], ['تُقاس', 'بعد التشغيل']),
+    after: fixed(['Measured after', 'its milestone'], ['تُقاس', 'بعد اكتمال مَعلَمها']),
+    starts: form<{ on: string }>(
+      ({ on: day }, on) => ['Measuring starts', `on ${on(day)}`],
+      ({ on: day }, on) => ['يبدأ القياس', `في ${on(day)}`],
+    ),
+    /** Its milestone is done and nothing says on which day. */
+    undated: fixed(['It needs a day', 'to measure from'], ['يلزمها يوم', 'يبدأ منه القياس']),
+    /** How it is measured isn't set. */
+    unset: fixed(['How it is measured', 'isn’t set yet'], ['لم تُحدَّد بعد', 'طريقة القياس']),
   },
   knowledge: {
     /** Lessons that fit what is open now. */

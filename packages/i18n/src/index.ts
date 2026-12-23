@@ -45,5 +45,6 @@ export * from './frameWords';
 export * from './planWords';
 export * from './clausePlace';
 export * from './scopePageWords';
+export * from './benefitPageWords';
 export * from './conversationWords';
 export * from './conversationRecordWords';

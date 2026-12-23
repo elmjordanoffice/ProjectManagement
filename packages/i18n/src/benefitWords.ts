@@ -198,28 +198,3 @@ export function benefitDueCaption(locale: Locale, since: string): string {
 export function archivedDueLine(locale: Locale, archivedOn: string, due: number): string {
   return pluralise(locale, words(locale).due.archived, due, { date: longDate(locale, archivedOn) });
 }
-
-/**
- * The benefit progress visual's title: the answer for the benefit most worth a look (section 5.6). The
- * one that missed its date; else the one with a value due longest; else how many have met their target.
- */
-export function benefitProgressTitle(
-  locale: Locale,
-  t: { missed: string | null; due: { label: string; every: BenefitEveryForWords | undefined; period: string } | null; met: number; total: number },
-): string {
-  const p = words(locale).progress;
-  if (t.missed) return interpolate(p.titleMissed, { label: t.missed });
-  if (t.due) return interpolate(p.titleDue, { label: t.due.label, period: benefitPeriod(locale, t.due.every, t.due.period) });
-  // The whole counted with its own noun, «من أصل 3 منافع», so the Arabic keeps its verb beside its object.
-  const total = pluralise(locale, p.total, t.total);
-  if (t.met === 0) return interpolate(p.titleNoneMet, { total });
-  return pluralise(locale, p.titleMet, t.met, { total });
-}
-
-/** How measuring starts, as the measure's field reads: "When Go-live is done", "On 1 February 2027". */
-export function measureFromWords(locale: Locale, start: StartForWords): string {
-  const m = words(locale).measure;
-  if (start.kind === 'go_live') return m.fromGoLive;
-  if (start.kind === 'milestone') return interpolate(m.fromMilestone, { milestone: start.name });
-  return interpolate(m.fromDate, { date: longDate(locale, start.date) });
-}

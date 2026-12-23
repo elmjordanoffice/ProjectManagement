@@ -1,130 +1,295 @@
 /**
- * Plan → Scope and quality → Benefits once a benefit's measuring has started (docs/closure-and-portfolio.md
- * section 5.6). It answers "Is the project delivering what it was for?" first: "3 benefits: 1 realised,
- * 1 short of its target, 1 too early to say.", over the benefit progress visual, whose title answers for
- * the benefit most worth a look, and "Show as a list" for its text, where each benefit's name wraps in
- * full. Each row opens the benefit; the managers see "Due" beside each benefit with a value due, and
- * "Import values" under the benefits in either view. Before any benefit's measuring starts, step 3b's
- * page stays as it is (ScopeScreen).
+ * Benefits (docs/ui/pages/roles.md section 13): how many are short of their target, each before and after against its
+ * target on one scale, what comes next, and how their values come in. Managers add and confirm them; whoever answers for one
+ * records its values; everyone else reads those that are shared with them.
  */
-import { useRouter, type Href } from 'expo-router';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { stateCounts } from '@almodeer/domain';
-import { benefitProgressTitle, benefitsStatesSentence, detailLine, interpolate, pluralise } from '@almodeer/i18n';
-import { radius, space } from '@almodeer/tokens';
-import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Group, GroupRow, Skeleton, Tag, Text } from '../ui';
-import { FileArrowUpIcon } from '../ui/icons';
-import { ShowAsList, useShowAsList } from '../ui/ShowAsList';
-import { AnswerCard } from '../registers/Page';
-import type { BenefitItem, BenefitsList } from './data';
-import { BenefitProgress } from './ProgressRows';
-import { nameOf, periodOf, stateLine, stateWord } from './words';
+import { benefitCount, benefitName, benefitPageWords, benefitsHeadline, benefitWhen, interpolate, isolateName, pluralise, slipDay, type SlipReader } from '@almodeer/i18n';
+import { Tracks } from '../drawings/benefit';
+import { Act, Acts, Band, DatedRow, Facts, Go, Heading, ListPanel, Row, Rows, Second, useLook, Words } from '../kit';
+import { useSaving } from '../lib/useSaving';
+import type { Entry, OpenGap } from '../registers/data';
+import { ExportPanel } from '../registers/ExportPanel';
+import { ScopeFrame, type ScopeViews } from '../registers/scope/ScopeFrame';
+import { Two } from '../registers/Two';
+import { useSaid } from '../registers/useSaid';
+import { composeNext, standingCounts, stoneOf, type NextUp } from './compose';
+import type { BenefitsActs, BenefitsSeen } from './contract';
+import { DraftsPanel } from './DraftsPanel';
+import { FormPanel } from './FormPanel';
+import { NotDone } from './NotDone';
+import { RecordPanel } from './RecordPanel';
+import { benefitHref, factsOf, IMPORT_HREF, standsOf, trackOf, tracksSaid } from './say';
+import { WhyPanel } from './WhyPanel';
 
-/**
- * The Benefits page while it loads, shaped like what it stands for (docs/closure-and-portfolio.md section
- * 3.5, "The rows' skeleton"): the sentence, then a card of progress rows, each a title over its track.
- */
-export function BenefitsSkeleton() {
-  const t = useTheme();
+export type BenefitsOpen = { is: 'list' | 'add' | 'export' } | { is: 'drafts'; only?: string | null } | { is: 'record'; id: string; for: string } | { is: 'change'; entry: Entry } | { is: 'excuse'; gap: OpenGap };
+
+export interface BenefitsViewProps {
+  seen: BenefitsSeen;
+  acts: BenefitsActs;
+  views: ScopeViews;
+  /** Where the full table is. */
+  tableHref: string;
+  opens?: BenefitsOpen | null;
+}
+
+/** How many of what comes next stand on the page before the rest are left to the full table. */
+const NEXT = 6;
+
+export function BenefitsView({ seen, acts, views, tableHref, opens = null }: BenefitsViewProps) {
+  const { locale, layout } = useLook();
+  const { today, manages, archivedOn, benefits, gaps, answerers } = seen;
+  const w = benefitPageWords(locale);
+  const at: SlipReader = { locale, today };
+  const [open, setOpen] = useState<BenefitsOpen | null>(opens);
+  const { tell, said } = useSaid('benefits-said');
+  const { counts, untold } = standingCounts(benefits);
+  const phone = layout === 'phone';
+  // Nothing about a benefit is changed on an archived project; its values are still recorded.
+  const changes = manages && archivedOn === null;
+  const drafts = changes ? seen.drafts : [];
+  const lacks = changes && gaps.length > 0;
+  const close = () => setOpen(null);
+  const done = (words: string, back?: () => Promise<unknown>) => (close(), tell(words, back));
+  const recorded = open?.is === 'record' ? benefits.find(({ id }) => id === open.id) : undefined;
+  const Add = benefits.length || drafts.length ? Second : Go;
   return (
-    <View aria-busy aria-label={t.m.common.loading} role="progressbar" style={{ gap: space[4] }} testID="benefits-skeleton">
-      <Skeleton width="70%" height={22} />
-      <Card padding={space[5]}>
-        <View style={{ gap: space[5] }}>
-          <Skeleton width="55%" height={18} />
-          {[0, 1, 2].map((i) => (
-            <View key={i} style={{ gap: space[2] }}>
-              <Skeleton width={i === 1 ? '62%' : '48%'} height={14} />
-              <View style={{ height: 12, justifyContent: 'center' }}>
-                <View style={{ height: 4, borderRadius: radius.pill, backgroundColor: t.c.fill }} />
-                <View style={{ position: 'absolute', start: `${[38, 64, 22][i]}%`, width: 12, height: 12, borderRadius: 6, backgroundColor: t.c.fill }} />
+    <>
+      <ScopeFrame
+        views={views}
+        says={benefitsHeadline(at, counts, untold)}
+        ends={benefits.length && !lacks ? 'quiet' : 'paper'}
+        end={
+          benefits.length ? (
+            <Acts>
+              <Act small onPress={() => setOpen({ is: 'list' })}>
+                {w.asList}
+              </Act>
+              {changes ? <Second onPress={() => setOpen({ is: 'add' })}>{w.add}</Second> : null}
+            </Acts>
+          ) : null
+        }
+        top={
+          <>
+            {drafts.length ? (
+              <View style={{ marginTop: phone ? 20 : 26 }}>
+                <Drafted count={drafts.length} onRead={() => setOpen({ is: 'drafts' })} onAll={() => acts.confirm(drafts)} />
               </View>
+            ) : null}
+            {said ? <View style={{ marginTop: phone ? 18 : 22 }}>{said}</View> : null}
+            {benefits.length ? (
+              <View style={{ marginTop: phone ? 26 : 32 }}>
+                <Tracks rows={benefits.map((b) => trackOf(at, b))} said={tracksSaid(at, benefits)} onRest={() => setOpen({ is: 'list' })} />
+              </View>
+            ) : (
+              <View style={{ marginTop: phone ? 20 : 26, gap: 20, maxWidth: 620 }}>
+                <Words tone="mute">{changes ? w.none : w.noneRead}</Words>
+                {changes ? (
+                  <Acts>
+                    <Add wide={phone} onPress={() => setOpen({ is: 'add' })}>
+                      {w.add}
+                    </Add>
+                  </Acts>
+                ) : null}
+              </View>
+            )}
+          </>
+        }
+      >
+        {benefits.length ? (
+          <Band ground="quiet">
+            <Two>
+              <Next at={at} benefits={benefits} tableHref={tableHref} onRecord={(id, on) => setOpen({ is: 'record', id, for: on })} />
+              <Values seen={seen} tableHref={tableHref} onExport={() => setOpen({ is: 'export' })} />
+            </Two>
+          </Band>
+        ) : null}
+        {lacks ? (
+          <Band>
+            <Heading>{w.gaps.title}</Heading>
+            <View style={{ marginTop: 10 }}>
+              <Lacking gaps={gaps} benefits={benefits} onExcuse={(gap) => setOpen({ is: 'excuse', gap })} />
             </View>
-          ))}
-        </View>
-      </Card>
+          </Band>
+        ) : null}
+      </ScopeFrame>
+      <ListPanel
+        open={open?.is === 'list'}
+        onClose={close}
+        title={pluralise(locale, w.all, benefits.length)}
+        groups={[{ id: 'all', items: benefits.map((b) => ({ id: b.id, name: benefitName(b.title), state: stoneOf(b), note: <Facts of={[standsOf(at, b), ...factsOf(at, b)]} />, open: { href: benefitHref(b.id) } })) }]}
+      />
+      {open?.is === 'add' || open?.is === 'change' ? (
+        <FormPanel
+          entry={open.is === 'change' ? open.entry : null}
+          answerers={answerers}
+          onSave={async (input) => {
+            if (open.is === 'change') {
+              await acts.change(open.entry, input);
+              setOpen({ is: 'drafts' });
+            } else done(interpolate(w.form.added, { label: (await acts.add(input)).label }));
+          }}
+          onClose={open.is === 'change' ? () => setOpen({ is: 'drafts' }) : close}
+        />
+      ) : null}
+      {open?.is === 'drafts' ? <DraftsPanel drafts={drafts} only={open.only} acts={acts} onChange={(entry) => setOpen({ is: 'change', entry })} onClose={close} onDone={done} /> : null}
+      {open?.is === 'record' && recorded ? <RecordPanel benefit={recorded} today={today} of={{ correcting: false, kind: 'value', for: open.for }} onSave={(input) => acts.record(recorded, input)} onClose={close} onDone={done} /> : null}
+      {open?.is === 'excuse' ? (
+        <WhyPanel
+          title={w.gaps.fineTitle}
+          name={benefitName(benefitOf(benefits, open.gap)?.title ?? '')}
+          body={lackOf(w.gaps, open.gap)}
+          label={w.gaps.why}
+          missing={w.gaps.whyMissing}
+          action={w.gaps.keep}
+          onSave={async (why) => done(w.gaps.done, await acts.excuse(open.gap, why!))}
+          onClose={close}
+        />
+      ) : null}
+      <ExportPanel open={open?.is === 'export'} onClose={close} title={w.values.exportTitle} external={manages} link={acts.exportLink} />
+    </>
+  );
+}
+
+/** The benefits somebody drafted: they stand nowhere until a manager has confirmed them. */
+function Drafted({ count, onRead, onAll }: { count: number; onRead: () => void; onAll: () => Promise<void> }) {
+  const { locale, layout } = useLook();
+  const w = benefitPageWords(locale).drafts;
+  const { busy, error, save } = useSaving();
+  const phone = layout === 'phone';
+  return (
+    <View style={phone ? { gap: 14 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 32, rowGap: 12 }}>
+      <Words as="name" heading={2} style={phone ? undefined : { flexShrink: 1 }}>
+        {pluralise(locale, w.title, count)}
+      </Words>
+      <Acts>
+        <Go onPress={onRead}>{pluralise(locale, w.read, count)}</Go>
+        <Act waiting={busy} onPress={() => save(onAll)}>
+          {pluralise(locale, w.all, count)}
+        </Act>
+      </Acts>
+      {error ? <NotDone error={error} /> : null}
     </View>
   );
 }
 
-/** Whether the Benefits page answers with what the values show: once any benefit's measuring has started, or a verdict is recorded. */
-export function measuringStarted(list: BenefitsList | undefined): boolean {
-  return !!list && list.benefits.some((b) => b.state !== 'not_started' || b.verdict !== null);
-}
-
-/** The benefit most worth a look, for the visual's title: the one that missed its date; else the one with a value due longest; else how many met. */
-function titleOf(t: ReturnType<typeof useTheme>, benefits: readonly BenefitItem[]): string {
-  const missed = benefits.find((b) => b.state === 'missed');
-  const due = [...benefits].filter((b) => b.due.length > 0).sort((a, b) => a.due[0]!.localeCompare(b.due[0]!))[0];
-  const met = benefits.filter((b) => b.state === 'met' || b.state === 'realised').length;
-  return benefitProgressTitle(t.locale, {
-    missed: missed ? (missed.label ?? missed.title) : null,
-    due: due ? { label: due.label ?? due.title, every: due.measure.every, period: due.due[0]! } : null,
-    met,
-    total: benefits.length,
-  });
-}
-
-/** A benefit's name and what its values show are read whole on a row, never cut short. */
-const NAME_LINES = 8;
-
-export function MeasuredBenefits({ list, children }: { list: BenefitsList; children?: React.ReactNode }) {
-  const t = useTheme();
-  const w = { m: t.m, locale: t.locale };
-  const router = useRouter();
-  const asList = useShowAsList();
-  const p = t.m.benefits.progress;
-  const benefits = list.benefits;
-  const sentence = benefitsStatesSentence(t.locale, stateCounts(benefits.map((b) => b.state)));
-  const open = (id: string) => router.push(`/plan/scope/benefits/${id}` as Href);
-  const summary = pluralise(t.locale, p.summary, benefits.filter((b) => b.state !== 'not_started').length);
+/** What comes next, by day: the values that wait, the ones that can be recorded soon, and the targets that fall due. */
+function Next({ at, benefits, tableHref, onRecord }: { at: SlipReader; benefits: BenefitsSeen['benefits']; tableHref: string; onRecord: (id: string, on: string) => void }) {
+  const { locale } = at;
+  const w = benefitPageWords(locale).next;
+  const next = composeNext(benefits, at.today);
+  const shown = next.length > NEXT ? next.slice(0, NEXT) : next;
+  const waits = benefits.some(({ state, start }) => state === 'not_started' && start?.kind === 'go_live' && !start.undated);
   return (
-    <View style={{ gap: space[4] }}>
-      <AnswerCard sentence={sentence} testID="register-answer" sentenceTestID="benefits-sentence">
-        <View style={{ gap: space[3] }}>
-          <ShowAsList list={asList} toList={p.showList} toVisual={p.showVisual} />
-          {asList ? null : (
-            <>
-              <Text variant="headline" level={3}>
-                {titleOf(t, benefits)}
-              </Text>
-              <BenefitProgress benefits={benefits} title={titleOf(t, benefits)} summary={summary} showDue={list.manages} onOpen={open} />
-            </>
-          )}
-        </View>
-      </AnswerCard>
-      {asList ? (
-        <Group label={t.m.registerPages.names.benefits}>
-          {benefits.map((b) => {
-            const due = list.manages && b.due.length > 0 ? interpolate(p.dueFor, { period: periodOf(w, b, b.due[0]!) }) : null;
-            const word = stateWord(w, b);
-            return (
-              <GroupRow
-                key={b.id}
-                title={nameOf(b)}
-                subtitle={detailLine(t.locale, [due, stateLine(w, b)])}
-                titleLines={NAME_LINES}
-                subtitleLines={NAME_LINES}
-                trailing={<Tag label={word} outline={b.state !== 'realised'} />}
-                description={word}
-                onPress={() => open(b.id)}
-              />
-            );
-          })}
-        </Group>
-      ) : null}
-      {list.archivedOn ? (
-        <Text variant="footnote" tone="muted">
-          {t.m.benefits.view.archived}
-        </Text>
-      ) : null}
-      {list.manages ? (
-        <View style={{ alignItems: 'flex-start' }}>
-          <Button label={t.m.benefits.import.open} icon={FileArrowUpIcon} variant="secondary" onPress={() => router.push('/plan/scope/benefits/import' as Href)} />
-        </View>
-      ) : null}
-      {children}
+    <View>
+      <Heading>{w.title}</Heading>
+      <View style={{ marginTop: 10, gap: 14 }}>
+        {next.length ? (
+          <Rows label={w.title}>
+            {shown.map((one) => (
+              <Coming key={`${one.is}:${one.on}:${'benefits' in one ? one.every : one.benefit.id}`} one={one} at={at} two={shown.some(({ on }) => on.slice(0, 4) !== at.today.slice(0, 4))} onRecord={onRecord} />
+            ))}
+          </Rows>
+        ) : null}
+        {next.length > shown.length ? (
+          <Acts>
+            <Act small href={tableHref}>
+              {pluralise(locale, w.more, next.length - shown.length)}
+            </Act>
+          </Acts>
+        ) : null}
+        {waits ? <Words tone="mute">{benefitPageWords(locale).first}</Words> : next.length ? null : <Words tone="mute">{w.none}</Words>}
+      </View>
     </View>
+  );
+}
+
+function Coming({ one, at, two, onRecord }: { one: NextUp; at: SlipReader; two: boolean; onRecord: (id: string, on: string) => void }) {
+  const { locale, today } = at;
+  const w = benefitPageWords(locale).next;
+  const row = (name: string, note: ReactNode, more: { end?: ReactNode; open?: { href: string } }) => <DatedRow when={{ on: one.on }} today={today} two={two} name={<>{name}</>} note={note} {...more} />;
+  if (one.is === 'soon') {
+    const names = one.benefits.length > 2 ? benefitCount(locale, one.benefits.length) : <Facts of={one.benefits.map(({ title }) => isolateName(locale, benefitName(title)))} />;
+    return row(pluralise(locale, w.soon, one.benefits.length, { period: benefitWhen(at, one.every, one.for) }), names, one.benefits.length === 1 ? { open: { href: benefitHref(one.benefits[0]!.id) } } : {});
+  }
+  const { benefit } = one;
+  const name = benefitName(benefit.title);
+  const open = { href: benefitHref(benefit.id) };
+  if (one.is !== 'due') {
+    const owner = benefit.owner ? interpolate(w.owner, { name: isolateName(locale, benefit.owner.name) }) : w.nobody;
+    return row(one.is === 'target' ? w.target : w.starts, <Facts of={[isolateName(locale, name), owner]} />, { open });
+  }
+  const period = benefitWhen(at, benefit.measure.every, one.for);
+  const record = (
+    <Act small said={interpolate(w.recordSaid, { benefit: isolateName(locale, name), period })} onPress={() => onRecord(benefit.id, one.for)}>
+      {w.record}
+    </Act>
+  );
+  return row(one.count > 1 ? pluralise(locale, w.dueMore, one.count) : interpolate(w.due, { period }), isolateName(locale, name), { open, ...(benefit.canRecord ? { end: record } : {}) });
+}
+
+/** How the values come in, and the page's other forms. */
+function Values({ seen: { today, manages, archivedOn, lastImport }, tableHref, onExport }: { seen: BenefitsSeen; tableHref: string; onExport: () => void }) {
+  const { locale, m } = useLook();
+  const w = benefitPageWords(locale).values;
+  const came = lastImport ? pluralise(locale, w.last, lastImport.kept, { date: slipDay({ locale, today }, lastImport.on), file: isolateName(locale, lastImport.fileName) }) : manages ? w.none : w.readers;
+  return (
+    <View>
+      <Heading>{w.title}</Heading>
+      <View style={{ marginTop: 12, gap: 16 }}>
+        <Words tone="mute">{came}</Words>
+        {archivedOn ? <Words tone="mute">{m.benefits.view.archived}</Words> : null}
+        <Acts>
+          {manages ? (
+            <Act small href={IMPORT_HREF}>
+              {w.import}
+            </Act>
+          ) : null}
+          <Act small href={tableHref}>
+            {w.table}
+          </Act>
+          <Act small onPress={onExport}>
+            {w.export}
+          </Act>
+        </Acts>
+      </View>
+    </View>
+  );
+}
+
+const benefitOf = (benefits: BenefitsSeen['benefits'], { target }: OpenGap) => (target.kind === 'entry' ? benefits.find(({ id }) => id === target.id) : undefined);
+const lackOf = (w: ReturnType<typeof benefitPageWords>['gaps'], { variant }: Pick<OpenGap, 'variant'>) => (variant === 'owner' ? w.owner : w.measure);
+
+/** What a benefit still lacks: completed on its page, or kept as it is with a reason. */
+function Lacking({ gaps, benefits, onExcuse }: { gaps: BenefitsSeen['gaps']; benefits: BenefitsSeen['benefits']; onExcuse: (gap: OpenGap) => void }) {
+  const { locale } = useLook();
+  const w = benefitPageWords(locale).gaps;
+  return (
+    <Rows label={w.title}>
+      {gaps.map((gap) => {
+        const benefit = benefitOf(benefits, gap);
+        if (!benefit) return null;
+        const name = benefitName(benefit.title);
+        const said = isolateName(locale, name);
+        return (
+          <Row
+            key={gap.key}
+            name={name}
+            note={lackOf(w, gap)}
+            end={
+              <Acts>
+                <Act small href={`${benefitHref(benefit.id)}?change=1`} said={interpolate(w.completeSaid, { benefit: said })}>
+                  {w.complete}
+                </Act>
+                <Act small onPress={() => onExcuse(gap)} said={interpolate(w.fineSaid, { benefit: said })}>
+                  {w.fine}
+                </Act>
+              </Acts>
+            }
+          />
+        );
+      })}
+    </Rows>
   );
 }

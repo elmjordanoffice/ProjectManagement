@@ -25,6 +25,7 @@ import { portfolioEn } from './portfolioEn';
 import { benefitsEn } from './benefitsEn';
 import { budgetPageEn } from './budgetPageEn';
 import { exportPanelEn } from './exportPanelEn';
+import { benefitPageEn } from './benefitPageEn';
 import { scopePageEn } from './scopePageEn';
 import { closureEn } from './closureEn';
 import { todayAllEn } from './todayAllEn';
@@ -3043,6 +3044,7 @@ export const en = {
   budgetPage: budgetPageEn,
   exportPanel: exportPanelEn,
   scopePage: scopePageEn,
+  benefitPage: benefitPageEn,
   reporting: reportingEn,
   reportFiles: reportFilesEn,
   customReports: customReportsEn,

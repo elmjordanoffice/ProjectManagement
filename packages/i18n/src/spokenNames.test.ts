@@ -3,7 +3,7 @@ import { ar } from './messages/ar';
 import { en } from './messages/en';
 
 /** The pages whose buttons are read out with more than they show: `write` on the button, `writeSaid` for whoever hears it. */
-const PAGES = ['budgetPage', 'scopePage'] as const;
+const PAGES = ['budgetPage', 'scopePage', 'benefitPage'] as const;
 
 /** Someone who speaks to their screen says what they see, so what is heard has to begin with it (WCAG 2.5.3). */
 describe('what a button is called', () => {

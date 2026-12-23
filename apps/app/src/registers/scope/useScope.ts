@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { scopePageWords } from '@almodeer/i18n';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
+import { waiting } from '../../lib/waiting';
 import { useDatesView, useDeliveries } from '../../living/data';
 import { useChangeLog, useRefreshMoney } from '../../money/data';
 import { usePlan } from '../../plan/data';
@@ -12,18 +13,6 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { useChecks, useDeliverables, useGaps, useLinks, useRefreshRegisters } from '../data';
 import { composeEdge, composeScope } from './compose';
 import type { Asker, Back, ChangesActs, ChangesSeen, ScopeActs, ScopeEdge, ScopeSeen } from './contract';
-
-interface Wait {
-  isError: boolean;
-  error: unknown;
-  refetch: () => unknown;
-}
-
-/** What a page waits for: nothing of it is drawn until all of it is there, and what failed is asked for again. */
-const waiting = (waits: readonly Wait[], there: boolean) => ({
-  failed: there ? null : (waits.find((one) => one.isError)?.error ?? null),
-  retry: () => waits.filter((one) => one.isError).forEach((one) => void one.refetch()),
-});
 
 /** The contract's facts as they were read, with the words that prove each. For the managers. */
 function useReadItems(enabled: boolean) {

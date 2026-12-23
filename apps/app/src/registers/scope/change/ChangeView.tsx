@@ -61,6 +61,7 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
     <ClauseSources>
       <Brief
         name={name}
+        ends={document ? 'paper' : 'quiet'}
         top={
           <>
             <LargeThing says={changeHeadline(at, standingOf(page))} />

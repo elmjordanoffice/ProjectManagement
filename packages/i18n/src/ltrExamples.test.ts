@@ -32,7 +32,7 @@ describe('typed examples in Arabic', () => {
   });
 
   it('holds the import’s month as 2027-02', () => {
-    expect(ar.benefits.import.body).toContain(`${LRI}2027-02${PDI}`);
+    expect(ar.benefitPage.import.cells.for).toContain(`${LRI}2027-02${PDI}`);
     expect(loose('بالصيغة 2027-02،')).toEqual(['2027-02']);
   });
 });

@@ -1,10 +1,13 @@
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { BenefitsTable } from '../../benefits/BenefitsTable';
+import { BenefitsView } from '../../benefits/BenefitsView';
+import { benefitHref, BENEFITS_HREF } from '../../benefits/say';
+import { useBenefitsActs, useBenefitsSeen } from '../../benefits/usePages';
 import { Loading, NotLoaded } from '../../kit';
 import { useProject } from '../../screens/hooks';
 import { useSession } from '../../state/session';
 import { useChecks, useRegisterReach } from '../data';
 import { managesRegisters, viewFrom, viewHref, viewsOffered } from '../views';
-import { BenefitsScreen } from '../BenefitsScreen';
 import { ChangesTable } from './ChangesTable';
 import { ChangesView } from './ChangesView';
 import { ReaderChecks } from './ReaderChecks';
@@ -17,7 +20,7 @@ const HOME = '/plan/scope';
 
 /** Scope and quality as it is opened: `?view=` names its view, and `&table=1` is every row of that view with everything it has. */
 export default function Scope() {
-  const { view: asked, table } = useLocalSearchParams<{ view?: string; table?: string }>();
+  const { view: asked, table, entry } = useLocalSearchParams<{ view?: string; table?: string; entry?: string }>();
   const router = useRouter();
   const { project, projectRole } = useSession();
   const reach = useRegisterReach();
@@ -27,7 +30,7 @@ export default function Scope() {
   if (!reach.data && !managesRegisters(projectRole)) return <Waiting views={views} failed={reach.error} onRetry={() => void reach.refetch()} />;
   if (!view) return <Redirect href={'/plan' as Href} />;
   const given = { views, table: !!table };
-  if (view === 'benefits') return <BenefitsScreen />;
+  if (view === 'benefits') return <Benefits key={project?.id} {...given} manages={managesRegisters(projectRole)} entry={entry ?? null} />;
   if (view === 'changes') return <Changes key={project?.id} {...given} />;
   return managesRegisters(projectRole) ? <Deliverables key={project?.id} {...given} /> : <Checks {...given} />;
 }
@@ -49,6 +52,17 @@ function Changes({ views, table }: GivenProps) {
   const acts = useChangesActs();
   if (!seen) return <Waiting views={views} failed={failed} onRetry={retry} />;
   return table && seen.log.length ? <ChangesTable seen={seen} acts={acts} back={`${HOME}?view=changes`} /> : <ChangesView seen={seen} acts={acts} views={views} tableHref={`${HOME}?view=changes&table=1`} />;
+}
+
+/** `?entry=` is how the rest of the app names one benefit: a confirmed one has a page of its own, a drafted one is read here. */
+function Benefits({ views, table, manages, entry }: GivenProps & { manages: boolean; entry: string | null }) {
+  const router = useRouter();
+  const { seen, failed, retry } = useBenefitsSeen(manages);
+  const acts = useBenefitsActs();
+  if (!seen) return <Waiting views={views} failed={failed} onRetry={retry} />;
+  if (entry && seen.benefits.some(({ id }) => id === entry)) return <Redirect href={benefitHref(entry) as Href} />;
+  if (table && seen.benefits.length) return <BenefitsTable seen={seen} acts={acts} back={BENEFITS_HREF} onOpen={(id) => router.push(benefitHref(id) as Href)} />;
+  return <BenefitsView seen={seen} acts={acts} views={views} tableHref={`${BENEFITS_HREF}&table=1`} opens={entry && seen.drafts.some(({ id }) => id === entry) ? { is: 'drafts', only: entry } : null} />;
 }
 
 /** The checks alone, for a team member or the sponsor. */
