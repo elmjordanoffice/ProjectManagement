@@ -181,8 +181,8 @@ function scheduleFacts(measure: Measure, p: Plan, partyBy: PartyBy, keyOf: (id: 
     case 'milestones_missed': {
       // By the date the contract gives, the earlier while it gives two (`dueOf`).
       const dated = tasks.filter((t) => t.milestone && (measure === 'milestones_overdue' ? t.late : t.dueSource === 'deadline'));
-      // A done milestone is measured on the day it was done; with none recorded, nothing says it finished late.
-      const finish = (t: PlanSnapshot['tasks'][number]) => (t.status === 'done' ? (t.doneOn ?? '') : (p.moved.get(t.id) ?? t.finish));
+      // A done milestone is measured on the day it was done; with none recorded, nothing says it finished late. One delivered and waiting, on the day it was delivered.
+      const finish = (t: PlanSnapshot['tasks'][number]) => (t.status === 'done' ? (t.doneOn ?? '') : (t.delivered?.on ?? p.moved.get(t.id) ?? t.finish));
       return dated
         .filter((t) => measure !== 'milestones_missed' || finish(t) > t.due!)
         .map((t) => ({ value: 1, date: t.due, by: by(t, partyBy([t.owedToPartyId ? keyOf(t.owedToPartyId) : OURS])), item: item(t) }));
