@@ -238,6 +238,9 @@ export function Round({ icon, label, onPress, off = false, ringed = false, direc
   );
 }
 
+/** The room between a stepper's two buttons on the smallest phone, 320 wide: past it, large words take a second line. */
+const BETWEEN = 320 - 2 * 20 - 2 * (44 + 4);
+
 /** A step down, the word for where it stands, a step up. The word is told as it changes. */
 export function Stepper({ label, value, from, to, sayOf, heard = sayOf, onChange }: StepperProps) {
   const { locale, rtl, scale } = useLook();
@@ -255,7 +258,7 @@ export function Stepper({ label, value, from, to, sayOf, heard = sayOf, onChange
       {onChange ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <Round icon={MinusIcon} label={w.lower(label)} onPress={step(-1)} off={value <= from} ringed />
-          <Words as="name" align="center" style={{ minWidth: (rtl ? 92 : 108) * scale }}>
+          <Words as="name" align="center" style={{ flexShrink: 1, minWidth: Math.min((rtl ? 92 : 108) * scale, BETWEEN) }}>
             {sayOf(value)}
           </Words>
           <Round icon={PlusIcon} label={w.higher(label)} onPress={step(1)} off={value >= to} ringed />
