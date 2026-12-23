@@ -467,7 +467,7 @@ export interface PlanSnapshot {
    * while it waits for its party (E168). Its date at the pace so far is
    * the finish forecast's, which `status.read` returns.
    */
-  keyDate: { taskId: string; name: string; deadline: string; source: string | null; planned: string; late: boolean; expected: string | null; doneOn: string | null; delivered?: Delivered | null } | null;
+  keyDate: { taskId: string; name: string; deadline: string; source: string | null; planned: string; late: boolean; expected: string | null; doneOn: string | null; delivered?: Delivered } | null;
   /** Where the plan's own work ends, and the top-level phase that ends last there; `expected`: where it ends if the rest goes to plan, null once nothing is left. */
   planEnd: { finish: string; phase: string | null; expected: string | null };
   /**
@@ -948,7 +948,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     issues: result.issues,
     baseline: data.baseline ? { savedOn: projectDayOf({ today, timeZone: data.project.time_zone, now: new Date() }, data.baseline.saved_at), savedBy: data.baseline.saved_by } : null,
     keyDate: key
-      ? { taskId: key.id, name: key.name, deadline: key.deadline!, source: key.deadlineSource, planned: key.finish, late: key.finish > key.deadline! && !key.delivered, expected: key.expected, doneOn: key.doneOn, delivered: key.delivered }
+      ? { taskId: key.id, name: key.name, deadline: key.deadline!, source: key.deadlineSource, planned: key.finish, late: key.finish > key.deadline! && !key.delivered, expected: key.expected, doneOn: key.doneOn, ...(key.delivered ? { delivered: key.delivered } : {}) }
       : null,
     planEnd: { finish: result.projectFinish, phase: lastPhase?.name ?? null, expected: expectedEnd },
     counts: {
