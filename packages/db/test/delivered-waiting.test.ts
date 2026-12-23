@@ -164,8 +164,9 @@ describe('who reads the day', () => {
         await actAs(q, reader);
         expect(await key(q)).toEqual(waits);
       }
+      // Not told of it yet, she reads nothing of that milestone, so no page of hers counts days past its date (E168).
       await actAs(q, U.salma.id);
-      expect(await key(q)).toEqual([{ done: false, done_on: null, delivered_on: null, delivered_to: null }]);
+      expect(await key(q)).toEqual([]);
       await actAs(q, U.layla.id);
       await q('select app.share_acceptance($1, 1)', [id]);
       await actAs(q, U.salma.id);

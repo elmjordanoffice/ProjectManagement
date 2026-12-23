@@ -290,8 +290,8 @@ grant execute on function app.my_party_done_days(uuid) to almodeer_app;
 -- Whether the milestone on the contract's finish date is done, and the day; and while it is delivered and waits for
 -- its party, the day it was delivered and whom it waits for, which a representative reads as `app.my_party_delivered`
 -- gives it. For whoever reads the plan or leads the organisation, and for a representative when that milestone is on
--- their own page; nothing for anyone else, who then reads nothing of it, a representative whose page does not hold it
--- included.
+-- their own page; nothing for anyone else, who then reads nothing of it: a representative whose page does not hold it,
+-- and one who was not told yet that it was delivered, so that no page counts days past its date.
 create function app.key_date_done(p_project uuid) returns table (done boolean, done_on date, delivered_on date, delivered_to text)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select t.status = 'done' or app.milestone_met(t.id), app.milestone_done_day(t.id), w.on_day,
@@ -301,7 +301,8 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     select case when app.sees_plan(p_project) or app.leads_organisation() then app.milestone_waiting_since(t.id)
                 else (select d.delivered_on from app.my_party_delivered(p_project) d where d.task_id = t.id) end as on_day) w
   where t.id = app.benefit_key_milestone(p_project) and t.org_id = app.org_id() and app.can_see_project(p_project)
-    and (app.sees_plan(p_project) or app.leads_organisation() or t.id in (select m.task_id from app.my_party_commitments(p_project) m))
+    and (app.sees_plan(p_project) or app.leads_organisation()
+         or (t.id in (select m.task_id from app.my_party_commitments(p_project) m) and (w.on_day is not null or app.milestone_waiting_since(t.id) is null)))
 $$;
 revoke all on function app.key_date_done(uuid) from public;
 grant execute on function app.key_date_done(uuid) to almodeer_app;

@@ -232,7 +232,7 @@ describe('the contract’s finish date itself', () => {
       const mine = (await p.api('omar').status.finishes.query()).find((f) => f.projectId === P)!;
       expect(mine.finish).toMatchObject({ delivered, finished: null });
       // The client was not asked yet, and a vendor's page does not hold it: neither is told.
-      expect((await p.api('salma').projects.get.query({ projectId: P })).keyDate).toEqual({ done: false, doneOn: null });
+      expect((await p.api('salma').projects.get.query({ projectId: P })).keyDate).toBeNull();
     } finally {
       const { delivery: d } = await p.api('layla').acceptance.forTask.query({ taskId: key });
       await p.api('layla').acceptance.remove.mutate({ id: d!.id, version: d!.version });
