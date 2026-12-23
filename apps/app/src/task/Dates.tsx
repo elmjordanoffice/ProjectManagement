@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import type { MilestoneDates } from '@almodeer/domain';
 import { formatDate, isolate, type TaskPanelWords } from '@almodeer/i18n';
 import { DayRuler } from '../drawings/chain';
 import { Act, Acts, Answers, Choices, DayField, Field, PickField, Second } from '../kit/parts';
@@ -11,6 +12,7 @@ import { parseDay } from '../lib/dates';
 import { usePlanActions, type PlanActions } from '../plan/actions';
 import { previewSchedule, type PlanTask, type Preview } from '../plan/data';
 import { dateEffect } from '../plan/effect';
+import { datesOf, useFinish } from '../plan/finish';
 import { durationToFinish, parseDuration } from '../plan/format';
 import { dayNumber, isoOf } from '../plan/scale';
 import { MinusIcon, PlusIcon } from '../ui/icons';
@@ -333,10 +335,18 @@ const EDIT: Record<Which, (props: { onDone: () => void; at: string }) => ReactNo
 export function DatesFold({ first = false }: { first?: boolean }) {
   const { w, task, snapshot } = useTaskPage();
   const d = w.dates;
-  const note = task.milestone ? (varianceOf(task, w) ?? w.long(task.finish)) : task.summary ? `${w.long(task.start)} ${w.fill(w.give.to, { date: w.long(task.finish) })}` : w.count(d.days, task.duration);
+  const { finish } = useFinish(snapshot.projectId);
+  const dates = datesOf(task, snapshot, finish);
+  // When a milestone is expected stands with what that rests on; the plan's own day alone would answer another question.
+  const expected = dates.restToPlan ? w.fill(d.ifPlan, { date: w.day(dates.restToPlan) }) : dates.atPace ? w.fill(d.ifPace, { date: w.day(dates.atPace) }) : null;
+  const note = task.milestone
+    ? (varianceOf(task, w) ?? expected ?? w.long(dates.doneOn ?? dates.delivered?.on ?? task.finish))
+    : task.summary
+      ? `${w.long(task.start)} ${w.fill(w.give.to, { date: w.long(task.finish) })}`
+      : w.count(d.days, task.duration);
   return (
     <Fold id="dates" title={d.title} note={note} first={first}>
-      <Facts key={task.id} task={task} started={snapshot.progressKeptFrom} />
+      <Facts key={task.id} task={task} started={snapshot.progressKeptFrom} dates={dates} />
     </Fold>
   );
 }
@@ -347,7 +357,7 @@ const varianceOf = (task: PlanTask, w: TaskPanelWords): string | null => {
   return days > 0 ? w.count(w.dates.later, days) : days < 0 ? w.count(w.dates.earlier, -days) : null;
 };
 
-function Facts({ task, started }: { task: PlanTask; started: string | null }) {
+function Facts({ task, started, dates }: { task: PlanTask; started: string | null; dates: MilestoneDates }) {
   const { m } = useLook();
   const { w, canEdit, data } = useTaskPage();
   const [open, setOpen] = useState<Which | null>(null);
@@ -376,6 +386,11 @@ function Facts({ task, started }: { task: PlanTask; started: string | null }) {
       ].filter((x) => x !== null),
     [task, w, d, dated, own, canEdit, placed, deadlines, party, data],
   );
+  // The days it is expected on, each with its basis, where they say more than the plan's own day does.
+  const expected = [
+    { name: d.plan, day: dates.restToPlan },
+    { name: d.pace, day: dates.atPace },
+  ].filter((x) => !task.summary && x.day !== null && x.day !== task.finish);
   const actual = task.summary || !started ? null : task.percentComplete > 0 && !task.actualStartOn ? 'before' : 'kept';
   return (
     <View>
@@ -404,6 +419,7 @@ function Facts({ task, started }: { task: PlanTask; started: string | null }) {
               />
             </Fact>
             <Said at={at} />
+            {row.id === (task.milestone ? 'start' : 'finish') ? expected.map((x) => <Fact key={x.name} name={x.name} value={w.long(x.day!)} />) : null}
           </View>
         );
       })}

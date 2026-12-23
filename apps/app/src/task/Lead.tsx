@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { TaskTime } from '../drawings/chain';
 import { Act, Acts, Done, Go, Row, Rows } from '../kit/parts';
+import { heardAs } from '../kit/Heard';
 import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
@@ -29,6 +30,7 @@ export function PersonRow() {
   // What was said of a day to come no longer matters once it is delivered.
   const said = task.delivered ? [] : owners.map((o) => ({ o, words: sayingOf(o, today, w) })).filter((x) => x.words !== null);
   const large = scale >= LARGE;
+  const heard = heardAs(owners.length ? w.fill(canEdit ? w.who.change : w.who.see, { names }) : w.who.nobody);
   const end = late ? (
     <Words weight="600" tone="lateInk" align={large ? undefined : 'end'}>
       {late}
@@ -36,12 +38,13 @@ export function PersonRow() {
   ) : null;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Target to={{ onPress: () => go({ at: 'who' }) }} aria-label={owners.length ? w.fill(canEdit ? w.who.change : w.who.see, { names }) : w.who.nobody} style={{ flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Target to={{ onPress: () => go({ at: 'who' }) }} aria-label={heard.label} style={{ flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         {({ hovered }) => (
           <>
+            {heard.words}
             <FaceOf name={first?.name ?? null} side={first?.side} size={layout === 'phone' ? 'phone' : 'medium'} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View aria-hidden={heard.hidden} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Words tight style={[{ flexShrink: 1 }, hovered ? { textDecorationLine: 'underline' } : null]}>
                   {owners.length ? names : w.who.nobody}
                 </Words>

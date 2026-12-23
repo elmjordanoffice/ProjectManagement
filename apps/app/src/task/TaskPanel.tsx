@@ -159,8 +159,9 @@ function Sub() {
 function Parts() {
   const page = useTaskPage();
   const { task, lead, mine, snapshot, readOnly } = page;
-  const done = lead === 'done' || task.recorded !== null;
   const path = lead === 'path';
+  // A milestone's way to its acceptance says how it stands; that it was just marked met here is said under it.
+  const done = lead === 'done' || task.recorded !== null || (path && page.notDone !== null);
   // One's own name isn't said to oneself, unless the client's milestone has a way of its own to show.
   const person = !task.summary && (path || !mine);
   return (

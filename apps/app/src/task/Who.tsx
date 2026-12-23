@@ -5,6 +5,7 @@ import { corners } from '@almodeer/tokens';
 import { Act, Acts, Field, Filter } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
 import { land } from '../kit/parts/landing';
+import { heardAs } from '../kit/Heard';
 import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
@@ -96,15 +97,17 @@ function On({ owner: o, first, peak, onShare }: { owner: Owner; first: boolean; 
   const busy = useBusy();
   const person = snapshot.people.find((p) => p.id === o.id)!;
   const s = w.who;
+  const heard = heardAs(w.person(s.open, o.name));
   return (
     <View role="listitem" style={{ borderTopWidth: first ? 0 : 1, borderColor: c.hair, paddingVertical: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        <Target to={{ onPress: () => sheet.open(o.id) }} aria-label={w.person(s.open, o.name)} style={{ flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Target to={{ onPress: () => sheet.open(o.id) }} aria-label={heard.label} style={{ flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           {({ hovered }) => (
             <>
+              {heard.words}
               <FaceOf name={o.name} side={o.side} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Words weight="500" record tight style={hovered ? { textDecorationLine: 'underline' } : undefined}>
+                <Words aria-hidden={heard.hidden} weight="500" record tight style={hovered ? { textDecorationLine: 'underline' } : undefined}>
                   {o.name}
                 </Words>
                 <About person={person} />
@@ -142,12 +145,14 @@ function Other({ person, first, peak, onGive }: { person: PlanPerson; first: boo
   const { c } = useLook();
   const { w, snapshot } = useTaskPage();
   const busy = useBusy();
+  const heard = heardAs(w.person(w.who.put, person.name));
   return (
     <View role="listitem" style={{ borderTopWidth: first ? 0 : 1, borderColor: c.hair }}>
-      <Target to={{ onPress: onGive }} aria-label={w.person(w.who.put, person.name)} style={({ hovered }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}>
+      <Target to={{ onPress: onGive }} aria-label={heard.label} style={({ hovered }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}>
+        {heard.words}
         <FaceOf name={person.name} side={sideOf(person, snapshot.myPersonId)} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Words weight="500" record tight>
+          <Words aria-hidden={heard.hidden} weight="500" record tight>
             {person.name}
           </Words>
           <About person={person} />

@@ -47,7 +47,6 @@ export const tasksPageAr: typeof tasksPageEn = {
   noneHere: 'لا شيء هنا',
   allGiven: 'لكل مهمة مسؤول',
   showAll: 'إظهار الكل',
-  only: 'أعمال {name} فقط',
   more: 'المزيد',
   move: 'نقل {name}',
   moved: { not_started: 'عادت «{name}» إلى «لم تبدأ»', in_progress: '«{name}» قيد التنفيذ', done: 'اكتملت «{name}»' },

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Face } from '../drawings/marks';
+import { heardAs } from '../kit/Heard';
 import { Done, useTell } from '../kit/parts';
 import { usePlace } from '../kit/parts/landing';
 import { Warning } from '../kit/parts/Warning';
@@ -49,13 +50,15 @@ export function Fold({ id, title, note, first = false, children }: { id: FoldId;
     return () => clearTimeout(wait);
   }, [open]);
   const large = scale >= LARGE;
+  const heard = heardAs(open ? null : `${title}. ${note}`);
   return (
     <View ref={body} style={{ marginTop: first ? 26 : 0, borderTopWidth: 1, borderColor: c.hair }}>
       <View role="heading" aria-level={3}>
-        <Target to={{ onPress: () => page.toggle(id) }} ring="inside" aria-expanded={open} aria-label={open ? title : `${title}. ${note}`} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
+        <Target to={{ onPress: () => page.toggle(id) }} ring="inside" aria-expanded={open} aria-label={heard.label} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
           {({ hovered }) => (
             <>
-              <View style={large ? { flex: 1 } : { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 12 }}>
+              {heard.words}
+              <View aria-hidden={heard.hidden} style={large ? { flex: 1 } : { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 12 }}>
                 <Words weight="500" style={[{ flexShrink: 0 }, hovered ? { textDecorationLine: 'underline' } : null]}>
                   {title}
                 </Words>
@@ -80,12 +83,14 @@ export function Fact({ name, value, tone, first = false, said, open = false, onP
   const { c, scale } = useLook();
   const node = usePlace<TargetNode>(landing);
   const large = scale >= LARGE;
+  const heard = heardAs(said ?? null);
   const inside = (hovered: boolean) => (
     <>
-      <Words as="note" tone="mute" style={large ? null : { flexShrink: 0, maxWidth: '55%' }}>
+      {heard.words}
+      <Words as="note" tone="mute" aria-hidden={heard.hidden} style={large ? null : { flexShrink: 0, maxWidth: '55%' }}>
         {name}
       </Words>
-      <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 6 }, large ? null : { flex: 1, justifyContent: 'flex-end' }]}>
+      <View aria-hidden={heard.hidden} style={[{ flexDirection: 'row', alignItems: 'center', gap: 6 }, large ? null : { flex: 1, justifyContent: 'flex-end' }]}>
         <Words weight="500" tone={tone} align={large ? undefined : 'end'} style={[{ flexShrink: 1 }, hovered ? { textDecorationLine: 'underline' } : null]}>
           {value}
         </Words>
@@ -97,7 +102,7 @@ export function Fact({ name, value, tone, first = false, said, open = false, onP
   return (
     <View style={{ borderTopWidth: first ? 0 : 1, borderColor: c.hair }}>
       {onPress ? (
-        <Target ref={node} to={{ onPress }} ring="inside" aria-expanded={open} aria-label={said} style={shape}>
+        <Target ref={node} to={{ onPress }} ring="inside" aria-expanded={open} aria-label={heard.label} style={shape}>
           {({ hovered }) => inside(hovered)}
         </Target>
       ) : (

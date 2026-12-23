@@ -1,6 +1,7 @@
 import { memo, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Stone, Stones } from '../drawings/marks';
+import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
 import { Act, Acts, Field, Tool } from '../kit/parts';
 import { usePlace } from '../kit/parts/landing';
@@ -9,7 +10,7 @@ import { Words } from '../kit/Words';
 import { useFootRoom } from '../kit/Workbench';
 import { mark, useRowPresses } from '../schedule/mark';
 import { RowStyle } from '../schedule/RowStyle';
-import { Heard, Ring } from '../schedule/TimelineRow';
+import { Ring } from '../schedule/TimelineRow';
 import { Name, Parts, useFaces, type Faces } from '../schedule/type';
 import { ownDue, standingOf } from '../schedule/work';
 import { Icon } from '../ui/Icon';

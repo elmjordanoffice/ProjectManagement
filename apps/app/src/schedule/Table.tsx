@@ -9,7 +9,8 @@ import { edge } from '../kit/edge';
 import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
 import { useFootRoom } from '../kit/Workbench';
-import { HEARD, Words } from '../kit/Words';
+import { Heard, heardAs } from '../kit/Heard';
+import { Words } from '../kit/Words';
 import { dayNumber } from '../plan/scale';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretRightIcon } from '../ui/icons';
@@ -199,7 +200,7 @@ export function Table(p: TableProps) {
                 <Animated.View style={[{ flexDirection: 'row', width: pane, height: head - 1, backgroundColor: c.paper, zIndex: 2 }, web({ position: 'sticky', insetInlineStart: 0 }), still]}>
                   {pick ? (
                     <View role="columnheader" style={{ width: pick }}>
-                      {isWeb ? <Text style={HEARD}>{w.chooseSeveral}</Text> : null}
+                      <Heard>{w.chooseSeveral}</Heard>
                     </View>
                   ) : null}
                   {columns.slice(0, pins).map(title)}
@@ -305,6 +306,7 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
     const [from, to] = [dayNumber(task.start), dayNumber(task.finish)];
     const days = reading === 'today' && row.work.now ? row.work.now : [row.work.began ?? from, row.work.ended ?? to];
     const iso = (n: number) => new Date(n * 86_400_000).toISOString().slice(0, 10);
+    const opens = heardAs(w.named(w.openPhase, task.name));
     return (
       <View role="row" style={shell} {...mark({ line: id })} {...domProps({ 'aria-rowindex': p.index + 2 })}>
         <Names
@@ -333,7 +335,8 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
                 )}
               </Target>
               {/* Its name folds it, so its days are what opens it. */}
-              <Target to={{ onPress: () => p.onOpen(id) }} ring="inside" tabIndex={-1} aria-label={w.named(w.openPhase, task.name)} style={{ minHeight: p.touch ? 44 : 32, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <Target to={{ onPress: () => p.onOpen(id) }} ring="inside" tabIndex={-1} aria-label={opens.label} style={{ minHeight: p.touch ? 44 : 32, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                {opens.words}
                 {said(w.between(iso(days[0]!), iso(days[1]!)), 'mute')}
                 {phase.done ? said(w.phase(phase.done, phase.all), 'mute') : null}
               </Target>

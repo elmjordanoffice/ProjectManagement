@@ -4,7 +4,6 @@ import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import type { Shape } from '@almodeer/charts';
 import type { ScheduleWords } from '@almodeer/i18n';
-import { HEARD } from '../kit/Words';
 import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
 import { Icon } from '../ui/Icon';
@@ -253,9 +252,4 @@ export function Ring({ on, always, label, onPress }: { on: boolean; always: bool
       <RingMark on={on} />
     </Target>
   );
-}
-
-/** Words for a screen reader alone: the picture's own sentence. */
-export function Heard({ children }: { children: string }) {
-  return isWeb ? <Text style={HEARD}>{children}</Text> : null;
 }

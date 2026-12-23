@@ -13,7 +13,7 @@ import { sprintHref } from '../plan/sprintRows';
 import { sprintLabel } from '../sprints/words';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
-import { CaretDownIcon, CaretRightIcon } from '../ui/icons';
+import { CaretDownIcon, CaretRightIcon, DotsThreeIcon } from '../ui/icons';
 import { domProps, web } from '../ui/web';
 import { mark } from './mark';
 import type { Lane } from './SprintLane';
@@ -313,7 +313,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
       {wide
         ? groups.map(({ phase, rows: under }) => (
             <View key={phase?.task.id ?? 'none'} role="group" aria-label={phase?.task.name}>
-              {phase ? <PhaseHead row={phase} w={w} faces={faces} reading={reading} wide={wide} onFold={() => (phase.holds ? p.onFold(phase.task.id) : p.onOpen(phase.task.id))} /> : null}
+              {phase ? <PhaseHead row={phase} w={w} faces={faces} reading={reading} wide={wide} onFold={p.onFold} onOpen={p.onOpen} /> : null}
               {under.length ? (
                 <View role="list" aria-label={phase ? undefined : w.byPhase} style={{ paddingBottom: 14 }}>
                   {under.map((row) => (
@@ -328,34 +328,46 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
   );
 }
 
-function PhaseHead({ row, w, faces, reading, wide, onFold }: { row: ScheduleRow; w: ScheduleWords; faces: Faces; reading: GanttReading; wide: number; onFold: () => void }) {
-  const { c } = useLook();
+/** What the dots at the end of a phase take from its line: their button reaches into the page's margin, so that they end where the line does. */
+const DOTS = 18;
+const END = 44 - (44 - DOTS) / 2;
+
+/** A phase over its lanes: its name folds it, and the dots at its end open what is known of it. One that holds nothing yet has only that to open. */
+function PhaseHead({ row, w, faces, reading, wide, onFold, onOpen }: { row: ScheduleRow; w: ScheduleWords; faces: Faces; reading: GanttReading; wide: number; onFold: (id: string) => void; onOpen: (id: string) => void }) {
+  const { c, scale } = useLook();
   const { work, task, phase } = row;
   const [from, to] = reading === 'today' && work.now ? work.now : [work.began ?? work.from, work.ended ?? work.to];
   const count = phase && phase.done ? w.phase(phase.done, phase.all) : '';
-  const name = nameIn(faces, task.name, 'note', '600', (wide - 28 - (count ? faces.wide(count, 'note', '400') + 12 : 0)) / 1.15, 2);
+  const name = nameIn(faces, task.name, 'note', '600', (wide - 28 - (row.holds ? END : 0) - (count ? faces.wide(count, 'note', '400') + 12 : 0)) / 1.15, 2);
   return (
-    <View role="heading" aria-level={2}>
-      <Target to={{ onPress: onFold }} ring="inside" aria-expanded={row.holds ? !row.folded : undefined} {...mark({ row: task.id })} style={{ paddingTop: 10, paddingBottom: 9, minHeight: 44, borderBottomWidth: 1, borderColor: c.hair }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ width: 12 }}>{row.holds ? <Icon icon={row.folded ? CaretRightIcon : CaretDownIcon} weight="bold" directional={row.folded} size={12} color={c.mute} /> : null}</View>
-          <View style={{ flex: 1 }}>
-            <Words as="body" weight="600">
-              {name.shown}
+    <View style={{ flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: 1, borderColor: c.hair }}>
+      <View role="heading" aria-level={2} style={{ flex: 1, minWidth: 0 }}>
+        <Target to={{ onPress: () => (row.holds ? onFold(task.id) : onOpen(task.id)) }} ring="inside" aria-expanded={row.holds ? !row.folded : undefined} {...mark({ row: task.id })} style={{ paddingTop: 10, paddingBottom: 9, minHeight: 44 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ width: 12 }}>{row.holds ? <Icon icon={row.folded ? CaretRightIcon : CaretDownIcon} weight="bold" directional={row.folded} size={12} color={c.mute} /> : null}</View>
+            <View style={{ flex: 1 }}>
+              <Words as="body" weight="600">
+                {name.shown}
+              </Words>
+            </View>
+            {count ? (
+              <Words as="note" tone="mute" piece>
+                {count}
+              </Words>
+            ) : null}
+          </View>
+          <View style={{ paddingStart: 20 }}>
+            <Words as="note" tone="mute">
+              {w.between(isoOf(from), isoOf(to))}
             </Words>
           </View>
-          {count ? (
-            <Words as="note" tone="mute" piece>
-              {count}
-            </Words>
-          ) : null}
-        </View>
-        <View style={{ paddingStart: 20 }}>
-          <Words as="note" tone="mute">
-            {w.between(isoOf(from), isoOf(to))}
-          </Words>
-        </View>
-      </Target>
+        </Target>
+      </View>
+      {row.holds ? (
+        <Target to={{ onPress: () => onOpen(task.id) }} ring="inside" aria-label={w.named(w.openPhase, task.name)} style={{ width: 44, marginEnd: END - 44, alignItems: 'center', paddingTop: 10 + (24 * scale - DOTS) / 2 }}>
+          <Icon icon={DotsThreeIcon} weight="bold" size={DOTS} color={c.mute} />
+        </Target>
+      ) : null}
     </View>
   );
 }

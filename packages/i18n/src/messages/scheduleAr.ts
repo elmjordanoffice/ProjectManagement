@@ -108,7 +108,6 @@ export const scheduleAr: typeof scheduleEn = {
   lengthened: 'تغيّرت مدة «{name}»',
   dragged: { from: 'بعد {name}' },
   foot: {
-    label: 'ما ينتظر قرارًا',
     lands: 'موعد التشغيل ',
     basis: 'إذا سار باقي العمل وفق الخطة',
     sameDay: 'موعد التشغيل في {date} كما خُطط',

@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { CaretDownIcon } from '../../ui/icons';
+import { Tooltip } from '../../ui/Tooltip';
 import { domProps } from '../../ui/web';
 import { edge } from '../edge';
 import { useLook } from '../look';
@@ -10,7 +11,7 @@ import { Words } from '../Words';
 import { pressedIn } from './Buttons';
 import type { DropProps, EitherProps, FootBarProps, ToolProps } from './contract';
 
-/** A tool of one shape, 40 to a pointer and 44 to a finger, whatever the window's width. */
+/** A tool of one shape, 40 to a pointer and 44 to a finger, whatever the window's width. Pointed at or reached by a key, it says its name and its keys. */
 export function Tool({ icon, label, onPress, directional = false, off = false, on, keys, opens }: ToolProps) {
   const { c, touch } = useLook();
   const size = touch ? 44 : 40;
@@ -20,11 +21,16 @@ export function Tool({ icon, label, onPress, directional = false, off = false, o
       off={off}
       aria-label={label}
       aria-expanded={opens?.open}
-      {...domProps({ title: label, 'aria-haspopup': opens ? 'menu' : undefined, 'aria-keyshortcuts': keys })}
+      {...domProps({ title: off ? label : undefined, 'aria-haspopup': opens ? 'menu' : undefined, 'aria-keyshortcuts': keys })}
       {...(on === undefined ? null : pressedIn(on))}
       style={({ hovered }) => ({ width: size, height: size, alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: on ? c.fill : hovered && !off ? c.hover : undefined })}
     >
-      <Icon icon={icon} weight="bold" directional={directional} size={18} color={off ? c.planned : c.ink} />
+      {({ hovered, focused }) => (
+        <>
+          <Icon icon={icon} weight="bold" directional={directional} size={18} color={off ? c.planned : c.ink} />
+          <Tooltip label={label} shortcut={keys} show={(hovered || focused) && !off && !opens?.open} />
+        </>
+      )}
     </Target>
   );
 }

@@ -12,6 +12,7 @@ import { Words } from '../kit/Words';
 import type { PlanPerson } from '../plan/data';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
+import { Tooltip } from '../ui/Tooltip';
 import { CaretDownIcon, FunnelSimpleIcon, XIcon } from '../ui/icons';
 import { domProps } from '../ui/web';
 import { inPlanOrder } from './board';
@@ -77,19 +78,23 @@ export function Whose({ page, most }: { page: TasksPage; most: number }) {
             key={p.id}
             to={{ onPress: press(p.id) }}
             {...pressedIn(on)}
-            aria-label={w.person(w.only, p.name)}
-            {...domProps({ title: p.name })}
+            aria-label={[initialsOf(p.name), p.name].join(w.comma)}
             style={({ hovered }) => ({ width: PITCH, height: 44, borderRadius: corners.field, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? c.hover : undefined })}
           >
-            <View style={{ opacity: some && !on ? 0.35 : 1 }}>
-              <Face initials={initialsOf(p.name)} side={sideOf(p, snapshot.myPersonId)} size="small" />
-            </View>
-            {on ? <View style={{ position: 'absolute', bottom: 0, start: (PITCH - 20) / 2, width: 20, height: 2, borderRadius: 1, backgroundColor: c.ink }} /> : null}
+            {({ hovered, focused }) => (
+              <>
+                <View style={{ opacity: some && !on ? 0.35 : 1 }}>
+                  <Face initials={initialsOf(p.name)} side={sideOf(p, snapshot.myPersonId)} size="small" />
+                </View>
+                {on ? <View style={{ position: 'absolute', bottom: 0, start: (PITCH - 20) / 2, width: 20, height: 2, borderRadius: 1, backgroundColor: c.ink }} /> : null}
+                <Tooltip label={p.name} show={hovered || focused} />
+              </>
+            )}
           </Target>
         );
       })}
       {people.length > shown.length ? (
-        <Target to={{ onPress: () => setOpen('filter') }} aria-label={w.whose} {...domProps({ 'aria-haspopup': 'dialog' })} style={{ minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+        <Target to={{ onPress: () => setOpen('filter') }} aria-label={`+${people.length - shown.length}${w.comma}${w.whose}`} {...domProps({ 'aria-haspopup': 'dialog' })} style={{ minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <Words as="note" weight="600" tone="mute" piece>
             {`+${people.length - shown.length}`}
           </Words>

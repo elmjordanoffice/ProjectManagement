@@ -109,7 +109,6 @@ export const scheduleEn = {
   lengthened: '{name} has a new length.',
   dragged: { from: 'After {name}' },
   foot: {
-    label: 'What waits for a decision',
     lands: 'Go-live lands on ',
     basis: 'if the rest goes to plan',
     sameDay: 'Go-live lands on {date}, as planned',

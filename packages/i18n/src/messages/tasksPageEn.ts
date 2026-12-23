@@ -44,7 +44,6 @@ export const tasksPageEn = {
   noneHere: 'Nothing here',
   allGiven: 'Every task has someone',
   showAll: 'Show all',
-  only: 'Only {name}',
   more: 'More',
   move: 'Move {name}',
   moved: { not_started: '{name} is back to not started', in_progress: '{name} is in progress', done: '{name} is done' },
