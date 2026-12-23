@@ -190,11 +190,13 @@ export interface OutsideView {
 
 /**
  * The outside view's card (section 5.6): its title states the answer (docs/design-system.md section
- * 14.5), and with too few projects its sentence says how many are needed and how many there are.
+ * 14.5), and with too few projects its sentence says how many are needed and how many there are, of
+ * those run the same way: only they are compared.
  */
 export function outsideCard(locale: Locale, o: OutsideView): { title: string; body: string | null; basis: string } {
   const w = words(locale).outside;
-  if (o.n < 3 || o.late === undefined) return { title: w.tooFewTitle, body: o.n === 0 ? w.tooFewNone : pluralise(locale, w.tooFewBody, o.n), basis: w.basis };
+  const approach = words(locale).approachRun[o.approach];
+  if (o.n < 3 || o.late === undefined) return { title: w.tooFewTitle, body: o.n === 0 ? interpolate(w.tooFewNone, { approach }) : pluralise(locale, w.tooFewBody, o.n, { approach }), basis: w.basis };
   return { title: outsideLine(locale, o), body: null, basis: w.basis };
 }
 

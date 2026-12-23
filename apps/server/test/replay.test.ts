@@ -106,7 +106,7 @@ describe('on the seed, 10 March 2027', () => {
   it('tells the managers there are too few finished projects to compare with, and no one else (item 7)', async () => {
     const h = await health();
     expect(h.outside).toEqual({ approach: 'step_by_step', n: 0 });
-    expect(outsideLine('en', h.outside!)).toBe('Too few finished projects to compare with: 3 are needed, and the organisation has no other finished project.');
+    expect(outsideLine('en', h.outside!)).toBe('Too few finished projects to compare with: 3 are needed, and the organisation has no other finished project run step by step.');
     await expect(api('omar').status.health.query({ projectId: P })).rejects.toThrow(/notAllowed|FORBIDDEN/);
   });
 });

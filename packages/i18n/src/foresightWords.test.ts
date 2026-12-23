@@ -128,16 +128,24 @@ describe('a release\'s chances (section 5.5)', () => {
 
 describe('the outside view (section 5.6)', () => {
   it('says too few below three, and gives counts and a range from three', () => {
-    expect(outsideLine('en', { approach: 'step_by_step', n: 1 })).toBe('Too few finished projects to compare with: 3 are needed, and the organisation has 1 other finished project.');
+    expect(outsideLine('en', { approach: 'step_by_step', n: 1 })).toBe('Too few finished projects to compare with: 3 are needed, and the organisation has 1 other finished project run step by step.');
     expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toBe("Of our 3 other finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.");
     expect(outsideLine('ar', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toContain('بفارق بين 13 و 45 يومًا');
     expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 1, min: 34, max: 34 })).toBe("Of our 3 other finished step-by-step projects, 1 finished after their first baseline's date, by 34 days.");
   });
 
+  it('counts two days as Arabic does after «بفارق» and «بين»', () => {
+    const line = (min: number, max: number) => outsideLine('ar', { approach: 'step_by_step', n: 3, late: 1, min, max }).split('، ').at(-1);
+    expect([line(1, 1), line(2, 2), line(3, 3), line(11, 11)]).toEqual(['بفارق يوم واحد.', 'بفارق يومين.', 'بفارق 3 أيام.', 'بفارق 11 يومًا.']);
+    expect(line(1, 2)).toBe('بفارق بين 1 و يومين.');
+  });
+
   it('titles its card with the answer, and says "none yet" rather than 0', () => {
-    expect(outsideCard('en', { approach: 'step_by_step', n: 0 })).toMatchObject({ title: 'Too few finished projects to compare with', body: '3 are needed, and the organisation has no other finished project.' });
-    expect(outsideCard('ar', { approach: 'step_by_step', n: 0 }).body).toBe('يلزم 3 مشاريع، ولا مشروع منتهٍ آخر لدى المؤسسة.');
-    expect(outsideCard('ar', { approach: 'step_by_step', n: 2 }).body).toBe('يلزم 3 مشاريع، ولدى المؤسسة مشروعان منتهيان آخران.');
+    expect(outsideCard('en', { approach: 'step_by_step', n: 0 })).toMatchObject({ title: 'Too few finished projects to compare with', body: '3 are needed, and the organisation has no other finished project run step by step.' });
+    // Another finished project may be there: only one run the same way is compared.
+    expect(outsideCard('en', { approach: 'mixed', n: 0 }).body).toBe('3 are needed, and the organisation has no other finished project run with a mixed approach.');
+    expect(outsideCard('ar', { approach: 'step_by_step', n: 0 }).body).toBe('يلزم 3 مشاريع، ولا مشروع منتهٍ آخر لدى المؤسسة سار خطوة بخطوة.');
+    expect(outsideCard('ar', { approach: 'step_by_step', n: 2 }).body).toBe('يلزم 3 مشاريع، ولدى المؤسسة مشروعان منتهيان آخران سارا خطوة بخطوة.');
     expect(outsideCard('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toMatchObject({ title: "Of our 3 other finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.", body: null });
   });
 });
@@ -156,8 +164,8 @@ describe('the project the outside view is read on', () => {
         expect(outsideCard('ar', { approach: 'step_by_step', n, ...over }).title).toMatch(AGREES);
       }
     }
-    expect(outsideCard('en', { approach: 'flow', n: 1 }).body).toBe('3 are needed, and the organisation has 1 other finished project.');
-    expect(outsideCard('en', { approach: 'flow', n: 2 }).body).toBe('3 are needed, and the organisation has 2 other finished projects.');
+    expect(outsideCard('en', { approach: 'flow', n: 1 }).body).toBe('3 are needed, and the organisation has 1 other finished project run in continuous flow.');
+    expect(outsideCard('en', { approach: 'flow', n: 2 }).body).toBe('3 are needed, and the organisation has 2 other finished projects run in continuous flow.');
   });
 });
 

@@ -19,6 +19,8 @@ export const foresightEn = {
     daysOfWork: plural({ one: '1 day of work', other: '{count} days of work' }),
   },
   approach: { step_by_step: 'step-by-step', sprints: 'sprints', mixed: 'mixed', flow: 'continuous flow' },
+  /** The same, after "run": "no other finished project run in sprints". */
+  approachRun: { step_by_step: 'step by step', sprints: 'in sprints', mixed: 'with a mixed approach', flow: 'in continuous flow' },
   /** Chances need eight stretches (section 5.4), so a count here is always plural. */
   chances: {
     some: 'If the rest went like each of the {k} four-week stretches so far, {m} would finish by the contract date, {contract}, and the slowest on {slowest}.',
@@ -92,8 +94,9 @@ export const foresightEn = {
     title: 'The outside view',
     /** The card's title states its answer (docs/design-system.md section 14.5); its sentence says what is missing. */
     tooFewTitle: 'Too few finished projects to compare with',
-    tooFewBody: plural({ one: '3 are needed, and the organisation has 1 other finished project.', other: '3 are needed, and the organisation has {count} other finished projects.' }),
-    tooFewNone: '3 are needed, and the organisation has no other finished project.',
+    /** Only projects run the same way are compared, so the approach is always named: another finished project may be there. */
+    tooFewBody: plural({ one: '3 are needed, and the organisation has 1 other finished project run {approach}.', other: '3 are needed, and the organisation has {count} other finished projects run {approach}.' }),
+    tooFewNone: '3 are needed, and the organisation has no other finished project run {approach}.',
     basis: 'From the organisation’s finished projects, against their first baselines; no project is named.',
   },
   actual: {
