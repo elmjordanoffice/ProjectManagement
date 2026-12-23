@@ -212,12 +212,12 @@ test('T1: every row of every person with two or more projects opens without a re
 test('T1: Hana’s and Salma’s projects in their order; Lina, Rami and Reem see their Today unchanged; the leaders are offered no All my projects', async ({ browser }) => {
   const hana = await open(browser, 'hana', '/');
   await allReady(hana);
-  // Worst first, as the portfolio and the sponsor's list order them.
+  // Worst first, as the portfolio orders them, and what is already live last.
   await expect(projectRows(hana)).toHaveCount(3);
   await expect(projectRows(hana).nth(0)).toHaveAccessibleName(/^Qamar patient portal: /);
+  await expect(projectRows(hana).nth(1)).toHaveAccessibleName(/^Wadi Ghaim refill app: /);
   // The day it was delivered, not 3 November when Qamar accepted it (E164).
-  await expect(projectRows(hana).nth(1)).toHaveAccessibleName('Qamar lab results app: Went live, Live 28 Oct 2026 28 days late');
-  await expect(projectRows(hana).nth(2)).toHaveAccessibleName(/^Wadi Ghaim refill app: /);
+  await expect(projectRows(hana).nth(2)).toHaveAccessibleName('Qamar lab results app: Went live, Live 28 Oct 2026 28 days late');
   await hana.context().close();
 
   // A guest reads no live status: her rows follow the contract's date, with no status, no likely date, and not that ours came late.

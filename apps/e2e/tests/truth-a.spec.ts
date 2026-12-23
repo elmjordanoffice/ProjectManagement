@@ -28,8 +28,8 @@ test.describe.configure({ mode: 'serial' });
 const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height: 1180 }, desktop: { width: 1440, height: 900 } } as const;
 const WORDS = { en, ar } as const;
 /** 22 August and 26 September as either page writes them, in full or cut short. */
-const PLANNED = { en: /22 Aug/, ar: /22 أغسطس/ } as const;
-const EXPECTED = { en: /26 Sep/, ar: /26 سبتمبر/ } as const;
+const PLANNED = { en: /22\sAug/, ar: /22\sأغسطس/ } as const;
+const EXPECTED = { en: /26\sSep/, ar: /26\sسبتمبر/ } as const;
 const DESIGN = 'Write the solution design document';
 const PROTOTYPE = 'UX design and clickable prototype';
 const REVIEW = 'Client review of the design';
@@ -46,7 +46,7 @@ async function open(browser: Browser, who: keyof typeof USERS, at: string, opts:
 }
 
 /** What the page's main part says, as it is laid out: one entry a line. */
-const linesOf = async (part: Locator): Promise<string[]> => (await part.innerText()).split('\n').map((l) => l.trim()).filter(Boolean);
+const linesOf = async (part: Locator): Promise<string[]> => (await part.innerText()).replaceAll('\u00a0', ' ').split('\n').map((l) => l.trim()).filter(Boolean);
 const own = (locale: Locale, name: string) => (locale === 'ar' ? isolate(name) : name);
 
 test.beforeAll(async ({ browser }) => {

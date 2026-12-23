@@ -146,8 +146,8 @@ test('T2: Omar’s Today holds the questions across his projects, the earliest f
   await expect(heading(page, '2 things need you on one project')).toBeVisible();
   const rows = rowsOf(page);
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText(/15 Mar\s*Qamar patient portal\s*Add a second developer/);
-  await expect(rows.nth(1)).toContainText(/24 Mar\s*Qamar patient portal\s*Ask Qamar for the interface specification/);
+  await expect(rows.nth(0)).toContainText(/15\sMar[\s\u2066-\u2069]*Qamar patient portal[\s\u2066-\u2069]*Add a second developer/);
+  await expect(rows.nth(1)).toContainText(/24\sMar[\s\u2066-\u2069]*Qamar patient portal[\s\u2066-\u2069]*Ask Qamar for the interface specification/);
   await expectAccessible(page);
   // The answer is given here, over the list.
   await rows.nth(0).getByRole('button', { name: /^Give your answer/ }).click();
