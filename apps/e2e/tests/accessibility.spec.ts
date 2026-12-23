@@ -691,7 +691,8 @@ for (const locale of ['en', 'ar'] as const) {
         await page.goto('/run/commitments?view=list');
         await expect(heading(page, m.commitments.title)).toBeVisible();
         const main = page.getByRole('main');
-        await main.getByRole('button', { name: new RegExp(`^${commitmentPageWords(locale, '2027-03-10').filters.label}`) }).click();
+        const { label, all } = commitmentPageWords(locale, '2027-03-10').filters;
+        await main.getByRole('button', { name: `${label}: ${all}`, exact: true }).click();
         await page.getByRole('menuitem', { name: commitmentPageWords(locale, '2027-03-10').filter.button, exact: true }).click();
         const filters = page.getByRole('dialog', { name: m.find.filters.label });
         await settled(filters);
