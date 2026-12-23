@@ -133,22 +133,26 @@ describe('the seeded patient portal on 10 March 2027', () => {
       case: 'finished' as const,
       key: { name: 'Go-live' },
       contract: { date: '2026-09-30', source: 'Clause 4.3' },
-      earliest: '2026-11-03',
-      likely: '2026-11-03',
+      earliest: '2026-10-28',
+      likely: '2026-10-28',
       pace: null,
       remaining: 0,
       needed: null,
       baselineSavedOn: '2026-03-01',
-      against: { side: 'after' as const, days: 34, workingDays: 24 },
+      against: { side: 'after' as const, days: 28, workingDays: 20 },
       oneDate: true,
-      done: { on: '2026-11-03', days: 34 },
+      done: { on: '2026-10-28', days: 28 },
     };
-    expect(forecastSentence('en', f, 'other')).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
-    expect(forecastTitle('en', f, 'manager')).toBe('Finished on 3 November 2026, after its contract date.');
-    expect(plain(forecastSentence('ar', f, 'other'))).toBe('انتهى في 3 نوفمبر 2026، بعد موعد العقد 30 سبتمبر 2026 بـ34 يومًا.');
+    expect(forecastSentence('en', f, 'other')).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
+    expect(forecastTitle('en', f, 'manager')).toBe('Finished on 28 October 2026, after its contract date.');
+    expect(plain(forecastSentence('ar', f, 'other'))).toBe('انتهى في 28 أكتوبر 2026، بعد موعد العقد 30 سبتمبر 2026 بـ28 يومًا.');
     expect(forecastSentence('en', { ...f, against: { side: 'before', days: 1, workingDays: 1 }, done: { on: '2026-09-29', days: -1 } }, 'other')).toBe('Finished on 29 September 2026, 1 day before its contract date, 30 September 2026.');
     expect(forecastSentence('en', { ...f, likely: null, earliest: null, against: null, done: { on: null, days: null } }, 'other')).toBe('Go-live is done; the day it was done is not recorded.');
-    expect(atAGlanceLine('en', 'finished', '2026-11-10', f)).toBe('What the sponsor sees: Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
+    // The client's acceptance, on a later day, is said beside it and never counted.
+    const accepted = { ...f, done: { ...f.done, accepted: '2026-11-03' } };
+    expect(forecastSentence('en', accepted, 'other')).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026. Accepted on 3 November 2026.');
+    expect(forecastTitle('en', accepted, 'manager')).toBe('Finished on 28 October 2026, after its contract date.');
+    expect(atAGlanceLine('en', 'finished', '2026-11-10', f)).toBe('What the sponsor sees: Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
     expect(projectStatusWord('ar', 'finished')).toBe('انتهى');
   });
 

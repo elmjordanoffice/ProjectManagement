@@ -1,7 +1,8 @@
 /**
  * When something finishes, in one set of words for every page, file and panel (docs/architecture.md
  * section 3.19). A date is never said without what it rests on: the contract's, "if the rest goes to plan",
- * or "at the pace so far"; a finished project's is the day it was done. The dates are worked out by
+ * or "at the pace so far"; a finished project's is the day it was done, which is the day it was delivered
+ * where a delivery is recorded (E164). The dates are worked out by
  * packages/domain/src/finish.ts and `contractDates` of packages/domain/src/status.ts; this only says them.
  */
 import { formatDate, interpolate, pluralise, type Locale } from './format';
@@ -27,7 +28,7 @@ interface DateForWords {
 export interface FinishForWords {
   key: { name: string } | null;
   contract: { date: string; source: string | null } | null;
-  finished: { on: string | null; days: number | null } | null;
+  finished: { on: string | null; days: number | null; accepted?: string } | null;
   restToPlan: DateForWords | null;
   atPace: DateForWords | null;
   oneDate: boolean;
@@ -59,10 +60,20 @@ function distanceAgain(locale: Locale, days: number | null): string {
   return days === 0 ? d.on : pluralise(locale, days > 0 ? d.after : d.before, Math.abs(days));
 }
 
-/** "Finished on 3 November 2026, 34 days after its contract date", with that date itself when `contract` is given; "Done" with no day recorded. */
+/** "Finished on 28 October 2026, 28 days after its contract date", with that date itself when `contract` is given; "Done" with no day recorded. */
 export function finishedText(locale: Locale, on: string | null, days: number | null, contract?: string): string {
   if (on === null) return words(locale).doneNoDate;
   return interpolate(words(locale).finished, { date: formatDate(locale, on, 'long'), distance: distance(locale, days, contract) });
+}
+
+/**
+ * The finish told in full, with the contract date and the client's acceptance on its later day beside it:
+ * "Finished on 28 October 2026, 28 days after its contract date, 30 September 2026. Accepted on 3 November
+ * 2026." One line, a list or a drawing says `finishedText` alone.
+ */
+export function finishedInFull(locale: Locale, f: NonNullable<FinishForWords['finished']>, contract?: string): string {
+  const said = `${finishedText(locale, f.on, f.days, contract)}.`;
+  return f.accepted ? `${said} ${interpolate(words(locale).accepted, { date: formatDate(locale, f.accepted, 'long') })}` : said;
 }
 
 /**
@@ -73,7 +84,7 @@ export function finishedText(locale: Locale, on: string | null, days: number | n
  */
 export function finishSentence(locale: Locale, f: FinishForWords): string {
   const w = words(locale);
-  if (f.finished) return `${finishedText(locale, f.finished.on, f.finished.days, f.contract?.date)}.`;
+  if (f.finished) return finishedInFull(locale, f.finished, f.contract?.date);
   if (!f.restToPlan) return noDateText(locale, f.noDate ?? 'no_schedule');
   const name = f.key ? interpolate(w.named, { name: isolateName(locale, f.key.name) }) : w.theFinish;
   const first = interpolate(w.sentence, { name, date: formatDate(locale, f.restToPlan.on, 'long'), distance: distance(locale, f.restToPlan.days, f.contract?.date) });
@@ -84,7 +95,7 @@ export function finishSentence(locale: Locale, f: FinishForWords): string {
 
 /**
  * The finish on one short line: "26 September 2027 if the rest goes to plan, or 8 December 2027 at the pace
- * so far", "Finished on 3 November 2026, 34 days after its contract date", or the reason there is no date.
+ * so far", "Finished on 28 October 2026, 28 days after its contract date", or the reason there is no date.
  */
 export function finishLine(locale: Locale, f: FinishForWords, length: DateLength = 'long'): string {
   if (f.finished) return finishedText(locale, f.finished.on, f.finished.days);

@@ -275,21 +275,13 @@ const byDate = <T>(of: (x: T) => string) => (a: T, b: T) => (of(a) < of(b) ? -1 
 
 type PlanTask = ReportSources['plan']['tasks'][number];
 
-/**
- * The day a finished task was done (`doneDays`, which the plan's snapshot carries), else the day its
- * acceptance was recorded; null when neither is known. Its planned day is never given in its place.
- */
-const doneOnOf = (s: ReportSources, t: Pick<PlanTask, 'id' | 'doneOn'>): string | null => {
-  const answer = s.acceptances.find((a) => a.taskId === t.id && (a.status === 'accepted' || a.status === 'deemed'));
-  return t.doneOn ?? answer?.acceptedOn ?? answer?.deemedOn ?? null;
-};
-
 /** Whether something was done in a period. One with no recorded day is known to be only in a period that runs from the project's start. */
 const doneIn = (s: ReportSources, on: string | null, period: { from: string; to: string }) => (on === null ? s.schedule.startsOn !== null && period.from <= s.schedule.startsOn : inPeriod(on, period));
 
-/** The milestones of the Schedule that are not summaries, each with its dates and what they rest on (`milestoneDates`), as every page reads them. */
-function milestonesOf(s: ReportSources): { task: PlanTask; dates: MilestoneDates; accepted: boolean; at: string }[] {
+/** The milestones of the Schedule that are not summaries, each with its dates and what they rest on (`milestoneDates`), as every page reads them, and the day its party accepted it. */
+function milestonesOf(s: ReportSources): { task: PlanTask; dates: MilestoneDates; accepted: boolean; acceptedOn: string | null; at: string }[] {
   const contract = new Map(s.dates.map((d) => [d.taskId, d]));
+  const answered = new Map(s.acceptances.map((a) => [a.taskId, a.acceptedOn ?? a.deemedOn]));
   const forecast = s.status?.forecast ?? null;
   return s.plan.tasks
     .filter((t) => t.milestone && !t.summary)
@@ -298,7 +290,7 @@ function milestonesOf(s: ReportSources): { task: PlanTask; dates: MilestoneDates
       const dates = milestoneDates(
         {
           done: d?.met ?? t.status === 'done',
-          doneOn: doneOnOf(s, t),
+          doneOn: t.doneOn,
           due: d?.due ?? t.deadlines[0]?.date ?? null,
           source: d?.source ?? t.deadlines[0]?.source ?? null,
           other: d ? d.other : (t.deadlines[1] ?? null),
@@ -309,7 +301,7 @@ function milestonesOf(s: ReportSources): { task: PlanTask; dates: MilestoneDates
         s.today,
       );
       // Where it falls among the others: the day it was done, else its due date, else when it is expected.
-      return { task: t, dates, accepted: d?.accepted ?? false, at: (dates.done ? dates.doneOn : dates.due) ?? dates.restToPlan ?? dates.atPace ?? '' };
+      return { task: t, dates, accepted: d?.accepted ?? false, acceptedOn: answered.get(t.id) ?? null, at: (dates.done ? dates.doneOn : dates.due) ?? dates.restToPlan ?? dates.atPace ?? '' };
     });
 }
 
@@ -342,7 +334,8 @@ function expectedDates({ task: t, dates: d }: ReturnType<typeof milestonesOf>[nu
 function milestoneRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
   const all = milestonesOf(s).filter((m) => req.audience !== 'client' || m.task.owedToPartyId === req.partyId);
   const deemed = new Set(s.acceptances.filter((a) => a.status === 'deemed').map((a) => a.taskId));
-  let done = all.filter((m) => m.dates.done && doneIn(s, m.dates.doneOn, req.period));
+  // Accepted in this period, one delivered in an earlier one is told in this report: it was not done in that one.
+  let done = all.filter((m) => m.dates.done && (doneIn(s, m.dates.doneOn, req.period) || inPeriod(m.acceptedOn, req.period)));
   // The sponsor's one page shows the last two done, whenever they were.
   if (req.kind === 'sponsor_summary') done = all.filter((m) => m.dates.done).sort(byDate((m) => m.at)).slice(-2);
   if (req.kind === 'milestone_closure') done = all.filter((m) => m.task.owedToPartyId !== null);
@@ -466,13 +459,13 @@ const workTasks = (s: ReportSources) => s.plan.tasks.filter((t) => !t.summary &&
 
 function workBlock(s: ReportSources, req: ComposeRequest, f: Figures): ContentBlock {
   const nextTo = addCalendarDays(req.period.to, nextWindow(req.kind, req.period));
-  const doneAt = (t: PlanTask) => doneOnOf(s, t) ?? '';
-  const done = workTasks(s).filter((t) => t.status === 'done' && doneIn(s, doneOnOf(s, t), req.period)).sort(byDate(doneAt));
+  const doneAt = (t: PlanTask) => t.doneOn ?? '';
+  const done = workTasks(s).filter((t) => t.status === 'done' && doneIn(s, t.doneOn, req.period)).sort(byDate(doneAt));
   const next = workTasks(s).filter((t) => t.status !== 'done' && t.due !== null && t.due > req.period.to && t.due <= nextTo).sort(byDate((t) => t.due!));
   return {
     key: 'work',
     done: done.slice(0, 10).map((t): ContentRow => {
-      const on = doneOnOf(s, t);
+      const on = t.doneOn;
       const source: FigureSource = { measure: 'task', taskId: t.id };
       return { id: t.id, name: t.name, figures: on ? { finish: f.add(`work.done.${keyPart(t.id)}`, `${t.name}: finish`, 'date', source, on) } : ({} as Record<string, string>), tags: [] };
     }),
@@ -664,8 +657,12 @@ function sponsorNeedRows(s: ReportSources, f: Figures): ContentRow[] {
 function changedRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
   const since = { from: req.period.from, to: s.today };
   const milestones = milestonesOf(s)
-    .filter((m) => m.dates.done && inPeriod(m.dates.doneOn, since))
-    .map((m) => ({ id: m.task.id, name: m.task.name, on: m.dates.doneOn!, tags: ['milestone_done'], source: { measure: 'task', taskId: m.task.id } as FigureSource }));
+    .filter((m) => m.dates.done)
+    .flatMap((m) => {
+      // Done since then, or delivered before it and accepted since.
+      const [on, tag] = inPeriod(m.dates.doneOn, since) ? [m.dates.doneOn, 'milestone_done'] : [m.acceptedOn, 'milestone_accepted'];
+      return on !== null && inPeriod(on, since) ? [{ id: m.task.id, name: m.task.name, on, tags: [tag], source: { measure: 'task', taskId: m.task.id } as FigureSource }] : [];
+    });
   const decided = s.decisions
     .filter((d) => d.status === 'decided' && inPeriod(d.decidedOn, since) && d.kind !== 'request')
     .map((d) => ({ id: d.id, name: d.question, on: d.decidedOn!, tags: ['decided'], source: { measure: 'decision', decisionId: d.id } as FigureSource }));
@@ -690,7 +687,7 @@ function milestoneRow(s: ReportSources, req: ComposeRequest, f: Figures): Conten
   if (t.deadline) figures.contract = f.add(`milestone.${id}.contract`, `${t.name}: contract date`, 'date', source, m?.dates.due ?? t.deadline);
   if (t.deadline && m?.dates.other) figures.other = f.add(`milestone.${id}.other`, `${t.name}: second contract date`, 'date', source, m.dates.other.date);
   const done = m?.dates.done ?? t.status === 'done';
-  const doneOn = done ? (m?.dates.doneOn ?? doneOnOf(s, t)) : null;
+  const doneOn = done ? (m?.dates.doneOn ?? t.doneOn) : null;
   if (doneOn) figures.done = f.add(`milestone.${id}.done_on`, `${t.name}: done`, 'date', source, doneOn);
   if (!done && m && req.audience !== 'client') Object.assign(figures, expectedDates(m, f));
   const accepted = s.acceptances.find((a) => a.taskId === t.id);

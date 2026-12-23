@@ -227,6 +227,11 @@ describe('reasons from a dated record count at once, from the day after the date
     const r = projectStatus({ day: '2027-08-20', evidence, previous: null });
     expect(r.forecast).toMatchObject({ case: 'finished', earliest: '2027-08-04', likely: '2027-08-04', latest: '2027-08-04', finish: '2027-08-04', against: { side: 'after' }, done: { on: '2027-08-04', days: 35 } });
     expect(r.stored.finish).toEqual({ earliest: '2027-08-04', likely: '2027-08-04', latest: '2027-08-04' });
+    // Accepted on a later day: said beside the day it was done, and it moves neither that day nor the distance. On the same day there is nothing to add.
+    const accepted = (acceptedOn: string) => projectStatus({ day: '2027-08-20', evidence: { ...evidence, schedule: { ...evidence.schedule, tasks: done.map((t) => (t.id === 'live' ? { ...t, acceptedOn } : t)) } }, previous: null });
+    expect(accepted('2027-08-12').forecast).toEqual({ ...r.forecast, done: { on: '2027-08-04', days: 35, accepted: '2027-08-12' } });
+    expect(accepted('2027-08-12').stored).toEqual(r.stored);
+    expect(accepted('2027-08-04').forecast).toEqual(r.forecast);
     // A finish is a fact, not a likely date: nothing builds up for it, and nothing else counts, so it reads Finished.
     expect([...keys(r), ...keys(r, 'building')]).toEqual([]);
     expect(r.status).toBe('on_track');

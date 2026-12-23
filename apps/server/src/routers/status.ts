@@ -207,7 +207,7 @@ export const statusRouter = router({
         rings: healthRingsWithSprints(records, agile ? agileRingRecords(agile) : null),
         sprints: agile !== null,
         releases: agile ? releaseCards(agile).filter((r) => r.milestone !== null) : [],
-        forecast: forecastView(run),
+        forecast: forecastView(run, 'manager'),
         // The outside view (docs/foresight.md section 5.6): the organisation's finished projects, counts and a range only.
         outside: (await tx.execute<{ v: OutsideView | null }>(sql`select app.outside_view(${input.projectId}) as v`)).rows[0]?.v ?? null,
         budget: await readBudgetSummary(tx, input.projectId),

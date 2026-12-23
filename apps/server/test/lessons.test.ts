@@ -74,7 +74,7 @@ describe('the moments that draft a lesson (section 13.3)', () => {
       ['change_request', 'change_request', 'CR-1, Show results in Arabic first, was signed on 9 June 2026.'],
       ['decision', 'decision', expect.stringMatching(/^Release to patients moved from 30 September 2026 to 28 October 2026: .+\.$/)],
       ['change_request', 'change_request', 'CR-2, Add a results history screen, was signed on 22 October 2026.'],
-      ['contract_date', 'plan_task', 'Go-live was due on 30 September 2026 (Clause 4.3) and was not accepted by then.'],
+      ['contract_date', 'plan_task', 'Go-live was due on 30 September 2026 (Clause 4.3) and was not delivered by then.'],
     ]);
     for (const d of drafted) expect([d.owner, d.cost]).toEqual([null, null]);
   });

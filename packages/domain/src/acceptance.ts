@@ -21,11 +21,17 @@ export function isAccepted(status: AcceptanceStatus): boolean {
   return status === 'accepted' || status === 'deemed';
 }
 
+/** Whether a delivery stands: one the client sent back is no delivery until it is made again. In the database, `app.milestone_delivered_day` (migration 0127) reads the same. */
+export function deliveryStands(status: AcceptanceStatus): boolean {
+  return status !== 'defects';
+}
+
 /**
  * Met: marked done in the plan, or, for a milestone owed to a party outside the team, accepted by it or
  * counted as accepted under the contract. The one rule every page reads "done" by (docs/reports-and-sponsor.md
  * section 9.2): once the party has accepted a milestone it is never called late, whoever has yet to mark it
- * done in the plan. In the database, `app.milestone_met` (migration 0127) reads the same.
+ * done in the plan. In the database, `app.milestone_met` (migration 0127) reads the same. On which day it was done
+ * is another question, which the database's `app.milestone_done_day` answers: the day it was delivered (E164).
  */
 export function isMet(t: { status: 'not_started' | 'in_progress' | 'done'; owedToParty: boolean }, accepted: boolean): boolean {
   return t.status === 'done' || (t.owedToParty && accepted);

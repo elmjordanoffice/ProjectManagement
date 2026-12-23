@@ -112,7 +112,7 @@ describe('the pack’s lines, numbered for the letter', () => {
     agreement: 'Qamar lab results app agreement',
     number: 1,
     preparedOn: '2027-03-10',
-    milestones: [{ name: 'Go-live', dueOn: '2026-09-30', clause: 'Clause 4.3', doneOn: '2026-11-03', acceptance: { how: 'app' as const, on: '2026-11-03', by: 'Salma Rahman', clause: null } }],
+    milestones: [{ name: 'Go-live', dueOn: '2026-09-30', clause: 'Clause 4.3', doneOn: '2026-10-28', acceptance: { how: 'app' as const, on: '2026-11-03', by: 'Salma Rahman', clause: null } }],
     items: [
       { type: 'file' as const, title: 'User guide', description: null, kind: 'deliverable', label: null, version: 1, versions: 1, lifecycle: 'approved', datedOn: '2026-11-03' },
       { type: 'outgoing' as const, title: 'Change request 1', description: null, kind: 'change_request', label: '1', version: null, versions: null, lifecycle: 'signed', datedOn: '2026-06-09' },
@@ -128,7 +128,7 @@ describe('the pack’s lines, numbered for the letter', () => {
       {
         ref: 'H2',
         kind: 'milestone',
-        text: 'Go-live: due 30 September 2026 (Clause 4.3); done on 3 November 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.',
+        text: 'Go-live: due 30 September 2026 (Clause 4.3); done on 28 October 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.',
         name: 'Go-live',
         accepted: true,
         done: true,
@@ -145,7 +145,7 @@ describe('the pack’s lines, numbered for the letter', () => {
   it('writes the same lines in Arabic, each name in its own direction', () => {
     const lines = packLetterLines('ar', pack);
     expect(lines.map((l) => l.kind)).toEqual(['heading', 'milestone', 'item', 'item', 'item', 'payment', 'open']);
-    expect(lines[1]!.text).toBe(`${isolate('Go-live')}: الاستحقاق 30 سبتمبر 2026 (${isolate('Clause 4.3')})؛ أُنجز في 3 نوفمبر 2026؛ قُبل في التطبيق في 3 نوفمبر 2026 · ${isolate('Salma Rahman')}.`);
+    expect(lines[1]!.text).toBe(`${isolate('Go-live')}: الاستحقاق 30 سبتمبر 2026 (${isolate('Clause 4.3')})؛ أُنجز في 28 أكتوبر 2026؛ قُبل في التطبيق في 3 نوفمبر 2026 · ${isolate('Salma Rahman')}.`);
     expect(lines[6]!.text).toBe(`لا شيء مفتوح بيننا وبين ${isolate(Q)}.`);
   });
 

@@ -39,7 +39,7 @@ describe('the sponsor’s list of projects', () => {
     const none = { ...open, restToPlan: null, atPace: null, noDate: 'no_schedule' as const };
     expect(sponsorFinishLine('en', none)).toBe('Too early to say when it will finish · contract 31 August 2027');
     expect(sponsorFinishLine('ar', none)).toBe('من السابق لأوانه تحديد موعد الانتهاء · العقد 31 أغسطس 2027');
-    expect(sponsorFinishLine('en', { ...none, contract: { date: '2026-09-30', source: null }, finished: { on: '2026-11-03', days: 34 }, noDate: null })).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026');
+    expect(sponsorFinishLine('en', { ...none, contract: { date: '2026-09-30', source: null }, finished: { on: '2026-10-28', days: 28 }, noDate: null })).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026');
   });
 });
 
@@ -110,10 +110,10 @@ describe('the sponsor’s home and Report’s words', () => {
     );
     expect(updatedLine('en', '2026-12-11T06:00:00.000Z', 'Asia/Riyadh', '2027-03-10')).toBe('Last changed 10 March 2027, 09:00');
     // A finished project's sentence is its finish alone, never "On track" with a planned date.
-    const finished = { ...DEMO_FORECAST, case: 'finished' as const, key: { name: 'Go-live' }, contract: { date: '2026-09-30', source: 'Clause 4.3' }, done: { on: '2026-11-03', days: 34 } };
-    expect(sponsorStatusSentence('en', 'finished', finished)).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
-    expect(sponsorStatusSentence('en', 'at_risk', finished)).toBe('At risk. Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
-    expect(reportStatusSentence('en', { status: 'finished', since: '2026-11-10', sponsor: 'Omar Saleh', forecast: finished })).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
+    const finished = { ...DEMO_FORECAST, case: 'finished' as const, key: { name: 'Go-live' }, contract: { date: '2026-09-30', source: 'Clause 4.3' }, done: { on: '2026-10-28', days: 28 } };
+    expect(sponsorStatusSentence('en', 'finished', finished)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
+    expect(sponsorStatusSentence('en', 'at_risk', finished)).toBe('At risk. Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
+    expect(reportStatusSentence('en', { status: 'finished', since: '2026-11-10', sponsor: 'Omar Saleh', forecast: finished })).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
   });
 
   it('block 2 is titled by the milestone that matters most, and says what the date it is expected on rests on', () => {

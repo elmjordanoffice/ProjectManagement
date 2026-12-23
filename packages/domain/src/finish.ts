@@ -29,8 +29,12 @@ export interface Finish {
   /** The milestone that carries the contract's finish date; null when none does. */
   key: { taskId: string; name: string } | null;
   contract: { date: string; source: string | null } | null;
-  /** Once it is done: the actual day and its calendar days from the contract date, and then nothing below. The day is null when none is recorded. */
-  finished: { on: string | null; days: number | null } | null;
+  /**
+   * Once it is done: the day, which is the day it was delivered where a delivery is recorded and stands (E164),
+   * and its calendar days from the contract date, and then nothing below. The day is null when none is recorded.
+   * `accepted`: the later day the client accepted it, for those who read acceptances; it is never counted.
+   */
+  finished: NonNullable<FinishForecast['done']> | null;
   /** If the rest goes to plan. */
   restToPlan: FinishDate | null;
   /** At the pace so far. */
@@ -44,7 +48,7 @@ export interface Finish {
 /** The project's finish from its forecast, the one source of every go-live date. */
 export function finishOf(f: Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'done'>): Finish {
   const base: Finish = { today: f.today, key: f.key, contract: f.contract, finished: null, restToPlan: null, atPace: null, oneDate: false, noDate: null };
-  if (f.case === 'finished') return { ...base, finished: { on: f.done?.on ?? null, days: f.done?.days ?? null } };
+  if (f.case === 'finished') return { ...base, finished: f.done ?? { on: null, days: null } };
   if (f.earliest !== null && f.earliest < f.today) return { ...base, noDate: 'held_before_today' };
   const dated = (on: string | null): FinishDate | null => (on === null ? null : { on, days: f.contract ? calendarDaysBetween(f.contract.date, on) : null });
   const restToPlan = dated(f.earliest);

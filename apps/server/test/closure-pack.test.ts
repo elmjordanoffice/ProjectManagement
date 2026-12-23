@@ -85,8 +85,8 @@ describe('the closure card and what goes in (gate items 1 and 2)', () => {
 describe('the document, from records (gate item 3)', () => {
   it('lists Go-live with its due date, clause, done day and acceptance, the two payment requests, nothing open, and the answer-by date', async () => {
     const v = await managerView();
-    // Done on its actual finish (Phase 4), the day Hana marked it done after Salma accepted it; delivered on 28 October 2026.
-    expect(lines(v, 'delivered').lines.map((l) => l.text)).toEqual(['Go-live: due 30 September 2026 (Clause 4.3); done on 3 November 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.']);
+    // Done the day it was delivered (E164); Salma's acceptance is its own, later day, said beside it.
+    expect(lines(v, 'delivered').lines.map((l) => l.text)).toEqual(['Go-live: due 30 September 2026 (Clause 4.3); done on 28 October 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.']);
     expect(lines(v, 'payments').lines.map((l) => l.text.replace(/\u00a0/g, ' '))).toEqual([
       'Payment request 1 (Signing): SAR 360,000.00, sent on 15 March 2026; no payment recorded.',
       'Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000.00, sent on 10 November 2026; no payment recorded.',

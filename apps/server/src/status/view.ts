@@ -109,7 +109,12 @@ export function reasonView(r: StatusReason, reader: Exclude<StatusReaderKind, 'l
   }
 }
 
-export function forecastView(run: StatusRun): ForecastView {
+/**
+ * The forecast as a reader reads it. The day the client accepted a finished project's milestone is for those
+ * who read acceptances, the managers and the sponsor: a team member or an observer reads that it is accepted,
+ * and the day it was done.
+ */
+export function forecastView(run: StatusRun, reader: Exclude<StatusReaderKind, 'leader'>): ForecastView {
   const f = run.result.forecast;
   const cal = run.read.evidence.schedule.calendar;
   return {
@@ -126,7 +131,7 @@ export function forecastView(run: StatusRun): ForecastView {
     baselineSavedOn: f.baselineSavedOn,
     against: f.against,
     oneDate: f.oneDate,
-    done: f.done,
+    done: f.done && reader === 'other' ? { on: f.done.on, days: f.done.days } : f.done,
     calendar: { workingWeekdays: [...cal.workingWeekdays], holidays: [...cal.holidays] },
     agile: 'agile' in f ? { method: (f as AgileFinishForecast).agile.method, releases: (f as AgileFinishForecast).agile.releases, tooEarly: (f as AgileFinishForecast).agile.tooEarly, stepPace: (f as AgileFinishForecast).agile.stepPace } : null,
     chances: run.replay.finish,
@@ -226,7 +231,7 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
     reasons: result.reasons.map((r) => reasonView(r, reader)),
     building: reader === 'manager' ? result.building.map((r) => reasonView(r, reader)) : [],
     owedNames: reader === 'manager' && result.reasons.concat(result.building).some((r) => r.key === 'owed_work_at_risk') ? await owedNamesOf(tx, projectId, run) : [],
-    forecast: forecastView(run),
+    forecast: forecastView(run, reader),
     rule: { ...rule, key: keyName },
     note:
       row.note_id && row.note && row.note_at && row.note_status

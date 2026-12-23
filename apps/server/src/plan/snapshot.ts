@@ -783,6 +783,10 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     const status = summary ? (s.percentComplete >= 100 ? 'done' : s.percentComplete > 0 ? 'in_progress' : 'not_started') : row.status;
     const { due, dueSource } = summary && !row.deadline ? { due: null, dueSource: null } : dueOf({ deadline: row.deadline, altDeadline: row.alt_deadline, baselineFinish: saved?.finish ?? null, finish: s.finish });
     const altDeadline = row.alt_deadline ? { date: row.alt_deadline, source: row.alt_deadline_source } : null;
+    const doneOn = summary || status !== 'done' ? null : (data.doneDays.get(s.id) ?? null);
+    // Its actual finish is the day it was done: a milestone delivered before the plan was marked finished that day (E164), and started no later.
+    const actualFinishOn = row.actual_finish_on ? doneOn : null;
+    const actualStartOn = summary ? null : (row.actual_start_on ?? null);
     return {
       id: s.id,
       parentId: row.parent_id,
@@ -810,7 +814,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       left: status === 'done' || summary ? null : (caughtUp.get(s.id) ?? { start: s.start, finish: s.finish }),
       canStartOn: summary || !isWaiting({ status, waitingOn }) || sprinted?.dated.has(s.id) ? null : (movedDates.get(s.id)?.start ?? null),
       atPace: status === 'done' ? null : ahead(paceOf.get(s.id)),
-      doneOn: summary || status !== 'done' ? null : (data.doneDays.get(s.id) ?? null),
+      doneOn,
       lateStart: s.lateStart,
       lateFinish: s.lateFinish,
       totalSlack: s.totalSlack,
@@ -835,8 +839,8 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       waitingOn,
       commentCount: row.comments,
       owedToPartyId: summary ? null : row.owed_to_party_id,
-      actualStartOn: summary ? null : (row.actual_start_on ?? null),
-      actualFinishOn: summary ? null : (row.actual_finish_on ?? null),
+      actualStartOn: actualStartOn && actualFinishOn && actualFinishOn < actualStartOn ? actualFinishOn : actualStartOn,
+      actualFinishOn,
       version: row.version,
       kind: row.kind,
       notInSprint: row.kind === 'epic' && data.agile?.runs_sprints ? itemsOf(data.tasks, s.id).filter((t) => t.sprint_id === null && t.status !== 'done').length : null,

@@ -126,7 +126,7 @@ describe('the large thing’s fixed forms', () => {
     expect(shown(headlines.run.first(en, { on: '2027-09-17' }))).toEqual(['The first commitment', 'is due 17 September']);
     expect(shown(headlines.run.first(en, { on: '2028-09-17' }))).toEqual(['The first commitment', 'is due 17 Sep 2028']);
     expect(shown(headlines.plan.pace(en, { on: '2028-09-17', late: 9 }))).toEqual(['17 September 2028']);
-    expect(shown(headlines.project.live(ar, { on: '2026-11-03' }))).toEqual(['بدأ التشغيل', 'في 3 نوفمبر 2026']);
+    expect(shown(headlines.project.live(ar, { on: '2026-10-28' }))).toEqual(['بدأ التشغيل', 'في 28 أكتوبر 2026']);
   });
 
   it('give a forecast its basis, and mark only what is late as late', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptanceActions, deemedDateProblem, isAccepted, isMet, reviewState, unansweredInTime, type AcceptanceView } from './acceptance';
+import { acceptanceActions, deemedDateProblem, deliveryStands, isAccepted, isMet, reviewState, unansweredInTime, type AcceptanceView } from './acceptance';
 
 /** The solution design, delivered on 10 March 2027; the review under clause 7.1 ends on 24 March. */
 const design: AcceptanceView = { status: 'delivered', reviewDue: '2027-03-24', shared: false, frozen: false, silenceCounts: true };
@@ -65,7 +65,9 @@ describe('delivery and acceptance', () => {
     expect(unansweredInTime(list, '2027-03-25')).toBe(1);
   });
 
-  it('treats an acceptance counted under the contract as accepted', () => {
+  it('treats an acceptance counted under the contract as accepted, and a delivery sent back as none', () => {
     expect(['delivered', 'defects', 'accepted', 'deemed'].map((s) => isAccepted(s as AcceptanceView['status']))).toEqual([false, false, true, true]);
+    // A delivery the client sent back is no delivery until it is made again.
+    expect(['delivered', 'defects', 'accepted', 'deemed'].map((s) => deliveryStands(s as AcceptanceView['status']))).toEqual([true, false, true, true]);
   });
 });

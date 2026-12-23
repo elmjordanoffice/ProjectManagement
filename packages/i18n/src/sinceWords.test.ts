@@ -80,11 +80,11 @@ describe('each line of "Since you last looked", in both languages', () => {
   });
 
   it('says that a project finished, on the day it did, and gives no date it was once expected on', () => {
-    const done: SinceLineForWords = { kind: 'status', status: 'finished', since: '2026-11-03', likely: null, finished: { on: '2026-11-03', days: 34 }, before: { status: 'on_track', likely: null } };
-    expect(both((l) => sinceLineText(l, done))).toEqual(['Finished on 3 November 2026, 34 days after its contract date.', expect.stringMatching(/3 نوفمبر 2026.*34/)]);
+    const done: SinceLineForWords = { kind: 'status', status: 'finished', since: '2026-10-28', likely: null, finished: { on: '2026-10-28', days: 28 }, before: { status: 'on_track', likely: null } };
+    expect(both((l) => sinceLineText(l, done))).toEqual(['Finished on 28 October 2026, 28 days after its contract date.', expect.stringMatching(/28 أكتوبر 2026.*28/)]);
     // Something still counts against it: its status is said too, when it changed.
-    expect(sinceLineText('en', { ...done, status: 'at_risk' })).toBe('Finished on 3 November 2026, 34 days after its contract date. The status is now At risk, since 3 November 2026.');
-    expect(sinceLineText('en', { ...done, status: 'at_risk', before: { status: 'at_risk', likely: null } })).toBe('Finished on 3 November 2026, 34 days after its contract date.');
+    expect(sinceLineText('en', { ...done, status: 'at_risk' })).toBe('Finished on 28 October 2026, 28 days after its contract date. The status is now At risk, since 28 October 2026.');
+    expect(sinceLineText('en', { ...done, status: 'at_risk', before: { status: 'at_risk', likely: null } })).toBe('Finished on 28 October 2026, 28 days after its contract date.');
     expect(both((l) => sinceLineText(l, { ...done, finished: { on: null, days: null } }))).toEqual(['The project has finished.', 'انتهى المشروع.']);
   });
 

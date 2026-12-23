@@ -9,7 +9,7 @@
  * Everything here runs as the manager who opened the project, decided the slip or recorded the
  * outcome, under row-level security, in that person's language.
  */
-import { calendarView, missedContractDate, momentKey, type LessonMoment, type RegisterRef } from '@almodeer/domain';
+import { calendarView, deliveryStands, missedContractDate, momentKey, type AcceptanceStatus, type LessonMoment, type RegisterRef } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { momentWords, type Locale } from '@almodeer/i18n';
 import { loadDue } from '../living/load';
@@ -92,7 +92,7 @@ async function changeLessons(tx: Tx, orgId: string, projectId: string, today: st
 
 /**
  * Contract dates missed: milestones owed to a party whose contract date passed before they were
- * accepted, and our side's duties whose date passed without being marked done, as the contract's
+ * delivered (E164; the client's own time to accept is not ours), and our side's duties whose date passed without being marked done, as the contract's
  * dates show them (a date that fell before its rule was confirmed is never late, so never drafts).
  */
 async function contractDateLessons(tx: Tx, orgId: string, projectId: string, today: string, language: Locale, userId: string, pinned: string | undefined): Promise<number> {
@@ -109,17 +109,18 @@ async function contractDateLessons(tx: Tx, orgId: string, projectId: string, tod
     }
   }
   const snapshot = due.snapshot;
-  const accepted = new Map(
-    (
-      await tx.execute<{ task_id: string; on: string | null }>(
-        sql`select task_id, coalesce(accepted_on, deemed_on)::text as on from acceptance where project_id = ${projectId} and status in ('accepted', 'deemed')`,
-      )
-    ).rows.map((a) => [a.task_id, a.on]),
+  // A delivery still waiting for the client's answer is delivered, though the milestone is not done.
+  const delivered = new Map(
+    (await tx.execute<{ task_id: string; on: string; status: AcceptanceStatus }>(sql`select task_id, delivered_on::text as on, status from acceptance where project_id = ${projectId}`)).rows
+      .filter((a) => deliveryStands(a.status))
+      .map((a) => [a.task_id, a.on]),
   );
   let drafted = duties;
   for (const t of snapshot.tasks) {
     if (!t.milestone || !t.owedToPartyId || !t.deadline) continue;
-    if (!missedContractDate({ dueOn: t.deadline, acceptedOn: accepted.get(t.id) ?? null }, today)) continue;
+    // Done with no day recorded: whether it was by its date is not known, so nothing is said of it.
+    const deliveredOn = delivered.get(t.id) ?? t.doneOn;
+    if ((t.status === 'done' && deliveredOn === null) || !missedContractDate({ dueOn: t.deadline, deliveredOn }, today)) continue;
     const happened = momentWords.missedDate(language, { milestone: t.name, date: t.deadline, clause: t.deadlineSource });
     if (await draftLesson(tx, orgId, projectId, today, momentKey('contract_date', t.id, t.deadline), 'contract_date', happened, { type: 'plan_task', id: t.id })) drafted++;
   }

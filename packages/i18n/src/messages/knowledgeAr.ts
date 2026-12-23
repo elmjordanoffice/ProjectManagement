@@ -131,8 +131,8 @@ export const knowledgeAr: typeof knowledgeEn = {
   },
 
   moments: {
-    missedDate: 'كان موعد «{milestone}» في {date} ({clause})، ولم يُقبل حتى ذلك الموعد.',
-    missedDateNoClause: 'كان موعد «{milestone}» في {date}، ولم يُقبل حتى ذلك الموعد.',
+    missedDate: 'كان موعد «{milestone}» في {date} ({clause})، ولم يُسلَّم حتى ذلك الموعد.',
+    missedDateNoClause: 'كان موعد «{milestone}» في {date}، ولم يُسلَّم حتى ذلك الموعد.',
     missedDuty: 'كان موعد «{duty}» في {date} ({clause})، ولم يُعلَّم منجزًا حتى ذلك الموعد.',
     missedDutyNoClause: 'كان موعد «{duty}» في {date}، ولم يُعلَّم منجزًا حتى ذلك الموعد.',
     slipMoved: 'انتقل موعد «{task}» من {old} إلى {new}: {reason}',

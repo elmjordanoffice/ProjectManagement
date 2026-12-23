@@ -361,23 +361,29 @@ async function baselines(r: Reading): Promise<SinceLine[]> {
   return rows.rows.map((b) => ({ kind: 'baseline', again: b.again, id: lineId(`baseline:${b.id}`), at: iso(b.at), who: b.who, opens: { schedule: true } }));
 }
 
-/** What the status run says of a project that has finished: its status as shown, and the day it finished. */
+/** What the status run says of a project that has finished: its status as shown, the day it finished, and the first day it counted as finished. */
 export interface SinceFinish {
   shown: ShownStatus;
   finished: { on: string | null; days: number | null } | null;
+  /** When the plan was marked done or the client accepted, which can come after the day it was delivered; null with no such day recorded. */
+  from: string | null;
 }
 
 /** The finish a list reads, from the run of the rule that every reading of the list makes first; null when nobody could run it. */
 export const sinceFinish = (run: StatusRun | null): SinceFinish | null => {
   if (!run) return null;
-  const { finished } = finishOf(run.result.forecast);
-  return { shown: shownStatus(run.result.status, finished !== null), finished };
+  const { finished, key } = finishOf(run.result.forecast);
+  return {
+    shown: shownStatus(run.result.status, finished !== null),
+    finished: finished && { on: finished.on, days: finished.days },
+    from: (finished && key && run.read.doneFrom.get(key.taskId)) ?? null,
+  };
 };
 
 /**
  * The status changed, or the finish at the pace so far moved: each snapshot recorded since the last
  * clearing, against the one before it. A snapshot that changed only its reasons says nothing new here.
- * Once the project has finished, the first snapshot that holds its actual day says so, and no line gives
+ * Once the project has finished, the first snapshot that holds the day it was done says so, and no line gives
  * a date it was once expected on (docs/architecture.md section 3.19). The organisation's leaders without a
  * project role get the status word alone (app.status_changes).
  */
@@ -388,9 +394,12 @@ async function statusLines(r: Reading): Promise<SinceLine[]> {
     )
   ).rows;
   const finished = r.finish?.finished ?? null;
-  // A snapshot of a finished project holds its actual day as its finish; a leader's rows hold no date, so theirs is the newest.
+  // A snapshot of a finished project holds the day it was done as its finish, and was recorded once it counted as done:
+  // one recorded on the day it was delivered, before the client answered, may give that same day as its likely finish.
+  // A leader's rows hold no date, so theirs is the newest.
   const leader = r.leader;
-  const done = (s: (typeof rows)[number], i: number) => finished !== null && (leader ? i === 0 : s.likely_on === finished.on && s.computed_on >= (finished.on ?? s.computed_on));
+  const from = r.finish?.from ?? finished?.on ?? null;
+  const done = (s: (typeof rows)[number], i: number) => finished !== null && (leader ? i === 0 : s.likely_on === finished.on && (from === null || s.computed_on >= from));
   const read = (s: (typeof rows)[number], i: number) => ({ status: shownStatus(s.status, done(s, i)), likely: finished ? null : s.likely_on, finished: done(s, i) });
   return rows.flatMap((s, i): SinceLine[] => {
     if (new Date(s.updated_at).getTime() <= r.seenAt.getTime()) return [];

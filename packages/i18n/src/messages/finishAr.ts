@@ -38,6 +38,7 @@ export const finishAr: typeof finishEn = {
     },
   },
   finished: 'انتهى في {date}{distance}',
+  accepted: 'وقُبل في {date}.',
   done: 'أُنجز في {date}',
   doneNoDate: 'أُنجز',
   noDate: {

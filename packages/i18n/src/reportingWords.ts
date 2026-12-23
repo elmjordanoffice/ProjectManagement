@@ -10,7 +10,7 @@ import { formatAmountMinor, formatDate, formatNumber, interpolate, intlTag, isol
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { nameList } from './registerWords';
-import { contractDateText, dueDayText, expectedText, finishedText, missedCountText } from './finishWords';
+import { contractDateText, dueDayText, expectedText, finishedInFull, missedCountText } from './finishWords';
 import { agileCheckReason, type AgileCheckForWords } from './agileWords';
 
 const all = (locale: Locale) => (locale === 'ar' ? ar : en);
@@ -97,7 +97,7 @@ export function updatedLine(locale: Locale, at: Date | string, timeZone: string,
 
 /**
  * "What the sponsor sees: At risk, since 8 March 2027.", in the project at a glance on Today. A finished
- * project's line carries its finish: "What the sponsor sees: Finished on 3 November 2026, 34 days after its
+ * project's line carries its finish: "What the sponsor sees: Finished on 28 October 2026, 28 days after its
  * contract date, 30 September 2026."
  */
 export function atAGlanceLine(locale: Locale, status: ProjectStatusWord, since: string, forecast?: Pick<ForecastForWords, 'case' | 'contract' | 'done' | 'key'> | null): string {
@@ -319,8 +319,8 @@ export interface ForecastForWords {
   /** How far the finish falls from the contract date: `days` in calendar days, as every distance in time is said. */
   against: { side: 'before' | 'on' | 'after'; days: number | null; workingDays: number | null } | null;
   oneDate: boolean;
-  /** Once the key date's milestone is done: the day it was done and the calendar days from the contract date (packages/domain `FinishForecast.done`). */
-  done?: { on: string | null; days: number | null } | null;
+  /** Once the key date's milestone is done: the day it was done, the calendar days from the contract date, and the later day the client accepted it (packages/domain `FinishForecast.done`). */
+  done?: { on: string | null; days: number | null; accepted?: string } | null;
 }
 
 /** Whether the reader can act on a missing piece: the managers are told what to do; everyone else, the sponsor included, what is missing. */
@@ -349,13 +349,14 @@ function tooLittle(locale: Locale, f: ForecastForWords, reader: ForecastReader):
 
 /**
  * A finished project's sentence (decision of 20 December 2026): the day its key date's milestone was done,
- * against the contract date, in calendar days, as every screen says it: "Finished on 3 November 2026, 34
- * days after its contract date, 30 September 2026." Null unless the forecast is finished with its day recorded.
+ * against the contract date, in calendar days, as every screen says it: "Finished on 28 October 2026, 28
+ * days after its contract date, 30 September 2026." and, where the reader reads acceptances, "Accepted on 3
+ * November 2026." Null unless the forecast is finished with its day recorded.
  */
 export function finishedSentence(locale: Locale, f: Pick<ForecastForWords, 'case' | 'contract' | 'done' | 'key'>): string | null {
   if (f.case !== 'finished') return null;
   if (!f.done?.on) return interpolate(words(locale).forecast.finished.noDay, { key: f.key ? own(locale, f.key.name) : words(locale).forecast.theFinish });
-  return `${finishedText(locale, f.done.on, f.contract ? f.done.days : null, f.contract?.date)}.`;
+  return finishedInFull(locale, { ...f.done, days: f.contract ? f.done.days : null }, f.contract?.date);
 }
 
 /**

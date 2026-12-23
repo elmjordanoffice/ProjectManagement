@@ -148,6 +148,7 @@ describe('the seeded first snapshot and the evidence', () => {
     expect(finished.size).toBeGreaterThan(0);
     for (const t of e.schedule.tasks) {
       const { finishedOn, ...rest } = t;
+      expect('acceptedOn' in t, t.name).toBe(false);
       expect([t.name, finishedOn]).toEqual([t.name, finished.has(t.id) ? finished.get(t.id) : undefined]);
       expect(rest, t.name).toEqual(theirs.get(t.id));
     }

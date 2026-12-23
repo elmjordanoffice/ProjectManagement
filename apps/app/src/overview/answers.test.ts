@@ -145,13 +145,13 @@ const GO_LIVE: Finish = {
   oneDate: false,
   noDate: null,
 };
-const FINISHED: Finish = { ...GO_LIVE, contract: { date: '2026-09-30', source: 'Clause 4.3' }, finished: { on: '2026-11-03', days: 34 }, restToPlan: null, atPace: null };
+const FINISHED: Finish = { ...GO_LIVE, contract: { date: '2026-09-30', source: 'Clause 4.3' }, finished: { on: '2026-10-28', days: 28 }, restToPlan: null, atPace: null };
 
 describe('the project card’s word on the contract date', () => {
-  const done = { done: true, doneOn: '2026-11-03' };
+  const done = { done: true, doneOn: '2026-10-28' };
   it('says when a finished project finished, to a client or the organisation’s leaders as to its team', () => {
-    expect(cardFinish(FINISHED, done, '2026-09-30', TODAY)).toEqual({ says: 'finished', on: '2026-11-03', days: 34 });
-    expect(cardFinish(null, done, '2026-09-30', TODAY)).toEqual({ says: 'finished', on: '2026-11-03', days: 34 });
+    expect(cardFinish(FINISHED, done, '2026-09-30', TODAY)).toEqual({ says: 'finished', on: '2026-10-28', days: 28 });
+    expect(cardFinish(null, done, '2026-09-30', TODAY)).toEqual({ says: 'finished', on: '2026-10-28', days: 28 });
     // Finished before its contract date: no days are left to count either.
     expect(cardFinish(null, { done: true, doneOn: '2027-03-01' }, '2027-08-31', TODAY)).toEqual({ says: 'finished', on: '2027-03-01', days: -183 });
     expect(cardFinish(null, { done: true, doneOn: null }, '2026-09-30', TODAY)).toEqual({ says: 'finished', on: null, days: null });
@@ -206,7 +206,7 @@ describe('the milestone track', () => {
     expect(trackTitle(en, 'en', GO_LIVE, milestones)).toBe('If the rest goes to plan, Go-live is on 26 September 2027, 26 days after its contract date, 31 August 2027. At the pace so far, it is on 8 December 2027, 99 days after it.');
     expect(plain(trackTitle(ar, 'ar', GO_LIVE, milestones))).toBe('«Go-live» في 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة، بعد موعد العقد 31 أغسطس 2027 بـ26 يومًا. وبالوتيرة الحالية في 8 ديسمبر 2027، بعده بـ99 يومًا.');
     // Once done, the key date reads its actual finish against the contract date, never the planned day (E144).
-    expect(trackTitle(en, 'en', FINISHED, milestones)).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
+    expect(trackTitle(en, 'en', FINISHED, milestones)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
     // With no key date, the next milestone and what its date rests on.
     expect(trackTitle(en, 'en', null, milestones)).toBe('The next milestone is Solution design accepted: 4 April 2027 if the rest goes to plan.');
     expect(plain(trackTitle(ar, 'ar', null, milestones))).toBe('المَعلَم التالي «Solution design accepted»: 4 أبريل 2027 إذا سار باقي العمل وفق الخطة.');
@@ -223,7 +223,7 @@ describe('the milestone track', () => {
     const { label, tone } = keyDateFact(en, 'en', GO_LIVE, '2027-08-31')!;
     expect([label, tone]).toEqual(['Go-live due 31 Aug 2027: 26 Sep 2027 if the rest goes to plan, or 8 Dec 2027 at the pace so far', 'amber']);
     expect(plain(keyDateFact(ar, 'ar', GO_LIVE, null)!.label)).toBe('«Go-live»: الاستحقاق 31 أغسطس 2027، والمتوقَّع 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة، أو 8 ديسمبر 2027 بالوتيرة الحالية');
-    expect(keyDateFact(en, 'en', FINISHED, '2026-09-30')).toEqual({ label: 'Go-live due 30 Sep 2026, done 3 Nov 2026', tone: 'red' });
+    expect(keyDateFact(en, 'en', FINISHED, '2026-09-30')).toEqual({ label: 'Go-live due 30 Sep 2026, done 28 Oct 2026', tone: 'red' });
     expect(keyDateFact(en, 'en', null, '2027-08-31')).toEqual({ label: 'Contract date 31 Aug 2027' });
     expect(keyDateFact(en, 'en', null, null)).toBeNull();
     expect(finishTone({ ...GO_LIVE, restToPlan: { on: '2027-08-30', days: -1 } })).toBe('amber');

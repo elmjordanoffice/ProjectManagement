@@ -77,13 +77,13 @@ describe('one project whose figures cannot be worked out (review finding 6)', ()
 });
 
 describe('the day a key milestone was done (review findings 4 and 6)', () => {
-  it('is its acceptance’s day where the progress history has none, and none at all rather than its planned finish', async () => {
+  it('is its delivery’s day where the progress history has none, and none at all rather than its planned finish', async () => {
     const goLive = (await p.owner.query("select id, actual_finish_on::text as done from plan_task where project_id = $1 and name = 'Go-live'", [p.ids.qlr])).rows[0] as { id: string; done: string };
     const accepted = (await p.owner.query('select accepted_on::text as on, delivered_on::text as delivered from acceptance where task_id = $1', [goLive.id])).rows[0] as { on: string; delivered: string };
     await p.owner.query('update plan_task set actual_finish_on = null where id = $1', [goLive.id]);
     try {
       let qlr = (await p.api('noura').portfolio.list.query()).rows.find((r) => r.code === 'QLR')!;
-      expect([qlr.doneOn, qlr.figuresFailed]).toEqual([accepted.on, false]);
+      expect([qlr.doneOn, qlr.figuresFailed]).toEqual([accepted.delivered, false]);
       // With no day recorded by today either, no day is made up: neither the planned finish nor any other.
       await p.owner.query('alter table acceptance disable trigger user');
       await p.owner.query("update acceptance set accepted_on = '2099-01-01', delivered_on = '2099-01-01' where task_id = $1", [goLive.id]);
