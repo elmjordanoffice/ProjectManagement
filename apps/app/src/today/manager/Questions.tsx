@@ -35,7 +35,7 @@ function Rhythms({ of }: { of: readonly Source[] }) {
 }
 
 /** One question to the client, with the fact that makes it matter and its answers as the contract gives them. */
-export function Asked({ q, size }: { q: OpenQuestion; size?: 'title' | 'name' }) {
+export function Asked({ q, level }: { q: OpenQuestion; /** Its heading's, where nothing stands over the questions but the page's own. */ level?: 2 }) {
   const { locale } = useLook();
   const { acts, day, shared, visit, say, today } = useDayPage();
   const { did, still, chosen, error } = visit.of(q.key);
@@ -117,7 +117,7 @@ export function Asked({ q, size }: { q: OpenQuestion; size?: 'title' | 'name' })
       <Question
         id={q.key}
         title={title}
-        size={size}
+        level={level}
         source={as === 'approval' ? (first ?? null) : null}
         proof={proof}
         answers={answers}

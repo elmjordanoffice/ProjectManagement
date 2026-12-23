@@ -190,7 +190,7 @@ function Talk({ call, owed, before, asked }: { call: Call; owed: ReturnType<type
           <View role="list" aria-label={w.questions}>
             {visit.questions.map((q, i) => (
               <Numbered key={q.key} n={i + 1} last={i + 1 === asked}>
-                <Asked q={q} />
+                <Asked q={q} level={2} />
               </Numbered>
             ))}
             {before.map((a, i) => (
@@ -239,7 +239,7 @@ function Answered({ of }: { of: CallAnswer }) {
   return (
     <View role="group" aria-label={of.text}>
       <Quiet on>
-        <Words as="name" heading={3} record="whole">
+        <Words as="name" heading={2} record="whole">
           {of.text}
         </Words>
         {from.length ? <Words as="note">{from.join(' · ')}</Words> : null}

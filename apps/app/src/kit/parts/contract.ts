@@ -422,6 +422,8 @@ export interface QuestionProps {
   /** As a person would ask it. */
   title: string;
   size?: 'title' | 'name';
+  /** Where it stands among the page's headings: under a part's name unless said otherwise. */
+  level?: 2 | 3;
   source?: Source | null;
   /** The one fact that makes it matter, as a drawing where there is one. */
   proof?: ReactNode;
