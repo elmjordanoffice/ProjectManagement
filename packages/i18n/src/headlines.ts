@@ -693,7 +693,7 @@ export const headlines = {
     /** No benefit recorded. */
     none: fixed(['No benefits yet'], ['لا منافع بعد']),
   },
-  /** One benefit. `left` is a value as the page writes it, with its sign or its currency; what it counts is said in the line under the large thing. */
+  /** One benefit. `left` is a value as `formatPercent` or `formatMoney` writes it, so that Arabic keeps a sign on its own side of the figure; what it counts is said in the line under the large thing. */
   benefit: {
     /** Measured, and not at its target. */
     short: form<{ left: string; by: string }>(

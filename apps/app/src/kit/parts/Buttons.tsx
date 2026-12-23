@@ -1,11 +1,10 @@
 import { createContext, useContext, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
-import Svg, { Circle } from 'react-native-svg';
 import { partsWords } from '@almodeer/i18n';
 import { corners, litAction } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
+import { Spinner } from '../../ui/Spinner';
 import { domProps, isWeb, web } from '../../ui/web';
 import { edge } from '../edge';
 import type { Press, Way } from '../hand';
@@ -89,7 +88,7 @@ function Button({ look, children, wide = false, waiting = false, notYet, said, l
         look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction.held : litAction.ground, boxShadow: litAction.edges } : look === 'line' ? edge(hovered ? c.ink : c.control) : { backgroundColor: c.fill },
       ]}
     >
-      {waiting ? <Spinner colour={look === 'go' ? c.onAccent : c.ink} /> : null}
+      {waiting ? <Working colour={look === 'go' ? c.onAccent : c.ink} /> : null}
       <Words weight="600" tight align="center" tone={look === 'go' ? 'onAccent' : look === 'line' ? 'ink' : 'mute'} style={{ flexShrink: 1 }}>
         {children}
       </Words>
@@ -106,28 +105,17 @@ function Button({ look, children, wide = false, waiting = false, notYet, said, l
   );
 }
 
-const turn = { to: { transform: [{ rotate: '360deg' }] } };
-
 /** An answer that comes sooner needs no sign that it is on its way. */
 const SPINS_AFTER = 500;
 
-/** Something is being done, and not at once. It turns; where less motion is asked for it stands. */
-function Spinner({ colour }: { colour: string }) {
-  const { still } = useLook();
+/** Something is being done, and not at once. */
+function Working({ colour }: { colour: string }) {
   const [long, setLong] = useState(false);
   useEffect(() => {
     const wait = setTimeout(() => setLong(true), SPINS_AFTER);
     return () => clearTimeout(wait);
   }, []);
-  if (!long) return null;
-  return (
-    <Animated.View aria-hidden style={[{ width: 20, height: 20 }, still ? null : { animationName: turn, animationDuration: 800, animationIterationCount: 'infinite', animationTimingFunction: 'linear' }]}>
-      <Svg width={20} height={20} viewBox="0 0 20 20">
-        <Circle cx={10} cy={10} r={7.5} stroke={colour} strokeWidth={2} strokeOpacity={0.3} fill="none" />
-        <Circle cx={10} cy={10} r={7.5} stroke={colour} strokeWidth={2} strokeLinecap="round" strokeDasharray="14 40" fill="none" />
-      </Svg>
-    </Animated.View>
-  );
+  return long ? <Spinner color={colour} label={null} /> : null;
 }
 
 /** A plain action: ink words with a line under them. */
@@ -147,13 +135,13 @@ export function Act({ children, small = false, opens, on, said, landing, leaves,
       aria-label={said}
       aria-busy={waiting || undefined}
       aria-expanded={opens?.open}
-      {...domProps({ 'aria-controls': opens?.open ? opens.id : undefined })}
+      {...domProps({ 'aria-haspopup': opens && 'menu' in opens ? 'menu' : undefined, 'aria-controls': opens?.open && 'id' in opens ? opens.id : undefined })}
       {...(on === undefined ? null : pressedIn(on))}
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: beside === 'centred' ? 'center' : 'flex-start', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside ? 'auto' : 'flex-start', zIndex: 2 }}
     >
       {({ hovered }) => (
         <>
-          {waiting ? <Spinner colour={c.ink} /> : null}
+          {waiting ? <Working colour={c.ink} /> : null}
           <Words
             as={small ? 'note' : 'body'}
             weight="600"

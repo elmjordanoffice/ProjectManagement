@@ -161,7 +161,7 @@ function AboutStep({ form, set, setup, shown, reading }: { form: Form; set: (pat
           </Text>
           {reading === 'busy' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-              <Spinner size="small" />
+              <Spinner />
               <Text variant="footnote" weight="500">
                 {d.busy}
               </Text>

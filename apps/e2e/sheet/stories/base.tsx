@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { down, across, spanBar } from '@almodeer/charts';
-import { isolate } from '@almodeer/i18n';
+import { formatPercent, isolate } from '@almodeer/i18n';
 import { corners, marks, roles, typeStyles, type Role, type StyleName } from '@almodeer/tokens';
 import { Diamond, Drawing, Face, Shapes, Stone, Stones, Tick, type Label } from '@/drawings';
 import { Band, Brief, Col, Cols, edge, Ground, Paper, Part, Target, useLook, Words, Workbench } from '@/kit';
@@ -16,7 +16,7 @@ const SAID: Record<StyleName, [string, string]> = {
   title: ['Changes tried', 'تغييرات سبقت تجربتها'],
   name: ['Which date holds for testing?', 'أي الموعدين هو المعتمد للاختبار؟'],
   body: ['Nothing recorded since 17 February.', 'لا شيء مسجّل من العميل منذ 17 فبراير.'],
-  note: ['Dana Yassin · 50% done', 'اكتمل 50% · والموعد 10 فبراير'],
+  note: ['Dana Yassin · 50% done', `اكتمل ${formatPercent('ar', 0.5)} · والموعد 10 فبراير`],
   small: ['at the pace so far', 'بالوتيرة الحالية'],
 };
 

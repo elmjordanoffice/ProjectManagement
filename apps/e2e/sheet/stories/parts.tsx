@@ -365,11 +365,7 @@ function Fields() {
       <Shelf name={say('a menu', 'قائمة')}>
         <Menu
           label={say('More', 'المزيد')}
-          button={({ open, onPress }) => (
-            <Act onPress={onPress} opens={{ id: 'more', open }}>
-              {say('More', 'المزيد')}
-            </Act>
-          )}
+          button={(way) => <Act {...way}>{say('More', 'المزيد')}</Act>}
           groups={[
             [
               { words: say('Copy as text', 'نسخ كنص'), icon: CopyIcon, onPress: nothing },
@@ -610,10 +606,12 @@ function Strips() {
   );
 }
 
-function PhoneDeck() {
+/** `many` of them: the same four over and over, each a matter of its own. */
+function PhoneDeck({ many = 4 }: { many?: number }) {
   const say = useSay();
   const { columns, locale } = useLook();
-  const matters = useMatters();
+  const four = useMatters();
+  const matters = Array.from({ length: many }, (_, i) => ({ ...four[i % 4]!, id: i < 4 ? four[i]!.id : `${four[i % 4]!.id}-${i}`, of: four[i % 4]!.id as 'late' | 'salma' | 'past' | 'look' }));
   const [settled, setSettled] = useState<string[]>([]);
   const settle = (id: string) => setSettled((all) => [...all, id]);
   const turned = say('How did it turn out?', 'كيف كانت النتيجة؟');
@@ -621,8 +619,8 @@ function PhoneDeck() {
     late: {
       proof: (
         <Rows>
-          <Row face={<Face initials="YK" side="us" size="small" />} name="Write the solution design document" plain note={<Facts of={['Yousef Karim', say('60% done', 'أُنجز 60%'), <Words key="l" weight="600" tone="lateInk">{say('24 days late', 'متأخرة 24 يومًا')}</Words>]} />} open={{ href: '/tasks/1' }} />
-          <Row face={<Face initials="DY" side="us" size="small" />} name="UX design and clickable prototype" plain note={<Facts of={['Dana Yassin', say('50% done', 'أُنجز 50%'), <Words key="l" weight="600" tone="lateInk">{say('28 days late', 'متأخرة 28 يومًا')}</Words>]} />} open={{ href: '/tasks/2' }} />
+          <Row face={<Face initials="YK" side="us" size="small" />} name="Write the solution design document" plain note={<Facts of={['Yousef Karim', say('60% done', `أُنجز ${formatPercent('ar', 0.6)}`), <Words key="l" weight="600" tone="lateInk">{say('24 days late', 'متأخرة 24 يومًا')}</Words>]} />} open={{ href: '/tasks/1' }} />
+          <Row face={<Face initials="DY" side="us" size="small" />} name="UX design and clickable prototype" plain note={<Facts of={['Dana Yassin', say('50% done', `أُنجز ${formatPercent('ar', 0.5)}`), <Words key="l" weight="600" tone="lateInk">{say('28 days late', 'متأخرة 28 يومًا')}</Words>]} />} open={{ href: '/tasks/2' }} />
         </Rows>
       ),
       foot: (
@@ -644,7 +642,7 @@ function PhoneDeck() {
           </View>
           <Rows>
             <Row name={<Words>{say('Is Bayan Hosting approved in writing?', 'هل اعتُمدت شركة الاستضافة كتابيًا؟')}</Words>} note={say('Needed in 5 days. It took seven weeks last time.', 'مطلوبة خلال 5 أيام، واستغرقت سبعة أسابيع في المرة السابقة.')} open={{ onPress: nothing }} caret />
-            <Row name={<Words>{say('Which date holds for testing?', 'أي الموعدين هو المعتمد للاختبار؟')}</Words>} note={say('15 or 22 June. 30% of the fee rests on it.', '15 أو 22 يونيو، وقبول الإصدار يُطلق 30% من الأتعاب.')} open={{ onPress: nothing }} caret />
+            <Row name={<Words>{say('Which date holds for testing?', 'أي الموعدين هو المعتمد للاختبار؟')}</Words>} note={say('15 or 22 June. 30% of the fee rests on it.', `15 أو 22 يونيو، وقبول الإصدار يُطلق ${formatPercent('ar', 0.3)} من الأتعاب.`)} open={{ onPress: nothing }} caret />
             <Row name={<Words>{say('Where is Annex A?', 'أين الملحق A؟')}</Words>} note={say('The contract defines the portal by it.', 'يعرّف العقد البوابة به.')} open={{ onPress: nothing }} caret />
             <Row name={<Words>{say('How often is a report owed?', 'كل كم يُرفع التقرير؟')}</Words>} note={say('Every two weeks, or every month?', 'كل أسبوعين أم كل شهر؟')} open={{ onPress: nothing }} caret />
           </Rows>
@@ -709,7 +707,7 @@ function PhoneDeck() {
       <Ground of="quiet" style={{ paddingTop: 56, paddingHorizontal: columns.start }}>
         {left.length ? null : <LargeThing says={headlines.today.more({ locale, today: TODAY })} />}
         <Deck
-          cards={left.map((matter) => ({ ...matter, ...cards[matter.id as keyof typeof cards] }))}
+          cards={left.map(({ of, ...matter }) => ({ ...matter, ...cards[of] }))}
           settled={settled.map((id) => ({ id, words: done[id]!, undo: () => setSettled((all) => all.filter((one) => one !== id)) }))}
         />
       </Ground>
@@ -831,7 +829,7 @@ function UnderPanel({ of: kind }: { of: 'plain' | 'list' | 'long' | 'message' | 
           open={open}
           onClose={close}
           title={say('What waits on them', 'ما ينتظرهما')}
-          note={say('In the order of the drawing, with where each lands if the rest goes to plan.', 'بترتيب الرسم، مع موعد كل منها إن سار الباقي حسب الخطة.')}
+          note={say('In the order of the drawing, with where each lands if the rest goes to plan.', 'بترتيب الرسم، مع موعد كل منها إذا سار باقي العمل وفق الخطة.')}
           groups={
             kind === 'long'
               ? [
@@ -896,6 +894,8 @@ export default {
   table: page(() => <Table />),
   strip: Strips,
   deck: page(() => <PhoneDeck />),
+  'deck-eight': page(() => <PhoneDeck many={8} />),
+  'deck-twelve': page(() => <PhoneDeck many={12} />),
   questions: Questions,
   panel: page(() => <UnderPanel of="plain" />),
   listpanel: page(() => <UnderPanel of="list" />),

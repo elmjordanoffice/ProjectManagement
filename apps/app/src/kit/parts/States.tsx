@@ -73,7 +73,7 @@ function Blocks({ of: block, line, height }: { of: LoadingProps['blocks'][number
   return <Bar width="100%" height={height} round={corners.choice} />;
 }
 
-function Bar({ width, most, height, round = corners.field }: { width: DimensionValue; most?: number; height: number; round?: number }) {
+function Bar({ width, most = '100%', height, round = corners.field }: { width: DimensionValue; most?: DimensionValue; height: number; round?: number }) {
   const { c } = useLook();
   return <View style={{ width, maxWidth: most, height, borderRadius: round, backgroundColor: c.fill, flexShrink: width === 32 ? 0 : 1 }} />;
 }

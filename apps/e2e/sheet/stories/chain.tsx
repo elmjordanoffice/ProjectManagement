@@ -346,7 +346,7 @@ function Spans() {
     </>
   );
 }
-const PLAN = (say: ReturnType<typeof useSay>) => say('if the rest goes to plan', 'إن سار الباقي حسب الخطة');
+const PLAN = (say: ReturnType<typeof useSay>) => say('if the rest goes to plan', 'إذا سار باقي العمل وفق الخطة');
 /** The project's week: Sunday to Thursday. */
 const DAYS = { isWorkday: (day: Day) => ![5, 6].includes(new Date(day).getUTCDay()) };
 

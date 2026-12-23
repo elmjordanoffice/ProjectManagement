@@ -28,6 +28,7 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
   const [on, setOn] = useState(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const under = useId();
+  const unit = typeof end === 'string' ? `${under}-unit` : null;
   // A figure and an address read from the left in both languages; other words by the language they are typed in.
   const ltr = kind === 'number' || kind === 'email' || kind === 'password' || (value !== '' && textDirection(value, dir) === 'ltr');
   const lines = kind === 'lines';
@@ -62,9 +63,9 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
           placeholderTextColor={c.mute}
           selectionColor={c.focus}
           aria-label={label}
-          accessibilityHint={error ?? help}
+          accessibilityHint={[unit ? (end as string) : null, error ?? help].filter(Boolean).join('. ') || undefined}
           {...KINDS[kind]}
-          {...domProps({ 'aria-describedby': error || help ? under : undefined, 'aria-invalid': error ? true : undefined, dir: ltr ? 'ltr' : dir })}
+          {...domProps({ 'aria-describedby': [unit, error || help ? under : null].filter(Boolean).join(' ') || undefined, 'aria-invalid': error ? true : undefined, dir: ltr ? 'ltr' : dir })}
           style={[
             text,
             { flex: 1, minWidth: 0, color: c.ink, paddingVertical: lines ? 12 : 0, textAlign: rtl ? 'right' : 'left', writingDirection: ltr ? 'ltr' : dir, fontVariant: kind === 'number' ? ['tabular-nums'] : undefined },
@@ -72,7 +73,13 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
             web({ outlineStyle: 'none', resize: 'none', fieldSizing: lines ? 'content' : undefined }),
           ]}
         />
-        {typeof end === 'string' ? <Words tone="mute">{end}</Words> : end}
+        {unit ? (
+          <Words tone="mute" id={unit}>
+            {end}
+          </Words>
+        ) : (
+          end
+        )}
       </View>
       {error ? (
         <View role="alert" id={under} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 6 }}>
