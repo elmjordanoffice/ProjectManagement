@@ -458,6 +458,9 @@ function entryRows(s: ReportSources, req: ComposeRequest, kind: 'risk' | 'issue'
   });
 }
 
+/** A register's section when the project has confirmed no entry of its kind (`ListBlock.noneConfirmed`); a client's or the team's report leaves the section out and is told nothing of it. */
+const unconfirmed = (req: ComposeRequest, any: boolean): { noneConfirmed?: true } => (any || flagOf(req.audience) !== null ? {} : { noneConfirmed: true });
+
 /** Leaf tasks of the Schedule that are not milestones. */
 const workTasks = (s: ReportSources) => s.plan.tasks.filter((t) => !t.summary && !t.milestone);
 
@@ -904,10 +907,10 @@ export function composeReport(s: ReportSources, req: ComposeRequest): Compositio
         blocks.push(budgetBlock(s, f));
         break;
       case 'risks':
-        blocks.push({ key, rows: entryRows(s, req, 'risk', f) });
+        blocks.push({ key, rows: entryRows(s, req, 'risk', f), ...unconfirmed(req, s.entries.some((e) => e.kind === 'risk')) });
         break;
       case 'issues':
-        blocks.push({ key, rows: entryRows(s, req, 'issue', f) });
+        blocks.push({ key, rows: entryRows(s, req, 'issue', f), ...unconfirmed(req, s.entries.some((e) => e.kind === 'issue')) });
         break;
       case 'decisions':
         blocks.push({ key, rows: decisionRows(s, req, f) });
@@ -953,7 +956,11 @@ export function composeReport(s: ReportSources, req: ComposeRequest): Compositio
         break;
       case 'benefits':
         // Each benefit's latest value and what its values show (docs/closure-and-portfolio.md section 5.10).
-        blocks.push({ key, rows: benefitRows(s.benefits, flagOf(req.audience) !== null, req.addedEntries, (k, label, unit, source, value) => f.add(k, label, unit, source, value)) });
+        blocks.push({
+          key,
+          rows: benefitRows(s.benefits, flagOf(req.audience) !== null, req.addedEntries, (k, label, unit, source, value) => f.add(k, label, unit, source, value)),
+          ...unconfirmed(req, s.benefits.length > 0),
+        });
         break;
       case 'custom': {
         const tables = req.custom.flatMap((id) => customTable(s, req, id, f));

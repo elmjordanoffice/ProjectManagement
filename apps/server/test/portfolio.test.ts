@@ -61,7 +61,9 @@ describe('the list, worst first, and each finish against its contract date (gate
   it('carries each row’s counts for the desktop’s columns, and no budget', async () => {
     const { rows } = await p.api('faris').portfolio.list.query();
     const qpp = rows.find((r) => r.code === 'QPP')!;
-    expect(qpp.counts).toMatchObject({ commitmentsOverdue: 5, commitmentsLandLate: 1, risksNeedAttention: 0, decisionsOpen: 2 });
+    expect(qpp.counts).toMatchObject({ commitmentsOverdue: 5, commitmentsLandLate: 1, decisionsOpen: 2 });
+    // No risk is confirmed on the seed alone, so none is counted as needing attention or not.
+    expect('risksNeedAttention' in qpp.counts!).toBe(false);
     for (const r of rows) expect(Object.keys(r.counts!).some((k) => k.startsWith('budget'))).toBe(false);
   });
 });

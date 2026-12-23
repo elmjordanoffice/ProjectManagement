@@ -790,7 +790,8 @@ export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidRe
         const lines = rowLines(locale, block, shown, content, today);
         if (lines.length === 0 && flag !== null && SAFE_ONLY.includes(block.key)) return { ...base, lines, leftOut: true };
         const chart = block.key === 'milestones' ? milestoneChart(locale, block, shown, content, today) : null;
-        return { ...base, lines, empty: lines.length > 0 ? null : w.report.nothing, chart };
+        const empty = block.noneConfirmed && (block.key === 'risks' || block.key === 'issues' || block.key === 'benefits') ? w.report.noneConfirmed[block.key] : w.report.nothing;
+        return { ...base, lines, empty: lines.length > 0 ? null : empty, chart };
       }
     }
   });

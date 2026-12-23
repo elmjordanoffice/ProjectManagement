@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en } from './index';
 import {
+  columnCount,
   closureLines,
   commitmentsSummary,
   commitmentsTitle,
@@ -193,16 +194,25 @@ describe('a project’s page', () => {
   });
 
   it('words each register kind’s counts, and says when nothing is confirmed', () => {
-    const none = { risksOpen: 0, risksNeedAttention: 0, risksPastReview: 0, issuesOpen: 0, issuesPastReview: 0, assumptionsOpen: 0, assumptionsPastVerify: 0, dependenciesOpen: 0, dependenciesPastNeeded: 0, lessonsConfirmed: 0, entriesConfirmed: 0 };
+    const none = { lessonsConfirmed: 0, entriesConfirmed: 0 };
     expect(registerLines('en', none)).toBeNull();
-    const lines = registerLines('en', { ...none, risksOpen: 3, risksNeedAttention: 1, risksPastReview: 1, dependenciesOpen: 1, entriesConfirmed: 5 })!;
+    const lines = registerLines('en', { ...none, risksOpen: 3, risksNeedAttention: 1, risksPastReview: 1, issuesOpen: 0, issuesPastReview: 0, dependenciesOpen: 1, dependenciesPastNeeded: 0, entriesConfirmed: 5 })!;
     expect(lines.map((l) => `${l.label}: ${l.text}`)).toEqual([
       'Risks: 3 open, 1 needing attention, 1 past its review date',
       'Issues: None open',
-      'Assumptions: None open',
+      // Nobody has confirmed an assumption, so it is not said that none is open.
+      'Assumptions: None confirmed',
       'Dependencies: 1 open',
       'Lessons: None confirmed',
     ]);
+  });
+
+  it('says that no risk register is there yet, and None only of a register that is', () => {
+    expect(columnCount('en', undefined)).toBe('No register yet');
+    expect(columnCount('ar', undefined)).toBe('لا سجل بعد');
+    expect(columnCount('en', 0)).toBe('None');
+    expect(columnCount('ar', 0)).toBe('لا شيء');
+    expect(columnCount('en', 3)).toBe('3');
   });
 
   it('names the project manager after a colon', () => {

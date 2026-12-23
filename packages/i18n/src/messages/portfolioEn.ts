@@ -64,6 +64,10 @@ export const portfolioEn = {
     attention: 'Risks needing attention',
     decisions: 'Open decisions',
     none: 'None',
+    /** No risk is confirmed, so none can be said to need attention or not to. */
+    noRegister: 'No register yet',
+    /** Read out where a project's figures could not be worked out and the cell shows a dash. */
+    unknown: 'Not known',
   },
   filters: {
     label: 'Filter the projects',

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCommitments, type CommitmentTaskInput } from './commitments';
 import {
+  PORTFOLIO_REGISTER_KEYS,
   datedCommitments,
   datedPlace,
   finishSide,
@@ -111,6 +112,15 @@ describe('a project’s figures', () => {
     });
   });
 
+  it('counts no register that holds no confirmed entry, so a nought always means that somebody looked', () => {
+    const none = portfolioFigures(base);
+    for (const key of PORTFOLIO_REGISTER_KEYS) expect([key, key in none]).toEqual([key, false]);
+    const risks = portfolioFigures({ ...base, entries: [entry('risk', { open: false }), entry('lesson')] });
+    expect(risks).toMatchObject({ risksOpen: 0, risksNeedAttention: 0, risksPastReview: 0, entriesConfirmed: 2 });
+    expect(['issuesOpen', 'assumptionsOpen', 'dependenciesOpen'].filter((k) => k in risks)).toEqual([]);
+    expect(validPortfolioFigures(none)).toBe(true);
+  });
+
   it('counts open decisions and those past their decide-by date', () => {
     const figures = portfolioFigures({
       ...base,
@@ -159,7 +169,8 @@ describe('a project’s figures', () => {
   });
 
   it('holds only the fixed keys, each a whole number of 0 or more, as the database admits', () => {
-    const figures = portfolioFigures({ ...base, readiness: { ready: 2, total: 5 }, budget: { spentMinor: 1n, workDoneMinor: 2n, forecastMinor: 3n } });
+    const entries = [entry('risk'), entry('issue'), entry('assumption'), entry('dependency')];
+    const figures = portfolioFigures({ ...base, entries, readiness: { ready: 2, total: 5 }, budget: { spentMinor: 1n, workDoneMinor: 2n, forecastMinor: 3n } });
     expect(validPortfolioFigures(figures)).toBe(true);
     expect(Object.keys(figures).sort()).toEqual([...PORTFOLIO_FIGURE_KEYS].sort());
     for (const bad of [{ risksOpen: -1 }, { risksOpen: 1.5 }, { risksOpen: '1' }, { owner: 1 }, { risksOpen: { n: 1 } }, [1], null, 'x']) {

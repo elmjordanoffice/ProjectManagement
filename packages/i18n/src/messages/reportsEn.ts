@@ -116,6 +116,8 @@ export const reportsEn = {
     flagged: 'Flagged',
     flaggedCount: plural({ one: '1 item is flagged for this report’s readers.', other: '{count} items are flagged for this report’s readers.' }),
     nothing: 'Nothing to report here for this period.',
+    /** In a report for our own side, when the project has confirmed none: never that there is nothing to report. */
+    noneConfirmed: { risks: 'No risk confirmed yet.', issues: 'No issue confirmed yet.', benefits: 'No benefit confirmed yet.' },
     /** What the managers read beside a draft; its readers never do (`draftNotes`). */
     draftNotes: {
       noSafeRisk: 'No risk is marked safe to share outside, so this section is not in the report.',

@@ -162,17 +162,17 @@ export function decisionsLine(locale: Locale, open: number, past: number): strin
   return ar_(locale, interpolate(w.line, { open: pluralise(locale, w.open, open), past: past > 0 ? pluralise(locale, w.past, past) : pluralise(locale, w.pastNone, open) }));
 }
 
-/** The counts the register lines read. */
+/** The counts the register lines read, a kind's absent until an entry of that kind is confirmed. */
 export interface RegisterCounts {
-  risksOpen: number;
-  risksNeedAttention: number;
-  risksPastReview: number;
-  issuesOpen: number;
-  issuesPastReview: number;
-  assumptionsOpen: number;
-  assumptionsPastVerify: number;
-  dependenciesOpen: number;
-  dependenciesPastNeeded: number;
+  risksOpen?: number;
+  risksNeedAttention?: number;
+  risksPastReview?: number;
+  issuesOpen?: number;
+  issuesPastReview?: number;
+  assumptionsOpen?: number;
+  assumptionsPastVerify?: number;
+  dependenciesOpen?: number;
+  dependenciesPastNeeded?: number;
   lessonsConfirmed: number;
   entriesConfirmed: number;
 }
@@ -180,23 +180,34 @@ export interface RegisterCounts {
 /**
  * Each register kind with its counts in words, "Risks: 3 open, 1 needing attention, 1 past its review
  * date", leaving out a part that is nought; null when no entry is confirmed, which then reads "No
- * register entry confirmed yet." A kind with nothing open reads "None open"; lessons with none, "None confirmed".
+ * register entry confirmed yet." A kind with nothing open reads "None open", and one with no entry confirmed,
+ * lessons too, "None confirmed".
  */
 export function registerLines(locale: Locale, c: RegisterCounts): { kind: 'risks' | 'issues' | 'assumptions' | 'dependencies' | 'lessons'; label: string; text: string }[] | null {
   if (c.entriesConfirmed === 0) return null;
   const w = words(locale).project.registers;
-  const join = (parts: (string | null)[]) => {
+  const join = (open: number | undefined, parts: (string | null)[]) => {
+    if (open === undefined) return w.noneConfirmed;
     const kept = parts.filter((p): p is string => p !== null);
     return kept.length === 0 ? w.noneOpen : kept.join(locale === 'ar' ? '، ' : ', ');
   };
-  const some = (n: number, message: (typeof w)['open']) => (n > 0 ? pluralise(locale, message, n) : null);
+  const some = (n: number | undefined, message: (typeof w)['open']) => (n ? pluralise(locale, message, n) : null);
   return [
-    { kind: 'risks' as const, label: w.risks, text: join([some(c.risksOpen, w.open), some(c.risksNeedAttention, w.attention), some(c.risksPastReview, w.pastReview)]) },
-    { kind: 'issues' as const, label: w.issues, text: join([some(c.issuesOpen, w.open), some(c.issuesPastReview, w.pastReview)]) },
-    { kind: 'assumptions' as const, label: w.assumptions, text: join([some(c.assumptionsOpen, w.open), some(c.assumptionsPastVerify, w.pastVerify)]) },
-    { kind: 'dependencies' as const, label: w.dependencies, text: join([some(c.dependenciesOpen, w.open), some(c.dependenciesPastNeeded, w.pastNeeded)]) },
+    { kind: 'risks' as const, label: w.risks, text: join(c.risksOpen, [some(c.risksOpen, w.open), some(c.risksNeedAttention, w.attention), some(c.risksPastReview, w.pastReview)]) },
+    { kind: 'issues' as const, label: w.issues, text: join(c.issuesOpen, [some(c.issuesOpen, w.open), some(c.issuesPastReview, w.pastReview)]) },
+    { kind: 'assumptions' as const, label: w.assumptions, text: join(c.assumptionsOpen, [some(c.assumptionsOpen, w.open), some(c.assumptionsPastVerify, w.pastVerify)]) },
+    { kind: 'dependencies' as const, label: w.dependencies, text: join(c.dependenciesOpen, [some(c.dependenciesOpen, w.open), some(c.dependenciesPastNeeded, w.pastNeeded)]) },
     { kind: 'lessons' as const, label: w.lessons, text: c.lessonsConfirmed > 0 ? pluralise(locale, w.confirmed, c.lessonsConfirmed) : w.noneConfirmed },
   ];
+}
+
+/**
+ * A number of the desktop's columns: "None" for nought, since the heading counts what needs a look. The
+ * risks' column has no number until a risk is confirmed, and says that no register is there yet.
+ */
+export function columnCount(locale: Locale, n: number | undefined): string {
+  const w = words(locale).columns;
+  return n === undefined ? w.noRegister : n === 0 ? w.none : formatNumber(locale, n);
 }
 
 /** "Project manager: Layla Haddad": the name after a colon, so no verb takes a gender from it. */

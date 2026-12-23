@@ -53,7 +53,7 @@ const COUNT_COLUMNS: readonly [Counted, Head][] = [
   ['packsAccepted', 'packsAccepted'],
 ];
 
-const countOf = (c: PortfolioCounts, key: Counted): number => (key === 'late' || key === 'atRisk' ? datedCommitments(c)[key] : c[key]);
+const countOf = (c: PortfolioCounts, key: Counted): number | undefined => (key === 'late' || key === 'atRisk' ? datedCommitments(c)[key] : c[key]);
 
 /** The benefits' columns: how many are confirmed, then how many in each state, in the Benefits page's order. */
 const BENEFIT_COLUMNS: readonly Head[] = ['benefits', ...BENEFIT_STATES];
@@ -87,8 +87,8 @@ export function portfolioTable(rows: readonly PortfolioRow[], language: Locale):
       r.doneOn ? null : date(r.likely),
       date(r.doneOn),
       date(r.contract),
-      // A row whose figures could not be worked out says so in its first count's place.
-      ...COUNT_COLUMNS.map(([key], i) => (r.counts ? countOf(r.counts, key) : r.figuresFailed && i === 0 ? m.portfolio.export.figuresFailed : null)),
+      // A row whose figures could not be worked out says so in its first count's place, and a register with no entry confirmed says that.
+      ...COUNT_COLUMNS.map(([key], i) => (r.counts ? (countOf(r.counts, key) ?? m.portfolio.project.registers.noneConfirmed) : r.figuresFailed && i === 0 ? m.portfolio.export.figuresFailed : null)),
       ...benefitCells(r),
     ]),
   };

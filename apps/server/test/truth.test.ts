@@ -4,7 +4,7 @@
  * three projects as they are played, with the day pinned to Wednesday 10 March 2027.
  */
 import { countsInRing, decisionCounts, ringKeys, waitingRows, type TodayDigest } from '@almodeer/domain';
-import { contractDateText, expectedText, finishLine, milestonesTitle, sinceLineText } from '@almodeer/i18n';
+import { columnCount, contractDateText, expectedText, finishLine, milestonesTitle, registerLines, sinceLineText } from '@almodeer/i18n';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEST_DB } from '../../../packages/db/test/harness';
 import { rewriteTimes } from '../scripts/story-days';
@@ -354,5 +354,42 @@ describe('what needs a person', () => {
     const log = await p.api('layla').decisions.list.query({ projectId: p.ids.qpp });
     expect(decisionCounts(log.decisions, log.today)).toEqual({ toMake: 0, withSponsor: 2, toLookBack: 1, late: 0 });
     expect((await digestOf('layla', p.ids.qpp)).counts!.money).toMatchObject({ toDecide: 0, toLookBack: 1 });
+  });
+});
+
+describe('a register nobody has filled in', () => {
+  const laid = async (projectId: string, kind: 'sponsor_summary' | 'client_progress', locale: 'en' | 'ar' = 'en') => {
+    const { id } = await p.api('layla').reports.create.mutate({ projectId, kind, language: locale, milestoneTaskId: null });
+    const page = await p.api('layla').reports.get.query({ projectId, id, locale });
+    if (page.view !== 'manager') throw new Error('Layla manages both projects');
+    const stored = JSON.stringify((await p.owner.query('select content from outgoing where id = $1', [id])).rows[0]!.content);
+    return { stored, of: (key: string) => page.laid[0]!.blocks.find((b) => b.key === key) };
+  };
+
+  it('is said to have no entry confirmed in the sponsor’s report, never to hold nothing to report', async () => {
+    for (const projectId of [p.ids.qpp, p.ids.wgr]) {
+      const report = await laid(projectId, 'sponsor_summary');
+      expect([report.of('risks')!.empty, report.of('issues')!.empty]).toEqual(['No risk confirmed yet.', 'No issue confirmed yet.']);
+    }
+    const arabic = await laid(p.ids.qpp, 'sponsor_summary', 'ar');
+    expect([arabic.of('risks')!.empty, arabic.of('issues')!.empty]).toEqual(['لم يُؤكَّد أي خطر بعد.', 'لم تُؤكَّد أي مشكلة بعد.']);
+    // The client's report leaves both sections out, and what is kept of it says nothing of why.
+    const client = await laid(p.ids.qpp, 'client_progress');
+    for (const key of ['risks', 'issues']) expect(client.of(key)).toMatchObject({ leftOut: true, empty: null });
+    expect(client.stored).not.toMatch(/noneConfirmed|confirmed yet/);
+  });
+
+  it('gives the portfolio no count of risks or issues until one is confirmed, and the lessons it holds', async () => {
+    const { rows } = await p.api('noura').portfolio.list.query();
+    const counts = (code: string) => rows.find((r) => r.code === code)!.counts!;
+    for (const code of ['QPP', 'WGR', 'QLR']) expect([code, 'risksOpen' in counts(code), 'risksNeedAttention' in counts(code), 'issuesOpen' in counts(code)]).toEqual([code, false, false, false]);
+    expect(columnCount('en', counts('QPP').risksNeedAttention)).toBe('No register yet');
+    expect(registerLines('en', counts('QLR'))!.map((l) => `${l.label}: ${l.text}`)).toEqual([
+      'Risks: None confirmed',
+      'Issues: None confirmed',
+      'Assumptions: None confirmed',
+      'Dependencies: None confirmed',
+      'Lessons: 4 confirmed in the project',
+    ]);
   });
 });

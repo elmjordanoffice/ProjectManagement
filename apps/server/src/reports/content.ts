@@ -178,6 +178,11 @@ export type ListKey = (typeof LIST_BLOCKS)[number];
 export interface ListBlock {
   key: ListKey;
   rows: ContentRow[];
+  /**
+   * Risks, issues or benefits, when the project had confirmed none on the day it was composed: nobody had
+   * looked, so the section says that rather than that there is nothing to report.
+   */
+  noneConfirmed?: true;
 }
 export const isListBlock = (b: ContentBlock): b is ListBlock => (LIST_BLOCKS as readonly string[]).includes(b.key);
 

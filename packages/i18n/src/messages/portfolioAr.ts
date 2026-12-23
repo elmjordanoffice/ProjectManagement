@@ -109,6 +109,8 @@ export const portfolioAr: typeof portfolioEn = {
     attention: 'مخاطر تحتاج إلى انتباه',
     decisions: 'قرارات مفتوحة',
     none: 'لا شيء',
+    noRegister: 'لا سجل بعد',
+    unknown: 'غير معروف',
   },
   filters: {
     label: 'تصفية المشاريع',

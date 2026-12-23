@@ -18,7 +18,7 @@
 import { View } from 'react-native';
 import Svg, { Circle, Line, Polygon, Rect } from 'react-native-svg';
 import { datedCommitments } from '@almodeer/domain';
-import { finishRowWords, formatDate, formatNumber, intlTag, projectStatusWord } from '@almodeer/i18n';
+import { columnCount, finishRowWords, formatDate, intlTag, projectStatusWord } from '@almodeer/i18n';
 import { isoOfDay, layoutFinishBars, layoutFinishRows, MARK, STROKE, type Dir, type Drawing } from '@almodeer/charts';
 import { projectIdentity, space } from '@almodeer/tokens';
 import { rowFinish, statusTone } from '../status/words';
@@ -117,8 +117,6 @@ function Wide({ rows, today, width, drawing, dir, onOpen }: { rows: readonly Por
   const months = layout.ticks.flatMap((tick) => (tick.label ? [{ day: tick.day, name: monthName(tick.day, !!tick.year), ...tick.label }] : []));
   const todayWidth = labelWidth(p.finish.today, 'caption');
   const todayBox = { x: Math.min(Math.max(0, layout.today - todayWidth / 2), trackWidth - todayWidth), width: todayWidth };
-  // Nought reads "None", as the column's heading counts what needs a look.
-  const n = (x: number | undefined) => (x === undefined ? '' : x === 0 ? p.columns.none : formatNumber(t.locale, x));
   const counts = (r: PortfolioRow) => (r.counts ? [datedCommitments(r.counts).late, r.counts.risksNeedAttention, r.counts.decisionsOpen] : null);
   return (
     <View style={{ gap: space[1] }}>
@@ -189,9 +187,9 @@ function Wide({ rows, today, width, drawing, dir, onOpen }: { rows: readonly Por
               {/* On a desktop the columns beside it, each named with its heading for a screen reader. */}
               {columns
                 ? [0, 1, 2].map((k) => (
-                    <View key={k} role="group" aria-label={`${heads[k]}: ${c ? n(c[k]) : p.columns.none}`} style={{ width: COLUMN, alignItems: 'center' }} testID="finish-count">
-                      <Text variant={c && c[k] === 0 ? 'footnote' : 'body'} weight={c && c[k] === 0 ? '500' : '600'} tabular aria-hidden tone={c && c[k] !== 0 ? 'primary' : 'muted'}>
-                        {c ? n(c[k]) : '–'}
+                    <View key={k} role="group" aria-label={`${heads[k]}: ${c ? columnCount(t.locale, c[k]) : p.columns.unknown}`} style={{ width: COLUMN, alignItems: 'center' }} testID="finish-count">
+                      <Text variant={c && !c[k] ? 'footnote' : 'body'} weight={c && !c[k] ? '500' : '600'} tabular aria-hidden tone={c?.[k] ? 'primary' : 'muted'} style={{ textAlign: 'center' }}>
+                        {c ? columnCount(t.locale, c[k]) : '–'}
                       </Text>
                     </View>
                   ))

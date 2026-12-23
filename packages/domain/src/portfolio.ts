@@ -53,10 +53,26 @@ export type PortfolioFigureKey = (typeof PORTFOLIO_FIGURE_KEYS)[number];
 /** The budget's keys: present only where the project has a budget, the forecast only once `app.budget_summary` gives one. */
 export const PORTFOLIO_BUDGET_KEYS = ['budgetSpentMinor', 'budgetWorkDoneMinor', 'budgetForecastMinor'] as const satisfies readonly PortfolioFigureKey[];
 
-type CountKey = Exclude<PortfolioFigureKey, (typeof PORTFOLIO_BUDGET_KEYS)[number]>;
+/**
+ * The registers' counts, each kind's present only once an entry of that kind is confirmed. A register
+ * nobody has filled in has nothing open and nothing to look at, so a nought there would read as checked.
+ */
+export const PORTFOLIO_REGISTER_KEYS = [
+  'risksOpen',
+  'risksNeedAttention',
+  'risksPastReview',
+  'issuesOpen',
+  'issuesPastReview',
+  'assumptionsOpen',
+  'assumptionsPastVerify',
+  'dependenciesOpen',
+  'dependenciesPastNeeded',
+] as const satisfies readonly PortfolioFigureKey[];
 
-/** A project's figures: every count, and the budget's totals where it has them. */
-export type PortfolioFigures = Record<CountKey, number> & Partial<Record<(typeof PORTFOLIO_BUDGET_KEYS)[number], number>>;
+type OptionalKey = (typeof PORTFOLIO_BUDGET_KEYS)[number] | (typeof PORTFOLIO_REGISTER_KEYS)[number];
+
+/** A project's figures: every count, a register's once it holds an entry, and the budget's totals where it has them. */
+export type PortfolioFigures = Record<Exclude<PortfolioFigureKey, OptionalKey>, number> & Partial<Record<OptionalKey, number>>;
 
 /** Whether a value is a figures object the database admits: only the fixed keys, each count a whole number of 0 or more, each budget amount a whole number. */
 export function validPortfolioFigures(value: unknown): value is Partial<Record<PortfolioFigureKey, number>> {
@@ -131,15 +147,14 @@ export function portfolioFigures(input: PortfolioInput): PortfolioFigures {
     commitmentsOverdue: count('overdue'),
     commitmentsLandLate: count('landsLate'),
     commitmentsBehind: count('behind'),
-    risksOpen: open('risk').length,
-    risksNeedAttention: open('risk').filter((e) => e.needsAttention === true).length,
-    risksPastReview: past('risk'),
-    issuesOpen: open('issue').length,
-    issuesPastReview: past('issue'),
-    assumptionsOpen: open('assumption').length,
-    assumptionsPastVerify: past('assumption'),
-    dependenciesOpen: open('dependency').length,
-    dependenciesPastNeeded: past('dependency'),
+    ...(of('risk').length > 0 && {
+      risksOpen: open('risk').length,
+      risksNeedAttention: open('risk').filter((e) => e.needsAttention === true).length,
+      risksPastReview: past('risk'),
+    }),
+    ...(of('issue').length > 0 && { issuesOpen: open('issue').length, issuesPastReview: past('issue') }),
+    ...(of('assumption').length > 0 && { assumptionsOpen: open('assumption').length, assumptionsPastVerify: past('assumption') }),
+    ...(of('dependency').length > 0 && { dependenciesOpen: open('dependency').length, dependenciesPastNeeded: past('dependency') }),
     lessonsConfirmed: of('lesson').length,
     entriesConfirmed: input.entries.length,
     decisionsOpen: decisions.length,
