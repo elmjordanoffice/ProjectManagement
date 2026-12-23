@@ -14,6 +14,8 @@ import { DEMO, USERS, heading, mainNav, openSpace, presetLook, projectButton, se
 
 const SDD = 'Write the solution design document';
 const UX = 'UX design and clickable prototype';
+/** Why most of the build waits: both design pieces are late, and each is named with its owner and its own days. */
+const HELD_UP_BY_TWO = `Held up by two late pieces: ${SDD} (Yousef Karim, 24 days) and ${UX} (Dana Yassin, 28 days)`;
 const REVIEW = 'Client review of the design';
 
 const row = (page: Page, n: number, name: string) => page.getByRole('listitem', { name: `Row ${n}, ${name}` });
@@ -792,7 +794,7 @@ test('the board moves a task between statuses', async ({ page }) => {
 
 test('the workload shows each person’s working days with the numbers, and the tasks behind a week', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/tasks?view=workload');
-  const cell = page.getByRole('button', { name: '180%, 9 days · 5 free: Tariq Habib, week of 14 Mar 2027' });
+  const cell = page.getByRole('button', { name: '180%, 9 days of work in a 5-day week: Tariq Habib, week of 14 Mar 2027' });
   await expect(cell).toBeVisible();
   await cell.click();
   await expect(page.getByRole('heading', { name: 'Tariq Habib · Week of 14 Mar 2027' })).toBeVisible();
@@ -853,15 +855,16 @@ test('a client representative is not shown the plan, and is pointed to Today', a
   await expect(heading(page, 'Today')).toBeVisible();
 });
 
-test('the plan names Go-live’s date beside the plan’s, counts the missed deadline, and its counts switch on their filter', async ({ page }) => {
+test('the plan names when Go-live is expected beside its contract date, counts the contract dates missed, and its counts switch on their filter', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();
-  // Go-live is planned nine days early, so the plan's date is not red; the plan's own end is the warranty handover.
-  await expect(page.getByTestId('plan-key-date')).toHaveText('Go-live due 31 Aug 2027 (Clause 4.4) · planned 22 Aug');
-  await expect(page.getByText('Plan ends 26 Sep 2027, Warranty and handover')).toBeVisible();
-  // "Solution design accepted" was due on 7 March and has not started.
-  await expect(page.getByText('1 deadline missed')).toBeVisible();
-  await expect(page.getByText('Every deadline met')).toHaveCount(0);
+  // Go-live's contract date, then when it is expected with what each date rests on; the plan's own end is the warranty handover.
+  await expect(page.getByTestId('plan-key-date')).toHaveText('Go-live due 31 Aug 2027 (Clause 4.4) · 26 Sep if the rest goes to plan, or 8 Dec at the pace so far');
+  await expect(page.getByText('Plan ends with Warranty and handover, 31 Oct 2027 if the rest goes to plan')).toBeVisible();
+  // "Solution design accepted" was due on 7 March and is not done; five more are expected after their dates, counted apart.
+  await expect(page.getByText('1 contract date already missed')).toBeVisible();
+  await expect(page.getByText('5 contract dates expected to be missed')).toBeVisible();
+  await expect(page.getByText('No contract date missed')).toHaveCount(0);
 
   const late = page.getByRole('button', { name: /^\d+ late tasks?$/ });
   await expect(late).toHaveAttribute('aria-pressed', 'false');
@@ -877,26 +880,35 @@ test('the plan names Go-live’s date beside the plan’s, counts the missed dea
   await expect(page.getByRole('listitem', { name: /, Project kick-off$/ })).toBeVisible();
 });
 
-test('a task waiting on late work names the root of the delay first, not its own owner, and opens it', async ({ page }) => {
+test('a task waiting on late work names every late piece that holds it up first, not its own owner, and opens them', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/commitments?view=list');
   await expect(heading(page, 'Commitments')).toBeVisible();
   // The row's reason is what holds it up, not "Less is done than the plan expects by now".
   const row = page.getByRole('table', { name: 'List' }).getByRole('row').filter({ hasText: 'Build appointment booking' });
-  await expect(row.getByText('Held up by Write the solution design document (Yousef Karim, 24 days late)')).toBeVisible();
+  await expect(row.getByText(HELD_UP_BY_TWO)).toBeVisible();
   await expect(row.getByText('Less is done than the plan expects by now')).toHaveCount(0);
 
   await page.goto('/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();
   await page.getByRole('button', { name: 'Open: Build appointment booking' }).click();
   const panel = page.getByRole('dialog', { name: 'Build appointment booking' });
-  // The panel opens with the root of the delay, and the task is waiting, not behind.
-  const root = panel.getByRole('link').first();
-  await expect(root).toHaveText('Held up by Write the solution design document (Yousef Karim, 24 days late)');
+  // The panel opens with the late pieces that hold it up, and the task is waiting, not behind.
+  await expect(panel.getByText(HELD_UP_BY_TWO)).toBeVisible();
   // Its first line is one sentence that starts with its state (UX-46).
   await expect(panel.getByText(/^Waiting: (due|planned) /)).toBeVisible();
   await expect(panel.getByText(/^Behind/)).toHaveCount(0);
+  // Its chain opens each of them.
+  await panel.getByRole('list', { name: 'What it waits on' }).getByRole('button', { name: new RegExp(`^${SDD}`) }).click();
+  await expect(page.getByRole('dialog', { name: SDD })).toBeVisible();
+
+  // Work that a single late piece holds up opens that one from its first line.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: SDD })).toBeHidden();
+  await page.getByRole('button', { name: 'Open: Set up development and test environments' }).click();
+  const root = page.getByRole('dialog', { name: 'Set up development and test environments' }).getByRole('link').first();
+  await expect(root).toHaveText('Held up by Write the solution design document (Yousef Karim, 24 days late)');
   await root.click();
-  await expect(page.getByRole('dialog', { name: 'Write the solution design document' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: SDD })).toBeVisible();
 });
 
 test('a milestone the contract gives two dates for shows both until the project manager keeps one, and Undo reopens it', async ({ page }) => {
@@ -906,8 +918,11 @@ test('a milestone the contract gives two dates for shows both until the project 
   await expect(heading(page, 'Schedule')).toBeVisible();
   await page.getByRole('button', { name: `Open: ${RELEASE}` }).click();
   const panel = page.getByRole('dialog', { name: RELEASE });
-  const conflict = panel.getByRole('group', { name: '15 Jun (Clause 4.3) or 22 Jun (Annex B, M4), open with the client' });
+  const conflict = panel.getByRole('group', { name: 'Due 15 June 2027 (Clause 4.3) or 22 June 2027 (Annex B, M4); the contract gives two dates' });
   await expect(conflict).toBeVisible();
+  // Until then no line of the panel gives one of them as its date.
+  await expect(panel.getByText('Due 15 June or 22 June 2027; the contract gives two dates', { exact: true })).toBeVisible();
+  await expect(panel.getByText(/^Waiting: due 15\sJun or 22\sJun; the contract gives two dates/)).toBeVisible();
   try {
     // Keeping the clause's date settles it; the deadline stays 15 June.
     await conflict.getByRole('button', { name: 'Keep 15 Jun' }).click();
@@ -934,13 +949,17 @@ test('a milestone the contract gives two dates for shows both until the project 
 test('the project manager moves unfinished work to after today from a preview, and one Undo puts the plan back', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();
+  // When Go-live is expected already counts the unfinished work from today, so the move does not change it; what moves are the plan's own dates.
   const key = page.getByTestId('plan-key-date');
-  await expect(key).toContainText('planned 22 Aug');
+  const EXPECTED = '26 Sep if the rest goes to plan';
+  await expect(key).toContainText(EXPECTED);
+  const plannedFor = async () => (await taskNamed(page.request, 'Go-live')).finish;
+  expect(await plannedFor()).toBe('2027-08-22');
 
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Move unfinished work to after today' }).click();
   const sheet = page.getByRole('dialog', { name: 'Move unfinished work to after today' });
-  await expect(sheet.getByText('Late work keeps the dates it was planned for until you move it.', { exact: false })).toBeVisible();
+  await expect(sheet.getByText('Work planned before today and not done keeps its dates until you move it.', { exact: false })).toBeVisible();
   // The new forecast, the deadlines then missed, and every task with new dates.
   await expect(sheet).toContainText('Go-live due 31 Aug 2027 · planned 22 Aug 2027, now ');
   await expect(sheet).toContainText('Plan ends 26 Sep 2027, now ');
@@ -950,16 +969,18 @@ test('the project manager moves unfinished work to after today from a preview, a
   await expect(sheet.getByTestId('move-task').filter({ hasText: SDD })).toContainText('What is left starts 10 Mar 2027');
   await expect(sheet.getByTestId('move-task').filter({ hasText: 'Solution design accepted' })).toContainText('Moves with what it waits for');
   // Nothing changes until the move is applied.
-  await expect(key).toContainText('planned 22 Aug');
+  expect(await plannedFor()).toBe('2027-08-22');
 
   await sheet.getByRole('button', { name: /^Move \d+ tasks$/ }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByText(/^Unfinished work moved to after today\. \d+ tasks have new dates\.$/)).toBeVisible();
-  await expect(key).not.toContainText('planned 22 Aug');
+  expect(await plannedFor()).toBe('2027-09-26');
+  await expect(key).toContainText(EXPECTED);
 
   // One Undo puts every moved task back.
   await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
-  await expect(key).toContainText('planned 22 Aug');
+  await expect.poll(plannedFor).toBe('2027-08-22');
+  await expect(key).toContainText(EXPECTED);
 });
 
 test('the Overview asks the project manager once a week to move unfinished work, and “Not this week” puts it off', async ({ page }) => {
@@ -967,9 +988,9 @@ test('the Overview asks the project manager once a week to move unfinished work,
   await expect(heading(page, 'Today')).toBeVisible();
   // The project at a glance, with its key date, waits under "Show more".
   await showMore(page);
-  await expect(page.getByTestId('overview-key-date')).toContainText('Go-live due31 August 2027Planned 22 August 2027');
+  await expect(page.getByTestId('overview-key-date')).toContainText('Go-live due31 August 202726 September 2027 if the rest goes to plan, or 8 December 2027 at the pace so far');
   const prompt = page.getByTestId('move-unfinished-prompt');
-  await expect(prompt.getByText(/^\d+ unfinished tasks are still planned before today, so the plan assumes they catch up\.$/)).toBeVisible();
+  await expect(prompt.getByText(/^\d+ tasks were planned before today and are not done, so the plan’s dates assume they catch up\.$/)).toBeVisible();
   await expect(prompt.getByText(/^Moved to after today, Go-live would be planned for /)).toBeVisible();
   await prompt.getByRole('button', { name: 'Review the move' }).click();
   const sheet = page.getByRole('dialog', { name: 'Move unfinished work to after today' });
@@ -1015,8 +1036,8 @@ test('the plan reads right to left in Arabic', async ({ page }) => {
   await expect(page.getByRole('listitem', { name: `الصف 7، ${SDD}` })).toBeVisible();
   // The key date's clause, kept as the contract wrote it, is named in Arabic (UX-70).
   await expect(page.getByTestId('plan-key-date')).toContainText('(البند 4.4)');
-  // The last phase is named in quotes after the date, not tacked on after a comma (UX-69).
-  await expect(page.getByText('تنتهي الخطة في 26 سبتمبر 2027 مع «\u2068Warranty and handover\u2069»')).toBeVisible();
+  // The last phase is named in quotes before its date, not tacked on after a comma (UX-69).
+  await expect(page.getByText('نهاية الخطة مع «\u2068Warranty and handover\u2069»، 31 أكتوبر 2027 إذا سار باقي العمل وفق الخطة')).toBeVisible();
   // Indenting follows the reading direction, so its shortcut is the left arrow in Arabic.
   await expect(page.getByRole('button', { name: 'إزاحة للداخل' })).toHaveAttribute('aria-keyshortcuts', 'Alt+Shift+ArrowLeft');
   await expect(page.getByRole('button', { name: 'إزاحة للخارج' })).toHaveAttribute('aria-keyshortcuts', 'Alt+Shift+ArrowRight');

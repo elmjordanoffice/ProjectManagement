@@ -126,10 +126,10 @@ test('the project manager drafts the plan set, answers each second opinion and a
   const baselineBefore = (await trpc<Snapshot>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).baseline?.savedOn ?? null;
 
   // Every fact is reviewed and every issue settled. Drafting the plans is setup work, which the
-  // Overview's next step ranks after the delivery: Layla's overdue contract milestone still comes first (UX-10).
+  // Overview's next step ranks after the delivery: the two late pieces that hold up the most work still come first (UX-10).
   await settleDocuments(page.request);
   await page.goto('/today');
-  await expect(page.getByTestId('next-step')).toHaveText('Solution design accepted is yours and is 3 days past its due date.');
+  await expect(page.getByTestId('next-step')).toHaveText(/^Two pieces are late: Write the solution design document \(Yousef Karim, \d+ days\) and UX design and clickable prototype \(Dana Yassin, \d+ days\)\./);
 
   // From step 3b the stakeholder register, the matrix, the risk register and the communication plan
   // are drawn from the registers (docs/spaces-and-registers.md section 13), so the registers start

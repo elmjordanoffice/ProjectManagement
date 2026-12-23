@@ -17,8 +17,8 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await setLanguage(page.request, 'en');
   await page.goto('/today');
   // Reading the documents is setup work, which the Overview's next step ranks after the delivery:
-  // Layla's overdue contract milestone comes first (UX-10). The reading starts from Documents.
-  await expect(page.getByTestId('next-step')).toHaveText('Solution design accepted is yours and is 3 days past its due date.');
+  // the two late pieces that hold up the most work come before it (UX-10). The reading starts from Documents.
+  await expect(page.getByTestId('next-step')).toHaveText(/^Two pieces are late: Write the solution design document \(Yousef Karim, \d+ days\) and UX design and clickable prototype \(Dana Yassin, \d+ days\)\./);
   await openFromSidebar(page, 'Plan', 'Documents');
   await expect(heading(page, 'Documents')).toBeVisible();
   // Documents opens on the archive's Files (step 3h-a); the reading is its Contract reading.
