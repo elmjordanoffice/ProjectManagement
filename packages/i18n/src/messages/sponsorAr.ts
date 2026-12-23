@@ -229,12 +229,9 @@ export const sponsorAr: typeof sponsorEn = {
     summary: 'يُرسم عدد كل أسبوع، من أسبوع {first} حتى هذا الأسبوع.',
   },
   visuals: {
-    forecastSummary: 'أبكر موعد {earliest}، والمتوقَّع {likely}؛ وموعد العقد {contract}.',
-    forecastSummaryNoContract: 'أبكر موعد {earliest}، والمتوقَّع {likely}.',
     contractLine: 'موعد العقد · {date}',
     contractLineSource: 'موعد العقد · {date} · {source}',
-    earliestLabel: 'وفق الخطة · {date}',
-    likelyLabel: 'المتوقَّع · {date}',
+    dateLabel: '{basis} · {date}',
     today: 'اليوم',
     budgetForecast: 'المتوقَّع {amount}',
     budgetSummary: 'المصروف {spent}، والعمل المنجز {earned}، والميزانية {budget}.',

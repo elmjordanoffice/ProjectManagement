@@ -41,7 +41,7 @@ export const agileEn = {
     question: 'What is next, and how much is left?',
     /** "3 of 4 items are not done yet.", `total` a counted phrase of items. */
     open: '{open} of {total} are not done yet.',
-    openWithRelease: '{open} of {total} are not done yet. {release} is likely done by {likely}.',
+    openWithRelease: '{open} of {total} are not done yet. {release} is likely done by {likely} at the pace so far.',
     allDone: 'Every item in the backlog is done.',
     emptyAdd: 'The backlog is empty. Add the first item.',
     empty: 'The backlog is empty.',
@@ -144,20 +144,20 @@ export const agileEn = {
     question: 'Will the release land, and when?',
     progress: 'Release progress',
     title: {
-      before: '{release} is likely done by {likely}, before its due date, {due}.',
-      on: '{release} is likely done by {likely}, its due date.',
-      after: '{release} is likely done by {likely}, after its due date, {due}.',
-      noMilestone: '{release} is likely done by {likely}.',
+      before: '{release} is likely done by {likely} at the pace so far, before its due date, {due}.',
+      on: '{release} is likely done by {likely} at the pace so far, its due date.',
+      after: '{release} is likely done by {likely} at the pace so far, after its due date, {due}.',
+      noMilestone: '{release} is likely done by {likely} at the pace so far.',
       tooEarly: 'Too early to forecast: done per sprint is measured once three sprints have closed.',
       nothingDone: 'The last three sprints finished nothing, so no date is given.',
       delivered: '{release} was delivered on {date}.',
     },
-    /** The Releases view's answer, every release not yet delivered in one sentence: "Release 1 is likely done by 22 Apr, before its due date; Release 2 by 3 Jun." */
+    /** The Releases view's answer, every release not yet delivered in one sentence: "At the pace so far, Release 1 is likely done by 22 Apr, before its due date; Release 2 by 3 Jun." */
     together: {
-      before: '{release} is likely done by {likely}, before its due date',
-      on: '{release} is likely done by {likely}, its due date',
-      after: '{release} is likely done by {likely}, after its due date',
-      noMilestone: '{release} is likely done by {likely}',
+      before: 'At the pace so far, {release} is likely done by {likely}, before its due date',
+      on: 'At the pace so far, {release} is likely done by {likely}, its due date',
+      after: 'At the pace so far, {release} is likely done by {likely}, after its due date',
+      noMilestone: 'At the pace so far, {release} is likely done by {likely}',
       next: '{release} by {likely}',
       nextAfter: '{release} by {likely}, after its due date',
       join: '; ',
@@ -322,14 +322,14 @@ export const agileEn = {
       pace: 'The pace of the step-by-step work is measured once enough of it was due by today.',
     },
     /** Block 2 of the sponsor's home, for a milestone a release delivers. */
-    releaseMilestone: '{milestone} · {release}, {done} of {scope} · likely {likely} · due {due}',
+    releaseMilestone: '{milestone} · {release}, {done} of {scope} · likely {likely} at the pace so far · due {due}',
   },
 
   rings: {
     checks: {
       releases_after_due: {
         heading: plural({ one: '1 release likely after its milestone’s due date', other: '{count} releases likely after their milestone’s due date' }),
-        item: '{name}, likely {likely}, due {due}',
+        item: '{name}, likely {likely} at the pace so far, due {due}',
         nothingDone: '{name}: the last three sprints finished nothing, due {due}',
       },
       items_unanswered: { heading: plural({ one: '1 done item the product owner has not answered', other: '{count} done items the product owner has not answered' }), item: '{name}' },
@@ -363,7 +363,7 @@ export const agileEn = {
     addedAfterStart: plural({ one: '1 item was added to Sprint {number} after its start.', other: '{count} items were added to Sprint {number} after its start.' }),
     releaseDelivered: '{release} was delivered.',
     releaseAccepted: '{release} was accepted.',
-    releaseLikelyLate: '{release} is now likely done by {likely}, after its milestone’s due date, {due}.',
+    releaseLikelyLate: '{release} is now likely done by {likely} at the pace so far, after its milestone’s due date, {due}.',
     clientReordered: plural({ one: '1 shared item was reordered.', other: '{count} shared items were reordered.' }),
     clientAsked: 'A request for something new: {text}',
     newlyShared: { item: 'Shared with you: {name}.', epic: 'Shared with you: {name} and the stories in it.', release: 'Shared with you: {name} and the items in it.' },

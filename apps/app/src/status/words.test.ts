@@ -28,7 +28,7 @@ describe('the status in each reader’s words', () => {
   it('reads the managers’ reasons and what is not counting yet, with the day each counts from', () => {
     expect(whyLines('en', view('manager', [contract])).map((l) => l.text)).toEqual(['Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.']);
     expect(buildingLines('en', view('manager', [], [likely, cost(true)])).map((l) => [l.text, l.countsFrom])).toEqual([
-      ['The likely finish, 8 December 2027, has been after the contract date, 31 August 2027, since 10 March 2027.', 'Counts from 24 March 2027 if it still holds.'],
+      ['The likely finish at the pace so far, 8 December 2027, has been after the contract date, 31 August 2027, since 10 March 2027.', 'Counts from 24 March 2027 if it still holds.'],
       ['At the rate so far the work would cost SAR 3,908,653.85, above the budget of SAR 3,600,000.00, since 10 March 2027.', 'Counts from 24 March 2027 if it still holds.'],
     ]);
   });

@@ -109,7 +109,7 @@ describe('the agile charts in a report’s files', { timeout: 180_000 }, () => {
     expect(charts('en').map((c) => c.title)).toEqual([
       '9 points left with 2 working days to go.',
       'The last three sprints finished 13, 18 and 17 points: 16 on average.',
-      'Release 1 is likely done by 22 April 2027, before its due date, 29 April 2027.',
+      'Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.',
     ]);
     expect(charts('ar')[0]!.title).toBe('المتبقي 9 نقاط، وأمام الدورة يوما عمل.');
   });

@@ -136,23 +136,23 @@ describe('finish against the contract date', () => {
   });
 
   it('writes a row’s dates, the done day for a project done, and after its contract date in words', () => {
-    expect(finishRowWords('en', { contract: '2027-08-31', likely: '2027-12-08', doneOn: null }).line).toBe('Likely 8 Dec 2027 · contract 31 Aug 2027 · After its contract date');
-    expect(finishRowWords('en', { contract: '2027-07-29', likely: '2027-07-15', doneOn: null }).line).toBe('Likely 15 Jul 2027 · contract 29 Jul 2027');
+    expect(finishRowWords('en', { contract: '2027-08-31', likely: '2027-12-08', doneOn: null }).line).toBe('Likely 8 Dec 2027 at the pace so far · contract 31 Aug 2027 · After its contract date');
+    expect(finishRowWords('en', { contract: '2027-07-29', likely: '2027-07-15', doneOn: null }).line).toBe('Likely 15 Jul 2027 at the pace so far · contract 29 Jul 2027');
     expect(finishRowWords('en', { contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-11-03' }).line).toBe('Finished 3 Nov 2026 · contract 30 Sep 2026 · After its contract date');
     expect(finishRowWords('en', { contract: '2027-07-29', likely: null, doneOn: null }).line).toBe('Too early to forecast · contract 29 Jul 2027');
     // Done before its contract date, whatever the likely date said: no "After its contract date" (E144).
     expect(finishRowWords('en', { contract: '2027-07-29', likely: '2027-09-01', doneOn: '2027-07-20' })).toMatchObject({ after: null, line: 'Finished 20 Jul 2027 · contract 29 Jul 2027' });
-    expect(finishRowWords('ar', { contract: '2027-08-31', likely: '2027-12-08', doneOn: null }).after).toBe('بعد موعد العقد');
+    expect(finishRowWords('ar', { contract: '2027-08-31', likely: '2027-12-08', doneOn: null })).toMatchObject({ finish: 'المتوقَّع 8 ديسمبر 2027 بالوتيرة الحالية', after: 'بعد موعد العقد' });
   });
 });
 
 describe('a project’s page', () => {
   it('opens with its status and its finish against the contract date', () => {
     expect(projectSentence('en', { status: 'at_risk', since: '2027-03-08', contract: '2027-08-31', likely: '2027-12-08', doneOn: null })).toBe(
-      'At risk since 8 March 2027. Likely to finish on 8 December 2027, after its contract date, 31 August 2027.',
+      'At risk since 8 March 2027. Likely to finish on 8 December 2027 at the pace so far, after its contract date, 31 August 2027.',
     );
     expect(projectSentence('ar', { status: 'at_risk', since: '2027-03-08', contract: '2027-08-31', likely: '2027-12-08', doneOn: null })).toBe(
-      'معرّض للخطر منذ 8 مارس 2027. يُتوقَّع الانتهاء في 8 ديسمبر 2027، بعد موعد العقد 31 أغسطس 2027.',
+      'معرّض للخطر منذ 8 مارس 2027. يُتوقَّع الانتهاء في 8 ديسمبر 2027 بالوتيرة الحالية، بعد موعد العقد 31 أغسطس 2027.',
     );
     // A finished project reads its finish, never "On track" and never the date the Schedule planned (decision of 20 December 2026).
     expect(projectSentence('en', { status: 'finished', since: '2026-11-10', contract: '2026-09-30', likely: '2026-11-03', doneOn: '2026-11-03', doneDays: 34 })).toBe(

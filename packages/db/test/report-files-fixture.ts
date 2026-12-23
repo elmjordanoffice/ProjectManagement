@@ -108,10 +108,10 @@ function forecastChart(language: 'en' | 'ar') {
   const ar = language === 'ar';
   return {
     kind: 'forecast' as const,
-    title: ar ? 'يُتوقَّع الانتهاء في 8 ديسمبر 2027، بعد موعد العقد.' : 'Likely to finish on 8 December 2027, after the contract date.',
+    title: ar ? 'يُتوقَّع الانتهاء في 8 ديسمبر 2027 بالوتيرة الحالية، بعد موعد العقد.' : 'Likely to finish on 8 December 2027 at the pace so far, after the contract date.',
     alt: ar
-      ? 'موعد الانتهاء المتوقَّع 8 ديسمبر 2027، أو 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة. وموعد العقد 31 أغسطس 2027 (البند 4.4).'
-      : 'Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (clause 4.4).',
+      ? 'موعد الانتهاء المتوقَّع 8 ديسمبر 2027 بالوتيرة الحالية، أو 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة. وموعد العقد 31 أغسطس 2027 (البند 4.4).'
+      : 'Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (clause 4.4).',
     today: TODAY,
     earliest: '2027-09-26',
     likely: '2027-12-08',
@@ -183,8 +183,8 @@ const STATUS_FIGURES: Figure[] = [
     measure: 'status_snapshot',
     computed: 'likely_after_contract',
     shown: w(
-      'Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (clause 4.4).',
-      'موعد الانتهاء المتوقَّع 8 ديسمبر 2027، أو 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة. وموعد العقد 31 أغسطس 2027 (البند 4.4).',
+      'Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (clause 4.4).',
+      'موعد الانتهاء المتوقَّع 8 ديسمبر 2027 بالوتيرة الحالية، أو 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة. وموعد العقد 31 أغسطس 2027 (البند 4.4).',
     ),
     source: w('The finish forecast of 10 March 2027', 'توقّع موعد الانتهاء في 10 مارس 2027'),
   },

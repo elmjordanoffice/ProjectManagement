@@ -4,7 +4,7 @@
  * composed from what the server computed. Names, clauses and words in another language keep their
  * own direction inside an Arabic sentence; counts take the plural forms Arabic grammar sets.
  */
-import { contractDateText, expectedText, finishedText, type FinishForWords } from './finishWords';
+import { contractDateText, expectedText, finishBasis, finishedText, type FinishForWords } from './finishWords';
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -188,7 +188,7 @@ export function commentReaders(locale: Locale, subject: CommentSubject): string 
 
 /**
  * The labels on the finish forecast's drawing (docs/reports-and-sponsor.md section 6.2): today, the
- * contract date with its source, the likely and the earliest dates, and "Likely to miss the contract
+ * contract date with its source, the two forecast dates by what each rests on, and "Likely to miss the contract
  * date". The app's drawing and a report's take them from here, so the two carry the same words.
  */
 export function forecastChartWords(
@@ -206,8 +206,8 @@ export function forecastChartWords(
   return {
     today: v.today,
     contract,
-    likely: marks.likely ? interpolate(v.likelyLabel, { date: short(marks.likely) }) : null,
-    earliest: interpolate(v.earliestLabel, { date: short(marks.earliest) }),
+    likely: marks.likely ? interpolate(v.dateLabel, { basis: finishBasis(locale, 'atPace'), date: short(marks.likely) }) : null,
+    earliest: interpolate(v.dateLabel, { basis: finishBasis(locale, 'restToPlan'), date: short(marks.earliest) }),
     miss: likelyToMissLabel(locale),
   };
 }

@@ -46,7 +46,8 @@ export const portfolioEn = {
     unknownEarly: plural({ one: '1 is too early to forecast', other: '{count} are too early to forecast' }),
     unknownContract: plural({ one: '1 has no contract date', other: '{count} have no contract date' }),
     unknownManager: plural({ one: '1 waits for a project manager', other: '{count} wait for a project manager' }),
-    likely: 'Likely {date}',
+    /** With what it rests on, as every page gives a likely date (packages/i18n/src/finishWords.ts). */
+    likely: 'Likely {date} at the pace so far',
     done: 'Finished {date}',
     contract: 'contract {date}',
     noContract: 'No contract date',
@@ -89,8 +90,8 @@ export const portfolioEn = {
     notFound: 'This project is not among the projects in progress. It may have been archived.',
     error: 'This project couldn’t load.',
     sentence: {
-      likely: '{status} since {since}. Likely to finish on {likely}, {side} its contract date, {contract}.',
-      on: '{status} since {since}. Likely to finish on its contract date, {contract}.',
+      likely: '{status} since {since}. Likely to finish on {likely} at the pace so far, {side} its contract date, {contract}.',
+      on: '{status} since {since}. Likely to finish on its contract date, {contract}, at the pace so far.',
       /** Before a finished project's finish (reporting.forecast.finished), while a reason still counts. */
       statusOnly: '{status} since {since}.',
       tooEarly: '{status} since {since}. Too early to forecast its finish; its contract date is {contract}.',
@@ -219,7 +220,7 @@ export const portfolioEn = {
       approach: 'How the work runs',
       status: 'Status',
       since: 'Status since',
-      likely: 'Likely finish',
+      likely: 'Likely finish at the pace so far',
       done: 'Finished',
       contract: 'Contract date',
       open: 'Open commitments',

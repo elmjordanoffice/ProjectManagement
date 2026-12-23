@@ -124,11 +124,11 @@ It replaces step 3b's Report sentence (`docs/spaces-and-registers.md` section 3.
 | Client or vendor representative | {n} reports have been sent to {party}. | ما أُرسل إلى {party} حتى الآن: {n تقرير}. |
 | Client or vendor representative, none yet | No report has been sent to {party} yet. | لم يُرسَل أي تقرير إلى {party} بعد. |
 
-- **The likely finish in an observer's sentence.** {forecast} is the finish forecast's title of section 6.2, as a sentence: "Likely to finish on {likely}, after the contract date." «يُتوقَّع الانتهاء في {likely}، بعد موعد العقد.», or its forms for on and before the contract date. When a case of section 6.3 applies, that case's line for everyone else takes its place. Observers read the finish forecast in the status sentence (section 15), and their visual is the reports timeline (section 4.2), so their sentence carries it.
+- **The likely finish in an observer's sentence.** {forecast} is the finish forecast's title of section 6.2, as a sentence: "Likely to finish on {likely} at the pace so far, after the contract date." «يُتوقَّع الانتهاء في {likely} بالوتيرة الحالية، بعد موعد العقد.», or its forms for on and before the contract date. When a case of section 6.3 applies, that case's line for everyone else takes its place. Observers read the finish forecast in the status sentence (section 15), and their visual is the reports timeline (section 4.2), so their sentence carries it.
 - **Why the others' sentences do not.** A team member's visual is the finish forecast itself (section 4.2), so the likely finish is its title, and a sentence and the visual below it never repeat each other (`docs/design-system.md` section 14.1). The sponsor reads the likely finish in block 1 of their home (section 11.1). The organisation's leaders without a project role receive the status only: its word, "Since" and "Last changed" (section 9.5, item 6).
 - Clients and vendors never see the live status (E7, `docs/prd.md` section 3.2).
 
-**On the demo,** before any report rule is confirmed, Layla reads: "Omar Saleh sees At risk, since 8 March 2027. No report is scheduled yet." An observer reads: "The project is At risk, since 8 March 2027. Likely to finish on 8 December 2027, after the contract date." «حالة المشروع «معرّض للخطر» منذ 8 مارس 2027. يُتوقَّع الانتهاء في 8 ديسمبر 2027، بعد موعد العقد.»
+**On the demo,** before any report rule is confirmed, Layla reads: "Omar Saleh sees At risk, since 8 March 2027. No report is scheduled yet." An observer reads: "The project is At risk, since 8 March 2027. Likely to finish on 8 December 2027 at the pace so far, after the contract date." «حالة المشروع «معرّض للخطر» منذ 8 مارس 2027. يُتوقَّع الانتهاء في 8 ديسمبر 2027 بالوتيرة الحالية، بعد موعد العقد.»
 
 ### 4.2 The visual and the three things
 
@@ -278,10 +278,10 @@ The likely date is the one at the pace so far, because nothing yet shows that th
 
 | Case | English | Arabic |
 |---|---|---|
-| Range | Likely to finish on {likely}; {earliest} if the rest goes to plan. The contract date is {contract} ({source}). | موعد الانتهاء المتوقَّع {likely}، أو {earliest} إذا سار باقي العمل وفق الخطة. وموعد العقد {contract} ({source}). |
-| One date (pace 1), before the contract date | Likely to finish on {likely}, {n} days before the contract date, {contract} ({source}). | موعد الانتهاء المتوقَّع {likely}، أي قبل موعد العقد {contract} ({source}) بـ{n يوم}. |
-| One date (pace 1), on the contract date | Likely to finish on {likely}, the contract date ({source}). | موعد الانتهاء المتوقَّع {likely}، وهو موعد العقد ({source}). |
-| One date (pace 1), after the contract date | Likely to finish on {likely}, {n} days after the contract date, {contract} ({source}). | موعد الانتهاء المتوقَّع {likely}، أي بعد موعد العقد {contract} ({source}) بـ{n يوم}. |
+| Range | Likely to finish on {likely} at the pace so far; {earliest} if the rest goes to plan. The contract date is {contract} ({source}). | موعد الانتهاء المتوقَّع {likely} بالوتيرة الحالية، أو {earliest} إذا سار باقي العمل وفق الخطة. وموعد العقد {contract} ({source}). |
+| One date (pace 1), before the contract date | Likely to finish on {likely} at the pace so far, {n} days before the contract date, {contract} ({source}). | موعد الانتهاء المتوقَّع {likely} بالوتيرة الحالية، أي قبل موعد العقد {contract} ({source}) بـ{n يوم}. |
+| One date (pace 1), on the contract date | Likely to finish on {likely} at the pace so far, the contract date ({source}). | موعد الانتهاء المتوقَّع {likely} بالوتيرة الحالية، وهو موعد العقد ({source}). |
+| One date (pace 1), after the contract date | Likely to finish on {likely} at the pace so far, {n} days after the contract date, {contract} ({source}). | موعد الانتهاء المتوقَّع {likely} بالوتيرة الحالية، أي بعد موعد العقد {contract} ({source}) بـ{n يوم}. |
 
 **The visual** is the finish forecast of `docs/design-system.md` section 14.4: the contract date as a reference line labelled with its date and clause, the band from the earliest to the latest date, and the likely date as an ink dot. The part of the band past the contract date is amber; when the likely date is past it, the dot and that part are red, with "Likely to miss the contract date" «يُرجَّح أن يفوت موعد العقد».
 
@@ -289,9 +289,9 @@ The likely date is the one at the pace so far, because nothing yet shows that th
 
 | Case | English | Arabic |
 |---|---|---|
-| Likely after the contract date | Likely to finish on {likely}, after the contract date. | يُتوقَّع الانتهاء في {likely}، بعد موعد العقد. |
-| Likely on the contract date | Likely to finish on {likely}, the contract date. | يُتوقَّع الانتهاء في {likely}، وهو موعد العقد. |
-| Likely before the contract date | Likely to finish on {likely}, before the contract date. | يُتوقَّع الانتهاء في {likely}، قبل موعد العقد. |
+| Likely after the contract date | Likely to finish on {likely} at the pace so far, after the contract date. | يُتوقَّع الانتهاء في {likely} بالوتيرة الحالية، بعد موعد العقد. |
+| Likely on the contract date | Likely to finish on {likely} at the pace so far, the contract date. | يُتوقَّع الانتهاء في {likely} بالوتيرة الحالية، وهو موعد العقد. |
+| Likely before the contract date | Likely to finish on {likely} at the pace so far, before the contract date. | يُتوقَّع الانتهاء في {likely} بالوتيرة الحالية، قبل موعد العقد. |
 
 When a case of section 6.3 applies, that case's line stands as the card's title. The same title, as a sentence, follows the status in an observer's Report sentence (section 4.1), with the line for everyone else where section 6.3 gives two.
 
@@ -328,7 +328,7 @@ On 10 March 2027, computed with `packages/schedule` on the seed:
 - **Pace:** the work free to go ahead is Confirm the sponsor and single point of contact, Mobilise the team and tools, Requirements workshops, Write the solution design document, UX design and clickable prototype, Anonymised test data from the client, Write the operations handbook, and Keep the phone booking line running. They have 36.5 days of work done, of the 50 that the baseline (saved on 1 December 2026) planned by today: a pace of 0.73.
 - **Likely:** 142 working days are left from 10 March to Go-live on the moved Schedule. At 0.73 they take 195 working days, which gives Wednesday 8 December 2027.
 
-Layla and Omar read: "Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4)." The dot and the band past 31 August are red. On Layla's Report home and Health page the forecast's card is titled "Likely to finish on 8 December 2027, after the contract date." «يُتوقَّع الانتهاء في 8 ديسمبر 2027، بعد موعد العقد.»
+Layla and Omar read: "Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4)." The dot and the band past 31 August are red. On Layla's Report home and Health page the forecast's card is titled "Likely to finish on 8 December 2027 at the pace so far, after the contract date." «يُتوقَّع الانتهاء في 8 ديسمبر 2027 بالوتيرة الحالية، بعد موعد العقد.»
 
 **A check on the method.** Earned schedule over the whole baseline instead (how far along the baseline the work done would sit, against the working days gone since the baseline's start) gives a pace of 0.424. The 142 working days left then take 335, and the likely Go-live is 21 June 2028. That figure counts the build's delay twice: the build has not started because the design is late, and the moved Schedule already counts that. So the pace uses work free to go ahead only.
 
@@ -464,7 +464,7 @@ The word always shows with its stone (`docs/design-system.md` section 3.2). The 
 |---|---|---|
 | `key_date_missed` | {key} was due on {date} ({source}) and is not done. | كان موعد {key} في {date} ({source})، ولم يُنجَز بعد. |
 | `spent_over_budget` | Costs entered, SAR {spent}, are more than the whole budget, SAR {budget}. | تجاوزت التكاليف المسجّلة، وقدرها {spent} ريال، الميزانيةَ كلها، وقدرها {budget} ريال. |
-| `likely_after_contract` | The likely finish, {likely}, has been after the contract date, {contract}, since {date}. | يقع موعد الانتهاء المتوقَّع، {likely}، بعد موعد العقد، {contract}، منذ {date}. |
+| `likely_after_contract` | The likely finish at the pace so far, {likely}, has been after the contract date, {contract}, since {date}. | يقع موعد الانتهاء المتوقَّع بالوتيرة الحالية، {likely}، بعد موعد العقد، {contract}، منذ {date}. |
 | `contract_date_missed`, a milestone owed to a party | {task} was due on {date} ({source}) and is not done or accepted. | كان موعد {task} في {date} ({source})، ولم يُنجَز ولم يُقبَل بعد. |
 | `contract_date_missed`, any other task | {task} was due on {date} ({source}) and is not done. | كان موعد {task} في {date} ({source})، ولم يُنجَز بعد. |
 | `duty_missed` | {duty} was due on {date} (Clause {clause}) and is not marked done. | كان موعد {duty} في {date} (البند {clause})، ولم يُسجَّل منجزًا. |
@@ -677,7 +677,7 @@ The strings in this section are the ones `packages/i18n` uses for the sponsor's 
 With no milestone left open, or none in the Schedule, the block's line in the table of empty states below stands as its title.
 
 **On the demo** on 10 March 2027:
-- block 1 reads "At risk. Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).";
+- block 1 reads "At risk. Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).";
 - block 2 is titled "Solution design accepted is late, now expected on 4 April 2027 if the rest goes to plan." and shows Project kick-off, done, 21 January 2027; Solution design accepted, due 7 March 2027 (Annex B, M2), "Late", expected 4 April 2027; and Integration complete, due 30 April 2027 (Annex B, M3), expected 30 May 2027, "Expected after its due date";
 - block 4 reads "No risk confirmed yet." with its explanatory line (below) until step 3b's journeys confirm the risks. Then it shows "The testing release is planned for the wrong one of its two dates.", "Scope disputes because Annex A is missing." and "The production environment is late because hosting is not approved.";
 - block 5 shows the two seeded decisions (section 18.1), captioned "Approve · Needed by Monday 15 March 2027" «موافقة · مطلوب بحلول الاثنين 15 مارس 2027» and "Escalated to you · Needed by Wednesday 24 March 2027" «مُصعَّد إليك · مطلوب بحلول الأربعاء 24 مارس 2027».

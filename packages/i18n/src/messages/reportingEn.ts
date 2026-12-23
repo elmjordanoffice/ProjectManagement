@@ -29,7 +29,7 @@ export const reportingEn = {
   reasons: {
     key_date_missed: '{key} was due on {due} and is not done.',
     spent_over_budget: 'Costs entered, {spent}, are more than the whole budget, {budget}.',
-    likely_after_contract: 'The likely finish, {likely}, has been after the contract date, {contract}, since {date}.',
+    likely_after_contract: 'The likely finish at the pace so far, {likely}, has been after the contract date, {contract}, since {date}.',
     /** A pace below 0.2 gives no likely date, and counts as a likely finish after the contract date. */
     likely_too_slow: 'At the pace so far the work would take more than five times as long as planned, so the likely finish has been after the contract date, {contract}, since {date}.',
     contract_date_missed: '{task} was due on {due} and is not done.',
@@ -110,7 +110,7 @@ export const reportingEn = {
     seeWhy: 'See why',
     addNote: 'Add a note for {sponsor}',
   },
-  /** The finish forecast (section 6). */
+  /** The finish forecast (section 6). `{likely}` and `{earliest}` are dates with what they rest on, from finishWords: "8 December 2027 at the pace so far". */
   forecast: {
     title: {
       after: 'Likely to finish on {likely}, after the contract date.',
@@ -119,8 +119,8 @@ export const reportingEn = {
       noContract: 'Likely to finish on {likely}.',
     },
     sentence: {
-      range: 'Likely to finish on {likely}; {earliest} if the rest goes to plan. The contract date is {contract}.',
-      rangeNoContract: 'Likely to finish on {likely}; {earliest} if the rest goes to plan.',
+      range: 'Likely to finish on {likely}; {earliest}. The contract date is {contract}.',
+      rangeNoContract: 'Likely to finish on {likely}; {earliest}.',
       before: 'Likely to finish on {likely}, {days} before the contract date, {contract}.',
       on: 'Likely to finish on {likely}, the contract date ({source}).',
       onPlain: 'Likely to finish on {likely}, the contract date.',
@@ -223,7 +223,7 @@ export const reportingEn = {
         at_risk: '{name}, which {owners} said was at risk on {date}',
         will_miss: '{name}, which {owners} said will miss its date, on {date}',
       },
-      finish_after_contract: { likely: 'The likely finish, {likely}, is after the contract date, {contract}.', tooSlow: 'At the pace so far no likely finish can be given: the work would take more than five times as long as planned.' },
+      finish_after_contract: { likely: 'The likely finish at the pace so far, {likely}, is after the contract date, {contract}.', tooSlow: 'At the pace so far no likely finish can be given: the work would take more than five times as long as planned.' },
       dependencies_late: { heading: plural({ one: '1 dependency past its needed-by date', other: '{count} dependencies past their needed-by date' }), item: '{name}, needed by {date}' },
       duties_late: { heading: plural({ one: '1 duty of ours past its date and not marked done', other: '{count} duties of ours past their date and not marked done' }), item: '{name}, due {due}' },
       lines_over: { heading: plural({ one: '1 budget line over its budget', other: '{count} budget lines over their budget' }), item: '{name}, over by {amount}' },

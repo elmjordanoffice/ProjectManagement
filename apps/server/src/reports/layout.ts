@@ -606,8 +606,8 @@ function statusLines(
             // A report is read on many days, so its drawings name the day it was composed, never "Today".
             today: day(locale, block.computedOn),
             contract: forecast.contract ? (forecast.contract.source ? interpolate(c.contract, { date: day(locale, forecast.contract.date), source: contractSource(locale, forecast.contract.source) }) : day(locale, forecast.contract.date)) : null,
-            likely: forecast.likely ? interpolate(c.likely, { date: day(locale, forecast.likely) }) : null,
-            earliest: interpolate(c.earliest, { date: day(locale, forecast.earliest) }),
+            likely: forecast.likely ? expectedText(locale, { restToPlan: null, atPace: forecast.likely }) : null,
+            earliest: expectedText(locale, { restToPlan: forecast.earliest, atPace: null })!,
             miss: likelyToMissLabel(locale),
           },
         }

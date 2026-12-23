@@ -181,7 +181,7 @@ test('C8: the sponsor’s home, on a phone: the status as Layla sees it, the not
   await expect(home.getByTestId('status-since')).toHaveText('Since 8 March 2027');
   await expect(home.getByTestId('status-updated')).toHaveText('Last changed 10 March 2027, 09:00');
   await expect(home.getByTestId('status-sentence')).toHaveText(
-    'At risk. Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
+    'At risk. Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
   );
   await expect(home.getByTestId('status-note-body')).toHaveText(NOTE);
   // The milestone track follows the status and its note, and is titled by the milestone that matters most.
@@ -334,7 +334,7 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   await expect(schedule).toContainText('5 contract dates expected to be missed:');
   await expect(schedule.getByRole('button', { name: /^Go-live is expected on 26 September 2027 if the rest goes to plan/ })).toBeVisible();
   await expect(schedule.getByRole('button', { name: `${UX}, which Dana Yassin said was at risk on 4 March 2027` })).toBeVisible();
-  await expect(schedule).toContainText('The likely finish, 8 December 2027, is after the contract date, 31 August 2027');
+  await expect(schedule).toContainText('The likely finish at the pace so far, 8 December 2027, is after the contract date, 31 August 2027');
   await expect(layla.getByTestId('ring-finance')).toContainText('Finance · 1 needs attention');
   await expect(layla.getByTestId('ring-governance')).toContainText('Governance · All fine');
   await expect(layla.getByTestId('ring-risk')).toContainText('Risk · Too little data');
@@ -346,7 +346,7 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   await task.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(task).toHaveCount(0);
   await expect(layla.getByTestId('health-forecast-sentence')).toHaveText(
-    'Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
+    'Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
   );
   await layla.getByTestId('health-forecast').getByRole('button', { name: 'How this forecast is worked out' }).click();
   await expect(layla.getByTestId('forecast-method')).toContainText('a pace of 0.73');

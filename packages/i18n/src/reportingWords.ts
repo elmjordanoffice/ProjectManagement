@@ -363,6 +363,9 @@ export function finishedSentence(locale: Locale, f: Pick<ForecastForWords, 'case
  * the contract date." With too little data, that case's line stands as the title. An observer's
  * Report sentence carries the same title after the status.
  */
+/** The likely date with what it rests on, wherever a sentence gives it: "8 December 2027 at the pace so far". */
+const atPaceText = (locale: Locale, on: string): string => expectedText(locale, { restToPlan: null, atPace: on })!;
+
 export function forecastTitle(locale: Locale, f: ForecastForWords, reader: ForecastReader): string {
   const missing = tooLittle(locale, f, reader);
   if (missing) return missing;
@@ -371,8 +374,7 @@ export function forecastTitle(locale: Locale, f: ForecastForWords, reader: Forec
     return interpolate(f.against ? t[f.against.side] : t.noContract, { done: longDate(locale, f.done!.on!) });
   }
   const t = words(locale).forecast.title;
-  const likely = longDate(locale, f.likely!);
-  return interpolate(f.against ? t[f.against.side] : t.noContract, { likely });
+  return interpolate(f.against ? t[f.against.side] : t.noContract, { likely: atPaceText(locale, f.likely!) });
 }
 
 /** The sentence under the band: the range against the contract date, or one date with the calendar days between. */
@@ -381,10 +383,11 @@ export function forecastSentence(locale: Locale, f: ForecastForWords, reader: Fo
   const missing = tooLittle(locale, f, reader);
   if (missing) return f.case === 'no_baseline' && !f.contract ? `${missing} ${w.noContract}` : missing;
   if (f.case === 'finished') return finishedSentence(locale, f)!;
-  const likely = longDate(locale, f.likely!);
-  if (!f.contract || !f.against) return `${interpolate(w.sentence.rangeNoContract, { likely, earliest: longDate(locale, f.earliest!) })} ${w.noContract}`;
+  const likely = atPaceText(locale, f.likely!);
+  const earliest = () => expectedText(locale, { restToPlan: f.earliest, atPace: null })!;
+  if (!f.contract || !f.against) return `${interpolate(w.sentence.rangeNoContract, { likely, earliest: earliest() })} ${w.noContract}`;
   const contract = dueText(locale, f.contract.date, f.contract.source);
-  if (!f.oneDate) return interpolate(w.sentence.range, { likely, earliest: longDate(locale, f.earliest!), contract });
+  if (!f.oneDate) return interpolate(w.sentence.range, { likely, earliest: earliest(), contract });
   if (f.against.side === 'on') return f.contract.source ? interpolate(w.sentence.on, { likely, source: contractSource(locale, f.contract.source) }) : interpolate(w.sentence.onPlain, { likely });
   return interpolate(w.sentence[f.against.side], { likely, contract, days: days(locale, Math.abs(f.against.days ?? 0), 'days') });
 }

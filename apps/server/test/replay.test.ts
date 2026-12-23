@@ -78,7 +78,7 @@ const statusOf = (who: Who) => api(who).status.read.query({ projectId: P });
 describe('on the seed, 10 March 2027', () => {
   it('keeps step 3c\'s sentence and says it is too early for chances, the same for Layla, Omar and Yousef (item 2)', async () => {
     const h = await health();
-    expect(forecastSentence('en', h.forecast, 'manager')).toBe('Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).');
+    expect(forecastSentence('en', h.forecast, 'manager')).toBe('Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).');
     expect(h.forecast.chances).toMatchObject({ case: 'too_early', k: 5 });
     const line = 'Too early for chances: they need eight four-week stretches of work, and this project has 5.';
     expect(chancesLine('en', h.forecast.chances!)).toBe(line);

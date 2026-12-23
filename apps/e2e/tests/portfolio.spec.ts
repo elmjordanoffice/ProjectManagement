@@ -92,7 +92,7 @@ test('PF2: the Qamar patient portal’s page, in counts, with its project manage
   await expect(page).toHaveURL(/\/organisation\/projects\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Qamar patient portal' })).toBeVisible();
   await expect(page.getByTestId('portfolio-project-sentence')).toHaveText(
-    'At risk since 8 March 2027. Likely to finish on 8 December 2027, after its contract date, 31 August 2027.',
+    'At risk since 8 March 2027. Likely to finish on 8 December 2027 at the pace so far, after its contract date, 31 August 2027.',
     { timeout: 30_000 },
   );
   // Under the sentence, only when it was worked out; the commitments' card is titled with its answer.

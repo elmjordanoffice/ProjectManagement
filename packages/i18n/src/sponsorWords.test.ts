@@ -5,6 +5,7 @@ import { en } from './messages/en';
 import {
   askCaption,
   commentReaders,
+  forecastChartWords,
   milestonesTitle,
   needsHeading,
   needsLine,
@@ -81,10 +82,10 @@ describe('the sponsor’s home and Report’s words', () => {
     expect(reportStatusSentence('en', { status: 'at_risk', since: '2027-03-08', sponsor: 'Omar Saleh' })).toBe('Omar Saleh sees At risk, since 8 March 2027.');
     expect(plain(reportStatusSentence('ar', { status: 'at_risk', since: '2027-03-08', sponsor: 'عمر صالح' }))).toBe('حالة المشروع كما تظهر لـعمر صالح: «معرّض للخطر»، منذ 8 مارس 2027.');
     expect(reportStatusSentence('en', { status: 'at_risk', since: '2027-03-08', sponsor: null, forecast: DEMO_FORECAST })).toBe(
-      'The project is At risk, since 8 March 2027. Likely to finish on 8 December 2027, after the contract date.',
+      'The project is At risk, since 8 March 2027. Likely to finish on 8 December 2027 at the pace so far, after the contract date.',
     );
     expect(plain(reportStatusSentence('ar', { status: 'at_risk', since: '2027-03-08', sponsor: null, forecast: DEMO_FORECAST }))).toBe(
-      'حالة المشروع «معرّض للخطر» منذ 8 مارس 2027. يُتوقَّع الانتهاء في 8 ديسمبر 2027، بعد موعد العقد.',
+      'حالة المشروع «معرّض للخطر» منذ 8 مارس 2027. يُتوقَّع الانتهاء في 8 ديسمبر 2027 بالوتيرة الحالية، بعد موعد العقد.',
     );
     expect(reportsLine('en', { waiting: 0, nextDue: null })).toBe('No report is scheduled yet.');
     expect(reportsLine('en', { waiting: 2, nextDue: '2027-03-11' })).toBe('2 reports wait for your approval.');
@@ -97,9 +98,15 @@ describe('the sponsor’s home and Report’s words', () => {
     expect(reportEyebrow('ar', 1, 'الانطلاق')).toBe('التقارير · المرحلة 1 من 4 · الانطلاق');
   });
 
+  it('labels each date the forecast’s drawing marks with what it rests on, and never calls a forecast the plan’s own date', () => {
+    const marks = { earliest: '2027-09-26', likely: '2027-12-08', contract: { date: '2027-08-31', source: 'Clause 4.4' } };
+    expect(forecastChartWords('en', marks)).toMatchObject({ earliest: 'If the rest goes to plan · 26\u00A0Sep\u00A02027', likely: 'At the pace so far · 8\u00A0Dec\u00A02027' });
+    expect(forecastChartWords('ar', marks)).toMatchObject({ earliest: 'إذا سار باقي العمل وفق الخطة · 26\u00A0سبتمبر\u00A02027', likely: 'بالوتيرة الحالية · 8\u00A0ديسمبر\u00A02027' });
+  });
+
   it('block 1 reads the status and the forecast as the sponsor reads them', () => {
     expect(sponsorStatusSentence('en', 'at_risk', DEMO_FORECAST)).toBe(
-      'At risk. Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
+      'At risk. Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
     );
     expect(updatedLine('en', '2026-12-11T06:00:00.000Z', 'Asia/Riyadh', '2027-03-10')).toBe('Last changed 10 March 2027, 09:00');
     // A finished project's sentence is its finish alone, never "On track" with a planned date.

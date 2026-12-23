@@ -25,7 +25,7 @@ export const reportingAr: typeof reportingEn = {
   reasons: {
     key_date_missed: 'كان موعد {key} في {due}، ولم يُنجَز بعد.',
     spent_over_budget: 'تجاوزت التكاليف المسجّلة، وقدرها {spent}، الميزانيةَ كلها، وقدرها {budget}.',
-    likely_after_contract: 'يقع موعد الانتهاء المتوقَّع، {likely}، بعد موعد العقد، {contract}، منذ {date}.',
+    likely_after_contract: 'يقع موعد الانتهاء المتوقَّع بالوتيرة الحالية، {likely}، بعد موعد العقد، {contract}، منذ {date}.',
     likely_too_slow: 'بالوتيرة الحالية يستغرق العمل أكثر من خمسة أضعاف المدة المخطط لها، فيقع موعد الانتهاء المتوقَّع بعد موعد العقد، {contract}، منذ {date}.',
     contract_date_missed: 'كان موعد {task} في {due}، ولم يُنجَز بعد.',
     contract_date_missed_owed: 'كان موعد {task} في {due}، ولم يُنجَز ولم يُقبَل بعد.',
@@ -109,8 +109,8 @@ export const reportingAr: typeof reportingEn = {
       noContract: 'يُتوقَّع الانتهاء في {likely}.',
     },
     sentence: {
-      range: 'موعد الانتهاء المتوقَّع {likely}، أو {earliest} إذا سار باقي العمل وفق الخطة. وموعد العقد {contract}.',
-      rangeNoContract: 'موعد الانتهاء المتوقَّع {likely}، أو {earliest} إذا سار باقي العمل وفق الخطة.',
+      range: 'موعد الانتهاء المتوقَّع {likely}، أو {earliest}. وموعد العقد {contract}.',
+      rangeNoContract: 'موعد الانتهاء المتوقَّع {likely}، أو {earliest}.',
       before: 'موعد الانتهاء المتوقَّع {likely}، أي قبل موعد العقد {contract} بـ{days}.',
       on: 'موعد الانتهاء المتوقَّع {likely}، وهو موعد العقد ({source}).',
       onPlain: 'موعد الانتهاء المتوقَّع {likely}، وهو موعد العقد.',
@@ -274,7 +274,7 @@ export const reportingAr: typeof reportingEn = {
         will_miss: '«{name}»، وتقدير {owners} في {date}: «سيتأخر»',
       },
       finish_after_contract: {
-        likely: 'يقع موعد الانتهاء المتوقَّع، {likely}، بعد موعد العقد، {contract}.',
+        likely: 'يقع موعد الانتهاء المتوقَّع بالوتيرة الحالية، {likely}، بعد موعد العقد، {contract}.',
         tooSlow: 'بالوتيرة الحالية لا يمكن إعطاء موعد انتهاء متوقَّع: يستغرق العمل أكثر من خمسة أضعاف المدة المخطط لها.',
       },
       dependencies_late: {

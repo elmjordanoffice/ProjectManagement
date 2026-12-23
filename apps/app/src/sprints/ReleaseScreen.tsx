@@ -1,7 +1,7 @@
 /**
  * A release's page (docs/delivery-and-agile.md sections 8.4 and 12.3): the release progress chart as
- * its visual, titled by its forecast, "Release 1 is likely done by 22 April 2027, before its due date,
- * 29 April 2027.", with how the forecast is worked out, the milestone it delivers and its items by epic. The project manager marks it delivered,
+ * its visual, titled by its forecast, "Release 1 is likely done by 22 April 2027 at the pace so far, before
+ * its due date, 29 April 2027.", with how the forecast is worked out, the milestone it delivers and its items by epic. The project manager marks it delivered,
  * which is step 3a's delivery of its milestone: the client then accepts it as any milestone.
  *
  * Marking it delivered is the page's main action only once every item in it is done (section 8.3):

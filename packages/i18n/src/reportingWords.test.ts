@@ -103,20 +103,20 @@ describe('the seeded patient portal on 10 March 2027', () => {
     expect(reasonLines('en', r.reasons[0]!, 'sponsor', { money: SAR })).toEqual(['Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.']);
     expect(plain(reasonLines('ar', r.reasons[0]!, 'sponsor', { money: SAR })[0]!)).toBe('كان موعد Solution design accepted في 7 مارس 2027 (Annex B, M2)، ولم يُنجَز ولم يُقبَل بعد.');
     expect(r.building.flatMap((b) => reasonLines('en', b, 'manager', { money: SAR }))).toEqual([
-      'The likely finish, 8 December 2027, has been after the contract date, 31 August 2027, since 10 March 2027.',
+      'The likely finish at the pace so far, 8 December 2027, has been after the contract date, 31 August 2027, since 10 March 2027.',
       'At the rate so far the work would cost SAR 3,908,653.85, above the budget of SAR 3,600,000.00, since 10 March 2027.',
     ]);
     // Team members and observers read the cost reason without an amount.
     expect(reasonLines('en', r.building[1]!, 'other', { money: SAR })).toEqual(['At the rate so far the work would cost more than the budget, since 10 March 2027.']);
   });
 
-  it('forecasts "Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan." (section 6.4)', async () => {
+  it('forecasts "Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan." (section 6.4)', async () => {
     const seed = await seedProject();
     const f = finishForecast(seed.schedule, seed.plan.today);
-    expect(forecastSentence('en', f, 'other')).toBe('Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).');
-    expect(forecastTitle('en', f, 'manager')).toBe('Likely to finish on 8 December 2027, after the contract date.');
-    expect(forecastTitle('ar', f, 'manager')).toBe('يُتوقَّع الانتهاء في 8 ديسمبر 2027، بعد موعد العقد.');
-    expect(plain(forecastSentence('ar', f, 'other'))).toBe('موعد الانتهاء المتوقَّع 8 ديسمبر 2027، أو 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة. وموعد العقد 31 أغسطس 2027 (البند 4.4).');
+    expect(forecastSentence('en', f, 'other')).toBe('Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).');
+    expect(forecastTitle('en', f, 'manager')).toBe('Likely to finish on 8 December 2027 at the pace so far, after the contract date.');
+    expect(forecastTitle('ar', f, 'manager')).toBe('يُتوقَّع الانتهاء في 8 ديسمبر 2027 بالوتيرة الحالية، بعد موعد العقد.');
+    expect(plain(forecastSentence('ar', f, 'other'))).toBe('موعد الانتهاء المتوقَّع 8 ديسمبر 2027 بالوتيرة الحالية، أو 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة. وموعد العقد 31 أغسطس 2027 (البند 4.4).');
     const method = forecastMethod('en', f, seed.schedule.calendar)!;
     expect(method.likelyBody).toBe(
       'Since the baseline was saved on 1 December 2026, the work free to go ahead got 36.5 days of work done, of the 50 days of work the baseline planned by today: a pace of 0.73. At that pace, the 142 working days left take 195 working days.',
@@ -154,9 +154,9 @@ describe('the seeded patient portal on 10 March 2027', () => {
 
   it('counts how far a likely finish falls from its contract date in calendar days, as every lateness is counted', () => {
     const f = { case: 'range' as const, key: { name: 'Go-live' }, contract: { date: '2027-08-31', source: 'Clause 4.4' }, earliest: '2027-12-08', likely: '2027-12-08', pace: null, remaining: 1, needed: 1, baselineSavedOn: null, against: { side: 'after' as const, days: 99, workingDays: 71 }, oneDate: true };
-    expect(forecastSentence('en', f, 'other')).toBe('Likely to finish on 8 December 2027, 99 days after the contract date, 31 August 2027 (Clause 4.4).');
-    expect(forecastSentence('en', { ...f, likely: '2027-08-30', against: { side: 'before', days: -1, workingDays: 1 } }, 'other')).toBe('Likely to finish on 30 August 2027, 1 day before the contract date, 31 August 2027 (Clause 4.4).');
-    expect(plain(forecastSentence('ar', f, 'other'))).toBe('موعد الانتهاء المتوقَّع 8 ديسمبر 2027، أي بعد موعد العقد 31 أغسطس 2027 (البند 4.4) بـ99 يومًا.');
+    expect(forecastSentence('en', f, 'other')).toBe('Likely to finish on 8 December 2027 at the pace so far, 99 days after the contract date, 31 August 2027 (Clause 4.4).');
+    expect(forecastSentence('en', { ...f, likely: '2027-08-30', against: { side: 'before', days: -1, workingDays: 1 } }, 'other')).toBe('Likely to finish on 30 August 2027 at the pace so far, 1 day before the contract date, 31 August 2027 (Clause 4.4).');
+    expect(plain(forecastSentence('ar', f, 'other'))).toBe('موعد الانتهاء المتوقَّع 8 ديسمبر 2027 بالوتيرة الحالية، أي بعد موعد العقد 31 أغسطس 2027 (البند 4.4) بـ99 يومًا.');
     expect(plain(forecastSentence('ar', { ...f, against: { side: 'after', days: 2, workingDays: 2 } }, 'other'))).toContain('بـيومين.');
   });
 
@@ -336,7 +336,7 @@ describe('the rings’ words (section 5)', () => {
     const critical = { key: 'critical_at_risk' as const, state: 'attention' as const, count: 1, items: [{ name: 'UX design and clickable prototype', owners: [{ name: 'Dana Yassin', confidence: 'at_risk' as const, on: '2027-03-04' }] }] };
     expect(checkReason('en', critical, SAR)!.line).toBe('1 piece of critical-path work at risk: UX design and clickable prototype, which Dana Yassin said was at risk on 4 March 2027.');
     expect(checkReason('en', { key: 'finish_after_contract', state: 'late', count: 1, items: [{ name: 'Go-live', date: '2027-08-31', expected: '2027-12-08' }] }, SAR)!.line).toBe(
-      'The likely finish, 8 December 2027, is after the contract date, 31 August 2027.',
+      'The likely finish at the pace so far, 8 December 2027, is after the contract date, 31 August 2027.',
     );
     expect(checkReason('en', { key: 'over_capacity', state: 'late', count: 2, items: [] }, SAR)!.line).toBe('2 people are over capacity this week or next.');
     expect(checkReason('en', { key: 'dates_missed', state: 'fine', count: 0, items: [] }, SAR)).toBeNull();

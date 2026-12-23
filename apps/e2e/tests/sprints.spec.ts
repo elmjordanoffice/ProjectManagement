@@ -228,7 +228,7 @@ test('F7: Yousef Karim adds, estimates and orders the backlog; Lina Farouk adds 
   const page = await open(browser, 'yousef', '/today');
   await openFromSidebar(page, 'Plan', 'Backlog');
   await expect(heading(page, 'Backlog')).toBeVisible();
-  await expect(page.getByTestId('backlog-sentence')).toContainText('20 of 37 items are not done yet. Release 1 is likely done by 22 April 2027.');
+  await expect(page.getByTestId('backlog-sentence')).toContainText('20 of 37 items are not done yet. Release 1 is likely done by 22 April 2027 at the pace so far.');
   await expect(page.getByText('Release 1: 60 of 96 points', { exact: true })).toBeVisible();
   await expect(page.getByText('Release 2: 0 of 60 points', { exact: true })).toBeVisible();
 
@@ -362,14 +362,14 @@ test('F8: Reem Khatib reads and orders what is shared with Wadi Ghaim Pharmacies
   await layla.context().close();
 });
 
-test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 2027, before its due date', async ({ browser }) => {
+test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 2027 at the pace so far, before its due date', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/backlog?view=releases');
   await expect(page.getByTestId('velocity-sentence')).toContainText('The last three sprints finished 13, 18 and 17 points: 16 on average.');
-  await expect(page.getByText('Release 1 is likely done by 22 April 2027, before its due date, 29 April 2027.')).toBeVisible();
-  await expect(page.getByText('Release 2 is likely done by 3 June 2027, before its due date, 1 July 2027.')).toBeVisible();
+  await expect(page.getByText('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.')).toBeVisible();
+  await expect(page.getByText('Release 2 is likely done by 3 June 2027 at the pace so far, before its due date, 1 July 2027.')).toBeVisible();
   await page.getByRole('link', { name: /^Release 1 Release 1 is likely/ }).click();
   await expect(heading(page, 'Release 1')).toBeVisible();
-  await expect(page.getByTestId('release-1-title')).toHaveText('Release 1 is likely done by 22 April 2027, before its due date, 29 April 2027.');
+  await expect(page.getByTestId('release-1-title')).toHaveText('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
   await expect(page.getByTestId('release-1')).toContainText('60 of 96 points are done. It was planned for 8 April 2027.');
   // The release progress chart, with its values one tap away, and how the forecast is worked out.
   await expect(page.getByRole('img', { name: /^Release 1 is likely done by 22 April 2027/ })).toBeVisible();

@@ -106,6 +106,13 @@ const RULES: Rule[] = [
     rejects: /معرّ?ض/,
     allowed: (key) => key === 'reporting.status.words.at_risk' || key.startsWith('portfolio.sentence.') || RECORDED_AT_RISK.has(key),
   },
+  // «وفق الخطة» alone is the plan's own date; a forecast from it is said in full, or its reader takes it for the plan's.
+  {
+    idea: 'a date if the rest goes to plan',
+    use: 'إذا سار باقي العمل وفق الخطة',
+    rejects: /(?<!باقي العمل )وفق الخطة/,
+    allowed: (key) => key.endsWith('.slipDue'),
+  },
   // Only what a person said blocks them, from a stand-up.
   { idea: 'stuck', use: 'متعثّر', rejects: /تعثّ?ر/, allowed: (key) => /^(?:trouble\.stuck|agile\.(?:board|standup|since)\.|rituals\.|sprints\.sprint\.(?:things\.|nothingListed$))/.test(key) },
 ];

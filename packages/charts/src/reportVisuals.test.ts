@@ -67,12 +67,12 @@ describe('the finish forecast', () => {
         width: 640,
         dir: 'ltr',
         month,
-        title: 'Likely to finish on 8 December 2027, after the contract date.',
+        title: 'Likely to finish on 8 December 2027 at the pace so far, after the contract date.',
         words: { today: 'Today', contract: '31 August 2027, Clause 4.4', likely: 'Likely 8 December 2027', earliest: '26 September 2027 if the rest goes to plan', miss: 'Likely to miss the contract date' },
       });
     const a = draw();
     expect(draw()).toEqual(a);
-    expect(a.svg).toContain('<title>Likely to finish on 8 December 2027, after the contract date.</title>');
+    expect(a.svg).toContain('<title>Likely to finish on 8 December 2027 at the pace so far, after the contract date.</title>');
     expect(a.svg).toContain('>Likely to miss the contract date<');
     expect(a.svg).toContain('>31 August 2027, Clause 4.4<');
     expect(a.height).toBeGreaterThanOrEqual(120);

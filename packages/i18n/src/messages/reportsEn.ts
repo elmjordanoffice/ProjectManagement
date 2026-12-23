@@ -297,7 +297,7 @@ export const reportsEn = {
     word: 'Status',
     since: 'Status since',
     earliest: 'Finish if the rest goes to plan',
-    likely: 'Likely finish',
+    likely: 'Likely finish at the pace so far',
     contractDate: 'Contract date',
     total: 'Budget',
     spent: 'Spent',
@@ -327,8 +327,6 @@ export const reportsEn = {
   },
   /** The words drawn on a report's charts. */
   charts: {
-    likely: 'Likely {date}',
-    earliest: '{date} if the rest goes to plan',
     contract: '{date}, {source}',
     /** Both dates of a milestone the contract dates twice, under its mark. */
     twoDates: '{first} or {second}',

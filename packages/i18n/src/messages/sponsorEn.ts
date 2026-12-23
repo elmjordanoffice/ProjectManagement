@@ -183,12 +183,10 @@ export const sponsorEn = {
   },
   /** The finish forecast's and the budget's drawings, for screen readers. */
   visuals: {
-    forecastSummary: 'Earliest {earliest}, likely {likely}; the contract date is {contract}.',
-    forecastSummaryNoContract: 'Earliest {earliest}, likely {likely}.',
     contractLine: 'Contract date · {date}',
     contractLineSource: 'Contract date · {date} · {source}',
-    earliestLabel: 'If the rest goes to plan · {date}',
-    likelyLabel: 'Likely · {date}',
+    /** A forecast's date, `basis` what it rests on, as finishWords names it: "At the pace so far · 8 Dec 2027". */
+    dateLabel: '{basis} · {date}',
     today: 'Today',
     budgetForecast: 'Forecast {amount}',
     budgetSummary: 'Spent {spent}, work done {earned}, budget {budget}.',

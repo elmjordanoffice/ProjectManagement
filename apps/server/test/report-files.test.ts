@@ -159,7 +159,7 @@ describe('the nine files of the approved client progress report (C2)', { timeout
     // The logo heads it; its drawings are the forecast, the milestone track and the budget: no ring.
     expect(layout.pictures.map((p) => p.alt)).toEqual([
       'Sarab Systems',
-      'Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (clause 4.4).',
+      'Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (clause 4.4).',
       'Project kick-off done on 17 January 2027; Solution design accepted late, due 7 March 2027; Integration complete due 30 April 2027; Go-live due 31 August 2027.',
       'SAR 406,500.00 spent for work worth SAR 374,400.00. At the rate so far the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.',
     ]);

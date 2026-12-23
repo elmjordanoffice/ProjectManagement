@@ -208,7 +208,7 @@ describe('the report blocks of work in sprints (section 17.5)', () => {
     const flagged = await api('layla').reports.get.query({ projectId: wg.project, id: report.id, locale: 'en' });
     if (flagged.view !== 'manager') throw new Error('Layla manages the project');
     expect(flagged.flagged.blocks).toContain('releases');
-    expect(flagged.laid[0]!.blocks.find((b) => b.key === 'releases')!.chart?.title).toBe('Release 1 is likely done by 22 April 2027, before its due date, 29 April 2027.');
+    expect(flagged.laid[0]!.blocks.find((b) => b.key === 'releases')!.chart?.title).toBe('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
     await expect(api('layla').reports.approve.mutate({ id: report.id, version: added.version, includeOnPurpose: false })).rejects.toThrow();
     await expect(api('layla').reports.approve.mutate({ id: report.id, version: added.version, includeOnPurpose: true })).resolves.toMatchObject({ version: expect.any(Number) });
   });

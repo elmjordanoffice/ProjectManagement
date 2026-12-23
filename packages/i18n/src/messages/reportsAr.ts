@@ -293,7 +293,7 @@ export const reportsAr: typeof reportsEn = {
     word: 'الحالة',
     since: 'الحالة منذ',
     earliest: 'موعد الانتهاء إذا سار باقي العمل وفق الخطة',
-    likely: 'موعد الانتهاء المتوقَّع',
+    likely: 'موعد الانتهاء المتوقَّع بالوتيرة الحالية',
     contractDate: 'موعد العقد',
     total: 'الميزانية',
     spent: 'المصروف',
@@ -321,8 +321,6 @@ export const reportsAr: typeof reportsEn = {
     named: '{name}: {role}',
   },
   charts: {
-    likely: 'المتوقَّع {date}',
-    earliest: '{date} إذا سار باقي العمل وفق الخطة',
     contract: '{date}، {source}',
     twoDates: '{first} أو {second}',
     contractTrack: 'موعد العقد · {date}',

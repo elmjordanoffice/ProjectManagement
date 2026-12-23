@@ -42,7 +42,7 @@ export const sprintsAr: typeof sprintsEn = {
     },
     nothingInGroup: 'لا شيء هنا بعد.',
     emptyBody: 'تنتظر هنا كل قصة وعطل ومهمة سينجزها الفريق، بالترتيب الذي ستُنجَز به.',
-    bars: { label: 'الإصدارات', due: 'الاستحقاق {date}', likely: 'المتوقَّع {date}', tooEarly: 'من السابق لأوانه التوقّع' },
+    bars: { label: 'الإصدارات', due: 'الاستحقاق {date}', likely: 'المتوقَّع {date} بالوتيرة الحالية', tooEarly: 'من السابق لأوانه التوقّع' },
     epics: { mostlyIn: 'معظمه في {release}', noItems: 'لا بند بعد.', none: 'لا محور بعد. المحور عمل كبير يُقسَّم إلى قصص.' },
     releases: {
       due: 'الاستحقاق {date} · {clause}',

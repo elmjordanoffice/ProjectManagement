@@ -116,7 +116,8 @@ export function releasesLines(locale: Locale, block: ReleasesBlock, shown: Shown
     const due = typeof shown.raw(r.figures.due) === 'string' ? String(shown.raw(r.figures.due)) : null;
     const likely = typeof shown.raw(r.figures.likely) === 'string' ? String(shown.raw(r.figures.likely)) : null;
     const forWords = {
-      name: r.name || releaseNameOf(locale, r),
+      name: r.name,
+      number: r.number,
       case: f.case,
       unit: r.unit,
       scope: num(shown.raw(r.figures.scope)),
