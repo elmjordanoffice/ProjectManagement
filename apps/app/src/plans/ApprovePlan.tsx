@@ -1,6 +1,7 @@
 /** Approving a plan: what it does and what it doesn't, on one card, for the version as it stood when it was opened. */
 import { View } from 'react-native';
-import { interpolate, isolateName, planPageWords, pluralise } from '@almodeer/i18n';
+import { planGaps } from '@almodeer/domain';
+import { interpolate, isolateName, planLacks, planPageWords, pluralise } from '@almodeer/i18n';
 import { Act, Acts, Go, NotSaved, Panel, useLook, useTell, Words, useLanding } from '../kit';
 import { promised } from './points';
 import type { Desk, PlanChanges } from './usePlan';
@@ -53,7 +54,7 @@ export function ApprovePlan({ of, desk, named, changes: { approve }, why, onClos
         <Words>{interpolate(w.body, { plan: named })}</Words>
         {kind === 'schedule' ? <Words>{m.plans.approveScheduleBody}</Words> : null}
         <Words weight="600">{w.client}</Words>
-        {review ? null : <Words>{w.unasked}</Words>}
+        {review ? null : <Words>{[w.unasked, planLacks(locale, planGaps(kind, desk.content))].filter(Boolean).join(' ')}</Words>}
         {review?.stale ? <Words>{w.changed}</Words> : null}
         {only.length ? (
           <View>

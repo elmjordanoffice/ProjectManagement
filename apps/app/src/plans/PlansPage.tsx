@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { PLAN_REGISTER } from '@almodeer/domain';
-import { headlines, interpolate, kickoffStands, personName, planStands, plansPageWords, pluralise, slipDay } from '@almodeer/i18n';
+import { headlines, interpolate, kickoffStands, personName, planLacks, planStands, plansPageWords, pluralise, slipDay } from '@almodeer/i18n';
 import { Act, Acts, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, usePage, Words, type Headline } from '../kit';
 import { Cover, coverHeight, Filed, FiledRow, NoCover, type CoverOf } from '../kit/sheet';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
@@ -100,7 +100,8 @@ function useLine(data: Plans): string | null {
       case 'answer':
         return pluralise(locale, w.answer, next.action.count, plan);
       case 'ask':
-        return interpolate(data.deputy ? w.ask : w.askAlone, plan);
+        // What the plan lacks is known before anyone gives an opinion on it.
+        return [planLacks(locale, next.of.gaps), interpolate(data.deputy ? w.ask : w.askAlone, plan)].filter(Boolean).join(' ');
       case 'askAgain':
         return interpolate(w.askAgain, plan);
       default:

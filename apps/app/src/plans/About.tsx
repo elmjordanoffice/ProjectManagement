@@ -4,8 +4,8 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { isRegisterPlan, PLAN_REGISTER } from '@almodeer/domain';
-import { interpolate, isolate, personName, planMarkNote, planPageWords, pluralise, slipDay } from '@almodeer/i18n';
+import { isRegisterPlan, PLAN_REGISTER, planGaps } from '@almodeer/domain';
+import { interpolate, isolate, personName, planLacks, planMarkNote, planPageWords, pluralise, slipDay } from '@almodeer/i18n';
 import { Act, Go, NotSaved, Second, useLook, useTell, Words } from '../kit';
 import { isRunning, runErrorText } from './data';
 import { registerHref } from '../registers/registerHref';
@@ -91,14 +91,20 @@ function opinionHead(props: AboutProps): ReactNode {
   return <Settled key="opinion" {...props} />;
 }
 
-function NoOpinion({ named, waits, changes: { ask }, deputy, why }: AboutProps) {
+function NoOpinion({ desk, named, waits, changes: { ask }, deputy, why }: AboutProps) {
   const { locale } = useLook();
   const words = planPageWords(locale);
   const w = deputy ? words.opinion.none : words.opinion.alone;
+  const lacks = planLacks(locale, planGaps(desk.page.kind, desk.content));
   const tell = useTell();
   const go = { landing: 'about', waiting: ask.isPending, onPress: () => ask.mutate(undefined, { onSuccess: () => tell(deputy ? words.told.asked : words.told.checked) }) };
   return (
     <Head title={w.title} deputy={deputy}>
+      {lacks ? (
+        <Words as="note" weight="600" balance={false} style={{ marginTop: 6 }}>
+          {lacks}
+        </Words>
+      ) : null}
       <Say>{interpolate(w.body, { plan: named })}</Say>
       {/* The page has one orange action. While something here waits for an answer, that is the one. */}
       <View style={{ marginTop: 12, alignSelf: 'flex-start' }}>{waits ? <Second {...go}>{w.go}</Second> : <Go {...go}>{w.go}</Go>}</View>

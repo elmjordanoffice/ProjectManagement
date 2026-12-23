@@ -1,8 +1,11 @@
 /** What the page of Charter and plans says of each plan and of whose turn it is. A plan's state is worded as Documents words it. */
 import { fileOn } from './documentsPageWords';
-import { interpolate, type Locale } from './format';
+import { interpolate, pluralise, type Locale } from './format';
+import { ar } from './messages/ar';
+import { en, type Messages } from './messages/en';
 import { plansPageAr } from './messages/plansPageAr';
 import { plansPageEn } from './messages/plansPageEn';
+import { joinList } from './names';
 import { slipDay, type SlipReader } from './slipWords';
 
 export const plansPageWords = (locale: Locale): typeof plansPageEn => (locale === 'ar' ? plansPageAr : plansPageEn);
@@ -18,6 +21,15 @@ export function planStands(at: SlipReader, of: PlanStands, brief = false): reado
   if (!of.approved) return [fileOn(at, 'draft', of.current.updatedOn, brief)];
   const newer = of.current.status === 'draft' ? [interpolate(plansPageWords(at.locale).draftOf, { number: String(of.current.number) })] : [];
   return [fileOn(at, 'approved', of.approved.approvedOn, brief), ...newer];
+}
+
+/** What a plan lacks, counted from the plan itself: "5 deliverables have no acceptance criteria." Null where it lacks nothing. */
+export function planLacks(locale: Locale, gaps: readonly { code: string; count: number }[]): string | null {
+  const words: Messages['secondOpinion']['groups'] = (locale === 'ar' ? ar : en).secondOpinion.groups;
+  const counts = new Map<string, number>();
+  for (const g of gaps) counts.set(g.code, (counts.get(g.code) ?? 0) + g.count);
+  const said = [...counts].flatMap(([code, n]) => (code in words ? [pluralise(locale, words[code as keyof typeof words], n)] : []));
+  return said.length ? `${joinList(locale, said)}.` : null;
 }
 
 /** How far one of the two papers for the kick-off is. Only the email goes to anyone. */

@@ -44,6 +44,7 @@ export function KickoffPage({ email = false }: { /** The address opens the email
   const state = read.data;
   const papers = state?.visible && (state.charterApproved || state.drafts.some((d) => d.draft)) ? state : null;
   const paper = !!papers || read.isPending;
+  const held = useHeld(state?.visible ? state : null);
   useInFrame({ name: w.name, back, wide: paper, quiet: paper, alone: true });
   if (papers) return <Papers of={papers} email={email} />;
   if (read.isPending) {
@@ -56,7 +57,7 @@ export function KickoffPage({ email = false }: { /** The address opens the email
   const says = () => {
     if (!state) return <NotLoaded error={read.error} onRetry={() => void read.refetch()} />;
     if (!state.visible) return <NotShared back={back} />;
-    return <NotHere words={w.needs.words} start={project?.archivedOn ? undefined : { words: w.needs.go, href: `${PAGE_HREF.plans}/charter` }} />;
+    return <NotHere words={w.needs.words} known={held} start={project?.archivedOn ? undefined : { words: w.needs.go, href: `${PAGE_HREF.plans}/charter` }} />;
   };
   return <Brief name={w.name} back={<BackTo {...back} />} top={says()} />;
 }
@@ -101,11 +102,11 @@ function Papers({ of, email }: { of: KickoffPages; email: boolean }) {
 }
 
 /** The meeting itself, once it was held: what is on the page is then for the record. */
-function useHeld({ started, today }: KickoffPages): string | null {
+function useHeld(of: KickoffPages | null): string | null {
   const { locale } = useLook();
   const w = plansPageWords(locale).kickoff;
-  if (!started) return null;
-  return started.on ? interpolate(w.held, { date: slipDay({ locale, today }, started.on) }) : w.started;
+  if (!of?.started) return null;
+  return of.started.on ? interpolate(w.held, { date: slipDay({ locale, today: of.today }, of.started.on) }) : w.started;
 }
 
 function Unwritten({ of, one: { kind, run }, changes: { have, why }, which, readOnly }: PaperOf) {
