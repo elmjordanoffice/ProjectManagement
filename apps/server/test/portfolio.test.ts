@@ -70,7 +70,9 @@ describe('each project’s finish in the project menu, for those who lead the or
     for (const who of LEADERS) {
       const finishes = await p.api(who).status.finishes.query();
       expect([who, finishes.length]).toEqual([who, 3]);
-      expect([who, finishes.find((f) => f.projectId === p.ids.qpp)]).toEqual([who, { projectId: p.ids.qpp, contract: '2027-08-31', status: 'at_risk', since: '2027-03-08', finish: null }]);
+      expect([who, finishes.find((f) => f.projectId === p.ids.qpp)]).toEqual([who, { projectId: p.ids.qpp, contract: '2027-08-31', status: 'at_risk', since: '2027-03-08', finish: null, live: { done: false, on: null } }]);
+      // They read no forecast, and still read that a project went live, and the day.
+      expect([who, finishes.find((f) => f.projectId === p.ids.qlr)]).toMatchObject([who, { contract: '2026-09-30', finish: null, live: { done: true, on: '2026-11-03' } }]);
     }
   });
 });

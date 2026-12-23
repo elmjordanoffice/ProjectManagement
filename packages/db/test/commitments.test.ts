@@ -338,6 +338,29 @@ describe('what a client or vendor representative waits on, and what links it', (
     }
   });
 
+  it('says whether the milestone on the contract’s finish date is done, to whoever may read it: not to a vendor whose page does not hold it', async () => {
+    const key = (q: Query) => q('select done, done_on::text from app.key_date_done($1)', [DEMO.project]);
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      for (const reader of [U.layla.id, U.yousef.id, U.omar.id, U.salma.id, U.noura.id, U.faris.id]) {
+        await actAs(q, reader);
+        expect(await key(q)).toEqual([{ done: false, done_on: null }]);
+      }
+      await actAs(q, U.rami.id);
+      expect(await key(q)).toEqual([]);
+      await actAs(q, U.layla.id);
+      const goLive = (await q('select version from plan_task where id = $1', [planId('m6')]))[0]!;
+      await q("select set_config('app.today', '2027-09-26', true)");
+      await q("select app.update_task_progress($1, $2, 'done', 100::smallint)", [planId('m6'), goLive.version]);
+      for (const reader of [U.salma.id, U.noura.id]) {
+        await actAs(q, reader);
+        expect(await key(q)).toEqual([{ done: true, done_on: '2027-09-26' }]);
+      }
+      await actAs(q, U.rami.id);
+      expect(await key(q)).toEqual([]);
+    });
+    for (const user of [OTHER.pm.id]) await app.as(user, OTHER.org, async (q) => expect(await key(q)).toEqual([]));
+  });
+
   it('only the managers set the party a task is owed to', async () => {
     await app.as(U.yousef.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
