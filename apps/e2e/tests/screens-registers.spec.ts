@@ -461,8 +461,10 @@ test('S2 and R11: each role is offered only the register pages and views that ho
     await switchTo(page, who, '/today');
     const pages = await planPages();
     for (const name of ['Scope and quality', 'Risks and issues', 'Stakeholders', 'Decisions and lessons']) expect(pages, who).not.toContain(name);
-    await page.goto('/plan/risks');
-    await expect(heading(page, 'Plan'), who).toBeVisible();
+    for (const at of ['/plan/risks', '/plan/scope', '/plan/scope?view=benefits', '/plan/scope/benefits/import']) {
+      await page.goto(at);
+      await expect(heading(page, 'Plan'), `${who} at ${at}`).toBeVisible();
+    }
     expect(await entriesOf(page.request, 'raid'), who).toEqual([]);
   }
 });

@@ -6,7 +6,7 @@ import { useBenefitsActs, useBenefitsSeen } from '../../benefits/usePages';
 import { Loading, NotLoaded } from '../../kit';
 import { useProject } from '../../screens/hooks';
 import { useSession } from '../../state/session';
-import { useChecks, useRegisterReach } from '../data';
+import { useChecks, useReadsRegisters, useRegisterReach } from '../data';
 import { managesRegisters, viewFrom, viewHref, viewsOffered } from '../views';
 import { ChangesTable } from './ChangesTable';
 import { ChangesView } from './ChangesView';
@@ -23,11 +23,12 @@ export default function Scope() {
   const { view: asked, table, entry } = useLocalSearchParams<{ view?: string; table?: string; entry?: string }>();
   const router = useRouter();
   const { project, projectRole } = useSession();
-  const reach = useRegisterReach();
+  const [reads, reach] = [useReadsRegisters(), useRegisterReach()];
   const offered = viewsOffered('scope', projectRole, reach.data?.views ?? null);
   const view = viewFrom('scope', asked, offered);
   const views: ScopeViews = { offered, view: view ?? 'deliverables', onView: (next) => router.push(viewHref('scope', next, offered) as Href) };
-  if (!reach.data && !managesRegisters(projectRole)) return <Waiting views={views} failed={reach.error} onRetry={() => void reach.refetch()} />;
+  // What a role never reads isn't asked for, so there is nothing to wait for.
+  if (reads && !reach.data && !managesRegisters(projectRole)) return <Waiting views={views} failed={reach.error} onRetry={() => void reach.refetch()} />;
   if (!view) return <Redirect href={'/plan' as Href} />;
   const given = { views, table: !!table };
   if (view === 'benefits') return <Benefits key={project?.id} {...given} manages={managesRegisters(projectRole)} entry={entry ?? null} />;

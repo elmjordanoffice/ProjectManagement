@@ -315,7 +315,7 @@ test('C10: Omar’s home lists their projects worst first, Qamar patient portal 
   await omar.context().close();
 });
 
-test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the rings with their reasons, the forecast and the budget; the empty project says what is missing; the trend for the managers only', async ({ browser }) => {
+test('C11: Report and Project health: the status Omar sees, the eyebrow to Stages, the areas with their reasons, the forecast and the budget; the empty project says what is missing; the trend for the managers only', async ({ browser }) => {
   test.setTimeout(180_000);
   const layla = await open(browser, 'layla', '/report', { project: DEMO.project });
   await expect(layla.getByTestId('report-sentence')).toContainText('Omar Saleh sees At risk, since 8 March 2027.');
@@ -327,7 +327,7 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
 
   await layla.goto('/report/health');
   await expectPage(layla, 'Project health');
-  await expect(layla.getByRole('heading', { level: 1 })).toHaveText(/^\d of 7 areas\s+need attention$/);
+  await expect(layla.getByRole('heading', { level: 1 })).toHaveText(/^\d\s+of\s+7\s+areas\s+need\s+attention$/);
   // The worst area is open. Our contract duties have data from journey J1, and none is late; dependencies still have none.
   const areas = layla.getByRole('group', { name: 'The seven areas' });
   await expect(areas.getByRole('button')).toHaveCount(7);
@@ -376,7 +376,7 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
 
   // On the empty project each says what is missing in words, and draws nothing.
   const empty = await open(browser, 'layla', '/report/health', { project: EMPTY_PROJECT.project });
-  await expect(empty.getByRole('heading', { level: 1 })).toHaveText(/^Too little recorded\s+to judge yet$/);
+  await expect(empty.getByRole('heading', { level: 1 })).toHaveText(/^Too\s+little\s+recorded\s+to\s+judge\s+yet$/);
   await expect(empty.getByTestId('health-finish')).toContainText('Add the Schedule to see when the project will finish.');
   await expect(empty.getByTestId('health-finish').locator('svg')).toHaveCount(0);
   await expect(empty.getByRole('button', { name: /^Risk .+ Too little recorded$/ })).toBeVisible();
