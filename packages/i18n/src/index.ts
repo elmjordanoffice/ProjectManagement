@@ -45,3 +45,4 @@ export * from './planWords';
 export * from './conversationWords';
 export * from './conversationRecordWords';
 export * from './scheduleWords';
+export * from './taskPanelWords';

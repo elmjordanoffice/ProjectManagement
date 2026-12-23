@@ -12,7 +12,7 @@ export { Menu } from './Menu';
 export { MessageButton } from './Message';
 export { MessagePanel } from './MessagePanel';
 export { OpenList } from './OpenList';
-export { ListPanel, Panel } from './Panel';
+export { Listed, ListPanel, Panel } from './Panel';
 export { PickField } from './PickField';
 export { Question } from './Question';
 export { CountRow, DatedRow, Facts, Lines, Locked, RestsOn, Row, Rows, StonesKey, StonesRow, Sum } from './Rows';

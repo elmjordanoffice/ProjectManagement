@@ -498,8 +498,20 @@ export interface PanelProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** The title is the name a person gave the thing: it keeps its own language, and is never cut. */
+  named?: boolean;
+  /** Pressing the title changes it. What a screen reader hears of the press, and the press. */
+  onTitle?: { words: string; onPress: () => void };
+  /** A line under the title: where it belongs, how it stands. */
+  sub?: ReactNode;
   /** Before the title: Deputy's stone, a face. */
   mark?: ReactNode;
+  /** The way back to what this was opened from, in the mark's place. */
+  back?: { words: string; onPress: () => void };
+  /** Its menu, before its close button: what is done with the whole of it, in groups. */
+  more?: MenuProps['groups'];
+  /** Which part of itself it shows. Another begins at its title, for the eye and for the keyboard. */
+  step?: string;
   /** Its action, which stays in sight, or follows the words where the letters are very large. While one is orange, the page's own stands back as an outline. */
   foot?: ReactNode;
   /** It is filled in rather than read, so on a phone it stands taller. */
