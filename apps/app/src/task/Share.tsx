@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { corners } from '@almodeer/tokens';
+import { heardAs } from '../kit/Heard';
 import { Act, Acts, Field, Go } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
 import { land, usePlace } from '../kit/parts/landing';
@@ -31,14 +32,20 @@ export function Percent({ value, onChange }: { value: number; onChange?: ((value
     onChange?.(next);
     tell(w.percent(next));
   };
+  const [before, after] = s.figure.split('{percent}');
+  const said = (part: string | undefined) =>
+    part ? (
+      <Words as="note" tone="mute">
+        {part}
+      </Words>
+    ) : null;
   const words = (
     <Words as="body" style={{ flexShrink: 1 }}>
+      {said(before)}
       <Words as="name" piece>
         {w.percent(value)}
-      </Words>{' '}
-      <Words as="note" tone="mute">
-        {s.done}
       </Words>
+      {said(after)}
     </Words>
   );
   return (
@@ -89,9 +96,11 @@ export function Percent({ value, onChange }: { value: number; onChange?: ((value
 function Typable({ said, onPress, children }: { said: string; onPress: () => void; children: ReactNode }) {
   const { c } = useLook();
   const node = usePlace<TargetNode>('share');
+  const heard = heardAs(said);
   return (
-    <Target ref={node} to={{ onPress }} aria-label={said} style={({ hovered }) => ({ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginStart: -8, paddingHorizontal: 8, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}>
-      {children}
+    <Target ref={node} to={{ onPress }} aria-label={heard.label} style={({ hovered }) => ({ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginStart: -8, paddingHorizontal: 8, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}>
+      {heard.words}
+      <View aria-hidden={heard.hidden}>{children}</View>
     </Target>
   );
 }
