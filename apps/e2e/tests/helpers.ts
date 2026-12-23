@@ -91,6 +91,19 @@ export function heading(page: Page, name: string | RegExp) {
   return page.getByRole('heading', { level: 1, name });
 }
 
+/**
+ * The page of that name is open and has said what it has to say. A page's heading is its name or, where the page is headed
+ * by its large thing, its name stands first in the window's title.
+ */
+export async function expectPage(page: Page, name: string, why?: string) {
+  const headed = page.getByRole('heading', { level: 1 });
+  await expect(headed.first(), why).toBeVisible();
+  await expect.poll(async () => (await page.title()).startsWith(`${name} · `) || (await headed.filter({ hasText: name }).count()) > 0, why).toBe(true);
+}
+
+/** Words as a page draws them: a word joined by a hyphen stays on one line. */
+export const drawn = (words: string) => words.replaceAll('-', '-\u2060');
+
 /** The main navigation: the sidebar on a wide screen, the rail on a tablet and the tab bar on a phone. */
 export function mainNav(page: Page) {
   return page.getByRole('navigation', { name: 'Main navigation' });
