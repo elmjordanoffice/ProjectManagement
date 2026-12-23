@@ -50,6 +50,7 @@ export const headlineExamples: Examples = {
     open: [{ stage: 'initiating', n: 3 }, { stage: 'planning', n: 3 }, { stage: 'executing', n: 3 }, { stage: 'closing', n: 3 }, { stage: 'monitoring', n: 3 }],
     complete: [{ stage: 'planning' }, { stage: 'initiating' }, { stage: 'executing' }, { stage: 'closing' }, { stage: 'monitoring' }],
     first: [{ n: 5 }],
+    stands: [{ stage: 'initiating' }, { stage: 'executing' }],
   },
   health: { some: [{ n: 3, of: 7 }] },
   closure: { held: [{ n: 2 }] },

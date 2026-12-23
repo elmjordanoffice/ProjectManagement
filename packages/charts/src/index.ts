@@ -17,8 +17,6 @@ export { assignLanes, dayWindow, groupByDay, layoutTimeBlocks } from './timeBloc
 export type { DayWindow, PlacedBlock, TimeBlocksLayout, TimeEvent } from './timeBlocks';
 export { chainLevels, layoutChain, longestChain } from './chain';
 export type { ChainLayout, ChainLinkInput, PlacedChainLink, PlacedChainNode } from './chain';
-export { layoutLifecycle, stageStates } from './lifecycle';
-export type { LifecycleLayout, LifecycleStage, StageState } from './lifecycle';
 export { foldLevel, layoutRiskMap, listBeside, riskGridFor, spreadMarkers } from './riskMap';
 export type { RiskCell, RiskInput, RiskMapLayout, RiskMarker, RiskScale } from './riskMap';
 export { layoutPeople, orderPeople } from './people';

@@ -1,0 +1,87 @@
+/**
+ * The sentences of Stages (docs/ui/pages/roles.md section 15), from what code read and counted. The stage itself is said as
+ * the management stage (`stageWords.ts`).
+ */
+import { agileReadinessReasonText, releaseName } from './agileWords';
+import { handoverMetLine } from './closureWords';
+import { formatNumber, interpolate, pluralise, type Locale } from './format';
+import { headlines, type HeadlineAt, type HeadlineSaid } from './headlines';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
+import { personName } from './names';
+import { openIssuesText } from './readinessWords';
+import { slipDay, type SlipReader } from './slipWords';
+
+const messages = (locale: Locale) => (locale === 'ar' ? ar : en);
+export const stagesPageWords = (locale: Locale): typeof en.stagesView => messages(locale).stagesView;
+
+type StageKey = keyof typeof en.stages;
+type Own = keyof typeof en.readinessReasons;
+type InSprints = keyof typeof en.agile.readiness.reasons;
+
+/** A check, as the server judged it. */
+export interface CheckSaid {
+  key: string;
+  reason: string;
+  count: number | null;
+  questions?: number;
+  plan: keyof typeof en.planKindsInSentence | null;
+  release?: string | null;
+  handover?: { on: string; party: string; via: 'app' | 'paper' } | null;
+}
+
+/** A sentence as a line under a name: it has no full stop, unless it holds two. */
+export const asLine = (sentence: string): string => (/[.؟!]\s/u.test(sentence) ? sentence : sentence.replace(/\.$/, ''));
+
+/** What is checked: "The top risks, each with an owner". */
+export function readinessName(locale: Locale, key: string): string {
+  const m = messages(locale);
+  return key in m.agile.readiness.keys ? m.agile.readiness.keys[key as keyof typeof m.agile.readiness.keys] : m.readiness[key as keyof typeof m.readiness];
+}
+
+/** Why it stands where it does: a count, a plan's name, the first release's, or the party that accepted. Only a person can tell where Almodeer can't see: `yours` says whether that is the reader. */
+export function readinessReason(locale: Locale, item: CheckSaid, yours: boolean): string {
+  const m = messages(locale);
+  if (item.reason === 'needs_your_mark') return yours ? m.stagesView.yours : m.stagesView.theirs;
+  if (item.reason === 'issues_open') return asLine(openIssuesText(locale, { issues: item.count ?? 0, questions: item.questions ?? 0 }));
+  if (item.reason === 'handover_met' && item.handover) return handoverMetLine(locale, item.handover);
+  if (item.reason in m.agile.readiness.reasons && !(item.reason in m.readinessReasons)) {
+    // The first release by its own name, or by its number in the reader's language.
+    const release = item.release && /^\d+$/.test(item.release) ? releaseName(locale, Number(item.release)) : (item.release ?? null);
+    return asLine(agileReadinessReasonText(locale, { reason: item.reason as InSprints, count: item.count, release }));
+  }
+  const words = m.readinessReasons[item.reason as Own];
+  const params = { plan: item.plan ? m.planKindsInSentence[item.plan] : '' };
+  const said = typeof words === 'string' ? interpolate(words, params) : pluralise(locale, words, item.count ?? 0, params);
+  // A plan's name can open the line: "The charter isn't approved yet".
+  return asLine(said.charAt(0).toUpperCase() + said.slice(1));
+}
+
+/** Who marked it, and when: the reader, today, or somebody by name. */
+export function markLine(at: SlipReader, mark: { status: 'ready' | 'not_applicable'; on: string; by: string | null }, mine: boolean): string {
+  const w = stagesPageWords(at.locale).marked;
+  const [today, by, plain] = mark.status === 'ready' ? [w.readyToday, w.readyBy, w.ready] : [w.outToday, w.outBy, w.out];
+  if (mine && mark.on === at.today) return today;
+  const date = slipDay(at, mark.on);
+  return mark.by ? interpolate(by, { name: personName(at.locale, mark.by), date }) : interpolate(plain, { date });
+}
+
+/** The page's large thing: how much of the stage is open, or the stage alone for whoever doesn't read that. */
+export function stagesHeadline(at: HeadlineAt, stage: Exclude<StageKey, 'monitoring'>, checks: { open: number; ready: number } | null): HeadlineSaid {
+  if (!checks) return headlines.stages.stands(at, { stage });
+  if (!checks.open) return headlines.stages.clear(at);
+  return stage === 'initiating' && !checks.ready ? headlines.stages.first(at, { n: checks.open }) : headlines.stages.open(at, { stage, n: checks.open });
+}
+
+/** "2 of 5 ready". */
+export const readyOf = (locale: Locale, { ready, total }: { ready: number; total: number }): string => interpolate(stagesPageWords(locale).path.ready, { ready: formatNumber(locale, ready), total: formatNumber(locale, total) });
+
+/** A stage on the path as it is heard: "Starting up, 2 of 5 ready, the management stage now". */
+export function stageSaid(locale: Locale, stage: { name: string; is: 'now' | 'passed' | 'ahead' | 'along'; checks: { ready: number; total: number } | null }): string {
+  const { path } = stagesPageWords(locale);
+  const stands = stage.is === 'now' ? path.now : stage.is === 'passed' ? path.passed : null;
+  return [stage.name, stage.checks ? readyOf(locale, stage.checks) : null, stands].filter(Boolean).join(locale === 'ar' ? '، ' : ', ');
+}
+
+/** The way on from a list with checks still open: "Start Planning with these open". */
+export const startWithOpen = (locale: Locale, stage: StageKey, open: number): string => pluralise(locale, stagesPageWords(locale).startOpen, open, { stage: messages(locale).stages[stage] });

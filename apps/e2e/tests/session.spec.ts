@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, openFromSidebar, presetLook, projectButton, searchField, showMore, signInAs, trpc, waitingForDecision } from './helpers';
+import { DEMO, USERS, expectPage, heading, openFromSidebar, presetLook, projectButton, searchField, showMore, signInAs, trpc, waitingForDecision } from './helpers';
 
 /**
  * The frame around every page: signing in and out, which organisation and project a person is
@@ -86,7 +86,7 @@ test('someone who joins a company from their personal organisation lands in it, 
   // organisation: a page not seen before loads.
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('Qamar patient portal');
   await page.goto('/report/stages');
-  await expect(heading(page, 'Stages')).toBeVisible();
+  await expectPage(page, 'Stages');
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 

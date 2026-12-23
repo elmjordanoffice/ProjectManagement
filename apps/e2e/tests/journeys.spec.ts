@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, mainNav, openSpace, searchField, setLanguage, signInAs, todayLink, trpc } from './helpers';
+import { DEMO, USERS, expectPage, heading, mainNav, openSpace, searchField, setLanguage, signInAs, todayLink, trpc } from './helpers';
 
 /**
  * Phase 0 is done when a person can sign in, switch language and appearance, see the demo
@@ -112,22 +112,22 @@ test('switches language and appearance in Settings, and remembers both on the ac
 
 test('shows the stages: current stage, the monitoring band and what should be ready', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/report/stages');
-  await expect(heading(page, 'Stages')).toBeVisible();
-  // The lifecycle track, titled with where the project is, has each stage's readiness beside it, and its stages open their own lists.
-  await expect(page.getByRole('heading', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Starting up: Now, \d+ of \d+ ready$/ })).toHaveAttribute('aria-pressed', 'true');
+  await expectPage(page, 'Stages');
+  // The way from start to close says where the project is and what is ready at each stage, and each stage opens its own checks.
+  const path = page.getByRole('group', { name: 'The project’s stages' });
+  await expect(page.getByText(/^Management\s+stage:\s+Starting\s+up$/)).toBeVisible();
+  await expect(path.getByRole('button', { name: /^Starting up, \d+ of \d+ ready, the management stage now$/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('The contract read and understood')).toBeVisible();
-  // Almodeer's own note on how the list is checked is not Deputy speaking, so it carries no orange mark (UX-66).
-  const note = page.getByText(/^Almodeer checks the items it can see in the project/).locator('..');
-  await expect(note.locator('svg')).toHaveCount(1);
-  await expect(note.locator('svg [fill="#FF5F1A"]')).toHaveCount(0);
-  // An item not ready yet links to the page that clears it (UX-25).
-  await page.getByRole('button', { name: 'Open the documents' }).first().click();
+  // Almodeer's own line on how the list is checked is not Deputy speaking, so it carries no orange mark (UX-66).
+  const note = page.getByText(/^Almodeer\s+checks\s+what\s+it\s+can\s+see/);
+  await expect(note).toBeVisible();
+  await expect(note.locator('..').locator('svg')).toHaveCount(0);
+  // A check still open leads to the page that settles it (UX-25).
+  await page.getByRole('link', { name: /^Open Documents, for: / }).first().click();
   await expect(heading(page, 'Documents')).toBeVisible();
   await page.goBack();
-  await page.getByRole('button', { name: /^Planning: Ahead/ }).click();
-  await expect(page.getByRole('button', { name: /^Planning: Ahead/ })).toHaveAttribute('aria-pressed', 'true');
+  await path.getByRole('button', { name: /^Planning, / }).click();
+  await expect(path.getByRole('button', { name: /^Planning, / })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Acceptance criteria for every deliverable')).toBeVisible();
   await page.getByRole('button', { name: /^Keeping on course/ }).click();
   await expect(page.getByText('Early warning on slipping commitments')).toBeVisible();
@@ -136,14 +136,12 @@ test('shows the stages: current stage, the monitoring band and what should be re
 test('a client or vendor representative sees the stage strip alone, never the project team’s readiness list', async ({ page }) => {
   for (const who of [USERS.salma, USERS.rami]) {
     await signInAs(page, who.email, '/report/stages');
-    await expect(heading(page, 'Stages')).toBeVisible();
-    // The lifecycle track says where the project is, with no readiness beside the stages.
-    await expect(page.getByRole('heading', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
-    await expect(page.getByText('Starting up').first()).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Stage 1 of 4, with Planning next.' }).getByLabel('Starting up: Now', { exact: true })).toBeVisible();
-    // No checklist, no heading for it, and the stages are not buttons that would only change it.
-    await expect(page.getByText('What a strong project manager has ready')).toHaveCount(0);
+    await expectPage(page, 'Stages');
+    // The path says where the project is, with nothing said of what is ready.
+    await expect(page.getByText(/^The\s+management\s+stage\s+is\s+Starting\s+up$/)).toBeVisible();
+    await expect(page.getByRole('group', { name: 'The project’s stages' }).getByRole('img', { name: 'Starting up, the management stage now', exact: true })).toBeVisible();
+    // No checks, and the stages are not buttons that would open nothing.
+    await expect(page.getByText(/\d+\s+of\s+\d+\s+ready/)).toHaveCount(0);
     await expect(page.getByText('The contract read and understood')).toHaveCount(0);
     await expect(page.getByText('The client’s real objective in one sentence')).toHaveCount(0);
     await expect(page.locator('[aria-pressed]')).toHaveCount(0);
@@ -431,7 +429,7 @@ test('everyone lands on Today, the organisation’s owner with no project role o
       const pages = spaces[space]!;
       // A space's name opens its home, or its one page, and the sidebar lists the space's pages under it.
       await openSpace(page, space);
-      await expect(heading(page, opensOn(who, space)), `${who}: ${space}`).toBeVisible();
+      await expectPage(page, opensOn(who, space), `${who}: ${space}`);
       const listed = [...names.flatMap((n) => (n === space ? [n, ...pages] : [n])), ...knowledge(who)];
       expect(await navNames(page), `${who}: ${space}`).toEqual(listed);
       if (HOMES[who].includes(space)) {
@@ -441,7 +439,7 @@ test('everyone lands on Today, the organisation’s owner with no project role o
       }
       for (const name of pages) {
         await mainNav(page).getByRole('link', { name, exact: true }).click();
-        await expect(heading(page, name), `${who}: ${name}`).toBeVisible();
+        await expectPage(page, name, `${who}: ${name}`);
         await expect(mainNav(page).getByRole('link', { name, exact: true }), `${who}: ${name}`).toHaveAttribute('aria-current', 'page');
         for (const words of DEAD_ENDS) await expect(page.getByText(words), `${who}: ${name}`).toHaveCount(0);
       }
@@ -475,12 +473,12 @@ test('on a tablet, the rail offers each role its spaces, and every page of a spa
     expect(await navNames(page), who).toEqual([...names, ...knowledge(who)]);
     for (const space of names) {
       await openSpace(page, space);
-      await expect(heading(page, opensOn(who, space)), `${who}: ${space}`).toBeVisible();
+      await expectPage(page, opensOn(who, space), `${who}: ${space}`);
       if (HOMES[who].includes(space)) {
         expect(await namesIn(homeList(page, space), 'link'), `${who}: ${space} home`).toEqual(homePages(who, space));
         const last = homePages(who, space).at(-1)!;
         await homeList(page, space).getByRole('link', { name: last, exact: true }).click();
-        await expect(heading(page, last), `${who}: ${last}`).toBeVisible();
+        await expectPage(page, last, `${who}: ${last}`);
         // The rail holds the spaces alone, and still says which of them the page is in.
         expect(await navNames(page), `${who}: ${last}`).toEqual([...names, ...knowledge(who)]);
         await expect(mainNav(page).getByRole('link', { name: space, exact: true })).toHaveAttribute('aria-current', 'true');
@@ -538,7 +536,8 @@ test('every old address opens its page’s new home and keeps its parameters', a
     for (const [old, home, title] of moved) {
       seen.length = 0;
       await page.goto(old);
-      await expect(heading(page, title), old).toBeVisible();
+      if (typeof title === 'string') await expectPage(page, title, old);
+      else await expect(heading(page, title), old).toBeVisible();
       const target = new URL(home, page.url()).href;
       await expect.poll(() => seen.includes(target) || page.url() === target, { message: `${old} → ${home}` }).toBe(true);
     }
@@ -687,7 +686,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
           await pages(space).getByRole('link', { name, exact: true }).click();
           taps += 1;
         }
-        await expect(heading(page, name), `${who}: ${name}`).toBeVisible();
+        await expectPage(page, name, `${who}: ${name}`);
         expect(taps, `${who}: ${name}`).toBeLessThanOrEqual(2);
       }
     }

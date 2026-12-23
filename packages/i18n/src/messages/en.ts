@@ -27,6 +27,7 @@ import { budgetPageEn } from './budgetPageEn';
 import { exportPanelEn } from './exportPanelEn';
 import { benefitPageEn } from './benefitPageEn';
 import { scopePageEn } from './scopePageEn';
+import { stagesViewEn } from './stagesViewEn';
 import { closureEn } from './closureEn';
 import { todayAllEn } from './todayAllEn';
 import { plansEn } from './plansEn';
@@ -3017,12 +3018,6 @@ export const en = {
       itemLate: '{name}, {owner}, {date}: late',
       itemWaiting: '{name}, {owner}, {date}: waiting',
     },
-    lifecycle: {
-      title: 'Stage {index} of {total}, with {next} next.',
-      titleLast: 'Stage {index} of {total}, the last.',
-      stage: '{stage}: {state}',
-      stageReadiness: '{stage}: {state}, {readiness}',
-    },
     riskMap: {
       likelihood: 'Likelihood',
       impact: 'Impact',
@@ -3046,6 +3041,7 @@ export const en = {
   exportPanel: exportPanelEn,
   scopePage: scopePageEn,
   benefitPage: benefitPageEn,
+  stagesView: stagesViewEn,
   reporting: reportingEn,
   reportFiles: reportFilesEn,
   customReports: customReportsEn,

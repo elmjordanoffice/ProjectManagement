@@ -25,6 +25,7 @@ import { budgetPageAr } from './budgetPageAr';
 import { exportPanelAr } from './exportPanelAr';
 import { benefitPageAr } from './benefitPageAr';
 import { scopePageAr } from './scopePageAr';
+import { stagesViewAr } from './stagesViewAr';
 import { closureAr } from './closureAr';
 import { todayAllAr } from './todayAllAr';
 import { conversationAr } from './conversationAr';
@@ -3715,12 +3716,6 @@ export const ar: Messages = {
       itemLate: '«{name}»، {owner}، {date}: فات موعده',
       itemWaiting: '«{name}»، {owner}، {date}: ينتظر',
     },
-    lifecycle: {
-      title: 'المرحلة {index} من {total}، وتليها مرحلة {next}.',
-      titleLast: 'المرحلة {index} من {total}، وهي الأخيرة.',
-      stage: '{stage}: {state}',
-      stageReadiness: '{stage}: {state}، {readiness}',
-    },
     riskMap: {
       likelihood: 'الاحتمال',
       impact: 'الأثر',
@@ -3750,6 +3745,7 @@ export const ar: Messages = {
   exportPanel: exportPanelAr,
   scopePage: scopePageAr,
   benefitPage: benefitPageAr,
+  stagesView: stagesViewAr,
   reporting: reportingAr,
   reportFiles: reportFilesAr,
   customReports: customReportsAr,

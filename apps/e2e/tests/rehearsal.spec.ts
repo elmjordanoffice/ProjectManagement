@@ -164,7 +164,8 @@ test('F6: a new project in Starting up lists the rehearsal in its readiness and 
   await setup.context().close();
   const page = await open(browser, 'layla', '/report/stages', created.projectId);
   const item = page.getByRole('listitem').filter({ hasText: 'Rehearse how the project could fail' });
-  await expect(item).toContainText('Not held yet: rehearse the project and answer each way or sign.');
+  await expect(item).toContainText('Not held yet: rehearse the project and answer each way or sign');
+  await expect(item.getByRole('link', { name: /^Open the rehearsal room/ })).toBeVisible();
   await page.goto('/today');
   const offer = page.getByTestId('rehearsal-offer');
   await expect(offer).toContainText('Rehearse how the project could fail');
@@ -178,7 +179,7 @@ test('F6: a new project in Starting up lists the rehearsal in its readiness and 
   // A blank project holds no sign; the rehearsal is held all the same.
   await expect(page.getByTestId('rehearsal-sentence')).toHaveText(/^No sign in the records points to a way this project could fail\./);
   await page.goto('/report/stages');
-  await expect(page.getByRole('listitem').filter({ hasText: 'Rehearse how the project could fail' })).toContainText('A rehearsal is held, and each of its ways or signs answered.');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Rehearse how the project could fail' })).toContainText('A rehearsal is held, and each of its ways or signs answered');
   await page.goto('/today');
   await expect(page.getByRole('heading', { level: 1, name: /^Today/ })).toBeVisible();
   await expect(page.getByTestId('rehearsal-offer')).toHaveCount(0);

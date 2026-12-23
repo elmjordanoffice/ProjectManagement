@@ -5,7 +5,7 @@
  */
 import type { Delivered } from '@almodeer/domain';
 import { contractDateText, deliveredText, doneText, expectedText, formatNumber, interpolate, intlTag, pluralise, type DateLength, type Locale, type Messages } from '@almodeer/i18n';
-import { workloadRing, type MilestoneState, type StageState, type WorkCounts } from '@almodeer/charts';
+import { workloadRing, type MilestoneState, type WorkCounts } from '@almodeer/charts';
 import { day, days } from '../plan/format';
 
 export interface Words {
@@ -182,22 +182,6 @@ export function chainItemName(w: Words, item: { name: string; owner: string; dat
   if (!item.date) return interpolate(v.itemNoDate, { name: item.name, owner: item.owner });
   const template = item.told === 'late' ? v.itemLate : item.told === 'waiting' ? v.itemWaiting : v.item;
   return interpolate(template, { name: item.name, owner: item.owner, date: item.date });
-}
-
-/** "Stage 2 of 4, with Delivering next." `current` counts from 0. */
-export function lifecycleTitle(w: Words, current: number, names: readonly string[]): string {
-  const v = w.m.visuals.lifecycle;
-  const index = Math.min(Math.max(current, 0), names.length - 1);
-  const next = names[index + 1];
-  const params = { index: n(w, index + 1), total: n(w, names.length) };
-  return next ? interpolate(v.title, { ...params, next }) : interpolate(v.titleLast, params);
-}
-
-export function stageWords(w: Words, stage: { name: string; state: StageState; readiness?: string | null }): string {
-  const state = { done: w.m.stagesPage.done, current: w.m.stagesPage.now, ahead: w.m.stagesPage.ahead }[stage.state];
-  return stage.readiness
-    ? interpolate(w.m.visuals.lifecycle.stageReadiness, { stage: stage.name, state, readiness: stage.readiness })
-    : interpolate(w.m.visuals.lifecycle.stage, { stage: stage.name, state });
 }
 
 /** The words for a step of the risk map's scales: low, medium and high on 3 by 3, the step's number on 5 by 5. */

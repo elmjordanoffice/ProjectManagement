@@ -163,7 +163,7 @@ test('a report: the approval page draws the charts its readers get, and a reader
 test('the closure pack on a phone: its signature boxes stand apart, in the app and on the link page', async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await open(browser, 'hana', '/report/stages', { project: QLR });
-  await page.getByTestId('closure-card').getByRole('button', { name: 'Prepare the closure pack' }).click();
+  await page.getByRole('button', { name: /^Prepare the closure pack/ }).click();
   await expect(page.getByTestId('pack-sentence')).toHaveText(/ready for approval\.$/);
   const pack = page.url().split('/closure/')[1]!.split('?')[0]!;
   const phone = await open(browser, 'hana', `/report/stages/closure/${pack}`, { project: QLR, phone: true });

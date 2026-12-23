@@ -14,6 +14,7 @@ import {
   drawn,
   ensureReading,
   expectAccessible as check,
+  expectPage,
   heading,
   openIssueEntry,
   openSlip,
@@ -44,7 +45,8 @@ async function settled(target: Locator) {
 /** Automated accessibility checks (WCAG 2.2 AA rules in axe) on every screen, in both languages and appearances. */
 /** Scope and quality's own heading is how its deliverables stand, which the journeys before these move. */
 const DELIVERED = { en: /acceptance criteria$|^\w+ deliverables? /i, ar: /معايير قبول$|مُخرَج/ };
-const SCREENS: { path: string; title: { en: string | RegExp; ar: string | RegExp } }[] = [
+/** `page` is the name of a page that is headed by its large thing, which changes with the project. */
+const SCREENS: ({ path: string } & ({ title: { en: string | RegExp; ar: string | RegExp }; page?: undefined } | { page: { en: string; ar: string }; title?: undefined }))[] = [
   // Each space's home, with its sentence as the title of its visual (docs/spaces-and-registers.md section 3.2).
   { path: '/plan', title: { en: 'Plan', ar: 'الخطة' } },
   { path: '/run', title: { en: 'Run', ar: 'التنفيذ' } },
@@ -54,7 +56,7 @@ const SCREENS: { path: string; title: { en: string | RegExp; ar: string | RegExp
   { path: '/run/tasks?view=board', title: { en: 'Tasks', ar: 'المهام' } },
   { path: '/run/tasks?view=workload', title: { en: 'Tasks', ar: 'المهام' } },
   { path: '/today', title: { en: 'Today', ar: 'اليوم' } },
-  { path: '/report/stages', title: { en: 'Stages', ar: 'المراحل' } },
+  { path: '/report/stages', page: { en: 'Stages', ar: 'المراحل' } },
   { path: '/run/commitments', title: { en: 'Commitments', ar: 'الالتزامات' } },
   { path: '/run/commitments?view=list', title: { en: 'Commitments', ar: 'الالتزامات' } },
   { path: '/run/commitments?view=people', title: { en: 'Commitments', ar: 'الالتزامات' } },
@@ -176,7 +178,8 @@ for (const locale of ['en', 'ar'] as const) {
       for (const s of SCREENS) {
         test(s.path, async ({ page }) => {
           await signInAs(page, USERS.layla.email, s.path);
-          await expect(heading(page, s.title[locale])).toBeVisible();
+          if (s.page) await expectPage(page, s.page[locale]);
+          else await expect(heading(page, s.title[locale])).toBeVisible();
           await check(page);
         });
       }
@@ -278,10 +281,12 @@ for (const locale of ['en', 'ar'] as const) {
           await expect(page.getByRole('menu', { name })).toHaveCount(0);
         }
         await page.goto('/report/stages');
-        const itemActions = locale === 'en' ? /^Actions for / : /^إجراءات البند: /;
-        await page.getByRole('button', { name: itemActions }).first().click();
-        await expect(page.getByRole('dialog', { name: itemActions })).toBeVisible();
-        await expect(page.getByRole('menu', { name: itemActions })).toBeVisible();
+        // What a manager says of a check: the two answers, then the words that go with one.
+        const { mark, ready, shows } = MESSAGES[locale].stagesView;
+        await page.getByRole('button', { name: new RegExp(`^${MESSAGES[locale].stages.monitoring}`) }).click();
+        await page.getByRole('button', { name: new RegExp(`^${mark}`) }).first().click();
+        await page.getByRole('button', { name: ready, exact: true }).click();
+        await expect(page.getByRole('textbox', { name: shows })).toBeFocused();
         await check(page);
       });
 
@@ -638,7 +643,7 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(page.getByRole('list', { name: locale === 'en' ? 'Between your side and the project team' : 'بين جانبكم وفريق المشروع' })).toBeVisible();
         await check(page);
         await page.goto('/report/stages');
-        await expect(heading(page, locale === 'en' ? 'Stages' : 'المراحل')).toBeVisible();
+        await expectPage(page, locale === 'en' ? 'Stages' : 'المراحل');
         await check(page);
       });
 
@@ -1030,7 +1035,7 @@ for (const locale of ['en', 'ar'] as const) {
       const pack = card.packs[0]?.id ?? (await trpc<{ id: string }>(page.request, 'closurePack.prepare', { projectId: DEMO.project, partyId: card.parties[0]!.id }, 'mutation')).id;
       await page.goto('/report/stages');
       await page.getByRole('button', { name: new RegExp(`^${m.stages.closing}`) }).first().click();
-      await expect(page.getByTestId('closure-card')).toBeVisible();
+      await expect(page.getByRole('link', { name: new RegExp(`^${m.closure.card.open}`) })).toBeVisible();
       await check(page);
       await page.goto(`/report/stages/closure/${pack}`);
       await expect(page.getByTestId('pack-sentence')).toBeVisible();

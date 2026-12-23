@@ -21,10 +21,10 @@ export type ClosureCardData = AppRouterOutputs['closurePack']['card'];
 /** Links are signed for five minutes; anything holding one is fetched again well before. */
 const LINKS_MS = 4 * 60 * 1000;
 
-export function useClosureCard() {
+export function useClosureCard(enabled: boolean) {
   const trpc = useTRPC();
   const { project } = useSession();
-  return useQuery(trpc.closurePack.card.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
+  return useQuery(trpc.closurePack.card.queryOptions({ projectId: project?.id ?? '' }, { enabled: enabled && !!project }));
 }
 
 export function useClosureList() {

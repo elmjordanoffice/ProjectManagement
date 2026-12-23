@@ -624,6 +624,11 @@ export const headlines = {
     ),
     /** The stage is under way and nothing in it is open today. */
     clear: fixed(['Nothing is open', 'in this stage'], ['لا شيء معلّق', 'في هذه المرحلة']),
+    /** The stage alone, for whoever doesn't read what is ready in it. A manager set it, so it is said as the management stage. */
+    stands: form<{ stage: Stage }>(
+      ({ stage }) => ['The management stage', `is ${english.stages[stage]}`],
+      ({ stage }) => ['مرحلة الإدارة', `هي ${arabic.stages[stage]}`],
+    ),
     /** The first stage has just begun. */
     first: form<{ n: number }>(
       ({ n }) => [`${atStart(n, 'thing', 'things')} to do`, `in ${english.stages.initiating}`],

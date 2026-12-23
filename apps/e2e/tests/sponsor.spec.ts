@@ -5,7 +5,7 @@ import { ar, en, interpolate, isolate } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { buildSchedule, EMPTY_PROJECT, JABAL_SAHR, type Call } from '../fixtures/second-project';
-import { DEMO, USERS, confirmDates, expectAccessible, heading, presetLook, setUpContract, showMore, signInAs, trpc, trpcStatus } from './helpers';
+import { DEMO, USERS, confirmDates, expectAccessible, expectPage, heading, presetLook, setUpContract, showMore, signInAs, trpc, trpcStatus } from './helpers';
 
 /**
  * Step 3c's journeys of the status and the sponsor (docs/reports-and-sponsor.md section 18.3):
@@ -250,7 +250,7 @@ test('C8: the sponsor’s home, on a phone: the status as Layla sees it, the not
   await expect(omar.getByTestId('rings-title')).toHaveCount(0);
   await omar.goto('/report');
   await expect(omar).toHaveURL(/\/report\/stages$/);
-  await expect(heading(omar, 'Stages')).toBeVisible();
+  await expectPage(omar, 'Stages');
   await expect(omar.getByRole('link', { name: /^(Health|Reports|What the sponsor sees)$/ })).toHaveCount(0);
   await expect(omar.getByTestId('rings-title')).toHaveCount(0);
   await omar.goto('/report/health');
@@ -322,7 +322,7 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   await expect(layla.getByTestId('rings-title')).toBeVisible();
   await layla.getByTestId('report-eyebrow').click();
   await expect(layla).toHaveURL(/\/report\/stages$/);
-  await expect(layla.getByRole('button', { name: /^Starting up: Now, \d+ of \d+ ready$/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(layla.getByRole('button', { name: /^Starting up, \d+ of \d+ ready, the management stage now$/ })).toHaveAttribute('aria-pressed', 'true');
 
   await layla.goto('/report/health');
   await expect(heading(layla, 'Health')).toBeVisible();

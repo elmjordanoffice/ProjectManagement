@@ -151,6 +151,6 @@ test('C5: Salma returns Pack 1 with comments, Hana prepares Pack 2 from it, and 
   await hana.goto(`/report/stages/closure/${pack2}`);
   await expect(hana.getByTestId('pack-sentence')).toHaveText('Accepted in Almodeer on 15 March 2027 · Salma Rahman.');
   await hana.goto('/report/stages');
-  await expect(hana.getByText('Closure pack accepted on 15 March 2027 · Qamar Health Cluster')).toBeVisible();
+  await expect(hana.getByText(/^Closure\s+pack\s+accepted\s+on\s+15\s+March\s+2027\s*·\s*Qamar\s+Health\s+Cluster$/)).toBeVisible();
   await expectAccessible(hana);
 });
