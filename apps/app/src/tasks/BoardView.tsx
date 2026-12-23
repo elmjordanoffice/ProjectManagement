@@ -297,7 +297,7 @@ function Card({ row, page, body, end }: { row: Row; page: TasksPage; body?: Reac
       {body}
       <View style={[LEVEL, { marginTop: 12, minHeight: 32, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }]}>
         <View style={[LEVEL, { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }]}>
-          <FacesOf row={row} />
+          <FacesOf row={row} beside />
           <Words as="note" tone={row.owners.length ? 'ink' : 'mute'} style={{ flexShrink: 1 }}>
             {row.owners.length ? w.names(row.owners, row.owners.length > 1) : w.narrow.nobody}
           </Words>

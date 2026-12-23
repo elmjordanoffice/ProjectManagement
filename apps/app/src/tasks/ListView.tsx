@@ -346,7 +346,7 @@ const ListRow = memo(function ListRow({ row, waits, first, shape, w, today, face
     ),
     person: (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <FacesOf row={row} apart={chosen} />
+        <FacesOf row={row} apart={chosen} beside={!shape.mid} />
         {shape.mid ? null : (
           <View style={{ flex: 1 }}>
             <Parts of={[{ words: row.owners.length ? w.briefly(row.owners) : w.narrow.nobody, tone: row.owners.length ? 'ink' : 'mute' }]} faces={faces} />

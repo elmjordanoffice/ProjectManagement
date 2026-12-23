@@ -5,7 +5,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
  * cells in the table, the panel that opens over any page, and the parts of the panel that stand folded to one line.
  */
 
-const exactly = (words: string) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A name as a pattern. The page keeps the parts of a name such as go-live on one line with a joiner that nobody sees. */
+export const exactly = (words: string): string => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/-/g, '-\\u2060?');
 
 /** A task's line on the timeline: its name, its dates and how it stands are one button. */
 export const line = (page: Page, name: string): Locator => page.getByRole('list', { name: 'Timeline' }).getByRole('button', { name: new RegExp(`^${exactly(name)}\\. `) });
@@ -105,3 +106,14 @@ export const told = (page: Page, words: string): Locator => page.getByRole('regi
 
 /** The Undo beside what the page says of one change, which takes back that change and no other. */
 export const undoBeside = (page: Page, words: string): Locator => told(page, words).locator('xpath=ancestor::*[.//button][1]').getByRole('button', { name: 'Undo', exact: true });
+
+/** What a task needs of the reader first, in their own list of Tasks. */
+export const mine = (page: Page, name: string): Locator => page.getByRole('main').getByRole('heading', { name: new RegExp(`^${exactly(name)}$`) });
+
+/** Gives a day on the ruler by typing it, in *Mine*, where the day itself is what is pressed to type another. */
+export async function typeTheDay(of: Page | Locator, iso: string): Promise<void> {
+  const ruler = of.getByRole('group', { name: 'The day you expect it' });
+  await ruler.getByRole('button', { name: /Type a date$/ }).click();
+  await ruler.getByRole('textbox').fill(iso);
+  await ruler.getByRole('textbox').press('Enter');
+}

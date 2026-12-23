@@ -1,7 +1,7 @@
 /** The parts that every view of Tasks draws its pieces with. */
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import type { SayPart } from '@almodeer/i18n';
+import { nameList, type SayPart } from '@almodeer/i18n';
 import { Diamond, Face } from '../drawings/marks';
 import { edge } from '../kit/edge';
 import { useLook } from '../kit/look';
@@ -20,12 +20,18 @@ import type { TasksPage } from './useTasks';
 /** So that what is pressed can reach over the whole of what it stands in. */
 export const LEVEL = [{ position: 'static' as const }, web({ zIndex: 'auto' })];
 
-/** Whoever has it: their faces, or the place nobody has yet. */
-export function FacesOf({ row, most = 2, apart = false }: { row: Row; most?: number; /** On a chosen row, whose grey is a colleague's own: a line of paper keeps each face a circle. */ apart?: boolean }) {
-  const { c } = useLook();
-  if (!row.owners.length) return <Face size="small" />;
+/** Whoever has it: their faces, or the place nobody has yet. Where no names are written beside them, the faces are heard as the names. */
+export function FacesOf({ row, most = 2, apart = false, beside = false }: { row: Row; most?: number; /** Their names are written beside them. */ beside?: boolean; /** On a chosen row, whose grey is a colleague's own: a line of paper keeps each face a circle. */ apart?: boolean }) {
+  const { c, locale, m } = useLook();
+  const heard = beside ? { 'aria-hidden': true } : { role: 'img' as const, accessible: true, 'aria-label': row.owners.length ? nameList(locale, row.owners) : m.task.nobody };
+  if (!row.owners.length)
+    return (
+      <View {...heard}>
+        <Face size="small" />
+      </View>
+    );
   return (
-    <View aria-hidden style={{ flexDirection: 'row', gap: 4 }}>
+    <View {...heard} style={{ flexDirection: 'row', gap: 4 }}>
       {row.owners.slice(0, most).map((name, i) => (
         <View key={name} style={{ borderRadius: 16, boxShadow: apart ? `0 0 0 1.5px ${c.paper}` : undefined }}>
           <Face initials={initialsOf(name)} side={row.sides[i]} size="small" />
