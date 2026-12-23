@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { StoneState } from '@almodeer/charts';
 import type { Locale } from '@almodeer/i18n';
+import type { IconComponent } from '../../ui/Icon';
 import type { Day, Did, Due, Person, Press, Source, Way } from '../hand';
 
 /** The parts of a page, as a page hands them over (docs/ui/house-style.md 7 to 10 and 12). */
@@ -182,9 +183,51 @@ export interface TriesProps {
 /** `Filter`: views of one list. A kind that holds nothing isn't offered. */
 export interface FilterProps<Id extends string = string> {
   label: string;
-  kinds: readonly { id: Id; words: string; count?: number }[];
+  kinds: readonly { id: Id; words: string; count?: number; /** What it counts is past its date. */ late?: boolean }[];
   chosen: Id;
   onChoose: (id: Id) => void;
+}
+
+/** `Tool`: a tool that is one shape. Its name is heard, and shows under a pointer. */
+export interface ToolProps {
+  icon: IconComponent;
+  label: string;
+  onPress: () => void;
+  /** It points along the line, so it turns over in Arabic. */
+  directional?: boolean;
+  /** There is nothing it could do now. */
+  off?: boolean;
+  /** It stays in. */
+  on?: boolean;
+  /** Its keys, as `aria-keyshortcuts` has them: "Control+Z". */
+  keys?: string;
+  opens?: { menu: true; open: boolean };
+}
+
+/** `Drop`: words that open a menu under themselves, for `Menu`'s button. */
+export interface DropProps {
+  children: string;
+  icon?: IconComponent;
+  /** What a screen reader hears before the words: what is chosen here. */
+  label?: string;
+  opens: { menu: true; open: boolean };
+  onPress: () => void;
+}
+
+/** `Either`: two readings of one drawing, in one frame. */
+export interface EitherProps<Id extends string = string> {
+  label: string;
+  ways: readonly { id: Id; words: string }[];
+  chosen: Id;
+  onChoose: (id: Id) => void;
+}
+
+/** `FootBar`: what waits for a decision at a workbench's foot: its words at the reading side, its one action at the far one. */
+export interface FootBarProps {
+  children: ReactNode;
+  acts?: ReactNode;
+  /** A row of tools rather than a sentence: closer together. */
+  tight?: boolean;
 }
 
 /** `Field`: its label over it, help or what is wrong under it. An error keeps what was typed. */
@@ -354,6 +397,25 @@ export interface FullTableProps<R> {
   entry: (row: R) => Pick<RowProps, 'mark' | 'face' | 'note' | 'end'>;
   onOpen?: (row: R) => void;
   chosen?: string | null;
+  /** The rows under heads of their own. They then take the place of `rows`, and a sort orders each group within itself. */
+  groups?: readonly TableGroup<R>[];
+  /** Rows to choose, a tick before each name. A phone has none. */
+  ticks?: { chosen: ReadonlySet<string>; onChoose: (id: string) => void; /** "Choose Penalty for delay". */ label: (row: R) => string };
+  /** One thing across every column but the first: what to do with a record that isn't one yet. */
+  span?: (row: R) => ReactNode;
+  /** Under the last row: which columns have nothing in them yet, and so aren't drawn. */
+  foot?: ReactNode;
+}
+
+/** Rows that belong together, under a head that stays while they pass. */
+export interface TableGroup<R> {
+  id: string;
+  name: string;
+  rows: readonly R[];
+  /** What is true of all of it, at its head's other end. On a phone it stands under the head. */
+  end?: ReactNode;
+  /** It folds to its head. */
+  fold?: { open: boolean; onFold: () => void };
 }
 
 /** `Locked`: what only this person may see, folded, and closed each time its page opens. It never says what or how much is in it. */

@@ -2,14 +2,15 @@ import { memo, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { Icon } from '../../ui/Icon';
-import { ArrowDownIcon, ArrowUpIcon } from '../../ui/icons';
+import { ArrowDownIcon, ArrowUpIcon, CaretDownIcon, CaretRightIcon, CheckIcon } from '../../ui/icons';
 import { domProps, isWeb, web } from '../../ui/web';
 import { usePageWidth } from '../Brief';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
 import { useFootRoom } from '../Workbench';
-import type { Column, FullTableProps } from './contract';
+import { formatNumber } from '@almodeer/i18n';
+import type { Column, FullTableProps, TableGroup } from './contract';
 import { columnWidths, EDGE, movedOn } from './columns';
 import { useFold } from './Fold';
 import { Row, Rows } from './Rows';
@@ -19,6 +20,10 @@ import { nextSort, sorted, type Sort } from './sort';
 const PAD = 12;
 /** The mark of the row that is open, and its ground, start this much before the lines. */
 const MARK = 8;
+/** What a tick takes before the name. */
+const TICK = 32;
+/** A group's head. */
+const GROUP = 48;
 
 /**
  * One row a record, a line between two rows and none down them. Its heading stays at the top. Where the columns need
@@ -31,7 +36,28 @@ export function FullTable<R>(props: FullTableProps<R>) {
 }
 
 /** Each row as a phone shows it: its name, with what the page says of it there. */
-function AsList<R>({ label, columns, rows, idOf, entry, onOpen, chosen = null }: FullTableProps<R>) {
+function AsList<R>(props: FullTableProps<R>) {
+  const { groups, foot } = props;
+  if (!groups) return <ListRows {...props} />;
+  return (
+    <>
+      {groups.map((group) => (
+        <View key={group.id} style={{ marginTop: 26 }}>
+          <GroupHead group={group} level={2} />
+          {group.fold?.open === false ? null : (
+            <>
+              {group.end}
+              <ListRows {...props} label={group.name} rows={group.rows} />
+            </>
+          )}
+        </View>
+      ))}
+      {foot}
+    </>
+  );
+}
+
+function ListRows<R>({ label, columns, rows, idOf, entry, onOpen, chosen = null }: FullTableProps<R>) {
   const all = useMemo(() => rows.map((row) => ({ id: idOf(row), row })), [rows, idOf]);
   const keyOf = (id: string) => `row:${id}`;
   const { shown, more } = useFold(all, false, keyOf);
@@ -48,30 +74,60 @@ function AsList<R>({ label, columns, rows, idOf, entry, onOpen, chosen = null }:
   );
 }
 
-function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null }: FullTableProps<R>) {
+/** A group's name and how many it holds. One that folds is pressed anywhere on them. */
+function GroupHead<R>({ group: { name, rows, fold }, level }: { group: TableGroup<R>; level: 2 | 3 }) {
+  const { c, layout, locale, rtl } = useLook();
+  const phone = layout === 'phone';
+  const words = (
+    <>
+      <Words as={phone ? 'name' : 'body'} weight="600" heading={level} record="whole" balance={false} style={{ flexShrink: 1 }}>
+        {name}
+      </Words>
+      <Words as="note" tone="mute" figures>
+        {formatNumber(locale, rows.length)}
+      </Words>
+    </>
+  );
+  const line = { flexDirection: 'row', alignItems: 'center', gap: phone ? 10 : 14, minHeight: phone ? 44 : GROUP, flexShrink: 1 } as const;
+  if (!fold) return <View style={[line, phone ? null : { paddingStart: 20 }]}>{words}</View>;
+  return (
+    <Target to={{ onPress: fold.onFold }} aria-expanded={fold.open} ring="inside" style={line}>
+      <View style={{ width: phone ? 14 : 12, marginEnd: phone ? 0 : -6, transform: rtl && !fold.open ? [{ scaleX: -1 }] : undefined }}>
+        <Icon icon={fold.open ? CaretDownIcon : CaretRightIcon} weight="bold" size={phone ? 14 : 12} color={c.ink} />
+      </View>
+      {words}
+    </Target>
+  );
+}
+
+function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups, ticks, span, foot: under }: FullTableProps<R>) {
   const { c, dir, layout, locale, rtl, scale } = useLook();
   const foot = useFootRoom();
   const [room, setRoom] = useState<number | null>(null);
   const [sort, setSort] = useState<Sort | null>(null);
   const by = columns.find((column) => column.id === sort?.id)?.sort;
-  const shown = useMemo(() => (sort && by ? sorted(rows, by, sort.down, locale) : rows), [rows, sort, by, locale]);
+  const { shown, heads } = useMemo(() => {
+    const inOrder = (all: readonly R[]) => (sort && by ? sorted(all, by, sort.down, locale) : all);
+    return groups ? { shown: [], heads: groups.map((group) => ({ group, rows: group.fold?.open === false ? [] : inOrder(group.rows) })) } : { shown: inOrder(rows), heads: null };
+  }, [rows, groups, sort, by, locale]);
   const { page } = usePageWidth();
   const touch = layout !== 'desktop';
   const wide = room ?? page.width;
+  const ticked = !!ticks;
   const { least, slides, cells } = useMemo(() => {
-    const { widths, slides, under } = columnWidths(columns.map((column) => column.width), wide, scale);
+    const { widths, slides, under } = columnWidths(columns.map((column, i) => (ticked && i === 0 && column.width !== 'rest' ? column.width + TICK : column.width)), wide, scale);
     return {
       slides,
       least: widths.reduce((sum, width) => sum + width, MARK),
       cells: columns.map((column, i): ViewStyle => ({
         width: widths[i]! + (i ? 0 : MARK),
         justifyContent: 'center',
-        paddingStart: i ? PAD + (i === under && !column.end ? EDGE : 0) : MARK,
+        paddingStart: i ? PAD + (i === under && !column.end ? EDGE : 0) : MARK + (ticked ? TICK : 0),
         paddingEnd: PAD,
         alignItems: column.end ? 'flex-end' : 'stretch',
       })),
     };
-  }, [columns, wide, scale]);
+  }, [columns, wide, scale, ticked]);
 
   // How far the rest has gone under the first column. It is kept out of the rows, so sliding draws none of them again.
   const moved = useSharedValue(0);
@@ -111,8 +167,23 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null }: FullT
       <Line start={cells[0]!.width as number} colour={c.planned} />
     </View>
   );
-  const drawn = (row: R) => <TableRow key={idOf(row)} row={row} columns={columns} styles={cells} touch={touch} slide={slide} on={idOf(row) === chosen} onOpen={onOpen} />;
-  const table = { role: 'table' as const, 'aria-label': label, ...domProps({ 'aria-rowcount': rows.length + 1 }) };
+  const drawn = (row: R) => {
+    const id = idOf(row);
+    return <TableRow key={id} id={id} row={row} columns={columns} styles={cells} touch={touch} slide={slide} on={id === chosen} onOpen={onOpen} ticked={ticks?.chosen.has(id)} onTick={ticks?.onChoose} tickLabel={ticks?.label} span={span} room={wide} />;
+  };
+  /** A group's head is as wide as the window, however wide its rows are, and stays in it while they slide. */
+  const headOf = (group: TableGroup<R>) => (
+    <View key={`head:${group.id}`} role="row" style={[{ backgroundColor: c.paper, paddingStart: MARK }, web({ position: 'sticky', top: touch ? 44 : 40, zIndex: 3 })]}>
+      <View role="rowheader" style={[{ flexDirection: 'row', alignItems: 'center', gap: 16, width: wide, paddingEnd: slides ? EDGE : 0 }, web({ position: 'sticky', insetInlineStart: `${MARK}px` })]}>
+        <GroupHead group={group} level={3} />
+        {group.end ? <View style={{ marginStart: 'auto', flexShrink: 1 }}>{group.end}</View> : null}
+      </View>
+      <Line start={MARK} colour={c.hair} />
+    </View>
+  );
+  const last = under ? <View style={[{ paddingStart: MARK, paddingTop: 14, width: wide }, web({ position: 'sticky', insetInlineStart: 0 })]}>{under}</View> : null;
+  const count = heads ? heads.reduce((sum, { rows: all }) => sum + all.length + 1, 0) : rows.length;
+  const table = { role: 'table' as const, 'aria-label': label, ...domProps({ 'aria-rowcount': count + 1 }) };
   return (
     <View onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={{ flex: 1, minHeight: 0, direction: dir }}>
       {isWeb ? (
@@ -126,17 +197,28 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null }: FullT
           scrollEventThrottle={16}
         >
           {head}
-          {shown.map(drawn)}
+          {heads
+            ? heads.map(({ group, rows: all }) => (
+                <View key={group.id} role="rowgroup">
+                  {headOf(group)}
+                  {all.map(drawn)}
+                </View>
+              ))
+            : shown.map(drawn)}
+          {last}
         </ScrollView>
       ) : (
         <Animated.ScrollView horizontal scrollEnabled={slides} bounces={false} overScrollMode="never" showsHorizontalScrollIndicator={slides} onScroll={along} scrollEventThrottle={16} style={{ flex: 1, marginStart: -MARK }}>
-          <FlatList {...table} style={{ width: slides ? least : wide + MARK }} contentContainerStyle={{ paddingBottom: foot }} data={shown as R[]} keyExtractor={idOf} renderItem={({ item }) => drawn(item)} ListHeaderComponent={head} stickyHeaderIndices={[0]} />
+          <FlatList {...table} style={{ width: slides ? least : wide + MARK }} contentContainerStyle={{ paddingBottom: foot }} data={(heads ? heads.flatMap(({ group, rows: all }) => [{ group }, ...all.map((row) => ({ row }))]) : shown.map((row) => ({ row }))) as Listed<R>[]} keyExtractor={(item) => ('group' in item ? `head:${item.group.id}` : idOf(item.row))} renderItem={({ item }) => ('group' in item ? headOf(item.group) : drawn(item.row))} ListHeaderComponent={head} ListFooterComponent={last ?? undefined} stickyHeaderIndices={[0]} />
         </Animated.ScrollView>
       )}
       {slides ? <Animated.View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, end: 0, width: EDGE, zIndex: 6, backgroundImage: `linear-gradient(${rtl ? 270 : 90}deg, ${c.paper}00, ${c.paper})` }, beyond]} /> : null}
     </View>
   );
 }
+
+/** What the apps' list holds, one under the other. */
+type Listed<R> = { group: TableGroup<R> } | { row: R };
 
 /** What the first column needs to stay where it is while the rest slides: how far that has gone, and its own width. */
 interface Slide {
@@ -218,6 +300,7 @@ function Under({ slide: { moved }, lit }: { slide: Slide; lit: boolean }) {
 }
 
 interface TableRowProps<R> {
+  id: string;
   row: R;
   columns: readonly Column<R>[];
   styles: readonly ViewStyle[];
@@ -225,10 +308,16 @@ interface TableRowProps<R> {
   slide: Slide | null;
   on: boolean;
   onOpen: ((row: R) => void) | undefined;
+  /** Whether it is chosen; undefined where rows can't be. */
+  ticked: boolean | undefined;
+  onTick: ((id: string) => void) | undefined;
+  tickLabel: ((row: R) => string) | undefined;
+  span: ((row: R) => ReactNode) | undefined;
+  room: number;
 }
 
 /** A row is pressed anywhere, and the one that is open has a line of ink at its start. Its name is the button that says so to the keyboard and a screen reader. */
-function OneRow<R>({ row, columns, styles, touch, slide, on, onOpen }: TableRowProps<R>) {
+function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked, onTick, tickLabel, span, room }: TableRowProps<R>) {
   const { c } = useLook();
   const name = useRef<TargetNode>(null);
   const plain = useRowGround(false);
@@ -250,7 +339,8 @@ function OneRow<R>({ row, columns, styles, touch, slide, on, onOpen }: TableRowP
         open();
       }
     : undefined;
-  const isLit = (s: object) => on || (!!press && !!(s as { hovered?: boolean }).hovered);
+  const across = span?.(row);
+  const isLit = (s: object) => on || !!ticked || (!!press && !!(s as { hovered?: boolean }).hovered);
   return (
     <Pressable
       role="row"
@@ -263,9 +353,10 @@ function OneRow<R>({ row, columns, styles, touch, slide, on, onOpen }: TableRowP
     >
       {(s) => (
         <>
-          {columns.map((column, i) => (
+          {columns.slice(0, across ? 1 : undefined).map((column, i) => (
             <Cell key={column.id} first={i === 0} role={i ? 'cell' : 'rowheader'} slide={slide} lit={isLit(s)} line={c.hair} style={{ ...styles[i]!, paddingVertical: 6 }}>
               {i === 0 && on ? <View aria-hidden style={{ position: 'absolute', top: 0, bottom: 0, start: 0, width: 2, backgroundColor: c.ink }} /> : null}
+              {i === 0 && onTick && !across ? <TickBox on={!!ticked} label={tickLabel!(row)} onPress={() => onTick(id)} /> : null}
               {i === 0 && open ? (
                 <Target ref={name} to={{ onPress: open }} style={{ minHeight: 24, justifyContent: 'center' }}>
                   {({ hovered }) => holds(column, true, hovered)}
@@ -275,10 +366,31 @@ function OneRow<R>({ row, columns, styles, touch, slide, on, onOpen }: TableRowP
               )}
             </Cell>
           ))}
+          {across ? (
+            <View role="cell" style={{ width: room - (styles[0]!.width as number) + MARK, justifyContent: 'center', paddingStart: PAD, paddingVertical: 6 }}>
+              {across}
+            </View>
+          ) : null}
           <Line start={styles[0]!.width as number} colour={c.hair} />
         </>
       )}
     </Pressable>
+  );
+}
+
+/** Whether a row is chosen. Its place is the cell's start, so the names stay under each other. */
+function TickBox({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
+  const { c } = useLook();
+  return (
+    <View style={{ position: 'absolute', top: 0, bottom: 0, start: MARK - 8, width: TICK + 4, justifyContent: 'center' }}>
+      <Target to={{ onPress }} role="checkbox" aria-checked={on} aria-label={label} ring="inside" style={{ flex: 1, maxHeight: 60, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+        {({ hovered }) => (
+          <View style={{ width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.ink : undefined, borderWidth: 1.5, borderColor: on || hovered ? c.ink : c.control }}>
+            {on ? <Icon icon={CheckIcon} weight="bold" size={10} color={c.paper} /> : null}
+          </View>
+        )}
+      </Target>
+    </View>
   );
 }
 

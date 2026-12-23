@@ -197,9 +197,10 @@ export function Filter<Id extends string>({ label, kinds, chosen, onChoose }: Fi
     <View role="group" aria-label={label} style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -13 }}>
       {kinds
         .filter((kind) => kind.count !== 0 || kind.id === chosen)
-        .map(({ id, words, count }) => {
+        .map(({ id, words, count, late }) => {
           const on = id === chosen;
-          const said = [words, count === undefined ? null : ` ${formatNumber(locale, count)}`];
+          const number = count === undefined ? null : ` ${formatNumber(locale, count)}`;
+          const said = [words, late && number ? <Words key="late" tone="lateInk">{number}</Words> : number];
           return (
             <Target key={id} to={{ onPress: () => onChoose(id) }} ring="inside" {...pressedIn(on)} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 13 }}>
               {({ hovered }) => (
