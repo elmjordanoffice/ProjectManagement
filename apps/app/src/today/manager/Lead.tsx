@@ -173,7 +173,7 @@ function Facts() {
     <View role="list" style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: layout === 'phone' ? 24 : 32 }}>
       {kinds.map(({ kind, count }) => (
         <View key={kind} role="listitem" style={{ width: `${100 / beside}%`, paddingEnd: 24 }}>
-          <Target to={go({ href: `${PAGE_HREF.documents}/review` })} aria-label={`${say.facts.kinds[kind]}: ${say.toCheck(count)}`} style={{ gap: 10, minHeight: 44 }}>
+          <Target to={go({ href: `${PAGE_HREF.documents}/review` })} aria-label={say.toCheck(say.facts.kinds[kind], count)} style={{ gap: 10, minHeight: 44 }}>
             <Words as="note" weight="600">
               {say.facts.kinds[kind]}{' '}
               <Words as="note" tone="mute" figures>

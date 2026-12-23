@@ -134,7 +134,8 @@ export const dayEn = {
       party: 'Parties',
       agreement: 'The agreement',
     },
-    toCheck: plural({ one: '1 to check', other: '{count} to check' }),
+    /** After a kind and its number, as they are drawn. */
+    toCheck: '{kind} {count}, to check',
   },
   met: { request: 'Prepare the payment request', acceptance: 'Read the acceptance' },
   contract: { add: 'Add the contract', note: 'Deputy reads it, and planning starts from what you confirm.' },

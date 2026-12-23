@@ -133,7 +133,7 @@ export const dayAr = {
       party: 'الأطراف',
       agreement: 'الاتفاقية',
     },
-    toCheck: plural({ zero: 'لا شيء بانتظار المراجعة', one: 'واحدة بانتظار المراجعة', two: 'اثنتان بانتظار المراجعة', other: '{count} بانتظار المراجعة' }),
+    toCheck: '{kind} {count}، بانتظار المراجعة',
   },
   met: { request: 'إعداد طلب الدفعة', acceptance: 'قراءة القبول' },
   contract: { add: 'إضافة العقد', note: 'يقرؤه النائب، ويبدأ التخطيط مما تؤكده.' },
