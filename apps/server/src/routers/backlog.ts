@@ -47,6 +47,7 @@ import {
   type AgileData,
   releaseLeftOf,
 } from '../agile/load';
+import { ADDED_KINDS, addBacklogItem } from '../agile/addItem';
 import { orderFor, placeFor } from '../agile/order';
 import { presenter, sprintRef, stuckToday } from '../agile/present';
 import { requestOptions } from '../decisions/changes';
@@ -61,7 +62,6 @@ const criteriaInput = z.array(z.string().trim().min(1).max(300)).max(12);
 const moveInput = projectInput
   .extend({ taskId: z.uuid(), move: z.enum(BACKLOG_MOVES).optional(), to: z.number().int().min(0).max(9999).optional() })
   .refine((v) => (v.move === undefined) !== (v.to === undefined), { message: 'oneMove' });
-const ADDED_KINDS = ['story', 'bug', 'task', 'epic'] as const;
 
 /** What the reader may do on Plan → Backlog (sections 3.4 and 5.5; decision E49). */
 export function backlogCan(data: Pick<AgileData, 'facts' | 'setup'>, clientProductOwner: boolean) {
@@ -226,24 +226,7 @@ export const backlogRouter = router({
   add: orgProcedure
     .input(projectInput.extend({ kind: z.enum(ADDED_KINDS), name: z.string().trim().min(1).max(300), parentId: z.uuid().nullable(), criteria: criteriaInput.default([]) }))
     .mutation(({ ctx, input }) =>
-      ctx.run(async (tx) => {
-        const f = await agileFacts(tx, input.projectId);
-        requireSprints(f.works);
-        // On a Mixed project an item sits in a phase that runs in sprints: under the epic chosen, or else the first such phase.
-        let parent = input.parentId;
-        if (parent === null && f.approach === 'hybrid') {
-          parent = (await tx.execute<{ id: string }>(sql`select id from plan_task where project_id = ${input.projectId} and in_sprints order by position, id limit 1`)).rows[0]?.id ?? null;
-          if (!parent) throw new TRPCError({ code: 'BAD_REQUEST', message: 'noSprintPhase' });
-        }
-        const today = todayIn(f.timeZone, ctx.config.ALMODEER_TODAY);
-        const row = (
-          await tx.execute<{ task_id: string; version: number }>(
-            sql`select task_id, version from app.save_backlog_item(${input.projectId}, null, null, ${input.kind}::task_kind, ${input.name}, ${parent}::uuid,
-                                                                  ${JSON.stringify(input.criteria)}::jsonb, ${today}::date)`,
-          )
-        ).rows[0]!;
-        return { id: row.task_id, version: row.version };
-      }),
+      ctx.run((tx) => addBacklogItem(tx, ctx.config.ALMODEER_TODAY, input)),
     ),
 
   /** Changes an item's or an epic's name, kind, epic and acceptance criteria. */

@@ -37,7 +37,7 @@ export const archiveEn = {
   waitsForYou: 'Waits for you',
   groupsLabel: 'Group the files',
   groups: { none: 'Newest first', kind: 'By kind', stage: 'By stage', month: 'By month' },
-  kinds: { sources: 'Contract and sources', plans: 'Plans', outgoing: 'Outgoing', files: 'Files', task_files: 'Task files' },
+  kinds: { sources: 'Contract and sources', plans: 'Plans', outgoing: 'Outgoing', files: 'Files', task_files: 'Task files', conversation_files: 'In the conversation' },
   fileKinds: {
     deliverable: 'Deliverable',
     correspondence: 'Correspondence',
@@ -56,6 +56,7 @@ export const archiveEn = {
     signed: 'Signed',
     replaced: 'Replaced',
     on_task: 'On a task',
+    in_conversation: 'In the conversation',
     cancelled: 'Cancelled',
   },
   lifecycleLabel: 'Lifecycle',
@@ -111,7 +112,7 @@ export const archiveEn = {
     history: 'History',
     lifecycleSet: '{lifecycle} on {date}, set by {name}.',
     /** The lifecycle as the history line names it. */
-    lifecycleAs: { received: 'Received', draft: 'Draft', approved: 'Approved', sent: 'Sent', signed: 'Signed', replaced: 'Replaced', on_task: 'On a task', cancelled: 'Cancelled' },
+    lifecycleAs: { received: 'Received', draft: 'Draft', approved: 'Approved', sent: 'Sent', signed: 'Signed', replaced: 'Replaced', on_task: 'On a task', in_conversation: 'In the conversation', cancelled: 'Cancelled' },
     added: 'Added on {date} by {name}.',
     signedCopyOf: 'The signed copy of {document}',
     fromTask: 'Kept from the task “{task}”',
@@ -273,6 +274,8 @@ export const archiveEn = {
     whoReads: 'People on our side keep reading what they read now, read-only.',
     guestsLose: '{party}’s representatives lose access: {names}.',
     noGuests: 'No one outside our organisation has access to lose.',
+    /** Where the project has a conversation (docs/conversation.md section 7.4). */
+    messagesStay: 'Nobody can remove a message from the conversation once the project is archived, unless it is restored first.',
     confirm: 'Archive',
     archived: 'Archived. Every space is read-only now.',
     onlyPm: 'Only the project manager archives the project.',

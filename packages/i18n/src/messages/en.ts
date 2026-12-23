@@ -29,6 +29,8 @@ import { plansEn } from './plansEn';
 import { readingEn } from './readingEn';
 import { shellEn } from './shellEn';
 import { troubleEn } from './troubleEn';
+import { conversationEn } from './conversationEn';
+import { conversationRecordsEn } from './conversationRecordsEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -2010,8 +2012,11 @@ export const en = {
       rehearse_failures: 'Joined the rehearsal’s signs into ways to fail',
       suggest_habit: 'Suggested a habit for your private review',
       draft_handover_letter: 'Drafted a closure pack’s letter',
+      propose_from_conversation: 'Looked for commitments and decisions in the conversation',
     },
     askedBy: 'Asked by {name}',
+    /** In place of `askedBy` for a run nobody asked for: Deputy's reading of the conversation names no one (docs/conversation.md section 10). */
+    whenOpened: 'Runs by itself when a manager opens the conversation or Today',
     failed: 'Stopped before it finished',
     outcomes: { approved: 'Approved', rejected: 'Rejected', superseded: 'Replaced by a later answer' },
     waiting: 'Not reviewed yet',
@@ -3066,6 +3071,8 @@ export const en = {
   ...plansEn,
   ...readingEn,
   ...shellEn,
+  conversation: conversationEn,
+  conversationRecords: conversationRecordsEn,
 };
 
 export type Messages = typeof en;

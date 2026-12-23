@@ -4,7 +4,8 @@
 runs Ask's (docs/knowledge-and-archive.md section 18.7); `pnpm --filter @almodeer/eval rehearsal` runs the
 rehearsal room's and `pnpm --filter @almodeer/eval habit` "Suggest a habit"'s (docs/foresight.md section
 13.3); `pnpm --filter @almodeer/eval handover` runs the closure pack letter's (docs/closure-and-portfolio.md
-section 11.2). Each replays recorded responses in CI, so they are fast, free and repeatable, and each scores
+section 11.2); `pnpm --filter @almodeer/eval conversation` runs the project conversation's
+(docs/conversation.md section 12.4). Each replays recorded responses in CI, so they are fast, free and repeatable, and each scores
 against `thresholds.json`.
 
 ## Ask's recordings and the "fails on change" guard
@@ -71,3 +72,29 @@ against `thresholds.json`.
 - `handover/recordings/recorded-with.json` keeps the fingerprint of the prompt and the schema
   (`handoverFingerprint` in `handover/run.ts`) that a live run last recorded. It is `null`: no live run has
   been made, as no key is configured.
+
+## The project conversation's recordings and its guard
+
+- `conversation` replays `conversation/recordings`: 40 hand-written exchanges of 3 to 12 messages
+  (`conversation/cases.ts`), 20 in English and 20 in Arabic, 8 of them mixing the two, asked through the same
+  request and checks as the server's `propose_from_conversation` job, scored against `thresholds.json`
+  ("conversation", E157): the expert's proposal kept from the right messages and the right person in at least 20
+  of 24; one kept where there is nothing to record in at most 1 of 10; none kept in the 3 exchanges where one
+  person says what another will do or the 3 about something personal; and none kept with a figure its quotes lack
+  or a date other than the expert's. A fifth was added on 22 December 2026, before any live run: at most 2 kept
+  beside the expert's. The stand-ins give 22 of 24 right, and 0 of each of the others.
+- **Changed on 22 December 2026, before any live run.** Two more thresholds of that day are gone: "asSaid", the
+  cards shown in the message's own words, and "whyLeftOff", the cards shown without Deputy's reason, with the 56
+  ordinary exchanges that measured both. They held to a number what is no longer a fault: a card now keeps Deputy's
+  title only when every word of it is the sentence's own, says the sentence itself otherwise, and never shows a reason
+  of Deputy's (`docs/conversation.md` section 12.2). How many cards say the sentence is still counted and printed, by
+  language, and nothing is held to it: with the stand-ins, 6 of 11 in English and 10 of 11 in Arabic. Every other
+  threshold stands as it was.
+- The hand-written stand-ins are recorded **once, when the set is added**, as the habit's and the letter's are:
+  `conversation:hand-written` refuses once any recording is there, and outright once a live run's are. A change
+  to the prompt or the schema changes every recording's key, so the replay here and in CI
+  (`src/conversation.test.ts`) finds none and fails until `conversation:record`, with `ANTHROPIC_API_KEY` and
+  `AI_MODEL`, records again and meets the thresholds.
+- `conversation/recordings/recorded-with.json` keeps the fingerprint of the prompt and the schema
+  (`conversationFingerprint` in `conversation/run.ts`) that a live run last recorded. It is `null`: no live run
+  has been made, as no key is configured.

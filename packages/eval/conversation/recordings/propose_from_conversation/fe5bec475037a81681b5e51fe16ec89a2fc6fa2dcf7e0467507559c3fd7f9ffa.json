@@ -1,0 +1,31 @@
+{
+  "key": "fe5bec475037a81681b5e51fe16ec89a2fc6fa2dcf7e0467507559c3fd7f9ffa",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.909Z",
+  "output": {
+    "commitments": [
+      {
+        "quotes": [
+          {
+            "message": "M3",
+            "words": "I’ll redraw the booking screen and share it tomorrow."
+          }
+        ],
+        "owner": "T1",
+        "title": "Redraw the booking screen and share it",
+        "dateWords": "tomorrow",
+        "why": "The writer takes on the redrawing and says when it will be shared.",
+        "repeats": "none"
+      }
+    ],
+    "decisions": []
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

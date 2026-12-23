@@ -99,3 +99,8 @@ jobs:
 
       - name: Suggest a habit evaluation (recorded responses)
         run: pnpm --filter @almodeer/eval habit
+
+      # The project conversation's set (docs/conversation.md section 12.4), guarded the same way
+      # (conversation:record).
+      - name: Project conversation evaluation (recorded responses)
+        run: pnpm --filter @almodeer/eval conversation

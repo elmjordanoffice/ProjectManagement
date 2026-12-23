@@ -64,3 +64,6 @@ export * from './matters';
 export * from './callBrief';
 export * from './betweenSides';
 export * from './deliverableMilestone';
+export * from './conversation';
+export * from './saidDates';
+export * from './messageRecords';

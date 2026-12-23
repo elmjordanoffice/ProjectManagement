@@ -8,9 +8,12 @@
  * Ask draws on contract passages, confirmed register entries, decisions, change requests, the
  * documents sent as their reader reads them, the organisation's copy of other projects' lessons and
  * the Library's items. It never draws on stakeholder rows, the reading's issues
- * (Deputy's own words) or task comments, and search never returns check-ins, stand-up answers,
+ * (Deputy's own words), task comments or the conversation's messages, and search never returns check-ins, stand-up answers,
  * retrospective notes, people prompts, the private review or transcripts (decision E82): those are
  * about people or are the managers' working notes. Drafts are not records yet, so they are left out.
+ *
+ * A message is left out before anything is read of it, of what the asker is shown beneath "nothing found"
+ * too: when something said matters it has become a record, and that is what Ask cites (decision E158).
  */
 import { sql, type Tx } from '@almodeer/db';
 import { fitItems, type AskItem } from '@almodeer/ai';
@@ -136,7 +139,7 @@ export async function searchAsAsked(
             from app.search_everywhere(${words}, ${scope.projectId}::uuid)`,
       )
     ).rows
-      .filter(keep)
+      .filter((r) => r.kind !== 'message' && keep(r))
       .sort((a, b) => b.rank - a.rank || a.id.localeCompare(b.id));
     rows.forEach((row, place) => {
       const key = `${row.kind}:${row.id}`;

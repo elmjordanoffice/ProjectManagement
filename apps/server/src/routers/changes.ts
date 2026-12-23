@@ -35,6 +35,7 @@ import {
   type ChangeDocRow,
 } from '../decisions/changes';
 import { queueDecisionJob } from '../decisions/jobs';
+import { recordRequest } from '../decisions/requests';
 import { optionsOf, optionView, readDecisions, readingOf, type DecisionRow } from '../decisions/load';
 import { REGISTER_FORMATS, signRegisterLink } from '../money/links';
 import { draftMomentLessons } from '../knowledge/moments';
@@ -203,31 +204,7 @@ export const changesRouter = router({
   record: orgProcedure
     .input(projectInput.extend({ request: z.string().trim().min(1).max(4000), receivedOn: isoDate, fromPersonId: z.uuid().nullable(), origin: z.enum(CHANGE_ORIGINS), language }))
     .mutation(({ ctx, input }) =>
-      ctx.run(async (tx) => {
-        await requireManager(tx, input.projectId);
-        const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
-        if (input.receivedOn > today) throw bad('dateInFuture');
-        const assess = await assessmentFor(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, input.receivedOn);
-        const change = (
-          await tx.execute<{ id: string; number: number }>(
-            sql`insert into change_request (id, org_id, project_id, number, origin, request, received_on, from_person_id, assess_by, assess_rule_id, created_by)
-                values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, 1, ${input.origin}, ${input.request}, ${input.receivedOn}, ${input.fromPersonId},
-                        ${assess?.on ?? null}, ${assess?.ruleId ?? null}, app.user_id())
-                returning id, number`,
-          )
-        ).rows[0]!;
-        const decision = (
-          await tx.execute<{ id: string }>(
-            sql`insert into decision (id, org_id, project_id, kind, question, change_request_id, decide_by, options, raised_on, created_by)
-                values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, 'request', ${input.request.slice(0, 500)}, ${change.id}, ${assess?.on ?? null},
-                        ${JSON.stringify(requestOptions(input.language))}::jsonb, ${today}, app.user_id())
-                returning id`,
-          )
-        ).rows[0]!;
-        // Deputy reads the request against the contract's reading; before the first reading there is nothing to read it against.
-        if (ctx.ai().available && (await latestRun(tx, input.projectId, true))) await queueDecisionJob(tx, ctx.orgId, 'check_request', decision.id, input.language);
-        return { id: change.id, number: change.number, assessBy: assess?.on ?? null };
-      }),
+      ctx.run((tx) => recordRequest(tx, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY, deputy: ctx.ai().available }, input)),
     ),
 
   /** Corrects a request while it is being assessed: its words, the day it was received and who it came from. The date to assess it by follows. */

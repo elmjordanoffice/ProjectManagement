@@ -20,9 +20,12 @@ export type PackItemType = (typeof PACK_ITEM_TYPES)[number];
  */
 export type PackOffer = 'proposed' | 'offered' | 'keep_first' | 'never';
 
-/** One row of the archive's index, as a pack reads it for a party. */
+/**
+ * One row of the archive's index, as a pack reads it for a party. A file sent in the team's conversation is
+ * no candidate: it is the team's own until a manager keeps it in the archive, and is then a file like any other.
+ */
 export interface PackCandidate {
-  type: ArchiveItemType;
+  type: Exclude<ArchiveItemType, 'conversation_file'>;
   /** A file's kind, a plan's kind, a document's kind. */
   subKind: string | null;
   lifecycle: string;

@@ -23,6 +23,8 @@ import { portfolioAr } from './portfolioAr';
 import { benefitsAr } from './benefitsAr';
 import { closureAr } from './closureAr';
 import { todayAllAr } from './todayAllAr';
+import { conversationAr } from './conversationAr';
+import { conversationRecordsAr } from './conversationRecordsAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
 import { plansAr } from './plansAr';
@@ -2483,8 +2485,10 @@ export const ar: Messages = {
       rehearse_failures: 'جمع مؤشرات التمرين في طرق قد يُخفق بها المشروع',
       suggest_habit: 'اقترح عادة لمراجعتك الخاصة',
       draft_handover_letter: 'صاغ رسالة حزمة إغلاق',
+      propose_from_conversation: 'بحث في المحادثة عن التزامات وقرارات',
     },
     askedBy: 'بطلب من {name}',
+    whenOpened: 'يعمل تلقائيًا عند فتح أحد مديري المشروع المحادثة أو صفحة اليوم',
     failed: 'توقف قبل أن ينتهي',
     outcomes: { approved: 'اعتُمد', rejected: 'رُفض', superseded: 'حلّ محله ردّ لاحق' },
     waiting: 'لم يُراجَع بعد',
@@ -3777,4 +3781,6 @@ export const ar: Messages = {
   ...plansAr,
   ...readingAr,
   ...shellAr,
+  conversation: conversationAr,
+  conversationRecords: conversationRecordsAr,
 };

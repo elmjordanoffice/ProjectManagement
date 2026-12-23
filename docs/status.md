@@ -915,6 +915,30 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 
 Phase 3, living plans: step 3a (contract dates and money), the interface redesign, step 3b (spaces and registers), step 3c (reports and the sponsor), step 3f (new projects, work in sprints, the Jira import, continuous flow and converting) and step 3h (knowledge and archive) have passed their gates, and so have Phase 4 (foresight), in its two parts 4a and 4b, and Phase 5's project-management parts (designed in `closure-and-portfolio.md`), in its three parts 5a the closure pack, 5b benefits after go-live and 5c the portfolio, with the three questions in `prd.md` section 2.6 taken as recommended. By the owner's build order of 13 December 2026, one Today across a person's projects is next and is being built (designed in `one-today.md`: Today gains the scope "All my projects" for anyone with a role on two or more projects, with every project's lines in one list and their projects worst first; decisions E132 to E143 and two questions for you in `prd.md` section 2.7), then 3g (conversation), and last 3d and 3e (meetings and minutes) with the Microsoft work (Teams, Outlook and email). The gates of Phases 1a, 1b and 2, and the live runs of the Ask, rehearsal, habit and handover evaluations, wait on the Anthropic key; the store gate waits on the owner's accounts.
 
+**Step 3g-a, the project conversation, has its server side built and tested; its screens are not built yet, and its gate is not passed.** How it holds the volume it was designed for was measured four times (`conversation.md` section 13.6), each time for five minutes, with 50,000 messages in one channel, 200 open browsers and 5 messages a second, on a machine with four processors that other builds were using. In the third run it met every number, the second one barely; in the fourth it missed the first two:
+
+| At the 95th percentile | To meet | First run | Second run | Third run | Fourth run |
+|---|---|---|---|---|---|
+| Opening the channel, while they write | 200 ms | 316 ms | 274 ms | 185 ms | 283 ms |
+| A message reaching another browser | 1,000 ms | 1,800 ms | 1,400 ms | 949 ms | 1,381 ms |
+| Searching the channel, while they write | 500 ms | – | 229 ms | 224 ms | 275 ms |
+
+One thing remains before that part of the gate is called done: the first two times are still to be confirmed on a machine with nothing else to do. The fourth run began on a quiet machine, but its load rose from 1.65 to 19.5 on four processors before it ended. The server's memory, which stood at 1,045 MB after the third run, has been looked at and is not a leak: what was in use came to 197 MB with the 200 browsers open and 189 MB once they had left.
+
+**What a card of Deputy's holds was made much simpler on 22 December 2026.** Three independent checks each found another way for a colleague's words, or news told in plain words, to stand on a card that did not show where they came from. So the way of doing it was replaced and not mended again (`conversation.md` sections 6 and 12.2). What is true now:
+- **A card holds the sentence that was said,** who said it, and what it answers or the reason that was given. It has a short title only when every word of that title is in the sentence; otherwise the card says the sentence itself. Deputy's own reason is not kept. A test makes answers of every kind out of other people's messages and finds none of their words on a card, in a record, in the database or in what the sponsor reads.
+- **Nobody records a day they have not read:** the button says it, "Add to the plan, due Thursday 11 March". A card that lacks a short title, a day or a reason opens the sheet instead.
+- **A later word of the same person** ("Sorry, make that Sunday") takes the day off when it can be about nothing else, and is shown beside the day when it may be. Anything else they say moves nothing.
+- **A sentence that is on record is not suggested again,** whatever the record was called.
+- **The task a sentence names is part of it.** "I will finish [this task]" and the same of another are two promises. If the message is edited to name another task, a card that waits goes, and what was recorded still shows the task it was made from.
+- **One card that cannot be saved costs no other,** and Deputy is never asked about the same messages without end.
+
+Its limits, in plain words:
+- **Most cards show a sentence and not a title.** With the hand-written answers of the evaluation, 6 of 11 cards in English and 10 of 11 in Arabic. Whoever records it shortens it.
+- **Some ways of taking a day back are missed,** such as "Let's say next week." or «خلها الأسبوع الجاي.» in a later message. The words the day came from stand beside it for that reason.
+- **The same promise made in two messages can give two cards,** and two promises in one sentence give one. So do two sentences that differ only in a risk or another record whose name Deputy is not told. A message with two promises that a manager recorded by hand is suggested again for both.
+- **How a live model fares is not known** until a run with the key: the evaluation's answers are written by hand. Deputy is still asked for a reason that nobody reads, until the task is next recorded.
+
 The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Each note also lists the honest limits that its step's report here will state once the step is built (`living-plans.md` section 16, `spaces-and-registers.md` section 19, `reports-and-sponsor.md` section 19.1 and `meetings-and-minutes.md` section 17).
 
 ## Open decisions for the owner

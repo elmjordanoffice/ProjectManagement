@@ -41,3 +41,5 @@ export * from './slipWords';
 export * from './chainWords';
 export * from './frameWords';
 export * from './planWords';
+export * from './conversationWords';
+export * from './conversationRecordWords';

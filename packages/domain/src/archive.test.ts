@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultLifecycle, filesOrder, foldTag, groupItems, matchesFilters, suggestTags, FileTagsSchema } from './archive';
+import { ARCHIVE_GROUP_KINDS, defaultLifecycle, filesOrder, foldTag, groupItems, groupKindOf, matchesFilters, suggestTags, FileTagsSchema, type ArchiveItemType } from './archive';
 
 describe('tags', () => {
   it('folds Arabic as search does, so «موافقات» and «الموافقات» are one tag', () => {
@@ -36,6 +36,15 @@ describe('the Files view', () => {
     for (const by of ['kind', 'stage', 'month'] as const) expect(groupItems(items, by).flatMap((g) => g.items.map((i) => i.id)).sort()).toEqual(['a', 'b', 'c']);
     expect(groupItems(items, 'month').map((g) => g.key)).toEqual(['2026-11', '2026-03']);
     expect(groupItems(items, 'kind').map((g) => g.key)).toEqual(['plans', 'files']);
+  });
+
+  it('has a group of its own for every kind of item, the conversation’s files last', () => {
+    const types = Object.keys(groupKindOf) as ArchiveItemType[];
+    const all = types.map((type) => ({ ...item(type, '2027-03-08'), type }));
+    expect(groupItems(all, 'kind').map((g) => [g.key, g.items.map((i) => i.id)])).toEqual([
+      ['sources', ['source']], ['plans', ['plan']], ['outgoing', ['outgoing']], ['files', ['file']], ['task_files', ['task_file']], ['conversation_files', ['conversation_file']],
+    ]);
+    expect(groupItems(all, 'kind').map((g) => g.key)).toEqual([...ARCHIVE_GROUP_KINDS]);
   });
 
   it('filters by tag, lifecycle, who added it and words, folded as search folds them', () => {

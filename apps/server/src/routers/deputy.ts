@@ -23,7 +23,7 @@ type ActionRow = {
   task: schema.AssistantTask;
   subject_type: schema.AssistantSubject;
   subject_id: string;
-  requested_by_name: string;
+  requested_by_name: string | null;
   status: 'succeeded' | 'failed';
   error: string | null;
   kept: number;
@@ -57,7 +57,7 @@ export const deputyRouter = router({
                            from assistant_action_event e where e.action_id = a.id), '[]'::jsonb) as events,
                  -- Read as the reader reads plans and documents: a job on one they may not open keeps its row and says no name.
                  pl.id as plan_id, pl.kind as plan_kind, o.kind as document_kind, o.title as document_title
-          from assistant_action a join app_user u on u.id = a.requested_by join project p on p.id = a.project_id
+          from assistant_action a left join app_user u on u.id = a.requested_by join project p on p.id = a.project_id
           left join plan_run pr on a.subject_type = 'plan_run' and pr.id = a.subject_id left join plan_document pl on pl.id = pr.document_id
           left join outgoing o on a.subject_type = 'outgoing' and o.id = a.subject_id
           where a.project_id = ${input.projectId} ${input.cursor ? sql`and a.id < ${input.cursor}` : sql``}
@@ -71,7 +71,8 @@ export const deputyRouter = router({
           task: r.task,
           subject: { type: r.subject_type, id: r.subject_id },
           about: writtenBy(r),
-          requestedBy: r.requested_by_name,
+          // Empty for Deputy's reading of the conversation: nobody asks for one, and who opened the page is not held (docs/conversation.md section 10).
+          requestedBy: r.requested_by_name ?? '',
           status: r.status,
           error: r.error,
           kept: r.kept,

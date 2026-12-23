@@ -1,0 +1,35 @@
+{
+  "key": "04bab23d47de76793232593b25043a66b9bad9a1e620d1970fc5968269d9e7fe",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.939Z",
+  "output": {
+    "commitments": [
+      {
+        "quotes": [
+          {
+            "message": "M1",
+            "words": "هل يمكنك مراجعة خطة نقل البيانات"
+          },
+          {
+            "message": "M3",
+            "words": "نعم، أراجعها يوم الثلاثاء."
+          }
+        ],
+        "owner": "T3",
+        "title": "مراجعة خطة نقل البيانات",
+        "dateWords": "يوم الثلاثاء",
+        "why": "طُلبت المراجعة، وجاءت الموافقة مع اليوم.",
+        "repeats": "none"
+      }
+    ],
+    "decisions": []
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

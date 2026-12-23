@@ -1,0 +1,31 @@
+{
+  "key": "1ec9ab21621d29b35054020681108a72e88cf9490dc838a0a7e3eb1bf78c1dbc",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.936Z",
+  "output": {
+    "commitments": [
+      {
+        "quotes": [
+          {
+            "message": "M4",
+            "words": "سأصحّح ساعة الخادم وأعيد تشغيل الاختبارات."
+          }
+        ],
+        "owner": "T1",
+        "title": "تصحيح ساعة الخادم وإعادة تشغيل الاختبارات",
+        "dateWords": "يوم الأحد",
+        "why": "المتحدث هو من سيصحّح الساعة.",
+        "repeats": "none"
+      }
+    ],
+    "decisions": []
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "key": "58f1eea2363ac24db10698db76100e8d244fd9aab57aeb78ad17c04d60fe26bb",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.945Z",
+  "output": {
+    "commitments": [],
+    "decisions": [
+      {
+        "quotes": [
+          {
+            "message": "M3",
+            "words": "we test on phones first, then on computers."
+          }
+        ],
+        "question": "Where do we test first?",
+        "chosen": "On phones first, then on computers",
+        "reasonWords": "Most clinics will use phones.",
+        "why": "It is stated as decided.",
+        "repeats": "none"
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -17,7 +17,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { mustReadDecision, optionsOf } from '../decisions/load';
-import { evidenceFor } from './decisions';
+import { evidenceFor } from '../decisions/record';
 import { todayOf } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { refreshStatus, type StatusRun } from '../status/pipeline';

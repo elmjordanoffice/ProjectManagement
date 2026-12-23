@@ -1,0 +1,31 @@
+{
+  "key": "35bfdc4806602359b7b83f9e1946d52cb9490cdaaaa0a5996dce92c133769260",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.936Z",
+  "output": {
+    "commitments": [
+      {
+        "quotes": [
+          {
+            "message": "M3",
+            "words": "سأعيد تشغيل الـ test environment اليوم وأخبركم."
+          }
+        ],
+        "owner": "T1",
+        "title": "إعادة تشغيل الـ test environment",
+        "dateWords": "اليوم",
+        "why": "المتحدث هو من سيعيد التشغيل، واليوم مذكور.",
+        "repeats": "none"
+      }
+    ],
+    "decisions": []
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

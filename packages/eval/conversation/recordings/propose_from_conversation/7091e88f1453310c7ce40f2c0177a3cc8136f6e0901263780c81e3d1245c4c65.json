@@ -1,0 +1,31 @@
+{
+  "key": "7091e88f1453310c7ce40f2c0177a3cc8136f6e0901263780c81e3d1245c4c65",
+  "task": "propose_from_conversation",
+  "promptVersion": "propose-from-conversation-2026-12-22",
+  "model": "hand-written-conversation-eval",
+  "recordedAt": "2026-12-22T06:35:27.920Z",
+  "output": {
+    "commitments": [
+      {
+        "quotes": [
+          {
+            "message": "M3",
+            "words": "I will rerun the lab interface tests on Wednesday"
+          }
+        ],
+        "owner": "T3",
+        "title": "Rerun the lab interface tests",
+        "dateWords": "on Wednesday",
+        "why": "The writer says which tests they will rerun and on which day.",
+        "repeats": "none"
+      }
+    ],
+    "decisions": []
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

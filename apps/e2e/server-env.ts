@@ -32,4 +32,6 @@ export const SERVER_ENV: Record<string, string> = {
   ALMODEER_TODAY: '2027-03-10',
   // The journeys move the pinned day (POST /api/dev/today), as closing Sprint 4 on its last day needs. Set here alone, never on the demo.
   ALMODEER_DEV_CLOCK: '1',
+  // Deputy reads a message as soon as it is posted, not five minutes later.
+  ALMODEER_DEPUTY_WAIT_MINUTES: '0',
 };
