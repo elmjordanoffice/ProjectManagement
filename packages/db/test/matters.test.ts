@@ -1,5 +1,5 @@
 /**
- * What a person puts off with "Not this week" (migration 0121): kept with them, read by them alone, on a
+ * What a person puts off with "Not this week" (migrations 0121 and 0130): kept with them, read by them alone, on a
  * project they can see, and never mixed with what they have seen of a space.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import { Conn, DEMO, OTHER, prepareTestDatabase, U, type Query } from './harness
 let app: Conn;
 const P = DEMO.project;
 const pin = (q: Query) => q("select set_config('app.today', '2027-03-10', true)");
-const putOff = (q: Query, project: string, key: string, until: string | null) => q('select app.put_off_matter($1, $2, $3::date)', [project, key, until]);
+const putOff = (q: Query, project: string, parts: string | string[], until: string | null) => q('select app.put_off_matters($1, $2::text[], $3::date)', [project, [parts].flat(), until]);
 const kept = async (q: Query, project = P) => (await q("select put_off from last_seen where project_id = $1 and space = 'matters'", [project]))[0]?.put_off ?? null;
 
 beforeAll(async () => {
@@ -43,6 +43,18 @@ describe('a matter put off', () => {
     });
   });
 
+  it('keeps every part of a matter of many, and brings them all back together', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await pin(q);
+      const parts = Array.from({ length: 200 }, (_, i) => `chain:01a2309f-0000-7000-8000-${String(i).padStart(12, '0')}`);
+      await putOff(q, P, 'a', '2027-03-14');
+      await putOff(q, P, parts, '2027-03-14');
+      expect(Object.keys((await kept(q)) ?? {})).toHaveLength(201);
+      await putOff(q, P, parts, null);
+      expect(await kept(q)).toEqual({ a: '2027-03-14' });
+    });
+  });
+
   it('leaves what the person has seen of Today as it was', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       await pin(q);
@@ -60,9 +72,10 @@ describe('a matter put off', () => {
     await expect(app.as(null, null, (q) => putOff(q, P, 'a', '2027-03-14'))).rejects.toThrow(/project not found/);
   });
 
-  it('is written through the function only, with a key and a limited size', async () => {
+  it('is written through the function only, with parts it can keep', async () => {
     await expect(app.as(U.layla.id, DEMO.org, (q) => q("update last_seen set put_off = '{}'"))).rejects.toThrow(/permission denied/);
-    await expect(app.as(U.layla.id, DEMO.org, (q) => putOff(q, P, '', '2027-03-14'))).rejects.toThrow(/invalid/);
-    await expect(app.as(U.layla.id, DEMO.org, (q) => putOff(q, P, 'x'.repeat(201), '2027-03-14'))).rejects.toThrow(/invalid/);
+    for (const parts of [[], [''], ['a', 'x'.repeat(201)], Array.from({ length: 501 }, (_, i) => `p${i}`)]) {
+      await expect(app.as(U.layla.id, DEMO.org, (q) => putOff(q, P, parts, '2027-03-14'))).rejects.toThrow(/invalid/);
+    }
   });
 });

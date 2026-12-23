@@ -13,6 +13,7 @@ import {
   comingUpDays,
   laterRows,
   managerMatters,
+  matterLeft,
   mattersOf,
   todayCounts,
   weekOf,
@@ -68,13 +69,25 @@ async function compose(ctx: DigestContext, projectId: string): Promise<ProjectMa
   if (!project?.role) throw notOnProject();
   if (project.archivedOn) throw new TRPCError({ code: 'BAD_REQUEST', message: 'projectArchived' });
   const head = { project: { id: project.id, name: project.name, code: project.code, identity: project.identity, finishesOn: project.finishesOn }, role: project.role, today: todayIn(project.timeZone, ctx.config.ALMODEER_TODAY) };
+  // What the person put off is left here for every role alike, so no list can forget it.
+  const putOff = await putOffUntilLater(ctx, projectId, head.today);
+  const kept = (matters: Matter[]) => matters.filter((m) => !matterLeft(m, putOff));
   if (project.role !== 'manager' && project.role !== 'co_manager') {
-    return { ...head, matters: mattersOf(await composeDigest(ctx, projectId)), later: [], comingUp: [], people: 0 };
+    return { ...head, matters: kept(mattersOf(await composeDigest(ctx, projectId))), later: [], comingUp: [], people: 0 };
   }
-  return { ...head, ...(await forManagers(ctx, projectId, head.today, project.role === 'manager')) };
+  const { matters: all, rows, later, people } = await forManagers(ctx, projectId, head.today, project.role === 'manager');
+  const matters = kept(all);
+  return { ...head, matters, later, comingUp: comingUpDays(rows, matters, head.today), people };
 }
 
-async function forManagers(ctx: DigestContext, projectId: string, today: string, pm: boolean): Promise<Pick<ProjectMatters, 'matters' | 'later' | 'comingUp' | 'people'>> {
+/** The parts of matters the person has put off to a day that has not come. */
+async function putOffUntilLater(ctx: DigestContext, projectId: string, today: string): Promise<ReadonlySet<string>> {
+  const { rows } = await asPerson(ctx, (tx) => tx.execute<{ put_off: Record<string, string> }>(sql`select put_off from last_seen where project_id = ${projectId} and user_id = app.user_id() and space = 'matters'`));
+  return new Set(Object.entries(rows[0]?.put_off ?? {}).filter(([, until]) => until > today).map(([part]) => part));
+}
+
+/** What the managers' own pages hold of the project: its matters, and the dated and undated work around them. */
+async function forManagers(ctx: DigestContext, projectId: string, today: string, pm: boolean): Promise<{ matters: Matter[]; rows: ComingUp[]; later: LaterRow[]; people: number }> {
   const call = await callerFor(ctx);
   const input = { projectId };
   const list = await call.commitments.list(input);
@@ -93,10 +106,9 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     deliveries, decisions, changes, drafting: await call.drafting.state(input), prompts,
   })!;
   const asked = await call.notHeard.askedForDate(input);
-  const { putOff, week } = await asPerson(ctx, async (tx) => {
-    const kept = (await tx.execute<{ put_off: Record<string, string> }>(sql`select put_off from last_seen where project_id = ${projectId} and user_id = app.user_id() and space = 'matters'`)).rows[0]?.put_off ?? {};
-    const days = (await tx.execute<{ working_weekdays: number[] }>(sql`select working_weekdays from project where id = ${projectId}`)).rows[0]!.working_weekdays;
-    return { putOff: new Set(Object.entries(kept).filter(([, until]) => until > today).map(([key]) => key)), week: weekOf(today, weekStartOf(days)) };
+  const week = await asPerson(ctx, async (tx) => {
+    const { rows } = await tx.execute<{ working_weekdays: number[] }>(sql`select working_weekdays from project where id = ${projectId}`);
+    return weekOf(today, weekStartOf(rows[0]!.working_weekdays));
   });
 
   const open = decisions.decisions.filter((d) => d.status === 'open');
@@ -106,6 +118,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     pm,
     today,
     factsToCheck: reading.counts?.proposed ?? 0,
+    reading: reading.run?.id ?? null,
     commitments: list.commitments,
     people: new Map(list.people.map((p) => [p.id, { name: p.name, side: sideOf(p.partyKind) }])),
     asked: new Map(asked.map((a) => [a.taskId, { on: a.askedOn }])),
@@ -123,7 +136,6 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     sprint: moments.cards.length > 0 ? { cards: moments.cards, sprint: moments.sprint?.number ?? null } : null,
     due,
     lookBacks: decisions.decisions.filter((d) => d.toLookBack).map((d) => ({ decisionId: d.id, question: d.question, lookBackOn: d.lookBackOn!, decidedOn: d.decidedOn })),
-    left: putOff,
   };
   const matters = managerMatters(sources);
 
@@ -160,5 +172,5 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     ...decisions.decisions.flatMap((d): ComingUp[] => (d.status === 'decided' && d.lookBackOn && d.outcome === null ? [{ kind: 'look_back', on: d.lookBackOn, decisionId: d.id, question: d.question }] : [])),
     ...(warning?.worse ? [{ kind: 'status' as const, on: warning.worse.on, status: warning.worse.status }] : []),
   ];
-  return { matters, later, comingUp: comingUpDays(rows, matters, today), people: prompts };
+  return { matters, rows, later, people: prompts };
 }

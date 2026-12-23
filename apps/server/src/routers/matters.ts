@@ -93,15 +93,16 @@ export const mattersRouter = router({
 
   /**
    * "Not this week": the matter leaves the list, and the number, until the day given, within the next
-   * two weeks; on every device, because it is kept with the person. No day brings it back at once.
+   * two weeks; on every device, because it is kept with the person. What is put off is what the matter is
+   * made of (`Matter.parts`), so it comes back sooner when anything is added to it. No day brings it back at once.
    */
   putOff: orgProcedure
-    .input(projectInput.extend({ key: matterKey, until: isoDate.nullable() }))
+    .input(projectInput.extend({ parts: z.array(matterKey).min(1).max(500), until: isoDate.nullable() }))
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
         if (input.until !== null && (input.until <= today || input.until > addCalendarDays(today, 14))) throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
-        await tx.execute(sql`select app.put_off_matter(${input.projectId}, ${input.key}, ${input.until}::date)`);
+        await tx.execute(sql`select app.put_off_matters(${input.projectId}, ${sql.param(input.parts)}::text[], ${input.until}::date)`);
         return { ok: true as const };
       }),
     ),
