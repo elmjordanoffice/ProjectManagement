@@ -397,18 +397,19 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
 
 test('S2 and R11: each role is offered only the register pages and views that hold an entry it may read', async ({ page }) => {
   test.setTimeout(180_000);
-  const planPages = async () => {
+  // The register pages join the list once the app knows which entries this person may read, so those they should have are waited for.
+  const planPages = async (held: string[] = []) => {
     await mainNav(page).getByRole('link', { name: 'Plan', exact: true }).click();
     await expect(heading(page, 'Plan')).toBeVisible();
+    await expect.poll(() => namesIn(page, 'Pages in Plan')).toEqual(expect.arrayContaining(held));
     return namesIn(page, 'Pages in Plan');
   };
   await switchTo(page, 'layla', '/today');
-  expect(await planPages()).toEqual(expect.arrayContaining(['Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons']));
+  await planPages(['Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons']);
 
   // Yousef owns a risk and a dependency, is named in the lesson and the stand-up, and holds R on two deliverables.
   await switchTo(page, 'yousef', '/today');
-  const yousef = await planPages();
-  expect(yousef).toEqual(expect.arrayContaining(['Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons']));
+  const yousef = await planPages(['Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons']);
   expect(yousef).not.toContain('Scope and quality');
   await page.goto('/plan/stakeholders');
   // He reads no stakeholder row (decision E37): the page holds the communication plan alone, and only his messages.
@@ -426,8 +427,7 @@ test('S2 and R11: each role is offered only the register pages and views that ho
 
   // Omar, the sponsor, reads every confirmed entry, read-only, and the stakeholders through the shared view.
   await switchTo(page, 'omar', '/today');
-  const omar = await planPages();
-  expect(omar).toEqual(expect.arrayContaining(['Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons']));
+  await planPages(['Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons']);
   await page.goto('/plan/stakeholders');
   await expect(answer(page, '1 person to manage closely: Salma Rahman.')).toBeVisible();
   // No assessment and no rating of our side reaches the sponsor: Hana is listed off the map, unrated.
