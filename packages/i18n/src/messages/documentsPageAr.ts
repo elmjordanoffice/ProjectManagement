@@ -42,6 +42,7 @@ export const documentsPageAr: typeof documentsPageEn = {
   },
   before: {
     title: 'قبل أرشفة المشروع',
+    done: 'إغلاق المشروع',
     checks: 'من {total} في فحص الأرشفة',
     pack: plural({ one: 'ملف في حزمة الإغلاق', two: 'ملفان في حزمة الإغلاق', few: 'ملفات في حزمة الإغلاق', many: 'ملفًا في حزمة الإغلاق', other: 'ملف في حزمة الإغلاق' }),
   },
@@ -76,7 +77,6 @@ export const documentsPageAr: typeof documentsPageEn = {
   stages: { initiating: 'الانطلاق', planning: 'التخطيط', executing: 'التسليم', closing: 'الإغلاق' },
   nothing: 'لا شيء بعد',
   all: 'كلها، {count}',
-  everyKind: 'عرض كل الأنواع',
   rest: plural({ one: 'عرض الملف الباقي', two: 'عرض الملفين الباقيين', few: 'عرض الملفات الباقية، {count}', many: 'عرض الملفات الباقية، {count}', other: 'عرض الملفات الباقية، {count}' }),
   columns: { name: 'الاسم', what: 'النوع', state: 'الحالة', date: 'التاريخ' },
   what: {

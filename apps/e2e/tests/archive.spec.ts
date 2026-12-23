@@ -1,6 +1,6 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
+import { drawn, expectAccessible, expectPage, heading, presetLook, signInAs, trpc, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge } from './knowledge-fixture';
 import { qamarLabId } from './qamar-lab';
@@ -11,8 +11,8 @@ import { moveDay } from './wadi-ghaim';
  * app as its fixture and its knowledge play it, as `pnpm db:seed` leaves it (the lessons its moments
  * drafted confirmed or set aside), on a database made afresh, with the day pinned to 10 March 2027:
  *
- * - H1: Hana opens Documents and lands on Files: the sentence, CR-2 waiting first, the 17 items by kind,
- *   by stage and by month, and the full table; on a 390-wide phone, two columns.
+ * - H1: Hana opens Documents: what waits is the page's first words, CR-2 without its signed copy; then the 17 files by
+ *   kind, by stage and newest first, and as a list; on a 390-wide phone they are rows.
  * - H2: Yousef, Omar, Salma and Noura Al-Faisal each see what section 17 gives them; Lina is offered no QLR.
  * - H3: Hana finds the user guide by "released" and the certificate by its description; adds version 2
  *   of the guide and marks it Approved; on QPP the scanned contract is kept in the archive instead.
@@ -40,6 +40,11 @@ async function open(browser: Browser, who: keyof typeof USERS, at: string, size:
   return page;
 }
 
+/** The files on the page, on whichever shelf they stand; the checks before archiving are no files. */
+const files = (page: Page): Locator => page.getByRole('main').getByRole('listitem').filter({ hasNotText: 'checks in place' });
+const file = (page: Page, name: RegExp): Locator => files(page).getByRole('link', { name });
+const find = (page: Page) => page.getByRole('searchbox', { name: 'Find a file' });
+
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(300_000);
   resetDatabase();
@@ -51,35 +56,51 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-test('H1: Hana lands on Files, with what waits for her first, every grouping and the full table', async ({ browser }) => {
+test('H1: Hana finds what waits for her first, then every file by kind, by stage, by its day and as a list', async ({ browser }) => {
   const page = await open(browser, 'hana', '/plan/documents');
-  await expect(page.getByRole('status').filter({ hasText: '17 files in the archive; 1 waits for you.' })).toBeVisible();
-  const grid = page.getByRole('list', { name: 'Files' });
-  await expect(grid.getByRole('link').first()).toHaveAccessibleName(/Change request 2.*Signed.*Waits for you/);
+  await expectPage(page, 'Documents');
+  await expect(heading(page, 'A signed copy is missing')).toBeVisible();
+  await expect(page.getByText('CR-2 is signed, and only our own copy is kept here.')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link').first()).toHaveAccessibleName(/^CR-2: .*Signed/);
+  await expect(page.getByRole('button', { name: 'Add the signed copy', exact: true })).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Show all' }).click();
-  await expect(grid.getByRole('link')).toHaveCount(17);
-  for (const group of ['By kind', 'By stage', 'By month']) {
-    await page.getByRole('radio', { name: group }).click();
-    await expect(page.getByRole('main').getByRole('link')).toHaveCount(17);
-  }
-  await page.getByRole('button', { name: 'The full table' }).click();
-  await expect(page.getByRole('heading', { name: 'Every item in the archive' })).toBeVisible();
-  await expect(page.getByText('17 files')).toBeVisible();
+  await expect(files(page)).toHaveCount(17);
+  const order = page.getByRole('group', { name: 'Order' });
+  await order.getByRole('button', { name: 'Newest first' }).click();
+  await expect(files(page)).toHaveCount(17);
+  // The three stages hold all 17 between them. A long one shows its first files, and all of them at a press.
+  await order.getByRole('button', { name: 'By stage' }).click();
+  for (const [stage, n] of [['Starting up', 2], ['Planning', 2], ['Delivering', 13]] as const) await expect(page.getByRole('region', { name: stage }).getByRole('heading')).toHaveText(new RegExp(`^${stage}\\s*${n}$`));
+  await page.getByRole('button', { name: 'All 13: Delivering' }).click();
+  await expect(page.getByRole('table', { name: 'Delivering' }).getByRole('row')).toHaveCount(14);
+  await page.getByRole('button', { name: 'Show every file', exact: true }).click();
+  await order.getByRole('button', { name: 'By kind' }).click();
+  await expect(files(page)).toHaveCount(17);
+  await page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'List' }).click();
+  const table = page.getByRole('table', { name: 'List' });
+  await expect(table.getByRole('row')).toHaveCount(18);
+  await expect(table.getByRole('columnheader')).toHaveText(['Name', 'What it is', 'State', 'Date']);
   await expectAccessible(page);
   const phone = await open(browser, 'hana', '/plan/documents', 'phone');
-  await expect(phone.getByRole('list', { name: 'Files' }).getByRole('link')).toHaveCount(6);
+  await expect(files(phone)).toHaveCount(17);
+  // On a phone the files are rows, each under the one before it.
+  const [first, second] = [(await files(phone).nth(0).boundingBox())!, (await files(phone).nth(1).boundingBox())!];
+  expect(second.x).toBe(first.x);
+  expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
 });
 
 test('H2: each reader sees only what they may read, and Lina is offered no QLR', async ({ browser }) => {
   const counts = { yousef: 11, omar: 15, salma: 8 } as const;
   for (const [who, n] of Object.entries(counts) as [keyof typeof counts, number][]) {
     const page = await open(browser, who, '/plan/documents');
-    await expect(page.getByRole('status').filter({ hasText: `${n} files you can read` })).toBeVisible();
+    await expect(heading(page, `${n} files you can open`)).toBeVisible();
+    await expect(files(page)).toHaveCount(n);
     await page.context().close();
   }
+  // An observer nothing is shared with sees the files' names, and that none is open to them.
   const noura = await open(browser, 'noura', '/plan/documents');
-  await expect(noura.getByRole('list', { name: 'Files' }).getByRole('link').first()).toHaveAccessibleName(/.+/);
+  await expect(heading(noura, 'No file here is open to you yet')).toBeVisible();
+  await expect(files(noura).getByRole('link').first()).toHaveAccessibleName(/^.+ Not shared with you$/);
   const lina = await browser.newContext();
   const linaPage = await lina.newPage();
   await signInAs(linaPage, USERS.lina.email, null);
@@ -88,10 +109,12 @@ test('H2: each reader sees only what they may read, and Lina is offered no QLR',
 
 test('H3: Hana finds files by their words and descriptions, adds version 2 of the guide, and keeps a scanned contract in the archive instead', async ({ browser }) => {
   const page = await open(browser, 'hana', '/plan/documents');
-  await page.getByRole('searchbox', { name: 'Words' }).fill('signed acceptance certificate');
-  await expect(page.getByRole('list', { name: 'Files' }).getByRole('link')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Clear the filters' }).click();
-  await page.getByRole('list', { name: 'Files' }).getByRole('link', { name: /^User guide/ }).click();
+  await find(page).fill('signed acceptance certificate');
+  await expect(page.getByRole('heading', { name: '1 file has “signed acceptance certificate” in its name or description' })).toBeVisible();
+  await expect(file(page, /^Acceptance certificate/)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Clear', exact: true }).last().click();
+  await expect(files(page)).toHaveCount(17);
+  await file(page, /^User guide/).click();
   await expect(page.getByRole('status').filter({ hasText: 'Approved on 3 November 2026; version 1 of 1.' })).toBeVisible();
   await page.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Add a version' }).click();
@@ -105,14 +128,16 @@ test('H3: Hana finds files by their words and descriptions, adds version 2 of th
   await expect(page.getByRole('status').filter({ hasText: 'Approved on 10 March 2027; version 2 of 2.' })).toBeVisible();
   // On QPP, the scanned contract is refused as a source, and kept in the archive instead.
   const qpp = await trpc<{ id: string; code: string }[]>(page.request, 'projects.list', undefined, 'query');
-  const layla = await open(browser, 'layla', '/plan/documents?view=reading', 'desktop', qpp.find((p) => p.code === 'QPP')!.id);
-  await layla.getByRole('button', { name: 'Add a document' }).click();
-  const add = layla.getByRole('dialog');
+  const layla = await open(browser, 'layla', '/plan/documents', 'desktop', qpp.find((p) => p.code === 'QPP')!.id);
+  await layla.getByRole('button', { name: 'Add a file', exact: true }).first().click();
+  const add = layla.getByRole('dialog', { name: 'Add a file' });
   const picker = layla.waitForEvent('filechooser');
-  await add.getByRole('button', { name: 'Choose a file' }).click();
+  await add.getByRole('button', { name: /^Choose the file/ }).click();
   await (await picker).setFiles(`${FIXTURES}qpp-contract-scan.pdf`);
-  await add.getByRole('button', { name: 'Add document' }).click();
-  await layla.getByRole('link', { name: /qpp-contract-scan/ }).first().click();
+  await add.getByRole('radiogroup', { name: 'Should Deputy read it?' }).getByRole('radio', { name: 'Read it', exact: true }).click();
+  await add.getByRole('button', { name: 'Add it', exact: true }).click();
+  await expect(add).toBeHidden();
+  await file(layla, /^qpp-contract-scan/).first().click();
   await layla.getByRole('button', { name: 'Keep it in the archive instead' }).click();
   const keep = layla.getByRole('dialog');
   await keep.getByRole('textbox', { name: 'Description' }).fill('A scanned page of the patient portal agreement.');
@@ -143,25 +168,23 @@ test('H4: the archive check reads 9 of 10, and all 10 once CR-2’s signed copy 
 test('H5: each file previews as section 7 sets it, on a phone, a tablet and a computer', async ({ browser }) => {
   for (const size of ['phone', 'tablet', 'desktop'] as const) {
     const page = await open(browser, 'hana', '/plan/documents', size);
-    // A phone folds the filters under one button.
-    if (size === 'phone') await page.getByRole('button', { name: 'Filter the files' }).click();
-    await page.getByRole('searchbox', { name: 'Words' }).fill('certificate');
-    await page.getByRole('list', { name: 'Files' }).getByRole('link', { name: /^Acceptance certificate/ }).click();
+    await find(page).fill('certificate');
+    await file(page, /^Acceptance certificate/).click();
     await expect(page.getByText('A scan: stored and shown, never read.')).toBeVisible();
     await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible();
     await page.context().close();
   }
   const page = await open(browser, 'hana', '/plan/documents');
-  await page.getByRole('searchbox', { name: 'Words' }).fill('go-live');
-  await page.getByRole('list', { name: 'Files' }).getByRole('link', { name: /^Go-live day/ }).click();
+  await find(page).fill('go-live');
+  await file(page, new RegExp(`^${drawn('Go-live day')}`)).click();
   await expect(page.getByRole('img', { name: 'The results screen at the first clinic on go-live day.' })).toBeVisible();
   await expectAccessible(page);
 });
 
 test('H6: Hana tags the hosting letter, filters by the tag, and keeps a task’s file in the archive once', async ({ browser }) => {
   const page = await open(browser, 'hana', '/plan/documents');
-  await page.getByRole('searchbox', { name: 'Words' }).fill('hosting approval');
-  await page.getByRole('list', { name: 'Files' }).getByRole('link', { name: /^Hosting approval letter/ }).click();
+  await find(page).fill('hosting approval');
+  await file(page, /^Hosting approval letter/).first().click();
   await page.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Tags' }).click();
   const sheet = page.getByRole('dialog');
@@ -172,17 +195,27 @@ test('H6: Hana tags the hosting letter, filters by the tag, and keeps a task’s
   await sheet.getByRole('button', { name: 'Save the tags' }).click();
   await expect(page.getByText('hosting · approvals')).toBeVisible();
   await page.goto('/plan/documents');
-  await page.getByRole('button', { name: /^Tag/ }).click();
-  await page.getByRole('menuitemradio', { name: 'hosting' }).click();
-  await expect(page.getByRole('list', { name: 'Files' }).getByRole('link')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Clear the filters' }).click();
-  await page.getByRole('button', { name: 'Show all' }).click();
-  await page.getByRole('list', { name: 'Files' }).getByRole('link', { name: /^Results screen\.png/ }).click();
-  const keep = page.getByRole('dialog');
-  await keep.getByRole('textbox', { name: 'Description' }).fill('The results screen as designed.');
+  // The 17, with the guide's second version and CR-2's signed copy.
+  await expect(files(page)).toHaveCount(19);
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  const filter = page.getByRole('dialog', { name: 'Filter' });
+  await filter.getByRole('radiogroup', { name: 'Tag' }).getByRole('radio', { name: 'hosting' }).click();
+  await filter.getByRole('button', { name: 'Show 1 file', exact: true }).click();
+  await expect(files(page)).toHaveCount(1);
+  await expect(file(page, /^Hosting approval letter/)).toBeVisible();
+  // The button says that some files are left out, and its panel brings them all back.
+  await page.getByRole('button', { name: 'Filtered', exact: true }).click();
+  await filter.getByRole('button', { name: 'Show every file', exact: true }).click();
+  await expect(files(page)).toHaveCount(19);
+  // The task's file gets a name, a state and readers of its own, and stands here once.
+  await files(page).getByRole('button', { name: /^Results screen\.png/ }).click();
+  const keep = page.getByRole('dialog', { name: 'Keep this file with the project' });
+  await keep.getByRole('textbox', { name: 'In a few words, what is it?' }).fill('The results screen as designed.');
   await expectAccessible(page);
-  await keep.getByRole('button', { name: 'Keep in the archive' }).click();
-  await expect(page.getByRole('status').filter({ hasText: '19 files in the archive' })).toBeVisible();
+  await keep.getByRole('button', { name: 'Keep it', exact: true }).click();
+  await expect(keep).toBeHidden();
+  await expect(files(page).filter({ hasText: 'Results screen' })).toHaveCount(1);
+  await expect(files(page)).toHaveCount(19);
 });
 
 test('H7: Yousef finds the user guide by a word inside it, in the project and across all his projects', async ({ browser }) => {

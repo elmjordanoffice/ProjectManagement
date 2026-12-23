@@ -47,7 +47,7 @@ export function List({ of, files, open, gaps, only = null }: ListProps) {
     <View style={{ marginTop: layout === 'phone' ? 20 : 24 }}>
       {only ? (
         <View style={{ marginBottom: 8 }}>
-          <Heading size="name" end={<Act small landing="files" onPress={only.onAll}>{w.everyKind}</Act>}>
+          <Heading size="name" end={<Act small landing="files" onPress={only.onAll}>{w.filter.clear}</Act>}>
             {only.name}
           </Heading>
         </View>

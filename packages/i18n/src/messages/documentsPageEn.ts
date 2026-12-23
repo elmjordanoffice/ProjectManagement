@@ -43,6 +43,8 @@ export const documentsPageEn = {
   },
   before: {
     title: 'Before the project is archived',
+    /** Once it is archived. */
+    done: 'Closing the project',
     checks: 'of {total} checks in place',
     pack: plural({ one: 'file in the closure pack', other: 'files in the closure pack' }),
   },
@@ -77,7 +79,6 @@ export const documentsPageEn = {
   stages: { initiating: 'Starting up', planning: 'Planning', executing: 'Delivering', closing: 'Closing' },
   nothing: 'Nothing yet',
   all: 'All {count}',
-  everyKind: 'Show every kind',
   rest: plural({ one: 'Show the other one', other: 'Show the other {count}' }),
   columns: { name: 'Name', what: 'What it is', state: 'State', date: 'Date' },
   /** What a file is. */

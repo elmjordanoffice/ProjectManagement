@@ -105,7 +105,7 @@ function Kept({ name, data, manages, sees, list }: { name: string; data: Shelved
   const facts = data.read;
   const readout = data.before
     ? {
-        title: w.before.title,
+        title: data.archived ? w.before.done : w.before.title,
         rows: [
           { count: data.before.met, words: interpolate(w.before.checks, { total: formatNumber(locale, data.before.total) }), open: { href: '/report/stages/archive' } },
           ...(data.before.pack ? [{ count: data.before.pack.files, words: pluralise(locale, w.before.pack, data.before.pack.files), open: { href: `/report/stages/closure/${data.before.pack.id}` } }] : []),
@@ -121,14 +121,16 @@ function Kept({ name, data, manages, sees, list }: { name: string; data: Shelved
           ].slice(0, 3),
         }
       : null;
-  const more = manages ? (
+  // What an archived project holds can still be taken out of it whole.
+  const takeAll = sees ? () => setOpen({ is: 'export' }) : null;
+  const more = takeAll ? (
     <Menu
       label={paperWords(locale).more}
       button={({ opens, onPress }) => <Tool icon={DotsThreeIcon} label={paperWords(locale).more} opens={opens} onPress={onPress} />}
       groups={[
         [
-          { words: w.go.file, icon: PlusIcon, onPress: () => setOpen({ is: 'add', adding: { is: 'other' } }) },
-          { words: w.go.export, icon: DownloadSimpleIcon, onPress: () => setOpen({ is: 'export' }) },
+          ...(add ? [{ words: w.go.file, icon: PlusIcon, onPress: () => add({ is: 'other' }) }] : []),
+          { words: w.go.export, icon: DownloadSimpleIcon, onPress: takeAll },
         ],
       ]}
     />
@@ -146,7 +148,7 @@ function Kept({ name, data, manages, sees, list }: { name: string; data: Shelved
     >
       {rest ? (
         <Band ground="quiet">
-          <Rest data={data} small={small} sees={sees} gaps={gaps} list={list} view={params.view} open={opens} files={data.files} beside={contracts} onAdd={add ? () => add({ is: 'other' }) : null} onExport={manages ? () => setOpen({ is: 'export' }) : null} />
+          <Rest data={data} small={small} sees={sees} gaps={gaps} list={list} view={params.view} open={opens} files={data.files} beside={contracts} onAdd={add ? () => add({ is: 'other' }) : null} onExport={takeAll} />
         </Band>
       ) : null}
 
@@ -372,7 +374,7 @@ function Rest({ data, small, sees, gaps, list, view, open, files, beside, onAdd,
               <Words tone="mute">{isWhole ? (sent && sees ? w.shelf.nothingSent : w.nothing) : w.filter.none}</Words>
               <Acts>
                 <Act small onPress={() => (setNarrow(WHOLE), setOnly(null))}>
-                  {isWhole ? w.everyKind : w.filter.clear}
+                  {w.filter.clear}
                 </Act>
               </Acts>
             </View>
