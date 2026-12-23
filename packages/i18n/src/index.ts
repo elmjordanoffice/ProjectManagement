@@ -1,5 +1,7 @@
 export * from './format';
 export * from './lines';
+export * from './headlines';
+export * from './partsWords';
 export * from './clauseLabel';
 export * from './arabicJoin';
 export * from './registerWords';

@@ -1,0 +1,67 @@
+import type { HeadlineAt, Headlines, HeadlineSum } from './headlines';
+
+/**
+ * A few fillings of every form that takes values, for its test and for the sheet that shows them all. A form added
+ * without one doesn't compile. The figures are the demo project's own.
+ */
+type Values<F> = F extends (at: HeadlineAt, values: infer V) => unknown ? V : never;
+type Taking<P> = { [K in keyof P as unknown extends Values<P[K]> ? never : K]: Values<P[K]> };
+type Examples = { [P in keyof Headlines as keyof Taking<Headlines[P]> extends never ? never : P]: { [K in keyof Taking<Headlines[P]>]: readonly [Taking<Headlines[P]>[K], ...Taking<Headlines[P]>[K][]] } };
+
+const sar = (units: number): HeadlineSum => ({ minor: String(units * 100), digits: 2, currency: 'SAR' });
+
+export const headlineExamples: Examples = {
+  today: { waits: [{ held: 19, late: 2 }], late: [{ n: 3 }], due: [{ n: 5 }, { n: 0 }], facts: [{ n: 33 }], met: [{ early: 7 }, { early: 0 }], open: [{ n: 3 }] },
+  matters: { questions: [{ n: 4, who: 'Salma' }, { n: 3, who: null }, { n: 2, who: 'Abdulrahman-Muhammad' }], moves: [{ n: 8 }] },
+  call: { open: [{ n: 4 }] },
+  plan: {
+    pace: [{ on: '2027-12-08', late: 99 }, { on: '2027-12-08', late: 99, tried: true }],
+    early: [{ on: '2027-08-24', early: 7 }],
+    holds: [{ on: '2027-08-31' }],
+    asked: [{ on: '2027-08-31' }],
+  },
+  run: { late: [{ n: 5 }], unheard: [{ n: 3 }], kept: [{ n: 4 }], first: [{ on: '2027-01-17' }] },
+  report: { sees: [{ status: 'risk' }, { status: 'off' }] },
+  rehearsal: { ways: [{ n: 4 }] },
+  risks: { over: [{ n: 3 }], left: [{ n: 5 }], many: [{ n: 5 }] },
+  contract: { facts: [{ n: 33 }], ask: [{ n: 3 }], settle: [{ n: 4 }] },
+  scope: { lack: [{ n: 5 }], accepted: [{ n: 2 }], found: [{ n: 5 }] },
+  changes: { answer: [{ n: 1 }] },
+  budget: { over: [{ sum: sar(3_908_654), by: sar(308_654) }], inside: [{ sum: sar(3_540_000), by: sar(60_000) }, { sum: sar(840_000), by: sar(9_500) }], unspent: [{ sum: sar(3_600_000) }] },
+  decisions: { past: [{ n: 3 }], due: [{ n: 2, by: '2027-03-24' }], better: [{ better: true }, { better: false }] },
+  decision: {
+    waits: [{ n: 5 }],
+    past: [{ n: 3 }],
+    yours: [{ by: '2027-03-15' }],
+    decided: [{ on: '2027-03-09' }],
+    approved: [{ on: '2027-03-10' }],
+    declined: [{ on: '2027-03-10' }],
+    turned: [{ how: 'better' }, { how: 'expected' }, { how: 'worse' }, { how: 'mixed' }],
+  },
+  plans: { unapproved: [{ n: 7 }] },
+  team: { empty: [{ n: 3 }], who: [{ people: 11, parties: 3 }] },
+  duties: { lack: [{ n: 5 }] },
+  stakeholders: { unreached: [{ n: 2 }] },
+  party: { both: [{ theirs: 2, ours: 7 }], ours: [{ ours: 7 }], theirs: [{ theirs: 2 }] },
+  documents: { full: [{ n: 17 }], read: [{ n: 10 }] },
+  stages: {
+    open: [{ stage: 'initiating', n: 3 }, { stage: 'planning', n: 3 }, { stage: 'executing', n: 3 }, { stage: 'closing', n: 3 }, { stage: 'monitoring', n: 3 }],
+    complete: [{ stage: 'planning' }, { stage: 'initiating' }, { stage: 'executing' }, { stage: 'closing' }, { stage: 'monitoring' }],
+    first: [{ n: 5 }],
+  },
+  health: { some: [{ n: 3, of: 7 }] },
+  closure: { held: [{ n: 2 }] },
+  sponsor: { decide: [{ n: 2 }], status: [{ status: 'risk' }, { status: 'off' }], began: [{ on: '2027-01-10' }] },
+  mine: { past: [{ n: 1 }], first: [{ on: '2027-03-21' }] },
+  client: { answer: [{ n: 1 }], ours: [{ n: 2 }], first: [{ on: '2027-02-28' }] },
+  unheard: { silent: [{ days: 21 }], waits: [{ n: 2 }], none: [{ on: '2027-01-17' }] },
+  benefits: { short: [{ n: 1 }], met: [{ n: 2 }] },
+  benefit: { short: [{ left: '850', by: '2027-04-30' }, { left: '12.5%', by: '2027-04-30' }], no: [{ left: '850' }, { left: '12.5%' }], met: [{ on: '2026-12-31' }], early: [{ n: 2 }, { n: 1 }, { n: 3 }] },
+  knowledge: { fit: [{ n: 3 }], used: [{ n: 2 }], clear: [{ n: 42 }] },
+  lesson: { cost: [{ sum: sar(64_000) }], saved: [{ sum: sar(18_000) }], took: [{ weeks: 7 }] },
+  portfolio: { risk: [{ n: 1 }] },
+  all: { needs: [{ n: 6, on: 2 }], partial: [{ n: 4 }], first: [{ n: 2 }] },
+  archived: { some: [{ n: 2 }] },
+  project: { status: [{ status: 'risk', on: '2027-03-08' }, { status: 'off', on: '2027-03-08' }], track: [{ on: '2027-01-10' }], live: [{ on: '2026-11-03' }] },
+  review: { late: [{ n: 6 }] },
+};

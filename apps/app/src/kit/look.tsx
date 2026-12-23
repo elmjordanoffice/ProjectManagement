@@ -99,3 +99,13 @@ export function useLook(): Look {
   if (!look) throw new Error('useLook outside LookProvider');
   return look;
 }
+
+/**
+ * What has been answered loses its ink and keeps its place: the words and the drawings in it turn grey, and nothing
+ * under a finger moves.
+ */
+export function Quiet({ on, children }: { on: boolean; children: ReactNode }) {
+  const look = useLook();
+  const quiet = useMemo<Look>(() => (on ? { ...look, c: { ...look.c, ink: look.c.mute, lateInk: look.c.mute, riskInk: look.c.mute } } : look), [on, look]);
+  return <LookContext.Provider value={quiet}>{children}</LookContext.Provider>;
+}

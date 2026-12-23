@@ -1,0 +1,131 @@
+import { useId, useRef, useState, type ComponentRef } from 'react';
+import { TextInput, View, type TextInputProps } from 'react-native';
+import { isolate, partsWords, textDirection } from '@almodeer/i18n';
+import { corners } from '@almodeer/tokens';
+import { Icon } from '../../ui/Icon';
+import { MagnifyingGlassIcon } from '../../ui/icons';
+import { domProps, web } from '../../ui/web';
+import { edge } from '../edge';
+import { useLook } from '../look';
+import { Words, type TextNode } from '../Words';
+import { Second } from './Buttons';
+import type { FieldProps, ReasonProps } from './contract';
+import { usePlace } from './landing';
+import { Warning } from './Warning';
+
+const KINDS: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
+  text: {},
+  lines: { multiline: true },
+  search: { inputMode: 'search', enterKeyHint: 'search', autoCorrect: false },
+  number: { inputMode: 'decimal' },
+  email: { inputMode: 'email', autoCapitalize: 'none', autoCorrect: false, autoComplete: 'email' },
+  password: { secureTextEntry: true, autoCapitalize: 'none', autoCorrect: false, autoComplete: 'current-password' },
+};
+
+/** Something to write in: its label over it, and under it help, or what is wrong and how to put it right. What was typed always stays. */
+export function Field({ label, value, onChange, onSubmit, kind = 'text', placeholder, help, error, end, unlabelled = false, focused = false }: FieldProps) {
+  const { c, dir, rtl, focusRing, letters, scale } = useLook();
+  const [on, setOn] = useState(false);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const under = useId();
+  // A figure and an address read from the left in both languages; other words by the language they are typed in.
+  const ltr = kind === 'number' || kind === 'email' || kind === 'password' || (value !== '' && textDirection(value, dir) === 'ltr');
+  const lines = kind === 'lines';
+  const text = letters('body');
+  return (
+    <View style={{ alignSelf: 'stretch' }}>
+      {unlabelled ? null : (
+        // A press on the label goes to the field. A screen reader hears it as the field's own name.
+        <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={() => input.current?.focus()} style={{ marginBottom: 6 }}>
+          <Words as="note" weight="600">
+            {label}
+          </Words>
+        </View>
+      )}
+      <View
+        style={[
+          { flexDirection: 'row', alignItems: lines ? 'flex-start' : 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: corners.field, backgroundColor: c.paper },
+          error && !on ? edge(c.late, 2) : on ? edge(c.focus, focusRing) : edge(c.control),
+        ]}
+      >
+        {kind === 'search' ? <Icon icon={MagnifyingGlassIcon} size={20 * Math.min(scale, 1.6)} color={c.mute} /> : null}
+        <TextInput
+          ref={input}
+          value={value}
+          onChangeText={onChange}
+          onSubmitEditing={onSubmit}
+          submitBehavior={lines ? 'newline' : 'submit'}
+          autoFocus={focused}
+          onFocus={() => setOn(true)}
+          onBlur={() => setOn(false)}
+          placeholder={placeholder}
+          placeholderTextColor={c.mute}
+          selectionColor={c.focus}
+          aria-label={label}
+          accessibilityHint={error ?? help}
+          {...KINDS[kind]}
+          {...domProps({ 'aria-describedby': error || help ? under : undefined, 'aria-invalid': error ? true : undefined, dir: ltr ? 'ltr' : dir })}
+          style={[
+            text,
+            { flex: 1, minWidth: 0, color: c.ink, paddingVertical: lines ? 12 : 0, textAlign: rtl ? 'right' : 'left', writingDirection: ltr ? 'ltr' : dir, fontVariant: kind === 'number' ? ['tabular-nums'] : undefined },
+            lines ? { minHeight: text.lineHeight * 3 + 24, textAlignVertical: 'top' } : { minHeight: 48 },
+            web({ outlineStyle: 'none', resize: 'none', fieldSizing: lines ? 'content' : undefined }),
+          ]}
+        />
+        {typeof end === 'string' ? <Words tone="mute">{end}</Words> : end}
+      </View>
+      {error ? (
+        <View role="alert" id={under} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 6 }}>
+          <Warning beside="small" size={16} />
+          <Words as="small" tone="lateInk" style={{ flexShrink: 1 }}>
+            {error}
+          </Words>
+        </View>
+      ) : help ? (
+        <Words as="small" tone="mute" id={under} style={{ marginTop: 6 }}>
+          {help}
+        </Words>
+      ) : null}
+    </View>
+  );
+}
+
+/** What covers it, or why: one line to write in, under an answer that already holds without it. Once it is saved its words stand in its place. */
+export function Reason({ kept, ...asking }: ReasonProps) {
+  const place = useId();
+  return kept ? <Kept label={asking.label} words={kept} place={place} /> : <Asking {...asking} place={place} />;
+}
+
+function Kept({ label, words, place }: { label: string; words: string; place: string }) {
+  const node = usePlace<TextNode>(place);
+  return (
+    <Words landing ref={node}>
+      <Words tone="mute">{`${label}: `}</Words>
+      {isolate(words)}
+    </Words>
+  );
+}
+
+function Asking({ label, help, onSave, saving = false, place }: Omit<ReasonProps, 'kept'> & { place: string }) {
+  const { locale, scale, layout, letters } = useLook();
+  const [words, setWords] = useState('');
+  // The keyboard may be in the field or on the button when the words are kept: either way it goes to them.
+  const whole = usePlace<ComponentRef<typeof View>>(place, { leaves: true });
+  const save = () => {
+    if (words.trim() && !saving) onSave(words.trim());
+  };
+  const loose = layout === 'phone' || scale >= 1.6;
+  return (
+    <View ref={whole} style={loose ? { gap: 12 } : { flexDirection: 'row', alignItems: 'flex-start', gap: 12, maxWidth: 640 }}>
+      <View style={loose ? null : { flex: 1, minWidth: 0 }}>
+        <Field label={label} help={help} value={words} onChange={setWords} onSubmit={save} />
+      </View>
+      {/* Level with the field, whatever stands over it. */}
+      <View style={loose ? null : { marginTop: letters('note').lineHeight + 8 }}>
+        <Second onPress={save} waiting={saving}>
+          {partsWords(locale).save}
+        </Second>
+      </View>
+    </View>
+  );
+}

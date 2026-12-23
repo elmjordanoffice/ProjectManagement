@@ -1,4 +1,4 @@
-import { Children, createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
+import { Children, createContext, Fragment, isValidElement, useCallback, useContext, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
 import { Platform, Text, type TextLayoutEvent, type TextProps } from 'react-native';
 import { isolate, keepTogether, scriptRuns, textDirection, type Locale } from '@almodeer/i18n';
 import { recordLines, typeStyles, type Role, type StyleName, type StyleWeight } from '@almodeer/tokens';
@@ -23,10 +23,11 @@ export interface WordsProps {
   /**
    * A name a person typed, on a line of its own: it keeps its own language's direction and letters, starts at the
    * reading side, and takes two lines (more with larger text) before it is cut at a word's end, the whole name still
-   * read aloud. `whole` is the same name on the page it belongs to, or where someone has to decide on it: never cut. A
-   * number is the lines it may take where a drawing has no more room for it: one, on the flag of a date.
+   * read aloud. `longer` gives it one line more, in a narrow list. A number is the lines it may take where a drawing has
+   * no more room for it: one, on the flag of a date. `whole` is the same name on the page it belongs to, or where someone
+   * has to decide on it: never cut.
    */
-  record?: boolean | 'whole' | number;
+  record?: boolean | 'longer' | 'whole' | number;
   /** A name in a row or on a button: the closer line the house style gives it. */
   tight?: boolean;
   /** Lines of like length, so no word is left alone. Headings and names always are. */
@@ -47,6 +48,11 @@ export interface WordsProps {
 /** What words inside other words need to know of them. */
 const InWords = createContext<{ as: StyleName; weight: StyleWeight } | null>(null);
 
+/** What opens over the page from inside a sentence isn't part of it: its words start anew. */
+export function OwnWords({ children }: { children: ReactNode }) {
+  return <InWords.Provider value={null}>{children}</InWords.Provider>;
+}
+
 const TIGHT: Record<Locale, number> = { en: 22, ar: 27 };
 /** The arm of a kaf reaches past the edge its line starts on, so a heading that begins with one starts that much further in. */
 const KAF = 0.14;
@@ -66,8 +72,9 @@ export function Words(props: WordsProps) {
 /** The words themselves, each run in its own letters. */
 function useRuns(as: StyleName, weight: StyleWeight, piece: boolean) {
   const look = useLook();
-  return (children: ReactNode) =>
+  const set = (children: ReactNode): ReactNode =>
     Children.map(children, (child) => {
+      if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment) return set(child.props.children);
       if (typeof child !== 'string' && typeof child !== 'number') return child;
       const kept = keepTogether(String(child));
       return scriptRuns(look.locale, piece ? inOnePiece(kept) : kept).map((run, i) =>
@@ -81,9 +88,10 @@ function useRuns(as: StyleName, weight: StyleWeight, piece: boolean) {
         ),
       );
     });
+  return set;
 }
 
-function Within({ children, as, weight, tone, piece = false, figures, hidden, inside }: WordsProps & { inside: { as: StyleName; weight: StyleWeight } }) {
+function Within({ children, as, weight, tone, piece = false, figures, hidden, style, inside }: WordsProps & { inside: { as: StyleName; weight: StyleWeight } }) {
   const look = useLook();
   const own = { as: as ?? inside.as, weight: weight ?? (as ? typeStyles[as].weight : inside.weight) };
   const runs = useRuns(own.as, own.weight, piece);
@@ -92,7 +100,7 @@ function Within({ children, as, weight, tone, piece = false, figures, hidden, in
     <InWords.Provider value={own}>
       <Text
         aria-hidden={hidden || undefined}
-        style={[as ? letters : { fontFamily: letters.fontFamily }, tone ? { color: look.c[tone] } : null, figures ? { fontVariant: ['tabular-nums'] } : null]}
+        style={[as ? letters : { fontFamily: letters.fontFamily }, tone ? { color: look.c[tone] } : null, figures ? { fontVariant: ['tabular-nums'] } : null, style]}
       >
         {runs(children)}
       </Text>
@@ -109,7 +117,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, ti
   const script: Locale = name !== null && textDirection(name, look.dir) !== look.dir ? (look.locale === 'ar' ? 'en' : 'ar') : look.locale;
   const letters = look.letters(as, { weight: own.weight, script });
   const line = tight ? (TIGHT[script] * letters.fontSize) / 16 : letters.lineHeight;
-  const most = record === true ? recordLines(look.scale) : typeof record === 'number' ? record : null;
+  const most = typeof record === 'number' ? record : record === true ? recordLines(look.scale) : record === 'longer' ? recordLines(look.scale) + 1 : null;
   const cut = useCut(name === null ? null : keepTogether(name), most, line, letters.fontSize, `${letters.fontFamily} ${letters.letterSpacing}`);
 
   const even = balance ?? (!!heading || !!record || as === 'title' || as === 'name');

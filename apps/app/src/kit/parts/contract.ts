@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { StoneState } from '@almodeer/charts';
 import type { Locale } from '@almodeer/i18n';
-import type { Did, Due, Person, Press, Source, Way } from '../hand';
+import type { Day, Did, Due, Person, Press, Source, Way } from '../hand';
 
 /** The parts of a page, as a page hands them over (docs/ui/house-style.md 7 to 10 and 12). */
 
@@ -10,8 +10,9 @@ import type { Did, Due, Person, Press, Source, Way } from '../hand';
 /** A fixed form, filled by code: its lines as the form breaks them, in the reader's language. */
 export interface Headline {
   lines: readonly string[];
-  /** The status word's stone, which stands before the last line. */
+  /** The status word's stone, and which line it stands before: the last where it isn't said. */
   stone?: StoneState;
+  stoneLine?: number;
   /** A forecast's basis, and how late it is: red only where `late`. */
   basis?: { words: string; against?: { words: string; late: boolean } } | null;
 }
@@ -21,6 +22,8 @@ export interface LargeThingProps {
   says: Headline;
   /** In a deck, every card's but the first is a heading of the second level. */
   level?: 1 | 2;
+  /** Small ways on from it, at the end of the line under it: "Show as a list". */
+  end?: ReactNode;
 }
 
 /** `Heading`: the name of a part, with the ways on from it at the end of its line, or under it on a phone. */
@@ -40,18 +43,19 @@ export type Land = (key: string) => void;
 
 /* ---------------------------------------------------------------- things to press */
 
-/** `Go`, the one orange action, and `Second`, the outlined one. */
-export type GoProps = Press & {
+/** What `Go`, the one orange action, and `Second`, the outlined one, both take. */
+export type SecondProps = Press & {
   children: string;
   /** The page's width: in a card and at the foot of a phone's first screen. */
   wide?: boolean;
   waiting?: boolean;
-  /** Why it can't be pressed yet. It stands beside the button, which keeps its place and can still be reached. */
-  notYet?: string | null;
   /** The key `useLanding` finds it by. */
   landing?: string;
 };
-export type SecondProps = Omit<GoProps, 'notYet'>;
+export type GoProps = SecondProps & {
+  /** Why it can't be pressed yet. It stands beside the button, which keeps its place and can still be reached. */
+  notYet?: string | null;
+};
 
 /** `Act`: the plain underlined action. */
 export type ActProps = Press & {
@@ -77,16 +81,37 @@ export interface SourceLinkProps {
   after?: string;
 }
 
+/** `Sources`: gives the sources under it what they open: a `SourceCard`, which a page fills from its own read. */
+export interface SourcesProps {
+  card: (at: { source: Source; onClose: () => void }) => ReactNode;
+  children: ReactNode;
+}
+
+/** A sentence as it stands in a document, in its own language, with the part of it that proves the fact. */
+export interface Quoted {
+  before: string;
+  key: string;
+  after: string;
+  language: Locale;
+}
+
+/** `Quote`: a document's words on the page itself, under a question or beside a fact, with where they stand after them. */
+export interface QuoteProps {
+  of: Quoted;
+  source?: Source;
+}
+
 /** `SourceCard`: the document's own words. Escape, or leaving it, gives the keyboard back. */
 export interface SourceCardProps {
   source: Source;
   /** The document and its page: "Services agreement, page 2". */
   place: string;
-  /** The sentence and the part of it that proves the fact, in its own language. */
-  quote: { before: string; key: string; after: string; language: Locale } | null;
+  quote: Quoted | null;
   /** What the app adds, such as a day that moved off a weekend. */
   note?: string | null;
   ways: readonly Way[];
+  /** Its words are still on their way. */
+  loading?: boolean;
   onClose: () => void;
 }
 
@@ -197,26 +222,45 @@ export interface MenuProps {
 
 /* ---------------------------------------------------------------- lists and tables */
 
-/** `Row`: one record. The whole of it is pressed. */
+/** `Rows`: rows under each other, a line of 1 between them. */
+export interface RowsProps {
+  /** What they are, where no heading right over them says it. */
+  label?: string;
+  children: ReactNode;
+}
+
+/** `Facts`: what is said about a thing, with a dot between two facts only while they share a line. */
+export interface FactsProps {
+  of: readonly ReactNode[];
+}
+
+/** `Row`: one record. The whole of it is pressed; a source in its note keeps its own press. */
 export interface RowProps {
   /** Before its name: a face, a stone. */
   mark?: ReactNode;
+  /** A string is a record's own name, as it was typed: two lines, then cut at a word's end. The app's own words come as a node and are never cut. */
   name: ReactNode;
   /** 500 where every row is alike. */
   plain?: boolean;
+  /** What is said about it under its name: one thing, or `Facts`. */
   note?: ReactNode;
   end?: ReactNode;
   open?: Press;
   /** A caret, only where it opens a page and nothing else says so. */
   caret?: boolean;
   here?: boolean;
+  /** The key of the place the keyboard lands on (`useLanding`). */
+  landing?: string;
 }
 
 /** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. */
 export interface DatedRowProps extends Omit<RowProps, 'mark' | 'plain'> {
   when: Due;
-  /** The column is wide enough for two dates in this list, because one of its rows has two. */
+  /** The project's day: a date in another year says its year. */
+  today: Day;
+  /** The column is wide enough for two dates, or a date with its year, because one of this list's rows has one. */
   two?: boolean;
+  /** Whose it is, first in its note. */
   who?: readonly Person[];
 }
 
@@ -249,7 +293,10 @@ export interface Entry {
   said: string;
 }
 
-/** `OpenList`: a list on the grey with its open entry on the page beside it; on a phone, one page each. */
+/**
+ * `OpenList`: a list on the grey with its open entry on the page beside it. On a phone each is a page, and the way back
+ * stands in the phone's bar, which the page gives `onOpen(null)`. It is the whole page: it takes no frame.
+ */
 export interface OpenListProps {
   /** Groups that say when each entry bites. */
   groups: readonly { id: string; title: string; entries: readonly Entry[] }[];
@@ -284,7 +331,7 @@ export interface Column<R> {
   sort?: (row: R) => string | number | null;
 }
 
-/** `FullTable`: a workbench's table. Its heading stays. On a phone the page gives the open list instead. */
+/** `FullTable`: a workbench's table. Its heading stays, and so does its first column where the rest slides under it. On a phone the page gives the open list instead. */
 export interface FullTableProps<R> {
   label: string;
   columns: readonly Column<R>[];
@@ -354,7 +401,7 @@ export interface QuestionProps {
 
 /* ---------------------------------------------------------------- the panel */
 
-/** `Panel`: one at a time, at the end of the window; a sheet on a phone. It opens on its heading and gives the keyboard back. */
+/** `Panel`: one at a time, at the end of the window; a sheet on a phone, which can be pulled down to close it and up to the whole screen. It opens on its heading and gives the keyboard back. */
 export interface PanelProps {
   open: boolean;
   onClose: () => void;
@@ -363,6 +410,8 @@ export interface PanelProps {
   mark?: ReactNode;
   /** Its action, which stays in sight. While one is orange, the page's own stands back as an outline. */
   foot?: ReactNode;
+  /** It is filled in rather than read, so on a phone it stands taller. */
+  fills?: boolean;
   children: ReactNode;
 }
 

@@ -1,0 +1,26 @@
+import { useCallback, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { isWeb } from '../../ui/web';
+
+/** How wide some things come out on a line of their own, in their order; null until each has been set. */
+export function useWidths(count: number): { widths: readonly number[] | null; measure: (i: number, width: number) => void } {
+  const [found, setFound] = useState<Readonly<Record<number, number>>>({});
+  const measure = useCallback((i: number, width: number) => setFound((was) => (was[i] !== undefined && Math.abs(was[i] - width) < 0.5 ? was : { ...was, [i]: width })), []);
+  const widths = Array.from({ length: count }, (_, i) => found[i]);
+  return { widths: widths.every((w) => w !== undefined) ? (widths as number[]) : null, measure };
+}
+
+/** Sets things out of sight, each as wide as it wants to be, and says how wide that is. It takes no room, and a screen reader passes it over. */
+export function Gauge({ of, measure }: { of: readonly ReactNode[]; measure: (i: number, width: number) => void }) {
+  return (
+    <View aria-hidden pointerEvents="none" {...(isWeb ? ({ dataSet: { gauge: '' } } as object) : null)} style={{ height: 0, overflow: 'hidden' }}>
+      <View style={{ width: 4000, opacity: 0 }}>
+        {of.map((thing, i) => (
+          <View key={i} onLayout={(e) => measure(i, e.nativeEvent.layout.width)} style={{ alignSelf: 'flex-start' }}>
+            {thing}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
