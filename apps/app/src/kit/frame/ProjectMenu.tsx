@@ -148,7 +148,7 @@ function ProjectRow({ project, open, calendar, width, to }: { project: ProjectCh
   const inOrder = goLive?.lands?.pace && goLive.lands.pace < goLive.due.on ? [...days].reverse() : days;
   const line = goLive && calendar ? projectLine(width, goLive, calendar) : null;
   const standing = state ? (
-    <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+    <View aria-hidden style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7 }}>
       <Stone state={state.stone} />
       <Words as="small" piece>
         {state.words}
@@ -167,7 +167,8 @@ function ProjectRow({ project, open, calendar, width, to }: { project: ProjectCh
       style={({ hovered }) => ({ gap: 6, paddingTop: 9, paddingBottom: 11, paddingHorizontal: 12, borderRadius: corners.field, backgroundColor: hovered || open ? c.hover : undefined })}
     >
       {heard.words}
-      <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      {/* The state stands on the name's first line, however many the name takes. */}
+      <View aria-hidden style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
         <View style={{ flex: 1 }}>
           <Words record tight weight="600">
             {name}
