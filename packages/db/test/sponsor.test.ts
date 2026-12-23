@@ -435,6 +435,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     // Read as the caller: of a message or a card they do not read, no card, no mark of its words and no one who said it.
     card_on: one("select app.card_on($1, 'commitment') as r", [TALK.message]),
     words_mark: one('select app.words_mark(array[$1::uuid]) as r', [TALK.message]),
+    message_records: one('select app.message_records($1) as r', [TALK.message]),
+    named_words: one("select app.named_words('words', '[]') as r"),
     says_it: one('select app.says_it(p) as r from message_proposal p'),
     same_thing: one("select app.same_thing('commitment', 'task') as r"),
     people_named: one('select * from app.people_named($1, array(select pe.id from person pe where pe.project_id = $1))', [project]),

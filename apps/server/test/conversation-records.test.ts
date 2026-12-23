@@ -9,8 +9,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AiError, FixtureProvider, type AiRequest, type AiSetup, type ConversationProposalsOutput } from '@almodeer/ai';
 import { DEMO } from '@almodeer/db';
-import { uuidv7, type RecordKind } from '@almodeer/domain';
+import { RECORD_MARK, uuidv7, type RecordKind } from '@almodeer/domain';
 import { cardButton } from '@almodeer/i18n';
+import { FIXTURE } from '../../../packages/db/test/registers-fixture';
+import { planId } from '../../../packages/db/seed/plan';
 import { fixtures } from '../../e2e/fixtures';
 import { playConversation, type ConversationIds } from '../scripts/conversation';
 import { createApp } from '../src/app';
@@ -34,7 +36,7 @@ const DECIDED = 'Decided: the clinicians see the booking flow before the design 
 /** What Deputy is sent, in order, and how it answers: from the fixture, not at all, or as a test says a model could. */
 const sent: AiRequest<unknown>[] = [];
 type Answered = Partial<ConversationProposalsOutput>;
-let answer: 'fixture' | 'refuse' | ((documents: string) => Answered | Promise<Answered>) = 'fixture';
+let answer: 'fixture' | 'refuse' | 'broken' | ((documents: string) => Answered | Promise<Answered>) = 'fixture';
 const written = new FixtureProvider(fixtures);
 const on: AiSetup = {
   available: true,
@@ -46,6 +48,8 @@ const on: AiSetup = {
       sent.push(request);
       if (answer === 'refuse') throw new AiError('refused');
       if (answer === 'fixture') return written.complete(request);
+      // One that code cannot read, as an error of its own would leave it.
+      if (answer === 'broken') return { output: {} as never, model: written.model, usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 }, replayed: true };
       const output = { commitments: [], decisions: [], ...(await answer(request.documents)) };
       return { output: request.schema.parse(output), model: written.model, usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 }, replayed: true };
     },
@@ -74,10 +78,12 @@ const filled = (s: Sheet, changes: object = {}) => ({ kind: s.draft.kind, fields
 /** What the button of a waiting card says. */
 type Card = Awaited<ReturnType<ReturnType<typeof records>['waiting']['query']>>['cards'][number];
 const button = (x: Card, today: string) => cardButton('en', { kind: x.draft.kind, inBacklog: x.place?.in === 'backlog', due: x.due, today, needsTitle: x.needsTitle, gap: x.gap }).words;
-const post = async (who: Who, words: string, replyTo: string | null = null) => {
+type Named = { type: 'plan_task' | 'register_entry'; id: string };
+/** `names`: the records its marks stand for, in their order. */
+const post = async (who: Who, words: string, replyTo: string | null = null, names: Named[] = []) => {
   // The limit of twenty a minute is of real time, and these tests write faster than people do.
   lastMinute['sent'].clear();
-  return (await api(who).conversation.post.mutate({ projectId: P, channelId: null, id: uuidv7(), words, replyTo, files: [], records: [] })).id;
+  return (await api(who).conversation.post.mutate({ projectId: P, channelId: null, id: uuidv7(), words, replyTo, files: [], records: names })).id;
 };
 const openCommitments = async () => (await api('layla').commitments.list.query({ projectId: P })).commitments.filter((x) => !x.kept).length;
 /** What Today's work bar counts and the workload shows of Yousef, this week and the next: the figures one more task of his could move. */
@@ -818,7 +824,7 @@ describe('what a model could answer, and what becomes of the messages after', ()
   }
   const cards = async (who: Who) => (await records(who).waiting.query({ projectId: P })).cards;
   const remove = (who: Who, messageId: string) => api(who).conversation.remove.mutate({ messageId });
-  const edit = (who: Who, messageId: string, words: string) => api(who).conversation.edit.mutate({ messageId, words });
+  const edit = (who: Who, messageId: string, words: string, names: Named[] = []) => api(who).conversation.edit.mutate({ messageId, words, records: names });
   const thingsSaid = async () => (await api('hana').archive.check.query({ projectId: P })).thingsSaid;
   /** Layla decides, and Deputy takes the reason from what Yousef wrote. */
   const decided = (reason: string, before: () => Promise<unknown> = async () => undefined, over: Partial<ConversationProposalsOutput['decisions'][number]> = {}) => async (documents: string): Promise<Answered> => {
@@ -1253,6 +1259,275 @@ describe('what a model could answer, and what becomes of the messages after', ()
     expect(sent.at(-1)!.documents).toContain(question);
     expect(sent.at(-1)!.documents).not.toMatch(/throw away/i);
     for (const id of [hers, his, mine]) await remove('layla', id);
+  });
+
+  describe('a sentence that names a task', () => {
+    const MARK = RECORD_MARK;
+    const [design, build] = [{ type: 'plan_task', id: planId('sdd') }, { type: 'plan_task', id: planId('ux') }] as const;
+    const NAMES = { [design.id]: 'Write the solution design document', [build.id]: 'UX design and clickable prototype' };
+    const SAID = [
+      { words: `I will finish ${MARK} by Thursday.`, title: (task: Named) => `Finish ${NAMES[task.id]}`, dateWords: 'by Thursday' },
+      { words: `سأنهي ${MARK} يوم الخميس.`, title: (task: Named) => NAMES[task.id]!, dateWords: 'يوم الخميس' },
+    ];
+    /** What Deputy reads and answers of a sentence with the task it names by its name. */
+    const answered = (x: (typeof SAID)[number], ...tasks: Named[]) => (documents: string): Answered => {
+      const says = (task: Named) => x.words.replace(MARK, NAMES[task.id]!);
+      const m = given(documents).find((g) => g.words.includes(says(tasks[0]!)))!;
+      return { commitments: tasks.map((task) => ({ quotes: [{ message: m.message, words: says(task) }], owner: m.person, title: x.title(task), dateWords: x.dateWords, why: 'It says what will be done.', repeats: 'none' })) };
+    };
+    const shown = (quotes: Card['quotes']) => quotes.map((q) => [q.words, q.records.map((r) => (r.open && r.type === 'plan_task' ? r.name : r.open))]);
+
+    it('is a promise of its own where another differs in nothing but the task: two cards, each with its task, beside which it goes, and each recorded', async () => {
+      for (const x of SAID) {
+        const m = await post('yousef', `${x.words} ${x.words}`, null, [design, build]);
+        answer = answered(x, build, design);
+        await read();
+        const both = await cards('layla');
+        expect(both.map((card) => [card.title, card.place?.beside, shown(card.quotes)]).sort()).toEqual([design, build].map((task) => [x.title(task), NAMES[task.id], [[x.words, [NAMES[task.id]]]]]).sort());
+        expect((await sheet('layla', m, 'commitment')).draft.fields).toMatchObject({ title: x.title(design) });
+        const made = [await record(both[0]!), await record(both[1]!)];
+        expect(await titles()).toEqual([]);
+        const { records: from } = await records('layla').recorded.query({ projectId: P });
+        const mine = from.filter((r) => r.messages.some((y) => y.id === m));
+        expect(mine.map((r) => shown(r.kept[0]!.quotes)).sort()).toEqual([design, build].map((task) => [[x.words, [NAMES[task.id]]]]).sort());
+        for (const { undo } of made) await records('layla').undo.mutate({ projectId: P, ...undo! });
+        await remove('yousef', m);
+      }
+    });
+
+    it('takes its card with it once it names another task: no title, button or sheet holds the one before, and it is read again as what it says now', async () => {
+      for (const x of SAID) {
+        const m = await post('yousef', x.words, null, [design]);
+        answer = answered(x, design);
+        await read();
+        const [card] = await cards('layla');
+        expect(card).toMatchObject({ title: x.title(design), needsTitle: false, due: THURSDAY });
+        await edit('yousef', m, x.words, [build]);
+        for (const who of ['layla', 'hana', 'yousef'] as const) expect(await cards(who)).toEqual([]);
+        expect(await refused(record(card!))).toEqual(['NOT_FOUND', 'notFound']);
+        const s = await sheet('layla', m, 'commitment');
+        expect([s.proposal, s.draft.fields]).toMatchObject([null, { title: x.words.slice(0, -1).replace(MARK, NAMES[build.id]!) }]);
+        answer = answered(x, build);
+        await read();
+        expect((await cards('layla')).map((y) => [y.title, shown(y.quotes)])).toEqual([[x.title(build), [[x.words, [NAMES[build.id]]]]]]);
+        await remove('yousef', m);
+
+        // A colleague's, whose title is the sheet's own.
+        const again = await post('yousef', x.words, null, [design]);
+        const his = await sheet('hana', again, 'task');
+        expect(his.draft.fields).toMatchObject({ title: x.words.slice(0, -1).replace(MARK, NAMES[design.id]!) });
+        await records('hana').propose.mutate({ projectId: P, messageId: again, ...press(his), draft: filled(his) });
+        expect(await cards('layla')).toHaveLength(1);
+        await edit('yousef', again, x.words, [build]);
+        for (const who of ['layla', 'hana'] as const) expect(await cards(who)).toEqual([]);
+        expect((await sheet('layla', again, 'task')).draft.fields).toMatchObject({ title: x.words.slice(0, -1).replace(MARK, NAMES[build.id]!) });
+        expect(await refused(records('layla').record.mutate({ projectId: P, messageId: again, proposalId: null, ...press(his), draft: filled(his), language: 'en' }))).toEqual(['BAD_REQUEST', 'messageChanged']);
+        await remove('yousef', again);
+      }
+    });
+
+    it('stays in a record as it was said, with the task it named then: edited, removed, or with that task gone', async () => {
+      for (const x of SAID)
+        for (const byHand of [false, true]) {
+          const m = await post('yousef', x.words, null, [design]);
+          let done: Awaited<ReturnType<typeof record>>;
+          if (byHand) {
+            const s = await sheet('layla', m, 'commitment');
+            done = await records('layla').record.mutate({ projectId: P, messageId: m, proposalId: null, ...press(s), draft: filled(s), language: 'en' });
+          } else {
+            answer = answered(x, design);
+            await read();
+            done = await record((await cards('layla'))[0]!);
+          }
+          const recordId = done.record.open ? done.record.id : '';
+          const kept = async () => {
+            const { from } = await records('layla').fromChannel.query({ projectId: P, type: 'plan_task', recordId });
+            const listed = (await records('layla').recorded.query({ projectId: P })).records.find((r) => r.record.open && r.record.id === recordId)!;
+            expect(shown(listed.kept[0]!.quotes)).toEqual(shown(from!.kept[0]!.quotes));
+            return shown(from!.kept[0]!.quotes);
+          };
+          const before = [[x.words, [NAMES[design.id]]]];
+          expect(await kept()).toEqual(before);
+          await edit('yousef', m, x.words, [build]);
+          expect(await kept()).toEqual(before);
+          await remove('yousef', m);
+          expect(await kept()).toEqual(before);
+          await records('layla').undo.mutate({ projectId: P, ...done.undo! });
+        }
+    });
+
+    it('names a record to those who may open it, and to anyone else says only that there was one, as of one that is gone', async () => {
+      const risk = { type: 'register_entry', id: FIXTURE.risk('testing') } as const;
+      const gone = (await c.owner.query<{ id: string }>("insert into plan_task (id, org_id, project_id, position, name, duration, created_by) select gen_random_uuid(), org_id, id, 999999, 'Order the tablets', 1, $2 from project where id = $1 returning id", [P, USER.layla])).rows[0]!.id;
+      for (const words of [`Because of ${MARK} we wait for ${MARK}.`, `بسبب ${MARK} ننتظر ${MARK}.`]) {
+        const m = await post('layla', words, null, [risk, design]);
+        const s = await sheet('yousef', m, 'lesson');
+        await records('yousef').propose.mutate({ projectId: P, messageId: m, ...press(s), draft: filled(s) });
+        const records1 = async (who: Who) => (await cards(who)).map((card) => card.quotes[0]!.records);
+        expect(await records1('layla')).toMatchObject([[{ open: true, type: 'register_entry', id: risk.id }, { open: true, id: design.id }]]);
+        expect(await records1('yousef')).toMatchObject([[{ open: false }, { open: true, id: design.id }]]);
+        expect(JSON.stringify(await records1('yousef'))).not.toContain(risk.id);
+        await remove('layla', m);
+      }
+      const m = await post('layla', `We need ${MARK} soon.`, null, [{ type: 'plan_task', id: gone }]);
+      const s = await sheet('yousef', m, 'lesson');
+      await records('yousef').propose.mutate({ projectId: P, messageId: m, ...press(s), draft: filled(s) });
+      await c.owner.query('delete from plan_task where id = $1', [gone]);
+      for (const who of ['layla', 'yousef'] as const) expect((await cards(who)).map((card) => card.quotes[0]!.records)).toEqual([[{ open: false }]]);
+      await remove('layla', m);
+    });
+
+    it('shows with a later word the task that it names, and not one named before it', async () => {
+      for (const [promise, later, dateWords] of [
+        ['I will send the print sheet by Thursday.', `I will send the print sheet after ${MARK} next week.`, 'by Thursday'],
+        ['سأرسل كشف الطباعة يوم الخميس.', `سأرسل كشف الطباعة بعد ${MARK} الأسبوع القادم.`, 'يوم الخميس'],
+      ] as const) {
+        const m = await post('yousef', promise);
+        const between = await post('layla', 'Thanks.');
+        const after = await post('yousef', `${later} ${later}`, null, [design, build]);
+        answer = promised(promise, { title: 'x', dateWords });
+        await read();
+        for (const x of [(await cards('layla'))[0]!, await sheet('layla', m, 'commitment')])
+          expect([later, x.saidLater && shown([x.saidLater])]).toEqual([later, [[later, [NAMES[build.id]]]]]);
+        await forget([], m, between, after);
+      }
+    });
+  });
+
+  describe('a card that cannot be kept as Deputy gave it', () => {
+    const PLAIN = 'I will print the badges by Thursday.';
+    const LONG = [
+      { words: `I will finish the call list ${'and the slides for the clinics '.repeat(7)}next week.`, title: 'Finish the call list' },
+      { words: `سأنهي قائمة المكالمات ${'وشرائح العيادات الثلاث '.repeat(9)}خلال الأسبوع القادم.`, title: 'قائمة المكالمات' },
+    ];
+    const both = (words: string, over: Partial<ConversationProposalsOutput['commitments'][number]>) => (documents: string): Answered => ({
+      commitments: [...promised(words, over)(documents).commitments!, ...promised(PLAIN, { title: 'Print the badges' })(documents).commitments!],
+    });
+    const asksAgain = () => records('layla').prepare.mutate({ projectId: P, language: 'en' });
+
+    it('asks for the day where the words that name it are the whole of a long promise, beside another person’s card', async () => {
+      for (const { words, title } of LONG) {
+        expect(words.length).toBeGreaterThan(200);
+        const [his, hers] = [await post('yousef', words), await post('hana', PLAIN)];
+        answer = both(words, { title, dateWords: words });
+        await read();
+        const waiting = await cards('layla');
+        expect([await titles(), waiting.find((x) => x.title === title)]).toMatchObject([[title, 'Print the badges'].sort(), { due: null, dateWords: null, gap: 'dueNeeded', quotes: [{ words }] }]);
+        expect(await reading()).toMatchObject({ failed: false, kept: 2, dropped: 0 });
+        expect([await asksAgain(), sent.length]).toEqual([{ asked: false }, 1]);
+        sent.length = 0;
+        await forget([], his, hers);
+      }
+    });
+
+    it('costs no other card and is not asked for again, though the database itself refuses it', async () => {
+      await c.owner.query("create function app.refuse_one() returns trigger language plpgsql as $$ begin if new.fields->>'title' like '%call list%' or new.fields->>'title' like '%المكالمات%' then raise exception 'no room for it'; end if; return new; end $$; create trigger refuse_one before insert on message_proposal for each row execute function app.refuse_one()");
+      try {
+        for (const { words, title } of LONG) {
+          const [his, hers] = [await post('yousef', words), await post('hana', PLAIN)];
+          answer = both(words, { title, dateWords: 'none' });
+          await read();
+          expect([await titles(), await reading()]).toMatchObject([['Print the badges'], { failed: false, running: false, kept: 1, dropped: 1 }]);
+          expect([await asksAgain(), sent.length]).toEqual([{ asked: false }, 1]);
+          sent.length = 0;
+          await forget([], his, hers);
+        }
+      } finally {
+        await c.owner.query('drop trigger refuse_one on message_proposal; drop function app.refuse_one()');
+      }
+    });
+
+    it('ends the run once it was tried four times, where nothing Deputy answers can be checked, and the messages are not asked about again', async () => {
+      const [again, m] = [await post('yousef', 'I will print the badges on Sunday.'), await post('hana', PLAIN)];
+      answer = (documents) => ({ commitments: [...promised('I will print the badges on Sunday.', { title: 'Print the badges', dateWords: 'on Sunday' })(documents).commitments!] });
+      await read();
+      // One is read again after its edit, with whatever is new.
+      await edit('yousef', again, 'I will print the badges on Monday.');
+      const fresh = await post('hana', 'سأطبع البطاقات يوم الخميس.');
+      sent.length = 0;
+      answer = 'broken';
+      await read();
+      for (let tried = 1; tried < 4; tried++) {
+        expect(await reading()).toMatchObject({ running: true });
+        await c.owner.query("update job set run_after = now() where status = 'queued'");
+        await built.worker.drain();
+      }
+      expect([sent.length, await reading()]).toMatchObject([4, { running: false, failed: false, kept: 0 }]);
+      expect([await asksAgain(), sent.length]).toEqual([{ asked: false }, 4]);
+      await forget([], again, m, fresh);
+    });
+
+    it('ends the run just the same where it is the saving that fails, and what is said next is read as ever', async () => {
+      const m = await post('hana', PLAIN);
+      answer = promised(PLAIN, { title: 'Print the badges' });
+      await c.owner.query('alter function app.save_proposals rename to save_proposals_away');
+      try {
+        await read();
+        for (let tried = 1; tried < 4; tried++) {
+          await c.owner.query("update job set run_after = now() where status = 'queued'");
+          await built.worker.drain();
+        }
+        expect([sent.length, await reading()]).toMatchObject([4, { running: false, failed: false, kept: 0 }]);
+        expect([await asksAgain(), sent.length]).toEqual([{ asked: false }, 4]);
+      } finally {
+        await c.owner.query('alter function app.save_proposals_away rename to save_proposals');
+      }
+      const next = await post('hana', 'سأطبع البطاقات يوم الخميس.');
+      answer = promised('سأطبع البطاقات', { title: 'البطاقات', dateWords: 'يوم الخميس' });
+      await read();
+      expect(await titles()).toEqual(['البطاقات']);
+      await forget([], m, next);
+    });
+  });
+
+  it('leaves the reason to the person where the words that give it name a record that not everyone may read, and the button opens the sheet', async () => {
+    const risk: Named = { type: 'register_entry', id: FIXTURE.risk('testing') };
+    for (const [words, decision, title, reasonWords] of [
+      [`Decided: the clinics wait. It is because of ${RECORD_MARK} and its costs this year.`, 'Decided: the clinics wait.', 'Decided: the clinics wait', 'It is because of [a record] and its costs this year'],
+      [`تقرر: العيادات تنتظر. والسبب ${RECORD_MARK} وتكاليفه هذا العام.`, 'تقرر: العيادات تنتظر.', 'تقرر: العيادات تنتظر', 'والسبب [a record] وتكاليفه هذا العام'],
+    ] as const) {
+      const m = await post('layla', words, null, [risk]);
+      answer = (documents) => ({ decisions: [{ quotes: [{ message: said(documents, decision).message, words: decision }], question: title, chosen: title, reasonWords, why: 'It is stated.', repeats: 'none' }] });
+      await read();
+      const [card] = await cards('layla');
+      expect(card).toMatchObject({ gap: 'reasonNeeded', draft: { fields: { reason: null } }, quotes: [{ words: decision }, { reason: true, records: [{ open: true, id: risk.id }] }] });
+      expect(cardButton('en', { kind: 'decision', inBacklog: false, due: null, today: WEDNESDAY, needsTitle: card!.needsTitle, gap: card!.gap })).toMatchObject({ opensSheet: true });
+      expect((await sheet('layla', '', 'decision', card!.id)).gap).toBe('reasonNeeded');
+      expect(await count('message_proposal', "to_jsonb(message_proposal)::text like '%a record%'")).toBe(0);
+      await remove('layla', m);
+    }
+  });
+
+  it('keeps a promise that trails off', async () => {
+    for (const [words, quote, title, dateWords] of [
+      ['I will send the badge list by Thursday...', 'I will send the badge list by Thursday...', 'Send the badge list', 'by Thursday'],
+      ['سأرسل قائمة البطاقات يوم الخميس…', 'سأرسل قائمة البطاقات يوم الخميس...', 'قائمة البطاقات', 'يوم الخميس'],
+    ] as const) {
+      const m = await post('yousef', words);
+      answer = (documents) => promised(words, { quotes: [{ message: said(documents, words).message, words: quote }], title, dateWords })(documents);
+      await read();
+      expect(await cards('layla')).toMatchObject([{ title, needsTitle: false, due: THURSDAY, quotes: [{ words }] }]);
+      await remove('yousef', m);
+    }
+  });
+
+  it('leaves no word anywhere once a promise was recorded, taken back and removed by its writer', async () => {
+    for (const { words, dateWords, rare } of [
+      { words: 'I will courier the quintuplicate vouchers by Thursday.', dateWords: 'by Thursday', rare: /quintuplicate|vouchers/ },
+      { words: 'سأرسل القسائم الخماسية المفهرسة يوم الخميس.', dateWords: 'يوم الخميس', rare: /الخماسية|المفهرسة/ },
+    ]) {
+      const m = await post('yousef', words);
+      answer = promised(words, { title: 'x', dateWords });
+      await read();
+      const done = await record((await cards('layla'))[0]!);
+      await records('layla').undo.mutate({ projectId: P, ...done.undo! });
+      expect((await cards('layla')).map((x) => x.title)).toEqual([words.slice(0, -1)]);
+      await remove('yousef', m);
+      const tables = (await c.owner.query<{ t: string }>("select format('%I.%I', schemaname, tablename) as t from pg_tables where schemaname in ('public', 'auth')")).rows;
+      const holding: string[] = [];
+      for (const { t } of tables) if (rare.test((await c.owner.query<{ all: string | null }>(`select string_agg(to_jsonb(x)::text, ' ') as all from ${t} x`)).rows[0]!.all ?? '')) holding.push(t);
+      expect(holding).toEqual([]);
+    }
   });
 
   it('leaves the other manager nothing that says who opened the page or when', async () => {

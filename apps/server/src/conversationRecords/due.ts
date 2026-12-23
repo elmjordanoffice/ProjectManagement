@@ -5,7 +5,7 @@
  * person. Any other later word that may be of it is shown beside the day, and judged by nobody.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { bearsOn, dateSaid, dueSaid, sentencesIn, type CardOrigin, type RecordDraft, type RecordQuote, type SaidElsewhere, type WorkCalendar } from '@almodeer/domain';
+import { bearsOn, dateSaid, dueSaid, marksIn, RECORD_MARK, sentencesIn, type CardOrigin, type RecordDraft, type RecordQuote, type RecordRef, type SaidElsewhere, type WorkCalendar } from '@almodeer/domain';
 import { projectCalendar } from '../living/load';
 
 export interface Dated {
@@ -15,12 +15,13 @@ export interface Dated {
   quotes: readonly RecordQuote[];
 }
 /** Something said after a message, `of`, by the same person. `near`: in the same thread, or the next thing they said. */
-type Later = SaidElsewhere & { of: string; id: string; personId: string | null; near: boolean };
+type Later = SaidElsewhere & { of: string; id: string; personId: string | null; near: boolean; records: RecordRef[] };
 
 /** What the person who said each of some messages went on to say in the channel, the next 30 messages at most. */
 async function saidAfter(tx: Tx, projectId: string, messageIds: readonly string[]): Promise<Later[]> {
-  const rows = await tx.execute<{ of: string; id: string; person_id: string | null; words: string; on_day: string; edited_on: string | null; near: boolean }>(
-    sql`select b.id as of, x.id, x.person_id, x.words, x.on_day::text, x.edited_on::text, coalesce(x.reply_to in (b.id, b.reply_to), x.reply_to is null and x.nth = 1) as near
+  const rows = await tx.execute<{ of: string; id: string; person_id: string | null; words: string; on_day: string; edited_on: string | null; near: boolean; records: RecordRef[] }>(
+    sql`select b.id as of, x.id, x.person_id, x.words, x.on_day::text, x.edited_on::text, case when strpos(x.words, ${RECORD_MARK}) > 0 then app.message_records(x.id) else '[]' end as records,
+               coalesce(x.reply_to in (b.id, b.reply_to), x.reply_to is null and x.nth = 1) as near
         from message b cross join lateral (
           select m.id, m.number, m.reply_to, m.words, coalesce(m.said_by_person_id, m.author_person_id) as person_id, coalesce(m.said_on, m.on_day) as on_day,
             case when m.said_on is null then m.edited_on end as edited_on, row_number() over (order by m.number) as nth
@@ -29,15 +30,19 @@ async function saidAfter(tx: Tx, projectId: string, messageIds: readonly string[
           order by m.number limit 30) x
         where b.project_id = ${projectId} and b.id = any(${sql.param([...messageIds])}::uuid[]) order by x.number`,
   );
-  return rows.rows.map((r) => ({ of: r.of, id: r.id, personId: r.person_id, text: r.words, on: r.on_day, editedOn: r.edited_on, near: r.near }));
+  return rows.rows.map((r) => ({ of: r.of, id: r.id, personId: r.person_id, text: r.words, on: r.on_day, editedOn: r.edited_on, near: r.near, records: r.records }));
 }
 
 /** What was said later that may be of a day: whether it takes the day off, and the last of it, to be shown. */
 function heard(promise: string, day: string, later: readonly Later[], calendar: WorkCalendar): { off: boolean; saidLater: RecordQuote | null } {
-  const of = later.flatMap((x) => sentencesIn(x.text).flatMap((words) => {
-    const shares = bearsOn(promise, day, { ...x, text: words }, calendar);
-    return shares === null ? [] : [{ off: shares === 0 && x.near, quote: { messageId: x.id, words: words.trim(), personId: x.personId, on: x.on } }];
-  }));
+  const of = later.flatMap((x) => {
+    let named = 0;
+    return sentencesIn(x.text).flatMap((words) => {
+      const records = x.records.slice(named, (named += marksIn(words)));
+      const shares = bearsOn(promise, day, { ...x, text: words }, calendar);
+      return shares === null ? [] : [{ off: shares === 0 && x.near, quote: { messageId: x.id, words: words.trim(), personId: x.personId, on: x.on, records } }];
+    });
+  });
   return { off: of.some((x) => x.off), saidLater: of.at(-1)?.quote ?? null };
 }
 

@@ -964,7 +964,7 @@ describe('writing leaves no trace', () => {
         'keep_message_fixed', 'keep_place', 'let_file_go', 'message_to_change', 'my_channel_ids', 'people_named', 'pin_message', 'post_message', 'reads_channel', 'remove_message', 'save_message', 'search_messages',
         'set_channel', 'set_message_marks', 'set_message_thumbnail', 'sweep_conversation', 'writes_channel',
         // What a message becomes (migration 0113). A link's end is read under the reader's own rules, a message's like any other's.
-        'card_on', 'conversation_runs', 'dismiss_proposal', 'drop_quotes', 'empty_proposals', 'follow_messages', 'log_conversation_run', 'mark_stands', 'message_link_gone', 'message_proposals_follow', 'messages_to_read_again', 'my_words_proposal',
+        'card_on', 'conversation_runs', 'dismiss_proposal', 'drop_quotes', 'empty_proposals', 'follow_messages', 'log_conversation_run', 'mark_stands', 'message_link_gone', 'message_proposals_follow', 'message_records', 'messages_to_read_again', 'my_words_proposal',
         'not_a_commitment', 'notify_proposal', 'proposal_to_change', 'propose_record', 'read_again', 'reads_link_end', 'save_proposals', 'say_right', 'settle_proposal', 'trashed_links_gone', 'undo_record', 'words_mark',
         // What joins the conversation to the rest (migration 0114): project memory and the archive's index, each read as the caller; keeping one of
         // its files in the archive; and deleting a project.

@@ -243,7 +243,7 @@ describe('tenant isolation', () => {
       ['select app.dismiss_proposal($1)', [OTHER_TALK.proposal]],
       ["select app.settle_proposal($1, $2, null, 'task', $3, false, app.uuidv7(), false, '')", [OTHER.project, OTHER_TALK.reply, OTHER.taskA]],
       ["select app.settle_proposal($1, null, $2, 'commitment', $3, false, app.uuidv7(), false, '')", [OTHER.project, OTHER_TALK.proposal, OTHER.taskA]],
-      ['select app.undo_record($1, $2)', [OTHER.project, OTHER_TALK.proposal]],
+      ['select app.undo_record($1, $2, 1)', [OTHER.project, OTHER_TALK.proposal]],
       ['select app.drop_quotes($1)', [OTHER_TALK.proposal]],
     ];
     for (const org of [DEMO.org, OTHER.org]) {

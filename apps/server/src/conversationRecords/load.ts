@@ -12,7 +12,6 @@ import { FIXTURE_MODEL, type AiSetup } from '@almodeer/ai';
 import {
   draftGap,
   draftTitle,
-  RECORD_MARK,
   RecordDraftSchema,
   recordKindNow,
   turnsInto,
@@ -24,11 +23,11 @@ import {
   type RecordQuote,
   type RecordTable,
 } from '@almodeer/domain';
-import { openRecords, type OpenRecord, type RecordCard } from '../conversation/cards';
+import { openRecords, refKey, type OpenRecord, type RecordCard } from '../conversation/cards';
 import { loadMessages, type MessageView } from '../conversation/load';
 import type { Reader } from '../conversation/reader';
 import { readingAgain, type Dated } from './due';
-import { inPlace, readOutline } from './place';
+import { inPlace, readOutline, tasksNamed } from './place';
 
 const uuids = (ids: readonly string[]) => sql`${sql.param([...ids])}::uuid[]`;
 
@@ -179,13 +178,13 @@ function kindOf(record: RecordView, agreed: ReadonlyMap<string, string>): { kind
   }
 }
 
-/** The people and records a quote's words name, found where the words stand in their message now. Once the message has changed, a record they named is one that cannot be opened. */
-export function quoteViews(quotes: readonly RecordQuote[], messages: ReadonlyMap<string, MessageView>, names: ReadonlyMap<string, string>): QuoteView[] {
+/** The records that some quotes name, as this reader may open them now. */
+export const recordsQuoted = (tx: Tx, who: Reader, quotes: readonly RecordQuote[]) => openRecords(tx, who, quotes.flatMap((q) => q.records));
+
+/** Quotes as this reader may see them. The records are those the words named when they were said, whatever their message names since: one gone, or not for this reader, is one that cannot be opened. */
+export function quoteViews(quotes: readonly RecordQuote[], messages: ReadonlyMap<string, MessageView>, names: ReadonlyMap<string, string>, open: ReadonlyMap<string, OpenRecord>): QuoteView[] {
   return quotes.map((q) => {
     const m = messages.get(q.messageId);
-    const at = m?.words?.indexOf(q.words) ?? -1;
-    const marks = q.words.split(RECORD_MARK).length - 1;
-    const first = at < 0 ? 0 : m!.words!.slice(0, at).split(RECORD_MARK).length - 1;
     const name = q.personId ? names.get(q.personId) : undefined;
     return {
       messageId: q.messageId,
@@ -195,7 +194,7 @@ export function quoteViews(quotes: readonly RecordQuote[], messages: ReadonlyMap
       asked: q.asked ?? false,
       reason: q.reason ?? false,
       people: m?.people ?? [],
-      records: at < 0 ? Array.from({ length: marks }, () => ({ open: false as const })) : m!.records.slice(first, first + marks),
+      records: q.records.map((r) => open.get(refKey(r)) ?? { open: false }),
     };
   });
 }
@@ -240,8 +239,9 @@ async function recordedFrom(tx: Tx, who: Reader, links: readonly { type: RecordT
   const views = await recordViews(tx, who, links);
   const agreed = await agreedDates(tx, who, links.filter((l) => l.type === 'plan_task').map((l) => l.id));
   const kept = (await tx.execute<ProposalRow>(sql`${PROPOSALS} where p.project_id = ${who.projectId} and p.state = 'recorded' and p.record_id = any(${uuids(links.map((l) => l.id))}) order by p.proposed_on, p.id`)).rows;
-  const quoted = await loadMessages(tx, who, [...new Set(kept.flatMap((p) => p.quotes.map((q) => q.messageId)))]);
-  const messages = new Map(quoted.map((m) => [m.id, m]));
+  const quotes = kept.flatMap((p) => p.quotes);
+  const messages = new Map((await loadMessages(tx, who, [...new Set(quotes.map((q) => q.messageId))])).map((m) => [m.id, m]));
+  const open = await recordsQuoted(tx, who, quotes);
   const names = await namesOf(tx, who.projectId);
   return [...byRecord].flatMap(([key, of]): RecordedView[] => {
     const record = views.get(key);
@@ -254,7 +254,7 @@ async function recordedFrom(tx: Tx, who: Reader, links: readonly { type: RecordT
         messages: [...of].sort((a, b) => a.number - b.number).map((l) => ({ id: l.messageId, channelId: l.channelId, on: l.on })),
         kept: kept
           .filter((p) => `${p.record_type}:${p.record_id}` === key)
-          .map((p) => ({ proposalId: p.id, origin: p.origin, proposedBy: p.proposer, made: p.record_made, quotes: quoteViews(p.quotes, messages, names) })),
+          .map((p) => ({ proposalId: p.id, origin: p.origin, proposedBy: p.proposer, made: p.record_made, quotes: quoteViews(p.quotes, messages, names, open) })),
       },
     ];
   });
@@ -361,11 +361,12 @@ export async function loadWaiting(tx: Tx, who: Reader, ai: AiSetup): Promise<Wai
   const waiting = rows.map((p) => ({ p, ...datedNow(p, RecordDraftSchema.parse({ kind: p.kind, fields: p.fields })) }));
   const shown = waiting.flatMap(({ p, saidLater }) => [...p.messages, ...(saidLater ? [saidLater.messageId] : [])]);
   const messages = new Map((await loadMessages(tx, who, [...new Set(shown)])).map((m) => [m.id, m]));
+  const open = await recordsQuoted(tx, who, waiting.flatMap(({ p, saidLater }) => [...p.quotes, ...(saidLater ? [saidLater] : [])]));
   const names = await namesOf(tx, who.projectId);
   const person = (id: string | null): NamedPerson | null => (id !== null && names.has(id) ? { id, name: names.get(id)! } : null);
   const outline = rows.length > 0 ? await readOutline(tx, who.projectId) : null;
   const cards = waiting.map(({ p, draft: held, saidLater }): WaitingCard => {
-    const { draft, place } = inPlace(outline!, held, messages.get(opensOn(p)));
+    const { draft, place } = inPlace(outline!, held, tasksNamed(messages.get(opensOn(p)), p.quotes));
     const owner = 'ownerPersonId' in draft.fields ? draft.fields.ownerPersonId : draft.kind === 'request' ? draft.fields.fromPersonId : null;
     return {
       id: p.id,
@@ -380,9 +381,9 @@ export async function loadWaiting(tx: Tx, who: Reader, ai: AiSetup): Promise<Wai
       place,
       due: draft.kind === 'commitment' || draft.kind === 'task' ? draft.fields.due : draft.kind === 'decision' ? draft.fields.decideBy : null,
       dateWords: draft.kind === 'commitment' || draft.kind === 'task' ? draft.fields.dateWords : null,
-      saidLater: saidLater && quoteViews([saidLater], messages, names)[0]!,
+      saidLater: saidLater && quoteViews([saidLater], messages, names, open)[0]!,
       messageIds: p.messages,
-      quotes: quoteViews(p.quotes, messages, names),
+      quotes: quoteViews(p.quotes, messages, names, open),
       changed: p.changed,
       speaker: p.origin === 'deputy' ? person(p.speaker_person_id) : null,
       speakerAgreed: p.speaker_agreed,

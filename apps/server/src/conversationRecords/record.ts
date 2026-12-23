@@ -45,7 +45,7 @@ export async function recordMessage(tx: Tx, who: Reader, act: Acting & { deputy:
   const s = await sourceOf(tx, who, input);
   await requireManager(tx, who.projectId);
   const { draft } = input;
-  const place = draft.kind === 'commitment' || draft.kind === 'task' ? (draft.fields.place ?? usualPlace(await readOutline(tx, who.projectId), tasksNamed(s.message))) : null;
+  const place = draft.kind === 'commitment' || draft.kind === 'task' ? (draft.fields.place ?? usualPlace(await readOutline(tx, who.projectId), tasksNamed(s.message, s.proposal?.quotes))) : null;
   const gap = draftGap(draft, { place: place?.in ?? 'plan', decides: who.projectRole === 'manager' });
   if (gap) throw refuse(gap);
   const id = await make(tx, who, act, s, draft, place, input.language);
@@ -75,13 +75,10 @@ export async function proposeRecord(tx: Tx, who: Reader, input: Press & { messag
 /**
  * "Undo", for a commitment, a task, or a link to a record the project held: the task and the link go together,
  * and a card that was waiting waits again. A task changed since it was made is refused, as deleting it from
- * the plan would be.
+ * the plan would be; unlike one deleted there, no copy of it is kept.
  */
 export async function undoRecord(tx: Tx, who: Reader, input: { proposalId: string; version: number | null }): Promise<void> {
-  const row = (await tx.execute<{ record_id: string; made: boolean }>(sql`select record_id, made from app.undo_record(${who.projectId}, ${input.proposalId})`)).rows[0]!;
-  if (!row.made) return;
-  if (input.version === null) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
-  await tx.execute(sql`select app.delete_tasks(${who.projectId}, ${JSON.stringify([{ id: row.record_id, version: input.version }])}::jsonb)`);
+  await tx.execute(sql`select app.undo_record(${who.projectId}, ${input.proposalId}, ${input.version}::integer)`);
 }
 
 /** A client request is the words of a client's or a vendor's person, and of the one who said them. */

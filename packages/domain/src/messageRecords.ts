@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 import { isIsoDate } from './contract';
-import { cleanWords, teamChannelMay, type ChannelPerson } from './conversation';
+import { cleanWords, CONVERSATION_LIMITS, RecordRefSchema, teamChannelMay, type ChannelPerson } from './conversation';
 import type { PartyKind } from './project';
 import { ENTRY_FIELDS } from './registers';
 import { comparedWords } from './search';
@@ -179,14 +179,16 @@ export function draftGap(draft: RecordDraft, at: { place: RecordPlace['in']; dec
 
 /**
  * The words a proposal rests on, as they stood when it was made: whole sentences of a message for Deputy's, the whole
- * message for a person's. `asked`: the request a promise answers, or the question a decision does; `reason`: the words
- * that say why a decision was made. Neither of them is what says the thing itself.
+ * message for a person's. `records`: what each mark in them stood for then, whatever the message has come to name since.
+ * `asked`: the request a promise answers, or the question a decision does; `reason`: the words that say why a decision was
+ * made. Neither of them is what says the thing itself.
  */
 export const QuoteSchema = z.strictObject({
   messageId: z.uuid(),
   words: z.string().min(1).max(4000),
   personId: z.uuid().nullable(),
   on: isoDate,
+  records: z.array(RecordRefSchema).max(CONVERSATION_LIMITS.records),
   asked: z.literal(true).optional(),
   reason: z.literal(true).optional(),
 });

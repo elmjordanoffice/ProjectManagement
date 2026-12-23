@@ -22,6 +22,7 @@ import {
   NO_USAGE,
   proposeFromConversation,
   recordsNear,
+  type AiProvider,
   type AiSetup,
   type CheckedConversationProposal,
   type ConversationMessage,
@@ -33,6 +34,7 @@ import { RECORD_FIELDS, type RecordFields } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import { inputKey, type Sent } from '../living/actions';
 import { projectCalendar } from '../living/load';
+import { log } from '../logger';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import { conversationRuns, deputyRead, teamChannel, type ConversationRun } from './load';
 
@@ -207,6 +209,25 @@ function involvedIn(p: CheckedConversationProposal, messages: readonly Conversat
   return [...new Set(talked)].filter((id) => people.ourSide.has(id) && (people.readers.has(id) || p.quotes.every((q) => said.get(q.messageId) === id)));
 }
 
+/**
+ * Saves the cards of a run, each on its own: one that code or the database refuses, whatever for, is left out and costs no
+ * other. First the messages: what was changed since it was sent is to be read again, and what was read again is done with.
+ */
+async function saveCards(tx: Tx, channelId: string, cards: readonly (() => ReturnType<typeof cardOf>)[], marks: Record<string, string>, again: readonly string[]): Promise<{ id: string; kind: string }[]> {
+  const save = async (on: Tx, card: readonly ReturnType<typeof cardOf>[], readAgain: readonly string[]) =>
+    (await on.execute<{ id: string; kind: string }>(sql`select id, kind from app.save_proposals(${channelId}, ${JSON.stringify(card)}::jsonb, ${JSON.stringify(marks)}::jsonb, ${sql.param([...readAgain])}::uuid[])`)).rows;
+  await save(tx, [], again);
+  const saved: { id: string; kind: string }[] = [];
+  for (const card of cards) {
+    try {
+      saved.push(...(await tx.transaction((one) => save(one, [card()], []))));
+    } catch (error) {
+      log('warn', 'conversation.card_failed', { error: error instanceof Error ? error.name : 'unknown' });
+    }
+  }
+  return saved;
+}
+
 type Outcome = { status: 'succeeded' | 'failed'; error: string | null; kept: number; dropped: number; usage: Usage; proposal?: unknown };
 
 /** Writes what a run did, naming nobody and no time (`app.log_conversation_run`). */
@@ -226,6 +247,8 @@ export async function failConversationJob(db: Db, job: ClaimedJob, code: string,
 /** Runs one of Deputy's readings of a channel. `pinned` is the pinned date in development and tests, which the cards' day follows. */
 export async function runConversationJob(db: Db, ai: AiSetup, job: ClaimedJob, pinned: string | undefined): Promise<JobOutcome> {
   const sent: Sent = {};
+  /** Set once Deputy has answered: marks the messages as read, with nothing kept of them. */
+  const answered: { keepNothing?: () => Promise<void> } = {};
   try {
     if (!ai.available) {
       await failConversationJob(db, job, 'not_configured');
@@ -246,9 +269,25 @@ export async function runConversationJob(db: Db, ai: AiSetup, job: ClaimedJob, p
     const { channel, payload, input, marks } = loaded;
     // Fingerprinted by the ids of what was sent, never its words.
     const logged = { messages: input.messages.map((m) => m.id), commitments: input.commitments.map((r) => r.id), decisions: input.decisions.map((r) => r.id), language: input.language };
-    Object.assign(sent, { input: logged, model: ai.provider.model });
-    const { proposals, usage, model } = await proposeFromConversation(ai.provider, input, { effort: ai.effort });
-    Object.assign(sent, { usage, model });
+    const { provider } = ai;
+    Object.assign(sent, { input: logged, model: provider.model });
+    const read = { from: payload.from, to: payload.to };
+    const answering: AiProvider = {
+      name: provider.name,
+      model: provider.model,
+      complete: async (request) => {
+        const answer = await provider.complete(request);
+        Object.assign(sent, { usage: answer.usage, model: answer.model });
+        answered.keepNothing = () =>
+          withContext(db, asJob(job), async (tx) => {
+            // Where it is the saving that fails, the run is logged all the same: that is what counts its messages as read.
+            await tx.transaction((one) => saveCards(one, channel.id, [], marks, payload.again)).catch(() => undefined);
+            await logRun(tx, job, sent, { status: 'succeeded', error: null, kept: 0, dropped: 0, usage: answer.usage, proposal: { ...read, cards: [], dropped: [] } });
+          });
+        return answer;
+      },
+    };
+    const { proposals, usage } = await proposeFromConversation(answering, input, { effort: ai.effort });
     await withContext(db, asJob(job), async (tx) => {
       const ids = async (query: ReturnType<typeof sql>) => new Set((await tx.execute<{ id: string }>(query)).rows.map((r) => r.id));
       const people = {
@@ -256,12 +295,11 @@ export async function runConversationJob(db: Db, ai: AiSetup, job: ClaimedJob, p
         readers: await ids(sql`select person_id as id from app.channel_readers(${channel.projectId}, ${channel.id}) where person_id is not null`),
       };
       const { kept } = proposals;
-      const cards = kept.map((p) => cardOf(p, involvedIn(p, input.messages, people)));
       if (pinned) await tx.execute(sql`select set_config('app.today', ${pinned}, true)`);
-      const saved = (await tx.execute<{ id: string; kind: string }>(sql`select id, kind from app.save_proposals(${channel.id}, ${JSON.stringify(cards)}::jsonb, ${JSON.stringify(marks)}::jsonb, ${sql.param(payload.again)}::uuid[])`)).rows;
+      const saved = await saveCards(tx, channel.id, kept.map((p) => () => cardOf(p, involvedIn(p, input.messages, people))), marks, payload.again);
       await logRun(tx, job, sent, {
         status: 'succeeded', error: null, kept: saved.length, dropped: proposals.dropped.length + kept.length - saved.length, usage,
-        proposal: { from: payload.from, to: payload.to, cards: saved, dropped: proposals.dropped },
+        proposal: { ...read, cards: saved, dropped: proposals.dropped },
       });
     });
     return { outcome: 'done' };
@@ -270,6 +308,12 @@ export async function runConversationJob(db: Db, ai: AiSetup, job: ClaimedJob, p
       if (error.retryable && job.attempts < MAX_ATTEMPTS) return { outcome: 'retry', error: `ai.${error.code}`, delaySeconds: backoff(job.attempts) };
       await failConversationJob(db, job, error.code, sent);
       return { outcome: 'failed', error: `ai.${error.code}` };
+    }
+    // An answer that cannot be read or saved, however often it is asked for: the messages are read all the same, or every opening of the page would ask about them again.
+    if (answered.keepNothing && job.attempts >= MAX_ATTEMPTS) {
+      log('error', 'conversation.answer_failed', { job: job.id, error: error instanceof Error ? error.name : 'unknown' });
+      await answered.keepNothing();
+      return { outcome: 'done' };
     }
     throw error;
   }

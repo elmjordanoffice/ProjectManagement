@@ -35,7 +35,7 @@ import { projectCalendar } from '../living/load';
 import { loadMessages, type MessageView } from '../conversation/load';
 import { notFound, type Reader } from '../conversation/reader';
 import { heardOf, readingAgain, type Dated } from './due';
-import { namesOf, opensOn, quoteViews, recordViews, type NamedPerson, type QuoteView, type RecordView } from './load';
+import { namesOf, opensOn, quoteViews, recordsQuoted, recordViews, type NamedPerson, type QuoteView, type RecordView } from './load';
 import { inPlace, placeNames, readOutline, tasksNamed, usualPlace, type Outline } from './place';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
@@ -188,7 +188,7 @@ async function fill(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: O
 async function kept(tx: Tx, who: Reader, s: Source, kind: RecordKind, outline: Outline): Promise<Filled | null> {
   if (!s.proposal || s.proposal.kind !== kind) return null;
   const read = (await readingAgain(tx, who.projectId, [s.proposal]))(s.proposal, RecordDraftSchema.parse({ kind, fields: s.proposal.fields }));
-  const { draft, place } = inPlace(outline, read.draft, s.message);
+  const { draft, place } = inPlace(outline, read.draft, tasksNamed(s.message, s.proposal.quotes));
   const { due, dateWords } = draft.kind === 'commitment' || draft.kind === 'task' ? draft.fields : { due: null, dateWords: null };
   return { draft, date: due && dateWords ? { on: due, words: dateWords } : null, saidLater: read.saidLater, place };
 }
@@ -285,7 +285,7 @@ export async function prefill(tx: Tx, who: Reader, about: { messageId: string | 
   return {
     ...filled,
     message: s.message,
-    saidLater: saidLater && quoteViews([saidLater], later!, await namesOf(tx, who.projectId))[0]!,
+    saidLater: saidLater && quoteViews([saidLater], later!, await namesOf(tx, who.projectId), await recordsQuoted(tx, who, [saidLater]))[0]!,
     needsTitle: s.proposal?.kind === kind && s.proposal.needsTitle,
     proposal: s.proposal && { id: s.proposal.id, kind: s.proposal.kind, origin: s.proposal.origin },
     mark: s.mark,
