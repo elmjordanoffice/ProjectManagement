@@ -102,6 +102,10 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
     if (heading.current && !holds(body.current)) putOn(heading.current);
   }, [step]);
 
+  // Words alone, longer than the panel, are scrolled by the keyboard once it can stand on them.
+  const [stop, setStop] = useState(false);
+  const measured = () => setStop(isWeb && longWords(body.current?.getScrollableNode() as HTMLElement | null | undefined));
+
   const under = PAD + (phone ? (insets?.bottom ?? 0) : 0);
   // The frame keeps clear of the screen's own edges by itself.
   const edges = here ? { top: IN, bottom: IN } : { top: IN + (insets?.top ?? 0), bottom: IN + (insets?.bottom ?? 0) };
@@ -165,7 +169,7 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
                 </View>
                 {/* With no foot under them its words run on to the panel's own edge. */}
                 <View style={[{ flex: 1, minHeight: 0, overflow: 'hidden', marginTop: -AIR }, held ? web({ maskImage: FADED, WebkitMaskImage: FADED }) : null]}>
-                  <ScrollView ref={body} keyboardShouldPersistTaps="handled" style={web({ overscrollBehavior: 'contain' })} contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: AIR, paddingBottom: held ? FADE : under }}>
+                  <ScrollView ref={body} tabIndex={stop ? 0 : undefined} onLayout={measured} onContentSizeChange={measured} keyboardShouldPersistTaps="handled" style={web({ overscrollBehavior: 'contain' })} contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: AIR, paddingBottom: held ? FADE : under }}>
                     {children}
                     {last ? <View style={{ gap: 8, marginTop: 26 }}>{last}</View> : null}
                   </ScrollView>
@@ -194,6 +198,9 @@ function More({ opens, onPress }: { opens: { menu: true; open: boolean }; onPres
     </Target>
   );
 }
+
+/** It is longer than its place and holds nothing the keyboard could go to. */
+const longWords = (part: HTMLElement | null | undefined) => !!part && part.scrollHeight > part.clientHeight + 1 && !part.querySelector('a[href], button, input, textarea, [tabindex="0"]');
 
 /** The keyboard is somewhere in this part of the page. */
 const holds = (part: unknown) => isWeb && (part as HTMLElement | null)?.contains(document.activeElement) === true;

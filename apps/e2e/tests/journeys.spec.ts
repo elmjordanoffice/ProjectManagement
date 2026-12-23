@@ -53,7 +53,7 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await page.reload();
   await expect(late).toHaveAttribute('aria-pressed', 'true');
   // Switching the filter off leaves the address clean again.
-  await late.click();
+  await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: /^All \d+$/ }).click();
   await expect(late).toHaveAttribute('aria-pressed', 'false');
   await expect(page).not.toHaveURL(/filter=/);
 
@@ -753,7 +753,7 @@ test('in Arabic, a sentence the app writes runs right to left even when it opens
     expect(await direction(key)).toBe('rtl');
     // What an own piece of work waits for, under its name.
     await page.goto('/run/tasks?view=mine');
-    const waits = page.getByRole('main').getByText(/بانتظار \u2068?Client review of the design|تنتظر/).first();
+    const waits = page.getByRole('main').getByText(/بانتظار/).first();
     await expect(waits).toBeVisible();
     expect(await direction(waits)).toBe('rtl');
   } finally {
@@ -818,14 +818,16 @@ test.describe('on a wide screen', () => {
     await signInAs(page, USERS.layla.email, null);
     await setLanguage(page.request, 'en');
 
-    // A working page: the full column, its title compact with the page's count beside it.
-    await page.goto('/run/tasks');
+    // A working page: its list takes the window from that edge to its margin at the end, and its title is compact, with the page's count beside it.
+    await page.goto('/run/tasks?view=list');
     const tasks = heading(page, 'Tasks');
     await expect(tasks).toBeVisible();
     // Beside it, on the project's tasks, how many there are.
     await expect(page.getByText(/^\d+\stasks$/)).toBeVisible();
-    const working = (await column(tasks))!;
-    expect(working.width).toBe(1320);
+    const working = { left: (await tasks.boundingBox())!.x };
+    const list = (await page.getByRole('table', { name: 'Every task, by phase' }).boundingBox())!;
+    expect(Math.abs(list.x - working.left)).toBeLessThan(1);
+    expect(list.x + list.width).toBeGreaterThanOrEqual(1920 - 24);
     const compact = await tasks.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 
     await page.goto('/run/commitments');

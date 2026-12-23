@@ -371,7 +371,12 @@ for (const locale of ['en', 'ar'] as const) {
         await page.locator('#mine-later').getByRole('button').first().click();
         const panel = page.getByRole('dialog');
         await expect(panel.getByRole('group', { name: words.question.label })).toBeVisible();
-        for (const fold of await panel.locator('h3 [aria-expanded="false"]').all()) await fold.click();
+        // One at a time, since each that opens is no longer among those still folded.
+        const folded = panel.locator('h3 [aria-expanded="false"]');
+        for (let left = await folded.count(); left; left -= 1) {
+          await folded.first().click();
+          await expect(folded).toHaveCount(left - 1);
+        }
         await settled(panel);
         await check(page);
       });
@@ -745,7 +750,7 @@ for (const locale of ['en', 'ar'] as const) {
         await settled(panel);
         await check(page);
         await panel.getByRole('button', { name: new RegExp(`^${words.dates.title}`) }).click();
-        await panel.getByRole('button', { name: new RegExp(`^${words.dates.start}: `) }).click();
+        await panel.getByRole('button', { name: new RegExp(`^${words.dates.placed}: `) }).click();
         await expect(panel.getByRole('button', { name: words.dates.byLinks })).toBeVisible();
         await check(page);
         await page.keyboard.press('Escape');
