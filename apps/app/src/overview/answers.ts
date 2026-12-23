@@ -7,7 +7,7 @@
  */
 import type { WorkCounts, WorkPartKind } from '@almodeer/charts';
 import { countsInRing, isLateOrAtRisk, placeOf, type Finish, type Place } from '@almodeer/domain';
-import { ar, contractDateText, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { ar, contractDateText, dueDayText, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { briefTitle } from '../commitments/briefWords';
 import type { BriefListItem, Commitment, CommitmentsData, PartyData } from '../commitments/data';
 import type { DecisionRow } from '../commitments/decisions';
@@ -346,9 +346,17 @@ export function guestPlanSentence(m: Messages, locale: Locale, party: Pick<Party
   const open = between.filter((c) => !c.kept);
   if (open.length === 0) return interpolate(s.planGuestDone, { sides });
   const count = pluralise(locale, open.length === 1 ? s.planGuestOne : s.planGuest, between.length, { open: formatNumber(locale, open.length), sides });
-  // The open one due soonest from today on; one whose date has passed, or with no date yet, is never the next.
-  const next = open.filter((c): c is typeof c & { due: string } => !!c.due && c.due >= party.today).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name))[0];
-  return next ? `${count} ${interpolate(next.planned ? s.planGuestNextPlanned : s.planGuestNext, { name: next.name, date: long(locale, next.due) })}` : count;
+  const dated = open.filter((c): c is typeof c & { due: string } => !!c.due).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
+  const date = (c: (typeof dated)[number]) => dueDayText(locale, c.due, c.otherDue);
+  // First what has passed its date and is not done; their own work that waits for ours is not among it (`overdue`).
+  const passed = dated.filter((c) => c.overdue);
+  const first = passed[0];
+  const late = first
+    ? pluralise(locale, s.planGuestPassed, passed.length, { name: first.name, when: interpolate(first.agreed ? s.planGuestWasAgreed : s.planGuestWasDue, { date: date(first) }) })
+    : null;
+  // Then the open one due soonest from today on; one whose date has passed, or with no date yet, is never the next.
+  const next = dated.find((c) => c.due >= party.today);
+  return [count, late, next ? interpolate(next.agreed ? s.planGuestNextAgreed : s.planGuestNext, { name: next.name, date: date(next) }) : null].filter((x) => x !== null).join(' ');
 }
 
 /** Plan's sentence for an observer, or someone without a project role: the contract's date and the team. */

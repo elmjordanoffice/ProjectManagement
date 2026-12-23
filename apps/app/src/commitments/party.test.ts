@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { en, ar } from '@almodeer/i18n';
-import { daysBetween, heldUp, linksBetween, mostUrgent, ownAtRisk, partyDate, urgentSentence, waitingSentence, waitsOnBesides, type PartyRow } from './party';
+import { daysBetween, heldUp, linkItem, linksBetween, mostUrgent, ownAtRisk, partyDate, urgentSentence, waitingSentence, waitsOnBesides, type PartyRow } from './party';
 
 const ME = 'salma';
 const TODAY = '2027-03-10';
 const row = (over: Partial<PartyRow> & Pick<PartyRow, 'taskId' | 'name'>): PartyRow => ({
   due: null,
-  planned: false,
+  agreed: false,
   otherDue: null,
   kept: false,
+  doneOn: null,
   overdue: false,
   waitsToStart: false,
   heldUpBy: [],
@@ -122,18 +123,18 @@ describe('the Next step’s sentence', () => {
 
   it('gives the date when it is not yet due, and names nobody when nobody waits', () => {
     expect(urgentSentence(en, 'en', { ...data, waiting: [] }, '2027-03-10')).toBe('Anonymised test data from the client is due 1 Jun 2027.');
-    // A date our own plan gives is never called due: the contract sets no date for it.
-    expect(urgentSentence(en, 'en', { ...data, planned: true, waiting: [] }, '2027-03-10')).toBe('Anonymised test data from the client is planned for 1 Jun 2027.');
-    expect(partyDate(en, 'en', { due: '2027-05-23', planned: true, otherDue: null })).toBe('23 May, planned');
-    expect(partyDate(ar, 'ar', { due: '2027-05-23', planned: true, otherDue: null })).toBe('23 مايو، بحسب الخطة');
-    expect(partyDate(en, 'en', { due: '2027-03-07', planned: false, otherDue: null })).toBe('Due 7 Mar');
+    // The date first agreed in our plan is never called due, since the contract sets none, nor planned: the plan may no longer hold it.
+    expect(urgentSentence(en, 'en', { ...data, agreed: true, waiting: [] }, '2027-03-10')).toBe('Anonymised test data from the client was first agreed for 1 Jun 2027.');
+    expect(partyDate(en, 'en', { due: '2027-05-23', agreed: true, otherDue: null })).toBe('23 May, as first agreed');
+    expect(partyDate(ar, 'ar', { due: '2027-05-23', agreed: true, otherDue: null })).toBe('23 مايو، بحسب المتفق عليه أولًا');
+    expect(partyDate(en, 'en', { due: '2027-03-07', agreed: false, otherDue: null })).toBe('Due 7 Mar');
     expect(urgentSentence(en, 'en', { ...data, due: null, waiting: [] }, '2027-03-10')).toBe('Anonymised test data from the client is next on your side’s list.');
   });
 
   it('gives both of the contract’s dates while neither is settled, on the row, in the next step and in a link', () => {
     const release = row({ taskId: 'm4', name: 'Release for user acceptance testing', due: '2027-06-15', otherDue: '2027-06-22' });
-    expect(partyDate(en, 'en', { due: '2027-06-15', planned: false, otherDue: '2027-06-22' })).toBe('Due 15\u00A0Jun or 22\u00A0Jun; the contract gives two dates');
-    expect(partyDate(ar, 'ar', { due: '2027-06-15', planned: false, otherDue: '2027-06-22' })).toBe('الاستحقاق 15\u00A0يونيو أو 22\u00A0يونيو؛ وفي العقد موعدان');
+    expect(partyDate(en, 'en', { due: '2027-06-15', agreed: false, otherDue: '2027-06-22' })).toBe('Due 15\u00A0Jun or 22\u00A0Jun; the contract gives two dates');
+    expect(partyDate(ar, 'ar', { due: '2027-06-15', agreed: false, otherDue: '2027-06-22' })).toBe('الاستحقاق 15\u00A0يونيو أو 22\u00A0يونيو؛ وفي العقد موعدان');
     expect(urgentSentence(en, 'en', { ...release, waiting: [] }, '2027-03-10')).toBe('Release for user acceptance testing is due 15\u00A0Jun or 22 Jun 2027.');
     const by = linksBetween([data, release], [{ predecessorId: 'data', successorId: 'm4' }]);
     expect(by.get('data')!.holdsUp[0]).toMatchObject({ due: '2027-06-15', otherDue: '2027-06-22' });
@@ -156,11 +157,22 @@ describe('how the commitments on a guest’s page wait on one another', () => {
   it('shows both sides of a delay: what their own row waits on, and what it holds up', () => {
     const by = linksBetween(rows, links);
     expect(by.get('review')!.waitsOn.map((r) => r.name)).toEqual(['Write the solution design document', 'UX design and clickable prototype'].sort());
-    expect(by.get('review')!.holdsUp).toEqual([{ taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', overdue: true, yours: false, planned: false, otherDue: null }]);
+    expect(by.get('review')!.holdsUp).toEqual([{ taskId: 'm2', name: 'Solution design accepted', due: '2027-03-07', overdue: true, yours: false, agreed: false, otherDue: null, waitsForTeam: false }]);
     // What is owed to them waits on their own review, which is marked as theirs.
     expect(by.get('m2')!.waitsOn).toEqual([expect.objectContaining({ taskId: 'review', yours: true })]);
     expect(by.get('sdd')!.holdsUp.map((r) => r.taskId)).toEqual(['review']);
     expect(by.get('data')).toEqual({ waitsOn: [], holdsUp: [] });
+  });
+
+  it('says of their own piece that it waits for the project team first, so what we owe them is not read as held up by them', () => {
+    const waits = linksBetween([waitingReview, m2, sdd, ux, data], links).get('m2')!.waitsOn[0]!;
+    expect(waits).toMatchObject({ taskId: 'review', overdue: false, waitsForTeam: true });
+    expect(linkItem(en, 'en', waits)).toBe('Client review of the design (it waits for the project team first)');
+    expect(linkItem(ar, 'ar', waits).replace(/[\u2068\u2069]/g, '')).toBe('«Client review of the design» (وهو بانتظار فريق المشروع أولًا)');
+    // Held up only by another piece of their own side's, it is theirs, and its date is said.
+    const own = linksBetween([{ ...waitingReview, heldUpBy: [{ taskId: 'data', name: data.name, daysLate: 2 }] }, m2, data], links).get('m2')!.waitsOn[0]!;
+    expect(linkItem(en, 'en', own)).toBe('Client review of the design (due 28 Feb)');
+    expect(linkItem(en, 'en', { ...own, agreed: true })).toBe('Client review of the design (28 Feb, as first agreed)');
   });
 
   it('leaves out finished work and any link to something not on their page', () => {

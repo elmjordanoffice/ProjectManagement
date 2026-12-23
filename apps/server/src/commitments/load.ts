@@ -77,6 +77,7 @@ export function commitmentTasks(snapshot: PlanSnapshot): CommitmentTaskInput[] {
     assignees: t.assignees.map((a) => a.personId),
     owedToPartyId: t.owedToPartyId,
     notes: t.notes,
+    doneOn: t.doneOn,
   }));
 }
 
@@ -126,6 +127,7 @@ export async function flowCommitmentTasks(tx: Tx, data: PlanData, today: string)
       owedToPartyId: t.owed_to_party_id,
       notes: t.notes,
       inProgressSince: t.deadline ? null : from,
+      doneOn: data.doneDays.get(t.id) ?? null,
     };
   });
 }

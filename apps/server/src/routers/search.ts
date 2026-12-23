@@ -63,7 +63,11 @@ export type SearchHit =
       due: string | null;
       /** The contract's second date while neither is settled. */
       otherDue: string | null;
+      /** On a representative's page: the date is the one first agreed, not the contract's (`partyDate`). */
+      agreed: boolean;
       kept: boolean;
+      /** The day it was done; null while it is open and when no day is recorded. */
+      doneOn: string | null;
       overdue: boolean;
       owners: string[];
       /** The party outside the team it is owed to, if any. */
@@ -167,7 +171,9 @@ const commitments: Provider = async (s) => {
         name: c.name,
         due: c.due,
         otherDue: c.otherDue,
+        agreed: false,
         kept: c.kept,
+        doneOn: c.doneOn,
         overdue: c.overdue,
         owners,
         owedTo,
@@ -189,7 +195,9 @@ const commitments: Provider = async (s) => {
       name: r.name,
       due: r.due,
       otherDue: r.otherDue,
+      agreed: r.agreed,
       kept: r.kept,
+      doneOn: r.doneOn,
       overdue: r.overdue,
       owners,
       owedTo: null,

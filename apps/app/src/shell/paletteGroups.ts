@@ -9,7 +9,7 @@
  * this way: register entries, decisions, stakeholders, change requests, the reading's issues, task
  * comments and documents sent, each a group of its own, five to a group with "Show more".
  */
-import { decisionQuestion, dueDayText, interpolate, termName, type Locale, type Messages } from '@almodeer/i18n';
+import { decisionQuestion, doneText, dueDayText, interpolate, termName, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { IconComponent } from '../ui';
 import {
@@ -175,9 +175,9 @@ export const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
     label: h.name,
     detail: join(
       names(locale, h.owners),
-      h.due && interpolate(m.commitments.due, { date: dueDayText(locale, h.due, h.otherDue, 'short') }),
+      h.due && interpolate(h.agreed ? m.commitments.dueAgreed : m.commitments.due, { date: dueDayText(locale, h.due, h.otherDue, 'short') }),
       h.owedTo && interpolate(m.commitments.owedTo, { party: h.owedTo }),
-      h.kept ? m.commitments.kept : h.overdue && m.commitments.overdue,
+      h.kept ? doneText(locale, h.doneOn, 'medium') : h.overdue && m.commitments.overdue,
       !h.opensTask && m.find.palette.onTheirPage,
     ),
     icon: HandshakeIcon,

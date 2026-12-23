@@ -25,6 +25,7 @@ interface OwnerWord {
 export interface EstimateSource {
   taskId: string;
   kept: boolean;
+  doneOn: string | null;
   confidence: Confidence | null;
   confidenceOn: string | null;
   expectedOn: string | null;

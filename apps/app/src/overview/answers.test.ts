@@ -503,12 +503,12 @@ describe('Plan’s sentence for those who read no Schedule', () => {
     expect(guestPlanSentence(en, 'en', party)).toBe('2 of 3 commitments between Qamar Health Cluster and Sarab Systems are still open. The next, Provide the test data, is due 20 March 2027.');
     const oneOpen = { ...party, commitments: party.commitments.map((c, i) => ({ ...c, kept: i !== 1 })) } as PartyData;
     expect(guestPlanSentence(en, 'en', oneOpen)).toBe('1 of 3 commitments between Qamar Health Cluster and Sarab Systems is still open. The next, Go-live, is due 31 August 2027.');
-    expect(plain(guestPlanSentence(ar, 'ar', oneOpen)!)).toBe('التزام واحد من أصل 3 التزامات بين Qamar Health Cluster و Sarab Systems لم يُنجَز بعد. أقربها موعدًا «Go-live»، في 31 أغسطس 2027.');
-    expect(plain(guestPlanSentence(ar, 'ar', party)!)).toBe('2 من أصل 3 التزامات بين Qamar Health Cluster و Sarab Systems لم تُنجَز بعد. أقربها موعدًا «Provide the test data»، في 20 مارس 2027.');
-    // A date our own plan gives is planned, never due.
-    const ours = { ...party, commitments: party.commitments.map((c, i) => ({ ...c, planned: i === 0 })) } as PartyData;
-    expect(guestPlanSentence(en, 'en', ours)).toContain('The next, Provide the test data, is planned for 20 March 2027.');
-    expect(plain(guestPlanSentence(ar, 'ar', ours)!)).toContain('أقربها موعدًا «Provide the test data»، في 20 مارس 2027 بحسب الخطة.');
+    expect(plain(guestPlanSentence(ar, 'ar', oneOpen)!)).toBe('التزام واحد من أصل 3 التزامات بين Qamar Health Cluster و Sarab Systems لم يُنجَز بعد. الموعد التالي: «Go-live»، في 31 أغسطس 2027.');
+    expect(plain(guestPlanSentence(ar, 'ar', party)!)).toBe('2 من أصل 3 التزامات بين Qamar Health Cluster و Sarab Systems لم تُنجَز بعد. الموعد التالي: «Provide the test data»، في 20 مارس 2027.');
+    // The date first agreed in our plan is said as that: neither due, which the contract's is, nor planned.
+    const ours = { ...party, commitments: party.commitments.map((c, i) => ({ ...c, agreed: i === 0 })) } as PartyData;
+    expect(guestPlanSentence(en, 'en', ours)).toContain('The next, Provide the test data, was first agreed for 20 March 2027.');
+    expect(plain(guestPlanSentence(ar, 'ar', ours)!)).toContain('الموعد التالي: «Provide the test data»، في 20 مارس 2027، بحسب المتفق عليه أولًا.');
     const done = { ...party, commitments: party.commitments.map((c) => ({ ...c, kept: true })) } as PartyData;
     expect(guestPlanSentence(en, 'en', done)).toBe('Every commitment between Qamar Health Cluster and Sarab Systems is done.');
     expect(guestPlanSentence(en, 'en', { ...party, partyName: null })).toBeNull();
@@ -516,6 +516,20 @@ describe('Plan’s sentence for those who read no Schedule', () => {
     const passed = { ...party, commitments: party.commitments.map((c, i) => (i === 0 ? { ...c, due: '2027-02-28' } : c)) } as PartyData;
     expect(guestPlanSentence(en, 'en', passed)).toBe('2 of 3 commitments between Qamar Health Cluster and Sarab Systems are still open. The next, Go-live, is due 31 August 2027.');
     expect(guestPlanSentence(en, 'en', { ...passed, commitments: passed.commitments.slice(0, 1) } as PartyData)).toBeNull();
+    // What has passed its date is said first, and the next one after it; their own piece above only waits, so it is not said to be late.
+    const milestone = { name: 'Solution design accepted', relation: 'owed', kept: false, due: '2027-03-07', overdue: true, owners: [{ partyName: 'Sarab Systems' }] };
+    const late = { ...passed, commitments: [...passed.commitments, milestone] } as unknown as PartyData;
+    expect(guestPlanSentence(en, 'en', late)).toBe(
+      '3 of 4 commitments between Qamar Health Cluster and Sarab Systems are still open. Solution design accepted was due 7 March 2027 and is not done. The next, Go-live, is due 31 August 2027.',
+    );
+    expect(plain(guestPlanSentence(ar, 'ar', late)!)).toBe(
+      '3 من أصل 4 التزامات بين Qamar Health Cluster و Sarab Systems لم تُنجَز بعد. «Solution design accepted» كان استحقاقه 7 مارس 2027، ولم يُنجَز بعد. الموعد التالي: «Go-live»، في 31 أغسطس 2027.',
+    );
+    const two = { ...late, commitments: late.commitments.map((c, i) => (i === 0 ? { ...c, overdue: true, agreed: true } : c)) } as PartyData;
+    expect(guestPlanSentence(en, 'en', two)).toContain('2 are past their dates and not done. The earliest, Provide the test data, was first agreed for 28 February 2027.');
+    // While the contract gives two dates for the next one, both are said.
+    const release = { ...late, commitments: late.commitments.map((c) => (c.name === 'Go-live' ? { ...c, due: '2027-06-15', otherDue: '2027-06-22' } : c)) } as PartyData;
+    expect(guestPlanSentence(en, 'en', release)).toContain('The next, Go-live, is due 15 June or 22 June 2027.');
   });
 
   it('gives an observer the contract’s date and the team', () => {

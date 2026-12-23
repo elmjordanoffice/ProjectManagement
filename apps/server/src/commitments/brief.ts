@@ -199,6 +199,7 @@ export type BriefViewItem =
       /** It carries the contract's finish date, so its planned day is not said (`Commitment.key`). */
       key: boolean;
       kept: boolean;
+      doneOn: string | null;
       overdue: boolean;
       reasons: RiskReason[];
       /** It cannot start until earlier work is done. */
@@ -241,6 +242,7 @@ export function briefView(composed: ComposedBrief, deputyAvailable: boolean) {
         finish: c.finish,
         key: c.key,
         kept: c.kept,
+        doneOn: c.doneOn,
         overdue: c.overdue,
         reasons: c.reasons,
         heldUp: c.heldUp,

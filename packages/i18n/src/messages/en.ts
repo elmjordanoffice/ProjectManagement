@@ -152,7 +152,7 @@ export const en = {
     /** A client's or vendor's Overview: the most urgent thing their side owes, and what lies between the sides. */
     guestOverdue: plural({ one: '{name} is 1 day past its date.', other: '{name} is {count} days past its date.' }),
     guestDue: '{name} is due {date}.',
-    guestPlanned: '{name} is planned for {date}.',
+    guestAgreed: '{name} was first agreed for {date}.',
     guestNoDate: '{name} is next on your side’s list.',
     guestWaits: plural({ one: '{names} waits on it.', other: '{names} wait on it.' }),
     /**
@@ -380,7 +380,11 @@ export const en = {
     planGuestDone: 'Every commitment between {sides} is done.',
     /** After the guest's count: the open commitment due soonest. */
     planGuestNext: 'The next, {name}, is due {date}.',
-    planGuestNextPlanned: 'The next, {name}, is planned for {date}.',
+    planGuestNextAgreed: 'The next, {name}, was first agreed for {date}.',
+    /** Before the next one: what has passed its date and is not done, the earliest named. `when` is one of the two below. */
+    planGuestPassed: plural({ one: '{name} {when} and is not done.', other: '{count} are past their dates and not done. The earliest, {name}, {when}.' }),
+    planGuestWasDue: 'was due {date}',
+    planGuestWasAgreed: 'was first agreed for {date}',
     /** For those who read the Schedule: the commitments owed to the client, then the key date. */
     planOwed: plural({ one: '{open} of 1 commitment owed to {client} is still open.', other: '{open} of {count} commitments owed to {client} are still open.' }),
     planOwedOne: plural({ one: 'The one commitment owed to {client} is still open.', other: '1 of {count} commitments owed to {client} is still open.' }),
@@ -419,19 +423,18 @@ export const en = {
     noAccountRecord: 'No account, so no check-in. Record what they tell you.',
     checkedOn: 'Checked in {date}',
     due: 'Due {date}',
-    /** On a client's or vendor's page: the date is our plan's, not the contract's. */
-    duePlanned: '{date}, planned',
+    /** On a client's or vendor's page: the date first agreed in our plan, not the contract's. "Due" there is the contract's alone, and "planned" is the plan's present date everywhere. */
+    dueAgreed: '{date}, as first agreed',
     planned: 'planned {date}',
     plannedOnly: 'Planned {date}',
     /** Not done, and the day it was planned for has passed. */
     wasPlanned: 'was planned for {date}',
     wasPlannedOnly: 'Was planned for {date}',
-    dueSource: { deadline: 'the date in the contract', baseline: 'the agreed date', plan: 'the date in the plan' },
+    dueSource: { deadline: 'the date in the contract', baseline: 'the date first agreed', plan: 'the date in the plan' },
     dueLine: 'Due {date}, {source}',
     /** A task's own finish with unfinished work moved to after today; when no such day can be given, the day it was planned for. */
     finishesIf: 'If the rest goes to plan, {date}',
     finishWasPlanned: 'It was planned for {date} and is not done.',
-    kept: 'Kept',
     overdue: 'Overdue',
     raisedOn: 'Raised by {name} on {date}',
     othersWait: 'Others wait on this',
@@ -466,7 +469,9 @@ export const en = {
     linkHoldsUp: 'Holds up: {items}',
     linkOverdue: '{name} (overdue)',
     linkDue: '{name} (due {date})',
-    linkPlanned: '{name} (planned {date})',
+    linkAgreed: '{name} ({date}, as first agreed)',
+    /** Their own piece that our side's unfinished work keeps from starting. */
+    linkWaitsForTeam: '{name} (it waits for the project team first)',
     /** An empty group on a client's or vendor's page says so, so it cannot be mistaken for a page that failed. */
     partyNothing: {
       owes: 'Nothing is owed by {party} in the plan yet.',
@@ -1242,13 +1247,13 @@ export const en = {
     slackLine: 'Slack',
     baselineLine: 'Against the baseline',
     deleteTask: 'Delete task',
+    /** On a milestone its party has accepted that is not marked done in the plan: why the pages call it done. */
+    acceptedNotMarked: 'It is accepted, so it counts as done. Nobody has marked it done in the Schedule yet.',
     progressReadOnly: 'The people assigned and the project manager update progress.',
     commentDeleted: 'Comment deleted.',
     noPeopleTitle: 'No one on the team list yet',
     noPeopleBody: 'Add people on the Team page, then assign them here.',
     allocationOf: '{percent} of their time',
-    /** On a milestone its party has accepted that is not marked done in the plan: why the pages call it done. */
-    acceptedNotMarked: 'It is accepted, so it counts as done. Nobody has marked it done in the Schedule yet.',
     allocationFor: 'Time {name} spends on this task',
     remove: 'Remove {name}',
     add: 'Add {name}',
@@ -2747,6 +2752,7 @@ export const en = {
       planned: 'Planned finish',
       percent: '% complete',
       state: 'Status',
+      doneOn: 'Done on',
       says: 'Owner says',
       saidOn: 'Said on',
       expected: 'Expected',

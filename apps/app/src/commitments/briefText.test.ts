@@ -15,6 +15,7 @@ const commitment: BriefItem = {
   finish: '2027-03-19',
   key: false,
   kept: false,
+  doneOn: null,
   overdue: false,
   reasons: ['lands_late'],
   heldUp: false,

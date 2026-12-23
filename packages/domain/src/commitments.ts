@@ -77,6 +77,8 @@ export interface CommitmentTaskInput {
    * since {date}".
    */
   inProgressSince?: string | null;
+  /** The day it was done, once it is; null or left out when no day is recorded. */
+  doneOn?: string | null;
 }
 
 export interface CommitmentLinkInput {
@@ -176,6 +178,8 @@ export interface Commitment {
   start: string;
   finish: string;
   kept: boolean;
+  /** The day it was done, once kept; null while it is open and when no day is recorded. Never its due or planned day. */
+  doneOn: string | null;
   /** Late (`isLate`): not done and past its due date. */
   overdue: boolean;
   /** Calendar days: how late it is when late, else how late the plan lands it. */
@@ -340,6 +344,7 @@ export function buildCommitments(input: {
       start: t.start,
       finish: t.finish,
       kept,
+      doneOn: kept ? (t.doneOn ?? null) : null,
       overdue,
       lateBy: overdue ? daysLate : landsLateBy,
       waitsToStart,

@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { byRisk, chainAround, datedReasons, isAtRisk, isLateOrAtRisk, mergeChains, type MergedChain } from '@almodeer/domain';
-import { dueDayText, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { doneText, dueDayText, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -31,7 +31,7 @@ import { chainDrawing, chainSentence } from './chainDrawing';
 import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
 import { owedTo } from './owed';
-import { heldUp, linksBetween, partyDate, waitingSentence, waitsOnBesides, type LinkedRow, type RowLinks } from './party';
+import { heldUp, linkItem, linksBetween, partyDate, waitingSentence, waitsOnBesides, type LinkedRow, type RowLinks } from './party';
 import { ExportCommitments } from './ExportCommitments';
 import { canCheckIn, commitmentDates, EstimateStatus, reasonText, type Estimate } from './estimate';
 import {
@@ -753,13 +753,7 @@ function PartyCommitments() {
  */
 function LinkLines({ waitsOn, holdsUp }: { /** Without what the sentence above already names. */ waitsOn: LinkedRow[]; holdsUp: LinkedRow[] }) {
   const t = useTheme();
-  const item = (r: LinkedRow) =>
-    r.overdue
-      ? interpolate(t.m.commitments.linkOverdue, { name: r.name })
-      : r.due
-        ? interpolate(r.planned ? t.m.commitments.linkPlanned : t.m.commitments.linkDue, { name: r.name, date: dueDayText(t.locale, r.due, r.otherDue, 'short') })
-        : r.name;
-  const items = (rows: LinkedRow[]) => joinList(t.locale, rows.map(item));
+  const items = (rows: LinkedRow[]) => joinList(t.locale, rows.map((r) => linkItem(t.m, t.locale, r)));
   const yours = waitsOn.filter((r) => r.yours);
   const others = waitsOn.filter((r) => !r.yours);
   const lines = [
@@ -806,12 +800,12 @@ function PartyRow({
         <Text variant="body" weight="600" autoDirection style={{ flexShrink: 1 }}>
           {c.name}
         </Text>
-        {c.kept ? <Tag label={t.m.commitments.kept} /> : c.overdue ? <Tag label={t.m.commitments.overdue} /> : null}
+        {c.kept ? <Tag label={doneText(t.locale, c.doneOn, 'medium')} /> : c.overdue ? <Tag label={t.m.commitments.overdue} /> : null}
       </View>
       <DetailLine
         parts={[
           owners,
-          c.due ? { text: partyDate(t.m, t.locale, { due: c.due, planned: c.planned, otherDue: c.otherDue }), late: c.overdue } : null,
+          c.due ? { text: partyDate(t.m, t.locale, { due: c.due, agreed: c.agreed, otherDue: c.otherDue }), late: c.overdue } : null,
           interpolate(t.m.commitments.percentDone, { percent: formatPercent(t.locale, c.percentComplete / 100) }),
         ]}
       />
