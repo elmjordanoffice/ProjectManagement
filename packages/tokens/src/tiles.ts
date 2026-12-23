@@ -1,0 +1,324 @@
+import type { Appearance } from './color';
+import type { LayoutClass } from './shape';
+import { rolesFor, type Roles } from './roles';
+import { typeStyles, type StyleMetrics, type StyleName } from './styles';
+
+/**
+ * The settled look of a brief page: tiles on a pale ground (docs/design-system.md section 15). A tile's colour is a
+ * meaning, and its word always stands beside it. In light the ground has soft light in its corners and one near-black
+ * tile leads the page; in dark everything is a plain grey, and colour stays in small things that say something.
+ */
+
+/** What a tile, or a card in one, is about. `plain` says nothing; `lead` is the one tile that matters most on a page. */
+export type TileTone =
+  | 'plain'
+  | 'lead'
+  /** The client's: their questions, their answers. */
+  | 'client'
+  /** Time: a day that comes, and the wait until it. */
+  | 'time'
+  /** At risk, or waiting for a decision. */
+  | 'risk'
+  /** Chosen, accepted or paid. */
+  | 'agreed'
+  /** Late, or over its budget. */
+  | 'late';
+
+/** What a tile needs beside the roles every page has. */
+export interface TileColours {
+  /** The ground under all of a page's tiles. */
+  under: string;
+  /** A quiet button, the round arrow, a count's round. */
+  soft: string;
+  softHover: string;
+  /** What is still to come: the rest of a bar, a stone whose day isn't here. */
+  track: string;
+  /** What is done, in stones and bars. */
+  done: string;
+  /** The digits that matter less, in a figure of 40 points or more and nowhere else. */
+  fade: string;
+  clientInk: string;
+  timeInk: string;
+  agreedInk: string;
+  /** A stack's cards, from the furthest back to the front one, and an answer on it. */
+  stack: { far: string; near: string; front: string; answer: string; answerHover: string };
+  /** The line round every tile once more contrast is asked for; null while the ground alone sets them apart. */
+  line: string | null;
+}
+
+interface Palette extends Omit<TileColours, 'line'> {
+  /** A whole tile of each tone, and a card of it inside a tile. */
+  tile: Record<TileTone, string>;
+  card: Record<TileTone, string>;
+}
+
+const palettes: Record<Appearance, Palette> = {
+  light: {
+    under: '#F1F1F4',
+    soft: '#F3F3F6',
+    softHover: '#E8E8ED',
+    track: '#E8E8ED',
+    done: '#1D1D1F',
+    fade: '#8A8A94',
+    clientInk: '#4A2FB0',
+    timeInk: '#0B5CB8',
+    agreedInk: '#0B6B43',
+    stack: { far: '#DCD3FB', near: '#CFC3F8', front: '#FFFFFF', answer: '#EFECFA', answerHover: '#E2DCF7' },
+    tile: { plain: '#FFFFFF', lead: '#101014', client: '#E6DFFC', time: '#DCEBFD', risk: '#FFEBB3', agreed: '#CDF1DD', late: '#FFE1E7' },
+    card: { plain: '#F3F3F6', lead: '#101014', client: '#E6DFFC', time: '#DCEBFD', risk: '#FFEBB3', agreed: '#CDF1DD', late: '#FFE1E7' },
+  },
+  dark: {
+    under: '#0F0F11',
+    soft: '#26262A',
+    softHover: '#34343A',
+    track: '#37373D',
+    done: '#B9B9C0',
+    fade: '#82828C',
+    clientInk: '#B9ABEE',
+    timeInk: '#8DBBEC',
+    agreedInk: '#86CFA9',
+    stack: { far: '#1F1F23', near: '#26262B', front: '#2E2E34', answer: '#3C3C44', answerHover: '#45454E' },
+    tile: { plain: '#19191C', lead: '#232327', client: '#19191C', time: '#19191C', risk: '#19191C', agreed: '#19191C', late: '#19191C' },
+    card: { plain: '#232327', lead: '#232327', client: '#232327', time: '#232327', risk: '#232327', agreed: '#232327', late: '#232327' },
+  },
+};
+
+/** On the lead tile, which is near-black in light too. */
+const onLead: Record<Appearance, Partial<TileColours>> = {
+  light: { soft: 'rgba(255,255,255,0.1)', softHover: 'rgba(255,255,255,0.18)', track: '#3A3A44', done: '#D9D9DE', fade: '#8E8E98', clientInk: '#C6B8FA', timeInk: '#9CC7FF', agreedInk: '#8FDDB4' },
+  dark: { soft: '#34343A', softHover: '#3C3C44', track: '#3C3C44' },
+};
+
+export function tileColours(appearance: Appearance, tone: TileTone = 'plain', moreContrast = false): TileColours {
+  const { tile, card, ...all } = palettes[appearance];
+  const lead = tone === 'lead';
+  const own = { ...all, ...(lead ? onLead[appearance] : null) };
+  // On a ground of its own colour a quiet button is a lighter patch of white, not a grey one.
+  const tinted = appearance === 'light' && !lead && tone !== 'plain' ? { soft: '#FFFFFF', softHover: '#F3F3F6' } : null;
+  if (!moreContrast) return { ...own, ...tinted, line: null };
+  const c = rolesFor(appearance, true);
+  // What only shows through a glow is solid then, a fainter digit is as dark as the second line, and what is to come is seen.
+  return { ...own, ...tinted, ...(lead ? { soft: '#34343A', softHover: '#45454E', fade: '#D1D1D6', track: '#85858B' } : { fade: c.mute, done: c.ink, track: c.planned }), line: c.control };
+}
+
+/** The colour of a tile, or of a card inside one. */
+export function toneGround(appearance: Appearance, tone: TileTone, within: 'tile' | 'card' = 'tile'): string {
+  return palettes[appearance][within][tone];
+}
+
+const leadRoles: Partial<Roles> = {
+  quiet: '#1B1B20',
+  raised: '#232328',
+  fill: '#2C2C32',
+  ink: '#FFFFFF',
+  mute: '#B4B4BF',
+  planned: '#8E8E98',
+  hair: '#34343A',
+  control: '#9D9DA6',
+  late: '#FF4D6D',
+  lateInk: '#FF8095',
+  risk: '#E8A100',
+  riskEdge: '#E8A100',
+  riskInk: '#F0B429',
+  today: '#7FB6FF',
+  focus: '#8FC0FF',
+  accentInk: '#FF9A68',
+  faceUs: '#33333B',
+  onFaceUs: '#FFFFFF',
+  hover: 'rgba(255,255,255,0.075)',
+  here: 'rgba(255,255,255,0.14)',
+  field: '#1B1B20',
+};
+
+/**
+ * The page's roles as they are read on a tile, so that every part and drawing put in one is right without being told: the
+ * page they stand on is the tile's own colour, and what stood out on white stands out on it as well.
+ */
+export function rolesOnTile(appearance: Appearance, tone: TileTone, moreContrast = false, within: 'tile' | 'card' = 'tile'): Roles {
+  const page = rolesFor(appearance, moreContrast);
+  const { stack } = palettes[appearance];
+  const ground = toneGround(appearance, tone, within);
+  if (appearance === 'light' && tone === 'lead') return { ...page, ...leadRoles, paper: ground, ...(moreContrast ? { mute: '#E4E4EA', hair: leadRoles.control! } : null) };
+  if (appearance === 'dark') return { ...page, paper: ground, raised: stack.front, field: '#0F0F11' };
+  if (tone === 'plain') return { ...page, paper: ground, quiet: '#F3F3F6', raised: '#FFFFFF', hair: moreContrast ? page.hair : '#E8E8ED' };
+  // A tinted ground is a step darker than white, so lines and marks go one step with it.
+  return { ...page, paper: ground, quiet: '#FFFFFF', raised: '#FFFFFF', hair: moreContrast ? page.hair : 'rgba(29,29,31,0.12)', planned: '#6E6E76', control: '#6E6E76', today: '#0058B0', focus: '#0058B0', accentInk: '#A33408', faceUs: '#FFFFFF' };
+}
+
+/* ---------------------------------------------------------------- light, in light mode only */
+
+interface Light {
+  /** Its middle. */
+  x: number;
+  y: number;
+  /** How far it reaches. */
+  rx: number;
+  ry: number;
+  colour: readonly [number, number, number];
+  strength: number;
+  /** Where it has gone out, as a part of its reach. */
+  out: number;
+}
+
+/** In the lead tile: ember at its foot, plum and blue at its head. Places and reaches are parts of the tile's width and height. */
+export const leadLights: readonly Light[] = [
+  { x: 0, y: 1.1, rx: 0.64, ry: 0.8, colour: [255, 95, 26], strength: 0.46, out: 0.62 },
+  { x: 1.04, y: -0.1, rx: 0.6, ry: 0.86, colour: [112, 76, 226], strength: 0.6, out: 0.66 },
+  { x: 0.46, y: -0.2, rx: 0.46, ry: 0.66, colour: [40, 92, 220], strength: 0.45, out: 0.7 },
+];
+
+const percent = (part: number) => `${Math.round(part * 1000) / 10}%`;
+
+/** That light as a `backgroundImage`, turned over for Arabic. None in dark, where the lead tile is a plain grey a step lighter than the rest. */
+export function leadLight(appearance: Appearance, rtl: boolean): string | undefined {
+  if (appearance === 'dark') return undefined;
+  return leadLights
+    .map(({ x, y, rx, ry, colour, strength, out }) => {
+      const [r, g, b] = colour;
+      return `radial-gradient(${percent(rx)} ${percent(ry)} at ${percent(rtl ? 1 - x : x)} ${percent(y)}, rgba(${r},${g},${b},${strength}) 0%, rgba(${r},${g},${b},0) ${percent(out)})`;
+    })
+    .join(', ');
+}
+
+/** In the corners of the window behind the tiles, in points from the corner each belongs to. */
+export const pageLights = [
+  { from: 'start', at: 'head', x: 160, y: 20, rx: 320, ry: 260, colour: [207, 224, 255], strength: 0.9 },
+  { from: 'start', at: 'foot', x: 60, y: 20, rx: 260, ry: 260, colour: [255, 211, 189], strength: 0.75 },
+  { from: 'end', at: 'head', x: 150, y: 10, rx: 310, ry: 230, colour: [229, 218, 255], strength: 0.75 },
+] as const;
+
+/** How softly each goes out: past its own edge by this much on either side. */
+const SOFT = 180;
+
+/** Seven steps from whole to nothing, along the curve a blurred edge follows. */
+const FALL = [1, 0.98, 0.84, 0.5, 0.16, 0.02, 0] as const;
+
+/** That light as a `backgroundImage` the size of the window. */
+export function pageLight(appearance: Appearance, window: { width: number; height: number }, rtl: boolean): string | undefined {
+  if (appearance === 'dark') return undefined;
+  return pageLights
+    .map(({ from, at, x, y, rx, ry, colour, strength }) => {
+      const [r, g, b] = colour;
+      const reach = [rx + SOFT, ry + SOFT] as const;
+      const middle = [(from === 'start') === rtl ? window.width - x : x, at === 'head' ? y : window.height - y] as const;
+      const stops = FALL.map((part, i) => `rgba(${r},${g},${b},${Math.round(part * strength * 1000) / 1000}) ${percent((rx - SOFT + (i * SOFT) / 3) / reach[0])}`);
+      return `radial-gradient(${reach[0]}px ${reach[1]}px at ${middle[0]}px ${middle[1]}px, ${stops.join(', ')})`;
+    })
+    .join(', ');
+}
+
+/* ---------------------------------------------------------------- sizes */
+
+export interface TileSpace {
+  /** A tile's corner, and that of a card in it. */
+  radius: number;
+  card: number;
+  /** Inside a tile, and inside the lead one. */
+  pad: number;
+  leadPad: number;
+  /** Between tiles. */
+  gap: number;
+  /** From the bars and the window's edge to the tiles. */
+  edge: number;
+}
+
+export const tileSpace: Record<'wide' | 'phone', TileSpace> = {
+  wide: { radius: 28, card: 22, pad: 24, leadPad: 28, gap: 14, edge: 28 },
+  phone: { radius: 26, card: 22, pad: 20, leadPad: 20, gap: 10, edge: 12 },
+};
+
+export const spaceOf = (layout: LayoutClass): TileSpace => tileSpace[layout === 'phone' ? 'phone' : 'wide'];
+
+/** The widest a page of tiles gets. Past it the tiles would stand so far apart that their order is lost. */
+export const TILES_MOST = 1120;
+
+/** How a page's tiles stand, by the width their content really gets: twelve columns, six, or the two of a phone. */
+export type TileColumns = 12 | 6 | 2;
+
+/** From these widths. The reader's text size counts as width taken away. */
+const TWELVE = 900;
+const SIX = 560;
+
+export function tileColumns(width: number, scale = 1): TileColumns {
+  const room = width / scale;
+  return room >= TWELVE ? 12 : room >= SIX ? 6 : 2;
+}
+
+/**
+ * How much of a page's width a tile takes. `lead` and `beside` share a row, as do two halves and three thirds; `small` is
+ * the one that stands two to a row on a phone. Between a desktop and a phone the first two have a row each, and thirds
+ * stand by twos with the last one across.
+ */
+export type TileSize = 'full' | 'lead' | 'beside' | 'half' | 'third' | 'small';
+
+const SPANS: Record<TileSize, Record<TileColumns, number>> = {
+  full: { 12: 12, 6: 6, 2: 2 },
+  lead: { 12: 7, 6: 6, 2: 2 },
+  beside: { 12: 5, 6: 6, 2: 2 },
+  half: { 12: 6, 6: 3, 2: 2 },
+  third: { 12: 4, 6: 3, 2: 2 },
+  small: { 12: 3, 6: 3, 2: 1 },
+};
+
+/** The width a tile starts from. A row that isn't full is filled by the tiles in it, so there is never a hole in a page. */
+export function tileWidth(size: TileSize, width: number, gap: number, scale = 1): number {
+  const columns = tileColumns(width, scale);
+  // Two to a row on a phone stop being two once their words are half as large again.
+  const span = columns === 2 && scale > 1.3 ? 2 : SPANS[size][columns];
+  const one = (width - gap * (columns - 1)) / columns;
+  // A hair less than its share, so a row never wraps for a rounding.
+  return Math.floor((one * span + gap * (span - 1)) * 10) / 10 - 0.1;
+}
+
+/* ---------------------------------------------------------------- letters */
+
+type Metrics = readonly [size: number, line: number, tracking: number];
+
+/**
+ * The six styles as a page of tiles sets them, a step calmer than on a page that says one thing: what is large there is
+ * the figure. `lead` is the page's own line and the sentence beside its figure, `title` a group's heading and a question
+ * to answer, `name` the name of a tile. Text is 15, and nothing is under 13.
+ */
+const tileStyles: Record<StyleName, Record<'en' | 'ar', Record<'wide' | 'phone', Metrics>>> = {
+  lead: { en: { wide: [28, 33, -0.024], phone: [24, 28, -0.024] }, ar: { wide: [28, 39, 0], phone: [23, 32, 0] } },
+  title: { en: { wide: [21, 27, -0.016], phone: [20, 25, -0.016] }, ar: { wide: [21, 31, 0], phone: [20, 29, 0] } },
+  name: { en: { wide: [17, 22, -0.012], phone: [17, 22, -0.012] }, ar: { wide: [17, 26, 0], phone: [17, 26, 0] } },
+  body: { en: { wide: [15, 21, 0], phone: [15, 21, 0] }, ar: { wide: [15, 24, 0], phone: [15, 24, 0] } },
+  note: { en: { wide: [14, 20, 0], phone: [14, 20, 0] }, ar: { wide: [14, 22, 0], phone: [14, 22, 0] } },
+  small: { en: { wide: [13, 18, 0], phone: [13, 18, 0] }, ar: { wide: [13, 21, 0], phone: [13, 21, 0] } },
+};
+
+export function tileStyleOf(name: StyleName, script: 'en' | 'ar', layout: LayoutClass): StyleMetrics {
+  const [size, line, tracking] = tileStyles[name][script][layout === 'phone' ? 'phone' : 'wide'];
+  return { size, line, tracking, weight: typeStyles[name].weight, grows: typeStyles[name].grows };
+}
+
+/* ---------------------------------------------------------------- figures */
+
+/** The figures of a tile: the lead tile's own, a tile's one number, and a sum of money. `day` is a card's date. */
+export type FigureSize = 'lead' | 'tile' | 'sum' | 'day';
+
+/** Nothing lighter than 400 is drawn under this. */
+export const LIGHT_FROM = 40;
+
+/** The most a figure grows with the reader's text size. It is large already, and the words beside it grow all the way. */
+export const FIGURE_GROWS = 1.3;
+
+const FIGURES: Record<FigureSize, { wide: number; phone: number; short: number; tracking: number }> = {
+  lead: { wide: 104, phone: 88, short: 72, tracking: -0.05 },
+  tile: { wide: 60, phone: 60, short: 60, tracking: -0.05 },
+  sum: { wide: 44, phone: 44, short: 44, tracking: -0.05 },
+  day: { wide: 26, phone: 26, short: 26, tracking: -0.04 },
+};
+
+/** In a window this low the lead figure gives up some of its height, so that the page's first action stays above the tab bar. */
+export const SHORT_WINDOW = 600;
+
+export type FigureWeight = '300' | '400' | '500';
+
+/** A figure's letters. It is light where it is large, and a weight more in dark, where thin white strokes are lost. */
+export function figureOf(size: FigureSize, appearance: Appearance, layout: LayoutClass, windowHeight = Infinity): { size: number; tracking: number; weight: FigureWeight } {
+  const { wide, phone, short, tracking } = FIGURES[size];
+  const own = layout !== 'phone' ? wide : windowHeight <= SHORT_WINDOW ? short : phone;
+  return { size: own, tracking, weight: own < LIGHT_FROM ? '500' : appearance === 'dark' ? '400' : '300' };
+}

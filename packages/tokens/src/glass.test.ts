@@ -154,15 +154,23 @@ describe('the bend', () => {
   });
 });
 
-describe('the orange action', () => {
-  it('keeps the brand’s orange in both appearances, and its words are read on every shade of it', () => {
-    expect(litAction.ground).toContain('#FF5F1A 60%');
-    for (const ground of [litAction.ground, litAction.held]) for (const shade of ground.match(/#[0-9A-F]{6}/g)!) expect(contrastRatio(roles.light.onAccent, shade)).toBeGreaterThanOrEqual(4.5);
+describe.each<Appearance>(['light', 'dark'])('the orange action, %s', (appearance) => {
+  const { ground, held, edges } = litAction[appearance];
+  const shades = (of: string) => of.match(/#[0-9A-F]{6}/g)!;
+
+  it('keeps the brand’s orange, and its words are read on every shade of it', () => {
+    expect(ground).toContain('#FF5F1A 100%');
+    for (const of of [ground, held]) for (const shade of shades(of)) expect(contrastRatio(roles[appearance].onAccent, shade)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('is darker under a pointer', () => {
-    const shades = (ground: string) => ground.match(/#[0-9A-F]{6}/g)!.map((shade) => contrastRatio(shade, '#000000'));
-    const [rest, held] = [shades(litAction.ground), shades(litAction.held)];
-    for (const [i, light] of rest.entries()) expect(held[i]!).toBeLessThan(light);
+    const light = (of: string) => shades(of).map((shade) => contrastRatio(shade, '#000000'));
+    const [rest, now] = [light(ground), light(held)];
+    for (const [i, one] of rest.entries()) expect(now[i]!).toBeLessThan(one);
+  });
+
+  it('is lit in light, and flat in dark', () => {
+    expect(new Set(shades(ground)).size).toBe(appearance === 'light' ? 2 : 1);
+    expect(edges === undefined).toBe(appearance === 'dark');
   });
 });

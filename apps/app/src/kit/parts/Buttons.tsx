@@ -56,7 +56,7 @@ export function Second(props: SecondProps) {
 }
 
 function Button({ look, children, wide = false, waiting = false, notYet, said, landing, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
-  const { c, layout } = useLook();
+  const { appearance, c, layout } = useLook();
   const beside = useContext(Beside);
   const why = useId();
   const node = usePlace<TargetNode>(landing);
@@ -85,7 +85,7 @@ function Button({ look, children, wide = false, waiting = false, notYet, said, l
           maxWidth: '100%',
           zIndex: 2,
         },
-        look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction.held : litAction.ground, boxShadow: litAction.edges } : look === 'line' ? edge(hovered ? c.ink : c.control) : { backgroundColor: c.fill },
+        look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction[appearance].held : litAction[appearance].ground, boxShadow: litAction[appearance].edges } : look === 'line' ? edge(hovered ? c.ink : c.control) : { backgroundColor: c.fill },
       ]}
     >
       {waiting ? <Working colour={look === 'go' ? c.onAccent : c.ink} /> : null}
