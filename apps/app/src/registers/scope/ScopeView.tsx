@@ -6,9 +6,10 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { scopeCount, scopeHeadline, scopePageWords } from '@almodeer/i18n';
-import { Act, Acts, Band, Done, Go, Menu, NotSaved, Second, useLanding, useLook, Words } from '../../kit';
+import { Act, Acts, Band, Done, Go, Menu, Second, useLanding, useLook, Words } from '../../kit';
 import { useSaving } from '../../lib/useSaving';
 import { PAGE_HREF } from '../../shell/navOrder';
+import { Refused } from '../Refused';
 import { Board } from './Board';
 import type { ScopeActs, ScopeSeen } from './contract';
 import { Offers, type Used } from './Offer';
@@ -130,7 +131,7 @@ function Under({ seen, acts, quiet, tableHref, open }: { seen: ScopeSeen; acts: 
           groups={[more]}
         />
       </Acts>
-      {error ? <NotSaved error={error} /> : null}
+      {error ? <Refused error={error} /> : null}
     </View>
   );
 }

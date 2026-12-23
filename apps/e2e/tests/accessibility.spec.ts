@@ -11,6 +11,7 @@ import {
   confirmFacts,
   confirmRegisters,
   decidedIssue,
+  drawn,
   ensureReading,
   expectAccessible as check,
   heading,
@@ -41,7 +42,9 @@ async function settled(target: Locator) {
 }
 
 /** Automated accessibility checks (WCAG 2.2 AA rules in axe) on every screen, in both languages and appearances. */
-const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
+/** Scope and quality's own heading is how its deliverables stand, which the journeys before these move. */
+const DELIVERED = { en: /acceptance criteria$|^\w+ deliverables? /i, ar: /معايير قبول$|مُخرَج/ };
+const SCREENS: { path: string; title: { en: string | RegExp; ar: string | RegExp } }[] = [
   // Each space's home, with its sentence as the title of its visual (docs/spaces-and-registers.md section 3.2).
   { path: '/plan', title: { en: 'Plan', ar: 'الخطة' } },
   { path: '/run', title: { en: 'Run', ar: 'التنفيذ' } },
@@ -59,7 +62,7 @@ const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
   { path: '/plan/team', title: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
   // The register pages and their views (docs/spaces-and-registers.md section 3.3).
   { path: '/plan/team?view=responsibilities', title: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
-  { path: '/plan/scope', title: { en: 'Scope and quality', ar: 'النطاق والجودة' } },
+  { path: '/plan/scope', title: DELIVERED },
   { path: '/plan/scope?view=benefits', title: { en: 'Scope and quality', ar: 'النطاق والجودة' } },
   { path: '/plan/risks', title: { en: 'Risks and issues', ar: 'المخاطر والمشكلات' } },
   { path: '/plan/risks?view=raid', title: { en: 'Risks and issues', ar: 'المخاطر والمشكلات' } },
@@ -780,7 +783,8 @@ const MONEY_SCREENS: { path: string; title: (m: typeof en) => string | RegExp }[
   { path: '/plan/budget', title: COST },
   { path: '/plan/budget?view=costs', title: COST },
   { path: '/plan/budget?view=table', title: (m) => (m === ar ? 'سبعة بنود' : 'Seven lines') },
-  { path: '/plan/scope', title: (m) => m.money.nav.scope },
+  { path: '/plan/scope', title: (m) => (m === ar ? DELIVERED.ar : DELIVERED.en) },
+  { path: '/plan/scope?view=changes', title: (m) => (m === ar ? /طلب|تغيير/ : /request|change/i) },
   { path: '/plan/decisions', title: (m) => m.money.nav.decisionLog },
   { path: '/run/decisions', title: (m) => m.money.decisions.runTitle },
   { path: '/run/decisions?view=lookback', title: (m) => m.money.decisions.runTitle },
@@ -824,9 +828,9 @@ for (const locale of ['en', 'ar'] as const) {
         }
         const shown = log.log.find((r) => r.status === 'signed') ?? log.log[0]!;
         await page.goto(`/plan/scope/changes/${shown.id}`);
-        // A change request is titled with its request, and its number and state sit above it.
-        await expect(heading(page, shown.request.length <= 160 ? shown.request : shown.label)).toBeVisible();
-        await expect(page.getByText(shown.label).first()).toBeVisible();
+        // Its page is named by its number and says where it stands; the request follows in its own words.
+        await expect(page.getByText(interpolate(m.scopePage.change.name, { label: shown.label })).first()).toBeVisible();
+        await expect(page.getByRole('heading', { level: 2 }).filter({ hasText: drawn(shown.request) })).toBeVisible();
         await check(page);
       });
 

@@ -7,7 +7,7 @@ import type { ImportPreview } from '../data';
 import type { BudgetActs, BudgetSeen, FinanceFile } from './contract';
 import { Amount, useSums } from './sums';
 import { useSaving } from '../../lib/useSaving';
-import { whyNot } from './why';
+import { whyNot } from '../why';
 
 interface ImportPanelProps {
   seen: BudgetSeen;

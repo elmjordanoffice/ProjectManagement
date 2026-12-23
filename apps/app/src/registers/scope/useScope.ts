@@ -11,7 +11,7 @@ import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useChecks, useDeliverables, useGaps, useLinks, useRefreshRegisters } from '../data';
 import { composeEdge, composeScope } from './compose';
-import type { Back, ChangesActs, ChangesSeen, ScopeActs, ScopeSeen } from './contract';
+import type { Asker, Back, ChangesActs, ChangesSeen, ScopeActs, ScopeEdge, ScopeSeen } from './contract';
 
 interface Wait {
   isError: boolean;
@@ -127,27 +127,38 @@ export function useScopeActs(): ScopeActs {
   };
 }
 
-export function useChangesSeen(enabled: boolean): { seen: ChangesSeen | null; failed: unknown; retry: () => void } {
+/** What a request is weighed against, and those who may have asked for it. */
+function useWeighed(enabled: boolean) {
   const trpc = useTRPC();
-  const { project } = useSession();
-  const [log, items, dates, documents, people] = [useChangeLog(), useReadItems(enabled), useDatesView(), useDocuments(), usePeople()];
+  const [items, dates, documents, people] = [useReadItems(enabled), useDatesView(), useDocuments(), usePeople()];
   const contractId = documents.data?.find(({ kind, access }) => kind === 'contract' && access === 'content')?.id;
   const contract = useQuery(trpc.projects.document.queryOptions({ documentId: contractId ?? '' }, { enabled: enabled && !!contractId }));
+  const askers = useMemo<readonly Asker[]>(() => people.data?.parties.flatMap((party) => party.people.map(({ id, name }) => ({ id, name, party: party.name }))) ?? [], [people.data]);
+  const edge = useMemo(
+    () => (items.data && dates.data && documents.data && (contract.data || !contractId) ? composeEdge(items.data, dates.data, documents.data.map(({ title }) => title), contract.data ?? null) : null),
+    [contractId, items.data, dates.data, documents.data, contract.data],
+  );
+  return { edge, askers: people.data ? askers : null, waits: [items, dates, documents, people, contract] as const };
+}
+
+const NO_EDGE: ScopeEdge = { outside: [], missing: null, read: false, within: null, weighAt: null, signAt: null };
+
+/** The same for a request's own page, which stands without it: the request says its day, and the contract's words come with it. */
+export function useWeighing(enabled: boolean): { edge: ScopeEdge; askers: readonly Asker[]; waits: boolean } {
+  const { edge, askers, waits } = useWeighed(enabled);
+  return { edge: edge ?? NO_EDGE, askers: askers ?? [], waits: enabled && (!edge || !askers) && !waits.some((one) => one.isError) };
+}
+
+export function useChangesSeen(enabled: boolean): { seen: ChangesSeen | null; failed: unknown; retry: () => void } {
+  const { project } = useSession();
+  const log = useChangeLog();
+  const { edge, askers, waits } = useWeighed(enabled);
   const readOnly = !!project?.archivedOn;
   const seen = useMemo(
-    () =>
-      enabled && log.data && items.data && dates.data && documents.data && people.data && (contract.data || !contractId)
-        ? {
-            today: log.data.today,
-            readOnly,
-            log: [...log.data.log].sort((a, b) => b.number - a.number),
-            askers: people.data.parties.flatMap((party) => party.people.map(({ id, name }) => ({ id, name, party: party.name }))),
-            edge: composeEdge(items.data, dates.data, documents.data.map(({ title }) => title), contract.data ?? null),
-          }
-        : null,
-    [enabled, readOnly, contractId, log.data, items.data, dates.data, documents.data, people.data, contract.data],
+    () => (enabled && log.data && edge && askers ? { today: log.data.today, readOnly, log: [...log.data.log].sort((a, b) => b.number - a.number), askers, edge } : null),
+    [enabled, readOnly, log.data, edge, askers],
   );
-  return { seen, ...waiting([log, items, dates, documents, people, contract], !!seen) };
+  return { seen, ...waiting([log, ...waits], !!seen) };
 }
 
 export function useChangesActs(): ChangesActs {

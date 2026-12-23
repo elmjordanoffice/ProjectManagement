@@ -3041,7 +3041,6 @@ export const ar: Messages = {
         other: 'وفي العقد أيضًا {count} معيار غير مرتبط بأي مُخرَج{clauses}.',
       },
       clauses: { zero: ': البند {clauses}', one: ': البند {clauses}', two: ': البندان {clauses}', few: ': البنود {clauses}', many: ': البنود {clauses}', other: ': البنود {clauses}' },
-      unattachedTitle: 'في العقد، غير مرتبطة بأي مُخرَج',
       notLinked: 'غير مرتبط بالخطة بعد، فلا يُعرَف تسليمه هنا.',
       stepNotKnown: 'غير معروف، لأن المُخرَج غير مرتبط بالخطة بعد',
       checksSentence: {
@@ -3060,7 +3059,6 @@ export const ar: Messages = {
       stepNotYet: 'لم يُنجَز بعد',
       checksOf: 'الفحوص المجتازة: {passed} من {total}',
       noChecks: 'بلا معايير قبول',
-      criteriaNoCheck: 'معاييره في العقد، ولا فحص بعد',
       bySilence: 'بالسكوت وفق العقد',
       acceptedBy: 'من {name}',
       checkStatuses: { not_checked: 'لم يُفحص', passed: 'اجتاز', failed: 'لم يجتز', not_applicable: 'لا ينطبق' },

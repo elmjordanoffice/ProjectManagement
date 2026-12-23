@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { scopePageWords } from '@almodeer/i18n';
-import { Done, NotSaved, useLanding, useLook } from '../kit';
+import { Done, useLanding, useLook } from '../kit';
+import { Refused } from './Refused';
 
 export type Back = () => Promise<unknown>;
 
@@ -25,5 +26,5 @@ export function useSaid(landing: string): { tell: (words: string, back?: Back) =
     );
   };
   if (!now) return { tell, said: null };
-  return { tell, said: 'error' in now ? <NotSaved key={now.n} error={now.error} /> : <Done key={now.n} words={now.words} undo={now.back && takeBack(now.back)} landing={landing} /> };
+  return { tell, said: 'error' in now ? <Refused key={now.n} error={now.error} /> : <Done key={now.n} words={now.words} undo={now.back && takeBack(now.back)} landing={landing} /> };
 }

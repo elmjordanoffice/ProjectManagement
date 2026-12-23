@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { scopePageWords } from '@almodeer/i18n';
-import { Go, NotSaved, Panel, useLook } from '../../kit';
+import { Go, Panel, useLook } from '../../kit';
 import { DayField } from '../../kit/parts/DayField';
 import { parseDay } from '../../lib/dates';
 import { useSaving } from '../../lib/useSaving';
+import { Refused } from '../Refused';
 
 interface DayPanelProps {
   title: string;
@@ -30,7 +31,7 @@ export function DayPanel({ title, action, from, to, onSave, onClose }: DayPanelP
       title={title}
       foot={
         <>
-          {error ? <NotSaved error={error} /> : null}
+          {error ? <Refused error={error} /> : null}
           <Go wide waiting={busy} notYet={day && day >= from && (!to || day <= to) ? null : w.dayMissing} onPress={() => save(() => onSave(day!))}>
             {action}
           </Go>

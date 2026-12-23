@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { scopePageWords } from '@almodeer/i18n';
-import { Answers, Field, Go, NotSaved, Panel, useLook, Words } from '../../kit';
+import { Answers, Field, Go, Panel, useLook, Words } from '../../kit';
 import { DayField } from '../../kit/parts/DayField';
 import { PickField } from '../../kit/parts/PickField';
 import { parseDay } from '../../lib/dates';
 import { useSaving } from '../../lib/useSaving';
 import type { ChangeItem } from '../../money/data';
+import { Refused } from '../Refused';
 import type { Asker, RequestInput } from './contract';
 
 const NOBODY = 'nobody';
@@ -46,7 +47,7 @@ export function RequestPanel({ request, words: typed = '', today, askers, onSave
       title={request ? w.words : origin === 'client' ? w.title : w.ours}
       foot={
         <>
-          {error ? <NotSaved error={error} /> : null}
+          {error ? <Refused error={error} /> : null}
           <Go wide waiting={busy} notYet={!text ? w.missing : ok ? null : w.dayMissing} onPress={() => save(() => onSave({ words: text, receivedOn: day!, origin, fromPersonId: from === NOBODY ? null : from }))}>
             {request ? w.wordsSave : w.record}
           </Go>

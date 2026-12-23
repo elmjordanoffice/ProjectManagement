@@ -91,6 +91,9 @@ export function heading(page: Page, name: string | RegExp) {
   return page.getByRole('heading', { level: 1, name });
 }
 
+/** Words as a page draws them: a word joined by a hyphen stays on one line. */
+export const drawn = (words: string) => words.replaceAll('-', '-\u2060');
+
 /** The main navigation: the sidebar on a wide screen, the rail on a tablet and the tab bar on a phone. */
 export function mainNav(page: Page) {
   return page.getByRole('navigation', { name: 'Main navigation' });

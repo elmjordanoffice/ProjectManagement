@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { changeParts, type ChangeStatus } from '@almodeer/domain';
 import { changesHeadline, clauseLabel, inMarks, interpolate, isolateName, pluralise, scopePageWords, slipDay, slipLateness, daysPast, weighBy } from '@almodeer/i18n';
 import { Stones } from '../../drawings';
-import { Act, Acts, Band, Done, Facts, Field, Filter, Go, Heading, NotSaved, Row, Rows, useLanding, useLook, Words } from '../../kit';
+import { Act, Acts, Band, Done, Facts, Field, Filter, Go, Heading, Row, Rows, useLanding, useLook, Words } from '../../kit';
 import { useSaving } from '../../lib/useSaving';
 import type { ChangeItem } from '../../money/data';
 import { PAGE_HREF } from '../../shell/navOrder';
@@ -16,6 +16,7 @@ import { Clause } from '../clauses';
 import { ExportPanel } from '../ExportPanel';
 import { Two } from '../Two';
 import { useSaid } from '../useSaid';
+import { Refused } from '../Refused';
 import { requestStones, standingRequest } from './compose';
 import { Contracted } from './Contracted';
 import type { ChangesActs, ChangesSeen, RequestInput } from './contract';
@@ -158,7 +159,7 @@ function Ask({ words, onWords, today, onRecord, onMore, onBack }: { words: strin
         </Go>
         {more}
       </View>
-      {error ? <NotSaved error={error} /> : null}
+      {error ? <Refused error={error} /> : null}
     </View>
   );
 }
@@ -204,7 +205,7 @@ function Standing({ request, seen: { today, readOnly, edge }, just, said, onWord
         </Acts>
       </View>
       <View style={{ marginTop: 14, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 8 }}>
-        {said ?? (just ? <Done words={w.recordedToday} landing={RECORDED} /> : null)}
+        {said ?? (just ? <Done words={interpolate(w.recorded, { label: request.label })} landing={RECORDED} /> : null)}
         {!just || from || origin === 'our_side' ? (
           <Words as="note" tone="mute">
             {[origin === 'our_side' ? w.ourOwn : null, came].filter(Boolean).join(' · ')}

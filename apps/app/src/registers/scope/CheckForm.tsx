@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { interpolate, isolateName, scopePageWords } from '@almodeer/i18n';
-import { Choices, Field, Go, NotSaved, Panel, useLook } from '../../kit';
+import { Choices, Field, Go, Panel, useLook } from '../../kit';
 import { PickField } from '../../kit/parts/PickField';
 import { useSaving } from '../../lib/useSaving';
 import { Clause, ClauseSources } from '../clauses';
+import { Refused } from '../Refused';
 import type { Back, ScopeActs, ScopeDeliverable, ScopeSeen } from './contract';
 
 const OWN = 'own';
@@ -31,7 +32,7 @@ export function CheckForm({ seen, on, acts, onClose, onDone }: { seen: ScopeSeen
       title={criteria && on ? w.criteria : w.check}
       foot={
         <>
-          {error ? <NotSaved error={error} /> : null}
+          {error ? <Refused error={error} /> : null}
           <Go
             wide
             waiting={busy}

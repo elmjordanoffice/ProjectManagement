@@ -2457,7 +2457,6 @@ export const en = {
       unattached: plural({ one: 'The contract has 1 not tied to one{clauses}.', other: 'The contract has {count} not tied to one{clauses}.' }),
       unattachedAlone: plural({ one: 'The contract also has 1 criterion not tied to a deliverable{clauses}.', other: 'The contract also has {count} criteria not tied to a deliverable{clauses}.' }),
       clauses: plural({ one: ': clause {clauses}', other: ': clauses {clauses}' }),
-      unattachedTitle: 'In the contract, not tied to a deliverable',
       notLinked: 'Not linked to the plan yet, so its delivery isn’t known here.',
       stepNotKnown: 'not known, because it is not linked to the plan yet',
       checksSentence: plural({ one: '{passed} of 1 check passed.', other: '{passed} of {count} checks passed.' }),
@@ -2469,8 +2468,6 @@ export const en = {
       stepNotYet: 'not yet',
       checksOf: '{passed} of {total} checks passed',
       noChecks: 'No acceptance criteria',
-      /** The contract ties a criterion to it, and no check carries it yet. */
-      criteriaNoCheck: 'Criteria in the contract, no check yet',
       bySilence: 'by silence under the contract',
       acceptedBy: 'by {name}',
       checkStatuses: { not_checked: 'Not checked', passed: 'Passed', failed: 'Failed', not_applicable: 'Not applicable' },

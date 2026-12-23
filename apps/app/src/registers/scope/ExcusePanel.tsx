@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { scopeCount, scopePageWords } from '@almodeer/i18n';
-import { Field, Go, NotSaved, Panel, useLook, Words } from '../../kit';
+import { Field, Go, Panel, useLook, Words } from '../../kit';
 import { useSaving } from '../../lib/useSaving';
+import { Refused } from '../Refused';
 import type { Back, ScopeActs, ScopeDeliverable } from './contract';
 import { Ticks } from './Ticks';
 
@@ -32,7 +33,7 @@ export function ExcusePanel({ kind, of, acts, onClose, onDone }: ExcusePanelProp
       title={several ? w.title : of[0]!.name}
       foot={
         <>
-          {error ? <NotSaved error={error} /> : null}
+          {error ? <Refused error={error} /> : null}
           <Go
             wide
             waiting={busy}

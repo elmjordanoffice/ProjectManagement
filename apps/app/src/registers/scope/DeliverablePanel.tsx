@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { QUALITY_STATUSES, type QualityStatus } from '@almodeer/domain';
 import { feeShare, formatNumber, interpolate, isolateName, pluralise, scopePageWords, slipDay, slipDue, slipLateness } from '@almodeer/i18n';
 import { Stone } from '../../drawings';
-import { Act, Acts, Answers, Facts, Field, Go, Heading, Lines, NotSaved, Panel, Quote, Row, Rows, Second, useLook, Words } from '../../kit';
+import { Act, Acts, Answers, Facts, Field, Go, Heading, Lines, Panel, Quote, Row, Rows, Second, useLook, Words } from '../../kit';
 import { DayField } from '../../kit/parts/DayField';
 import { parseDay } from '../../lib/dates';
 import { useSaving } from '../../lib/useSaving';
@@ -11,6 +11,7 @@ import { clauseSource, quotedAt } from '../clauseAt';
 import { ClauseSources } from '../clauses';
 import type { StepKey } from '../compute';
 import type { Check } from '../data';
+import { Refused } from '../Refused';
 import type { ScopeActs, ScopeDeliverable, ScopeSeen } from './contract';
 import { Opens } from './Opens';
 
@@ -173,7 +174,7 @@ function Said({ kind, of: { reason, by, on }, today, readOnly, onAgain }: { kind
           {kind === 'criteria' ? words.excuse.back : words.excuse.openBack}
         </Act>
       )}
-      {error ? <NotSaved error={error} /> : null}
+      {error ? <Refused error={error} /> : null}
     </View>
   );
 }
@@ -198,7 +199,7 @@ export function RecordPanel({ check, today, acts, onClose, onDone }: { check: Ch
       title={check.check}
       foot={
         <>
-          {error ? <NotSaved error={error} /> : null}
+          {error ? <Refused error={error} /> : null}
           <Go
             wide
             waiting={busy}

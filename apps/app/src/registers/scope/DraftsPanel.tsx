@@ -1,8 +1,9 @@
 import { View } from 'react-native';
 import { isolateName, pluralise, scopePageWords } from '@almodeer/i18n';
-import { Act, Acts, Go, NotSaved, Panel, Rows, Second, useLook, Words } from '../../kit';
+import { Act, Acts, Go, Panel, Rows, Second, useLook, Words } from '../../kit';
 import { useSaving } from '../../lib/useSaving';
 import type { Check } from '../data';
+import { Refused } from '../Refused';
 import type { ScopeActs } from './contract';
 
 /** The checks somebody drafted, each confirmed or set aside. Until one is confirmed it counts nowhere. */
@@ -21,7 +22,7 @@ export function DraftsPanel({ drafts, acts, onClose, onDone }: { drafts: readonl
       title={pluralise(locale, w.title, drafts.length)}
       foot={
         <>
-          {error ? <NotSaved error={error} /> : null}
+          {error ? <Refused error={error} /> : null}
           <Go wide waiting={busy} onPress={() => save(confirmed(drafts))}>
             {pluralise(locale, w.all, drafts.length)}
           </Go>

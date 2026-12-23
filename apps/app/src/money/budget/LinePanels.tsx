@@ -6,7 +6,7 @@ import type { BudgetActs, BudgetLine, BudgetSeen } from './contract';
 import { Amount, Said, useSums } from './sums';
 import { typedMinor, typedOf } from './typed';
 import { useSaving } from '../../lib/useSaving';
-import { whyNot } from './why';
+import { whyNot } from '../why';
 
 interface LinePanelProps {
   seen: BudgetSeen;

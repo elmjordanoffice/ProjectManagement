@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { offerDone, offerSaid, offerTitle, pluralise, scopeCount, scopePageWords } from '@almodeer/i18n';
-import { Act, Acts, Done, Go, NotSaved, Second, useLanding, useLook, Words } from '../../kit';
+import { Act, Acts, Done, Go, Second, useLanding, useLook, Words } from '../../kit';
 import { useSaving } from '../../lib/useSaving';
 import { Clause } from '../clauses';
+import { Refused } from '../Refused';
 import type { ContractTest, ScopeActs, ScopeSeen } from './contract';
 import { Contracted } from './Contracted';
 
@@ -115,7 +116,7 @@ function Asks({ name, quote, error, children }: { name: ReactNode; quote?: React
       </View>
       <View style={{ gap: 8, flexShrink: 1 }}>
         {children}
-        {error ? <NotSaved error={error} /> : null}
+        {error ? <Refused error={error} /> : null}
       </View>
     </View>
   );

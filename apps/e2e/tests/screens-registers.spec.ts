@@ -212,8 +212,6 @@ test('every register opens on its sentence and its visual, with its plain list, 
     ['/plan/stakeholders?view=communication', 'Next: a report to Qamar Health Cluster on 11 March 2027.', T.report],
     // Deputy's letters, confirmed with the risks in journey R1, give every deliverable one person accountable.
     ['/plan/team?view=responsibilities', 'Every deliverable has one person accountable.', null],
-    // The contract's two criteria name no deliverable, so they are said apart with their clauses.
-    ['/plan/scope', '0 of 5 deliverables accepted; 5 have no criteria of their own. 3 are not linked to the plan yet. The contract has 2 not tied to one: clauses 7.2 and 7.3.', 'Production release'],
     ['/plan/scope?view=benefits', '2 benefits recorded, resting on 1 deliverable; measuring starts after go-live.', T.bookings],
     ['/plan/decisions?view=lessons', '2 lessons recorded; the latest on 10 March 2027.', T.lesson],
   ];
@@ -224,6 +222,11 @@ test('every register opens on its sentence and its visual, with its plain list, 
     if (!path.includes('responsibilities')) await expect(page.locator(`[aria-label^="${sentence.replace(/"/g, '\\"')}"]`).first(), path).toBeVisible();
     if (first) await expect(row(page, first), path).toBeVisible();
   }
+  // Scope and quality opens on the deliverables that can't be accepted yet, and offers the test the contract gives for one, with its clause.
+  await page.goto('/plan/scope');
+  await expect(heading(page, 'Five deliverables lack acceptance criteria')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: 'Production release' }).first()).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: 'Clause 7.2' }).first()).toBeVisible();
   // The communication plan says what it holds and whom it misses under the next message.
   await page.goto('/plan/stakeholders?view=communication');
   await expect(page.getByText('3 regular messages and 1 notice; nothing reaches Bayan Hosting.')).toBeVisible();
@@ -385,14 +388,19 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
   await expect(sheet.getByRole('switch', { name: 'Only entries safe to share outside' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   // Nor do the responsibility matrix and the quality checklist, whose rows nothing marks safe to share outside.
-  for (const path of ['/plan/team?view=responsibilities', '/plan/scope']) {
-    await page.goto(path);
-    await page.getByRole('button', { name: 'Export', exact: true }).click();
-    const exporting = page.getByRole('dialog', { name: /^Export: / });
-    await expect(exporting.getByRole('radio', { name: 'Excel', exact: true })).toBeVisible();
-    await expect(exporting.getByRole('switch', { name: 'Only entries safe to share outside' }), path).toHaveCount(0);
-    await page.keyboard.press('Escape');
-  }
+  await page.goto('/plan/team?view=responsibilities');
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const matrix = page.getByRole('dialog', { name: /^Export: / });
+  await expect(matrix.getByRole('radio', { name: 'Excel', exact: true })).toBeVisible();
+  await expect(matrix.getByRole('switch', { name: 'Only entries safe to share outside' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.goto('/plan/scope');
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
+  const checklist = page.getByRole('dialog', { name: /^Export/ });
+  await expect(checklist.getByRole('button', { name: 'Excel', exact: true })).toBeVisible();
+  await expect(checklist.getByText('Only entries safe to share outside')).toHaveCount(0);
+  await page.keyboard.press('Escape');
 });
 
 test('S2 and R11: each role is offered only the register pages and views that hold an entry it may read', async ({ page }) => {
