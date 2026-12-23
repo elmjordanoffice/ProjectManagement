@@ -117,7 +117,7 @@ The scheduling engine is `packages/schedule`: a pure TypeScript critical-path en
 - **Grid**, on the start side. Columns:
   - the row number;
   - the name, indented with a disclosure for summaries;
-  - duration, start and finish. A milestone's duration reads "Milestone" ("معلَم"), never "0d"; dates leave out the year when it is this year and write it in full otherwise ("10 Jan", "10 Jan 2028"), never a two-digit year (UX-70);
+  - duration, start and finish. A milestone's duration reads "Milestone" ("مَعلَم"), never "0d"; dates leave out the year when it is this year and write it in full otherwise ("10 Jan", "10 Jan 2028"), never a two-digit year (UX-70);
   - predecessors, written as MS Project writes them (`3`, `5SS+2d`, `7FF-1d`), which can be typed;
   - assignees and %.
   Every cell edits in place. Columns come in by the room the list has (UX-33): the row number and the length always, then start and finish together, People, % done and Predecessors, each only while the task's name keeps about 320 pixels. On a laptop the list opens wide enough for the dates beside an uncut name (640 pixels, or less when the timeline would be left under 400); on a screen wider than 1,600 pixels about 40% of it, which brings in People and % done. A name the column still cuts short shows in full on hover and keyboard focus. A late task carries a small red dot before its name, and a task behind on its own work an amber one.

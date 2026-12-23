@@ -139,7 +139,7 @@ describe('a refused apply (gate item 11)', () => {
     expect(strip(refusal(en.whatIf, 'en', [{ taskId: null, name: 'Hosting approval', by: null, entry: true, entryId: 'e' }], plan, 'apply'))).toBe(
       'Since this was worked out, Hosting approval is linked to another task, to none, or is no longer open. Work it out again before applying.',
     );
-    expect(strip(refusal(ar.whatIf, 'ar', [{ taskId: 'b', name: 'Build appointment booking', by: null, reason: 'kind' }], plan, 'apply'))).toContain('بين معلَم ومهمة');
+    expect(strip(refusal(ar.whatIf, 'ar', [{ taskId: 'b', name: 'Build appointment booking', by: null, reason: 'kind' }], plan, 'apply'))).toContain('بين مَعلَم ومهمة');
   });
 });
 

@@ -46,7 +46,7 @@ export const sinceAr: typeof sinceEn = {
     fields: { dates: 'التواريخ', duration: 'المدة', constraint: 'قاعدة التاريخ', deadline: 'الموعد النهائي', links: 'الروابط' },
     fieldsJoin: ' و',
     fieldsLast: ' و',
-    milestoneDone: 'أُنجز المعلَم «{task}».',
+    milestoneDone: 'أُنجز المَعلَم «{task}».',
     overdue: 'كان موعد «{task}» في {date}، ولم يُنجَز بعد.',
     baseline: 'حُفظ خط الأساس.',
     baselineAgain: 'حُفظ خط الأساس مجددًا.',

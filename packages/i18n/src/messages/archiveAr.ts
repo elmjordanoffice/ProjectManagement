@@ -249,7 +249,7 @@ export const archiveAr: typeof archiveEn = {
     inPlace: {
       contract_missing: 'العقد في الأرشيف.',
       plan_not_approved: 'اعتُمدت كل خطة أُعدّت.',
-      acceptance_missing: 'لكل معلَم مستحق لطرف قبول مسجَّل.',
+      acceptance_missing: 'لكل مَعلَم مستحق لطرف قبول مسجَّل.',
       final_payment_unclaimed: 'طُلبت كل الدفعات.',
       signed_copy_missing: 'لكل مستند موقَّع نسخته الموقَّعة.',
       outgoing_unsent: 'أُرسل كل مستند أو أُلغي.',
@@ -260,7 +260,7 @@ export const archiveAr: typeof archiveEn = {
     },
     nothing: {
       plan_not_approved: 'لم تُصَغ أي خطة.',
-      acceptance_missing: 'لا معلَم مستحقًا لأي طرف.',
+      acceptance_missing: 'لا مَعلَم مستحقًا لأي طرف.',
       final_payment_unclaimed: 'لا دفعة مسجَّلة من العقد.',
       signed_copy_missing: 'لم يُسجَّل أي مستند موقَّعًا.',
       outgoing_unsent: 'لم يُصَغ أي مستند.',

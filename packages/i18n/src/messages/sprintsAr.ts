@@ -47,7 +47,7 @@ export const sprintsAr: typeof sprintsEn = {
     releases: {
       due: 'الاستحقاق {date} · {clause}',
       dueNoClause: 'الاستحقاق {date}',
-      noMilestone: 'بلا معلَم في العقد',
+      noMilestone: 'بلا مَعلَم في العقد',
       notPlanned: 'بلا موعد مخطَّط',
       delivered: 'سُلِّم في {date}',
       notDelivered: 'لم يُسلَّم بعد',
@@ -204,8 +204,8 @@ export const sprintsAr: typeof sprintsEn = {
   },
 
   release: {
-    milestone: 'المعلَم',
-    noMilestone: 'بلا معلَم',
+    milestone: 'المَعلَم',
+    noMilestone: 'بلا مَعلَم',
     plannedOn: 'الموعد المخطَّط',
     name: 'الاسم',
     nameHelp: 'اتركه فارغًا ليُسمّى «الإصدار {number}».',
@@ -221,7 +221,7 @@ export const sprintsAr: typeof sprintsEn = {
     noReviewRule: 'بلا مدة مراجعة',
     deliveredToast: 'سُجّل تسليم «{release}».',
     deliveryLine: 'تسليم «{milestone}» إلى {party}، ثم يقبله {party} أو يردّ بقائمة عيوب.',
-    noParty: 'لا طرف يُستحق له هذا المعلَم، فلا يُطلب من أحد قبوله.',
+    noParty: 'لا طرف يُستحق له هذا المَعلَم، فلا يُطلب من أحد قبوله.',
   },
 
   client: {
@@ -260,9 +260,9 @@ export const sprintsAr: typeof sprintsEn = {
     alreadyAccepted: 'قُبل هذا البند بالفعل.',
     reasonRequired: 'يُذكر سبب الإعادة.',
     alreadyDelivered: 'سُلّم هذا الإصدار بالفعل.',
-    milestoneDelivered: 'سُلّم المعلَم الذي يسلّمه هذا الإصدار بالفعل.',
+    milestoneDelivered: 'سُلّم المَعلَم الذي يسلّمه هذا الإصدار بالفعل.',
     dateInFuture: 'يُختار يوم قد جاء.',
-    notAMilestone: 'يُختار معلَم من معالم المشروع.',
+    notAMilestone: 'يُختار مَعلَم من معالم المشروع.',
     boardShape: 'للوحة من عمودين إلى 8 أعمدة: أولها للعمل الذي لم يبدأ، وآخرها للعمل المنجز، وواحد للعمل قيد التنفيذ.',
     columnHoldsItems: 'في هذا العمود بنود. اختر لها أولًا عمودًا من النوع نفسه.',
     changedElsewhere: 'غيّر أحدٌ هذا في الأثناء، وهو يظهر الآن كما صار.',

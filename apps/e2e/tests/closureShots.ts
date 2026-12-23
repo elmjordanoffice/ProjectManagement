@@ -276,7 +276,7 @@ export function closureShots(): ClosureShot[] {
       // The project is starting up, so its Closing stage is opened on the path first, where the card is.
       ready: async (p, ar) => {
         await p.getByRole('button', { name: ar ? /^الإغلاق/ : /^Closing\b/ }).first().click();
-        await inView(p, p.getByText(ar ? /لا يُستحق لأي طرف معلَم/ : /No party is owed a milestone on this project/));
+        await inView(p, p.getByText(ar ? /لا يُستحق لأي طرف مَعلَم/ : /No party is owed a milestone on this project/));
       },
     },
     // Pack 1, a draft with the go-live photo picked and flagged; its task files, a newer version, "What goes in" with nothing to hand over; loading; in error.

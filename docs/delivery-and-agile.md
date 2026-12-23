@@ -408,7 +408,7 @@ Stories, bugs and epics are rows of the same plan as tasks, with a kind, so the 
 
 "Import from Jira" appears from 3f-b. {release} is the first release, in order, that is not yet released (section 8).
 
-**The visual: release bars** (Is each release on its way?). One bar per release not yet released, in order, on one points scale: done in `ink`, the rest in `ink-muted`, labelled "{done} of {scope} points" «أُنجز {done} من {scope نقطة}», with the release's milestone due date and its likely date in words on its own row, under its bar. It is the "bars in parts" type of `docs/design-system.md` section 14.4. A release likely after its milestone's due date has "Likely after its due date" «يُرجَّح بعد موعده» in red under its dates, on its bar's row, because a forecast past a contract date is late (section 14.2). Tapping a bar opens the release. Phone: 12 thick, one per row, labels beneath. Tablet and desktop: 16 thick, labels at the end. With no release: not drawn, and the line says "No release yet. A release groups items for a contract milestone." «لا إصدار بعد. يجمع الإصدار البنود التي يسلّمها معلَم في العقد.»
+**The visual: release bars** (Is each release on its way?). One bar per release not yet released, in order, on one points scale: done in `ink`, the rest in `ink-muted`, labelled "{done} of {scope} points" «أُنجز {done} من {scope نقطة}», with the release's milestone due date and its likely date in words on its own row, under its bar. It is the "bars in parts" type of `docs/design-system.md` section 14.4. A release likely after its milestone's due date has "Likely after its due date" «يُرجَّح بعد موعده» in red under its dates, on its bar's row, because a forecast past a contract date is late (section 14.2). Tapping a bar opens the release. Phone: 12 thick, one per row, labels beneath. Tablet and desktop: 16 thick, labels at the end. With no release: not drawn, and the line says "No release yet. A release groups items for a contract milestone." «لا إصدار بعد. يجمع الإصدار البنود التي يسلّمها مَعلَم في العقد.»
 
 **The list.** Every item not done, in the backlog's order: the items in the current sprint first, under "Sprint {n}" «الدورة {n}», then those planned for the next sprint, then the rest under "Not in a sprint" «خارج الدورات». Each row: its kind's mark (a word in `caption`, "Story", "Bug", "Task"), its name, its epic, its estimate, its release, its owner's avatar, and, when shared with a party, "Shared with {party}" «مُشارَك مع {party}». Done items are under "Done" «المنجز», folded. A row opens the task sheet, which gains the item's kind, estimate, criteria, sprint, release and acceptance.
 
@@ -515,7 +515,7 @@ The delivery's evidence lists the release's items and which the product owner ac
 
 ### 8.4 The Releases view
 
-Plan → Backlog → Releases. First its answer, every release not yet delivered in one sentence, "At the pace so far, Release 1 is likely done by 22 Apr, before its due date; Release 2 by 3 Jun." «بالوتيرة الحالية، يُتوقَّع إنجاز «الإصدار 1» بحلول 22 أبريل، قبل موعده؛ و«الإصدار 2» بحلول 3 يونيو.»; then each release, in order, as a card: its name, its milestone with the due date and clause, its planned date, its likely date (section 12.3), "{done} of {scope} points" and its delivery and acceptance state in words. A card opens the release's page (`/plan/backlog/releases/[number]`): the release progress chart (section 12.3) as its visual, titled by the forecast, then its items by epic. "Add a release" «إضافة إصدار» and "Tie to a milestone" «ربطه بمعلَم» for the managers. Done per sprint (section 12.2), which each forecast rests on, comes after the releases. Phone: the cards as rows, each with its sentence.
+Plan → Backlog → Releases. First its answer, every release not yet delivered in one sentence, "At the pace so far, Release 1 is likely done by 22 Apr, before its due date; Release 2 by 3 Jun." «بالوتيرة الحالية، يُتوقَّع إنجاز «الإصدار 1» بحلول 22 أبريل، قبل موعده؛ و«الإصدار 2» بحلول 3 يونيو.»; then each release, in order, as a card: its name, its milestone with the due date and clause, its planned date, its likely date (section 12.3), "{done} of {scope} points" and its delivery and acceptance state in words. A card opens the release's page (`/plan/backlog/releases/[number]`): the release progress chart (section 12.3) as its visual, titled by the forecast, then its items by epic. "Add a release" «إضافة إصدار» and "Tie to a milestone" «ربطه بمَعلَم» for the managers. Done per sprint (section 12.2), which each forecast rests on, comes after the releases. Phone: the cards as rows, each with its sentence.
 
 ## 9. The board, its columns and limits (3f-a)
 
@@ -984,7 +984,7 @@ The sponsor's view stays the same under agile work, reading the release's progre
 
 > **Work in sprints.** A milestone that a release delivers is expected no earlier than the day the release's points left, with those of the releases before it, would be done at the average of the points finished in the last three sprints, counted from the next sprint. A phase that runs in sprints lasts at least until then, and the work after it moves with it.
 
-> **العمل في دورات.** لا يُتوقَّع المعلَم الذي يسلّمه إصدارٌ قبل اليوم الذي تُنجز فيه النقاط المتبقية من الإصدار، مع نقاط الإصدارات التي قبله، بمتوسط ما أُنجز في آخر ثلاث دورات، بدءًا من الدورة التالية. وتمتد المرحلة التي تُنفَّذ في دورات حتى ذلك اليوم على الأقل، وينتقل معها العمل الذي يليها.
+> **العمل في دورات.** لا يُتوقَّع المَعلَم الذي يسلّمه إصدارٌ قبل اليوم الذي تُنجز فيه النقاط المتبقية من الإصدار، مع نقاط الإصدارات التي قبله، بمتوسط ما أُنجز في آخر ثلاث دورات، بدءًا من الدورة التالية. وتمتد المرحلة التي تُنفَّذ في دورات حتى ذلك اليوم على الأقل، وينتقل معها العمل الذي يليها.
 
 In continuous flow (3f-b), "points finished in the last three sprints" reads "items finished per week over the last six weeks", in the paragraph's flow form.
 
@@ -1064,7 +1064,7 @@ The stages and the lifecycle track do not change: Starting up, Planning, Deliver
 The Phase 1b plan once called "Schedule", the Schedule baseline (E22), changes on a project with sprints:
 - **On a project in Sprints** it is named "Release plan" «خطة الإصدارات». Its sections, composed by code from the records, are the releases with their milestones, planned dates and scope; the sprint length; the definition of done; and the contract's milestones. Approving it saves the baseline, as now, with each release's planned date.
 - **On a Mixed project** it keeps its name and gains a "Releases and sprints" «الإصدارات والدورات» section composed the same way.
-- The second opinion keeps its checks, and gains one: "A release is planned after its milestone's due date." «موعد الإصدار المخطَّط بعد موعد معلَمه.», certain from the records.
+- The second opinion keeps its checks, and gains one: "A release is planned after its milestone's due date." «موعد الإصدار المخطَّط بعد موعد مَعلَمه.», certain from the records.
 
 ### 17.9 Budget, search and the rest
 

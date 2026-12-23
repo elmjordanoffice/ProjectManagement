@@ -460,7 +460,7 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 | Commitments | الالتزامات | Who owes what to whom. What was committed is in Plan; how each is going is in Run (was "Promises" as a page name) |
 | Team | الفريق | The people and parties on the project, and their roles. In Plan (was "People") |
 | Stages | المراحل | The project's lifecycle and where it is now, shown as the path in Report (was "Path"). The four stages are Starting up «الانطلاق», Planning «التخطيط», Delivering «التسليم» (E23) and Closing «الإغلاق», with Keeping on course «الحفاظ على المسار» running beneath Planning and Delivering |
-| Milestone | معلَم | A moment in the Schedule, not work, often a date owed to a party; plural «معالم». The singular carries its vowel so that it is not read as «معلِّم», a teacher, and «المراحل» never names milestones (`docs/spaces-and-registers.md` section 6.9) |
+| Milestone | مَعلَم | A moment in the Schedule, not work, often a date owed to a party; plural «معالم». The singular carries its vowel so that it is not read as «معلِّم», a teacher, and «المراحل» never names milestones (`docs/spaces-and-registers.md` section 6.9) |
 | Readiness | الجاهزية | What a strong PM would have ready at this point |
 | Second opinion | رأي ثانٍ | Deputy's challenge of a drafted plan |
 | Responsibility matrix (RACI) | مصفوفة المسؤوليات (RACI) | For each deliverable: who does the work, who answers for it, who is consulted and who is informed |
@@ -555,7 +555,7 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 | Progress update (Deputy's draft from comments) | تحديث التقدم | |
 | Meeting brief | إحاطة (إحاطات الاجتماعات) | ملخص, which reads as minutes. "محضر الاجتماع" is kept for the Phase 3 minutes |
 | Second-opinion point | ملاحظة (ملاحظات) | نقطة، نقاط (kept only for the kickoff deck's talking points) |
-| Milestone | معلَم (معالم) | معلم without its vowel, مرحلة رئيسية |
+| Milestone | مَعلَم (معالم) | معلم without its vowel, مرحلة رئيسية |
 | Draft | مسودة (مسودات) | مسوّدة |
 | Slack | الفائض الزمني | فسحة، هامش |
 | Buffer | هامش | |
@@ -687,7 +687,7 @@ These rules of `docs/living-plans.md` change, and a builder follows the replacem
   - the Delivering stage becomes «التسليم» and the Keeping on course band ends «والتسليم» (E23);
   - the Phase 1b plan "Schedule" becomes "Schedule baseline" «خط الأساس للجدول الزمني» in the interface's plan names (E22);
   - the heading of the risks page becomes «المخاطر والمشكلات»;
-  - a milestone is «معلَم», plural «معالم», in every string of `packages/i18n`, and the words that agree with it are masculine: every string that says «المراحل الرئيسية» or «المرحلة الرئيسية», and every one that writes the singular without its vowel, changes to match, and «المراحل» names only the stages on Report → Stages (`docs/spaces-and-registers.md` sections 1.5 and 6.9);
+  - a milestone is «مَعلَم», plural «معالم», in every string of `packages/i18n`, and the words that agree with it are masculine: every string that says «المراحل الرئيسية» or «المرحلة الرئيسية», and every one that writes the singular without its vowel, changes to match, and «المراحل» names only the stages on Report → Stages (`docs/spaces-and-registers.md` sections 1.5 and 6.9);
   - Deputy moves from the toolbar to the sidebar and the rail;
   - the stage ring's done segments become ink, with an outline on the current one (`docs/design-system.md` section 9);
   - the Schedule timeline's colours follow the table in `docs/design-system.md` section 14.2;

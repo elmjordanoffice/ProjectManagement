@@ -14,7 +14,7 @@ describe('the closure pack’s words', () => {
     expect([0, 1, 2, 3, 12, 100].map((n) => closurePhrase('en', 'items', n))).toEqual(['no items', '1 item', '2 items', '3 items', '12 items', '100 items']);
     expect([0, 1, 2, 3, 12, 100].map((n) => closurePhrase('ar', 'items', n))).toEqual(['لا عناصر', 'عنصر واحد', 'عنصران', '3 عناصر', '12 عنصرًا', '100 عنصر']);
     expect([1, 2, 3, 12, 100].map((n) => closurePhrase('ar', 'flags', n))).toEqual(['تنبيه واحد', 'تنبيهان', '3 تنبيهات', '12 تنبيهًا', '100 تنبيه']);
-    expect([1, 2, 3, 12, 100].map((n) => closurePhrase('ar', 'milestones', n))).toEqual(['معلَم واحد', 'معلَمان', '3 معالم', '12 معلَمًا', '100 معلَم']);
+    expect([1, 2, 3, 12, 100].map((n) => closurePhrase('ar', 'milestones', n))).toEqual(['مَعلَم واحد', 'مَعلَمان', '3 معالم', '12 مَعلَمًا', '100 مَعلَم']);
   });
 
   it('answers a draft pack first: what goes to the party and the flags to settle, or ready for approval', () => {
@@ -23,14 +23,14 @@ describe('the closure pack’s words', () => {
     expect(packSentence('en', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0 })).toBe('No items and 6 milestones for Qamar Health Cluster; ready for approval.');
     // With no item, a pack says how many of its milestones are done, never that it is ready (QPP's: its kick-off is done).
     expect(packSentence('en', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 1 })).toBe('No item to hand over yet; 1 of the 6 milestones is done.');
-    expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 1 })).toBe('لا عنصر يُسلَّم بعد؛ وأُنجز معلَم واحد من معالمها الـ6.');
+    expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 1 })).toBe('لا عنصر يُسلَّم بعد؛ وأُنجز مَعلَم واحد من معالمها الـ6.');
     expect(packSentence('en', { state: 'draft', party: Q, items: 0, milestones: 2, flags: 0, done: 2 })).toBe('No item to hand over yet; its 2 milestones are done.');
     // An empty pack is never called ready: no item and none of its milestones done (screen review item 14).
     expect(packSentence('en', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 0 })).toBe('Nothing to hand over yet: no item, and none of the 6 milestones is done.');
     expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0, done: 0 })).toBe('لا شيء يُسلَّم بعد: لا عنصر، ولم يُنجز أيٌّ من معالمها الـ6.');
     // The party's name is set apart and kept whole on one line; the pack is «حزمة», feminine.
-    expect(packSentence('ar', { state: 'draft', party: Q, items: 9, milestones: 1, flags: 1 })).toBe(`9 عناصر ومعلَم واحد إلى ${setApart(Q)}؛ ويلزم البتّ في تنبيه واحد قبل الاعتماد.`);
-    expect(packSentence('ar', { state: 'draft', party: Q, items: 8, milestones: 1, flags: 0 })).toBe(`8 عناصر ومعلَم واحد إلى ${setApart(Q)}، وهي جاهزة للاعتماد.`);
+    expect(packSentence('ar', { state: 'draft', party: Q, items: 9, milestones: 1, flags: 1 })).toBe(`9 عناصر ومَعلَم واحد إلى ${setApart(Q)}؛ ويلزم البتّ في تنبيه واحد قبل الاعتماد.`);
+    expect(packSentence('ar', { state: 'draft', party: Q, items: 8, milestones: 1, flags: 0 })).toBe(`8 عناصر ومَعلَم واحد إلى ${setApart(Q)}، وهي جاهزة للاعتماد.`);
     // «و» stands apart before a count in digits, as joinList writes it (screen review item 3).
     expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0 })).toBe(`لا عناصر و 6 معالم إلى ${setApart(Q)}، وهي جاهزة للاعتماد.`);
   });
@@ -65,7 +65,7 @@ describe('the closure pack’s words', () => {
       'This pack sets out what was delivered to Qamar Health Cluster by Sarab Systems under Qamar lab results app agreement, the acceptance recorded for each milestone, and the files handed over. Please review it, sign the certificate at the end and return it by 24 March 2027.',
     );
     expect(codeLetter('ar', { party: Q, org: 'Sarab Systems', agreement: null, answerBy: '2027-03-24' })).toBe(
-      `تبيّن هذه الحزمة ما سُلِّم إلى ${setApart(Q)} من ${setApart('Sarab Systems')}، والقبول المسجَّل لكل معلَم، والملفات المسلَّمة. يُرجى مراجعتها وتوقيع الشهادة في آخرها وإعادتها بحلول 24 مارس 2027.`,
+      `تبيّن هذه الحزمة ما سُلِّم إلى ${setApart(Q)} من ${setApart('Sarab Systems')}، والقبول المسجَّل لكل مَعلَم، والملفات المسلَّمة. يُرجى مراجعتها وتوقيع الشهادة في آخرها وإعادتها بحلول 24 مارس 2027.`,
     );
   });
 

@@ -528,7 +528,7 @@ Arabic:
 > - بعد 10 أيام عمل متتالية يقع فيها موعد الانتهاء المتوقَّع بعد ذلك الموعد.
 >
 > **معرّض للخطر**
-> - فورًا، إذا مضى موعد آخر يحدده العقد ولم يُنجَز العمل المرتبط به، أو لم يُنجَز ولم يُقبَل إن كان معلَمًا مستحقًا لطرف آخر.
+> - فورًا، إذا مضى موعد آخر يحدده العقد ولم يُنجَز العمل المرتبط به، أو لم يُنجَز ولم يُقبَل إن كان مَعلَمًا مستحقًا لطرف آخر.
 > - فورًا، إذا مضى موعد عملٍ يُلزمنا به العقد دون أن نؤدّيه.
 > - فورًا، إذا فات موعد سداد دفعةٍ مستحقة على العميل.
 > - بعد 10 أيام عمل متتالية تتجاوز فيها التكلفة المتوقَّعة الميزانية.
@@ -663,16 +663,16 @@ The strings in this section are the ones `packages/i18n` uses for the sponsor's 
 
 **Block 2's track** reads what the sponsor is told, never the Schedule's planned dates: a done milestone "Done 21 Jan" «أُنجز 21 يناير», an open one its expected date with what it rests on and its due date, then "Late" «فات موعده» on one past its date, or "Expected after its due date" «متوقَّع بعد الاستحقاق» with its amber stone on one the moved Schedule expects late. The dates come from `milestoneDates` and their words from `finishWords.ts` (`docs/architecture.md` section 3.19).
 
-**Block 2's title** states the answer in words, as `docs/design-system.md` section 14.5 asks, about the open milestone that matters most: the earliest one past its due date; failing that, the earliest one the moved Schedule expects after its due date; failing that, the next one. {expected} is its date on the moved Schedule (section 6.1) with what it rests on: "4 April 2027 if the rest goes to plan" «4 أبريل 2027 إذا سار باقي العمل وفق الخطة». The Arabic agrees with «معلَم», as the rest of the block does.
+**Block 2's title** states the answer in words, as `docs/design-system.md` section 14.5 asks, about the open milestone that matters most: the earliest one past its due date; failing that, the earliest one the moved Schedule expects after its due date; failing that, the next one. {expected} is its date on the moved Schedule (section 6.1) with what it rests on: "4 April 2027 if the rest goes to plan" «4 أبريل 2027 إذا سار باقي العمل وفق الخطة». The Arabic agrees with «مَعلَم», as the rest of the block does.
 
 | Case | English | Arabic |
 |---|---|---|
 | A milestone is past its due date | {milestone} is late, now expected on {expected}. | «{milestone}» فات موعده، ويُتوقَّع إنجازه في {expected}. |
 | None late, one expected after its due date | {milestone} is expected on {expected}, after its due date, {due}. | يُتوقَّع إنجاز «{milestone}» في {expected}، بعد الاستحقاق في {due}. |
 | The contract gives two dates for it | {milestone} is expected on {expected}. It is due {first} or {second}; the contract gives two dates. | يُتوقَّع إنجاز «{milestone}» في {expected}. الاستحقاق {first} أو {second}؛ وفي العقد موعدان. |
-| Neither, and the next milestone has a due date | {milestone} is next, expected on {expected}, by its due date, {due}. | المعلَم التالي «{milestone}»، ويُتوقَّع إنجازه في {expected}، والاستحقاق {due}. |
-| Neither, and the next milestone has no due date | {milestone} is next, expected on {expected}. | المعلَم التالي «{milestone}»، ويُتوقَّع إنجازه في {expected}. |
-| There is no date to expect it on | {milestone} is late. / {milestone} is next, due {due}. | «{milestone}» فات موعده. / المعلَم التالي «{milestone}»، والاستحقاق {due}. |
+| Neither, and the next milestone has a due date | {milestone} is next, expected on {expected}, by its due date, {due}. | المَعلَم التالي «{milestone}»، ويُتوقَّع إنجازه في {expected}، والاستحقاق {due}. |
+| Neither, and the next milestone has no due date | {milestone} is next, expected on {expected}. | المَعلَم التالي «{milestone}»، ويُتوقَّع إنجازه في {expected}. |
+| There is no date to expect it on | {milestone} is late. / {milestone} is next, due {due}. | «{milestone}» فات موعده. / المَعلَم التالي «{milestone}»، والاستحقاق {due}. |
 
 With no milestone left open, or none in the Schedule, the block's line in the table of empty states below stands as its title.
 
@@ -684,7 +684,7 @@ With no milestone left open, or none in the Schedule, the block's line in the ta
 
 The Arabic heading of block 5, and the line under the status, put the role before the name, so the words agree with «مدير المشروع» and read correctly whoever holds the role.
 
-A milestone is «معلَم», plural «معالم», as on the Schedule (`packages/i18n`) and Plan's timeline (`docs/spaces-and-registers.md` section 12), so block 2 and its words take the masculine. «مرحلة» is never used for a milestone in this note: it names a stage of the lifecycle on Report → Stages «المراحل» (section 8). The singular carries its vowel, «معلَم», so it is not read as «معلِّم», a teacher.
+A milestone is «مَعلَم», plural «معالم», as on the Schedule (`packages/i18n`) and Plan's timeline (`docs/spaces-and-registers.md` section 12), so block 2 and its words take the masculine. «مرحلة» is never used for a milestone in this note: it names a stage of the lifecycle on Report → Stages «المراحل» (section 8). The singular carries its vowel, «مَعلَم», so it is not read as «معلِّم», a teacher.
 
 **When a block has nothing to show.** Each block keeps its heading and says so in words, and its visual is not drawn, so nothing misleading appears:
 
@@ -692,7 +692,7 @@ A milestone is «معلَم», plural «معالم», as on the Schedule (`packa
 |---|---|---|---|
 | 1, Status | No note written | The note is absent: no box and no stand-in text | – |
 | 1, Status | The forecast has too little data | The status sentence ends with the forecast's line for everyone else (section 6.3) | – |
-| 2, Milestones | No milestone done yet | No milestone is done yet. | لم يُنجَز أي معلَم بعد. |
+| 2, Milestones | No milestone done yet | No milestone is done yet. | لم يُنجَز أي مَعلَم بعد. |
 | 2, Milestones | No milestone left open | Every milestone is done. | أُنجزت المعالم كلها. |
 | 2, Milestones | The Schedule has no milestone | The Schedule has no milestones yet. Milestones show here once the project manager adds them. | لا يتضمن الجدول الزمني معالم بعد. وستظهر هنا بعد أن يضيفها مدير المشروع. |
 | 3, Budget | No budget line, or no cost | The lines of section 7.4 for the sponsor | – |
@@ -774,7 +774,7 @@ It follows step 3a's lifecycle: draft, approved, sent, or cancelled (`docs/livin
 | **Steering committee pack** | ملف اللجنة التوجيهية | The client when the rule it was scheduled from names a client party as its audience party; otherwise the sponsor | Since the previous pack, or the month | Slides: title; summary; status and finish forecast; the milestone track; budget against work done; top risks on the risk map; decisions for the committee (open decisions the project manager ticks for the pack); change requests and their state; payments; coming up |
 | **Sponsor one-page summary** | ملخّص الراعي في صفحة واحدة | Sponsor only | On its date | The six blocks of the sponsor's home as they stand, on one A4 page. A list that does not fit is cut with "and {n} more in Almodeer". Block 6 becomes "What changed since the last summary sent" |
 | **Client progress report** | تقرير التقدّم للعميل | Client only | Since the previous report of its rule, or the project's start | The five sections of `docs/living-plans.md` section 9.2 (heading; milestones done and the next two owed to the client, with their due dates; what we owe you; what we need from you; decisions and changes with that party); the top risks, from entries marked safe to share outside only; deliveries and acceptances; payment requests sent to them; that party's contract dates coming up |
-| **Milestone and closure report** | تقرير المعلَم والإغلاق | For a milestone owed to a party: that party, as a client audience. Otherwise, and for closure: the sponsor | One milestone, or the whole project | **For a milestone:** its deliverables; its baseline date, contract date and source; the day it was done; its acceptance evidence (accepted by whom and when, or counted as accepted under clause 7.3); the payment request it released and its state; open follow-ups. **For closure:** every milestone owed to a party with its acceptance evidence; final payments claimed; handover; what is still open and handed on; confirmed lessons; the benefits tracker's entries; the final budget figures |
+| **Milestone and closure report** | تقرير المَعلَم والإغلاق | For a milestone owed to a party: that party, as a client audience. Otherwise, and for closure: the sponsor | One milestone, or the whole project | **For a milestone:** its deliverables; its baseline date, contract date and source; the day it was done; its acceptance evidence (accepted by whom and when, or counted as accepted under clause 7.3); the payment request it released and its state; open follow-ups. **For closure:** every milestone owed to a party with its acceptance evidence; final payments claimed; handover; what is still open and handed on; confirmed lessons; the benefits tracker's entries; the final budget figures |
 
 - Each report holds only the blocks its audience allows, as section 12.3 sets; the contents above are what each report offers.
 - **The steering committee pack's audience** comes from the rule's audience party (`due_rule`'s audience party, which the manager confirms in the rule sheet). A pack the client's people receive is written for the client, so its status, forecast and budget blocks are left out unless included on purpose. On the demo, B.3's row is addressed to "Sponsors on both sides", so the journeys confirm its rule with Qamar Health Cluster as the audience party (section 12.9).

@@ -209,7 +209,7 @@ describe('the milestone track', () => {
     expect(trackTitle(en, 'en', FINISHED, milestones)).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
     // With no key date, the next milestone and what its date rests on.
     expect(trackTitle(en, 'en', null, milestones)).toBe('The next milestone is Solution design accepted: 4 April 2027 if the rest goes to plan.');
-    expect(plain(trackTitle(ar, 'ar', null, milestones))).toBe('المعلَم التالي «Solution design accepted»: 4 أبريل 2027 إذا سار باقي العمل وفق الخطة.');
+    expect(plain(trackTitle(ar, 'ar', null, milestones))).toBe('المَعلَم التالي «Solution design accepted»: 4 أبريل 2027 إذا سار باقي العمل وفق الخطة.');
     expect(trackTitle(en, 'en', { ...GO_LIVE, key: null, contract: null }, milestones)).toBe('The next milestone is Solution design accepted: 4 April 2027 if the rest goes to plan.');
     expect(trackTitle(en, 'en', null, [])).toBe('Add a milestone to see the timeline.');
     expect(trackTitle(en, 'en', null, milestones.map((x) => ({ ...x, done: true })))).toBe('4 of 4 milestones done.');

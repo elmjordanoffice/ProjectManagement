@@ -48,7 +48,7 @@ const RULES: Rule[] = [
   { idea: 'sprint', use: 'دورة، دورات', rejects: /سبرنت/ },
   // An epic is a piece of work, «محور»: «ملحمة» names a story told in verse.
   { idea: 'epic', use: 'محور، محاور', rejects: /ملحم/ },
-  { idea: 'milestone', use: 'معلَم، معالم', rejects: /معلم(?!َ)|مرحلة رئيسية|مراحل رئيسية/ },
+  { idea: 'milestone', use: 'مَعلَم، معالم', rejects: /معلَ?م|مرحلة رئيسية|مراحل رئيسية/ },
   { idea: 'draft', use: 'مسودة، مسودات', rejects: /مسوّد/ },
   { idea: 'slack', use: 'الفائض الزمني', rejects: /فسحة/ },
   { idea: 'slack, never the buffer’s word', use: 'الفائض الزمني', rejects: /هامش/, allowed: (key) => !/^(plan\.slack|plan\.noSlack|task\.slackLine)/.test(key) },
