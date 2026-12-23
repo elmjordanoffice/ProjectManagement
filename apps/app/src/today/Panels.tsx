@@ -6,7 +6,7 @@ import { MEETING_WITH, type MeetingWith } from '@almodeer/domain';
 import { earlierNotListedText, formatDate } from '@almodeer/i18n';
 import { RecordSheet } from '../benefits/Sheets';
 import { briefTitle } from '../commitments/briefWords';
-import { usePeoplePrompts } from '../commitments/Today';
+import { usePeoplePrompts } from '../commitments/peoplePrompts';
 import { Face } from '../drawings';
 import { Act, Acts, Answers, Done, Field, Go, Heading, Loading, MessagePanel, NotLoaded, NotSaved, Panel, Question, Row, Rows, Second, useLook, Words, type Did } from '../kit';
 import { parseDay } from '../lib/dates';

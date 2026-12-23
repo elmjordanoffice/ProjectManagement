@@ -149,8 +149,6 @@ export const ritualsAr: typeof ritualsEn = {
     openReview: 'تسجيل المراجعة',
     openRetrospective: 'تسجيل وقفة التحسين',
     openSprint: 'فتح الدورة',
-    accept: 'القبول أو الإعادة',
-    comingUp: 'القادم في الدورات',
     waitingTitle: 'بانتظار قبولك',
     accepted: 'قُبل.',
     returned: 'أُعيد إلى الفريق.',

@@ -142,7 +142,7 @@ export function flowRetrospectiveName(locale: Locale, n: number): string {
   return interpolate(words(locale).retrospective.name, { number: number(locale, n) });
 }
 
-/** The card that offers a retrospective four weeks after the last one, or the start. */
+/** Why a retrospective is due: four weeks after the last one, or the start. */
 export function flowRetrospectiveDueText(locale: Locale, since: string): string {
   return interpolate(words(locale).retrospective.due, { date: longDate(locale, since) });
 }

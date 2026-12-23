@@ -48,13 +48,6 @@ export function useStatusNotes(projectId: string, enabled: boolean) {
   return useQuery(trpc.status.notes.queryOptions({ projectId }, { enabled: !!projectId && enabled }));
 }
 
-export function useWarning() {
-  const trpc = useTRPC();
-  const { project } = useSession();
-  const manages = useManages();
-  return useQuery(trpc.status.warning.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
-}
-
 export function useHealth(enabled = true) {
   const trpc = useTRPC();
   const { project } = useSession();

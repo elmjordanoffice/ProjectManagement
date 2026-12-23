@@ -2,23 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import {
-  askCaption,
-  commentReaders,
-  forecastChartWords,
-  milestonesTitle,
-  needsHeading,
-  needsLine,
-  noteMeta,
-  partyReportsSentence,
-  reportEyebrow,
-  reportStatusSentence,
-  reportsLine,
-  riskLines,
-  sponsorFinishLine,
-  sponsorStatusSentence,
-  trendTitle,
-} from './sponsorWords';
+import { commentReaders, forecastChartWords, milestonesTitle, noteMeta, partyReportsSentence, reportEyebrow, reportStatusSentence, reportsLine, riskLines, sponsorFinishLine, sponsorStatusSentence, trendTitle } from './sponsorWords';
 import { updatedLine, type ForecastForWords } from './reportingWords';
 
 describe('the sponsor’s list of projects', () => {
@@ -45,7 +29,6 @@ describe('the sponsor’s list of projects', () => {
 
 describe('the sponsor’s pages’ titles', () => {
   it('claim no number of risks and no exactness', () => {
-    expect([en.sponsor.home.blocks.risks, ar.sponsor.home.blocks.risks]).toEqual(['The top risks', 'أهم المخاطر']);
     expect(en.sponsor.report.pageLines.sponsorView).toBe('The sponsor’s home as they see it, with a place for your note beside the status.');
     expect(ar.sponsor.report.pageLines.sponsorView).toBe('الصفحة الرئيسية للراعي كما يراها، مع مكان لملاحظتك بجانب الحالة.');
   });
@@ -154,17 +137,6 @@ describe('the sponsor’s home and Report’s words', () => {
       'Release for user acceptance testing is late, now expected on 11 July 2027 if the rest goes to plan. It was due 15 June or 22 June 2027; the contract gives two dates.',
     );
     expect(milestonesTitle('en', [{ ...RELEASE, other: null }])).toBe('Release for user acceptance testing is expected on 11 July 2027 if the rest goes to plan, after its due date, 15 June 2027.');
-  });
-
-  it('block 5 names the project manager after the role in Arabic, and dates each question', () => {
-    expect(needsHeading('en', 'Layla Haddad')).toBe('What Layla Haddad needs from you');
-    expect(plain(needsHeading('ar', 'ليلى حداد'))).toBe('ما يحتاجه منك مدير المشروع، ليلى حداد');
-    expect(needsLine('en', 'Layla Haddad', 2)).toBe('Layla Haddad needs 2 things from you');
-    expect(plain(needsLine('ar', 'ليلى حداد', 2))).toBe('ما ينتظره منك مدير المشروع، ليلى حداد: أمران');
-    expect(plain(needsLine('ar', 'ليلى حداد', 3))).toBe('ما ينتظره منك مدير المشروع، ليلى حداد: 3 أمور');
-    expect(askCaption('en', { asks: 'approve', decideBy: '2027-03-15', late: false })).toEqual({ kind: 'Approve', date: 'Needed by Monday 15 March 2027' });
-    expect(askCaption('ar', { asks: 'escalate', decideBy: '2027-03-24', late: false })).toEqual({ kind: 'مُصعَّد إليك', date: 'مطلوب بحلول الأربعاء 24 مارس 2027' });
-    expect(askCaption('en', { asks: 'decide', decideBy: '2027-03-09', late: true }).date).toBe('Was needed by Tuesday 9 March 2027');
   });
 
   it('a risk reads its rating, its owner and its review date, or says what it lacks', () => {

@@ -19,7 +19,7 @@ import { useTRPC } from '../lib/trpc';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, GroupRow, Skeleton, Text, isWeb } from '../ui';
+import { Button, Card, GroupRow, Skeleton, Text } from '../ui';
 import { lineWords, shownLines, sinceOpen, withoutOpened, type SinceLineView, type SinceOpen, type SinceTargetView } from './lines';
 
 export interface SinceListProps {
@@ -36,15 +36,13 @@ export interface SinceListProps {
   onGo?: (to: SinceOpen) => void;
 }
 
-/** Goes where a line opens: a task's sheet, a page, or a part of the screen brought into view. */
+/** Goes where a line opens: a task's sheet, or a page. */
 export function useSinceGo(): (to: SinceOpen) => void {
-  const t = useTheme();
   const router = useRouter();
   const sheet = useTaskSheet();
   return (to) => {
     if ('task' in to) sheet.open(to.task);
-    else if ('href' in to) router.push(to.href as Href);
-    else if (isWeb) document.getElementById(to.seek)?.scrollIntoView({ block: 'start', behavior: t.prefs.reduceMotion ? 'auto' : 'smooth' });
+    else router.push(to.href as Href);
   };
 }
 

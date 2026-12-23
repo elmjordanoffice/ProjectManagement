@@ -4,7 +4,7 @@ import { Face } from '../../drawings';
 import { Act, Cols, CountRow, DatedRow, Facts, Heading, Loading, Locked, NotLoaded, Row, Rows, useLook, Words } from '../../kit';
 import { addCalendarDays } from '@almodeer/domain';
 import type { Commitment } from '../../commitments/data';
-import { usePeoplePrompts } from '../../commitments/Today';
+import { usePeoplePrompts } from '../../commitments/peoplePrompts';
 import { faceOf, sideOf } from '../faces';
 import type { Lead } from './leading';
 import { useDayPage } from '../day';

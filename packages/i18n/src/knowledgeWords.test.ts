@@ -100,7 +100,6 @@ describe('lessons offered, and why (section 14)', () => {
     // Once some are answered, the count of offers still matches the cards listed, and says how many wait for an answer.
     expect(both((l) => offersSentence(l, 3, 1))).toEqual(['3 lessons from other projects may help here. 1 is not answered yet.', 'قد يفيد هنا 3 دروس من مشاريع أخرى، ولم يُجَب عن واحد منها بعد.']);
     expect(both((l) => offersSentence(l, 3, 0))).toEqual(['3 lessons from other projects may help here. Each one is answered.', 'قد يفيد هنا 3 دروس من مشاريع أخرى، وأُجيب عنها كلها.']);
-    expect(pluralise('ar', ar.knowledge.phrases.more, 2)).toBe('درسان آخران');
   });
 });
 

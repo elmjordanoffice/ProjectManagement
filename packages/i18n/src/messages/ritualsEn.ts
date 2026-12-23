@@ -142,8 +142,6 @@ export const ritualsEn = {
     openReview: 'Record the review',
     openRetrospective: 'Record the retrospective',
     openSprint: 'Open the sprint',
-    accept: 'Accept or return',
-    comingUp: 'Coming up in the sprints',
     waitingTitle: 'Waiting for your acceptance',
     accepted: 'Accepted.',
     returned: 'Returned to the team.',

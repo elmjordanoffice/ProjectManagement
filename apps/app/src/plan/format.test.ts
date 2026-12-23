@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ar, en, interpolate, intlTag } from '@almodeer/i18n';
 import { SAUDI_WEEK, createCalendar } from '@almodeer/schedule';
-import { countOf, dayAndTime, dayCompact, durationToFinish, isolate, joinList, linkLabel, names, parseLag, personName, quotedName, readPredecessors, taskNames, weekdayName } from './format';
+import { dayAndTime, dayCompact, durationToFinish, isolate, joinList, linkLabel, names, parseLag, personName, quotedName, readPredecessors, taskNames, weekdayName } from './format';
 import { makeScale, ticks } from './scale';
 
 describe('how a link reads in words', () => {
@@ -136,26 +136,7 @@ describe('names inside a sentence (UX-49)', () => {
   it('sets an Arabic line’s quotation marks inside the name’s own direction where the name may wrap', () => {
     expect(quotedName('ar', 'Load the clinic list')).toBe(`${FSI}«Load the clinic list»${PDI}`);
     expect(quotedName('en', 'Load the clinic list')).toBe('Load the clinic list');
-    expect(interpolate(ar.today.yourNext, { name: quotedName('ar', 'Book a slot'), date: '17 مارس' })).toBe(`التالي: ${FSI}«Book a slot»${PDI} (17 مارس)`);
     expect(interpolate(ar.sprints.close.choiceLabel, { name: quotedName('ar', 'Book a slot') })).toBe(`إلى أين ينتقل ${FSI}«Book a slot»${PDI}`);
-  });
-});
-
-describe('a count out of a total (UX-70)', () => {
-  const words = { of: ar.today.yourPast, ofTwo: ar.today.yourPastOfTwo };
-
-  it('says "of the two" in Arabic when the total is two, and "of them" otherwise', () => {
-    expect(countOf('ar', words, 1, 2)).toBe('واحد منهما فات موعده');
-    expect(countOf('ar', words, 2, 2)).toBe('كلاهما فات موعده');
-    expect(countOf('ar', words, 1, 3)).toBe('واحد منها فات موعده');
-    expect(countOf('ar', words, 3, 5)).toBe('3 منها فاتت مواعيدها');
-  });
-
-  it('reads naturally in English too', () => {
-    const english = { of: en.today.yourPast, ofTwo: en.today.yourPastOfTwo };
-    expect(countOf('en', english, 1, 2)).toBe('1 past its due date');
-    expect(countOf('en', english, 2, 2)).toBe('both past their due dates');
-    expect(countOf('en', english, 3, 5)).toBe('3 past their due dates');
   });
 });
 

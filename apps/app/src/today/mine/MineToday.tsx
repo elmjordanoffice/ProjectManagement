@@ -13,6 +13,7 @@ import { useDay } from '../dayData';
 import { faceOf, NOBODY } from '../faces';
 import { Panels } from '../Panels';
 import { AsidePart, NoDay, SmallFoot, useStrip } from '../Parts';
+import { useRetrospective } from '../Retrospective';
 import { AskBand, askerOf, LastSaid, useMineWords } from './Ask';
 import { askedAbout, dateOf, lastWord, mineLead, othersBefore, ownMatter, pathOfMine, shownNext, waitedFor, type MineLead } from './mine';
 import { NextForYou, WaitsFor } from './Rest';
@@ -67,6 +68,7 @@ function TheDay() {
   const phone = layout === 'phone';
   useInFrame({ name: m.nav.spaces.today });
   const strip = useStrip();
+  const retrospective = useRetrospective();
   const path = lead.kind === 'past' && from ? pathOfMine(work, lead.late, from) : null;
   const asides = visit.shown.filter((matter) => isAside(matter) && !(lead.kind === 'aside' && lead.key === matter.key));
   return (
@@ -82,6 +84,7 @@ function TheDay() {
           {asides.map((matter) => (
             <AsidePart key={matter.key} matter={matter} />
           ))}
+          {retrospective}
           <Dates but={asks} />
         </Pile>
         <SmallFoot />

@@ -9,7 +9,7 @@ type Commitments = AppRouterOutputs['commitments']['list'];
 type Commitment = Commitments['commitments'][number];
 
 /** What the demo project's server said to its manager on 10 March 2027. */
-const said = captured as unknown as Answers & { 'matters.list': Matters; 'commitments.list': Commitments };
+const said = captured as unknown as Answers & { 'matters.list': Matters; 'commitments.list': Commitments; 'projects.get': object };
 const matters = said['matters.list'];
 const work = said['commitments.list'];
 const page = (over: Answers = {}) => served({ at: '/today', answers: { ...said, ...over } }, Today);
@@ -123,6 +123,13 @@ const many = (() => {
   });
 })();
 
+/** Work that runs with no sprints, four weeks after the last time the team looked back on it. */
+const flowing: Answers = {
+  'projects.get': { ...said['projects.get'], approachChoice: { choice: 'flow', chosen: true }, agile: { phaseInSprints: false, teamLead: true, productOwner: false, sharedWithParty: false } },
+  'flow.retrospectives': { today: '2027-03-10', retrospectives: [{ id: 'r1', number: 1, heldOn: '2027-02-10' }], due: true, since: '2027-02-10', canStart: true },
+  'flow.startRetrospective': { number: 2 },
+};
+
 export default {
   trouble: page(living(matters)),
   good: page(good),
@@ -133,6 +140,7 @@ export default {
   contract: page({ ...on('2027-01-11', {}), 'projects.documents': [] }),
   delivered,
   many,
+  retrospective: page({ ...living(matters), ...flowing }),
   loading: page({ 'matters.list': undefined }),
   failed: page({ 'matters.list': new Refused('INTERNAL_SERVER_ERROR') }),
   /** The page is there, and the plan behind its drawings isn't. */

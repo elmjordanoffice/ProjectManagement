@@ -21,6 +21,7 @@ import { NoDay, Part } from '../Parts';
 import { spoken } from '../says';
 import { QuestionsBand, QuestionsCard, QuestionsFoot } from './Questions';
 import { ReplanActs, ReplanDrawing } from './Replan';
+import { useRetrospective } from '../Retrospective';
 import { ComingUp, Foot, NextUp, Spare } from './Rest';
 
 /**
@@ -129,10 +130,12 @@ function TheDeck() {
 
 function UnderDeck() {
   const { say } = useDayPage();
+  const retrospective = useRetrospective();
   return (
     <Band>
       <Pile>
         <ComingUp />
+        {retrospective}
         <Spare heading={say.parts.spare} />
       </Pile>
       <Foot rule />
@@ -145,10 +148,11 @@ function UnderLead({ lead }: { lead: Lead }) {
   const says = useSays();
   const { wide } = usePage();
   const phone = useLook().layout === 'phone';
+  const retrospective = useRetrospective();
   const parts = visit.shown.filter((matter) => !leads(lead, matter));
   const coming = (day.list!.comingUp ?? []).length > 0;
   const after = (day.list!.later ?? []).length > 0 || (lead.kind !== 'facts' && lead.kind !== 'contract');
-  if (!parts.length && !['chain', 'late', 'aside'].includes(lead.kind)) {
+  if (!parts.length && !retrospective && !['chain', 'late', 'aside'].includes(lead.kind)) {
     return (
       <>
         {after || coming ? (
@@ -190,7 +194,7 @@ function UnderLead({ lead }: { lead: Lead }) {
   const next = quietDay ? <NextUp key="next" lead={lead} /> : (day.list!.later ?? []).length ? <Spare key="spare" heading={lead.kind === 'facts' ? say.parts.after : say.parts.spare} /> : null;
   const ahead = coming ? <ComingUp key="ahead" /> : null;
   // What needs a person has the wider side: a decision to look back on stands beside work, or in its place.
-  const first = [...(others.length ? others : looks), next].filter(Boolean);
+  const first = [...(others.length ? others : looks), retrospective, next].filter(Boolean);
   const beside = [...(others.length ? looks : []), ahead].filter(Boolean);
   return (
     <>
@@ -219,6 +223,7 @@ function UnderLead({ lead }: { lead: Lead }) {
           <Pile>
             {others}
             {looks}
+            {retrospective}
             {quietDay ? next : ahead}
             {quietDay ? ahead : next}
           </Pile>

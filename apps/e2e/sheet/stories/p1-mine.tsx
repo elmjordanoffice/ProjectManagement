@@ -9,7 +9,7 @@ type Commitments = AppRouterOutputs['commitments']['list'];
 type Commitment = Commitments['commitments'][number];
 
 /** What the demo project's server said to a developer on its team on 10 March 2027. */
-const said = captured as unknown as Answers & { 'matters.list': Matters; 'commitments.list': Commitments };
+const said = captured as unknown as Answers & { 'matters.list': Matters; 'commitments.list': Commitments; 'projects.get': object };
 const { 'matters.list': matters, 'commitments.list': work } = said;
 const page = (over: Answers = {}) => served({ at: '/today', answers: { ...said, ...over } }, Today);
 
@@ -60,6 +60,13 @@ const LONG = 'Write the solution design document for the portal, its messaging, 
 /** A milestone delivered and waiting to be accepted: the one their work waits for, and one of their own beside it. */
 const handed = (names: readonly string[]) => as((c) => (names.includes(c.name) ? { delivered: { on: '2027-03-10', daysAfter: c.due < '2027-03-10' ? 3 : 0, to: 'client' as const }, overdue: false, heldUp: false, waitsToStart: false, lateBy: 0 } : {}));
 
+/** Work that runs with no sprints, four weeks after the last time the team looked back on it. */
+const flowing: Answers = {
+  'projects.get': { ...said['projects.get'], approachChoice: { choice: 'flow', chosen: true }, agile: { phaseInSprints: false, teamLead: true, productOwner: false, sharedWithParty: false } },
+  'flow.retrospectives': { today: '2027-03-10', retrospectives: [{ id: 'r1', number: 1, heldOn: '2027-02-10' }], due: true, since: '2027-02-10', canStart: true },
+  'flow.startRetrospective': { number: 2 },
+};
+
 export default {
   late: page(living()),
   delivered: day([own], handed(['Solution design accepted'])),
@@ -76,6 +83,7 @@ export default {
   done: day([], as(() => ({ kept: true, overdue: false, heldUp: false, doneOn: '2027-09-19' }), '2027-10-01')),
   none: day([], as((c) => ({ owners: c.owners.filter((o) => o.personId !== work.myPersonId) }))),
   long: day([{ ...own, askedBy: 'Abdulrahman bin Abdulaziz Al-Muhammadi', askedOn: '2027-03-04' }], as((c) => (c.name === DOC ? { name: LONG } : mine(c) ? { name: `${c.name} and everything that has to be ready before anybody can begin it` } : {}))),
+  retrospective: page({ ...living(), ...flowing }),
   loading: page({ 'matters.list': undefined }),
   failed: page({ 'commitments.list': new Refused('offline', 503) }),
   /** The answer isn't kept. */

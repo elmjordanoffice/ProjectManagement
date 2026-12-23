@@ -14,10 +14,9 @@ import type { Confidence } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ErrorState, Sheet, Skeleton, Switch, Text, TextField, domProps, useToast } from '../ui';
+import { Button, Card, ErrorState, Sheet, Skeleton, Switch, Text, TextField, useToast } from '../ui';
 import { ConfidenceChips } from '../commitments/CheckIn';
 import { ritualsErrorText, useProjectId, useRefreshRituals, type StandupCardView, type StandupSummaryView, type StandupTeamView } from './data';
-import { STANDUP_ID } from './todayItems';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 /** An item's name between Arabic quotation marks, the marks inside its own direction, so an English name keeps them at its ends. */
@@ -110,18 +109,6 @@ function AnswerForm({
   );
 }
 
-/** The person's own card on Today, "Your stand-up for today.", while a sprint runs and they hold an item in it. */
-export function StandupCard() {
-  const trpc = useTRPC();
-  const projectId = useProjectId();
-  const mine = useQuery(trpc.standup.mine.queryOptions({ projectId }, { enabled: !!projectId }));
-  return mine.data ? (
-    <Card>
-      <OwnStandup />
-    </Card>
-  ) : null;
-}
-
 /** Their own answer for today, or a line that it was given with the way to change it. */
 export function OwnStandup({ onSaved }: { onSaved?: () => void }) {
   const t = useTheme();
@@ -138,8 +125,7 @@ export function OwnStandup({ onSaved }: { onSaved?: () => void }) {
   const sprint = s ? (s.name ? own(t.locale, s.name) : sprintName(t.locale, s.number)) : null;
   const answered = view.answer !== null && !changing;
   return (
-    // Today's Next step and the ring's list bring the card into view, as their items open it.
-    <View testID="standup-card" role="region" aria-label={w.card} nativeID={STANDUP_ID} {...domProps({ tabIndex: -1 })} style={{ gap: space[3] }}>
+    <View testID="standup-card" role="region" aria-label={w.card} style={{ gap: space[3] }}>
       <View style={{ gap: space[1] }}>
         <Text variant="headline" level={2}>
           {answered ? r.answered : w.card}

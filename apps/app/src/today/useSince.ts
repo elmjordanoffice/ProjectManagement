@@ -27,7 +27,7 @@ export function useSince({ away, go, open, openTask, projectId, shut, space }: P
     if ('href' in to && to.href === PAGE_HREF.sponsorHome) return away ? setProject(projectId) : open('know');
     shut();
     if ('task' in to) openTask(to.task).onPress?.();
-    else if ('href' in to) go({ href: to.href }).onPress?.();
+    else go({ href: to.href }).onPress?.();
   };
   return { list, first, follow, markAll: { run: () => (newest ? markAll.mutate({ ...input, newest }) : undefined), waiting: markAll.isPending, error: markAll.error, offered: newest !== null } };
 }

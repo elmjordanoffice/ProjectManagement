@@ -56,24 +56,6 @@ export function useDeliveries() {
 }
 
 /**
- * What the contract's rows of "Waiting for your decision" are counted from, for the managers: the dates
- * to set, the outgoing documents (the project manager's) and the deliveries. The domain's one rule,
- * `todayCounts`, counts them for the Overview's list and its badge alike (decision E138). `pm`: the
- * project manager, who alone approves documents and answers for silent reviews. `queries` are the
- * sources, so a page can say when one failed to load.
- */
-export function useContractSources(pm: boolean) {
-  const dates = useDatesView();
-  const outgoing = useOutgoing('outgoing', pm);
-  const deliveries = useDeliveries();
-  return {
-    sources: { dates: dates.data, outgoing: pm ? outgoing.data : null, deliveries: deliveries.data },
-    queries: [dates, outgoing, deliveries] as const,
-    loading: dates.isLoading || outgoing.isLoading || deliveries.isLoading,
-  };
-}
-
-/**
  * Everything composed from the contract's dates and paperwork, fetched again after a change. Opening
  * Today composes a payment request while the page's first fetch is still on its way, so a fetch in
  * flight is replaced too (freshen); otherwise "1 document to approve" would wait for the next visit.

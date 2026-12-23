@@ -146,12 +146,6 @@ export const en = {
     notLinked: 'This email address already has an account here, opened with a different sign-in. Sign in the way you did before.',
   },
   overview: {
-    title: 'Today',
-    /** A client's or vendor's Overview: the most urgent thing their side owes, and what lies between the sides. */
-    guestOverdue: plural({ one: '{name} is 1 day past its date.', other: '{name} is {count} days past its date.' }),
-    guestDue: '{name} is due {date}.',
-    guestAgreed: '{name} was first agreed for {date}.',
-    guestNoDate: '{name} is next on your side’s list.',
     /**
      * Their side's work that earlier work holds up: what it waits for, by the names their own page already
      * lists, and that nothing is asked of them. Never that it is late.
@@ -162,48 +156,15 @@ export const en = {
     /** Where some of the pieces are their own side's, or are not on their page: "the project team" stands for those in the list. */
     guestWaitsFor: '{name} waits for {pieces}.',
     guestNothingYet: 'Nothing is needed from you yet.',
-    starts: 'Starts',
-    keyDue: '{name} due',
-    contractDate: 'Contract date',
-    client: 'Client',
-    stage: 'Management stage',
     noProjectsTitle: 'No projects yet',
     noProjectsBody: 'Projects you’re invited to appear here. Every project starts from its contract.',
     pendingInvitations: plural({ one: 'You have an invitation waiting', other: 'You have {count} invitations waiting' }),
-    daysLeft: plural({ one: 'day left', other: 'days left' }),
-    addContract: 'Add the contract',
-    reviewFacts: 'Review the facts',
-    setDates: 'Set the contract’s dates',
-    markAccepted: 'Mark {task} as done',
-    /** The status strip under the greeting (UX-12): each part opens the page it counts. */
-    statusLabel: 'Project status',
-    openTask: 'Open the task',
-    moveStage: 'Move to {stage}',
   },
   /**
    * What needs the project's managers and what is coming (docs/spaces-and-registers.md sections 3.2, 4
    * and 12), as the spaces and the stand-up say it: the one button on each card, and the visuals' titles.
    */
   todayScreen: {
-    /** Each "Waiting for your decision" card's one button, by the row it shows. */
-    cardActions: {
-      facts: 'Review the facts',
-      issues: 'Settle the issues',
-      questions: 'Answer the questions',
-      secondOpinion: 'Open the second opinion',
-      review: 'Ask for a second opinion',
-      approve: 'Review and approve',
-      dates: 'Set the dates',
-      documents: 'Review and approve',
-      unanswered: 'Open the milestone',
-      requests: 'Check the requests',
-      decide: 'Open the decisions',
-      lookBack: 'Look back',
-      willMiss: 'See the commitments',
-      drafts: 'Confirm the drafts',
-      pastDate: 'See the entries',
-      people: 'See who',
-    },
     /** The work bar's title: how many of the commitments planned to have started by now are late and at risk. */
     work: {
       of: plural({ one: 'Of the 1 commitment planned to have started by now, {parts}.', other: 'Of the {count} commitments planned to have started by now, {parts}.' }),
@@ -232,35 +193,8 @@ export const en = {
     peopleWaiting: plural({ one: '1 person is waiting on you', other: '{count} people are waiting on you' }),
     peopleBoth: '{waiting}; {talk}',
     peopleTalk: plural({ one: '1 to talk to', other: '{count} to talk to' }),
-    waitsOnYou: 'Waits on you',
-    /** An overload prompt's reason with the first week it is about: 'May have too much on, week of 14 Mar'. */
-    reasonWeek: '{reason}, week of {date}',
-    seeWorkload: 'Open the workload',
-    /** What comes next, each said for what its day is: a contract date's is its due date, in the finish's own words ("due 29 April"). */
-    nextTitle: {
-      meeting: 'Next: {what}, {date}.',
-      due: 'Next: {what}, {date}.',
-      decide: 'Next: decide on “{what}”, by {date}.',
-      sponsor: 'Next: the sponsor’s answer on “{what}”, by {date}.',
-      lookBack: 'Next: look back on “{what}”, {date}.',
-    },
-    nextToday: {
-      meeting: 'Next: {what}, today.',
-      due: 'Next: {what}, due today.',
-      decide: 'Next: decide on “{what}”, by today.',
-      sponsor: 'Next: the sponsor’s answer on “{what}”, by today.',
-      lookBack: 'Next: look back on “{what}”, today.',
-    },
-    nextNoneThisWeek: 'No contract date, meeting or decision is in the next seven days.',
-    nextNothing: 'No contract date, meeting or decision is coming up.',
-    /** The contract dates gone by, under the same words as their heading on the Contract page. */
-    nextPassed: '{heading}: {what}.',
-    nextPassedOne: '{what}, {date}',
-    nextPassedMany: plural({ one: '1 contract date', other: '{count} contract dates' }),
     showMore: 'Show more',
     showLess: 'Show less',
-    /** The sheet the Today ring opens: every item it counts, each opening what it is about. */
-    listTitle: 'What needs you today',
   },
   /** The sentences Plan's and Run's homes open with (docs/spaces-and-registers.md section 3.2). */
   spaceHomes: {
@@ -473,61 +407,12 @@ export const en = {
     laterHeld: 'Waiting for earlier work, so nothing is asked of you yet.',
   },
   today: {
-    decisionsTitle: 'Waiting for your decision',
-    nothingWaiting: 'Nothing is waiting for your decision.',
     facts: plural({ one: '1 fact to review', other: '{count} facts to review' }),
-    issues: plural({ one: '1 issue to settle', other: '{count} issues to settle' }),
-    questions: plural({ one: '1 question to answer', other: '{count} questions to answer' }),
-    plansToApprove: plural({ one: '1 plan to approve', other: '{count} plans to approve' }),
-    willMiss: plural({ one: '1 commitment its owner says will miss', other: '{count} commitments their owners say will miss' }),
-    willMissHint: 'Decide on a new date, a change to the plan, or accepting the slip.',
     people: plural({ one: '1 person to talk to', other: '{count} people to talk to' }),
-    datesToSet: plural({ one: '1 date to set', other: '{count} dates to set' }),
-    datesToSetHint: 'Confirmed obligations and deliverables with no rule yet, and rules that can’t be dated.',
-    documentsToApprove: plural({ one: '1 document to approve', other: '{count} documents to approve' }),
-    unanswered: plural({ one: '1 delivery the client did not answer in time', other: '{count} deliveries the client did not answer in time' }),
-    unansweredHint: 'Open the milestone to record the answer, or to count it as accepted under the contract.',
-    /** The registers' rows (docs/spaces-and-registers.md section 4): drafts and proposed changes, and risks, issues and dependencies past their date. */
-    registerDrafts: plural({ one: '1 draft to confirm', other: '{count} drafts to confirm' }),
-    entriesPastDate: plural({ one: '1 entry past its date', other: '{count} entries past their date' }),
-    entriesPastDateHint: 'Risks and issues past their review date, and dependencies past the date they are needed by.',
     comingUpTitle: 'Coming up',
     comingUpNone: 'No contract date is coming up.',
     comingUpSeeAll: 'See all contract dates',
-    atRiskTitle: 'Commitments late or at risk',
-    atRiskNone: 'No commitment is late or at risk.',
-    seeAll: 'See all',
-    preparedTitle: 'Prepared for you',
-    briefsTitle: 'Meeting briefs',
-    briefsNone: 'No meeting briefs yet. Prepare one before you meet the client, the sponsor, the team or a vendor.',
-    briefsNoneAhead: 'No briefs for the meetings ahead.',
-    briefsPastShow: plural({ one: 'Show 1 earlier meeting', other: 'Show {count} earlier meetings' }),
-    briefsPastHide: 'Hide earlier meetings',
-    briefsPastTitle: 'Earlier meetings',
     prepareMeeting: 'Prepare for a meeting',
-    prepareNeedsCommitments: 'To prepare for a meeting, the commitments need to load first. Try again above.',
-    /** The manager's and co-manager's own commitments, one line opening My tasks (UX-38). */
-    yourCommitments: 'Your commitments',
-    yourOpen: plural({ one: '1 open', other: '{count} open' }),
-    yourPast: plural({ one: '1 past its due date', other: '{count} past their due dates' }),
-    /** The same when there are exactly two, where Arabic says "of the two" (UX-70). */
-    yourPastOfTwo: plural({ one: '1 past its due date', other: 'both past their due dates' }),
-    /** The person's own work that cannot start until earlier work is done: it waits, and is never told to them as late. */
-    yourWaits: plural({ one: '1 waits for earlier work', other: '{count} wait for earlier work' }),
-    yourWaitsOfTwo: plural({ one: '1 waits for earlier work', other: 'both wait for earlier work' }),
-    yourNext: 'next {name} ({date})',
-    /** One row per plan, opening it at its second opinion (UX-23). */
-    secondOpinionPlan: plural({ one: '{plan}: 1 review point', other: '{plan}: {count} review points' }),
-    plansNeedReview: plural({ one: '1 plan waiting for a second opinion', other: '{count} plans waiting for a second opinion' }),
-    /** Step 2 of UX-51: the live register's risks that most need attention, its open issues and the open contract issues. */
-    risksTitle: 'Risks and issues',
-    risksTop: 'Top risks',
-    riskOwner: 'Owner: {name}',
-    riskNoOwner: 'No owner yet',
-    riskSign: 'Early sign: {sign}',
-    issuesOpen: plural({ one: '1 open contract issue', other: '{count} open contract issues' }),
-    issuesNone: 'No open contract issues.',
-    openRegister: 'Open the register',
   },
   brief: {
     eyebrow: 'Meeting brief · {date}',
@@ -535,14 +420,6 @@ export const en = {
     titleTeam: 'Team meeting',
     with: { client: 'The client', sponsor: 'The sponsor', team: 'The team', vendor: 'A vendor' },
     withLower: { client: 'the client', sponsor: 'the sponsor', team: 'the team', vendor: 'a vendor' },
-    createTitle: 'Prepare for a meeting',
-    createBody: 'The brief is put together from the project as it is: what they are waiting for, what you owe each other and what is still open.',
-    whoLabel: 'Who is it with',
-    partyLabel: 'Which organisation',
-    dateLabel: 'Day of the meeting',
-    dateHelp: 'For example 2027-03-15 or 15 Mar 2027.',
-    titleLabel: 'Title (optional)',
-    create: 'Prepare the brief',
     noParty: 'There is no organisation of that kind on this project yet.',
     sections: { waiting: 'What {who} is waiting for', owe: 'What you owe {who}', theyOwe: 'What {who} owes you', decisions: 'Open decisions' },
     nothing: 'Nothing at the moment.',
@@ -586,7 +463,6 @@ export const en = {
     lowered: 'Confidence in “{task}” lowered to “{level}” on {date}.',
     loweredFrom: 'Confidence in “{task}” lowered from “{previous}” to “{level}” on {date}.',
     overdue: plural({ one: '1 commitment past its due date: {tasks}.', other: '{count} commitments past their due date: {tasks}.' }),
-    suggestion: 'A way to start',
     openings: {
       overloaded: plural({
         one: 'Open with what you noticed, not a conclusion. Ask whether {tasks} could move if it had to.',
@@ -598,7 +474,6 @@ export const en = {
     },
     talked: 'We talked',
     notNow: 'Not now',
-    answered: 'Done. This will not come back for the same reason.',
   },
   team: {
     title: 'Team and roles',
@@ -980,13 +855,6 @@ export const en = {
       one: 'Unfinished work moved to after today. 1 task has new dates.',
       other: 'Unfinished work moved to after today. {count} tasks have new dates.',
     }),
-    movePrompt: plural({
-      one: '1 task was planned before today and is not done, so the plan’s dates assume it catches up.',
-      other: '{count} tasks were planned before today and are not done, so the plan’s dates assume they catch up.',
-    }),
-    movePromptKey: 'Moved to after today, {name} would be planned for {date}.',
-    moveReview: 'Review the move',
-    moveNotThisWeek: 'Not this week',
   },
   task: {
     close: 'Close',
@@ -1745,20 +1613,14 @@ export const en = {
     paymentNotComposed: 'The payment request wasn’t composed: {reason}',
     paymentComposed: 'The payment request is composed. It waits for the project manager’s approval.',
     client: {
-      title: 'Waiting for your answer',
       intro: 'The project team delivered these to you. Accept each one, or list what needs to change.',
       deliveredOn: 'Delivered on {date}',
       reviewEnds: 'Review ends on {date}',
       round: 'Delivery {round}',
       accept: 'Accept',
-      listDefects: 'List defects',
       acceptTitle: 'Accept {task}',
       acceptBody: 'Your acceptance is recorded with today’s date and your name. Nothing else changes.',
-      acceptNote: 'Note (optional)',
-      defectsTitle: 'List defects in {task}',
-      defectsBody: 'Say what needs to change. The project team sees your list with today’s date.',
       defectsNote: 'What needs to change',
-      defectsNeeded: 'Say what needs to change.',
       send: 'Send your answer',
       thanks: 'Thank you. Your answer is recorded, and the project team can see it.',
       loadFailed: 'Your deliveries didn’t load.',
@@ -2642,9 +2504,6 @@ export const en = {
       waitsFor: 'Waits for',
       waiting: 'Waiting on it',
     },
-    print: 'Print or save as PDF',
-    copyText: 'Copy as text',
-    copied: 'The brief is copied as text.',
   },
   /**
    * Finding work: the command palette's results and actions (UX-17), the person sheet and a
@@ -2798,7 +2657,6 @@ export const en = {
     workingDays: 'working days',
     dayShorter: 'One working day shorter',
     dayLonger: 'One working day longer',
-    hasBrief: 'has a meeting brief',
     sheetTaller: 'Show all of the panel',
     sheetShorter: 'Show less of the panel',
     comments: plural({ one: '1 comment', other: '{count} comments' }),
