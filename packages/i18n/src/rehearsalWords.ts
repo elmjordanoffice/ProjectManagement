@@ -85,9 +85,22 @@ export function signSentence(locale: Locale, sign: SignWordsInput, { forReader =
   }
 }
 
-/** A fixed thing to change, by its key (packages/domain `SIGN_OPTIONS`). */
-export function optionWords(locale: Locale, key: string): string {
-  return (words(locale).options as Record<string, string>)[key] ?? '';
+/**
+ * A fixed thing to change, by its key (packages/domain `SIGN_OPTIONS`). For a reader (`forReader`) the page
+ * of scenarios has its one name, "What if…"; Deputy is given the name its recorded evaluation was run on.
+ */
+export function optionWords(locale: Locale, key: string, { forReader = false }: { forReader?: boolean } = {}): string {
+  const w = words(locale);
+  const recorded = forReader ? undefined : (w.recordedOptions as Record<string, string>)[key];
+  return recorded ?? (w.options as Record<string, string>)[key] ?? '';
+}
+
+/**
+ * Deputy's own words in a way as a person reads them: it may write the name it was given for the page of
+ * scenarios, which every page calls "What if…" «ماذا لو…» (E166). Nothing else in its words is touched.
+ */
+export function wayText(text: string): string {
+  return text.replace(/\b(?:the )?time machine\b\.?/gi, en.whatIf.title).replace(/«?آلة الزمن»?/gu, `«${ar.whatIf.title}»`);
 }
 
 /** The page's answer: the ways, the closest first; with no way, the signs; with no sign, the sentence for none. */

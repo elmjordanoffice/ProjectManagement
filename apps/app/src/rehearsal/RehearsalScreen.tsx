@@ -3,8 +3,8 @@
  * answer first ("4 ways this project could fail, the closest first."), then each way Deputy drafted, in
  * Almodeer's order, with the signs it rests on (one tap away on a phone) and what could be changed, then
  * the signs Almodeer found. With Deputy off the signs stand alone, each in Almodeer's own words with its
- * fixed things to change. Every way and every sign is answered "Make it a risk", "Try it in the time
- * machine", "We have this covered" or "Not likely here", four peers in one style; "Rehearse again" keeps
+ * fixed things to change. Every way and every sign is answered "Make it a risk", "Try it in What
+ * if…", "We have this covered" or "Not likely here", four peers in one style; "Rehearse again" keeps
  * this rehearsal, read-only, with its answers, and is the page's main action only once every way is
  * answered. No way carries a chance: Almodeer orders them by how close each is (E98).
  */
@@ -218,7 +218,7 @@ function SignCard({ sign, rehearsal }: { sign: Sign; rehearsal: Rehearsal }) {
           <View role="list">
             {sign.options.map((o) => (
               <Text key={o.key} role="listitem" variant="body">
-                {optionWords(t.locale, o.key)}
+                {optionWords(t.locale, o.key, { forReader: true })}
               </Text>
             ))}
           </View>

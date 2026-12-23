@@ -9,8 +9,8 @@ import { DEPENDENCY, ensureRehearsalRecords } from './rehearsal-fixture';
  * database made afresh with the seed, Qamar lab results app played with its knowledge so its lessons
  * are offered to the Qamar patient portal, and QPP's assumption and dependency entered and linked to
  * their tasks. Today is pinned to Wednesday 10 March 2027, and Deputy answers from the HAND-WRITTEN
- * fixture apps/e2e/fixtures/demo-rehearsal.ts, which the page labels as such. "Try it in the time
- * machine" opens the time machine's new scenario with the way's name and its change set, kept on the
+ * fixture apps/e2e/fixtures/demo-rehearsal.ts, which the page labels as such. "Try it in What
+ * if…" opens What if's new scenario with the way's name and its change set, kept on the
  * answer once saved. The room with Deputy off is walked by the server test
  * (apps/server/test/rehearsal.test.ts), since this server runs with Deputy's fixtures on.
  */
@@ -91,9 +91,9 @@ test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest f
   await page.getByRole('dialog').getByLabel('Why').fill('No public holiday falls before go-live this year.');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(way(page, 'Public holidays').getByTestId('rehearsal-answer')).toContainText('Not likely here');
-  // Try it in the time machine: the answer is kept, and the time machine opens a new scenario with the way's name and the
+  // Try it in What if…: the answer is kept, and What if opens a new scenario with the way's name and the
   // hosting approval arriving as late as the earlier project's lesson says it did, seven weeks after it is needed, worked out and not yet kept.
-  await way(page, 'Hosting approval takes weeks').getByRole('button', { name: 'Try it in the time machine' }).click();
+  await way(page, 'Hosting approval takes weeks').getByRole('button', { name: 'Try it in What if…' }).click();
   await expect(page).toHaveURL(/\/plan\/what-if\/new\?name=Hosting\+approval\+takes\+weeks%2C\+not\+days&change=dependency&task=[0-9a-f-]+&entry=[0-9a-f-]+&on=2027-05-03&rehearsal=[0-9a-f-]+$/);
   await expect(page.getByRole('heading', { level: 1, name: 'New scenario' })).toBeVisible();
   await expect(page.getByLabel('Name')).toHaveValue('Hosting approval takes weeks, not days');

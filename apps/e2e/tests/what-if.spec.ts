@@ -5,7 +5,7 @@ import { REVIEW_LONGER, WHAT_IF_NAMES } from '../fixtures/what-if';
 import { confirmRegisters, DEMO, expectAccessible, presetLook, setUpContract, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
 
 /**
- * Journey F4, the time machine (docs/foresight.md sections 1.1 items 8 to 12, 6 and 14.3), on the Qamar
+ * Journey F4, What if (docs/foresight.md sections 1.1 items 8 to 12, 6 and 14.3), on the Qamar
  * patient portal on Wednesday 10 March 2027, with the contract read and "About the contract" confirmed
  * and the dependency log confirmed from step 3b's drafts, as the journeys of steps 3a and 3b leave them:
  *
@@ -91,7 +91,7 @@ async function save(page: Page, name: keyof typeof WHAT_IF_NAMES) {
   ids[name] = page.url().split('/').at(-1)!;
 }
 
-test('F4a: the time machine changes nothing until applied: "Hosting approved seven weeks late"', async ({ browser }) => {
+test('F4a: What if changes nothing until applied: "Hosting approved seven weeks late"', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/schedule');
   const before = fingerprint(await planOf(page.request));
   await page.getByRole('button', { name: 'More' }).click();
@@ -320,7 +320,7 @@ test('F4g: an applied scenario is removed from the list from its page, and what 
   await page.getByRole('button', { name: 'Remove from the list' }).click();
   await page.getByRole('menuitem', { name: 'Remove from the list' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('What it applied stays in the Schedule and the project’s history; it can no longer be undone from the time machine.');
+  await expect(dialog).toContainText('What it applied stays in the Schedule and the project’s history; What if… can no longer undo it.');
   await expectAccessible(page);
   await dialog.getByRole('button', { name: 'Remove from the list', exact: true }).click();
   await expect(page.getByText('Scenario removed.')).toBeVisible();

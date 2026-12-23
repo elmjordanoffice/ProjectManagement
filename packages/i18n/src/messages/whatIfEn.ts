@@ -3,7 +3,7 @@ import type { Plural } from '../format';
 const plural = (p: Plural): Plural => p;
 
 /**
- * The time machine, "What if…" (docs/foresight.md section 6), in English: the list of scenarios, a
+ * The page of scenarios, "What if…" (docs/foresight.md section 6), in English: the list of scenarios, a
  * scenario with its changes and results, comparing, applying and undo, and the penalty's question.
  * `whatIfAr.ts` has exactly the same shape. Code fills every count, date, amount and name; a count
  * that can be nought has a sentence of its own.
@@ -88,7 +88,7 @@ export const whatIfEn = {
     question: 'What happens if…?',
     removeFromList: 'Remove from the list',
     removeTitle: 'Remove {name}?',
-    removeApplied: 'What it applied stays in the Schedule and the project’s history; it can no longer be undone from the time machine.',
+    removeApplied: 'What it applied stays in the Schedule and the project’s history; What if… can no longer undo it.',
     removeDraft: 'It was never applied, so nothing in the plan changes.',
     /** Applied, a scenario is a record of what was applied, frozen then (section 6.7). */
     appliedBanner: 'Applied to the Schedule on {date} · {name}.',
@@ -273,7 +273,7 @@ export const whatIfEn = {
     scope: 'Moving work after go-live changes the scope, so it never applies to the Schedule. Drafting a change request under {clause} sends nothing until it is approved.',
     draftChange: 'Draft a change request',
     drafted: 'Change request drafted. Nothing is sent.',
-    changeText: '{name}: {changes}. Worked out in the time machine on {date}: {result}',
+    changeText: '{name}: {changes}. Worked out in What if… on {date}: {result}',
     cost: 'A typed cost never applies to the budget from here: the budget form keeps the budget.',
     addToBudget: 'Add to the budget',
     register: 'A new date for a dependency or an assumption is recorded on its entry, as a proposed change.',
@@ -337,7 +337,7 @@ export const whatIfEn = {
     list: 'The scenarios could not be loaded.',
     scenario: 'This scenario could not be loaded.',
     compare: 'The options could not be compared.',
-    notAllowed: 'Only the project manager and co-manager use the time machine.',
+    notAllowed: 'What if… is for the project manager and co-manager only.',
     tooMany: 'Up to 10 scenarios not applied are kept. Remove one first.',
     compareThree: 'Compare up to three at a time.',
     changedElsewhere: 'Someone changed this scenario since you opened it. It has been loaded again.',
