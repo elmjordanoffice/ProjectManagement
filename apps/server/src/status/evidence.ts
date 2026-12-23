@@ -10,7 +10,7 @@
  *
  * The evidence stays on the server: nothing here is returned by a route.
  */
-import { ALL_DATES, occurrences, projectDayOf, type AgileEvidence, type DueRule, type ItemKind, type ScheduleEvidence, type StatusEvidence } from '@almodeer/domain';
+import { ALL_DATES, isMet, occurrences, projectDayOf, type AgileEvidence, type DueRule, type ItemKind, type ScheduleEvidence, type StatusEvidence } from '@almodeer/domain';
 import type { ConstraintType, LinkType, SprintState } from '@almodeer/schedule';
 import { sql, type Tx } from '@almodeer/db';
 import { sprintTotals, tenthsOf } from '../agile/totals';
@@ -170,6 +170,7 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
   // The day each done task was done. It moves no reason: the forecast reads it once the key date's milestone is done.
   const finished = await doneDays(tx, projectId);
   const outside = new Set(raw.parties.filter((p) => !OUR_SIDE.has(p.kind)).map((p) => p.id));
+  const accepted = new Set(raw.acceptances.filter((a) => ACCEPTED.has(a.status)).map((a) => a.taskId));
   const schedule: ScheduleEvidence = {
     startsOn: raw.project.startsOn,
     finishesOn: raw.project.finishesOn,
@@ -177,6 +178,9 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
     // The order the plan reads them in: parents first, then by position, so the engine numbers them as the Schedule does.
     tasks: [...raw.tasks]
       .sort((a, b) => (a.parentId === null ? 0 : 1) - (b.parentId === null ? 0 : 1) || (a.parentId ?? '').localeCompare(b.parentId ?? '') || a.position - b.position || a.id.localeCompare(b.id))
+      .map((t) => ({ ...t, owedToParty: t.owedToPartyId !== null && outside.has(t.owedToPartyId) }))
+      // A milestone its party has accepted is done for the forecast and the critical path too (`isMet`), as on the plan's own pages.
+      .map((t) => (t.status !== 'done' && isMet(t, accepted.has(t.id)) ? { ...t, status: 'done' as const, percentComplete: 100 } : t))
       .map((t) => ({
         id: t.id,
         parentId: t.parentId,
@@ -193,7 +197,7 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
         altDeadlineSource: t.altDeadlineSource,
         percentComplete: t.percentComplete,
         status: t.status,
-        owedToParty: t.owedToPartyId !== null && outside.has(t.owedToPartyId),
+        owedToParty: t.owedToParty,
         ...(finished.has(t.id) ? { finishedOn: finished.get(t.id) ?? null } : {}),
       })),
     links: raw.links.map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: l.lag, lagUnit: l.lagUnit })),
@@ -240,7 +244,7 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
 
   const evidence: StatusEvidence = {
     schedule,
-    accepted: [...new Set(raw.acceptances.filter((a) => ACCEPTED.has(a.status)).map((a) => a.taskId))],
+    accepted: [...accepted],
     duties,
     payments: sent.map((p) => ({
       id: p.id,

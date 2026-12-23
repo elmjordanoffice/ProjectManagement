@@ -305,6 +305,95 @@ describe('what a client or vendor representative sees of the plan', () => {
     }
   });
 
+  it('dates a piece by the earlier of the contract’s two dates, whichever was entered second, and gives the later beside it', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await q("select set_config('app.today', $1, true)", [TODAY]);
+      const m3 = (await q("select deadline::text as deadline from plan_task where id = $1", [planId('m3')]))[0]!;
+      await q("update plan_task set alt_deadline = '2027-03-05', alt_deadline_source = 'Clause 4.2', version = version + 1 where id = $1", [planId('m3')]);
+      await actAs(q, U.salma.id);
+      expect((await q('select due::text from app.my_party_commitments($1) where task_id = $2', [DEMO.project, planId('m3')]))[0]).toEqual({ due: '2027-03-05' });
+      expect((await q('select other::text from app.my_party_deadlines($1) where task_id = $2', [DEMO.project, planId('m3')]))[0]).toEqual({ other: m3.deadline });
+    });
+  });
+
+  it('counts a milestone the party accepted as done, on the day they accepted it, before anyone marks it done; team members read that it is accepted and nobody else does', async () => {
+    const page = (q: Query) => q('select task_id, percent, status from app.my_party_commitments($1) where task_id = $2', [DEMO.project, planId('m2')]);
+    const done = (q: Query) => q('select task_id, done_on::text from app.my_party_done_days($1) where task_id = $2', [DEMO.project, planId('m2')]);
+    const accepted = (q: Query) => q('select task_id from app.accepted_milestones($1)', [DEMO.project]);
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      expect(await accepted(q)).toEqual([]);
+      await actAs(q, U.salma.id);
+      expect(await page(q)).toEqual([expect.objectContaining({ status: 'not_started' })]);
+      expect(await done(q)).toEqual([]);
+      await actAs(q, U.layla.id);
+      const [row] = await q(
+        "insert into acceptance (id, org_id, project_id, task_id, party_id, delivered_on, recorded_by) values (app.uuidv7(), $1, $2, $3, $4, '2027-03-08', app.user_id()) returning id",
+        [DEMO.org, DEMO.project, planId('m2'), DEMO.partyClient],
+      );
+      // Delivered and waiting for an answer, it is still open.
+      expect(await accepted(q)).toEqual([]);
+      await q("update acceptance set status = 'accepted', accepted_on = '2027-03-09', evidence = 'letter', version = version + 1 where id = $1", [row!.id]);
+      expect((await q('select status, percent_complete from plan_task where id = $1', [planId('m2')]))[0]).toEqual({ status: 'not_started', percent_complete: 0 });
+      for (const reader of [U.layla.id, U.hana.id, U.yousef.id, U.omar.id]) {
+        await actAs(q, reader);
+        expect((await q('select app.milestone_done_on($1)::text as on', [planId('m2')]))[0]).toEqual({ on: '2027-03-09' });
+        expect(await accepted(q)).toEqual([{ task_id: planId('m2') }]);
+      }
+      await actAs(q, U.salma.id);
+      expect(await page(q)).toEqual([{ task_id: planId('m2'), percent: 100, status: 'done' }]);
+      expect(await done(q)).toEqual([{ task_id: planId('m2'), done_on: '2027-03-09' }]);
+      expect(await accepted(q)).toEqual([]);
+      // The vendor's page does not hold the milestone, and the leaders read no plan.
+      for (const other of [U.rami.id, U.faris.id, U.noura.id]) {
+        await actAs(q, other);
+        expect([await done(q), await accepted(q)]).toEqual([[], []]);
+      }
+    });
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => expect([await done(q), await accepted(q)]).toEqual([[], []]));
+  });
+
+  it('gives a representative the day each finished piece of their own page was done, and nobody else any', async () => {
+    const days = 'select task_id, done_on::text from app.my_party_done_days($1)';
+    await app.as(U.salma.id, DEMO.org, async (q) => {
+      const page = (await q("select task_id from app.my_party_commitments($1) where status = 'done'", [DEMO.project])).map((r) => r.task_id).sort();
+      const rows = await q(days, [DEMO.project]);
+      expect(rows.map((r) => r.task_id).sort()).toEqual(page);
+      // The kick-off was planned for 17 January and held on the 21st.
+      expect(rows.find((r) => r.task_id === planId('kickoff'))).toEqual({ task_id: planId('kickoff'), done_on: '2027-01-21' });
+      for (const someone of [U.layla.id, U.yousef.id, U.omar.id, U.faris.id, U.noura.id]) {
+        await actAs(q, someone);
+        expect(await q(days, [DEMO.project])).toEqual([]);
+      }
+      await actAs(q, U.rami.id);
+      const vendor = (await q('select task_id from app.my_party_commitments($1)', [DEMO.project])).map((r) => r.task_id);
+      expect((await q(days, [DEMO.project])).every((r) => vendor.includes(r.task_id))).toBe(true);
+    });
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => expect(await q(days, [DEMO.project])).toEqual([]));
+  });
+
+  it('says whether the milestone on the contract’s finish date is done, to whoever may read it: not to a vendor whose page does not hold it', async () => {
+    const key = (q: Query) => q('select done, done_on::text from app.key_date_done($1)', [DEMO.project]);
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      for (const reader of [U.layla.id, U.yousef.id, U.omar.id, U.salma.id, U.noura.id, U.faris.id]) {
+        await actAs(q, reader);
+        expect(await key(q)).toEqual([{ done: false, done_on: null }]);
+      }
+      await actAs(q, U.rami.id);
+      expect(await key(q)).toEqual([]);
+      await actAs(q, U.layla.id);
+      const goLive = (await q('select version from plan_task where id = $1', [planId('m6')]))[0]!;
+      await q("select set_config('app.today', '2027-09-26', true)");
+      await q("select app.update_task_progress($1, $2, 'done', 100::smallint)", [planId('m6'), goLive.version]);
+      for (const reader of [U.salma.id, U.noura.id]) {
+        await actAs(q, reader);
+        expect(await key(q)).toEqual([{ done: true, done_on: '2027-09-26' }]);
+      }
+      await actAs(q, U.rami.id);
+      expect(await key(q)).toEqual([]);
+    });
+    for (const user of [OTHER.pm.id]) await app.as(user, OTHER.org, async (q) => expect(await key(q)).toEqual([]));
+  });
+
   it('only the managers set the party a task is owed to', async () => {
     await app.as(U.yousef.id, DEMO.org, async (raw) => {
       const q = guarded(raw);

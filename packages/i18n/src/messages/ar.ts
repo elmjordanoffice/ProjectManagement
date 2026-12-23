@@ -1663,6 +1663,7 @@ export const ar: Messages = {
     add: 'إضافة {name}',
   },
   tasks: {
+    acceptedNotMarked: 'قُبلت، فهي تُحسب منجزة. ولم يعلّمها أحد منجزة في الجدول الزمني بعد.',
     title: 'المهام',
     count: { zero: 'لا مهام', one: 'مهمة واحدة', two: 'مهمتان', few: '{count} مهام', many: '{count} مهمة', other: '{count} مهمة' },
     lateCount: { zero: 'لا شيء منها فات موعده', one: 'واحدة فات موعدها', two: 'اثنتان فات موعدهما', few: '{count} فات موعدها', many: '{count} فات موعدها', other: '{count} فات موعدها' },

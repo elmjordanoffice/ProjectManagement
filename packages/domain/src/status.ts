@@ -19,6 +19,7 @@
  */
 import { moveUnfinishedWork, type Calendar } from '@almodeer/schedule';
 import { likelySchedule, type AgileEvidence } from './agile/likelySchedule';
+import { isMet } from './acceptance';
 import { currencyDigits } from './budget';
 import { budgetForecast, type BudgetForecast } from './budgetForecast';
 import { deadlinesOf, type GivenDate } from './deadlines';
@@ -470,7 +471,7 @@ export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accep
       key,
       done,
       accepted: isAccepted,
-      met: done || isAccepted,
+      met: isMet({ status: done ? 'done' : t.status, owedToParty: t.owedToParty }, isAccepted),
       expected: expected.get(t.id)!,
     });
   }

@@ -44,7 +44,7 @@ import { useManages } from '../living/data';
 import { readyWord } from '../tasks/ready';
 import { taskLine } from './taskLine';
 import { PlanActionsProvider, usePlanActions, type Saved } from './actions';
-import { calendarOf, previewSchedule, usePlan, type PlanLink, type PlanSnapshot, type PlanTask, type Preview } from './data';
+import { calendarOf, previewSchedule, recordedProgress, usePlan, type PlanLink, type PlanSnapshot, type PlanTask, type Preview } from './data';
 import { day, durationToFinish, linkCode, linkLabel, names, parseDay, parseDuration, parseLag, taskNames } from './format';
 import { DeadlineTerms } from './DeadlineTerms';
 import { offersSprints, PhaseInSprints } from './PhaseInSprints';
@@ -552,7 +552,7 @@ function ProgressSection({ snapshot, task }: { snapshot: PlanSnapshot; task: Pla
         <>
           <Segmented
             label={t.m.task.status}
-            value={task.status}
+            value={recordedProgress(task).status}
             segments={(['not_started', 'in_progress', 'done'] as const).map((s) => ({ value: s, label: t.m.task.statuses[s] }))}
             onChange={(status) => void actions.setProgress(task, { status })}
           />
@@ -577,6 +577,11 @@ function ProgressSection({ snapshot, task }: { snapshot: PlanSnapshot; task: Pla
           )}
         </View>
       )}
+      {task.recorded ? (
+        <Text variant="footnote" tone="muted">
+          {t.m.task.acceptedNotMarked}
+        </Text>
+      ) : null}
       <ProgressBar percent={can && !task.milestone ? percent : task.percentComplete} />
     </Section>
   );

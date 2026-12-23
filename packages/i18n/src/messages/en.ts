@@ -1247,6 +1247,8 @@ export const en = {
     noPeopleTitle: 'No one on the team list yet',
     noPeopleBody: 'Add people on the Team page, then assign them here.',
     allocationOf: '{percent} of their time',
+    /** On a milestone its party has accepted that is not marked done in the plan: why the pages call it done. */
+    acceptedNotMarked: 'It is accepted, so it counts as done. Nobody has marked it done in the Schedule yet.',
     allocationFor: 'Time {name} spends on this task',
     remove: 'Remove {name}',
     add: 'Add {name}',

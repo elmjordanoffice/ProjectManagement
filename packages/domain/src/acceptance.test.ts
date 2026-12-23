@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { acceptanceActions, deemedDateProblem, isAccepted, reviewState, unansweredInTime, type AcceptanceView } from './acceptance';
+import { acceptanceActions, deemedDateProblem, isAccepted, isMet, reviewState, unansweredInTime, type AcceptanceView } from './acceptance';
 
 /** The solution design, delivered on 10 March 2027; the review under clause 7.1 ends on 24 March. */
 const design: AcceptanceView = { status: 'delivered', reviewDue: '2027-03-24', shared: false, frozen: false, silenceCounts: true };
 const manager = { manages: true, isProjectManager: true };
 const coManager = { manages: true, isProjectManager: false };
+
+describe('what counts as done', () => {
+  it('is what the plan marks done, and a milestone its party has accepted before anyone marks it', () => {
+    expect(isMet({ status: 'done', owedToParty: false }, false)).toBe(true);
+    expect(isMet({ status: 'not_started', owedToParty: true }, true)).toBe(true);
+    expect(isMet({ status: 'not_started', owedToParty: true }, false)).toBe(false);
+    // Only the party it is owed to can accept it.
+    expect(isMet({ status: 'in_progress', owedToParty: false }, true)).toBe(false);
+  });
+});
 
 describe('delivery and acceptance', () => {
   it('follows the review window week by week', () => {

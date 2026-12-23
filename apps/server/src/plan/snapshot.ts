@@ -5,7 +5,7 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import { sprintTotals, tenthsOf } from '../agile/totals';
-import { doneDays } from '../status/doneDays';
+import { acceptedMilestones, doneDays } from '../status/doneDays';
 import { sharedLoad } from '../today/shared';
 import { contractDatesOf, countedDeadline, deadlinesOf, dueOf, flowReleaseForecasts, isLate, isWaiting, projectDayOf, releaseForecasts, waitingOnOf, type DueSource, type GivenDate, type PartyKind, type SprintTotals } from '@almodeer/domain';
 import {
@@ -53,8 +53,14 @@ export type TaskRow = {
   deadline_source: string | null;
   alt_deadline: string | null;
   alt_deadline_source: string | null;
+  /**
+   * How far it has come, and its status, as every page reads them: a milestone its party has accepted is done
+   * (`isMet` in packages/domain/src/acceptance.ts) before anyone marks it so, and `recorded` then holds what the
+   * plan itself still says, which only the place that changes it reads.
+   */
   percent_complete: number;
   status: TaskStatus;
+  recorded?: { status: TaskStatus; percent: number } | null;
   notes: string | null;
   owed_to_party_id: string | null;
   version: number;
@@ -244,10 +250,13 @@ async function readPlanNow(tx: Tx, projectId: string, myUserId: string): Promise
           )
         ).rows
       : [];
+  const accepted = await acceptedMilestones(tx, projectId);
   return {
     projectId,
     project,
-    tasks: tasks.rows,
+    tasks: tasks.rows.map((t) =>
+      t.status !== 'done' && accepted.has(t.id) ? { ...t, status: 'done' as const, percent_complete: 100, recorded: { status: t.status, percent: t.percent_complete } } : t,
+    ),
     links: links.rows,
     assignments: assignments.rows,
     people: people.rows,
@@ -302,6 +311,8 @@ export interface PlanTaskView {
   contractDate: boolean;
   percentComplete: number;
   status: TaskStatus;
+  /** On a milestone its party has accepted that nobody has marked done yet: what the plan itself says of it, which marking it done changes. Null for any other row. */
+  recorded: { status: TaskStatus; percent: number } | null;
   notes: string | null;
   /** The plan's own dates, as linked: "planned". With work late, `finish` is not when it will happen; `expected` is. */
   start: string;
@@ -778,6 +789,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       contractDate: false,
       percentComplete: s.percentComplete,
       status,
+      recorded: row.recorded ?? null,
       notes: row.notes,
       start: s.start,
       finish: s.finish,

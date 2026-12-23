@@ -23,7 +23,7 @@ import { rowState, stateWord, todayState, todayWash } from './todayState';
 import { incomingLinks, usePlanActions, type PredecessorsEdit } from './actions';
 import { milestoneTone } from './barTone';
 import { columnsFor, type ColumnKey } from './columns';
-import { usePlan, type PlanSnapshot, type PlanTask } from './data';
+import { recordedProgress, usePlan, type PlanSnapshot, type PlanTask } from './data';
 import { day, dayCompact, durationToFinish, parseDay, parseDuration, parsePercent } from './format';
 import { HEADER_HEIGHT, ROW_HEIGHT } from './scale';
 import { releaseLabel, sprintLabel } from '../sprints/words';
@@ -207,7 +207,7 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
       case 'done': {
         const n = parsePercent(value);
         if (n === null) return bad(t.m.plan.errors.badPercent);
-        if (n !== was.percentComplete) await actions.setProgress(task, { percent: n });
+        if (n !== recordedProgress(was).percent) await actions.setProgress(task, { percent: n });
         return;
       }
       default:
@@ -226,7 +226,7 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
             ? day(t.locale, task.finish)
             : column === 'predecessors'
               ? task.predecessors
-              : String(task.percentComplete);
+              : String(recordedProgress(task).percent);
 
   return (
     <View style={{ width }}>
