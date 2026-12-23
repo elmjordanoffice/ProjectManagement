@@ -13,6 +13,7 @@ import { commitmentsRouter } from './routers/commitments';
 import { briefsRouter } from './routers/briefs';
 import { peopleRouter } from './routers/people';
 import { contractRouter } from './routers/contract';
+import { contractPageRouter } from './routers/contractPage';
 import { datesRouter } from './routers/dates';
 import { acceptanceRouter } from './routers/acceptance';
 import { outgoingRouter, paymentsRouter } from './routers/outgoing';
@@ -84,6 +85,7 @@ export const appRouter = router({
   briefs: briefsRouter,
   people: peopleRouter,
   contract: contractRouter,
+  contractPage: contractPageRouter,
   dates: datesRouter,
   acceptance: acceptanceRouter,
   outgoing: outgoingRouter,

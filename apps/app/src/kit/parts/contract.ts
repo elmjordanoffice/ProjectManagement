@@ -202,6 +202,24 @@ export interface FieldProps {
   /** The label is heard and not seen, where the field's place says it. */
   unlabelled?: boolean;
   focused?: boolean;
+  /** The person has left it: what they typed can be judged now. */
+  onLeave?: () => void;
+}
+
+/** `DayField`: a day typed as a person writes it and read by code. What was read is said in words under it. */
+export type DayFieldProps = Pick<FieldProps, 'label' | 'value' | 'onChange' | 'help' | 'error'>;
+
+/** `PickField`: one of many, where `Answers` and `Choices` have no room for all of them. */
+export interface PickFieldProps<Id extends string = string> {
+  label: string;
+  /** Groups with a line between them. `under` starts a row further in: a task of the phase over it. */
+  groups: readonly (readonly { id: Id; words: string; /** A name a person typed. */ record?: boolean; under?: boolean }[])[];
+  chosen: Id | null;
+  onChoose: (id: Id) => void;
+  /** What it says while nothing is chosen. */
+  none?: string;
+  help?: string;
+  error?: string | null;
 }
 
 /** `Stepper`: two rings, and the word between them. */

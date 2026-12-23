@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { dayNumber } from '../time';
+import { feeBar, missed, terms, TERMS_WIDE, type TermFacts, type TermRoom } from './terms';
+
+const day = (iso: string) => dayNumber(iso);
+const NAMES = ['Project kick-off', 'Solution design accepted', 'Integration complete', 'Production environment ready', 'Release for user acceptance testing', 'User acceptance testing complete', 'Go-live'];
+const FACTS: TermFacts = {
+  today: day('2027-03-10'),
+  dates: [
+    { on: day('2027-01-17'), or: null, met: true },
+    { on: day('2027-03-07'), or: null, met: false },
+    { on: day('2027-04-30'), or: null, met: false },
+    { on: day('2027-05-13'), or: null, met: false },
+    { on: day('2027-06-15'), or: day('2027-06-22'), met: false },
+    { on: day('2027-08-03'), or: null, met: false },
+    { on: day('2027-08-31'), or: null, met: false },
+  ],
+  shares: [{ part: 10, date: null, met: true }, { part: 20, date: 1 }, { part: 30, date: 4 }, { part: 30, date: 6 }, { part: 10, date: null }],
+};
+const room = (width: number, scale = 1): TermRoom => ({ width, scale, name: (i) => (NAMES[i]!.length + 14) * 7 * scale, foot: () => 40 * scale, month: 26 * scale });
+
+describe('the terms of a contract', () => {
+  for (const [width, scale] of [[1088, 1], [TERMS_WIDE, 1], [1088, 1.3]] as const) {
+    it(`keeps every word inside ${width} at ${scale * 100}% and no two on each other`, () => {
+      const drawn = terms(FACTS, room(width, scale));
+      expect(drawn.names).toHaveLength(7);
+      const boxes = drawn.names.map((n) => ({ from: n.end ? n.s - n.w + 8 : n.s, to: n.end ? n.s : n.s + n.w - 8, y: n.y }));
+      for (const b of boxes) {
+        expect(b.from).toBeGreaterThanOrEqual(0);
+        expect(b.to).toBeLessThanOrEqual(width);
+      }
+      boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect(Math.abs(a.y - b.y) > 1 || a.to <= b.from || b.to <= a.from).toBe(true)));
+      for (const f of drawn.feet) {
+        expect(f.s - f.w / 2).toBeGreaterThanOrEqual(-0.01);
+        expect(f.s + f.w / 2).toBeLessThanOrEqual(width + 0.01);
+      }
+    });
+  }
+
+  it('joins each share to its date, and one that nothing dates to nothing', () => {
+    const joins = terms(FACTS, room(1088)).under.filter((s) => 'd' in s && /^M[\d. ]+V[\d.]+H[\d.]+V/.test(s.d));
+    expect(joins).toHaveLength(3);
+    expect(joins.map((s) => ('line' in s ? s.line : null))).toEqual(['late', 'ink', 'ink']);
+  });
+
+  it('fills a share whose date came and edges one whose date was missed in red', () => {
+    const { shapes, boxes } = feeBar(FACTS, 1000, 0, 60);
+    expect(boxes.map((b) => Math.round(b.w))).toEqual([100, 200, 300, 300, 100]);
+    expect(shapes[0]).toMatchObject({ fill: 'ink' });
+    expect(shapes[1]).toMatchObject({ line: 'late', width: 2 });
+    expect(shapes[4]).toMatchObject({ line: 'ink' });
+  });
+
+  it('counts a date given twice as missed only once both have passed', () => {
+    const twice = { on: day('2027-06-15'), or: day('2027-06-22'), met: false };
+    expect(missed(twice, day('2027-06-18'))).toBe(false);
+    expect(missed(twice, day('2027-06-23'))).toBe(true);
+  });
+
+  it('stands without a fee, and with a single date', () => {
+    expect(terms({ ...FACTS, shares: [] }, room(1088)).shares).toEqual([]);
+    expect(terms({ ...FACTS, dates: [FACTS.dates[6]!], shares: [] }, room(720)).names).toHaveLength(1);
+  });
+});
