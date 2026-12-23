@@ -156,7 +156,7 @@ The rule is the same on phone, tablet and desktop, as the additions ask. On Toda
 | Run | Everyone who has Run | Decisions the person may read that are past their "decide by" date; their own late or at-risk commitments that others wait on; the late and at-risk commitments that matter most, ranked as on Today (overdue first, then those more people wait on, then the soonest due). Each only where the person may read it. Who needs you also heads Tasks → Workload |
 | Report | Those who see readiness | Readiness items still missing for the current stage, in the stage's order. Client and vendor representatives see the track only, so their Report home shows no three things. From step 3c, the three things of `docs/reports-and-sponsor.md` section 4.2, by role |
 
-**The lifecycle path lives on Report → Stages**, with readiness and, from step 3c, closure work (`docs/reports-and-sponsor.md` section 8). In this step Report's home is Stages, so the track is its visual. From step 3c Report's home is the one `docs/reports-and-sponsor.md` section 4 designs; its eyebrow line names the current stage ("Report · Stage 1 of 4 · Starting up" «التقارير · المرحلة 1 من 4 · الانطلاق») and links to Stages, where the track stays.
+**The lifecycle path lives on Report → Stages**, with readiness and, from step 3c, closure work (`docs/reports-and-sponsor.md` section 8). In this step Report's home is Stages, so the track is its visual. From step 3c Report's home is the one `docs/reports-and-sponsor.md` section 4 designs; its eyebrow line names the current stage ("Report · Management stage 1 of 4 · Starting up" «التقارير · مرحلة الإدارة 1 من 4 · الانطلاق») and links to Stages, where the track stays.
 
 ### 3.2 Opening sentences
 
@@ -224,10 +224,10 @@ How it is computed:
 
 | Case | English | Arabic |
 |---|---|---|
-| Those who see readiness | The project is in {stage}: {ready} of {total} readiness items are ready. | المشروع في مرحلة {stage}، وبنود الجاهزية المكتملة {ready} من أصل {total}. |
-| Client or vendor representative | The project is in {stage}. | المشروع في مرحلة {stage}. |
+| Those who see readiness | Management stage: {stage}. {ready} of {total} readiness items are ready. | مرحلة الإدارة: {stage}. بنود الجاهزية المكتملة {ready} من أصل {total}. |
+| Client or vendor representative | Management stage: {stage} | مرحلة الإدارة: {stage} |
 
-The counts come from `app.readiness_evidence` and `packages/domain/src/readiness.ts`, as on Stages now. `{stage}` is the stage's interface name: Starting up «الانطلاق», Planning «التخطيط», Delivering «التسليم» or Closing «الإغلاق» (`docs/design-system.md` section 14.4, `docs/pmi-alignment.md` section 2.2).
+A manager sets the stage; it is not a fact about the work, so no page says where the project "is" (E167; `managementStage` in `packages/i18n/src/stageWords.ts`). The counts come from `app.readiness_evidence` and `packages/domain/src/readiness.ts`, as on Stages now. `{stage}` is the stage's interface name: Starting up «الانطلاق», Planning «التخطيط», Delivering «التسليم» or Closing «الإغلاق» (`docs/design-system.md` section 14.4, `docs/pmi-alignment.md` section 2.2).
 
 ### 3.3 Sub-pages and views
 
