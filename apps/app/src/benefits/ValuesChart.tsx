@@ -2,7 +2,8 @@
  * A benefit's values over time «قيم المنفعة عبر الزمن» (docs/closure-and-portfolio.md section 5.6;
  * docs/design-system.md section 14.4): one time axis from the starting value's period to the later of
  * its target date and today; the starting value as an ink ring labelled "Before · {value}"; when
- * measuring started, a 1 muted line labelled "Go-live · {date}" (or the milestone's name, or the date);
+ * measuring started, a 1 muted line labelled "Measured from {date}", which can be a later day than the
+ * one its milestone was delivered (E164);
  * each value as an 8 px ink dot, joined by a 2 ink line from three values, labelled at the latest; the
  * target as a 1.5 muted reference line labelled "Target {target} by {date}", ending at its date; today
  * marked in the link colour. Upward stays upward. With fewer than three values no line is drawn. The
@@ -71,14 +72,7 @@ function Drawn({ b, today, width, drawing, dir, onPoint }: { b: BenefitItem; tod
     return lw;
   };
   // The top band: when measuring started on the first line, today on the second, so the two never cover each other.
-  const startLabel =
-    b.start && b.startedOn
-      ? b.start.kind === 'go_live'
-        ? interpolate(c.startGoLive, { date: date(b.startedOn) })
-        : b.start.kind === 'milestone'
-          ? interpolate(c.startMilestone, { milestone: b.start.name, date: date(b.startedOn) })
-          : interpolate(c.startDate, { date: date(b.startedOn) })
-      : null;
+  const startLabel = b.startedOn ? interpolate(c.measuredFrom, { date: date(b.startedOn) }) : null;
   if (layout.start && startLabel) put('start', startLabel, layout.start.x, 0);
   put('today', t.m.visuals.today, layout.today.x, caption + MARK.labelGap, 'link');
   // The latest value, the starting value and the target, each where it covers no mark and no other label: beside or over its mark first.

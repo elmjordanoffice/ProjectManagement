@@ -124,9 +124,7 @@ export const benefitsEn = {
   chart: {
     title: 'Values over time',
     before: 'Before · {value}',
-    startGoLive: 'Go-live · {date}',
-    startMilestone: '{milestone} · {date}',
-    startDate: 'Measuring starts · {date}',
+    measuredFrom: 'Measured from {date}',
     target: 'Target {target} by {date}',
     targetNoDate: 'Target {target}',
     summary: plural({

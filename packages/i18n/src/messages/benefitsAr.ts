@@ -170,9 +170,7 @@ export const benefitsAr = {
   chart: {
     title: 'قيم المنفعة عبر الزمن',
     before: 'قبل · {value}',
-    startGoLive: 'التشغيل · {date}',
-    startMilestone: '{milestone} · {date}',
-    startDate: 'بدء القياس · {date}',
+    measuredFrom: 'بدء القياس: {date}',
     target: 'المستهدف {target} بحلول {date}',
     targetNoDate: 'المستهدف {target}',
     summary: plural({
