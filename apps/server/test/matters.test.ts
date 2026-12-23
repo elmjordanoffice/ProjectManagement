@@ -158,22 +158,58 @@ describe('answering a question everywhere it stands', () => {
 });
 
 describe('Not this week', () => {
-  it('takes a matter out of the list and its number until the day given, for the person who put it off', async () => {
-    const before = (await list('layla')).matters.map((m) => m.key);
-    const replan = before.find((k) => k.startsWith('replan:'))!;
-    await p.api('layla').matters.putOff.mutate({ projectId: P, key: replan, until: '2027-03-14' });
-    expect((await list('layla')).matters.map((m) => m.key)).toEqual(before.filter((k) => k !== replan));
-    expect((await list('hana')).matters.map((m) => m.key)).toContain(replan);
-    await p.api('layla').matters.putOff.mutate({ projectId: P, key: replan, until: null });
-    expect((await list('layla')).matters.map((m) => m.key)).toEqual(before);
+  const putOff = (who: Person, parts: string[], until: string | null) => p.api(who).matters.putOff.mutate({ projectId: P, parts, until });
+
+  it('takes a matter out of the list and its number until the day given, whoever put it off, and for them alone', async () => {
+    // The client owes something that is late, so that they have a matter too.
+    const due = (day: string | null) => p.owner.query('update plan_task set deadline = $1 where id = $2 returning deadline', [day, planId('data')]);
+    const [{ deadline }] = (await p.owner.query<{ deadline: string | null }>('select deadline::text from plan_task where id = $1', [planId('data')])).rows as [{ deadline: string | null }];
+    await due('2027-03-05');
+    const all = { layla: (await list('layla')).matters, yousef: (await list('yousef')).matters, omar: (await list('omar')).matters, salma: (await list('salma')).matters };
+    for (const who of ['layla', 'yousef', 'omar', 'salma'] as const) {
+      const [first, ...rest] = all[who];
+      expect([who, first]).not.toEqual([who, undefined]);
+      await putOff(who, first!.parts, '2027-03-14');
+      expect([who, (await list(who)).matters.map((m) => m.key)]).toEqual([who, rest.map((m) => m.key)]);
+    }
+    expect((await list('hana')).matters.map((m) => m.key)).toContain(all.layla[0]!.key);
+    for (const who of ['layla', 'yousef', 'omar', 'salma'] as const) {
+      await putOff(who, all[who][0]!.parts, null);
+      expect([who, (await list(who)).matters]).toEqual([who, all[who]]);
+    }
+    await due(deadline);
+  });
+
+  it('gives a matter back when a late task is added to it', async () => {
+    const chain = (await list('layla')).matters.find((m) => m.kind === 'chain')!;
+    expect(chain.parts.length).toBeGreaterThan(1);
+    // Put off while it held one late task fewer.
+    await putOff('layla', chain.parts.slice(1), '2027-03-14');
+    expect((await list('layla')).matters.map((m) => m.key)).toContain(chain.key);
+    await putOff('layla', chain.parts, '2027-03-14');
+    expect((await list('layla')).matters.map((m) => m.key)).not.toContain(chain.key);
+    await putOff('layla', chain.parts, null);
   });
 
   it('is never for longer than two weeks, nor for a day that has passed', async () => {
-    for (const until of ['2027-03-10', '2027-03-25', '2027-02-01']) expect(await refusal(p.api('layla').matters.putOff.mutate({ projectId: P, key: 'x', until }))).toBe('BAD_REQUEST invalid');
+    for (const until of ['2027-03-10', '2027-03-25', '2027-02-01']) expect(await refusal(putOff('layla', ['x'], until))).toBe('BAD_REQUEST invalid');
   });
 });
 
 describe('Ask for a date', () => {
+  it('says which of the work is the asker’s own, and asks nobody', async () => {
+    const ask = () => p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd')] });
+    const [mine] = (await p.owner.query<{ id: string }>("select id from person where project_id = $1 and name = 'Layla Haddad'", [P])).rows;
+    const held = (await p.owner.query<{ task_id: string; person_id: string; org_id: string; project_id: string }>('delete from task_assignment where task_id = $1 returning *', [planId('sdd')])).rows;
+    expect(held).toHaveLength(1);
+    const name = 'Write the solution design document';
+    const give = (person: string) => p.owner.query('insert into task_assignment select * from jsonb_populate_record(null::task_assignment, $1::jsonb)', [json({ ...held[0]!, person_id: person })]);
+    await give(mine!.id);
+    expect(await ask()).toEqual({ asked: [], notReached: [], yours: [{ taskId: planId('sdd'), name }] });
+    await p.owner.query('delete from task_assignment where task_id = $1', [planId('sdd')]);
+    await give(held[0]!.person_id);
+  });
+
   it('reaches the owners who have an account, gives back the rest by name, and ends the matter once everyone was asked', async () => {
     // Dana was asked in person above; the design document's owner has an account.
     const chain = async () => (await list('layla')).matters.find((m) => m.kind === 'chain');
@@ -182,10 +218,10 @@ describe('Ask for a date', () => {
       ['Write the solution design document', true],
       ['UX design and clickable prototype', false],
     ]);
-    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd'), planId('ux')] })).toEqual({ asked: [planId('sdd')], notReached: [] });
+    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd'), planId('ux')] })).toEqual({ asked: [planId('sdd')], notReached: [], yours: [] });
     expect(await chain()).toBeUndefined();
     // Asked twice is asked once, and the owner reads the ask beside their own commitment.
-    expect(await p.api('hana').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd')] })).toEqual({ asked: [], notReached: [] });
+    expect(await p.api('hana').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd')] })).toEqual({ asked: [], notReached: [], yours: [] });
     expect((await list('yousef')).matters).toMatchObject([{ kind: 'own', askedBy: 'Layla Haddad', askedOn: '2027-03-10' }]);
     expect((await p.api('layla').notHeard.askedForDate.query({ projectId: P })).map((a) => a.askedOn)).toEqual(['2027-03-10', '2027-03-10']);
   });
@@ -195,6 +231,6 @@ describe('Ask for a date', () => {
       expect([who, await refusal(p.api(who).notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd')] }))]).toEqual([who, 'FORBIDDEN notAllowed']);
       expect([who, await refusal(p.api(who).notHeard.askedForDate.query({ projectId: P }))]).toEqual([who, 'FORBIDDEN notAllowed']);
     }
-    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('review')], inPerson: true })).toEqual({ asked: [], notReached: [] });
+    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('review')], inPerson: true })).toEqual({ asked: [], notReached: [], yours: [] });
   });
 });

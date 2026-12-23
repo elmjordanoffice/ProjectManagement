@@ -35,6 +35,8 @@ export interface AskedForDate {
    * manager asks them, by phone or by letter, and says so with `inPerson`.
    */
   notReached: { taskId: string; name: string; owners: { name: string; ours: boolean }[] }[];
+  /** The asker's own work, held by no one else: there is nobody to ask, so the page asks them for the day. */
+  yours: { taskId: string; name: string }[];
 }
 
 /**
@@ -51,14 +53,15 @@ export async function askForDate(tx: Tx, args: { projectId: string; userId: stri
   const standing = new Set((await standingAsks(tx, projectId, args.pinned)).map((a) => a.taskId));
   const people = new Map(data.snapshot.people.map((p) => [p.id, p]));
   const wanted = new Set(args.taskIds);
-  const out: AskedForDate = { asked: [], notReached: [] };
+  const out: AskedForDate = { asked: [], notReached: [], yours: [] };
   for (const c of data.commitments) {
     if (!wanted.has(c.taskId) || !c.overdue || c.heldUp || standing.has(c.taskId)) continue;
     const owners = c.owners.flatMap((o) => people.get(o.personId) ?? []).filter((p) => p.id !== me);
     const reached = owners.filter((p) => p.partyKind === 'internal' && p.hasAccount);
     const asked = args.inPerson ? owners : reached;
     if (asked.length === 0) {
-      if (owners.length > 0) out.notReached.push({ taskId: c.taskId, name: c.name, owners: owners.map((p) => ({ name: p.name, ours: p.partyKind === 'internal' })) });
+      if (owners.length === 0) out.yours.push({ taskId: c.taskId, name: c.name });
+      else out.notReached.push({ taskId: c.taskId, name: c.name, owners: owners.map((p) => ({ name: p.name, ours: p.partyKind === 'internal' })) });
       continue;
     }
     await tx.execute(
