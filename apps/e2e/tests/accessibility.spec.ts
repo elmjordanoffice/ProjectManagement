@@ -914,7 +914,7 @@ const RELEASE_ISSUE = CONTRACT_ISSUES.release;
 
 /**
  * Phase 4's screens (docs/foresight.md section 1.3: every new screen passes axe): the forecast's chances
- * on Report → Health, with the outside view, and on Report's home; the time machine's list, a scenario
+ * on Report → Health, with the outside view, and on Report's home; What if's list, a scenario
  * and Compare; the rehearsal room, rehearsed with Deputy's hand-written ways; Not heard yet; and the
  * private review's list and a review, on the Qamar patient portal as seeded, on 10 March 2027.
  */
@@ -922,7 +922,7 @@ type Scenarios = { scenarios: { id: string; name: string }[] };
 const DAYS_OFF = 'Holidays from 16 to 20 May 2027';
 const DEFER = 'Move Build secure messaging to after go-live';
 
-/** Two scenarios of the time machine, kept once, that need nothing but the Schedule as seeded. */
+/** Two scenarios of What if, kept once, that need nothing but the Schedule as seeded. */
 async function twoScenarios(request: Page['request']): Promise<string[]> {
   const kept = (await trpc<Scenarios>(request, 'whatIf.list', { projectId: DEMO.project }, 'query')).scenarios;
   const ids: string[] = [];
@@ -957,7 +957,7 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
-      test('the time machine: its list, a scenario and Compare', async ({ page }) => {
+      test('What if: its list, a scenario and Compare', async ({ page }) => {
         await signInAs(page, USERS.layla.email, null);
         const ids = await twoScenarios(page.request);
         await page.goto('/plan/what-if');

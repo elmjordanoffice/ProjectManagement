@@ -563,7 +563,7 @@ async function insertAgile(c: pg.Client): Promise<void> {
 }
 
 /**
- * Phase 4a's time machine for the other organisation: a scenario worked out on its plan, and the
+ * Phase 4a's What if for the other organisation: a scenario worked out on its plan, and the
  * milestone its confirmed delay penalty counts from, so another organisation's scenarios have rows to miss.
  */
 async function insertWhatIf(c: pg.Client): Promise<void> {
@@ -832,7 +832,7 @@ export const TENANT_TABLES = [
   'project_archive_event',
   'archive_export',
   'project_tombstone',
-  // Phase 4a: the time machine.
+  // Phase 4a: What if.
   'scenario',
   'penalty_anchor',
   'scenario_applied',

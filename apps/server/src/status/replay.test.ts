@@ -58,7 +58,7 @@ describe('the replay, worked out once for the same plan, history and day', () =>
     const first = finishChancesOnce(evidence, history, forecast);
     expect(first.case).toBe('chances');
     expect(first).toEqual(finishChances(evidence, history, forecast));
-    // Read again with equal inputs, as the next status read or the time machine reads them: the kept answer itself.
+    // Read again with equal inputs, as the next status read or What if reads them: the kept answer itself.
     const again = finishChancesOnce(structuredClone(evidence), structuredClone(history), structuredClone(forecast));
     expect(again).toBe(first);
   });

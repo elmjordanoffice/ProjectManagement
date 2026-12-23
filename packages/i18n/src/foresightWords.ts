@@ -58,7 +58,7 @@ export function stretchDate(locale: Locale, s: Pick<StretchForWords, 'finish' | 
  */
 export function chancesLine(locale: Locale, c: ChancesForWords, { dates = 'long' }: { dates?: 'long' | 'short' } = {}): string | null {
   const w = words(locale).chances;
-  // The forecast card gives its dates in full; a screen that writes every other date short, as the time machine
+  // The forecast card gives its dates in full; a screen that writes every other date short, as What if
   // does ("7 Oct 2027"), asks for them short, each held on one line, so the screen keeps one form of date.
   const longDate = (l: Locale, date: string) => (dates === 'short' ? formatDate(l, date, 'medium').replace(/ /g, '\u00a0') : formatDate(l, date, 'long'));
   if (c.case === 'none') return null;

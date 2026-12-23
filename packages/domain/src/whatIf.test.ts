@@ -294,7 +294,7 @@ describe('a scenario’s chances (section 6.3)', () => {
     }
     return { keptFrom: '2027-01-01', events };
   };
-  /** The build read on a day, with the chances its own stretches give, as the server reads it for the time machine. */
+  /** The build read on a day, with the chances its own stretches give, as the server reads it for What if. */
   const on = (today: string, weeks: number): WhatIfPlan => {
     const h = history(weeks);
     const schedule = build(h.events.at(-1)!.percent);

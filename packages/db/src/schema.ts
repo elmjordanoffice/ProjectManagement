@@ -1815,7 +1815,7 @@ export const lessonOffer = pgTable('lesson_offer', {
 });
 
 /**
- * A scenario of the time machine (Phase 4a, docs/foresight.md section 6): a named set of changes worked
+ * A scenario of What if (Phase 4a, docs/foresight.md section 6): a named set of changes worked
  * out on a copy of the plan, the plan's fingerprint and each task's version then, and, once a manager
  * applied it, what applying wrote so undo can put it back.
  */

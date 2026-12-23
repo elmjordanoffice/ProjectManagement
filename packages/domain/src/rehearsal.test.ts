@@ -160,8 +160,8 @@ describe('code’s order (E98)', () => {
   });
 });
 
-describe('the time machine’s changes', () => {
-  it('points each at the sign’s own record, and opens the time machine’s new scenario with it set', () => {
+describe('What if’s changes', () => {
+  it('points each at the sign’s own record, and opens What if’s new scenario with it set', () => {
     const dep: RehearsalSign = { key: 'dependency_soon', facts: { entryIds: ['d1'], taskIds: ['t1'], date: '2027-03-15' }, sources: [] };
     expect(signTry(dep)).toEqual({ kind: 'dependency', entryId: 'd1', taskId: 't1', on: '2027-03-15' });
     expect(tryChangeFor(dep, 'assumption')).toBeNull();

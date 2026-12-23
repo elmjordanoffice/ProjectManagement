@@ -1,5 +1,5 @@
 /**
- * What the time machine reads of a project (docs/foresight.md section 6), read by a manager of the
+ * Everything What if reads of a project (docs/foresight.md section 6), read by a manager of the
  * project under their own row-level security: the Schedule and its baseline as the status rule reads
  * them, the pace so far from step 3c's finish forecast and its chances from the progress history, each
  * task's people and the party it is owed to, the confirmed dependencies and assumptions with the task
@@ -26,7 +26,7 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 /**
- * The plan the time machine works on, as a manager reads it on the project's today. With `chances: false`
+ * The plan What if works on, as a manager reads it on the project's today. With `chances: false`
  * (where no result's chances are shown) the progress history is not read and the plan holds no chances.
  */
 export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, today: string, pinned: string | undefined, options: { chances: boolean } = { chances: true }): Promise<WhatIfPlan> {
@@ -82,7 +82,7 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
   const dependencies = entries.filter((e) => e.kind === 'dependency').map((e) => ({ id: e.id, title: e.title, taskId: e.task_id, neededBy: str(e.fields.neededBy) }));
   const assumptions = entries.filter((e) => e.kind === 'assumption').map((e) => ({ id: e.id, title: e.title, taskId: e.task_id, verifyBy: str(e.fields.confirmBy) }));
 
-  // The contract's confirmed facts the time machine reads, with the clauses and quotes they rest on.
+  // The contract's confirmed facts What if reads, with the clauses and quotes they rest on.
   const facts = (
     await tx.execute<Fact>(
       sql`select ci.id, ci.kind::text as kind, ci.fields,

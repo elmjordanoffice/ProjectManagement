@@ -114,7 +114,7 @@ export interface PlanActions {
    */
   moveUnfinished: (expected: { taskId: string; version: number }[]) => Promise<{ saved: Saved; moved: number } | null>;
   /**
-   * Applies a time machine scenario's Schedule changes as one change (docs/foresight.md section 6.7),
+   * Applies a What if scenario's Schedule changes as one change (docs/foresight.md section 6.7),
    * kept in the Schedule's own undo as well as on the scenario, at the scenario's version the preview
    * showed. Answers what the server answered: the refusal names what changed since, and who changed it.
    */

@@ -1,5 +1,5 @@
 /**
- * The time machine's sentences, worded from a result by code (docs/foresight.md sections 3.2 and 6):
+ * What if's sentences, worded from a result by code (docs/foresight.md sections 3.2 and 6):
  * the list's answer, a scenario's first sentence, each change in a line, the refusals, the comparison's
  * sentence and the money. Apart from React so they can be checked on their own.
  */

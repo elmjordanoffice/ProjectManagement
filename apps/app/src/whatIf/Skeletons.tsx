@@ -1,5 +1,5 @@
 /**
- * The time machine's loading states (docs/design-system.md section 9: a skeleton is shaped like the
+ * What if's loading states (docs/design-system.md section 9: a skeleton is shaped like the
  * content it replaces, with no shift when the content arrives): the list's sentence and its rows; a
  * scenario's changes beside its result, the answer and the key date's rows over the result's sections,
  * stacked where the page stacks them; and Compare's sentence over its options.

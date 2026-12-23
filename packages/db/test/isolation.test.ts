@@ -74,7 +74,7 @@ describe('tenant isolation', () => {
     }
   });
 
-  it('the other organisation’s managers see its own scenario, what it showed when applied and its penalty anchor (so the time machine’s checks above are not vacuous)', async () => {
+  it('the other organisation’s managers see its own scenario, what it showed when applied and its penalty anchor (so What if’s checks above are not vacuous)', async () => {
     await app.as(OTHER.pm.id, OTHER.org, async (q) => {
       expect(await count(q, 'select count(*) as n from scenario')).toBe(1);
       expect(await count(q, 'select count(*) as n from penalty_anchor')).toBe(1);

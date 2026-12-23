@@ -3,7 +3,7 @@
  * for every role: the rehearsal, its signs, ways and answers, and Today's dismissed offers are the
  * project's managers' alone, read and written; app.start_rehearsal and app.answer_rehearsal refuse
  * everyone else; an earlier rehearsal is read-only; "Make it a risk" makes a draft risk linked to the
- * tasks its signs name; "Try it in the time machine" keeps the scenario once saved, and a scenario
+ * tasks its signs name; "Try it in What if…" keeps the scenario once saved, and a scenario
  * removed leaves the answer; readiness counts a rehearsal held before work started; and a suggest_habit
  * row of What Deputy did is read by the person who asked alone. isolation.test.ts covers both organisations.
  */
@@ -121,8 +121,8 @@ describe('the rehearsal room’s tables', () => {
   });
 });
 
-describe('the scenario "Try it in the time machine" opened', () => {
-  /** A scenario kept on QPP by Layla, as the time machine keeps one. */
+describe('the scenario "Try it in What if…" opened', () => {
+  /** A scenario kept on QPP by Layla, as What if keeps one. */
   const keepScenario = async (q: Query) =>
     (
       await q(

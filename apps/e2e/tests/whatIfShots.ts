@@ -5,7 +5,7 @@ import { confirmRegisters, DEMO, setUpContract, startRegisters, trpc, USERS } fr
 import { playedTo28March } from './forecastShots';
 
 /**
- * The screenshot matrix's shots of the time machine (docs/foresight.md section 6), on the Qamar patient
+ * The screenshot matrix's shots of What if (docs/foresight.md section 6), on the Qamar patient
  * portal on Wednesday 10 March 2027, with the contract and the dependency log confirmed as journey F4
  * has them: the list with no scenario, a new scenario with no change yet, the loading state, the error
  * state of the list, a scenario and Compare, "Hosting approved seven weeks late" worked out, a phone's
@@ -80,7 +80,7 @@ async function applied(request: APIRequestContext): Promise<string> {
   return `/plan/what-if/${ids.overlap}`;
 }
 
-/** Every applied scenario undone, so the shots after the time machine's read the Schedule as seeded. */
+/** Every applied scenario undone, so the shots after What if's read the Schedule as seeded. */
 export async function undoApplied(request: APIRequestContext): Promise<void> {
   const kept = (await trpc<Listed>(request, 'whatIf.list', { projectId: DEMO.project }, 'query')).scenarios;
   for (const s of kept.filter((k) => k.state === 'applied')) await trpc(request, 'whatIf.undo', { projectId: DEMO.project, id: s.id }, 'mutation');
@@ -89,7 +89,7 @@ export async function undoApplied(request: APIRequestContext): Promise<void> {
 const sentence = (p: Page) => expect(p.getByTestId('scenario-sentence').first()).toBeVisible();
 /** The server's figures have replaced the app's: the answer is no longer busy. */
 const fromServer = (p: Page) => expect(p.getByTestId('scenario-answer').first()).toHaveAttribute('aria-busy', 'false');
-/** A route of the time machine answered with an error, every time, so the page's designed error state shows once its retries are spent. */
+/** A route of What if answered with an error, every time, so the page's designed error state shows once its retries are spent. */
 const failing = (route: RegExp) => async (p: Page) => {
   await p.route(route, (r) => r.fulfill({ status: 503, json: { error: 'unavailable' } }));
 };
