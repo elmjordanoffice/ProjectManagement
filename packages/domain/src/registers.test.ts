@@ -37,6 +37,7 @@ import {
   REGISTER_KINDS,
   REGISTER_ORIGINS_3B,
   RegisterRefsSchema,
+  ratingNeedsAttention,
   riskNeedsAttention,
   stakeholderQuarter,
   subjectKey,
@@ -112,6 +113,12 @@ describe('the risk scale', () => {
       riskNeedsAttention({ status: 'open', likelihood, impact, ownerOnProject: true, response: 'A response.', reviewOn: '2027-03-15' }, TODAY),
     );
     expect(attention).toEqual([true, true, true, false, false]);
+  });
+
+  it('one rule says which of the 25 ratings call for attention: one high and the other at least medium', () => {
+    const points = [1, 2, 3, 4, 5] as const;
+    const rows = [...points].reverse().map((likelihood) => points.map((impact) => (ratingNeedsAttention(likelihood, impact) ? 'x' : '.')).join(''));
+    expect(rows).toEqual(['..xxx', '..xxx', '...xx', '.....', '.....']);
   });
 
   it('a risk also needs attention without an owner on the project, without a response or past its review date, and never once it is closed', () => {

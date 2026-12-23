@@ -34,3 +34,4 @@ export * from './names';
 export * from './troubleWords';
 export * from './finishWords';
 export * from './slipWords';
+export * from './chainWords';

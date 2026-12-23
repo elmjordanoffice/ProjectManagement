@@ -3,3 +3,4 @@ export * from './shapes';
 export * from './marks';
 export * from './slip';
 export * from './post';
+export * from './work';

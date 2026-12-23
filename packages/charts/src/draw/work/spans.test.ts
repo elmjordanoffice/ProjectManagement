@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import { dayNumber } from '../../time';
+import { broken, crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
+import { layCountdown, layHowFar, layTwoWaits } from './index';
+
+const d = dayNumber;
+/** Friday and Saturday. */
+const isOff = (day: number) => [5, 6].includes(new Date(day * 86_400_000).getUTCDay());
+
+describe('two waits', () => {
+  const say = (key: string): Said => (key === 'left' ? '5 days until it is needed, 15 March Dependency D1' : 'Seven weeks is what it took last time Qamar lab results app');
+  const items = [
+    { id: 'left', days: 5, past: false },
+    { id: 'last', days: 49, past: true },
+  ];
+
+  it('are on one scale: a tick a day over a bar of the days it took', () => {
+    for (const width of [600, 350, 200]) {
+      const { laid, room } = settle(width, 1, say, (r) => layTwoWaits(r, items));
+      const ticks = pieces(laid.shapes[0]!.d);
+      expect(ticks).toHaveLength(5);
+      const per = ticks[1]![0] - ticks[0]![0];
+      const xs = pieces(laid.shapes[1]!.d).flatMap(([a, , b]) => [a, b]);
+      expect((Math.max(...xs) - Math.min(...xs)) / per).toBeCloseTo(49, 0);
+      expect(Math.max(...xs)).toBeLessThanOrEqual(width);
+      const all = setWords(laid.places, room);
+      expect(crossed(all, laid.shapes)).toEqual([]);
+      expect(outside(all, width, laid.height)).toEqual([]);
+    }
+  });
+});
+
+describe('days to a date', () => {
+  const data = { today: d('2027-04-18'), until: d('2027-04-30'), isOff, notes: [d('2027-04-25'), d('2027-04-30')] };
+  const say = (key: string): Said => {
+    if (key === 'today') return 'Today';
+    if (key.startsWith('day')) return [{ text: '30', size: 13, line: 18 }];
+    if (key.startsWith('on')) return '25 April';
+    return key === 'note:0' ? 'Integration complete in the Schedule' : 'Its date in the contract';
+  };
+
+  it.each([[1064, 1], [600, 1], [599, 1], [350, 1], [320, 1], [1064, 2], [350, 2]])('keeps its words apart and on the page at %i and text %i', (width, scale) => {
+    const { laid, room } = settle(width, scale, say, (r) => layCountdown(r, data));
+    const all = setWords(laid.places, room);
+    expect(outside(all, width, laid.height)).toEqual([]);
+    expect(overlapping(all)).toEqual([]);
+    expect(crossed(all, laid.shapes)).toEqual([]);
+    expect(broken(laid.places, say, room)).toEqual([]);
+  });
+
+  it('gives each day one tick, days off lowest, and a diamond to the days that matter', () => {
+    const { laid } = settle(1064, 1, say, (r) => layCountdown(r, data));
+    const ticks = laid.shapes.filter((s) => s.line === 'planned' && s.width === 2).map((s) => pieces(s.d)[0]!);
+    expect(ticks).toHaveLength(12 - 2);
+    const height = ticks.map(([, a, , b]) => a - b);
+    expect(height.filter((h) => h === 7)).toHaveLength(2);
+    expect(new Set(height)).toEqual(new Set([7, 14]));
+    expect(laid.shapes.filter((s) => s.fill === 'ground')).toHaveLength(2);
+  });
+
+  it('names no number twice and always the ones of the days that matter', () => {
+    const { laid } = settle(320, 1, say, (r) => layCountdown(r, { ...data, until: d('2027-05-20') }));
+    expect(laid.numbers).toEqual(expect.arrayContaining(data.notes));
+    expect(new Set(laid.numbers).size).toBe(laid.numbers.length);
+  });
+
+  it('is a bar once nobody would count the days', () => {
+    const { laid } = settle(1064, 1, say, (r) => layCountdown(r, { ...data, until: d('2027-08-31'), notes: [d('2027-08-31')] }));
+    expect(laid.shapes.filter((s) => s.width === 2)).toHaveLength(0);
+    expect(laid.numbers).toEqual([d('2027-08-31')]);
+  });
+});
+
+describe('how far from a date', () => {
+  const say = (key: string): Said => {
+    const kind = key.split(':')[0];
+    if (kind === 'due') return '22 June Annex B, B.2';
+    if (kind === 'by') return '26 days late';
+    if (kind === 'lands') return [{ text: '26 September 26 days late' }, { text: 'if the rest goes to plan', size: 13, line: 18 }];
+    return [{ text: '3 October 33 days late' }, { text: '7 days later, with 16 to 20 May off', size: 13, line: 18 }];
+  };
+  const release = { rows: [{ id: 'a', due: d('2027-06-15'), lands: [d('2027-07-11')] }, { id: 'b', due: d('2027-06-22'), lands: [d('2027-07-11')] }] };
+  const live = { rows: [{ id: 'live', due: d('2027-08-31'), lands: [d('2027-09-26'), d('2027-10-03')] }] };
+
+  it.each([[1064, 1], [500, 1], [350, 1], [320, 1], [700, 2], [350, 2]])('keeps its words apart, whole and clear of its marks at %i and text %i', (width, scale) => {
+    for (const data of [release, live]) {
+      const { laid, room } = settle(width, scale, say, (r) => layHowFar(r, data));
+      const all = setWords(laid.places, room);
+      expect(outside(all, width, laid.height)).toEqual([]);
+      expect(overlapping(all)).toEqual([]);
+      expect(crossed(all, laid.shapes)).toEqual([]);
+      expect(broken(laid.places, say, room)).toEqual([]);
+    }
+  });
+
+  it('draws a red tick a day, on one scale for every row', () => {
+    const { laid } = settle(500, 1, say, (r) => layHowFar(r, release));
+    const ticks = laid.shapes.filter((s) => s.line === 'late' && s.width === 2).map((s) => pieces(s.d));
+    expect(ticks.map((t) => t.length)).toEqual([26, 19]);
+    expect(ticks[0]![1]![0] - ticks[0]![0]![0]).toBeCloseTo(ticks[1]![1]![0] - ticks[1]![0]![0], 2);
+    expect(ticks[0]!.at(-1)![0]).toBeCloseTo(ticks[1]!.at(-1)![0], 1);
+  });
+
+  it('puts an early landing’s words under its own mark, and how early it is under the date', () => {
+    const early = { rows: [{ id: 'live', due: d('2027-08-31'), lands: [d('2027-08-22')] }] };
+    for (const width of [552, 350, 200]) {
+      const { laid, room } = settle(width, 1, (key) => (key.startsWith('lands') ? [{ text: '22 August' }, { text: 'if the rest goes to plan', size: 13 }] : key.startsWith('by') ? '9 days early' : '31 August in the contract'), (r) => layHowFar(r, early));
+      const all = setWords(laid.places, room);
+      expect(outside(all, width, laid.height)).toEqual([]);
+      expect(overlapping(all)).toEqual([]);
+      expect(all.find((w) => w.key === 'lands:live')!.left).toBeCloseTo(0, 0);
+      expect(laid.places.find((p) => p.key === 'by:live')!.a).toBe('end');
+    }
+  });
+
+  it('keeps its ticks and its dashes clear of the diamonds, and every dash whole', () => {
+    const { laid } = settle(500, 1, say, (r) => layHowFar(r, live));
+    const foot = pieces(laid.shapes.find((s) => s.dash)!.d)[0]!;
+    const ticks = laid.shapes.filter((s) => s.width === 2).flatMap((s) => pieces(s.d));
+    expect(ticks).toHaveLength(33);
+    expect(Math.max(...ticks.map(([, a]) => a))).toBeCloseTo(foot[1] - 12, 1);
+    const pitch = ticks[1]![0] - ticks[0]![0];
+    const lines = laid.shapes.filter((s) => s.dash);
+    expect(pieces(lines[0]!.d)[0]![0]).toBeCloseTo(7 + 6 + 4, 1);
+    expect(pieces(lines[0]!.d)[0]![2]).toBeCloseTo(7 + 26 * pitch - 7 - 4, 0);
+    for (const s of lines) {
+      const [on, off] = s.dash!.split(' ').map(Number) as [number, number];
+      const [a, , b] = pieces(s.d)[0]!;
+      const count = (b - a + off) / (on + off);
+      expect(Math.abs(count - Math.round(count))).toBeLessThan(0.05);
+    }
+  });
+
+  it('says a landing that two rows share once, and each of two that differ', () => {
+    const named = (data: typeof release) => settle(500, 1, say, (r) => layHowFar(r, data)).laid.places.filter((p) => p.key.startsWith('lands')).map((p) => p.key);
+    expect(named(release)).toEqual(['lands:b']);
+    expect(named({ rows: [release.rows[0]!, { ...release.rows[1]!, lands: [d('2027-07-18')] }] })).toEqual(['lands:a', 'lands:b']);
+  });
+
+  it('draws a landing before its date in ink', () => {
+    const { laid } = settle(500, 1, say, (r) => layHowFar(r, { rows: [{ id: 'a', due: d('2027-06-22'), lands: [d('2027-06-15')] }] }));
+    expect(laid.shapes.some((s) => s.line === 'late')).toBe(false);
+    expect(pieces(laid.shapes.find((s) => s.width === 2)!.d)).toHaveLength(7);
+  });
+});

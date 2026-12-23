@@ -18,6 +18,8 @@ export interface Label {
   a?: 'start' | 'mid' | 'end';
   /** `y` is the label's middle, however many lines its words take: a name level with its mark. */
   mid?: boolean;
+  /** No patch of ground under it, where it shares its place with other words and no mark can be there. */
+  bare?: boolean;
   /** An axis's words, which the drawing's sentence already covers for a screen reader. */
   silent?: boolean;
   /** Words that give a landing. They go out while the marks travel, and come in again at their new places. */
@@ -127,7 +129,7 @@ interface PlacedProps {
 
 function Placed({ label, across, size, measure, clock }: PlacedProps) {
   const ground = useGround();
-  const { key, s, y, a = 'start', mid, silent, words } = label;
+  const { key, s, y, a = 'start', mid, bare, silent, words } = label;
   const own = size?.width ?? 0;
   const start = a === 'mid' ? s - own / 2 : a === 'end' ? s - own : s;
   // The room the words are measured in never reaches past the drawing, or the page could be scrolled sideways. The words
@@ -137,7 +139,7 @@ function Placed({ label, across, size, measure, clock }: PlacedProps) {
   const patch = (
     <View
       onLayout={(e) => measure(key, { width: e.nativeEvent.layout.width - PATCH * 2, height: e.nativeEvent.layout.height })}
-      style={{ position: 'relative', start: start - room, backgroundColor: ground, paddingHorizontal: PATCH, marginHorizontal: -PATCH, maxWidth: w + PATCH * 2, opacity: size ? 1 : 0 }}
+      style={{ position: 'relative', start: start - room, backgroundColor: bare ? undefined : ground, paddingHorizontal: PATCH, marginHorizontal: -PATCH, maxWidth: w + PATCH * 2, opacity: size ? 1 : 0 }}
     >
       {words}
     </View>
