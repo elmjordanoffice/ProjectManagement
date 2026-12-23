@@ -89,15 +89,17 @@ test('the sponsor’s commitments at risk show their dated reasons only, never a
   await expect(page).toHaveURL(/\/sponsor$/);
   await page.goto('/run/commitments');
   await expect(heading(page, 'Commitments')).toBeVisible();
-  await page.getByRole('radio', { name: 'List', exact: true }).click();
+  await page.getByRole('group', { name: 'How to see it' }).getByRole('button', { name: 'List', exact: true }).click();
   // Dana Yassin's check-in marks UX design and clickable prototype at risk, and it is overdue: Omar sees it as overdue only.
   const ux = page.getByRole('main').getByRole('row').filter({ hasText: 'UX design and clickable prototype' });
-  await expect(ux).toContainText('Past its due date');
+  await expect(ux).toContainText('28 days late');
   for (const words of ['Its owner says it is at risk', 'Its owner says it will miss its date', 'At risk', 'Will miss', 'Likely', 'Sure']) {
     await expect(ux.getByText(words, { exact: true }), words).toHaveCount(0);
   }
   await expect(ux.getByText(/^Its owner says/)).toHaveCount(0);
-  await expect(ux.getByText(/^Dana Yassin: “/)).toHaveCount(0);
+  await expect(page.getByRole('main').getByText(/“/)).toHaveCount(0);
+  // Nor is there a column for what an owner said.
+  await expect(page.getByRole('main').getByRole('columnheader', { name: 'Owner’s word' })).toHaveCount(0);
 });
 
 test('the Today ring is kept on the device: no request sends it and no response carries it', async ({ page }) => {

@@ -67,7 +67,7 @@ test('search finds risks, briefs, plan sections, people and parties; a person op
   await searchField(page).fill('commitments late');
   await page.getByRole('option', { name: /^Commitments late or at risk/ }).click();
   await expect(page).toHaveURL(/\/run\/commitments\?view=list&filter=risk/);
-  await expect(page.getByRole('switch', { name: 'Late or at risk', checked: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Filter, 1 on', exact: true })).toBeVisible();
 
   // A person opens their sheet: facts only.
   await page.keyboard.press('Control+k');
@@ -236,11 +236,11 @@ test('a team member sees a party’s people on Team but no party page, and is to
 
 test('Commitments by party lists what each outside party owes us and what we owe them, and opens its page', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/commitments?view=parties');
-  await expect(page.getByRole('radio', { name: 'By party', checked: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'By party', pressed: true })).toBeVisible();
   const client = page.getByRole('region', { name: 'Qamar Health Cluster' });
-  await expect(client.getByRole('heading', { name: 'What they owe us' })).toBeVisible();
-  await expect(client.getByRole('list', { name: 'What they owe us' }).getByRole('button', { name: /Anonymised test data from the client/ })).toBeVisible();
-  await client.getByRole('button', { name: 'Open Qamar Health Cluster' }).click();
+  await expect(client.getByRole('columnheader', { name: 'They owe' })).toBeVisible();
+  await expect(client.getByRole('button', { name: /^Anonymised test data from the client/ })).toBeVisible();
+  await client.getByRole('link', { name: 'Open the party: Qamar Health Cluster' }).click();
   await expect(heading(page, 'Qamar Health Cluster')).toBeVisible();
 });
 
@@ -334,25 +334,29 @@ test('the Board groups by person or phase, and Back returns to the view before',
   await expect(page).toHaveURL(/group=phase/);
 });
 
-test('the Commitments list opens on what is late or at risk; switches combine and every view has its own last filter', async ({ page }) => {
+test('the Commitments list keeps its own filters: they combine, live in the address, and come back on the next visit', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/commitments?view=list');
-  const bar = page.getByRole('group', { name: 'Filters' });
-  await expect(bar.getByRole('switch', { name: 'Late or at risk', checked: true })).toBeVisible();
-  // On a wide screen the list is a table (UX-48); its rows sit under the row of headings.
-  const rows = page.getByRole('table', { name: 'List' }).getByRole('rowgroup').getByRole('row');
-  const atRisk = await rows.count();
-  await bar.getByRole('switch', { name: 'Late', exact: true }).click();
-  await expect(page).toHaveURL(/filter=late(,|%2C)risk/);
-  await expect.poll(() => rows.count()).toBeLessThanOrEqual(atRisk);
-  await bar.getByRole('button', { name: 'Party' }).click();
-  await page.getByRole('menu', { name: 'Party' }).getByRole('menuitemradio', { name: 'Qamar Health Cluster' }).click();
-  await expect(bar.getByRole('button', { name: 'Party: Qamar Health Cluster' })).toBeVisible();
+  const table = page.getByRole('table', { name: 'Commitments, by cause' });
+  await expect(table).toBeVisible();
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Filters' });
+  await panel.getByRole('group', { name: 'Party' }).getByRole('checkbox', { name: 'Qamar Health Cluster' }).click();
+  await panel.getByRole('group', { name: 'Person' }).getByRole('checkbox', { name: 'Salma Rahman' }).click();
+  await expect(page).toHaveURL(/party=/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Filter, 2 on', exact: true })).toBeVisible();
+  const rows = table.getByRole('row').filter({ has: page.getByRole('cell') });
+  await expect(rows).toHaveCount(2);
 
   // All tasks keeps its own filter: none was chosen there.
   await page.goto('/run/tasks?view=list');
   await expect(page.getByRole('group', { name: 'Filters' }).getByRole('switch', { name: 'Late', exact: true, checked: false })).toBeVisible();
   await page.goto('/run/commitments?view=list');
-  await expect(bar.getByRole('button', { name: 'Party: Qamar Health Cluster' })).toBeVisible();
-  await expect(bar.getByRole('switch', { name: 'Late', exact: true, checked: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Filter, 2 on', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: new RegExp(BOOKING) })).toHaveCount(0);
+  // One press takes them all away again.
+  await page.getByRole('button', { name: 'Filter, 2 on', exact: true }).click();
+  await panel.getByRole('button', { name: 'Clear filters' }).click();
+  await page.keyboard.press('Escape');
+  await expect(table.getByRole('button', { name: new RegExp(BOOKING) }).first()).toBeVisible();
 });

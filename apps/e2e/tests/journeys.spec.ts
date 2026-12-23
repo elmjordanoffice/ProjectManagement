@@ -63,14 +63,17 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
     await page.goto('/today');
     await page.getByTestId('work-card').getByRole('button', { name: `${part} ${count}`, exact: true }).click();
     await expect(page).toHaveURL(/\/run\/commitments\?view=list&work=/);
-    await expect(page.getByRole('switch', { name: `Work bar: ${part}`, exact: true })).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByRole('status').filter({ hasText: /^Showing / })).toHaveText(new RegExp(`^Showing ${count} of \\d+$`));
+    // The list holds exactly those, and says that one filter is on; its panel says which.
+    await expect(page.getByRole('group', { name: 'Show' }).getByRole('button', { name: `All ${count}`, exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Filter, 1 on', exact: true }).click();
+    await expect(page.getByRole('checkbox', { name: `Work bar: ${part}`, exact: true })).toHaveAttribute('aria-checked', 'true');
   }
   await page.goto('/today');
   await status.getByTestId('status-commitments').click();
-  await expect(page.getByRole('status').filter({ hasText: /^Showing / })).toHaveText(new RegExp(`^Showing ${Number(lateCount) + Number(riskCount)} of \\d+$`));
+  await expect(page.getByRole('group', { name: 'Show' }).getByRole('button', { name: `All ${Number(lateCount) + Number(riskCount)}`, exact: true })).toBeVisible();
   // Switching the part off shows every commitment again.
-  await page.getByRole('switch', { name: 'Work bar: Late and At risk', exact: true }).click();
+  await page.getByRole('button', { name: 'Filter, 1 on', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Work bar: Late and At risk', exact: true }).click();
   await expect(page).not.toHaveURL(/work=/);
 });
 
@@ -822,7 +825,7 @@ test.describe('on a wide screen', () => {
 
     await page.goto('/run/commitments');
     await expect(heading(page, 'Commitments')).toBeVisible();
-    await expect(page.getByText(/^\d+ open · \d+ late · \d+ at risk$/)).toBeVisible();
+    await expect(page.getByText(/^\d+ open: \d+ late, \d+ at risk$/)).toBeVisible();
 
     // A page made for reading: narrower, from the same edge, with the large title.
     await page.goto('/plan/plans/scope');

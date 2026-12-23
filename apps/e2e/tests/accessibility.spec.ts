@@ -1,4 +1,4 @@
-import { ar, en, formatDate, frameWords, interpolate, isolate } from '@almodeer/i18n';
+import { ar, commitmentPageWords, en, formatDate, frameWords, interpolate, isolate } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -622,10 +622,12 @@ for (const locale of ['en', 'ar'] as const) {
       test('a client representative’s commitments', async ({ page }) => {
         await signInAs(page, USERS.salma.email, '/run/commitments');
         await expect(heading(page, locale === 'en' ? 'Commitments' : 'الالتزامات')).toBeVisible();
-        await expect(page.getByRole('radiogroup').first()).toBeVisible();
         await check(page);
-        // Picking At risk offers the optional line for the project manager, unsaved until Save.
-        await page.getByRole('radio', { name: locale === 'en' ? 'At risk' : 'في خطر', exact: true }).first().click();
+        // How sure they are is asked in a panel; picking At risk offers the optional line for the project manager, unsaved until Save.
+        await page.getByRole('button', { name: commitmentPageWords(locale, '2027-03-10').party.how }).first().click();
+        const how = page.getByRole('dialog');
+        await settled(how);
+        await how.getByRole('button', { name: locale === 'en' ? 'At risk' : 'في خطر', exact: true }).click();
         await expect(page.getByRole('textbox', { name: locale === 'en' ? 'What would help? (optional)' : 'ما الذي قد يساعد؟ (اختياري)' })).toBeVisible();
         await check(page);
       });
@@ -682,14 +684,16 @@ for (const locale of ['en', 'ar'] as const) {
         await page.goto('/run/commitments?view=list');
         await expect(heading(page, m.commitments.title)).toBeVisible();
         const main = page.getByRole('main');
-        await main.getByRole('button', { name: new RegExp(`^${m.find.filters.label}`) }).click();
+        await main.getByRole('button', { name: new RegExp(`^${commitmentPageWords(locale, '2027-03-10').filters.label}`) }).click();
+        await page.getByRole('menuitem', { name: commitmentPageWords(locale, '2027-03-10').filter.button, exact: true }).click();
         const filters = page.getByRole('dialog', { name: m.find.filters.label });
         await settled(filters);
         await check(page);
         await page.keyboard.press('Escape');
         await expect(filters).toHaveCount(0);
-        await main.locator('[aria-haspopup="menu"]').first().click();
-        await expect(page.getByRole('menu', { name: m.nav.views })).toBeVisible();
+        const { more } = commitmentPageWords(locale, '2027-03-10').tools;
+        await main.getByRole('button', { name: more, exact: true }).click();
+        await expect(page.getByRole('menu', { name: more })).toBeVisible();
         await check(page);
       });
 

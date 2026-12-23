@@ -130,7 +130,7 @@ test('TA2: late and at risk are counted once: 5 and 3 on every page, and one’s
   await page.goto('/run');
   await expect(page.getByTestId('work-card')).toContainText(sentence);
   await page.goto('/run/commitments');
-  await expect(page.getByRole('main')).toContainText('24 open · 5 late · 3 at risk');
+  await expect(page.getByRole('main')).toContainText('24 open: 5 late, 3 at risk');
   await page.goto('/run/tasks?view=list');
   await expect(page.getByRole('main')).toContainText('28 tasks · 5 late');
   await page.goto('/plan/schedule');
