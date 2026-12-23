@@ -78,6 +78,8 @@ export function commitmentTasks(snapshot: PlanSnapshot): CommitmentTaskInput[] {
     owedToPartyId: t.owedToPartyId,
     notes: t.notes,
     doneOn: t.doneOn,
+    deliveredOn: t.delivered?.on ?? null,
+    deliveredTo: t.delivered?.to,
   }));
 }
 

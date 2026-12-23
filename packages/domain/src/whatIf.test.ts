@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { finishOf } from './finish';
-import { calendarDaysBetween } from './forecast';
+import { calendarDaysBetween } from './workCalendar';
 import { compareFacts, penaltyAt, scheduleEdits, WhatIfChange, WhatIfChanges, workOutPlanAsIs, workOutScenario, type WhatIfPlan, type WhatIfResult } from './whatIf';
 import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
 import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
@@ -150,6 +150,22 @@ describe('the dates the contract sets', () => {
     const done = plan({ schedule: { ...p.schedule, tasks: p.schedule.tasks.map((t) => (t.id === T.golive ? { ...t, status: 'done', percentComplete: 100, actualStart: '2027-01-02', actualFinish: '2027-01-02' } : t)) } });
     expect(workOutScenario(p, [], 'plan').milestones.map((m) => m.done)).toEqual([false]);
     expect(workOutScenario(done, [], 'plan').milestones.map((m) => m.done)).toEqual([true]);
+  });
+});
+
+describe('a milestone delivered and waiting for its party (E168)', () => {
+  it('is late in no scenario: its day stands in the penalty, and no commitment on it lands late', () => {
+    const p = plan({ today: '2027-04-04', people: { [T.golive]: { owners: ['Layla Haddad'], owedTo: 'Qamar Health Cluster' } } });
+    const delivered = (on: string) => ({ ...p, schedule: { ...p.schedule, tasks: p.schedule.tasks.map((t) => (t.id === T.golive ? { ...t, deliveredOn: on } : t)) } });
+    const longer = [{ kind: 'duration', taskId: T.review, days: 15 }] as const;
+    const waiting = workOutScenario(delivered('2027-03-28'), longer, 'plan');
+    expect(workOutScenario(p, longer, 'plan').commitments.late.map((c) => c.taskId)).toContain(T.golive);
+    expect(waiting.commitments).toMatchObject({ late: [], backOnDates: [], asIsLate: 0, dates: [] });
+    expect(waiting.milestones).toMatchObject([{ taskId: T.golive, done: false, deliveredOn: '2027-03-28' }]);
+    // Three days after the contract date, on both bases, with the change and without it.
+    const reading = { at: '2027-03-28', daysLate: 3 };
+    expect(waiting.money.penalties[0]).toMatchObject({ readings: { earliest: reading, likely: reading }, asIs: { earliest: reading, likely: reading } });
+    expect(workOutScenario(delivered('2027-03-25'), longer, 'plan').money.penalties[0]).toMatchObject({ readings: { earliest: null, likely: null } });
   });
 });
 

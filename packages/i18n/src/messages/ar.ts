@@ -710,6 +710,7 @@ export const ar: Messages = {
     linkHoldsUp: 'يعطّل: {items}',
     linkOverdue: '«{name}» (فات موعده)',
     linkDue: '«{name}» (الاستحقاق {date})',
+    linkDelivered: '«{name}» (سُلِّم في {date})',
     linkAgreed: '«{name}» ({date}، بحسب المتفق عليه أولًا)',
     linkWaitsForTeam: '«{name}» (وهو بانتظار فريق المشروع أولًا)',
     partyNothing: {
@@ -1303,7 +1304,7 @@ export const ar: Messages = {
     rowLabel: 'الصف {row}، {name}',
     rowLabelToday: '{label}، {state}',
     todayState: { underway: 'قيد التنفيذ اليوم', startsToday: 'تبدأ اليوم', dueToday: 'مستحق اليوم' },
-    rowState: { waiting: 'تنتظر', pastPlannedDay: 'فات يومها المخطط له', shouldHaveStarted: 'كان ينبغي أن تبدأ' },
+    rowState: { waiting: 'تنتظر', pastPlannedDay: 'فات يومها المخطط له', shouldHaveStarted: 'كان ينبغي أن تبدأ', delivered: 'سُلِّم' },
     expand: 'عرض المهام تحت «{name}»',
     collapse: 'إخفاء المهام تحت «{name}»',
     editCell: 'تعديل {column} في «{name}»',

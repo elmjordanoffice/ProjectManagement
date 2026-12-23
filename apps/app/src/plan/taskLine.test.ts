@@ -53,6 +53,11 @@ describe('taskLine (UX-46)', () => {
     expect(taskLine('en', en, plan, { ...task, status: 'done', progress: 'done', percentComplete: 100, doneOn: '2027-02-14' }, commitment)).toEqual({ tone: 'green', text: 'Done on 14 Feb' });
   });
 
+  it('says a milestone delivered and waiting for its party in words, with nothing its owner said of when it would land', () => {
+    const m2 = { ...task, milestone: true, late: false, delivered: { on: '2027-02-10', daysAfter: 0, to: 'client' as const } };
+    expect(taskLine('en', en, plan, m2, commitment)).toEqual({ tone: 'grey', text: 'Delivered on 10 February 2027, waiting for the client.' });
+  });
+
   it('gives a done task the day it was done, never the day it was planned, and no day when none is recorded', () => {
     expect(taskLine('en', en, plan, { ...task, status: 'done', progress: 'done', doneOn: null }, null).text).toBe('Done');
     expect(taskLine('ar', ar, plan, { ...task, status: 'done', progress: 'done', doneOn: null }, null).text).not.toContain('فبراير');

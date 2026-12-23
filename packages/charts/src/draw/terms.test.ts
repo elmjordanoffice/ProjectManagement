@@ -51,6 +51,12 @@ describe('the terms of a contract', () => {
     expect(shapes[4]).toMatchObject({ line: 'ink' });
   });
 
+  it('counts no day of a date that was delivered and waits, and draws its share open', () => {
+    const delivered = { on: day('2027-03-10'), or: null, met: false, delivered: true };
+    expect(missed(delivered, day('2027-04-01'))).toBe(false);
+    const { shapes } = feeBar({ today: day('2027-04-01'), dates: [delivered], shares: [{ part: 100, date: 0 }] }, 300, 1, 30);
+    expect(shapes[0]).toMatchObject({ fill: 'ground', line: 'ink' });
+  });
   it('counts a date given twice as missed only once both have passed', () => {
     const twice = { on: day('2027-06-15'), or: day('2027-06-22'), met: false };
     expect(missed(twice, day('2027-06-18'))).toBe(false);

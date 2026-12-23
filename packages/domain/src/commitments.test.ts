@@ -301,6 +301,79 @@ describe('commitments from the plan', () => {
   });
 });
 
+describe('a milestone delivered and waiting for its party (E168)', () => {
+  // Layla's milestone was due on 28 February and Yousef's build waits for it. She said "will miss" before it was delivered.
+  const plan = (deliveredOn: string | null) =>
+    built({
+      today: TODAY,
+      tasks: [
+        task('m', { assignees: ['layla'], milestone: true, deadline: '2027-02-28', finish: '2027-02-28', owedToPartyId: CLIENT, critical: true, progress: 'late', deliveredOn }),
+        task('n', { assignees: ['yousef'], finish: '2027-04-20' }),
+      ],
+      links: [{ predecessorId: 'm', successorId: 'n', type: 'FS' }],
+      checkins: [{ ...checkin('m', 'layla', 'will_miss', '2027-03-01'), note: 'The client asked for more.', expectedOn: '2027-03-08' }],
+      managerPersonId: 'layla',
+    });
+  const [m, n] = plan('2027-03-05');
+
+  it('is open and neither late nor at risk, and what its owner said before no longer counts', () => {
+    expect(plan(null)[0]).toMatchObject({ overdue: true, lateBy: 10, reasons: ['overdue', 'will_miss'], confidence: 'will_miss' });
+    expect(m).toMatchObject({ kept: false, overdue: false, lateBy: 0, reasons: [], confidence: null, confidenceOn: null, expectedOn: null, stale: false, delivered: { on: '2027-03-05', daysAfter: 5 } });
+    expect(m!.owners).toEqual([{ personId: 'layla', confidence: null, checkedOn: null, raisedOn: null, expectedOn: null, stale: false, note: null, recordedBy: null }]);
+  });
+
+  it('asks nothing of its owner: not a word, not the next thing to do, and nobody is waiting on them', () => {
+    const list = plan('2027-03-05');
+    expect(checkInReason(m!, 'layla', TODAY)).toBeNull();
+    expect(checkInReason(plan(null)[0]!, 'layla', TODAY)).toBe('overdue');
+    expect(whatMattersNow(list, 'layla')).toMatchObject({ next: null, focus: [], waitingOnMe: [] });
+    expect(whatMattersNow(plan(null), 'layla')).toMatchObject({ next: 'm', focus: ['m'], waitingOnMe: [{ personId: 'yousef', taskIds: ['m'] }] });
+    // It is still theirs, and listed.
+    expect(peopleLinks(list).find((p) => p.personId === 'layla')).toMatchObject({ owes: ['m'], waitedOnBy: [], late: 0, atRisk: 0 });
+    expect(peopleLinks(list).find((p) => p.personId === 'yousef')?.waitsOn).toEqual([]);
+  });
+
+  it('is still what the next piece waits for, said with the delivery, and no step of its owner’s', () => {
+    expect(n).toMatchObject({ waitsToStart: true, heldUp: false, reasons: [], waitsFor: [{ taskId: 'm', name: 'Task m', owners: ['layla'], delivered: { on: '2027-03-05', daysAfter: 5 } }], nextSteps: [] });
+  });
+
+  it('is no reason to talk to its owner', () => {
+    const signals = (deliveredOn: string | null) =>
+      peopleSignals({
+        today: TODAY,
+        tenWorkingDaysAgo: '2027-02-24',
+        soon: '2027-03-31',
+        people: [{ id: 'layla', hasAccount: true }],
+        managerPersonId: null,
+        commitments: plan(deliveredOn),
+        checkins: [checkin('m', 'layla', 'likely', '2027-03-01'), checkin('m', 'layla', 'will_miss', '2027-03-08')],
+        workload: [],
+      }).map((s) => s.kind);
+    expect([signals(null), signals('2027-03-05')]).toEqual([['conversation'], []]);
+  });
+
+  it('is on the brief for its party as what they wait for, and never among what someone still owes', () => {
+    const people: MeetingPerson[] = [{ id: 'salma', partyId: CLIENT, partyKind: 'client' }, { id: 'layla', partyId: 'us', partyKind: 'internal' }];
+    const brief = (deliveredOn: string | null, withWhom: 'client' | 'team') =>
+      composeBrief({ with: withWhom, partyId: withWhom === 'client' ? CLIENT : null, today: TODAY, managerPersonId: null, sponsorPersonIds: [], parties: [], people, commitments: plan(deliveredOn), obligations: [], findings: [] });
+    const tasks = (items: { source: string }[]) => items.map((i) => (i as { taskId?: string }).taskId);
+    expect(tasks(brief('2027-03-05', 'client').sections.waiting)).toContain('m');
+    expect(ruleTopic(brief('2027-03-05', 'client'), plan('2027-03-05'))).toBeNull();
+    expect([tasks(brief(null, 'team').sections.theyOwe), tasks(brief('2027-03-05', 'team').sections.theyOwe)]).toEqual([['m'], []]);
+    expect(tasks(brief('2027-03-05', 'team').sections.decisions)).toEqual([]);
+  });
+
+  it('is no late work to the party whose own piece waits for it', () => {
+    const rows = (delivered: boolean) => new Map([['mine', { name: 'Review', due: '2027-04-01', kept: false }], ['m', { name: 'Design accepted', due: '2027-02-28', kept: false, delivered }]]);
+    const links: PartyLink[] = [{ predecessorId: 'm', successorId: 'mine', holds: true, lateBehind: false }];
+    expect(partyWaitOf('mine', rows(false), links, TODAY)).toMatchObject({ waitsToStart: true, heldUpBy: [{ taskId: 'm', daysLate: 10 }] });
+    expect(partyWaitOf('mine', rows(true), links, TODAY)).toMatchObject({ waitsToStart: true, heldUpBy: [{ taskId: 'm', daysLate: 0 }] });
+    // What they delivered themselves waits for nothing.
+    const theirs = new Map([['mine', { name: 'Review', due: '2027-03-01', kept: false, delivered: true }], ['m', rows(false).get('m')!]]);
+    expect(partyWaitOf('mine', theirs, links, TODAY)).toEqual({ waitsToStart: false, heldUpBy: [], forProjectTeam: false });
+  });
+});
+
 describe('blocked chains', () => {
   it('starts at the root nothing earlier explains, follows what waits on it, and marks everything downstream', () => {
     const chains = blockedChains(list);

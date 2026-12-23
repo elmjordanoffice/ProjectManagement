@@ -24,12 +24,26 @@ const many = {
   'contractPage.view': { ...view, undated: view.undated.flatMap((p) => [0, 1, 2].map((n) => ({ ...p, id: `${p.id}${n}`, label: n === 1 ? `${p.label}, in writing and to every member of the steering committee` : p.label }))) },
 };
 
+/** The design was delivered on the day, three days after its date, and waits for the client: it is no longer among what has passed. */
+const delivered = {
+  'dates.view': {
+    ...dates,
+    groups: {
+      ...dates.groups,
+      passed: [],
+      earlier: [...dates.groups.earlier, ...dates.groups.passed.map((row) => ({ ...row, group: 'earlier' as const, occurrence: { ...row.occurrence!, state: 'marked' as const, delivered: { on: '2027-03-10', daysAfter: 3, to: 'client' as const } } }))],
+    },
+  },
+};
+
 export default {
   /** Four points open, the facts checked, and nothing confirmed for a payment request. */
   points: page(),
   /** Nothing is open, and what payment requests rest on is confirmed. */
   settled: page({ ...closed, ...confirmed }),
   many: page(many),
+  /** A milestone delivered and waiting for its party is neither late nor done. */
+  delivered: page({ ...closed, ...confirmed, ...delivered }),
   none: page({ 'projects.documents': [], 'reading.state': { ...state, run: null, counts: null } }),
   unread: page({ 'reading.state': { ...state, run: null, counts: null } }),
   /** This server has nobody to read with. */

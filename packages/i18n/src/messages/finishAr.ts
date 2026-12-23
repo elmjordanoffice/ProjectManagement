@@ -39,6 +39,17 @@ export const finishAr: typeof finishEn = {
   },
   finished: 'انتهى في {date}{distance}',
   accepted: 'وقُبل في {date}.',
+  delivered: {
+    on: 'سُلِّم في {date}{after}',
+    after: plural({ one: '، بعد موعده بيوم واحد', two: '، بعد موعده بيومين', few: '، بعد موعده بـ{count} أيام', many: '، بعد موعده بـ{count} يومًا', other: '، بعد موعده بـ{count} يوم' }),
+    client: '{delivered}، وهو بانتظار العميل',
+    party: '{delivered}، وهو بانتظار {party}',
+    acceptance: '{delivered}، وهو بانتظار القبول',
+    nobody: '{delivered}، ولم يُسجَّل منجزًا بعد',
+    yours: '{delivered}. وهو بانتظار ردّك.',
+    yoursBy: '{delivered}. وموعد ردّك أقصاه {day}.',
+    yoursWasBy: '{delivered}. وكان موعد ردّك أقصاه {day}.',
+  },
   done: 'أُنجز في {date}',
   doneNoDate: 'أُنجز',
   noDate: {

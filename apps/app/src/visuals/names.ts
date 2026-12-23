@@ -3,7 +3,8 @@
  * their answers (docs/design-system.md section 14.5). Kept apart from the drawing so they can be
  * tested without a renderer.
  */
-import { contractDateText, doneText, expectedText, formatNumber, interpolate, intlTag, pluralise, type DateLength, type Locale, type Messages } from '@almodeer/i18n';
+import type { Delivered } from '@almodeer/domain';
+import { contractDateText, deliveredText, doneText, expectedText, formatNumber, interpolate, intlTag, pluralise, type DateLength, type Locale, type Messages } from '@almodeer/i18n';
 import { workloadRing, type MilestoneState, type StageState, type WorkCounts } from '@almodeer/charts';
 import { day, days } from '../plan/format';
 
@@ -54,6 +55,8 @@ export function workBarWords(w: Words, counts: WorkCounts): WorkBarWords {
 /** The dates of a milestone's row on a track that draws when things are expected (`expectedTrack` in src/plan/finishDates.ts). */
 export interface MilestoneRowDates {
   done: boolean;
+  /** Delivered and waiting for its party (E168): said in place of when it is expected. */
+  delivered?: Delivered | null;
   /** The day it was done; for an open one, the day it is drawn on. */
   date: string | null;
   due?: string | null;
@@ -71,6 +74,7 @@ export const milestoneExpected = (w: Words, m: MilestoneRowDates, length: DateLe
  */
 export function milestoneRow(w: Words, m: MilestoneRowDates): string {
   if (m.done) return doneText(w.locale, m.date, 'short');
+  if (m.delivered) return deliveredText(w.locale, m.delivered, { length: 'short' });
   const expected = milestoneExpected(w, m, 'short');
   const due = m.due ? contractDateText(w.locale, { due: m.due, other: m.other ?? null }, { length: 'short', start: !expected }) : null;
   const v = w.m.visuals.milestones;
@@ -79,8 +83,9 @@ export function milestoneRow(w: Words, m: MilestoneRowDates): string {
 }
 
 /** A milestone read out: done on its date, or, still open, planned for its date or, on a track of expected dates, expected on it (`milestoneExpected`). */
-export function milestoneName(w: Words, mark: { name: string; date: string; state: MilestoneState; late: boolean }, dates: 'planned' | 'expected' = 'planned'): string {
+export function milestoneName(w: Words, mark: { name: string; date: string; state: MilestoneState; late: boolean; delivered?: Delivered | null }, dates: 'planned' | 'expected' = 'planned'): string {
   const v = w.m.visuals.milestones;
+  if (mark.delivered && mark.state !== 'done') return interpolate(w.m.visuals.withWord, { text: mark.name, word: deliveredText(w.locale, mark.delivered, { length: 'medium' }) });
   const expected = dates === 'expected';
   const template = mark.state === 'done' ? v.done : mark.late ? (expected ? v.lateExpected : v.lateMark) : mark.state === 'now' ? (expected ? v.nowExpected : v.now) : expected ? v.upcomingExpected : v.upcoming;
   return interpolate(template, { name: mark.name, date: mark.date });

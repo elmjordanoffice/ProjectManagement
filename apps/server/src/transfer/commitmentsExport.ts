@@ -6,7 +6,7 @@
  */
 import { writeXlsx, type WriteSheet } from '@almodeer/documents';
 import { hasSameOwners, isOwnCause, lowerConfidence, placeOf, type Commitment, type Confidence } from '@almodeer/domain';
-import { contractDateText, doneText, messages, placeLabel, troubleLabel, troubleReason, waitsForText, whoWaitsText, type Locale } from '@almodeer/i18n';
+import { contractDateText, deliveredText, deliveredToYouText, doneText, messages, placeLabel, troubleLabel, troubleReason, waitsForText, whoWaitsText, type Locale } from '@almodeer/i18n';
 import type { PartyRow } from '../commitments/party';
 import type { PlanSnapshot } from '../plan/snapshot';
 
@@ -22,7 +22,8 @@ function says(language: Locale, confidence: Confidence | null, stale: boolean, c
 
 /**
  * Every commitment the team sees, in the order of their due dates, each in the one place the pages count it
- * in (`placeOf`) with the reason they show. `me`: the reader, whose own earlier work is told as theirs.
+ * in (`placeOf`) with the reason they show; one delivered and waiting for its party says that in place of the
+ * two, and nothing of what its owner answered before. `me`: the reader, whose own earlier work is told as theirs.
  */
 export function teamCommitmentsSheet(snapshot: Pick<PlanSnapshot, 'people' | 'parties' | 'today'>, commitments: readonly Commitment[], language: Locale, me: string | null = null): WriteSheet {
   const m = messages(language);
@@ -47,11 +48,11 @@ export function teamCommitmentsSheet(snapshot: Pick<PlanSnapshot, 'people' | 'pa
       x.otherDue ? contractDateText(language, { due: x.due, other: { date: x.otherDue } }, { start: true }) : m.commitments.dueSource[x.dueSource],
       date(x.finish),
       { percent: x.percentComplete / 100 },
-      x.kept ? doneText(language, null) : placeLabel(language, placeOf(x, snapshot.today)),
+      x.kept ? doneText(language, null) : x.delivered ? deliveredText(language, x.delivered, { party: x.owedToPartyId ? parties.get(x.owedToPartyId) : null }) : placeLabel(language, placeOf(x, snapshot.today)),
       date(x.doneOn),
-      says(language, x.confidence, x.stale, x.owners.some((o) => accounts.has(o.personId))),
-      date(x.confidenceOn),
-      date(x.expectedOn),
+      x.delivered ? '' : says(language, x.confidence, x.stale, x.owners.some((o) => accounts.has(o.personId))),
+      x.delivered ? null : date(x.confidenceOn),
+      x.delivered ? null : date(x.expectedOn),
       reason(x),
       join(language, x.waiting.map(nameOf)),
     ]);
@@ -68,8 +69,8 @@ export type PartyCommitmentRow = Omit<PartyRow, 'owners' | 'taskId' | 'version'>
 
 const RELATIONS = ['owes', 'owed', 'waits_on'] as const;
 
-/** A representative's own side only, in the three groups of their page. Their own work that cannot start yet waits, and is never told as late. Each date says what it rests on. */
-export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], language: Locale): WriteSheet {
+/** A representative's own side only, in the three groups of their page. Their own work that cannot start yet waits, and is never told as late; nor is what was delivered. Each date says what it rests on. */
+export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], language: Locale, today: string): WriteSheet {
   const m = messages(language);
   const c = m.transfer.commitmentColumns;
   const ordered = RELATIONS.flatMap((relation) => rows.filter((r) => r.relation === relation).sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.name.localeCompare(b.name)));
@@ -78,6 +79,8 @@ export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], langu
     const lowest = r.owners.reduce<Confidence | null>((acc, o) => lowerConfidence(acc, o.confidence), null);
     const speaker = r.owners.find((o) => o.confidence === lowest) ?? null;
     const expected = r.owners.map((o) => o.expectedOn).filter((d): d is string => d !== null).sort().pop() ?? null;
+    // A delivery they were asked to answer; one they were not told of leaves the row open, and never late.
+    const told = r.delivered ? deliveredToYouText(language, r.delivered, today) : null;
     return [
       r.name,
       m.commitments.partyGroups[r.relation],
@@ -86,11 +89,11 @@ export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], langu
       r.due && r.otherDue ? contractDateText(language, { due: r.due, other: { date: r.otherDue } }, { start: true }) : date(r.due),
       r.due === null ? '' : m.commitments.dueSource[r.agreed ? 'baseline' : 'deadline'],
       { percent: r.percent / 100 },
-      r.kept ? doneText(language, null) : r.overdue ? placeLabel(language, 'late') : troubleLabel(language, r.waitsToStart ? 'waiting' : 'open'),
+      r.kept ? doneText(language, null) : told ?? (r.overdue ? placeLabel(language, 'late') : troubleLabel(language, r.waitsToStart ? 'waiting' : 'open')),
       date(r.doneOn),
-      says(language, lowest, r.overdue && lowest !== null && expected === null),
-      date(speaker?.checkedOn),
-      date(expected),
+      r.delivered ? '' : says(language, lowest, r.overdue && lowest !== null && expected === null),
+      r.delivered ? null : date(speaker?.checkedOn),
+      r.delivered ? null : date(expected),
       (r.kept ? null : waitsForText(language, r.heldUpBy.map((h) => h.name), r.forProjectTeam)) ?? '',
       whoWaitsText(language, r.waiting.map((w) => w.name), r.teamWaits),
     ];

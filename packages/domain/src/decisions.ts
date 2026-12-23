@@ -335,7 +335,7 @@ export interface EvidenceNow {
   facts: readonly CurrentFact[];
   /** Each rule's date today, by rule id; a rule missing from the map is stopped or gone. */
   dueDates: ReadonlyMap<string, string>;
-  tasks: ReadonlyMap<string, { start: string | null; finish: string | null; deadline: string | null; done: boolean; heldUpBy: readonly HeldUpBy[] }>;
+  tasks: ReadonlyMap<string, { start: string | null; finish: string | null; deadline: string | null; done: boolean; /** Delivered and waiting for its party: a date it had passes without being missed. */ delivered?: boolean; heldUpBy: readonly HeldUpBy[] }>;
   today: string;
   /** The day it was decided: what had passed by then was known, and is no change. */
   decidedOn: string;
@@ -361,7 +361,7 @@ export function changesSince(kept: DecisionEvidence, now: EvidenceNow): Decision
     for (const field of ['start', 'finish', 'deadline'] as const) {
       if (current[field] !== task[field]) out.push({ kind: 'task', taskId: task.id, field, from: task[field], to: current[field] });
     }
-    if (current.done) continue;
+    if (current.done || current.delivered) continue;
     const field = (['finish', 'deadline'] as const).find((f) => current[f] !== null && current[f]! < now.today && current[f]! >= now.decidedOn);
     // Late since the decision: the day it was due came on that day or after.
     const lateSince = current.heldUpBy.filter((h) => h.daysLate > 0 && addCalendarDays(now.today, -h.daysLate) >= now.decidedOn);

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { partyColor, projectIdentity, radius, space } from '@almodeer/tokens';
-import { finishedText, formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { deliveredText, finishedText, formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { byRisk, isLateOrAtRisk, monthMarks, STAGES, positionIn, timeline } from '@almodeer/domain';
 import { useTRPC } from '../../../src/lib/trpc';
 import { usePlanList, useReadiness } from '../../../src/plans/data';
@@ -463,6 +463,11 @@ function ActiveToday() {
                 ) : ends.says === 'finished' ? (
                   <Text variant="headline" weight="500" testID="overview-finished">
                     {finishedText(t.locale, ends.on, ends.days)}
+                  </Text>
+                ) : ends.says === 'delivered' ? (
+                  <Text variant="headline" weight="500" testID="overview-delivered">
+                    {/* A client's representative is the one it waits for, so whom it waits for is not said to them. */}
+                    {`${deliveredText(t.locale, p.myRole === 'client_rep' ? { ...ends.delivered, to: undefined } : ends.delivered)}.`}
                   </Text>
                 ) : ends.says === 'nothing' ? null : (
                   <View

@@ -136,6 +136,22 @@ describe('finish against the contract date', () => {
     for (const locale of ['en', 'ar'] as const) expect(finishTitle(locale, { ...NONE, likelyBy: 2, unknown: 1, noContract: 1 })).not.toMatch(/Every|كل مشروع/);
   });
 
+  it('counts one delivered and waiting for its party apart, as neither likely nor finished (E168)', () => {
+    const late = { ...NONE, likelyAfter: 1, deliveredAfter: 1, finishedAfter: 1 };
+    expect(finishTitle('en', late)).toBe('1 likely to finish after its contract date; 1 delivered after it; 1 finished after it.');
+    expect(strip(finishTitle('ar', late))).toBe('يُتوقَّع الانتهاء بعد موعد العقد في مشروع واحد؛ وسُلِّم مشروع واحد بعده؛ وانتهى مشروع واحد بعده.');
+    expect(sentence('en', { n: 2, deliveredAfter: 1 })).toBe('2 projects: 1 delivered after its contract date.');
+    // By its contract date it is no longer likely to do anything, so "every project is likely" is not said of it.
+    expect(finishTitle('en', { ...NONE, likelyBy: 1, deliveredBy: 1 })).toBe('The one with a forecast is likely to finish by its contract date; 1 delivered by its contract date.');
+    expect(strip(finishTitle('ar', { ...NONE, deliveredBy: 2 }))).toBe('سُلِّم مشروعان بحلول موعد العقد.');
+    const row = { contract: '2027-08-31', likely: '2027-12-08', doneOn: null, deliveredTo: 'client' as const };
+    expect(finishRowWords('en', { ...row, deliveredOn: '2027-08-30' })).toMatchObject({ after: null, line: 'Delivered on 30 Aug 2027, waiting for the client · contract 31 Aug 2027' });
+    expect(finishRowWords('en', { ...row, deliveredOn: '2027-09-05' })).toMatchObject({ finish: 'Delivered on 5 Sep 2027, waiting for the client', after: 'After its contract date' });
+    const page = { ...row, status: 'on_track' as const, since: '2027-08-30' };
+    expect(projectSentence('en', { ...page, deliveredOn: '2027-08-30', deliveredDays: 0 })).toBe('On track since 30 August 2027. Delivered on 30 August 2027, waiting for the client.');
+    expect(projectSentence('en', { ...page, deliveredOn: '2027-09-05', deliveredDays: 5 })).toBe('On track since 30 August 2027. Delivered on 5 September 2027, 5 days after its date, waiting for the client.');
+  });
+
   it('writes a row’s dates, the done day for a project done, and after its contract date in words', () => {
     expect(finishRowWords('en', { contract: '2027-08-31', likely: '2027-12-08', doneOn: null }).line).toBe('Likely 8 Dec 2027 at the pace so far · contract 31 Aug 2027 · After its contract date');
     expect(finishRowWords('en', { contract: '2027-07-29', likely: '2027-07-15', doneOn: null }).line).toBe('Likely 15 Jul 2027 at the pace so far · contract 29 Jul 2027');

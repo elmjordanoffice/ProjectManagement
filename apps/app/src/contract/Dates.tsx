@@ -12,7 +12,7 @@ import { Act, Acts, Done, Field, Go, Lines, ListPanel, NotSaved, Panel, Second, 
 import { useTRPCClient } from '../lib/trpc';
 import { useDeliveries, type CalendarRowView, type DatesView } from '../living/data';
 import { markTarget } from '../living/rules';
-import { markWords, monthWords, occurrenceWords, rowTitle, ruleWords, workingDaysWords } from '../living/words';
+import { monthWords, occurrenceWords, rowTitle, ruleWords, stateWords, workingDaysWords } from '../living/words';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { PAGE_HREF } from '../shell/nav';
 import { Clause } from './clauses';
@@ -46,12 +46,14 @@ export function DatesList({ view, shares, readOnly, onRow, onShare, onPut, onClo
   const row = (r: CalendarRowView): Item => {
     const o = r.occurrence;
     const late = daysPast(r, view.today);
+    // Marked, or delivered and waiting for its party: nothing more is asked of its day.
+    const settled = !!o?.mark || !!o?.delivered;
     const notes = [
-      o?.mark ? markWords(locale, m, o.mark) : null,
+      o ? stateWords(locale, m, o) : null,
       r.owedBy ? words.undated.owes[r.owedBy] : null,
       r.linkState === 'changed' ? m.dates.checkAgain : null,
-      !o?.mark && o?.state === 'earlier' ? w.past : null,
-      !o?.mark && !late && o?.remindFrom && (!r.rule || r.rule.remindDays > 0) ? (o.remindFrom <= view.today ? w.began : interpolate(w.from, { date: formatDate(locale, o.remindFrom, 'medium') })) : null,
+      !settled && o?.state === 'earlier' ? w.past : null,
+      !settled && !late && o?.remindFrom && (!r.rule || r.rule.remindDays > 0) ? (o.remindFrom <= view.today ? w.began : interpolate(w.from, { date: formatDate(locale, o.remindFrom, 'medium') })) : null,
       !o?.on && r.rule ? ruleWords(locale, m, r.rule) : null,
     ];
     return {
@@ -122,7 +124,7 @@ export function DatePanel({ row, view, clauses, readOnly, onEdit, onClose }: { r
   const [stopping, setStopping] = useState(false);
   const o = row.occurrence;
   // A finished project's dates are read and no more.
-  const target = readOnly ? null : markTarget(row);
+  const target = readOnly || o?.delivered ? null : markTarget(row);
   const rule = !readOnly && (row.source === 'fact' || row.source === 'rule') ? row.rule : null;
   const version = rule ? view.versions[rule.id] : undefined;
   // A review window leads to the milestone it follows; a delivery's id is not a task's.
@@ -168,7 +170,7 @@ export function DatePanel({ row, view, clauses, readOnly, onEdit, onClose }: { r
     row.rule && row.source !== 'plan' ? { label: w.rule, value: ruleWords(locale, m, row.rule, new Map(row.planTask ? [[row.planTask.id, row.planTask.name]] : [])) } : null,
     source ? { label: w.inContract, value: source } : null,
     row.owedBy ? { label: w.owes, value: m.dates.rule.sides[row.owedBy] } : null,
-    o?.remindFrom && !o.mark && o.state !== 'earlier' && !late && (!row.rule || row.rule.remindDays > 0) ? { label: w.reminder, value: o.remindFrom <= view.today ? w.began : interpolate(w.from, { date: formatDate(locale, o.remindFrom, 'medium') }) } : null,
+    o?.remindFrom && !o.mark && !o.delivered && o.state !== 'earlier' && !late && (!row.rule || row.rule.remindDays > 0) ? { label: w.reminder, value: o.remindFrom <= view.today ? w.began : interpolate(w.from, { date: formatDate(locale, o.remindFrom, 'medium') }) } : null,
     row.planTask && row.planTask.name !== rowTitle(m, row) ? { label: w.plan, value: isolate(row.planTask.name) } : null,
     o?.mark?.note ? { label: w.note, value: isolate(o.mark.note) } : null,
   ].filter((pair) => pair !== null);
@@ -192,7 +194,8 @@ export function DatePanel({ row, view, clauses, readOnly, onEdit, onClose }: { r
       }
     >
       <View style={{ gap: 18 }}>
-        {o?.mark ? <Done words={markWords(locale, m, o.mark)} undo={target ? () => act.mutate({ is: 'unmark', said: m.dates.unmarked }) : undefined} landing="mark" /> : null}
+        {o?.delivered ? <Words weight="600">{stateWords(locale, m, o)}</Words> : null}
+        {o?.mark ? <Done words={stateWords(locale, m, o)!} undo={target ? () => act.mutate({ is: 'unmark', said: m.dates.unmarked }) : undefined} landing="mark" /> : null}
         {row.linkState === 'changed' ? <Words>{m.dates.checkAgainHint}</Words> : null}
         <Pairs of={pairs} />
         {target && !o?.mark ? <Field label={m.dates.markNote} kind="lines" value={note} onChange={(text) => setNote(text.slice(0, 500))} /> : null}

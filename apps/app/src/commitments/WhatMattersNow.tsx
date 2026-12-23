@@ -156,7 +156,8 @@ export function WhatMattersNow() {
   const focus = new Set(mine.focus);
   const next = mine.next ? index.get(mine.next) : undefined;
   const nextReason = next ? reasonText(t.locale, next, nameOf, me) : null;
-  const open = mine.mine.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
+  // What they delivered waits for its party, so no check-in is asked on it (E168).
+  const open = mine.mine.map((id) => index.get(id)).filter((c): c is Commitment => !!c && !c.delivered);
   const waiting = waitingOnMe(data);
   const iWaitOn = mine.iWaitOn.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
   if (asking.current.projectId !== (project?.id ?? null)) asking.current = { projectId: project?.id ?? null, ids: new Set() };

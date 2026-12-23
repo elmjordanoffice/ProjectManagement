@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { View } from 'react-native';
-import { dayNumber, feeBar, isoOfDay, missed, terms, TERMS_WIDE, type TermFacts, type TermsDrawn } from '@almodeer/charts';
+import { dayNumber, feeBar, isoOfDay, terms, TERMS_WIDE, type TermFacts, type TermsDrawn } from '@almodeer/charts';
 import { contractPageWords, formatDate, interpolate, ofHundred, pluralise, slipDue, slipWords, type Locale } from '@almodeer/i18n';
 import type { Day, Due } from '../../kit/hand';
 import { useLook } from '../../kit/look';
@@ -15,6 +15,8 @@ export interface TermsDate {
   name: string;
   due: Due;
   met: boolean;
+  /** It was delivered on that day and waits for its party: neither done nor late, whatever today is. */
+  delivered?: boolean;
   /** Said after a met date in the place of "done": what became of the share it releases. */
   after?: string | null;
 }
@@ -49,9 +51,12 @@ const onFlag = (name: string): string => (name.length <= FLAG ? name : `${name.s
 /** How late a date is that was missed: from its later day, while the contract gives two. */
 const daysLate = (due: Due, today: Day) => Math.max(0, dayNumber(today) - dayNumber(due.or && due.or > due.on ? due.or : due.on));
 
+/** The same for a date on the line: nothing once it was met, or while what it is for waits for its party. */
+const lateOf = (d: TermsDate, today: Day) => (d.met || d.delivered ? 0 : daysLate(d.due, today));
+
 const factsOf = ({ today, dates, shares }: TermsProps): TermFacts => ({
   today: dayNumber(today),
-  dates: dates.map((d) => ({ on: dayNumber(d.due.on), or: d.due.or ? dayNumber(d.due.or) : null, met: d.met })),
+  dates: dates.map((d) => ({ on: dayNumber(d.due.on), or: d.due.or ? dayNumber(d.due.or) : null, met: d.met, delivered: d.delivered ?? false })),
   shares: shares.map((s) => {
     const at = dates.findIndex((d) => d.id === s.date);
     return { part: s.percent, date: at < 0 ? null : at, ...(s.met === undefined ? {} : { met: s.met }) };
@@ -64,9 +69,9 @@ function termsSaid(locale: Locale, { today, dates, shares }: TermsProps): string
   const at = { locale, today };
   const said = dates.map((d) => {
     const date = slipDue(at, d.due);
-    const late = d.met ? 0 : daysLate(d.due, today);
+    const late = lateOf(d, today);
     if (late > 0) return interpolate(w.saidLate, { date, name: d.name, late: pluralise(locale, w.late, late) });
-    return interpolate(w.said, { date, name: d.name }) + (d.met ? ` (${d.after ?? w.done})` : '');
+    return interpolate(w.said, { date, name: d.name }) + (d.met ? ` (${d.after ?? w.done})` : d.delivered ? ` (${w.delivered})` : '');
   });
   const fee = shares.map((s) => interpolate(w.share, { percent: ofHundred(locale, s.percent), trigger: s.trigger }));
   return [...said, ...fee].join(locale === 'ar' ? '، ' : ', ');
@@ -167,7 +172,7 @@ function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
     );
   }
   const date = of.dates[piece.i]!;
-  const late = date.met ? 0 : daysLate(date.due, of.today);
+  const late = lateOf(date, of.today);
   return (
     <Words as="note" weight="500" piece>
       <Words weight="600">{slipDue({ locale, today: of.today }, date.due, true)}</Words>
@@ -179,11 +184,11 @@ function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
             {pluralise(locale, w.late, late)}
           </Words>
         </>
-      ) : date.met ? (
+      ) : date.met || date.delivered ? (
         <>
           {' '}
           <Words weight="400" tone="mute">
-            {date.after ?? w.done}
+            {date.met ? (date.after ?? w.done) : w.delivered}
           </Words>
         </>
       ) : null}
@@ -203,7 +208,7 @@ function Standing({ of, said }: { of: TermsProps; said: string }) {
         {of.shares.map((share, i) => {
           const date = of.dates.find((d) => d.id === share.date) ?? null;
           const met = share.met ?? date?.met ?? false;
-          const late = date && !met && missed({ on: dayNumber(date.due.on), or: date.due.or ? dayNumber(date.due.or) : null, met: date.met }, facts.today) ? daysLate(date.due, of.today) : 0;
+          const late = date && !met ? lateOf(date, of.today) : 0;
           return (
             <View key={share.id} role="listitem" style={{ flexDirection: 'row', columnGap: 14 }}>
               <Words weight="600" figures piece style={{ flexShrink: 0, minWidth: 52 * scale }}>
@@ -225,6 +230,8 @@ function Standing({ of, said }: { of: TermsProps; said: string }) {
                           {pluralise(locale, w.late, late)}
                         </Words>
                       </>
+                    ) : date.delivered ? (
+                      ` · ${w.delivered}`
                     ) : null}
                   </Words>
                 ) : (

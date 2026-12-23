@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DueRule, FactLink } from '@almodeer/domain';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
-import { listOf, logOutcome, markWords, moneyWords, monthWords, nonWorkingWords, occurrenceWords, rowTitle, ruleWords, sourceWords, workingDaysWords } from './words';
+import { listOf, logOutcome, markWords, moneyWords, monthWords, nonWorkingWords, occurrenceWords, rowTitle, ruleWords, sourceWords, stateWords, workingDaysWords } from './words';
 
 const link: FactLink = { id: '00000000-0000-4000-8000-000000000001', key: 'milestone:start', hash: 'a'.repeat(64), label: 'Start Date' };
 
@@ -185,6 +185,13 @@ describe('what a marked date says of itself', () => {
     expect(markWords('ar', ar, { status: 'done', note: null, on: '2026-10-28' })).toBe('أُنجز في 28 أكتوبر 2026');
     expect(markWords('en', en, { status: 'done', note: null, on: null })).toBe('Done');
     expect(markWords('en', en, { status: 'not_needed', note: null, on: null })).toBe('Not needed');
+  });
+
+  it('says a milestone delivered and waiting for its party beside its name', () => {
+    const delivered = { on: '2027-03-07', candidates: null, nonWorking: false, state: 'marked', mark: null, delivered: { on: '2027-03-10', daysAfter: 3, to: 'client' } } as never;
+    expect(stateWords('en', en, delivered)).toBe('Delivered on 10 March 2027, 3 days after its date, waiting for the client');
+    expect(stateWords('ar', ar, delivered)).toBe('سُلِّم في 10 مارس 2027، بعد موعده بـ3 أيام، وهو بانتظار العميل');
+    expect(stateWords('en', en, { mark: null })).toBeNull();
   });
 });
 

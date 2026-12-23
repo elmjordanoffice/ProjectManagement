@@ -46,6 +46,7 @@ export const sponsorAr: typeof sponsorEn = {
       nextNoDue: 'المَعلَم التالي «{milestone}»، ويُتوقَّع إنجازه في {expected}.',
       nextDue: 'المَعلَم التالي «{milestone}»، والاستحقاق {due}.',
       nextNoDate: 'المَعلَم التالي «{milestone}».',
+      delivered: '«{milestone}»: {delivered}.',
       noneDone: 'لم يُنجَز أي مَعلَم بعد.',
       allDone: 'أُنجزت المعالم كلها.',
       none: 'لا يتضمن الجدول الزمني معالم بعد. وستظهر هنا بعد أن يضيفها مدير المشروع.',

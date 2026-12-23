@@ -191,7 +191,7 @@ function Body({ data }: { data: PortfolioProject }) {
   const p = t.m.portfolio.project;
   const row = data.row;
   const counts = row.counts;
-  const { shown, doneDays } = rowFinish(row);
+  const { shown, doneDays, deliveredDays } = rowFinish(row);
   const canOpen = session.projects.some((x) => x.id === row.id);
   const decisions = counts ? (
     <Block title={p.decisions.title} testID="portfolio-decisions">
@@ -255,7 +255,7 @@ function Body({ data }: { data: PortfolioProject }) {
     <View style={{ gap: space[5] }}>
       <View style={{ gap: space[2] }}>
         <Text variant={t.layout === 'phone' ? 'body' : 'headline'} weight="400" testID="portfolio-project-sentence">
-          {row.needsManager ? t.m.portfolio.finish.waits : projectSentence(t.locale, { ...row, status: shown, doneDays })}
+          {row.needsManager ? t.m.portfolio.finish.waits : projectSentence(t.locale, { ...row, status: shown, doneDays, deliveredDays })}
         </Text>
         {/* The sentence says the status and since when; under it, only when it was worked out. */}
         {row.updated ? (

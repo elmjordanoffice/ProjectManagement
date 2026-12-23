@@ -28,6 +28,8 @@ export const contractPageEn = {
     alone: 'Dates in the contract',
     late: plural({ one: '1 day late', other: '{count} days late' }),
     done: 'done',
+    /** Delivered, and waiting for whom it is owed to. */
+    delivered: 'delivered',
     notRequested: 'fee not requested yet',
     requested: 'requested',
     paid: 'paid',

@@ -83,6 +83,12 @@ describe('every date of a change, on both bases', () => {
     expect([d.moved, d.deferred, d.backOnDates]).toEqual([[], [], { plan: [], pace: [] }]);
   });
 
+  it('leaves out a milestone delivered and waiting for its party, whose date is met or was missed already (E168)', () => {
+    const d = datesOf(plan({ schedule: { ...schedule, tasks: schedule.tasks.map((t) => (t.name === 'Go-live' ? { ...t, deliveredOn: '2027-01-27' } : t)) } }), []);
+    expect(d.milestones.map((m) => m.name)).toEqual(['Build']);
+    expect(d.missed).toEqual({ plan: 0, pace: 1 });
+  });
+
   it('says which commitments come back on their dates on each basis: a change can save a day if all goes to plan and not at the pace so far', () => {
     const d = datesOf(plan(), [{ kind: 'overlap', linkId: L.buildTest, fromTaskId: T.build, percent: 80 }]);
     expect(d.key.dates.earliest <= '2027-01-27').toBe(true);

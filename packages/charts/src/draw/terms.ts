@@ -15,6 +15,8 @@ export interface TermDate {
   on: number;
   or: number | null;
   met: boolean;
+  /** What it is for was delivered on `on` and waits for its party, so it is neither met nor missed (docs/architecture.md 3.19). */
+  delivered?: boolean;
   /** A place a date stood at, once the contract no longer holds it. */
   left?: number | null;
 }
@@ -64,7 +66,7 @@ export interface TermsDrawn {
   feet: TermPlace[];
 }
 
-export const missed = (date: Pick<TermDate, 'on' | 'or' | 'met'>, today: number): boolean => !date.met && Math.max(date.on, date.or ?? 0) < today;
+export const missed = (date: Pick<TermDate, 'on' | 'or' | 'met' | 'delivered'>, today: number): boolean => !date.met && !date.delivered && Math.max(date.on, date.or ?? 0) < today;
 
 /** The bar of the fee: its shares side by side, as wide as they are large. */
 export function feeBar(facts: TermFacts, width: number, y: number, h: number): { shapes: Shape[]; boxes: { x: number; w: number; met: boolean; late: boolean }[] } {

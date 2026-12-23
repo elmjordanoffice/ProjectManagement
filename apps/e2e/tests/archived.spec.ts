@@ -82,8 +82,8 @@ test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sit
   await expect(field).toBeVisible();
   await yousef.getByRole('button', { name: 'All my projects', exact: true }).click();
   await field.fill('released');
-  // Archived projects' results come after the active ones': the Qamar patient portal's passages on "release" fill the group's first five.
-  await yousef.getByRole('group', { name: 'In the documents' }).getByRole('option', { name: /^Show \d+ more$/ }).click();
+  // Archived projects' results come after the active ones': the Qamar patient portal's passages on "release" are the two shown.
+  await yousef.getByRole('group', { name: 'In the documents' }).getByRole('option', { name: /^\d+ more passages?$/ }).click();
   const guide = yousef.getByRole('option').filter({ hasText: 'Results are released after the doctor reviews them.' }).filter({ hasText: 'User guide' });
   await expect(guide.first()).toContainText('Qamar lab results app · Archived');
   await expectAccessible(yousef);

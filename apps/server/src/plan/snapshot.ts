@@ -5,9 +5,9 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import { sprintTotals, tenthsOf } from '../agile/totals';
-import { acceptedMilestones, doneDays } from '../status/doneDays';
+import { acceptedMilestones, deliveredMilestones, doneDays } from '../status/doneDays';
 import { sharedLoad } from '../today/shared';
-import { contractDatesOf, contractDateState, countedDeadline, deadlinesOf, dueOf, flowReleaseForecasts, isLate, isWaiting, projectDayOf, releaseForecasts, waitingOnOf, type ContractDateState, type DueSource, type GivenDate, type PartyKind, type SprintTotals } from '@almodeer/domain';
+import { contractDatesOf, contractDateState, countedDeadline, deadlinesOf, deliveredOf, dueOf, flowReleaseForecasts, isLate, isWaiting, projectDayOf, releaseForecasts, waitingOnOf, type ContractDateState, type Delivered, type DeliveredTo, type DueSource, type GivenDate, type PartyKind, type SprintTotals } from '@almodeer/domain';
 import {
   createCalendar,
   formatPredecessors,
@@ -176,6 +176,8 @@ export interface PlanData {
   myUserId: string;
   /** The day each done task was done, or null when none is recorded (apps/server/src/status/doneDays.ts). */
   doneDays: ReadonlyMap<string, string | null>;
+  /** The milestones delivered and waiting for their party, each with the day it was delivered and whom it waits for. */
+  delivered: ReadonlyMap<string, { deliveredOn: string; deliveredTo: DeliveredTo }>;
   /**
    * How the work runs and its sprints, on a project whose work runs in sprints; null on every other
    * project. `done`: what each sprint finished, recorded at its close, and `finished`: in continuous
@@ -265,6 +267,7 @@ async function readPlanNow(tx: Tx, projectId: string, myUserId: string): Promise
     managerPersonId: manager.rows[0]?.person_id ?? null,
     myUserId,
     doneDays: await doneDays(tx, projectId),
+    delivered: await deliveredMilestones(tx, projectId),
     agile: agileRow
       ? {
           ...agileRow,
@@ -347,6 +350,12 @@ export interface PlanTaskView {
   atPace: string | null;
   /** The day it was done (`doneDays`); null while it is not, and when no day is recorded. A summary's is its last task's. */
   doneOn: string | null;
+  /**
+   * There when it is a milestone delivered and waiting for its party (`isDelivered` in packages/domain/src/trouble.ts):
+   * the day, and how many calendar days after its date. It is then neither done, late, behind nor waiting, and no
+   * day is given for it to land.
+   */
+  delivered?: Delivered | null;
   lateStart: string;
   lateFinish: string;
   totalSlack: number;
@@ -369,13 +378,13 @@ export interface PlanTaskView {
   dueSource: DueSource | null;
   /** The contract's days for it, the earlier first: none, one, or two while it gives two (`deadlinesOf`). The first is its `due`, and the one that counts. */
   deadlines: GivenDate[];
-  /** Not done and past its due date; the same test as its commitment's. A phase is late while a piece in it is. */
+  /** Not done, not delivered and past its due date; the same test as its commitment's. A phase is late while a piece in it is. */
   late: boolean;
   /** It has not started, and something before it still keeps it from starting (`waitingOn`). A phase waits when it has fallen back only because its pieces wait. */
   waiting: boolean;
   /** Below its plan on its own work: not late, and nothing before it holds it up. A phase is behind while a piece in it is. */
   behind: boolean;
-  /** Everything this task waits for is done (or started, for start-to-start links). */
+  /** Everything this task waits for is done (or started, for start-to-start links), and it is itself neither done nor delivered. */
   ready: boolean;
   /** The tasks it still waits for. */
   waitingOn: string[];
@@ -454,10 +463,11 @@ export interface PlanSnapshot {
    * The milestone that carries the contract's finish date (its deadline is the project's "finishes
    * on" date), such as Go-live. Null when no milestone carries it. `planned` is the plan's own date, for
    * the Schedule's cells and the move of unfinished work alone; `expected` is its date if the rest goes to
-   * plan, and `doneOn` the day it was done, never the planned day (E144). Its date at the pace so far is
+   * plan, and `doneOn` the day it was done, never the planned day (E144); `delivered`, the day it was delivered
+   * while it waits for its party (E168). Its date at the pace so far is
    * the finish forecast's, which `status.read` returns.
    */
-  keyDate: { taskId: string; name: string; deadline: string; source: string | null; planned: string; late: boolean; expected: string | null; doneOn: string | null } | null;
+  keyDate: { taskId: string; name: string; deadline: string; source: string | null; planned: string; late: boolean; expected: string | null; doneOn: string | null; delivered?: Delivered } | null;
   /** Where the plan's own work ends, and the top-level phase that ends last there; `expected`: where it ends if the rest goes to plan, null once nothing is left. */
   planEnd: { finish: string; phase: string | null; expected: string | null };
   /**
@@ -465,8 +475,8 @@ export interface PlanSnapshot {
    * neither waiting nor late (UX-13): what a waiting task waits for is counted, not the task.
    * `datesMissed`: contract dates that have passed with their work not done; `datesExpectedMissed`: those
    * still ahead that the work passes even if the rest goes to plan. They are two counts, never one.
-   * `datesMetLate`: those whose work is done, after the date. `noDatePassed`: there are contract dates, and
-   * none of them passed before its work was done, as far as every done day is known.
+   * `datesMetLate`: those whose work was done or delivered after the date. `noDatePassed`: there are contract dates,
+   * and none of them passed before its work was done or delivered, as far as every such day is known.
    */
   counts: { tasks: number; late: number; behind: number; critical: number; datesMissed: number; datesExpectedMissed: number; datesMetLate: number; noDatePassed: boolean; done: number };
   /**
@@ -784,6 +794,10 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     const { due, dueSource } = summary && !row.deadline ? { due: null, dueSource: null } : dueOf({ deadline: row.deadline, altDeadline: row.alt_deadline, baselineFinish: saved?.finish ?? null, finish: s.finish });
     const altDeadline = row.alt_deadline ? { date: row.alt_deadline, source: row.alt_deadline_source } : null;
     const doneOn = summary || status !== 'done' ? null : (data.doneDays.get(s.id) ?? null);
+    const delivery = summary ? undefined : data.delivered.get(s.id);
+    const deliveredOn = delivery?.deliveredOn ?? null;
+    const deadlines = deadlinesOf({ deadline: row.deadline, deadlineSource: row.deadline_source, altDeadline });
+    const delivered = deliveredOf({ status, ...delivery, dates: dueSource === 'deadline' ? deadlines.map((d) => d.date) : due ? [due] : [] });
     // Its actual finish is the day it was done: a milestone delivered before the plan was marked finished that day (E164), and started no later.
     const actualFinishOn = row.actual_finish_on ? doneOn : null;
     const actualStartOn = summary ? null : (row.actual_start_on ?? null);
@@ -810,17 +824,18 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       notes: row.notes,
       start: s.start,
       finish: s.finish,
-      expected: status === 'done' ? null : ahead(sprinted?.dated.has(s.id) ? s.finish : movedDates.get(s.id)?.finish),
-      left: status === 'done' || summary ? null : (caughtUp.get(s.id) ?? { start: s.start, finish: s.finish }),
-      canStartOn: summary || !isWaiting({ status, waitingOn }) || sprinted?.dated.has(s.id) ? null : (movedDates.get(s.id)?.start ?? null),
-      atPace: status === 'done' ? null : ahead(paceOf.get(s.id)),
+      expected: status === 'done' || delivered ? null : ahead(sprinted?.dated.has(s.id) ? s.finish : movedDates.get(s.id)?.finish),
+      left: status === 'done' || delivered || summary ? null : (caughtUp.get(s.id) ?? { start: s.start, finish: s.finish }),
+      canStartOn: summary || !isWaiting({ status, deliveredOn, waitingOn }) || sprinted?.dated.has(s.id) ? null : (movedDates.get(s.id)?.start ?? null),
+      atPace: status === 'done' || delivered ? null : ahead(paceOf.get(s.id)),
       doneOn,
+      delivered,
       lateStart: s.lateStart,
       lateFinish: s.lateFinish,
       totalSlack: s.totalSlack,
       freeSlack: s.freeSlack,
       critical: s.critical,
-      deadlineMissed: s.deadlineMissed,
+      deadlineMissed: s.deadlineMissed && !delivered,
       progress: s.progress,
       predecessors: formatPredecessors(
         (incoming.get(s.id) ?? []).map((l) => ({ predecessorId: l.predecessor_id, type: l.type, lag: { value: l.lag, unit: l.lag_unit } })),
@@ -831,11 +846,11 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       variance: saved ? variance(s, saved, calendar) : null,
       due,
       dueSource,
-      deadlines: deadlinesOf({ deadline: row.deadline, deadlineSource: row.deadline_source, altDeadline }),
-      late: !summary && isLate({ status, due }, today),
-      waiting: !summary && isWaiting({ status, waitingOn }),
+      deadlines,
+      late: !summary && isLate({ status, due, deliveredOn }, today),
+      waiting: !summary && isWaiting({ status, deliveredOn, waitingOn }),
       behind: false,
-      ready: !summary && row.status !== 'done' && waitingOn.length === 0,
+      ready: !summary && row.status !== 'done' && !delivered && waitingOn.length === 0,
       waitingOn,
       commentCount: row.comments,
       owedToPartyId: summary ? null : row.owed_to_party_id,
@@ -865,7 +880,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
   // pieces say: late or behind when one of them is, and otherwise waiting when it has fallen back only because
   // its pieces wait, so its word never disagrees with the plan's counts.
   const fallenBack = (t: PlanTaskView) => t.progress === 'behind' || t.progress === 'late';
-  for (const t of tasks) t.behind = !t.summary && t.status !== 'done' && !t.late && !t.waiting && fallenBack(t);
+  for (const t of tasks) t.behind = !t.summary && t.status !== 'done' && !t.delivered && !t.late && !t.waiting && fallenBack(t);
   for (const t of [...tasks].reverse()) {
     if (!t.summary || t.status === 'done') continue;
     const pieces = under.get(t.id) ?? [];
@@ -887,7 +902,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
   // A contract date with two dates open counts by the earlier, as the reminder and the status rule do.
   const datesFor = (t: PlanTaskView) => contractDatesOf({ ...t, altDeadline: t.altDeadline?.date ?? null, altDeadlineSource: t.altDeadline?.source ?? null }, t.id === key?.id).map((d) => d.date);
   for (const t of leaves) t.contractDate = datesFor(t).length > 0;
-  const dated = leaves.filter((t) => t.contractDate).map((t) => ({ task: t, due: datesFor(t)[0]!, state: contractDateState({ done: t.status === 'done', doneOn: t.doneOn, dates: datesFor(t) }, today) }));
+  const dated = leaves.filter((t) => t.contractDate).map((t) => ({ task: t, due: datesFor(t)[0]!, state: contractDateState({ done: t.status === 'done', doneOn: t.doneOn, deliveredOn: t.delivered?.on, dates: datesFor(t) }, today) }));
   const standing = (state: ContractDateState) => dated.filter((d) => d.state === state);
   const expectedMissed = standing('ahead').filter((d) => d.task.expected !== null && d.task.expected > d.due);
   const lastPhase = tasks.filter((t) => t.parentId === null && t.finish === result.projectFinish).at(-1);
@@ -933,7 +948,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     issues: result.issues,
     baseline: data.baseline ? { savedOn: projectDayOf({ today, timeZone: data.project.time_zone, now: new Date() }, data.baseline.saved_at), savedBy: data.baseline.saved_by } : null,
     keyDate: key
-      ? { taskId: key.id, name: key.name, deadline: key.deadline!, source: key.deadlineSource, planned: key.finish, late: key.finish > key.deadline!, expected: key.expected, doneOn: key.doneOn }
+      ? { taskId: key.id, name: key.name, deadline: key.deadline!, source: key.deadlineSource, planned: key.finish, late: key.finish > key.deadline! && !key.delivered, expected: key.expected, doneOn: key.doneOn, ...(key.delivered ? { delivered: key.delivered } : {}) }
       : null,
     planEnd: { finish: result.projectFinish, phase: lastPhase?.name ?? null, expected: expectedEnd },
     counts: {

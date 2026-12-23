@@ -4,7 +4,7 @@
  * date comes from; and a rule as a sentence. Everything here only words what code computed.
  */
 import { weekdayOf, type CalendarRow, type DueRule, type Occurrence, type Offset, type SourceLabel } from '@almodeer/domain';
-import { contractSource, doneText, formatDate, formatMoneyMinor, intlTag, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { contractSource, deliveredText, doneText, formatDate, formatMoneyMinor, intlTag, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 
 /** A calendar date as words with its weekday: "Wednesday 24 March 2027". */
 export function fullDay(locale: Locale, iso: string): string {
@@ -142,6 +142,12 @@ export function rowTitle(m: Messages, row: Pick<CalendarRow, 'label' | 'source' 
 /** What a marked row says of itself: "Done 28 October 2026", "Done" with no day recorded, or "Not needed". */
 export function markWords(locale: Locale, m: Messages, mark: NonNullable<Occurrence['mark']>): string {
   return mark.status === 'done' ? doneText(locale, mark.on) : m.dates.marked[mark.status];
+}
+
+/** What a row says beside its name: its mark, or, for a milestone that waits for its party, "Delivered on 10 March 2027, waiting for the client". */
+export function stateWords(locale: Locale, m: Messages, o: Pick<Occurrence, 'mark' | 'delivered'>): string | null {
+  if (o.mark) return markWords(locale, m, o.mark);
+  return o.delivered ? deliveredText(locale, o.delivered) : null;
 }
 
 /** "March 2027": the heading of a month under "Later". */
