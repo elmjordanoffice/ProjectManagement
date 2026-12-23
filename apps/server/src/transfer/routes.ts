@@ -144,7 +144,7 @@ export function transferRoutes({ env, db, pdf, session, orgHeader }: Deps) {
         ).rows.map((r) => [`${r.task_id}:${r.person_id}`, r.expected_on]),
       );
       const withExpected = rows.map((r) => ({ ...r, owners: r.owners.map((o) => ({ ...o, expectedOn: expected.get(`${r.taskId}:${o.personId}`) ?? null })) }));
-      return { project, sheet: partyCommitmentsSheet(withExpected, language) };
+      return { project, sheet: partyCommitmentsSheet(withExpected, language, today) };
     });
     if (!result) return refuse(c, 404, 'not_found');
     const m = messages(language);

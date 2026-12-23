@@ -244,6 +244,16 @@ describe('the seeded patient portal on 10 March 2027 (section 5.4)', () => {
     expect(items('finish_after_contract')).toEqual([{ kind: 'forecast', id: planId('m6'), name: 'Go-live', date: '2027-08-31', source: 'Clause 4.4', expected: '2027-12-08' }]);
   });
 
+  it('the schedule ring counts no date as missed, or going to be, once its milestone is delivered and waits for its party (E168)', async () => {
+    const records = seedRecords(await seedProject());
+    const delivered = { on: '2027-03-09', daysAfter: 2 };
+    const waits = (id: string) => ({ ...records, contractDates: records.contractDates.map((d) => (d.taskId === id ? { ...d, delivered } : d)) });
+    const names = (r: RingRecords, key: string) => ring(healthRings(r), 'schedule').checks.find((c) => c.key === key)!.items.map((i) => i.name);
+    expect([names(records, 'dates_missed'), names(waits(planId('m2')), 'dates_missed')]).toEqual([['Solution design accepted'], []]);
+    expect(names(waits(planId('m6')), 'dates_expected_missed')).not.toContain('Go-live');
+    expect(names({ ...records, forecast: { ...records.forecast, delivered } }, 'finish_after_contract')).toEqual([]);
+  });
+
   it('the finance ring: 1 needs attention, the forecast at the rate so far above the budget', async () => {
     const f = ring(healthRings(seedRecords(await seedProject())), 'finance');
     expect([f.attention, f.noData]).toEqual([1, 0]);

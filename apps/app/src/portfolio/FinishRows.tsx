@@ -39,6 +39,9 @@ function diamond(x: number, y: number, size = MARK.diamond): string {
   return `${x},${y - r} ${x + r},${y} ${x},${y + r} ${x - r},${y}`;
 }
 
+/** The row as its bar is drawn: delivered and waiting for its party (E168), on the day it was delivered, as its words say; with no manager, no finish. */
+const asDrawn = (r: PortfolioRow) => (r.needsManager ? { ...r, likely: null, doneOn: null } : r.deliveredOn && !r.doneOn ? { ...r, likely: r.deliveredOn } : r);
+
 /** The row's words: its finish, its contract date and, past it, "After its contract date" in red. */
 function Words({ row }: { row: PortfolioRow }) {
   const t = useTheme();
@@ -112,7 +115,7 @@ function Wide({ rows, today, width, drawing, dir, onOpen }: { rows: readonly Por
     const name = formatDate(t.locale, iso, 'month');
     return withYear ? `${name} ${yearOf.format(Number(iso.slice(0, 4)))}` : name;
   };
-  const layout = layoutFinishRows({ rows, today, width: trackWidth, dir, monthWidth: (day, y) => labelWidth(monthName(day, y), 'caption') });
+  const layout = layoutFinishRows({ rows: rows.map(asDrawn), today, width: trackWidth, dir, monthWidth: (day, y) => labelWidth(monthName(day, y), 'caption') });
   const cap = t.text('caption').lineHeight;
   const months = layout.ticks.flatMap((tick) => (tick.label ? [{ day: tick.day, name: monthName(tick.day, !!tick.year), ...tick.label }] : []));
   const todayWidth = labelWidth(p.finish.today, 'caption');
@@ -216,7 +219,7 @@ function Wide({ rows, today, width, drawing, dir, onOpen }: { rows: readonly Por
 function Cards({ rows, width, dir, onOpen }: { rows: readonly PortfolioRow[]; width: number; dir: Dir; onOpen: (id: string) => void }) {
   const t = useTheme();
   const inner = width;
-  const bars = layoutFinishBars({ rows: rows.map((r) => (r.needsManager ? { ...r, likely: null, doneOn: null } : r)), width: inner, dir });
+  const bars = layoutFinishBars({ rows: rows.map(asDrawn), width: inner, dir });
   const thickness = 8;
   const height = MARK.diamond + 4;
   const mid = height / 2;

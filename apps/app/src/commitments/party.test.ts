@@ -150,6 +150,23 @@ describe('the Next step’s sentence', () => {
   });
 });
 
+describe('a milestone delivered and waiting for an answer', () => {
+  const delivery = (on: string | null) => ({ on, daysAfter: on ? 0 : null, answerBy: null });
+  it('is never the next thing for whoever delivered it, nor theirs at risk', () => {
+    const theirs = { ...colleague, overdue: false, delivered: delivery('2027-02-19') };
+    expect(mostUrgent([theirs, data], ME)?.taskId).toBe('data');
+    expect(ownAtRisk({ ...review, overdue: false, delivered: delivery('2027-02-27'), owners: [{ personId: ME, name: 'Salma Rahman', confidence: 'at_risk' }] }, ME, TODAY)).toBe(false);
+  });
+
+  it('is linked with the day it was delivered, once they were asked about it', () => {
+    const link = (c: PartyRow, locale: 'en' | 'ar' = 'en') => linkItem(locale === 'en' ? en : ar, locale, linksBetween([c, data], [{ predecessorId: 'm2', successorId: 'data' }]).get('data')!.waitsOn[0]!).replace(/[\u2068\u2069]/g, '').replace(/\u00a0/g, ' ');
+    expect(link({ ...m2, overdue: false, delivered: delivery('2027-03-05') })).toBe('Solution design accepted (delivered on 5 Mar)');
+    expect(link({ ...m2, overdue: false, delivered: delivery('2027-03-05') }, 'ar')).toBe('«Solution design accepted» (سُلِّم في 5 مارس)');
+    // Until then their page says nothing of a delivery.
+    expect(link({ ...m2, overdue: false, delivered: delivery(null) })).toBe('Solution design accepted (due 7 Mar)');
+  });
+});
+
 describe('how the commitments on a guest’s page wait on one another', () => {
   const rows = [review, m2, sdd, ux, data];
   const links = [

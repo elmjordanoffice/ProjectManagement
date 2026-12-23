@@ -200,8 +200,8 @@ export const commitmentsRouter = router({
    * yet is never late to them: it names the rows of their own page it waits for (`heldUpBy`), and says
    * only that the project team holds it up for anything else (`forProjectTeam`). Who waits on a row is
    * named only where they are of the reader's own side; for anyone else it says that the project team
-   * waits (`teamWaits`; E165). The party's name lets
-   * the page say plainly when one of the three groups is empty.
+   * waits (`teamWaits`; E165). A milestone delivered and waiting for their answer is not late (`delivered`;
+   * E168). The party's name lets the page say plainly when one of the three groups is empty.
    */
   party: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -222,6 +222,7 @@ export const commitmentsRouter = router({
           percentComplete: r.percent,
           kept: r.kept,
           doneOn: r.doneOn,
+          ...(r.delivered ? { delivered: r.delivered } : {}),
           overdue: r.overdue,
           waitsToStart: r.waitsToStart,
           heldUpBy: r.heldUpBy,

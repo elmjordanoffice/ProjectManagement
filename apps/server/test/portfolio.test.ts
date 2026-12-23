@@ -47,8 +47,9 @@ describe('the list, worst first, and each finish against its contract date (gate
       ['QPP', 'at_risk', '2027-03-08', '2027-12-08', null, '2027-08-31', false],
       // Qamar lab results app is on track, and its contract date is the nearest, so it comes before Wadi Ghaim refill app. Its key
       // date's milestone, Go-live, was done on 28 October 2026, the day it was delivered, and its finish is that day: not the day Qamar
-      // accepted it, and never the 30 April 2026 the Schedule planned (E144 and E164). It reads Finished.
-      ['QLR', 'on_track', '2026-11-10', '2026-10-28', '2026-10-28', '2026-09-30', false],
+      // accepted it, and never the 30 April 2026 the Schedule planned (E144 and E164). It reads Finished. A finish after the contract
+      // date stopped counting on the day it was delivered (E168), so 5 working days later, on 4 November, it was on track.
+      ['QLR', 'on_track', '2026-11-04', '2026-10-28', '2026-10-28', '2026-09-30', false],
       ['WGR', 'on_track', '2026-12-31', '2027-07-15', null, '2027-07-29', false],
     ]);
     const counts = portfolioCounts(rows);
@@ -84,8 +85,8 @@ describe('a finished project in the portfolio (E144)', () => {
   it('QLR reads its done day against its contract date, Finished, updated when its status last changed', async () => {
     const qlr = await p.api('noura').portfolio.project.query({ projectId: p.ids.qlr });
     // The status rule's finish is the done day, never the Schedule's planned 30 April 2026; the row and the word agree.
-    expect(qlr.row).toMatchObject({ status: 'on_track', since: '2026-11-10', likely: '2026-10-28', doneOn: '2026-10-28', contract: '2026-09-30' });
-    expect(portfolioFinish(qlr.row)).toEqual({ at: '2026-10-28', done: true, side: 'after', doneDays: 28 });
+    expect(qlr.row).toMatchObject({ status: 'on_track', since: '2026-11-04', likely: '2026-10-28', doneOn: '2026-10-28', contract: '2026-09-30' });
+    expect(portfolioFinish(qlr.row)).toEqual({ at: '2026-10-28', done: true, delivered: false, side: 'after', doneDays: 28, deliveredDays: null });
     expect(portfolioStatus(qlr.row)).toBe('finished');
     expect(projectSentence('en', { ...qlr.row, status: portfolioStatus(qlr.row), doneDays: portfolioFinish(qlr.row).doneDays })).toBe(
       'Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.',

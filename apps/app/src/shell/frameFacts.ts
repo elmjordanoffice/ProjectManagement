@@ -62,13 +62,17 @@ export function aroundOf({ loading, inOrganisation: inArea, allShown, held, proj
   return { kind: 'project', ...project, goLive };
 }
 
-/** Whether a project went live, and the day where it is known, for a reader who may know it (`status.finishes`). */
-export type WentLive = { done: boolean; on: string | null } | null;
+/**
+ * Whether a project went live, and the day where it is known, for a reader who may know it (`status.finishes`); `deliveredOn`
+ * while its milestone is delivered and waits for its party.
+ */
+export type WentLive = { done: boolean; on: string | null; deliveredOn?: string } | null;
 
 /**
  * A project's dates as the frame draws them: the contract's, and what the finish forecast gives. Once it is live, the day it went
  * live and nothing after it. Whoever reads no forecast has the contract's date and that day, where they may know it; where they
- * may not, or nobody gave the day, nothing is said past the contract's date, because the project may be over.
+ * may not, or nobody gave the day, nothing is said past the contract's date, because the project may be over. Nor while its
+ * milestone is delivered and waits for its party (E168): it isn't live, and no day after the delivery makes it late.
  */
 export function goLiveOf(finish: Finish | null, live: WentLive, project: { today: string; startsOn: string | null; finishesOn: string | null }): GoLiveProps | null {
   const due = finish?.contract?.date ?? project.finishesOn;
@@ -76,7 +80,8 @@ export function goLiveOf(finish: Finish | null, live: WentLive, project: { today
   const went: WentLive = finish ? { done: finish.finished !== null, on: finish.finished?.on ?? null } : live;
   const dates = { today: finish?.today ?? project.today, start: project.startsOn, due: { on: due } };
   if (went?.done && went.on) return { ...dates, lands: null, metOn: went.on };
-  if (!went || went.done) return { ...dates, lands: null, metOn: null, untold: true };
+  const waits = finish ? !!finish.delivered : !!live?.deliveredOn;
+  if (!went || went.done || waits) return { ...dates, lands: null, metOn: null, untold: true };
   return { ...dates, lands: finish?.contract ? { plan: finish.restToPlan?.on ?? null, pace: finish.atPace?.on ?? null } : null, metOn: null };
 }
 

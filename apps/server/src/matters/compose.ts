@@ -153,7 +153,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
   const planned = new Set(list.commitments.map((c) => c.taskId));
   const rows: ComingUp[] = [
     ...list.commitments
-      .filter((c) => !c.kept && !c.inProgressSince)
+      .filter((c) => !c.kept && !c.delivered && !c.inProgressSince)
       .map((c): ComingUp => ({
         kind: 'commitment', on: c.due, other: c.otherDue, taskId: c.taskId, name: c.name, milestone: c.milestone, confidence: c.confidence, waits: c.waitsToStart,
         owners: c.owners.flatMap((o) => { const p = sources.people.get(o.personId); return p ? [p] : []; }),
@@ -164,7 +164,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     ...[...dates.groups.passed, ...dates.groups.coming_up, ...dates.groups.later].flatMap((r): ComingUp[] => {
       const o = r.occurrence;
       const task = o?.subject?.kind === 'task' ? o.subject.id : (r.planTask?.id ?? null);
-      if (!o?.on || o.mark || r.source === 'review' || (task !== null && planned.has(task))) return [];
+      if (!o?.on || o.mark || o.delivered || r.source === 'review' || (task !== null && planned.has(task))) return [];
       return [{ kind: 'contract', on: o.on, label: r.label, clause: r.sourceLabel.kind === 'clause' ? r.sourceLabel.clause : r.sourceLabel.kind === 'written' ? r.sourceLabel.source : null, ruleId: r.rule?.id ?? null, factId: r.fact?.id ?? null }];
     }),
     ...deliveries.deliveries.flatMap((d): ComingUp[] => ((d.reviewState === 'open' || d.reviewState === 'ends_today') && d.reviewDue ? [{ kind: 'review', on: d.reviewDue, deliveryId: d.id, taskId: d.task.id, taskName: d.task.name }] : [])),

@@ -30,6 +30,7 @@ import type { Finish } from './finish';
 import { keyTaskOf, moveInputOf, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { chancesReplayed, replayFinish, type FinishChances } from './replay';
 import { contractDatesOf } from './status';
+import { isDelivered } from './trouble';
 import { dueOf as dueDateOf } from './trouble';
 import { addCalendarDays } from './workCalendar';
 
@@ -177,6 +178,8 @@ export interface WhatIfMilestone {
   done: boolean;
   /** The day it was done; null when none is recorded, and missing from a scenario applied before it was kept. */
   doneOn?: string | null;
+  /** The day it was delivered, while it waits for its party (`isDelivered` in trouble.ts): no change makes it late. Its dates below are when it would be done. */
+  deliveredOn?: string | null;
   dates: TwoDates;
   asIs: TwoDates;
 }
@@ -637,6 +640,7 @@ export function workOutScenario(
           owedToParty: t.owedToParty,
           done: t.status === 'done',
           doneOn: t.status === 'done' ? (t.finishedOn ?? null) : null,
+          ...(isDelivered(t) ? { deliveredOn: t.deliveredOn! } : {}),
           dates: two(now, finishIn(now, t.id)!, t.id),
           asIs: two(asIs, finishIn(asIs, t.id)!, t.id),
         },
@@ -644,12 +648,12 @@ export function workOutScenario(
     })
     .sort((a, b) => a.deadline.localeCompare(b.deadline) || a.name.localeCompare(b.name));
 
-  // 2. Commitments: assigned, unfinished leaf tasks, due as every page has them due: the earlier of the contract's dates, else
+  // 2. Commitments: assigned, unfinished leaf tasks, but what is delivered and waits for its party, which no change makes late; due as every page has them due: the earlier of the contract's dates, else
   // their baseline's finish, else the day the plan itself gives them, never the day unfinished work would move to.
   const planned = new Map(asIs.moved.before.tasks.map((t) => [t.id, t.finish]));
   const inFlow = new Set(plan.agile?.cadence === 'flow' ? plan.agile.items.map((i) => i.id) : []);
   const commitments = plan.schedule.tasks
-    .filter((t) => !parents.has(t.id) && t.status !== 'done' && (plan.people[t.id]?.owners.length ?? 0) > 0 && asIs.dates.has(t.id))
+    .filter((t) => !parents.has(t.id) && t.status !== 'done' && !isDelivered(t) && (plan.people[t.id]?.owners.length ?? 0) > 0 && asIs.dates.has(t.id))
     .flatMap((t): (WhatIfCommitment & { removed: boolean })[] => {
       const asIsFinish = finishIn(asIs, t.id)!;
       const { due } = dueDateOf({
@@ -708,7 +712,9 @@ export function workOutScenario(
     const movesOne = p.milestoneIds.some((m) => finishIn(now, m) !== finishIn(asIs, m));
     const read = (w: Worked) => {
       if (!anchor) return { earliest: null, likely: null };
-      const d = two(w, finishIn(w, anchor.id) ?? w.keyEarliest, anchor.id);
+      // How late a milestone was is a fact once it is delivered or done, which no change and no pace moves.
+      const landedOn = anchor.status === 'done' ? anchor.finishedOn : anchor.deliveredOn;
+      const d = landedOn ? { earliest: landedOn, likely: landedOn } : two(w, finishIn(w, anchor.id) ?? w.keyEarliest, anchor.id);
       return { earliest: penaltyAt(p, countedDeadline(anchor)!, d.earliest), likely: penaltyAt(p, countedDeadline(anchor)!, d.likely) };
     };
     return {

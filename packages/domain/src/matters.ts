@@ -10,7 +10,7 @@
  * answer yet: they are shown, and never counted.
  */
 import { blockedChains, mergeChains, type Commitment, type Confidence, type MeetingWith } from './commitments';
-import { calendarDaysBetween } from './forecast';
+import { calendarDaysBetween } from './workCalendar';
 import type { DecisionOption, RaidKind } from './registers';
 import type { SprintCard } from './sprintMoments';
 import {

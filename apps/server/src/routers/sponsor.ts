@@ -69,6 +69,8 @@ export function milestonesOf(run: StatusRun): MilestoneView[] {
           {
             done: date?.met ?? (task.percentComplete >= 100 || (task.owedToParty && accepted.has(t.id))),
             doneOn: task.finishedOn ?? null,
+            deliveredOn: task.deliveredOn,
+            deliveredTo: task.deliveredTo,
             due: date?.due ?? task.deadline,
             source: date?.source ?? task.deadlineSource,
             other: date?.other ?? null,
@@ -83,8 +85,8 @@ export function milestonesOf(run: StatusRun): MilestoneView[] {
     .sort((a, b) => placed(a).localeCompare(placed(b)) || a.name.localeCompare(b.name));
 }
 
-/** Where a milestone falls in the list: the day it was done, else when it is expected, else its due date. */
-const placed = (m: MilestoneView) => m.doneOn ?? m.restToPlan ?? m.atPace ?? m.due ?? '';
+/** Where a milestone falls in the list: the day it was done, or delivered and waits, else when it is expected, else its due date. */
+const placed = (m: MilestoneView) => m.doneOn ?? m.delivered?.on ?? m.restToPlan ?? m.atPace ?? m.due ?? '';
 
 /** A question the project manager asked the sponsor, as block 5 shows it, and as the sponsor's lines across projects carry it. */
 export type AskView = SponsorQuestion;

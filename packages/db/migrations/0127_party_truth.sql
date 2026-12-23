@@ -23,6 +23,12 @@
 --   party, and says of anyone else that the project team waits (`team_waits`; E165, 23 December 2026). It
 --   gave a client the name of every one of our people whose work waited on theirs.
 -- - The status's evidence (migration 0038) no longer counts an owner's "at risk" on a milestone already accepted.
+-- - A milestone delivered and waiting for its party is not late (E168, 23 December 2026): how late it was stopped on
+--   the day it was delivered, and nothing is asked of its owner. `app.milestone_waiting_since(task)` is that day;
+--   `app.work_pieces` carries it, and what reads lateness here reads it there. `app.delivered_milestones(project)`
+--   gives the days to whoever reads the plan, as `app.accepted_milestones` gives the accepted ones, and
+--   `app.my_party_delivered(project)` to a representative, of a delivery they were asked about. It is not done
+--   either: what waits for it still waits, and the status's evidence keeps it as unfinished work.
 
 -- A milestone owed to a party outside the team whose acceptance is recorded. Internal: it does not ask who reads.
 create function app.milestone_met(p_task uuid) returns boolean
@@ -34,9 +40,38 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     where t.id = p_task)
 $$;
 
--- Internal, as above.
+-- The day the delivery of a milestone that stands was made: as its party's acceptance records it, unless they sent
+-- it back and it has not been delivered again; for one owed to nobody, the day of the release that delivers it.
+-- Null when none is recorded. Internal, as above.
+create function app.milestone_delivered_day(p_task uuid) returns date
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select case when a.id is null then r.delivered_on when a.status <> 'defects' then a.delivered_on end
+  from public.plan_task t
+  left join public.acceptance a on a.task_id = t.id
+  left join public.release r on r.milestone_id = t.id
+  where t.id = p_task
+$$;
+
+-- The same day while the milestone waits: for its party to accept it, or, owed to nobody, for somebody to mark it
+-- done. Null once it is met or done (packages/domain/src/trouble.ts `isDelivered`). Internal, as above.
+create function app.milestone_waiting_since(p_task uuid) returns date
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select app.milestone_delivered_day(t.id) from public.plan_task t
+  where t.id = p_task and t.status <> 'done' and not app.milestone_met(t.id)
+$$;
+-- Whom a delivery waits for: the client, another party outside the team, or nobody (null), when it only waits to be
+-- marked done. Internal, as above.
+create function app.milestone_owed_to(p_task uuid) returns text
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select case when pa.kind in ('internal', 'sponsor') then null when pa.kind = 'client' then 'client' else 'party' end
+  from public.plan_task t join public.party pa on pa.id = t.owed_to_party_id
+  where t.id = p_task
+$$;
+revoke all on function app.milestone_delivered_day(uuid), app.milestone_waiting_since(uuid), app.milestone_owed_to(uuid) from public;
+
+-- Internal, as above. `delivered_on`: the day it was delivered, while it waits for its party.
 create function app.work_pieces(p_project uuid)
-returns table (id uuid, name text, due date, other date, contract boolean, percent smallint, status task_status, owed_to_party_id uuid, version integer)
+returns table (id uuid, name text, due date, other date, contract boolean, percent smallint, status task_status, delivered_on date, owed_to_party_id uuid, version integer)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   with base as (
     select b.tasks from public.plan_baseline b where b.project_id = p_project order by b.saved_at desc limit 1
@@ -48,6 +83,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     t.deadline is not null,
     case when m.met then 100::smallint else t.percent_complete end,
     case when m.met then 'done'::task_status else t.status end,
+    app.milestone_waiting_since(t.id),
     t.owed_to_party_id, t.version
   from public.plan_task t
   cross join lateral (select app.milestone_met(t.id) as met) m
@@ -129,15 +165,15 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   with recursive mine as (
     select m.task_id from app.my_party_commitments(p_project) m
   ),
-  -- The unfinished pieces of work, each with whether it is past its due date.
+  -- The unfinished pieces of work, each with whether it is late: past its due date, and not delivered and waiting.
   piece as (
-    select w.id, w.status, w.due < app.project_day(p_project) as late
+    select w.id, w.status, w.delivered_on is not null as delivered, w.delivered_on is null and w.due < app.project_day(p_project) as late
     from app.work_pieces(p_project) w where w.status <> 'done' and exists (select 1 from mine)
   ),
   held as (
     select k.predecessor_id, k.successor_id
     from public.task_link k join piece before on before.id = k.predecessor_id join piece after on after.id = k.successor_id
-    where k.project_id = p_project and k.org_id = app.org_id() and after.status = 'not_started'
+    where k.project_id = p_project and k.org_id = app.org_id() and after.status = 'not_started' and not after.delivered
       and (k.type = 'FS' or (k.type = 'SS' and before.status = 'not_started'))
   ),
   -- For each piece on the page, what keeps it from starting, directly or further back.
@@ -169,19 +205,6 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   where w.contract
   order by m.task_id
 $$;
-
--- The day the delivery of a milestone that stands was made: as its party's acceptance records it, unless they sent
--- it back and it has not been delivered again; for one owed to nobody, the day of the release that delivers it.
--- Null when none is recorded. Internal, as above.
-create function app.milestone_delivered_day(p_task uuid) returns date
-language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select case when a.id is null then r.delivered_on when a.status <> 'defects' then a.delivered_on end
-  from public.plan_task t
-  left join public.acceptance a on a.task_id = t.id
-  left join public.release r on r.milestone_id = t.id
-  where t.id = p_task
-$$;
-revoke all on function app.milestone_delivered_day(uuid) from public;
 
 -- The day something was done, once it is (migration 0111, with E164): the day it was delivered, else its actual
 -- finish. The day it was accepted would come last, and is never reached: an acceptance is not recorded without
@@ -224,6 +247,35 @@ $$;
 revoke all on function app.accepted_milestones(uuid) from public;
 grant execute on function app.accepted_milestones(uuid) to almodeer_app;
 
+-- The milestones delivered and waiting for their party, each with its day and whom it waits for, for whoever reads the
+-- plan: nothing else of the acceptance. The managers read the rest where they manage it.
+create function app.delivered_milestones(p_project uuid) returns table (task_id uuid, delivered_on date, delivered_to text)
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select t.id, d.on_day, app.milestone_owed_to(t.id) from public.plan_task t
+  cross join lateral (select app.milestone_waiting_since(t.id) as on_day) d
+  where t.project_id = p_project and t.org_id = app.org_id() and app.sees_plan(p_project) and d.on_day is not null
+    -- Only what holds a delivery can be delivered: every page that shows the plan asks this.
+    and t.id in (select a.task_id from public.acceptance a where a.project_id = p_project
+                 union all select r.milestone_id from public.release r where r.project_id = p_project and r.delivered_on is not null)
+  order by t.id
+$$;
+revoke all on function app.delivered_milestones(uuid) from public;
+grant execute on function app.delivered_milestones(uuid) to almodeer_app;
+
+-- The pieces of a representative's own page that are delivered and wait, so that none is called late there. The day,
+-- and the day the review ends, are given for a delivery the reader's own party was asked to answer in the app, as
+-- `app.my_party_acceptances` gives them (migration 0013); of any other, null: a manager has not told them of it.
+create function app.my_party_delivered(p_project uuid) returns table (task_id uuid, delivered_on date, review_due date)
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select m.task_id, a.delivered_on, a.review_due
+  from app.my_party_commitments(p_project) m
+  left join app.my_party_acceptances(p_project) a on a.task_id = m.task_id and a.status = 'delivered'
+  where app.milestone_waiting_since(m.task_id) is not null
+  order by m.task_id
+$$;
+revoke all on function app.my_party_delivered(uuid) from public;
+grant execute on function app.my_party_delivered(uuid) to almodeer_app;
+
 -- The day each finished piece of a representative's own page was done, by the rule above; null for "done" with no
 -- day. No piece that is not on the page, and none open.
 create function app.my_party_done_days(p_project uuid) returns table (task_id uuid, done_on date)
@@ -235,21 +287,45 @@ $$;
 revoke all on function app.my_party_done_days(uuid) from public;
 grant execute on function app.my_party_done_days(uuid) to almodeer_app;
 
--- Whether the milestone on the contract's finish date is done, and the day. For whoever reads the plan or leads
--- the organisation, and for a representative when that milestone is on their own page; nothing for anyone else,
--- who then reads nothing of it, a representative whose page does not hold it included.
-create function app.key_date_done(p_project uuid) returns table (done boolean, done_on date)
+-- Whether the milestone on the contract's finish date is done, and the day; and while it is delivered and waits for
+-- its party, the day it was delivered and whom it waits for, which a representative reads as `app.my_party_delivered`
+-- gives it. For whoever reads the plan or leads the organisation, and for a representative when that milestone is on
+-- their own page; nothing for anyone else, who then reads nothing of it: a representative whose page does not hold it,
+-- and one who was not told yet that it was delivered, so that no page counts days past its date.
+create function app.key_date_done(p_project uuid) returns table (done boolean, done_on date, delivered_on date, delivered_to text)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select t.status = 'done' or app.milestone_met(t.id), app.milestone_done_day(t.id)
+  select t.status = 'done' or app.milestone_met(t.id), app.milestone_done_day(t.id), w.on_day,
+    case when w.on_day is not null then app.milestone_owed_to(t.id) end
   from public.plan_task t
+  cross join lateral (
+    select case when app.sees_plan(p_project) or app.leads_organisation() then app.milestone_waiting_since(t.id)
+                else (select d.delivered_on from app.my_party_delivered(p_project) d where d.task_id = t.id) end as on_day) w
   where t.id = app.benefit_key_milestone(p_project) and t.org_id = app.org_id() and app.can_see_project(p_project)
-    and (app.sees_plan(p_project) or app.leads_organisation() or t.id in (select m.task_id from app.my_party_commitments(p_project) m))
+    and (app.sees_plan(p_project) or app.leads_organisation()
+         or (t.id in (select m.task_id from app.my_party_commitments(p_project) m) and (w.on_day is not null or app.milestone_waiting_since(t.id) is null)))
 $$;
 revoke all on function app.key_date_done(uuid) from public;
 grant execute on function app.key_date_done(uuid) to almodeer_app;
 
--- What the status rule reads (migrations 0038 and 0045), as before but for one line: an accepted milestone is no
--- longer an unfinished commitment that its owner said is at risk.
+-- The asks for word that reach the caller (migration 0104), as before but for one line: nobody is asked for word of
+-- what they have delivered while it waits for its party.
+create or replace function app.my_word_requests(p_project uuid)
+returns table (answer_id uuid, line_key text, task_id uuid, asked_by text, asked_on date)
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select n.id, n.line_key, split_part(n.line_key, ':', 2)::uuid, u.name, n.answered_on
+  from public.not_heard_answer n
+  join public.person me on me.project_id = n.project_id and me.user_id = app.user_id() and me.id = any (n.asked_person_ids)
+  join public.app_user u on u.id = n.answered_by
+  where n.project_id = p_project and n.org_id = app.org_id() and app.can_see_project(p_project)
+    and n.answer = 'asked' and n.line_key like 'commitment:%' and n.quiet_until >= app.project_day(p_project)
+    and app.milestone_waiting_since(split_part(n.line_key, ':', 2)::uuid) is null
+    and not exists (select 1 from public.commitment_checkin c
+                    where c.task_id = split_part(n.line_key, ':', 2)::uuid and c.person_id = me.id and c.created_at >= n.answered_at)
+  order by n.answered_at
+$$;
+
+-- What the status rule reads (migrations 0038 and 0045), as before but for one line: a milestone accepted, or delivered
+-- and waiting for its party, is no longer an unfinished commitment that its owner said is at risk.
 create or replace function app.status_evidence_base(p uuid, p_day date) returns table (evidence jsonb, fingerprint text)
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -305,7 +381,7 @@ begin
     'confidence', (
       with cand as (
         select t.id from public.plan_task t left join public.party pa on pa.id = t.owed_to_party_id
-        where t.project_id = p and t.status <> 'done' and not app.milestone_met(t.id)
+        where t.project_id = p and t.status <> 'done' and not app.milestone_met(t.id) and app.milestone_waiting_since(t.id) is null
           and not exists (select 1 from public.plan_task c where c.parent_id = t.id)
           and (pa.kind not in ('internal', 'sponsor') or (t.deadline is not null and t.deadline_source is not null))),
       checks as (

@@ -29,6 +29,16 @@ describe('what two sides owe each other, as the other side reads it', () => {
     ]);
   });
 
+  it('says what was delivered and waits for their answer, which needs nothing of theirs first', () => {
+    const delivered = { on: '2027-03-05', daysAfter: 0, answerBy: '2027-03-19' };
+    const told = betweenSides([row('review', 'owes'), row('accepted', 'owed', { due: '2027-03-07', delivered }), row('data', 'owes', { delivered: { on: null, daysAfter: null, answerBy: null } }), row('design', 'waits_on')], [link('review', 'accepted'), link('design', 'data')]);
+    expect(told.youAreOwed).toEqual([expect.objectContaining({ taskId: 'accepted', kept: false, needsYou: false, delivered })]);
+    expect(told.youOwe.map((r) => [r.taskId, r.needs, r.delivered])).toEqual([
+      ['review', 0, undefined],
+      ['data', 0, { on: null, daysAfter: null, answerBy: null }],
+    ]);
+  });
+
   it('counts neither what is done nor their own earlier work', () => {
     const { youOwe, youAreOwed } = betweenSides(
       [row('design', 'owed', { kept: true }), row('names', 'owes'), row('review', 'owes'), row('approval', 'owes', { kept: true }), row('accepted', 'owed')],

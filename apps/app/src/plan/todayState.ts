@@ -5,7 +5,8 @@
  * with a count above it.
  *
  * Waiting is read first: work that cannot start because something before it is unfinished is told as
- * waiting, and nobody is told they should have started it. Then late, by the due date; then work past
+ * waiting, and nobody is told they should have started it; before it, a milestone delivered and waiting for
+ * its party (E168), which asks nothing more of anyone here. Then late, by the due date; then work past
  * only its planned day; then what today asks of it. The schedule engine's own reading of progress is
  * used only for work on none of these.
  *
@@ -19,12 +20,13 @@ import { PROGRESS_TONE } from '../ui/statusColours';
 
 export type TodayState = 'underway' | 'startsToday' | 'shouldHaveStarted' | 'dueToday';
 
-export type RowState = 'done' | 'waiting' | 'late' | 'pastPlannedDay' | 'behind' | 'on_track' | 'not_started' | Exclude<TodayState, 'underway'>;
+export type RowState = 'done' | 'delivered' | 'waiting' | 'late' | 'pastPlannedDay' | 'behind' | 'on_track' | 'not_started' | Exclude<TodayState, 'underway'>;
 
-type Stated = Pick<PlanTask, 'start' | 'finish' | 'status' | 'percentComplete' | 'summary' | 'milestone' | 'progress' | 'late' | 'waiting' | 'behind'>;
+type Stated = Pick<PlanTask, 'start' | 'finish' | 'status' | 'percentComplete' | 'summary' | 'milestone' | 'progress' | 'late' | 'waiting' | 'behind'> & Partial<Pick<PlanTask, 'delivered'>>;
 
 export function rowState(task: Stated, today: string): RowState {
   if (task.status === 'done' || task.progress === 'done') return 'done';
+  if (task.delivered) return 'delivered';
   if (task.waiting) return 'waiting';
   if (task.late) return 'late';
   if (task.finish < today) return 'pastPlannedDay';
@@ -54,6 +56,7 @@ export function stateWord(m: Messages, task: Stated, today: string): string {
   switch (state) {
     case 'waiting':
       return task.late ? interpolate(m.visuals.withWord, { text: m.plan.progress.late, word: m.plan.rowState.waiting }) : m.plan.rowState.waiting;
+    case 'delivered':
     case 'pastPlannedDay':
     case 'shouldHaveStarted':
       return m.plan.rowState[state];
@@ -65,10 +68,10 @@ export function stateWord(m: Messages, task: Stated, today: string): string {
   }
 }
 
-/** The colour beside that word: red for late work, amber for work behind, past its planned day or not started when it should have been, grey for work that waits. */
+/** The colour beside that word: red for late work, amber for work behind, past its planned day or not started when it should have been, grey for work that waits, a milestone delivered among it. */
 export function stateTone(task: Stated, today: string): (typeof PROGRESS_TONE)[keyof typeof PROGRESS_TONE] {
   const state = rowState(task, today);
   if (task.late && state !== 'done') return PROGRESS_TONE.late;
-  if (state === 'waiting' || state === 'startsToday' || state === 'dueToday') return PROGRESS_TONE.not_started;
+  if (state === 'waiting' || state === 'delivered' || state === 'startsToday' || state === 'dueToday') return PROGRESS_TONE.not_started;
   return state === 'pastPlannedDay' || state === 'shouldHaveStarted' ? PROGRESS_TONE.behind : PROGRESS_TONE[state];
 }

@@ -162,6 +162,12 @@ describe('the project card’s word on the contract date', () => {
     expect(cardFinish(null, null, '2027-03-01', TODAY)).toEqual({ says: 'nothing' });
     expect(cardFinish(null, null, '2027-08-31', TODAY)).toEqual({ says: 'days' });
   });
+  it('counts no days past it while its milestone is delivered and waits for its party', () => {
+    const delivered = { on: '2027-03-05', daysAfter: 4, to: 'client' as const };
+    expect(cardFinish({ ...GO_LIVE, delivered }, null, '2027-03-01', TODAY)).toEqual({ says: 'delivered', delivered });
+    // The organisation's leaders, who read no forecast, are told the same.
+    expect(cardFinish(null, { done: false, doneOn: null, deliveredOn: '2027-03-05', deliveredTo: 'client' }, '2027-03-01', TODAY)).toEqual({ says: 'delivered', delivered });
+  });
 });
 
 describe('the milestone track', () => {

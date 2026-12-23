@@ -299,19 +299,19 @@ export interface HabitSuggestion {
 
 /**
  * The milestones that call for a review now, for the project manager. The first time, only the most
- * recent milestone done and the most recent past its date and not done; after that, each one done or
+ * recent milestone done and the most recent past its date, neither done nor delivered (E168); after that, each one done or
  * passed since the earliest already prepared. `made` lists the milestones and occasions already
  * prepared for this person, deleted reviews included, so a deleted review is not made again.
  */
 export function reviewsDue(input: {
   today: string;
-  milestones: readonly { taskId: string; name: string; done: boolean; doneOn: string | null; dateOn: string }[];
+  milestones: readonly { taskId: string; name: string; done: boolean; doneOn: string | null; delivered?: boolean; dateOn: string }[];
   made: readonly { taskId: string | null; occasion: ReviewOccasion; on: string }[];
 }): { taskId: string; name: string; occasion: 'done' | 'passed'; on: string }[] {
   const candidates: { taskId: string; name: string; occasion: 'done' | 'passed'; on: string }[] = [];
   for (const m of input.milestones) {
     if (m.done && m.doneOn && m.doneOn <= input.today) candidates.push({ taskId: m.taskId, name: m.name, occasion: 'done', on: m.doneOn });
-    else if (!m.done && m.dateOn < input.today) candidates.push({ taskId: m.taskId, name: m.name, occasion: 'passed', on: m.dateOn });
+    else if (!m.done && !m.delivered && m.dateOn < input.today) candidates.push({ taskId: m.taskId, name: m.name, occasion: 'passed', on: m.dateOn });
   }
   const latest = (o: 'done' | 'passed') => candidates.filter((c) => c.occasion === o).sort((a, b) => b.on.localeCompare(a.on))[0];
   if (input.made.length === 0) return [latest('done'), latest('passed')].filter((c): c is NonNullable<typeof c> => !!c).sort((a, b) => a.on.localeCompare(b.on));

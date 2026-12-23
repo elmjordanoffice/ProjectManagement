@@ -45,6 +45,7 @@ function planData(seed: SeedPlan): PlanData {
     managerPersonId: null,
     myUserId: 'user-layla',
     doneDays: new Map(),
+    delivered: new Map(),
     agile: null,
   };
 }
