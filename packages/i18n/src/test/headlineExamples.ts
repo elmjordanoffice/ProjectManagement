@@ -44,7 +44,7 @@ export const headlineExamples: Examples = {
   duties: { lack: [{ n: 5 }] },
   stakeholders: { unreached: [{ n: 2 }] },
   party: { both: [{ theirs: 2, ours: 7 }], ours: [{ ours: 7 }], theirs: [{ theirs: 2 }] },
-  documents: { full: [{ n: 17 }], read: [{ n: 10 }] },
+  documents: { full: [{ n: 17 }], read: [{ n: 10 }], open: [{ n: 9 }] },
   stages: {
     open: [{ stage: 'initiating', n: 3 }, { stage: 'planning', n: 3 }, { stage: 'executing', n: 3 }, { stage: 'closing', n: 3 }, { stage: 'monitoring', n: 3 }],
     complete: [{ stage: 'planning' }, { stage: 'initiating' }, { stage: 'executing' }, { stage: 'closing' }, { stage: 'monitoring' }],

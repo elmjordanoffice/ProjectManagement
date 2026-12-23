@@ -6,7 +6,7 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import { ChangeRequestContent, ClosurePackContent, groupKindOf, parsePlanContent, type PlanKind } from '@almodeer/domain';
-import { formatDate, formatMoneyMinor, formatNumber, interpolate, messages, type Locale } from '@almodeer/i18n';
+import { formatDate, sumWords, formatNumber, interpolate, messages, type Locale } from '@almodeer/i18n';
 import type { ExportBlock } from '../exports/render';
 import { layoutPack } from '../closure/layout';
 import type { LaidOutContent } from '../living/export';
@@ -18,7 +18,7 @@ import type { ArchiveItemRow } from './items';
 
 export interface CoverLine {
   /** `large` is the one sum a request asks for. */
-  as: 'title' | 'note' | 'heading' | 'text' | 'large';
+  as: 'title' | 'note' | 'lead' | 'heading' | 'text' | 'large';
   text: string;
 }
 
@@ -150,7 +150,7 @@ function ofRequest(o: SentRow, from: string, guest: boolean): Cover {
     return cover(language, [
       { as: 'title', text: interpolate(m.outgoingDoc.paymentRequest, { number: formatNumber(language, o.sequence) }) },
       on,
-      { as: 'large', text: formatMoneyMinor(language, c.amountMinor, c.basis.digits, c.basis.currency) },
+      { as: 'large', text: sumWords(language, c.amountMinor, c.basis.digits, c.basis.currency) },
       { as: 'text', text: c.milestone?.label ?? c.event?.note ?? '' },
       { as: 'text', text: c.note },
     ], head('payment_request'));
@@ -162,7 +162,7 @@ function ofRequest(o: SentRow, from: string, guest: boolean): Cover {
     const lines = [
       { as: 'title', text: `CR-${o.sequence}` },
       on,
-      { as: 'heading', text: about },
+      { as: 'lead', text: about },
       ...([['effectDates', c.effects.dates], ['effectFee', c.effects.fee], ['effectScope', c.effects.scope]] as const).flatMap(([label, text]): CoverLine[] =>
         text.trim() ? [{ as: 'heading', text: w[label] }, { as: 'text', text }] : [],
       ),

@@ -1,0 +1,135 @@
+/**
+ * What the Documents page reads, put together from the server's own answers: every file with its state and its day, the
+ * first words and the pictures its covers are drawn from, how far their reading is, what the contract names and nobody has
+ * added, and, once a project closes, what the archive still asks for.
+ */
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import { readingOf } from '@almodeer/i18n';
+import { fileUrl, useArchiveCheck, useArchiveItems, useThumbnails } from '../archive/data';
+import { useClosureList } from '../closure/data';
+import { useLook } from '../kit';
+import type { CoverOf } from '../kit/sheet';
+import { useTRPC } from '../lib/trpc';
+import { useManages } from '../living/data';
+import { useDocuments, useReadingState } from '../screens/hooks';
+import { useSession } from '../state/session';
+import { changeCode, heldOf, plainCover, type FirstWords, type Held } from './held';
+
+export type MissingFile = AppRouterOutputs['contractPage']['missing'][number];
+export type SourceFile = AppRouterOutputs['projects']['documents'][number];
+
+/** What the page says first: the one thing the project's files need, or that they need nothing. */
+export type Asks =
+  | { is: 'none' }
+  | { is: 'open'; n: number }
+  | { is: 'contract' }
+  | { is: 'missing'; files: readonly MissingFile[] }
+  | { is: 'unread'; files: readonly Held[] }
+  | { is: 'unsigned'; file: Held; code: string }
+  | { is: 'full'; n: number }
+  | { is: 'here' };
+
+export interface Shelved {
+  files: Held[];
+  /** The contract and what came with it, the contract first. */
+  sources: { file: Held; of: SourceFile }[];
+  asks: Asks;
+  reading: boolean;
+  canRead: boolean;
+  today: string;
+  archived: boolean;
+  parties: { id: string; name: string }[];
+  tags: { project: string[]; organisation: string[] };
+  /** The first page of a file, and its stored picture where it has one. */
+  cover: (f: Held) => { of: CoverOf; picture: string | null };
+  /** How far a source's reading is. */
+  readingOf: (f: Held) => string | null;
+  /** What was read from them, for the managers. */
+  read: { toCheck: number; confirmed: number; toSettle: number } | null;
+  /** Once the project closes: how the archive check stands, and what its pack holds. */
+  before: { met: number; total: number; pack: { id: string; files: number } | null } | null;
+  /** Whom a file is asked for at the client: their first named person there, and the client's name. */
+  person: { name: string; client: string } | null;
+}
+
+export function useShelf() {
+  const { locale, m } = useLook();
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const manages = useManages();
+  const projectId = project?.id ?? '';
+  const archived = !!project?.archivedOn;
+  const closing = archived || project?.phase === 'closing';
+  const items = useArchiveItems();
+  const documents = useDocuments();
+  const covers = useQuery(trpc.shelf.covers.queryOptions({ projectId }, { enabled: !!project }));
+  const pictures = useThumbnails();
+  const on = { enabled: !!project && manages };
+  const state = useReadingState();
+  const missing = useQuery(trpc.contractPage.missing.queryOptions({ projectId }, on));
+  const questions = useQuery(trpc.matters.questions.queryOptions({ projectId }, on));
+  const check = useArchiveCheck();
+  const packs = useClosureList();
+
+  // A cover that isn't here yet leaves the page's shape as it is; only the files themselves are waited for.
+  const main = [items, documents, covers, ...(manages ? [missing] : [])] as const;
+  const failed = main.find((q) => q.isError && !q.data);
+  const data = useMemo<Shelved | null>(() => {
+    if (!items.data || !documents.data || !covers.data || (manages && !missing.data)) return null;
+    const words = covers.data.covers as Record<string, FirstWords | undefined>;
+    const files = items.data.items.map((i) => heldOf(locale, m, i, words[i.id]));
+    const sourceOf = new Map(documents.data.map((d) => [d.id, d]));
+    const sources = files
+      .flatMap((file) => (file.item.type === 'source' && sourceOf.has(file.id) ? [{ file, of: sourceOf.get(file.id)! }] : []))
+      .sort((a, b) => Number(b.of.kind === 'contract') - Number(a.of.kind === 'contract') || a.file.on.localeCompare(b.file.on) || a.file.name.localeCompare(b.file.name));
+    const running = state.data?.run?.status === 'queued' || state.data?.run?.status === 'running';
+    const waiting = documents.data.some((d) => d.status === 'uploaded' || d.status === 'parsing');
+    const unread = sources.filter(({ of }) => of.status === 'parsed' && of.access === 'content' && !of.readOn).map(({ file }) => file);
+    const gap = closing && manages ? check.data?.lines.find((l) => l.check === 'signed_copy_missing' && l.state === 'gap')?.items[0] : undefined;
+    const unsigned = gap ? files.find((f) => f.id === gap.id) : undefined;
+    const named = missing.data ?? [];
+    const asks: Asks = !files.length
+      ? { is: 'none' }
+      : !manages
+        ? { is: 'open', n: files.filter((f) => f.shared).length }
+        : !documents.data.some((d) => d.kind === 'contract')
+          ? { is: 'contract' }
+          : unsigned
+            ? { is: 'unsigned', file: unsigned, code: unsigned.item.subKind === 'change_request' ? changeCode(unsigned.item.label) : unsigned.name }
+            : named.length
+              ? { is: 'missing', files: named }
+              : unread.length && !running && !waiting
+                ? { is: 'unread', files: unread }
+                : closing
+                  ? { is: 'full', n: files.length }
+                  : { is: 'here' };
+    const pack = packs.data?.packs[0];
+    const facts = documents.data.reduce((n, d) => ({ total: n.total + d.facts.total, confirmed: n.confirmed + d.facts.confirmed }), { total: 0, confirmed: 0 });
+    const counts = state.data?.counts;
+    const signer = questions.data?.for;
+    return {
+      files,
+      sources,
+      asks,
+      reading: running || waiting,
+      canRead: state.data?.ai.available ?? false,
+      today: covers.data.today,
+      archived,
+      parties: items.data.parties,
+      tags: { project: [...new Set(files.flatMap((f) => f.item.tags))], organisation: items.data.orgTags },
+      cover: (f) => ({ of: words[f.id] ?? plainCover(locale, f), picture: pictures.data?.[f.id] ? fileUrl(pictures.data[f.id]!) : null }),
+      readingOf: (f) => {
+        const d = sourceOf.get(f.id);
+        if (!d) return null;
+        return readingOf(locale, { status: d.status, shared: d.access === 'content', reading: manages ? { now: running, read: !!d.readOn, toCheck: Math.max(0, d.facts.total - d.facts.confirmed), confirmed: d.facts.confirmed } : null })?.words ?? null;
+      },
+      read: manages && facts.total ? { toCheck: counts?.proposed ?? 0, confirmed: facts.confirmed, toSettle: questions.data?.questions.length ?? 0 } : null,
+      before: closing && manages && check.data ? { met: check.data.summary.met, total: check.data.summary.total, pack: pack ? { id: pack.id, files: pack.items } : null } : null,
+      person: signer ? { name: signer.person?.name ?? '', client: signer.partyName ?? '' } : null,
+    };
+  }, [items.data, documents.data, covers.data, pictures.data, missing.data, questions.data, state.data, check.data, packs.data, manages, archived, closing, locale, m]);
+
+  return { manages, data, failed: failed ? { error: failed.error, retry: () => main.forEach((q) => void (q.isError && q.refetch())) } : null };
+}

@@ -1,4 +1,4 @@
-/** What a paper is made of beside its frame (`Paper`): its sheet's title, pages, headings and clauses, its outline, and finding words in it. */
+/** What a paper is made of beside its frame (`Paper`): its sheet's title, pages, headings and clauses, its outline, and finding words in it; and a file shown as its own first page. */
 export { Clause, type ClauseNote, type ClauseProps } from './Clause';
 export { FindField, type FindFieldProps } from './FindField';
 export { OnFoot } from './OnFoot';
@@ -6,3 +6,6 @@ export { Outline, OutlineChip, type OutlinePart } from './Outline';
 export { placesOf, type Hit, type Marked } from './runs';
 export { PageStart, SheetHeading, SheetTitle } from './Sheet';
 export { useSpots, type Spots } from './spots';
+export { Cover, coverHeight, fit, NoCover, type CoverLine, type CoverOf, type CoverProps } from './Cover';
+export { Filed, FiledRow, type FiledProps } from './Filed';
+export { Chosen, DropPlace, type DropPlaceProps } from './DropPlace';

@@ -27,6 +27,7 @@ import { Projects } from './Projects';
 import { Search } from './Search';
 import { ShellContext, useShell, type ShellControls } from './ShellContext';
 import { ShortcutsSheet } from './Shortcuts';
+import { SearchEverywhere } from './everywhere';
 import { useByPath } from './useByPath';
 import { useDeputyWork } from './useDeputyWork';
 import { useFrameFacts } from './useFrameFacts';
@@ -144,6 +145,7 @@ function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentR
   const [fold, keepFold] = useKeptFold();
   const { over, deputy, open } = useStanding();
   const [question, setQuestion] = useState<string | null>(null);
+  const [sought, setSought] = useState<string | null>(null);
   const work = useDeputyWork();
   const facts = useFrameFacts(work.waiting);
   const byPath = useByPath();
@@ -157,6 +159,7 @@ function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentR
   const openAnew = useCallback(
     (what: Opened) => {
       setQuestion(null);
+      setSought(null);
       open(what);
     },
     [open],
@@ -164,6 +167,14 @@ function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentR
   const ask = useCallback(
     (words: string) => {
       setQuestion(words);
+      open('search');
+    },
+    [open],
+  );
+  const everywhere = useCallback(
+    (words: string) => {
+      setQuestion(null);
+      setSought(words);
       open('search');
     },
     [open],
@@ -182,11 +193,13 @@ function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentR
       projects={<Projects onNewProject={openNewProject} onClose={close} />}
       account={<Account onClose={close} />}
       deputy={<Deputy work={work} page={facts.here.page} onAsk={asks ? ask : null} onHow={openAbout} onClose={close} />}
-      search={<Search first={question} onAdd={onAdd} onClose={close} />}
+      search={<Search first={question} sought={sought} onAdd={onAdd} onClose={close} />}
     >
-      <PageHost scroller={scroller} beside={beside && !fills}>
-        {children}
-      </PageHost>
+      <SearchEverywhere.Provider value={everywhere}>
+        <PageHost scroller={scroller} beside={beside && !fills}>
+          {children}
+        </PageHost>
+      </SearchEverywhere.Provider>
     </Frame>
   );
 }

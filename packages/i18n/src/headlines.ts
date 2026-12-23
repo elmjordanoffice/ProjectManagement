@@ -543,6 +543,13 @@ export const headlines = {
       ({ n }) => [atStart(n, 'file to read', 'files to read')],
       ({ n }) => [counted(n, ['ملف واحد', 'ملفان', 'ملفات', 'ملفًا', 'ملف']), 'بانتظار القراءة'],
     ),
+    /** What someone who doesn't manage the project can open. They aren't told what is missing. */
+    open: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'file', 'files'), 'you can open'],
+      ({ n }) => [counted(n, ['ملف واحد', 'ملفان', 'ملفات', 'ملفًا', 'ملف']), pick(n, ['متاح لك', 'متاحان لك', 'متاحة لك', 'متاحًا لك', 'متاح لك'])],
+    ),
+    /** They are told that files exist, and can open none of them. */
+    closed: fixed(['No file here is', 'open to you yet'], ['لا ملف هنا', 'مشارَك معك بعد']),
     /** No files. */
     none: fixed(['No files yet'], ['لا ملفات بعد']),
   },

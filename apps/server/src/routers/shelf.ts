@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { coversOf } from '../archive/covers';
 import { archiveItems } from '../archive/items';
 import { projectToday } from '../commitments/load';
+import { todayIn } from '../plan/snapshot';
 import { orgProcedure, router } from '../trpc';
 
 export const shelfRouter = router({
@@ -14,7 +15,7 @@ export const shelfRouter = router({
     .query(({ ctx, input }) => 
       ctx.run(async (tx) => ({
         /** The project's day, which every date on the page is said from. */
-        today: await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY),
+        today: (await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY)) ?? todayIn('UTC', ctx.config.ALMODEER_TODAY),
         covers: await coversOf(tx, input.projectId, await archiveItems(tx, input.projectId, ctx.config.ALMODEER_TODAY)),
       })),
     ),

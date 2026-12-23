@@ -49,3 +49,4 @@ export * from './contractPageWords';
 export * from './questionWords';
 export * from './paperWords';
 export * from './contractPaperWords';
+export * from './documentsPageWords';

@@ -30,7 +30,7 @@ describe('the first words of what is on the shelf', () => {
     expect(of('Change request 2').lines.slice(0, 3)).toEqual([
       { as: 'title', text: 'CR-2' },
       { as: 'note', text: '22 October 2026' },
-      { as: 'heading', text: 'Add a results history screen.' },
+      { as: 'lead', text: 'Add a results history screen.' },
     ]);
     expect(of('Change request 2')).toMatchObject({ head: { from: 'Sarab Systems', kind: 'Change request' }, about: 'Add a results history screen.' });
     const agreement = of('Qamar lab results app agreement');
