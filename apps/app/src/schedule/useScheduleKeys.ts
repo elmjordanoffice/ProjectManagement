@@ -2,6 +2,7 @@ import { useEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import type { View } from 'react-native';
 import { useLook } from '../kit/look';
 import { topMost } from '../plan/selection';
+import { letterOf } from '../ui/keys';
 import { isWeb } from '../ui/web';
 import { outlineKeys, typing } from './keys';
 import type { SchedulePage } from './useSchedule';
@@ -44,7 +45,6 @@ export function useScheduleKeys(page: SchedulePage, area: RefObject<ComponentRef
     if (typing(target) || !free()) return;
     const { actions, canEdit, rows, current, acting, snapshot } = page;
     const mod = e.metaKey || e.ctrlKey;
-    const key = e.key.toLowerCase();
     const take = () => {
       e.preventDefault();
       e.stopPropagation();
@@ -65,7 +65,7 @@ export function useScheduleKeys(page: SchedulePage, area: RefObject<ComponentRef
       void run();
       return;
     }
-    if (canEdit && mod && !e.shiftKey && !e.altKey && key === 'a' && onRows(target) && rows.length) {
+    if (canEdit && mod && !e.shiftKey && !e.altKey && letterOf(e) === 'a' && onRows(target) && rows.length) {
       take();
       page.chooseAll();
       return;

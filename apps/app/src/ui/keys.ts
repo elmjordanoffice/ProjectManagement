@@ -37,3 +37,14 @@ export function shortcutText(shortcuts: string, mac = isMac): string {
   const chosen = (mac ? combos.find(meta) : undefined) ?? combos.find((c) => !meta(c)) ?? combos[0] ?? '';
   return keyText(chosen, mac);
 }
+
+/**
+ * The letter of a shortcut, whichever language the keyboard is set to: the one typed where it is a Latin letter, so that it
+ * follows a person's own Latin layout, and otherwise the one printed on the key. So Ctrl+K opens search on an Arabic keyboard,
+ * where that key types ن. Every other key is given as it is.
+ */
+export function letterOf({ key, code }: Pick<KeyboardEvent, 'key' | 'code'>): string {
+  if (/^[a-z]$/i.test(key)) return key.toLowerCase();
+  if (/^Key[A-Z]$/.test(code)) return code[3]!.toLowerCase();
+  return code === 'Backslash' ? '\\' : key;
+}

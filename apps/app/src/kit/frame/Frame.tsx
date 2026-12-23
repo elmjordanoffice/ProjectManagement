@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { View, type ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { corners } from '@almodeer/tokens';
+import { letterOf } from '../../ui/keys';
 import { domProps, isWeb, web } from '../../ui/web';
 import { Ground } from '../Ground';
 import { LookProvider, useLook } from '../look';
@@ -45,7 +46,7 @@ export function Frame(props: FrameProps) {
     if (!isWeb) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
-      const key = e.key.toLowerCase();
+      const key = letterOf(e);
       if (key === 'k') toggle('search');
       else if (key === 'j' && deputy) toggle('deputy');
       else if (key === '\\' && layout === 'desktop') fold();

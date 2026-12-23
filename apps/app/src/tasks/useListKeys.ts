@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import type { View } from 'react-native';
+import { letterOf } from '../ui/keys';
 import { isWeb } from '../ui/web';
 import type { TasksPage } from './useTasks';
 
@@ -16,7 +17,7 @@ export function useListKeys(page: TasksPage, area: RefObject<ComponentRef<typeof
       const { canEdit, extendTo, chooseAll } = now.current;
       const row = (e.target as HTMLElement).closest<HTMLElement>('[data-row]');
       if (!row) return;
-      if (canEdit && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
+      if (canEdit && (e.metaKey || e.ctrlKey) && letterOf(e) === 'a') {
         e.preventDefault();
         chooseAll();
         return;

@@ -179,3 +179,19 @@ test('Ctrl+Z on another page changes nothing out of sight: it says where the las
   await expect(page.getByText(`Undone: ${HANDBOOK} is done`)).toBeVisible();
   await expect.poll(() => save.answered).toBe(2);
 });
+
+test('the shortcuts work on an Arabic keyboard, whose keys type other letters', async ({ page }) => {
+  await openList(page);
+  const press = (key: string, code: string, shiftKey = false) =>
+    page.evaluate((init) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { ...init, ctrlKey: true, bubbles: true, cancelable: true })), { key, code, shiftKey });
+  await circle(page, HANDBOOK).click();
+  await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+  await press('ئ', 'KeyZ');
+  await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
+  await press('~', 'KeyZ', true);
+  await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+  await press('ئ', 'KeyZ');
+  await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
+  await press('ن', 'KeyK');
+  await expect(page.getByRole('dialog', { name: 'Search' })).toBeVisible();
+});
