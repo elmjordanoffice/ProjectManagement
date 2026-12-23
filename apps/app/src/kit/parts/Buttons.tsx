@@ -168,9 +168,9 @@ export function WayOut({ way, small }: { way: Way; small?: boolean }) {
 }
 
 /** Actions beside each other, 24 apart. They take lines of their own where a line is too narrow. */
-export function Acts({ centred = false, children }: { centred?: boolean; children: ReactNode }) {
+export function Acts({ centred = false, close = false, children }: { centred?: boolean; /** On a card beside a paper, where three small ones share a line. */ close?: boolean; children: ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: centred ? 'center' : 'flex-start', columnGap: 24, rowGap: 8, maxWidth: '100%' }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: centred ? 'center' : 'flex-start', columnGap: close ? 16 : 24, rowGap: close ? 0 : 8, maxWidth: '100%' }}>
       <Beside.Provider value={centred ? 'centred' : true}>{children}</Beside.Provider>
     </View>
   );

@@ -8,3 +8,4 @@ export * from './projects';
 export * from './nameSteps';
 export * from './terms';
 export * from './payTerm';
+export * from './shares';

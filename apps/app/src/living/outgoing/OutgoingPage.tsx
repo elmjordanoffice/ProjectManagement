@@ -4,14 +4,13 @@
  * A shared document of another kind, such as a change request, is the same sheet to read.
  */
 import { useState } from 'react';
-import { contractPaperWords, interpolate, outgoingPageWords, paperState, paperWords, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
-import { Act, Acts, Brief, Field, Filter, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Paper, Second, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
-import { PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
+import { contractPaperWords, interpolate, outgoingPageWords, paperState, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
+import { Act, Acts, Brief, Field, Filter, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Second, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
+import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { errorCode } from '../../lib/trpc';
 import { ExportPanel } from '../../registers/ExportPanel';
 import { PAGE_HREF } from '../../shell/nav';
 import { useSession } from '../../state/session';
-import { DotsThreeIcon } from '../../ui/icons';
 import type { ManagerPage, OutgoingPage as Served } from '../data';
 import { useDraftNotes, waitingParts } from './DraftNotes';
 import { Given } from './Given';
@@ -175,9 +174,7 @@ function More({ page, steps, readOnly, language, onOpen }: { page: ManagerPage; 
     ...(reopen ? [{ words: w.menu.reopen, onPress: () => steps.reopen.mutate(undefined, { onSuccess: () => tell(w.told.reopened) }) }] : []),
   ];
   const last = cancel && !readOnly ? [{ words: w.menu.cancel, onPress: () => onOpen('cancel') }] : [];
-  const groups = [spoken, ways, last].filter((g) => g.length);
-  if (!groups.length) return null;
-  return <Menu label={paperWords(locale).more} button={({ opens, onPress }) => <Tool icon={DotsThreeIcon} label={paperWords(locale).more} opens={opens} onPress={onPress} />} groups={groups} />;
+  return <PaperMore groups={[spoken, ways, last]} />;
 }
 
 /** The one action of a draft: what must be settled first, one after the other, and then approving it. */

@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { Platform, ScrollView, View, type ViewStyle } from 'react-native';
 import { interpolate, type Locale } from '@almodeer/i18n';
 import { corners, type StyleName } from '@almodeer/tokens';
 import { Icon } from '../ui/Icon';
@@ -38,6 +38,8 @@ export interface PaperProps {
   state?: string;
   /** The same as steps, where a desktop has the room for them. They take the place of `state`. */
   steps?: ReactNode;
+  /** Which version of it this is, and the way to the others: beside its name, in the place of `state`. A phone says `state`. */
+  version?: ReactNode;
   back?: Way;
   /** What is rarely needed, then the one action. On a phone only the first of these belongs here. */
   end?: ReactNode;
@@ -50,7 +52,7 @@ export interface PaperProps {
   /** Over the sheet and under it, without being part of it: a way to its parts, or what may be added. `outlined` says that the outline has its own room. */
   above?: ReactNode | ((outlined: boolean) => ReactNode);
   below?: ReactNode;
-  /** What takes the whole column of notes once nothing on the sheet can change: giving it to someone, and who has it. With no column it stands over the sheet. */
+  /** What the column of notes says of the whole document: giving it to someone, who has it, what was asked about it. Notes stand clear of it. With no column it stands over the sheet. */
   aside?: ReactNode;
   /** On a phone, what takes the tab bar's place: the one action, and Deputy. */
   foot?: ReactNode;
@@ -97,7 +99,7 @@ export function useSheet(): SheetPlace {
  * A page where a document is the thing. The sheet its reader gets lies on a quiet ground, starting where a brief's
  * large thing starts; what is said about it stands beside it. A phone shows the sheet alone, from edge to edge.
  */
-export function Paper({ name, state, steps, back, end, outline, language, label, above, below, aside, foot, footAlone = false, scrollRef, onScroll, children }: PaperProps) {
+export function Paper({ name, state, steps, version, back, end, outline, language, label, above, below, aside, foot, footAlone = false, scrollRef, onScroll, children }: PaperProps) {
   const { c, columns, dir, layout, lift, locale, scale } = useLook();
   // With larger letters the page's one line takes two, and nothing in it is cut.
   const large = scale > 1.4;
@@ -112,6 +114,8 @@ export function Paper({ name, state, steps, back, end, outline, language, label,
   const phone = layout === 'phone';
   const inside = INSIDE[layout];
   const beside = !phone && page.width >= WITH_NOTES;
+  /** Where the sheet starts in its column, under whatever stands over it. */
+  const [from, setFrom] = useState(0);
   const outlined = !!outline && layout === 'desktop' && !large && page.width - (OUTLINE + 32) - (beside ? NOTES + 32 : 0) >= LEAST;
   const gap = outlined ? 32 : 44;
   const taken = (outlined ? OUTLINE + gap : 0) + (beside ? NOTES + gap : 0);
@@ -149,9 +153,10 @@ export function Paper({ name, state, steps, back, end, outline, language, label,
           <Words as="name" heading={1} landing record="longer" style={{ flexShrink: 1 }}>
             {name}
           </Words>
+          {version}
           {layout === 'desktop' && steps ? (
             steps
-          ) : state ? (
+          ) : state && !version ? (
             <Words as="note" tone="mute">
               {state}
             </Words>
@@ -179,6 +184,7 @@ export function Paper({ name, state, steps, back, end, outline, language, label,
                   {aside && !beside ? <View style={phone ? { paddingTop: 12, paddingBottom: 28, paddingHorizontal: inside } : { marginBottom: 28 }}>{aside}</View> : null}
                   <Ground
                     of="raised"
+                    onLayout={(e) => setFrom(e.nativeEvent.layout.y)}
                     role="article"
                     aria-label={label ?? name}
                     {...domProps({ lang: speaks, dir: speaks === 'ar' ? 'rtl' : 'ltr' })}
@@ -193,7 +199,7 @@ export function Paper({ name, state, steps, back, end, outline, language, label,
                   </Ground>
                   {below ? <View style={{ paddingTop: 20, paddingHorizontal: phone ? inside : 0 }}>{below}</View> : null}
                 </View>
-                {beside ? <View style={{ width: NOTES, paddingTop: aside ? 4 : 0 }}>{aside}</View> : null}
+                {beside ? <View style={{ width: NOTES, paddingTop: aside ? 4 : 0 }}>{aside ? <Head from={4 - from} put={put} drop={drop}>{aside}</Head> : null}</View> : null}
               </View>
             </View>
           </View>
@@ -207,6 +213,16 @@ export function Paper({ name, state, steps, back, end, outline, language, label,
       </Ground>
     </PageArea>
   );
+}
+
+/** What stands at the head of the column keeps its room there, as a note does. */
+function Head({ from, put, drop, children }: Pick<SheetPlace, 'put' | 'drop'> & { from: number; children: ReactNode }) {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (height > 0) put({ key: 'head', y: from, height });
+  }, [put, from, height]);
+  useEffect(() => () => drop('head'), [drop]);
+  return <View onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))}>{children}</View>;
 }
 
 function PhoneBack({ words, ...to }: Way) {
@@ -246,14 +262,50 @@ export interface PartNote {
   over?: ReactNode;
 }
 
+/** How far down the sheet the words round it start, for a note about a line inside a part. */
+const Down = createContext(0);
+
+/** One of the notes about a line. `spot` is what a way to it leads to: its line where it stands beside it, itself where it stands under it. */
+export interface LineNote extends PartNote {
+  key: string;
+  spot?: Ref<ComponentRef<typeof View>> | undefined;
+}
+
+/**
+ * Words somewhere in a part of the sheet, as wide as the sheet's own, with what is said about them level with their first
+ * line. With no column it stands under them. What holds several of these is one itself, with no note, so each knows its place.
+ */
+export function Noted({ notes = [], ref, role, style, children }: { notes?: readonly LineNote[] | undefined; ref?: Ref<ComponentRef<typeof View>> | undefined; role?: 'list' | 'listitem' | 'table' | 'row' | undefined; style?: ViewStyle | undefined; children: ReactNode }) {
+  const sheet = useSheet();
+  const from = useContext(Down);
+  const [top, setTop] = useState<number | null>(null);
+  return (
+    <View ref={ref} role={role} onLayout={(e) => setTop(e.nativeEvent.layout.y)} style={style}>
+      <Down.Provider value={from + (top ?? 0)}>{children}</Down.Provider>
+      {notes.map(({ key, spot, ...note }) =>
+        sheet.gap === null ? (
+          <View key={key} ref={spot}>
+            <Strip>{note.words}</Strip>
+          </View>
+        ) : (
+          <Fragment key={key}>
+            <View ref={spot} style={{ position: 'absolute', top: 0 }} />
+            {top === null ? null : <Beside note={{ at: 'body', ...note }} part={from + top} />}
+          </Fragment>
+        ),
+      )}
+    </View>
+  );
+}
+
 /** A part of the sheet, 40 under the one before. Its note stands beside it, or under it as a strip where the page has no column. */
-export function Part({ note, first = false, children }: { note?: PartNote; first?: boolean; children: ReactNode }) {
+export function Part({ note, first = false, ref, children }: { note?: PartNote; first?: boolean; /** What a way through the paper leads to. */ ref?: Ref<ComponentRef<typeof View>> | undefined; children: ReactNode }) {
   const sheet = useSheet();
   const { layout } = useLook();
   const [top, setTop] = useState<number | null>(null);
   return (
-    <View onLayout={(e) => setTop(e.nativeEvent.layout.y)} style={{ marginTop: first ? 0 : layout === 'phone' ? 32 : 40 }}>
-      {children}
+    <View ref={ref} onLayout={(e) => setTop(e.nativeEvent.layout.y)} style={{ marginTop: first ? 0 : layout === 'phone' ? 32 : 40 }}>
+      <Down.Provider value={top ?? 0}>{children}</Down.Provider>
       {note ? sheet.gap === null ? <Strip>{note.words}</Strip> : top === null ? null : <Beside note={note} part={top} /> : null}
     </View>
   );

@@ -3,7 +3,7 @@ export { Band, Brief, Col, Cols, Pile, usePage, type BriefProps, type Page } fro
 export { edge } from './edge';
 export { Ground, useGround, type GroundRole } from './Ground';
 export { LookProvider, useLook, type Letters, type Look } from './look';
-export { Paper, Part, type PaperProps, type PartNote } from './Paper';
+export { Noted, Paper, Part, type LineNote, type PaperProps, type PartNote } from './Paper';
 export { Target, type TargetNode, type TargetProps, type TargetState } from './Target';
 export { useFootRoom, Workbench, type WorkbenchProps } from './Workbench';
 export { HEARD, Words, type TextNode, type Tone, type WordsProps } from './Words';

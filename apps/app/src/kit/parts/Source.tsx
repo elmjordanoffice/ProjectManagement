@@ -17,7 +17,7 @@ export function Sources({ card, children }: SourcesProps) {
 }
 
 /** Where the words just before it stand, a press away from the document's own. It stands inside a sentence. */
-export function SourceLink({ source, after }: SourceLinkProps) {
+export function SourceLink({ source, after, short }: SourceLinkProps & { /** What it shows in a margin, where its place says the rest: "4.3". */ short?: string | undefined }) {
   const { c } = useLook();
   const card = useContext(Cards);
   if (!card) throw new Error('SourceLink outside Sources');
@@ -30,7 +30,7 @@ export function SourceLink({ source, after }: SourceLinkProps) {
       to={{ onPress: () => setOpen(!open) }}
       aria-expanded={open}
       hitSlop={{ top: 13, bottom: 13 }}
-      {...domProps({ 'aria-haspopup': 'dialog' })}
+      {...domProps({ 'aria-haspopup': 'dialog', ...(short ? { 'aria-label': source.label } : {}) })}
       // Above the row it may stand in, which is pressed as a whole.
       style={{ borderRadius: 6, zIndex: 2 }}
     >
@@ -39,7 +39,7 @@ export function SourceLink({ source, after }: SourceLinkProps) {
           {/* A browser takes no `hitSlop`, so the room round the words is laid out. */}
           <View style={{ position: 'absolute', top: -13, bottom: -13, start: -4, end: -4 }} />
           <Words as="small" tone={hovered ? 'ink' : 'mute'} piece style={isWeb ? { borderBottomWidth: 1.5, borderStyle: 'dotted', borderColor: c.control } : { textDecorationLine: 'underline', textDecorationStyle: 'dotted', textDecorationColor: c.control }}>
-            {source.label}
+            {short ?? source.label}
           </Words>
         </>
       )}

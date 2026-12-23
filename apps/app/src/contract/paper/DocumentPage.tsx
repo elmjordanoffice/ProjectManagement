@@ -6,10 +6,10 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { contractPageWords, contractPaperWords, interpolate, isolate, isolateName, paperWords, pluralise } from '@almodeer/i18n';
+import { contractPageWords, contractPaperWords, interpolate, isolate, isolateName, pluralise } from '@almodeer/i18n';
 import { FilePage } from '../../archive/FilePage';
-import { Act, Acts, Brief, Done, Go, Loading, Menu, NotLoaded, NotShared, Panel, Paper, Part, Quote, Tool, useInFrame, useLanding, useLook, useTell, Words, type Way } from '../../kit';
-import { Clause, FindField, OnFoot, Outline, OutlineChip, PageStart, placesOf, SheetHeading, SheetTitle, useSpots, type ClauseNote, type Hit } from '../../kit/sheet';
+import { Act, Acts, Brief, Done, Go, Loading, NotLoaded, NotShared, Panel, Paper, Part, Quote, Tool, useInFrame, useLanding, useLook, useTell, Words, type Way } from '../../kit';
+import { Clause, FindField, OnFoot, Outline, OutlineChip, PageStart, PaperMore, placesOf, SheetHeading, SheetTitle, useSpots, type ClauseNote, type Hit } from '../../kit/sheet';
 import { usePlace } from '../../kit/parts/landing';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
@@ -18,7 +18,7 @@ import { useManages } from '../../living/data';
 import { useDocuments, usePeople } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/nav';
 import { useSession } from '../../state/session';
-import { DotsThreeIcon, MagnifyingGlassIcon } from '../../ui/icons';
+import { MagnifyingGlassIcon } from '../../ui/icons';
 import { isWeb } from '../../ui/web';
 import { ChangeFact, LeaveOut } from '../facts/FactPanels';
 import { useFacts } from '../facts/useFacts';
@@ -342,10 +342,7 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
     />
   );
   const toggles = manages && isRead ? [{ words: w.menu.facts, href: `${PAGE_HREF.documents}/review` }, { words: hidden ? w.menu.show : w.menu.hide, onPress: () => (setOpen(null), setHidden(!hidden)) }] : [];
-  const menu =
-    original.ways.length + toggles.length ? (
-      <Menu label={paperWords(locale).more} button={({ opens, onPress }) => <Tool icon={DotsThreeIcon} label={paperWords(locale).more} opens={opens} onPress={onPress} />} groups={[original.ways, toggles]} />
-    ) : null;
+  const menu = <PaperMore groups={[original.ways, toggles]} />;
   const settled = manages && ready && isRead && !go && !readOnly ? <Done words={w.done} /> : null;
   const action = go ? (
     <Go wide={phone} onPress={() => step(go.waits)}>

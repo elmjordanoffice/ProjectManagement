@@ -11,3 +11,6 @@ export { Filed, FiledRow, type FiledProps } from './Filed';
 export { Chosen, DropPlace, type DropPlaceProps } from './DropPlace';
 export { LaidPart, Letterhead, SheetFoot, SheetLead, type LaidBlock } from './Laid';
 export { PaperSteps, type PaperStep } from './PaperSteps';
+export { Margin, useMargin } from './Margin';
+export { Typed, type TypedAsk, type TypedProps } from './Typed';
+export { PaperMore } from './PaperMore';
