@@ -2,6 +2,7 @@
 export type * from './contract';
 export { Act, Acts, Done, Go, Second } from './Buttons';
 export { Answers, Choices, Filter, Stepper, Tries } from './Choosing';
+export { DayChoice } from './DayChoice';
 export { Field, Reason } from './Fields';
 export { FullTable } from './FullTable';
 export { useLanding } from './landing';

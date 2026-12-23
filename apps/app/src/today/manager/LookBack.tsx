@@ -6,7 +6,7 @@ import { useTRPC } from '../../lib/trpc';
 import { optionLabel } from '../../money/decisionWords';
 import { Icon } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
-import { useDayPage } from './day';
+import { useDayPage } from '../day';
 
 export type LookBackMatter = Extract<Matter, { kind: 'look_back' }>;
 

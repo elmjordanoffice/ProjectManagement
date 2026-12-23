@@ -42,6 +42,7 @@ export * from './finishWords';
 export * from './slipWords';
 export * from './chainWords';
 export * from './dayWords';
+export * from './mineDayWords';
 export * from './frameWords';
 export * from './planWords';
 export * from './conversationWords';

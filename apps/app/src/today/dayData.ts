@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { addCalendarDays, type DecisionOutcome, type Matter, type OpenQuestion } from '@almodeer/domain';
-import { useCommitments } from '../../commitments/data';
-import { useTRPC, useTRPCClient } from '../../lib/trpc';
-import { useMatters } from '../../matters/data';
-import { usePlanActions } from '../../plan/actions';
-import { useCalendar, usePlan } from '../../plan/data';
-import type { MovePreview } from './moves';
+import { addCalendarDays, type Confidence, type DecisionOutcome, type Matter, type OpenQuestion } from '@almodeer/domain';
+import { useCommitments } from '../commitments/data';
+import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { useMatters } from '../matters/data';
+import { usePlanActions } from '../plan/actions';
+import { useCalendar, usePlan } from '../plan/data';
+import type { MovePreview } from './manager/moves';
 
 /** What an answer to a question sends besides its words. */
 export interface Answered {
@@ -17,8 +17,11 @@ export interface Answered {
   met?: boolean;
 }
 
+/** What someone says about a piece of their own work: that it is done, the day a late one lands on, or how sure they are of its date. */
+export type Word = { taskId: string; personId: string; /** How far it is, where they changed it. */ percent: number | null; /** What would help. */ note: string | null } & ({ done: true } | { on: string } | { level: Confidence });
+
 /**
- * What the managers' Today reads. The matters come first and everything else hangs on them, so a part's own read is
+ * What a project's Today reads, whoever it is for. The matters come first and everything else hangs on them, so a part's own read is
  * asked for only where the part is there, and each part waits or fails by itself.
  */
 export function useDay(projectId: string) {
@@ -80,6 +83,19 @@ export function useDayActs(projectId: string, today: string) {
   const outcome = useMutation(
     change('outcome', (input: { id: string; version: number; outcome: DecisionOutcome }) => client.decisions.recordOutcome.mutate({ ...input, note: null }), () => qc.invalidateQueries(trpc.decisions.pathFilter())),
   );
+  const word = useMutation(
+    change(
+      'word',
+      (said: Word) => {
+        const { taskId, personId, percent, note } = said;
+        const of = { projectId, taskId, personId, note };
+        if ('on' in said) return client.commitments.expectLanding.mutate({ ...of, percent, expectedOn: said.on });
+        return client.commitments.checkIn.mutate('done' in said ? { ...of, percent: 100, confidence: 'sure' } : { ...of, percent, confidence: said.level });
+      },
+      // It is progress too: the plan, the task, and what the manager is shown of either.
+      () => Promise.all([trpc.commitments, trpc.plan, trpc.tasks, trpc.people, trpc.briefs, trpc.notHeard].map((part) => qc.invalidateQueries(part.pathFilter()))),
+    ),
+  );
   const remind = useMutation(change('remind', (input: { id: string; on: boolean }) => client.decisions.remind.mutate(input), () => qc.invalidateQueries(trpc.decisions.pathFilter())));
 
   return {
@@ -93,6 +109,7 @@ export function useDayActs(projectId: string, today: string) {
     },
     /** Moves the work as the preview showed it. Null when the plan has changed since: it is read again then. */
     move: (preview: MovePreview) => plan.moveUnfinished(preview.updates.map(({ taskId, version }) => ({ taskId, version }))),
+    word: (said: Word) => word.mutateAsync(said),
     outcome: (id: string, version: number, turned: DecisionOutcome) => outcome.mutateAsync({ id, version, outcome: turned }),
     remind: async (id: string) => {
       await remind.mutateAsync({ id, on: true });

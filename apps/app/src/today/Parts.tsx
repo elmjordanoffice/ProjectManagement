@@ -1,0 +1,83 @@
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
+import type { Matter } from '@almodeer/domain';
+import { mineDayWords } from '@almodeer/i18n';
+import { Act, Acts, Brief, Heading, Loading, NotLoaded, Strip, useInFrame, useLook } from '../kit';
+import { usePrivateReviews } from '../foresight/data';
+import { useSession } from '../state/session';
+import { AsideActs, AsideBody } from './AsideParts';
+import { isAside } from './aside';
+import { spoken, useDayPage, useSays } from './day';
+
+/** What a page's reads have in common, as far as waiting for them goes. */
+interface Read {
+  isError: boolean;
+  error: unknown;
+  refetch: () => unknown;
+}
+
+/** A Today whose matters aren't here: on their way, or not to be had. */
+export function NoDay({ name, read }: { name: string; read: Read }) {
+  useInFrame({ name });
+  return <Brief name={name} home top={read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 320 }, { kind: 'button' }]} />} />;
+}
+
+/** A part of the page: its heading, what it rests on, and what can be done about it. */
+export function Part({ heading, drawn, end, children }: { heading: string; /** A drawing brings its own labels above it, and wants more room. */ drawn: boolean; end?: ReactNode; children: ReactNode }) {
+  return (
+    <View role="region" aria-label={heading}>
+      <Heading end={end}>{heading}</Heading>
+      <View style={{ marginTop: drawn ? 14 : 4 }}>{children}</View>
+    </View>
+  );
+}
+
+/** How many things need the reader, a stone each, for the masthead's end. */
+export function useStrip(): ReactNode {
+  const { visit } = useDayPage();
+  const says = useSays();
+  return visit.open.length ? <Strip matters={visit.open.map((one) => ({ id: one.key, state: one.state, says: says(one) }))} /> : null;
+}
+
+/** A moment of the sprint or a benefit's value, under its own heading, for whoever has one beside what leads their page. */
+export function AsidePart({ matter }: { matter: Matter }) {
+  const says = useSays();
+  if (!isAside(matter)) return null;
+  return (
+    <Part heading={spoken(says(matter))} drawn={false}>
+      <AsideBody matter={matter} />
+      <View style={{ marginTop: 16 }}>
+        <AsideActs matter={matter} />
+      </View>
+    </Part>
+  );
+}
+
+/** The small ways out at the foot of a Today that manages nothing: what changed, their other projects, and the private reviews of whoever holds one. */
+export function SmallFoot({ children }: { children?: ReactNode }) {
+  const { c, layout, locale } = useLook();
+  const { go, open, say, today } = useDayPage();
+  const { chooseAllProjects, held } = useSession();
+  const reviews = usePrivateReviews(false);
+  const others = held.projects.length - 1;
+  return (
+    <View style={{ marginTop: layout === 'phone' ? 20 : 28, paddingTop: 12, borderTopWidth: 1, borderColor: c.hair }}>
+      <Acts>
+        <Act small onPress={() => open('since')}>
+          {say.foot.since}
+        </Act>
+        {children}
+        {held.offered && others > 0 ? (
+          <Act small onPress={chooseAllProjects}>
+            {mineDayWords(locale, today).others(others)}
+          </Act>
+        ) : null}
+        {reviews.data?.length ? (
+          <Act small {...go({ href: '/today/review' })}>
+            {say.foot.reviews}
+          </Act>
+        ) : null}
+      </Acts>
+    </View>
+  );
+}

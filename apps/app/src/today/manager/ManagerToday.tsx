@@ -1,23 +1,23 @@
-import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { headlines } from '@almodeer/i18n';
 import type { Matter } from '@almodeer/domain';
-import { Band, Brief, Col, Cols, Deck, Heading, LargeThing, Loading, NotLoaded, Pile, Strip, useInFrame, useLook, usePage, type DeckProps } from '../../kit';
+import { Band, Brief, Col, Cols, Deck, LargeThing, Pile, Strip, useInFrame, useLook, usePage, type DeckProps } from '../../kit';
 import { usePrepareOnOpen } from '../../living/data';
 import { usePrepareRegisters } from '../../registers/data';
 import { useReadableContract } from '../../screens/hooks';
 import { TodaySources } from '../TodaySources';
-import { AsideActs, AsideBody } from './Asides';
-import { isAside } from './aside';
-import { dateJustMet } from './chain';
-import { useDay, type Day } from './data';
-import { DayProvider, spoken, useDayPage, useSays, type Over } from './day';
+import { AsideActs, AsideBody } from '../AsideParts';
+import { isAside } from '../aside';
+import { dateJustMet } from '../chain';
+import { useDay } from '../dayData';
+import { DayProvider, spoken, useDayPage, useSays, type Over } from '../day';
 import { AskForDate, LateWork } from './Late';
 import { LeadActs, LeadDrawing, LeadPart } from './Lead';
 import { leadOf, leads, type Lead } from './leading';
 import { Decided, TurnedOut } from './LookBack';
-import { Panels } from './Panels';
+import { Panels } from '../Panels';
+import { NoDay, Part } from '../Parts';
 import { QuestionsBand, QuestionsCard, QuestionsFoot } from './Questions';
 import { ReplanActs, ReplanDrawing } from './Replan';
 import { ComingUp, Foot, NextUp, Spare } from './Rest';
@@ -42,11 +42,6 @@ export function ManagerToday({ projectId }: { projectId: string }) {
       <Panels />
     </DayProvider>
   );
-}
-
-function NoDay({ name, read }: { name: string; read: Day['read'] }) {
-  useInFrame({ name });
-  return <Brief name={name} home top={read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 320 }, { kind: 'button' }]} />} />;
 }
 
 function useLead(): Lead {
@@ -141,16 +136,6 @@ function UnderDeck() {
       </Pile>
       <Foot rule />
     </Band>
-  );
-}
-
-/** A part of the page: its heading, what it rests on, and what can be done about it. */
-function Part({ heading, drawn, children }: { heading: string; /** A drawing brings its own labels above it, and wants more room. */ drawn: boolean; children: ReactNode }) {
-  return (
-    <View role="region" aria-label={heading}>
-      <Heading>{heading}</Heading>
-      <View style={{ marginTop: drawn ? 14 : 4 }}>{children}</View>
-    </View>
   );
 }
 

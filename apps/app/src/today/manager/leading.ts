@@ -1,5 +1,5 @@
 import { calendarDaysBetween, type Matter } from '@almodeer/domain';
-import type { DateMet } from './chain';
+import type { DateMet } from '../chain';
 
 /** A deadline this near is the day's large thing. */
 const SOON = 7;

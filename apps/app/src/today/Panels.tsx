@@ -4,21 +4,21 @@ import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MEETING_WITH, type MeetingWith } from '@almodeer/domain';
 import { earlierNotListedText, formatDate } from '@almodeer/i18n';
-import { RecordSheet } from '../../benefits/Sheets';
-import { briefTitle } from '../../commitments/briefWords';
-import { usePeoplePrompts } from '../../commitments/Today';
-import { Face } from '../../drawings';
-import { Act, Acts, Answers, Done, Field, Go, Heading, Loading, MessagePanel, NotLoaded, NotSaved, Panel, Question, Row, Rows, Second, useLook, Words, type Did } from '../../kit';
-import { parseDay } from '../../lib/dates';
-import { useTRPC, useTRPCClient } from '../../lib/trpc';
-import { AcceptSheet } from '../../rituals/SprintToday';
-import { OwnStandup } from '../../rituals/Standup';
-import { lineWords, shownLines, sinceOpen, type SinceLineView } from '../../since/lines';
-import { useSession } from '../../state/session';
-import { faceOf, sideOf } from '../faces';
+import { RecordSheet } from '../benefits/Sheets';
+import { briefTitle } from '../commitments/briefWords';
+import { usePeoplePrompts } from '../commitments/Today';
+import { Face } from '../drawings';
+import { Act, Acts, Answers, Done, Field, Go, Heading, Loading, MessagePanel, NotLoaded, NotSaved, Panel, Question, Row, Rows, Second, useLook, Words, type Did } from '../kit';
+import { parseDay } from '../lib/dates';
+import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { AcceptSheet } from '../rituals/SprintToday';
+import { OwnStandup } from '../rituals/Standup';
+import { lineWords, shownLines, sinceOpen, type SinceLineView } from '../since/lines';
+import { useSession } from '../state/session';
+import { faceOf, sideOf } from './faces';
 import { useDayPage } from './day';
-import { promptWords } from './prompts';
-import { MovesPanel } from './Replan';
+import { promptWords } from './manager/prompts';
+import { MovesPanel } from './manager/Replan';
 
 /** Whatever stands open over the day, one at a time. */
 export function Panels() {

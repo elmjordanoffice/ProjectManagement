@@ -223,21 +223,22 @@ function Name({ name, lined = false, children }: { name: string; lined?: boolean
 }
 
 /** Who has a late task and how far it is. With very large letters each takes a line of its own, and no dot is left at the end of one. */
-function Doing({ task: { who, done, doneOn }, today }: { task: LateWork; today: string }) {
+function Doing({ task: { who, done, doneOn, said }, today }: { task: LateWork; today: string }) {
   const { locale } = useLook();
   const say = useChainWords(today);
+  if (said) return said;
   return <Facts of={[personName(locale, who.name), !doneOn && done !== null && done !== undefined ? say.done(done) : null]} />;
 }
 
 /** What a step is: a date of the contract first, in red once it has passed; then whose it is, how long it takes and what it releases. */
-function StepLines({ step, today, short, after }: { step: Step; today: string; short: boolean; after: number }) {
+export function StepLines({ step, today, short, after }: { step: Step; today: string; short: boolean; /** How many late tasks it waits for. */ after: number }) {
   const { locale } = useLook();
   const say = useChainWords(today);
-  const { who, days, due, doneOn, contract, releases } = step;
+  const { who, days, once, due, doneOn, contract, releases } = step;
   const passed = contract && due && !doneOn && daysSince(due, today) > 0 ? { by: say.stands(daysSince(due, today)).words, due } : null;
   const date = doneOn ? (contract ? say.date(doneOn) : null) : contract && due && !passed ? say.dueLine(say.date(due)) : null;
   const whose = who?.side === 'you' ? (short || doneOn ? null : say.yours) : who ? personName(locale, who.name) : say.nobody;
-  const long = days ? say.workingDays(days, short || doneOn ? 0 : after) : null;
+  const long = days ? (once && !doneOn ? `${say.workingDays(days)}${say.comma}${once}` : say.workingDays(days, short || doneOn ? 0 : after)) : null;
   const money = releases && !doneOn ? say.releases(releases, short && !!(passed || whose || long)) : null;
   if (short) {
     const late = passed ? (
@@ -245,7 +246,17 @@ function StepLines({ step, today, short, after }: { step: Step; today: string; s
         {passed.by}
       </Words>
     ) : null;
-    return <Facts of={[late, date, whose, long, money]} />;
+    const facts = <Facts of={[late, date, whose, once && !doneOn ? null : long, money]} />;
+    return once && !doneOn ? (
+      <>
+        {facts}
+        <Words as="note" tone="mute" balance>
+          {once}
+        </Words>
+      </>
+    ) : (
+      facts
+    );
   }
   return (
     <>

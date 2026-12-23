@@ -1,9 +1,9 @@
 import { calendarDaysBetween, type Matter, type MatterPerson, type MatterTask } from '@almodeer/domain';
-import type { Commitment, CommitmentsData } from '../../commitments/data';
-import type { LateWork, Step, Waiting } from '../../drawings';
-import type { Press } from '../../kit';
-import type { PlanLink } from '../../plan/data';
-import { faceOf, sideOf } from '../faces';
+import type { Commitment, CommitmentsData } from '../commitments/data';
+import type { LateWork, Step, Waiting } from '../drawings';
+import type { Press } from '../kit';
+import type { PlanLink } from '../plan/data';
+import { faceOf, sideOf } from './faces';
 
 /** What the path of late work looks like: the drawing's own words for it, from what the plan holds. */
 export interface PathOfWork {
@@ -60,6 +60,13 @@ export function pathOfWork({ tasks, next }: Pick<Extract<Matter, { kind: 'chain'
   const dated = steps.findIndex((c) => c.milestone && c.dueSource === 'deadline');
   const then = steps.slice(0, dated >= 0 && dated < STEPS ? dated + 1 : STEPS - 1);
   const shown = new Set(then.map((c) => c.taskId));
+  // One late piece alone: what doesn't start after the steps shown waits on the piece itself.
+  if (tasks.length === 1 && then.length > 0) {
+    const after = new Set(then.flatMap((c) => [c.taskId, ...behind(byId, c.taskId)]));
+    const own = [...held.get(tasks[0]!.taskId)!].filter((id) => !after.has(id));
+    alone.set(tasks[0]!.taskId, own);
+    for (const id of own) only.set(id, tasks[0]!.taskId);
+  }
 
   const all = new Set(tasks.flatMap((t) => [...held.get(t.taskId)!]));
   const rest = [...all].filter((id) => !shown.has(id) && !tasks.some((t) => t.taskId === id)).map((id) => byId.get(id)!);

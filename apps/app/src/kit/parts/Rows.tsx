@@ -67,9 +67,7 @@ export function Lines({ of }: FactsProps) {
   return (
     <View style={[LEVEL, { alignSelf: 'stretch' }]}>
       {of.filter(Boolean).map((line, i) => (
-        <Words key={i} as="note" tone="mute">
-          {line}
-        </Words>
+        <Under key={i} note={line} />
       ))}
     </View>
   );
@@ -110,7 +108,8 @@ export function Under({ note }: { note: ReactNode }) {
   return typeof note === 'object' && 'type' in note && (note.type === Facts || note.type === Lines) ? (
     note
   ) : (
-    <Words as="note" tone="mute">
+    // No line of it is left with one short word.
+    <Words as="note" tone="mute" style={web({ textWrap: 'pretty' })}>
       {note}
     </Words>
   );
@@ -159,7 +158,7 @@ const COLUMN = { en: { phone: 68, other: 84 }, ar: { phone: 84, other: 92 } };
 const COLUMN_OF_TWO = { en: 108, ar: 124 };
 
 /** The date first, then the thing, then whose it is and what is said of it. */
-export function DatedRow({ when, today, two = false, who = [], name, note, end, open, caret = false, here = false, landing }: DatedRowProps) {
+export function DatedRow({ when, today, two = false, who = [], name, note, acts, end, open, caret = false, here = false, landing }: DatedRowProps) {
   const { c, locale, layout, scale } = useLook();
   const stacked = useStacked();
   const day = columnDate(locale, today, { on: when.on, ...(when.or ? { or: when.or } : {}) });
@@ -175,6 +174,12 @@ export function DatedRow({ when, today, two = false, who = [], name, note, end, 
         <View style={[LEVEL, { minWidth: 0 }, stacked ? null : { flex: 1 }]}>
           <Name name={name} weight="500" open={open} label={typeof name === 'string' ? `${name}${locale === 'ar' ? '، ' : ', '}${day}` : undefined} here={here} landing={landing} />
           <Under note={facts.length > 1 ? <Facts of={facts} /> : facts[0]} />
+          {/* Over the row, which is itself pressed. */}
+          {acts ? (
+            <View style={{ zIndex: 2 }}>
+              <Acts>{acts}</Acts>
+            </View>
+          ) : null}
           {stacked ? <End under>{end}</End> : null}
         </View>
       </View>

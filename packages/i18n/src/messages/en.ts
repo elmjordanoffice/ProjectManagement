@@ -25,6 +25,7 @@ import { portfolioEn } from './portfolioEn';
 import { benefitsEn } from './benefitsEn';
 import { closureEn } from './closureEn';
 import { dayEn } from './dayEn';
+import { mineDayEn } from './mineDayEn';
 import { todayAllEn } from './todayAllEn';
 import { plansEn } from './plansEn';
 import { readingEn } from './readingEn';
@@ -3067,6 +3068,7 @@ export const en = {
   benefits: benefitsEn,
   closure: closureEn,
   day: dayEn,
+  mineDay: mineDayEn,
   todayAll: todayAllEn,
   ...plansEn,
   ...readingEn,

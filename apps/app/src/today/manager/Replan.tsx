@@ -4,7 +4,7 @@ import { MovingWork, useMovingWorkList } from '../../drawings';
 import { Act, Acts, Done, ListPanel, Loading, NotLoaded, NotSaved, Second, useLook, Words, type ListPanelProps } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { sprintLabel } from '../../sprints/words';
-import { useDayPage } from './day';
+import { useDayPage } from '../day';
 import type { MovePreview, Moves } from './moves';
 
 export type ReplanMatter = Extract<Matter, { kind: 'replan' }>;

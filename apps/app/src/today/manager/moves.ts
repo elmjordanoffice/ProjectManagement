@@ -1,7 +1,7 @@
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { MovingWorkListProps, MovingWorkProps } from '../../drawings';
 import { faceOf, sideOf } from '../faces';
-import type { PathFrom } from './chain';
+import type { PathFrom } from '../chain';
 
 export type MovePreview = AppRouterOutputs['plan']['moveUnfinishedPreview'];
 

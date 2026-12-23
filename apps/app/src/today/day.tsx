@@ -1,19 +1,19 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter, type Href } from 'expo-router';
-import { dayWords, headlines, type DayWords } from '@almodeer/i18n';
+import { dayWords, headlines, mineDayWords, type DayWords } from '@almodeer/i18n';
 import type { Matter } from '@almodeer/domain';
-import { useLook, type Headline, type Press } from '../../kit';
-import { useTaskSheet } from '../../plan/TaskSheet';
-import { useReadableContract } from '../../screens/hooks';
-import { useSession } from '../../state/session';
-import { useClientLetter, type Letter } from '../letter';
-import { useVisit, type Visit } from '../visit';
+import { useLook, type Headline, type Press } from '../kit';
+import { useTaskSheet } from '../plan/TaskSheet';
+import { useReadableContract } from '../screens/hooks';
+import { useSession } from '../state/session';
+import { useClientLetter, type Letter } from './letter';
+import { useVisit, type Visit } from './visit';
 import { asideOf, isAside } from './aside';
 import type { PathFrom } from './chain';
-import { forLetter } from './asking';
-import { useDayActs, type Day, type DayActs } from './data';
-import { movesOf, type MovePreview, type Moves } from './moves';
-import type { Opens } from './rows';
+import { forLetter } from './manager/asking';
+import { useDayActs, type Day, type DayActs } from './dayData';
+import { movesOf, type MovePreview, type Moves } from './manager/moves';
+import type { Opens } from './manager/rows';
 
 /** What opens over the page. One at a time. */
 export type Over = 'chain' | 'moves' | 'message' | 'people' | 'since' | 'meeting' | 'standup' | 'accept' | { value: string };
@@ -56,7 +56,7 @@ export function useDayPage(): DayPage {
 
 const NONE: Matter[] = [];
 
-/** One project's Today for the people who run it: what it read, what was done on this visit, and what stands open over it. */
+/** One project's Today: what it read, what was done on this visit, and what stands open over it. */
 export function DayProvider({ day, asked, children }: { day: Day; /** What the address asks to open. */ asked: Over | null; children: ReactNode }) {
   const { locale } = useLook();
   const { me } = useSession();
@@ -117,6 +117,7 @@ export function DayProvider({ day, asked, children }: { day: Day; /** What the a
 export function useSays(): (matter: Matter) => Headline {
   const { locale, m } = useLook();
   const { today, say, visit } = useDayPage();
+  const mine = mineDayWords(locale, today);
   const at = { locale, today };
   return (matter) => {
     if (isAside(matter)) return asideOf(matter, { locale, m, say, today }).says;
@@ -135,9 +136,14 @@ export function useSays(): (matter: Matter) => Headline {
         return headlines.matters.moves(at, { n: matter.replan.plannedBeforeToday });
       case 'look_back':
         return headlines.matters.look(at);
-      default:
-        // The kinds of those who manage nothing are never on this page.
-        return { lines: [] };
+      case 'own':
+        return matter.state === 'late' ? headlines.mine.past(at, { n: 1 }) : mine.lines(mine.lead.mayMiss);
+      case 'asked':
+        return mine.lines(mine.lead.asked);
+      case 'decide':
+        return headlines.sponsor.decide(at, { n: 1 });
+      case 'answer':
+        return headlines.client.answer(at, { n: 1 });
     }
   };
 }

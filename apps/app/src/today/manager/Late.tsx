@@ -6,8 +6,8 @@ import { Chain, Face, Tick, useChainList } from '../../drawings';
 import { Act, Acts, Done, Facts, Go, ListPanel, Loading, NotLoaded, NotSaved, Row, Rows, useLook, Words } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { faceOf } from '../faces';
-import { pathOfWork, type PathOfWork } from './chain';
-import { useDayPage } from './day';
+import { pathOfWork, type PathOfWork } from '../chain';
+import { useDayPage } from '../day';
 
 export type LateMatter = Extract<Matter, { kind: 'chain' | 'late' }>;
 

@@ -125,8 +125,10 @@ function Masthead({ name, beside, back, end }: LineProps) {
 }
 
 function PhoneLine({ name, beside, back, end }: LineProps) {
+  const { scale } = useLook();
   return (
-    <View style={{ minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+    // Large letters get a line for each end of it.
+    <View style={{ minHeight: 32, flexDirection: 'row', flexWrap: scale > 1.3 ? 'wrap' : 'nowrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
         {back}
         {name ? (

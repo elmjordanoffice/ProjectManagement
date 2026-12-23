@@ -21,18 +21,22 @@ export const Settled = createContext(false);
 
 /** An answer's inner edge at each side, and the least room its second line can be read in. */
 const PAD = 18;
+/** The least that keeps a figure off its own edges, on a phone's one row of five. */
+const SNUG = 5;
 const DOES = 112;
 
 const round = (here: boolean, corner: 'TopStart' | 'TopEnd' | 'BottomStart' | 'BottomEnd') => (here ? { [`border${corner}Radius`]: corners.choice } : null);
 
-/** Two to four answers of equal weight, in equal parts of one frame: beside each other, four two by two, and one under the other where one of them doesn't fit. */
-export function Answers<Id extends string>({ label, answers, chosen, onAnswer }: AnswersProps<Id>) {
-  const { c, scale, focusRing } = useLook();
+/** Two to four answers, or up to five figures, of equal weight, in equal parts of one frame: beside each other, four two by two, and one under the other where one of them doesn't fit. */
+export function Answers<Id extends string>({ label, answers, chosen, onAnswer, snug = false }: AnswersProps<Id>) {
+  const { c, scale, focusRing, layout } = useLook();
   const settled = useContext(Settled);
   const [room, setRoom] = useState(0);
   const { widths, measure } = useWidths(answers.length);
-  const beside = answers.length === 4 ? 2 : answers.length;
-  const inside = room / beside - PAD * 2 - 2;
+  const beside = answers.length === 4 && !snug ? 2 : answers.length;
+  const tight = snug && layout === 'phone';
+  const pad = tight ? SNUG : PAD;
+  const inside = room / beside - pad * 2 - 2;
   const least = answers.some((a) => a.does) ? DOES * scale : 0;
   const fits = !widths || !room || (inside >= least && widths.every((w) => w <= inside));
   const across = fits ? beside : 1;
@@ -53,7 +57,7 @@ export function Answers<Id extends string>({ label, answers, chosen, onAnswer }:
                 ring="inside"
                 {...pressedIn(on)}
                 style={({ hovered, focused }) => [
-                  { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: four ? 52 : 44, justifyContent: four ? 'center' : 'flex-start', paddingHorizontal: PAD, paddingTop: four ? 10 : 14, paddingBottom: four ? 10 : 15 },
+                  { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: four ? 52 : 44, justifyContent: four ? 'center' : 'flex-start', alignItems: tight && across > 1 ? 'center' : 'stretch', paddingHorizontal: pad, paddingTop: four ? 10 : 14, paddingBottom: four ? 10 : 15 },
                   j ? { borderStartWidth: 1.5, ...line } : null,
                   // The frame's own corners, so the focus ring turns them with it.
                   round(!i && !j, 'TopStart'),

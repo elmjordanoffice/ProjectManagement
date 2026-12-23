@@ -1,8 +1,8 @@
 import type { Matter } from '@almodeer/domain';
 import { benefitDueLine, sprintCardText, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
-import { sprintCardAction } from '../../rituals/words';
-import { ENTRY_PLACE, registerHref } from '../../registers/registerHref';
-import type { Headline } from '../../kit';
+import { sprintCardAction } from '../rituals/words';
+import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
+import type { Headline } from '../kit';
 
 /** What opens from a matter with no drawing of its own. */
 export type AsideOpens = { task: string } | { href: string } | { form: 'standup' | 'accept' } | { form: 'value'; benefitId: string };
@@ -59,7 +59,8 @@ export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale
     case 'sprint': {
       const { card } = matter;
       const forms = card.kind === 'standup' ? [{ words: w.answerStandup, opens: { form: 'standup' as const } }] : card.kind === 'items_to_accept' ? [{ words: w.acceptItems, opens: { form: 'accept' as const } }] : [];
-      return { says: say.lines(say.lead.sprint[card.kind]), record: null, words: sprintCardText(locale, card), note: [], acts: forms.length ? forms : sprintCardAction(m, card).map(({ label, href }) => ({ words: label, opens: { href } })) };
+      // The heading of a stand-up is all there is to say of it.
+      return { says: say.lines(say.lead.sprint[card.kind]), record: null, words: card.kind === 'standup' ? null : sprintCardText(locale, card), note: [], acts: forms.length ? forms : sprintCardAction(m, card).map(({ label, href }) => ({ words: label, opens: { href } })) };
     }
     case 'value': {
       const { benefitId, title, every, period } = matter.value;

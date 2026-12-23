@@ -12,6 +12,8 @@ export interface LateWork {
   name: string;
   /** How much of it is done, where that may be shown: 0 to 1. */
   done?: number | null;
+  /** What was last said about it, in place of how much is done. */
+  said?: ReactNode;
   due: Day;
   /** The day it was finished: its ticks are ink then, and its line is solid. */
   doneOn?: Day | null;
@@ -28,6 +30,8 @@ export interface Step {
   who?: Person | null;
   /** Its length in working days. */
   days?: number | null;
+  /** What it waits for beside the late work drawn: "once the clickable prototype is in too". It follows its length. */
+  once?: string | null;
   due: Day | null;
   /** The day it was met. Before its date, the ticks between the two are ink: "7 days early". */
   doneOn?: Day | null;
@@ -206,6 +210,31 @@ export interface DayRulerProps {
   calendar: Pick<WorkCalendar, 'isWorkday'>;
   /** Dates the app holds, standing taller with their words. */
   notes: readonly { on: Day; words: string }[];
+}
+
+/** `Given`: a day somebody just gave for their own work, counted from today. It is their estimate, so it is ink. */
+export interface GivenProps {
+  today: Day;
+  on: Day;
+  /** How sure they are, or whose day it is. */
+  words: string | null;
+  /** What can start after it. */
+  then?: { name: string; words: string } | null;
+  calendar: Pick<WorkCalendar, 'isWorkday'>;
+}
+
+/** `Term`: a length the contract gives, in working days, from what starts it to an answer. It has no date yet. */
+export interface TermProps {
+  days: number;
+  from: string;
+  to: string;
+}
+
+/** `Steps`: what work goes through, side by side along one line or one under the other by its own width, and how many more follow. */
+export interface StepsProps {
+  steps: readonly { id: string; who: Person; name: string; note: ReactNode; /** Its share of the width beside the others. */ wide?: number }[];
+  /** `count` are drawn, a stone each. */
+  after?: { count: number; words: string; rest: string } | null;
 }
 
 /** 1 to 5: rare to almost certain, negligible to severe. */

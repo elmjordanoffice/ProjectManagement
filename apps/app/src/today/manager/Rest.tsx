@@ -7,7 +7,7 @@ import type { Commitment } from '../../commitments/data';
 import { usePeoplePrompts } from '../../commitments/Today';
 import { faceOf, sideOf } from '../faces';
 import type { Lead } from './leading';
-import { useDayPage } from './day';
+import { useDayPage } from '../day';
 import { canStart, underWay } from './ready';
 import { comingRow, laterThing } from './rows';
 

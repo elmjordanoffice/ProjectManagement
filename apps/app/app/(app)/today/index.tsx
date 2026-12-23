@@ -70,6 +70,7 @@ import { momentButton } from '../../../src/rituals/todayItems';
 import { NotHeardTodayCard, PrivateReviewCards, PrivateReviewsLink, WordRequestCards } from '../../../src/foresight/TodayCards';
 import { ArchivedDue, BenefitsDueCard } from '../../../src/benefits/DueCards';
 import { ManagerToday } from '../../../src/today/manager/ManagerToday';
+import { MineToday } from '../../../src/today/mine/MineToday';
 
 /** The Today ring's size where it leads the screen. */
 const HERO_RING = 136;
@@ -213,6 +214,7 @@ export default function Today() {
   const session = useSession();
   if (session.project?.archivedOn) return <ArchivedToday on={session.project.archivedOn} />;
   if (session.project && (session.projectRole === 'manager' || session.projectRole === 'co_manager')) return <ManagerToday projectId={session.project.id} />;
+  if (session.project && session.projectRole === 'team') return <MineToday projectId={session.project.id} />;
   return <ActiveToday />;
 }
 

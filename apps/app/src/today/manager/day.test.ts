@@ -3,9 +3,9 @@ import type { Matter, OpenQuestion } from '@almodeer/domain';
 import { ar, dayWords, en, type Locale } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData } from '../../commitments/data';
 import { quotedIn } from '../quoted';
-import { asideOf, isAside, type AsideMatter } from './aside';
+import { asideOf, isAside, type AsideMatter } from '../aside';
 import { askedAs, fileOf, forLetter, givenAnswers, neededOf, questionShort, questionTitle, sourcesOf } from './asking';
-import { dateJustMet, pathOfWork, type PathFrom } from './chain';
+import { dateJustMet, pathOfWork, type PathFrom } from '../chain';
 import { leadOf } from './leading';
 import { movesOf, type MovePreview } from './moves';
 import { canStart, factsByKind, nextInContract, underWay } from './ready';
@@ -45,10 +45,10 @@ describe('the path of late work', () => {
     expect(path.waits.map((w) => [w.id, w.on])).toEqual([['integrate', undefined], ['build', undefined], ['handbook', 'document']]);
   });
 
-  it('says one late task’s own followers without saying they wait on it alone', () => {
+  it('says of one late task what starts after the steps shown, and what waits on it alone', () => {
     const path = pathOfWork({ ...chain, tasks: chain.tasks.slice(0, 1) }, from(PATH));
-    expect(path.late[0]).not.toHaveProperty('alone');
-    expect(path.waiting).toBe(3);
+    expect(path.late[0]).toMatchObject({ alone: 1 });
+    expect(path.waiting).toBe(2);
   });
 
   it('shows a contract date met in the last three days with the work that led to it, and no other', () => {

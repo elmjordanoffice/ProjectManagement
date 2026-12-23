@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { StoneState } from '@almodeer/charts';
+import type { WorkCalendar } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import type { Day, Did, Due, Person, Press, Source, Way } from '../hand';
 
@@ -149,6 +150,8 @@ export interface AnswersProps<Id extends string = string> {
   answers: readonly Answer<Id>[];
   chosen: Id | null;
   onAnswer: (id: Id) => void;
+  /** Short figures, up to five: centred, in one row on a phone too. */
+  snug?: boolean;
 }
 
 /** `Reason`: what covers it, or why. It can be left empty: the answer already holds. */
@@ -169,6 +172,20 @@ export interface ChoicesProps<Id extends string = string> {
   onChoose: (id: Id) => void;
   /** Side by side, they share the width they stand in. */
   across?: boolean;
+}
+
+/** `DayChoice`: one day of the next weeks. A day off can be chosen, and stands back. */
+export interface DayChoiceProps {
+  /** What the day is for. */
+  label: string;
+  today: Day;
+  chosen: Day | null;
+  onChoose: (day: Day) => void;
+  /** How many weeks it shows, from this one. */
+  weeks: number;
+  /** The next seven days alone, from today: for the first screen of a phone. */
+  row?: boolean;
+  calendar: Pick<WorkCalendar, 'isWorkday'>;
 }
 
 /** `Tries`: changes that a drawing beside them bends to. Pressed again, one lets go. */
@@ -273,6 +290,8 @@ export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'>
   two?: boolean;
   /** Whose it is, first in its note. */
   who?: readonly Person[];
+  /** What can be done about it where it stands, on a line of its own under the note. */
+  acts?: ReactNode;
 }
 
 /** `CountRow`: undated work: a number, what it is, the way in. */

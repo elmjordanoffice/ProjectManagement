@@ -1,0 +1,87 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { Matter } from '@almodeer/domain';
+import type { Commitment } from '../../commitments/data';
+import { askedAbout, dateOf, mineLead, ownOpen, pathOfMine, sharesFrom, shownNext, startsAfter, waitedFor, type Work } from './mine';
+
+const said = JSON.parse(readFileSync(new URL('../../../../e2e/sheet/answers/p1-mine.json', import.meta.url), 'utf8')) as { 'commitments.list': Work; 'matters.list': { matters: Matter[] } };
+const work = said['commitments.list'];
+const { matters } = said['matters.list'];
+const DOC = 'Write the solution design document';
+const withOwn = (change: (c: Commitment) => Partial<Commitment>, of: Work = work): Work => ({ ...of, commitments: of.commitments.map((c) => ({ ...c, ...change(c) })) });
+const from = { list: work as never, length: () => null, me: 'Yousef Karim', open: () => ({ onPress: () => undefined }) };
+
+describe('what someone on the team opens on', () => {
+  it('is their own late work, while it is a matter and after it was answered today', () => {
+    const lead = mineLead(work, matters);
+    expect(lead.kind === 'past' && lead.late.map((c) => c.name)).toEqual([DOC]);
+    expect(askedAbout(lead).map((c) => c.name)).toEqual([DOC]);
+    const answered = withOwn((c) => (c.name === DOC ? { owners: c.owners.map((o) => ({ ...o, checkedOn: work.today, expectedOn: '2027-03-18' })) } : {}));
+    expect(mineLead(answered, []).kind).toBe('past');
+  });
+
+  it('is not late work they put off, which stands in what comes next', () => {
+    const lead = mineLead(work, []);
+    expect(lead.kind).toBe('clear');
+    expect(shownNext(work, askedAbout(lead)).map((c) => c.name)).toContain(DOC);
+  });
+
+  it('is what they were asked about when it isn’t late, then a moment of the sprint', () => {
+    const [own] = matters;
+    const asked: Matter = { kind: 'asked', key: 'own:x', state: 'open', on: work.today, parts: ['p'], taskId: ownOpen(work)[1]!.taskId, taskName: 'x', askedBy: 'Layla Haddad', askedOn: work.today };
+    const standup = { kind: 'sprint', key: 's', state: 'open', on: null, parts: ['s'], card: { kind: 'standup' }, sprint: 1 } as Matter;
+    expect(mineLead(work, [asked, standup])).toMatchObject({ kind: 'word', asked: true });
+    expect(mineLead(work, [standup])).toEqual({ kind: 'aside', key: 's' });
+    expect(mineLead(work, [asked, own!]).kind).toBe('past');
+  });
+
+  it('is nothing yet, all of it done, a first date, one this week, or nothing due', () => {
+    const none = { ...work, myPersonId: 'someone' };
+    expect(mineLead(none, []).kind).toBe('none');
+    expect(mineLead(withOwn(() => ({ kept: true, overdue: false })), []).kind).toBe('done');
+    const ahead = withOwn(() => ({ kept: false, overdue: false }));
+    expect(mineLead({ ...ahead, today: '2027-01-20' }, []).kind).toBe('first');
+    const soon = withOwn((c) => (c.name === DOC ? { due: '2027-03-12', overdue: false } : { overdue: false }));
+    expect(mineLead(soon, [])).toMatchObject({ kind: 'next', next: { name: DOC } });
+  });
+});
+
+describe('what stands behind their work', () => {
+  it('is the steps to the contract’s date, what starts after them, and what waits on their piece alone', () => {
+    const lead = mineLead(work, matters);
+    const path = pathOfMine(work, askedAbout(lead), from);
+    expect(path.late).toMatchObject([{ name: DOC, alone: 2, who: { side: 'you' } }]);
+    expect(path.then.map((s) => s.name)).toEqual(['Client review of the design', 'Solution design accepted']);
+    expect(path.waiting).toBe(15);
+    expect(path.waits.filter((w) => w.on).length).toBe(2);
+  });
+
+  it('starts after it, once what else it waits for is in', () => {
+    const doc = work.commitments.find((c) => c.name === DOC)!;
+    expect(startsAfter(work, doc)).toEqual({ name: 'Client review of the design', others: ['UX design and clickable prototype'] });
+  });
+});
+
+describe('what their work waits for', () => {
+  it('is other people’s, each once, the soonest first, and never their own', () => {
+    const list = waitedFor(work);
+    expect(list.map((w) => w.piece.name).slice(0, 2)).toEqual(['UX design and clickable prototype', 'Solution design accepted']);
+    expect(list.map((w) => w.piece.name)).not.toContain(DOC);
+    expect(new Set(list.map((w) => w.piece.taskId)).size).toBe(list.length);
+  });
+});
+
+describe('how far it is', () => {
+  it('offers what is recorded and up to three steps on', () => {
+    expect([0, 30, 60, 65, 85, 90, 95, 100].map(sharesFrom)).toEqual([[0, 10, 50, 90], [30, 40, 70, 90], [60, 70, 80, 90], [65, 70, 80, 90], [85, 90], [90], [95], []]);
+  });
+});
+
+describe('a piece whose contract holds two dates', () => {
+  it('counts to the second once the first has passed', () => {
+    const release = work.commitments.find((c) => c.name === 'Release for user acceptance testing')!;
+    expect(dateOf(work, release)).toBe('2027-06-15');
+    expect(dateOf({ ...work, today: '2027-06-18' }, release)).toBe('2027-06-22');
+    expect(dateOf({ ...work, today: '2027-06-30' }, release)).toBe('2027-06-15');
+  });
+});
