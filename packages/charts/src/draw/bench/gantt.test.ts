@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import { dayNumber } from '../../time';
+import { dayScale } from '../shapes';
+import { ganttAxis, ganttLink, ganttMarks, ganttRange, ganttWords, type GanttWork } from './gantt';
+
+const day = dayNumber;
+const from = day('2027-01-03');
+const scale = dayScale(from, day('2027-12-05'), 0, 672);
+const today = day('2027-03-10');
+const look = { reading: 'plan', today } as const;
+const work = (more: Partial<GanttWork>): GanttWork => ({
+  kind: 'task',
+  from: day('2027-02-01'),
+  to: day('2027-02-14'),
+  began: null,
+  ended: null,
+  done: false,
+  share: 0,
+  now: null,
+  dues: [],
+  own: null,
+  late: false,
+  critical: false,
+  baseline: null,
+  ...more,
+});
+
+describe('ganttMarks', () => {
+  it('draws planned work as an outline as long as its days', () => {
+    const m = ganttMarks(work({}), scale, 18, look);
+    expect(m.over).toHaveLength(1);
+    expect(m.over[0]).toMatchObject({ line: 'ink' });
+    expect(m.over[0]!.fill).toBeUndefined();
+    expect([m.from, m.to]).toEqual([scale.at(day('2027-02-01')), scale.at(day('2027-02-15'))]);
+  });
+
+  it('fills finished work on the days it took, with the planned days behind it when they differ', () => {
+    const moved = ganttMarks(work({ done: true, share: 100, began: day('2027-02-08'), ended: day('2027-02-20') }), scale, 18, look);
+    expect(moved.over.map((s) => s.fill ?? s.line)).toEqual(['planned', 'ink']);
+    expect(ganttMarks(work({ done: true, share: 100 }), scale, 18, look).over.map((s) => s.fill)).toEqual(['ink']);
+  });
+
+  it('paints red only from the end of the plan to today, and only on work past its date', () => {
+    const red = (w: GanttWork, reading: 'plan' | 'today' = 'plan') => ganttMarks(w, scale, 18, { ...look, reading }).over.filter((s) => s.fill === 'late' || s.line === 'late');
+    expect(red(work({}))).toHaveLength(0);
+    expect(red(work({ late: true }))).toHaveLength(1);
+    // Its planned end is still ahead: no day of it has been lost yet.
+    expect(red(work({ late: true, to: day('2027-03-20') }))).toHaveLength(0);
+    expect(red(work({ late: true, now: [today, day('2027-03-23')] }), 'today')).toHaveLength(0);
+  });
+
+  it('leaves a place as dots when everything starts today', () => {
+    const m = ganttMarks(work({ now: [today, day('2027-03-23')] }), scale, 18, { ...look, reading: 'today' });
+    expect(m.under[0]).toMatchObject({ line: 'planned', dash: '1.5 3' });
+    expect(m.ends.from).toBe(scale.at(today));
+  });
+
+  it('gives a milestone one look for each state', () => {
+    const stone = { kind: 'milestone', from: day('2027-04-25'), to: day('2027-04-25'), dues: [day('2027-04-30')] } as const;
+    const open = ganttMarks(work(stone), scale, 18, look).over;
+    // The contract's mark and the milestone's own are two marks beside each other.
+    expect(open.map((s) => [s.fill, s.line])).toEqual([[undefined, 'ink'], ['ground', 'ink']]);
+    const met = ganttMarks(work({ ...stone, done: true, share: 100, ended: day('2027-04-25') }), scale, 18, look).over;
+    expect(met.at(-1)).toMatchObject({ fill: 'ink' });
+    const lands = ganttMarks(work({ ...stone, now: [day('2027-05-30'), day('2027-05-30')] }), scale, 18, { ...look, reading: 'today' }).over;
+    expect(lands.at(-1)).toMatchObject({ line: 'late' });
+  });
+
+  it('stands two marks where the contract holds two dates', () => {
+    const m = ganttMarks(work({ kind: 'milestone', from: day('2027-06-06'), to: day('2027-06-06'), dues: [day('2027-06-15'), day('2027-06-22')] }), scale, 18, look);
+    expect(m.over.filter((s) => s.round)).toHaveLength(2);
+    expect(m.to).toBeGreaterThan(scale.at(day('2027-06-22')));
+  });
+
+  it('closes a phase over the days it really had once all of it is done', () => {
+    const m = ganttMarks(work({ kind: 'phase', done: true, share: 100, began: day('2027-02-03'), ended: day('2027-02-28') }), scale, 18, look);
+    expect(m.over[0]).toMatchObject({ line: 'ink' });
+    expect(m.from).toBe(scale.at(day('2027-02-03')));
+  });
+  it('keeps the days a phase has left within what it reaches', () => {
+    const phase = work({ kind: 'phase', now: [day('2027-03-11'), day('2027-05-30')] });
+    expect(ganttMarks(phase, scale, 18, { ...look, reading: 'today' }).from).toBe(scale.at(phase.from));
+  });
+});
+
+describe('ganttLink', () => {
+  const a = { from: 10, to: 60, y: 18, stone: false };
+  it('leaves an end, runs between two rows and comes down on a start', () => {
+    const [line, head] = ganttLink(a, { from: 80, to: 120, y: 54, stone: false }, 'FS', 36, { line: 'planned', width: 1.5 });
+    expect(line!.d).toBe('M54 24V36H86V46');
+    expect(head!.d).toContain('L86 46');
+  });
+  it('runs up to a row above', () => {
+    const [line] = ganttLink({ ...a, y: 90 }, { from: 80, to: 120, y: 18, stone: true }, 'FS', 36, { line: 'ink', width: 2 });
+    expect(line!.d).toBe('M54 84V36H87V28');
+  });
+  it('stays inside a bar too short for its door', () => {
+    const [line] = ganttLink({ from: 10, to: 14, y: 18, stone: false }, { from: 80, to: 84, y: 54, stone: false }, 'FS', 36, { line: 'ink', width: 2 });
+    expect(line!.d).toBe('M12 24V36H82V46');
+  });
+});
+
+describe('ganttWords', () => {
+  const room = { width: 672, keep: [134, 480], tall: false };
+  const whole = { width: 200, narrow: 90, state: true };
+  it('stands after the marks while it can', () => {
+    expect(ganttWords([whole], { from: 140, to: 190 }, room)).toMatchObject({ say: 0, x: 199, at: 'start', two: false });
+  });
+  it('goes before the marks where it would cross a line', () => {
+    expect(ganttWords([whole], { from: 380, to: 420 }, room)).toMatchObject({ x: 371, at: 'end' });
+  });
+  it('says less before it crosses one', () => {
+    expect(ganttWords([whole, { width: 60, narrow: 40, state: true }], { from: 150, to: 400 }, room)).toMatchObject({ say: 1, x: 409 });
+  });
+  it('takes two lines in a tall row before it says less', () => {
+    expect(ganttWords([whole, { width: 60, narrow: 40, state: true }], { from: 150, to: 340 }, { ...room, tall: true })).toMatchObject({ say: 0, two: true });
+  });
+  it('never leaves out how a row stands, and leaves a name out', () => {
+    expect(ganttWords([{ ...whole, width: 660 }], { from: 200, to: 420 }, room)).toMatchObject({ say: 0 });
+    expect(ganttWords([{ width: 660, narrow: 660, state: false }], { from: 200, to: 420 }, room)).toBeNull();
+  });
+});
+
+describe('ganttAxis', () => {
+  it('names every month that has room, the first too', () => {
+    const { names, lines } = ganttAxis(scale, from, day('2027-12-05'), false, () => 26);
+    expect(names).toHaveLength(11);
+    expect(lines).toHaveLength(11);
+  });
+  it('marks each Sunday in weeks', () => {
+    const near = dayScale(from, from + 60, 0, 60 * 13);
+    const { names, lines } = ganttAxis(near, from, from + 60, true, () => 40);
+    expect(names.map((n) => (n.day - 3) % 7).every((n) => n === 0)).toBe(true);
+    expect(lines.filter((l) => l.faint).length).toBe(names.length);
+  });
+});
+
+it('leaves room at both ends of the drawing', () => {
+  const [a, b] = ganttRange([day('2027-01-10'), day('2027-08-31')], today);
+  expect(a).toBe(day('2027-01-03'));
+  expect(b).toBeGreaterThan(day('2027-09-25'));
+});

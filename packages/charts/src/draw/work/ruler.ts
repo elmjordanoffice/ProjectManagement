@@ -6,6 +6,8 @@ import { monthKey, sizeIn, type WorkPlace, type WorkRoom } from './room';
 
 export interface RulerData {
   today: number;
+  /** The first day that can be given: tomorrow, unless it is said. The days before it still stand on the ruler. */
+  first?: number;
   last: number;
   /** The day under the mark; null while none is given, and the ruler then rests with today at its start. */
   value: number | null;
@@ -37,10 +39,10 @@ export function rulerCentre(room: Pick<WorkRoom, 'width' | 'scale'>, data: Pick<
 }
 
 /** The first day that can be given is tomorrow. */
-export const withinRuler = (day: number, data: Pick<RulerData, 'today' | 'last'>): number => Math.max(data.today + 1, Math.min(data.last, day));
+export const withinRuler = (day: number, data: Pick<RulerData, 'today' | 'first' | 'last'>): number => Math.max(data.first ?? data.today + 1, Math.min(data.last, day));
 
 /** The day at `x` from the reading side. */
-export function dayOnRuler(x: number, room: Pick<WorkRoom, 'width' | 'scale'>, data: Pick<RulerData, 'today' | 'last' | 'value'>): number {
+export function dayOnRuler(x: number, room: Pick<WorkRoom, 'width' | 'scale'>, data: Pick<RulerData, 'today' | 'first' | 'last' | 'value'>): number {
   return withinRuler(rulerCentre(room, data) + Math.round((x - room.width / 2) / rulerPitch(room.scale)), data);
 }
 
