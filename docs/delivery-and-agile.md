@@ -667,6 +667,8 @@ The rhythm engine of `docs/second-additions.md` section 2 is not built (see the 
 | Close the sprint | Team lead, managers | Close Sprint {n}. | أغلق الدورة {n}. |
 | Items to accept | Product owner, ours or the client's | {n} items wait for your acceptance. | بانتظار قبولك: {n بند}. |
 
+"Items to accept" opens the list of them on Today, from its card, from the Next step and from All my projects alike (`/today?accept=open`): a client's product owner is not shown the sprint.
+
 **In "Coming up"** (step 3a), for the managers and the team: "Sprint {n} review · {date}" «مراجعة الدورة {n} · {date}», "Sprint {n} starts · {date}" «بدء الدورة {n} · {date}», and a release's planned date.
 
 **On the Schedule,** the sprint lane (section 17.1).

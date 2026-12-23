@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
-import { sprintCardItems } from './todayItems';
+import { momentButton, sprintCardItems } from './todayItems';
 import { sprintCardAction, tookPartText } from './words';
 
 const plain = (s: string) => s.replace(new RegExp(`[${FSI}${PDI}]`, 'g'), '');
@@ -16,6 +16,13 @@ describe('Today’s sprint cards (docs/delivery-and-agile.md section 11.2)', () 
     // The person's own stand-up is answered on the card itself, and items to accept open a sheet there.
     expect(sprintCardAction(en, { kind: 'standup' })).toEqual([]);
     expect(sprintCardAction(en, { kind: 'items_to_accept', count: 3 })).toEqual([]);
+  });
+
+  it('open what the reader may read: items to accept on Today, and never the sprint, which a client’s product owner is not shown', () => {
+    const [item] = sprintCardItems('en', [{ kind: 'items_to_accept', count: 4 }], null);
+    expect(item!.target).toEqual({ href: '/today?accept=open' });
+    expect([momentButton(en, item!.key), momentButton(ar, item!.key)]).toEqual(['Accept or return', 'القبول أو الإعادة']);
+    expect(momentButton(en, 'sprint:close_sprint:4')).toBe('Open the sprint');
   });
 
   it('count in the Today ring, one item each, in words that name nobody who has not answered', () => {

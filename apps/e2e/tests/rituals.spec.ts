@@ -164,7 +164,11 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   const reem = await open(browser, 'reem', '/today');
   // Sprint 4's four done items: Reem accepts two and returns one, and "Reorder a refill from the prescription history" is left for later.
   await expect(reem.getByRole('heading', { name: '4 items wait for your acceptance.' })).toBeVisible();
-  await reem.getByRole('button', { name: 'Accept or return' }).click();
+  // The Next step opens the same list as the card below it, and never the sprint, which a client's product owner is not shown.
+  await expect(reem.getByRole('button', { name: 'Open the sprint' })).toHaveCount(0);
+  const answers = reem.getByRole('button', { name: 'Accept or return' });
+  await expect(answers).toHaveCount(2);
+  await answers.first().click();
   const sheet = reem.getByRole('dialog', { name: 'Waiting for your acceptance' });
   const returned = 'Pay on pick-up or online';
   for (const [n, accepted] of ['See when a refill is ready', 'The refill list shows expired prescriptions'].entries()) {
