@@ -86,6 +86,8 @@ describe('what a row says', () => {
     const words = scheduleWords('en', today);
     expect(sayingsOf(phase, 'plan', today, words, { names: true })).toEqual([]);
     expect(sayingsOf(phase, 'plan', today, words, { names: true, detail: 'A block of 10 sprints' }).map(({ parts, state }) => [parts.map((p) => p.words).join(''), state])).toEqual([['A block of 10 sprints', true]]);
+    // Before it holds anything it is drawn as a task, and still says it wherever its marks stand.
+    expect(sayingsOf(only({ inSprints: true, start: '2027-08-01', finish: '2027-08-05' }), 'plan', today, words, { names: true, detail: 'A block of 2 sprints' }).map(({ parts, state }) => [parts.map((p) => p.words).join(''), state])).toEqual([['A block of 2 sprints', true]]);
   });
   const late = { late: true, start: '2027-02-01', finish: '2027-02-14', due: '2027-02-14', status: 'in_progress', percentComplete: 60, assignees: [{ personId: 'p', allocation: 100 }] } as Partial<PlanTask>;
   it('says how late first, and lets the owner’s name go before that', () => {

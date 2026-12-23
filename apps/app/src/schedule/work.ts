@@ -245,7 +245,10 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
     brief = [ink(w.fill(w.dueStart, { date: w.dueDays(due) }))];
   }
   const share = task.status !== 'done' && task.percentComplete > 0 && reading === 'plan' && (task.late || how === 'behind') ? [quiet(w.share(task.percentComplete))] : null;
-  const more = detail ? [quiet(detail)] : null;
+  // One that runs in sprints, before it holds anything, says that much wherever it stands.
+  const runs = task.inSprints && !state && detail ? [quiet(detail)] : null;
+  state ??= runs;
+  const more = detail && !runs ? [quiet(detail)] : null;
   const own = (short: boolean) => (names && row.owners.length ? [quiet(w.names(row.owners, short))] : null);
   // One that was delivered asks nothing more of anyone here, so whose it is gives way to whom it waits for.
   const given = task.delivered && state ? [state, [ink(`${w.deliveredOn(task.delivered.on)}${w.comma}${w.answerOf(task.delivered, row.party)}`)], [ink(w.deliveredOn(task.delivered.on))]] : null;
