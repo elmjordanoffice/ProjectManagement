@@ -34,6 +34,22 @@ export const steady = {
   env: { ...process.env, FONTCONFIG_FILE: fileURLToPath(new URL('../fonts/fonts.conf', import.meta.url)) },
 };
 
+/** Waits until no word has moved for a few frames: a drawing sets its words once it has measured them, later on a busy machine. */
+async function atRest(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const places = () => [...document.querySelectorAll('[role=heading],[dir]')].map((el) => el.getBoundingClientRect()).map(({ x, y, width }) => `${x} ${y} ${width}`).join();
+    const until = performance.now() + 3000;
+    let before = places();
+    for (let same = 0; same < 6 && performance.now() < until; ) {
+      await frame();
+      const now = places();
+      same = now === before ? same + 1 : 0;
+      before = now;
+    }
+  });
+}
+
 /** Opens a story in a page of its own, as tall as what it holds, once its letters and its drawings are there. */
 export async function openStory(browser: Browser, sheet: string, shot: Shot): Promise<Page> {
   const page = await browser.newPage({
@@ -56,6 +72,7 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
   await page.goto(sheet + toHash(shot, true));
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 15_000 }).catch(() => wrong.push('its letters never came'));
   await page.waitForTimeout(shot.still ? 100 : 400);
+  await atRest(page);
   if (shot.height === undefined) {
     const more = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('*')].map((el) => (el.clientHeight > 200 ? el.scrollHeight - el.clientHeight : 0))));
     if (more > 0) {
