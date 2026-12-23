@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, answerPoints, confirmRegisters, expectAccessible, exportFrom, heading, preparePlanSet, searchField, setLanguage, sheetWords, signInAs, startRegisters, trpc, waitingForDecision } from './helpers';
+import { DEMO, USERS, answerPoints, confirmRegisters, expectAccessible, expectPage, exportFrom, heading, preparePlanSet, searchField, setLanguage, sheetWords, signInAs, startRegisters, trpc, waitingForDecision } from './helpers';
 
 /**
  * Step 3b's drafting, gap checks, memory and the plans drawn from the registers
@@ -461,53 +461,65 @@ test('R9: the risk register is a copy of the register approved as it was; an edi
   if ((await planOf(page.request, 'risks')).version?.status === 'draft') await preparePlanSet(page.request, { approve: ['risks'] });
   const approved = (await planOf(page.request, 'risks')).version!;
   expect(approved).toMatchObject({ status: 'approved', composed: true });
-  const approvedVersion = new RegExp(`^Version ${approved.number}\\b`);
+  const newest = approved.number + 1;
+  const versions = page.getByRole('button', { name: /^Versions: / });
+  const changed = page.getByRole('list', { name: 'Changed since approval' });
 
   await page.goto('/plan/plans/risks');
   await expect(heading(page, 'Risk register')).toBeVisible();
-  await expect(page.getByText(/^Edited in the risk register: this plan is composed from its confirmed entries/)).toBeVisible();
-  await expect(page.getByTestId('frozen-copy')).toHaveText(/^Approved on .+: a copy of the register as it was then$/);
+  await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible();
+  await expect(page.getByText('It is a copy of the register as it was that day.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open the register' })).toHaveAttribute('href', '/plan/risks');
   await expect(page.getByText(oldResponse)).toBeVisible();
-  // Its editor, "Start a new version" and "Draft again" are the register's now.
-  await expect(page.getByRole('button', { name: /^Edit: / })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Start a new version' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Draft again' })).toHaveCount(0);
+  await expect(changed).toHaveCount(0);
+  // Its editor, a new version and having it written again are the register's now.
+  await expect(page.getByRole('button', { name: /^Change / })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Start version / })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: 'Download' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Have it written again' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
 
   // Layla edits the hosting risk in its register: opening the plan composes a new draft, and says what changed.
   const hosting = (await entries(page.request, 'risks')).find((e) => e.title === HOSTING_RISK)!;
   await correct(page.request, hosting, { response: newResponse });
   await page.reload();
-  const changed = page.getByTestId('changed-since-approval');
-  await expect(changed).toContainText('Changed since approval. Approving again keeps a new copy.');
-  await expect(changed.getByRole('listitem')).toHaveText([`Changed: ${HOSTING_RISK}`]);
+  await expect(versions).toHaveAccessibleName(`Versions: Draft, version ${newest}`);
+  await expect(page.getByRole('heading', { name: 'Written in its register' })).toBeVisible();
+  await expect(page.getByText('Approving again keeps a new copy.')).toBeVisible();
+  await expect(changed.getByRole('listitem')).toHaveText([`Changed: \u2068${HOSTING_RISK}\u2069`]);
   await expect(page.getByText(newResponse)).toBeVisible();
 
   // The approved version still reads as it was approved, and says the register has moved on.
-  await page.getByRole('link', { name: approvedVersion }).click();
-  await expect(page.getByText(`You are looking at version ${approved.number}.`)).toBeVisible();
+  await versions.click();
+  await page.getByRole('menuitemradio', { name: new RegExp(`^Version ${approved.number}, approved `) }).click();
+  await expect(page.getByText(`Version ${newest} is a draft. This one stays in force until that is approved.`)).toBeVisible();
   await expect(page.getByText(oldResponse)).toBeVisible();
   await expect(page.getByText(newResponse)).toHaveCount(0);
-  await expect(changed.getByRole('listitem')).toHaveText([`Changed: ${HOSTING_RISK}`]);
-  await page.getByRole('button', { name: 'Back to the current version' }).click();
+  await expect(changed.getByRole('listitem')).toHaveText([`Changed: \u2068${HOSTING_RISK}\u2069`]);
+  await page.getByRole('button', { name: `See version ${newest}` }).click();
+  await expect(page.getByText(newResponse)).toBeVisible();
 
   // The second opinion and the approval work as for any plan.
   await page.getByRole('button', { name: /^(Ask for a second opinion|Ask again)$/ }).click();
-  await expect(page.getByText('Reviewing the plan').first()).toBeVisible();
-  await expect(page.getByText('Reviewing the plan')).toHaveCount(0, { timeout: 60_000 });
-  await expect(page.getByRole('heading', { level: 3, name: 'Deputy’s points' })).toBeVisible();
+  await expect(page.getByText(/^(No second opinion yet|Something here changed since\.)$/)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Deputy is checking it' })).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByRole('button', { name: /^Settle / })).toBeVisible();
   await expect.poll(async () => (await planOf(page.request, 'risks')).review?.status, { timeout: 60_000, intervals: [500] }).toBe('succeeded');
   // R7's risk has no owner yet, so the check that names it is adjusted with a reason rather than accepted.
   await answerPoints(page.request, (await planOf(page.request, 'risks')).points);
   await page.reload();
-  await expect(page.getByText('Every point is answered.').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Approve', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Approve the risk register' });
-  await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(page.getByText('You approved the risk register.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Every point is settled' })).toBeVisible();
+  await page.getByRole('button', { name: `Approve version ${newest}` }).click();
+  const panel = page.getByRole('dialog', { name: `Approve version ${newest}` });
+  await expect(panel.getByText('Nothing is sent to the client.')).toBeVisible();
+  await panel.getByRole('button', { name: 'Approve it' }).click();
+  await expect(page.getByText('Approved. The team and the sponsor can read it').first()).toBeAttached();
   await expect(changed).toHaveCount(0);
-  await expect(page.getByTestId('frozen-copy')).toBeVisible();
-  await page.getByRole('link', { name: approvedVersion }).click();
-  await expect(page.getByText('Replaced', { exact: true })).toBeVisible();
+  await expect(page.getByText('It is a copy of the register as it was that day.')).toBeVisible();
+  await versions.click();
+  await page.getByRole('menuitemradio', { name: `Version ${approved.number}, replaced` }).click();
+  await expect(page.getByText('A newer version took its place.')).toBeVisible();
 
   // Omar, the sponsor, reads the composed stakeholder register: no assessment, and no rating of anyone on our side.
   expect((await request.post('/api/auth/dev/sign-in', { data: { email: USERS.omar.email } })).ok()).toBe(true);
@@ -529,13 +541,13 @@ test('R9: the risk register is a copy of the register approved as it was; an edi
     expect(p.versions).toEqual([]);
   }
   await signInAs(page, USERS.yousef.email, '/plan/plans');
-  await expect(heading(page, 'Charter and plans')).toBeVisible();
-  await expect(page.locator('a[href="/plan/plans/responsibilities"]')).toBeVisible();
+  await expectPage(page, 'Charter and plans');
+  await expect(page.locator('a[href="/plan/plans/responsibilities"]').first()).toBeVisible();
   await expect(page.locator('a[href="/plan/plans/stakeholders"]')).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 2, name: 'Stakeholder register' })).toHaveCount(0);
+  await expect(page.getByText('Stakeholder register', { exact: true })).toHaveCount(0);
   // The risk register and the communication plan are links to their registers, where Yousef sees their own entries.
-  const plans = page.getByRole('main');
-  await expect(plans.locator('a[href="/plan/risks"]')).toContainText('Risk register');
-  await expect(plans.locator('a[href="/plan/stakeholders?view=communication"]')).toContainText('Communication plan');
-  await expect(plans.locator('a[href="/plan/risks"]')).toContainText('This plan is kept live in its register, where you see the entries you own or are named in.');
+  const kept = page.getByRole('region', { name: 'Kept in their registers' });
+  await expect(kept.getByRole('link', { name: 'Risk register' })).toHaveAttribute('href', '/plan/risks');
+  await expect(kept.getByRole('link', { name: 'Communication plan' })).toHaveAttribute('href', '/plan/stakeholders?view=communication');
+  await expect(kept.getByText('You see the entries you own or are named in.')).toBeVisible();
 });
