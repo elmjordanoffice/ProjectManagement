@@ -10,6 +10,7 @@ import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { dayNumber, isoOf } from '../plan/scale';
 import { sprintHref } from '../plan/sprintRows';
+import { rowState } from '../plan/todayState';
 import { sprintLabel } from '../sprints/words';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
@@ -61,7 +62,7 @@ function noteOf(row: ScheduleRow, section: DateSection['id'], { reading, today, 
   if (task.delivered) return [[ink(w.delivered(task.delivered, row.party))]];
   if (section === 'late') return waits ? [lateParts(row, today, w), [who]] : [[...lateParts(row, today, w), DOT, who]];
   if (section === 'waiting') return [[ink(w.because(row.waits, true)), ...(due ? [ink(`${w.comma}${w.fill(w.due, { date: due })}`)] : [])], [who]];
-  if (section === 'progress') return [[ink(w.share(task.percentComplete)), DOT, who]];
+  if (section === 'progress') return [[...(reading === 'plan' && rowState(task, today) === 'behind' ? [ink(w.behind), DOT] : []), ink(w.share(task.percentComplete)), DOT, who]];
   const past = reading === 'today' ? pastFromToday(row, w) : null;
   if (task.milestone) {
     if (past) return [[bad(past), ...(due ? [quiet(`${w.comma}${w.fill(w.due, { date: due })}`)] : [])]];

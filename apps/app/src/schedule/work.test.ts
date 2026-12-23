@@ -162,6 +162,11 @@ describe('a phone’s list by date', () => {
   it('begins with what is late, then what should have started, then what waits though its day has come', () => {
     expect(told('plan').slice(0, 4)).toEqual(['late: late due 2027-02-14', 'toStart: start planned 2027-03-01', 'waiting: waits planned 2027-02-22', '2027-04: b starts 2027-04-04']);
   });
+  it('says what has started as under way, whichever dates are shown, and not under the month it began in', () => {
+    const begun = task({ id: 'begun', start: '2027-02-22', finish: '2027-03-21', status: 'in_progress', percentComplete: 30 });
+    const row = { ...rowsOf(plan([begun])).get('begun')!, folded: false };
+    for (const reading of ['plan', 'today'] as const) expect(byDate([row], reading, today).map((s) => s.id)).toEqual(['progress']);
+  });
   it('keeps a milestone that was delivered under what waits, on the day it was delivered, whichever dates are shown', () => {
     const m2 = task({ id: 'm2', milestone: true, start: '2027-04-04', finish: '2027-04-04', expected: null, delivered: { on: today, daysAfter: 0, to: 'client' } });
     const row = { ...rowsOf(plan([m2])).get('m2')!, folded: false };

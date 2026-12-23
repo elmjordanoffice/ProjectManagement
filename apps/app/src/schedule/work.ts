@@ -294,7 +294,7 @@ export function byDate(rows: readonly ScheduleRow[], reading: GanttReading, toda
   const late = take(({ task }) => plan && task.late && task.due !== null).sort((a, b) => a.task.due!.localeCompare(b.task.due!));
   const toStart = take(({ task }) => plan && rowState(task, today) === 'shouldHaveStarted').sort((a, b) => a.task.start.localeCompare(b.task.start));
   const waiting = take((row) => plan && row.waits.length > 0 && row.task.start <= today).sort((a, b) => a.task.start.localeCompare(b.task.start));
-  const progress = take(({ task }) => !plan && task.percentComplete > 0 && !task.milestone);
+  const progress = take(({ task }) => (task.percentComplete > 0 || task.status === 'in_progress') && !task.milestone);
   const next = (row: ScheduleRow) => (row.task.milestone ? daysNow(row)[1] : reading === 'today' && row.now ? row.now[0] : row.task.start);
   const rest = open.filter((row) => !taken.has(row)).sort((a, b) => next(a).localeCompare(next(b)) || a.task.row - b.task.row);
   const months = [...new Set(rest.map((row) => next(row).slice(0, 7)))];
