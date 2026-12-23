@@ -94,6 +94,8 @@ const onToday = (words: string) => words.replace(/[\u2066-\u2069]/g, '');
 
 test.describe('C12, since you last looked', () => {
   test('Omar’s list on their Today starts empty, then holds the weekly status, the question and the note until each is opened or marked seen', async ({ page, browser, playwright }) => {
+    // A report prepared, approved and sent, and a question recorded and asked, in Layla's own browser.
+    test.setTimeout(120_000);
     const m = MESSAGES.en;
     await presetLook(page, 'en', 'light');
     await forgetLastLook(USERS.omar.email, 'sponsor_home');
