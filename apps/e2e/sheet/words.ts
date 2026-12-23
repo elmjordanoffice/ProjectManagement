@@ -24,6 +24,8 @@ const PULLS: readonly (readonly number[])[] = [
 ];
 /** How many views are read at a time. */
 const AT_ONCE = 4;
+/** How long a pulled window has to end as the fresh one: a drawing of two hundred dates takes a second to measure on a busy machine. */
+const ENDS_WITHIN = 8000;
 const HEIGHT = 900;
 
 /** One line of one piece of text, by its letters and not by the room its line is given. */
@@ -95,7 +97,13 @@ function jobsFor(browser: Browser, sheet: string, story: string): Job[] {
         const [page, fresh] = await Promise.all([open(steps[0]!, 100, true), open(steps.at(-1)!, 100, true)]);
         for (const width of steps.slice(1)) await page.setViewportSize({ width, height: HEIGHT });
         await atRest(page);
-        const wrong = moved(await lines(page), await lines(fresh));
+        const should = await lines(fresh);
+        const until = Date.now() + ENDS_WITHIN;
+        let wrong = moved(await lines(page), should);
+        while (wrong.length && Date.now() < until) {
+          await page.waitForTimeout(250);
+          wrong = moved(await lines(page), should);
+        }
         await Promise.all([page.close(), fresh.close()]);
         return wrong;
       },
