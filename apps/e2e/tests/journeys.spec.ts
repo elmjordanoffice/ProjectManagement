@@ -587,11 +587,13 @@ test('badges count only what needs action: what needs you on Today, at-risk comm
   expect(needs).toBeGreaterThan(0);
   await expect(nav.getByRole('link', { name: 'Today', exact: true })).toHaveAccessibleDescription(needsWords(needs));
   await expect(nav.getByRole('link', { name: 'Today', exact: true })).toContainText(String(needs));
-  // Run carries a dot for the commitments at risk; inside it, Commitments carries their count.
+  // Run carries a dot for the decision Layla has to look back on. Their one commitment past its date waits for others' late
+  // work, so nothing of theirs is late and Commitments carries no count.
   await expect(nav.getByRole('link', { name: 'Run', exact: true })).toHaveAccessibleDescription('something here needs your action');
   await expect(nav.getByRole('link', { name: 'Run', exact: true })).not.toContainText(/\d/);
   await openSpace(page, 'Run');
-  await expect(nav.getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/^\d+ of yours late or at risk$/);
+  await expect(nav.getByRole('link', { name: 'Decisions', exact: true })).toHaveAccessibleDescription('1 decision waiting');
+  await expect(nav.getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription('');
   // No headcount on Team, and no file count on Documents once every fact is reviewed, so no dot on Plan.
   await expect(nav.getByRole('link', { name: 'Plan', exact: true })).toHaveAccessibleDescription('');
   await openSpace(page, 'Plan');
@@ -606,6 +608,12 @@ test('badges count only what needs action: what needs you on Today, at-risk comm
   await expect(heading(page, 'Today')).toBeVisible();
   const own = await todayCount(page);
   await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toHaveAccessibleDescription(needsWords(own));
+  // Yousef's design document is late and theirs to act on: Run carries a dot for it, and inside it Commitments carries the count.
+  // Their integration work waits for that document and for Dana's designs, so it is not counted.
+  await expect(mainNav(page).getByRole('link', { name: 'Run', exact: true })).toHaveAccessibleDescription('something here needs your action');
+  await expect(mainNav(page).getByRole('link', { name: 'Run', exact: true })).not.toContainText(/\d/);
+  await openSpace(page, 'Run');
+  await expect(mainNav(page).getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription('1 of yours late or at risk');
 });
 
 test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, and every sub-page is two taps from it: its tab, then its row', async ({ page }) => {
@@ -623,7 +631,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await expect(heading(page, 'Today')).toBeVisible();
   expect(await tabs()).toEqual(['Today', 'Plan', 'Run', 'Report']);
   await expect(bar.getByRole('link', { name: 'Today', exact: true })).toHaveAttribute('aria-current', 'page');
-  // Today carries what needs the person today, read out after its name, and Run a dot for the commitments at risk.
+  // Today carries what needs the person today, read out after its name, and Run a dot for the decision to look back on.
   await expect(bar.getByRole('link', { name: 'Today', exact: true })).toHaveAccessibleDescription(/^\d+ things? needs? you today$/);
   await expect(bar.getByRole('link', { name: 'Run', exact: true })).toHaveAccessibleDescription('something here needs your action');
   // Deputy is a round button of the bar's height beside the spaces, at their end.
@@ -657,7 +665,9 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await bar.getByRole('link', { name: 'Run', exact: true }).click();
   await expect(heading(page, 'Run')).toBeVisible();
   expect(await namesIn(pages('Run'), 'link')).toEqual(SPACES.layla.Run);
-  await expect(pages('Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/\d+ of yours late or at risk$/);
+  // Its rows carry the same counts as the sidebar: one decision, and nothing of Layla's late, since their milestone waits for others.
+  await expect(pages('Run').getByRole('link', { name: 'Decisions', exact: true })).toHaveAccessibleDescription(/1 decision waiting$/);
+  await expect(pages('Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription('What each side owes, and who waits on whom.');
   // Report opens on its home, which lists its pages: Reports, Health and What the sponsor sees among them (docs/reports-and-sponsor.md section 3).
   await bar.getByRole('link', { name: 'Report', exact: true }).click();
   await expect(heading(page, 'Report')).toBeVisible();
