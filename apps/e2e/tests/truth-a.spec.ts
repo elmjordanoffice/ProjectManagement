@@ -296,6 +296,8 @@ test('TA6: a held-up task names its cause under What it waits on, and Fix on a g
 });
 
 test('TA3: a client’s piece that waits for our late work asks nothing of the client until it can start', async ({ browser }) => {
+  // Both languages at both sizes, two pages each, and then the project moves on.
+  test.setTimeout(180_000);
   const late = { en: /late|past (its|their) date/i, ar: /متأخر|فات موعد|تجاوز/ } as const;
   for (const locale of ['en', 'ar'] as const) {
     const m = WORDS[locale];

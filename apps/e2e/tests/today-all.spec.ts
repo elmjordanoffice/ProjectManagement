@@ -25,10 +25,10 @@ test.describe.configure({ mode: 'serial' });
 
 const PHONE = { width: 390, height: 844 };
 
-async function open(browser: Browser, who: keyof typeof USERS, path: string, opts: { phone?: boolean; locale?: 'en' | 'ar' } = {}): Promise<Page> {
+async function open(browser: Browser, who: keyof typeof USERS, path: string, opts: { phone?: boolean; locale?: 'en' | 'ar'; look?: 'light' | 'dark' } = {}): Promise<Page> {
   const ctx = await browser.newContext(opts.phone ? { viewport: PHONE, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
-  await presetLook(page, opts.locale ?? 'en', 'light');
+  await presetLook(page, opts.locale ?? 'en', opts.look ?? 'light');
   await signInAs(page, USERS[who].email, path);
   return page;
 }
@@ -277,3 +277,12 @@ test('T3: in Arabic the page counts and names each row’s project, whose Englis
   await expectAccessible(page);
   await page.context().close();
 });
+
+for (const locale of ['en', 'ar'] as const)
+  for (const look of ['light', 'dark'] as const)
+    test(`All my projects breaks no accessibility rule, ${locale}, ${look}`, async ({ browser }) => {
+      const page = await open(browser, 'layla', '/today/all', { locale, look });
+      await allReady(page, locale);
+      await expectAccessible(page);
+      await page.context().close();
+    });

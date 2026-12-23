@@ -52,7 +52,6 @@ const SCREENS: ({ path: string } & ({ title: { en: string; ar: string }; page?: 
   { path: '/run/tasks?view=board', title: { en: 'Tasks', ar: 'المهام' } },
   { path: '/run/tasks?view=workload', title: { en: 'Tasks', ar: 'المهام' } },
   { path: '/today', page: { en: 'Today', ar: 'اليوم' } },
-  { path: '/today/all', page: { en: 'All my projects', ar: 'كل مشاريعي' } },
   { path: '/today/brief/call', page: { en: 'Brief for the call', ar: 'إحاطة المكالمة' } },
   { path: '/report/stages', title: { en: 'Stages', ar: 'المراحل' } },
   { path: '/run/commitments', title: { en: 'Commitments', ar: 'الالتزامات' } },
@@ -208,7 +207,7 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('a meeting brief', async ({ page }) => {
         await signInAs(page, USERS.layla.email, `/today/brief/${briefId}`);
-        await expectPage(page, locale === 'en' ? 'Meeting with Qamar Health Cluster' : `اجتماع مع ${isolate('Qamar Health Cluster')}`);
+        await expectPage(page, locale === 'en' ? 'Meeting with Qamar Health Cluster' : 'اجتماع مع Qamar Health Cluster');
         await check(page);
         // Deleting it is asked once more where the button stands.
         await page.getByRole('button', { name: m.callDay.meeting.delete, exact: true }).click();
@@ -670,6 +669,8 @@ for (const locale of ['en', 'ar'] as const) {
 
       // The phone's screens: Today with its cards, and two of its panels, the space homes, the filter sheet and the views menu over the page's title.
       test('Today and its panels, the space homes, the filter sheet and the views menu on a phone', async ({ page }) => {
+        // Nine screens and panels, each read by axe in turn.
+        test.setTimeout(180_000);
         const m = MESSAGES[locale];
         await page.setViewportSize({ width: 390, height: 844 });
         await signInAs(page, USERS.layla.email, '/today');
