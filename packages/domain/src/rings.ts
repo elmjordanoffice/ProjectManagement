@@ -244,8 +244,9 @@ export function scopeChecks(r: RingRecords): RingCheck[] {
 export function scheduleChecks(r: RingRecords): RingCheck[] {
   const dated = r.contractDates.length > 0;
   const dateItem = (d: ContractDate): RingItem => ({ kind: 'task', id: d.taskId, name: d.name, date: d.due, source: d.source, other: d.other, expected: d.expected });
-  const missed = r.contractDates.filter((d) => !d.met && d.due < r.today).map(dateItem).sort(byDate);
-  const expected = r.contractDates.filter((d) => !d.met && d.due >= r.today && d.expected > d.due).map(dateItem).sort(byDate);
+  const open = r.contractDates.filter((d) => !d.met && !d.delivered);
+  const missed = open.filter((d) => d.due < r.today).map(dateItem).sort(byDate);
+  const expected = open.filter((d) => d.due >= r.today && d.expected > d.due).map(dateItem).sort(byDate);
   const critical = new Set(r.criticalPath);
   const onPath = r.commitments.filter((c) => critical.has(c.taskId) && !c.done);
   const lowest = (owners: (typeof onPath)[number]['owners']) => owners.reduce<Confidence | null>((low, o) => lowerConfidence(low, o.confidence), null);
@@ -264,7 +265,7 @@ export function scheduleChecks(r: RingRecords): RingCheck[] {
     }));
   const anyCheckin = onPath.some((c) => c.owners.some((o) => o.confidence !== null));
   const f = r.forecast;
-  const measured = f.contract !== null && (f.case === 'range' || f.case === 'too_slow');
+  const measured = f.contract !== null && !f.delivered && (f.case === 'range' || f.case === 'too_slow');
   // The finish forecast's card: what it measures, the contract date, and the likely date (none at a pace below 0.2).
   const after: RingItem[] = f.against?.side === 'after' ? [{ kind: 'forecast', id: f.key?.taskId ?? 'finish', name: f.key?.name ?? '', date: f.contract!.date, source: f.contract!.source, expected: f.likely }] : [];
   const lateDependencies = r.dependencies && r.dependencies.filter((d) => d.open && d.neededBy !== null && d.neededBy < r.today).map((d): RingItem => ({ kind: 'entry', id: d.id, name: d.title, date: d.neededBy })).sort(byDate);

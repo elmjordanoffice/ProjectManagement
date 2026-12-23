@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RiskReason } from './commitments';
 import { deadlinesOf } from './deadlines';
-import { contractDateState, datedReasons, daysLate, dueOf, isAtRisk, isLate, isLateOrAtRisk, isStuck, placeOf, troubleOf, waitingOnOf, type TroubleTask } from './trouble';
+import { contractDateState, datedReasons, daysLate, deliveredOf, dueOf, isAtRisk, isDelivered, isLate, isLateOrAtRisk, isStuck, nextStepsTo, placeOf, troubleOf, waitingOnOf, type TroubleTask } from './trouble';
 
 const TODAY = '2027-03-10';
 
@@ -62,6 +62,70 @@ describe('late', () => {
     // Planned to finish on 28 February, due on 30 April: past its planned day, and not late.
     const t = troubleOf([piece('m', { deadline: '2027-04-30', finish: '2027-02-28', status: 'in_progress', progress: 'late' })], TODAY).get('m')!;
     expect(t).toMatchObject({ late: false, daysLate: 0, behind: true });
+  });
+});
+
+describe('delivered and waiting (E168)', () => {
+  const DUE = '2027-02-28';
+  const at = (deliveredOn: string | null, over: Partial<TroubleTask> = {}) => troubleOf([piece('m', { deadline: DUE, finish: '2027-04-04', progress: 'late', deliveredOn, ...over })], TODAY).get('m')!;
+
+  it('is on time when it was delivered by its due date, however long its party takes to answer', () => {
+    for (const on of ['2027-02-20', DUE]) expect(at(on)).toMatchObject({ late: false, daysLate: 0, landsLateBy: 0, behind: false, waiting: false, heldUp: false, delivered: { on, daysAfter: 0 } });
+    expect(isLate({ status: 'in_progress', due: DUE, deliveredOn: DUE }, '2028-01-01')).toBe(false);
+  });
+
+  it('was late by the days from its due date to the day it was delivered, a count that no longer grows', () => {
+    expect(at('2027-03-05')).toMatchObject({ late: false, daysLate: 0, delivered: { on: '2027-03-05', daysAfter: 5 } });
+    expect(daysLate({ status: 'in_progress', due: DUE, deliveredOn: '2027-03-05' }, TODAY)).toBe(0);
+  });
+
+  it('is late again from its due date when its party sends it back, and waits again from the day it is delivered again', () => {
+    // A delivery sent back no longer stands, so there is no day.
+    expect(at(null)).toMatchObject({ late: true, daysLate: 10, delivered: null });
+    expect(at('2027-03-09')).toMatchObject({ late: false, delivered: { on: '2027-03-09', daysAfter: 9 } });
+  });
+
+  it('is done, and no longer waiting, once it is accepted or marked done', () => {
+    expect(isDelivered({ status: 'done', deliveredOn: '2027-03-05' })).toBe(false);
+    expect(at('2027-03-05', { status: 'done' })).toMatchObject({ late: false, delivered: null });
+  });
+
+  it('counts nothing where nobody can: with no due date, and between the two dates of a contract that gives two', () => {
+    const two = [DUE, '2027-03-07'];
+    const days = (on: string, dates: string[]) => deliveredOf({ status: 'not_started', deliveredOn: on, dates })!.daysAfter;
+    expect([days('2027-03-05', []), days(DUE, two), days('2027-03-05', two), days('2027-03-09', two)]).toEqual([null, 0, null, 9]);
+    expect(at('2027-03-05', { altDeadline: '2027-03-07' }).delivered).toEqual({ on: '2027-03-05', daysAfter: null });
+  });
+
+  it('says whom it waits for, where the reader is told: the client, another party, or nobody', () => {
+    const to = (deliveredTo?: 'client' | 'party' | null) => deliveredOf({ status: 'not_started', deliveredOn: DUE, deliveredTo, dates: [DUE] });
+    expect([to('client'), to('party'), to(null)]).toEqual([{ on: DUE, daysAfter: 0, to: 'client' }, { on: DUE, daysAfter: 0, to: 'party' }, { on: DUE, daysAfter: 0, to: null }]);
+    expect('to' in to()!).toBe(false);
+  });
+
+  it('meets a contract date on the day it was delivered: kept or met late, never missed', () => {
+    const state = (deliveredOn: string, dates = [DUE]) => contractDateState({ done: false, doneOn: null, deliveredOn, dates }, TODAY);
+    expect([state('2027-02-20'), state('2027-03-01'), state('2027-03-05', [DUE, '2027-03-07'])]).toEqual(['kept', 'met_late', 'unknown']);
+  });
+
+  it('still keeps from starting what comes after it, explains no lateness there, and is no step of its owner’s', () => {
+    const plan = [
+      piece('m', { deadline: DUE, finish: '2027-02-28', deliveredOn: '2027-02-27' }),
+      piece('next', { finish: '2027-04-01', waitingOn: ['m'] }),
+      piece('past', { baselineFinish: '2027-03-05', waitingOn: ['m'] }),
+    ];
+    const t = troubleOf(plan, TODAY);
+    expect(t.get('next')).toMatchObject({ waiting: true, heldUp: false, late: false });
+    // Its own date has passed while it waits: it is late, and held up, by nothing of its own.
+    expect(t.get('past')).toMatchObject({ waiting: true, heldUp: true, late: true });
+    expect(nextStepsTo('next', new Map(plan.map((p) => [p.id, p])))).toEqual([]);
+  });
+
+  it('is placed on track, whenever it was planned to start: open, and nothing wrong with it', () => {
+    const c = { kept: false, overdue: false, reasons: [], percentComplete: 0, start: '2027-06-01' };
+    expect(placeOf(c, TODAY)).toBe('later');
+    expect(placeOf({ ...c, delivered: { on: '2027-03-05', daysAfter: 5 } }, TODAY)).toBe('on_track');
+    expect(placeOf({ ...c, kept: true }, TODAY)).toBe('done');
   });
 });
 

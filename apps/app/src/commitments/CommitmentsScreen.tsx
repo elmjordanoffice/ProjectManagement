@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { byRisk, chainAround, datedReasons, isAtRisk, isLateOrAtRisk, mergeChains, type MergedChain } from '@almodeer/domain';
-import { doneText, dueDayText, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { deliveredToYouText, doneText, dueDayText, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -795,6 +795,7 @@ function PartyRow({
   // Their own side's work that earlier work holds up is told as waiting, with nothing asked of them.
   const waits = c.relation === 'owes' && heldUp(c, today);
   const whoWaits = waitsOnItSentence(t.locale, c);
+  const delivered = c.delivered ? deliveredToYouText(t.locale, c.delivered, today) : null;
   return (
     <View style={{ gap: space[2], paddingVertical: space[2], paddingHorizontal: space[2] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
@@ -810,6 +811,11 @@ function PartyRow({
           interpolate(t.m.commitments.percentDone, { percent: formatPercent(t.locale, c.percentComplete / 100) }),
         ]}
       />
+      {delivered ? (
+        <Text variant="footnote" autoDirection testID="party-delivered">
+          {delivered}
+        </Text>
+      ) : null}
       {waits ? (
         <Text variant="footnote" autoDirection>
           {waitingSentence(t.m, t.locale, c, rows)}
@@ -821,7 +827,7 @@ function PartyRow({
           {whoWaits}
         </Text>
       ) : null}
-      {mine && !c.kept && !waits ? (
+      {mine && !c.kept && !c.delivered && !waits ? (
         <CheckIn
           target={{
             taskId: c.taskId,

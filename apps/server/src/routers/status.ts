@@ -5,7 +5,7 @@
  * here, or anywhere, takes a status, a reason or a finish: the only status ever recorded is the
  * rule's. The evidence it rests on stays on the server.
  */
-import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, finishOf, foreseeStatus, healthRingsWithSprints, occurrences, projectDayOf, weekStartOf, type ProjectStatus } from '@almodeer/domain';
+import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, finishOf, foreseeStatus, healthRingsWithSprints, occurrences, projectDayOf, weekStartOf, type DeliveredTo, type ProjectStatus } from '@almodeer/domain';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -15,6 +15,7 @@ import { orgProcedure, router } from '../trpc';
 import { loadCommitments } from '../commitments/load';
 import { loadDue } from '../living/load';
 import { projectClock } from '../plan/clock';
+import { keyDeliveredJson } from '../status/doneDays';
 import { actingManager, refreshStatus } from '../status/pipeline';
 import { agileRingRecords, ringRecords } from '../status/rings';
 import { readAgile } from '../sprintRecords/load';
@@ -87,7 +88,8 @@ export const statusRouter = router({
    * date with what it rests on (packages/domain `finishOf`). The status and where it lands are there for
    * those who read them on the project itself: a leader of the organisation, who has no role in it, reads the
    * status without the forecast. Anyone else gets the contract's date, as the list of projects gives it,
-   * and nothing that says the rest exists. Whoever may know it also reads whether it went live, and the day
+   * and nothing that says the rest exists. Whoever may know it also reads whether it went live, and the day, or the
+   * day its milestone was delivered while that waits for its party
    * (`app.key_date_done`); `live` is null for a vendor whose own page doesn't hold that milestone, and then
    * nothing can be said past the contract's date. Archived projects are left to the list.
    */
@@ -95,9 +97,9 @@ export const statusRouter = router({
     const mine = await ctx.run(
       async (tx) =>
         (
-          await tx.execute<{ id: string; finishes_on: string | null; reads: boolean; live: { done: boolean; on: string | null } | null }>(
+          await tx.execute<{ id: string; finishes_on: string | null; reads: boolean; live: { done: boolean; on: string | null; deliveredOn?: string; deliveredTo?: DeliveredTo } | null }>(
             sql`select p.id, p.finishes_on::text, app.status_reader(p.id) is not null as reads,
-                       (select jsonb_build_object('done', k.done, 'on', k.done_on) from app.key_date_done(p.id) k) as live from project p
+                       (select jsonb_build_object('done', k.done, 'on', k.done_on) || ${keyDeliveredJson} from app.key_date_done(p.id) k) as live from project p
                 where (app.project_role(p.id) is not null or app.status_reader(p.id) is not null) and p.archived_on is null order by p.created_at, p.id`,
           )
         ).rows,

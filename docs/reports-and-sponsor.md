@@ -180,7 +180,7 @@ Every source exists by the end of step 3b, or step 3a where named.
 | Scope | Deliverables with no acceptance criteria | Any | – | No deliverable confirmed | Quality and acceptance checklist (3b) |
 | Scope | Quality checks not passed | Any | – | No quality check confirmed | Quality and acceptance checklist (3b) |
 | Scope | Client requests past their assessment date | – | Any | Never: none recorded is fine | Change log (3b) |
-| Schedule | Dates the contract sets that have passed, with their work not done (or, for a milestone owed to a party, neither done nor accepted) | – | Any | No task carries a contract deadline | Schedule deadlines and their sources; acceptances (3a) |
+| Schedule | Dates the contract sets that have passed, with their work not done (or, for a milestone owed to a party, neither done nor accepted, nor delivered and waiting to be: E168) | – | Any | No task carries a contract deadline | Schedule deadlines and their sources; acceptances (3a) |
 | Schedule | Dates the contract sets that the Schedule expects to miss | Any | – | As above | The Schedule with unfinished work moved after today (section 6.1) |
 | Schedule | Work on the critical path that is late, or whose owner says it is at risk or will miss; the two are counted apart, and late work is never counted at risk (`packages/domain/src/trouble.ts`) | At risk | Late | No check-in on critical-path work, and none of it late | Due dates; check-ins; the critical path of the moved Schedule |
 | Schedule | The likely finish against the contract date | – | After it | The forecast has too little data (section 6.3) | Section 6 |
@@ -485,6 +485,7 @@ The two cost reasons carry their amounts only for readers of `app.budget_summary
 
 - **A date the contract sets** is a Schedule deadline with a source. While two dates are open as an issue, the earlier one counts, as step 3a's reminder does, and the reason's sentence gives both: "… was due on 15 June 2027 (Clause 4.3) or 22 June 2027 (Annex B, M4) and is not done. The contract gives two dates for it, and the earlier counts until one is kept." The key date has its own reason.
 - **Done or accepted.** A milestone owed to a party counts as met once its acceptance is recorded, accepted or counted as accepted under clause 7.3, even before the project manager marks it done in the Schedule. So an acceptance changes the status at once, as E9 says. Any other task with a contract date counts as met once it is done.
+- **Delivered and waiting (E168).** A milestone delivered and waiting for its party missed no date after the day it was delivered: while it waits, `key_date_missed`, `contract_date_missed` and, for the key date, `likely_after_contract` do not count it, nor does an owner's earlier "at risk" or "will miss" on it. It is not met, so when the client sends it back with defects the reason counts again from the day after its due date. The rule says so in its own words: "A milestone delivered and waiting to be accepted counts for none of these reasons unless it is sent back."
 - **Our duties** are step 3a's contract dates owed by us, not under "Earlier", and not yet marked done. A report rule's date is marked done when its report is marked sent.
 - **A payment** is overdue when its payment request is sent, its due date has passed, and it is not marked paid (`app.set_outgoing_outcome`).
 - **The likely finish** is section 6's. When the forecast has too little data, the earliest date stands in for it; a pace below 0.2 counts as a likely finish after the contract date.
@@ -514,7 +515,7 @@ English:
 >
 > **On track** when none of these applies.
 >
-> The worst status that applies is shown. A reason that comes from a date counts from the day after it. A reason that must hold for some days stops counting once it has not held for 5 working days in a row. Days are working days on the project's calendar, in {time zone}. *(Riyadh time)*
+> The worst status that applies is shown. A milestone delivered and waiting to be accepted counts for none of these reasons unless it is sent back. A reason that comes from a date counts from the day after it. A reason that must hold for some days stops counting once it has not held for 5 working days in a row. Days are working days on the project's calendar, in {time zone}. *(Riyadh time)*
 >
 > Rule version {n}, in use since {date}.
 
@@ -536,7 +537,7 @@ Arabic:
 >
 > **في المسار الصحيح** إذا لم ينطبق شيء مما سبق.
 >
-> تُعرض أسوأ حالة منطبقة. والسبب الذي يستند إلى تاريخ يُحتسب من اليوم التالي له. والسبب الذي يجب أن يستمر عددًا من الأيام يتوقف احتسابه متى زال 5 أيام عمل متتالية. والأيام هي أيام العمل في تقويم المشروع، بتوقيت {time zone}.
+> تُعرض أسوأ حالة منطبقة. ولا يُحتسب في هذه الأسباب مَعلَمٌ سُلِّم وهو بانتظار القبول، ما لم يُعَد بملاحظات. والسبب الذي يستند إلى تاريخ يُحتسب من اليوم التالي له. والسبب الذي يجب أن يستمر عددًا من الأيام يتوقف احتسابه متى زال 5 أيام عمل متتالية. والأيام هي أيام العمل في تقويم المشروع، بتوقيت {time zone}.
 >
 > النسخة {n} من القاعدة، المعمول بها منذ {date}.
 
@@ -613,6 +614,7 @@ Once the key date's milestone is done, nothing is left to forecast. The forecast
 | The forecast card's title | Finished on {done}, after (before) its contract date. | انتهى في {done}، بعد (قبل) موعد العقد. |
 | After any of the first four, for the managers and the sponsor, when the client accepted on another day | Accepted on {accepted}. | وقُبل في {accepted}. |
 
+- **Before it is accepted (E168).** While the key date's milestone is delivered and waits for its party, the project is not finished, and no page gives a finish still to come: the finish says "Delivered on 10 March 2027, waiting for the client.", with the days after its contract date where it was late. The forecast's figures stay as they are underneath, and come back if the client sends it back. A report that goes to the client says "waiting to be accepted".
 - **Where it shows.** The sponsor's home (block 1's sentence is the finish alone; block 2 draws a milestone done on the day it was done), Report's home ("What the sponsor sees" and the status line), Today's "What the sponsor sees: Finished on …" and its milestone track's title, Plan's Schedule sentence, the sponsor's list of projects, the reports' status block (no forecast chart for a finished project), and the portfolio's rows, project page and export. On the demo, Qamar lab results app reads "Finished on 28 October 2026, 28 days after its contract date, 30 September 2026. Accepted on 3 November 2026." where it read "On track" with a likely 30 April 2026.
 
 ## 10. The Today warning

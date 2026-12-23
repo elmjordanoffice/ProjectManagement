@@ -64,7 +64,7 @@ const benefitCells = (r: PortfolioRow): number[] => [
   ...BENEFIT_STATES.map((key) => r.benefits.find((b) => b.key === key)?.count ?? 0),
 ];
 
-const FIRST_COLUMNS: readonly Head[] = ['project', 'code', 'client', 'stage', 'approach', 'status', 'since', 'likely', 'done', 'contract'];
+const FIRST_COLUMNS: readonly Head[] = ['project', 'code', 'client', 'stage', 'approach', 'status', 'since', 'likely', 'delivered', 'done', 'contract'];
 
 /** The export's table: its columns' keys, its heading row, and one row of cells per project, dates as ISO dates and counts as numbers. */
 export function portfolioTable(rows: readonly PortfolioRow[], language: Locale): { keys: Head[]; header: string[]; rows: (string | number | { date: string } | null)[][] } {
@@ -84,7 +84,8 @@ export function portfolioTable(rows: readonly PortfolioRow[], language: Locale):
       approachName(language, r.approach),
       r.status ? m.reporting.status.words[shownStatus(r.status, r.doneOn !== null)] : r.needsManager ? m.portfolio.export.noFigures : m.portfolio.finish.noStatus,
       date(r.since),
-      r.doneOn ? null : date(r.likely),
+      r.doneOn || r.deliveredOn ? null : date(r.likely),
+      r.doneOn ? null : date(r.deliveredOn ?? null),
       date(r.doneOn),
       date(r.contract),
       // A row whose figures could not be worked out says so in its first count's place, and a register with no entry confirmed says that.

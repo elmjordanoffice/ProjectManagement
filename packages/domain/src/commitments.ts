@@ -4,8 +4,8 @@
  * the words the product, the database and Deputy share.
  */
 import { deadlinesOf } from './deadlines';
-import { calendarDaysBetween } from './forecast';
-import { heldBackBy, isAtRisk, isLateOrAtRisk, nextStepsTo, troubleOf, type DueSource } from './trouble';
+import { calendarDaysBetween } from './workCalendar';
+import { heldBackBy, isAtRisk, isLateOrAtRisk, nextStepsTo, troubleOf, type Delivered, type DeliveredTo, type DueSource } from './trouble';
 
 /** An owner's own estimate that a commitment lands on its due date, from most to least sure. */
 export const CONFIDENCE_LEVELS = ['sure', 'likely', 'at_risk', 'will_miss'] as const;
@@ -79,6 +79,10 @@ export interface CommitmentTaskInput {
   inProgressSince?: string | null;
   /** The day it was done, once it is; null or left out when no day is recorded. */
   doneOn?: string | null;
+  /** The day of a milestone's delivery that stands, while it is not done (`isDelivered` in trouble.ts); null or left out for anything else. */
+  deliveredOn?: string | null;
+  /** Whom that delivery waits for. */
+  deliveredTo?: DeliveredTo;
 }
 
 export interface CommitmentLinkInput {
@@ -143,6 +147,8 @@ export interface WaitedFor {
   taskId: string;
   name: string;
   owners: string[];
+  /** There when it is a milestone delivered and waiting for its party: the wait is for the party's answer, not for its owners. */
+  delivered?: Delivered;
 }
 
 export interface Commitment {
@@ -187,7 +193,13 @@ export interface Commitment {
   kept: boolean;
   /** The day it was done, once kept; null while it is open and when no day is recorded. Never its due or planned day. */
   doneOn: string | null;
-  /** Late (`isLate`): not done and past its due date. */
+  /**
+   * There when it is delivered and waits for its party (`isDelivered`, E168): it is neither kept nor late, nothing
+   * is asked of its owners, and what they said of it before, "at risk" or "sure", no longer counts, so no
+   * confidence is given for it.
+   */
+  delivered?: Delivered;
+  /** Late (`isLate`): not done, not delivered and past its due date. */
   overdue: boolean;
   /** Calendar days: how late it is when late, else how late the plan lands it. */
   lateBy: number;
@@ -288,20 +300,21 @@ export function buildCommitments(input: {
   for (const t of input.tasks) {
     if (!isCommitment(t)) continue;
     const kept = t.status === 'done';
-    const { due: dueOn, dueSource, late: overdue, daysLate, landsLateBy, waiting: waitsToStart, heldUp, behind } = trouble.get(t.id)!;
+    const { due: dueOn, dueSource, late: overdue, daysLate, landsLateBy, waiting: waitsToStart, heldUp, behind, delivered } = trouble.get(t.id)!;
     const due = dueOn ?? today;
     const owners: CommitmentOwner[] = t.assignees.map((personId) => {
-      const key = `${t.id}:${personId}`;
-      const l = history.get(key)?.at(-1) ?? null;
+      // Once it is delivered, what was said of how it would land no longer counts.
+      const said = delivered ? [] : (history.get(`${t.id}:${personId}`) ?? []);
+      const l = said.at(-1) ?? null;
       const expectedOn = l?.expectedOn ?? null;
       return {
         personId,
         confidence: l?.confidence ?? null,
         checkedOn: l?.checkedOn ?? null,
-        raisedOn: l && LOW.includes(l.confidence) ? raisedOn(history.get(key) ?? []) : null,
+        raisedOn: l && LOW.includes(l.confidence) ? raisedOn(said) : null,
         expectedOn,
         stale: overdue && !heldUp && l !== null && expectedOn === null,
-        note: lowNote(history.get(key) ?? []),
+        note: lowNote(said),
         recordedBy: l?.recordedBy ?? null,
       };
     });
@@ -356,6 +369,7 @@ export function buildCommitments(input: {
       finish: t.finish,
       kept,
       doneOn: kept ? (t.doneOn ?? null) : null,
+      ...(delivered ? { delivered } : {}),
       overdue,
       lateBy: overdue ? daysLate : landsLateBy,
       waitsToStart,
@@ -392,7 +406,7 @@ export function buildCommitments(input: {
       .map((id) => pieces.get(id))
       .filter((t): t is CommitmentTaskInput => t !== undefined)
       .sort((a, b) => a.row - b.row)
-      .map((t) => ({ taskId: t.id, name: t.name, owners: [...t.assignees] }));
+      .map((t) => ({ taskId: t.id, name: t.name, owners: [...t.assignees], ...(trouble.get(t.id)!.delivered ? { delivered: trouble.get(t.id)!.delivered! } : {}) }));
   for (const c of list) {
     if (!c.waitsToStart) continue;
     c.waitsFor = waitedFor(pieces.get(c.taskId)!.waitingOn);
@@ -439,8 +453,9 @@ export interface PartyWait {
 }
 
 /** `heldUpBy` for a client's or vendor's page, from its own rows and the links between them alone. */
-export function partyWaitOf(taskId: string, rows: ReadonlyMap<string, { name: string; due: string | null; kept: boolean }>, links: readonly PartyLink[], today: string): PartyWait {
-  const into = (id: string) => links.filter((l) => l.holds && l.successorId === id);
+export function partyWaitOf(taskId: string, rows: ReadonlyMap<string, { name: string; due: string | null; kept: boolean; delivered?: boolean }>, links: readonly PartyLink[], today: string): PartyWait {
+  // A row that has been delivered waits for nothing before it.
+  const into = (id: string) => (rows.get(id)?.delivered ? [] : links.filter((l) => l.holds && l.successorId === id));
   const behind = (id: string) => {
     const seen = new Set<string>();
     const queue = into(id).map((l) => l.predecessorId);
@@ -454,7 +469,7 @@ export function partyWaitOf(taskId: string, rows: ReadonlyMap<string, { name: st
   };
   const lateBy = (id: string) => {
     const r = rows.get(id);
-    return r && !r.kept && r.due !== null && r.due < today ? calendarDaysBetween(r.due, today) : 0;
+    return r && !r.kept && !r.delivered && r.due !== null && r.due < today ? calendarDaysBetween(r.due, today) : 0;
   };
   const direct = into(taskId);
   if (direct.length === 0) return { waitsToStart: false, heldUpBy: [], forProjectTeam: false };
@@ -649,6 +664,7 @@ export const othersWaitOn = (c: Pick<Commitment, 'waitingSource' | 'waiting' | '
 function urgency(a: Commitment, b: Commitment, me: string): number {
   const othersWait = (c: Commitment) => othersWaitOn(c, me);
   return (
+    Number(!!a.delivered) - Number(!!b.delivered) ||
     Number(b.overdue) - Number(a.overdue) ||
     Number(b.reasons.length > 0) - Number(a.reasons.length > 0) ||
     Number(othersWait(b) || b.critical) - Number(othersWait(a) || a.critical) ||
@@ -660,14 +676,16 @@ function urgency(a: Commitment, b: Commitment, me: string): number {
 export function whatMattersNow(list: readonly Commitment[], personId: string): WhatMattersNow {
   const index = new Map(list.map((c) => [c.taskId, c]));
   const mine = list.filter((c) => !c.kept && c.owners.some((o) => o.personId === personId)).sort((a, b) => urgency(a, b, personId));
+  // What they delivered asks nothing more of them: it stays in their list, last, and is never the thing to do.
+  const toDo = mine.filter((c) => !c.delivered);
   const waiting = new Map<string, string[]>();
-  for (const c of mine) if (c.waitingSource === 'linked') for (const p of c.waiting) if (p !== personId) waiting.set(p, [...(waiting.get(p) ?? []), c.taskId]);
+  for (const c of toDo) if (c.waitingSource === 'linked') for (const p of c.waiting) if (p !== personId) waiting.set(p, [...(waiting.get(p) ?? []), c.taskId]);
   const upstream = new Set<string>();
   for (const c of mine) for (const id of c.waitsOn) if (!index.get(id)?.owners.some((o) => o.personId === personId)) upstream.add(id);
   return {
-    next: mine[0]?.taskId ?? null,
+    next: toDo[0]?.taskId ?? null,
     mine: mine.map((c) => c.taskId),
-    focus: mine.filter((c) => c.critical || othersWaitOn(c, personId)).slice(0, 3).map((c) => c.taskId),
+    focus: toDo.filter((c) => c.critical || othersWaitOn(c, personId)).slice(0, 3).map((c) => c.taskId),
     waitingOnMe: [...waiting.entries()].map(([p, taskIds]) => ({ personId: p, taskIds })).sort((a, b) => b.taskIds.length - a.taskIds.length),
     iWaitOn: [...upstream].map((id) => index.get(id)!).sort((a, b) => a.due.localeCompare(b.due) || a.row - b.row).map((c) => c.taskId),
   };
@@ -687,7 +705,8 @@ export const CHECK_IN_AGE_DAYS = 14;
  * is at risk or will miss, it is due within four weeks, someone else waits on it now, or their last
  * answer is two weeks old. Anything else can wait under "Later commitments", where it can still be
  * answered, so the daily check-in asks only what needs a word now. Null for a commitment they do
- * not own, one already kept, or one held up: nothing is asked of its owner until it can start.
+ * not own, one already kept, one delivered, which waits for its party, or one held up: nothing is
+ * asked of its owner until it can start.
  *
  * In a linked plan almost everything has someone further along it, so waiting counts only for work
  * that can move now: under way, or with nothing unfinished before it. Work months off that cannot
@@ -696,7 +715,7 @@ export const CHECK_IN_AGE_DAYS = 14;
  */
 export function checkInReason(c: Commitment, personId: string, today: string): CheckInReason | null {
   const owner = c.owners.find((o) => o.personId === personId);
-  if (!owner || c.kept || c.heldUp) return null;
+  if (!owner || c.kept || c.delivered || c.heldUp) return null;
   if (c.overdue) return 'overdue';
   if (owner.confidence === 'at_risk' || owner.confidence === 'will_miss') return 'low';
   if (calendarDaysBetween(today, c.due) <= CHECK_IN_SOON_DAYS) return 'soon';
@@ -735,10 +754,11 @@ export function peopleLinks(list: readonly Commitment[]): PersonLinks[] {
       p.owes.add(c.taskId);
       if (c.overdue) p.late += 1;
       if (isAtRisk(c)) p.atRisk += 1;
-      if (c.waitingSource === 'linked') for (const w of c.waiting) if (w !== o.personId) p.waitedOnBy.add(w);
-      for (const id of c.waitsOn) for (const up of index.get(id)?.owners ?? []) if (up.personId !== o.personId) p.waitsOn.add(up.personId);
+      // Who waits on what was delivered waits for its party, not for the person who delivered it.
+      if (c.waitingSource === 'linked' && !c.delivered) for (const w of c.waiting) if (w !== o.personId) p.waitedOnBy.add(w);
+      for (const id of c.waitsOn) for (const up of index.get(id)?.delivered ? [] : (index.get(id)?.owners ?? [])) if (up.personId !== o.personId) p.waitsOn.add(up.personId);
     }
-    if (c.waitingSource !== 'linked') continue;
+    if (c.waitingSource !== 'linked' || c.delivered) continue;
     for (const w of c.waiting) {
       const p = get(w);
       for (const o of c.owners) if (o.personId !== w) p.waitsOn.add(o.personId);

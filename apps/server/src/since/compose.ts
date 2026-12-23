@@ -330,7 +330,8 @@ function overdue(r: Reading): SinceLine[] {
     (c) => r.reader === 'manager' || (r.reader === 'team' && c.owners.some((o) => o.personId === r.me)) || (r.reader === 'sponsor' && c.milestone),
   );
   return newlyOverdue(
-    items.map((c) => ({ c, due: c.due, done: c.kept })),
+    // Delivered and waiting for its party, it is not overdue (E168).
+    items.map((c) => ({ c, due: c.due, done: c.kept || !!c.delivered })),
     r.lastLookDay,
     r.clock.today,
   ).map(({ c }) => ({
@@ -365,6 +366,8 @@ async function baselines(r: Reading): Promise<SinceLine[]> {
 export interface SinceFinish {
   shown: ShownStatus;
   finished: { on: string | null; days: number | null } | null;
+  /** The contract date's own milestone is delivered and waits for its party: no line then gives a date the finish is expected on. */
+  delivered: boolean;
   /** When the plan was marked done or the client accepted, which can come after the day it was delivered; null with no such day recorded. */
   from: string | null;
 }
@@ -372,10 +375,11 @@ export interface SinceFinish {
 /** The finish a list reads, from the run of the rule that every reading of the list makes first; null when nobody could run it. */
 export const sinceFinish = (run: StatusRun | null): SinceFinish | null => {
   if (!run) return null;
-  const { finished, key } = finishOf(run.result.forecast);
+  const { finished, key, delivered } = finishOf(run.result.forecast);
   return {
     shown: shownStatus(run.result.status, finished !== null),
     finished: finished && { on: finished.on, days: finished.days },
+    delivered: !!delivered,
     from: (finished && key && run.read.doneFrom.get(key.taskId)) ?? null,
   };
 };
@@ -384,7 +388,7 @@ export const sinceFinish = (run: StatusRun | null): SinceFinish | null => {
  * The status changed, or the finish at the pace so far moved: each snapshot recorded since the last
  * clearing, against the one before it. A snapshot that changed only its reasons says nothing new here.
  * Once the project has finished, the first snapshot that holds the day it was done says so, and no line gives
- * a date it was once expected on (docs/architecture.md section 3.19). The organisation's leaders without a
+ * a date it was once expected on (docs/architecture.md section 3.19); nor while its milestone is delivered and waits. The organisation's leaders without a
  * project role get the status word alone (app.status_changes).
  */
 async function statusLines(r: Reading): Promise<SinceLine[]> {
@@ -400,7 +404,7 @@ async function statusLines(r: Reading): Promise<SinceLine[]> {
   const leader = r.leader;
   const from = r.finish?.from ?? finished?.on ?? null;
   const done = (s: (typeof rows)[number], i: number) => finished !== null && (leader ? i === 0 : s.likely_on === finished.on && (from === null || s.computed_on >= from));
-  const read = (s: (typeof rows)[number], i: number) => ({ status: shownStatus(s.status, done(s, i)), likely: finished ? null : s.likely_on, finished: done(s, i) });
+  const read = (s: (typeof rows)[number], i: number) => ({ status: shownStatus(s.status, done(s, i)), likely: finished || r.finish?.delivered ? null : s.likely_on, finished: done(s, i) });
   return rows.flatMap((s, i): SinceLine[] => {
     if (new Date(s.updated_at).getTime() <= r.seenAt.getTime()) return [];
     const now = read(s, i);

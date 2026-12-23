@@ -1,6 +1,7 @@
 import { createCalendar, plannedPercentAt, SAUDI_WEEK } from '@almodeer/schedule';
 import { describe, expect, it } from 'vitest';
-import { calendarDaysBetween, finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
+import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
+import { calendarDaysBetween } from './workCalendar';
 import { planId, seedProject } from './test/seedProject';
 
 const saudi = createCalendar({ workingWeekdays: SAUDI_WEEK });

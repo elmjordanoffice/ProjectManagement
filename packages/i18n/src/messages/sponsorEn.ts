@@ -35,6 +35,8 @@ export const sponsorEn = {
       nextNoDue: '{milestone} is next, expected on {expected}.',
       nextDue: '{milestone} is next, due {due}.',
       nextNoDate: '{milestone} is next.',
+      /** {delivered}: `deliveredText`, for the last one open while it waits for its party. */
+      delivered: '{milestone}. {delivered}.',
       noneDone: 'No milestone is done yet.',
       allDone: 'Every milestone is done.',
       none: 'The Schedule has no milestones yet. Milestones show here once the project manager adds them.',

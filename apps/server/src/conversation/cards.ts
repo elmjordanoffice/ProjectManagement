@@ -7,12 +7,16 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import {
+  deliveredOf,
   entryLabel,
+  isLate,
   matchRank,
   rowNumberIn,
   textMatches,
   type ArchiveFileKind,
   type DecisionKind,
+  type Delivered,
+  type DeliveredTo,
   type DocumentKind,
   type MessageRecord,
   type OutgoingKind,
@@ -23,10 +27,11 @@ import {
 } from '@almodeer/domain';
 import { archivePaths } from '../archive/routes';
 import { computePlan, readPlan, type TaskStatus } from '../plan/snapshot';
+import { acceptedMilestones, deliveredMilestones } from '../status/doneDays';
 import type { Reader } from './reader';
 
 export type OpenRecord =
-  | { open: true; type: 'plan_task'; id: string; name: string; milestone: boolean; summary: boolean; owners: string[]; due: string | null; overdue: boolean; status: TaskStatus }
+  | { open: true; type: 'plan_task'; id: string; name: string; milestone: boolean; summary: boolean; owners: string[]; due: string | null; overdue: boolean; status: TaskStatus; delivered?: Delivered }
   /** A slip's question is its task's name, worded in the reader's language (`decisionQuestion`), so its kind goes with it. */
   | { open: true; type: 'decision'; id: string; question: string; decisionKind: DecisionKind; decided: boolean; decideBy: string | null }
   | { open: true; type: 'register_entry'; id: string; entryKind: RegisterKind; label: string | null; title: string; owner: string | null; status: string; state: RegisterState }
@@ -42,9 +47,20 @@ const uuids = (ids: readonly string[]) => sql`${sql.param([...ids])}::uuid[]`;
 
 type TaskCard = Extract<OpenRecord, { type: 'plan_task' }>;
 
-/** A task's date, as the Commitments page counts what it is due by: the contract's, else the baseline's, else the plan's own. */
-function taskCard(who: Reader, t: { id: string; name: string; status: TaskStatus }, summary: boolean, milestone: boolean, due: string | null, owners: string[]): TaskCard {
-  return { open: true, type: 'plan_task', id: t.id, name: t.name, milestone, summary, owners, due, overdue: t.status !== 'done' && due !== null && due < who.today, status: t.status };
+/** A delivery that waits, as the plan gives it (`deliveredMilestones`). */
+type Delivery = { deliveredOn: string; deliveredTo: DeliveredTo };
+
+/**
+ * A task's date, as the Commitments page counts what it is due by: the contract's, else the baseline's, else the
+ * plan's own. One delivered and waiting for its party is not late (E168): `delivery` is what the plan gives of it.
+ */
+function taskCard(who: Reader, t: { id: string; name: string; status: TaskStatus }, summary: boolean, milestone: boolean, due: string | null, owners: string[], delivery?: Delivery): TaskCard {
+  const delivered = deliveredOf({ status: t.status, ...delivery, dates: due ? [due] : [] });
+  return {
+    open: true, type: 'plan_task', id: t.id, name: t.name, milestone, summary, owners, due, status: t.status,
+    overdue: isLate({ status: t.status, due, deliveredOn: delivery?.deliveredOn }, who.today),
+    ...(delivered ? { delivered } : {}),
+  };
 }
 
 /** The tasks of the plan as cards, worked out with the whole plan. */
@@ -61,7 +77,7 @@ async function plannedCards(tx: Tx, who: Reader, keep: (t: { id: string; row: nu
     const owners = assigned.map((id) => names.get(id)).filter((n): n is string => n !== undefined);
     // An item of continuous flow is not on the Schedule and has a date only when someone gave it one.
     const due = t ? (t.deadline ?? t.baseline?.finish ?? t.finish) : row.deadline;
-    return [taskCard(who, { id: row.id, name: row.name, status: t?.status ?? row.status }, t?.summary ?? false, t?.milestone ?? false, due, owners)];
+    return [taskCard(who, { id: row.id, name: row.name, status: t?.status ?? row.status }, t?.summary ?? false, t?.milestone ?? false, due, owners, data.delivered.get(row.id))];
   });
 }
 
@@ -96,7 +112,10 @@ async function taskCards(tx: Tx, who: Reader, ids: readonly string[]): Promise<T
     const named = new Set(ids);
     return plannedCards(tx, who, (t) => named.has(t.id));
   }
-  return rows.map((t) => taskCard(who, { id: t.id, name: t.name, status: statusOf(t) }, t.under !== null, !t.under && t.duration === 0, t.due, t.under ? [] : t.owners));
+  // Only an open milestone can be delivered or accepted, so a message that names none asks nothing more.
+  const open = rows.some((t) => !t.under && t.duration === 0 && t.status !== 'done');
+  const [accepted, delivered] = open ? [await acceptedMilestones(tx, who.projectId), await deliveredMilestones(tx, who.projectId)] : [null, null];
+  return rows.map((t) => taskCard(who, { id: t.id, name: t.name, status: accepted?.has(t.id) ? 'done' : statusOf(t) }, t.under !== null, !t.under && t.duration === 0, t.due, t.under ? [] : t.owners, delivered?.get(t.id)));
 }
 
 async function decisionCards(tx: Tx, who: Reader, ids: readonly string[] | null): Promise<OpenRecord[]> {

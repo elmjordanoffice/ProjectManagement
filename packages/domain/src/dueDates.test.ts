@@ -489,6 +489,20 @@ describe('the states of a date as the weeks pass', () => {
     expect(goLive({})).toMatchObject({ on: '2026-09-30', mark: { status: 'done', on: null } });
   });
 
+  it('never shows a milestone delivered and waiting for its party as passed, and asks no reminder of it', () => {
+    const delivered = { on: '2027-03-05', daysAfter: 0, to: 'client' as const };
+    const past = calendarView([], [], context({ extra: [extra({ delivered })] })).groups;
+    expect(past.passed).toEqual([]);
+    expect(past.earlier[0]).toMatchObject({ occurrence: { on: '2027-03-07', state: 'marked', mark: null, delivered } });
+    // Delivered ahead of its date, it keeps its place under Later, and is not the next thing coming up.
+    const ahead = calendarView([], [], context({ extra: [extra({ on: '2027-04-30', delivered })] })).groups;
+    expect([ahead.coming_up, ahead.later.map((r) => r.occurrence!.state)]).toEqual([[], ['marked']]);
+    // Sent back, the delivery does not stand: it is passed again.
+    expect(calendarView([], [], context({ extra: [extra({ delivered: null })] })).groups.passed).toHaveLength(1);
+    // Accepted, it is done.
+    expect(calendarView([], [], context({ extra: [extra({ done: true, doneOn: '2027-03-05', delivered: null })] })).groups.earlier[0]!.occurrence!.mark!.status).toBe('done');
+  });
+
   const extra = (over: Partial<ExtraDate>): ExtraDate => ({ source: 'plan', id: uuid(), on: '2027-03-07', label: 'Solution design accepted', owedBy: 'supplier', sourceLabel: { kind: 'plan', taskName: 'Solution design accepted' }, done: false, doneOn: null, remindDays: 5, ...over });
 
   it('keeps a date gone by out of Coming up, and a date due today in it', () => {

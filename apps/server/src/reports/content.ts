@@ -12,7 +12,7 @@
  * the shape its files and live link page read (`FrozenReportContent`, packages/domain).
  */
 import { z } from 'zod';
-import { ReportContentLogo, type Burndown, type CountUnit, type Dimension, type Measure, type ReportAudience, type ReportContentPart, type ReportKind, type ReportWords } from '@almodeer/domain';
+import { ReportContentLogo, type Burndown, type CountUnit, type Delivered, type Dimension, type Measure, type ReportAudience, type ReportContentPart, type ReportKind, type ReportWords } from '@almodeer/domain';
 import type { BurndownInput, BurnupInput, VelocityInput } from '@almodeer/charts';
 
 /** The block keys of `app.report_block_keys()` this code composes. */
@@ -107,7 +107,7 @@ export interface ContentRow {
   id: string;
   name: string;
   figures: Record<string, string>;
-  /** Words code chose for it: `done`, `late`, `expected_after`, `accepted`, `deemed`, `waits_for_team`, `agreed` (its date is the one first agreed, not the contract's) and the like. */
+  /** Words code chose for it: `done`, `late`, `delivered` with `for_client` or `for_party` (delivered on `figures.delivered`, and whom it waits for), `expected_after`, `accepted`, `deemed`, `waits_for_team`, `agreed` (its date is the one first agreed, not the contract's) and the like. */
   tags: string[];
   /** A clause, a number or a rating, as the record holds it. */
   source?: string | null;
@@ -220,6 +220,8 @@ export type ContentBlock =
         oneDate: boolean;
         /** Only once the key date's milestone is done: the day it was done and the calendar days from the contract date. */
         done?: { on: string | null; days: number | null };
+        /** Only while that milestone is delivered and waits for its party: the day, how many calendar days after its date, and whom it waits for. */
+        delivered?: Delivered;
       };
       note: { body: string; by: string; on: string } | null;
     }

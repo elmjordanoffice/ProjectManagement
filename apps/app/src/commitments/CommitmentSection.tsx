@@ -8,7 +8,7 @@
  * only how sure the owner is.
  */
 import { View } from 'react-native';
-import { contractDateText, finishLine, interpolate, pluralise, waitsForText } from '@almodeer/i18n';
+import { contractDateText, deliveredText, finishLine, interpolate, pluralise, waitsForText } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Avatar, Button, Press, Status, Text, useToast } from '../ui';
@@ -89,7 +89,7 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
   const draft = drafts.data?.find((d) => d.taskId === c.taskId);
   const landing = snapshot.canEdit && c.expectedOn && !c.kept ? landingPatch(calendarOf(snapshot), task, c.expectedOn) : null;
   // The project's own finish for the key date; a task's own, with unfinished work moved to after today, for the rest.
-  const lands = c.kept ? null : c.key && finish ? finishLine(t.locale, finish) : landsText(t.m, t.locale, task, c, data.today);
+  const lands = c.kept ? null : c.delivered ? deliveredText(t.locale, c.delivered, { party: owedTo?.name }) : c.key && finish ? finishLine(t.locale, finish) : landsText(t.m, t.locale, task, c, data.today);
   const twoDates = c.kept ? null : openContractDates(task);
   const useLanding = async () => {
     if (!landing || !c.expectedOn) return;
@@ -134,7 +134,8 @@ export function CommitmentSection({ snapshot, task }: { snapshot: PlanSnapshot; 
         {c.owners.map((o) => {
           const person = people.get(o.personId);
           const self = o.personId === me;
-          const may = !c.kept && (self || (data.canRecordFor && person !== undefined && !person.hasAccount));
+          // Delivered, it waits for its party: nothing is asked of its owner until it is sent back.
+          const may = !c.kept && !c.delivered && (self || (data.canRecordFor && person !== undefined && !person.hasAccount));
           return (
             <View key={o.personId} style={{ gap: space[2], padding: space[3], borderRadius: radius.m, backgroundColor: t.c.surface }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>

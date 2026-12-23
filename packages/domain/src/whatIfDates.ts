@@ -15,7 +15,7 @@ export interface TwoCounts {
 
 export interface ChangeDates {
   key: WhatIfResult['key'];
-  /** Every date the contract sets that is still to come, in the order they are due. */
+  /** Every date the contract sets that is still to come, in the order they are due: neither done, nor delivered and waiting for its party. */
   milestones: WhatIfMilestone[];
   /** How many of them land after their date. */
   missed: TwoCounts;
@@ -30,7 +30,7 @@ export interface ChangeDates {
 
 export function changeDates(plan: WhatIfPlan, changes: readonly WhatIfChange[], result: WhatIfResult): ChangeDates {
   const paced = result.key.dates.likely !== null;
-  const milestones = result.milestones.filter((m) => !m.done);
+  const milestones = result.milestones.filter((m) => !m.done && !m.deliveredOn);
   const commitments = result.commitments.dates ?? [];
   const count = <T>(rows: readonly T[], due: (r: T) => string, dates: (r: T) => TwoDates): TwoCounts => ({
     plan: rows.filter((r) => dates(r).earliest > due(r)).length,
