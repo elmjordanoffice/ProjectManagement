@@ -246,7 +246,7 @@ test('search says nothing was found only once it has looked, looks across all pr
   const field = page.getByRole('combobox', { name: 'Search, or ask a question' });
   await expect(page.getByRole('button', { name: 'All my projects', pressed: true })).toBeVisible();
   // The page is about no project, so the one that is open is named.
-  await expect(page.getByRole('button', { name: 'Qamar lab results app', pressed: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Qamar lab results app', exact: true, pressed: false })).toBeVisible();
   await field.fill('zebra crossing');
   const none = page.getByText('Nothing here mentions “zebra crossing”');
   await page.waitForTimeout(1500);
