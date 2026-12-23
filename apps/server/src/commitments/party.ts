@@ -74,8 +74,8 @@ export async function partyCommitments(tx: Tx, projectId: string, today: string)
   };
 }
 
-/** Who a representative is, their party, and the project manager, whom their check-in reaches: the thank-you names them. */
-export async function partyHead(tx: Tx, projectId: string): Promise<{ myPersonId: string | null; partyName: string | null; managerName: string | null }> {
+/** Who a representative is, their party, the project manager, whom their check-in reaches (the thank-you names them), and the days the project works, among which a landing day is given. */
+export async function partyHead(tx: Tx, projectId: string): Promise<{ myPersonId: string | null; partyName: string | null; managerName: string | null; calendar: { workingWeekdays: number[]; holidays: string[] } }> {
   const party = (await tx.execute<{ name: string }>(sql`select pa.name from party pa where pa.id = app.guest_party(${projectId})`)).rows[0];
   // Our own side is visible to a representative, so this reads under their row-level security.
   const manager = (
@@ -84,7 +84,13 @@ export async function partyHead(tx: Tx, projectId: string): Promise<{ myPersonId
           where m.project_id = ${projectId} and m.role = 'manager' limit 1`,
     )
   ).rows[0];
-  return { myPersonId: await myPerson(tx, projectId), partyName: party?.name ?? null, managerName: manager?.name ?? null };
+  const days = (await tx.execute<{ working: number[]; holidays: string[] }>(sql`select working_weekdays as working, holidays::text[] as holidays from project where id = ${projectId}`)).rows[0]!;
+  return {
+    myPersonId: await myPerson(tx, projectId),
+    partyName: party?.name ?? null,
+    managerName: manager?.name ?? null,
+    calendar: { workingWeekdays: days.working, holidays: days.holidays },
+  };
 }
 
 /** An owner of a row, with what they last said of it: when overdue work will land, and what would help while their confidence is low. */

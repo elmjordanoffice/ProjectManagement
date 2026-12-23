@@ -243,7 +243,7 @@ describe('what is owed between two sides, on a representative’s own Today', ()
 
   it('tells each side what they owe and what they are owed, naming none of our work, whose it is or how late', async () => {
     const salma = await api('salma').commitments.between.query({ projectId: P });
-    expect(salma).toMatchObject({ today: TODAY, myPersonId: person('Salma'), partyName: 'Qamar Health Cluster', managerName: 'Layla Haddad' });
+    expect(salma).toMatchObject({ today: TODAY, myPersonId: person('Salma'), partyName: 'Qamar Health Cluster', managerName: 'Layla Haddad', calendar: { workingWeekdays: [0, 1, 2, 3, 4] } });
     // They owe two, and we owe seven that are not done.
     expect(salma.youOwe.map((r) => [r.name, r.due, r.needs, r.waitsToStart, r.overdue, r.owners.map((o) => [o.name, o.confidence])])).toEqual([
       ['Client review of the design', '2027-02-28', 2, true, false, [['Salma Rahman', 'sure']]],
