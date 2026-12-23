@@ -24,6 +24,7 @@ import { benefitsAr } from './benefitsAr';
 import { closureAr } from './closureAr';
 import { dayAr } from './dayAr';
 import { allDayAr } from './allDayAr';
+import { callDayAr } from './callDayAr';
 import { mineDayAr } from './mineDayAr';
 import { partyDayAr } from './partyDayAr';
 import { sponsorDayAr } from './sponsorDayAr';
@@ -852,11 +853,8 @@ export const ar: Messages = {
     clause: 'البند {clause}',
     owedBy: 'الملتزم به: {side}',
     clientParty: 'العميل ({name})',
-    actions: 'إجراءات أخرى لهذه الإحاطة',
     delete: 'حذف الإحاطة',
     deleteTitle: 'حذف هذه الإحاطة؟',
-    deleteBody: 'تُجمع الإحاطة من المشروع، فلا يضيع شيء آخر.',
-    deleted: 'حُذفت الإحاطة.',
   },
   peoplePrompts: {
     title: 'أشخاص للحديث معهم',
@@ -3581,6 +3579,7 @@ export const ar: Messages = {
   closure: closureAr,
   day: dayAr,
   allDay: allDayAr,
+  callDay: callDayAr,
   mineDay: mineDayAr,
   partyDay: partyDayAr,
   sponsorDay: sponsorDayAr,

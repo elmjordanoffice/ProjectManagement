@@ -1,0 +1,115 @@
+import type { CallBrief, CallTopics } from '@almodeer/domain';
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import BriefPage from '../../../app/app/(app)/today/brief/[id]';
+import captured from '../answers/p1-call.json';
+import manager from '../answers/p1-today.json';
+import { Refused, served, type Answers } from '../served';
+
+type Meeting = AppRouterOutputs['briefs']['get'];
+
+/** What the demo project's server said to its manager on 10 March 2027: the brief for a call with the client, and a meeting's. */
+const today = manager as unknown as Answers & { 'briefs.forCall': CallBrief };
+const said = captured as unknown as { 'briefs.forCallAlone': CallTopics; 'briefs.get': Meeting; 'briefs.list': AppRouterOutputs['briefs']['list']; 'ask.offered': unknown };
+const call = today['briefs.forCall'];
+/** The contract gives the client ten working days to review, and a kept change brings its date back. */
+const alone: CallTopics = {
+  ...said['briefs.forCallAlone'],
+  reviews: said['briefs.forCallAlone'].reviews.map((r) => ({ ...r, clause: '7.1' })),
+  bringsBack: [{ scenarioId: 'early', name: 'Start the build during the design review', dates: { earliest: '2027-08-29', likely: '2027-11-10' } }],
+};
+
+/** The brief as it follows the call: a question that is answered leaves those still open, and what it settles moves with it. */
+function onCall(start: CallBrief, over: Answers = {}): Answers {
+  let now = start;
+  let meetings: unknown[] = [];
+  return {
+    ...today,
+    'ask.offered': said['ask.offered'],
+    'briefs.forCall': () => now,
+    'briefs.forCallAlone': alone,
+    'briefs.list': () => meetings,
+    'briefs.get': said['briefs.get'],
+    'briefs.create': () => {
+      meetings = said['briefs.list'].map((b) => ({ ...b, meetsOn: start.today }));
+      return { id: said['briefs.get'].id, deputy: true };
+    },
+    'matters.answer': ({ key, answer, date, dependencies }: { key: string; answer: string; date: { taskId: string; on: string } | null; dependencies: { id: string }[] }) => {
+      const q = now.questions.find((one) => one.key === key)!;
+      now = {
+        ...now,
+        lastHeardOn: start.today,
+        questions: now.questions.filter((one) => one !== q),
+        answered: q.question ? [...now.answered, { questionId: q.question.id, text: q.text, answer, clauses: q.quotes }] : now.answered,
+        weOwe: now.weOwe.map((o) => (o.id === date?.taskId ? { ...o, on: date.on, other: null } : o)),
+        theyOwe: now.theyOwe.filter((o) => !dependencies.some((d) => d.id === o.id)),
+      };
+      return { sourceId: 's', documentId: 'd', findingsSettled: 1, dependenciesMet: 0, dated: null };
+    },
+    'matters.notYet': () => ({ ok: true }),
+    ...over,
+  };
+}
+
+const page = (answers: Answers, id = 'call') => served({ at: `/today/brief/${id}`, params: { id }, answers }, BriefPage);
+const [approval, dates] = call.questions;
+
+const LONG = 'Integrate the appointment, prescription and test-result services with the hospital information system of every one of the seven branches and their laboratories';
+/** The design was handed over today and the client hasn't accepted it yet. */
+const handedOver: CallBrief = { ...call, weOwe: call.weOwe.map((o) => (o.name === 'Solution design accepted' ? { ...o, delivered: { on: '2027-03-10', daysAfter: 3, to: 'client' } } : o)) };
+
+const meeting = said['briefs.get'];
+const obligations: Meeting['sections']['theyOwe'] = [
+  { ref: 'T3', source: 'obligation', itemId: 'o1', owedBy: 'client', description: 'The Client reviews each deliverable and answers in writing.', dueRule: 'within ten working days of delivery', clause: '7.1' },
+];
+const issues: Meeting['sections']['decisions'] = [
+  { ref: 'D1', source: 'finding', findingId: 'f1', kind: 'contradiction', severity: 'high', title: 'Two dates for the testing release' },
+  { ref: 'D2', source: 'finding', findingId: 'f2', kind: 'gap', severity: 'medium', title: 'Annex A is mentioned but is not here' },
+];
+const full: Meeting = { ...meeting, sections: { ...meeting.sections, theyOwe: [...meeting.sections.theyOwe, ...obligations], decisions: issues }, more: { ...meeting.more, waiting: 2 } };
+
+const day = page(onCall(call));
+/** Two were answered earlier today, on another device. */
+const some = page(
+  onCall({
+    ...call,
+    lastHeardOn: call.today,
+    questions: call.questions.slice(2),
+    answered: [
+      { questionId: 'a1', text: approval!.text, answer: 'Yes, we have it', clauses: approval!.quotes },
+      { questionId: 'a2', text: dates!.text, answer: '22 June (Annex B, B.2)', clauses: dates!.quotes },
+    ],
+    weOwe: call.weOwe.map((o) => (o.other ? { ...o, on: o.other.on, other: null, from: { kind: 'contract', source: 'Annex B, M4' } } : o)),
+    theyOwe: call.theyOwe.slice(1),
+  }),
+);
+const none = page(onCall({ ...call, questions: [] }));
+const nothing = page(onCall({ ...call, questions: [], weOwe: [], theyOwe: [] }, { 'briefs.forCallAlone': { reviews: [], decisions: [], keyDate: null, bringsBack: [] } satisfies CallTopics }));
+const handed = page(
+  onCall(handedOver, { 'briefs.forCallAlone': { ...alone, reviews: [], bringsBack: [], keyDate: { ...alone.keyDate!, delivered: { on: '2027-03-09', daysAfter: 0, to: 'client' } } } satisfies CallTopics }),
+);
+/** Long names, a need that has passed, and a contract that says less. */
+const long = page(
+  onCall(
+    {
+      ...call,
+      for: { ...call.for!, person: null },
+      lastHeardOn: null,
+      questions: call.questions.map((q) => (q.neededBy ? { ...q, neededBy: '2027-03-05', dependencies: q.dependencies.map((d) => ({ ...d, neededBy: '2027-03-05' })) } : { ...q, options: null, dated: null, text: q.dated ? `${LONG}: on which day?` : q.text })),
+      weOwe: call.weOwe.map((o, i) => (i % 2 ? { ...o, name: LONG } : o)),
+      theyOwe: call.theyOwe.map((o) => (o.kind === 'entry' ? { ...o, on: '2027-03-05' } : { ...o, on: '2028-01-20' })),
+    },
+    { 'briefs.forCallAlone': { ...alone, bringsBack: [], decisions: [], reviews: alone.reviews.map((r) => ({ ...r, clause: null, after: r.after.slice(0, 1).map((a) => ({ ...a, name: LONG })) })) } satisfies CallTopics },
+  ),
+);
+const loading = page({ ...today, 'briefs.forCall': undefined });
+const failed = page({ ...today, 'briefs.forCall': new Refused('INTERNAL_SERVER_ERROR') });
+
+const met = (brief: Meeting | Refused | undefined) => page({ ...today, 'briefs.get': brief, 'briefs.delete': { ok: true } }, meeting.id);
+const other = met(full);
+const rule = met({ ...full, title: 'Steering committee', topic: { by: 'rule', ref: 'W2', rule: 'owed_late', deputyFailed: false }, canChoose: true });
+const choosing = met({ ...full, topic: { by: 'deputy', state: 'working' }, canChoose: false });
+const quiet = met({ ...full, topic: null, sections: { waiting: [], owe: [], theyOwe: [], decisions: [] }, more: { waiting: 0, owe: 0, theyOwe: 0, decisions: 0 } });
+const gone = met(new Refused('NOT_FOUND', 404));
+const coming = met(undefined);
+
+export default { day, some, none, nothing, handed, long, loading, failed, other, rule, choosing, quiet, gone, coming };

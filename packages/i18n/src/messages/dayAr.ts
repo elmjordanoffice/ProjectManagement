@@ -50,6 +50,7 @@ export const dayAr = {
     since: 'لا شيء مسجّل من {party} منذ {date}.',
     sinceShort: 'لا شيء مسجّل منذ {date}.',
     never: 'لا شيء مسجّل من {party} بعد.',
+    neverShort: 'لا شيء مسجّل بعد.',
     today: 'آخر ما سُجّل كان اليوم.',
     call: 'إحاطة المكالمة',
     message: 'رسالة إلى {name}',

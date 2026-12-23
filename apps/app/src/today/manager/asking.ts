@@ -1,4 +1,4 @@
-import { calendarDaysBetween, type OpenQuestion } from '@almodeer/domain';
+import { calendarDaysBetween, type CallAnswer, type OpenQuestion } from '@almodeer/domain';
 import { clauseLabel, clausePlace, isolate, type DayWords, type LetterQuestion, type Locale } from '@almodeer/i18n';
 import type { Source } from '../../kit';
 
@@ -102,3 +102,12 @@ export function questionShort(locale: Locale, say: DayWords, q: OpenQuestion, to
 export function forLetter(locale: Locale, say: DayWords, q: OpenQuestion, answer: string | null = null): LetterQuestion {
   return { text: questionText(say, q), clauses: sourcesOf(locale, q).map((s) => s.label), neededBy: q.neededBy, answer };
 }
+
+/** The key a question that was put to the client has among those that are open. */
+export const questionKeyOf = (questionId: string): string => `question:${questionId}`;
+
+/** What was answered today and isn't on the page: an answer given on this visit stays in its question's own place. */
+export const answeredBefore = (answered: readonly CallAnswer[] = [], onPage: readonly { key: string }[]): CallAnswer[] => answered.filter((a) => !onPage.some((q) => q.key === questionKeyOf(a.questionId)));
+
+/** Where an answered question's words stand, each clause once. */
+export const clausesOf = (locale: Locale, clauses: CallAnswer['clauses']): string[] => [...new Set(clauses.map((c) => clausePlace(locale, c.clause, c.documentTitle) ?? isolate(c.documentTitle)))];

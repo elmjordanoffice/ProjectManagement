@@ -37,7 +37,7 @@ function Rhythms({ of }: { of: readonly Source[] }) {
 /** One question to the client, with the fact that makes it matter and its answers as the contract gives them. */
 export function Asked({ q, size }: { q: OpenQuestion; size?: 'title' | 'name' }) {
   const { locale } = useLook();
-  const { acts, day, visit, say, today } = useDayPage();
+  const { acts, day, shared, visit, say, today } = useDayPage();
   const { did, still, chosen, error } = visit.of(q.key);
   const as = askedAs(q);
   const title = questionTitle(locale, say, q);
@@ -90,12 +90,18 @@ export function Asked({ q, size }: { q: OpenQuestion; size?: 'title' | 'name' })
   }
 
   const days = needed ? daysUntil(today, needed.on) : 0;
-  const about = q.dated ? (day.work.data?.commitments.find((c) => c.taskId === q.dated!.taskId)?.name ?? null) : null;
+  const about = q.dated ? day.nameOf(q.dated.taskId) : null;
+  // How long it has been waited for isn't said beside whoever is waited for.
+  const quietly = shared && days < 0;
   const quote = as === 'file' || as === 'words' ? q.quotes[0] : undefined;
   const proof = quote ? (
     <View style={{ marginTop: 6 }}>
       <Quote of={{ before: '', key: quote.quote, after: '', language: quote.language }} source={first} />
     </View>
+  ) : needed && !settled && quietly ? (
+    <Words as="note" tone="mute" style={{ marginTop: 2 }}>
+      {say.fill(say.source.needed, { date: say.date(needed.on) })} <SourceLink source={needed.source} />
+    </Words>
   ) : needed && !settled ? (
     <View style={{ marginTop: 12 }}>
       <TwoWaits items={[{ id: 'left', days: Math.abs(days), ...say.left(days, needed.on), past: days < 0, source: <SourceLink source={needed.source} /> }]} />
@@ -117,7 +123,7 @@ export function Asked({ q, size }: { q: OpenQuestion; size?: 'title' | 'name' })
         answers={answers}
         note={as === 'rhythm' && rhythms.length ? <Rhythms of={rhythms} /> : as === 'dates' && q.question ? isolate(q.question.why) : null}
         state={did ? (still ? 'waiting' : 'answered') : 'open'}
-        recorded={did && still && needed ? `${did.words}. ${say.needed(days)}` : did?.words}
+        recorded={did && still && needed && !quietly ? `${did.words}. ${say.needed(days)}` : did?.words}
       />
       {error ? <NotSaved error={error} /> : null}
     </View>

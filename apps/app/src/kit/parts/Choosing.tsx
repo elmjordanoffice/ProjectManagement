@@ -91,8 +91,10 @@ const TICK = 8;
 
 /** Things to choose one from: one stop for the keyboard, and the arrows choose between them. */
 export function Choices<Id extends string>({ label, choices, chosen, onChoose, across = false }: ChoicesProps<Id>) {
-  const { c, dir, lift, rtl } = useLook();
+  const { c, dir, lift, rtl, scale } = useLook();
   const settled = useContext(Settled);
+  // Room for a day of its own: it grows with the letters, so a card goes under the other before a month breaks in two.
+  const room = (least: number) => least * Math.max(1, scale);
   // What somebody wrote in the other language is a line of that language, with its stops at its own end.
   const written = (text: ReactNode) => (typeof text === 'string' && textDirection(text, dir) !== dir ? 'whole' : undefined);
   const at = Math.max(0, choices.findIndex((choice) => choice.id === chosen));
@@ -116,7 +118,7 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose, a
             tabIndex={i === at ? 0 : -1}
             gives
             style={({ hovered }) => [
-              { justifyContent: 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? (across ? 120 : 148) : undefined, maxWidth: '100%', ...(across ? { flexGrow: 1, flexBasis: 120 } : null) },
+              { justifyContent: 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? room(across ? 120 : 148) : undefined, maxWidth: '100%', ...(across ? { flexGrow: 1, flexBasis: room(120) } : null) },
               on ? edge(c.ink, 2) : settled ? edge(c.hair, 1) : { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift },
               settled && !on ? null : { backgroundColor: c.raised },
             ]}

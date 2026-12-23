@@ -9,7 +9,7 @@ import { useSession } from '../state/session';
 import { useClientLetter, type Letter } from './letter';
 import { useVisit, type Visit } from './visit';
 import type { PathFrom } from './chain';
-import { forLetter } from './manager/asking';
+import { answeredBefore, clausesOf, forLetter, questionKeyOf } from './manager/asking';
 import { useDayActs, type Day, type DayActs } from './dayData';
 import { movesOf, type MovePreview, type Moves } from './manager/moves';
 import type { Opens } from './manager/rows';
@@ -32,6 +32,8 @@ export interface DayPage {
   visit: Visit;
   /** It stands on a page of several projects, so what it opens makes its own project the one open first. */
   away: boolean;
+  /** Someone else may be reading along, so the page counts nobody's days late. */
+  shared: boolean;
   say: DayWords;
   /** To the client, about what the contract leaves open. */
   letter: Letter;
@@ -58,7 +60,7 @@ export function useDayPage(): DayPage {
 const NONE: Matter[] = [];
 
 /** One project's Today: what it read, what was done on this visit, and what stands open over it. */
-export function DayProvider({ day, asked, elsewhere = null, children }: { day: Day; /** What the address asks to open. */ asked: Over | null; /** What was done with this project's matters on a page of several projects, which keeps it for all of them. */ elsewhere?: Visit | null; children: ReactNode }) {
+export function DayProvider({ day, asked, elsewhere = null, shared = false, children }: { day: Day; /** What the address asks to open. */ asked: Over | null; shared?: boolean; /** What was done with this project's matters on a page of several projects, which keeps it for all of them. */ elsewhere?: Visit | null; children: ReactNode }) {
   const { locale } = useLook();
   const { me, setProject } = useSession();
   const router = useRouter();
@@ -99,7 +101,10 @@ export function DayProvider({ day, asked, elsewhere = null, children }: { day: D
     from: me.user.name,
     to: asking?.for ?? null,
     language,
-    questions: visit.questions.map((q) => ({ key: q.key, ...forLetter(language, theirs, q, visit.settled(q.key) ? visit.of(q.key).kept : null) })),
+    questions: [
+      ...visit.questions.map((q) => ({ key: q.key, ...forLetter(language, theirs, q, visit.settled(q.key) ? visit.of(q.key).kept : null) })),
+      ...answeredBefore(day.call.data?.answered, visit.questions).map((a) => ({ key: questionKeyOf(a.questionId), text: a.text, clauses: clausesOf(language, a.clauses), neededBy: null, answer: a.answer })),
+    ],
   });
   const page: DayPage = {
     projectId: project.id,
@@ -112,6 +117,7 @@ export function DayProvider({ day, asked, elsewhere = null, children }: { day: D
     acts,
     visit,
     away: elsewhere !== null,
+    shared,
     say,
     letter,
     from,

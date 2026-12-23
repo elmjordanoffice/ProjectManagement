@@ -51,6 +51,7 @@ export const dayEn = {
     since: 'Nothing recorded from {party} since {date}.',
     sinceShort: 'Nothing recorded since {date}.',
     never: 'Nothing recorded from {party} yet.',
+    neverShort: 'Nothing recorded yet.',
     today: 'Last recorded today.',
     call: 'Brief for the call',
     message: 'Message to {name}',

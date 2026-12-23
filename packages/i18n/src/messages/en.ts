@@ -26,6 +26,7 @@ import { benefitsEn } from './benefitsEn';
 import { closureEn } from './closureEn';
 import { dayEn } from './dayEn';
 import { allDayEn } from './allDayEn';
+import { callDayEn } from './callDayEn';
 import { mineDayEn } from './mineDayEn';
 import { partyDayEn } from './partyDayEn';
 import { sponsorDayEn } from './sponsorDayEn';
@@ -569,12 +570,8 @@ export const en = {
     owedBy: 'Owed by: {side}',
     /** The client named as a party, with its role, so it is never read as a vendor (UX-07). */
     clientParty: '{name} (client)',
-    /** Delete sits in this menu, in red, not beside Print as if it were the brief's main action (UX-62). */
-    actions: 'More actions for this brief',
     delete: 'Delete brief',
     deleteTitle: 'Delete this brief?',
-    deleteBody: 'A brief is put together from the project, so nothing else is lost.',
-    deleted: 'Brief deleted.',
   },
   peoplePrompts: {
     title: 'People to talk to',
@@ -2962,6 +2959,7 @@ export const en = {
   closure: closureEn,
   day: dayEn,
   allDay: allDayEn,
+  callDay: callDayEn,
   mineDay: mineDayEn,
   partyDay: partyDayEn,
   sponsorDay: sponsorDayEn,

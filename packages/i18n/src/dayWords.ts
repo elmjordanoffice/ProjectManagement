@@ -67,7 +67,7 @@ export function dayWords(locale: Locale, today: string) {
     openTasks: (n: number) => plural(w.ask.open, n),
     /** What was last recorded from another company. It follows the answers given on the page. */
     heard: ({ on, party: who, client, short }: { on: string | null; party: string; client: boolean; short?: boolean }) =>
-      on === today ? w.questions.today : on === null ? interpolate(w.questions.never, { party: party(who, client) }) : interpolate(short ? w.questions.sinceShort : w.questions.since, { party: party(who, client), date: date(on) }),
+      on === today ? w.questions.today : on === null ? interpolate(short ? w.questions.neverShort : w.questions.never, { party: party(who, client) }) : interpolate(short ? w.questions.sinceShort : w.questions.since, { party: party(who, client), date: date(on) }),
     messageTo: (person: string | null) => (person && inOwnLetters(locale, person) ? interpolate(w.questions.message, { name: firstName(person) }) : w.questions.messageClient),
     needed: (days: number) => (days === 0 ? w.questions.neededToday : days > 0 ? plural(w.questions.neededIn, days) : plural(w.questions.neededAgo, -days)),
     /** The days left to a date, or gone since it: the length, and the rest of the line. */

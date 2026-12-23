@@ -35,7 +35,8 @@ export function useDay(projectId: string, { plan: readsPlan = true, matters = tr
   const call = useQuery(trpc.briefs.forCall.queryOptions({ projectId }, { enabled: has('questions') }));
   const moves = useQuery(trpc.plan.moveUnfinishedPreview.queryOptions({ projectId }, { enabled: has('replan') }));
   const lengths = useMemo(() => new Map((plan.data?.tasks ?? []).map((t) => [t.id, t.duration])), [plan.data]);
-  return { read, list, work, plan, calendar, call, moves, lengthOf: (taskId: string) => lengths.get(taskId) ?? null };
+  const nameOf = (taskId: string): string | null => work.data?.commitments.find((c) => c.taskId === taskId)?.name ?? null;
+  return { read, list, work, plan, calendar, call, moves, lengthOf: (taskId: string) => lengths.get(taskId) ?? null, nameOf };
 }
 
 export type Day = ReturnType<typeof useDay>;
