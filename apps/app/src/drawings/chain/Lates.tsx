@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber, estimateTextWidth, latesForm, layLates, type LatesItem } from '@almodeer/charts';
-import { partsWords } from '@almodeer/i18n';
+import { partsWords, slipLateness } from '@almodeer/i18n';
 import { useLook } from '../../kit/look';
 import { Act } from '../../kit/parts/Buttons';
 import { Facts } from '../../kit/parts/Rows';
@@ -25,7 +25,7 @@ export function Lates({ today, label, rows, onList }: LatesProps) {
   const [held, setHeld] = useState<string | null>(null);
   const byId = new Map(rows.filter(isLate).map((r) => [r.id, r]));
   const heads = new Map(rows.flatMap((r) => (isLate(r) ? [] : [[r.head, r.words] as const])));
-  const late = (r: PastDue) => say.workLate(dayNumber(today) - dayNumber(r.due));
+  const late = (r: PastDue) => slipLateness(locale, dayNumber(today) - dayNumber(r.due));
   const items = rows.map((r): LatesItem => (isLate(r) ? { id: r.id, due: dayNumber(r.due) } : { head: r.head }));
   const lateWidth = Math.max(0, ...[...byId.values()].map((r) => estimateTextWidth(late(r), 14.6 * scale)));
   const whole = (r: PastDue) => [r.name, ...r.facts, late(r), r.moves?.words].filter(Boolean).join(say.comma);

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { ENTRY_STATUSES_3B, type RaidKind } from '@almodeer/domain';
-import { formatDate, interpolate, type RiskPageWords } from '@almodeer/i18n';
+import { deliveredText, formatDate, interpolate, type RiskPageWords } from '@almodeer/i18n';
 import { DayRuler, Face, RatingPick, RatingSquare, type Grade, type RatingSoFar } from '../../drawings';
 import { Act, Answers, Done, Facts, Quote, Reason, Row, Rows, Second, useLook, useTell, Words } from '../../kit';
 import { KNOWLEDGE_HOME } from '../../knowledge/place';
@@ -296,7 +296,7 @@ export function Tied({ page, e, w, onOpen, onTask }: Of & { onOpen: (id: string)
         ))}
         {tasks.map((t) => {
           const at = page.plan?.tasks.find((x) => x.id === t.id);
-          return <Row key={t.id} name={at?.name ?? t.name} plain note={w.taskDue(at?.due ?? null, at?.deadlines[1]?.date ?? null)} {...(onTask && at ? { open: { onPress: () => onTask(t.id) }, caret: true } : null)} />;
+          return <Row key={t.id} name={at?.name ?? t.name} plain note={at?.delivered ? deliveredText(locale, at.delivered, { length: 'medium' }) : w.taskDue(at?.due ?? null, at?.deadlines[1]?.date ?? null)} {...(onTask && at ? { open: { onPress: () => onTask(t.id) }, caret: true } : null)} />;
         })}
         {questions.map((q) => (
           <Row key={q.key} name={q.question?.text ?? q.findings[0]?.title ?? ''} plain note={w.questionFor(page.asked?.for?.person?.name ?? null)} open={{ href: PAGE_HREF.contract }} caret />

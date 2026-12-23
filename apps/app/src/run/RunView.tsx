@@ -190,7 +190,7 @@ function Late(props: RunViewProps) {
   const facts = (c: Piece) => [whose(props, c), interpolate(w.due, { date: cw.due(c.due, c.otherDue) }), !phone && c.percent > 0 ? cw.percentDone(c.percent) : null].filter((fact) => fact !== null);
   const moves = (c: Piece): PastDue['moves'] => {
     if (c.group !== 'own' && first.length === 2 && c.waitsFor.length > 1 && first.every((root) => c.before.includes(root.id))) return { words: w.forBoth, mine: false };
-    if (c.group !== 'own') return c.waitsFor.length > 0 ? { words: interpolate(cw.waitsOnAlone, { what: cw.works(c.waitsFor.slice(0, 1)) }), mine: false } : null;
+    if (c.group !== 'own') return c.waitsFor.length > 0 ? { words: interpolate(cw.waitsOnAlone, { what: cw.awaited(c.waitsFor.slice(0, 1)) }), mine: false } : null;
     const asked = asks?.askedOn.get(c.id);
     if (asked) return { words: cw.askedOn(asked), mine: true };
     if (c.owners.length === 0) return { words: w.nobody, mine: true };
@@ -244,7 +244,7 @@ const item = (props: RunViewProps, c: Piece) => ({
   id: c.id,
   name: c.name,
   note: whose(props, c) ?? props.w.nobody,
-  end: c.doneOn ? props.w.day(c.doneOn) : c.owesNoDay ? undefined : props.cw.due(c.due, c.otherDue),
+  end: c.doneOn ? props.w.day(c.doneOn) : c.delivered ? props.w.day(c.delivered.on) : c.owesNoDay ? undefined : props.cw.due(c.due, c.otherDue),
   state: c.state,
   open: { onPress: () => props.onOpen(c.id) },
 });
@@ -316,10 +316,13 @@ function ByMonth(props: RunViewProps) {
   const { locale } = useLook();
   const [listed, setListed] = useState(false);
   const { stones, count, held } = byMonth(pieces);
-  const states = (['done', 'late', 'risk', 'open'] as const).filter((state) => count[state] > 0).map((state) => ({ state, words: w.keyOf(state === 'risk' && held ? 'held' : state, count[state]) }));
+  const states = [
+    ...(['done', 'late', 'risk'] as const).filter((state) => count[state] > 0).map((state) => ({ state, words: w.keyOf(state === 'risk' && held ? 'held' : state, count[state]) })),
+    ...(count.open + count.delivered > 0 ? [{ state: 'open' as const, words: w.openOf(count.open, count.delivered) }] : []),
+  ];
   const { roots, behind } = pieces.holding;
   const lateBehind = behind.filter((c) => c.state === 'late').length;
-  const groups = (['late', 'risk', 'open', 'done'] as const).map((state) => ({ id: state, title: state === 'risk' && held ? w.list.held : w.list[state], items: pieces.all.filter((c) => c.state === state).map((c) => item(props, c)) })).filter((group) => group.items.length > 0);
+  const groups = (['late', 'risk', 'delivered', 'open', 'done'] as const).map((state) => ({ id: state, title: state === 'risk' && held ? w.list.held : w.list[state], items: pieces.all.filter((c) => (c.delivered ? 'delivered' : c.state) === state).map((c) => item(props, c)) })).filter((group) => group.items.length > 0);
   const title = w.inMonths(pieces.all.length);
   return (
     <View>

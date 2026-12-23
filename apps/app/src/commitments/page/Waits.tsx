@@ -88,7 +88,8 @@ export function Waits({ w, pieces, who, all, onAll, onWho, onPerson, onOpen, cau
   const shown = all ? [...now, ...later] : now;
   // What waits for a promise has its line to it, so only what comes before one says what it waits for itself.
   const leading = new Set(shown.flatMap((c) => c.before));
-  const webbed = (c: Piece, own: boolean): WebPiece => ({ id: c.id, name: c.name, people: c.owners, late: c.state === 'late', open: () => onOpen(c.id), state: <Say of={standing(w, c, own ? { ownLine: true } : { brief: true, tied: !leading.has(c.id) })} /> });
+  // What was delivered waits for its party's answer, so its stone stands where that is waited for, and not its owner's face.
+  const webbed = (c: Piece, own: boolean): WebPiece => ({ id: c.id, name: c.name, people: c.owners, answer: !!c.delivered && leading.has(c.id), late: c.state === 'late', open: () => onOpen(c.id), state: <Say of={standing(w, c, own ? { ownLine: true } : { brief: true, tied: !leading.has(c.id) })} /> });
   const sides = new Map(shown.flatMap((c) => [...c.before, ...c.after]).flatMap((id) => (pieces.byId.has(id) ? [[id, webbed(pieces.byId.get(id)!, false)] as const] : [])));
   const promises = shown.map((c) => ({ ...webbed(c, true), before: order(pieces, c.before), after: order(pieces, c.after) }));
   if (!person) return null;

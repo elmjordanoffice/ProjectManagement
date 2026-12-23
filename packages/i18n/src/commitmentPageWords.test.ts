@@ -27,6 +27,17 @@ describe('the words of the Commitments page', () => {
     expect(en.due('2027-06-15', null)).toBe('15 Jun');
   });
 
+  it('waits for the answer to what was delivered, never for its owner', () => {
+    const plain = (text: string) => text.replace(/[\u2068\u2069]/g, '').replace(/\u00a0/g, ' ');
+    const m2 = (to?: 'client' | 'party' | null, party: string | null = null) => ({ name: 'Solution design accepted', delivered: { on: '2027-03-10', daysAfter: 3, ...(to === undefined ? {} : { to }), party } });
+    const test = { name: 'Write the tests', delivered: null };
+    expect(plain(en.awaited([m2('client'), test]))).toBe('the client’s answer on Solution design accepted and Write the tests');
+    expect([en.awaited([m2('party', 'Bayan Hosting')]), en.awaited([m2()]), en.awaited([m2(null)])].map(plain)).toEqual(['Bayan Hosting’s answer on Solution design accepted', 'an answer on Solution design accepted', 'Solution design accepted']);
+    expect([ar.awaited([m2('client')]), ar.awaited([m2('party', 'Bayan Hosting')])].map(plain)).toEqual(['رد العميل على Solution design accepted', 'رد Bayan Hosting على Solution design accepted']);
+    expect(plain(en.delivered(m2('client').delivered))).toBe('Delivered on 10 Mar, 3 days after its date, waiting for the client');
+    expect(plain(ar.delivered(m2('client').delivered))).toBe('سُلِّم في 10 مارس، بعد موعده بـ3 أيام، وهو بانتظار العميل');
+  });
+
   it('says a year only when it isn’t this one', () => {
     expect(en.day('2028-02-01')).toContain('2028');
     expect(en.day('2027-02-01')).toBe('1 Feb');

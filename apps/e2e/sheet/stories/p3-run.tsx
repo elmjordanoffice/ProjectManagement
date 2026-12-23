@@ -94,6 +94,7 @@ const stories: Stories = {
   sponsor: at({ reader: 'omar', manages: false, dated: true }, 'sponsor'),
   clear: at({ calm: true, change: (all) => all.map((c) => (c.doneOn ? { ...c, doneOn: '2027-02-20' } : c)) }),
   kept: at({ calm: true, change: (all) => all.map((c) => (['9', '10', '12'].includes(c.id) ? { ...c, doneOn: '2027-03-08' } : c)) }),
+  delivered: at({ delivered: true }),
   unheard: at({ calm: true, unheard: 2 }),
   first: at({ change: later }),
   none: at({ change: () => [] }),

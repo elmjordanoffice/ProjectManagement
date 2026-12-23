@@ -28,7 +28,8 @@ export function Holding({ w, pieces, contract, links, asks, sayFor, onSay, onOpe
   const open = pieces.all.filter((c) => c.state !== 'done');
   const late = open.filter((c) => c.state === 'late');
   if (roots.length === 0) {
-    const next = [...open].sort((a, b) => (a.lands ?? a.due).localeCompare(b.lands ?? b.due) || a.row - b.row);
+    // What was delivered waits for its party: it is not something still to land.
+    const next = open.filter((c) => !c.delivered).sort((a, b) => (a.lands ?? a.due).localeCompare(b.lands ?? b.due) || a.row - b.row);
     const first = next[0];
     return (
       <>
@@ -38,7 +39,7 @@ export function Holding({ w, pieces, contract, links, asks, sayFor, onSay, onOpe
           </Words>
           {first ? (
             <Words tone="mute" style={{ marginTop: 4 }}>
-              {[w.calmly(open.length, late.length), interpolate(w.calm.next, { name: w.name(first.name), date: w.day(first.lands ?? first.due) })].join(' ')}
+              {[w.calmly(next.length, late.length), interpolate(w.calm.next, { name: w.name(first.name), date: w.day(first.lands ?? first.due) })].join(' ')}
             </Words>
           ) : null}
           {late.length ? (

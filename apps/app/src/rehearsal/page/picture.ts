@@ -1,5 +1,5 @@
 /** What an open way to fail is drawn as, by what its signs are about. A sign with nothing to measure has no drawing. */
-import type { WhatIfPlan } from '@almodeer/domain';
+import { isDelivered, type WhatIfPlan } from '@almodeer/domain';
 import type { PlanSnapshot } from '../../plan/data';
 import { comesLater, type ComesLater } from '../../whatIf/comesLater';
 import type { Sign } from '../data';
@@ -29,9 +29,9 @@ const lessonOf = (signs: readonly Sign[]) => {
 /** Signs about one piece of work, whose slip is worth following. */
 const FOLLOWED = ['party_task_on_critical_path', 'no_room_before_date', 'penalty_on_tight_date', 'assumption_under_critical_task'];
 
-/** Go-live, or the finish, against its day in the contract. */
-function goLiveOf({ key }: AsIs, pace: boolean): Lands | null {
-  if (!key.contract || !key.name) return null;
+/** Go-live, or the finish, against its day in the contract; nothing once it was delivered, since it lands no later. */
+function goLiveOf({ key, plan }: AsIs, pace: boolean): Lands | null {
+  if (!key.contract || !key.name || plan.schedule.tasks.some((t) => t.id === key.taskId && isDelivered(t))) return null;
   return { what: key.name, due: key.contract, source: key.source, plan: key.dates.earliest, pace: pace ? key.dates.likely : null, goLive: true };
 }
 

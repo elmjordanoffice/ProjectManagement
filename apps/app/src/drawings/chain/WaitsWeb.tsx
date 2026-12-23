@@ -2,13 +2,13 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import Svg from 'react-native-svg';
 import { layoutWeb, webLines } from '@almodeer/charts';
-import { corners } from '@almodeer/tokens';
+import { corners, marks } from '@almodeer/tokens';
 import type { Person } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import { Target } from '../../kit/Target';
 import { HEARD, Words } from '../../kit/Words';
 import { web } from '../../ui/web';
-import { Face } from '../marks';
+import { Face, Stone } from '../marks';
 import { Shapes } from '../Shapes';
 
 /** One piece of work in the web: what it is called, who has it, and how it stands in a line of words. */
@@ -18,6 +18,8 @@ export interface WebPiece {
   people: readonly (Person & { id: string })[];
   state: ReactNode;
   late: boolean;
+  /** It is delivered and what is waited for is the answer to it: nobody's face stands there, only its stone. */
+  answer?: boolean;
   open: () => void;
 }
 
@@ -144,12 +146,12 @@ export function WaitsWeb({ promises, pieces, head, words, onPerson }: WaitsWebPr
 /** A piece at the side: the faces are the way to the people, the rest opens the piece. */
 function Beside({ piece, side, stacked, place, onHeight, light, words, onPerson }: { piece: WebPiece; side: 'before' | 'after'; stacked: boolean; place: ViewStyle; onHeight: (height: number) => void; light: object; words: WaitsWebProps['words']; onPerson: (id: string) => void }) {
   const before = side === 'before';
-  const people = piece.people.slice(0, 2);
+  const people = piece.answer ? [] : piece.people.slice(0, 2);
   return (
     <View style={[{ position: 'absolute', start: 0, end: 0, justifyContent: 'center' }, place]}>
       <View onLayout={(e) => onHeight(e.nativeEvent.layout.height)} style={{ flexDirection: before ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, paddingEnd: before ? 8 : 0, paddingStart: before ? 0 : 8 }}>
         <View style={{ flexDirection: stacked ? 'column' : 'row' }}>
-          {people.length === 0 ? <Face size="small" side="none" /> : null}
+          {piece.answer ? <Answer /> : people.length === 0 ? <Face size="small" side="none" /> : null}
           {people.map((p) => (
             <Target key={p.id} to={{ onPress: () => onPerson(p.id) }} aria-label={words.person(p.name)} ring="inside" {...light} style={{ minWidth: stacked ? 44 : 36, minHeight: stacked ? 36 : 44, borderRadius: corners.full, alignItems: 'center', justifyContent: 'center' }}>
               <Face initials={p.initials} side={p.side} size="small" {...(p.photo ? { photo: p.photo } : null)} />
@@ -172,6 +174,13 @@ function Beside({ piece, side, stacked, place, onHeight, light, words, onPerson 
     </View>
   );
 }
+
+/** What was delivered and waits for its party, in the place of a face. */
+const Answer = () => (
+  <View style={{ width: marks.face.small, height: marks.face.small, alignItems: 'center', justifyContent: 'center' }}>
+    <Stone state="open" fixed />
+  </View>
+);
 
 /** Where a branch leaves the block, how far it reaches, and where the words after it start. */
 const BRANCH = { at: 14, reach: 16, words: 34 } as const;
@@ -242,14 +251,14 @@ function Branches({ label, pieces, into = false, late }: { label: string; pieces
                 }}
               />
               <Target to={{ onPress: piece.open }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, paddingStart: BRANCH.words }}>
-                <Face size="small" side={piece.people[0]?.side ?? 'none'} {...(piece.people[0] ? { initials: piece.people[0].initials } : null)} />
+                {piece.answer ? <Answer /> : <Face size="small" side={piece.people[0]?.side ?? 'none'} {...(piece.people[0] ? { initials: piece.people[0].initials } : null)} />}
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Words as="note" weight="500" record>
                     {piece.name}
                   </Words>
                   <Words as="note">{piece.state}</Words>
                   <Words as="small" style={HEARD}>
-                    {piece.people.map((p) => p.name).join(', ')}
+                    {piece.answer ? '' : piece.people.map((p) => p.name).join(', ')}
                   </Words>
                 </View>
               </Target>

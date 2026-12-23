@@ -46,22 +46,22 @@ export function leadOf({ all, today }: Pick<Pieces, 'all' | 'today'>, unheard: n
   const kept = all.filter((c) => c.doneOn && c.doneOn <= today && daysFrom(c.doneOn, today) < WEEK).sort((a, b) => b.doneOn!.localeCompare(a.doneOn!) || a.row - b.row);
   if (kept.length > 0) return { kind: 'kept', n: kept.length, pieces: kept };
   const dated = all.filter((c) => !c.owesNoDay).sort(byDue);
-  if (dated[0] && dated[0].due > today && !dated.some((c) => c.doneOn)) return { kind: 'first', piece: dated[0] };
+  if (dated[0] && dated[0].due > today && !dated.some((c) => c.doneOn || c.delivered)) return { kind: 'first', piece: dated[0] };
   return { kind: 'clear' };
 }
 
 /** The next dates still to be met, the soonest first. */
 export function nextDates({ all, today }: Pick<Pieces, 'all' | 'today'>, most = 4): Piece[] {
-  return all.filter((c) => c.state !== 'done' && !c.owesNoDay && c.due > today).sort(byDue).slice(0, most);
+  return all.filter((c) => c.state !== 'done' && !c.delivered && !c.owesNoDay && c.due > today).sort(byDue).slice(0, most);
 }
 
-/** The stones of a page of months, and how many of each there are. `held`: all that is at risk is only waiting for earlier work. */
-export function byMonth({ all }: Pick<Pieces, 'all'>): { stones: { on: Day; state: StoneState }[]; count: Record<'done' | 'late' | 'risk' | 'open', number>; held: boolean } {
+/** The stones of a page of months, and how many of each there are. What was delivered and waits is open work like what is to come, and is counted apart from it. `held`: all that is at risk is only waiting for earlier work. */
+export function byMonth({ all }: Pick<Pieces, 'all'>): { stones: { on: Day; state: StoneState }[]; count: Record<'done' | 'late' | 'risk' | 'open' | 'delivered', number>; held: boolean } {
   const dated = all.filter((c) => !c.owesNoDay);
   const of = (state: StoneState) => dated.filter((c) => c.state === state);
   return {
     stones: dated.map((c) => ({ on: c.due, state: c.state })),
-    count: { done: of('done').length, late: of('late').length, risk: of('risk').length, open: of('open').length },
+    count: { done: of('done').length, late: of('late').length, risk: of('risk').length, open: of('open').filter((c) => !c.delivered).length, delivered: dated.filter((c) => c.delivered).length },
     held: of('risk').every((c) => c.group === 'behind'),
   };
 }

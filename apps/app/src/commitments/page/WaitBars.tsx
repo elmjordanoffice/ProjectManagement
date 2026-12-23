@@ -29,7 +29,7 @@ export function WaitBars({ w, label, today, contract, rows, from, links, onOpen 
   const says = useMemo(
     () =>
       rows.map((r) => {
-        const state = r.state === 'open' ? [{ words: interpolate(w.dueLine, { due: w.due(r.due, r.otherDue) }), tone: 'mute' as const }] : standing(w, r, { brief: true });
+        const state = r.state === 'open' && !r.delivered ? [{ words: interpolate(w.dueLine, { due: w.due(r.due, r.otherDue) }), tone: 'mute' as const }] : standing(w, r, { brief: true });
         const who = r.owners.length ? w.names(r.owners.map((p) => p.name)) : '';
         const whole: Bit[] = who ? [...state, { words: ` · ${who}`, tone: 'mute' }] : [...state];
         const least = r.state === 'late' ? state.slice(0, 1) : state;

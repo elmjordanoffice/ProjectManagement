@@ -130,7 +130,7 @@ function Ledger({ w, party, today, onOpen, phone }: { w: CommitmentPageWords; pa
 
 function Owed({ w, p, onOpen }: { w: CommitmentPageWords; p: Piece; onOpen: (id: string) => void }) {
   const first = p.owners[0];
-  const plain = p.state !== 'late' && p.state !== 'done';
+  const plain = p.state !== 'late' && p.state !== 'done' && !p.delivered;
   return (
     <Target to={{ onPress: () => onOpen(p.id) }} ring="inside" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8 }}>
       {({ hovered }) => (

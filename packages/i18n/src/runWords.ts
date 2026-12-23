@@ -25,8 +25,8 @@ const words = {
     say: 'Say when yours will land',
     open: 'Open Commitments',
     months: { title: plural({ one: 'One commitment, by its month', other: '{count} commitments, month by month' }), said: '{all}: {states}' },
-    key: { done: '{count} done', late: plural({ one: '{count} past its date', other: '{count} past their dates' }), risk: '{count} at risk', held: plural({ one: '{count} at risk, can’t start on its date', other: '{count} at risk, can’t start on their dates' }), open: '{count} to come' },
-    list: { late: 'Past their dates', risk: 'At risk', held: 'At risk, can’t start on their dates', open: 'To come', done: 'Done' },
+    key: { done: '{count} done', late: plural({ one: '{count} past its date', other: '{count} past their dates' }), risk: '{count} at risk', held: plural({ one: '{count} at risk, can’t start on its date', other: '{count} at risk, can’t start on their dates' }), open: '{count} to come', delivered: '{count} delivered, waiting to be accepted', both: '{open}, {delivered}' },
+    list: { late: 'Past their dates', risk: 'At risk', held: 'At risk, can’t start on their dates', delivered: 'Delivered, waiting to be accepted', open: 'To come', done: 'Done' },
     wait: { one: '{count} of them wait on {name}: {parts}.', both: '{count} of them wait on the first two above: {parts}.', many: '{count} of them wait on work that is late: {parts}.', late: '{count} already late', ahead: '{count} still ahead' },
     pages: 'In {space}',
     next: 'Next dates',
@@ -53,8 +53,8 @@ const words = {
     say: 'تحديد موعد إنجاز ما عليك',
     open: 'فتح الالتزامات',
     months: { title: plural({ one: 'التزام واحد في شهره', two: 'التزامان، شهرًا بشهر', few: '{count} التزامات، شهرًا بشهر', many: '{count} التزامًا، شهرًا بشهر', other: '{count} التزام، شهرًا بشهر' }), said: '{all}: {states}' },
-    key: { done: '{count} منجزة', late: plural({ one: '{count} تجاوز موعده', two: '{count} تجاوزا موعديهما', other: '{count} تجاوزت مواعيدها' }), risk: '{count} معرّضة للخطر', held: plural({ one: '{count} معرّض للخطر، لا يمكن بدؤه في موعده', other: '{count} معرّضة للخطر، لا يمكن بدؤها في مواعيدها' }), open: '{count} قادمة' },
-    list: { late: 'تجاوزت مواعيدها', risk: 'معرّضة للخطر', held: 'معرّضة للخطر، لا يمكن بدؤها في مواعيدها', open: 'قادمة', done: 'منجزة' },
+    key: { done: '{count} منجزة', late: plural({ one: '{count} تجاوز موعده', two: '{count} تجاوزا موعديهما', other: '{count} تجاوزت مواعيدها' }), risk: '{count} معرّضة للخطر', held: plural({ one: '{count} معرّض للخطر، لا يمكن بدؤه في موعده', other: '{count} معرّضة للخطر، لا يمكن بدؤها في مواعيدها' }), open: '{count} قادمة', delivered: plural({ one: '{count} سُلِّم وينتظر القبول', two: '{count} سُلِّما وينتظران القبول', other: '{count} سُلِّمت وتنتظر القبول' }), both: '{open}، و{delivered}' },
+    list: { late: 'تجاوزت مواعيدها', risk: 'معرّضة للخطر', held: 'معرّضة للخطر، لا يمكن بدؤها في مواعيدها', delivered: 'سُلِّمت وتنتظر القبول', open: 'قادمة', done: 'منجزة' },
     wait: { one: 'منها {count} بانتظار {name}: {parts}.', both: 'منها {count} بانتظار الالتزامين الأولين أعلاه: {parts}.', many: 'منها {count} بانتظار أعمال متأخرة: {parts}.', late: '{count} متأخرة', ahead: '{count} لم يحن موعدها' },
     pages: 'في {space}',
     next: 'المواعيد التالية',
@@ -121,6 +121,11 @@ export function runWords(locale: Locale, today: string) {
     keyOf: (state: 'done' | 'late' | 'risk' | 'held' | 'open', n: number) => {
       const text = w.key[state];
       return typeof text === 'string' ? of(text, n) : pluralise(locale, text, n);
+    },
+    /** What is still to come and what was delivered and waits share the mark of open work, so they share its words. */
+    openOf: (toCome: number, delivered: number) => {
+      const said = { open: of(w.key.open, toCome), delivered: typeof w.key.delivered === 'string' ? of(w.key.delivered, delivered) : pluralise(locale, w.key.delivered, delivered) };
+      return delivered === 0 ? said.open : toCome === 0 ? said.delivered : interpolate(w.key.both, said);
     },
     /** What waits on the late work above: how many are late already, and how many still have time. */
     waitsOn: (roots: readonly string[], late: number, ahead: number) => {

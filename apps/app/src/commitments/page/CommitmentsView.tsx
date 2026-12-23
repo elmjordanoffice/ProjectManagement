@@ -50,7 +50,8 @@ export function CommitmentsView(props: CommitmentsViewProps) {
   const standing = w.counted(countOf(pieces.all));
   const [all, setAll] = useState<string | null>(null);
   const views = <Filter label={w.views.label} kinds={VIEWS.map((id) => ({ id, words: w.views[id][phone ? 1 : 0] }))} chosen={view} onChoose={onView} />;
-  const kinds = SHOWN.map((id) => ({ id, words: w.filters[id], count: filtered.rows.filter((c) => isShown(c, id)).length, late: id === 'late' }));
+  // A delivery that waits for its party is rare, so its kind stands there only while there is one.
+  const kinds = SHOWN.map((id) => ({ id, words: w.filters[id], count: filtered.rows.filter((c) => isShown(c, id)).length, late: id === 'late' })).filter((k) => k.id !== 'delivered' || k.count > 0 || show === 'delivered');
   const choose = (id: Shown) => {
     onShow(id);
     tell(`${w.filters[id]}: ${w.number(kinds.find((k) => k.id === id)!.count)}`);

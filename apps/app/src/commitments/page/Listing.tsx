@@ -1,5 +1,5 @@
 import type { CommitmentPageWords } from '@almodeer/i18n';
-import type { CauseGroup } from '@almodeer/domain';
+import { CAUSE_GROUPS, type CauseGroup } from '@almodeer/domain';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Face, Stone } from '../../drawings';
@@ -21,7 +21,7 @@ interface ListingProps {
 
 /** The height of a line in the column of state: the stone stands in the middle of the first. */
 const LINE = 20;
-const GROUPS: readonly CauseGroup[] = ['own', 'behind', 'risk', 'open', 'kept'];
+const GROUPS: readonly CauseGroup[] = CAUSE_GROUPS;
 
 /** Every commitment, by why it stands where it does: late with nothing before it, held up by earlier work, at risk, not due yet, kept. */
 export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingProps) {

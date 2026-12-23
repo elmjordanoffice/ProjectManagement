@@ -5,7 +5,7 @@ import { byMonth, contractDays, leadOf, nextDates, pastTheirDates, startedCounts
 
 const TODAY = '2027-03-10';
 const piece = (id: string, over: Partial<Piece> = {}): Piece =>
-  ({ id, name: id, row: Number(id), milestone: false, owners: [], due: '2027-04-01', otherDue: null, owesNoDay: false, lands: null, doneOn: null, start: '2027-03-01', finish: '2027-04-01', percent: 0, group: 'open', state: 'open', lateBy: 0, waitsFor: [], should: false, underway: false, reason: null, plannedAfter: 0, downstream: 0, before: [], after: [], owedTo: null, word: null, ...over }) as Piece;
+  ({ id, name: id, row: Number(id), milestone: false, owners: [], due: '2027-04-01', otherDue: null, owesNoDay: false, lands: null, doneOn: null, start: '2027-03-01', finish: '2027-04-01', percent: 0, group: 'open', state: 'open', lateBy: 0, waitsFor: [], delivered: null, should: false, underway: false, reason: null, plannedAfter: 0, downstream: 0, before: [], after: [], owedTo: null, word: null, ...over }) as Piece;
 const late = (id: string, downstream: number, over: Partial<Piece> = {}) => piece(id, { state: 'late', group: 'own', due: '2027-02-14', lateBy: 24, downstream, ...over });
 const done = (id: string, doneOn: string | null) => piece(id, { state: 'done', group: 'kept', due: doneOn ?? '2027-01-20', doneOn });
 const at = (all: Piece[]) => ({ all, today: TODAY, byId: new Map(all.map((c) => [c.id, c])) });
@@ -32,10 +32,22 @@ describe('what Run opens with', () => {
   });
 });
 
+describe('a milestone delivered and waiting for its party', () => {
+  const delivered = (id: string, due: string) => piece(id, { group: 'delivered', due, milestone: true, delivered: { on: '2027-03-09', daysAfter: 2, to: 'client', party: null } });
+
+  it('is neither late nor something to come, and is counted apart from what is', () => {
+    expect(pastTheirDates(at([delivered('1', '2027-03-07')])).first).toEqual([]);
+    expect(nextDates(at([delivered('1', '2027-04-01'), piece('2', { due: '2027-05-01' })])).map((c) => c.id)).toEqual(['2']);
+    // Something was delivered, so no first date is ahead any more.
+    expect(leadOf(at([delivered('1', '2027-03-21'), piece('2')]), 0)).toEqual({ kind: 'clear' });
+    expect(byMonth(at([delivered('1', '2027-03-07'), piece('2')]))).toMatchObject({ count: { done: 0, late: 0, risk: 0, open: 1, delivered: 1 }, stones: [{ on: '2027-03-07', state: 'open' }, { state: 'open' }] });
+  });
+});
+
 describe('every commitment by its month', () => {
   it('has a stone for each that owes a day, and says when all that is at risk only waits', () => {
     const waits = piece('1', { state: 'risk', group: 'behind' });
-    expect(byMonth(at([waits, late('2', 0), done('3', '2027-01-20'), piece('4', { owesNoDay: true })]))).toMatchObject({ count: { done: 1, late: 1, risk: 1, open: 0 }, held: true });
+    expect(byMonth(at([waits, late('2', 0), done('3', '2027-01-20'), piece('4', { owesNoDay: true })]))).toMatchObject({ count: { done: 1, late: 1, risk: 1, open: 0, delivered: 0 }, held: true });
     expect(byMonth(at([waits, piece('5', { state: 'risk', group: 'risk' })])).held).toBe(false);
   });
 

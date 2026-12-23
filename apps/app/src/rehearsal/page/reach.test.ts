@@ -16,6 +16,11 @@ describe('what a slip does to the work behind it', () => {
     expect(behind(at, tasks, 'gone')).toEqual([]);
   });
 
+  it('leaves out a date that was delivered and waits for its party, and keeps the work that waits for the answer', () => {
+    const waiting = tasks.map((t) => (t.id === 'accepted' ? { ...t, delivered: { on: '2027-03-09', daysAfter: 0, to: 'client' as const } } : t));
+    expect(ids(behind(at, waiting, 'review'))).toEqual(['review', 'booking', 'training', 'results', 'built', 'testing', 'released', 'live']);
+  });
+
   it('draws the slip, the first date, the work that waits, the next date after it and the last', () => {
     const rows = behind(at, tasks, 'review');
     expect(ids(storyOf(rows))).toEqual(['review', 'accepted', 'booking', 'results', 'released', 'live']);

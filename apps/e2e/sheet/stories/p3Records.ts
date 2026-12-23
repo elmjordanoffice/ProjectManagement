@@ -1,5 +1,5 @@
 /** The demo project's plan on its pinned day, from which the app's own rule makes the commitments, as the server does. */
-import { blockedChains, buildCommitments, peopleLinks, waitingOnOf, whatMattersNow, type CheckinInput, type PartyKind } from '@almodeer/domain';
+import { blockedChains, buildCommitments, deliveredOf, peopleLinks, waitingOnOf, whatMattersNow, type CheckinInput, type PartyKind } from '@almodeer/domain';
 import type { CommitmentsData } from '@/commitments/data';
 import type { PlanTask } from '@/plan/data';
 
@@ -53,6 +53,9 @@ export const LINKS = [
   return { from, to, ends: type };
 });
 
+/** The day the design's milestone was delivered, in the plan where it was. */
+const DELIVERED = '2027-03-09';
+
 const PEOPLE = [
   ['dana', 'Dana Yassin', 'UX designer', 'internal', false],
   ['hana', 'Hana Aziz', 'PMO analyst', 'internal', true],
@@ -86,16 +89,19 @@ export interface PlanAs {
   finished?: boolean;
   /** Nothing is past its date and nothing holds anything up. */
   calm?: boolean;
+  /** The design is done, and its milestone was delivered two days after its date and waits for the client. */
+  delivered?: boolean;
   /** One piece's name, so long that it has to fold. */
   long?: string;
   checkins?: readonly CheckinInput[];
 }
 
-export function planOf({ finished = false, calm = false, long }: PlanAs = {}): PlanTask[] {
+export function planOf({ finished = false, calm = false, delivered = false, long }: PlanAs = {}): PlanTask[] {
   const read = PLAN.map(([row, under, name, start, finish, expected, due, deadline, done, doneOn, who, owedTo, marks, slack]) => {
-    const past = finished || (calm && row <= 12);
+    const past = finished || (calm && row <= 12) || (delivered && row >= 7 && row <= 9);
+    const deliveredOn = delivered && row === 10 ? DELIVERED : null;
     const status = past || done === 100 ? 'done' : done > 0 ? 'in_progress' : 'not_started';
-    const late = !past && marks.includes('L');
+    const late = !past && !deliveredOn && marks.includes('L');
     return {
       id: String(row),
       parentId: under ? String(under) : null,
@@ -105,7 +111,7 @@ export function planOf({ finished = false, calm = false, long }: PlanAs = {}): P
       milestone: marks.includes('M'),
       start,
       finish,
-      expected: past ? null : calm ? finish : expected,
+      expected: past || deliveredOn ? null : calm ? finish : expected,
       due,
       deadline,
       altDeadline: row === 22 ? { date: '2027-06-22', source: 'Annex B, M4' } : null,
@@ -119,7 +125,8 @@ export function planOf({ finished = false, calm = false, long }: PlanAs = {}): P
       critical: marks.includes('C'),
       totalSlack: slack,
       late,
-      waiting: !past && marks.includes('W'),
+      waiting: !past && !deliveredOn && marks.includes('W'),
+      delivered: deliveredOf({ status, deliveredOn, deliveredTo: 'client', dates: due ? [due] : [] }),
       behind: !past && marks.includes('B'),
       progress: status === 'done' ? 'done' : late ? 'late' : marks.includes('B') ? 'behind' : 'not_started',
       notes: null,
@@ -132,7 +139,7 @@ export function planOf({ finished = false, calm = false, long }: PlanAs = {}): P
 export function commitmentsOf({ reader = 'layla', checkins = CHECKINS, ...as }: PlanAs = {}): CommitmentsData {
   const commitments = buildCommitments({
     today: TODAY,
-    tasks: planOf(as).map((t) => ({ ...t, altDeadline: t.altDeadline?.date ?? null, baselineFinish: t.baseline?.finish ?? null, assignees: t.assignees.map((a) => a.personId) })),
+    tasks: planOf(as).map((t) => ({ ...t, altDeadline: t.altDeadline?.date ?? null, baselineFinish: t.baseline?.finish ?? null, deliveredOn: t.delivered?.on ?? null, deliveredTo: t.delivered?.to, assignees: t.assignees.map((a) => a.personId) })),
     links: LINKS.map((l) => ({ predecessorId: l.from, successorId: l.to, type: l.ends })),
     checkins,
     managerPersonId: 'layla',

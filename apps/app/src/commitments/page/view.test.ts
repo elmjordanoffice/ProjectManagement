@@ -85,7 +85,36 @@ describe('what the page reads of the record', () => {
   });
 });
 
+describe('a milestone delivered and waiting for its party', () => {
+  const m2 = { milestone: true, owedToPartyId: 'qamar', due: '2027-03-07', delivered: { on: '2027-03-09', daysAfter: 2, to: 'party' as const } };
+
+  it('is open and on track, in a group of its own, and says the day and whom it waits for', () => {
+    const c = one(m2);
+    expect(c).toMatchObject({ state: 'open', group: 'delivered', lateBy: 0, lands: null, reason: null, word: null });
+    expect(countOf([c])).toEqual({ open: 1, late: 0, risk: 0 });
+    expect(['all', 'delivered', 'open', 'late'].map((show) => isShown(c, show as 'all'))).toEqual([true, true, false, false]);
+    const said = 'Delivered on 9 Mar, 2 days after its date, waiting for Qamar Health Cluster';
+    expect([read(standing(en, c)), read(standing(en, c, { brief: true })), listState(en, c).first.words].map((x) => x.replace(/[\u2068\u2069]/g, '').replace(/\u00a0/g, ' '))).toEqual([said, said, said]);
+    expect(standing(en, c)[0]!.tone).toBeUndefined();
+  });
+
+  it('is what the next piece waits for by its party’s answer', () => {
+    const c = one({ waitsToStart: true, waitsFor: [{ taskId: 'm2', name: 'Solution design accepted', owners: ['layla'], delivered: { on: '2027-03-09', daysAfter: 2, to: 'client' } }] as unknown as Commitment['waitsFor'] });
+    expect(listState(en, c).first.words).toBe('Waits for the client’s answer on Solution design accepted');
+  });
+
+  it('is told so where nobody on our side has it', () => {
+    const { parties } = piecesOf(data([]), [task('handover', { owedToPartyId: 'qamar', milestone: true, due: '2027-03-01', delivered: { on: '2027-03-01', daysAfter: 0, to: 'party' } })], manager);
+    expect(parties[0]!.we[0]).toMatchObject({ group: 'delivered', state: 'open', delivered: { on: '2027-03-01', party: 'Qamar Health Cluster' } });
+  });
+});
+
 describe('how a piece stands, in words', () => {
+  it('opens with a capital where the plan has it end after its date and nothing else is said', () => {
+    const c = one({ due: '2027-04-18', reasons: ['lands_late'], lateBy: 7 });
+    expect(read(standing(en, c))).toBe('Planned 7 days after its date');
+  });
+
   const held = { overdue: true, lateBy: 17, reasons: ['overdue', 'held_up'] as Commitment['reasons'], heldUp: true, waitsFor: [{ taskId: 'x', name: 'Write the design' }, { taskId: 'y', name: 'Draw the screens' }] as unknown as Commitment['waitsFor'] };
 
   it('says how late it is and what it waits for', () => {

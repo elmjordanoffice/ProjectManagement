@@ -33,6 +33,11 @@ describe('what Run says', () => {
     expect(en.startedBy({ done: 28, onTrack: 0, late: 0, risk: 0, held: 0 })).toBe('28 done');
   });
 
+  it('gives what was delivered and what is to come one mark and one line', () => {
+    expect([en.openOf(12, 0), en.openOf(12, 1), en.openOf(0, 2)]).toEqual(['12 to come', '12 to come, 1 delivered, waiting to be accepted', '2 delivered, waiting to be accepted']);
+    expect([ar.openOf(12, 1), ar.openOf(0, 2)]).toEqual(['12 قادمة، و1 سُلِّم وينتظر القبول', '2 سُلِّما وينتظران القبول']);
+  });
+
   it('says whose the decisions are', () => {
     const omar = { name: 'Omar Saleh', me: false };
     expect(plain(en.decisionsOf({ lookBack: 1, open: 0, decides: true, withSponsor: 2, sponsor: omar }))).toBe('1 to look back on today, 2 with Omar');

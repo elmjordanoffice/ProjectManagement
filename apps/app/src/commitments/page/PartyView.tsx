@@ -1,4 +1,4 @@
-import { doneText, interpolate, type CommitmentPageWords } from '@almodeer/i18n';
+import { deliveredToYouText, doneText, interpolate, type CommitmentPageWords } from '@almodeer/i18n';
 import { View } from 'react-native';
 import { Face } from '../../drawings';
 import { Act, Acts, Go, Nothing, useLook, Workbench, Words, type Person } from '../../kit';
@@ -32,7 +32,7 @@ export function PartyView({ w, data, side, said, onSay, onExport, exporting, exp
   const linked = linksBetween(commitments, links);
   const partyName = data.partyName ?? words.yourSide;
   // The page's one action is on what is the reader's own and needs them first.
-  const askable = commitments.filter((c) => c.relation === 'owes' && !c.kept && !heldUp(c, today) && c.owners.some((o) => o.personId === myPersonId));
+  const askable = commitments.filter((c) => c.relation === 'owes' && !c.kept && !c.delivered && !heldUp(c, today) && c.owners.some((o) => o.personId === myPersonId));
   const first = mostUrgent(askable, myPersonId);
   return (
     <Workbench
@@ -109,6 +109,8 @@ function PartyRow({ w, c, face, rows, me, links, today, said, ask, onSay }: Part
   const waits = c.relation === 'owes' && heldUp(c, today);
   const items = (some: readonly LinkedRow[]) => joinList(locale, some.map((r) => linkItem(m, locale, r)));
   const before = links ? waitsOnBesides(c, links, today) : [];
+  // Said only once they were asked to answer it (E168): of a delivery they weren't asked about the page says nothing.
+  const delivered = c.delivered ? deliveredToYouText(locale, c.delivered, today) : null;
   const about = [
     waits ? waitingSentence(m, locale, c, rows) : null,
     before.some((r) => !r.yours) ? interpolate(words.linkWaitsOn, { items: items(before.filter((r) => !r.yours)) }) : null,
@@ -147,8 +149,13 @@ function PartyRow({ w, c, face, rows, me, links, today, said, ask, onSay }: Part
             <Words weight={c.overdue ? '600' : undefined} tone={c.overdue ? 'lateInk' : 'ink'}>
               {c.kept ? doneText(locale, c.doneOn, 'medium') : c.overdue && c.due ? w.lateBy(daysBetween(c.due, today)) : c.due ? partyDate(m, locale, { due: c.due, agreed: c.agreed, otherDue: c.otherDue }) : ''}
             </Words>
-            <Words tone="mute">{[c.overdue && c.due ? partyDate(m, locale, { due: c.due, agreed: c.agreed, otherDue: c.otherDue }) : '', w.names(c.owners.map((o) => o.name)), c.kept ? '' : w.percentDone(c.percentComplete)].filter(Boolean).map((part, i) => (i || c.overdue || c.due ? ` · ${part}` : part)).join('')}</Words>
+            <Words tone="mute">{[c.overdue && c.due ? partyDate(m, locale, { due: c.due, agreed: c.agreed, otherDue: c.otherDue }) : '', w.names(c.owners.map((o) => o.name)), c.kept || delivered ? '' : w.percentDone(c.percentComplete)].filter(Boolean).map((part, i) => (i || c.overdue || c.due ? ` · ${part}` : part)).join('')}</Words>
           </Words>
+          {delivered ? (
+            <Words as="note" weight="600">
+              {delivered}
+            </Words>
+          ) : null}
           {about.map((line) => (
             <Words key={line} as="note">
               {line}

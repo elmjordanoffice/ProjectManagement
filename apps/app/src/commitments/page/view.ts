@@ -5,8 +5,8 @@
  * (docs/prd.md section 3); an owner's word is the owner's and the project manager's.
  */
 import type { StoneState } from '@almodeer/charts';
-import { calendarDaysBetween, causeGroupOf, datedReasons, holdingUp, inTheWayOf, promisesOf, shouldHaveStarted, type CauseGroup, type Confidence, type InTheWay, type PartyKind, type RiskReason } from '@almodeer/domain';
-import { interpolate as fill, type CommitmentPageWords } from '@almodeer/i18n';
+import { calendarDaysBetween, causeGroupOf, datedReasons, holdingUp, inTheWayOf, promisesOf, shouldHaveStarted, type CauseGroup, type Confidence, type Delivered, type InTheWay, type PartyKind, type RiskReason } from '@almodeer/domain';
+import { interpolate as fill, type Awaited, type CommitmentPageWords, type DeliveredHere } from '@almodeer/i18n';
 import type { Day, Person } from '../../kit/hand';
 import type { PlanTask } from '../../plan/data';
 import { initialsOf } from '../../ui/initials';
@@ -55,7 +55,9 @@ export interface Piece {
   state: StoneState;
   lateBy: number;
   /** What it waits for before it can start, the nearest first. */
-  waitsFor: readonly string[];
+  waitsFor: readonly Awaited[];
+  /** Delivered, and waiting for its party (E168): open and on track, and nothing more is asked of its owner. */
+  delivered: DeliveredHere | null;
   should: boolean;
   underway: boolean;
   reason: RiskReason | null;
@@ -116,6 +118,9 @@ interface Reader {
 export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { manages, dated }: Reader): Pieces {
   const people = peopleOf(data);
   const task = new Map(tasks.map((t) => [t.id, t]));
+  const partyName = new Map(data.parties.map((p) => [p.id, p.name]));
+  const owedTo = new Map([...tasks.map((t) => [t.id, t.owedToPartyId] as const), ...data.commitments.map((c) => [c.taskId, c.owedToPartyId] as const)]);
+  const waitsWith = (id: string, d: Delivered | null | undefined) => (d ? { ...d, party: partyName.get(owedTo.get(id) ?? '') ?? null } : null);
   const all = data.commitments.map((c): Piece => {
     const t = task.get(c.taskId);
     const read = dated ? { ...c, reasons: datedReasons(c.reasons) } : c;
@@ -140,7 +145,8 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
       group,
       state: c.kept ? 'done' : c.overdue ? 'late' : group === 'risk' || group === 'behind' ? 'risk' : 'open',
       lateBy: c.overdue ? c.lateBy : 0,
-      waitsFor: c.waitsFor.map((w) => w.name),
+      waitsFor: c.waitsFor.map((w) => ({ name: w.name, delivered: waitsWith(w.taskId, w.delivered) })),
+      delivered: waitsWith(c.taskId, c.delivered),
       should: shouldHaveStarted(c, underway, data.today),
       underway,
       reason: c.kept || c.overdue ? null : (reasons[0] ?? null),
@@ -175,7 +181,7 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
       .filter((p) => p.kind !== 'internal')
       .map((p) => {
         const they = all.filter((c) => c.owners.some((o) => o.partyId === p.id));
-        return { id: p.id, name: p.name, they: they.sort(byDue), we: [...all.filter((c) => c.owedTo === p.id && !they.includes(c)), ...tasks.filter((t) => t.owedToPartyId === p.id && !t.summary && !byId.has(t.id)).map((t) => unowned(t, data.today))].sort(byDue) };
+        return { id: p.id, name: p.name, they: they.sort(byDue), we: [...all.filter((c) => c.owedTo === p.id && !they.includes(c)), ...tasks.filter((t) => t.owedToPartyId === p.id && !t.summary && !byId.has(t.id)).map((t) => unowned(t, data.today, waitsWith(t.id, t.delivered)))].sort(byDue) };
       })
       .filter((p) => p.they.length + p.we.length > 0),
     all,
@@ -186,7 +192,7 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
 const byDue = (a: Piece, b: Piece) => a.due.localeCompare(b.due) || a.row - b.row;
 
 /** Something owed that nobody has yet: it is owed all the same. */
-function unowned(t: PlanTask, today: Day): Piece {
+function unowned(t: PlanTask, today: Day, delivered: DeliveredHere | null): Piece {
   const kept = t.status === 'done';
   const due = t.due ?? t.finish;
   return {
@@ -203,10 +209,11 @@ function unowned(t: PlanTask, today: Day): Piece {
     start: t.start,
     finish: t.finish,
     percent: t.percentComplete,
-    group: kept ? 'kept' : t.late ? 'own' : 'open',
+    group: kept ? 'kept' : delivered ? 'delivered' : t.late ? 'own' : 'open',
     state: kept ? 'done' : t.late ? 'late' : 'open',
     lateBy: t.late ? calendarDaysBetween(due, today) : 0,
     waitsFor: [],
+    delivered,
     should: false,
     underway: t.status === 'in_progress',
     reason: null,
@@ -239,15 +246,18 @@ function dates(w: CommitmentPageWords, c: Piece): string | null {
   return c.lands && c.lands !== c.due ? fill(w.dueAndLands, { due, lands: w.day(c.lands) }) : fill(w.dueLine, { due });
 }
 
+/** Words that follow others elsewhere, where they open the line. */
+const startOf = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
 const REASONS = { will_miss: 'miss', at_risk: 'risk', stuck_today: 'stuck', behind: 'behind' } as const;
 
 /** Why a piece that isn't late needs a look: what it waits for, that it should have begun, what its owner said, or where the plan has it end. */
 function why(w: CommitmentPageWords, c: Piece): Bit[] {
   const past: Bit[] = c.plannedAfter > 0 ? [{ words: w.planned(c.plannedAfter), tone: 'mute' }] : [];
-  if (c.group === 'behind') return [{ words: fill(w.waitsOnAlone, { what: w.works(c.waitsFor.slice(0, 2)) }) }, ...past];
+  if (c.group === 'behind') return [{ words: fill(w.waitsOnAlone, { what: w.awaited(c.waitsFor.slice(0, 2)) }) }, ...past];
   if (c.should) return [{ words: fill(w.started, { date: w.day(c.start) }) }, ...past];
   const reason = c.reason && c.reason in REASONS ? w.late[REASONS[c.reason as keyof typeof REASONS]] : null;
-  return reason ? [{ words: reason }, ...past] : past.map((bit) => ({ words: bit.words }));
+  return reason ? [{ words: reason }, ...past] : past.map((bit) => ({ words: startOf(bit.words) }));
 }
 
 /** Between two parts of a line, as the language has it. */
@@ -266,9 +276,10 @@ interface Standing {
 export function standing(w: CommitmentPageWords, c: Piece, { brief = false, ownLine = false, tied = false }: Standing = {}): Bit[] {
   const mute = (words: string): Bit => ({ words, tone: 'mute' });
   if (c.group === 'kept') return [mute(c.doneOn ? fill(w.kept, { date: w.day(c.doneOn) }) : w.keptAlone)];
+  if (c.delivered) return [{ words: w.delivered(c.delivered) }];
   if (c.state === 'late') {
     const late: Bit = { words: w.lateBy(c.lateBy), tone: 'late', strong: true };
-    return c.group === 'behind' && c.waitsFor.length > 0 ? [late, mute(comma(w) + fill(w.waitsOn, { what: w.works(c.waitsFor.slice(0, brief ? 1 : 2)) }))] : [late];
+    return c.group === 'behind' && c.waitsFor.length > 0 ? [late, mute(comma(w) + fill(w.waitsOn, { what: w.awaited(c.waitsFor.slice(0, brief ? 1 : 2)) }))] : [late];
   }
   if (c.state === 'risk' && !(tied && c.group === 'behind')) {
     const [first, ...rest] = why(w, c);
@@ -294,8 +305,8 @@ function splitLands(w: CommitmentPageWords, c: Piece): [string, string] {
 /** What the list's own column of state says under the word: the same reasons, and for the rest whether it can start. */
 export function listState(w: CommitmentPageWords, c: Piece): { first: Bit; under: string | null } {
   const mute = (words: string): Bit => ({ words, tone: 'mute' });
-  if (c.group === 'kept') return { first: standing(w, c)[0]!, under: null };
-  if (c.state === 'late') return { first: { words: w.lateBy(c.lateBy), tone: 'late', strong: true }, under: c.group === 'behind' && c.waitsFor.length > 0 ? fill(w.waitsOn, { what: w.works(c.waitsFor.slice(0, 1)) }) : null };
+  if (c.group === 'kept' || c.delivered) return { first: standing(w, c)[0]!, under: null };
+  if (c.state === 'late') return { first: { words: w.lateBy(c.lateBy), tone: 'late', strong: true }, under: c.group === 'behind' && c.waitsFor.length > 0 ? fill(w.waitsOn, { what: w.awaited(c.waitsFor.slice(0, 1)) }) : null };
   if (c.state === 'risk') {
     const [first, second] = why(w, c);
     // Where its owner's word is the reason, what they wrote with it says the most.
@@ -303,18 +314,20 @@ export function listState(w: CommitmentPageWords, c: Piece): { first: Bit; under
     if (first) return { first, under: second?.words ?? (theirs ? w.quoted(theirs) : null) };
   }
   if (c.underway) return { first: { words: w.underway }, under: null };
-  if (c.waitsFor.length > 0) return { first: mute(fill(w.afterAlone, { name: w.works(c.waitsFor.slice(0, 1)) })), under: null };
+  const [first] = c.waitsFor;
+  if (first) return { first: mute(first.delivered ? fill(w.waitsOnAlone, { what: w.awaited([first]) }) : fill(w.afterAlone, { name: w.awaited([first]) })), under: null };
   return { first: { words: w.canStart }, under: null };
 }
 
 /** The list's kinds, as its words say them. */
-export const SHOWN = ['all', 'late', 'risk', 'open', 'kept'] as const;
+export const SHOWN = ['all', 'late', 'risk', 'delivered', 'open', 'kept'] as const;
 export type Shown = (typeof SHOWN)[number];
 
 export function isShown(c: Piece, show: Shown): boolean {
   if (show === 'all') return true;
   if (show === 'kept') return c.state === 'done';
-  if (show === 'open') return c.state === 'open';
+  if (show === 'delivered') return !!c.delivered;
+  if (show === 'open') return c.state === 'open' && !c.delivered;
   return c.state === show;
 }
 

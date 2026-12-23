@@ -48,6 +48,25 @@ describe('the list by cause', () => {
   });
 });
 
+describe('a milestone delivered and waiting for its party', () => {
+  // Yousef's document (a) is late, Layla's milestone (d) was delivered all the same, and Tariq's build (e) waits for its answer.
+  const waiting = built(
+    [
+      task('a', { assignees: ['yousef'], finish: '2027-02-14', status: 'in_progress', progress: 'late' }),
+      task('d', { assignees: ['layla'], milestone: true, deadline: '2027-03-07', finish: '2027-04-04', deliveredOn: '2027-03-09', deliveredTo: 'client' }),
+      task('e', { assignees: ['tariq'], finish: '2027-04-11' }),
+    ],
+    [['a', 'd'], ['d', 'e']],
+  );
+  it('stands by itself, between what is at risk and what is not due, and nobody is asked for a day', () => {
+    expect(byCause(waiting).map((g) => [g.key, ids(g.rows)])).toEqual([['own', ['a']], ['delivered', ['d']], ['open', ['e']]]);
+    expect(inTheWayOf(waiting, 'tariq')).toBeNull();
+  });
+  it('is not held up by the work before it, and what waits for it waits for an answer', () => {
+    expect(ids(holdingUp(waiting).behind)).toEqual([]);
+  });
+});
+
 describe('whom to ask', () => {
   it('asks whoever holds the first late task on the way, never the person who waits for it', () => {
     expect(inTheWayOf(list, 'layla')).toMatchObject({ taskId: 'a', owners: ['yousef'], own: false });

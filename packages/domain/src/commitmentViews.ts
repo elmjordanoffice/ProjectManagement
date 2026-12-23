@@ -4,18 +4,19 @@
  * from. The state of each piece is `troubleOf`'s; nothing here judges it again.
  */
 import type { Commitment, HeldUpBy } from './commitments';
-import { calendarDaysBetween } from './forecast';
+import { calendarDaysBetween } from './workCalendar';
 import { isAtRisk, isLateOrAtRisk } from './trouble';
 
 /** Why a commitment stands where it does in the list, in the list's own order. */
-export const CAUSE_GROUPS = ['own', 'behind', 'risk', 'open', 'kept'] as const;
+export const CAUSE_GROUPS = ['own', 'behind', 'risk', 'delivered', 'open', 'kept'] as const;
 export type CauseGroup = (typeof CAUSE_GROUPS)[number];
 
-type Placed = Pick<Commitment, 'kept' | 'overdue' | 'heldUp' | 'reasons'>;
+type Placed = Pick<Commitment, 'kept' | 'overdue' | 'heldUp' | 'reasons' | 'delivered'>;
 
-/** Late with nothing before it to blame; held up by earlier work; at risk by itself; not due yet; kept. */
+/** Late with nothing before it to blame; held up by earlier work; at risk by itself; delivered and waiting for its party; not due yet; kept. */
 export function causeGroupOf(c: Placed): CauseGroup {
   if (c.kept) return 'kept';
+  if (c.delivered) return 'delivered';
   if (c.heldUp) return 'behind';
   if (c.overdue) return 'own';
   return isAtRisk(c) ? 'risk' : 'open';
@@ -70,7 +71,8 @@ export function holdingUp(list: readonly Commitment[]): HoldingUp {
   while (queue.length > 0) {
     const id = queue.shift()!;
     const c = index.get(id);
-    if (!c || c.kept || seen.has(id)) continue;
+    // What was delivered waits for its party, and so does all that waits for it.
+    if (!c || c.kept || c.delivered || seen.has(id)) continue;
     seen.add(id);
     queue.push(...c.waitedOnBy);
   }

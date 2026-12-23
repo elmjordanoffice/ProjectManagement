@@ -34,6 +34,13 @@ describe('what an open way to fail is drawn as', () => {
     ] });
   });
 
+  it('is go-live against its day in the contract, until it is delivered', () => {
+    const paced = sign('forecast_after_date', { likely: '2027-08-01' });
+    expect(pictureOf(item([paced]), at, tasks)).toMatchObject({ kind: 'far', of: 'pace', rows: [{ what: 'live', due: '2027-06-01', goLive: true }] });
+    const done = asIsOf({ ...plan, schedule: { ...plan.schedule, tasks: plan.schedule.tasks.map((t) => (t.id === 'live' ? { ...t, milestone: true, deliveredOn: '2027-03-09' } : t)) } } as WhatIfPlan);
+    expect(pictureOf(item([paced]), done, tasks)).toBeNull();
+  });
+
   it('is nothing where a sign gives nothing to measure, or holds up nothing', () => {
     expect(pictureOf(item([sign('one_person_many_critical', { name: 'Yousef Karim', count: 4 })]), at, tasks)).toBeNull();
     expect(pictureOf(item([sign('no_room_before_date', { taskIds: ['live'] })]), at, tasks)).toBeNull();

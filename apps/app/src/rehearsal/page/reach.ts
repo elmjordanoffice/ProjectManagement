@@ -44,7 +44,8 @@ export function behind({ plan, of }: AsIs, tasks: readonly PlanSnapshot['tasks']
   const rows = [...held].flatMap((id): Behind[] => {
     const at = of.dates.get(id);
     const t = own.get(id);
-    if (!at || !t) return [];
+    // What was delivered waits for its party's answer, and what waits on it waits for that: it lands late no more.
+    if (!at || !t || t.delivered) return [];
     const [first, second] = t.deadlines;
     return [
       {
