@@ -12,7 +12,7 @@ import { FrozenReportContent, REPORT_KIND_INFO, REPORT_KINDS } from '@almodeer/d
 import { planId } from '../../../packages/db/seed/plan';
 import { FIXTURE, OBSERVER, addObserver, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
 import { audienceMayCarry } from '../src/exports/reportFields';
-import { client as clientFor, code, message, signIn } from './helpers';
+import { client as clientFor, code, message, signIn, whileReading } from './helpers';
 import { confirmProposed, fact, P, readAndConfirm, startLiving, stopLiving, TODAY, type Living } from './living-setup';
 
 let l: Living;
@@ -358,6 +358,13 @@ describe('Deputy’s words (section 14)', { timeout: 60_000 }, () => {
     // Composed again with other figures, Deputy's words offer "Draft again".
     await l.api('hana').reports.editFigure.mutate({ id, version: after.version, key: `milestones.${planId('m3').replace(/-/g, '_')}.due`, value: '2027-05-20' });
     expect((await get(id)).words.ar?.stale).toBe(true);
+  });
+
+  it('never says that a report has no summary while its words arrive: a page read at that moment still says that they are being drafted', async () => {
+    const { id } = await create({ kind: 'client_progress' });
+    const page = await whileReading('due_rule', () => get(id), () => l.built.worker.drain());
+    expect(page.words.en !== null || page.drafting).toBe(true);
+    expect((await get(id)).words.en).toMatchObject({ kept: 2, dropped: 1 });
   });
 
   it('prepares every report with Deputy switched off, and the managers write the summary', async () => {

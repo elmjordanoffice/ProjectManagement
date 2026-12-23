@@ -422,6 +422,9 @@ export const reportsRouter = router({
           ).rows[0] ?? { team: false, sponsor: false },
         };
       }
+      // Read before the report: a run that ends while the page is being read then still counts as running, and the app reads again.
+      // The other way round, the page would say that nothing is being drafted and that there is no summary, and stop asking.
+      const drafting = await draftingNow(tx, input.id);
       const report = await mustReadReport(tx, input.id);
       if (report.project_id !== input.projectId) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const c = report.content;
@@ -476,7 +479,7 @@ export const reportsRouter = router({
         laid,
         notes,
         words: wordsView(c, laid, linesKeys),
-        drafting: await draftingNow(tx, report.id),
+        drafting,
         deputy: ctx.ai().available,
         flagged: { blocks: flagged.blocks, entries: flagged.entries, reason: flagOf(c.audience) },
         includedOnPurpose: c.includedOnPurpose,

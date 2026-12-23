@@ -254,6 +254,9 @@ export const closurePackRouter = router({
           today,
         };
       }
+      // Read before the pack, as a report's is: a letter that arrives while the page is being read then still counts as being
+      // drafted, and the app reads again, in place of showing the letter from before as the last one.
+      const drafting = await draftingLetter(tx, input.id);
       const pack = await mustReadPack(tx, input.id);
       if (pack.project_id !== input.projectId) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const pm = await isProjectManager(tx, pack.project_id);
@@ -303,7 +306,7 @@ export const closurePackRouter = router({
         ) as Record<string, string>,
         letter: {
           deputy: deputy.available,
-          drafting: draft ? await draftingLetter(tx, pack.id) : false,
+          drafting: draft && drafting,
           failed: draft ? await letterFailed(tx, pack.id) : false,
         },
         actions: {

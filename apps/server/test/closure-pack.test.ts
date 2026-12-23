@@ -16,7 +16,7 @@ import { readXlsx } from '@almodeer/documents';
 import { ClosurePackContent } from '@almodeer/domain';
 import { layoutPack, packExportDoc } from '../src/closure/layout';
 import { LocalEncryptedStore } from '../src/files';
-import { code, message } from './helpers';
+import { code, message, whileReading } from './helpers';
 import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
 
 let p: PlayedQlr;
@@ -152,7 +152,9 @@ describe('the letter (gate item 4)', () => {
     p.deputy(true);
     try {
       await p.api('hana').closurePack.draftLetter.mutate({ id: pack });
-      await p.built.worker.drain();
+      // The letter arrives while Hana's page is being read: the page never says that the drafting is over beside the letter from before.
+      const during = await whileReading('decision', managerView, () => p.built.worker.drain());
+      expect(during.letter.drafting || during.letterFrom === 'deputy').toBe(true);
     } finally {
       p.deputy(false);
     }
