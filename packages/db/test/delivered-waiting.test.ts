@@ -58,7 +58,7 @@ const asOwner = (fn: (q: Query) => Promise<void>) =>
   });
 
 const since = async (q: Query, task = MILESTONE) => (await q('select app.milestone_waiting_since($1)::text as on', [task]))[0]!.on as string | null;
-const days = (q: Query) => q('select task_id, delivered_on::text from app.delivered_milestones($1)', [P]);
+const days = (q: Query) => q('select task_id, delivered_on::text, delivered_to from app.delivered_milestones($1)', [P]);
 const theirs = (q: Query) => q('select task_id, delivered_on::text, review_due::text from app.my_party_delivered($1)', [P]);
 
 describe('the day a milestone waiting for its party was delivered', () => {
@@ -87,7 +87,7 @@ describe('the day a milestone waiting for its party was delivered', () => {
       expect(await since(q, task)).toBeNull();
       await q("update release set delivered_on = '2027-02-18', delivered_at = now(), delivered_by = $2 where milestone_id = $1", [task, U.layla.id]);
       expect(await since(q, task)).toBe('2027-02-18');
-      expect(await days(q)).toEqual([{ task_id: task, delivered_on: '2027-02-18' }]);
+      expect(await days(q)).toEqual([{ task_id: task, delivered_on: '2027-02-18', delivered_to: null }]);
       await q("update plan_task set percent_complete = 100, status = 'done' where id = $1", [task]);
       expect(await since(q, task)).toBeNull();
     }));
@@ -126,7 +126,7 @@ describe('who reads the day', () => {
       await deliver(q, '2027-03-05', { review: '2027-03-19' });
       for (const reader of [U.layla.id, U.hana.id, U.yousef.id, U.omar.id]) {
         await actAs(q, reader);
-        expect(await days(q)).toEqual([{ task_id: MILESTONE, delivered_on: '2027-03-05' }]);
+        expect(await days(q)).toEqual([{ task_id: MILESTONE, delivered_on: '2027-03-05', delivered_to: 'client' }]);
         expect(await theirs(q)).toEqual([]);
       }
       expect(await q('select id from acceptance where task_id = $1', [MILESTONE])).toEqual([]);
@@ -156,23 +156,23 @@ describe('who reads the day', () => {
 
   it('is said of the key date’s milestone to whoever may read whether it is done, to a representative once they were asked', () =>
     played(U.layla.id, async (q) => {
-      const key = (r: Query) => r('select done, done_on::text, delivered_on::text from app.key_date_done($1)', [P]);
+      const key = (r: Query) => r('select done, done_on::text, delivered_on::text, delivered_to from app.key_date_done($1)', [P]);
       const id = '01a2309e-9c00-7000-8000-00000000d169';
       await q("insert into acceptance (id, org_id, project_id, task_id, party_id, delivered_on, recorded_by) values ($1, $2, $3, $4, $5, '2027-03-09', app.user_id())", [id, DEMO.org, P, planId('m6'), DEMO.partyClient]);
-      const waits = [{ done: false, done_on: null, delivered_on: '2027-03-09' }];
+      const waits = [{ done: false, done_on: null, delivered_on: '2027-03-09', delivered_to: 'client' }];
       for (const reader of [U.layla.id, U.yousef.id, U.omar.id, U.noura.id]) {
         await actAs(q, reader);
         expect(await key(q)).toEqual(waits);
       }
       await actAs(q, U.salma.id);
-      expect(await key(q)).toEqual([{ done: false, done_on: null, delivered_on: null }]);
+      expect(await key(q)).toEqual([{ done: false, done_on: null, delivered_on: null, delivered_to: null }]);
       await actAs(q, U.layla.id);
       await q('select app.share_acceptance($1, 1)', [id]);
       await actAs(q, U.salma.id);
       expect(await key(q)).toEqual(waits);
       await actAs(q, U.layla.id);
       await q("update acceptance set status = 'accepted', accepted_on = '2027-03-10', evidence = 'letter', version = version + 1 where id = $1", [id]);
-      expect(await key(q)).toEqual([{ done: true, done_on: '2027-03-09', delivered_on: null }]);
+      expect(await key(q)).toEqual([{ done: true, done_on: '2027-03-09', delivered_on: null, delivered_to: null }]);
     }));
 });
 

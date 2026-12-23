@@ -59,7 +59,15 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   select app.milestone_delivered_day(t.id) from public.plan_task t
   where t.id = p_task and t.status <> 'done' and not app.milestone_met(t.id)
 $$;
-revoke all on function app.milestone_delivered_day(uuid), app.milestone_waiting_since(uuid) from public;
+-- Whom a delivery waits for: the client, another party outside the team, or nobody (null), when it only waits to be
+-- marked done. Internal, as above.
+create function app.milestone_owed_to(p_task uuid) returns text
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select case when pa.kind in ('internal', 'sponsor') then null when pa.kind = 'client' then 'client' else 'party' end
+  from public.plan_task t join public.party pa on pa.id = t.owed_to_party_id
+  where t.id = p_task
+$$;
+revoke all on function app.milestone_delivered_day(uuid), app.milestone_waiting_since(uuid), app.milestone_owed_to(uuid) from public;
 
 -- Internal, as above. `delivered_on`: the day it was delivered, while it waits for its party.
 create function app.work_pieces(p_project uuid)
@@ -239,13 +247,16 @@ $$;
 revoke all on function app.accepted_milestones(uuid) from public;
 grant execute on function app.accepted_milestones(uuid) to almodeer_app;
 
--- The milestones delivered and waiting for their party, each with its day, for whoever reads the plan: nothing else
--- of the acceptance. The managers read the rest where they manage it.
-create function app.delivered_milestones(p_project uuid) returns table (task_id uuid, delivered_on date)
+-- The milestones delivered and waiting for their party, each with its day and whom it waits for, for whoever reads the
+-- plan: nothing else of the acceptance. The managers read the rest where they manage it.
+create function app.delivered_milestones(p_project uuid) returns table (task_id uuid, delivered_on date, delivered_to text)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select t.id, d.on_day from public.plan_task t
+  select t.id, d.on_day, app.milestone_owed_to(t.id) from public.plan_task t
   cross join lateral (select app.milestone_waiting_since(t.id) as on_day) d
   where t.project_id = p_project and t.org_id = app.org_id() and app.sees_plan(p_project) and d.on_day is not null
+    -- Only what holds a delivery can be delivered: every page that shows the plan asks this.
+    and t.id in (select a.task_id from public.acceptance a where a.project_id = p_project
+                 union all select r.milestone_id from public.release r where r.project_id = p_project and r.delivered_on is not null)
   order by t.id
 $$;
 revoke all on function app.delivered_milestones(uuid) from public;
@@ -277,15 +288,18 @@ revoke all on function app.my_party_done_days(uuid) from public;
 grant execute on function app.my_party_done_days(uuid) to almodeer_app;
 
 -- Whether the milestone on the contract's finish date is done, and the day; and while it is delivered and waits for
--- its party, the day it was delivered, which a representative reads as `app.my_party_delivered` gives it. For whoever
--- reads the plan or leads the organisation, and for a representative when that milestone is on their own page; nothing
--- for anyone else, who then reads nothing of it, a representative whose page does not hold it included.
-create function app.key_date_done(p_project uuid) returns table (done boolean, done_on date, delivered_on date)
+-- its party, the day it was delivered and whom it waits for, which a representative reads as `app.my_party_delivered`
+-- gives it. For whoever reads the plan or leads the organisation, and for a representative when that milestone is on
+-- their own page; nothing for anyone else, who then reads nothing of it, a representative whose page does not hold it
+-- included.
+create function app.key_date_done(p_project uuid) returns table (done boolean, done_on date, delivered_on date, delivered_to text)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select t.status = 'done' or app.milestone_met(t.id), app.milestone_done_day(t.id),
-    case when app.sees_plan(p_project) or app.leads_organisation() then app.milestone_waiting_since(t.id)
-         else (select d.delivered_on from app.my_party_delivered(p_project) d where d.task_id = t.id) end
+  select t.status = 'done' or app.milestone_met(t.id), app.milestone_done_day(t.id), w.on_day,
+    case when w.on_day is not null then app.milestone_owed_to(t.id) end
   from public.plan_task t
+  cross join lateral (
+    select case when app.sees_plan(p_project) or app.leads_organisation() then app.milestone_waiting_since(t.id)
+                else (select d.delivered_on from app.my_party_delivered(p_project) d where d.task_id = t.id) end as on_day) w
   where t.id = app.benefit_key_milestone(p_project) and t.org_id = app.org_id() and app.can_see_project(p_project)
     and (app.sees_plan(p_project) or app.leads_organisation() or t.id in (select m.task_id from app.my_party_commitments(p_project) m))
 $$;
