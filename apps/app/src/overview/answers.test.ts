@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { todayCounts, type Finish } from '@almodeer/domain';
+import { deadlinesOf, todayCounts, type Finish } from '@almodeer/domain';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData, PartyData } from '../commitments/data';
 import { decisionRows } from '../commitments/decisions';
@@ -148,7 +148,10 @@ const FINISHED: Finish = { ...GO_LIVE, contract: { date: '2026-09-30', source: '
 
 describe('the milestone track', () => {
   const task = (id: string, name: string, over: Partial<PlanTask>) =>
-    ({ id, name, milestone: true, status: 'not_started', finish: '2027-02-28', deadline: null, deadlineSource: null, altDeadline: null, expected: null, atPace: null, doneOn: null, ...over }) as PlanTask;
+    ({
+      ...{ id, name, milestone: true, status: 'not_started', finish: '2027-02-28', expected: null, atPace: null, doneOn: null, ...over },
+      deadlines: deadlinesOf({ deadline: null, ...over }),
+    }) as PlanTask;
   const plan = {
     today: TODAY,
     keyDate: { taskId: 'g' } as PlanSnapshot['keyDate'],

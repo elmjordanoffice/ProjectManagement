@@ -483,7 +483,7 @@ The word always shows with its stone (`docs/design-system.md` section 3.2). The 
 
 The two cost reasons carry their amounts only for readers of `app.budget_summary`, the managers and the sponsor. Every other reader gets the wording above, with no amount, and the server never sends them one (`docs/architecture.md` sections 3.9 and 4.1).
 
-- **A date the contract sets** is a Schedule deadline with a source. While two dates are open as an issue, the earlier one counts, as step 3a's reminder does. The key date has its own reason.
+- **A date the contract sets** is a Schedule deadline with a source. While two dates are open as an issue, the earlier one counts, as step 3a's reminder does, and the reason's sentence gives both: "… was due on 15 June 2027 (Clause 4.3) or 22 June 2027 (Annex B, M4) and is not done. The contract gives two dates for it, and the earlier counts until one is kept." The key date has its own reason.
 - **Done or accepted.** A milestone owed to a party counts as met once its acceptance is recorded, accepted or counted as accepted under clause 7.3, even before the project manager marks it done in the Schedule. So an acceptance changes the status at once, as E9 says. Any other task with a contract date counts as met once it is done.
 - **Our duties** are step 3a's contract dates owed by us, not under "Earlier", and not yet marked done. A report rule's date is marked done when its report is marked sent.
 - **A payment** is overdue when its payment request is sent, its due date has passed, and it is not marked paid (`app.set_outgoing_outcome`).

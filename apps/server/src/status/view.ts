@@ -93,7 +93,7 @@ export function reasonView(r: StatusReason, reader: Exclude<StatusReaderKind, 'l
   switch (r.key) {
     case 'key_date_missed':
     case 'contract_date_missed':
-      return { ...base, key: r.key, items: r.items.map(({ name, due, source, owedToParty }) => ({ name, due, source, owedToParty })) };
+      return { ...base, key: r.key, items: r.items.map(({ name, due, source, other, owedToParty }) => ({ name, due, source, other, owedToParty })) };
     case 'duty_missed':
       return { ...base, key: r.key, items: r.items.map(({ label, due, clause }) => ({ label, due, clause })) };
     case 'payment_overdue':

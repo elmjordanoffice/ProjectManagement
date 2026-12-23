@@ -42,7 +42,7 @@ describe('"Due" is the agreed date and "planned" is the plan’s', () => {
     expect(plain(dueParts('en', words, release))).toEqual(['Due 15 Jun or 22 Jun; the contract gives two dates', 'planned 17 Jun']);
     expect(plain(dueParts('ar', ar.tasks, release))[0]).toBe('الاستحقاق 15 يونيو أو 22 يونيو؛ وفي العقد موعدان');
     expect(plain(dueParts('en', words, { ...release, other: null }))[0]).toBe('Due 15 Jun');
-    const row = { id: 't', deadline: '2027-06-15', due: '2027-06-15', dueSource: 'deadline', altDeadline: { date: '2027-06-22', source: 'Annex B, M4' }, finish: '2027-06-15', status: 'not_started', late: false, doneOn: null };
+    const row = { id: 't', due: '2027-06-15', dueSource: 'deadline', deadlines: [{ date: '2027-06-15', source: 'Clause 4.3' }, { date: '2027-06-22', source: 'Annex B, M4' }], finish: '2027-06-15', status: 'not_started', late: false, doneOn: null };
     expect(plain(taskDates('en', en, { today: TODAY, keyDate: null }, row as unknown as PlanTask))).toEqual(['Due 15 Jun or 22 Jun; the contract gives two dates']);
   });
 

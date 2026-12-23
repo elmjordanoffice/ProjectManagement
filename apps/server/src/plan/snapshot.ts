@@ -7,7 +7,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { sprintTotals, tenthsOf } from '../agile/totals';
 import { doneDays } from '../status/doneDays';
 import { sharedLoad } from '../today/shared';
-import { contractDatesOf, dueOf, flowReleaseForecasts, isLate, isWaiting, projectDayOf, releaseForecasts, waitingOnOf, type DueSource, type PartyKind, type SprintTotals } from '@almodeer/domain';
+import { contractDatesOf, countedDeadline, deadlinesOf, dueOf, flowReleaseForecasts, isLate, isWaiting, projectDayOf, releaseForecasts, waitingOnOf, type DueSource, type GivenDate, type PartyKind, type SprintTotals } from '@almodeer/domain';
 import {
   createCalendar,
   formatPredecessors,
@@ -345,6 +345,8 @@ export interface PlanTaskView {
    */
   due: string | null;
   dueSource: DueSource | null;
+  /** The contract's days for it, the earlier first: none, one, or two while it gives two (`deadlinesOf`). The first is its `due`, and the one that counts. */
+  deadlines: GivenDate[];
   /** Not done and past its due date; the same test as its commitment's. A phase is late while a piece in it is. */
   late: boolean;
   /** It has not started, and something before it still keeps it from starting (`waitingOn`). A phase waits when it has fallen back only because its pieces wait. */
@@ -578,7 +580,7 @@ function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calen
       mode: t.mode,
       start: t.manual_start,
       constraint: heldConstraint(t, holds),
-      deadline: t.deadline,
+      deadline: countedDeadline({ deadline: t.deadline, altDeadline: t.alt_deadline }),
       percentComplete: percentOf.get(t.id) ?? t.percent_complete,
     })),
     links: data.links.map((l) => ({ id: l.id, predecessorId: l.predecessor_id, successorId: l.successor_id, type: l.type, lag: { value: l.lag, unit: l.lag_unit } })),
@@ -606,6 +608,7 @@ function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calen
     const row = byId.get(entry.id)!;
     const start = d.start!;
     const finish = d.finish!;
+    const deadline = countedDeadline({ deadline: row.deadline, altDeadline: row.alt_deadline });
     // An epic's progress is its items' points done of their scope, in a sprint or not (decision E48); an item keeps its own.
     const items = row.kind === 'epic' ? itemsOf(data.tasks, entry.id) : [];
     const percentComplete = items.length > 0 ? doneShare(items) : row.percent_complete;
@@ -627,7 +630,7 @@ function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calen
       freeSlack: 0,
       critical: false,
       percentComplete,
-      deadlineMissed: row.deadline !== null && finish > row.deadline,
+      deadlineMissed: deadline !== null && finish > deadline,
       // A sprint's work does not move evenly, so an item in a sprint is never behind (section 17.2): the burndown answers for the sprint.
       progress: done ? 'done' : start > today ? 'not_started' : 'on_track',
     };
@@ -660,7 +663,7 @@ export function moveInput(data: PlanData, today: string): MoveInput {
       start: t.manual_start,
       // A release's milestone is held to the release's planned date, as computePlan holds it; what the move writes back is measured from the stored row.
       constraint: heldConstraint(t, holds),
-      deadline: t.deadline,
+      deadline: countedDeadline({ deadline: t.deadline, altDeadline: t.alt_deadline }),
       percentComplete: sprinted?.percentOf.get(t.id) ?? t.percent_complete,
       status: t.status,
     }),
@@ -706,7 +709,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
         mode: t.mode,
         start: t.manual_start,
         constraint: { type: t.constraint_type, date: t.constraint_date },
-        deadline: t.deadline,
+        deadline: countedDeadline({ deadline: t.deadline, altDeadline: t.alt_deadline }),
         percentComplete: t.percent_complete,
       })),
       links: data.links.map((l) => ({
@@ -754,7 +757,8 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       .sort((a, b) => (planOrder.get(a) ?? 0) - (planOrder.get(b) ?? 0));
     const saved = data.baseline?.tasks[s.id] ?? null;
     const status = summary ? (s.percentComplete >= 100 ? 'done' : s.percentComplete > 0 ? 'in_progress' : 'not_started') : row.status;
-    const { due, dueSource } = summary && !row.deadline ? { due: null, dueSource: null } : dueOf({ deadline: row.deadline, baselineFinish: saved?.finish ?? null, finish: s.finish });
+    const { due, dueSource } = summary && !row.deadline ? { due: null, dueSource: null } : dueOf({ deadline: row.deadline, altDeadline: row.alt_deadline, baselineFinish: saved?.finish ?? null, finish: s.finish });
+    const altDeadline = row.alt_deadline ? { date: row.alt_deadline, source: row.alt_deadline_source } : null;
     return {
       id: s.id,
       parentId: row.parent_id,
@@ -770,7 +774,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       constraint: { type: row.constraint_type, date: row.constraint_date },
       deadline: row.deadline,
       deadlineSource: row.deadline ? row.deadline_source : null,
-      altDeadline: row.alt_deadline ? { date: row.alt_deadline, source: row.alt_deadline_source } : null,
+      altDeadline,
       contractDate: false,
       percentComplete: s.percentComplete,
       status,
@@ -797,6 +801,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       variance: saved ? variance(s, saved, calendar) : null,
       due,
       dueSource,
+      deadlines: deadlinesOf({ deadline: row.deadline, deadlineSource: row.deadline_source, altDeadline }),
       late: !summary && isLate({ status, due }, today),
       waiting: !summary && isWaiting({ status, waitingOn }),
       behind: false,

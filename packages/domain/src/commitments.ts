@@ -3,6 +3,7 @@
  * seen as a promise: who owes it, who waits on it, by when, and how sure its owners are. These are
  * the words the product, the database and Deputy share.
  */
+import { deadlinesOf } from './deadlines';
 import { calendarDaysBetween } from './forecast';
 import { heldBackBy, isAtRisk, isLateOrAtRisk, troubleOf, type DueSource } from './trouble';
 
@@ -167,7 +168,7 @@ export interface Commitment {
   /** Its due date (`dueOf`). For an item of continuous flow with none (`inProgressSince`), today, so it sorts with today's work; it is shown no due date. */
   due: string;
   dueSource: DueSource;
-  /** The contract's second date for it, while it gives two and neither is settled: `due` is then never said alone. */
+  /** The later of the contract's two dates for it, while it gives two and neither is settled: `due`, the earlier, is then never said alone. */
   otherDue: string | null;
   /** An item of continuous flow in progress with no deadline: the day it first entered progress; it is never late. */
   inProgressSince: string | null;
@@ -334,7 +335,7 @@ export function buildCommitments(input: {
       waitedOnBy: kept ? [] : stillWaiting.map((s) => s.id),
       due,
       dueSource: dueSource ?? 'plan',
-      otherDue: dueSource === 'deadline' ? (t.altDeadline ?? null) : null,
+      otherDue: dueSource === 'deadline' ? (deadlinesOf({ deadline: t.deadline, altDeadline: t.altDeadline ? { date: t.altDeadline, source: null } : null })[1]?.date ?? null) : null,
       inProgressSince: dueOn === null ? (t.inProgressSince ?? null) : null,
       start: t.start,
       finish: t.finish,

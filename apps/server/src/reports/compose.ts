@@ -250,7 +250,7 @@ function storedReason(r: StatusReason, amounts: boolean): StoredReasonWords {
   switch (r.key) {
     case 'key_date_missed':
     case 'contract_date_missed':
-      return { key: r.key, items: r.items.map((i) => ({ taskId: i.taskId, name: i.name, due: i.due, source: i.source, owedToParty: i.owedToParty })) };
+      return { key: r.key, items: r.items.map((i) => ({ taskId: i.taskId, name: i.name, due: i.due, source: i.source, ...(i.other ? { other: i.other } : {}), owedToParty: i.owedToParty })) };
     case 'duty_missed':
       return { key: r.key, items: r.items.map((i) => ({ label: i.label, due: i.due, clause: i.clause })) };
     case 'payment_overdue':
@@ -299,9 +299,9 @@ function milestonesOf(s: ReportSources): { task: PlanTask; dates: MilestoneDates
         {
           done: d?.met ?? t.status === 'done',
           doneOn: doneOnOf(s, t),
-          due: d?.due ?? t.deadline,
-          source: d?.source ?? t.deadlineSource,
-          other: d ? d.other : t.altDeadline,
+          due: d?.due ?? t.deadlines[0]?.date ?? null,
+          source: d?.source ?? t.deadlines[0]?.source ?? null,
+          other: d ? d.other : (t.deadlines[1] ?? null),
           moved: t.expected,
           release: t.atPace,
           finish: forecast && forecast.key?.taskId === t.id ? finishOf(forecast) : null,
@@ -534,10 +534,10 @@ function oweRows(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: 
       const on = t.due!;
       const key = `${side === 'we' ? 'we_owe' : 'you_owe'}.${keyPart(t.id)}`;
       const source: FigureSource = { measure: 'task', taskId: t.id };
-      const other = t.dueSource === 'deadline' ? t.altDeadline : null;
+      const [first, other] = t.deadlines;
       const figures: Record<string, string> = { due: f.add(key, `${t.name}: due`, 'date', source, on) };
       if (other) figures.other = f.add(`${key}_other`, `${t.name}: second due date`, 'date', source, other.date);
-      const row = { id: t.id, name: t.name, on, figures, source: t.dueSource === 'deadline' ? t.deadlineSource : null, ...(other ? { otherSource: other.source } : {}) };
+      const row = { id: t.id, name: t.name, on, figures, source: first?.source ?? null, ...(other ? { otherSource: other.source } : {}) };
       if (on >= s.today) return { ...row, tags: [] };
       // Work of theirs that waits for earlier work is told as waiting, never as late. A client reads their own earlier pieces by name, and anything else as the project team's.
       if (side === 'they' && t.waiting) {

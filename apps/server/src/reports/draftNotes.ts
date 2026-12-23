@@ -37,8 +37,8 @@ export function draftNotes(content: ReportContent, laid: LaidReport, plan: Pick<
         const name = own(locale, t.name);
         const expected = t.expected !== null && t.expected > t.due ? expectedText(locale, { restToPlan: t.expected, atPace: null }) : null;
         if (expected) notes.push(interpolate(w.expectedLater, { name, due: long(t.due), expected }));
-        const other = t.dueSource === 'deadline' ? (t.altDeadline?.date ?? null) : null;
-        if (other) notes.push(interpolate(w.twoDates, { name, first: long(other < t.due ? other : t.due), second: long(other < t.due ? t.due : other) }));
+        const [first, other] = t.deadlines;
+        if (first && other) notes.push(interpolate(w.twoDates, { name, first: long(first.date), second: long(other.date) }));
         if (expected || other) said.add(t.id);
       }
       if (notes.length > 0) notes.push(w.notInReport);

@@ -24,7 +24,7 @@ export const reportingEn = {
     atAGlanceFinished: 'What the sponsor sees: {finished}',
   },
   /** A date as a reason names it: with where the contract sets it, or alone. */
-  due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (Clause {clause})', comma: '{date}, {source}' },
+  due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (Clause {clause})', comma: '{date}, {source}', either: '{first} or {second}' },
   /** The reasons, as the managers read them (section 9.2). */
   reasons: {
     key_date_missed: '{key} was due on {due} and is not done.',
@@ -34,6 +34,8 @@ export const reportingEn = {
     likely_too_slow: 'At the pace so far the work would take more than five times as long as planned, so the likely finish has been after the contract date, {contract}, since {date}.',
     contract_date_missed: '{task} was due on {due} and is not done.',
     contract_date_missed_owed: '{task} was due on {due} and is not done or accepted.',
+    /** After a missed date the contract gives two of, while neither is settled. */
+    two_dates: 'The contract gives two dates for it, and the earlier counts until one is kept.',
     duty_missed: '{duty} was due on {due} and is not marked done.',
     payment_overdue: '{payment}, {amount}, was due on {date} and is not marked paid.',
     cost_forecast_over: 'At the rate so far the work would cost {forecast}, above the budget of {budget}, since {date}.',
@@ -97,6 +99,8 @@ export const reportingEn = {
       key_date_missed: '{key} is done',
       contract_date_missed_owed: '{task} is done or accepted',
       contract_date_missed: '{task} is done',
+      /** Beside a condition whose date the contract gives twice. */
+      two_dates: '{condition} (the contract gives two dates for it, {dates})',
       duty_missed: '{duty} is marked done',
       payment_overdue: '{payment} is marked paid',
       likely_after_contract: 'the likely finish comes back to {contract} or earlier',

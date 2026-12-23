@@ -21,8 +21,9 @@ export function agreedDate(task: Pick<PlanTask, 'due' | 'dueSource'>): string | 
 }
 
 /** Both of the contract's dates for a task while it gives two and neither is settled; null when its due date stands. */
-export function openContractDates(task: Pick<PlanTask, 'deadline' | 'dueSource' | 'altDeadline'>): { due: string; other: { date: string } } | null {
-  return task.dueSource === 'deadline' && task.deadline && task.altDeadline ? { due: task.deadline, other: { date: task.altDeadline.date } } : null;
+export function openContractDates(task: Pick<PlanTask, 'deadlines'>): { due: string; other: { date: string } } | null {
+  const [first, second] = task.deadlines;
+  return first && second ? { due: first.date, other: { date: second.date } } : null;
 }
 
 /** A task's dates on its row, card or table line, as the plan snapshot holds them. */

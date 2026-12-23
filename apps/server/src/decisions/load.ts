@@ -206,7 +206,7 @@ export async function scheduleNow(tx: Tx, projectId: string, userId: string, tod
   const plan = await readPlan(tx, projectId, userId);
   if (!plan) return new Map<string, { name: string; start: string | null; finish: string | null; deadline: string | null; percent: number; status: string; doneOn: string | null }>();
   const { snapshot } = computePlan(plan, today);
-  return new Map(snapshot.tasks.map((t) => [t.id, { name: t.name, start: t.start, finish: t.finish, deadline: t.deadline, percent: t.percentComplete, status: t.status, doneOn: t.doneOn }]));
+  return new Map(snapshot.tasks.map((t) => [t.id, { name: t.name, start: t.start, finish: t.finish, deadline: t.deadlines[0]?.date ?? null, percent: t.percentComplete, status: t.status, doneOn: t.doneOn }]));
 }
 
 /** The date each contract rule a decision rests on gives today: its first date, as the calendar computes it. */

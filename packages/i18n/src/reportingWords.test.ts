@@ -225,6 +225,24 @@ describe("Today's warning on Jabal Sahr clinics booking (section 1, item 11)", (
     expect(warningLine('en', ahead.worse!, null, { money: SAR })).toBe('From Monday 15 March 2027, the project will be At risk unless Clinic list loaded is done.');
   });
 
+  it('gives both days of a missed date the contract gives twice, and that neither is settled', () => {
+    const two = { name: 'Integration complete', due: '2027-03-05', source: 'Clause 4.2', other: { date: '2027-04-30', source: 'Annex B, M3' }, owedToParty: true };
+    const missed = { key: 'contract_date_missed' as const, items: [two] };
+    expect(reasonLines('en', missed, 'sponsor', { money: SAR })).toEqual([
+      'Integration complete was due on 5 March 2027 (Clause 4.2) or 30 April 2027 (Annex B, M3) and is not done or accepted. The contract gives two dates for it, and the earlier counts until one is kept.',
+    ]);
+    expect(plain(reasonLines('ar', missed, 'sponsor', { money: SAR })[0]!)).toBe(
+      'كان موعد Integration complete في 5 مارس 2027 (البند 4.2) أو 30 أبريل 2027 (Annex B, M3)، ولم يُنجَز ولم يُقبَل بعد. وفي العقد موعدان له، ويُحتسب الأسبق منهما إلى أن يُعتمد أحدهما.',
+    );
+    expect(reasonLines('en', { key: 'key_date_missed', items: [two] }, 'manager', { money: SAR })[0]).toContain('5 March 2027 (Clause 4.2) or 30 April 2027 (Annex B, M3) and is not done. The contract gives two dates');
+    // One date, or two that were settled, reads as before.
+    expect(reasonLines('en', { ...missed, items: [{ ...two, other: null }] }, 'sponsor', { money: SAR })).toEqual(['Integration complete was due on 5 March 2027 (Clause 4.2) and is not done or accepted.']);
+    expect(warningLine('en', { on: '2027-03-06', status: 'at_risk', reasons: [missed] }, 'Omar Saleh', { money: SAR })).toBe(
+      'From Saturday 6 March 2027, Omar Saleh will see At risk unless Integration complete is done or accepted (the contract gives two dates for it, 5 March or 30 April 2027).',
+    );
+    expect(plain(warningLine('ar', { on: '2027-03-06', status: 'at_risk', reasons: [missed] }, 'عمر صالح', { money: SAR }))).toContain('ما لم يُنجَزْ Integration complete أو يُقبَلْ (وفي العقد موعدان له: 5 مارس أو 30 أبريل 2027).');
+  });
+
   it('joins several conditions with "and", and words a change for the better as a plain line', () => {
     const reasons = [
       { key: 'contract_date_missed' as const, items: [{ name: 'A', due: '2027-03-14', source: 'Clause 1', owedToParty: true }, { name: 'B', due: '2027-03-14', source: 'Clause 2', owedToParty: false }] },

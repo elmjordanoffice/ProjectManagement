@@ -8,6 +8,7 @@
  * packages/schedule), which it measures by planned dates alone. No page calls a task late by it.
  */
 import type { RiskReason } from './commitments';
+import { countedDeadline } from './deadlines';
 import { calendarDaysBetween } from './forecast';
 
 export type WorkStatus = 'not_started' | 'in_progress' | 'done';
@@ -16,12 +17,13 @@ export type WorkStatus = 'not_started' | 'in_progress' | 'done';
 export type DueSource = 'deadline' | 'baseline' | 'plan';
 
 /**
- * When a piece of work is due: the contract's deadline, else its finish in the saved baseline, else its
- * planned finish. An item of continuous flow in progress with no deadline has no due date, so it is
- * never late (docs/plan-and-tasks.md; docs/delivery-and-agile.md section 14.1).
+ * When a piece of work is due: the contract's deadline, the earlier of the two while it gives two, else its
+ * finish in the saved baseline, else its planned finish. An item of continuous flow in progress with no
+ * deadline has no due date, so it is never late (docs/plan-and-tasks.md; docs/delivery-and-agile.md section 14.1).
  */
-export function dueOf(t: { deadline: string | null; baselineFinish: string | null; finish: string; inProgressSince?: string | null }): { due: string; dueSource: DueSource } | { due: null; dueSource: null } {
-  if (t.deadline) return { due: t.deadline, dueSource: 'deadline' };
+export function dueOf(t: { deadline: string | null; altDeadline?: string | null; baselineFinish: string | null; finish: string; inProgressSince?: string | null }): { due: string; dueSource: DueSource } | { due: null; dueSource: null } {
+  const deadline = countedDeadline(t);
+  if (deadline) return { due: deadline, dueSource: 'deadline' };
   if (t.inProgressSince) return { due: null, dueSource: null };
   if (t.baselineFinish) return { due: t.baselineFinish, dueSource: 'baseline' };
   return { due: t.finish, dueSource: 'plan' };
@@ -66,6 +68,8 @@ export interface TroubleTask {
   status: WorkStatus;
   finish: string;
   deadline: string | null;
+  /** The contract's second date for it, while the contract gives two and neither is settled. */
+  altDeadline?: string | null;
   /** Its finish in the saved baseline, if there is one. */
   baselineFinish: string | null;
   inProgressSince?: string | null;

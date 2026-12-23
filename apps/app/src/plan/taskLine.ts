@@ -25,7 +25,7 @@ export interface LineCommitment {
   canCheckIn: boolean;
 }
 
-type LineTask = Pick<PlanTask, 'id' | 'status' | 'progress' | 'summary' | 'milestone' | 'percentComplete' | 'due' | 'dueSource' | 'deadline' | 'altDeadline' | 'start' | 'finish' | 'doneOn' | 'late' | 'waiting' | 'behind'>;
+type LineTask = Pick<PlanTask, 'id' | 'status' | 'progress' | 'summary' | 'milestone' | 'percentComplete' | 'due' | 'dueSource' | 'deadlines' | 'start' | 'finish' | 'doneOn' | 'late' | 'waiting' | 'behind'>;
 
 export function taskLine(locale: Locale, m: Messages, plan: Pick<PlanSnapshot, 'today' | 'keyDate'>, task: LineTask, c: LineCommitment | null): { tone: (typeof PROGRESS_TONE)[keyof typeof PROGRESS_TONE]; text: string } {
   const w = m.task.line;

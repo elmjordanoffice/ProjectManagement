@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RiskReason } from './commitments';
+import { deadlinesOf } from './deadlines';
 import { datedReasons, daysLate, dueOf, isAtRisk, isLate, isLateOrAtRisk, isStuck, placeOf, troubleOf, waitingOnOf, type TroubleTask } from './trouble';
 
 const TODAY = '2027-03-10';
@@ -12,6 +13,19 @@ describe('due', () => {
     expect(dueOf(all)).toEqual({ due: '2027-04-30', dueSource: 'deadline' });
     expect(dueOf({ ...all, deadline: null })).toEqual({ due: '2027-04-18', dueSource: 'baseline' });
     expect(dueOf({ ...all, deadline: null, baselineFinish: null })).toEqual({ due: '2027-04-25', dueSource: 'plan' });
+  });
+
+  it('is the earlier of two while the contract gives two, whichever was entered second', () => {
+    const at = { deadline: '2027-04-30', baselineFinish: '2027-04-18', finish: '2027-04-25' };
+    expect(dueOf({ ...at, altDeadline: '2027-03-05' })).toEqual({ due: '2027-03-05', dueSource: 'deadline' });
+    expect(dueOf({ ...at, altDeadline: '2027-05-07' })).toEqual({ due: '2027-04-30', dueSource: 'deadline' });
+    expect(deadlinesOf({ deadline: '2027-04-30', deadlineSource: 'Annex B, M3', altDeadline: { date: '2027-03-05', source: 'Clause 4.2' } })).toEqual([
+      { date: '2027-03-05', source: 'Clause 4.2' },
+      { date: '2027-04-30', source: 'Annex B, M3' },
+    ]);
+    expect(deadlinesOf({ deadline: null })).toEqual([]);
+    // Past the earlier and not the later, it is late, as the status counts it.
+    expect(troubleOf([piece('m', { ...at, altDeadline: '2027-03-05' })], TODAY).get('m')).toMatchObject({ due: '2027-03-05', late: true, daysLate: 5 });
   });
 
   it('is nothing for an item of continuous flow in progress with no deadline, which is never late', () => {

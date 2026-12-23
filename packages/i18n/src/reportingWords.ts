@@ -10,7 +10,7 @@ import { formatAmountMinor, formatDate, formatNumber, interpolate, intlTag, isol
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { nameList } from './registerWords';
-import { contractDateText, expectedText, finishedText, missedCountText } from './finishWords';
+import { contractDateText, dueDayText, expectedText, finishedText, missedCountText } from './finishWords';
 import { agileCheckReason, type AgileCheckForWords } from './agileWords';
 
 const all = (locale: Locale) => (locale === 'ar' ? ar : en);
@@ -113,9 +113,18 @@ export function countsFromLine(locale: Locale, date: string): string {
 
 type Back = { since: string; clearsOn: string } | null;
 
+/** A contract date passed with its work undone. `other`: the contract's second date for it, while it gives two and neither is settled; both are then said. */
+export interface MissedDateForWords {
+  name: string;
+  due: string;
+  source: string | null;
+  other?: { date: string; source: string | null } | null;
+  owedToParty: boolean;
+}
+
 /** The parts of a status reason its words read (packages/domain `StatusReason`). */
 export type ReasonForWords =
-  | { key: 'key_date_missed' | 'contract_date_missed'; items: readonly { name: string; due: string; source: string | null; owedToParty: boolean }[] }
+  | { key: 'key_date_missed' | 'contract_date_missed'; items: readonly MissedDateForWords[] }
   | { key: 'duty_missed'; items: readonly { label: string; due: string; clause: string | null }[] }
   | { key: 'payment_overdue'; items: readonly { label: string; due: string; amountMinor: bigint }[] }
   | { key: 'spent_over_budget'; spentMinor: bigint; plannedMinor: bigint; currency: string; digits: number }
@@ -139,15 +148,23 @@ export interface ReasonContext {
 const backLine = (locale: Locale, template: string, from: string, back: { since: string; clearsOn: string }, contract?: string) =>
   interpolate(template, { date: longDate(locale, from), back: longDate(locale, back.since), clears: longDate(locale, back.clearsOn), contract: contract ? longDate(locale, contract) : '' });
 
+/** A missed date's sentence: its one day, or both days and that the contract gives two, with the earlier counting, while neither is settled. */
+function missedLine(locale: Locale, i: MissedDateForWords, sentence: string): string {
+  const w = words(locale);
+  const due = i.other ? interpolate(w.due.either, { first: dueText(locale, i.due, i.source), second: dueText(locale, i.other.date, i.other.source) }) : dueText(locale, i.due, i.source);
+  const line = interpolate(sentence, { key: own(locale, i.name), task: own(locale, i.name), due });
+  return i.other ? `${line} ${w.reasons.two_dates}` : line;
+}
+
 /** A reason in the reader's words, one sentence for each thing it counts. */
 export function reasonLines(locale: Locale, reason: ReasonForWords, reader: StatusReader, context: ReasonContext): string[] {
   const r = words(locale).reasons;
   const plain = words(locale).readerReasons;
   switch (reason.key) {
     case 'key_date_missed':
-      return reason.items.map((i) => interpolate(r.key_date_missed, { key: own(locale, i.name), due: dueText(locale, i.due, i.source) }));
+      return reason.items.map((i) => missedLine(locale, i, r.key_date_missed));
     case 'contract_date_missed':
-      return reason.items.map((i) => interpolate(i.owedToParty ? r.contract_date_missed_owed : r.contract_date_missed, { task: own(locale, i.name), due: dueText(locale, i.due, i.source) }));
+      return reason.items.map((i) => missedLine(locale, i, i.owedToParty ? r.contract_date_missed_owed : r.contract_date_missed));
     case 'duty_missed':
       return reason.items.map((i) =>
         interpolate(r.duty_missed, {
@@ -235,11 +252,15 @@ export function ruleWording(locale: Locale, input: { key: { name: string; due: s
 /** What would have to happen for each reason of a change for the worse not to happen, in the warning's words. */
 function conditions(locale: Locale, reason: ReasonForWords, context: ReasonContext): string[] {
   const c = words(locale).warning.conditions;
+  const condition = (i: MissedDateForWords, text: string) => {
+    const said = interpolate(text, { key: own(locale, i.name), task: own(locale, i.name) });
+    return i.other ? interpolate(c.two_dates, { condition: said, dates: dueDayText(locale, i.due, i.other.date) }) : said;
+  };
   switch (reason.key) {
     case 'key_date_missed':
-      return reason.items.map((i) => interpolate(c.key_date_missed, { key: own(locale, i.name) }));
+      return reason.items.map((i) => condition(i, c.key_date_missed));
     case 'contract_date_missed':
-      return reason.items.map((i) => interpolate(i.owedToParty ? c.contract_date_missed_owed : c.contract_date_missed, { task: own(locale, i.name) }));
+      return reason.items.map((i) => condition(i, i.owedToParty ? c.contract_date_missed_owed : c.contract_date_missed));
     case 'duty_missed':
       return reason.items.map((i) => interpolate(c.duty_missed, { duty: own(locale, i.label) }));
     case 'payment_overdue':

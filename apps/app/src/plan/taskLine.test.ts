@@ -16,8 +16,7 @@ const task = {
   percentComplete: 50,
   due: '2027-02-10' as string | null,
   dueSource: 'deadline' as 'deadline' | 'baseline' | 'plan' | null,
-  deadline: '2027-02-10' as string | null,
-  altDeadline: null as { date: string; source: string | null } | null,
+  deadlines: [{ date: '2027-02-10', source: null }] as { date: string; source: string | null }[],
   finish: '2027-02-10',
   doneOn: null as string | null,
 };
@@ -67,9 +66,9 @@ describe('taskLine (UX-46)', () => {
   });
 
   it('gives both of the contract’s dates while neither is settled, as the panel’s own question does', () => {
-    const release = { ...task, late: false, waiting: true, progress: 'on_track' as const, milestone: true, due: '2027-06-15', deadline: '2027-06-15', altDeadline: { date: '2027-06-22', source: 'Annex B, M4' } };
+    const release = { ...task, late: false, waiting: true, progress: 'on_track' as const, milestone: true, due: '2027-06-15', deadlines: [{ date: '2027-06-15', source: 'Clause 4.3' }, { date: '2027-06-22', source: 'Annex B, M4' }] };
     expect(taskLine('en', en, plan, release, null).text.replace(/\u00a0/g, ' ')).toBe('Waiting: due 15 Jun or 22 Jun; the contract gives two dates');
-    expect(taskLine('en', en, plan, { ...release, altDeadline: null }, null).text).toBe('Waiting: due 15 Jun');
+    expect(taskLine('en', en, plan, { ...release, deadlines: release.deadlines.slice(0, 1) }, null).text).toBe('Waiting: due 15 Jun');
     expect(taskLine('ar', ar, plan, release, null).text.replace(/\u00a0/g, ' ')).toContain('22 يونيو');
   });
 
