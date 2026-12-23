@@ -243,6 +243,8 @@ Whatever floats over a page is liquid glass. One part makes it, `apps/app/src/ki
 
 **Words in a drawing** never lie on each other, and a window pulled quickly to a new width shows what one opened there shows. `pnpm words` in `apps/e2e` reads where every word stands in every drawing of dates, people and work: from 1240 to 320 wide, in both languages, at the usual text and at twice it, then after quick pulls across the edges between a phone, a tablet and a desktop.
 
+**By keyboard** the first stop on a page goes past the frame to what the page says, Space does what Enter does on every button, choice and menu row, and what a press takes away leaves the keyboard on what took its place. `pnpm keys` in `apps/e2e` presses the real keys in the sheet's stories, in both languages, and hears what is told when a record opens or an answer comes.
+
 **Nothing lies in a pane but plain patches:** the place you are in, a field, and what is under a pointer.
 
 **A phone's top bar** is two pieces, one for what is open and one for search and the account, with the way back before them. The page passes under both and fades and blurs as it goes, further in dark, so that the way back, which stands on no glass of its own, is seen over anything at 3 to 1. In dark their shadow is short, because a wide one would grey the page's title right below. Whatever scrolls starts below them, a heading or a table's head that stays while the page scrolls stops below them, and the focused element is scrolled clear of both bars. With larger text a piece grows with its words and the page starts lower.
