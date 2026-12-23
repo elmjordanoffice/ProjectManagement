@@ -525,7 +525,7 @@ test('when commitments do not load, Today says so and tries again, never that no
   // What needs them is still said and counted. The two drawings that rest on the commitments each say that they didn’t load.
   await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   const main = page.getByRole('main');
-  await expect(main.getByText(/^\d+ things need you$/)).toBeVisible();
+  await expect(main.getByText(/^\d+\sthings need you$/)).toBeVisible();
   const alerts = main.getByRole('alert').filter({ hasText: 'This didn’t load' });
   await expect(alerts).toHaveCount(2, { timeout: 20_000 });
   await expect(main.getByText(/Nothing needs you|Nothing is waiting/)).toHaveCount(0);

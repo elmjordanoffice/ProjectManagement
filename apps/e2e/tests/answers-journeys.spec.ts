@@ -111,7 +111,7 @@ test('Today keeps no score of what a person has handled: none on the page, none 
   // Yousef Karim's own overdue commitment leads their Today on the seed. The page says what is left, never how much is done.
   await openAs(page, 'yousef', 'en', '/today');
   await expect(heading(page, 'One of your tasks is past its date')).toBeVisible();
-  await expect(page.getByRole('main')).not.toContainText(/handled|\d+ of \d+/i);
+  await expect(page.getByRole('main')).not.toContainText(/handled|\d+\sof\s\d+/i);
   await page.goto('/plan');
   await expect(heading(page, 'Plan')).toBeVisible();
   await page.goto('/today');

@@ -66,7 +66,7 @@ test('F1: the sponsor and a team member read the same line, and no outside view'
   await expect(how.getByText(TOO_EARLY, { exact: true })).toBeVisible();
   await expect(how).not.toContainText(/outside view|Too few finished projects/);
   await how.getByRole('button', { name: 'How the chances are worked out' }).click();
-  await expect(how.getByRole('heading', { name: '5 four-week stretches.' })).toBeVisible();
+  await expect(how.getByText('5 four-week stretches', { exact: true })).toBeVisible();
   await omar.context().close();
   // A team member reads it on Report's forecast card.
   const yousef = await open(browser, 'yousef', '/report');

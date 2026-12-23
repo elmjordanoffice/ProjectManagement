@@ -100,7 +100,7 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
   await expect(mainNav(lina).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
   // Nothing is late a day before Sprint 4 ends, and the project's button reads as the Schedule does.
   await expect(lina.getByRole('main')).not.toContainText(/late/i);
-  await expect(projectButton(lina, 'Wadi Ghaim refill app')).toHaveAccessibleName(/29 Jul in the contract, 15 Jul /);
+  await expect(projectButton(lina, 'Wadi Ghaim refill app')).toHaveAccessibleName(/29\sJul in the contract, 15\sJul /);
   await lina.getByRole('button', { name: 'Answer the stand-up', exact: true }).click();
   const card = lina.getByRole('dialog', { name: 'Your stand-up for today' });
   // Every item of Lina's in Sprint 4 is done, so the card asks only for the line for the day.

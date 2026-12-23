@@ -1017,7 +1017,7 @@ test('the sponsor sees Go-live’s forecast but is not offered the move; a clien
   await signInAs(page, USERS.omar.email, '/today');
   await expect(page).toHaveURL(/\/sponsor$/);
   await expectPage(page, 'Today');
-  await expect(page.getByRole('main')).toContainText(/What we promised: 31 August\..* at the pace so far\. 26 September, 26 days late if the rest goes to plan\./);
+  await expect(page.getByRole('main')).toContainText(/What we promised: 31\sAugust\..* at the pace so far\. 26\sSeptember, 26\sdays late if the rest goes to plan\./);
   await expect(page.getByRole('main')).not.toContainText(/planned before today|would move/);
   await page.goto('/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();
@@ -1029,9 +1029,9 @@ test('the sponsor sees Go-live’s forecast but is not offered the move; a clien
   await page.context().clearCookies();
   await signInAs(page, USERS.salma.email, '/today');
   await expectPage(page, 'Today');
-  await expect(projectButton(page, 'Qamar patient portal')).toHaveAccessibleName(/31 Aug in the contract/);
+  await expect(projectButton(page, 'Qamar patient portal')).toHaveAccessibleName(/31\sAug in the contract/);
   await expect(projectButton(page, 'Qamar patient portal')).not.toHaveAccessibleName(/Dec|Sep|pace|plan/);
-  await expect(page.getByRole('main')).not.toContainText(/26 Sep|8 Dec|at the pace|goes to plan/);
+  await expect(page.getByRole('main')).not.toContainText(/26\sSep|8\sDec|at the pace|goes to plan/);
 });
 
 test('the plan reads right to left in Arabic', async ({ page }) => {

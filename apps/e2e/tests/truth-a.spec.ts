@@ -117,12 +117,12 @@ for (const locale of ['en', 'ar'] as const) {
     // A finished project has one date, the day it was delivered; the client's acceptance on 3 November is not counted as lateness (E164).
     const finished = await open(browser, 'hana', '/today', { locale, project: QLR });
     await expectPage(finished, locale === 'en' ? 'Today' : 'اليوم');
-    await expect(projectButton(finished, 'Qamar lab results app')).toHaveAccessibleName(locale === 'en' ? /28 Oct 2026/ : /28 أكتوبر 2026/);
-    const never = locale === 'en' ? /161|30 Apr/ : /161|30 أبريل/;
+    await expect(projectButton(finished, 'Qamar lab results app')).toHaveAccessibleName(locale === 'en' ? /28\sOct\s2026/ : /28\sأكتوبر\s2026/);
+    const never = locale === 'en' ? /161|30\sApr/ : /161|30\sأبريل/;
     await expect(finished.getByRole('main')).not.toContainText(never);
     await finished.goto('/today/all');
     const row = finished.getByRole('main').getByRole('button', { name: /^\u2068?Qamar lab results app/ });
-    await expect(row).toHaveAccessibleName(locale === 'en' ? /28 Oct 2026 28 days late/ : /28 أكتوبر 2026/);
+    await expect(row).toHaveAccessibleName(locale === 'en' ? /28\sOct\s2026 28\sdays late/ : /28\sأكتوبر\s2026/);
     await expect(row).not.toHaveAccessibleName(never);
   });
 }
@@ -133,7 +133,7 @@ test('TA2: late and at risk are counted once: 5 and 3 on every page, and one’s
   await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: new RegExp(`^${DESIGN}, .*24 days late`) })).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: new RegExp(`^${PROTOTYPE}, .*28 days late`) })).toBeVisible();
-  await expect(page.getByRole('main')).not.toContainText(/\d late|\d late tasks|\d at risk/);
+  await expect(page.getByRole('main')).not.toContainText(/\d\slate|\d\sat risk/);
   const sentence = 'Of the 12 commitments planned to have started by now, 5 are late and 3 at risk';
   await page.goto('/run');
   await expect(page.getByTestId('work-card')).toContainText(sentence);
@@ -147,7 +147,7 @@ test('TA2: late and at risk are counted once: 5 and 3 on every page, and one’s
   // Yousef's own page counts Yousef's tasks alone.
   const yousef = await open(browser, 'yousef', '/today');
   await expect(heading(yousef, 'One of your tasks is past its date')).toBeVisible();
-  await expect(yousef.getByRole('main')).not.toContainText(/\d late/);
+  await expect(yousef.getByRole('main')).not.toContainText(/\d\slate/);
   await yousef.goto('/run/tasks');
   await expect(yousef.getByRole('main')).toContainText('8 tasks · 1 late');
   await expect(yousef.getByRole('main')).not.toContainText('5 late');
