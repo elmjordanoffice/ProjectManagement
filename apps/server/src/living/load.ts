@@ -363,6 +363,7 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
       sourceLabel: t.deadline && t.deadlineSource ? { kind: 'written', source: t.deadlineSource } : { kind: 'plan', taskName: t.name },
       done: t.status === 'done',
       doneOn: t.doneOn,
+      delivered: t.delivered,
       remindDays: DEFAULT_REMIND_DAYS,
     }));
   const payments = (

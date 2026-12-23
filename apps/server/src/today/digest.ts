@@ -139,11 +139,11 @@ function managersOwn(list: Awaited<ReturnType<Caller['commitments']['list']>>, n
 
 /**
  * A client's or vendor's side, as their guest home reads it through their party: what their side owes and
- * has not kept. One that cannot start yet says what it waits for, as far as their page tells, and is not late.
+ * has neither kept nor delivered. One that cannot start yet says what it waits for, as far as their page tells, and is not late.
  */
 function guestOwes(party: Awaited<ReturnType<Caller['commitments']['party']>>): TodayCommitment[] {
   return party.commitments
-    .filter((c) => c.relation === 'owes' && !c.kept)
+    .filter((c) => c.relation === 'owes' && !c.kept && !c.delivered)
     .sort((a, b) => (a.due ?? '9999-12-31').localeCompare(b.due ?? '9999-12-31') || a.name.localeCompare(b.name))
     .map((c, i) => ({
       taskId: c.taskId,
