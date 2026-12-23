@@ -31,7 +31,7 @@ export function ScopeTable({ seen, acts, back }: { seen: ScopeSeen; acts: ScopeA
       { id: 'how', title: w.board.how, width: 250, cell: (one) => <Stands one={one} today={today} /> },
       { id: 'checks', title: p.checks, width: 90, end: true, cell: ({ steps }) => note(steps.checks.length ? `${formatNumber(locale, steps.passed)}/${formatNumber(locale, steps.checks.length)}` : null), sort: ({ steps }) => steps.passed },
       { id: 'work', title: w.table.milestone, width: 210, cell: ({ work }) => (work ? <Facts of={[isolateName(locale, work.name), work.on ? slipDue({ locale, today }, { on: work.on, or: work.or }, true) : null, work.linked ? null : w.board.suggestedDay]} /> : null), sort: ({ work }) => work?.on ?? null },
-      day('delivered', p.delivered, ({ steps }) => steps.deliverable.deliveredOn),
+      day('delivered', p.delivered, ({ steps, work }) => steps.deliverable.deliveredOn ?? work?.delivered?.on ?? null),
       day('review', p.reviewEnds, ({ steps }) => steps.deliverable.reviewEnds),
       day('accepted', p.accepted, ({ steps }) => steps.deliverable.acceptedOn),
       { id: 'fee', title: w.table.fee, width: 120, end: true, cell: ({ fee }) => note(fee === null ? null : fee ? feeShare(locale, fee) : w.board.none), sort: ({ fee }) => fee },

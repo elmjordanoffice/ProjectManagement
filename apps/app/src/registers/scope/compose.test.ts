@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { composeEdge, composeScope, requestStones, standingRequest } from './compose';
-import { check, contract, dates, deliverables, excusedGap, gaps, item, ITEMS, linked, openGap, reads, request, TEST, TITLE, TODAY } from './test/qamar';
+import { check, contract, dates, deliverables, deliveredWork, excusedGap, gaps, item, ITEMS, linked, openGap, reads, request, TEST, TITLE, TODAY } from './test/qamar';
 
 const one = (seen: ReturnType<typeof composeScope>, id: string) => seen.deliverables.find((x) => x.id === id)!;
 
@@ -46,10 +46,16 @@ describe('composeScope', () => {
   });
 
   it('isn’t late once it was handed over, and is again when it came back with defects', () => {
-    const delivered = (status: 'delivered' | 'defects') =>
-      composeScope(reads({ deliverables: deliverables({ design: linked('design', { deliveredOn: '2027-03-09', reviewEnds: '2027-03-23' }) }), deliveries: [{ task: { id: 'm-design' }, status }] }));
-    expect(one(delivered('delivered'), 'design')).toMatchObject({ returned: false, work: { late: 0, linked: true } });
-    expect(one(delivered('defects'), 'design')).toMatchObject({ returned: true, work: { late: 3 } });
+    const design = deliverables({ design: linked('design', { deliveredOn: '2027-03-09', reviewEnds: '2027-03-23' }) });
+    const waits = composeScope(reads({ deliverables: design, tasks: deliveredWork('design', '2027-03-09'), deliveries: [{ task: { id: 'm-design' }, status: 'delivered' }] }));
+    expect(one(waits, 'design')).toMatchObject({ returned: false, work: { late: 0, linked: true, delivered: { on: '2027-03-09', daysAfter: 2, to: 'client' } } });
+    const back = composeScope(reads({ deliverables: design, deliveries: [{ task: { id: 'm-design' }, status: 'defects' }] }));
+    expect(one(back, 'design')).toMatchObject({ returned: true, work: { late: 3, delivered: null } });
+  });
+
+  it('knows that the milestone only suggested for one was delivered and waits', () => {
+    const { steps, work } = one(composeScope(reads({ tasks: deliveredWork('design', '2027-03-09') })), 'design');
+    expect([steps.deliverable.deliveredOn, work]).toMatchObject([null, { linked: false, late: 0, delivered: { on: '2027-03-09' } }]);
   });
 
   it('says how many checks were open when it was accepted, until someone says that this is fine', () => {

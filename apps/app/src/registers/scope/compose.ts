@@ -4,7 +4,7 @@
  * it; the contract's own tests, offered to what they are about; and the rules that a delivery and a request follow.
  */
 import type { StoneState } from '@almodeer/charts';
-import { answerWithin, deliverablesTested, feeShareWith, missingFiles, type ChangeStatus, type ItemFields } from '@almodeer/domain';
+import { answerWithin, deliverablesTested, feeShareWith, missingFiles, type ChangeStatus, type Delivered, type ItemFields } from '@almodeer/domain';
 import { daysPast } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { DatesView } from '../../living/data';
@@ -35,8 +35,10 @@ export interface DeliverableWork {
   /** The day the contract or the plan gives it, and the second while the contract gives two. */
   on: string | null;
   or: string | null;
-  /** Days past it, while nothing is delivered. */
+  /** Days past it, while the plan calls it late. */
   late: number;
+  /** Its delivery, while it waits for its party: neither late nor done. */
+  delivered: Delivered | null;
 }
 
 export interface ScopeDeliverable {
@@ -118,7 +120,7 @@ export interface ScopeReads {
   items: readonly ReadItem[];
   tasks: readonly PlanTask[];
   dates: DatesView;
-  /** What was handed over: it waits for its answer and isn't late, unless it came back. */
+  /** What was handed over, and whether it came back. */
   deliveries: readonly { task: { id: string }; status: 'delivered' | 'accepted' | 'deemed' | 'defects' }[];
   links: readonly Link[];
 }
@@ -170,7 +172,6 @@ export function composeScope({ readOnly, deliverables: read, checks, gaps, items
     const or = days.find((day) => day !== on) ?? null;
     const last = or && or > (on ?? '') ? or : on;
     const delivery = deliveries.find((one) => one.task.id === workId)?.status;
-    const waits = task?.status !== 'done' && (delivery === undefined || delivery === 'defects');
     const open = gaps.open.find((gap) => gap.check === 'accepted_with_open_checks' && gap.target.kind === 'deliverable' && gap.target.key === key);
     return {
       id: factId,
@@ -184,7 +185,7 @@ export function composeScope({ readOnly, deliverables: read, checks, gaps, items
       openWhenAccepted: open?.params.count ?? 0,
       openFine: excuse('accepted_with_open_checks', key),
       returned: delivery === 'defects',
-      work: workId && (task || deliverable.suggested) ? { id: workId, name: task?.name ?? deliverable.suggested!.name, linked: deliverable.taskId !== null, linkId: linkOf(label, workId), on, or, late: waits && last && last < today ? daysPast(last, today) : 0 } : null,
+      work: workId && (task || deliverable.suggested) ? { id: workId, name: task?.name ?? deliverable.suggested!.name, linked: deliverable.taskId !== null, linkId: linkOf(label, workId), on, or, late: task?.late && last && last < today ? daysPast(last, today) : 0, delivered: task?.delivered ?? null } : null,
       fee: feeShareWith({ title: label, workId }, terms, milestones),
     };
   });

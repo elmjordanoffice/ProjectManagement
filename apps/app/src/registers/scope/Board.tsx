@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { aroundClause, deliverableStands, feeShare, formatNumber, interpolate, isolateName, scopePageWords, slipDue, slipLateness } from '@almodeer/i18n';
+import { aroundClause, deliverableStands, feeShare, formatNumber, interpolate, isolateName, scopePageWords, slipDay, slipDue, slipLateness } from '@almodeer/i18n';
 import { Stones } from '../../drawings';
 import { Act, Facts, useLook, usePage, Words } from '../../kit';
 import { Clause } from '../clauses';
@@ -171,9 +171,9 @@ function Standing({ one, today }: { one: ScopeDeliverable; today: string }) {
   );
 }
 
-function Work({ one: { name, work }, by, mixed, label, today, readOnly, onWork, onLink }: { one: ScopeDeliverable; by: string; mixed: boolean; label: boolean; today: string; readOnly: boolean; onWork: (id: string) => void; onLink: () => void }) {
+function Work({ one: { name, steps, work }, by, mixed, label, today, readOnly, onWork, onLink }: { one: ScopeDeliverable; by: string; mixed: boolean; label: boolean; today: string; readOnly: boolean; onWork: (id: string) => void; onLink: () => void }) {
   const { locale } = useLook();
-  const w = scopePageWords(locale).board;
+  const { board: w, state } = scopePageWords(locale);
   if (!work)
     return readOnly ? null : (
       <Act small onPress={onLink} said={interpolate(w.linkSaid, { name: isolateName(locale, name) })}>
@@ -181,6 +181,8 @@ function Work({ one: { name, work }, by, mixed, label, today, readOnly, onWork, 
       </Act>
     );
   const says = work.linked ? w.either : w.suggested;
+  // Linked, how it will be accepted says already that it was delivered, and by when its answer is due.
+  const handed = steps.deliverable.deliveredOn ? null : work.delivered;
   return (
     <View>
       {label ? (
@@ -189,7 +191,7 @@ function Work({ one: { name, work }, by, mixed, label, today, readOnly, onWork, 
         </Words>
       ) : null}
       <Opens small to={{ onPress: () => onWork(work.id) }} name={work.name} said={`${says}: ${isolateName(locale, work.name)}`} />
-      <Facts of={[mixed && !label && !work.linked ? w.suggestedDay : null, work.on ? slipDue({ locale, today }, { on: work.on, or: work.or }, true) : null, work.late ? <Late key="late" days={work.late} /> : null]} />
+      <Facts of={[mixed && !label && !work.linked ? w.suggestedDay : null, work.on ? slipDue({ locale, today }, { on: work.on, or: work.or }, true) : null, work.late ? <Late key="late" days={work.late} /> : null, handed ? interpolate(state.delivered, { day: slipDay({ locale, today }, handed.on, true) }) : null]} />
     </View>
   );
 }

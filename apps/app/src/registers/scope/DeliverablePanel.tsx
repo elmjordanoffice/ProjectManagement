@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { QUALITY_STATUSES, type QualityStatus } from '@almodeer/domain';
-import { feeShare, formatNumber, interpolate, isolateName, pluralise, scopePageWords, slipDay, slipDue, slipLateness } from '@almodeer/i18n';
+import { deliveredText, feeShare, formatNumber, interpolate, isolateName, pluralise, scopePageWords, slipDay, slipDue, slipLateness } from '@almodeer/i18n';
 import { Stone } from '../../drawings';
 import { Act, Acts, Answers, Facts, Field, Go, Heading, Lines, Panel, Quote, Row, Rows, Second, useLook, Words } from '../../kit';
 import { DayField } from '../../kit/parts/DayField';
@@ -89,6 +89,7 @@ export function DeliverablePanel({ seen: { today, readOnly }, one, onClose, onAd
                 <Lines
                   of={[
                     <Facts key="day" of={[work.linked ? null : words.board.suggested, work.on ? slipDue({ locale, today }, { on: work.on, or: work.or }) : null, work.late ? <Late key="late" days={work.late} /> : null]} />,
+                    work.delivered ? deliveredText(locale, work.delivered) : null,
                     fee ? interpolate(w.fee, { percent: feeShare(locale, fee) }) : null,
                   ]}
                 />

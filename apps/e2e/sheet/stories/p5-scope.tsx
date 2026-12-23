@@ -9,7 +9,7 @@ import { ReaderChecks } from '@/registers/scope/ReaderChecks';
 import { ScopeFrame, type ScopeViews } from '@/registers/scope/ScopeFrame';
 import { ScopeTable } from '@/registers/scope/ScopeTable';
 import { ScopeView, type ScopeViewProps } from '@/registers/scope/ScopeView';
-import { check, contract, dates, deliverables, excusedGap, gaps, ITEMS, linked, openGap, reads, request, TEST, TITLE, TODAY } from '@/registers/scope/test/qamar';
+import { check, contract, dates, deliverables, deliveredWork, excusedGap, gaps, ITEMS, linked, openGap, reads, request, TEST, TITLE, TODAY } from '@/registers/scope/test/qamar';
 import type { Stories } from '../story';
 import { manager, whole } from './frame';
 
@@ -62,6 +62,7 @@ const underway: Partial<ScopeReads> = {
     ],
   },
   gaps: gaps([excusedGap('training', 'The trainers sign for them at the end of each session')], [openGap('design', 1)]),
+  tasks: deliveredWork('uat', '2027-03-05').map((one) => (one.id === 'm-design' ? { ...one, status: 'done', late: false } : one)),
   deliveries: [
     { task: { id: 'm-design' }, status: 'deemed' },
     { task: { id: 'm-uat' }, status: 'delivered' },
@@ -91,6 +92,7 @@ const stories: Stories = {
   scope: scope(),
   set: scope({ checks: { canManage: true, checks: [carried('uat'), carried('production')], drafts: [] } }),
   underway: scope(underway),
+  delivered: scope({ tasks: deliveredWork('design', '2027-03-09') }),
   excused: scope({ gaps: gaps(['design', 'uat', 'production', 'training', 'handbook'].map((id) => excusedGap(id, 'Agreed with the client'))) }),
   found: scope({ deliverables: { ...deliverables(), deliverables: [] }, items: ITEMS.map((fact) => ({ ...fact, reviewStatus: 'proposed' as const })) }),
   none: scope({ deliverables: { ...deliverables(), deliverables: [] }, items: [] }),

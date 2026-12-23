@@ -1,4 +1,4 @@
-import type { ContractItemKind, ItemFields, QualityStatus } from '@almodeer/domain';
+import { deliveredOf, type ContractItemKind, type ItemFields, type QualityStatus } from '@almodeer/domain';
 import type { DatesView } from '../../../living/data';
 import type { ChangeItem } from '../../../money/data';
 import type { Check, DeliverablesData, GapList } from '../../data';
@@ -162,7 +162,17 @@ export const check = (id: string, on: string, words: string, status: QualityStat
   ...more,
 });
 
-const task = (id: string, name: string, due: string, milestone: boolean, deadlines: readonly string[] = [due]) => ({ id, name, milestone, summary: false, status: 'not_started', due, deadlines: milestone ? deadlines.map((date) => ({ date, source: '' })) : [] });
+const task = (id: string, name: string, due: string, milestone: boolean, deadlines: readonly string[] = [due]) => ({
+  id,
+  name,
+  milestone,
+  summary: false,
+  status: 'not_started',
+  due,
+  deadlines: milestone ? deadlines.map((date) => ({ date, source: '' })) : [],
+  late: due < TODAY,
+  delivered: null,
+});
 
 export const TASKS = [
   task('m-design', 'Solution design accepted', '2027-03-07', true),
@@ -174,6 +184,10 @@ export const TASKS = [
 ] as unknown as ScopeReads['tasks'];
 
 const rule = (id: string, event: string, owedBy: string, clause: string, more: object = {}) => ({ rule: { id, mode: 'on_event', status: 'active', event, owedBy, offset: { n: 10, unit: 'working_days', direction: 'after' }, clause, fact: null, onSilence: 'nothing', silence: null, ...more } });
+
+/** The plan, one of its milestones delivered and waiting for the client. */
+export const deliveredWork = (id: string, on: string): ScopeReads['tasks'] =>
+  TASKS.map((one) => (one.id === WORK[id]![0] ? { ...one, late: false, delivered: deliveredOf({ status: one.status, deliveredOn: on, deliveredTo: 'client', dates: one.deadlines.map(({ date }) => date) }) } : one));
 
 /** The date rules that a manager confirmed: the client's ten working days to answer a delivery, and ours to weigh a request. */
 export const dates = (confirmed = true): DatesView =>
