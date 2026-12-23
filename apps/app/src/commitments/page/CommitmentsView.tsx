@@ -1,7 +1,7 @@
 import { interpolate, type CommitmentPageWords } from '@almodeer/i18n';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Drop, Filter, Menu, useLook, useTell, Words, Workbench, Tool } from '../../kit';
+import { Drop, Filter, FootBar, Menu, useLook, useTell, Words, Workbench, Tool } from '../../kit';
 import { DotsThreeIcon, FunnelSimpleIcon } from '../../ui/icons';
 import type { Asks, SayFor } from './asks';
 import { ByParty } from './ByParty';
@@ -33,6 +33,7 @@ export interface CommitmentsViewProps extends Pick<WaitBarsProps, 'contract' | '
   partyHref: (id: string) => string;
   fromToday: string;
   onExport: () => void;
+  /** The spreadsheet has been on its way for a while. */
   exporting: boolean;
   exportFailed: string | null;
   /** The weeks' count of what is at risk, for the managers. */
@@ -43,7 +44,7 @@ export interface CommitmentsViewProps extends Pick<WaitBarsProps, 'contract' | '
 /** Commitments: what each person has promised and what each promise waits for, four ways round. */
 export function CommitmentsView(props: CommitmentsViewProps) {
   const { w, pieces, view, onView, who, onWho, show, onShow, filtered, asks, sayFor, onSay, onPerson, onOpen, onExport, exporting, onTrend, children } = props;
-  const { layout } = useLook();
+  const { layout, m } = useLook();
   const tell = useTell();
   const phone = layout === 'phone';
   const tablet = layout === 'tablet';
@@ -105,6 +106,7 @@ export function CommitmentsView(props: CommitmentsViewProps) {
         )
       }
       flow={view !== 'list'}
+      foot={exporting ? <FootBar><Words as="note" weight="500">{m.transfer.preparing}</Words></FootBar> : null}
       end={
         <Menu
           label={w.tools.more}

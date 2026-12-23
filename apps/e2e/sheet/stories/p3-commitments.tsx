@@ -30,9 +30,10 @@ interface At extends PlanAs {
   saying?: string;
   filtering?: boolean;
   exportFailed?: string;
+  exporting?: boolean;
 }
 
-function Commitments({ view: first = 'people', who: whom, show: kind = 'all', manages = true, dated = false, asked = false, saying = undefined, filtering = false, exportFailed, ...as }: At) {
+function Commitments({ view: first = 'people', who: whom, show: kind = 'all', manages = true, dated = false, asked = false, saying = undefined, filtering = false, exportFailed, exporting = false, ...as }: At) {
   const { locale } = useLook();
   const w = commitmentPageWords(locale, TODAY);
   const data = commitmentsOf(as);
@@ -71,7 +72,7 @@ function Commitments({ view: first = 'people', who: whom, show: kind = 'all', ma
       contract={CONTRACT}
       links={LINKS}
       onExport={() => undefined}
-      exporting={false}
+      exporting={exporting}
       exportFailed={exportFailed ?? null}
       onTrend={manages ? () => undefined : null}
     >
@@ -193,6 +194,7 @@ const stories: Stories = {
   memberHolding: at({ reader: 'yousef', manages: false, view: 'chains' }, 'team'),
   sponsor: at({ reader: 'omar', manages: false, dated: true }, 'sponsor'),
   sponsorList: at({ reader: 'omar', manages: false, dated: true, view: 'list' }, 'sponsor'),
+  exporting: at({ exporting: true }),
   exportFailed: at({ view: 'list', exportFailed: 'The spreadsheet could not be made. Try again.' }),
   client: party(<Party />),
   clientDelivered: party(<Party rows={[row('10', 'Solution design accepted', 'owed', '2027-03-07', { owners: team('Layla Haddad'), delivered: { on: '2027-03-10', daysAfter: 3, answerBy: '2027-03-24' } }), ...SALMA.filter((r) => r.taskId !== '10' && r.taskId !== '7' && r.taskId !== '9')]} />),

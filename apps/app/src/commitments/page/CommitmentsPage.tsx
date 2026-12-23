@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { commitmentPageWords, interpolate } from '@almodeer/i18n';
 import { Loading, Nothing, NotLoaded, Panel, useInFrame, useLook, useTell, Workbench } from '../../kit';
 import { openFileLink } from '../../lib/files';
@@ -52,12 +52,28 @@ function useExport() {
   const { locale, m } = useLook();
   const { project } = useSession();
   const tell = useTell();
+  const [slow, setSlow] = useState(false);
   const link = useMutation(trpc.transfer.commitmentsExportLink.mutationOptions({ meta: asksForFile, onSuccess: ({ url }) => openFileLink(url), onError: () => tell(m.transfer.failed) }));
+  const { isPending } = link;
+  const preparing = m.transfer.preparing;
+  useEffect(() => {
+    if (!isPending) return;
+    const wait = setTimeout(() => {
+      setSlow(true);
+      tell(preparing);
+    }, 400);
+    return () => {
+      clearTimeout(wait);
+      setSlow(false);
+    };
+  }, [isPending, tell, preparing]);
   return {
-    exporting: link.isPending,
+    exporting: isPending,
+    /** It has taken long enough to say so. */
+    slow,
     failed: link.isError ? m.transfer.failed : null,
     onExport: () => {
-      if (project && !link.isPending) link.mutate({ projectId: project.id, language: locale });
+      if (project && !isPending) link.mutate({ projectId: project.id, language: locale });
     },
   };
 }
@@ -152,7 +168,7 @@ function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
       contract={plan.contractFinish}
       links={plan.links.map((l) => ({ from: l.predecessorId, to: l.successorId, ends: l.type }))}
       onExport={saving.onExport}
-      exporting={saving.exporting}
+      exporting={saving.slow}
       exportFailed={saving.failed}
       onTrend={manages ? () => setTrend(true) : null}
     >

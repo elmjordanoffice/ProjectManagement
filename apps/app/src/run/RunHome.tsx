@@ -61,12 +61,13 @@ function Loaded({ data, plan, readAt, pages }: { data: CommitmentsData; plan: Pl
   const soon = later(data.today, SOON);
   const unheard = (heard.data?.lines ?? []).flatMap((l) => (l.kind === 'commitment' && l.neededOn <= soon && !l.asked ? (pieces.byId.get(l.recordId) ?? []) : [])).filter((c) => c.state !== 'late' && c.state !== 'done');
   const lines = useLines(data, pieces);
+  const lead = leadOf(pieces, unheard.length);
   return (
     <RunView
       w={w}
       cw={cw}
       pieces={pieces}
-      lead={leadOf(pieces, unheard.length)}
+      lead={lead}
       unheard={unheard}
       asks={asks}
       sayFor={say.sayFor}
@@ -74,7 +75,8 @@ function Loaded({ data, plan, readAt, pages }: { data: CommitmentsData; plan: Pl
       onOpen={task.open}
       calendar={calendarOf(plan.calendar.workingWeekdays, plan.calendar.holidays)}
       contract={contractDays(plan.tasks)}
-      pages={pages.filter((page) => page.key !== 'commitments').map(lines)}
+      // The way to Commitments stands with what is said of them, so only a project with none has it among the other pages.
+      pages={pages.filter((page) => page.key !== 'commitments' || lead.kind === 'none').map(lines)}
       end={
         moved ? (
           <Act small onPress={() => setLooking(true)}>

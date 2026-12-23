@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { DEMO, USERS, heading, showMore, signInAs, trpc, waitingForDecision } from './helpers';
 
@@ -417,7 +417,8 @@ test('a client lands on what their side owes most urgently, checks in right ther
 test('Commitments opens on who waits on whom, and each person shows what they wait for and who waits for them', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/commitments');
   const views = page.getByRole('group', { name: 'How to see it' });
-  await expect(views.getByRole('button')).toHaveText(['Who waits on whom', 'Holding others up', 'List', 'By party']);
+  await expect(views.getByRole('button')).toHaveCount(4);
+  for (const [i, name] of ['Who waits on whom', 'Holding others up', 'List', 'By party'].entries()) await expect(views.getByRole('button').nth(i)).toHaveAccessibleName(name);
   await expect(views.getByRole('button', { name: 'Who waits on whom', pressed: true })).toBeVisible();
   // It starts with the reader; another person is one press away, and has an address, so Back works.
   const people = page.getByRole('group', { name: 'Whose promises' });
@@ -440,8 +441,9 @@ test('what holds others up names each late piece once, how much waits behind it,
     [SDD, 'Yousef Karim'],
     [UX, 'Dana Yassin'],
   ] as const) {
-    const card = page.getByRole('region', { name: who });
-    await expect(card.getByRole('button', { name })).toBeVisible();
+    const card = page.getByRole('group', { name, exact: true });
+    await expect(card).toContainText(who);
+    await expect(card.getByRole('button', { name, exact: true })).toBeVisible();
     await expect(card.getByText(/^\d+ days late$/)).toBeVisible();
     await expect(card.getByText(/^\d+ wait behind it$/)).toBeVisible();
   }
@@ -456,15 +458,16 @@ test('the Commitments list stands in groups by cause, its words choose what is l
   await expect(page.getByRole('button', { name: 'List', pressed: true })).toBeVisible();
   // On a wide screen the list is a table (UX-48), each group headed by why its rows stand where they do.
   const table = page.getByRole('table', { name: 'Commitments, by cause' });
-  await expect(table.getByRole('heading')).toHaveText(['Late on their own', 'Held up by earlier work', 'Not due yet', 'Kept']);
+  await expect(table.getByRole('heading')).toHaveText(['Late on their own', 'Held up by earlier work', 'At risk', 'Not due yet', 'Kept']);
   await expect(table.getByRole('columnheader')).toHaveText(['Commitment', 'Owner', 'Due', 'Lands', 'State', 'Owner’s word']);
   const show = page.getByRole('group', { name: 'Show' });
   await show.getByRole('button', { name: 'Late 5' }).click();
   await expect(page).toHaveURL(/show=late/);
   const rows = table.getByRole('row').filter({ has: page.getByRole('cell') });
   await expect(rows).toHaveCount(5);
-  await show.getByRole('button', { name: 'At risk 3' }).click();
-  await expect(rows).toHaveCount(3);
+  // Three can't start on their dates, and Yousef said one of theirs is at risk in the journey before.
+  await show.getByRole('button', { name: 'At risk 4' }).click();
+  await expect(rows).toHaveCount(4);
   await show.getByRole('button', { name: /^All/ }).click();
   const due = table.getByRole('columnheader', { name: 'Due' });
   await expect(due).toHaveAttribute('aria-sort', 'none');
@@ -582,29 +585,30 @@ test('every brief for the meetings ahead is listed, and briefs for earlier meeti
 });
 
 test('the team and a client each export the commitments they see as a spreadsheet', async ({ page }) => {
-  const exportSheet = async () => {
+  const exportSheet = async (press: Locator) => {
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export to Excel' }).click();
+    await press.click();
     const file = await download;
     return { name: file.suggestedFilename(), bytes: await readFile((await file.path())!) };
   };
   await signInAs(page, USERS.layla.email, '/run/commitments');
   await expect(heading(page, 'Commitments')).toBeVisible();
-  const team = await exportSheet();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  const team = await exportSheet(page.getByRole('menuitem', { name: 'Export to Excel', exact: true }));
   expect(team.name).toBe('QPP Commitments.xlsx');
   expect(team.bytes.subarray(0, 2).toString()).toBe('PK');
 
-  // A client's representative gets their own side, from the same button on their page.
+  // A client's representative gets their own side, from the button on their page.
   await page.context().clearCookies();
   await signInAs(page, USERS.salma.email, '/run/commitments');
   await expect(page.getByRole('list', { name: 'What your side owes' })).toBeVisible();
-  const client = await exportSheet();
+  const client = await exportSheet(page.getByRole('button', { name: 'Export to Excel', exact: true }));
   expect(client.name).toBe('QPP Commitments.xlsx');
   expect(client.bytes.subarray(0, 2).toString()).toBe('PK');
   expect(client.bytes.equals(team.bytes)).toBe(false);
 });
 
-test('on a phone, Export to Excel in the bar shows that it is preparing the file, and a second tap starts no second export', async ({ page }) => {
+test('on a phone, Export to Excel says that it is preparing the file, and a second tap starts no second export', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   let asked = 0;
   let release = () => {};
@@ -619,14 +623,18 @@ test('on a phone, Export to Excel in the bar shows that it is preparing the file
   );
   await signInAs(page, USERS.layla.email, '/run/commitments');
   await expect(heading(page, 'Commitments')).toBeVisible();
-  const exportButton = page.getByRole('button', { name: 'Export to Excel' });
-  await exportButton.click();
-  await expect(exportButton).toHaveAttribute('aria-busy', 'true');
-  await exportButton.click({ force: true });
+  const exportIt = async () => {
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Export to Excel', exact: true }).click();
+  };
+  await exportIt();
+  const preparing = page.getByRole('region', { name: 'Commitments', exact: true }).getByText('Preparing the file', { exact: true });
+  await expect(preparing).toBeVisible();
+  await exportIt();
   await expect.poll(() => asked).toBe(1);
   release();
-  await expect(page.getByText('The file couldn’t be prepared. Try again.')).toBeVisible();
-  await expect(exportButton).not.toHaveAttribute('aria-busy', 'true');
+  await expect(page.getByRole('alert').getByText('The file couldn’t be prepared. Try again.')).toBeVisible();
+  await expect(preparing).toHaveCount(0);
   expect(asked).toBe(1);
 });
 
