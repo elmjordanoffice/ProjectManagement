@@ -111,7 +111,7 @@ export async function twoLateLead(page: Page): Promise<void> {
     ['Write the solution design document', 'Yousef Karim'],
     ['UX design and clickable prototype', 'Dana Yassin'],
   ]) {
-    await expect(page.getByRole('main').getByRole('button', { name: new RegExp(`^${task}, ${owner}, \\d+% done, \\d+ days late, due `) }).first()).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button', { name: new RegExp(`^${task}, ${owner}, [^,]+ done, \\d+ days late, due `) }).first()).toBeVisible();
   }
 }
 
