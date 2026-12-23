@@ -76,9 +76,15 @@ function find(page: Page): Promise<Seen[]> {
       const read = colours.filter(solid).map((colour) => numbers(colour).slice(0, 3) as Colour);
       if (read.length && boxes.length) seen.push({ words, colours: read, boxes, needs });
     };
+    /** Whether the edge of what scrolls runs through the words. They are read once they are whole, and past that edge something else stands. */
+    const halved = (el: Element | null, at: DOMRect): boolean => {
+      if (!el || panes.includes(el as HTMLElement)) return false;
+      const box = el.getBoundingClientRect();
+      return (getComputedStyle(el).overflowY !== 'visible' && (at.top < box.top - 1 || at.bottom > box.bottom + 1)) || halved(el.parentElement, at);
+    };
     const word = (el: Element, at: DOMRect, words: string, colour: string) => {
       const here = over(at.x + at.width / 2, at.y + at.height / 2);
-      if (at.width >= 2 && at.height >= 2 && here.includes(el) && paneOf(here[0]) === paneOf(el)) add(words, [colour], [[at.x, at.y + 1, at.width, at.height - 2]], 4.5);
+      if (at.width >= 2 && at.height >= 2 && !halved(el.parentElement, at) && here.includes(el) && paneOf(here[0]) === paneOf(el)) add(words, [colour], [[at.x, at.y + 1, at.width, at.height - 2]], 4.5);
     };
     for (const pane of panes) {
       const texts = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
