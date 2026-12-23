@@ -94,11 +94,10 @@ export const MIN_QUOTE_LENGTH = 10;
 
 /**
  * Finds a quote word for word in a passage. Returns the exact offsets in the passage text, or why
- * the quote was not accepted. Quotes that skip words (an ellipsis inside) are refused.
+ * the quote was not accepted. One that is not there and has an ellipsis in it skips words.
  */
 export function findQuote(passage: string, quote: string): QuoteMatch {
   const original = quote.normalize('NFC').trim();
-  if (ELLIPSIS.test(original)) return { ok: false, reason: 'elided' };
   const hay = fold(passage);
   // The quote as given first; then without quote marks the model may have wrapped around it.
   const candidates = [original, original.replace(QUOTE_EDGES, '')];
@@ -113,7 +112,7 @@ export function findQuote(passage: string, quote: string): QuoteMatch {
     if (at >= 0) return { ok: true, start: hay.starts[at]!, end: hay.ends[at + needle.length - 1]! };
     reason = 'not_found';
   }
-  return { ok: false, reason };
+  return { ok: false, reason: ELLIPSIS.test(original) ? 'elided' : reason };
 }
 
 /** Arabic script letters, including presentation forms. */

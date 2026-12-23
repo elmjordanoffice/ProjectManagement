@@ -43,6 +43,21 @@ describe('findQuote', () => {
     expect(findQuote(passage, 'The Client shall pay … within forty-five (45) days')).toEqual({ ok: false, reason: 'elided' });
   });
 
+  it('finds words that trail off as they were written, however the dots are drawn, and calls elided only what is not there', () => {
+    for (const [text, quote] of [
+      ['Section 5 is done. I will send the interface list by Thursday...', 'I will send the interface list by Thursday...'],
+      ['I will send the interface list by Thursday…', 'I will send the interface list by Thursday...'],
+      ['I will send the interface list... by Thursday.', '“the interface list… by Thursday”'],
+      ['انتهى القسم الخامس. سأرسل قائمة الواجهات يوم الخميس...', 'سأرسل قائمة الواجهات يوم الخميس…'],
+    ] as const) {
+      const m = findQuote(text, quote);
+      expect([quote, m.ok && text.slice(m.start, m.end).replace('…', '...')]).toEqual([quote, quote.replace(/[“”]/g, '').replace('…', '...')]);
+    }
+    expect(findQuote('I will send the interface list by Thursday.', 'I will send the interface list...')).toEqual({ ok: false, reason: 'elided' });
+    expect(findQuote('سأرسل قائمة الواجهات يوم الخميس.', 'سأرسل … يوم الخميس')).toEqual({ ok: false, reason: 'elided' });
+    expect(findQuote(passage, '…')).toEqual({ ok: false, reason: 'elided' });
+  });
+
   it('refuses a quote too short to be evidence, unless it is the whole passage', () => {
     expect(findQuote(passage, '(45) days')).toEqual({ ok: false, reason: 'too_short' });
     expect(findQuote('10% on signature', '10% on signature').ok).toBe(true);
