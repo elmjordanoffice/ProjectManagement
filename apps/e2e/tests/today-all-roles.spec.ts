@@ -9,7 +9,7 @@ import { ensureWadiGhaim } from './wadi-ghaim';
  * database made afresh with the seed, Wadi Ghaim refill app and Qamar lab results app with its knowledge
  * and benefits, on Wednesday 10 March 2027: Hana Aziz's mixed roles, a co-manager's lines on QPP and WGR
  * and a project manager's on QLR; Yousef Karim's answer in place, which QPP's own Today then counts no
- * longer; Omar Saleh's questions across his projects, answered in place; and Salma Rahman's rows, her
+ * longer; “Not this week” for a team member, the sponsor and a client's representative; Omar Saleh's questions across his projects, answered in place; and Salma Rahman's rows, her
  * side's only: a review that waits for our late work asks nothing of her until that work is done.
  */
 test.describe.configure({ mode: 'serial' });
@@ -60,6 +60,57 @@ test('T2: Hana’s QPP and WGR lines are a co-manager’s, her QLR lines a proje
   await expect(page).toHaveURL(/\/today\/review/);
   await expect(projectButton(page, 'Qamar lab results app')).toBeVisible();
   await page.context().close();
+});
+
+/** The id of a piece of the Qamar patient portal's plan, as Layla reads it. */
+async function taskId(layla: Page, name: string): Promise<string> {
+  const { tasks } = await trpc<{ tasks: { id: string; name: string }[] }>(layla.request, 'plan.get', { projectId: DEMO.project }, 'query');
+  return tasks.find((t) => t.name === name)!.id;
+}
+
+test('T2: “Not this week” lets Yousef’s late work go from what needs him until Layla asks about it, and Omar’s question until Layla reminds him', async ({ browser }) => {
+  const layla = await open(browser, 'layla', '/today/all');
+  const sdd = 'Write the solution design document';
+  const yousef = await open(browser, 'yousef', '/today');
+  const own = yousef.getByRole('main');
+  await expect(heading(yousef, 'One of your tasks is past its date')).toBeVisible();
+  await expect(mainNav(yousef).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
+  await own.getByRole('button', { name: 'Not this week', exact: true }).click();
+  // It says so in its place, with the way back, and needs nobody. Undo asks again.
+  await expect(mainNav(yousef).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
+  await own.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(mainNav(yousef).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
+  await own.getByRole('button', { name: 'Not this week', exact: true }).click();
+  await expect(mainNav(yousef).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
+  // The page no longer leads with it, and doesn't say that nothing is due: it stands in what comes next, as late as it is.
+  await yousef.reload();
+  await expect(heading(yousef, 'Nothing else is due from you this week')).toBeVisible();
+  const row = own.getByRole('region', { name: 'Next for you' }).getByRole('listitem').filter({ hasText: sdd });
+  await expect(row).toContainText('24 days late');
+  await expectAccessible(yousef);
+  // Layla's question is something new in it, so it is back.
+  await trpc(layla.request, 'notHeard.askForDate', { projectId: DEMO.project, taskIds: [await taskId(layla, sdd)] }, 'mutation');
+  await yousef.reload();
+  await expect(heading(yousef, 'One of your tasks is past its date')).toBeVisible();
+  await expect(own.getByText('Layla asked today', { exact: true })).toBeVisible();
+  await expect(mainNav(yousef).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
+  await yousef.context().close();
+
+  const omar = await open(browser, 'omar', `/sponsor?project=${DEMO.project}`);
+  const asks = omar.getByRole('main');
+  await expect(heading(omar, 'Two decisions wait for you')).toBeVisible();
+  await asks.getByRole('button', { name: /^Not this week: Ask Qamar for the interface specification/ }).click();
+  await expect(heading(omar, 'One decision waits for you')).toBeVisible();
+  await omar.reload();
+  await expect(heading(omar, 'One decision waits for you')).toBeVisible();
+  await expect(asks.getByRole('region', { name: /^Ask Qamar for the interface specification/ })).toHaveCount(0);
+  const { decisions } = await trpc<{ decisions: { id: string; question: string }[] }>(layla.request, 'decisions.list', { projectId: DEMO.project }, 'query');
+  await trpc(layla.request, 'decisions.remind', { id: decisions.find((d) => d.question.startsWith('Ask Qamar for the interface specification'))!.id, on: true }, 'mutation');
+  await omar.reload();
+  await expect(heading(omar, 'Two decisions wait for you')).toBeVisible();
+  await expect(asks.getByRole('region', { name: /^Ask Qamar for the interface specification/ })).toContainText('Reminded 10 March');
+  await omar.context().close();
+  await layla.context().close();
 });
 
 test('T2: Yousef says when his late work will be done, over the list, and QPP’s own Today counts one thing fewer too', async ({ browser }) => {
@@ -143,5 +194,14 @@ test('T2: what needs Salma is her side’s, on QPP and QLR, and nothing is asked
   await expect(page.getByRole('dialog', { name: 'Client review of the design' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(projectButton(page, 'All my projects')).toBeVisible();
+  // Put off on its own project's Today, it no longer leads there or needs her, and what comes next does.
+  await projectButton(page, 'All my projects').click();
+  await page.getByRole('menuitemradio', { name: /^Qamar patient portal/ }).click();
+  await expect(heading(page, 'One of your tasks is past its date')).toBeVisible();
+  await page.getByRole('main').getByRole('button', { name: 'Not this week', exact: true }).click();
+  await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(heading(page, /^Your (first|next) date is 23 May$/)).toBeVisible();
+  await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
   await page.context().close();
 });
