@@ -1,0 +1,3 @@
+/* Risks and issues' own arrangement; every part is the kit's. */
+.part{margin-top:44px} html[data-size=phone] .part{margin-top:36px}
+.ruler{touch-action:pan-y;cursor:grab;user-select:none} .ruler:active{cursor:grabbing} .given{display:flex;align-items:center;gap:8px} .given .grow{flex:1}

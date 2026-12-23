@@ -1,0 +1,5 @@
+.give{width:100%}
+.addrow{display:flex;align-items:center;gap:16px;width:100%;min-height:76px;padding:12px 0;text-align:start;font-weight:600;border-top:1px solid var(--hair)} li:first-child>.addrow{border-top:0} .addrow .t-note{font-weight:400} .addrow .t-note.b{font-weight:600} .addrow .stand{flex:none;width:72px} .addrow .st0{display:inline} .addrow:hover .b{text-decoration:underline;text-underline-offset:4px}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;min-height:148px;border:1.5px dashed var(--control);border-radius:var(--r-choice);text-align:center;padding:16px} .drop:hover{border-color:var(--ink)}
+.doc .part{margin-top:56px} html[data-size=phone] .doc .part{margin-top:44px}
+.ln0.ghost{border-bottom-style:dashed} .ln0.ghost b{color:var(--mute);font-weight:500} .ln0.inked b{animation:ink .2s ease-out} @keyframes ink{from{color:var(--mute)}} @media (prefers-reduced-motion:reduce){.ln0.inked b{animation:none}}

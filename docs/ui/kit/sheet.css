@@ -1,0 +1,16 @@
+/* The kit sheet's own arrangement. Nothing here is part of the house style. */
+.kit{max-width:1312px;margin-inline:auto;padding:64px 40px 96px} html[data-size=phone] .kit{padding:32px 20px 64px} [lang=ar]{font-family:"IBM Plex Sans Arabic",Inter,sans-serif}
+.kit>section{padding-top:96px} .part{margin-top:44px} .rule{max-width:680px;margin:4px 0 16px}
+.both{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px} .both.wide,html[data-size=phone] .both,html[data-size=tablet] .both{grid-template-columns:minmax(0,1fr)}
+.spec{position:relative;background:var(--paper);color:var(--ink);--paper-here:var(--paper);padding:28px;border-radius:16px;min-width:0} .spec.light{box-shadow:inset 0 0 0 1px var(--hair)} html[data-size=phone] .spec{padding:20px 16px}
+.specrow{display:flex;flex-wrap:wrap;gap:24px 32px;align-items:center} .specrow.end{align-items:flex-end} .specrow.attop{align-items:flex-start} .specrow figcaption{margin-top:8px;max-width:360px}
+.typerow{display:grid;grid-template-columns:88px minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:end;padding:18px 0;border-top:1px solid var(--hair)} html[data-size=phone] .typerow{grid-template-columns:1fr} .spline{white-space:nowrap;overflow:hidden}
+.sw{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px} .sw li{display:flex;gap:12px;align-items:center;font-size:.875rem;line-height:1.1875rem} .sw i{width:36px;height:36px;border-radius:10px;flex:none;box-shadow:inset 0 0 0 1px var(--glass-edge)} .sw code{font:500 0.8125rem/1.125rem Inter,sans-serif;color:var(--mute)} .sw .grow{flex:1} html[data-size=phone] .sw{grid-template-columns:1fr}
+.specrow figure{max-width:100%} .shot,.colpic{max-width:100%} .colpic{position:relative;border-radius:8px;background:var(--quiet);overflow:hidden} .colpic i{position:absolute;top:0;bottom:0;background:var(--accent);opacity:.18} .colpic .bar{background:var(--ink);opacity:.14;top:5px;bottom:5px;border-radius:8px}
+.step2{display:block;background:var(--ink)} .corner{display:block;width:56px;height:56px;border:1.5px solid var(--ink);border-right:0;border-bottom:0} .lifted{display:block;width:120px;height:72px;border-radius:16px;background:var(--raised)}
+.forms{display:grid;gap:44px} .formrow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:24px;padding:12px 0;border-top:1px solid var(--hair)} .forms h4{margin-bottom:8px} html[data-size=phone] .formrow{grid-template-columns:1fr;gap:6px}
+.shot{position:relative;overflow:hidden;border-radius:14px;box-shadow:0 0 0 1px var(--hair)} .shot img{display:block}
+.hold2{position:relative;display:flex;flex-wrap:wrap;gap:16px} .hold2 .menu,.hold2 .clip,.hold2 .deputy{position:static;animation:none} .hold2 .scrim{display:none} .hold2.tall .deputy{height:560px;width:400px;max-width:100%}
+.kit footer{display:flex;gap:10px;align-items:center;margin-top:72px}
+.counts{border-collapse:collapse;width:100%} .counts td{padding:9px 12px 9px 0;border-top:1px solid var(--hair);vertical-align:top} [dir=rtl] .counts td{padding:9px 0 9px 12px} .hold2 .panel{position:static;animation:none;width:400px;max-width:100%;height:auto} .hold2.tall .panel{height:600px} .hold2 .sheet{cursor:text}
+.said{margin-top:10px;max-width:920px}
