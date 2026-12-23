@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { factSaid, kindHeard, kindState } from './factsPageWords';
+import { factSaid, kindState } from './factsPageWords';
 
 const plain = (text: string | null) => text?.replace(/[\u2066-\u2069\u200f\u200e]/g, '').replace(/\u00a0/g, ' ') ?? null;
 
@@ -8,10 +8,6 @@ describe('how a kind of fact stands', () => {
     expect(kindState('en', { open: 5, kept: 2 })).toBe('5 to check');
     expect(kindState('en', { open: 0, kept: 2 })).toBe('2 confirmed');
     expect(kindState('ar', { open: 2, kept: 0 })).toBe('معلومتان للمراجعة');
-  });
-  it('says both to someone who hears it', () => {
-    expect(kindHeard('en', 'milestone', { open: 5, kept: 2 })).toBe('Milestones: 5 to check, 2 confirmed');
-    expect(kindHeard('ar', 'penalty', { open: 0, kept: 1 })).toBe('الغرامات: معلومة مؤكدة');
   });
 });
 

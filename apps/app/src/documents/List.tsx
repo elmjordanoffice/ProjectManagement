@@ -56,7 +56,7 @@ export function List({ of, files, open, gaps, only = null }: ListProps) {
         <View role="list">
           {gaps.map((g, i) => (
             <Line key={g.key} first={!i} role="listitem">
-              <FiledRow cover={(on) => <NoCover width={40} strong={on} />} name={g.words} notes={[w.page.missing]} said={g.said} to={g.onPress ? { onPress: g.onPress } : null} />
+              <FiledRow cover={(on) => <NoCover width={40} strong={on} />} name={g.words} notes={[w.page.missing]} to={g.onPress ? { onPress: g.onPress } : null} />
             </Line>
           ))}
           {shown.map((f, i) => (

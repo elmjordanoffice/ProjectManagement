@@ -31,7 +31,6 @@ export const factsPageAr: typeof factsPageEn = {
     party: 'مراجعة الأطراف',
     agreement: 'مراجعة بيانات الاتفاقية',
   },
-  heard: '{kind}: {state}',
   show: plural({ one: 'إظهار المؤكدة', two: 'إظهار المؤكدتين', few: 'إظهار {count} مؤكدة', many: 'إظهار {count} مؤكدة', other: 'إظهار {count} مؤكدة' }),
   hide: 'إخفاء المؤكدة',
   more: 'المزيد لهذه المعلومة: {fact}',

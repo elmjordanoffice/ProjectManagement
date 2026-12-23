@@ -1,6 +1,6 @@
 /** How far the checking is: what was read, kind by kind, a stone for each fact. Solid once a person confirmed it, an outline while it waits. */
 import { View } from 'react-native';
-import { factsPageWords, kindHeard, kindState } from '@almodeer/i18n';
+import { factsPageWords, kindState } from '@almodeer/i18n';
 import { corners, marks } from '@almodeer/tokens';
 import { Target, useLook, usePage, Words } from '../../kit';
 import { Stones } from '../../drawings/marks';
@@ -25,11 +25,12 @@ export function KindBoard({ kinds, onOpen }: { kinds: readonly OfKind[]; onOpen:
     <View role="list" style={{ maxWidth: WIDE + 20, marginHorizontal: -10 }}>
       {kinds.map(({ kind, open, kept }, i) => {
         const at = { open: open.length, kept: kept.length };
-        const stones = at.open + at.kept > MOST ? null : <Stones fixed size={size} of={[...kept.map(() => 'done' as const), ...open.map(() => 'open' as const)]} />;
+        // Its words say what waits. What is confirmed beside that stands in the stones alone, so they say it.
+        const stones = at.open + at.kept > MOST ? null : <Stones fixed size={size} said={at.open && at.kept ? kindState(locale, { open: 0, kept: at.kept }) : undefined} of={[...kept.map(() => 'done' as const), ...open.map(() => 'open' as const)]} />;
         return (
           <View key={kind} role="listitem">
             {i ? <View style={{ height: 1, marginHorizontal: 10, backgroundColor: c.hair }} /> : null}
-            <Target to={{ onPress: () => onOpen(kind) }} ring="inside" aria-label={kindHeard(locale, kind, at)} style={({ hovered }) => ({ minHeight: 48, flexDirection: 'row', flexWrap: stacked ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: 16, rowGap: 8, paddingHorizontal: 10, paddingVertical: 10, borderRadius: corners.field, backgroundColor: hovered ? c.hover : 'transparent' })}>
+            <Target to={{ onPress: () => onOpen(kind) }} ring="inside" style={({ hovered }) => ({ minHeight: 48, flexDirection: 'row', flexWrap: stacked ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: 16, rowGap: 8, paddingHorizontal: 10, paddingVertical: 10, borderRadius: corners.field, backgroundColor: hovered ? c.hover : 'transparent' })}>
               <View style={stacked ? { flexGrow: 1 } : { width: NAME * scale }}>
                 <Words weight="600">{w.kinds[kind]}</Words>
               </View>

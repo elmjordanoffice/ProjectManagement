@@ -19,8 +19,6 @@ export interface FiledProps {
   waits?: string | null | undefined;
   /** Where it opens. A file that holds nothing for this reader opens nothing. */
   to: Press | null;
-  /** What a screen reader hears when its name and its notes don't say it. */
-  said?: string;
 }
 
 /** What a file waits for. The stone stands on its first line. */
@@ -47,7 +45,7 @@ function Lifted({ on, children }: { on: boolean; children: ReactNode }) {
 }
 
 /** A file on its shelf: its page, its name under it, and what happened to it. The whole of it is pressed. */
-export function Filed({ cover, name, record = false, notes, waits, to, said, width, tall }: FiledProps & { width: number; /** The highest page on its line: they all stand on one foot. */ tall?: number }) {
+export function Filed({ cover, name, record = false, notes, waits, to, width, tall }: FiledProps & { width: number; /** The highest page on its line: they all stand on one foot. */ tall?: number }) {
   const { scale } = useLook();
   // In large letters a date is wider than its page, so it may turn a line between its words.
   const turns = (note: string) => (scale >= 1.5 ? note.replaceAll('\u00a0', ' ') : note);
@@ -70,7 +68,7 @@ export function Filed({ cover, name, record = false, notes, waits, to, said, wid
     </>
   );
   return to ? (
-    <Target to={to} aria-label={said} style={{ width, minWidth: 0 }}>
+    <Target to={to} style={{ width, minWidth: 0 }}>
       {({ hovered }) => inside(hovered)}
     </Target>
   ) : (
@@ -79,7 +77,7 @@ export function Filed({ cover, name, record = false, notes, waits, to, said, wid
 }
 
 /** The same as a row, where a line has no room for pages beside each other: the page small, and its words beside it. */
-export function FiledRow({ cover, name, record = false, notes, waits, to, said, high = 88, children }: FiledProps & { high?: number; /** More words, in the place of its notes. */ children?: ReactNode }) {
+export function FiledRow({ cover, name, record = false, notes, waits, to, high = 88, children }: FiledProps & { high?: number; /** More words, in the place of its notes. */ children?: ReactNode }) {
   const inside = (on: boolean) => (
     <>
       {cover(on)}
@@ -99,7 +97,7 @@ export function FiledRow({ cover, name, record = false, notes, waits, to, said, 
   );
   const box = { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: high, paddingVertical: 10 } as const;
   return to ? (
-    <Target to={to} aria-label={said} style={box}>
+    <Target to={to} style={box}>
       {({ hovered }) => inside(hovered)}
     </Target>
   ) : (

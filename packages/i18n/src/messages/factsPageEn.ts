@@ -32,8 +32,6 @@ export const factsPageEn = {
     party: 'Check the parties',
     agreement: 'Check the agreement',
   },
-  /** For someone who can't see the stones: "Milestones: 7 to check, 2 confirmed". */
-  heard: '{kind}: {state}',
   show: plural({ one: 'Show the 1 confirmed', other: 'Show the {count} confirmed' }),
   hide: 'Hide what is confirmed',
   more: 'More for this fact: {fact}',

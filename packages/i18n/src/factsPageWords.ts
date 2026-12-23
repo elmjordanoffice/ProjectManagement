@@ -1,6 +1,6 @@
 /** What the page of facts says of them (docs/ui/pages/paper.md section 6). One fact is worded as it is beside its clause. */
 import { contractPaperWords, factLine, type FactForWords } from './contractPaperWords';
-import { interpolate, isolate, pluralise, type Locale } from './format';
+import { isolate, pluralise, type Locale } from './format';
 import { factsPageAr } from './messages/factsPageAr';
 import { factsPageEn } from './messages/factsPageEn';
 
@@ -12,14 +12,6 @@ export type FactKind = keyof typeof factsPageEn.kinds;
 export function kindState(locale: Locale, { open, kept }: { open: number; kept: number }): string {
   const { state } = contractPaperWords(locale);
   return pluralise(locale, open ? state.toCheck : state.confirmed, open || kept);
-}
-
-/** The same for someone who hears it: "Milestones: 5 to check, 2 confirmed". */
-export function kindHeard(locale: Locale, kind: FactKind, { open, kept }: { open: number; kept: number }): string {
-  const w = factsPageWords(locale);
-  const { state } = contractPaperWords(locale);
-  const parts = [...(open ? [pluralise(locale, state.toCheck, open)] : []), ...(kept ? [pluralise(locale, state.confirmed, kept)] : [])];
-  return interpolate(w.heard, { kind: w.kinds[kind], state: parts.join(locale === 'ar' ? '، ' : ', ') });
 }
 
 const OWN: Partial<Record<FactKind, string>> = { scope: 'statement', acceptance_criterion: 'criterion', obligation: 'description' };

@@ -174,6 +174,9 @@ export function BeforePayment({ setup, proposal, readOnly, documentIdOf, onChoos
 
 const NONE = 'none';
 
+/** The panel is named as the page names what it opens from. */
+const titleOf = (locale: Locale, { setup }: ContractSetup): string => contractPageWords(locale).before[setup ? 'titleOnce' : 'title'];
+
 /** Each of the four chosen from every candidate the contract gives, with its own sentence. */
 export function SetupPanel({ setup, onClose }: { setup: ContractSetup; onClose: () => void }) {
   const { m, locale } = useLook();
@@ -182,7 +185,7 @@ export function SetupPanel({ setup, onClose }: { setup: ContractSetup; onClose: 
   const proposal = useQuery(trpc.contract.propose.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
   if (proposal.data) return <Choosing setup={setup} proposal={proposal.data} onClose={onClose} />;
   return (
-    <Panel open fills onClose={onClose} title={contractPageWords(locale).before.title}>
+    <Panel open fills onClose={onClose} title={titleOf(locale, setup)}>
       {proposal.isError ? <NotLoaded error={proposal.error} onRetry={() => void proposal.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 4 }]} />}
       {proposal.isError ? null : <Words hidden>{m.common.loading}</Words>}
     </Panel>
@@ -242,7 +245,7 @@ function Choosing({ setup, proposal, onClose }: { setup: ContractSetup; proposal
       open
       fills
       onClose={onClose}
-      title={w.title}
+      title={titleOf(locale, setup)}
       foot={
         <>
           <Go waiting={isPending} notYet={party && fee && vat && pay ? null : w.needsAll} onPress={send}>
@@ -266,8 +269,8 @@ function Choosing({ setup, proposal, onClose }: { setup: ContractSetup; proposal
           chosen: vat,
           onChoose: setVat,
         })}
-        {part(c.payment, proposal.paymentPeriods.length ? null : c.noPayment, {
-          label: c.payment,
+        {part(w.paid, proposal.paymentPeriods.length ? null : c.noPayment, {
+          label: w.paid,
           choices: [
             ...proposal.paymentPeriods.map((p) => ({ id: p.fact.id, words: p.unit ? daysWords(locale, p.daysToPay, p.unit) : m.payment.problems.payment_period_unclear, note: p.quotes[0] ? said(p.quotes[0].quote, p.clause, p.quotes[0].documentTitle) : p.fact.label })),
             { id: NONE, words: c.paymentNone },

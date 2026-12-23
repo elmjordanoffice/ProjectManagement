@@ -61,7 +61,7 @@ export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly H
       ))}
       {gaps.map((g, i) => {
         const w1 = wide(files.length + i);
-        return <Filed key={g.key} width={w1} tall={tall} cover={(on) => <NoCover width={w1} strong={on}>{g.words}</NoCover>} name={w.page.missing} notes={[g.note]} said={g.said} to={g.onPress ? { onPress: g.onPress } : null} />;
+        return <Filed key={g.key} width={w1} tall={tall} cover={(on) => <NoCover width={w1} strong={on}>{g.words}</NoCover>} name={w.page.missing} notes={[g.note]} to={g.onPress ? { onPress: g.onPress } : null} />;
       })}
       {end}
     </View>
@@ -90,6 +90,6 @@ export function useGaps(of: Shelved, onAdd: ((file: string) => void) | null): Ga
   const w = documentsPageWords(locale);
   return of.missing.map((f) => {
     const words = clauseLabel(locale, f.name);
-    return { key: f.name, words, note: w.page.asked, said: `${words}: ${w.page.missing}. ${interpolate(w.go.add, { file: words })}`, onPress: onAdd ? () => onAdd(f.name) : null };
+    return { key: f.name, words, note: w.page.asked, said: interpolate(w.go.add, { file: words }), onPress: onAdd ? () => onAdd(f.name) : null };
   });
 }
