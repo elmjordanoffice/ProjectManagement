@@ -309,7 +309,7 @@ const ListRow = memo(function ListRow({ row, waits, first, shape, w, today, face
       <View role="listitem" {...mark({ line: id })} style={[shell, { minHeight: 60, gap: 4 }]}>
         <View style={{ marginStart: -12, width: 44, alignItems: 'center', zIndex: 2 }}>{tick}</View>
         <View style={[LEVEL, { flex: 1, minWidth: 0, paddingVertical: 10 }]}>{name()}</View>
-        <FacesOf row={row} most={1} />
+        <FacesOf row={row} most={1} apart={chosen} />
       </View>
     );
   }
@@ -346,7 +346,7 @@ const ListRow = memo(function ListRow({ row, waits, first, shape, w, today, face
     ),
     person: (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <FacesOf row={row} />
+        <FacesOf row={row} apart={chosen} />
         {shape.mid ? null : (
           <View style={{ flex: 1 }}>
             <Parts of={[{ words: row.owners.length ? w.briefly(row.owners) : w.narrow.nobody, tone: row.owners.length ? 'ink' : 'mute' }]} faces={faces} />
@@ -357,7 +357,7 @@ const ListRow = memo(function ListRow({ row, waits, first, shape, w, today, face
     waits:
       task.status !== 'done' && !task.delivered && waits.length ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <FacesOf row={waits[0]!} most={1} />
+          <FacesOf row={waits[0]!} most={1} apart={chosen} />
           <View style={{ flex: 1 }}>{quiet(`${waits[0]!.task.name}${waits.length > 1 ? ` ${w.count(w.list.andMore, waits.length - 1)}` : ''}`)}</View>
         </View>
       ) : null,
@@ -381,13 +381,15 @@ function AddRow({ page: { w, add, setAdding, land }, id, name, from }: { page: T
   const { m } = useLook();
   const phone = from === 0;
   const [words, setWords] = useState('');
-  const [adding, setBusy] = useState(false);
-  const put = async () => {
+  // The next name can be typed while the last one is on its way; one that is refused comes back to the field.
+  const turn = useRef(Promise.resolve());
+  const put = () => {
     const next = words.trim();
-    if (!next || adding) return;
-    setBusy(true);
-    if (await add(id, next)) setWords('');
-    setBusy(false);
+    if (!next) return;
+    setWords('');
+    turn.current = turn.current.then(async () => {
+      if (!(await add(id, next))) setWords((now) => now || next);
+    });
   };
   const close = () => {
     setAdding(null);
@@ -400,9 +402,9 @@ function AddRow({ page: { w, add, setAdding, land }, id, name, from }: { page: T
   };
   return (
     <View style={{ paddingStart: phone ? 0 : from, paddingVertical: 10, maxWidth: 560, gap: 4 }} {...(isWeb ? ({ onKeyDown: leave } as object) : null)}>
-      <Field label={w.named(w.list.adding, name)} value={words} onChange={setWords} onSubmit={() => void put()} help={w.list.next} focused />
+      <Field label={w.named(w.list.adding, name)} value={words} onChange={setWords} onSubmit={put} help={w.list.next} focused />
       <Acts>
-        <Act small={!phone} onPress={() => void put()}>
+        <Act small={!phone} onPress={put}>
           {w.schedule.add}
         </Act>
         <Act small={!phone} onPress={close}>

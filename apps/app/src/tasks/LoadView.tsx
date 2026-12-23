@@ -200,9 +200,11 @@ function Weeks({ page, load, room, strip }: { page: TasksPage; load: LoadPage; r
           </View>
         </View>
       ) : null}
-      <Words as="small" tone="mute" style={{ marginTop: 22 }}>
-        {w.load.foot}
-      </Words>
+      {data.people.some((person) => uncounted(page.snapshot.tasks, person.personId, today).length) ? (
+        <Words as="small" tone="mute" style={{ marginTop: 22 }}>
+          {w.load.foot}
+        </Words>
+      ) : null}
     </View>
   );
 }

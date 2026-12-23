@@ -21,12 +21,15 @@ import type { TasksPage } from './useTasks';
 export const LEVEL = [{ position: 'static' as const }, web({ zIndex: 'auto' })];
 
 /** Whoever has it: their faces, or the place nobody has yet. */
-export function FacesOf({ row, most = 2 }: { row: Row; most?: number }) {
+export function FacesOf({ row, most = 2, apart = false }: { row: Row; most?: number; /** On a chosen row, whose grey is a colleague's own: a line of paper keeps each face a circle. */ apart?: boolean }) {
+  const { c } = useLook();
   if (!row.owners.length) return <Face size="small" />;
   return (
     <View aria-hidden style={{ flexDirection: 'row', gap: 4 }}>
       {row.owners.slice(0, most).map((name, i) => (
-        <Face key={name} initials={initialsOf(name)} side={row.sides[i]} size="small" />
+        <View key={name} style={{ borderRadius: 16, boxShadow: apart ? `0 0 0 1.5px ${c.paper}` : undefined }}>
+          <Face initials={initialsOf(name)} side={row.sides[i]} size="small" />
+        </View>
       ))}
     </View>
   );

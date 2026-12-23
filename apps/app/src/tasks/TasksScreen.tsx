@@ -31,6 +31,7 @@ import { ListView } from './ListView';
 import { LoadView, WeeksRow } from './LoadView';
 import { MineView } from './MineView';
 import { useLoad } from './useLoad';
+import { useTurnBack } from './useTurnBack';
 import { useTasks, type TasksPage } from './useTasks';
 
 /** A face's place in the row of them, and what the words and the filter beside them take. */
@@ -82,6 +83,7 @@ function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
   const load = useLoad(snapshot, view === 'workload');
   const [said, hush] = useHeard(!page.taskOpen);
   const kept = !!useProject().data?.keptSprints;
+  useTurnBack(page);
   useDraftsReady(snapshot.projectId, view === 'mine' && snapshot.myPersonId !== null);
   const empty = !snapshot.tasks.some((task) => !task.summary);
   // While an answer is asked for, that is the page's one action.
@@ -96,7 +98,9 @@ function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
   const count = empty ? undefined : view === 'mine' ? w.ownCount(mine.count) || undefined : w.schedule.count(w.schedule.tasks, snapshot.counts.tasks);
   const faces = Math.floor((size.width - columns.start - BESIDE * Math.max(1, scale)) / FACE);
   const row = empty ? undefined : view === 'workload' ? (
-    <WeeksRow page={page} load={load} />
+    load.error && !load.data ? undefined : (
+      <WeeksRow page={page} load={load} />
+    )
   ) : view === 'mine' ? undefined : phone && view === 'board' ? (
     <Filter small label={w.board.column} kinds={COLUMNS.map((id) => ({ id, words: w.schedule.statuses[id], count: inColumn(board, id) }))} chosen={page.column} onChoose={page.setColumn} />
   ) : phone ? (
@@ -125,7 +129,7 @@ function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
       views={empty ? undefined : <Filter label={w.schedule.views} kinds={views.map((id) => ({ id, words: w.view[id] }))} chosen={view} onChoose={(id) => go(id)} />}
       end={
         <>
-          <MoreMenu page={page} />
+          <MoreMenu page={page} empty={empty} />
           {!canEdit ? null : phone ? (
             <Tool icon={PlusIcon} label={w.schedule.add} onPress={add} />
           ) : (
@@ -139,7 +143,7 @@ function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
       foot={
         said || bar ? (
           <View style={{ gap: 8 }}>
-            {said ? <SaidBar said={said} w={w.schedule} onGone={hush} /> : null}
+            {said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={page.toLast} /> : null}
             {bar}
           </View>
         ) : undefined
@@ -169,19 +173,19 @@ function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
 }
 
 /** What is done now and then: the way back, and choosing several to change together. */
-function MoreMenu({ page }: { page: TasksPage }) {
+function MoreMenu({ page, empty }: { page: TasksPage; empty: boolean }) {
   const { w, canEdit, actions, several, chooseNone, chooseSeveral, phone, view, setOpen } = page;
   const s = w.schedule;
   const can = useCanUndo();
   const groups: MenuWay[][] = [
-    phone && view === 'board' ? [{ words: w.narrow.title, icon: FunnelSimpleIcon, onPress: () => setOpen('filter') }] : [],
+    phone && view === 'board' && !empty ? [{ words: w.narrow.title, icon: FunnelSimpleIcon, onPress: () => setOpen('filter') }] : [],
     canEdit
       ? [
           { words: s.undo, icon: ArrowUUpLeftIcon, directional: true, off: !can.undo, onPress: () => void actions.undo() },
           { words: s.redo, icon: ArrowUUpRightIcon, directional: true, off: !can.redo, onPress: () => void actions.redo() },
         ]
       : [],
-    canEdit ? [{ words: several ? s.stopChoosing : s.chooseSeveral, icon: CheckCircleIcon, onPress: several ? chooseNone : chooseSeveral }] : [],
+    canEdit && !empty ? [{ words: several ? s.stopChoosing : s.chooseSeveral, icon: CheckCircleIcon, onPress: several ? chooseNone : chooseSeveral }] : [],
   ];
   if (!groups.some((group) => group.length)) return null;
   return (

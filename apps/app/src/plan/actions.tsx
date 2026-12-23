@@ -366,6 +366,17 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       );
 
     /**
+     * Runs one change on several tasks. Its undo step is kept as soon as the server has answered, before
+     * the plan is fetched again: what is undone at once is this change, never the one before it.
+     */
+    const sent = <R,>(send: () => Promise<R>, step: (result: R) => UndoStep | null) =>
+      attempt(async () => {
+        const result = await send();
+        const made = step(result);
+        return { result, id: made ? keep(made) : null };
+      });
+
+    /**
      * Runs one outline change (indent, outdent, move) on each task in turn, then keeps one step that
      * runs the opposite change on each in reverse order. `exact` is false when the change cannot be
      * put back exactly; nothing is kept then. A refusal part way stops there: what was done is kept
@@ -474,15 +485,17 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
 
       deleteTasks: async (tasks) => {
         const given = tasks.map((x) => ({ taskId: x.id, version: x.version }));
-        const result = await attempt(() => client.plan.deleteTasks.mutate({ projectId, tasks: given }));
-        if (!result) return false;
-        const id = keep(
-          manyStep(
-            { trashId: result.trashId, tasks: given },
-            async (now) => ({ trashId: now.trashId, tasks: (await client.plan.restoreTasks.mutate({ trashId: now.trashId })).tasks }),
-            async (now) => ({ trashId: (await client.plan.deleteTasks.mutate({ projectId, tasks: now.tasks })).trashId, tasks: now.tasks }),
-          ),
+        const done = await sent(
+          () => client.plan.deleteTasks.mutate({ projectId, tasks: given }),
+          (result) =>
+            manyStep(
+              { trashId: result.trashId, tasks: given },
+              async (now) => ({ trashId: now.trashId, tasks: (await client.plan.restoreTasks.mutate({ trashId: now.trashId })).tasks }),
+              async (now) => ({ trashId: (await client.plan.deleteTasks.mutate({ projectId, tasks: now.tasks })).trashId, tasks: now.tasks }),
+            ),
         );
+        if (!done) return false;
+        const { result, id } = done;
         say(tasks.length === 1 && result.deleted === 1 ? interpolate(t.m.plan.deleted, { name: tasks[0]!.name }) : pluralise(t.locale, t.m.plan.deletedMany, result.deleted), id);
         return true;
       },
@@ -679,58 +692,65 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       },
 
       moveUnfinished: async (expected) => {
-        const result = await attempt(() => client.plan.moveUnfinished.mutate({ projectId, expected }));
-        if (!result) return null;
         // Undo puts back what each task held before; redo sets again what the move gave it.
-        const id = keep(
-          manyStep(
-            result.restore,
-            async (restore) => {
-              const v = versionsOf((await client.plan.restoreMovedWork.mutate({ projectId, tasks: restore })).versions);
-              return result.applied.map((a) => ({ ...a, version: v.get(a.taskId)! }));
-            },
-            async (again) => {
-              const v = versionsOf((await client.plan.restoreMovedWork.mutate({ projectId, tasks: again })).versions);
-              return result.restore.map((r) => ({ ...r, version: v.get(r.taskId)! }));
-            },
-          ),
+        const done = await sent(
+          () => client.plan.moveUnfinished.mutate({ projectId, expected }),
+          (result) =>
+            manyStep(
+              result.restore,
+              async (restore) => {
+                const v = versionsOf((await client.plan.restoreMovedWork.mutate({ projectId, tasks: restore })).versions);
+                return result.applied.map((a) => ({ ...a, version: v.get(a.taskId)! }));
+              },
+              async (again) => {
+                const v = versionsOf((await client.plan.restoreMovedWork.mutate({ projectId, tasks: again })).versions);
+                return result.restore.map((r) => ({ ...r, version: v.get(r.taskId)! }));
+              },
+            ),
         );
-        return { saved: saved(id), moved: result.moved };
+        if (!done) return null;
+        return { saved: saved(done.id), moved: done.result.moved };
       },
 
       applyScenario: async (scenarioId, version) => {
-        const result = await attempt(() => client.whatIf.applyToSchedule.mutate({ projectId, id: scenarioId, version }));
-        if (!result) return null;
-        if (!result.ok) return result;
         // Undo puts every task back while nobody has changed one since. It has no redo: applying again
         // needs the scenario worked out again, on the plan as the undo left it.
-        const id = keep({
-          before: null,
-          after: null,
-          revert: async () => {
-            const back = await client.whatIf.undo.mutate({ projectId, id: scenarioId });
-            if (!back.ok) throw new UndoRefused();
-            return null;
-          },
-        });
-        return { ok: true, saved: saved(id) };
+        const done = await sent(
+          () => client.whatIf.applyToSchedule.mutate({ projectId, id: scenarioId, version }),
+          (result) =>
+            result.ok
+              ? {
+                  before: null,
+                  after: null,
+                  revert: async () => {
+                    const back = await client.whatIf.undo.mutate({ projectId, id: scenarioId });
+                    if (!back.ok) throw new UndoRefused();
+                    return null;
+                  },
+                }
+              : null,
+        );
+        if (!done) return null;
+        if (!done.result.ok) return done.result;
+        return { ok: true, saved: saved(done.id) };
       },
 
       importPlan: async (plan, afterTaskId = null) => {
-        const result = await attempt(() => client.transfer.applyImport.mutate({ projectId, plan, afterTaskId }));
-        if (!result) return null;
         // The new tasks go together: the server takes them out only while nobody has changed them since. A redo adds them again.
-        const id = keep(
-          manyStep(
-            result.tasks,
-            async (tasks) => {
-              await client.transfer.undoImport.mutate({ projectId, tasks });
-              return tasks;
-            },
-            async () => (await client.transfer.applyImport.mutate({ projectId, plan, afterTaskId })).tasks,
-          ),
+        const done = await sent(
+          () => client.transfer.applyImport.mutate({ projectId, plan, afterTaskId }),
+          (result) =>
+            manyStep(
+              result.tasks,
+              async (tasks) => {
+                await client.transfer.undoImport.mutate({ projectId, tasks });
+                return tasks;
+              },
+              async () => (await client.transfer.applyImport.mutate({ projectId, plan, afterTaskId })).tasks,
+            ),
         );
-        return { saved: saved(id), imported: result.imported };
+        if (!done) return null;
+        return { saved: saved(done.id), imported: done.result.imported };
       },
 
       assignMany: async (selected, personId, how) => {
@@ -748,23 +768,24 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         }
         const send = (list: typeof changes, to: 'before' | 'after') =>
           client.plan.assignMany.mutate({ projectId, tasks: list.map((c) => ({ taskId: c.taskId, assignees: c[to], expected: c[to === 'after' ? 'before' : 'after'] })) });
-        const ok = await attempt(() => send(changes, 'after'));
-        if (!ok) return false;
-        const id = keep(
-          manyStep(
-            changes,
-            async (list) => {
-              await send(list, 'before');
-              return list;
-            },
-            async (list) => {
-              await send(list, 'after');
-              return list;
-            },
-          ),
+        const done = await sent(
+          () => send(changes, 'after'),
+          () =>
+            manyStep(
+              changes,
+              async (list) => {
+                await send(list, 'before');
+                return list;
+              },
+              async (list) => {
+                await send(list, 'after');
+                return list;
+              },
+            ),
         );
+        if (!done) return false;
         const name = latest()?.people.find((p) => p.id === personId)?.name ?? '';
-        say(pluralise(t.locale, how === 'add' ? t.m.plan.bulk.assignedAdd : t.m.plan.bulk.assignedReplace, changes.length, { name }), id);
+        say(pluralise(t.locale, how === 'add' ? t.m.plan.bulk.assignedAdd : t.m.plan.bulk.assignedReplace, changes.length, { name }), done.id);
         return true;
       },
 
@@ -773,19 +794,20 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         if (!snap || days === 0) return false;
         const starts = shiftedStarts(tasksIn(snap.tasks, selected), days, calendarOf(snap));
         if (starts.length === 0) return false;
-        const result = await attempt(() => client.plan.setStarts.mutate({ projectId, tasks: starts }));
-        if (!result) return false;
-        const id = keep(
-          manyStep(
-            result.restore,
-            async (restore) => {
-              const v = versionsOf((await client.plan.restoreMovedWork.mutate({ projectId, tasks: restore })).versions);
-              return starts.map((s) => ({ ...s, version: v.get(s.taskId)! }));
-            },
-            async (again) => (await client.plan.setStarts.mutate({ projectId, tasks: again })).restore,
-          ),
+        const done = await sent(
+          () => client.plan.setStarts.mutate({ projectId, tasks: starts }),
+          (result) =>
+            manyStep(
+              result.restore,
+              async (restore) => {
+                const v = versionsOf((await client.plan.restoreMovedWork.mutate({ projectId, tasks: restore })).versions);
+                return starts.map((s) => ({ ...s, version: v.get(s.taskId)! }));
+              },
+              async (again) => (await client.plan.setStarts.mutate({ projectId, tasks: again })).restore,
+            ),
         );
-        say(pluralise(t.locale, days > 0 ? t.m.plan.bulk.shiftedLater : t.m.plan.bulk.shiftedEarlier, starts.length, { days: pluralise(t.locale, t.m.plan.days, Math.abs(days)) }), id);
+        if (!done) return false;
+        say(pluralise(t.locale, days > 0 ? t.m.plan.bulk.shiftedLater : t.m.plan.bulk.shiftedEarlier, starts.length, { days: pluralise(t.locale, t.m.plan.days, Math.abs(days)) }), done.id);
         return true;
       },
 
@@ -796,17 +818,18 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           return true;
         }
         const before = new Map(tasks.map((x) => [x.id, recordedProgress(x)]));
-        const result = await attempt(() => client.plan.setProgressMany.mutate({ projectId, tasks: tasks.map((x) => ({ taskId: x.id, version: x.version, status })) }));
-        if (!result) return false;
-        const id = keep(
-          manyStep(
-            result.versions,
-            async (now) =>
-              (await client.plan.setProgressMany.mutate({ projectId, tasks: now.map((v) => ({ ...v, ...before.get(v.taskId)! })) })).versions,
-            async (now) => (await client.plan.setProgressMany.mutate({ projectId, tasks: now.map((v) => ({ ...v, status })) })).versions,
-          ),
+        const done = await sent(
+          () => client.plan.setProgressMany.mutate({ projectId, tasks: tasks.map((x) => ({ taskId: x.id, version: x.version, status })) }),
+          (result) =>
+            manyStep(
+              result.versions,
+              async (now) =>
+                (await client.plan.setProgressMany.mutate({ projectId, tasks: now.map((v) => ({ ...v, ...before.get(v.taskId)! })) })).versions,
+              async (now) => (await client.plan.setProgressMany.mutate({ projectId, tasks: now.map((v) => ({ ...v, status })) })).versions,
+            ),
         );
-        say(pluralise(t.locale, t.m.plan.bulk.statusSet, tasks.length, { status: t.m.plan.bulk.statuses[status] }), id);
+        if (!done) return false;
+        say(pluralise(t.locale, t.m.plan.bulk.statusSet, tasks.length, { status: t.m.plan.bulk.statuses[status] }), done.id);
         return true;
       },
 
@@ -818,19 +841,20 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           return true;
         }
         const add = async () => (await client.plan.addLinks.mutate({ projectId, links: wanted.map((w) => ({ ...w, type: 'FS' as const, lag: 0, lagUnit: 'd' as const })) })).links;
-        const result = await attempt(add);
-        if (!result) return false;
-        const id = keep(
-          manyStep(
-            result,
-            async (links) => {
-              await client.plan.removeLinks.mutate({ projectId, links: links.map((l) => ({ linkId: l.id, version: l.version })) });
-              return links;
-            },
-            add,
-          ),
+        const done = await sent(
+          add,
+          (result) =>
+            manyStep(
+              result,
+              async (links) => {
+                await client.plan.removeLinks.mutate({ projectId, links: links.map((l) => ({ linkId: l.id, version: l.version })) });
+                return links;
+              },
+              add,
+            ),
         );
-        say(pluralise(t.locale, t.m.plan.bulk.linked, wanted.length), id);
+        if (!done) return false;
+        say(pluralise(t.locale, t.m.plan.bulk.linked, wanted.length), done.id);
         return true;
       },
 

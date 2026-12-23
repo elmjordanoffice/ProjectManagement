@@ -394,7 +394,7 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View aria-hidden style={{ flexDirection: 'row' }}>
               {row.owners.slice(0, 2).map((name, i) => (
-                <View key={name} style={{ marginStart: i ? -10 : 0, borderRadius: 16, ...edge(ground, 0) }}>
+                <View key={name} style={{ marginStart: i ? -10 : 0, borderRadius: 16, boxShadow: `0 0 0 1.5px ${chosen ? c.paper : ground}` }}>
                   <Face initials={initialsOf(name)} side={row.sides[i]} size="small" />
                 </View>
               ))}

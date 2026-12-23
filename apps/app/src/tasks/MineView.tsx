@@ -11,13 +11,12 @@ import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { dayNumber, isoOf } from '../plan/scale';
 import { useFaces } from '../schedule/type';
-import { deliveredOn, endedOn, owes } from '../schedule/work';
+import { deliveredOn, endedOn, lateParts } from '../schedule/work';
 import { OfferLine, useWhy, WhyField } from '../task/Offer';
 import { Question } from '../task/Question';
 import { useAnswer } from '../task/useAnswer';
 import { TaskPageProvider, useTask, useTaskPage } from '../task/useTask';
 import type { Owner } from '../task/view';
-import { pastDates } from '../task/view';
 import type { Row } from './board';
 import { chainOf, waitersOf, type Asks } from './mine';
 import { PieceRow, Unfold } from './pieces';
@@ -115,7 +114,7 @@ function InHand({ page, asks, mine }: { page: TasksPage; asks: Asks; mine: Owner
   const { task, c, today, step } = own;
   const title = usePlace<TargetNode>(LAND);
   const row = every.get(task.id)!;
-  const late = task.late ? pastDates(today, owes(task), own.w, task.milestone) : null;
+  const late = task.late ? lateParts({ task, waits: [] }, today, w.schedule)[0]!.words : null;
   const due = dueOf(row, w);
   const source = task.deadlines[0]?.source;
   const facts = [due ? w.fill(late ? w.list.due : w.list.dueStart, { date: due }) : '', source ? isolate(source) : ''].filter(Boolean).join(w.comma);
@@ -125,6 +124,12 @@ function InHand({ page, asks, mine }: { page: TasksPage; asks: Asks; mine: Owner
   const shown = open ? behind : behind.slice(0, FEW);
   const chain = before.length ? before : shown;
   const day = asks === 'day' || step.at === 'give';
+  const done =
+    may(task) && !task.milestone && !before.length ? (
+      <Act small onPress={() => void move(task, 'done')}>
+        {w.mine.mark}
+      </Act>
+    ) : null;
   return (
     <View>
       <Target ref={title} to={{ onPress: () => openTask(task.id) }} style={{ alignSelf: 'flex-start' }}>
@@ -143,14 +148,14 @@ function InHand({ page, asks, mine }: { page: TasksPage; asks: Asks; mine: Owner
         <Words tone="mute">{`${late && facts ? ' · ' : ''}${facts}`}</Words>
       </Words>
       <View style={{ marginTop: 26, maxWidth: WIDE }}>
-        {asks === 'told' || day ? <Day page={page} mine={mine} told={asks === 'told'} earliest={task.expected} waits={before.filter((x) => task.waitingOn.includes(x.id)).map((x) => x.name)} /> : <Question owner={mine} />}
-        {may(task) && !task.milestone && !before.length ? (
-          <Acts centred={day && asks !== 'told'}>
-            <Act small onPress={() => void move(task, 'done')}>
-              {w.mine.mark}
-            </Act>
-          </Acts>
-        ) : null}
+        {day && asks !== 'told' ? (
+          <Day page={page} mine={mine} earliest={task.expected} waits={before.filter((x) => task.waitingOn.includes(x.id)).map((x) => x.name)} beside={done} />
+        ) : (
+          <>
+            {asks === 'told' ? <Day page={page} mine={mine} told earliest={task.expected} waits={[]} /> : <Question owner={mine} />}
+            {done ? <Acts>{done}</Acts> : null}
+          </>
+        )}
       </View>
       {chain.length ? (
         <View id="mine-behind" style={{ marginTop: 26 }}>
@@ -170,7 +175,7 @@ function InHand({ page, asks, mine }: { page: TasksPage; asks: Asks; mine: Owner
 }
 
 /** The day it lands, on the ruler: it opens on the earliest the plan can hold, and what it says stays with what each day means. */
-function Day({ page, mine, told, earliest, waits }: { page: TasksPage; mine: Owner; told: boolean; earliest: string | null; waits: readonly string[] }) {
+function Day({ page, mine, told = false, earliest, waits, beside }: { page: TasksPage; mine: Owner; told?: boolean; earliest: string | null; waits: readonly string[]; /** What else can be said of it. */ beside?: ReactNode }) {
   const { w } = page;
   const { today, calendar, go } = useTaskPage();
   const answer = useAnswer(mine);
@@ -228,11 +233,14 @@ function Day({ page, mine, told, earliest, waits }: { page: TasksPage; mine: Own
             {value ? w.fill(l.say, { date: w.long(value) }) : l.land}
           </Go>
         </Acts>
-        {says ? null : (
+        {says && !beside ? null : (
           <Acts centred>
-            <Act small onPress={() => setSays(true)}>
-              {l.why}
-            </Act>
+            {says ? null : (
+              <Act small onPress={() => setSays(true)}>
+                {l.why}
+              </Act>
+            )}
+            {beside}
           </Acts>
         )}
       </View>

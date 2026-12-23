@@ -3,10 +3,8 @@ import type { View } from 'react-native';
 import { useLook } from '../kit/look';
 import { topMost } from '../plan/selection';
 import { isWeb } from '../ui/web';
-import { outlineKeys } from './keys';
+import { outlineKeys, turnBack, typing } from './keys';
 import type { SchedulePage } from './useSchedule';
-
-const typing = (target: HTMLElement | null) => !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
 
 /**
  * The keyboard works the Schedule as it does in Microsoft Project, while it isn't in a field. The keys that act on the
@@ -58,15 +56,10 @@ export function useScheduleKeys(page: SchedulePage, area: RefObject<ComponentRef
       page.chooseNone();
       return;
     }
-    // Redo is Ctrl+Shift+Z (Cmd+Shift+Z on a Mac) or Ctrl+Y, as in Office.
-    if (canEdit && ((mod && e.shiftKey && key === 'z') || (e.ctrlKey && !e.shiftKey && key === 'y'))) {
+    const turn = turnBack(e);
+    if (canEdit && turn) {
       take();
-      void actions.redo();
-      return;
-    }
-    if (canEdit && mod && !e.shiftKey && key === 'z') {
-      take();
-      void actions.undo();
+      void actions[turn]();
       return;
     }
     const tops = topMost(snapshot.tasks, acting);

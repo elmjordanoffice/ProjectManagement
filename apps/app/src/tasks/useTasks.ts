@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { isLateOrAtRisk } from '@almodeer/domain';
 import { tasksWords } from '@almodeer/i18n';
@@ -151,9 +151,12 @@ export function useTasks(snapshot: PlanSnapshot) {
 
   /* ---- what is done with a piece ---- */
 
+  /** The piece last changed: the keyboard goes back to it from the bar that says so. */
+  const last = useRef<string | null>(null);
   const may = useCallback((task: PlanTask) => canUpdateProgress(snapshot, task), [snapshot]);
   const move = useCallback(
     async (task: PlanTask, status: Column) => {
+      last.current = task.id;
       const done = await actions.setProgress(task, { status });
       if (done) say.success(w.named(w.moved[status], task.name), { label: w.schedule.undo, run: done.undo });
       return !!done;
@@ -234,6 +237,10 @@ export function useTasks(snapshot: PlanSnapshot) {
     may,
     move,
     tick,
+    toLast: () => {
+      const id = choosing.chosen.size ? choosing.current : last.current;
+      if (id) land(`task:${id}`);
+    },
     adding,
     setAdding,
     add,

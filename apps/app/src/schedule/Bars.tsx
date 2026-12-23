@@ -163,7 +163,7 @@ export function MovedBar({ moved, undo, w }: { moved: number; undo: () => void; 
 }
 
 /** What was just done, or why it couldn't be, over the foot, with the way back. It is read out as it comes. */
-export function SaidBar({ said, w, onGone }: { said: PlanSaid; w: ScheduleWords; onGone: () => void }) {
+export function SaidBar({ said, w, onGone, onBack }: { said: PlanSaid; w: ScheduleWords; onGone: () => void; /** Where the keyboard goes once a press here takes the bar away. */ onBack: () => void }) {
   const tell = useTell();
   const gone = useRef(onGone);
   useEffect(() => {
@@ -175,10 +175,30 @@ export function SaidBar({ said, w, onGone }: { said: PlanSaid; w: ScheduleWords;
     return () => clearTimeout(wait);
   }, [said, tell]);
   return (
-    <FootBar acts={<Tool icon={XIcon} label={w.letGo} onPress={onGone} />}>
+    <FootBar
+      acts={
+        <Tool
+          icon={XIcon}
+          label={w.letGo}
+          onPress={() => {
+            onGone();
+            onBack();
+          }}
+        />
+      }
+    >
       <View style={{ flex: 1, minWidth: 0 }}>
         {said.tone === 'success' ? (
-          <Done words={said.words} undo={said.undo} />
+          <Done
+            words={said.words}
+            undo={
+              said.undo &&
+              (() => {
+                said.undo?.();
+                onBack();
+              })
+            }
+          />
         ) : (
           <View role="alert" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
             <Warning beside="body" size={18} />

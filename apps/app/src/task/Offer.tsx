@@ -69,12 +69,13 @@ export function OfferLine({ why }: { why: Why }) {
   if (!offer) return null;
   const share = offer.percent === null ? null : w.fill(g.done, { percent: w.percent(offer.percent) });
   return (
-    <View style={{ marginTop: 10 }}>
+    <View>
+      {/* The words begin on the line of what is pressed beside them. */}
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-        <View style={{ paddingTop: 5 }}>
+        <View style={{ paddingTop: 17 }}>
           <DeputyStone size={DEPUTY} />
         </View>
-        <Words as="note" tone="mute" style={{ flex: 1 }}>
+        <Words as="note" tone="mute" style={{ flex: 1, paddingTop: 12 }}>
           {offer.state === 'working' ? g.writing : used ? g.taken : g.write}
         </Words>
         {offer.state === 'ready' ? (
@@ -84,7 +85,7 @@ export function OfferLine({ why }: { why: Why }) {
         ) : null}
       </View>
       {offer.state === 'ready' && !used ? (
-        <View style={{ marginTop: 6, marginStart: 26, paddingStart: 14, borderStartWidth: 2, borderColor: c.hair, gap: 2, alignItems: 'flex-start' }}>
+        <View style={{ marginTop: 2, marginStart: 26, paddingStart: 14, borderStartWidth: 2, borderColor: c.hair, gap: 2, alignItems: 'flex-start' }}>
           {offer.note ? (
             <Words as="note" record="whole" weight="400" balance={false}>
               {offer.note}

@@ -162,7 +162,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
       foot={
         said || bar ? (
           <View style={{ gap: 8 }}>
-            {said ? <SaidBar said={said} w={w} onGone={hush} /> : null}
+            {said ? <SaidBar said={said} w={w} onGone={hush} onBack={() => page.setReturnTo(page.current)} /> : null}
             {bar}
           </View>
         ) : undefined
