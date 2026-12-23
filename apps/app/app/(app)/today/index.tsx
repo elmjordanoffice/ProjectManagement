@@ -71,6 +71,7 @@ import { NotHeardTodayCard, PrivateReviewCards, PrivateReviewsLink, WordRequestC
 import { ArchivedDue, BenefitsDueCard } from '../../../src/benefits/DueCards';
 import { ManagerToday } from '../../../src/today/manager/ManagerToday';
 import { MineToday } from '../../../src/today/mine/MineToday';
+import { PartyToday } from '../../../src/today/party/PartyToday';
 
 /** The Today ring's size where it leads the screen. */
 const HERO_RING = 136;
@@ -215,6 +216,7 @@ export default function Today() {
   if (session.project?.archivedOn) return <ArchivedToday on={session.project.archivedOn} />;
   if (session.project && (session.projectRole === 'manager' || session.projectRole === 'co_manager')) return <ManagerToday projectId={session.project.id} />;
   if (session.project && session.projectRole === 'team') return <MineToday projectId={session.project.id} />;
+  if (session.project && (session.projectRole === 'client_rep' || session.projectRole === 'vendor_rep')) return <PartyToday projectId={session.project.id} />;
   return <ActiveToday />;
 }
 

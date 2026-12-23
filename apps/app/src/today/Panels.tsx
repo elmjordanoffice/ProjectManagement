@@ -16,6 +16,7 @@ import { OwnStandup } from '../rituals/Standup';
 import { lineWords, shownLines } from '../since/lines';
 import { faceOf, sideOf } from './faces';
 import { useDayPage } from './day';
+import type { Letter } from './letter';
 import { promptWords } from './manager/prompts';
 import { MovesPanel } from './manager/Replan';
 import { useSince } from './useSince';
@@ -26,22 +27,7 @@ export function Panels() {
   const { letter, over, pm, shut } = useDayPage();
   return (
     <>
-      <MessagePanel
-        open={over === 'message'}
-        onClose={shut}
-        to={letter.to}
-        subject={letter.subject}
-        body={letter.body}
-        language={letter.language}
-        mailed={letter.mailed}
-        onChange={letter.change}
-        onMail={letter.mail}
-        onSent={() => {
-          letter.sent();
-          shut();
-        }}
-        onCopy={letter.copy}
-      />
+      <LetterPanel letter={letter} open={over === 'message'} onClose={shut} />
       <MovesPanel />
       {over === 'people' && pm ? <PeoplePanel /> : null}
       {over === 'since' ? <SincePanel /> : null}
@@ -52,6 +38,28 @@ export function Panels() {
       <AcceptSheet open={over === 'accept'} onClose={shut} />
       {over !== null && typeof over === 'object' && 'value' in over ? <RecordSheet benefitId={over.value} onClose={shut} /> : null}
     </>
+  );
+}
+
+/** A letter as it was drafted, every word open to change, and the ways it goes. */
+export function LetterPanel({ letter, open, onClose }: { letter: Letter; open: boolean; onClose: () => void }) {
+  return (
+    <MessagePanel
+      open={open}
+      onClose={onClose}
+      to={letter.to}
+      subject={letter.subject}
+      body={letter.body}
+      language={letter.language}
+      mailed={letter.mailed}
+      onChange={letter.change}
+      onMail={letter.mail}
+      onSent={() => {
+        letter.sent();
+        onClose();
+      }}
+      onCopy={letter.copy}
+    />
   );
 }
 

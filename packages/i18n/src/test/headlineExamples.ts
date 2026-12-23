@@ -54,7 +54,7 @@ export const headlineExamples: Examples = {
   closure: { held: [{ n: 2 }] },
   sponsor: { decide: [{ n: 2 }], status: [{ status: 'risk' }, { status: 'off' }], began: [{ on: '2027-01-10' }] },
   mine: { past: [{ n: 1 }], first: [{ on: '2027-03-21' }] },
-  client: { answer: [{ n: 1 }], ours: [{ n: 2 }], first: [{ on: '2027-02-28' }] },
+  client: { answer: [{ n: 1 }], ours: [{ n: 2 }], first: [{ on: '2027-02-28' }], next: [{ on: '2027-05-23' }] },
   unheard: { silent: [{ days: 21 }], waits: [{ n: 2 }], none: [{ on: '2027-01-17' }] },
   benefits: { short: [{ n: 1 }], met: [{ n: 2 }] },
   benefit: { short: [{ left: '850', by: '2027-04-30' }, { left: isolate('12.5%'), by: '2027-04-30' }], no: [{ left: '850' }, { left: isolate('12.5%') }], met: [{ on: '2026-12-31' }], early: [{ n: 2 }, { n: 1 }, { n: 3 }] },

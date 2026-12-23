@@ -26,6 +26,7 @@ import { benefitsEn } from './benefitsEn';
 import { closureEn } from './closureEn';
 import { dayEn } from './dayEn';
 import { mineDayEn } from './mineDayEn';
+import { partyDayEn } from './partyDayEn';
 import { sponsorDayEn } from './sponsorDayEn';
 import { todayAllEn } from './todayAllEn';
 import { plansEn } from './plansEn';
@@ -3070,6 +3071,7 @@ export const en = {
   closure: closureEn,
   day: dayEn,
   mineDay: mineDayEn,
+  partyDay: partyDayEn,
   sponsorDay: sponsorDayEn,
   todayAll: todayAllEn,
   ...plansEn,

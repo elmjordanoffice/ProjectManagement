@@ -58,7 +58,7 @@ describe('what stands behind their work', () => {
 
   it('starts after it, once what else it waits for is in', () => {
     const doc = work.commitments.find((c) => c.name === DOC)!;
-    expect(startsAfter(work, doc)).toEqual({ name: 'Client review of the design', others: ['UX design and clickable prototype'] });
+    expect(startsAfter(work, doc.taskId)).toEqual({ name: 'Client review of the design', others: ['UX design and clickable prototype'] });
   });
 });
 

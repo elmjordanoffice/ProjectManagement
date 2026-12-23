@@ -238,6 +238,31 @@ export interface StepsProps {
   after?: { count: number; words: string; rest: string } | null;
 }
 
+/** One thing that one side owes the other. */
+export interface SidesPiece {
+  id: string;
+  /** Owed by the reader's side. */
+  mine: boolean;
+  name: string;
+  due: Due;
+  done: boolean;
+  /** What stands beside its date: that it is done, what it waits for, or how late the reader's own side is. Nobody is told that the other side is late. */
+  stands: { words: string; tone: 'mute' | 'risk' | 'late' } | null;
+}
+
+/** `Sides`: what each side owes the other, on one line of time. */
+export interface SidesProps {
+  today: Day;
+  /** The first day of the calendar. */
+  from: Day;
+  label: string;
+  /** What each side is called. */
+  mine: string;
+  theirs: string;
+  pieces: readonly SidesPiece[];
+  onList: () => void;
+}
+
 /** One of the contract's dates, and the day it lands. */
 export interface ContractDay {
   id: string;

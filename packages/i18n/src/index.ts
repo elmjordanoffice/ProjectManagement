@@ -44,6 +44,7 @@ export * from './landsWords';
 export * from './chainWords';
 export * from './dayWords';
 export * from './mineDayWords';
+export * from './partyDayWords';
 export * from './sponsorDayWords';
 export * from './frameWords';
 export * from './planWords';

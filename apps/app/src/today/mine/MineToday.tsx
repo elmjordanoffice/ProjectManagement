@@ -13,7 +13,7 @@ import { useDay } from '../dayData';
 import { faceOf, NOBODY } from '../faces';
 import { Panels } from '../Panels';
 import { AsidePart, NoDay, SmallFoot, useStrip } from '../Parts';
-import { AskBand, LastSaid, useMineWords } from './Ask';
+import { AskBand, askerOf, LastSaid, useMineWords } from './Ask';
 import { askedAbout, dateOf, lastWord, mineLead, othersBefore, ownMatter, pathOfMine, shownNext, waitedFor, type MineLead } from './mine';
 import { NextForYou, WaitsFor } from './Rest';
 
@@ -73,7 +73,7 @@ function TheDay() {
     <Brief name={say.greet(new Date().getHours(), me)} beside={say.day(today)} home end={strip ?? (phone ? <View /> : undefined)} top={<Lead lead={lead} path={path} />}>
       {asks.length ? (
         <Band ground="quiet">
-          <AskBand of={asks} />
+          <AskBand of={asks} by={askerOf(work)} />
         </Band>
       ) : null}
       {phone && path?.then.length ? <Behind path={path} /> : null}
@@ -125,7 +125,7 @@ function useSaid(path: PathOfWork | null): PathOfWork | null {
   // The first step may wait for more than what is drawn late before it.
   const [first, ...then] = path?.then ?? [];
   const others = first ? othersBefore(work, first.id, path!.late.map((piece) => piece.id)) : [];
-  return path && { ...path, ...(first ? { then: [{ ...first, once: say.once(others) }, ...then] } : {}), late: path.late.map((piece): LateWork => ({ ...piece, said: <LastSaid c={byId.get(piece.id)!} />, doneOn: byId.get(piece.id)!.doneOn })) };
+  return path && { ...path, ...(first ? { then: [{ ...first, once: say.once(others) }, ...then] } : {}), late: path.late.map((piece): LateWork => ({ ...piece, said: <LastSaid c={byId.get(piece.id)!} by={work} />, doneOn: byId.get(piece.id)!.doneOn })) };
 }
 
 /** Their late work, or the next date, drawn; on a phone the piece in two lines, whose question comes straight after. */
@@ -221,7 +221,7 @@ function Pieces({ of }: { of: readonly Commitment[] }) {
               {say.waitOnIt(c.downstream)}
             </Words>
           ) : null}
-          {phone && c.overdue && lastWord(day.work.data!, c)?.checkedOn !== today && !c.kept ? null : <LastSaid c={c} />}
+          {phone && c.overdue && lastWord(day.work.data!, c)?.checkedOn !== today && !c.kept ? null : <LastSaid c={c} by={day.work.data!} />}
         </View>
       ))}
     </View>

@@ -6,7 +6,7 @@ import type { Commitment } from '../../commitments/data';
 import { Act, DatedRow, Done, Facts, Heading, Lines, Rows, useLook, Words } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { useDayPage } from '../day';
-import { AskPanel, useMineWords } from './Ask';
+import { AskPanel, askerOf, useMineWords } from './Ask';
 import { lastWord, ownOpen, shownNext, waitedFor, type Work } from './mine';
 
 /** The reader's next dates: whom each is owed to, whom it is done with, and what it waits for where that has put its day in doubt. */
@@ -85,7 +85,7 @@ export function NextForYou({ but }: { /** What the page already asks about. */ b
           );
         })}
       </Rows>
-      <AskPanel c={asked} onClose={() => setAsked(null)} />
+      <AskPanel c={asked} by={askerOf(work)} onClose={() => setAsked(null)} />
     </View>
   );
 }

@@ -55,32 +55,21 @@ const read = (key: string): Kept | null => {
 };
 
 /**
- * The letter that asks the client what the contract leaves open, or writes their answers back. Code fills it from the
- * questions themselves; the person changes what they like and sends it from their own email, so the draft and its day are
- * kept on this device alone.
+ * A letter that code fills and the person changes as they like, sent from their own email: the draft and its day are kept on
+ * this device alone. `about` is what it asks: one that asked something else, or was sent on an earlier day, is over.
  */
-export function useClientLetter({ projectId, projectName, today, from, to, language, questions }: LetterFrom): Letter {
-  const answers = questions.length > 0 && questions.every((q) => q.answer);
-  const at = `letter.${projectId}.${answers ? 'answers' : 'questions'}`;
-  const about = questions.filter((q) => answers || !q.answer).map((q) => q.key).join(' ');
+export function useKeptLetter({ at, about, today, to, email = '', language, fresh }: { /** Where this device keeps it. */ at: string; about: string; today: string; to: Person; email?: string; language: Locale; fresh: () => { subject: string; body: string } }): Letter {
   const [, redraw] = useState(0);
   const held = read(at);
-  // One that was sent on an earlier day, or asked other questions, is over: the button offers a new one.
   const kept = held && held.about === about && (held.sentOn === null || held.sentOn === today) ? held : null;
   const keep = (next: Kept | null) => {
     local.set(at, next && JSON.stringify(next));
     redraw((n) => n + 1);
   };
-  const fresh = (): Kept => ({
-    ...clientLetter(language, today, { project: projectName, party: to?.partyName ?? '', to: to?.person?.name ?? null, from, questions: answers ? questions : questions.filter((q) => !q.answer) }),
-    about,
-    mailed: false,
-    sentOn: null,
-  });
-  const now = kept ?? fresh();
+  const now: Kept = kept ?? { ...fresh(), about, mailed: false, sentOn: null };
   return {
     step: kept ? (kept.sentOn ? 'sent' : 'drafted') : 'none',
-    to: faceOf(to ? { name: to.person?.name ?? to.partyName, side: to.side } : undefined, ''),
+    to,
     subject: now.subject,
     body: now.body,
     language,
@@ -89,10 +78,23 @@ export function useClientLetter({ projectId, projectName, today, from, to, langu
     change: (words) => keep({ ...now, ...words }),
     mail: () => {
       keep({ ...now, mailed: true });
-      void Linking.openURL(`mailto:?subject=${encodeURIComponent(now.subject)}&body=${encodeURIComponent(now.body)}`);
+      void Linking.openURL(`mailto:${email}?subject=${encodeURIComponent(now.subject)}&body=${encodeURIComponent(now.body)}`);
     },
     sent: () => keep({ ...now, sentOn: today }),
     copy: () => void Clipboard.setStringAsync(`${now.subject}\n\n${now.body}`),
     back: () => keep(kept?.sentOn ? { ...kept, sentOn: null } : null),
   };
+}
+
+/** The letter that asks the client what the contract leaves open, or writes their answers back, from the questions themselves. */
+export function useClientLetter({ projectId, projectName, today, from, to, language, questions }: LetterFrom): Letter {
+  const answers = questions.length > 0 && questions.every((q) => q.answer);
+  return useKeptLetter({
+    at: `letter.${projectId}.${answers ? 'answers' : 'questions'}`,
+    about: questions.filter((q) => answers || !q.answer).map((q) => q.key).join(' '),
+    today,
+    to: faceOf(to ? { name: to.person?.name ?? to.partyName, side: to.side } : undefined, ''),
+    language,
+    fresh: () => clientLetter(language, today, { project: projectName, party: to?.partyName ?? '', to: to?.person?.name ?? null, from, questions: answers ? questions : questions.filter((q) => !q.answer) }),
+  });
 }

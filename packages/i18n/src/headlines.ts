@@ -637,17 +637,17 @@ export const headlines = {
     /** None of the above. */
     clear: fixed(['Nothing is due', 'from you this week'], ['لا شيء مطلوب منك', 'هذا الأسبوع']),
   },
-  /** Today, for the client. */
+  /** Today, for the client and for a vendor. Nothing here says that anyone else is late. */
   client: {
     /** A delivery waits for the client to accept it or list its defects. */
     answer: form<{ n: number }>(
       ({ n }) => [atStart(n, 'delivery waits', 'deliveries wait'), 'for your answer'],
       ({ n }) => [counted(n, ['تسليم واحد', 'تسليمان', 'تسليمات', 'تسليمًا', 'تسليم']), 'بانتظار ردك'],
     ),
-    /** Their own work is past its date because of late work on our side. */
+    /** What they owe next can't start before so many pieces of ours reach them. It says nothing of when ours was promised. */
     ours: form<{ n: number }>(
-      ({ n }) => ['Your review waits', `on ${word(n)} late ${n === 1 ? 'design' : 'designs'}`],
-      ({ n }) => ['مراجعتك بانتظار', counted(n, ['تصميم متأخر', 'تصميمين متأخرين', 'تصاميم متأخرة', 'تصميمًا متأخرًا', 'تصميم متأخر'])],
+      ({ n }) => ['Your next step waits', `for ${word(n)} ${n === 1 ? 'delivery' : 'deliveries'}`],
+      ({ n }) => ['خطوتك التالية', `بانتظار ${counted(n, ['تسليم واحد', 'تسليمين', 'تسليمات', 'تسليمًا', 'تسليم'])}`],
     ),
     /** Nothing on their side waits for an answer or is late. */
     clear: fixed(['Nothing waits', 'for your answer'], ['لا شيء', 'بانتظار ردك']),
@@ -656,6 +656,13 @@ export const headlines = {
       ({ on: due }, on) => ['Your first date', `is ${on(due)}`],
       ({ on: due }, on) => ['أول موعد عليك', `في ${on(due)}`],
     ),
+    /** The next thing they owe, once some of it is done. */
+    next: form<{ on: string }>(
+      ({ on: due }, on) => ['Your next date', `is ${on(due)}`],
+      ({ on: due }, on) => ['موعدك التالي', `في ${on(due)}`],
+    ),
+    /** Everything they owe is done. */
+    done: fixed(['Everything you owe', 'is done'], ['أُنجز', 'كل ما عليك']),
   },
   /** Run: who hasn't been heard from. */
   unheard: {

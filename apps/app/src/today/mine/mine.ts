@@ -13,8 +13,10 @@ export const isMine = (work: Work, c: Commitment): boolean => c.owners.some((o) 
 export const ownOpen = (work: Work): Commitment[] => work.commitments.filter((c) => !c.kept && isMine(work, c)).sort(soonest);
 /** The next of a piece's dates: its second once the first has passed. */
 export const dateOf = (work: Work, c: Commitment): string => (c.due < work.today && c.otherDue && c.otherDue >= work.today ? c.otherDue : c.due);
+/** A piece of the reader's own, as far as a question about it goes: the plan's, or one a client or vendor owes. */
+export type OwnPiece = Pick<Commitment, 'taskId' | 'name' | 'due' | 'otherDue' | 'overdue' | 'milestone' | 'kept' | 'doneOn' | 'percentComplete'> & { owners: readonly Pick<Commitment['owners'][number], 'personId' | 'confidence' | 'checkedOn' | 'expectedOn'>[] };
 /** What the reader last said about a piece of theirs. */
-export const lastWord = (work: Work, c: Commitment) => c.owners.find((o) => o.personId === work.myPersonId) ?? null;
+export const lastWord = <O extends { personId: string | null }>({ myPersonId }: { myPersonId: string | null }, c: { owners: readonly O[] }): O | null => c.owners.find((o) => o.personId === myPersonId) ?? null;
 
 export const ownMatter = (matters: readonly Matter[], taskId: string): OwnMatter | null =>
   matters.find((m): m is OwnMatter => (m.kind === 'own' && m.commitment.taskId === taskId) || (m.kind === 'asked' && m.taskId === taskId)) ?? null;
@@ -98,12 +100,12 @@ export function othersBefore(work: Work, taskId: string, but: readonly string[])
 }
 
 /** What can start once a piece is done, and what else that waits for. */
-export function startsAfter(work: Work, c: Commitment): { name: string; others: string[] } | null {
+export function startsAfter(work: Work, taskId: string): { name: string; others: string[] } | null {
   const byId = new Map(work.commitments.map((x) => [x.taskId, x]));
-  const chain = work.chains.find((x) => x.steps[0] === c.taskId)?.steps[1];
-  const next = byId.get(chain ?? c.waitedOnBy[0] ?? '');
+  const chain = work.chains.find((x) => x.steps[0] === taskId)?.steps[1];
+  const next = byId.get(chain ?? byId.get(taskId)?.waitedOnBy[0] ?? '');
   if (!next || next.kept) return null;
-  return { name: next.name, others: othersBefore(work, next.taskId, [c.taskId]) };
+  return { name: next.name, others: othersBefore(work, next.taskId, [taskId]) };
 }
 
 /** A piece the reader's work waits for, and which of theirs it is for. */

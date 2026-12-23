@@ -103,6 +103,13 @@ export function useDayActs(projectId: string, today: string) {
       () => Promise.all([trpc.commitments, trpc.plan, trpc.tasks, trpc.people, trpc.briefs, trpc.notHeard].map((part) => qc.invalidateQueries(part.pathFilter()))),
     ),
   );
+  const accept = useMutation(
+    change(
+      'accept',
+      (input: { id: string; version: number; accept: boolean; note: string | null }) => client.acceptance.answer.mutate({ projectId, ...input }),
+      () => Promise.all([trpc.acceptance, trpc.commitments, trpc.since].map((part) => qc.invalidateQueries(part.pathFilter()))),
+    ),
+  );
   const remind = useMutation(change('remind', (input: { id: string; on: boolean }) => client.decisions.remind.mutate(input), () => qc.invalidateQueries(trpc.decisions.pathFilter())));
 
   return {
@@ -118,6 +125,8 @@ export function useDayActs(projectId: string, today: string) {
     move: (preview: MovePreview) => plan.moveUnfinished(preview.updates.map(({ taskId, version }) => ({ taskId, version }))),
     /** The sponsor's answer, with its reason. It is a decision, so it stands: there is no way back from here. */
     decide: (input: { id: string; version: number; optionId: string; reason: string }) => decide.mutateAsync(input),
+    /** The client's answer to a delivery. It is dated and signed, so it stands: there is no way back from here. */
+    accept: (input: { id: string; version: number; accept: boolean; note: string | null }) => accept.mutateAsync(input),
     word: (said: Word) => word.mutateAsync(said),
     outcome: (id: string, version: number, turned: DecisionOutcome) => outcome.mutateAsync({ id, version, outcome: turned }),
     remind: async (id: string) => {
