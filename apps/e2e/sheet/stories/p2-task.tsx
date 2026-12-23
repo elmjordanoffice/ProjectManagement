@@ -1,0 +1,202 @@
+import { useEffect, type ReactNode } from 'react';
+import { taskPanelWords, type TaskPanelWords } from '@almodeer/i18n';
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import { useTaskSheet } from '@/plan/TaskSheet';
+import { ScheduleScreen } from '@/schedule/ScheduleScreen';
+import project from '../answers/schedule.json';
+import captured from '../answers/task.json';
+import { Refused, served, type Answers } from '../served';
+import type { Stories, Story } from '../story';
+
+type Out = AppRouterOutputs;
+type Commitments = Out['commitments']['list'];
+type Activity = Out['tasks']['activity'];
+type ForTask = Out['acceptance']['forTask'];
+type Delivery = NonNullable<ForTask['delivery']>;
+
+/** What the demo project's server said on 10 March 2027. */
+const base = project as unknown as { 'me.get': NonNullable<Out['me']['get']>; 'plan.get': Out['plan']['get']; 'projects.list': Out['projects']['list']; 'projects.get': Out['projects']['get'] } & Answers;
+const said = captured as unknown as { 'commitments.list': Commitments; 'plan.busy': Out['plan']['busy']; activity: Record<string, Activity> };
+const plan = base['plan.get'];
+const TODAY = plan.today;
+
+const idOf = (name: string) => plan.tasks.find((t) => t.name === name)!.id;
+const DESIGN = idOf('Write the solution design document');
+const PROTOTYPE = idOf('UX design and clickable prototype');
+const ACCEPTED = idOf('Solution design accepted');
+const INTEGRATE = idOf('Integrate with the hospital information system');
+const PHASE = plan.tasks.find((t) => t.name === 'Design')?.id ?? plan.tasks.find((t) => t.summary)!.id;
+const DONE = plan.tasks.find((t) => t.status === 'done' && !t.summary)!.id;
+const YOUSEF = plan.people.find((p) => p.name === 'Yousef Karim')!;
+
+/* ---- who reads it ---- */
+
+type Commitment = Commitments['commitments'][number];
+const commitments = (change?: { id: string; owner?: Partial<Commitment['owners'][number]>; with?: Partial<Commitment> }): Commitments => {
+  const list = said['commitments.list'];
+  if (!change) return list;
+  return {
+    ...list,
+    commitments: list.commitments.map((c) => (c.taskId !== change.id ? c : { ...c, ...change.with, ...(change.owner ? { ...pick(change.owner), owners: c.owners.map((o) => (o.personId === YOUSEF.id || c.owners.length === 1 ? { ...o, ...change.owner } : o)) } : null) })),
+  };
+};
+const pick = (o: Partial<Commitment['owners'][number]>): Partial<Commitment> => ({ ...(o.confidence !== undefined ? { confidence: o.confidence } : {}), ...(o.expectedOn !== undefined ? { expectedOn: o.expectedOn } : {}) });
+
+const manager: Answers = {
+  ...base,
+  'commitments.list': commitments(),
+  'plan.busy': said['plan.busy'],
+  'tasks.activity': (input: { taskId: string }) => said.activity[input.taskId] ?? { items: [], files: [] },
+  'notHeard.askedForDate': [],
+  'commitments.drafts': [],
+};
+/** Yousef's own reading of the same project: he keeps no plan, and answers for his work. */
+const own: Answers = {
+  ...manager,
+  'me.get': { ...base['me.get'], user: { ...base['me.get'].user, name: YOUSEF.name, email: 'yousef@sarab.example' } },
+  'projects.list': [{ ...base['projects.list'][0]!, myRole: 'team' }],
+  'projects.get': { ...base['projects.get'], myRole: 'team', can: { ...base['projects.get'].can, manage: false } },
+  'plan.get': { ...plan, canEdit: false, myRole: 'team', myPersonId: YOUSEF.id, workload: 'mine' },
+};
+
+/* ---- what the contract says of its acceptance ---- */
+
+type Quote = ForTask['paymentTerms'][number]['quotes'][number];
+const quote = (clauseRef: string, page: number, passageText: string, key: string): Quote => ({ citationId: clauseRef, documentKind: 'contract', heading: null, documentId: 'contract', passageId: clauseRef, documentTitle: 'Patient portal agreement', clauseRef, language: 'en', page, quote: key, start: passageText.indexOf(key), end: passageText.indexOf(key) + key.length, passageText });
+const review: ForTask['rules'][number] = {
+  id: 'review',
+  label: 'Acceptance of a deliverable',
+  offset: { n: 10, unit: 'working_days', direction: 'after' },
+  onSilence: 'deemed_accepted',
+  clause: '7.1',
+  quotes: [quote('7.1', 14, 'The Client reviews each deliverable within ten working days of its delivery and accepts it in writing or lists the defects found.', 'within ten working days of its delivery')],
+};
+const term: ForTask['paymentTerms'][number] = { fact: { id: 'term', label: '20% of the fee' } as ForTask['paymentTerms'][number]['fact'], clause: '8.2', quotes: [quote('8.2', 16, 'The Client pays twenty percent of the fee on acceptance of the solution design.', 'twenty percent of the fee on acceptance of the solution design')] };
+const owed: ForTask = { today: TODAY, task: { id: ACCEPTED, name: 'Solution design accepted', partyId: 'client', partyName: 'Qamar Health Cluster' }, rules: [review], presetRuleId: 'review', paymentTerms: [term], delivery: null, isProjectManager: true };
+const NONE_YET: Delivery['actions'] = { share: false, record: false, deliverAgain: false, countAsAccepted: false, remove: false };
+const delivery = (over: Partial<Delivery>): ForTask => ({
+  ...owed,
+  delivery: {
+    id: 'delivery',
+    version: 1,
+    status: 'delivered',
+    deliveredOn: TODAY,
+    round: 1,
+    reviewRuleId: 'review',
+    reviewDue: '2027-03-24',
+    reviewState: 'running' as Delivery['reviewState'],
+    shared: false,
+    acceptedOn: null,
+    deemedOn: null,
+    defectsOn: null,
+    defectsNote: null,
+    evidence: null,
+    evidenceNote: null,
+    answeredBy: null,
+    silence: { state: 'confirmed', clause: '7.2', quotes: [quote('7.2', 14, 'A deliverable not answered within that time counts as accepted.', 'counts as accepted')] },
+    instalment: { state: 'confirmed', fact: { id: 'term', label: '20% of the fee' } },
+    request: null,
+    actions: { ...NONE_YET, share: true, record: true, remove: true },
+    ...over,
+  } as Delivery,
+});
+/** With both its tasks done, nothing is left before it. */
+const clear = commitments({ id: ACCEPTED, with: { heldUp: false, heldUpBy: [] } });
+
+/* ---- what was said today ---- */
+
+type Said = Extract<Activity['items'][number], { kind: 'checkin' }>;
+const today = (over: Partial<Said>): Said => ({ kind: 'checkin', id: 'today', at: new Date(`${TODAY}T09:00:00Z`), personName: YOUSEF.name, confidence: 'at_risk', percent: null, note: null, noteSource: null, checkedOn: TODAY, recordedBy: null, expectedOn: null, on: TODAY, ...over });
+const activity = (id: string, item: Said) => (input: { taskId: string }) => (input.taskId === id ? { ...(said.activity[id] ?? { files: [] }), items: [...(said.activity[id]?.items ?? []), item] } : { items: [], files: [] });
+const draft = { id: 'draft', taskId: DESIGN, state: 'ready', percent: 70, note: 'Section 5 is half written and waits for the interface specification of the hospital information system.', cited: [], handWritten: false, version: 1 };
+
+/* ---- the stories ---- */
+
+/** What a control is called. Its words keep some of their spaces from breaking, and hold their bolder width unseen. */
+const bare = (words: string) => words.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
+const called = (el: HTMLElement) => {
+  const whole = el.cloneNode(true) as HTMLElement;
+  for (const unheard of whole.querySelectorAll('[aria-hidden="true"]')) unheard.remove();
+  return bare(el.getAttribute('aria-label') ?? whole.textContent ?? '');
+};
+type Press = readonly [en: string, ar: string];
+const [en, ar] = [taskPanelWords('en', TODAY), taskPanelWords('ar', TODAY)];
+const its = (of: (w: TaskPanelWords) => string): Press => [bare(of(en)), bare(of(ar))];
+
+/** Opens the task as a page does, then presses in its panel what a person would, one after the other. */
+function Opened({ id, each, children }: { id: string; each: readonly Press[]; children: ReactNode }) {
+  const sheet = useTaskSheet();
+  useEffect(() => sheet.open(id), []);
+  useEffect(() => {
+    let left = [...each];
+    let tries = 0;
+    const wait = setInterval(() => {
+      const next = left[0];
+      const at = next && [...document.querySelectorAll<HTMLElement>('[role="dialog"] :is(button, a, [role="button"], [role="radio"]), [role="complementary"] :is(button, a, [role="button"], [role="radio"]), [role^="menuitem"]')].find((el) => next.some((name) => called(el) === name || called(el).startsWith(`${name}.`) || called(el).startsWith(`${name} `) || called(el).startsWith(`${name}:`) || ((el.role === 'radio' || el.hasAttribute('aria-pressed')) && called(el).startsWith(name))));
+      if (at) {
+        at.click();
+        left = left.slice(1);
+      }
+      if (!left.length || ++tries > 60) clearInterval(wait);
+    }, 80);
+    return () => clearInterval(wait);
+  }, [each]);
+  return children;
+}
+
+const task = (id: string, { by = manager, over = {}, press = [] }: { by?: Answers; over?: { [name: string]: unknown }; press?: readonly Press[] } = {}): Story =>
+  served({ at: '/plan/schedule', answers: { ...by, ...over } }, () => (
+    <Opened id={id} each={press}>
+      <ScheduleScreen />
+    </Opened>
+  ));
+
+const FOLDS = [its((w) => w.said.title), its((w) => w.dates.title), its((w) => w.order.title), its((w) => w.notes.title)];
+const MORE: Press = ['More', 'المزيد'];
+const landed = { 'commitments.list': commitments({ id: DESIGN, owner: { expectedOn: '2027-03-17', confidence: 'will_miss', checkedOn: TODAY, stale: false } }), 'tasks.activity': activity(DESIGN, today({ confidence: 'will_miss', expectedOn: '2027-03-17' })) };
+const risk = { 'commitments.list': commitments({ id: INTEGRATE, owner: { confidence: 'at_risk', checkedOn: TODAY, stale: false } }), 'tasks.activity': activity(INTEGRATE, today({})) };
+
+const stories: Stories = {
+  late: task(DESIGN),
+  asked: task(DESIGN, { over: { 'notHeard.askedForDate': [{ taskId: DESIGN, askedOn: TODAY }] } }),
+  open: task(DESIGN, { press: FOLDS }),
+  dates: task(DESIGN, { press: [FOLDS[1]!] }),
+  length: task(DESIGN, { press: [FOLDS[1]!, its((w) => w.dates.length)] }),
+  start: task(INTEGRATE, { press: [FOLDS[1]!, its((w) => w.dates.start)] }),
+  placed: task(DESIGN, { press: [FOLDS[1]!, its((w) => w.dates.placed)] }),
+  contract: task(DESIGN, { press: [FOLDS[1]!, its((w) => w.dates.contract)] }),
+  order: task(DESIGN, { press: [FOLDS[2]!] }),
+  addLink: task(DESIGN, { press: [FOLDS[2]!, its((w) => w.order.add)] }),
+  more: task(DESIGN, { press: [MORE] }),
+  list: task(DESIGN, { press: [its((w) => w.fill(w.waits.all, { count: w.number(19) }))] }),
+  who: task(DESIGN, { press: [its((w) => w.fill(w.who.change, { names: w.names([YOUSEF.name]) }))] }),
+  name: task(DESIGN, { press: [its((w) => w.named(w.name.press, 'Write the solution design document'))] }),
+  recorded: task(PROTOTYPE),
+  milestone: task(ACCEPTED, { over: { 'acceptance.forTask': owed } }),
+  delivered: task(ACCEPTED, { over: { 'acceptance.forTask': delivery({}), 'commitments.list': clear } }),
+  ended: task(ACCEPTED, { over: { 'acceptance.forTask': delivery({ reviewState: 'ended', reviewDue: '2027-03-08', deliveredOn: '2027-02-22', actions: { ...NONE_YET, countAsAccepted: true, record: true, remove: true } }), 'commitments.list': clear } }),
+  defects: task(ACCEPTED, { over: { 'acceptance.forTask': delivery({ status: 'defects', defectsOn: '2027-03-09', defectsNote: 'Section 5 names no owner for the interface.', deliveredOn: '2027-03-01', actions: { ...NONE_YET, deliverAgain: true } }), 'commitments.list': clear } }),
+  accepted: task(ACCEPTED, {
+    over: {
+      'acceptance.forTask': delivery({ status: 'accepted', acceptedOn: '2027-03-09', evidence: 'letter', deliveredOn: '2027-03-01', actions: NONE_YET, request: { id: 'request', sequence: 2, status: 'draft' } as Delivery['request'] }),
+      'commitments.list': clear,
+    },
+  }),
+  deliver: task(ACCEPTED, { over: { 'acceptance.forTask': owed }, press: [its((w) => w.more.deliver)] }),
+  answer: task(ACCEPTED, { over: { 'acceptance.forTask': delivery({}), 'commitments.list': clear }, press: [its((w) => w.path.record), its((w) => w.path.form.kinds.accepted)] }),
+  mine: task(INTEGRATE, { by: own }),
+  risk: task(INTEGRATE, { by: own, over: risk }),
+  notSaved: task(INTEGRATE, { by: own, over: { 'commitments.checkIn': new Refused('INTERNAL_SERVER_ERROR') }, press: [its((w) => w.question.levels.at_risk.words)] }),
+  mineLate: task(DESIGN, { by: own }),
+  give: task(DESIGN, { by: own, press: [its((w) => w.lands.give)] }),
+  why: task(DESIGN, { by: own, over: { 'commitments.drafts': [draft] }, press: [its((w) => w.lands.give), its((w) => w.give.use)] }),
+  landed: task(DESIGN, { by: own, over: landed }),
+  landedManager: task(DESIGN, { over: { 'commitments.list': landed['commitments.list'] } }),
+  done: task(DONE),
+  phase: task(PHASE),
+  reader: task(DESIGN, { over: { 'plan.get': { ...plan, canEdit: false, myRole: 'sponsor', myPersonId: null }, 'commitments.list': { ...commitments(), canRecordFor: false, myPersonId: null } } }),
+  loading: task(DESIGN, { over: { 'plan.get': undefined } }),
+  failed: task(DESIGN, { over: { 'plan.get': new Refused('INTERNAL_SERVER_ERROR') } }),
+};
+
+export default stories;
